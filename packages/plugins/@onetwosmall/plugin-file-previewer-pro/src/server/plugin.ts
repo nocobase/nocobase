@@ -142,6 +142,18 @@ const writePlainResponse = (
   socket.write(lines.join('\r\n'));
   socket.end(body && body.length ? body : undefined);
 };
+/**
+ * ACL snippet that gates the settings write actions. It matches the `aclSnippet` the client settings page is
+ * registered with, so unchecking this plugin in the ACL "plugin permissions" panel revokes the ability to save.
+ * `this.name` is the short plugin name when the plugin comes from the preset list, but the full package name when it
+ * was uploaded as a package (`@onetwosmall/plugin-file-previewer-pro`). Normalize to the short name: minimatch's `*`
+ * never crosses `/`, so a slash in the snippet name would break the `pm.*` rule of the "Allows to configure plugins"
+ * permission.
+ */
+export function getSettingsAclSnippet(pluginName: string): string {
+  const shortName = pluginName.replace(/^@[^/]+\//, '').replace(/^plugin-/, '');
+  return `pm.${shortName}.configuration`;
+}
 
 export class PluginFilePreviewerOfficeServer extends Plugin {
   /**
@@ -160,7 +172,7 @@ export class PluginFilePreviewerOfficeServer extends Plugin {
     // `acl.allow` cannot express this: its third argument is a condition name (`loggedIn` / `public` / `allowConfigure`),
     // never a role, so the previous `'admin'` matched nothing and only the root role could save.
     this.app.acl.registerSnippet({
-      name: `pm.${this.name}`,
+      name: getSettingsAclSnippet(this.name),
       actions: [`${PREVIEWER_RESOURCE}:create`, `${PREVIEWER_RESOURCE}:update`],
     });
     // Issuing a preview URL requires a session; consuming it does not, because the external preview service has no
