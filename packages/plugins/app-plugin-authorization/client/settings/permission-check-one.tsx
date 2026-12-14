@@ -118,23 +118,36 @@ export function CheckOne({
         target && actionEntry
           ? async () => {
               // A menu opening several pages opens when one of them does: the first that opens answers, else the first.
+              // The answer keeps the page it is about, so the steps and the debug view name that page.
               const answers = await Promise.all(
                 [target.resource, ...(target.alternatives ?? [])].map(
-                  (resource) =>
-                    authz.inspect({
+                  async (resource) => ({
+                    resource,
+                    decision: await authz.inspect({
                       subject,
                       resource: { type: resource.type, id: resource.id },
                       action: actionEntry.name,
                     }),
+                  }),
                 ),
               );
               return (
-                answers.find((answer) => answer.effect !== 'deny') ?? answers[0]
+                answers.find((answer) => answer.decision.effect !== 'deny') ??
+                answers[0]
               );
             }
           : undefined,
       [authz, subject, target, actionEntry],
     ),
+  );
+  const answered = decided.data;
+  // The target as the answering page sees it: a menu's other page when that one opens.
+  const shown = useMemo(
+    () =>
+      target && answered && answered.resource !== target.resource
+        ? { ...target, resource: answered.resource }
+        : target,
+    [target, answered],
   );
   const actionItems = (target?.actions ?? []).map((entry) => ({
     value: entry.name,
@@ -218,10 +231,10 @@ export function CheckOne({
       </div>
       <SettingsError error={decided.error} retry={decided.retry} />
       {target && actionEntry ? (
-        decided.data ? (
+        answered && shown ? (
           <Verdict
-            decision={decided.data}
-            target={target}
+            decision={answered.decision}
+            target={shown}
             action={actionEntry.name}
             actionTitle={actionEntry.label}
             roleTitle={roleTitle}

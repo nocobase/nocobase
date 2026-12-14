@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { defineAppRoutes } from '@nocobase/app-client/plugins';
 import { answerApi } from '@nocobase/app-testing/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,6 +11,7 @@ import enUS from '../../../client/locales/en-US.js';
 import PermissionCheckPage from '../../../client/settings/permission-check.js';
 import type { AuthorizationRoleTabProps } from '../../../client/settings/extensions.js';
 import { authorizationSettingsToken } from '../../../client/tokens.js';
+import { appNamespaces, appWords } from '../../helpers/settings-fixture.js';
 import { renderSettingsClient as renderWithApp } from '../../helpers/settings-client.js';
 
 const words = enUS.settings.permissionCheck;
@@ -159,7 +161,7 @@ interface Fixture {
   readonly checked: unknown[];
   catalog?: AuthorizationOptionsResponse;
   configured?: Record<string, unknown> | (() => Response);
-  decide?: (action: string) => unknown;
+  decide?: (action: string, resource: { type: string; id: string }) => unknown;
   restrictionRules?: () => unknown;
   health?: unknown;
   /** The overview's decision for one check, before the defaults. */
@@ -242,7 +244,13 @@ function fetch(state: Fixture) {
       }
       case 'authorization/inspector/decide': {
         const action = String(Reflect.get(request.json as object, 'action'));
-        const answer = state.decide?.(action);
+        const answer = state.decide?.(
+          action,
+          Reflect.get(request.json as object, 'resource') as {
+            type: string;
+            id: string;
+          },
+        );
         if (answer instanceof Response) return answer;
         return {
           data:
@@ -418,6 +426,57 @@ it('tells a rule list that failed from one with no rule, and reads it again', as
   failing = false;
   await user.click(within(step).getByRole('button', { name: /Retry/ }));
   await waitFor(() => expect(step).toHaveTextContent(words.noRules));
+});
+
+it('names the page that opens when only a menu’s second page does', async () => {
+  const user = userEvent.setup();
+  const board = {
+    effect: 'permit',
+    reasons: [{ code: 'GRANT_MATCHED', message: 'sales opens the board' }],
+  };
+  const state = fixture({
+    decide: (_action, resource) =>
+      resource.id === 'reports.board' ? board : deny,
+  });
+  await renderWithApp(page(), {
+    route:
+      '/permission-check?user=u1&mode=check&resource=page%3Areports.list&action=access',
+    fetch: fetch(state),
+    namespaces: appNamespaces,
+    routes: [
+      defineAppRoutes([
+        {
+          name: 'reports',
+          path: '/reports',
+          navigation: { title: 'navigation.home' },
+          authz: [
+            {
+              resource: { type: 'page', id: 'reports.list' },
+              action: 'access',
+            },
+            {
+              resource: { type: 'page', id: 'reports.board' },
+              action: 'access',
+            },
+          ],
+          componentLoader: async () => ({ default: () => null }),
+        },
+      ]),
+    ],
+  });
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent(
+      `Can open “${appWords['en-US'].navigation.home}”`,
+    ),
+  );
+  const debug = document.querySelector(
+    '[data-slot=permission-check-low-level]',
+  ) as HTMLElement;
+  await user.click(within(debug).getByText(words.lowLevel.title));
+  expect(debug).toHaveTextContent('page:reports.board · access');
+  expect(debug).toHaveTextContent('sales opens the board');
+  expect(debug).not.toHaveTextContent('reports.list');
+  expect(debug).not.toHaveTextContent('NO_MATCHING_GRANT');
 });
 
 it('drops an old error once another operation is picked', async () => {
@@ -759,6 +818,44 @@ it('shows each extension tab’s own view, read-only, filled with what the membe
   await user.click(screen.getByRole('tab', { name: editorWords.objectsTab }));
   expect(screen.queryByText('Help tickets')).toBeNull();
   expect(count(state, 'authorization/inspector/batchDecide')).toBe(1);
+});
+
+it('loads an extension tab’s view again when retried after its first load fails', async () => {
+  const user = userEvent.setup();
+  const state = extensionFixture();
+  const view = await renderWithApp(page(), {
+    route: '/permission-check?user=u1',
+    fetch: fetch(state),
+  });
+  let loads = 0;
+  view.app.container.resolve(authorizationSettingsToken).roleTabs.add({
+    key: 'portals',
+    title: 'Portals',
+    surfaces: ['portal:*'],
+    component: () => {
+      loads += 1;
+      return loads === 1
+        ? Promise.reject(new Error('Chunk failed'))
+        : Promise.resolve({
+            default: (props: AuthorizationRoleTabProps) => (
+              <p>Portals view, editable: {String(props.editable)}</p>
+            ),
+          });
+    },
+  });
+  await user.click(await screen.findByRole('tab', { name: 'Portals' }));
+  await user.click(await screen.findByRole('button', { name: /Retry/ }));
+  expect(
+    await screen.findByText('Portals view, editable: false'),
+  ).toBeVisible();
+  expect(loads).toBe(2);
+  // Once loaded, switching back reuses the view without loading it again.
+  await user.click(screen.getByRole('tab', { name: editorWords.objectsTab }));
+  await user.click(screen.getByRole('tab', { name: 'Portals' }));
+  expect(
+    await screen.findByText('Portals view, editable: false'),
+  ).toBeVisible();
+  expect(loads).toBe(2);
 });
 
 it('gives a key only the extension tabs for keys, listing no more than the key may do', async () => {
