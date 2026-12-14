@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react';
+import { answerApi } from '@nocobase/app-testing/client';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,18 @@ import {
   type PermissionSettingsPage,
   type PermissionValue,
 } from '../../client/components/permission-editor.js';
+import {
+  keyWorkspace,
+  quickKeyGrants,
+} from '../../client/settings/key-permission-model.js';
+import type { PermissionWorkspace } from '../../client/settings/permissions-model.js';
+import type { PermissionGrant } from '../../client/authorization-client.js';
+import {
+  KeyPermissionEditor,
+  type KeyPermissionCeiling,
+} from '../../client/settings/key-permission-editor.js';
+import { authorizationSettingsToken } from '../../client/tokens.js';
+import { renderSettingsClient } from '../helpers/settings-client.js';
 
 const releases: PermissionObject = {
   id: 'rel:rel.apps',
@@ -83,6 +96,346 @@ describe('the permission table of a credential', () => {
     expect(
       within(screen.getByText('Deploy').parentElement!).getByText('High risk'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('the permission table of an API key', () => {
+  const orders: PermissionObject = {
+    id: 'orders',
+    label: 'Orders',
+    actions: [
+      { id: 'orders/view', label: 'View', view: true },
+      { id: 'orders/edit', label: 'Edit', requires: ['orders/view'] },
+      { id: 'orders/delete', label: 'Delete', risk: 'high' },
+    ],
+  };
+  const users: PermissionObject = {
+    id: 'users',
+    label: 'Users',
+    actions: [
+      { id: 'users/view', label: 'View users', view: true, risk: 'sensitive' },
+      {
+        id: 'users/create',
+        label: 'Create users',
+        humanOnly: 'Only a person manages accounts',
+      },
+    ],
+  };
+  const usersPage: PermissionSettingsPage = {
+    id: 'users',
+    label: 'Users',
+    objects: [users],
+  };
+
+  it('shows System settings as a module and its actions, with no page column, page warning or Warnings filter', async () => {
+    const user = userEvent.setup();
+    function Editor() {
+      const [value, setValue] = useState<PermissionValue>({
+        menus: [],
+        grants: {},
+      });
+      return (
+        <PermissionEditor
+          menus={[]}
+          objects={[orders]}
+          settings={[
+            {
+              id: 'audit',
+              label: 'Audit logs',
+              objects: [
+                {
+                  id: 'audit',
+                  label: 'Audit logs',
+                  actions: [
+                    { id: 'audit/read', label: 'Read', view: true },
+                    { id: 'audit/export', label: 'Export' },
+                  ],
+                },
+              ],
+            },
+          ]}
+          value={value}
+          onChange={setValue}
+          credential
+          builtInTabs={['objects', 'settings']}
+          defaultTab='settings'
+        />
+      );
+    }
+    render(<Editor />);
+    const table = document.querySelector(
+      '[data-slot=permission-settings-table]',
+    )!;
+    expect(table).not.toHaveTextContent('Page access');
+    expect(
+      screen.queryByRole('button', { name: 'Warnings' }),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('[data-slot=permission-settings-summary]'),
+    ).toBeNull();
+    // Read sits in the actions column beside Export, and no page is asked for.
+    await user.click(screen.getByRole('checkbox', { name: 'Export' }));
+    expect(screen.getByRole('checkbox', { name: 'Export' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Read' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Read' }).closest('ul')).toBe(
+      screen.getByRole('checkbox', { name: 'Export' }).closest('ul'),
+    );
+    expect(
+      document.querySelector('[data-slot=permission-settings-page-gap]'),
+    ).toBeNull();
+  });
+
+  it('leaves out what only a person may do and lists it, by object, with every page', () => {
+    const binding = (id: string, action: string) => ({
+      resource: { type: 'resource', id },
+      action,
+      view: action === 'view',
+      scopes: [],
+    });
+    const workspace: PermissionWorkspace = {
+      menus: [],
+      objects: [orders],
+      settings: [usersPage],
+      bindings: new Map([
+        ['orders/view', binding('orders', 'view')],
+        ['orders/edit', binding('orders', 'edit')],
+        ['orders/delete', binding('orders', 'delete')],
+        ['users/view', binding('users', 'view')],
+        ['users/create', binding('users', 'create')],
+      ]),
+      menuPages: new Map(),
+      menuDefaults: {},
+    };
+    const limited = keyWorkspace(workspace, {
+      ceiling: {
+        unrestricted: false,
+        grants: [
+          {
+            resource: { type: 'resource', id: 'orders' },
+            actions: [
+              { action: 'view', humanOnly: null },
+              { action: 'edit', humanOnly: 'Only a person edits orders' },
+            ],
+          },
+          {
+            resource: { type: 'resource', id: 'users' },
+            actions: [
+              { action: 'view', humanOnly: null, risk: 'sensitive' },
+              { action: 'create', humanOnly: null },
+            ],
+          },
+        ],
+      },
+      systemKey: false,
+      selectedLabel: 'Selected records',
+      shown: undefined,
+      lapsed: new Set(),
+      text: (value) => (typeof value === 'string' ? value : value.key),
+      missing: (actions) => `You don't have: ${actions.join(', ')}`,
+    });
+    expect(limited.objects[0]?.actions.map((action) => action.id)).toEqual([
+      'orders/view',
+    ]);
+    expect(limited.objects[0]?.footnote).toBe("You don't have: Delete");
+    expect(
+      limited.settings[0]?.objects[0]?.actions.map((action) => action.id),
+    ).toEqual(['users/view']);
+    expect(limited.hidden).toEqual([
+      { label: 'Orders', actions: ['Edit'] },
+      { label: 'Users', actions: ['Create users'] },
+    ]);
+  });
+
+  it('sets a draft read only, to everything or to nothing, never turning on what is risky or sensitive', () => {
+    const objects = [orders, users];
+    const grants = { 'orders/edit': {}, 'orders/view': {} };
+    expect(
+      Object.keys(quickKeyGrants(objects, grants, 'readOnly')).sort(),
+    ).toEqual(['orders/view']);
+    expect(
+      Object.keys(quickKeyGrants(objects, {}, 'everything')).sort(),
+    ).toEqual(['orders/edit', 'orders/view']);
+    expect(quickKeyGrants(objects, grants, 'clear')).toEqual({});
+  });
+});
+
+describe('the whole permissions of an API key', () => {
+  const grant = (
+    type: string,
+    id: string,
+    ...actions: string[]
+  ): PermissionGrant => ({
+    resource: { type, id },
+    actions: actions.map((action) => ({ action })),
+  });
+  const catalog = {
+    sections: [
+      {
+        name: 'business',
+        title: 'Business operations',
+        order: 100,
+        subsections: [
+          {
+            name: 'sales',
+            title: 'Sales',
+            resources: [
+              {
+                type: 'resource',
+                id: 'orders',
+                surface: 'app',
+                title: 'Orders',
+                actions: [
+                  { name: 'view', title: 'View orders' },
+                  { name: 'edit', title: 'Edit orders', requires: ['view'] },
+                ],
+              },
+              {
+                type: 'resource',
+                id: 'portal.quotes',
+                surface: 'portal:supplier',
+                title: 'Supplier quotes',
+                actions: [{ name: 'view', title: 'View quotes' }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    recordAccess: [],
+    subjectTypes: [],
+    collections: [],
+  };
+  const ceiling: KeyPermissionCeiling = {
+    unrestricted: false,
+    grants: [
+      {
+        resource: { type: 'resource', id: 'orders' },
+        actions: [
+          { action: 'view', humanOnly: null },
+          { action: 'edit', humanOnly: null },
+        ],
+      },
+      {
+        resource: { type: 'resource', id: 'portal.quotes' },
+        actions: [{ action: 'view', humanOnly: null }],
+      },
+      {
+        resource: { type: 'mail', id: 'mail.management' },
+        actions: [
+          { action: 'view', humanOnly: null },
+          { action: 'process', humanOnly: null },
+        ],
+      },
+    ],
+  };
+  // Granted outside every table: Mail, which no tab shows, and a portal's quotes, which the portal tab owns.
+  const initial = [
+    grant('resource', 'orders', 'view', 'edit'),
+    grant('mail', 'mail.management', 'view', 'process'),
+    grant('resource', 'portal.quotes', 'view'),
+  ];
+  async function mount() {
+    const saved: (readonly PermissionGrant[])[] = [];
+    const received: (readonly PermissionGrant[])[] = [];
+    function Host() {
+      const [value, setValue] = useState<readonly PermissionGrant[]>(initial);
+      return (
+        <KeyPermissionEditor
+          value={value}
+          ceiling={ceiling}
+          systemKey
+          quick={{ readOnly: true, clear: true }}
+          onChange={(next) => {
+            saved.push(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+    const view = await renderSettingsClient(<Host />, {
+      fetch: answerApi(
+        vi.fn(({ path }: { path: string }) =>
+          path === 'authorization/permissionSets/grantableOptions'
+            ? { data: catalog }
+            : { data: { unrestricted: true, permissions: [] } },
+        ),
+      ),
+    });
+    view.app.container.resolve(authorizationSettingsToken).roleTabs.add({
+      key: 'portals',
+      title: 'Multi-portal',
+      targets: ['role', 'apiKey'],
+      resourceTypes: ['portal'],
+      surfaces: ['portal:*'],
+      component: async () => ({
+        default: ({ value, onChange, target }) => {
+          received.push(value);
+          return (
+            <button
+              type='button'
+              onClick={() =>
+                onChange([grant('resource', 'portal.quotes', 'view')])
+              }
+            >
+              Portal tab for {target}
+            </button>
+          );
+        },
+      }),
+    });
+    return { saved, received };
+  }
+  const ids = (grants: readonly PermissionGrant[] | undefined) =>
+    (grants ?? []).flatMap((entry) =>
+      entry.actions.map((item) => `${entry.resource.id}/${item.action}`),
+    );
+
+  it('sets a portal resource in the portal tab only, and saves what that tab writes without touching the rest', async () => {
+    const user = userEvent.setup();
+    const { saved, received } = await mount();
+    expect(await screen.findByText('Orders')).toBeVisible();
+    expect(screen.queryByText('Supplier quotes')).not.toBeInTheDocument();
+    // Every tab shows only its title, so no number can disagree with what the key holds.
+    for (const tab of screen.getAllByRole('tab'))
+      expect(tab.textContent).not.toMatch(/\d/);
+    const tab = await screen.findByRole('tab', { name: /Multi-portal/ });
+    // The tab's module loads while the click is in progress; awaiting it lets React render the loaded tab.
+    await act(async () => {
+      await user.click(tab);
+    });
+    const button = await screen.findByRole('button', {
+      name: 'Portal tab for apiKey',
+    });
+    expect(ids(received.at(-1))).toEqual(['portal.quotes/view']);
+    await user.click(button);
+    expect(ids(saved.at(-1)).sort()).toEqual(
+      [
+        'mail.management/process',
+        'mail.management/view',
+        'orders/edit',
+        'orders/view',
+        'portal.quotes/view',
+      ].sort(),
+    );
+  });
+
+  it('sets the whole key read only or clears it, extension tabs included and nothing left that no tab shows', async () => {
+    const user = userEvent.setup();
+    const { saved } = await mount();
+    await user.click(await screen.findByRole('button', { name: 'Read only' }));
+    await waitFor(() =>
+      expect(ids(saved.at(-1)).sort()).toEqual([
+        'orders/view',
+        'portal.quotes/view',
+      ]),
+    );
+    // Changed, every tab still shows only its icon and title.
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab.textContent).not.toMatch(/\d/);
+      expect(tab.querySelector('svg')).not.toBeNull();
+    }
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(saved.at(-1)).toEqual([]);
   });
 });
 

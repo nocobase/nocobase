@@ -31,8 +31,8 @@ const opensEverything = (rule: StoredRule): boolean =>
 function useRules(kind: DataRuleKind): readonly StoredRule[] {
   const api = useApiClient();
   const { can } = useCan({
-    resource: { type: 'settings', id: kind.settings },
-    action: 'read',
+    resource: { type: 'resource', id: kind.settings },
+    action: 'view',
   });
   const [rules, setRules] = useState<readonly StoredRule[]>([]);
   useEffect(() => {

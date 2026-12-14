@@ -517,6 +517,59 @@ it('offers Permission check only to a person who may open it', async () => {
   ).toBeVisible();
 });
 
+it('shows a role administrator the data rules they may view on each table', async () => {
+  const calls = api(role(), [], {
+    unrestricted: false,
+    permissions: [
+      {
+        resource: { type: 'page', id: 'settings.roles' },
+        actions: ['access'],
+      },
+      {
+        resource: { type: 'resource', id: 'authorization.roles' },
+        actions: ['view', 'edit'],
+      },
+      {
+        resource: { type: 'resource', id: 'authorization.defaultAccess' },
+        actions: ['view'],
+      },
+    ],
+  });
+  const rule = (kind: string) => ({
+    key: `${kind}-customers`,
+    resource: { type: 'composite', id: 'crm.customers' },
+    actions: [{ action: 'view', selection: { type: 'all' } }],
+  });
+  const answer = calls.getMockImplementation()!;
+  calls.mockImplementation((request) => {
+    if (request.path === 'authorization/defaultAccess')
+      return { data: [rule('default')] };
+    if (request.path === 'authorization/sharingRules')
+      return { data: [rule('sharing')] };
+    return answer(request);
+  });
+  const user = userEvent.setup();
+  await mount(calls);
+  await user.click(
+    await screen.findByRole('tab', { name: new RegExp(editor.objectsTab) }),
+  );
+  expect(
+    await screen.findByText(
+      words.ruleHints.inEffect.replace(
+        '{{rules}}',
+        words.ruleHints.defaults.replace('{{count}}', '1'),
+      ),
+    ),
+  ).toBeVisible();
+  expect(screen.getByText(words.ruleHints.wide)).toBeVisible();
+  // Sharing rules stay unread: this person may not view them.
+  expect(
+    calls.mock.calls.some(([request]) =>
+      request.path.startsWith('authorization/sharingRules'),
+    ),
+  ).toBe(false);
+});
+
 it.each([
   ['an existing role', '/settings/roles/sales/edit'],
   ['a new role', '/settings/roles/create'],

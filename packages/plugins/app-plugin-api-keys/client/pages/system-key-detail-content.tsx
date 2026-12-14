@@ -22,8 +22,10 @@ import type {
 } from '../../shared/scopes.js';
 import { ErrorAlert } from '../components/key-parts.js';
 import { PermissionTable } from '../components/permission-table.js';
-import { ScopeRecordPicker } from '../components/scope-record-picker.js';
-import { RecordPicker } from '../components/record-picker.js';
+import {
+  RecordPicker,
+  ScopeRecordPicker,
+} from '../components/record-picker.js';
 import {
   useApiKeysAdminApi,
   type SystemKey,
@@ -86,6 +88,7 @@ export function SystemKeyPermissions({
         systemKey
         scopeRecords={(props) => <ScopeRecordPicker {...props} />}
         readOnly={!editable}
+        quick={{ readOnly: true, clear: true }}
         {...(editable && grantable
           ? { onChange: setGrants, ceiling: grantable }
           : {})}

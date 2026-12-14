@@ -322,6 +322,11 @@ export interface PermissionEditorProps {
   /** Grants that name operations no longer declared: listed under Business operations, struck through. */
   readonly lapsed?: readonly PermissionLapsedGrant[] | undefined;
   readonly onRemoveLapsed?: ((id: string) => void) | undefined;
+  /**
+   * An editor of what a credential such as an API key may do, which never opens a page: System settings has two
+   * columns, a module and the actions it allows, with no page to warn about, and there is no Warnings filter.
+   */
+  readonly credential?: boolean | undefined;
 }
 
 /** A line under an object; `warning` draws attention, such as a default access that opens every record. */
@@ -673,6 +678,9 @@ const OBJECT_ROW =
 /** The System settings table: a narrow Page access column, so the actions get the room. */
 const SETTINGS_ROW =
   'grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] gap-x-2 gap-y-2 px-2 @min-[44rem]/permissions:grid-cols-[2rem_minmax(8rem,13rem)_minmax(7rem,9rem)_minmax(0,1fr)] @min-[44rem]/permissions:gap-x-4';
+/** The System settings table of a credential: no Page access column. */
+const CREDENTIAL_SETTINGS_ROW =
+  'grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] gap-x-2 gap-y-2 px-2 @min-[44rem]/permissions:grid-cols-[2rem_minmax(8rem,13rem)_minmax(0,1fr)] @min-[44rem]/permissions:gap-x-4';
 const SELECT_BOX =
   'data-disabled:cursor-not-allowed data-disabled:opacity-50 data-indeterminate:border-primary data-indeterminate:bg-primary/60';
 
@@ -1339,6 +1347,7 @@ export function PermissionEditor({
   objectHints,
   lapsed,
   onRemoveLapsed,
+  credential = false,
 }: PermissionEditorProps): ReactElement {
   const words: PermissionEditorLabels = { ...DEFAULT_LABELS, ...labels };
   const id = useId();
@@ -1767,7 +1776,10 @@ export function PermissionEditor({
         aria-label={words.filterAll}
         className='flex min-w-0 flex-wrap items-center gap-1.5'
       >
-        {FILTERS.map((key) => (
+        {(credential
+          ? FILTERS.filter((key) => key !== 'warnings')
+          : FILTERS
+        ).map((key) => (
           <Button
             key={key}
             type='button'
@@ -2059,7 +2071,8 @@ export function PermissionEditor({
                 </Button>
               )}
             </div>
-          ) : (
+          ) : credential && !pages.length ? null : (
+            // A credential opens no page, so it has nothing to say about an object no page uses.
             <p
               data-slot='permission-object-used-on'
               className='text-xs break-words text-muted-foreground'
@@ -2127,7 +2140,7 @@ export function PermissionEditor({
   const entryOf = (
     page: PermissionSettingsPage,
   ): PermissionAction | undefined => {
-    if (page.standalone) return undefined;
+    if (credential || page.standalone) return undefined;
     const first = page.objects[0];
     return first ? (viewActionOf(first) ?? first.actions[0]) : undefined;
   };
@@ -2181,6 +2194,7 @@ export function PermissionEditor({
   const settingsGrouped =
     new Set(settings.map((page) => page.group ?? '')).size > 1;
   const visibleSettings = settings.filter(canOpenPage);
+  const settingsRowClass = credential ? CREDENTIAL_SETTINGS_ROW : SETTINGS_ROW;
   const settingsItem = (
     object: PermissionObject,
     action: PermissionAction,
@@ -2235,7 +2249,7 @@ export function PermissionEditor({
         aria-labelledby={titleId}
         data-slot='permission-settings-page'
         data-state={status.state}
-        className={cn(SETTINGS_ROW, 'border-t py-2.5')}
+        className={cn(settingsRowClass, 'border-t py-2.5')}
       >
         <div className='flex justify-center pt-0.5'>
           <Checkbox
@@ -2285,27 +2299,29 @@ export function PermissionEditor({
             <IdCode code={(page.code ?? entryObject?.code)!} />
           )}
         </div>
-        <div className='col-start-2 grid min-w-0 content-start justify-items-start gap-1.5 @min-[44rem]/permissions:col-start-auto'>
-          {page.standalone ? (
-            <span
-              data-slot='permission-settings-no-page'
-              className='rounded bg-muted px-1.5 text-xs leading-5 text-muted-foreground'
-            >
-              {words.noSettingsPageEntry}
-            </span>
-          ) : (
-            entry && entryObject && settingsItem(entryObject, entry, false)
-          )}
-          {access === 'fine' && (
-            <span
-              data-slot='permission-settings-page-optional'
-              className='inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 text-xs leading-5 text-emerald-800 dark:text-emerald-300'
-            >
-              <CircleCheckIcon aria-hidden className='size-3' />
-              {words.noPageNeeded}
-            </span>
-          )}
-        </div>
+        {!credential && (
+          <div className='col-start-2 grid min-w-0 content-start justify-items-start gap-1.5 @min-[44rem]/permissions:col-start-auto'>
+            {page.standalone ? (
+              <span
+                data-slot='permission-settings-no-page'
+                className='rounded bg-muted px-1.5 text-xs leading-5 text-muted-foreground'
+              >
+                {words.noSettingsPageEntry}
+              </span>
+            ) : (
+              entry && entryObject && settingsItem(entryObject, entry, false)
+            )}
+            {access === 'fine' && (
+              <span
+                data-slot='permission-settings-page-optional'
+                className='inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 text-xs leading-5 text-emerald-800 dark:text-emerald-300'
+              >
+                <CircleCheckIcon aria-hidden className='size-3' />
+                {words.noPageNeeded}
+              </span>
+            )}
+          </div>
+        )}
         <div className='col-start-2 grid min-w-0 content-start gap-3 @min-[44rem]/permissions:col-start-auto'>
           {lines.length ? (
             lines.map(({ object, actions }) => (
@@ -2324,7 +2340,10 @@ export function PermissionEditor({
                       {settingsItem(
                         object,
                         action,
-                        object === entryObject && !entryOn && !page.standalone,
+                        Boolean(entry) &&
+                          object === entryObject &&
+                          !entryOn &&
+                          !page.standalone,
                       )}
                     </li>
                   ))}
@@ -2424,14 +2443,16 @@ export function PermissionEditor({
       {readOnly && (
         <p className='text-xs text-muted-foreground'>{words.readOnly}</p>
       )}
-      <p
-        data-slot='permission-settings-summary'
-        className='rounded-lg bg-muted/50 px-3 py-2 text-sm'
-      >
-        {visibleSettings.length
-          ? words.settingsVisible(visibleSettings.map((page) => page.label))
-          : words.settingsNoneVisible}
-      </p>
+      {!credential && (
+        <p
+          data-slot='permission-settings-summary'
+          className='rounded-lg bg-muted/50 px-3 py-2 text-sm'
+        >
+          {visibleSettings.length
+            ? words.settingsVisible(visibleSettings.map((page) => page.label))
+            : words.settingsNoneVisible}
+        </p>
+      )}
       {toolbar}
       {messages}
       {shownSettings.length ? (
@@ -2442,13 +2463,13 @@ export function PermissionEditor({
           <div
             aria-hidden
             className={cn(
-              SETTINGS_ROW,
+              settingsRowClass,
               'hidden bg-muted/40 py-2 text-xs font-medium text-muted-foreground @min-[44rem]/permissions:grid',
             )}
           >
             <span />
             <span>{words.settingsPageColumn}</span>
-            <span>{words.settingsEntryColumn}</span>
+            {!credential && <span>{words.settingsEntryColumn}</span>}
             <span>{words.settingsActionsColumn}</span>
           </div>
           {settingsGroups.map((group) => {
@@ -2457,7 +2478,9 @@ export function PermissionEditor({
             );
             const targets = members.flatMap((page) => page.objects);
             const selection = quickSelection(targets, value.grants);
-            const withPages = members.filter((page) => !page.standalone);
+            const withPages = credential
+              ? []
+              : members.filter((page) => !page.standalone);
             const opened = withPages.filter(canOpenPage).length;
             return (
               <div
@@ -2470,7 +2493,7 @@ export function PermissionEditor({
                 {settingsGrouped && group && (
                   <div
                     className={cn(
-                      SETTINGS_ROW,
+                      settingsRowClass,
                       'items-center border-t bg-muted/60 py-2',
                     )}
                   >
@@ -2543,7 +2566,8 @@ export function PermissionEditor({
   );
   const objectsPanel = (
     <div className={panelClass}>
-      {objects.length > 0 && (
+      {/* The hint explains how pages turn operations on; a credential opens no page. */}
+      {objects.length > 0 && !credential && (
         <p
           data-slot='permission-objects-hint'
           className='flex min-w-0 items-start gap-2 rounded-lg bg-primary/5 px-3 py-2 text-xs text-muted-foreground'

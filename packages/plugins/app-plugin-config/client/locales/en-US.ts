@@ -47,30 +47,6 @@ const enUS = {
     },
     storeErrors: 'Some stored values could not be used: {{paths}}',
   },
-  groups: {
-    all: 'All settings',
-    general: 'Basics and appearance',
-    apiLogging: 'API and logging',
-    authMessages: 'Accounts and messages',
-    cluster: 'Cluster and concurrency',
-    other: 'Other',
-    bootstrap: 'Startup infrastructure',
-    descriptions: {
-      general: 'Public address, default language, branding and navigation',
-      apiLogging: 'Request limits, timeouts and log levels',
-      authMessages:
-        'Sign-in methods, sessions, senders and notification channels',
-      cluster: 'Job backends, locks and configuration sync across instances',
-      other: 'Settings of other plugins, shown by their path',
-      bootstrap:
-        'Loaded at startup; change them in config.yml or environment variables',
-      bootstrapCollapsed:
-        'Database, keys, ports and other settings loaded at startup; click to show',
-    },
-    count_one: '{{count}} item',
-    count_other: '{{count}} items',
-    bootstrapReadOnly: 'Read-only',
-  },
   filters: {
     search: 'Search by name, path, description or environment variable…',
     clear: 'Clear',
@@ -272,7 +248,278 @@ const enUS = {
     },
     none: 'None',
   },
+  categories: {
+    app: 'App and appearance',
+    business: 'Business and integrations',
+    security: 'Accounts and security',
+    runtime: 'API and cluster',
+    extensions: 'Extensions',
+    bootstrap: 'Startup infrastructure',
+  },
+  sections: {
+    client: {
+      title: 'Interface and appearance',
+      description: 'Branding, logos, color scheme, theme and navigation layout',
+    },
+    app: {
+      title: 'Application',
+      description: 'Public origin, base path and application identity',
+    },
+    i18n: {
+      title: 'Languages',
+      description: 'The default interface language for new visitors',
+    },
+    spa: {
+      title: 'Single-page app',
+      description: 'Where the browser application is served from',
+    },
+    mail: {
+      title: 'Mailboxes',
+      description:
+        'Mail providers for personal and team mailboxes, and mail sync',
+    },
+    drive: {
+      title: 'File storage',
+      description: 'Storage disks and the default disk for uploads',
+    },
+    mailers: {
+      title: 'System mail senders',
+      description:
+        'Senders for password resets, invitations and other system mail',
+    },
+    notification: {
+      title: 'Notification channels',
+      description:
+        'Email, SMS and webhook channels notifications are sent through',
+    },
+    agents: {
+      title: 'AI agents',
+      description: 'Agent runs, conversations and runners',
+    },
+    push: {
+      title: 'Browser push',
+      description: 'Contact and keys for browser push notifications',
+    },
+    auth: {
+      title: 'Authentication',
+      description: 'Sign-in methods, sign-up and password reset',
+    },
+    session: {
+      title: 'Sessions',
+      description: 'Session stores, lifetime and cookies',
+    },
+    users: {
+      title: 'Users',
+      description: 'The first administrator and user defaults',
+    },
+    authorization: {
+      title: 'Authorization',
+      description: 'Roles and access control defaults',
+    },
+    sso: {
+      title: 'Single sign-on',
+      description: 'The identity provider for connected applications',
+    },
+    platform: {
+      title: 'Platform sign-on',
+      description: 'Sign-in through the main application',
+    },
+    api: {
+      title: 'API and rate limits',
+      description: 'Body size, timeouts and request limits of /api',
+    },
+    logging: {
+      title: 'Logging',
+      description: 'Log level, files and console output',
+    },
+    audit: { title: 'Audit log', description: 'Which events are recorded' },
+    jobs: {
+      title: 'Background jobs',
+      description: 'Job backends and the default one',
+    },
+    caching: {
+      title: 'Caching',
+      description: 'Cache providers and the default one',
+    },
+    concurrency: {
+      title: 'Locks',
+      description: 'Lock backends; the default can be switched online',
+    },
+    queue: {
+      title: 'Queues',
+      description: 'Queue backends and the default one',
+    },
+    messageBroker: {
+      title: 'Message broker',
+      description: 'Broker backends instances exchange messages through',
+    },
+    scheduler: {
+      title: 'Scheduler',
+      description: 'Scheduled tasks and their jobs backend',
+    },
+    realtime: {
+      title: 'Realtime',
+      description: 'Realtime connections to the browser',
+    },
+    backup: {
+      title: 'Backup',
+      description: 'Backup storage, connections and tools',
+    },
+    database: {
+      title: 'Database',
+      description: 'Database connections, loaded at startup',
+    },
+    server: { title: 'Server', description: 'Host, port and startup output' },
+    secrets: {
+      title: 'Secrets keys',
+      description: 'Master keys for encrypted values',
+    },
+    config: {
+      title: 'Configuration store',
+      description: 'Where online changes are stored and how instances sync',
+    },
+    snowflake: {
+      title: 'ID generation',
+      description: 'Snowflake worker and epoch',
+    },
+  },
+  entryGroups: {
+    mailProviders: 'Mail providers',
+    notificationChannels: 'Channels',
+    driveDisks: 'Disks',
+    sessionStores: 'Session stores',
+    concurrencyBackends: 'Lock backends',
+    jobsBackends: 'Job backends',
+    queueBackends: 'Queue backends',
+    messageBrokerBackends: 'Broker backends',
+    cachingProviders: 'Cache providers',
+    databaseConnections: 'Connections',
+  },
+  variants: { email: 'Email', sms: 'SMS', fs: 'Local disk' },
+  sectionNav: {
+    label: 'Configuration sections',
+    all: 'All sections',
+    sections: 'Sections: {{count}}',
+    select: 'Section',
+    unsaved: 'Unsaved changes',
+    status: {
+      editable: 'Has settings you can change',
+      pending: 'Waiting for restart',
+      readOnly: 'Read-only',
+    },
+  },
+  panel: {
+    open: 'Open {{section}}',
+    editable: 'Editable online',
+    readOnly: 'Read-only',
+    empty: 'This section has no settings.',
+  },
+  entries: {
+    count: 'Entries: {{count}}',
+    add: 'Add',
+    readOnly: 'Read-only',
+    readOnlyFile: 'Read-only · config.yml',
+    empty: 'No entries.',
+    emptyWritable: 'No entries yet. Add one to use it.',
+    currentDefault: 'Current default',
+    protected: 'Built-in, protected',
+    removing: 'Removed after restart',
+    removingNote:
+      'This entry is removed from the store and disappears after the instances restart.',
+    view: 'View',
+    edit: 'Edit',
+    remove: 'Delete',
+    restore: 'Restore default',
+    unknownVariant: 'Unknown type',
+    missing: 'This entry is no longer listed.',
+    locks: {
+      unknownVariant: {
+        title: 'Type not editable here',
+        description:
+          "This entry's type is provided by a plugin or config.yml, so it can only be viewed here.",
+      },
+      protected: {
+        title: 'Built-in and protected',
+        description:
+          'The application relies on this entry, so it cannot be changed or deleted online.',
+      },
+      notWritable: {
+        title: 'Managed in config.yml',
+        description:
+          'These entries belong to the deployment. Change them in config.yml or environment variables and restart.',
+      },
+      bootstrap: {
+        title: 'Loaded at startup',
+        description:
+          'The application reads these before the configuration store. Change them in config.yml or environment variables and restart.',
+      },
+      locked: {
+        title: 'Locked by the deployment',
+        description:
+          'The deployment locks this group, so it cannot be changed online.',
+      },
+      noPermission: {
+        title: 'View only',
+        description:
+          'Changing entries needs the “Application configuration · Change” permission.',
+      },
+      storeDisabled: {
+        title: 'The configuration store is off',
+        description:
+          'Turn the store on with config.store.type: database to change entries online.',
+      },
+    },
+    conflict:
+      'Someone else saved the configuration first. Close this dialog, refresh and try again.',
+    removeTitle: 'Delete {{name}}',
+    restoreTitle: 'Restore {{name}} to default',
+    removeNote:
+      'The entry is deleted from the store and disappears after the instances restart.',
+    restoreNote:
+      'The online changes are removed; after a restart the entry uses its value from {{source}} again.',
+    addTitle: 'Add to {{group}}',
+    editTitle: 'Edit {{name}}',
+    writesTo: 'Saved as one entry at {{path}} after a dry run.',
+    sealed: {
+      title: 'Secrets keys are not set',
+      description:
+        'This type stores secrets, which need secrets.keys in config.yml (or SECRETS_KEYS). Types and settings without a new secret can still be saved.',
+    },
+    variant: 'Type',
+    replaceNote: 'Changing the type replaces the whole entry.',
+    advanced: 'Advanced options ({{count}})',
+    dryRunNote:
+      'Checked with a dry run, then saved at store revision #{{revision}}.',
+    save: 'Check and save',
+    name: 'Name',
+    nameHint:
+      'Letters, digits, - and _, starting with a letter. The name cannot be changed later.',
+    nameErrors: {
+      required: 'Enter a name.',
+      pattern: 'Use letters, digits, - and _, starting with a letter.',
+      reserved: 'This name is reserved.',
+      exists: 'An entry with this name already exists.',
+    },
+    errors: {
+      required: 'Required.',
+      number: 'Enter a number.',
+      json: 'Enter valid JSON.',
+      sealed: 'Cannot be saved until secrets keys are set.',
+    },
+    secretKeep: 'Stored encrypted · leave blank to keep',
+    shadowed:
+      'In use: the value of {{variable}}. Saving keeps the value shown here.',
+    mapPlaceholder: 'JSON object, such as {"name": {...}}',
+  },
   catalog: {
+    mailersDefault: {
+      title: 'Default sender',
+      description: 'The sender system mail uses when none is named.',
+    },
+    driveDefault: {
+      title: 'Default disk',
+      description: 'The disk new uploads are stored on.',
+    },
     publicOrigin: {
       title: 'Public origin',
       description:

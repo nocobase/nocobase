@@ -44,29 +44,6 @@ const jaJP: ConfigClientResource = {
     },
     storeErrors: '一部の保存済みの値を使用できませんでした：{{paths}}',
   },
-  groups: {
-    all: 'すべての設定',
-    general: '基本と外観',
-    apiLogging: 'API とログ',
-    authMessages: 'アカウントとメッセージ',
-    cluster: 'クラスターと同時実行',
-    other: 'その他',
-    bootstrap: '起動インフラ',
-    descriptions: {
-      general: '公開アドレス、デフォルト言語、ブランディング、ナビゲーション',
-      apiLogging: 'リクエスト制限、タイムアウト、ログレベル',
-      authMessages: 'サインイン方法、セッション、送信元、通知チャネル',
-      cluster: 'ジョブバックエンド、ロック、インスタンス間の設定同期',
-      other: '他のプラグインの設定（パスで表示）',
-      bootstrap:
-        '起動時に読み込まれます。config.yml または環境変数で変更してください',
-      bootstrapCollapsed:
-        'データベース、キー、ポートなど起動時に読み込まれる設定。クリックで表示',
-    },
-    count_one: '{{count}} 件',
-    count_other: '{{count}} 件',
-    bootstrapReadOnly: '読み取り専用',
-  },
   filters: {
     search: '名前、パス、説明、環境変数で検索…',
     clear: 'クリア',
@@ -270,7 +247,271 @@ const jaJP: ConfigClientResource = {
     },
     none: 'なし',
   },
+  categories: {
+    app: 'アプリと外観',
+    business: '業務と連携',
+    security: 'アカウントとセキュリティ',
+    runtime: 'API とクラスター',
+    extensions: '拡張プラグイン',
+    bootstrap: '起動基盤',
+  },
+  sections: {
+    client: {
+      title: 'インターフェースと外観',
+      description:
+        'ブランド名、ロゴ、カラースキーム、テーマ、ナビゲーションのレイアウト',
+    },
+    app: {
+      title: 'アプリケーション',
+      description: '公開オリジン、ベースパス、アプリケーション識別子',
+    },
+    i18n: { title: '言語', description: '新しい訪問者の既定の表示言語' },
+    spa: {
+      title: 'シングルページアプリ',
+      description: 'ブラウザーアプリの配信元',
+    },
+    mail: {
+      title: 'メールボックス',
+      description: '個人・チームのメールボックスのプロバイダーとメール同期',
+    },
+    drive: {
+      title: 'ファイルストレージ',
+      description: 'ストレージディスクとアップロードの既定ディスク',
+    },
+    mailers: {
+      title: 'システムメール送信',
+      description: 'パスワードリセットや招待などのシステムメールの送信元',
+    },
+    notification: {
+      title: '通知チャネル',
+      description: '通知を送るメール、SMS、Webhook のチャネル',
+    },
+    agents: {
+      title: 'AI エージェント',
+      description: 'エージェントの実行、会話、ランナー',
+    },
+    push: {
+      title: 'ブラウザープッシュ',
+      description: 'ブラウザープッシュ通知の連絡先と鍵',
+    },
+    auth: {
+      title: '認証',
+      description: 'サインイン方法、サインアップ、パスワードリセット',
+    },
+    session: {
+      title: 'セッション',
+      description: 'セッションストア、有効期間、Cookie',
+    },
+    users: { title: 'ユーザー', description: '最初の管理者とユーザーの既定値' },
+    authorization: {
+      title: '権限',
+      description: 'ロールとアクセス制御の既定値',
+    },
+    sso: {
+      title: 'シングルサインオン',
+      description: '接続されたアプリのための ID プロバイダー',
+    },
+    platform: {
+      title: 'プラットフォームサインオン',
+      description: 'メインアプリケーション経由のサインイン',
+    },
+    api: {
+      title: 'API とレート制限',
+      description: '/api のボディサイズ、タイムアウト、リクエスト制限',
+    },
+    logging: {
+      title: 'ログ',
+      description: 'ログレベル、ファイル、コンソール出力',
+    },
+    audit: { title: '監査ログ', description: '記録するイベント' },
+    jobs: {
+      title: 'バックグラウンドジョブ',
+      description: 'ジョブバックエンドと既定のバックエンド',
+    },
+    caching: {
+      title: 'キャッシュ',
+      description: 'キャッシュプロバイダーと既定のプロバイダー',
+    },
+    concurrency: {
+      title: 'ロック',
+      description: 'ロックバックエンド。既定はオンラインで切り替え可能',
+    },
+    queue: {
+      title: 'キュー',
+      description: 'キューバックエンドと既定のバックエンド',
+    },
+    messageBroker: {
+      title: 'メッセージブローカー',
+      description: 'インスタンス間でメッセージを交換するバックエンド',
+    },
+    scheduler: {
+      title: 'スケジューラー',
+      description: 'スケジュールタスクとそのジョブバックエンド',
+    },
+    realtime: {
+      title: 'リアルタイム',
+      description: 'ブラウザーとのリアルタイム接続',
+    },
+    backup: {
+      title: 'バックアップ',
+      description: 'バックアップのストレージ、接続、ツール',
+    },
+    database: {
+      title: 'データベース',
+      description: 'データベース接続。起動時に読み込まれます',
+    },
+    server: { title: 'サーバー', description: 'ホスト、ポート、起動時の出力' },
+    secrets: {
+      title: 'シークレットキー',
+      description: '暗号化された値のマスターキー',
+    },
+    config: {
+      title: '設定ストア',
+      description: 'オンライン変更の保存先とインスタンスの同期方法',
+    },
+    snowflake: {
+      title: 'ID 生成',
+      description: 'Snowflake のワーカーとエポック',
+    },
+  },
+  entryGroups: {
+    mailProviders: 'メールプロバイダー',
+    notificationChannels: 'チャネル',
+    driveDisks: 'ディスク',
+    sessionStores: 'セッションストア',
+    concurrencyBackends: 'ロックバックエンド',
+    jobsBackends: 'ジョブバックエンド',
+    queueBackends: 'キューバックエンド',
+    messageBrokerBackends: 'ブローカーバックエンド',
+    cachingProviders: 'キャッシュプロバイダー',
+    databaseConnections: '接続',
+  },
+  variants: { email: 'メール', sms: 'SMS', fs: 'ローカルディスク' },
+  sectionNav: {
+    label: '設定セクション',
+    all: 'すべてのセクション',
+    sections: 'セクション: {{count}}',
+    select: 'セクション',
+    unsaved: '未保存の変更があります',
+    status: {
+      editable: '変更できる設定があります',
+      pending: '再起動待ち',
+      readOnly: '読み取り専用',
+    },
+  },
+  panel: {
+    open: '{{section}} を開く',
+    editable: 'オンラインで変更可能',
+    readOnly: '読み取り専用',
+    empty: 'このセクションに設定はありません。',
+  },
+  entries: {
+    count: 'エントリー: {{count}}',
+    add: '追加',
+    readOnly: '読み取り専用',
+    readOnlyFile: '読み取り専用 · config.yml',
+    empty: 'エントリーはありません。',
+    emptyWritable: 'エントリーはまだありません。追加すると使えます。',
+    currentDefault: '現在の既定',
+    protected: '組み込み・保護',
+    removing: '再起動後に削除',
+    removingNote:
+      'このエントリーはストアから削除され、インスタンスの再起動後に消えます。',
+    view: '表示',
+    edit: '編集',
+    remove: '削除',
+    restore: '既定に戻す',
+    unknownVariant: '不明な種類',
+    missing: 'このエントリーは一覧にありません。',
+    locks: {
+      unknownVariant: {
+        title: 'この種類はここでは編集できません',
+        description:
+          'このエントリーの種類はプラグインまたは config.yml が提供しているため、ここでは表示のみできます。',
+      },
+      protected: {
+        title: '組み込み・保護',
+        description:
+          'アプリケーションがこのエントリーに依存しているため、オンラインで変更・削除できません。',
+      },
+      notWritable: {
+        title: 'config.yml で管理',
+        description:
+          'これらのエントリーはデプロイの設定です。config.yml または環境変数で変更して再起動してください。',
+      },
+      bootstrap: {
+        title: '起動時に読み込み',
+        description:
+          'アプリケーションは設定ストアより前にこれらを読み込みます。config.yml または環境変数で変更して再起動してください。',
+      },
+      locked: {
+        title: 'デプロイによりロック',
+        description:
+          'デプロイがこのグループをロックしているため、オンラインで変更できません。',
+      },
+      noPermission: {
+        title: '表示のみ',
+        description:
+          'エントリーの変更には「アプリケーション設定 · 変更」権限が必要です。',
+      },
+      storeDisabled: {
+        title: '設定ストアがオフです',
+        description:
+          'config.store.type: database でストアを有効にすると、エントリーをオンラインで変更できます。',
+      },
+    },
+    conflict:
+      'ほかの人が先に設定を保存しました。ダイアログを閉じ、更新してからもう一度お試しください。',
+    removeTitle: '{{name}} を削除',
+    restoreTitle: '{{name}} を既定に戻す',
+    removeNote:
+      'エントリーはストアから削除され、インスタンスの再起動後に消えます。',
+    restoreNote:
+      'オンラインでの変更を取り除きます。再起動後、エントリーは {{source}} の値に戻ります。',
+    addTitle: '{{group}} に追加',
+    editTitle: '{{name}} を編集',
+    writesTo:
+      'ドライランで確認してから {{path}} に 1 つのエントリーとして保存します。',
+    sealed: {
+      title: 'シークレットキーが設定されていません',
+      description:
+        'この種類はシークレットを保存するため、config.yml の secrets.keys（または SECRETS_KEYS）が必要です。新しいシークレットを含まない種類や設定は保存できます。',
+    },
+    variant: '種類',
+    replaceNote: '種類を変更するとエントリー全体が置き換わります。',
+    advanced: '詳細オプション（{{count}}）',
+    dryRunNote:
+      'ドライランで確認してから、ストアのリビジョン #{{revision}} に保存します。',
+    save: '確認して保存',
+    name: '名前',
+    nameHint:
+      '英字、数字、-、_ で、英字から始めます。後から名前は変更できません。',
+    nameErrors: {
+      required: '名前を入力してください。',
+      pattern: '英字、数字、-、_ を使い、英字から始めてください。',
+      reserved: 'この名前は予約されています。',
+      exists: '同じ名前のエントリーがすでにあります。',
+    },
+    errors: {
+      required: '必須です。',
+      number: '数値を入力してください。',
+      json: '有効な JSON を入力してください。',
+      sealed: 'シークレットキーを設定するまで保存できません。',
+    },
+    secretKeep: '暗号化して保存済み · 空欄で保持',
+    shadowed:
+      '現在は {{variable}} の値が使われています。保存するとここに表示された値が保持されます。',
+    mapPlaceholder: 'JSON オブジェクト（例: {"name": {...}}）',
+  },
   catalog: {
+    mailersDefault: {
+      title: '既定の送信元',
+      description: '送信元の指定がないシステムメールで使われます。',
+    },
+    driveDefault: {
+      title: '既定のディスク',
+      description: '新しくアップロードしたファイルを保存するディスクです。',
+    },
     publicOrigin: {
       title: '公開オリジン',
       description:

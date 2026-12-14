@@ -6,7 +6,7 @@ import {
 } from '../../client/extensions.js';
 import mail from '../../client/plugin.js';
 import { mailRoutes } from '../../client/routes.js';
-import { MAIL_PAGES } from '../../shared/access.js';
+import { MAIL_ACCESS, MAIL_PAGES } from '../../shared/access.js';
 
 interface RouteLike {
   readonly name?: string;
@@ -50,9 +50,11 @@ describe('Mail pages', () => {
     expect(routes.get('mailSettings')).toMatchObject({
       authz: MAIL_PAGES.settings,
     });
+    // Only someone who may use Mail sees Mail accounts in personal settings.
     expect(routes.get('mailAccounts')).toMatchObject({
       parent: 'integrations',
       path: '/mail',
+      authz: MAIL_ACCESS.workspace,
     });
     expect(routes.get('mail')?.navigation).toBeDefined();
   });

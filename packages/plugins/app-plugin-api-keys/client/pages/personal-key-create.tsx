@@ -1,19 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, InfoIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Skeleton } from '#components/ui/skeleton';
 import { Textarea } from '#components/ui/textarea';
 import type {
@@ -113,61 +104,19 @@ function CreateForm({
     selectEverything,
     clearGrants,
   } = usePersonalKeyForm(t, { grantable, onCreated });
-  const quick = (
-    <div className='flex min-w-0 flex-wrap items-center gap-2'>
-      <Select
-        items={grantable.templates.map((entry) => ({
-          value: entry.id,
-          label: text(entry.title),
-        }))}
-        value={template || null}
-        onValueChange={(next: string | null) => {
-          if (next) chooseTemplate(next);
-        }}
-      >
-        <SelectTrigger
-          size='sm'
-          aria-label={t('create.template')}
-          className='min-w-48'
-        >
-          <SelectValue placeholder={t('create.template')} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {grantable.templates.map((entry) => (
-              <SelectItem key={entry.id} value={entry.id}>
-                {text(entry.title)}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      <span className='ml-auto text-xs text-muted-foreground'>
-        {t('create.quick')}
-      </span>
-      <Button
-        type='button'
-        size='sm'
-        variant='outline'
-        onClick={selectEverything}
-      >
-        {t('create.everything')}
-      </Button>
-      {readOnlyTemplate ? (
-        <Button
-          type='button'
-          size='sm'
-          variant='outline'
-          onClick={() => chooseTemplate(readOnlyTemplate.id)}
-        >
-          {t('create.readOnly')}
-        </Button>
-      ) : null}
-      <Button type='button' size='sm' variant='outline' onClick={clearGrants}>
-        {t('create.clear')}
-      </Button>
-    </div>
-  );
+  const quick = {
+    templates: grantable.templates.map((entry) => ({
+      id: entry.id,
+      title: text(entry.title),
+    })),
+    template,
+    onTemplate: chooseTemplate,
+    everything: selectEverything,
+    readOnly: readOnlyTemplate
+      ? () => chooseTemplate(readOnlyTemplate.id)
+      : false,
+    clear: clearGrants,
+  };
 
   return (
     <>
@@ -284,7 +233,7 @@ function CreateForm({
               onChange={changeGrants}
               onRisky={updateRisky}
               ceiling={grantable}
-              header={quick}
+              quick={quick}
               objectExtra={(resource) =>
                 sources.has(resource.id) && granted.has(resource.id) ? (
                   <RecordPicker
@@ -307,10 +256,33 @@ function CreateForm({
             </p>
           </div>
         ) : (
-          <Alert variant='destructive'>
-            <TriangleAlertIcon aria-hidden />
-            <AlertDescription>{t('create.sameAsMeWarning')}</AlertDescription>
-          </Alert>
+          <div className='grid min-w-0 gap-2'>
+            <Alert data-slot='api-key-same-as-me-scope'>
+              <InfoIcon aria-hidden />
+              <AlertDescription>
+                <ul className='grid gap-1'>
+                  <li className='flex items-start gap-1.5'>
+                    <CheckIcon
+                      aria-hidden
+                      className='mt-0.5 size-3.5 shrink-0 text-emerald-600'
+                    />
+                    {t('create.sameAsMeKeeps')}
+                  </li>
+                  <li className='flex items-start gap-1.5'>
+                    <XIcon
+                      aria-hidden
+                      className='mt-0.5 size-3.5 shrink-0 text-destructive'
+                    />
+                    {t('create.sameAsMeNever')}
+                  </li>
+                </ul>
+              </AlertDescription>
+            </Alert>
+            <Alert variant='destructive'>
+              <TriangleAlertIcon aria-hidden />
+              <AlertDescription>{t('create.sameAsMeWarning')}</AlertDescription>
+            </Alert>
+          </div>
         )}
         {error ? (
           <p role='alert' className='text-sm text-destructive'>

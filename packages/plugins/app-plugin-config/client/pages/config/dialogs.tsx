@@ -19,7 +19,7 @@ import type {
   ConfigUpdateResult,
   RestartScope,
 } from '../../lib/api.js';
-import { formatValue, titleOf, type Translate } from '../../lib/format.js';
+import { formatValue, type Labels, type Translate } from '../../lib/format.js';
 import { verdictOf, type RestartTarget, type Review } from './review.js';
 
 /** The dry run's answer, change by change, before exactly these changes are written. */
@@ -36,6 +36,7 @@ export function SaveDialog({
   onConfirm,
   onRecheck,
   onRefresh,
+  labels,
   t,
 }: {
   readonly open: boolean;
@@ -53,6 +54,7 @@ export function SaveDialog({
   readonly onConfirm: () => void;
   readonly onRecheck: () => void;
   readonly onRefresh: () => void;
+  readonly labels: Labels;
   readonly t: Translate;
 }): ReactElement {
   const conflict = failure?.reason === 'CONFIG_REVISION_CONFLICT';
@@ -105,7 +107,7 @@ export function SaveDialog({
                 <div className='flex flex-wrap items-center justify-between gap-2'>
                   <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
                     <span className='font-medium'>
-                      {titleOf(change.path, t)}
+                      {labels.title(change.path)}
                     </span>
                     <code className='font-mono text-xs break-all text-muted-foreground'>
                       {change.path}
@@ -257,6 +259,7 @@ export function RestartDialog({
   failure,
   onClose,
   onConfirm,
+  labels,
   t,
 }: {
   readonly open: boolean;
@@ -269,6 +272,7 @@ export function RestartDialog({
   readonly failure: ConfigApiFailure | undefined;
   readonly onClose: () => void;
   readonly onConfirm: () => void;
+  readonly labels: Labels;
   readonly t: Translate;
 }): ReactElement {
   const unavailable = failure?.reason === 'CONFIG_RESTART_UNAVAILABLE';
@@ -289,7 +293,7 @@ export function RestartDialog({
               >
                 <div className='flex flex-wrap items-center justify-between gap-2'>
                   <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
-                    <span className='font-medium'>{titleOf(path, t)}</span>
+                    <span className='font-medium'>{labels.title(path)}</span>
                     <code className='font-mono text-xs break-all text-muted-foreground'>
                       {path}
                     </code>

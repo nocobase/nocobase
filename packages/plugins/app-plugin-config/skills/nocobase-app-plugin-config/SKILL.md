@@ -5,7 +5,7 @@ description: Enable the NocoBase database configuration store, integrate /api/co
 
 # Application configuration store
 
-`@nocobase/app-plugin-config` is a Server plugin. It provides the `database` store, node synchronization, the management API and migration helpers. The App owns the settings page and its presentation. Follow the [management API](references/management-api.md) for permissions, previews, saves, conflicts and restarts.
+`@nocobase/app-plugin-config` provides the `database` store, node synchronization, the management API and migration helpers on the server, and System settings › Application configuration with the `configFormRegistryToken` registry on the client. Other plugins and the App add categories, section titles, field controls and panels through `@nocobase/app-client/config` (see `references/configuration.md` in `nocobase-app-plugin-development`), and an App can replace the page with `routeComponentOverrides`. Follow the [management API](references/management-api.md) for permissions, previews, saves, conflicts and restarts.
 
 Never read or write `configEntries`, `configMeta` or `configNodes` directly. Leave bootstrap settings and changes that require redeployment to the deployment owner. Do not build a second API for them. For `defineAppConfig` declarations and the general `pnpm nocobase config` workflow, see `references/services-and-jobs.md` and `references/cli.md` in `nocobase-app-development`.
 

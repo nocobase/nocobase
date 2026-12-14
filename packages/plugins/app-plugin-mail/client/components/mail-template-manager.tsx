@@ -1,5 +1,6 @@
+import { useToaster } from '@nocobase/app-client';
 import { mailEditorLabels } from '../lib/mail-editor-labels.js';
-import { FileText, Plus, Trash2 } from 'lucide-react';
+import { FileText, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -22,6 +23,12 @@ import { useMailClient } from '../runtime.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { MailManagementFormActions } from './mail-management-form-actions.js';
 import { MailManagementListItem } from './mail-management-list-item.js';
+import { MailManagementListHeader } from './mail-management-list-header.js';
+import { matchesMailSearch } from '../lib/mail-search.js';
+import { useMailDiscardConfirm } from '../hooks/use-mail-discard-confirm.js';
+import { useMailEmbeddedImage } from '../hooks/use-mail-embedded-image.js';
+import { useReportDirty } from '../hooks/use-report-dirty.js';
+import { comparableMailHtml } from '../lib/mail-template.js';
 
 interface TemplateDraft {
   readonly id?: string;
@@ -38,16 +45,37 @@ const EMPTY_TEMPLATE: TemplateDraft = {
   html: '',
 };
 
-export function MailTemplateManager(): ReactElement {
+export interface MailTemplateManagerProps {
+  /** Told whether the form holds changes that are not saved, such as to ask before the page moves on. */
+  readonly onDirtyChange?: (dirty: boolean) => void;
+}
+
+export function MailTemplateManager({
+  onDirtyChange,
+}: MailTemplateManagerProps = {}): ReactElement {
   const mail = useMailClient();
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const toaster = useToaster();
+  const uploadImage = useMailEmbeddedImage();
   const [templates, setTemplates] = useState<readonly MailTemplate[]>([]);
   const [draft, setDraft] = useState<TemplateDraft>(EMPTY_TEMPLATE);
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [templateToDelete, setTemplateToDelete] = useState<MailTemplate>();
   const [deleteError, setDeleteError] = useState<string>();
   const [error, setError] = useState<string>();
+  const saved = templates.find((template) => template.id === draft.id);
+  const baseline = saved ? templateDraft(saved) : EMPTY_TEMPLATE;
+  const dirty =
+    draft.name !== baseline.name ||
+    draft.subject !== baseline.subject ||
+    comparableMailHtml(draft.html) !== comparableMailHtml(baseline.html);
+  useReportDirty(dirty, onDirtyChange);
+  const discard = useMailDiscardConfirm(dirty);
+  const visibleTemplates = templates.filter((template) =>
+    matchesMailSearch(query, template.name, template.subject),
+  );
 
   const showError = useCallback(
     (cause: unknown): void =>
@@ -81,9 +109,20 @@ export function MailTemplateManager(): ReactElement {
     setError(undefined);
     void mail
       .saveTemplate(draft)
-      .then(() => {
-        setDraft(EMPTY_TEMPLATE);
-        refresh();
+      .then((template) => {
+        // The saved template stays open, ready for another change.
+        setTemplates((current) =>
+          [...current.filter((item) => item.id !== template.id), template].sort(
+            compareTemplates,
+          ),
+        );
+        setDraft(templateDraft(template));
+        toaster.show({
+          type: 'success',
+          title: t('personal.templateSaved', {
+            defaultValue: 'Template saved',
+          }),
+        });
       })
       .catch(showError)
       .finally(() => setBusy(false));
@@ -113,13 +152,7 @@ export function MailTemplateManager(): ReactElement {
   };
 
   const selectTemplate = (template: MailTemplate): void => {
-    setDraft({
-      id: template.id,
-      name: template.name,
-      subject: template.subject,
-      text: template.text ?? '',
-      html: template.html || plainTextToMailHtml(template.text ?? ''),
-    });
+    setDraft(templateDraft(template));
     setError(undefined);
   };
 
@@ -130,32 +163,23 @@ export function MailTemplateManager(): ReactElement {
 
   return (
     <div className='grid min-h-0 w-full gap-4 lg:h-full lg:grid-cols-[18rem_minmax(0,1fr)]'>
-      <Card className='flex min-h-0 flex-col overflow-hidden rounded-2xl bg-background shadow-sm'>
-        <div className='flex shrink-0 items-center justify-between gap-3 border-b bg-muted/20 px-4 py-3'>
-          <div className='flex min-w-0 items-center gap-2'>
-            <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary'>
-              <FileText aria-hidden='true' className='size-4' />
-            </span>
-            <span className='sr-only'>
-              {t('templates.list', { defaultValue: 'Templates' })}
-            </span>
-          </div>
-          <div className='flex items-center gap-2'>
-            <span className='inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border bg-background px-2 text-xs font-semibold'>
-              {templates.length}
-            </span>
-            <Button
-              className='h-8 shrink-0 px-3 text-xs'
-              disabled={busy}
-              onClick={resetDraft}
-              type='button'
-              variant='outline'
-            >
-              <Plus aria-hidden='true' className='size-3.5' />
-              {t('templates.new', { defaultValue: 'New template' })}
-            </Button>
-          </div>
-        </div>
+      <Card className='flex min-h-0 flex-col overflow-hidden shadow-sm'>
+        <MailManagementListHeader
+          clearSearchLabel={t('personal.clearSearch', {
+            defaultValue: 'Clear search',
+          })}
+          count={templates.length}
+          icon={<FileText aria-hidden='true' className='size-4' />}
+          newDisabled={busy}
+          newLabel={t('templates.new', { defaultValue: 'New template' })}
+          onNew={() => discard.confirm(resetDraft)}
+          onQueryChange={setQuery}
+          query={query}
+          searchLabel={t('personal.searchTemplates', {
+            defaultValue: 'Search templates',
+          })}
+          title={t('templates.list', { defaultValue: 'Templates' })}
+        />
 
         {error ? (
           <p className='border-b border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive'>
@@ -183,16 +207,23 @@ export function MailTemplateManager(): ReactElement {
               </p>
             </div>
           </div>
+        ) : visibleTemplates.length === 0 ? (
+          <p className='p-4 text-sm text-muted-foreground'>
+            {t('pages.settings.noMatches', { defaultValue: 'No matches' })}
+          </p>
         ) : (
           <div
             aria-label={t('templates.list', { defaultValue: 'Templates' })}
             className='min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain'
             role='region'
           >
-            {templates.map((template) => (
+            {visibleTemplates.map((template) => (
               <MailManagementListItem
                 key={template.id}
-                onSelect={() => selectTemplate(template)}
+                onSelect={() => {
+                  if (template.id !== draft.id)
+                    discard.confirm(() => selectTemplate(template));
+                }}
                 selected={draft.id === template.id}
                 actions={
                   <Button
@@ -229,7 +260,7 @@ export function MailTemplateManager(): ReactElement {
           </div>
         )}
       </Card>
-      <Card className='min-h-0 space-y-5 overflow-y-auto p-5'>
+      <Card className='min-h-0 space-y-5 overflow-y-auto p-5 shadow-sm'>
         <div className='flex items-start justify-between gap-3'>
           <div>
             <p className='text-xs font-medium tracking-wide text-muted-foreground uppercase'>
@@ -286,30 +317,37 @@ export function MailTemplateManager(): ReactElement {
           />
         </div>
 
-        <p className='text-xs text-muted-foreground'>
-          {t('templates.variablesHelp', {
-            defaultValue:
-              'Use placeholders such as {{record.customer.name}}. The page embedding this component must provide the corresponding data; unmatched placeholders remain unchanged.',
-          })}
-        </p>
-        <MailRichTextEditor
-          ariaLabel={t('workspace.messageBodyLabel', {
-            defaultValue: 'Message body',
-          })}
-          disabled={busy}
-          labels={mailEditorLabels(t)}
-          onChange={(value) =>
-            setDraft((current) => ({
-              ...current,
-              text: value.text,
-              html: value.html,
-            }))
-          }
-          placeholder={t('workspace.messageBody', {
-            defaultValue: 'Write a message…',
-          })}
-          value={draft.html}
-        />
+        <div className='grid gap-2'>
+          <span className='text-sm font-medium' id='mail-template-body-label'>
+            {t('workspace.messageBodyLabel', { defaultValue: 'Message body' })}
+          </span>
+          <MailRichTextEditor
+            ariaLabel={t('workspace.messageBodyLabel', {
+              defaultValue: 'Message body',
+            })}
+            disabled={busy}
+            labelledBy='mail-template-body-label'
+            labels={mailEditorLabels(t)}
+            onChange={(value) =>
+              setDraft((current) => ({
+                ...current,
+                text: value.text,
+                html: value.html,
+              }))
+            }
+            onUploadImage={uploadImage}
+            placeholder={t('workspace.messageBody', {
+              defaultValue: 'Write a message…',
+            })}
+            value={draft.html}
+          />
+          <p className='text-xs leading-5 text-muted-foreground'>
+            {t('templates.variablesHelp', {
+              defaultValue:
+                'To fill in details of the record you write from, such as the customer’s name, type its field in double braces: {{record.customer.name}}. A detail the record does not have stays as typed.',
+            })}
+          </p>
+        </div>
         <MailManagementFormActions
           editing={Boolean(draft.id)}
           busy={busy}
@@ -375,8 +413,19 @@ export function MailTemplateManager(): ReactElement {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {discard.dialog}
     </div>
   );
+}
+
+function templateDraft(template: MailTemplate): TemplateDraft {
+  return {
+    id: template.id,
+    name: template.name,
+    subject: template.subject,
+    text: template.text ?? '',
+    html: template.html || plainTextToMailHtml(template.text ?? ''),
+  };
 }
 
 function compareTemplates(left: MailTemplate, right: MailTemplate): number {

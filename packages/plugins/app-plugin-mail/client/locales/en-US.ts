@@ -238,6 +238,11 @@ const ownEnUS = {
       fontSizeSmall: 'Small',
       fontSizeNormal: 'Normal',
       fontSizeLarge: 'Large',
+      linkAddress: 'Link address',
+      imageAddress: 'Image address',
+      insert: 'Insert',
+      removeLink: 'Remove link',
+      invalidAddress: 'Enter an address starting with https://.',
     },
     scheduledAt: 'Send later (optional)',
     scheduleSendToggle: 'Schedule send',
@@ -312,7 +317,7 @@ const ownEnUS = {
     cancel: 'Cancel',
     saving: 'Saving…',
     variablesHelp:
-      'Use placeholders such as {{record.customer.name}}. The page embedding this component must provide the corresponding data; unmatched placeholders remain unchanged.',
+      'To fill in details of the record you write from, such as the customer’s name, type its field in double braces: {{record.customer.name}}. A detail the record does not have stays as typed.',
   },
   labels: {
     list: 'Labels',
@@ -353,11 +358,38 @@ const ownEnUS = {
       pink: 'Pink',
     },
   },
+  personal: {
+    discardTitle: 'Discard unsaved changes?',
+    discardDescription:
+      'Your changes have not been saved. If you continue, they are lost.',
+    keepEditing: 'Keep editing',
+    discard: 'Discard changes',
+    clearSearch: 'Clear search',
+    searchSignatures: 'Search signatures',
+    searchTemplates: 'Search templates',
+    searchLabels: 'Search labels',
+    signatureSaved: 'Signature saved',
+    templateSaved: 'Template saved',
+    labelSaved: 'Label saved',
+    defaultSignature: 'Use as the default signature',
+    defaultSignatureHint:
+      'Added to new messages written from this account. An account has one default signature.',
+    imageTooLarge: 'Choose an image of 512 KB or less.',
+    imageUnsupported: 'Choose a PNG, JPEG, GIF or WebP image.',
+    goToMail: 'Go to Mail',
+    goToMailSettings: 'Go to Mailbox connections',
+    goToAccounts: 'Go to Accounts',
+    signaturesNeedAccount:
+      'A signature belongs to a mail account. Connect an account first.',
+    moreActions: 'More actions',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+  },
   settings: {
     eyebrow: 'Communication',
     loading: 'Loading mail configuration…',
     authorizationSuccess:
-      'Account connected. Choose the folders to sync to start importing messages. Initial synchronization may take some time; view progress in Sync logs.',
+      'Account connected. Choose the folders to sync to start importing messages. Initial synchronization may take some time; view progress in Activity.',
     authorizationFailure: 'The mail account could not be connected. Try again.',
     initialSync: {
       title: 'Initial sync date',
@@ -405,8 +437,8 @@ const ownEnUS = {
     providers: {
       title: 'Add mail account',
       description:
-        'Choose an account type, then authorize it or enter its mailbox credentials. After connecting, choose the folders to sync; messages are imported from the initial sync date. Initial sync may take some time, depending on the number of messages and network conditions. Check progress in Sync logs.',
-      accountType: 'Mail account type',
+        'Choose an account type, then authorize it or enter its mailbox credentials. After connecting, choose the folders to sync; messages are imported from the initial sync date. Initial sync may take some time, depending on the number of messages and network conditions. Check progress in Activity.',
+      accountType: 'Account type',
       chooseAccountType: 'Select an account type',
       emptyTitle: 'No mail providers configured',
       emptyDescription:

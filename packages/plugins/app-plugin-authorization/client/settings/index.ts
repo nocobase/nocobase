@@ -50,7 +50,9 @@ export const loadRestrictionRules = (): Promise<
 export type {
   KeyPermissionCeiling,
   KeyPermissionCeilingAction,
+  KeyHiddenObject,
   KeyPermissionEditorProps,
+  KeyQuickSettings,
   KeyScopeRecordsProps,
 } from './key-permission-editor.js';
 
