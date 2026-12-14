@@ -107,6 +107,12 @@ function: Roles and permission inspection
     "permission": true
   },
   {
+    "key": "roles.data-rule-hints",
+    "title": "A role administrator sees the data rules in effect on a business object",
+    "expected": "Under Business operations, a business object with data rules shows how many default access, sharing and restriction rules apply, plus a warning when default access opens every record. A role administrator who is not a system administrator sees only the rule kinds they may view; with no rule view permission, no hint shows.",
+    "permission": true
+  },
+  {
     "key": "roles.lapsed-grant",
     "title": "An administrator removes a grant that is no longer available",
     "expected": "A stored action the application no longer declares is listed struck through under No longer available in Business operations; after Remove and saving, the role no longer holds it.",
