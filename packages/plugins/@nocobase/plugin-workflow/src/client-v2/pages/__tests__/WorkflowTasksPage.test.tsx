@@ -421,41 +421,53 @@ describe('WorkflowTasksPage', () => {
   });
 
   it.each([
-    { path: '/mobile/inbox', tab: true, expected: 'review' },
-    { path: '/mobile/page/workflow-tasks', expected: 'review' },
-    { path: '/mobile/page/workflow-tasks', hideReview: true, expected: 'demo' },
-    { path: '/mobile/page/workflow-tasks/demo/completed', explicit: true, expected: 'demo' },
-    { path: '/admin/workflow/tasks', expected: 'demo' },
-  ])('opens $expected at $path', async ({ path, tab, hideReview, explicit, expected }) => {
-    const demo = createTaskTypes().taskType;
-    const review = createTaskTypes({
-      key: 'review',
-      title: 'Review tasks',
-      collection: 'reviews',
-      defaultOnMobile: true,
-      alwaysShow: !hideReview,
+    { path: '/admin/workflow/tasks', expected: 'approval-todos' },
+    { path: '/mobile/inbox', tab: true, expected: 'approval-todos' },
+    { path: '/mobile/page/workflow-tasks', expected: 'approval-todos' },
+    { path: '/admin/workflow/tasks', hideTodos: true, expected: 'approval-apply' },
+    { path: '/mobile/page/workflow-tasks/approval-apply/completed', explicit: true, expected: 'approval-apply' },
+  ])('opens $expected at $path without reordering the menu', async ({ path, tab, hideTodos, explicit, expected }) => {
+    const apply = createTaskTypes({
+      key: 'approval-apply',
+      title: 'My applications',
+      collection: 'approvals',
     }).taskType;
-    const demoTasks = { listMine: vi.fn().mockResolvedValue({ data: [] }) };
-    const reviews = { listMine: vi.fn().mockResolvedValue({ data: [] }) };
-    holder.ctx = makeCtx(createMultiTaskTypes({ demo, review }), {
-      demoTasks,
-      reviews,
+    const todo = createTaskTypes({
+      key: 'approval-todos',
+      title: 'My approvals',
+      collection: 'approvalRecords',
+      alwaysShow: !hideTodos,
+    }).taskType;
+    const approvals = { listMine: vi.fn().mockResolvedValue({ data: [] }) };
+    const approvalRecords = { listMine: vi.fn().mockResolvedValue({ data: [] }) };
+    holder.ctx = makeCtx(createMultiTaskTypes({ [apply.key]: apply, [todo.key]: todo }), {
+      approvals,
+      approvalRecords,
       userWorkflowTasks: { listMine: vi.fn().mockResolvedValue({ data: [] }) },
     });
-    holder.params = explicit ? { taskType: 'demo', status: 'completed' } : {};
+    holder.params = explicit ? { taskType: apply.key, status: 'completed' } : {};
     holder.location = { pathname: path, search: '?keep=1', hash: '#here' };
 
     renderWithApp(<WorkflowTasksPage mobileTabPath={tab ? path : undefined} />);
 
-    const [selected, other] = expected === 'review' ? [reviews, demoTasks] : [demoTasks, reviews];
-    await waitFor(() => expect(selected.listMine).toHaveBeenCalled());
+    const [selected, other] = expected === todo.key ? [approvalRecords, approvals] : [approvals, approvalRecords];
     expect(other.listMine).not.toHaveBeenCalled();
+    await waitFor(() => expect(selected.listMine).toHaveBeenCalled());
     if (explicit) {
       expect(holder.navigate).not.toHaveBeenCalled();
-      expect(demo.useActionParams).toHaveBeenCalledWith('completed', undefined);
+      expect(apply.useActionParams).toHaveBeenCalledWith('completed', undefined);
     } else {
       const base = tab ? path + '/workflow-tasks' : path;
       expect(holder.navigate).toHaveBeenCalledWith(`${base}/${expected}/pending?keep=1#here`, { replace: true });
+    }
+    if (expected === todo.key) {
+      if (path.startsWith('/mobile/')) {
+        fireEvent.click(screen.getByRole('button', { name: 'Select workflow' }));
+      }
+      const menu = await screen.findByTestId('workflow-task-navigation-menu');
+      const labels = within(menu).getAllByText(/^My (applications|approvals)$/);
+      expect(labels.map((label) => label.textContent)).toEqual(['My applications', 'My approvals']);
+      expect(labels[1].closest('.ant-menu-submenu')).toHaveClass('ant-menu-submenu-selected');
     }
   });
 

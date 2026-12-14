@@ -115,8 +115,6 @@ export interface TaskTypeOptions {
     context: { params: WorkflowTaskRequestParams },
   ) => Promise<unknown>;
   alwaysShow?: boolean;
-  /** Prefer this task type when opening a mobile task route without an explicit type. */
-  defaultOnMobile?: boolean;
 }
 
 export interface WorkflowTaskListPayload {
