@@ -12,7 +12,7 @@ import {
 } from '@nocobase/app-client/config';
 import { actionAccess, pageAccess } from '@nocobase/app-client/plugins';
 import { act, screen, within } from '@testing-library/react';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -93,8 +93,12 @@ const ROWS = [
   row('old', { removing: true }),
 ];
 const Rows = createContext<readonly ConfigNamedEntryRowInput[]>(ROWS);
-let setRows: (rows: readonly ConfigNamedEntryRowInput[]) => void = () =>
-  undefined;
+/** How a test changes the card's rows, as a reload would; set once the harness mounts. */
+const harness: {
+  setRows: (rows: readonly ConfigNamedEntryRowInput[]) => void;
+} = { setRows: () => undefined };
+const setRows = (rows: readonly ConfigNamedEntryRowInput[]) =>
+  harness.setRows(rows);
 
 /** The page's entry card, reduced to the row actions the panel adds; a test changes its rows as a reload would. */
 function Card({ renderActions }: ConfigNamedEntriesCardProps) {
@@ -110,10 +114,12 @@ function Card({ renderActions }: ConfigNamedEntriesCardProps) {
 }
 
 function Harness(props: ConfigSectionComponentProps) {
-  const [rows, update] = useState<readonly ConfigNamedEntryRowInput[]>(ROWS);
-  setRows = update;
+  const [shown, setShown] = useState<readonly ConfigNamedEntryRowInput[]>(ROWS);
+  useEffect(() => {
+    harness.setRows = setShown;
+  }, []);
   return (
-    <Rows.Provider value={rows}>
+    <Rows.Provider value={shown}>
       <DriveConfigSection {...props} />
     </Rows.Provider>
   );

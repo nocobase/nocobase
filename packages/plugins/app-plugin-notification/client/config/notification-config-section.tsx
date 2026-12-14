@@ -91,7 +91,8 @@ export default function NotificationConfigSection({
           </header>
           <ul>
             {builtIn.map((channel) => {
-              const Icon = (channel.type && CHANNEL_ICONS[channel.type]) || BellIcon;
+              const Icon =
+                (channel.type && CHANNEL_ICONS[channel.type]) || BellIcon;
               return (
                 <li
                   key={channel.name}

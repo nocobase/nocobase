@@ -18,10 +18,7 @@ import { MAIL_PROVIDERS_PATH } from './register.js';
  * The redirect URL the server registers: the application's public origin, when `app.publicOrigin` sets one, and its
  * public base path, which the router's base name is.
  */
-function useCallbackUrl(
-  configured: unknown,
-  publicOrigin: unknown,
-): string {
+function useCallbackUrl(configured: unknown, publicOrigin: unknown): string {
   const basePath = useHref('/');
   return resolveCallbackUrl(
     configured,
