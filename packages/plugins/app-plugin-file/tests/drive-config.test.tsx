@@ -97,6 +97,8 @@ interface Listed {
   /** Disks with a leaf saved and waiting for a restart, as the list reports them. */
   readonly waiting?: readonly string[];
   readonly revision?: string;
+  /** The deployment file's revision, a hash of its content: restoring the file restores it. */
+  readonly deployment?: string;
 }
 const Rows = createContext<readonly ConfigNamedEntryRowInput[]>(ROWS);
 /** How a test reloads the list, as the page does after a save or a refresh; set once the harness mounts. */
@@ -140,7 +142,11 @@ function Harness(props: ConfigSectionComponentProps) {
         items={[...props.items, ...waiting]}
         meta={{
           ...props.meta,
-          revision: { store: revision, deployment: 'd', env: 'e' },
+          revision: {
+            store: revision,
+            deployment: listed.deployment ?? 'd',
+            env: 'e',
+          },
         }}
       />
     </Rows.Provider>
@@ -404,6 +410,51 @@ describe('drive in Application configuration', () => {
     expect(entry('local').queryAllByRole('button')).toHaveLength(0);
     expect(entry('local').queryByRole('status')).toBe(null);
   });
+
+  it.each([
+    ['before', false],
+    ['while', true],
+  ])(
+    'drops a result answered %s another instance waits for a restart, once that instance is restarted',
+    async (_, late) => {
+      const { entry, run, answer } = await rotation();
+      await run(late);
+      if (!late)
+        expect(await entry('local').findByRole('status')).toBeVisible();
+      // Only another instance reports the disk waiting: this one lists no leaf of it as waiting.
+      act(() => reload({ rows: [{ ...S3, pending: true }] }));
+      expect(
+        entry('local').getByRole('button', { name: 'Check local' }),
+      ).toBeDisabled();
+      await answer();
+      act(() => reload({ rows: [S3] }));
+      expect(entry('local').queryByRole('status')).toBe(null);
+      expect(
+        entry('local').getByRole('button', { name: 'Check local' }),
+      ).toBeEnabled();
+    },
+  );
+
+  it.each([
+    ['before', false],
+    ['after', true],
+  ])(
+    'drops a result answered %s the deployment changed, when it changes back',
+    async (_, late) => {
+      const { entry, run, answer } = await rotation();
+      await run(late);
+      if (!late)
+        expect(await entry('local').findByRole('status')).toBeVisible();
+      act(() => reload({ rows: [S3], deployment: 'B' }));
+      await answer();
+      act(() => reload({ rows: [S3], deployment: 'd' }));
+      expect(entry('local').queryByRole('status')).toBe(null);
+      // Nothing left running: the disk can be checked again.
+      expect(
+        entry('local').getByRole('button', { name: 'Check local' }),
+      ).toBeEnabled();
+    },
+  );
 
   it('offers no test to a caller without the check permission, and no default without the update one', async () => {
     permission.grants = [];

@@ -31,30 +31,6 @@ type Check =
   | { readonly state: 'done'; readonly result: CheckResult }
   | { readonly state: 'error' };
 
-/**
- * Results by disk, valid for the configuration revision they were taken at. A secret such as a rotated access key is
- * listed as `[redacted]` before and after, so no visible value tells that the disk changed; the revision does.
- */
-interface Checks {
-  readonly revision: string;
-  readonly byDisk: Readonly<Record<string, Check>>;
-}
-
-/** Disks with a setting saved, or removed, and waiting for a restart: what runs is not what the card shows. */
-function waitingDisks(
-  items: ConfigSectionComponentProps['items'],
-): ReadonlySet<string> {
-  const prefix = `${DRIVE_DISKS_PATH}.`;
-  const names = new Set<string>();
-  for (const item of items)
-    if (
-      item.path.startsWith(prefix) &&
-      (item.status === 'pendingRestart' || item.pendingValue !== undefined)
-    )
-      names.add(item.path.slice(prefix.length).split('.')[0]);
-  return names;
-}
-
 /** The value a setting has once a waiting restart applies, or its draft. */
 function chosen(props: ConfigSectionComponentProps, path: string): unknown {
   const draft = props.drafts[path];
@@ -69,38 +45,10 @@ export default function DriveConfigSection(
 ): ReactElement {
   const { section, items, namedEntries, ui, canEdit, onDraft, meta } = props;
   const { t } = useTranslation(FILE_NAMESPACE);
-  const api = useApiClient();
   const { can: canCheck } = useCan(FILE_STORAGE_CHECK);
   const { store, deployment, env } = meta.revision;
+  // The configuration a check stands for: a row checking a disk is mounted afresh for each revision.
   const revision = `${store}/${deployment}/${env}`;
-  const [checks, setChecks] = useState<Checks>({ revision, byDisk: {} });
-  // Results taken at another revision are gone, and answers still on their way are dropped.
-  const byDisk = checks.revision === revision ? checks.byDisk : {};
-  const waiting = waitingDisks(items);
-  const waitingKey = [...waiting].sort().join('\u0000');
-  // The request each disk's result may still come from; a waiting disk's is forgotten, so its answer is dropped.
-  const latest = useRef(new Map<string, number>());
-  const currentRevision = useRef(revision);
-  useEffect(() => {
-    currentRevision.current = revision;
-    latest.current.clear();
-  }, [revision]);
-  // A disk that starts waiting loses its result at once, so it does not come back when the restart applies its new
-  // settings at the same revision; its request still on its way is forgotten too.
-  const [seenWaiting, setSeenWaiting] = useState(waitingKey);
-  if (seenWaiting !== waitingKey) {
-    setSeenWaiting(waitingKey);
-    setChecks((previous) => ({
-      revision: previous.revision,
-      byDisk: Object.fromEntries(
-        Object.entries(previous.byDisk).filter(([name]) => !waiting.has(name)),
-      ),
-    }));
-  }
-  useEffect(() => {
-    for (const name of waitingKey ? waitingKey.split('\u0000') : [])
-      latest.current.delete(name);
-  }, [waitingKey]);
   const disks = namedEntries.find((group) => group.path === DRIVE_DISKS_PATH);
   const defaultPath = `${section}.default`;
   const defaultItem = items.find((item) => item.path === defaultPath);
@@ -119,67 +67,20 @@ export default function DriveConfigSection(
     );
   };
 
-  const requests = useRef(0);
-  const check = async (entry: ConfigNamedEntryRowInput) => {
-    const { name } = entry;
-    const request = ++requests.current;
-    const startedAt = revision;
-    latest.current.set(name, request);
-    const record = (next: Check) =>
-      setChecks((previous) => ({
-        revision: startedAt,
-        byDisk: {
-          ...(previous.revision === startedAt ? previous.byDisk : {}),
-          [name]: next,
-        },
-      }));
-    // An answer counts only while it is the disk's latest request at the revision it was sent at.
-    const finish = (next: Check) => {
-      if (
-        latest.current.get(name) === request &&
-        currentRevision.current === startedAt
-      )
-        record(next);
-    };
-    record({ state: 'running' });
-    try {
-      const response = await api.request<{ data: CheckResult }>({
-        method: 'POST',
-        path: `/file/disks/${encodeURIComponent(name)}/check`,
-      });
-      finish({ state: 'done', result: response.data });
-    } catch {
-      finish({ state: 'error' });
-    }
-  };
-
   const renderActions = (entry: ConfigNamedEntryRowInput): ReactNode => {
     if (entry.removing) return null;
-    // A disk waiting for a restart is not what runs: no result stands for it.
-    const status =
-      entry.pending || waiting.has(entry.name) ? undefined : byDisk[entry.name];
     return (
       <>
-        {status && status.state !== 'running' && (
-          <CheckOutcome status={status} t={t} />
-        )}
-        {canCheck && (
-          <Button
-            type='button'
-            size='sm'
-            variant='ghost'
-            disabled={entry.pending || status?.state === 'running'}
-            title={entry.pending ? t('configForms.check.pending') : undefined}
-            aria-label={t('storage.check.runDisk', { disk: entry.name })}
-            data-disk-check={entry.name}
-            onClick={() => void check(entry)}
-          >
-            <Stethoscope aria-hidden='true' />
-            {status?.state === 'running'
-              ? t('storage.check.running')
-              : t('configForms.check.run')}
-          </Button>
-        )}
+        {canCheck &&
+          (entry.pending ? (
+            // Waiting for a restart here or on another instance: what runs is not what the row shows.
+            <WaitingCheck name={entry.name} t={t} />
+          ) : (
+            <DiskCheck
+              key={`${revision}\u0000${entry.name}`}
+              name={entry.name}
+            />
+          ))}
         {canSetDefault && currentDefault !== entry.name && (
           <Button
             type='button'
@@ -196,23 +97,10 @@ export default function DriveConfigSection(
     );
   };
 
-  const pending = disks
-    ? items.some(
-        (item) =>
-          item.path.startsWith(`${DRIVE_DISKS_PATH}.`) &&
-          item.status === 'pendingRestart',
-      )
-    : false;
-
   return (
     <div className='space-y-3' data-drive-config-panel>
       {disks && (
         <ui.NamedEntriesCard group={disks} renderActions={renderActions} />
-      )}
-      {canCheck && pending && (
-        <p className='text-xs text-muted-foreground'>
-          {t('configForms.check.pendingNote')}
-        </p>
       )}
       {namedEntries
         .filter((group) => group !== disks)
@@ -221,6 +109,90 @@ export default function DriveConfigSection(
         ))}
       <ui.ItemList items={items} />
     </div>
+  );
+}
+
+/**
+ * The check of one running disk, holding its own request and result. The panel mounts it afresh for each configuration
+ * revision and unmounts it while the disk waits for a restart or is removed, so a result never outlives the settings
+ * it was taken with, and an answer arriving after unmounting is dropped.
+ */
+function DiskCheck({ name }: { readonly name: string }): ReactElement {
+  const { t } = useTranslation(FILE_NAMESPACE);
+  const api = useApiClient();
+  const [status, setStatus] = useState<Check>();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const check = async () => {
+    setStatus({ state: 'running' });
+    let next: Check;
+    try {
+      const response = await api.request<{ data: CheckResult }>({
+        method: 'POST',
+        path: `/file/disks/${encodeURIComponent(name)}/check`,
+      });
+      next = { state: 'done', result: response.data };
+    } catch {
+      next = { state: 'error' };
+    }
+    if (mounted.current) setStatus(next);
+  };
+  const running = status?.state === 'running';
+  return (
+    <>
+      {status && status.state !== 'running' && (
+        <CheckOutcome status={status} t={t} />
+      )}
+      <Button
+        type='button'
+        size='sm'
+        variant='ghost'
+        disabled={running}
+        aria-label={t('storage.check.runDisk', { disk: name })}
+        data-disk-check={name}
+        onClick={() => void check()}
+      >
+        <Stethoscope aria-hidden='true' />
+        {running ? t('storage.check.running') : t('configForms.check.run')}
+      </Button>
+    </>
+  );
+}
+
+/** In place of the check while the disk waits for a restart: why it cannot be checked yet. */
+function WaitingCheck({
+  name,
+  t,
+}: {
+  readonly name: string;
+  readonly t: ReturnType<typeof useTranslation>['t'];
+}): ReactElement {
+  return (
+    <>
+      <span
+        className='max-w-56 text-xs text-muted-foreground'
+        data-disk-check-waiting={name}
+      >
+        {t('configForms.check.pendingNote')}
+      </span>
+      <Button
+        type='button'
+        size='sm'
+        variant='ghost'
+        disabled
+        title={t('configForms.check.pending')}
+        aria-label={t('storage.check.runDisk', { disk: name })}
+        data-disk-check={name}
+      >
+        <Stethoscope aria-hidden='true' />
+        {t('configForms.check.run')}
+      </Button>
+    </>
   );
 }
 
