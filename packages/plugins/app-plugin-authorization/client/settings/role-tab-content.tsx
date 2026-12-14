@@ -1,21 +1,41 @@
 import {
+  Component,
   createElement,
   use,
-  type ComponentType,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import type {
   AuthorizationContentTab,
   AuthorizationRoleTabProps,
 } from './extensions.js';
+import { roleTabModule } from './role-tab-module.js';
+import { SettingsError } from './shared.js';
 
 type RoleTab = AuthorizationContentTab<AuthorizationRoleTabProps>;
 
-// One load per registered loader, so switching back to a tab does not load it again.
-const roleTabModules = new WeakMap<
-  RoleTab['component'],
-  Promise<{ readonly default: ComponentType<AuthorizationRoleTabProps> }>
->();
+/**
+ * Shows a tab whose module failed to load as an error in the tab, not the whole editor. It offers no retry: the failed
+ * load stays, so the editor never loads the module again on its own.
+ */
+export class RoleTabBoundary extends Component<
+  { readonly children: ReactNode },
+  { readonly error: unknown }
+> {
+  override state: { readonly error: unknown } = { error: undefined };
+
+  static getDerivedStateFromError(error: unknown): { error: unknown } {
+    return { error };
+  }
+
+  override render(): ReactNode {
+    return this.state.error === undefined ? (
+      this.props.children
+    ) : (
+      <SettingsError error={this.state.error} />
+    );
+  }
+}
 
 export function RoleTabContent({
   tab,
@@ -24,10 +44,5 @@ export function RoleTabContent({
   readonly tab: RoleTab;
   readonly props: AuthorizationRoleTabProps;
 }): ReactElement {
-  let module = roleTabModules.get(tab.component);
-  if (!module) {
-    module = tab.component();
-    roleTabModules.set(tab.component, module);
-  }
-  return createElement(use(module).default, props);
+  return createElement(use(roleTabModule(tab)).default, props);
 }

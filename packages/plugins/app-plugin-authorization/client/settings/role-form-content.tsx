@@ -1,4 +1,4 @@
-import { RoleTabContent } from './role-tab-content.js';
+import { RoleTabBoundary, RoleTabContent } from './role-tab-content.js';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import {
@@ -535,71 +535,73 @@ export function useRoleForm(
                 defaultValue: tab.title.defaultValue ?? tab.title.key,
               }),
         content: (
-          <Suspense fallback={<Skeleton className='h-48 w-full' />}>
-            <RoleTabContent
-              tab={tab}
-              props={{
-                target: 'role',
-                ...(initial ? { permissionSet: initial } : {}),
-                editable: allowed && !unrestricted,
-                unrestricted,
-                ceiling: null,
-                lapsed: lapsed.flatMap((grant) =>
-                  owners.get(tab.key)?.(grant.grant.resource)
-                    ? [grant.grant]
-                    : [],
-                ),
-                onSummary: (summary) => summarize(tab.key, summary),
-                // The former callback: a count of high-risk actions only.
-                onRisky: (risky) =>
-                  summarize(tab.key, {
-                    ...(tabSummaries.get(tab.key) ?? { enabled: 0 }),
-                    risky,
-                  }),
-                value: ownedGrants(grants, owners.get(tab.key) ?? none),
-                onChange: (next, label) => {
-                  const owns = owners.get(tab.key);
-                  if (!owns) return;
-                  const before = ownedGrants(originalGrants, owns);
-                  const after = ownedGrants(next, owns);
-                  const keyOf = (grant: PermissionGrant) =>
-                    JSON.stringify([grant.resource.type, grant.resource.id]);
-                  const previous = new Map(
-                    before.map((grant) => [keyOf(grant), grant]),
-                  );
-                  const updated = new Map(
-                    after.map((grant) => [keyOf(grant), grant]),
-                  );
-                  const review: string[] = [];
-                  for (const id of new Set([
-                    ...previous.keys(),
-                    ...updated.keys(),
-                  ])) {
-                    const old = previous.get(id);
-                    const grant = updated.get(id);
-                    if (sameGrants(old ? [old] : [], grant ? [grant] : []))
-                      continue;
-                    const resource = (grant ?? old)!.resource;
-                    const kind = !grant ? 'removed' : old ? 'scope' : 'added';
-                    review.push(
-                      [
-                        text(tab.title),
-                        t('settings.review.' + kind),
-                        label?.(resource) ?? resource.id,
-                      ].join(' · '),
+          <RoleTabBoundary>
+            <Suspense fallback={<Skeleton className='h-48 w-full' />}>
+              <RoleTabContent
+                tab={tab}
+                props={{
+                  target: 'role',
+                  ...(initial ? { permissionSet: initial } : {}),
+                  editable: allowed && !unrestricted,
+                  unrestricted,
+                  ceiling: null,
+                  lapsed: lapsed.flatMap((grant) =>
+                    owners.get(tab.key)?.(grant.grant.resource)
+                      ? [grant.grant]
+                      : [],
+                  ),
+                  onSummary: (summary) => summarize(tab.key, summary),
+                  // The former callback: a count of high-risk actions only.
+                  onRisky: (risky) =>
+                    summarize(tab.key, {
+                      ...(tabSummaries.get(tab.key) ?? { enabled: 0 }),
+                      risky,
+                    }),
+                  value: ownedGrants(grants, owners.get(tab.key) ?? none),
+                  onChange: (next, label) => {
+                    const owns = owners.get(tab.key);
+                    if (!owns) return;
+                    const before = ownedGrants(originalGrants, owns);
+                    const after = ownedGrants(next, owns);
+                    const keyOf = (grant: PermissionGrant) =>
+                      JSON.stringify([grant.resource.type, grant.resource.id]);
+                    const previous = new Map(
+                      before.map((grant) => [keyOf(grant), grant]),
                     );
-                  }
-                  setTabDrafts((current) => {
-                    const drafts = new Map(current);
-                    if (review.length)
-                      drafts.set(tab.key, { owns, grants: after, review });
-                    else drafts.delete(tab.key);
-                    return drafts;
-                  });
-                },
-              }}
-            />
-          </Suspense>
+                    const updated = new Map(
+                      after.map((grant) => [keyOf(grant), grant]),
+                    );
+                    const review: string[] = [];
+                    for (const id of new Set([
+                      ...previous.keys(),
+                      ...updated.keys(),
+                    ])) {
+                      const old = previous.get(id);
+                      const grant = updated.get(id);
+                      if (sameGrants(old ? [old] : [], grant ? [grant] : []))
+                        continue;
+                      const resource = (grant ?? old)!.resource;
+                      const kind = !grant ? 'removed' : old ? 'scope' : 'added';
+                      review.push(
+                        [
+                          text(tab.title),
+                          t('settings.review.' + kind),
+                          label?.(resource) ?? resource.id,
+                        ].join(' · '),
+                      );
+                    }
+                    setTabDrafts((current) => {
+                      const drafts = new Map(current);
+                      if (review.length)
+                        drafts.set(tab.key, { owns, grants: after, review });
+                      else drafts.delete(tab.key);
+                      return drafts;
+                    });
+                  },
+                }}
+              />
+            </Suspense>
+          </RoleTabBoundary>
         ),
       })),
     ];
