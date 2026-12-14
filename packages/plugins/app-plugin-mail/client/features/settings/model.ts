@@ -24,6 +24,18 @@ export const RUNTIME_ENVIRONMENT_VARIABLES = {
   jobs: 'MAIL_JOBS',
 } as const;
 
+/**
+ * The address a browser lands on: the server answers a configured absolute URL as is and a path under the
+ * application's base path, which this resolves against the page's own origin.
+ */
+export function absoluteUrl(value: string): string {
+  try {
+    return new URL(value, window.location.origin).href;
+  } catch {
+    return value;
+  }
+}
+
 /** The tab the guide opens on: a Provider type or the runtime configuration. */
 export type MailGuideTab = string;
 export const RUNTIME_GUIDE_TAB = 'runtime';

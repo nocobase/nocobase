@@ -10,7 +10,7 @@ import type {
   MailSettingValue,
 } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
-import { RUNTIME_ENVIRONMENT_VARIABLES } from './model.js';
+import { absoluteUrl, RUNTIME_ENVIRONMENT_VARIABLES } from './model.js';
 import { CopyField, SkeletonRows, SourceBadge, TabError } from './shared.js';
 
 type RuntimeKey = keyof typeof RUNTIME_ENVIRONMENT_VARIABLES;
@@ -94,7 +94,7 @@ export function RuntimeTab({
           label: 'oauthReturnUrl',
           key: 'oauthReturnUrl',
           value: url(
-            runtime.oauthReturnUrl.value,
+            absoluteUrl(runtime.oauthReturnUrl.value),
             t('pages.settings.runtime.oauthReturnUrl', {
               defaultValue: 'Page after authorization',
             }),
