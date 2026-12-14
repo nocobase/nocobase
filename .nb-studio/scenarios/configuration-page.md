@@ -168,7 +168,7 @@ function: Application configuration settings page
   {
     "key": "configuration-page.leave-unsaved",
     "title": "An administrator leaves the page with unsaved changes",
-    "expected": "Following a link, going Back or reloading with unsaved changes on the page or input in an open entry dialog asks Discard unsaved changes? first; Keep editing stays with the changes and the dialog's input intact, Discard and leave opens the other page; switching sections, tabs or filters never asks."
+    "expected": "Following a link or going Back to another page with unsaved changes on the page, or going Back to the search results or another section with input in an open entry dialog, shows the page's Discard unsaved changes? dialog first; Keep editing stays at the same address with the changes and the dialog's input intact, Discard and leave goes on; reloading shows the browser's own leave prompt instead; with only page changes, switching sections, tabs or filters never asks."
   },
   {
     "key": "configuration-page.phone-instance-sync",
@@ -183,7 +183,7 @@ function: Application configuration settings page
   {
     "key": "configuration-page.discard-entry",
     "title": "An administrator cancels an entry they started editing",
-    "expected": "Cancel, Escape or × on an entry dialog with input asks Discard unsaved changes? first; Keep editing returns to the form with the input kept and the check stopped, Discard closes it, and nothing is saved either way, even when the check was still running."
+    "expected": "Cancel, Escape or × on an entry dialog with input asks Discard unsaved changes? first; Keep editing returns to the form with the input kept, Discard closes it, and nothing is saved either way; from Check and save until the entry is stored, Cancel is disabled, × is hidden, Escape and Back do nothing, and the dialog closes only once the save finishes or shows why it failed."
   }
 ]
 ```

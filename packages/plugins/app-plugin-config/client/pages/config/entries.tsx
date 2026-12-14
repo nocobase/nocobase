@@ -112,7 +112,7 @@ import {
   type NamedEntry,
 } from './model.js';
 import { CopyCommand } from './copy-command.js';
-import { useUnsavedLeave } from './use-leave-guard.js';
+import { useLeaveLock, useUnsavedLeave } from './use-leave-guard.js';
 import { groupTitle, lazyComponent, variantTitle } from './labels.js';
 import { useConfigShell, type ConfigShell } from './shell.js';
 
@@ -399,20 +399,16 @@ export function EntryDialog({
     [group, name, shell.items],
   );
   const lock = lockOf(shell, group, entry);
-  // While a write is being stored the dialog stays open, so what it reports is not lost.
+  // From the dry run until the write is stored the dialog stays open and the page stays put, so what is checked is
+  // what is written and what the server reports is not lost.
   const [saving, setSaving] = useState(false);
+  useLeaveLock(saving);
   // Closing a form with unsaved input asks first, by Escape, the backdrop, × and Cancel alike.
   const guard = useUnsavedChangesGuard();
   const close = useGuardedClose(guard, () => onOpenChange(false));
-  // Asking to close stops a dry run under way at once: what it answers is never written, even if the input is kept.
-  const abort = useRef<(() => void) | undefined>(undefined);
-  const requestClose = () => {
-    abort.current?.();
-    close();
-  };
   const changeOpen = (next: boolean) => {
     if (next) onOpenChange(true);
-    else if (!saving) requestClose();
+    else if (!saving) close();
   };
   // A dialog asked to change what the caller cannot change shows it instead.
   const effective =
@@ -456,9 +452,8 @@ export function EntryDialog({
                 group={group}
                 entry={effective === 'edit' ? entry : undefined}
                 onSaving={setSaving}
-                onClose={requestClose}
+                onClose={close}
                 onDone={() => onOpenChange(false)}
-                abortRef={abort}
               />
             </UnsavedChangesContext.Provider>
           )}
@@ -604,8 +599,9 @@ const LOCKS = new Set([
 const lockKey = (lock: string) => (LOCKS.has(lock) ? lock : 'notWritable');
 
 /**
- * Sends `changes` as a dry run, then for real. Closing the dialog during the dry run stops the write; while it is being
- * stored the dialog cannot close (`onSaving`).
+ * Sends `changes` as a dry run, then for real. From the dry run until the write is stored the dialog cannot close
+ * (`onSaving`). Every answer belongs to the submit that sent it: one from an earlier submit, or one arriving after the
+ * form is gone, changes neither the lock nor the form and writes nothing.
  */
 function useEntryCommit(
   onDone: () => void,
@@ -614,46 +610,57 @@ function useEntryCommit(
   const shell = useConfigShell();
   const [busy, setBusy] = useState<'checking' | 'saving'>();
   const [failure, setFailure] = useState<ConfigApiFailure>();
-  const closed = useRef(false);
-  useEffect(() => {
-    closed.current = false;
-    return () => {
-      closed.current = true;
-    };
-  }, []);
-  // Each submit is a round; cancelling starts a new one, so a dry run that answers later writes nothing.
+  const savingRef = useRef(onSaving);
+  useLayoutEffect(() => {
+    savingRef.current = onSaving;
+  });
+  // Each submit is a round; unmounting ends the current one. `holder` is the round holding the lock, if any.
   const round = useRef(0);
+  const holder = useRef<number | undefined>(undefined);
+  const release = (mine: number) => {
+    if (holder.current !== mine) return;
+    holder.current = undefined;
+    savingRef.current(false);
+  };
+  useEffect(
+    () => () => {
+      const held = holder.current;
+      round.current++;
+      if (held !== undefined) {
+        holder.current = undefined;
+        savingRef.current(false);
+      }
+    },
+    [],
+  );
   const submit = async (
     changes: Parameters<ConfigShell['onCommit']>[0],
   ): Promise<void> => {
     const mine = ++round.current;
-    const current = () => !closed.current && mine === round.current;
+    const current = () => mine === round.current;
+    holder.current = mine;
+    onSaving(true);
     setFailure(undefined);
+    setBusy('checking');
     try {
-      setBusy('checking');
       await shell.onCommit(changes, { dryRun: true });
       if (!current()) return;
       setBusy('saving');
-      onSaving(true);
       await shell.onCommit(changes);
-      onSaving(false);
+      if (!current()) return;
+      release(mine);
       onDone();
     } catch (error) {
-      onSaving(false);
-      if (current()) setFailure(readFailure(error));
+      if (!current()) return;
+      release(mine);
+      setFailure(readFailure(error));
     } finally {
       if (current()) setBusy(undefined);
     }
   };
-  /** Stops a dry run under way; a write already sent goes on. */
-  const cancel = () => {
-    if (busy !== 'checking') return;
-    round.current++;
-    setBusy(undefined);
-  };
   /** Forget the last failure, as when the form changes so much that it no longer applies. */
   const clear = () => setFailure(undefined);
-  return { busy, failure, submit, clear, cancel };
+  return { busy, failure, submit, clear };
 }
 
 function FailureNote({
@@ -730,7 +737,7 @@ function EntryRemove({
         <Button
           type='button'
           variant='outline'
-          disabled={busy === 'saving'}
+          disabled={busy !== undefined}
           onClick={onClose}
         >
           {t('restart.cancel')}
@@ -767,7 +774,6 @@ function EntryForm({
   onSaving,
   onClose,
   onDone,
-  abortRef,
 }: {
   readonly group: ConfigNamedEntryGroupView;
   readonly entry: NamedEntry | undefined;
@@ -776,8 +782,6 @@ function EntryForm({
   readonly onClose: () => void;
   /** Closes without asking, once the entry is saved. */
   readonly onDone: () => void;
-  /** Where the dialog finds how to stop a dry run under way when it is asked to close. */
-  readonly abortRef: { current: (() => void) | undefined };
 }): ReactElement {
   const shell = useConfigShell();
   const { t, meta } = shell;
@@ -813,14 +817,10 @@ function EntryForm({
     failure,
     submit,
     clear: clearFailure,
-    cancel,
   } = useEntryCommit(() => {
     markSaved();
     onDone();
   }, onSaving);
-  useLayoutEffect(() => {
-    abortRef.current = cancel;
-  });
   // A startup group's entries are never edited; it takes no form from registrations either.
   const registration = isBootstrapGroup(shell.meta, group)
     ? undefined
@@ -1049,7 +1049,7 @@ function EntryForm({
           <Button
             type='button'
             variant='outline'
-            disabled={busy === 'saving'}
+            disabled={busy !== undefined}
             onClick={onClose}
           >
             {t('restart.cancel')}

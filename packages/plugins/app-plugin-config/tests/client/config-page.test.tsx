@@ -242,7 +242,7 @@ function Location() {
   return <output data-testid='location'>{useLocation().search}</output>;
 }
 
-/** Leaves the page, or goes back, the way a link or the browser's Back does. */
+/** Leaves the page, comes to it from elsewhere, or goes back, the way a link or the browser's Back does. */
 function Leave() {
   const navigate = useNavigate();
   return (
@@ -252,6 +252,9 @@ function Leave() {
       </button>
       <button type='button' onClick={() => void navigate(-1)}>
         Go back
+      </button>
+      <button type='button' onClick={() => void navigate('/?section=mail')}>
+        Open mail settings
       </button>
     </>
   );
@@ -1978,18 +1981,22 @@ it('keeps a stored secret when an entry is edited, and blocks a new one without 
   );
 });
 
-it('writes nothing once the dialog is closed during the dry run, and cannot be closed while it writes', async () => {
-  const check = deferred<unknown>();
-  const write = deferred<unknown>();
+it('keeps an entry dialog open from its dry run until the write is stored, and an earlier failed check never unlocks it', async () => {
+  const checks = [deferred<unknown>(), deferred<unknown>()];
+  const stored = [deferred<unknown>(), deferred<unknown>()];
+  let checked = 0;
+  let written = 0;
   const api = await renderPage((call) => {
     if (call.method === 'GET' && call.path === 'config')
       return {
         data: [...ITEMS, ...GOOGLE],
         meta: meta({}, [JOBS_BACKENDS, MAIL_PROVIDERS]),
       };
+    if (call.method === 'PATCH' && isDryRun(call))
+      return checks[checked++]!.promise;
     if (call.method === 'PATCH')
-      return (isDryRun(call) ? check : write).promise.then(() => ({
-        data: { ...UPDATE, dryRun: isDryRun(call) },
+      return stored[written++]!.promise.then(() => ({
+        data: { ...UPDATE, dryRun: false },
       }));
     return defaultHandler(call);
   }, '/?section=mail');
@@ -2003,24 +2010,59 @@ it('writes nothing once the dialog is closed during the dry run, and cannot be c
     api.mock.calls.filter(
       ([call]) => call.method === 'PATCH' && !isDryRun(call),
     );
+  /** Cancel, × and Escape all leave the dialog open, and nothing asks to discard. */
+  const expectLocked = async (role: 'dialog' | 'alertdialog') => {
+    const open = within(screen.getByRole(role));
+    expect(open.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(open.queryByRole('button', { name: 'Close' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole(role)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('alertdialog', { name: 'Discard unsaved changes?' }),
+    ).toBeNull();
+  };
   await userEvent.click(google().getByRole('button', { name: 'Edit' }));
   let dialog = within(await screen.findByRole('dialog'));
+  const clientId = dialog.getByRole('textbox', { name: /clientId/u });
+  await userEvent.clear(clientId);
+  await userEvent.type(clientId, 'other.apps.googleusercontent.com');
+  // The dry run already locks the dialog and freezes its inputs.
   await userEvent.click(dialog.getByRole('button', { name: 'Check and save' }));
-  // The inputs are frozen while the check runs, and closing stops the write.
-  expect(dialog.getByRole('textbox', { name: /clientId/u })).toBeDisabled();
-  await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
-  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  await act(async () => check.resolve(undefined));
+  expect(clientId).toBeDisabled();
+  await expectLocked('dialog');
+  // A failed check unlocks it with the input kept; checking again locks it until the write is stored.
+  await act(async () =>
+    checks[0]!.resolve(
+      apiError(409, 'CONFIG_REVISION_CONFLICT', { current: '16', hint: '' }),
+    ),
+  );
+  expect(
+    await dialog.findByText(/Someone else saved the configuration first/u),
+  ).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  expect(clientId).toHaveValue('other.apps.googleusercontent.com');
   expect(writes()).toHaveLength(0);
-  // Once the write is under way, neither Cancel nor Escape closes the dialog.
+  await userEvent.click(dialog.getByRole('button', { name: 'Check and save' }));
+  await act(async () =>
+    checks[1]!.resolve({ data: { ...UPDATE, dryRun: true } }),
+  );
+  await vi.waitFor(() => expect(writes()).toHaveLength(1));
+  await expectLocked('dialog');
+  await act(async () => stored[0]!.resolve(undefined));
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(writes()).toHaveLength(1);
+  // A deletion is locked the same way while it writes.
+  checks.push(deferred<unknown>());
   await userEvent.click(google().getByRole('button', { name: 'Delete' }));
   dialog = within(await screen.findByRole('alertdialog'));
   await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
-  await vi.waitFor(() => expect(writes()).toHaveLength(1));
-  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-  await userEvent.keyboard('{Escape}');
-  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-  await act(async () => write.resolve(undefined));
+  await expectLocked('alertdialog');
+  await act(async () =>
+    checks[2]!.resolve({ data: { ...UPDATE, dryRun: true } }),
+  );
+  await vi.waitFor(() => expect(writes()).toHaveLength(2));
+  await expectLocked('alertdialog');
+  await act(async () => stored[1]!.resolve(undefined));
   await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 });
 
@@ -2955,22 +2997,8 @@ it('never shows in the change list a value typed for a setting that has since be
   expect(screen.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull();
 });
 
-it('writes nothing for an edited entry whose dry run answers after Cancel, and asks before leaving the page with it', async () => {
-  const check = deferred<unknown>();
-  const api = await renderPage((call) => {
-    if (call.method === 'GET' && call.path === 'config')
-      return {
-        data: [...ITEMS, ...GOOGLE],
-        meta: meta({}, [JOBS_BACKENDS, MAIL_PROVIDERS]),
-      };
-    if (call.method === 'PATCH' && isDryRun(call))
-      return check.promise.then(() => ({ data: { ...UPDATE, dryRun: true } }));
-    return defaultHandler(call);
-  }, '/?section=mail');
-  const writes = () =>
-    api.mock.calls.filter(
-      ([call]) => call.method === 'PATCH' && !isDryRun(call),
-    );
+/** Opens the Google mail provider's editor and types another client ID. */
+async function editGoogleClientId(): Promise<HTMLElement> {
   await userEvent.click(
     within(
       document.querySelector<HTMLElement>(
@@ -2982,12 +3010,41 @@ it('writes nothing for an edited entry whose dry run answers after Cancel, and a
   const clientId = dialog.getByRole('textbox', { name: /clientId/u });
   await userEvent.clear(clientId);
   await userEvent.type(clientId, 'other.apps.googleusercontent.com');
-  // Leaving the page with the form's input asks first, and staying keeps it.
-  // The open dialog keeps the page out of reach, as a browser's Back would not be.
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Go elsewhere', hidden: true }),
+  return clientId;
+}
+
+/** Clicks a control the open dialog keeps out of reach of the pointer, as a link or the browser's Back still works. */
+const clickBehind = (name: string) =>
+  fireEvent.click(screen.getByRole('button', { name, hidden: true }));
+
+it('asks before leaving the page with an edited entry, and refuses to leave while it is checked and written', async () => {
+  const check = deferred<unknown>();
+  const write = deferred<unknown>();
+  const api = await renderPage((call) => {
+    if (call.method === 'GET' && call.path === 'config')
+      return {
+        data: [...ITEMS, ...GOOGLE],
+        meta: meta({}, [JOBS_BACKENDS, MAIL_PROVIDERS]),
+      };
+    if (call.method === 'PATCH')
+      return (isDryRun(call) ? check : write).promise.then(() => ({
+        data: { ...UPDATE, dryRun: isDryRun(call) },
+      }));
+    return defaultHandler(call);
+  }, '/before');
+  const writes = () =>
+    api.mock.calls.filter(
+      ([call]) => call.method === 'PATCH' && !isDryRun(call),
+    );
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Open mail settings' }),
   );
-  const leave = within(
+  expect(screen.getByTestId('location')).toHaveTextContent('?section=mail');
+  const clientId = await editGoogleClientId();
+  const dialog = within(screen.getByRole('dialog'));
+  // Leaving with the form's input asks first, and staying keeps it.
+  clickBehind('Go elsewhere');
+  let leave = within(
     await screen.findByRole('alertdialog', {
       name: 'Discard unsaved changes?',
     }),
@@ -2995,18 +3052,96 @@ it('writes nothing for an edited entry whose dry run answers after Cancel, and a
   await userEvent.click(leave.getByRole('button', { name: 'Keep editing' }));
   expect(screen.getByTestId('location')).toHaveTextContent('?section=mail');
   expect(clientId).toHaveValue('other.apps.googleusercontent.com');
-  // Cancel during the dry run stops it: the late answer writes nothing, whatever the question gets.
+  // Back during the dry run neither asks nor leaves, and the answer is written once, as the save asked.
   await userEvent.click(dialog.getByRole('button', { name: 'Check and save' }));
-  await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
-  const discard = within(
+  clickBehind('Go back');
+  await act(async () => {
+    await new Promise((done) => setTimeout(done, 0));
+  });
+  expect(
+    screen.queryByRole('alertdialog', { name: 'Discard unsaved changes?' }),
+  ).toBeNull();
+  expect(screen.getByTestId('location')).toHaveTextContent('?section=mail');
+  expect(writes()).toHaveLength(0);
+  await act(async () => check.resolve(undefined));
+  await vi.waitFor(() => expect(writes()).toHaveLength(1));
+  // Nor while it writes.
+  clickBehind('Go elsewhere');
+  await act(async () => {
+    await new Promise((done) => setTimeout(done, 0));
+  });
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.getByTestId('location')).toHaveTextContent('?section=mail');
+  await act(async () => write.resolve(undefined));
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(writes()).toHaveLength(1);
+  // Once the entry is saved, Back leaves without asking.
+  await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
+  await vi.waitFor(() =>
+    expect(screen.getByTestId('location')).toBeEmptyDOMElement(),
+  );
+  leave = within(document.body);
+  expect(leave.queryByRole('alertdialog')).toBeNull();
+});
+
+it('asks before Back to the search results unmounts an edited entry, while a draft moves between filters freely', async () => {
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [...ITEMS, ...GOOGLE],
+            meta: meta({}, [JOBS_BACKENDS, MAIL_PROVIDERS]),
+          }
+        : defaultHandler(call),
+    '/?section=mail&q=google',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Open mail' }));
+  expect(screen.getByTestId('location')).toHaveTextContent('?section=mail');
+  const clientId = await editGoogleClientId();
+  // Back would swap the panel for the results and lose the input, so it asks; staying keeps the address and the input.
+  clickBehind('Go back');
+  let leave = within(
     await screen.findByRole('alertdialog', {
       name: 'Discard unsaved changes?',
     }),
   );
-  await act(async () => check.resolve(undefined));
-  expect(writes()).toHaveLength(0);
-  await userEvent.click(discard.getByRole('button', { name: 'Keep editing' }));
-  expect(clientId).toBeEnabled();
+  await userEvent.click(leave.getByRole('button', { name: 'Keep editing' }));
+  await vi.waitFor(() =>
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      /^\?section=mail$/u,
+    ),
+  );
   expect(clientId).toHaveValue('other.apps.googleusercontent.com');
-  expect(writes()).toHaveLength(0);
+  // Discarding goes back to the results.
+  clickBehind('Go back');
+  leave = within(
+    await screen.findByRole('alertdialog', {
+      name: 'Discard unsaved changes?',
+    }),
+  );
+  await userEvent.click(
+    leave.getByRole('button', { name: 'Discard and leave' }),
+  );
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '?section=mail&q=google',
+  );
+  expect(screen.getByRole('searchbox')).toHaveValue('google');
+  // A draft of the page itself never asks while moving between searches and sections.
+  await userEvent.clear(screen.getByRole('searchbox'));
+  await userEvent.click(
+    within(await row('acme.feature.enabled')).getByRole('switch'),
+  );
+  expect(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  ).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('searchbox'), 'redis');
+  await userEvent.click(
+    document.querySelector<HTMLElement>('[data-section-link="jobs"]')!,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  ).toBeInTheDocument();
 });

@@ -27,54 +27,90 @@ import {
 
 import type { Translate } from '../../lib/format.js';
 
-/** Where a form inside the page, such as a named entry's dialog, reports that it holds unsaved input. */
+/**
+ * How a form inside the page holds it: `input` while it holds unsaved input that leaving would lose, `locked` while it
+ * checks or writes what it sends, so nothing may unmount it until the server answers.
+ */
+export type PageLeaveHold = 'input' | 'locked';
+
+/** Where a form inside the page, such as a named entry's dialog, reports what it holds. */
 export interface PageLeaveScope {
-  readonly track: (source: object, dirty: boolean) => void;
+  readonly track: (source: object, hold: PageLeaveHold | undefined) => void;
 }
 
 export const PageLeaveContext: Context<PageLeaveScope | null> =
   createContext<PageLeaveScope | null>(null);
 
-/** Makes leaving the page ask while `dirty`, as the page's own unsaved changes do. Outside the page it does nothing. */
-export function useUnsavedLeave(dirty: boolean): void {
+function usePageHold(hold: PageLeaveHold | undefined): void {
   const scope = useContext(PageLeaveContext);
   useLayoutEffect(() => {
-    if (!scope || !dirty) return;
+    if (!scope || !hold) return;
     const source = {};
-    scope.track(source, true);
-    return () => scope.track(source, false);
-  }, [scope, dirty]);
+    scope.track(source, hold);
+    return () => scope.track(source, undefined);
+  }, [scope, hold]);
 }
 
 /**
- * Asks before leaving the page while changes are unsaved: a link, the browser's back button, or reloading and closing
- * the tab. Moving within the page, such as another section, tab or filter, changes only the query and never asks.
+ * Makes any navigation that would unmount the form ask while `dirty`: another page, Back to the search results or
+ * another section. Outside the page it does nothing.
+ */
+export function useUnsavedLeave(dirty: boolean): void {
+  usePageHold(dirty ? 'input' : undefined);
+}
+
+/** Refuses every navigation, reloading and closing the tab included, while `locked`. Outside the page it does nothing. */
+export function useLeaveLock(locked: boolean): void {
+  usePageHold(locked ? 'locked' : undefined);
+}
+
+/**
+ * Guards leaving the page. The page's own unsaved changes ask before another page, a link or the browser's Back opens
+ * one, and never when moving within the page, such as another section, tab or filter. A form holding input of its own,
+ * such as an open entry dialog, also asks before moving within the page, since that unmounts it; one checking or
+ * writing refuses every navigation until the server answers.
  */
 export function useLeaveGuard(
   changes: boolean,
   t: Translate,
 ): { readonly dialog: ReactElement; readonly scope: PageLeaveScope } {
   const location = useLocation();
-  // Forms holding input of their own, such as an open entry dialog, count as unsaved changes too.
-  const sources = useRef(new Set<object>());
-  const [held, setHeld] = useState(0);
+  const sources = useRef(new Map<object, PageLeaveHold>());
+  const [holds, setHolds] = useState({ input: false, locked: false });
   const scope = useMemo<PageLeaveScope>(
     () => ({
-      track(source, on) {
-        if (on) sources.current.add(source);
+      track(source, hold) {
+        if (hold) sources.current.set(source, hold);
         else sources.current.delete(source);
-        setHeld(sources.current.size);
+        const values = [...sources.current.values()];
+        const input = values.includes('input');
+        const locked = values.includes('locked');
+        setHolds((current) =>
+          current.input === input && current.locked === locked
+            ? current
+            : { input, locked },
+        );
       },
     }),
     [],
   );
-  const dirty = changes || held > 0;
+  const dirty = changes || holds.input || holds.locked;
   const [asking, setAsking] = useState(false);
-  const stateRef = useRef({ dirty, pathname: location.pathname });
+  const stateRef = useRef({
+    changes,
+    holds,
+    pathname: location.pathname,
+    search: location.search,
+  });
   const pendingRef = useRef<((value: boolean) => void) | undefined>(undefined);
   useLayoutEffect(() => {
-    stateRef.current = { dirty, pathname: location.pathname };
-  }, [dirty, location.pathname]);
+    stateRef.current = {
+      changes,
+      holds,
+      pathname: location.pathname,
+      search: location.search,
+    };
+  }, [changes, holds, location.pathname, location.search]);
   const decide = useCallback((value: boolean) => {
     pendingRef.current?.(value);
     pendingRef.current = undefined;
@@ -84,9 +120,13 @@ export function useLeaveGuard(
   useNavigationGuard(
     useCallback((attempt) => {
       const current = stateRef.current;
-      if (!current.dirty) return true;
-      const pathname = attempt.destination?.pathname;
-      if (pathname === undefined || pathname === current.pathname) return true;
+      const pathname = attempt.destination?.pathname ?? current.pathname;
+      const search = attempt.destination?.search ?? '';
+      const otherPage = pathname !== current.pathname;
+      if (!otherPage && search === current.search) return true;
+      if (current.holds.locked) return false;
+      const ask = current.holds.input || (current.changes && otherPage);
+      if (!ask) return true;
       pendingRef.current?.(false);
       setAsking(true);
       return new Promise<boolean>((resolve) => {
