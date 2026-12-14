@@ -16,11 +16,13 @@ import {
   type ReactElement,
 } from 'react';
 
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import { Empty, EmptyDescription, EmptyHeader } from '#components/ui/empty';
 import { Spinner } from '#components/ui/spinner';
 
 import type { ConfigItem } from '../../lib/api.js';
+import { CopyCommand } from './copy-command.js';
 import { NamedEntriesCard } from './entries.js';
 import { lazyComponent } from './labels.js';
 import { ItemRow, RemoteRow } from './item-row.js';
@@ -94,7 +96,10 @@ export function ItemList({
   );
   if (!rows.length) return null;
   return (
-    <div className='overflow-hidden rounded-lg border'>
+    <div
+      data-slot='item-list'
+      className='overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10'
+    >
       {rows.sort(byRelevance(shell)).map((item) => (
         <ItemRowBlock key={item.path} item={item} />
       ))}
@@ -124,9 +129,11 @@ export function DefaultSection({
       ))}
       <ItemList items={scalars} />
       {!groups.length && !scalars.length && (
-        <p className='rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground'>
-          {shell.t('panel.empty')}
-        </p>
+        <Empty className='border border-dashed'>
+          <EmptyHeader>
+            <EmptyDescription>{shell.t('panel.empty')}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
     </div>
   );
@@ -144,33 +151,26 @@ function SectionHeader({
   const title = shell.text(section.registration?.title) ?? section.key;
   const description = shell.text(section.registration?.description);
   return (
-    <header className='flex flex-wrap items-start justify-between gap-2 border-b bg-muted/40 px-3 py-2.5 sm:px-4'>
-      <div className='min-w-0 space-y-0.5'>
+    <header className='flex flex-wrap items-start justify-between gap-2'>
+      <div className='min-w-0 space-y-1'>
         <h2 className='flex flex-wrap items-center gap-2 text-base font-semibold'>
           {title}
           <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-normal text-muted-foreground'>
             {section.key}
           </code>
           {section.bootstrap ? (
-            <Badge variant='outline' className='text-muted-foreground'>
+            <StatusBadge>
               <Lock aria-hidden />
               {t('item.readonly.bootstrap')}
-            </Badge>
+            </StatusBadge>
           ) : section.editable ? (
-            <Badge
-              variant='outline'
-              className='border-emerald-500/40 text-emerald-700 dark:text-emerald-400'
-            >
-              {t('panel.editable')}
-            </Badge>
+            <StatusBadge tone='success'>{t('panel.editable')}</StatusBadge>
           ) : (
-            <Badge variant='outline' className='text-muted-foreground'>
-              {t('panel.readOnly')}
-            </Badge>
+            <StatusBadge>{t('panel.readOnly')}</StatusBadge>
           )}
         </h2>
         {description && (
-          <p className='text-xs text-muted-foreground'>{description}</p>
+          <p className='text-sm text-muted-foreground'>{description}</p>
         )}
       </div>
       {onOpen ? (
@@ -179,9 +179,11 @@ function SectionHeader({
           <ArrowRight aria-hidden />
         </Button>
       ) : (
-        <code className='hidden rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground sm:block'>
-          nocobase config get {section.key}
-        </code>
+        <CopyCommand
+          command={`nocobase config get ${section.key}`}
+          label
+          t={t}
+        />
       )}
     </header>
   );
@@ -229,10 +231,10 @@ export function SectionPanel({
     <section
       aria-label={shell.text(registration?.title) ?? section.key}
       data-section={section.key}
-      className='overflow-hidden rounded-lg border'
+      className='space-y-4'
     >
       <SectionHeader section={section} />
-      <div className='p-3 sm:p-4'>
+      <div>
         <CurrentSection.Provider value={section.key}>
           {Custom ? (
             <Suspense
@@ -273,10 +275,10 @@ export function SearchResults({
           key={section.key}
           data-section={section.key}
           aria-label={shell.text(section.registration?.title) ?? section.key}
-          className='overflow-hidden rounded-lg border'
+          className='scroll-mt-4 space-y-3 rounded-xl border p-3 transition-shadow data-highlighted:ring-2 data-highlighted:ring-primary/50 sm:p-4'
         >
           <SectionHeader section={section} onOpen={() => onOpen(section.key)} />
-          <div className='space-y-3 p-3 sm:p-4'>
+          <div className='space-y-3'>
             {section.groups
               .filter((group) => groups.has(group.path))
               .map((group) => {
@@ -296,7 +298,7 @@ export function SearchResults({
       {remote.length > 0 && (
         <section
           aria-label={shell.t('restart.remote')}
-          className='overflow-hidden rounded-lg border'
+          className='overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10'
         >
           {remote.map((path) => (
             <RemoteRow

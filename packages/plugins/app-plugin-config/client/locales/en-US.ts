@@ -8,6 +8,50 @@ const enUS = {
     actions: { read: 'View', update: 'Change' },
   },
   common: { close: 'Close', loading: 'Loading' },
+  workspace: {
+    toolbar: 'Search and filter settings',
+    entryDiscard:
+      'What you entered in this form has not been saved and will be lost.',
+    summary:
+      'Manage runtime settings, see where each value comes from and keep instances in step.',
+    help: 'How values combine',
+    toggle: 'Show or hide the section list',
+    title: 'Sections',
+    description: 'Choose a configuration section to show its settings.',
+    categories: 'Categories',
+    collapseAll: 'Collapse all',
+    expandAll: 'Expand all',
+    status: 'Filter by state',
+    clearSearch: 'Clear search',
+    results:
+      'Matching sections: {{count}}. Choose one on the left to scroll to it; the filters stay.',
+    copy: 'Copy command',
+    copied: 'Command copied',
+    copyFailed: 'Could not copy the command',
+    inherited: 'Not set · uses {{value}}',
+    notSet: 'Not set',
+    changesOpen: 'View changes',
+    changesTitle: 'Unsaved changes',
+    jump: 'Go to setting',
+    undo: 'Undo this change',
+    leaveTitle: 'Discard unsaved changes?',
+    leaveDescription:
+      'Changes to settings that are not saved yet will be lost.',
+    stay: 'Keep editing',
+    discard: 'Discard and leave',
+    entriesNote:
+      'Entries are checked and saved in their own dialog, apart from the save bar.',
+    sync: 'Sync',
+    heartbeat: 'Heartbeat',
+    nodesTitle: 'Instances',
+    nodesDescription:
+      'The store revision each instance runs, what waits for a restart, and the fingerprints of its file and environment layers.',
+    readWrite: 'Editable online',
+    readOnly: 'Read-only',
+    pendingBadge: 'Waits for restart',
+    unsavedBadge: 'Unsaved changes: {{count}}',
+    hitsBadge: 'Matches: {{count}}',
+  },
   nav: {
     title: 'Application configuration',
     description:

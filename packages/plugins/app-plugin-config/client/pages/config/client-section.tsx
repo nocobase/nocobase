@@ -27,10 +27,24 @@ import {
   type ReactNode,
 } from 'react';
 
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import {
+  Card as UiCard,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '#components/ui/card';
+import { FieldLabel } from '#components/ui/field';
 import { Input } from '#components/ui/input';
+import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 import { Switch } from '#components/ui/switch';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 import { currentValue, type Translate } from '../../lib/format.js';
 import { useConfigShell } from './shell.js';
@@ -140,6 +154,22 @@ function useSystemDark(): boolean {
       return () => query?.removeEventListener('change', onChange);
     },
     () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
+    () => false,
+  );
+}
+
+/** Whether the application itself shows its dark scheme, which the template marks with `.dark` on the root. */
+function useAppDark(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const observer = new MutationObserver(onChange);
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class'],
+      });
+      return () => observer.disconnect();
+    },
+    () => document.documentElement.classList.contains('dark'),
     () => false,
   );
 }
@@ -377,18 +407,19 @@ function Card({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <section
-      aria-label={title}
-      className='space-y-3 rounded-lg border p-3 sm:p-4'
-    >
-      <header className='flex flex-wrap items-center justify-between gap-2'>
-        <h3 className='text-sm font-semibold'>{title}</h3>
-        <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground'>
-          {code}
-        </code>
-      </header>
-      {children}
-    </section>
+    <UiCard role='region' aria-label={title} className='gap-0 py-0'>
+      <CardHeader className='border-b py-3'>
+        <CardTitle className='text-sm font-semibold'>
+          <h3>{title}</h3>
+        </CardTitle>
+        <CardAction>
+          <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground'>
+            {code}
+          </code>
+        </CardAction>
+      </CardHeader>
+      <CardContent className='space-y-4 py-4'>{children}</CardContent>
+    </UiCard>
   );
 }
 
@@ -402,12 +433,12 @@ function LockNote({
 }): ReactNode {
   if (field.editable || !field.item) return null;
   return (
-    <Badge variant='outline' className='font-normal text-muted-foreground'>
+    <StatusBadge tone={field.item.source === 'env' ? 'warning' : 'neutral'}>
       <Lock aria-hidden />
       {field.item.source === 'env' && field.item.variable
         ? field.item.variable
         : t('panel.readOnly')}
-    </Badge>
+    </StatusBadge>
   );
 }
 
@@ -437,7 +468,7 @@ function Unsaved({
   readonly t: Translate;
 }): ReactNode {
   return field.draft ? (
-    <Badge variant='secondary'>{t('item.unsaved')}</Badge>
+    <StatusBadge tone='info'>{t('item.unsaved')}</StatusBadge>
   ) : null;
 }
 
@@ -466,14 +497,14 @@ function TextField({
   return (
     <div
       data-path={field.path}
-      className={`min-w-0 space-y-1.5 ${boxed ? 'rounded-lg border bg-muted/30 p-2.5' : ''}`}
+      className={`min-w-0 space-y-1.5 ${boxed ? 'rounded-lg border bg-muted/50 p-2.5' : ''}`}
     >
       <div className='flex flex-wrap items-center gap-1.5'>
         <label htmlFor={id} className='text-xs font-medium'>
           {label}
         </label>
         {tag && (
-          <code className='ml-auto rounded bg-muted px-1 font-mono text-[11px] text-muted-foreground'>
+          <code className='ml-auto rounded bg-muted px-1 font-mono text-xs text-muted-foreground'>
             {tag}
           </code>
         )}
@@ -482,7 +513,7 @@ function TextField({
       </div>
       <div className='flex items-center gap-2'>
         {image && (
-          <span className='flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background'>
+          <span className='flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-card'>
             {src ? (
               <img
                 src={src}
@@ -500,18 +531,24 @@ function TextField({
           onChange={(event) => field.set(event.target.value)}
         />
         {field.reset && (
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon-sm'
-            aria-label={`${t('item.reset')}: ${label}`}
-            title={
-              base ? t('item.willReset', { value: base }) : t('item.reset')
-            }
-            onClick={field.reset}
-          >
-            <RotateCcw aria-hidden />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-sm'
+                  aria-label={`${t('item.reset')}: ${label}`}
+                  onClick={field.reset}
+                />
+              }
+            >
+              <RotateCcw aria-hidden />
+            </TooltipTrigger>
+            <TooltipContent>
+              {base ? t('item.willReset', { value: base }) : t('item.reset')}
+            </TooltipContent>
+          </Tooltip>
         )}
       </div>
     </div>
@@ -536,7 +573,7 @@ function SwitchField({
   return (
     <div
       data-path={field.path}
-      className='flex items-start justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2.5'
+      className='flex items-start justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2.5'
     >
       <div className='min-w-0 space-y-0.5'>
         <div className='flex flex-wrap items-center gap-1.5'>
@@ -596,41 +633,42 @@ function Choices({
         <Unsaved field={field} t={t} />
         <LockNote field={field} t={t} />
       </div>
-      <div
-        role='radiogroup'
+      <RadioGroup
         aria-labelledby={`${field.path}-label`}
+        value={selected}
+        disabled={!field.editable}
+        onValueChange={(next) => typeof next === 'string' && field.set(next)}
         className={`grid gap-2 ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'sm:grid-cols-3'}`}
       >
-        {options.map(({ value, title, description, icon: Icon }) => {
-          const active = selected === value;
-          return (
-            <button
-              key={value}
-              type='button'
-              role='radio'
-              aria-checked={active}
-              disabled={!field.editable}
-              onClick={() => field.set(value)}
-              className={`flex min-w-0 items-start gap-2 rounded-lg border px-3 py-2 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 ${
-                active
-                  ? 'border-primary bg-primary/5 text-primary'
-                  : 'hover:bg-muted'
-              }`}
-            >
-              {Icon && <Icon className='mt-0.5 size-4 shrink-0' aria-hidden />}
-              {swatch && <PresetSwatch preset={value} />}
-              <span className='min-w-0'>
-                <span className='block text-sm font-medium'>{title}</span>
-                {description && (
-                  <span className='block text-xs text-muted-foreground'>
-                    {description}
-                  </span>
-                )}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+        {options.map(({ value, title, description, icon: Icon }) => (
+          <FieldLabel
+            key={value}
+            data-choice={value}
+            className='w-full min-w-0 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 font-normal transition-colors hover:bg-muted has-data-checked:border-primary has-data-checked:bg-primary/5 has-data-disabled:cursor-not-allowed has-data-disabled:opacity-60'
+          >
+            <RadioGroupItem
+              value={value}
+              aria-label={title}
+              className='mt-0.5'
+            />
+            {Icon && (
+              <Icon
+                className='mt-0.5 size-4 shrink-0 text-muted-foreground'
+                aria-hidden
+              />
+            )}
+            {swatch && <PresetSwatch preset={value} />}
+            <span className='min-w-0'>
+              <span className='block text-sm font-medium'>{title}</span>
+              {description && (
+                <span className='block text-xs text-muted-foreground'>
+                  {description}
+                </span>
+              )}
+            </span>
+          </FieldLabel>
+        ))}
+      </RadioGroup>
     </div>
   );
 }
@@ -662,17 +700,21 @@ function Preview({
   readonly t: Translate;
 }): ReactElement {
   const systemDark = useSystemDark();
+  const appDark = useAppDark();
   const dark = scheme === 'dark' || (scheme === 'system' && systemDark);
+  // The preview draws with the theme's own tokens; a scheme other than the page's shows them inverted.
+  const inverted = dark !== appDark;
   const name = title || 'NocoBase';
   const logo = logos ? (dark ? logos.dark : logos.light) : undefined;
   const compact = theme === 'compact';
   const gap = compact ? 'gap-1' : 'gap-1.5';
-  const ground = dark
-    ? 'bg-zinc-950 text-zinc-100'
-    : 'bg-zinc-100 text-zinc-900';
-  const surface = dark ? 'bg-zinc-900' : 'bg-white';
-  const line = dark ? 'border-zinc-800' : 'border-zinc-200';
-  const bar = dark ? 'bg-zinc-700' : 'bg-zinc-200';
+  const ground = inverted
+    ? 'bg-foreground text-background'
+    : 'bg-muted text-foreground';
+  const surface = inverted ? 'bg-background/10' : 'bg-card';
+  const line = inverted ? 'border-background/15' : 'border-border';
+  const bar = inverted ? 'bg-background/25' : 'bg-muted-foreground/20';
+  const tile = inverted ? 'bg-background/5' : 'bg-background';
   const side =
     sidebar === 'floating'
       ? `m-2 rounded-lg border shadow-sm ${line} ${surface}`
@@ -695,19 +737,21 @@ function Preview({
       <figcaption className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
         {t('clientPanel.preview.label')}
         {unsaved && (
-          <Badge variant='secondary'>{t('clientPanel.preview.unsaved')}</Badge>
+          <StatusBadge tone='info'>
+            {t('clientPanel.preview.unsaved')}
+          </StatusBadge>
         )}
       </figcaption>
       <div
         data-theme={theme}
-        className={`theme-preview relative flex h-48 overflow-hidden rounded-lg border text-[11px] ${ground}`}
+        className={`theme-preview relative flex h-48 overflow-hidden rounded-lg border text-xs ${ground}`}
       >
         <aside className={`flex w-36 shrink-0 flex-col p-2 ${gap} ${side}`}>
           <div className='flex min-w-0 items-center gap-1.5 pb-1'>
             {logo ? (
               <img src={logo} alt='' className='h-4 max-w-24 object-contain' />
             ) : (
-              <span className='flex size-4 shrink-0 items-center justify-center rounded bg-primary text-[9px] font-bold text-primary-foreground'>
+              <span className='flex size-4 shrink-0 items-center justify-center rounded bg-primary text-xs leading-none font-bold text-primary-foreground'>
                 {name.slice(0, 1).toUpperCase()}
               </span>
             )}
@@ -756,10 +800,7 @@ function Preview({
           </div>
           <div className={`grid flex-1 grid-cols-3 p-2 ${gap}`}>
             {[0, 1, 2].map((index) => (
-              <span
-                key={index}
-                className={`rounded border ${line} ${dark ? 'bg-zinc-900' : 'bg-zinc-50'}`}
-              />
+              <span key={index} className={`rounded border ${line} ${tile}`} />
             ))}
           </div>
         </div>
@@ -767,7 +808,7 @@ function Preview({
           <Box
             aria-hidden
             data-preview-watermark
-            className='pointer-events-none absolute top-6 right-3 size-24 text-primary opacity-[0.08]'
+            className='pointer-events-none absolute top-6 right-3 size-24 text-primary opacity-10'
           />
         )}
       </div>

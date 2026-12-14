@@ -7,6 +7,50 @@ const esES: ConfigClientResource = {
     actions: { read: 'Ver', update: 'Modificar' },
   },
   common: { close: 'Cerrar', loading: 'Cargando' },
+  workspace: {
+    toolbar: 'Buscar y filtrar ajustes',
+    entryDiscard:
+      'Lo que has introducido en este formulario no se ha guardado y se perderá.',
+    summary:
+      'Gestiona los ajustes de ejecución, consulta el origen de cada valor y mantén las instancias sincronizadas.',
+    help: 'Cómo se combinan los valores',
+    toggle: 'Mostrar u ocultar la lista de secciones',
+    title: 'Secciones',
+    description: 'Elige una sección de configuración para ver sus ajustes.',
+    categories: 'Categorías',
+    collapseAll: 'Contraer todo',
+    expandAll: 'Expandir todo',
+    status: 'Filtrar por estado',
+    clearSearch: 'Borrar búsqueda',
+    results:
+      'Secciones con coincidencias: {{count}}. Elige una a la izquierda para desplazarte hasta ella; los filtros se mantienen.',
+    copy: 'Copiar comando',
+    copied: 'Comando copiado',
+    copyFailed: 'No se pudo copiar el comando',
+    inherited: 'Sin definir · usa {{value}}',
+    notSet: 'Sin definir',
+    changesOpen: 'Ver cambios',
+    changesTitle: 'Cambios sin guardar',
+    jump: 'Ir al ajuste',
+    undo: 'Deshacer este cambio',
+    leaveTitle: '¿Descartar los cambios sin guardar?',
+    leaveDescription:
+      'Se perderán los cambios de ajustes que aún no se han guardado.',
+    stay: 'Seguir editando',
+    discard: 'Descartar y salir',
+    entriesNote:
+      'Las entradas se comprueban y guardan en su propio diálogo, aparte de la barra de guardado.',
+    sync: 'Sincronización',
+    heartbeat: 'Latido',
+    nodesTitle: 'Instancias',
+    nodesDescription:
+      'La revisión del almacén que ejecuta cada instancia, lo que espera un reinicio y las huellas de sus capas de archivo y de entorno.',
+    readWrite: 'Editable en línea',
+    readOnly: 'Solo lectura',
+    pendingBadge: 'Espera reinicio',
+    unsavedBadge: 'Cambios sin guardar: {{count}}',
+    hitsBadge: 'Coincidencias: {{count}}',
+  },
   nav: {
     title: 'Configuración de la aplicación',
     description:

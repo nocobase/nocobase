@@ -7,6 +7,51 @@ const deDE: ConfigClientResource = {
     actions: { read: 'Anzeigen', update: 'Ändern' },
   },
   common: { close: 'Schließen', loading: 'Wird geladen' },
+  workspace: {
+    toolbar: 'Einstellungen suchen und filtern',
+    entryDiscard:
+      'Ihre Eingaben in diesem Formular sind nicht gespeichert und gehen verloren.',
+    summary:
+      'Laufzeiteinstellungen verwalten, die Herkunft jedes Werts sehen und Instanzen synchron halten.',
+    help: 'Wie Werte kombiniert werden',
+    toggle: 'Abschnittsliste ein- oder ausblenden',
+    title: 'Abschnitte',
+    description:
+      'Wählen Sie einen Konfigurationsabschnitt, um seine Einstellungen anzuzeigen.',
+    categories: 'Kategorien',
+    collapseAll: 'Alle einklappen',
+    expandAll: 'Alle ausklappen',
+    status: 'Nach Status filtern',
+    clearSearch: 'Suche löschen',
+    results:
+      'Abschnitte mit Treffern: {{count}}. Wählen Sie links einen aus, um dorthin zu scrollen; die Filter bleiben erhalten.',
+    copy: 'Befehl kopieren',
+    copied: 'Befehl kopiert',
+    copyFailed: 'Der Befehl konnte nicht kopiert werden',
+    inherited: 'Nicht gesetzt · verwendet {{value}}',
+    notSet: 'Nicht gesetzt',
+    changesOpen: 'Änderungen anzeigen',
+    changesTitle: 'Ungespeicherte Änderungen',
+    jump: 'Zur Einstellung',
+    undo: 'Diese Änderung rückgängig machen',
+    leaveTitle: 'Ungespeicherte Änderungen verwerfen?',
+    leaveDescription:
+      'Noch nicht gespeicherte Änderungen an Einstellungen gehen verloren.',
+    stay: 'Weiter bearbeiten',
+    discard: 'Verwerfen und verlassen',
+    entriesNote:
+      'Einträge werden in ihrem eigenen Dialog geprüft und gespeichert, getrennt von der Speicherleiste.',
+    sync: 'Synchronisierung',
+    heartbeat: 'Heartbeat',
+    nodesTitle: 'Instanzen',
+    nodesDescription:
+      'Die Store-Revision jeder Instanz, was auf einen Neustart wartet, und die Fingerabdrücke ihrer Datei- und Umgebungsebene.',
+    readWrite: 'Online änderbar',
+    readOnly: 'Schreibgeschützt',
+    pendingBadge: 'Wartet auf Neustart',
+    unsavedBadge: 'Ungespeicherte Änderungen: {{count}}',
+    hitsBadge: 'Treffer: {{count}}',
+  },
   nav: {
     title: 'Anwendungskonfiguration',
     description:

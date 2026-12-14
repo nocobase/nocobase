@@ -2,7 +2,7 @@ import { AlertTriangle, Check, RotateCw } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -74,11 +74,11 @@ export function SaveDialog({
           </DialogDescription>
         </DialogHeader>
         {overall && (
-          <Alert className={overall === 'now' ? '' : 'border-amber-500/40'}>
+          <Alert>
             {overall === 'now' ? (
-              <Check aria-hidden />
+              <Check aria-hidden className='text-(--status-success)' />
             ) : (
-              <AlertTriangle aria-hidden />
+              <AlertTriangle aria-hidden className='text-(--status-warning)' />
             )}
             <AlertTitle>{t(`save.effect.${overall}`)}</AlertTitle>
           </Alert>
@@ -99,6 +99,7 @@ export function SaveDialog({
                   ? t('save.secretChanged')
                   : formatValue(entry.after, false, t);
             return (
+              // ui-component-exception: the changes under review with their dry-run verdicts, not a list of records.
               <li
                 key={change.path}
                 data-path={change.path}
@@ -114,11 +115,11 @@ export function SaveDialog({
                     </code>
                   </div>
                   {verdict && (
-                    <Badge
-                      variant={verdict === 'now' ? 'secondary' : 'outline'}
+                    <StatusBadge
+                      tone={verdict === 'now' ? 'success' : 'warning'}
                     >
                       {t(`save.verdict.${verdict}`)}
-                    </Badge>
+                    </StatusBadge>
                   )}
                 </div>
                 <div className='mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground'>
@@ -138,11 +139,8 @@ export function SaveDialog({
           })}
         </ul>
         {preview?.warnings.map((warning) => (
-          <Alert
-            key={`${warning.path}:${warning.code ?? warning.message}`}
-            className='border-amber-500/40'
-          >
-            <AlertTriangle aria-hidden />
+          <Alert key={`${warning.path}:${warning.code ?? warning.message}`}>
+            <AlertTriangle aria-hidden className='text-(--status-warning)' />
             <AlertTitle className='font-mono text-xs'>
               {warning.code ?? warning.path}
             </AlertTitle>
@@ -156,8 +154,8 @@ export function SaveDialog({
           </Alert>
         )}
         {stale && canCheck && (
-          <Alert className='border-amber-500/40' role='alert'>
-            <AlertTriangle aria-hidden />
+          <Alert role='alert'>
+            <AlertTriangle aria-hidden className='text-(--status-warning)' />
             <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
               <span>{t('save.stale')}</span>
               <Button
@@ -298,9 +296,9 @@ export function RestartDialog({
                       {path}
                     </code>
                   </div>
-                  <Badge variant='outline'>
+                  <StatusBadge tone='warning'>
                     {all ? t('item.needsRestartAll') : t('item.needsRestart')}
-                  </Badge>
+                  </StatusBadge>
                 </div>
                 {local && local.pendingValue !== undefined ? (
                   <div className='mt-1 flex flex-wrap items-center gap-1 font-mono text-xs'>
@@ -326,8 +324,8 @@ export function RestartDialog({
           </p>
         )}
         {targets.some((target) => target.all) && (
-          <Alert className='border-amber-500/40'>
-            <AlertTriangle aria-hidden />
+          <Alert>
+            <AlertTriangle aria-hidden className='text-(--status-warning)' />
             <AlertDescription>{t('restart.allWarning')}</AlertDescription>
           </Alert>
         )}

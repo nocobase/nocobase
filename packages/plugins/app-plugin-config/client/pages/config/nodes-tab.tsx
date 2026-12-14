@@ -1,10 +1,26 @@
 import { AlertTriangle, Info, RotateCw } from 'lucide-react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
+import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '#components/ui/card';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '#components/ui/empty';
 import { Spinner } from '#components/ui/spinner';
+import { useIsMobile } from '#components/ui/sidebar';
 import {
   Table,
   TableBody,
@@ -32,12 +48,9 @@ function Fingerprint({
   readonly diverged: boolean;
 }): ReactElement {
   return (
-    <Badge
-      variant='outline'
-      className={`font-mono ${diverged ? 'border-amber-500/40 text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}
-    >
+    <StatusBadge tone={diverged ? 'warning' : 'neutral'} className='font-mono'>
       {label}:{value.slice(0, 8)}
-    </Badge>
+    </StatusBadge>
   );
 }
 
@@ -49,32 +62,109 @@ function NodeState({
   readonly t: Translate;
 }): ReactElement {
   if (!node.online)
-    return <Badge variant='outline'>{t('nodes.state.offline')}</Badge>;
+    return <StatusBadge>{t('nodes.state.offline')}</StatusBadge>;
   if (node.errors.length)
     return (
-      <Badge variant='destructive'>
+      <StatusBadge tone='danger'>
         {t('nodes.state.error', { count: node.errors.length })}
-      </Badge>
+      </StatusBadge>
     );
   if (!node.applied)
-    return (
-      <Badge
-        variant='outline'
-        className='border-amber-500/40 text-amber-700 dark:text-amber-400'
-      >
-        {t('nodes.state.lagging')}
-      </Badge>
-    );
+    return <StatusBadge tone='warning'>{t('nodes.state.lagging')}</StatusBadge>;
   if (node.pendingRestart.length || node.pendingRestartAll.length)
-    return (
-      <Badge
-        variant='outline'
-        className='border-amber-500/40 text-amber-700 dark:text-amber-400'
-      >
-        {t('nodes.state.pending')}
-      </Badge>
-    );
-  return <Badge variant='secondary'>{t('nodes.state.synced')}</Badge>;
+    return <StatusBadge tone='warning'>{t('nodes.state.pending')}</StatusBadge>;
+  return <StatusBadge tone='success'>{t('nodes.state.synced')}</StatusBadge>;
+}
+
+/** Whether an instance is online, as a word beside its id rather than a coloured dot alone. */
+function NodeId({ node }: { readonly node: ConfigNode }): ReactElement {
+  return (
+    <span className='flex max-w-56 min-w-0 items-center gap-1.5 font-mono font-medium'>
+      <span
+        className={`size-2 shrink-0 rounded-full ${node.online ? 'bg-(--status-success)' : 'bg-muted-foreground/40'}`}
+        aria-hidden
+      />
+      <span className='truncate' title={node.nodeId}>
+        {node.nodeId}
+      </span>
+    </span>
+  );
+}
+
+function PendingPaths({
+  node,
+  t,
+}: {
+  readonly node: ConfigNode;
+  readonly t: Translate;
+}): ReactElement {
+  const pending = [
+    ...new Set([...node.pendingRestartAll, ...node.pendingRestart]),
+  ];
+  return (
+    <div className='min-w-0'>
+      {pending.length ? (
+        <div className='flex flex-wrap gap-1'>
+          {pending.map((path) => (
+            <code
+              key={path}
+              className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs break-all'
+            >
+              {path}
+            </code>
+          ))}
+        </div>
+      ) : (
+        <span className='text-muted-foreground'>{t('nodes.none')}</span>
+      )}
+      {node.errors.map((error) => (
+        <div
+          key={`${error.path}:${error.reason}`}
+          className='mt-1 text-xs break-all text-destructive'
+        >
+          {error.path}: {error.reason}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Times({
+  node,
+  locale,
+  t,
+}: {
+  readonly node: ConfigNode;
+  readonly locale: string;
+  readonly t: Translate;
+}): ReactElement {
+  return (
+    <dl className='grid grid-cols-[auto_1fr] gap-x-2 text-xs'>
+      <dt className='text-muted-foreground'>{t('workspace.sync')}</dt>
+      <dd className='font-mono'>{formatTime(node.reconciledAt, locale)}</dd>
+      <dt className='text-muted-foreground'>{t('workspace.heartbeat')}</dt>
+      <dd className='font-mono'>{formatTime(node.heartbeatAt, locale)}</dd>
+    </dl>
+  );
+}
+
+function Metric({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Card size='sm'>
+      <CardHeader>
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className='font-mono text-xl font-semibold tabular-nums'>
+          {children}
+        </CardTitle>
+      </CardHeader>
+    </Card>
+  );
 }
 
 /** Most frequent value, so an instance that differs from the others is the one flagged. */
@@ -109,17 +199,21 @@ export function NodesTab({
   readonly locale: string;
   readonly t: Translate;
 }): ReactElement {
+  // A phone gets one card per instance instead of the table.
+  const isMobile = useIsMobile();
   const failure = status.error ? readFailure(status.error) : undefined;
   // Single-instance mode wins over anything loaded earlier: the status of a store that is off no longer holds.
   if (!storeOn || failure?.reason === 'CONFIG_NODE_STATUS_UNAVAILABLE')
     return (
-      <div className='rounded-lg border border-dashed p-6 text-sm'>
-        <div className='flex items-center gap-2 font-medium'>
-          <Info className='size-4' aria-hidden />
-          {t('nodes.unavailableTitle')}
-        </div>
-        <p className='mt-1 text-muted-foreground'>{t('nodes.unavailable')}</p>
-      </div>
+      <Empty className='border border-dashed'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <Info aria-hidden />
+          </EmptyMedia>
+          <EmptyTitle>{t('nodes.unavailableTitle')}</EmptyTitle>
+          <EmptyDescription>{t('nodes.unavailable')}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   const retry = (
     <Button type='button' size='sm' variant='outline' onClick={status.reload}>
@@ -158,8 +252,8 @@ export function NodesTab({
   return (
     <div className='space-y-3'>
       {cluster.warnings.map((warning) => (
-        <Alert key={warning.code} className='border-amber-500/40'>
-          <AlertTriangle aria-hidden />
+        <Alert key={warning.code}>
+          <AlertTriangle aria-hidden className='text-(--status-warning)' />
           <AlertTitle>
             {warning.code === 'CONFIG_NOTIFIER_LOCAL'
               ? t('nodes.warnings.localNotifier')
@@ -169,8 +263,8 @@ export function NodesTab({
         </Alert>
       ))}
       {(cluster.deploymentRevisionDiverged || cluster.envRevisionDiverged) && (
-        <Alert className='border-amber-500/40'>
-          <AlertTriangle aria-hidden />
+        <Alert>
+          <AlertTriangle aria-hidden className='text-(--status-warning)' />
           <AlertTitle>{t('nodes.warnings.diverged')}</AlertTitle>
           <AlertDescription>
             {cluster.deploymentRevisionDiverged && (
@@ -182,160 +276,167 @@ export function NodesTab({
           </AlertDescription>
         </Alert>
       )}
-      <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2 text-sm'>
-        <div className='flex flex-wrap items-center gap-x-5 gap-y-1'>
-          <span>
-            {t('nodes.online')}{' '}
-            <b className='font-mono'>
-              {cluster.nodes.online}/{cluster.nodes.total}
-            </b>
+      <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+        <Metric label={t('nodes.online')}>
+          {cluster.nodes.online} / {cluster.nodes.total}
+        </Metric>
+        <Metric label={t('nodes.applied')}>
+          {cluster.nodes.applied} / {cluster.nodes.total}
+        </Metric>
+        <Metric label={t('nodes.pending')}>
+          <span className={waiting ? 'text-(--status-warning)' : undefined}>
+            {waiting}
           </span>
-          <span>
-            {t('nodes.applied')}{' '}
-            <b className='font-mono'>
-              {cluster.nodes.applied}/{cluster.nodes.total}
-            </b>
-          </span>
-          <span>
-            {t('nodes.pending')}{' '}
-            <b className={`font-mono ${waiting ? 'text-amber-600' : ''}`}>
-              {waiting}
-            </b>
-          </span>
-          <span className='inline-flex items-center gap-1'>
-            {t('nodes.notifier')}
-            <Badge
-              variant={sharing === 'shared' ? 'secondary' : 'outline'}
-              className='font-mono'
-            >
-              {cluster.notifier.adapter} · {t(`nodes.${sharing}`)}
-            </Badge>
-          </span>
-        </div>
-        {canRestart && waiting > 0 && (
-          <Button type='button' size='sm' variant='outline' onClick={onRestart}>
-            <RotateCw aria-hidden />
-            {t('nodes.restart')}
-          </Button>
-        )}
+        </Metric>
+        <Metric label={t('nodes.notifier')}>
+          <StatusBadge
+            tone={sharing === 'shared' ? 'info' : 'warning'}
+            className='h-auto max-w-full font-mono break-words whitespace-normal'
+          >
+            {cluster.notifier.adapter} · {t(`nodes.${sharing}`)}
+          </StatusBadge>
+        </Metric>
       </div>
-      <div className='overflow-x-auto rounded-lg border'>
-        <Table className='max-md:block'>
-          <TableHeader className='max-md:hidden'>
-            <TableRow>
-              <TableHead>{t('nodes.columns.node')}</TableHead>
-              <TableHead>{t('nodes.columns.state')}</TableHead>
-              <TableHead>{t('nodes.columns.revision')}</TableHead>
-              <TableHead>{t('nodes.columns.pending')}</TableHead>
-              <TableHead>{t('nodes.columns.layers')}</TableHead>
-              <TableHead>{t('nodes.columns.times')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody className='max-md:block'>
-            {cluster.items.map((node) => {
-              const pending = [
-                ...new Set([...node.pendingRestartAll, ...node.pendingRestart]),
-              ];
-              return (
-                <TableRow
-                  key={node.nodeId}
-                  className='max-md:block max-md:py-1'
-                >
-                  <TableCell
-                    data-label={t('nodes.columns.node')}
-                    className='font-mono font-medium max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
-                  >
-                    <span className='inline-flex items-center gap-1.5'>
-                      <span
-                        className={`size-2 rounded-full ${node.online ? 'bg-emerald-500' : 'bg-muted-foreground/40'}`}
-                        aria-hidden
-                      />
-                      {node.nodeId}
-                    </span>
-                  </TableCell>
-                  <TableCell
-                    data-label={t('nodes.columns.state')}
-                    className='max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
-                  >
-                    <NodeState node={node} t={t} />
-                  </TableCell>
-                  <TableCell
-                    data-label={t('nodes.columns.revision')}
-                    className='font-mono max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
-                  >
-                    #{node.storeRevision}
-                  </TableCell>
-                  <TableCell
-                    data-label={t('nodes.columns.pending')}
-                    className='whitespace-normal md:max-w-80 max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
-                  >
-                    <div className='min-w-0'>
-                      {pending.length ? (
-                        <div className='flex flex-wrap gap-1'>
-                          {pending.map((path) => (
-                            <Badge
-                              key={path}
-                              variant='outline'
-                              className='font-mono'
-                            >
-                              {path}
-                            </Badge>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className='text-muted-foreground'>
-                          {t('nodes.none')}
-                        </span>
-                      )}
-                      {node.errors.map((error) => (
-                        <div
-                          key={`${error.path}:${error.reason}`}
-                          className='mt-1 text-xs break-all text-destructive'
-                        >
-                          {error.path}: {error.reason}
-                        </div>
-                      ))}
-                    </div>
-                  </TableCell>
-                  <TableCell
-                    data-label={t('nodes.columns.layers')}
-                    className='max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
-                  >
-                    <div className='flex flex-wrap gap-1'>
-                      <Fingerprint
-                        label='file'
-                        value={node.deploymentRevision}
-                        diverged={
-                          cluster.deploymentRevisionDiverged &&
-                          node.deploymentRevision !== deploymentMajority
-                        }
-                      />
-                      <Fingerprint
-                        label='env'
-                        value={node.envRevision}
-                        diverged={
-                          cluster.envRevisionDiverged &&
-                          node.envRevision !== envMajority
-                        }
-                      />
-                    </div>
-                  </TableCell>
-                  <TableCell
-                    data-label={t('nodes.columns.times')}
-                    className='text-xs text-muted-foreground max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
-                  >
-                    <span>
-                      {formatTime(node.reconciledAt, locale)}
-                      <br />
-                      {formatTime(node.heartbeatAt, locale)}
-                    </span>
-                  </TableCell>
+      <Card className='gap-0 pb-0'>
+        <CardHeader className='border-b'>
+          <CardTitle>{t('workspace.nodesTitle')}</CardTitle>
+          <CardDescription>{t('workspace.nodesDescription')}</CardDescription>
+          {canRestart && waiting > 0 && (
+            <CardAction>
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                onClick={onRestart}
+              >
+                <RotateCw aria-hidden />
+                {t('nodes.restart')}
+              </Button>
+            </CardAction>
+          )}
+        </CardHeader>
+        <CardContent className='px-0'>
+          {!isMobile ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className='pl-4'>
+                    {t('nodes.columns.node')}
+                  </TableHead>
+                  <TableHead>{t('nodes.columns.state')}</TableHead>
+                  <TableHead>{t('nodes.columns.revision')}</TableHead>
+                  <TableHead>{t('nodes.columns.pending')}</TableHead>
+                  <TableHead>{t('nodes.columns.layers')}</TableHead>
+                  <TableHead className='pr-4'>
+                    {t('nodes.columns.times')}
+                  </TableHead>
                 </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+              </TableHeader>
+              <TableBody>
+                {cluster.items.map((node) => (
+                  <TableRow key={node.nodeId} data-node={node.nodeId}>
+                    <TableCell className='pl-4'>
+                      <NodeId node={node} />
+                    </TableCell>
+                    <TableCell>
+                      <NodeState node={node} t={t} />
+                    </TableCell>
+                    <TableCell className='font-mono'>
+                      #{node.storeRevision}
+                    </TableCell>
+                    <TableCell className='max-w-80 whitespace-normal'>
+                      <PendingPaths node={node} t={t} />
+                    </TableCell>
+                    <TableCell>
+                      <Layers
+                        node={node}
+                        cluster={cluster}
+                        deploymentMajority={deploymentMajority}
+                        envMajority={envMajority}
+                      />
+                    </TableCell>
+                    <TableCell className='pr-4'>
+                      <Times node={node} locale={locale} t={t} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <ul className='divide-y'>
+              {cluster.items.map((node) => (
+                // ui-component-exception: the few instances GET /api/config/status reports, unpaged and unsorted; DataTable is a template component a plugin cannot import.
+                <li
+                  key={node.nodeId}
+                  data-node={node.nodeId}
+                  className='space-y-2 px-4 py-3 text-sm'
+                >
+                  <div className='flex items-center justify-between gap-2'>
+                    <NodeId node={node} />
+                    <NodeState node={node} t={t} />
+                  </div>
+                  <dl className='grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1.5'>
+                    <dt className='text-xs text-muted-foreground'>
+                      {t('nodes.columns.revision')}
+                    </dt>
+                    <dd className='font-mono'>#{node.storeRevision}</dd>
+                    <dt className='text-xs text-muted-foreground'>
+                      {t('nodes.columns.pending')}
+                    </dt>
+                    <dd className='min-w-0'>
+                      <PendingPaths node={node} t={t} />
+                    </dd>
+                    <dt className='text-xs text-muted-foreground'>
+                      {t('nodes.columns.layers')}
+                    </dt>
+                    <dd>
+                      <Layers
+                        node={node}
+                        cluster={cluster}
+                        deploymentMajority={deploymentMajority}
+                        envMajority={envMajority}
+                      />
+                    </dd>
+                  </dl>
+                  <Times node={node} locale={locale} t={t} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function Layers({
+  node,
+  cluster,
+  deploymentMajority,
+  envMajority,
+}: {
+  readonly node: ConfigNode;
+  readonly cluster: ConfigClusterStatus;
+  readonly deploymentMajority: string | undefined;
+  readonly envMajority: string | undefined;
+}): ReactElement {
+  return (
+    <div className='flex flex-wrap gap-1'>
+      <Fingerprint
+        label='file'
+        value={node.deploymentRevision}
+        diverged={
+          cluster.deploymentRevisionDiverged &&
+          node.deploymentRevision !== deploymentMajority
+        }
+      />
+      <Fingerprint
+        label='env'
+        value={node.envRevision}
+        diverged={
+          cluster.envRevisionDiverged && node.envRevision !== envMajority
+        }
+      />
     </div>
   );
 }

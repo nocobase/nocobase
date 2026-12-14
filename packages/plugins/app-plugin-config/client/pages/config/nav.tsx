@@ -1,10 +1,60 @@
 /**
- * The section list: categories with their sections, each with its title, key, state and number of settings. On a
- * narrow screen it becomes a native select above the panel.
+ * The section list, after shadcn's `sidebar-07`: one group of categories, each a collapsible item with its icon whose
+ * sections hang below a guide line. Every category starts open and folds on its own or all at once. Collapsed to its
+ * icon rail, a category's icon opens its sections in a menu beside it; on a phone the list opens in a sheet. Badges
+ * show only what waits on the viewer: unsaved changes, a restart, or matches while searching.
  */
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useId, useState, type ReactElement } from 'react';
+import {
+  Box,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Cpu,
+  Database,
+  LayoutTemplate,
+  Puzzle,
+  RotateCw,
+  ShieldCheck,
+  type LucideIcon,
+} from 'lucide-react';
+import { useState, type ReactElement } from 'react';
 
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupAction,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarRail,
+  useSidebar,
+} from '#components/ui/sidebar';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
+
+import { BOOTSTRAP_CATEGORY, EXTENSIONS_CATEGORY } from '../../lib/builtin.js';
 import type { CategoryInfo, SectionInfo } from './model.js';
 import { useConfigShell } from './shell.js';
 
@@ -12,205 +62,279 @@ export interface SectionState {
   readonly pending: boolean;
   readonly drafts: number;
   readonly count: number;
+  /** Settings and entries a search or state filter finds here; undefined while browsing. */
+  readonly hits?: number;
 }
 
-function Dot({
-  section,
+/** The built-in categories' icons; a category a plugin adds shows the puzzle piece. */
+const CATEGORY_ICONS: Readonly<Record<string, LucideIcon>> = {
+  app: LayoutTemplate,
+  business: Box,
+  security: ShieldCheck,
+  runtime: Cpu,
+  [EXTENSIONS_CATEGORY]: Puzzle,
+  [BOOTSTRAP_CATEGORY]: Database,
+};
+
+function SectionBadge({
   state,
 }: {
-  readonly section: SectionInfo;
   readonly state: SectionState;
-}): ReactElement {
+}): ReactElement | null {
   const { t } = useConfigShell();
-  const [color, label] = state.pending
-    ? ['bg-amber-500', t('sectionNav.status.pending')]
-    : section.editable
-      ? ['bg-primary', t('sectionNav.status.editable')]
-      : ['bg-muted-foreground/40', t('sectionNav.status.readOnly')];
-  return (
-    <span
-      className={`size-1.5 shrink-0 rounded-full ${color}`}
-      title={label}
-      aria-label={label}
-      role='img'
-    />
-  );
+  if (state.hits !== undefined)
+    return (
+      <SidebarMenuBadge
+        className='top-1'
+        aria-label={t('workspace.hitsBadge', { count: state.hits })}
+      >
+        {state.hits}
+      </SidebarMenuBadge>
+    );
+  if (state.drafts > 0)
+    return (
+      <SidebarMenuBadge
+        className='top-1 bg-primary/10 text-primary'
+        aria-label={t('workspace.unsavedBadge', { count: state.drafts })}
+      >
+        {state.drafts}
+      </SidebarMenuBadge>
+    );
+  if (state.pending)
+    return (
+      <SidebarMenuBadge
+        className='top-1 text-(--status-warning)'
+        aria-label={t('workspace.pendingBadge')}
+      >
+        <RotateCw className='size-3' aria-hidden />
+      </SidebarMenuBadge>
+    );
+  return null;
 }
 
-export function SectionNav({
-  categories,
-  selected,
-  states,
-  total,
+function SectionLink({
+  section,
+  active,
+  state,
   onSelect,
 }: {
-  readonly categories: readonly CategoryInfo[];
-  /** The section whose panel shows; none while searching. */
-  readonly selected: string | undefined;
-  readonly states: ReadonlyMap<string, SectionState>;
-  readonly total: number;
+  readonly section: SectionInfo;
+  readonly active: boolean;
+  readonly state: SectionState;
   readonly onSelect: (section: string) => void;
 }): ReactElement {
   const shell = useConfigShell();
   const { t } = shell;
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const sections = categories.reduce(
-    (count, category) => count + category.sections.length,
-    0,
-  );
+  const title = shell.text(section.registration?.title) ?? section.key;
+  const badged =
+    state.hits !== undefined || state.drafts > 0 || state.pending === true;
   return (
-    <nav
-      aria-label={t('sectionNav.label')}
-      className='hidden w-[200px] shrink-0 self-start overflow-hidden rounded-lg border sm:block'
-    >
-      <div className='flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2'>
-        <span className='min-w-0'>
-          <span className='block text-sm font-medium'>
-            {t('sectionNav.all')}
-          </span>
-          <span className='block font-mono text-xs text-muted-foreground'>
-            {t('sectionNav.sections', { count: sections })}
-          </span>
-        </span>
-        <span className='font-mono text-xs text-muted-foreground'>{total}</span>
-      </div>
-      <div className='space-y-2 p-1.5'>
-        {categories.map((category) => {
-          const containsSelected = category.sections.some(
-            (section) => section.key === selected,
-          );
-          const folded =
-            category.collapsible && !open.has(category.id) && !containsSelected;
-          const title = shell.text(category.title) ?? category.id;
-          return (
-            <div key={category.id} data-category={category.id}>
-              {category.collapsible ? (
-                <button
-                  type='button'
-                  aria-expanded={!folded}
-                  className='flex w-full items-center justify-between px-1.5 py-1 text-left text-xs font-semibold text-muted-foreground hover:text-foreground'
-                  onClick={() =>
-                    setOpen((previous) => {
-                      const next = new Set(previous);
-                      if (!next.delete(category.id)) next.add(category.id);
-                      return next;
-                    })
-                  }
-                >
-                  {title}
-                  {folded ? (
-                    <ChevronDown className='size-3' aria-hidden />
-                  ) : (
-                    <ChevronUp className='size-3' aria-hidden />
-                  )}
-                </button>
-              ) : (
-                <p className='px-1.5 py-1 text-xs font-semibold text-muted-foreground'>
-                  {title}
-                </p>
-              )}
-              {!folded && (
-                <ul className='space-y-0.5'>
-                  {category.sections.map((section) => {
-                    const state = states.get(section.key)!;
-                    const active = section.key === selected;
-                    return (
-                      <li key={section.key}>
-                        <button
-                          type='button'
-                          aria-current={active ? 'page' : undefined}
-                          data-section-link={section.key}
-                          className={`flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${
-                            active
-                              ? 'border-primary/40 bg-primary/5 text-primary'
-                              : 'border-transparent hover:bg-muted/60'
-                          }`}
-                          onClick={() => onSelect(section.key)}
-                        >
-                          <span className='min-w-0'>
-                            <span className='block truncate text-sm font-medium'>
-                              {shell.text(section.registration?.title) ??
-                                section.key}
-                            </span>
-                            <span className='block truncate font-mono text-xs text-muted-foreground'>
-                              {section.key}
-                            </span>
-                          </span>
-                          <span className='flex shrink-0 items-center gap-1.5'>
-                            {state.drafts > 0 && (
-                              <span
-                                className='rounded-full bg-primary/10 px-1.5 font-mono text-[10px] text-primary'
-                                title={t('sectionNav.unsaved')}
-                              >
-                                {state.drafts}
-                              </span>
-                            )}
-                            <Dot section={section} state={state} />
-                            <span className='font-mono text-xs text-muted-foreground'>
-                              {state.count}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </nav>
+    <SidebarMenuSubItem>
+      <Tooltip>
+        <TooltipTrigger
+          delay={500}
+          render={
+            <SidebarMenuSubButton
+              render={<button type='button' />}
+              isActive={active}
+              aria-current={active ? 'page' : undefined}
+              data-section-link={section.key}
+              className={badged ? 'pr-8' : undefined}
+              onClick={() => onSelect(section.key)}
+            />
+          }
+        >
+          <span>{title}</span>
+        </TooltipTrigger>
+        <TooltipContent side='right'>
+          <span className='font-mono'>{section.key}</span>
+          {' · '}
+          {section.editable
+            ? t('workspace.readWrite')
+            : t('workspace.readOnly')}
+        </TooltipContent>
+      </Tooltip>
+      <SectionBadge state={state} />
+    </SidebarMenuSubItem>
   );
 }
 
-/** The section list as a native select, for screens narrower than 640px. */
-export function SectionSelect({
-  categories,
+/** A category on the icon rail: its icon opens its sections in a menu beside it. */
+function CategoryFlyout({
+  category,
   selected,
-  states,
   onSelect,
 }: {
-  readonly categories: readonly CategoryInfo[];
+  readonly category: CategoryInfo;
   readonly selected: string | undefined;
-  readonly states: ReadonlyMap<string, SectionState>;
   readonly onSelect: (section: string) => void;
 }): ReactElement {
   const shell = useConfigShell();
-  const id = useId();
+  const Icon = CATEGORY_ICONS[category.id] ?? Puzzle;
+  const title = shell.text(category.title) ?? category.id;
   return (
-    <div className='flex items-center gap-2 sm:hidden'>
-      <label htmlFor={id} className='shrink-0 text-sm font-medium'>
-        {shell.t('sectionNav.select')}
-      </label>
-      <select
-        id={id}
-        className='h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30'
-        value={selected ?? ''}
-        onChange={(event) => event.target.value && onSelect(event.target.value)}
-      >
-        {selected === undefined && (
-          <option value=''>{shell.t('sectionNav.all')}</option>
-        )}
-        {categories.map((category) => (
-          <optgroup
-            key={category.id}
-            label={shell.text(category.title) ?? category.id}
-          >
-            {category.sections.map((section) => {
-              const state = states.get(section.key)!;
-              const title =
-                shell.text(section.registration?.title) ?? section.key;
-              return (
-                <option key={section.key} value={section.key}>
-                  {title === section.key ? title : `${title} (${section.key})`}
-                  {state.drafts > 0 ? ' •' : ''}
-                </option>
-              );
-            })}
-          </optgroup>
-        ))}
-      </select>
-    </div>
+    <SidebarMenuItem data-category={category.id}>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <SidebarMenuButton
+              tooltip={title}
+              aria-label={title}
+              isActive={category.sections.some(
+                (section) => section.key === selected,
+              )}
+            />
+          }
+        >
+          <Icon aria-hidden />
+          <span>{title}</span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side='right' align='start' className='min-w-48'>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{title}</DropdownMenuLabel>
+            {category.sections.map((section) => (
+              <DropdownMenuItem
+                key={section.key}
+                data-section-link={section.key}
+                onClick={() => onSelect(section.key)}
+              >
+                {shell.text(section.registration?.title) ?? section.key}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </SidebarMenuItem>
+  );
+}
+
+export function SectionSidebar({
+  categories,
+  selected,
+  states,
+  filtering,
+  onSelect,
+}: {
+  readonly categories: readonly CategoryInfo[];
+  /** The section shown or, while filtering, the one last scrolled to. */
+  readonly selected: string | undefined;
+  readonly states: ReadonlyMap<string, SectionState>;
+  /** A search or state filter is applied: every category with matches stays open. */
+  readonly filtering: boolean;
+  readonly onSelect: (section: string) => void;
+}): ReactElement {
+  const shell = useConfigShell();
+  const { t } = shell;
+  const { state, isMobile, setOpenMobile } = useSidebar();
+  // Every category starts open, the startup settings included; this holds the ones folded since.
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const allFolded =
+    categories.length > 0 &&
+    categories.every((category) => folded.has(category.id));
+  const iconRail = state === 'collapsed' && !isMobile;
+  const select = (section: string) => {
+    if (isMobile) setOpenMobile(false);
+    onSelect(section);
+  };
+  return (
+    <Sidebar collapsible='icon' className='rounded-l-xl' rail={<SidebarRail />}>
+      <SidebarContent>
+        <nav aria-label={t('sectionNav.label')}>
+          <SidebarGroup>
+            <SidebarGroupLabel>{t('workspace.categories')}</SidebarGroupLabel>
+            {!filtering && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <SidebarGroupAction
+                      aria-label={
+                        allFolded
+                          ? t('workspace.expandAll')
+                          : t('workspace.collapseAll')
+                      }
+                      onClick={() =>
+                        setFolded(
+                          allFolded
+                            ? new Set()
+                            : new Set(
+                                categories.map((category) => category.id),
+                              ),
+                        )
+                      }
+                    />
+                  }
+                >
+                  {allFolded ? (
+                    <ChevronsUpDown aria-hidden />
+                  ) : (
+                    <ChevronsDownUp aria-hidden />
+                  )}
+                </TooltipTrigger>
+                <TooltipContent>
+                  {allFolded
+                    ? t('workspace.expandAll')
+                    : t('workspace.collapseAll')}
+                </TooltipContent>
+              </Tooltip>
+            )}
+            <SidebarMenu>
+              {categories.map((category) => {
+                if (iconRail)
+                  return (
+                    <CategoryFlyout
+                      key={category.id}
+                      category={category}
+                      selected={selected}
+                      onSelect={select}
+                    />
+                  );
+                const Icon = CATEGORY_ICONS[category.id] ?? Puzzle;
+                const title = shell.text(category.title) ?? category.id;
+                const open = filtering || !folded.has(category.id);
+                return (
+                  <Collapsible
+                    key={category.id}
+                    open={open}
+                    onOpenChange={(next) =>
+                      setFolded((previous) => {
+                        const result = new Set(previous);
+                        if (next) result.delete(category.id);
+                        else result.add(category.id);
+                        return result;
+                      })
+                    }
+                    render={<SidebarMenuItem data-category={category.id} />}
+                  >
+                    <CollapsibleTrigger
+                      render={<SidebarMenuButton tooltip={title} />}
+                    >
+                      <Icon aria-hidden />
+                      <span className='min-w-0 flex-1 truncate'>{title}</span>
+                      <ChevronRight
+                        aria-hidden
+                        className='ml-auto transition-transform duration-200 group-data-panel-open/menu-button:rotate-90'
+                      />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <SidebarMenuSub>
+                        {category.sections.map((section) => (
+                          <SectionLink
+                            key={section.key}
+                            section={section}
+                            active={section.key === selected}
+                            state={states.get(section.key)!}
+                            onSelect={select}
+                          />
+                        ))}
+                      </SidebarMenuSub>
+                    </CollapsibleContent>
+                  </Collapsible>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroup>
+        </nav>
+      </SidebarContent>
+    </Sidebar>
   );
 }

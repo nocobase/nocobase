@@ -7,6 +7,51 @@ const ptBR: ConfigClientResource = {
     actions: { read: 'Visualizar', update: 'Alterar' },
   },
   common: { close: 'Fechar', loading: 'Carregando' },
+  workspace: {
+    toolbar: 'Pesquisar e filtrar configurações',
+    entryDiscard:
+      'O que você inseriu neste formulário não foi salvo e será perdido.',
+    summary:
+      'Gerencie as configurações de execução, veja a origem de cada valor e mantenha as instâncias sincronizadas.',
+    help: 'Como os valores se combinam',
+    toggle: 'Mostrar ou ocultar a lista de seções',
+    title: 'Seções',
+    description:
+      'Escolha uma seção de configuração para ver suas configurações.',
+    categories: 'Categorias',
+    collapseAll: 'Recolher tudo',
+    expandAll: 'Expandir tudo',
+    status: 'Filtrar por estado',
+    clearSearch: 'Limpar pesquisa',
+    results:
+      'Seções com correspondências: {{count}}. Escolha uma à esquerda para rolar até ela; os filtros permanecem.',
+    copy: 'Copiar comando',
+    copied: 'Comando copiado',
+    copyFailed: 'Não foi possível copiar o comando',
+    inherited: 'Não definido · usa {{value}}',
+    notSet: 'Não definido',
+    changesOpen: 'Ver alterações',
+    changesTitle: 'Alterações não salvas',
+    jump: 'Ir para a configuração',
+    undo: 'Desfazer esta alteração',
+    leaveTitle: 'Descartar alterações não salvas?',
+    leaveDescription:
+      'As alterações de configurações ainda não salvas serão perdidas.',
+    stay: 'Continuar editando',
+    discard: 'Descartar e sair',
+    entriesNote:
+      'As entradas são verificadas e salvas em seu próprio diálogo, separadas da barra de salvamento.',
+    sync: 'Sincronização',
+    heartbeat: 'Pulsação',
+    nodesTitle: 'Instâncias',
+    nodesDescription:
+      'A revisão do armazenamento que cada instância executa, o que aguarda reinício e as impressões das camadas de arquivo e de ambiente.',
+    readWrite: 'Editável online',
+    readOnly: 'Somente leitura',
+    pendingBadge: 'Aguarda reinício',
+    unsavedBadge: 'Alterações não salvas: {{count}}',
+    hitsBadge: 'Correspondências: {{count}}',
+  },
   nav: {
     title: 'Configuração do aplicativo',
     description:

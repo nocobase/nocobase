@@ -1,39 +1,125 @@
 /**
- * The Settings tab: a search and state filters over every section, the section list, and either the selected
- * section's panel (`?section=<key>`) or, while searching or filtering, what matches across sections.
+ * The Settings tab: the section sidebar beside an inset whose toolbar holds the sidebar trigger, a section select
+ * (while the sidebar is an icon rail or on a phone), the search and the state filters, all kept in the address
+ * (`?section=`, `?q=`, `?status=`). Browsing shows the selected section's panel; a search or state filter shows what
+ * matches across sections, and choosing a section on the left then scrolls to its results without clearing the
+ * filters.
  */
-import { Search } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
+import { Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from '#components/ui/empty';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '#components/ui/input-group';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
+import { Separator } from '#components/ui/separator';
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
+} from '#components/ui/sidebar';
+import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 
 import {
+  filtersOf,
   isBrowsing,
   matchesQuery,
   matchesStatus,
   NO_FILTERS,
+  withFilters,
   type ItemFilters,
   type StatusFilter,
 } from './filters.js';
 import { buildCategories, sectionOf, type CategoryInfo } from './model.js';
-import { SectionNav, SectionSelect, type SectionState } from './nav.js';
+import { SectionSidebar, type SectionState } from './nav.js';
 import { SearchResults, SectionPanel } from './panel.js';
 import { sectionHits, type SectionHits } from './search.js';
 import { useConfigShell } from './shell.js';
 import { UI_KIT } from './ui-kit.js';
 
-export function SettingsView({
-  filters,
-  onFilters,
-}: {
-  readonly filters: ItemFilters;
-  readonly onFilters: (filters: ItemFilters) => void;
-}): ReactElement {
+/** Brings a section's results into view and marks them for a moment. */
+function scrollToSection(section: string): void {
+  const target = document.querySelector<HTMLElement>(
+    `[data-section="${CSS.escape(section)}"]`,
+  );
+  if (!target) return;
+  // The toolbar stays on top while scrolling on wider screens: stop below it, whatever its height after wrapping.
+  const toolbar = document.querySelector<HTMLElement>('[data-config-toolbar]');
+  const covering =
+    toolbar && getComputedStyle(toolbar).position === 'sticky'
+      ? toolbar.offsetHeight
+      : 0;
+  target.style.scrollMarginTop = `${covering + 12}px`;
+  target.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  target.dataset.highlighted = 'true';
+  window.setTimeout(() => delete target.dataset.highlighted, 1600);
+}
+
+export function SettingsView(): ReactElement {
+  const shell = useConfigShell();
+  const { t } = shell;
+  return (
+    <SidebarProvider
+      labels={useMemo(
+        () => ({
+          toggle: t('workspace.toggle'),
+          title: t('workspace.title'),
+          description: t('workspace.description'),
+          close: t('common.close'),
+        }),
+        [t],
+      )}
+      data-config-workspace
+      className='rounded-xl bg-card ring-1 ring-foreground/10'
+    >
+      <Workspace />
+    </SidebarProvider>
+  );
+}
+
+function Workspace(): ReactElement {
   const shell = useConfigShell();
   const { t, items, meta, registry, canEdit, drafts } = shell;
+  const { state, isMobile } = useSidebar();
   const [params, setParams] = useSearchParams();
+  const filters = filtersOf(params);
+  const browsing = isBrowsing(filters);
+  // The search box answers at once and the address follows it; only a change the box did not make, such as a reset,
+  // going back or another tab's link, is copied back into it.
+  const [query, setQuery] = useState(filters.query);
+  // The values the box wrote that the address has not caught up with, oldest first: typing outpaces the address, so
+  // an older value can arrive after a newer one was typed and must not replace it.
+  const written = useRef<string[]>([filters.query]);
+  const write = (value: string) => written.current.push(value);
+  useEffect(() => {
+    const index = written.current.lastIndexOf(filters.query);
+    if (index >= 0) {
+      written.current = written.current.slice(index);
+      return;
+    }
+    written.current = [filters.query];
+    setQuery(filters.query);
+  }, [filters.query]);
   const categories = useMemo(
     () => buildCategories(items, meta, registry, canEdit),
     [items, meta, registry, canEdit],
@@ -44,35 +130,63 @@ export function SettingsView({
   const remoteOnly = [...shell.pending.keys()].filter(
     (path) => !shell.byPath.has(path),
   );
+  const hits: SectionHits[] = browsing
+    ? []
+    : sections
+        .map((section) => sectionHits(shell, section, filters))
+        .filter((hit): hit is SectionHits => hit !== undefined);
   const states = new Map<string, SectionState>(
-    sections.map((section) => [
-      section.key,
-      {
-        count: section.items.length,
-        pending:
-          section.items.some((item) => pending.has(item.path)) ||
-          remoteOnly.some((path) => sectionOf(path) === section.key),
-        drafts: Object.keys(drafts).filter(
-          (path) => sectionOf(path) === section.key,
-        ).length,
-      },
-    ]),
+    sections.map((section) => {
+      const hit = hits.find((entry) => entry.section.key === section.key);
+      return [
+        section.key,
+        {
+          count: section.items.length,
+          pending:
+            section.items.some((item) => pending.has(item.path)) ||
+            remoteOnly.some((path) => sectionOf(path) === section.key),
+          drafts: Object.keys(drafts).filter(
+            (path) => sectionOf(path) === section.key,
+          ).length,
+          ...(hit
+            ? {
+                hits:
+                  hit.items.length +
+                  [...hit.groups.values()].reduce(
+                    (count, names) => count + (names?.length ?? 1),
+                    0,
+                  ),
+              }
+            : {}),
+        },
+      ];
+    }),
   );
   const requested = params.get('section');
   const selected =
     sections.find((section) => section.key === requested) ?? sections[0];
-  const browsing = isBrowsing(filters);
 
-  const select = (section: string) => {
-    onFilters(NO_FILTERS);
+  const setFilters = (next: ItemFilters) => {
+    write(next.query);
+    setParams((previous) => withFilters(previous, next), { replace: true });
+  };
+  // Leaving the results for a section's panel is a step of its own, so Back returns to the results; anything else
+  // replaces the current entry.
+  const openSection = (section: string, keepFilters: boolean) =>
     setParams(
       (previous) => {
-        const query = new URLSearchParams(previous);
+        const query = keepFilters
+          ? new URLSearchParams(previous)
+          : withFilters(previous, NO_FILTERS);
         query.set('section', section);
         return query;
       },
-      { replace: true },
+      { replace: keepFilters || browsing },
     );
+  // While filtering, choosing a section scrolls to its results and keeps the filters; else it opens its panel.
+  const select = (section: string) => {
+    openSection(section, !browsing);
+    if (!browsing) scrollToSection(section);
   };
 
   const counts: Record<StatusFilter, number> = {
@@ -98,12 +212,6 @@ export function SettingsView({
       : []),
     'lockedByEnv',
   ];
-
-  const hits: SectionHits[] = browsing
-    ? []
-    : sections
-        .map((section) => sectionHits(shell, section, filters))
-        .filter((hit): hit is SectionHits => hit !== undefined);
   const remote = browsing
     ? []
     : remoteOnly.filter(
@@ -122,93 +230,213 @@ export function SettingsView({
           ),
         }))
         .filter((category) => category.sections.length > 0);
-  const pill = (active: boolean) =>
-    `inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors ${
-      active
-        ? 'border-foreground bg-foreground text-background'
-        : 'bg-background text-muted-foreground hover:text-foreground'
-    }`;
+  const sectionTitle = (key: string) => {
+    const section = sections.find((candidate) => candidate.key === key);
+    return shell.text(section?.registration?.title) ?? key;
+  };
 
   return (
-    <div className='space-y-3'>
-      <div className='flex flex-col gap-2 lg:flex-row lg:items-center'>
-        <div className='relative min-w-0 flex-1'>
-          <Search
-            className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
-            aria-hidden
-          />
-          <Input
-            type='search'
-            className='pl-8'
-            aria-label={t('filters.search')}
-            placeholder={t('filters.search')}
-            value={filters.query}
-            onChange={(event) =>
-              onFilters({ ...filters, query: event.target.value })
-            }
-          />
-        </div>
+    <>
+      <SectionSidebar
+        categories={shown}
+        selected={selected?.key}
+        states={states}
+        filtering={!browsing}
+        onSelect={select}
+      />
+      <SidebarInset className='rounded-xl md:rounded-l-none'>
         <div
-          className='flex flex-wrap gap-1.5'
-          role='group'
-          aria-label={t('filters.all')}
+          role='toolbar'
+          data-config-toolbar
+          aria-label={t('workspace.toolbar')}
+          className='flex flex-wrap items-center gap-2 rounded-t-xl border-b bg-card p-3 md:sticky md:top-0 md:z-10'
         >
-          {statuses.map((status) => (
-            <button
-              key={status}
-              type='button'
-              aria-pressed={filters.status === status}
-              className={pill(filters.status === status)}
-              onClick={() => onFilters({ ...filters, status })}
+          <SidebarTrigger />
+          {(isMobile || state === 'collapsed') && (
+            <>
+              <Separator orientation='vertical' className='h-4' />
+              <Select
+                // While searching or filtering no section is open, so the select shows none, and choosing any one,
+                // the address's own included, opens its whole panel; the list on the left keeps the filters.
+                value={browsing ? (selected?.key ?? null) : null}
+                onValueChange={(value) => value && openSection(value, false)}
+                items={sections.map((section) => ({
+                  value: section.key,
+                  label: sectionTitle(section.key),
+                }))}
+              >
+                <SelectTrigger
+                  aria-label={t('sectionNav.select')}
+                  className='min-w-0 flex-1 md:w-56 md:flex-none'
+                >
+                  <SelectValue placeholder={t('sectionNav.select')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map((category) => (
+                    <SelectGroup key={category.id}>
+                      <SelectLabel>
+                        {shell.text(category.title) ?? category.id}
+                      </SelectLabel>
+                      {category.sections.map((section) => (
+                        <SelectItem key={section.key} value={section.key}>
+                          {sectionTitle(section.key)}
+                          <span className='font-mono text-xs text-muted-foreground'>
+                            {section.key}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
+          <InputGroup className='min-w-0 basis-full md:basis-64 md:flex-1'>
+            <InputGroupAddon>
+              <Search aria-hidden />
+            </InputGroupAddon>
+            <InputGroupInput
+              type='search'
+              aria-label={t('filters.search')}
+              placeholder={t('filters.search')}
+              value={query}
+              onChange={(event) => {
+                const next = event.target.value;
+                setQuery(next);
+                write(next);
+                setParams(
+                  (previous) => {
+                    return withFilters(previous, {
+                      ...filtersOf(previous),
+                      query: next,
+                    });
+                  },
+                  { replace: true },
+                );
+              }}
+            />
+            {query && (
+              <InputGroupAddon align='inline-end'>
+                <InputGroupButton
+                  size='icon-xs'
+                  aria-label={t('workspace.clearSearch')}
+                  onClick={() => {
+                    setQuery('');
+                    setFilters({ ...filters, query: '' });
+                  }}
+                >
+                  <X aria-hidden />
+                </InputGroupButton>
+              </InputGroupAddon>
+            )}
+          </InputGroup>
+          {isMobile ? (
+            <Select
+              value={filters.status}
+              onValueChange={(value) =>
+                value && setFilters({ ...filters, status: value })
+              }
+              items={statuses.map((status) => ({
+                value: status,
+                label: `${t(`filters.${status}`)} (${counts[status]})`,
+              }))}
             >
-              {t(`filters.${status}`)}
-              <span className='font-mono opacity-70'>{counts[status]}</span>
-            </button>
-          ))}
+              <SelectTrigger
+                aria-label={t('workspace.status')}
+                className='min-w-0 flex-1'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {statuses.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {t(`filters.${status}`)} ({counts[status]})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <ToggleGroup
+              aria-label={t('workspace.status')}
+              variant='outline'
+              size='sm'
+              spacing={0}
+              value={[filters.status]}
+              onValueChange={(value: string[]) => {
+                const next = value[0] as StatusFilter | undefined;
+                if (next) setFilters({ ...filters, status: next });
+              }}
+            >
+              {statuses.map((status) => (
+                <ToggleGroupItem key={status} value={status}>
+                  {t(`filters.${status}`)}
+                  <span className='font-mono text-xs text-muted-foreground'>
+                    {counts[status]}
+                  </span>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          )}
+          {!browsing && (
+            <Button
+              type='button'
+              size='sm'
+              variant='ghost'
+              onClick={() => {
+                setQuery('');
+                setFilters(NO_FILTERS);
+              }}
+            >
+              {t('filters.reset')}
+            </Button>
+          )}
         </div>
-      </div>
-      {browsing && (
-        <SectionSelect
-          categories={categories}
-          selected={selected?.key}
-          states={states}
-          onSelect={select}
-        />
-      )}
-      <div className='flex items-start gap-4'>
-        <SectionNav
-          categories={shown}
-          selected={browsing ? selected?.key : undefined}
-          states={states}
-          total={items.length}
-          onSelect={select}
-        />
-        <div className='min-w-0 flex-1'>
+        <div className='min-w-0 flex-1 p-3 sm:p-4'>
           {browsing ? (
             selected ? (
               <SectionPanel key={selected.key} section={selected} ui={UI_KIT} />
             ) : (
-              <p className='rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground'>
-                {t('panel.empty')}
-              </p>
+              <Empty>
+                <EmptyHeader>
+                  <EmptyDescription>{t('panel.empty')}</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             )
           ) : hits.length || remote.length ? (
-            <SearchResults hits={hits} remote={remote} onOpen={select} />
-          ) : (
-            <div className='flex flex-wrap items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-sm text-muted-foreground'>
-              {t('filters.empty')}
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                onClick={() => onFilters(NO_FILTERS)}
-              >
-                {t('filters.reset')}
-              </Button>
+            <div className='space-y-3'>
+              {hits.length > 0 && (
+                <p className='text-sm text-muted-foreground' role='status'>
+                  {t('workspace.results', { count: hits.length })}
+                </p>
+              )}
+              <SearchResults
+                hits={hits}
+                remote={remote}
+                onOpen={(section) => openSection(section, false)}
+              />
             </div>
+          ) : (
+            <Empty className='border border-dashed'>
+              <EmptyHeader>
+                <EmptyDescription>{t('filters.empty')}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='outline'
+                  onClick={() => {
+                    setQuery('');
+                    setFilters(NO_FILTERS);
+                  }}
+                >
+                  {t('filters.reset')}
+                </Button>
+              </EmptyContent>
+            </Empty>
           )}
         </div>
-      </div>
-    </div>
+      </SidebarInset>
+    </>
   );
 }
