@@ -70,7 +70,10 @@ const knowledgeGetProposalFile: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
     if (!container.resolve(knowledgeToken).proposals.enabled())
       return new Hono();
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'read',
+    );
     return knowledgeGetProposalFileRoute(context, authenticate);
   });
 

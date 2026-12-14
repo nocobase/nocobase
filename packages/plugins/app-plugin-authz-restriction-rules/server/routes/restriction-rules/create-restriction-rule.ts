@@ -26,8 +26,7 @@ import {
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -40,12 +39,12 @@ const authorizationCreateRestrictionRule: AppApiRouteContribution<AppPluginAppli
 
     return new Hono().onError(settingsRouteError()).post(
       '/authorization/restrictionRules',
-      requireAuthorization(container),
+      requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'create'),
 
       describeAudit({
         operationName: auditOperationName('createRule'),
         action: 'create',
-        resource: `settings:${RESTRICTION_RULES_SETTINGS}`,
+        resource: `resource:${RESTRICTION_RULES_SETTINGS}`,
         target: (context) => ({
           collection: auditCollection,
           key: context.req.param('key'),
@@ -62,13 +61,12 @@ const authorizationCreateRestrictionRule: AppApiRouteContribution<AppPluginAppli
           };
         },
       }),
-      settingsGuard(RESTRICTION_RULES_SETTINGS, 'create'),
       describeRoute({
         tags,
         summary: 'Create a restriction rule',
         operationId: 'authorizationCreateRestrictionRule',
         description:
-          'A restriction rule narrows the records the listed subjects reach for each action; it intersects every other source. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `settings:authorization.restriction-rules` `create`.',
+          'A restriction rule narrows the records the listed subjects reach for each action; it intersects every other source. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.restrictionRules` `create`.',
         responses: {
           201: dataResponse(RuleSchema, 'The created rule.'),
           ...apiErrorResponses,

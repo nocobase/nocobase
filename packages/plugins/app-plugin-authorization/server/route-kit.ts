@@ -6,11 +6,13 @@ import {
   repositoryIdempotencyToken,
 } from '@nocobase/app-server/router';
 import {
+  actionAccess,
   AuthorizationDeniedError,
   type AuthorizationEnv,
 } from '@nocobase/authorization/core';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import type { MiddlewareHandler, ErrorHandler } from 'hono';
+import { PERMISSION_SETS } from '../shared.js';
 import { authorizationToken } from './tokens.js';
 import {
   requireSettings,
@@ -62,7 +64,8 @@ export interface PermissionSetSummary extends PermissionSet {
   readonly unrestricted?: boolean;
 }
 
-export const PERMISSION_SETS_SETTINGS = 'authorization.permission-sets';
+export const PERMISSION_SETS_SETTINGS: typeof PERMISSION_SETS.id =
+  PERMISSION_SETS.id;
 
 type Api = PermissionSetsApi;
 
@@ -509,6 +512,23 @@ export function requireAuthorization(
   return every(
     container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
+  );
+}
+
+// Scoped credentials stop at authentication. The human-only resource check also rejects unscoped keys.
+export function requireRuleAccess(
+  container: ServiceContainer,
+  id: string,
+  action: 'view' | 'create' | 'edit' | 'delete',
+): MiddlewareHandler<AuthorizationEnv> {
+  const guard: MiddlewareHandler<AuthorizationEnv> = async (context, next) => {
+    await context.var.authz.require(actionAccess(id, action));
+    await next();
+  };
+  return every(
+    container.resolve(authenticationToken).required(),
+    container.resolve(authorizationToken).middleware(),
+    guard,
   );
 }
 

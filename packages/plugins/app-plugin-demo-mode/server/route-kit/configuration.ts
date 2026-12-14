@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { type AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import { createMiddleware } from 'hono/factory';
 import type { MiddlewareHandler } from 'hono';
@@ -7,19 +8,17 @@ export const configurationAccess = (
   service: {
     requireEnabled(): void;
   },
-  action: 'read' | 'configure',
+  action: 'read' | 'manage',
 ): MiddlewareHandler<AuthorizationEnv> =>
   createMiddleware<AuthorizationEnv>(async (c, next) => {
     service.requireEnabled();
-    await c.get('authz').require({
-      resource: { type: 'settings', id: DEMO_CONFIGURATION_SETTINGS },
-      action: 'read',
-    });
+    await c
+      .get('authz')
+      .require(actionAccess(DEMO_CONFIGURATION_SETTINGS, 'read'));
     if (action !== 'read')
-      await c.get('authz').require({
-        resource: { type: 'settings', id: DEMO_CONFIGURATION_SETTINGS },
-        action,
-      });
+      await c
+        .get('authz')
+        .require(actionAccess(DEMO_CONFIGURATION_SETTINGS, action));
     await next();
   });
 

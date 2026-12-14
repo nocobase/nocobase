@@ -1,11 +1,10 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import type { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useApiKeysAdminApi, type KeyRules } from '../lib/admin-api.js';
-
-const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
@@ -47,7 +46,7 @@ export function useKeyRules(
 ): KeyRulesForm {
   const admin = useApiKeysAdminApi();
   const toaster = useToaster();
-  const { can: mayManage } = useCan({ resource: API_KEYS, action: 'manage' });
+  const { can: mayManage } = useCan(actionAccess('apiKeys', 'manage'));
   const [rules, setRules] = useState<KeyRules>();
   const [draft, setDraft] = useState<KeyRulesDraft>();
   const [error, setError] = useState<unknown>();

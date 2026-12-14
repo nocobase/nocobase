@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import type { Dispatch, SetStateAction } from 'react';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useCallback, useEffect, useState } from 'react';
@@ -7,8 +8,6 @@ import {
   useApiKeysAdminApi,
   type SystemKey,
 } from '../lib/admin-api.js';
-
-const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
 
 /** What the list's outlet gives a key's pages: a way to refresh the list after a change. */
 export interface SystemKeysOutletContext {
@@ -33,7 +32,7 @@ interface SystemKeysState {
 export function useSystemKeys(): SystemKeysState {
   const admin = useApiKeysAdminApi();
   const location = useLocation();
-  const { can: mayManage } = useCan({ resource: API_KEYS, action: 'manage' });
+  const { can: mayManage } = useCan(actionAccess('apiKeys', 'manage'));
   const [search, setSearch] = useState('');
   const [keys, setKeys] = useState<SystemKey[]>();
   const [page, setPage] = useState(1);

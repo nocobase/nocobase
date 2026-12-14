@@ -12,8 +12,8 @@ function: Personal and system API keys
   },
   {
     "key": "api-keys.create",
-    "title": "用户以所选权限新建个人密钥",
-    "expected": "签发的密钥可以读取其权限范围内的资源。手机宽度（390px）下，个人 API 密钥标题旁的新建入口只显示加号，读屏名称为「新建密钥」；桌面宽度显示加号和文字。",
+    "title": "A member creates a personal API key",
+    "expected": "A member with personal key creation permission can issue a key for their own allowed operations without access to System settings. New key shows an accessible plus icon on phones and includes its label on desktop.",
     "permission": true
   },
   {
@@ -60,8 +60,8 @@ function: Personal and system API keys
   },
   {
     "key": "api-keys.system-keys-admin",
-    "title": "只有 API 密钥管理者能查看和管理系统密钥",
-    "expected": "持有「API 密钥 · 查看」的身份能看到「系统设置 › API 密钥」及其中的密钥和规则，但没有创建、轮换或吊销操作；持有「API 密钥 · 管理」的身份还能创建、轮换和吊销：手机宽度（390px）下标题同一行显示只有加号的创建按钮，读屏名称为「新建系统密钥」，旁边保留「更多操作」按钮，桌面宽度显示加号和「新建系统密钥」文字，点击进入新建系统密钥页面。两者都没有的成员看不到该页面。任何 API 密钥（即使属于管理员）尝试创建、轮换或吊销密钥时都会被拒绝。",
+    "title": "An administrator manages system API keys",
+    "expected": "With page access and Read, an administrator sees keys and rules. Manage adds creation, rotation, and revocation. New system key opens the creation page and appears as a labeled plus icon on phones. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
     "permission": true
   },
   {

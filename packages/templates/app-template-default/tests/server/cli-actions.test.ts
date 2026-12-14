@@ -6,6 +6,7 @@ import {
   signIn,
   DEFAULT_ADMIN_CREDENTIALS,
 } from '@nocobase/app-plugin-authentication/testing';
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
   findApiRoutesMissingAgentAccess,
@@ -65,6 +66,15 @@ test('the command line offers the user scope commands to whoever may read users,
 
   const administrator = await manifestOf(admin);
   expect(administrator.identity.actions).toContain('users/view');
+  expect(administrator.identity.actions).toEqual(
+    expect.arrayContaining([
+      'mail.workspace/use',
+      'mail.workspace/send',
+      'mail.team/view',
+      'mail.team/process',
+      'mail.admin/read',
+    ]),
+  );
   expect(scopeCommands(administrator)).toEqual({
     offered: USER_SCOPE_COMMANDS,
     withheld: [],
@@ -116,8 +126,62 @@ test('the command line offers the user scope commands to whoever may read users,
 
   const member = await manifestOf(await create('scopemember', ['member']));
   expect(member.identity.actions).not.toContain('users/view');
+  expect(member.identity.actions).not.toContain('mail.workspace/use');
   expect(scopeCommands(member)).toEqual({
     offered: [],
     withheld: USER_SCOPE_COMMANDS.map((id) => `${id}:action`),
   });
+});
+
+test('an administrator’s API key and agent can read mail settings but cannot manage them', async ({
+  testApp,
+  app,
+  onTestFinished,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const created = await admin.fetch('/auth/api-key/create', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: JSON.stringify({ name: 'mail-cli' }),
+  });
+  expect(created.status).toBe(200);
+  const { key } = (await created.json()) as { key: string };
+
+  // Even a stale agent configuration naming the human-only action cannot grant it.
+  const run = { id: randomUUID(), actorUserId: admin.user.id };
+  const runHeader = 'x-nocobase-run-token';
+  onTestFinished(
+    app.container
+      .resolve(authenticationToken)
+      .addCredentialResolver(async (headers) =>
+        headers.get(runHeader) === run.id
+          ? {
+              type: 'run',
+              scheme: 'runToken',
+              id: run.id,
+              userId: admin.user.id,
+              data: {
+                run: { run },
+                agent: {
+                  name: 'Mail assistant',
+                  actions: ['mail.admin/read', 'mail.admin/manage'],
+                },
+              },
+            }
+          : undefined,
+      ),
+  );
+
+  for (const headers of [{ 'x-api-key': key }, { [runHeader]: run.id }]) {
+    const response = await testApp.request('/cli/manifest', { headers });
+    expect(response.status).toBe(200);
+    const { data } = (await response.json()) as { data: Manifest };
+    expect(data.identity.actions).toContain('mail.admin/read');
+    expect(data.identity.actions).not.toContain('mail.admin/manage');
+    const retry = await testApp.request('/mail/settings/submissions/1/retry', {
+      method: 'POST',
+      headers,
+    });
+    expect(retry.status).toBe(403);
+  }
 });

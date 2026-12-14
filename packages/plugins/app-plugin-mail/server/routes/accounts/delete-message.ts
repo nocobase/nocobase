@@ -30,7 +30,7 @@ const mailDeleteMessage: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).delete(
       '/mail/accounts/:accountId/messages/:messageId',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMailAccess(access),
       describeMailRoute(

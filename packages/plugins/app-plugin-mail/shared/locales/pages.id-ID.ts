@@ -12,6 +12,11 @@ const pagesIdID: MailPagesResource = {
       'Penyedia surat, status setiap akun, log sinkronisasi dan log pengiriman.',
   },
   access: {
+    denied: 'Anda tidak memiliki izin untuk melihat data email ini.',
+    workspace: {
+      title: 'Ruang kerja email',
+      actions: { use: 'Gunakan kotak surat', send: 'Kirim email' },
+    },
     section: 'Surat',
     team: {
       title: 'Surat tim',
@@ -22,6 +27,7 @@ const pagesIdID: MailPagesResource = {
       },
     },
     settings: {
+      sessionRequired: 'Pengelolaan tugas email memerlukan sesi masuk.',
       title: 'Koneksi kotak surat',
       actions: {
         read: 'Lihat',

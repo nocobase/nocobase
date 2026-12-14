@@ -141,7 +141,7 @@ function personGrants(): AuthorizationGrantService {
     { resource: ordersPage, action: 'access' },
     { resource: { type: 'user', id: '*' }, action: 'read' },
     { resource: invoices, action: 'view' },
-    { resource: { type: 'settings', id: 'personalApiKeys' }, action: 'create' },
+    { resource: { type: 'resource', id: 'personalApiKeys' }, action: 'create' },
   ].map((grant) => ({ ...grant, source: { plugin: 'test', id: 'person' } }));
   const grants = () => [
     ...all.filter(
@@ -206,7 +206,6 @@ describe('API key permissions in the shape of a permission set', () => {
   let users: ReturnType<typeof createUserAdministrationService>;
   let cookie = '';
   let app: Hono;
-  let settingsItems: ResourceItems;
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
@@ -255,7 +254,7 @@ describe('API key permissions in the shape of a permission set', () => {
           grants: personGrants(),
           setup(setup) {
             const settings = new ResourceItems();
-            settingsItems = settings;
+
             settings.add({
               id: 'orders',
               title: 'Orders',
@@ -1302,13 +1301,14 @@ describe('API key permissions in the shape of a permission set', () => {
     }
   });
 
-  it('lets a person create keys of their own while a role grants settings:personalApiKeys/create, and no longer once the last grant goes', async () => {
+  it('lets a person create keys of their own while a role grants personalApiKeys/create, and no longer once the last grant goes', async () => {
     // Not registered, as in an application without the permission: everyone may, as before.
     expect(await keys.mayCreateOwn(personId)).toBe(true);
-    settingsItems.add({
+    authz.resources.define({
+      surface: 'settings',
       id: 'personalApiKeys',
       title: 'Personal API keys',
-      actions: [{ name: 'create', humanOnly: 'Keys never make keys' }],
+      actions: { create: { humanOnly: 'Keys never make keys' } },
     });
     // Registered, a role decides: the person's role grants it.
     expect(await keys.mayCreateOwn(personId)).toBe(true);

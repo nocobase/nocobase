@@ -148,7 +148,7 @@ export const FileStorageSchema: z.ZodType<FileStorageView> = z
     defaultDisk: z.string(),
     canCheck: z.boolean().meta({
       description:
-        'Whether the caller may check a disk: holds `settings:file-storage/check`.',
+        'Whether the caller may check a disk: holds `resource:fileStorage/check`.',
     }),
     disks: z.array(diskSchema),
     usages: z.array(usageSchema),

@@ -90,7 +90,18 @@ import {
   type ResolvedAppServerPlugins,
 } from '@nocobase/app-server/plugins';
 import authenticationServerPlugin from '@nocobase/app-plugin-authentication/server';
-import authorizationServerPlugin from '@nocobase/app-plugin-authorization/server';
+import authorizationServerPlugin, {
+  authorizationToken,
+} from '@nocobase/app-plugin-authorization/server';
+import {
+  requireAuthorization,
+  requireSettings,
+  settingsGuard,
+} from '@nocobase/app-plugin-authorization/server/route-kit';
+import { AuthorizationDeniedError } from '@nocobase/authorization/core';
+import { DEFAULT_ACCESS_SETTINGS } from '@nocobase/app-plugin-authz-default-access/server/route-kit';
+import { SHARING_RULES_SETTINGS } from '@nocobase/app-plugin-authz-sharing-rules/server/route-kit';
+import { RESTRICTION_RULES_SETTINGS } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 
 import { createServer as createEmbeddedServer } from '../../server/embedded.ts';
 import { createStandaloneRuntimeScope } from '@nocobase/app-server/node';
@@ -143,6 +154,56 @@ function requestApp(
   const request =
     input instanceof Request ? input : new Request(input, requestInit);
   return app.fetch(request);
+}
+
+const ruleSettings = [
+  DEFAULT_ACCESS_SETTINGS,
+  SHARING_RULES_SETTINGS,
+  RESTRICTION_RULES_SETTINGS,
+];
+
+// Ejected routes import the installed plugin's current constants but still use settings guards.
+async function checkEjectedRuleAccess(
+  container: ServiceContainer,
+  headers: { cookie: string } | { 'x-api-key': string },
+) {
+  const isKey = 'x-api-key' in headers;
+  for (const id of ruleSettings) {
+    for (const [method, action] of [
+      ['GET', 'read'],
+      ['POST', 'create'],
+      ['PATCH', 'update'],
+      ['DELETE', 'delete'],
+    ]) {
+      const router = new Hono()
+        .onError((error, ctx) => {
+          // An unknown settings ID can also return 403. Check the actual denial reason.
+          if (!(error instanceof AuthorizationDeniedError)) throw error;
+          return ctx.json(
+            error.decision.reasons.map(({ code }) => code),
+            error.status,
+          );
+        })
+        .on(
+          method,
+          '/',
+          requireAuthorization(container),
+          settingsGuard(id, action),
+          async (ctx) => {
+            await requireSettings(ctx.var.authz, id, action);
+            return ctx.body(null, 204);
+          },
+        );
+      const response = await router.request('/', {
+        method,
+        headers: { origin: 'http://localhost', ...headers },
+      });
+      // The editor has View and Edit only. Keys cannot use any of the four actions.
+      const allowed = !isKey && (method === 'GET' || method === 'PATCH');
+      expect(response.status).toBe(allowed ? 204 : 403);
+      if (isKey) expect(await response.json()).toContain('KEY_HUMAN_ONLY');
+    }
+  }
 }
 
 afterEach(async () => {
@@ -729,20 +790,23 @@ describe('app server', () => {
     const anonymous = await requestApp(app, `${baseUrl}/api/users`);
     expect(anonymous.status).toBe(401);
 
-    const signIn = await requestApp(
-      app,
-      `${baseUrl}/api/auth/sign-in/username`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ username: 'nocobase', password: 'admin123' }),
-      },
-    );
-    expect(signIn.status).toBe(200);
-    const cookie = signIn.headers
-      .getSetCookie()
-      .map((header) => header.split(';')[0])
-      .join('; ');
+    const signIn = async (username: string, password: string) => {
+      const response = await requestApp(
+        app,
+        baseUrl + '/api/auth/sign-in/username',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        },
+      );
+      expect(response.status).toBe(200);
+      return response.headers
+        .getSetCookie()
+        .map((header) => header.split(';')[0])
+        .join('; ');
+    };
+    const cookie = await signIn('nocobase', 'admin123');
     const users = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { cookie },
     });
@@ -764,6 +828,51 @@ describe('app server', () => {
       { headers: { 'x-api-key': key.key } },
     );
     expect(authenticated.status).toBe(200);
+    const { container } = app.application;
+    const checkRuleAccess = async (secret: string) => {
+      await checkEjectedRuleAccess(container, { 'x-api-key': secret });
+      for (const kind of [
+        'defaultAccess',
+        'sharingRules',
+        'restrictionRules',
+      ]) {
+        for (const [method, suffix] of [
+          ['GET', ''],
+          ['POST', ''],
+          ['PATCH', '/test'],
+          ['DELETE', '/test'],
+          ['GET', '/options'],
+          ['GET', '/records/user'],
+          ['GET', '/subjects/user'],
+          ['POST', '/subjects/user/resolve'],
+        ]) {
+          const url = baseUrl + '/api/authorization/' + kind + suffix;
+          const response = await requestApp(app, url, {
+            method,
+            headers: { 'x-api-key': secret },
+          });
+          const removed =
+            kind === 'defaultAccess' && suffix.startsWith('/subjects');
+          expect(response.status).toBe(removed ? 404 : 403);
+        }
+      }
+    };
+    await checkRuleAccess(key.key);
+    // Following the administrator grants neither key management nor other session-only operations.
+    for (const [method, path] of [
+      ['GET', 'authentication/settings'],
+      ['GET', 'apiKeys/grantable'],
+      ['POST', 'webPush/subscriptions'],
+      ['PATCH', 'webPush/subscriptions/missing'],
+      ['POST', 'webPush/subscriptions/missing/test'],
+      ['DELETE', 'webPush/subscriptions/missing'],
+    ]) {
+      const denied = await requestApp(app, baseUrl + '/api/' + path, {
+        method,
+        headers: { 'x-api-key': key.key },
+      });
+      expect({ path, status: denied.status }).toEqual({ path, status: 403 });
+    }
     // A key that follows its administrator has no explicit directory grant.
     const keyUsers = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { 'x-api-key': key.key },
@@ -790,6 +899,22 @@ describe('app server', () => {
     });
     expect(peer.status).toBe(201);
     const peerId = ((await peer.json()) as { data: { id: string } }).data.id;
+    const sets = container.resolve(authorizationToken).permissionSets;
+    await sets.create({
+      key: 'rule-editor',
+      grants: ruleSettings.map((id) => ({
+        resource: { type: 'resource', id },
+        actions: [{ action: 'view' }, { action: 'edit' }],
+      })),
+    });
+    await sets.assign({
+      subject: { type: 'user', id: peerId },
+      permissionSet: 'rule-editor',
+    });
+    await checkEjectedRuleAccess(container, {
+      cookie: await signIn('directorypeer', 'Directory-test-123!'),
+    });
+
     const requestKey = async (path: string, grants: unknown[]) => {
       const response = await requestApp(app, `${baseUrl}/api/${path}`, {
         method: 'POST',
@@ -843,6 +968,7 @@ describe('app server', () => {
           ],
         },
       ]);
+      await checkRuleAccess(selected);
       const limited = await requestApp(app, baseUrl + '/api/users', {
         headers: { 'x-api-key': selected },
       });

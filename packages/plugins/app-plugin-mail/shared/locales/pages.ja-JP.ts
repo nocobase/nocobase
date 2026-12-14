@@ -12,6 +12,11 @@ const pagesJaJP: MailPagesResource = {
       'メールプロバイダー、各アカウントの状態、同期ログと送信ログ。',
   },
   access: {
+    denied: 'このメールデータを表示する権限がありません。',
+    workspace: {
+      title: 'メールワークスペース',
+      actions: { use: 'メールボックスを使用', send: 'メールを送信' },
+    },
     section: 'メール',
     team: {
       title: 'チームメール',
@@ -22,6 +27,7 @@ const pagesJaJP: MailPagesResource = {
       },
     },
     settings: {
+      sessionRequired: 'メールジョブの管理にはサインインが必要です。',
       title: 'メールボックス接続',
       actions: {
         read: '表示',

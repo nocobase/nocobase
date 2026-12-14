@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const ruRU: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'Моя учетная запись',
+    myDepartment: 'Мой отдел',
+    nonProtected: 'Незащищенные учетные записи (кроме руководителей)',
+  },
   actions: {
     close: 'Закрыть',
   },

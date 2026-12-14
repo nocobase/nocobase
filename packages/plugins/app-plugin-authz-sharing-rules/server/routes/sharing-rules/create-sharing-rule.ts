@@ -26,8 +26,7 @@ import {
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -40,12 +39,12 @@ const authorizationCreateSharingRule: AppApiRouteContribution<AppPluginApplicati
 
     return new Hono().onError(settingsRouteError()).post(
       '/authorization/sharingRules',
-      requireAuthorization(container),
+      requireRuleAccess(container, SHARING_RULES_SETTINGS, 'create'),
 
       describeAudit({
         operationName: auditOperationName('createRule'),
         action: 'create',
-        resource: `settings:${SHARING_RULES_SETTINGS}`,
+        resource: `resource:${SHARING_RULES_SETTINGS}`,
         target: (context) => ({
           collection: auditCollection,
           key: context.req.param('key'),
@@ -62,13 +61,12 @@ const authorizationCreateSharingRule: AppApiRouteContribution<AppPluginApplicati
           };
         },
       }),
-      settingsGuard(SHARING_RULES_SETTINGS, 'create'),
       describeRoute({
         tags,
         summary: 'Create a sharing rule',
         operationId: 'authorizationCreateSharingRule',
         description:
-          'A sharing rule gives the listed subjects extra records for each action, in addition to their grants; it never selects all records. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `settings:authorization.sharing-rules` `create`.',
+          'A sharing rule gives the listed subjects extra records for each action, in addition to their grants; it never selects all records. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `create`.',
         responses: {
           201: dataResponse(RuleSchema, 'The created rule.'),
           ...apiErrorResponses,

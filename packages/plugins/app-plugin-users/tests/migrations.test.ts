@@ -157,3 +157,27 @@ it('migrates the directory, named profiles, hidden roles and keys once and resto
     await fixture.destroy();
   }
 });
+
+describeMigration('202612130003_user_record_scopes', {
+  sources: [
+    source(
+      '@nocobase/app-plugin-authentication',
+      '../../app-plugin-authentication/database/migrations',
+    ),
+    authorizationMigrations,
+    source('@nocobase/app-plugin-users', '../database/migrations'),
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('user').toHaveField('departmentId', {
+      nullable: true,
+    });
+    await expectCollection('user').toHaveField('isProtected', {
+      nullable: false,
+    });
+    await expectCollection('user').toHaveField('level', { nullable: false });
+  },
+  down: async ({ expectCollection }) => {
+    for (const field of ['departmentId', 'isProtected', 'level'])
+      await expectCollection('user').not.toHaveField(field);
+  },
+});

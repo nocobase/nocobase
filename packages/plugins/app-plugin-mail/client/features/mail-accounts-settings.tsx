@@ -1,3 +1,5 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { MAIL_ACCESS } from '../../shared/access.js';
 import type { ReactNode } from 'react';
 import { useRealtimeRefresh } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -51,6 +53,8 @@ export function MailAccountsSettingsView<TExtra extends string>({
   readonly headerActions?: ReactNode;
 }): ReactElement {
   const { tab, setTab, extraTabs } = state;
+  const { can: canUse } = useCan(MAIL_ACCESS.workspace);
+  const activeTab = tab === 'activity' && !canUse ? 'accounts' : tab;
 
   return (
     <PageContainer>
@@ -66,28 +70,30 @@ export function MailAccountsSettingsView<TExtra extends string>({
         label={t('pages.accounts.title', { defaultValue: 'Mail accounts' })}
         onChange={setTab}
         tabs={[
-          ...MAIL_ACCOUNTS_TABS.map((key) => ({
+          ...MAIL_ACCOUNTS_TABS.filter(
+            (key) => key !== 'activity' || canUse,
+          ).map((key) => ({
             key,
             label: t(`pages.accounts.tabs.${key}`, { defaultValue: key }),
           })),
           ...extraTabs,
         ]}
-        value={tab}
+        value={activeTab}
       />
-      {tab === 'accounts' ? <MailAccountsPage embedded /> : null}
-      {tab === 'signatures' ? <SignaturesTab /> : null}
-      {tab === 'templates' ? (
+      {activeTab === 'accounts' ? <MailAccountsPage embedded /> : null}
+      {activeTab === 'signatures' ? <SignaturesTab /> : null}
+      {activeTab === 'templates' ? (
         <Card className='p-4'>
           <MailTemplateManager />
         </Card>
       ) : null}
-      {tab === 'labels' ? (
+      {activeTab === 'labels' ? (
         <Card className='p-4'>
           <MailLabelManager />
         </Card>
       ) : null}
-      {tab === 'activity' ? <ActivityTab /> : null}
-      {extraTabs.find(({ key }) => key === tab)?.content}
+      {activeTab === 'activity' ? <ActivityTab /> : null}
+      {extraTabs.find(({ key }) => key === activeTab)?.content}
     </PageContainer>
   );
 }
@@ -152,6 +158,7 @@ function SignaturesTab(): ReactElement {
 
 /** The person's own sends (scheduled and bulk ones by batch) and synchronizations, with retry and cancel. */
 function ActivityTab(): ReactElement {
+  const { can: canSend } = useCan(MAIL_ACCESS.send);
   const mail = useMailClient();
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const { accounts } = useOwnAccounts();
@@ -218,13 +225,21 @@ function ActivityTab(): ReactElement {
       {kind === 'sends' ? (
         <MailOwnSubmissionsTable
           accountLabel={accountLabel}
-          actions={{
-            busyId,
-            onRetry: (submission: MailSubmissionLogView) =>
-              act(submission.id, () => mail.retrySubmission(submission.id)),
-            onCancel: (submission: MailSubmissionLogView) =>
-              act(submission.id, () => mail.cancelSubmission(submission.id)),
-          }}
+          actions={
+            canSend
+              ? {
+                  busyId,
+                  onRetry: (submission: MailSubmissionLogView) =>
+                    act(submission.id, () =>
+                      mail.retrySubmission(submission.id),
+                    ),
+                  onCancel: (submission: MailSubmissionLogView) =>
+                    act(submission.id, () =>
+                      mail.cancelSubmission(submission.id),
+                    ),
+                }
+              : {}
+          }
           loading={submissions.loading}
           submissions={submissions.items}
         />

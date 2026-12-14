@@ -1,7 +1,8 @@
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import {
   handleVerificationError,
   noVerificationCache,
-  requireUnscopedPerson,
+  requirePerson,
 } from '@nocobase/app-plugin-verification/server/route-kit';
 import {
   authenticationToken,
@@ -40,7 +41,8 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       '/verification/codes/send',
       noVerificationCache,
       auth.optional(),
-      requireUnscopedPerson(auth),
+      requireSignInSession(),
+      requirePerson(auth),
       describeRoute({
         tags,
         summary: 'Request a verification code',

@@ -19,6 +19,7 @@ export interface PermissionScopeOption {
 }
 
 export interface PermissionScopeSlot {
+  readonly warning?: string;
   readonly id: string;
   /** Shown before the select when an action has several scopes, such as the registered title of a related object. */
   readonly label?: string | undefined;

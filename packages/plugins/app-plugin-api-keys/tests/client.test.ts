@@ -90,18 +90,20 @@ describe('@nocobase/app-plugin-api-keys Client', () => {
       }
     };
     walk(routes);
-    const read = {
-      resource: { type: 'settings', id: 'apiKeys' },
-      action: 'read',
-    };
+
     expect(paths.get(API_KEY_ROUTES.system)).toMatchObject({
       path: '/settings/api-keys',
-      authz: read,
-      navigation: { relatedSettings: ['personalApiKeys'] },
+      authz: {
+        resource: { type: 'page', id: 'settings.apiKeys' },
+        action: 'access',
+      },
     });
     expect(paths.get(API_KEY_ROUTES.systemCreate)).toMatchObject({
       path: '/settings/api-keys/create',
-      authz: { ...read, action: 'manage' },
+      authz: {
+        resource: { type: 'resource', id: 'apiKeys' },
+        action: 'manage',
+      },
     });
     for (const [id, path] of [
       [API_KEY_ROUTES.systemDetail, '/settings/api-keys/:identityId'],

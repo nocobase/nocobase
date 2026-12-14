@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const ptBR: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'Minha conta',
+    myDepartment: 'Meu departamento',
+    nonProtected: 'Contas não protegidas (exceto executivos)',
+  },
   actions: {
     close: 'Fechar',
   },

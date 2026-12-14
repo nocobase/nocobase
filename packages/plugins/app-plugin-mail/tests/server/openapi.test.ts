@@ -50,45 +50,49 @@ async function createMailApiRouter(): Promise<Hono> {
 }
 
 const expectedOperations: readonly (readonly [string, string, string])[] = [
-  ['get', '/api/mail/providers', 'mailListProviders'],
-  ['get', '/api/mail/accounts', 'mailListAccounts'],
-  ['post', '/api/mail/accounts/connect', 'mailConnectAccount'],
-  ['patch', '/api/mail/accounts/{accountId}', 'mailUpdateAccount'],
-  ['delete', '/api/mail/accounts/{accountId}', 'mailDeleteAccount'],
+  ['get', '/api/me/mail/providers', 'mailListProviders'],
+  ['get', '/api/me/mail/accounts', 'mailListAccounts'],
+  ['post', '/api/me/mail/accounts/connect', 'mailConnectAccount'],
+  ['patch', '/api/me/mail/accounts/{accountId}', 'mailUpdateAccount'],
+  ['delete', '/api/me/mail/accounts/{accountId}', 'mailDeleteAccount'],
   [
     'post',
-    '/api/mail/accounts/{accountId}/previewSyncFolders',
+    '/api/me/mail/accounts/{accountId}/previewSyncFolders',
     'mailPreviewSyncFolders',
   ],
-  ['post', '/api/mail/authorizations', 'mailCreateAuthorization'],
-  ['get', '/api/mail/accounts/{accountId}/identities', 'mailListIdentities'],
+  ['post', '/api/me/mail/authorizations', 'mailCreateAuthorization'],
+  ['get', '/api/me/mail/accounts/{accountId}/identities', 'mailListIdentities'],
   [
     'patch',
-    '/api/mail/accounts/{accountId}/identities/{identityId}',
+    '/api/me/mail/accounts/{accountId}/identities/{identityId}',
     'mailUpdateIdentity',
   ],
-  ['get', '/api/mail/accounts/{accountId}/signatures', 'mailListSignatures'],
-  ['post', '/api/mail/accounts/{accountId}/signatures', 'mailCreateSignature'],
+  ['get', '/api/me/mail/accounts/{accountId}/signatures', 'mailListSignatures'],
+  [
+    'post',
+    '/api/me/mail/accounts/{accountId}/signatures',
+    'mailCreateSignature',
+  ],
   [
     'patch',
-    '/api/mail/accounts/{accountId}/signatures/{signatureId}',
+    '/api/me/mail/accounts/{accountId}/signatures/{signatureId}',
     'mailUpdateSignature',
   ],
   [
     'delete',
-    '/api/mail/accounts/{accountId}/signatures/{signatureId}',
+    '/api/me/mail/accounts/{accountId}/signatures/{signatureId}',
     'mailDeleteSignature',
   ],
-  ['get', '/api/mail/accounts/{accountId}/folders', 'mailListFolders'],
-  ['post', '/api/mail/accounts/{accountId}/sync', 'mailSyncAccount'],
-  ['get', '/api/mail/templates', 'mailListTemplates'],
-  ['post', '/api/mail/templates', 'mailCreateTemplate'],
-  ['patch', '/api/mail/templates/{templateId}', 'mailUpdateTemplate'],
-  ['delete', '/api/mail/templates/{templateId}', 'mailDeleteTemplate'],
-  ['get', '/api/mail/labels', 'mailListLabels'],
-  ['post', '/api/mail/labels', 'mailCreateLabel'],
-  ['patch', '/api/mail/labels/{labelId}', 'mailUpdateLabel'],
-  ['delete', '/api/mail/labels/{labelId}', 'mailDeleteLabel'],
+  ['get', '/api/me/mail/accounts/{accountId}/folders', 'mailListFolders'],
+  ['post', '/api/me/mail/accounts/{accountId}/sync', 'mailSyncAccount'],
+  ['get', '/api/me/mail/templates', 'mailListTemplates'],
+  ['post', '/api/me/mail/templates', 'mailCreateTemplate'],
+  ['patch', '/api/me/mail/templates/{templateId}', 'mailUpdateTemplate'],
+  ['delete', '/api/me/mail/templates/{templateId}', 'mailDeleteTemplate'],
+  ['get', '/api/me/mail/labels', 'mailListLabels'],
+  ['post', '/api/me/mail/labels', 'mailCreateLabel'],
+  ['patch', '/api/me/mail/labels/{labelId}', 'mailUpdateLabel'],
+  ['delete', '/api/me/mail/labels/{labelId}', 'mailDeleteLabel'],
   ['post', '/api/mail/attachments', 'mailUploadAttachment'],
   ['get', '/api/mail/attachments/{attachmentId}', 'mailDownloadAttachment'],
   ['get', '/api/mail/messages', 'mailListMessages'],
@@ -147,7 +151,7 @@ const expectedOperations: readonly (readonly [string, string, string])[] = [
     'mailResolveDraftConflict',
   ],
   ['get', '/api/mail/syncRuns', 'mailListSyncRuns'],
-  ['get', '/api/mail/syncRuns/{syncRunId}', 'mailGetSyncRun'],
+  ['get', '/api/me/mail/syncRuns/{syncRunId}', 'mailGetSyncRun'],
   ['post', '/api/mail/syncRuns/{syncRunId}/retry', 'mailRetrySyncRun'],
   ['post', '/api/mail/syncRuns/{syncRunId}/cancel', 'mailCancelSyncRun'],
   ['get', '/api/mail/submissions', 'mailListSubmissions'],
@@ -244,15 +248,26 @@ describe('Mail API document', () => {
   it('names the permission each route requires in its description', () => {
     for (const [method, path] of expectedOperations) {
       const description = operation(document, method, path).description ?? '';
+      expect(description).not.toContain('page:');
+      if (path.startsWith('/api/me/mail/')) {
+        expect(description).toContain('current user');
+        expect(operation(document, method, path)).toMatchObject({
+          'x-cli': false,
+        });
+        continue;
+      }
       const required = path.startsWith('/api/mail/settings/')
         ? method === 'get'
-          ? 'settings:mail.admin/read'
-          : 'settings:mail.admin/manage'
+          ? 'mail.admin/read'
+          : 'mail.admin/manage'
         : path.startsWith('/api/mail/management/')
           ? method === 'get'
-            ? 'mail:mail.management/view'
-            : 'mail:mail.management/process'
-          : 'page:mail.workspace/access';
+            ? 'mail.team/view'
+            : 'mail.team/process'
+          : path.startsWith('/api/mail/messages/send') ||
+              path.startsWith('/api/mail/submissions/')
+            ? 'mail.workspace/send'
+            : 'mail.workspace/use';
       expect({ path, description }).toEqual({
         path,
         description: expect.stringContaining(
@@ -262,9 +277,14 @@ describe('Mail API document', () => {
       const cli = (
         operation(document, method, path) as unknown as Record<string, unknown>
       )['x-cli'];
-      // A route kept off the command line has no action to declare.
-      if (cli !== false)
-        expect({ path, cli }).toEqual({ path, cli: { action: required } });
+      if (required === 'mail.admin/manage') {
+        expect(cli).toBe(false);
+      } else {
+        expect(cli).toEqual({
+          action: required,
+          ...(path.endsWith('/original') ? { hidden: true } : {}),
+        });
+      }
     }
   });
 
@@ -293,7 +313,7 @@ describe('Mail API document', () => {
       expect.arrayContaining(['400', '401', '403', '404', '429', '503']),
     );
     expect(original.description).toContain(
-      'Requires the `page:mail.workspace/access` permission.',
+      'Requires the `mail.workspace/use` permission.',
     );
   });
 
@@ -348,7 +368,7 @@ describe('Mail API document', () => {
     expect(document.components?.schemas).toHaveProperty('MailMessage');
     expect(document.components?.schemas).toHaveProperty('MailAccount');
     expect(document.components?.schemas).toHaveProperty('MailCursorListMeta');
-    const label = operation(document, 'post', '/api/mail/labels');
+    const label = operation(document, 'post', '/api/me/mail/labels');
     expect(Object.keys(label.responses ?? {})).toEqual(
       expect.arrayContaining(['201', '409', '413']),
     );

@@ -12,7 +12,18 @@ export interface ConfigVariantRule {
   readonly aliases?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
+export interface ConfigDynamicEntryRule {
+  /** Anchored regular expression for one name segment. */
+  readonly keyPattern: string;
+  /** Sibling settings that are not entries. */
+  readonly reserved?: readonly string[];
+  /** Built-in entries that cannot be replaced or removed. */
+  readonly protected?: readonly string[];
+}
+
 export interface ConfigRuleDeclarations {
+  /** Entry patterns share their discriminator and field lists with variants. */
+  readonly dynamicEntries?: Readonly<Record<string, ConfigDynamicEntryRule>>;
   readonly bootstrap?: boolean;
   readonly writable?: boolean | readonly string[];
   readonly readonly?: readonly string[];
@@ -23,6 +34,7 @@ export interface ConfigRuleDeclarations {
 }
 
 export interface ConfigRules {
+  readonly dynamicEntries?: ConfigRuleDeclarations['dynamicEntries'];
   readonly bootstrap: boolean;
   readonly writable: readonly string[];
   readonly readonly: readonly string[];
@@ -174,7 +186,7 @@ export function overlapsSecret(
 
 /** Describe a variant entry or field at a section-relative path, without loading its driver. */
 export function variantOf(
-  rules: Pick<ConfigRules, 'variants'>,
+  rules: Pick<ConfigRules, 'variants' | 'dynamicEntries'>,
   sectionValue: unknown,
   path: string,
 ): ConfigVariantMatch | undefined {
@@ -191,6 +203,12 @@ export function variantOf(
         best = pattern;
     }
     if (best === undefined) continue;
+    if (
+      rules.dynamicEntries?.[best]?.reserved?.includes(
+        entryPath.split('.').at(-1)!,
+      )
+    )
+      continue;
     const { by, fields, aliases } = rules.variants[best];
     const entry = configValueAt(sectionValue, entryPath);
     const raw = isConfigMapping(entry) ? own(entry, by) : undefined;
@@ -220,6 +238,40 @@ export function variantOf(
   return fallback;
 }
 
+export interface DynamicEntry {
+  readonly path: string;
+  readonly field: string;
+  readonly variant: ConfigVariantRule;
+  readonly valid: boolean;
+  readonly protected: boolean;
+}
+
+/** Resolve both an entry and a descendant without consulting the deployment or the store. */
+export function dynamicEntryOf(
+  rules: ConfigRules,
+  path: string,
+): DynamicEntry | undefined {
+  if (!rules.dynamicEntries) return undefined;
+  const parts = path.split('.');
+  for (const [pattern, rule] of Object.entries(rules.dynamicEntries)) {
+    const depth = pattern.split('.').length;
+    const entry = parts.slice(0, depth).join('.');
+    if (!matchesConfigPath(pattern, entry)) continue;
+    const name = parts[depth - 1];
+    if (rule.reserved?.includes(name)) continue;
+    const variant = own(rules.variants, pattern);
+    if (!variant) continue;
+    return {
+      path: entry,
+      field: parts.slice(depth).join('.'),
+      variant,
+      valid: new RegExp(rule.keyPattern, 'u').test(name),
+      protected: rule.protected?.includes(name) ?? false,
+    };
+  }
+  return undefined;
+}
+
 export function isFixedPath(path: string): boolean {
   return path.length > 0 && !path.includes('*');
 }
@@ -230,12 +282,15 @@ export function readonlyReason(
   path: string,
   context: ConfigReadonlyContext,
 ): ConfigReadonlyReason | undefined {
+  const dynamic = dynamicEntryOf(rules, path);
+  if (dynamic && !dynamic.valid) return 'unknownPath';
   const variant = variantOf(rules, context.value, path);
   const value = configValueAt(context.value, path);
   if (
     (value === undefined &&
       (!isFixedPath(path) ||
-        !rules.writable.includes(path) ||
+        (!rules.writable.includes(path) &&
+          !(dynamic && variant?.status === 'field')) ||
         variant?.status === 'entry' ||
         prefixes(path, false).some((parent) => {
           const ancestor = configValueAt(context.value, parent);
@@ -267,6 +322,21 @@ export function isConfigMapping(value: unknown): value is ConfigMap {
   if (typeof value !== 'object' || value === null) return false;
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
+}
+
+/** Runtime code objects (such as Better Auth plugin instances) are not serializable secret values. */
+export function containsFunction(
+  value: unknown,
+  seen: Set<unknown> = new Set(),
+): boolean {
+  if (typeof value === 'function') return true;
+  if (typeof value !== 'object' || value === null || seen.has(value))
+    return false;
+  seen.add(value);
+  if (Array.isArray(value))
+    return value.some((entry) => containsFunction(entry, seen));
+  if (!isConfigMapping(value)) return false;
+  return Object.values(value).some((entry) => containsFunction(entry, seen));
 }
 
 export function configValueAt(root: unknown, path: string): unknown {

@@ -297,6 +297,46 @@ const deDE: ConfigClientResource = {
       title: 'Anwendungsname',
       description: 'Wird im Browser-Tab und auf der Anmeldeseite angezeigt.',
     },
+    defaultColorScheme: {
+      title: 'Standard-Farbschema',
+      description:
+        'Farbschema, das verwendet wird, bevor ein Benutzer eines auswählt.',
+    },
+    defaultTheme: {
+      title: 'Standard-Design',
+      description:
+        'Design-Voreinstellung, die verwendet wird, bevor ein Benutzer eine auswählt.',
+    },
+    appLogoLight: {
+      title: 'Logo (Heller Modus)',
+      description:
+        'Vollständiges Seitenleisten-Logo im hellen Modus: Pfad ab Root (/assets/...), HTTP(S)-URL oder Inline-Bild.',
+    },
+    appLogoDark: {
+      title: 'Logo (Dunkler Modus)',
+      description:
+        'Vollständiges Seitenleisten-Logo im dunklen Modus; fällt auf das helle Logo zurück, wenn nicht gesetzt.',
+    },
+    appLogoMark: {
+      title: 'Logo-Symbol (Heller Modus)',
+      description:
+        'Quadratisches Symbol für eingeklappte Seitenleiste, Anmeldeseite und geteilte Links.',
+    },
+    appLogoMarkDark: {
+      title: 'Logo-Symbol (Dunkler Modus)',
+      description:
+        'Quadratisches Symbol im dunklen Modus; fällt auf das helle Symbol, dunkle Logo oder helle Logo zurück.',
+    },
+    appFavicon: {
+      title: 'Browser-Tab-Symbol',
+      description:
+        'Pfad ab Root (/assets/...), HTTP(S)-URL oder Inline-Bild für das Browser-Tab-Symbol.',
+    },
+    appWatermark: {
+      title: 'Hintergrund-Wasserzeichen',
+      description:
+        'Zeigt das NocoBase-Muster hinter dem Inhalt; standardmäßig aus, sobald ein eigenes Logo gesetzt ist.',
+    },
     systemSettingsEntry: {
       title: 'Zugang zu den Systemeinstellungen',
       description:
@@ -306,6 +346,21 @@ const deDE: ConfigClientResource = {
       title: 'Öffnungsmodus der persönlichen Einstellungen',
       description:
         'Persönliche Einstellungen aus dem Kontomenü als Seite oder als Dialog öffnen.',
+    },
+    sidebarFooterTitle: {
+      title: 'Titel der Seitenleisten-Fußzeile',
+      description:
+        'Eigene Überschrift am unteren Rand der Seitenleiste anstelle des NocoBase-Slogans.',
+    },
+    sidebarFooterSubtitle: {
+      title: 'Untertitel der Seitenleisten-Fußzeile',
+      description:
+        'Zweite Zeile unter dem eigenen Fußzeilentitel; erfordert einen Titel.',
+    },
+    sidebarFooterHref: {
+      title: 'Link der Seitenleisten-Fußzeile',
+      description:
+        'HTTP(S)-URL, die über den eigenen Fußzeilentitel geöffnet wird; erfordert einen Titel.',
     },
     settingsMenuStyle: {
       title: 'Stil des Einstellungsmenüs',

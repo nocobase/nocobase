@@ -10,9 +10,7 @@ describe('@nocobase/app-plugin-database-explorer Client', () => {
     expect(plugin().routes).toEqual([]);
   });
 
-  it('names the resource the server checks', () => {
-    // An application's page and the API are governed by one grant; the two halves of that contract can only stay
-    // aligned if they name the same resource.
+  it('names the settings page', () => {
     expect(DATABASE_EXPLORER_ACCESS.resource).toEqual({
       type: 'page',
       id: DATABASE_EXPLORER_PAGE,

@@ -1,3 +1,4 @@
+import { pageAccess } from '@nocobase/authorization/core';
 import {
   apiClientToken,
   ClientApplication,
@@ -24,6 +25,7 @@ import {
 } from './settings/tab-keys.js';
 import {
   AUTHORIZATION_NAMESPACE,
+  PERMISSION_SETS,
   AUTHORIZATION_GLOBAL_PERMISSIONS_CHANGED_TOPIC,
   AUTHORIZATION_PERMISSIONS_CHANGED_TOPIC,
 } from '../shared.js';
@@ -97,7 +99,7 @@ export function authorizationSettingsProvider(
           order: 10,
           path: '/roles',
           authz: {
-            resource: { type: 'settings', id: 'authorization.permission-sets' },
+            resource: PERMISSION_SETS,
             action: 'read',
           },
         });
@@ -106,10 +108,7 @@ export function authorizationSettingsProvider(
           title: { key: 'settings.dataRules', ns: AUTHORIZATION_NAMESPACE },
           order: 20,
           path: '/default-access',
-          authz: {
-            resource: { type: 'settings', id: 'authorization.default-access' },
-            action: 'read',
-          },
+          authz: pageAccess('settings.defaultAccess'),
         });
         // Reading anyone's permissions is for an unrestricted role only, as the inspector it reads requires.
         settings.pageTabs.add({

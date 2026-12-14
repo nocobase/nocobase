@@ -1,3 +1,4 @@
+import { testMailAuthorization } from '../helpers/api-routes.js';
 import { mailApiRoutes as endpointRoutes } from '../../server/routes/index.js';
 import path from 'node:path';
 import { validateEjectableManifest } from '@nocobase/app-testing/cli';
@@ -126,7 +127,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
         ['en-US', english],
         ['zh-CN', chinese],
       ]) {
-        const response = await router.request('/api/mail/accounts/connect', {
+        const response = await router.request('/api/me/mail/accounts/connect', {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -270,7 +271,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     const mail = service();
     const updateAccount = vi.spyOn(mail, 'updateAccount');
     const router = await createRouter(true, mail);
-    const rejected = await router.request('/api/mail/accounts/account-1', {
+    const rejected = await router.request('/api/me/mail/accounts/account-1', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -285,7 +286,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     });
     expect(updateAccount).not.toHaveBeenCalled();
 
-    const response = await router.request('/api/mail/accounts/account-1', {
+    const response = await router.request('/api/me/mail/accounts/account-1', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ status: 'suspended' }),
@@ -311,7 +312,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       .mockResolvedValueOnce(removing)
       .mockResolvedValueOnce(undefined);
     const router = await createRouter(true, service({ removeAccount: remove }));
-    const response = await router.request('/api/mail/accounts/account-1', {
+    const response = await router.request('/api/me/mail/accounts/account-1', {
       method: 'DELETE',
     });
     expect(response.status).toBe(202);
@@ -322,7 +323,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     );
 
     // Once the background task has deleted the row there is nothing to show.
-    const finished = await router.request('/api/mail/accounts/account-1', {
+    const finished = await router.request('/api/me/mail/accounts/account-1', {
       method: 'DELETE',
     });
     expect(finished.status).toBe(202);
@@ -331,7 +332,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
 
   it('answers 201 with the account created by connecting it', async () => {
     const router = await createRouter(true, service());
-    const response = await router.request('/api/mail/accounts/connect', {
+    const response = await router.request('/api/me/mail/accounts/connect', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -357,7 +358,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     const connect = vi.spyOn(mail, 'connectAccount');
     const router = await createRouter(true, mail);
     const patch = (body: unknown) =>
-      router.request('/api/mail/accounts/account-1', {
+      router.request('/api/me/mail/accounts/account-1', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -376,7 +377,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     ]);
 
     const previewed = await router.request(
-      '/api/mail/accounts/account-1/previewSyncFolders',
+      '/api/me/mail/accounts/account-1/previewSyncFolders',
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -402,13 +403,13 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
         initialSyncReceivedAfter: '2026-01-01T00:00:00Z',
         syncFolderIds,
       });
-    const rejected = await router.request('/api/mail/accounts/connect', {
+    const rejected = await router.request('/api/me/mail/accounts/connect', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: connectBody(['INBOX']),
     });
     expect(rejected.status).toBe(400);
-    const connected = await router.request('/api/mail/accounts/connect', {
+    const connected = await router.request('/api/me/mail/accounts/connect', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: connectBody([]),
@@ -428,7 +429,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
         initialSyncCompleted: false,
       });
     const choices = await router.request(
-      '/api/mail/accounts/account-1/folders?includeUnsynced=true',
+      '/api/me/mail/accounts/account-1/folders?includeUnsynced=true',
     );
     expect(listFolderChoices).toHaveBeenLastCalledWith(
       expect.anything(),
@@ -459,13 +460,13 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       }),
     );
     for (const [path, total] of [
-      ['/api/mail/labels', 2],
-      ['/api/mail/templates', 0],
-      ['/api/mail/providers', 0],
-      ['/api/mail/accounts', 0],
-      ['/api/mail/accounts/account-1/identities', 0],
-      ['/api/mail/accounts/account-1/signatures', 0],
-      ['/api/mail/accounts/account-1/folders', 0],
+      ['/api/me/mail/labels', 2],
+      ['/api/me/mail/templates', 0],
+      ['/api/me/mail/providers', 0],
+      ['/api/me/mail/accounts', 0],
+      ['/api/me/mail/accounts/account-1/identities', 0],
+      ['/api/me/mail/accounts/account-1/signatures', 0],
+      ['/api/me/mail/accounts/account-1/folders', 0],
       ['/api/mail/settings/accounts', 0],
       ['/api/mail/management/accounts', 0],
       ['/api/mail/management/accounts/account-1/folders', 0],
@@ -548,7 +549,8 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       });
 
     expect(
-      (await patch('/api/mail/templates/template-1', { subject: 'Hi' })).status,
+      (await patch('/api/me/mail/templates/template-1', { subject: 'Hi' }))
+        .status,
     ).toBe(200);
     expect(updateTemplate).toHaveBeenCalledWith(expect.anything(), {
       id: 'template-1',
@@ -556,7 +558,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     });
     expect(
       (
-        await patch('/api/mail/accounts/account-1/signatures/signature-1', {
+        await patch('/api/me/mail/accounts/account-1/signatures/signature-1', {
           isDefault: true,
         })
       ).status,
@@ -567,26 +569,26 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       isDefault: true,
     });
     expect(
-      (await patch('/api/mail/labels/label-1', { color: 'red' })).status,
+      (await patch('/api/me/mail/labels/label-1', { color: 'red' })).status,
     ).toBe(200);
     expect(updateLabel).toHaveBeenCalledWith(expect.anything(), {
       id: 'label-1',
       color: 'red',
     });
-    const blankName = await patch('/api/mail/labels/label-1', { name: ' ' });
+    const blankName = await patch('/api/me/mail/labels/label-1', { name: ' ' });
     expect(blankName.status).toBe(400);
     expect(updateLabel).toHaveBeenCalledTimes(1);
   });
 
   it('owns an authentication boundary', async () => {
     const router = await createRouter(false, service());
-    const response = await router.request('/api/mail/accounts');
+    const response = await router.request('/api/me/mail/accounts');
     expect(response.status).toBe(401);
   });
 
   it('enforces Mail workspace access', async () => {
     const router = await createRouter(true, service(), false);
-    const response = await router.request('/api/mail/accounts');
+    const response = await router.request('/api/mail/messages');
 
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({
@@ -610,7 +612,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       return resource === 'mail.workspace';
     });
 
-    await expect(router.request('/api/mail/accounts')).resolves.toMatchObject({
+    await expect(router.request('/api/mail/messages')).resolves.toMatchObject({
       status: 200,
     });
     await expect(
@@ -623,7 +625,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     const checkedResources: string[] = [];
     const router = await createRouter(true, service(), (resource) => {
       checkedResources.push(resource);
-      return resource === 'mail.management';
+      return resource === 'mail.team';
     });
 
     await expect(
@@ -636,7 +638,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       router.request('/api/mail/settings/accounts'),
     ).resolves.toMatchObject({ status: 403 });
     expect(checkedResources).toEqual([
-      'mail.management',
+      'mail.team',
       'mail.workspace',
       'mail.admin',
     ]);
@@ -674,7 +676,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     const router = await createRouter(
       true,
       mail,
-      (resource) => resource === 'mail.management',
+      (resource) => resource === 'mail.team',
     );
     expect((await router.request(path)).status).toBe(200);
     expect(getManagedMessage).toHaveBeenCalledWith(
@@ -711,7 +713,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     const router = await createRouter(
       true,
       service({ listTeamAccounts, listManagedFolders, listManagedMessages }),
-      (resource, action) => resource === 'mail.management' && action === 'view',
+      (resource, action) => resource === 'mail.team' && action === 'view',
     );
 
     await router.request('/api/mail/management/accounts');
@@ -795,7 +797,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     const router = await createRouter(
       true,
       service({ manageMessages }),
-      (resource) => resource === 'mail.management',
+      (resource) => resource === 'mail.team',
     );
 
     const response = await router.request(
@@ -835,7 +837,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
 
   it('translates API errors from the request locale', async () => {
     const router = await createRouter(true, service(), false);
-    const response = await router.request('/api/mail/accounts', {
+    const response = await router.request('/api/mail/messages', {
       headers: { 'accept-language': 'zh-CN' },
     });
 
@@ -1005,14 +1007,17 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       syncRun(input.accountId, context.actorId),
     );
     const router = await createRouter(true, service({ startSync }));
-    const response = await router.request('/api/mail/accounts/account-1/sync', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        mode: 'initial',
-        receivedAfter: '2026-01-01T00:00:00Z',
-      }),
-    });
+    const response = await router.request(
+      '/api/me/mail/accounts/account-1/sync',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'initial',
+          receivedAfter: '2026-01-01T00:00:00Z',
+        }),
+      },
+    );
 
     expect(response.status).toBe(202);
     expect(startSync).toHaveBeenCalledWith(
@@ -1031,7 +1036,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       { receivedAfter: 'yesterday' },
     ]) {
       const rejected = await router.request(
-        '/api/mail/accounts/account-1/sync',
+        '/api/me/mail/accounts/account-1/sync',
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -1150,8 +1155,8 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     const unreadResponse = await router.request(
       '/api/mail/messages/countUnread',
     );
-    await router.request('/api/mail/accounts/account-1/signatures');
-    await router.request('/api/mail/accounts/account-1/signatures', {
+    await router.request('/api/me/mail/accounts/account-1/signatures');
+    await router.request('/api/me/mail/accounts/account-1/signatures', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -1160,18 +1165,18 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
         isDefault: true,
       }),
     });
-    await router.request('/api/mail/labels');
-    await router.request('/api/mail/labels', {
+    await router.request('/api/me/mail/labels');
+    await router.request('/api/me/mail/labels', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ name: 'Customers', color: 'green' }),
     });
-    await router.request('/api/mail/labels/label-1', {
+    await router.request('/api/me/mail/labels/label-1', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ name: 'Customers renamed', color: 'violet' }),
     });
-    await router.request('/api/mail/labels/label-1', { method: 'DELETE' });
+    await router.request('/api/me/mail/labels/label-1', { method: 'DELETE' });
 
     expect(await unreadResponse.json()).toEqual({ data: 7 });
     expect(listSignatures).toHaveBeenCalledWith(
@@ -1299,7 +1304,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       }),
     );
     const router = await createRouter(true, service({ startAuthorization }));
-    const response = await router.request('/api/mail/authorizations', {
+    const response = await router.request('/api/me/mail/authorizations', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -1333,7 +1338,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       true,
       'https://oauth.example.com/test/mail/oauth/callback',
     );
-    const response = await router.request('/api/mail/authorizations', {
+    const response = await router.request('/api/me/mail/authorizations', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -1368,7 +1373,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       'http://127.0.0.1:13000',
     );
     const response = await router.request(
-      'http://localhost:13000/api/mail/authorizations',
+      'http://localhost:13000/api/me/mail/authorizations',
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -1402,7 +1407,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       }),
     );
     const router = await createRouter(true, service({ connectAccount }));
-    const response = await router.request('/api/mail/accounts/connect', {
+    const response = await router.request('/api/me/mail/accounts/connect', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -1440,7 +1445,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       service({ listFolders, listMessages, listConversationMessages }),
     );
 
-    await router.request('/api/mail/accounts/account-1/folders');
+    await router.request('/api/me/mail/accounts/account-1/folders');
     await router.request(
       '/api/mail/messages?accountId=account-1&folderId=inbox&labelId=label-1&conversationId=thread-1&unread=true&pageToken=token-1&pageSize=25',
     );
@@ -1801,7 +1806,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     const router = await createRouter(true, service({ listAccounts }));
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const response = await router.request('/api/mail/accounts');
+    const response = await router.request('/api/me/mail/accounts');
     const body = await response.text();
     errors.mockRestore();
 
@@ -2017,7 +2022,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       }),
     );
 
-    const response = await router.request('/api/mail/labels');
+    const response = await router.request('/api/me/mail/labels');
 
     // The route leaves the error to the application's handler, which answers the opaque 500 body.
     expect(response.status).toBe(500);
@@ -2129,8 +2134,8 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     ['settings', '/api/mail/settings/accounts', 'mail.admin'],
     ['settings', '/api/mail/settings/syncRuns', 'mail.admin'],
     ['settings', '/api/mail/settings/submissions', 'mail.admin'],
-    ['management', '/api/mail/management/accounts', 'mail.management'],
-    ['management', '/api/mail/management/messages', 'mail.management'],
+    ['management', '/api/mail/management/accounts', 'mail.team'],
+    ['management', '/api/mail/management/messages', 'mail.team'],
   ])(
     'rejects anonymous and unauthorized %s requests to %s',
     async (_group, path, resource) => {
@@ -2184,7 +2189,9 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       }),
     );
 
-    const path = await router.request('/api/mail/accounts/missing/identities');
+    const path = await router.request(
+      '/api/me/mail/accounts/missing/identities',
+    );
     expect(path.status).toBe(404);
     expect(await path.json()).toMatchObject({
       error: {
@@ -2245,7 +2252,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
         reason: 'MAIL_SYNC_RUN_STATE_INVALID',
       },
     });
-    const label = await router.request('/api/mail/labels', {
+    const label = await router.request('/api/me/mail/labels', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ name: 'Customers' }),
@@ -2304,7 +2311,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
         }),
       }),
     );
-    const template = await router.request('/api/mail/templates', {
+    const template = await router.request('/api/me/mail/templates', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ name: 'Welcome' }),
@@ -2390,12 +2397,15 @@ async function createRouter(
   } as Auth);
   container.instance(authorizationToken, {
     middleware: () => async (context, next) => {
-      context.set('authz', {
-        can: async (request: { resource: { id: string }; action: string }) =>
-          typeof allowed === 'function'
-            ? allowed(request.resource.id, request.action)
-            : allowed,
-      });
+      context.set(
+        'authz',
+        testMailAuthorization(
+          async (request: { resource: { id: string }; action: string }) =>
+            typeof allowed === 'function'
+              ? allowed(request.resource.id, request.action)
+              : allowed,
+        ),
+      );
       await next();
     },
   } as unknown as AppAuthorization);

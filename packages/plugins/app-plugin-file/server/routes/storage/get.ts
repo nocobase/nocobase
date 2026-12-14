@@ -46,7 +46,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       .get(
         '/file/storage',
         noStore,
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         requireStorageAccess,
         describeRoute({

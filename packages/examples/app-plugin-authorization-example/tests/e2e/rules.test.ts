@@ -378,10 +378,33 @@ it('exposes pages in permission sets and inspection while data rules only list b
         section.subsections.some((item) => item.recordType?.type === 'page'),
       ),
     ).toBe(workspace);
-    // Rule plugins can only target composites with data scopes.
-    expect([...new Set(resources.map((item) => item.type))]).toEqual(
-      workspace ? ['composite', 'settings'] : ['composite'],
+    // The rule administration resources belong in the workspace. Only the
+    // example's scoped composites can be targets of its data rules.
+    expect(new Set(resources.map((item) => item.type))).toEqual(
+      new Set(
+        workspace ? ['composite', 'settings', 'resource'] : ['composite'],
+      ),
     );
+    expect(
+      resources
+        .filter((item) => item.type === 'resource')
+        .map((item) => item.id)
+        .sort(),
+    ).toEqual(
+      workspace
+        ? [
+            'authorization.defaultAccess',
+            'authorization.restrictionRules',
+            'authorization.sharingRules',
+          ]
+        : [],
+    );
+    if (!workspace) {
+      for (const item of resources)
+        expect(
+          Object.values(item.dataScopes ?? {}).flat().length,
+        ).toBeGreaterThan(0);
+    }
     expect(subsections('business')).toEqual([
       'example.sales',
       'example.delivery',

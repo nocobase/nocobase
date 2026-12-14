@@ -19,7 +19,7 @@ export { RuleSchema } from './schemas.js';
 
 export const SHARING_RULES_RULE = 'sharing-rules';
 
-export const SHARING_RULES_SETTINGS: string = `authorization.${SHARING_RULES_RULE}`;
+export const SHARING_RULES_SETTINGS: string = 'authorization.sharingRules';
 
 export const auditCollection = 'authorizationSharingRules';
 

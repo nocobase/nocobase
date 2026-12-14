@@ -332,7 +332,7 @@ function KeyPermissionTable({
   scopeRecords,
   className,
 }: KeyPermissionEditorProps): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation(AUTHORIZATION_NAMESPACE);
   const app = useClientApplication();
   const settings = useAuthorizationSettings();
   const labels = usePermissionEditorLabels();

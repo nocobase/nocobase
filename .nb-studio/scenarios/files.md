@@ -73,7 +73,7 @@ function: File upload and storage
   {
     "key": "file-storage.view-vs-check",
     "title": "File storage opens read-only unless the role may check a storage",
-    "expected": "An identity holding File storage access sees System settings › System › File storage and its storages, but without File storage · Check the check action is not offered and a direct check is refused. Holding Check as well runs a storage check and shows its result. A member without File storage access does not see the page, and its API answers 403.",
+    "expected": "A member with page access and Read sees disks but no check control. A read-only key cannot run checks. A key with Check alone can run a disk check without opening the page or listing storage.",
     "permission": true
   }
 ]

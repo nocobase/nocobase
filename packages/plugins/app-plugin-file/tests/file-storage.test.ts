@@ -85,7 +85,7 @@ async function createFileTable(db: DatabaseManager, name: string) {
 async function fixture(
   options: {
     authenticated?: boolean;
-    page?: boolean;
+    read?: boolean;
     check?: boolean;
     drive?: (root: string) => AppDriveConfig;
     config?: Record<string, unknown>;
@@ -133,8 +133,8 @@ async function fixture(
     config,
   );
   container.instance(serverFileRepositoryManagerToken, manager);
-  const can = vi.fn(async ({ resource }: { resource: { type: string } }) =>
-    resource.type === 'page' ? (options.page ?? true) : (options.check ?? true),
+  const can = vi.fn(async ({ action }: { action: string }) =>
+    action === 'read' ? (options.read ?? true) : (options.check ?? true),
   );
   container.instance(authenticationToken, {
     required: () => async (context, next) => {
@@ -431,24 +431,19 @@ describe('describeDisks', () => {
 });
 
 describe('file storage routes', () => {
-  it('requires sign-in and the file storage page grant', async () => {
+  it('requires sign-in and the file storage read permission', async () => {
     const anonymous = await fixture({ authenticated: false });
     expect((await anonymous.router.request('/file/storage')).status).toBe(401);
-    const denied = await fixture({ page: false });
-    for (const [method, url] of [
-      ['GET', '/file/storage'],
-      ['POST', '/file/disks/local/check'],
-    ]) {
-      const response = await denied.router.request(url, { method });
-      expect(response.status).toBe(403);
-      expect((await json(response)).error).toMatchObject({
-        reason: 'FILE_STORAGE_ACCESS_REQUIRED',
-        domain: 'file',
-      });
-    }
+    const denied = await fixture({ read: false });
+    const response = await denied.router.request('/file/storage');
+    expect(response.status).toBe(403);
+    expect((await json(response)).error).toMatchObject({
+      reason: 'FILE_STORAGE_ACCESS_REQUIRED',
+      domain: 'file',
+    });
     expect(denied.can).toHaveBeenCalledWith({
-      resource: { type: 'page', id: 'file-storage' },
-      action: 'access',
+      resource: { type: 'resource', id: 'fileStorage' },
+      action: 'read',
     });
   });
 
@@ -624,14 +619,14 @@ describe('file storage routes', () => {
       'FILE_STORAGE_CHECK_REQUIRED',
     );
     expect(denied.can).toHaveBeenCalledWith({
-      resource: { type: 'settings', id: 'file-storage' },
+      resource: { type: 'resource', id: 'fileStorage' },
       action: 'check',
     });
     // Reading still works without the check grant, and tells the page to hide the check.
     const read = await denied.router.request('/file/storage');
     expect(read.status).toBe(200);
     expect((await json(read)).data.canCheck).toBe(false);
-    const { router } = await fixture();
+    const { router } = await fixture({ read: false });
     const missing = await router.request('/file/disks/nowhere/check', {
       method: 'POST',
     });
@@ -640,7 +635,7 @@ describe('file storage routes', () => {
   });
 
   it('marks both answers, including refusals, as never to be cached', async () => {
-    for (const options of [{}, { page: false }, { authenticated: false }]) {
+    for (const options of [{}, { read: false }, { authenticated: false }]) {
       const { router } = await fixture(options);
       for (const [method, url] of [
         ['GET', '/file/storage'],

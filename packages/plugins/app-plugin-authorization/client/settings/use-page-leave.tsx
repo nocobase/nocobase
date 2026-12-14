@@ -1,3 +1,4 @@
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useNavigationGuard, useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -26,7 +27,7 @@ export function usePageLeave(
   readonly allow: () => void;
   readonly dialog: ReactElement | null;
 } {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const location = useLocation();
   const [asking, setAsking] = useState(false);
   const stateRef = useRef({ dirty, busy, onDiscard, allowed: false });

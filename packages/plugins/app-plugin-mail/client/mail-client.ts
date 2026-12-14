@@ -221,7 +221,7 @@ export class MailClient {
   public listProviders(): Promise<readonly MailProviderView[]> {
     return this.client
       .request<DataResponse<readonly MailProviderView[]>>({
-        path: 'mail/providers',
+        path: 'me/mail/providers',
       })
       .then((response) => response.data);
   }
@@ -229,7 +229,7 @@ export class MailClient {
   public listAccounts(): Promise<readonly MailAccountView[]> {
     return this.client
       .request<DataResponse<readonly MailAccountView[]>>({
-        path: 'mail/accounts',
+        path: 'me/mail/accounts',
       })
       .then((response) => response.data);
   }
@@ -241,7 +241,7 @@ export class MailClient {
     const { accountId, ...json } = input;
     return this.client
       .request<DataResponse<MailUpdatedAccountView>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}`,
         method: 'PATCH',
         json,
       })
@@ -254,7 +254,7 @@ export class MailClient {
     syncFolderIds: readonly string[] | null,
   ): Promise<MailSyncFolderPreview> {
     return this.post<MailSyncFolderPreview>(
-      `mail/accounts/${encodeURIComponent(accountId)}/previewSyncFolders`,
+      `me/mail/accounts/${encodeURIComponent(accountId)}/previewSyncFolders`,
       { syncFolderIds },
     );
   }
@@ -268,13 +268,13 @@ export class MailClient {
   ): Promise<MailAccountView | undefined> {
     return this.client
       .request<DataResponse<MailAccountView> | undefined>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}`,
         method: 'DELETE',
       })
       .then((response) => response?.data);
   }
 
-  /** Every member's accounts for the Mail settings page (`settings:mail.admin/read`). */
+  /** Every member's accounts for the Mail settings page (`mail.admin/read`). */
   public listManagedAccounts(
     request: MailAdminAccountsRequest = {},
   ): Promise<readonly MailAdminAccountView[]> {
@@ -293,7 +293,7 @@ export class MailClient {
       .then((response) => response.data);
   }
 
-  /** Every member's accounts for Team mail's filters (`mail:mail.management/view`). */
+  /** Every member's accounts for Team mail's filters (`mail.team/view`). */
   public listManagementAccounts(): Promise<readonly MailTeamAccountView[]> {
     return this.client
       .request<DataResponse<readonly MailTeamAccountView[]>>({
@@ -343,7 +343,7 @@ export class MailClient {
       .then(toCursorPage);
   }
 
-  /** Retry any member's run; needs `settings:mail.admin/manage`. */
+  /** Retry any member's run; needs `mail.admin/manage`. */
   public retryManagedSyncRun(syncRunId: string): Promise<MailSyncRunView> {
     return this.post<MailSyncRunView>(
       `mail/settings/syncRuns/${encodeURIComponent(syncRunId)}/retry`,
@@ -351,7 +351,7 @@ export class MailClient {
     );
   }
 
-  /** Cancel any member's run; needs `settings:mail.admin/manage`. */
+  /** Cancel any member's run; needs `mail.admin/manage`. */
   public cancelManagedSyncRun(syncRunId: string): Promise<MailSyncRunView> {
     return this.post<MailSyncRunView>(
       `mail/settings/syncRuns/${encodeURIComponent(syncRunId)}/cancel`,
@@ -359,7 +359,7 @@ export class MailClient {
     );
   }
 
-  /** Retry any member's submission; needs `settings:mail.admin/manage`. */
+  /** Retry any member's submission; needs `mail.admin/manage`. */
   public retryManagedSubmission(
     submissionId: string,
   ): Promise<MailManagedSubmissionView> {
@@ -369,7 +369,7 @@ export class MailClient {
     );
   }
 
-  /** Cancel any member's submission; needs `settings:mail.admin/manage`. */
+  /** Cancel any member's submission; needs `mail.admin/manage`. */
   public cancelManagedSubmission(
     submissionId: string,
   ): Promise<MailManagedSubmissionView> {
@@ -389,7 +389,7 @@ export class MailClient {
     input: MailAuthorizationRequest,
   ): Promise<MailAuthorizationStartResult> {
     return this.post<MailAuthorizationStartResult>(
-      'mail/authorizations',
+      'me/mail/authorizations',
       input,
     );
   }
@@ -398,7 +398,7 @@ export class MailClient {
     input: MailConnectAccountRequest,
   ): Promise<MailAccountView> {
     const { type, name, ...json } = input;
-    return this.post<MailAccountView>('mail/accounts/connect', {
+    return this.post<MailAccountView>('me/mail/accounts/connect', {
       type,
       name,
       ...json,
@@ -408,7 +408,7 @@ export class MailClient {
   public listIdentities(accountId: string): Promise<readonly MailIdentity[]> {
     return this.client
       .request<DataResponse<readonly MailIdentity[]>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/identities`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/identities`,
       })
       .then((response) => response.data);
   }
@@ -417,7 +417,7 @@ export class MailClient {
     const { accountId, identityId, ...json } = input;
     return this.client
       .request<DataResponse<MailIdentity>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/identities/${encodeURIComponent(identityId)}`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/identities/${encodeURIComponent(identityId)}`,
         method: 'PATCH',
         json,
       })
@@ -427,7 +427,7 @@ export class MailClient {
   public listSignatures(accountId: string): Promise<readonly MailSignature[]> {
     return this.client
       .request<DataResponse<readonly MailSignature[]>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/signatures`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/signatures`,
       })
       .then((response) => response.data);
   }
@@ -436,7 +436,7 @@ export class MailClient {
     const { id, accountId, ...json } = input;
     return this.client
       .request<DataResponse<MailSignature>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/signatures${id ? `/${encodeURIComponent(id)}` : ''}`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/signatures${id ? `/${encodeURIComponent(id)}` : ''}`,
         method: id ? 'PATCH' : 'POST',
         json,
       })
@@ -448,7 +448,7 @@ export class MailClient {
     signatureId: string,
   ): Promise<void> {
     return this.client.request<void>({
-      path: `mail/accounts/${encodeURIComponent(accountId)}/signatures/${encodeURIComponent(signatureId)}`,
+      path: `me/mail/accounts/${encodeURIComponent(accountId)}/signatures/${encodeURIComponent(signatureId)}`,
       method: 'DELETE',
     });
   }
@@ -463,7 +463,7 @@ export class MailClient {
   ): Promise<readonly MailFolder[]> {
     return this.client
       .request<DataResponse<readonly MailFolder[]>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/folders`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/folders`,
         ...(options.includeUnsynced
           ? { query: { includeUnsynced: 'true' } }
           : {}),
@@ -490,7 +490,7 @@ export class MailClient {
           }
         >
       >({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/folders`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/folders`,
         query: { includeUnsynced: 'true' },
       })
       .then((response) => ({
@@ -504,20 +504,20 @@ export class MailClient {
   public listLabels(): Promise<readonly MailLabel[]> {
     return this.client
       .request<DataResponse<readonly MailLabel[]>>({
-        path: 'mail/labels',
+        path: 'me/mail/labels',
       })
       .then((response) => response.data);
   }
 
   public createLabel(name: string, color?: MailLabelColor): Promise<MailLabel> {
-    return this.post<MailLabel>('mail/labels', { name, color });
+    return this.post<MailLabel>('me/mail/labels', { name, color });
   }
 
   public updateLabel(input: MailUpdateLabelInput): Promise<MailLabel> {
     const { id, ...json } = input;
     return this.client
       .request<DataResponse<MailLabel>>({
-        path: `mail/labels/${encodeURIComponent(id)}`,
+        path: `me/mail/labels/${encodeURIComponent(id)}`,
         method: 'PATCH',
         json,
       })
@@ -526,7 +526,7 @@ export class MailClient {
 
   public deleteLabel(labelId: string): Promise<void> {
     return this.client.request<void>({
-      path: `mail/labels/${encodeURIComponent(labelId)}`,
+      path: `me/mail/labels/${encodeURIComponent(labelId)}`,
       method: 'DELETE',
     });
   }
@@ -534,7 +534,7 @@ export class MailClient {
   public startSync(input: MailStartSyncInput): Promise<MailSyncRunView> {
     const { accountId, ...body } = input;
     return this.post<MailSyncRunView>(
-      `mail/accounts/${encodeURIComponent(accountId)}/sync`,
+      `me/mail/accounts/${encodeURIComponent(accountId)}/sync`,
       body,
     );
   }
@@ -542,7 +542,7 @@ export class MailClient {
   public getSyncRun(syncRunId: string): Promise<MailSyncRunView> {
     return this.client
       .request<DataResponse<MailSyncRunView>>({
-        path: `mail/syncRuns/${encodeURIComponent(syncRunId)}`,
+        path: `me/mail/syncRuns/${encodeURIComponent(syncRunId)}`,
       })
       .then((response) => response.data);
   }
@@ -739,7 +739,7 @@ export class MailClient {
   public listTemplates(): Promise<readonly MailTemplate[]> {
     return this.client
       .request<DataResponse<readonly MailTemplate[]>>({
-        path: 'mail/templates',
+        path: 'me/mail/templates',
       })
       .then((response) => response.data);
   }
@@ -749,8 +749,8 @@ export class MailClient {
     return this.client
       .request<DataResponse<MailTemplate>>({
         path: id
-          ? `mail/templates/${encodeURIComponent(id)}`
-          : 'mail/templates',
+          ? `me/mail/templates/${encodeURIComponent(id)}`
+          : 'me/mail/templates',
         method: id ? 'PATCH' : 'POST',
         json,
       })
@@ -760,7 +760,7 @@ export class MailClient {
   public deleteTemplate(templateId: string): Promise<void> {
     return this.client
       .request({
-        path: `mail/templates/${encodeURIComponent(templateId)}`,
+        path: `me/mail/templates/${encodeURIComponent(templateId)}`,
         method: 'DELETE',
       })
       .then(() => undefined);

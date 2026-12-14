@@ -30,7 +30,7 @@ const mailListMessages: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).get(
       '/mail/messages',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMailAccess(access),
       describeMailRoute(

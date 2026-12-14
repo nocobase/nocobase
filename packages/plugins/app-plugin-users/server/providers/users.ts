@@ -5,6 +5,7 @@ import {
   legacyUserActions,
   type UsersAction,
 } from '../../shared/access.js';
+import { registerUserRecordAccess } from '../record-access.js';
 import { InvitationWork } from '../invitations/lifecycle.js';
 import { registerInvitationTemplate } from '../invitations/template.js';
 import { registerNotificationUserLocales } from '../preferences/notification-locales.js';
@@ -13,7 +14,10 @@ import { databaseManagerToken } from '@nocobase/db';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import type { DatabaseConnection } from '@nocobase/db';
-import type { AppIdentityConfig } from '@nocobase/app-server/config';
+import {
+  resolveConfigStoreType,
+  type AppIdentityConfig,
+} from '@nocobase/app-server/config';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -65,7 +69,9 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
   private invitationMailer?: ReturnType<typeof createNotificationMailer>;
 
   public override register(): void {
-    this.invitationMailer = createNotificationMailer(this.app);
+    // Stored mailer references are available only after database startup.
+    if (resolveConfigStoreType(this.app.config) === 'none')
+      this.invitationMailer = createNotificationMailer(this.app);
     const accountEvents = createUserAccountEvents((error, event) => {
       const container = this.app.container;
       const message = 'User account event listener failed.';
@@ -106,7 +112,7 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       const identity = this.app.config.get<AppIdentityConfig>('app');
       return createUserManagementService({
         database: resolver.resolve(databaseManagerToken),
-        mailer: this.invitationMailer,
+        mailer: (this.invitationMailer ??= createNotificationMailer(this.app)),
         invitationWork: this.invitationWork,
         site: {
           ...(identity?.publicOrigin
@@ -219,7 +225,19 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       requires: ['view'],
       humanOnly: title('humanOnly.manageAccounts'),
     };
+    registerUserRecordAccess(authorization.recordAccess, () =>
+      this.app.container.has(databaseManagerToken)
+        ? this.app.container.resolve(databaseManagerToken).connection()
+        : undefined,
+    );
     authorization.resources.define({
+      recordAccess: [
+        'allRecords',
+        'users.self',
+        'users.myDepartment',
+        'users.nonProtected',
+        'customFilter',
+      ],
       id: USERS_ACTIONS.view.resource.id,
       surface: 'settings',
       title: title('management.users'),

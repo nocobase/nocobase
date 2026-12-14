@@ -539,3 +539,7 @@ describe('prepared request consumed unchanged by the actual composer', () => {
     expect(mail.uploadAttachment).toHaveBeenCalledTimes(1);
   });
 });
+
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({ can: true }),
+}));

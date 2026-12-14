@@ -213,7 +213,24 @@ beforeEach(async () => {
   await runtime.init('en-US');
 });
 
+const permission = vi.hoisted(() => ({ can: true }));
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => permission,
+}));
+
 describe('Mail composer completion through the actual hook', () => {
+  it('keeps drafts available without allowing delivery when send is withheld', async () => {
+    permission.can = false;
+    try {
+      const { result } = await mountComposer(props());
+      expect(result.current.composerCanDraft).toBe(true);
+      expect(result.current.composerCanSend).toBe(false);
+      act(() => result.current.sendComposer());
+      expect(mail.sendMessage).not.toHaveBeenCalled();
+    } finally {
+      permission.can = true;
+    }
+  });
   it('retains the existing separate-send deduplication before its recipient limit', async () => {
     const initial = request();
     const view = await mountComposer(

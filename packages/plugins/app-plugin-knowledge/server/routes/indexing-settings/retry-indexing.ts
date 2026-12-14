@@ -14,7 +14,6 @@ import {
   tags,
   RetryIndexingBody,
   KnowledgeIndexingReceiptSchema,
-  knowledgeRouteContext,
   knowledgeIndexingToken,
   requireIndexingAccess,
   indexingBodyLimit,
@@ -23,7 +22,10 @@ import {
 } from '@nocobase/app-plugin-knowledge/server/route-kit';
 import type { KnowledgeIndexing } from '@nocobase/app-plugin-knowledge/server/indexing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
-import type { AuthEnv } from '@nocobase/app-plugin-authentication';
+import {
+  authenticationToken,
+  type AuthEnv,
+} from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this indexing operation with its settings permission. */
@@ -41,6 +43,7 @@ export function knowledgeRetryIndexingRoute(
       tags,
       summary: 'Retry failed work in the current Knowledge index',
       operationId: 'knowledgeRetryIndexing',
+      description: 'Requires kb.indexing/rebuild.',
       responses: {
         202: dataResponse(KnowledgeIndexingReceiptSchema),
         ...apiErrorResponses,
@@ -60,17 +63,17 @@ export function knowledgeRetryIndexingRoute(
 }
 
 const knowledgeRetryIndexing: AppApiRouteContribution<AppPluginApplication> =
-  defineApiRoutes(async ({ container }) => {
+  defineApiRoutes(({ container }) => {
     if (
       !container.has(authorizationToken) ||
       !container.has(knowledgeIndexingToken)
     )
       return new Hono();
-    const { authenticate } = await knowledgeRouteContext(container);
+
     return knowledgeRetryIndexingRoute(
       container.resolve(knowledgeIndexingToken),
       container.resolve(authorizationToken).middleware(),
-      authenticate,
+      container.resolve(authenticationToken).required({ scopedKeys: true }),
     );
   });
 

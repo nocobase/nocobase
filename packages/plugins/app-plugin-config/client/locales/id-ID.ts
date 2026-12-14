@@ -286,6 +286,46 @@ const idID: ConfigClientResource = {
       title: 'Nama aplikasi',
       description: 'Ditampilkan di tab browser dan di halaman masuk.',
     },
+    defaultColorScheme: {
+      title: 'Skema warna default',
+      description:
+        'Skema warna yang digunakan sebelum pengguna memilih sendiri.',
+    },
+    defaultTheme: {
+      title: 'Tema default',
+      description:
+        'Preset tema yang digunakan sebelum pengguna memilih sendiri.',
+    },
+    appLogoLight: {
+      title: 'Logo (mode terang)',
+      description:
+        'Logo penuh sidebar untuk mode terang: jalur relatif root (/assets/...), URL HTTP(S), atau gambar inline.',
+    },
+    appLogoDark: {
+      title: 'Logo (mode gelap)',
+      description:
+        'Logo penuh untuk mode gelap; menggunakan logo terang jika tidak diatur.',
+    },
+    appLogoMark: {
+      title: 'Ikon logo (mode terang)',
+      description:
+        'Tanda persegi untuk sidebar yang diciutkan, halaman masuk, dan tautan yang dibagikan.',
+    },
+    appLogoMarkDark: {
+      title: 'Ikon logo (mode gelap)',
+      description:
+        'Tanda persegi untuk mode gelap; kembali ke tanda terang, logo gelap, atau logo terang.',
+    },
+    appFavicon: {
+      title: 'Ikon tab browser',
+      description:
+        'Jalur relatif root (/assets/...), URL HTTP(S), atau gambar inline untuk ikon tab browser.',
+    },
+    appWatermark: {
+      title: 'Tanda air latar belakang',
+      description:
+        'Tampilkan pola geometri NocoBase di belakang konten; nonaktif secara default jika logo khusus diatur.',
+    },
     systemSettingsEntry: {
       title: 'Akses pengaturan sistem',
       description:
@@ -295,6 +335,21 @@ const idID: ConfigClientResource = {
       title: 'Mode membuka pengaturan pribadi',
       description:
         'Buka pengaturan pribadi dari menu akun sebagai halaman atau dialog.',
+    },
+    sidebarFooterTitle: {
+      title: 'Judul footer sidebar',
+      description:
+        'Judul khusus yang ditampilkan di bagian bawah sidebar sebagai pengganti slogan NocoBase.',
+    },
+    sidebarFooterSubtitle: {
+      title: 'Subjudul footer sidebar',
+      description:
+        'Baris sekunder di bawah judul khusus footer sidebar; memerlukan judul.',
+    },
+    sidebarFooterHref: {
+      title: 'Tautan footer sidebar',
+      description:
+        'URL HTTP(S) yang dibuka dari judul khusus footer sidebar; memerlukan judul.',
     },
     settingsMenuStyle: {
       title: 'Gaya menu pengaturan',

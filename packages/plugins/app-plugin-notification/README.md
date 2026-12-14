@@ -100,7 +100,7 @@ The client plugin registers System settings › Messages › Notifications (rout
 
 The page keeps the open tab, the delivery filters and page, and the open kind or delivery in its URL. Failures of the last 24 hours lead the page and badge the delivery log; a test or a retry updates them.
 
-The settings item `notification` is declared in the authorization catalog with two actions: `read` opens the three tabs and their `GET` routes, `manage` adds the test send and the retry. Every route checks the same item:
+`page:settings.notifications/access` opens notification settings. The API requires `notification/read` for the three tabs and `notification/manage` for changes, test sends, and retries.
 
 | Operation         | Route                                                                                                                   | Action   |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------- | -------- |

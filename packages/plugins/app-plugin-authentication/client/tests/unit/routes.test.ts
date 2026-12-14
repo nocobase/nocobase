@@ -32,13 +32,13 @@ describe('the settings pages the authentication plugin registers', () => {
   );
   const byId = (id: string) => routes.find((route) => route.id === id);
 
-  it('puts Authentication in System settings › Accounts, behind its settings item', () => {
+  it('puts Authentication in System settings › Accounts, behind its page grant', () => {
     expect(byId(AUTHENTICATION_SETTINGS_ROUTE_ID)).toMatchObject({
       path: '/settings/authentication',
       surface: 'systemSettings',
       authz: {
-        resource: { type: 'settings', id: 'authentication.settings' },
-        action: 'read',
+        resource: { type: 'page', id: 'settings.authentication' },
+        action: 'access',
       },
       navigation: { title: 'settings.title' },
     });
@@ -51,10 +51,6 @@ describe('the settings pages the authentication plugin registers', () => {
     );
     expect(byId(AUTHENTICATION_SSO_GUIDE_ROUTE_ID)).toMatchObject({
       path: '/settings/authentication/sso',
-      authz: {
-        resource: { type: 'settings', id: 'authentication.settings' },
-        action: 'read',
-      },
     });
     expect(byId(AUTHENTICATION_SSO_GUIDE_ROUTE_ID)?.navigation).toBeUndefined();
     // One route serves single sign-on and social sign-in, so its breadcrumb names both.
@@ -63,9 +59,17 @@ describe('the settings pages the authentication plugin registers', () => {
     });
   });
 
-  it('keeps the guides beside Authentication, so a page replacing it keeps them', () => {
+  it('keeps the guides under a single Authentication page when the page is replaced', () => {
     // A replacement renders no outlet for children; the guides must not depend on one.
-    expect(byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.children ?? []).toEqual([]);
+    expect(
+      byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.children?.map(
+        (child) => child.id,
+      ),
+    ).toEqual([
+      AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
+      AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
+      AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
+    ]);
     const replaced = authentication({
       settingsComponentLoader: componentLoader,
     });
@@ -80,7 +84,7 @@ describe('the settings pages the authentication plugin registers', () => {
       expect(byId(id)?.componentLoader).toEqual(expect.any(Function));
   });
 
-  it('puts the two-factor and passkey guides beside it, behind the same settings item and out of the menu', async () => {
+  it('puts the two-factor and passkey guides under the settings page and out of the menu', async () => {
     for (const [id, path, title] of [
       [
         AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
@@ -96,10 +100,6 @@ describe('the settings pages the authentication plugin registers', () => {
       const route = byId(id);
       expect(route).toMatchObject({
         path,
-        authz: {
-          resource: { type: 'settings', id: 'authentication.settings' },
-          action: 'read',
-        },
         breadcrumb: { title },
       });
       expect(route?.navigation).toBeUndefined();

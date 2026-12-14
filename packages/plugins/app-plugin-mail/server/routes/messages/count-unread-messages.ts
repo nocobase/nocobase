@@ -28,7 +28,7 @@ const mailCountUnreadMessages: AppApiRouteContribution<AppPluginApplication> =
       .onError(handleMailApiError)
       .get(
         '/mail/messages/countUnread',
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         requireMailAccess(access),
         describeMailRoute(

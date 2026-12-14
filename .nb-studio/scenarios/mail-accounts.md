@@ -13,7 +13,7 @@ function: Connected mail accounts
   {
     "key": "mail-accounts.connect",
     "title": "A user connects a disposable mail account",
-    "expected": "The new account appears with the address and connection state reported by the provider.",
+    "expected": "The signed-in user sees the new account in Personal settings even without access to the Mail page. Other users cannot see or change that connection in their personal settings.",
     "permission": true,
     "requires": ["mail"]
   },
@@ -59,7 +59,7 @@ function: Connected mail accounts
   {
     "key": "mail.personal-mailbox-private",
     "title": "A member reads and sends only from their own mail accounts",
-    "expected": "A member whose roles grant the Mail workspace sees only the mail accounts they connected and their own messages, drafts and send logs; opening another member's account or message by its id answers not found. A member without the Mail workspace grant does not see Mail, and its URL shows \"Access denied\".",
+    "expected": "With workspace access, the member sees only their own messages, drafts and delivery logs. Another member’s messages are unavailable by ID. The Mail page alone grants no access to messages.",
     "permission": true,
     "requires": ["mail"]
   }

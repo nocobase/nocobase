@@ -28,7 +28,7 @@ const authenticationGetSettings: AppApiRouteContribution<AppPluginApplication> =
         ...cliRoute(false),
         operationId: 'authenticationGetSettings',
         summary: 'Read the sign-in and authentication settings',
-        description: `Returns the effective sign-in, registration, password, password reset and session settings, where each comes from (an environment variable, \`config.yml\`, code or a default) and the problems an administrator should fix. Requires the \`settings:${AUTHENTICATION_SETTINGS_ID}\` \`read\` permission. Never returns a secret, a signing key, a client secret or a mail credential; the settings are read-only and change through configuration.`,
+        description: `Returns the effective sign-in, registration, password, password reset and session settings, where each comes from (an environment variable, \`config.yml\`, code or a default) and the problems an administrator should fix. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` permission. Never returns a secret, a signing key, a client secret or a mail credential; the settings are read-only and change through configuration.`,
         tags: ['Authentication'],
         responses: {
           200: dataResponse(

@@ -1,3 +1,4 @@
+import { pageAccess } from '@nocobase/authorization/core/access';
 import { TriangleAlertIcon, CheckIcon, XIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -39,11 +40,7 @@ const GUIDE_PATHS: Record<
 const ADDS_PROVIDERS: ReadonlySet<AuthenticationSignInMethod['guide']> =
   new Set(['sso', 'social']);
 
-/** The users list's read permission, which User management (`/settings/users`) requires. */
-const READ_USERS = {
-  resource: { type: 'user', id: '*' },
-  action: 'read',
-} as const;
+const READ_USERS = pageAccess('settings.users');
 
 const ISSUE_TABS: Record<
   AuthenticationSettings['issues'][number]['code'],

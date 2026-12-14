@@ -165,6 +165,41 @@ export function defineMailersConfig(
       ...definition.env,
     },
     public: [],
+    dynamicEntries: {
+      '*': { keyPattern: '^[A-Za-z][A-Za-z0-9_-]*$', reserved: ['default'] },
+    },
+    variants: {
+      '*': {
+        by: 'provider',
+        fields: {
+          smtp: [
+            'enabled',
+            'host',
+            'port',
+            'secure',
+            'auth',
+            'from',
+            'replyTo',
+          ],
+          resend: ['enabled', 'apiKey', 'from', 'replyTo'],
+        },
+      },
+    },
+    writable: [
+      'default',
+      '*.provider',
+      '*.enabled',
+      '*.host',
+      '*.port',
+      '*.secure',
+      '*.auth.user',
+      '*.auth.pass',
+      '*.apiKey',
+      '*.from',
+      '*.replyTo',
+    ],
+    secret: ['*.auth.pass', '*.apiKey', ...(definition.secret ?? [])],
+    apply: 'restart',
     validate: [validateMailersConfig, ...extra],
   });
 }

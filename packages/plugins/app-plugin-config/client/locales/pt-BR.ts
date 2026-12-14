@@ -301,6 +301,44 @@ const ptBR: ConfigClientResource = {
       title: 'Nome do aplicativo',
       description: 'Exibido na aba do navegador e na página de login.',
     },
+    defaultColorScheme: {
+      title: 'Esquema de cores padrão',
+      description: 'Esquema de cores usado antes de o usuário escolher um.',
+    },
+    defaultTheme: {
+      title: 'Tema padrão',
+      description: 'Tema predefinido usado antes de o usuário escolher um.',
+    },
+    appLogoLight: {
+      title: 'Logotipo (modo claro)',
+      description:
+        'Logotipo completo da barra lateral no modo claro: caminho a partir da raiz (/assets/...), URL HTTP(S) ou imagem embutida.',
+    },
+    appLogoDark: {
+      title: 'Logotipo (modo escuro)',
+      description:
+        'Logotipo completo no modo escuro; usa o logotipo claro quando não definido.',
+    },
+    appLogoMark: {
+      title: 'Marca do logotipo (modo claro)',
+      description:
+        'Marca quadrada para a barra lateral recolhida, página de login e links compartilhados.',
+    },
+    appLogoMarkDark: {
+      title: 'Marca do logotipo (modo escuro)',
+      description:
+        'Marca quadrada no modo escuro; recorre à marca clara, logotipo escuro ou logotipo claro.',
+    },
+    appFavicon: {
+      title: 'Ícone da aba do navegador',
+      description:
+        'Caminho a partir da raiz (/assets/...), URL HTTP(S) ou imagem embutida para o ícone da aba.',
+    },
+    appWatermark: {
+      title: 'Marca d’água de fundo',
+      description:
+        'Exibe a geometria do NocoBase atrás do conteúdo; fica desativada por padrão ao definir um logotipo próprio.',
+    },
     systemSettingsEntry: {
       title: 'Acesso às configurações do sistema',
       description:
@@ -310,6 +348,21 @@ const ptBR: ConfigClientResource = {
       title: 'Modo de abertura das configurações pessoais',
       description:
         'Abrir as configurações pessoais pelo menu da conta como página ou caixa de diálogo.',
+    },
+    sidebarFooterTitle: {
+      title: 'Título do rodapé da barra lateral',
+      description:
+        'Título personalizado exibido na parte inferior da barra lateral no lugar do slogan do NocoBase.',
+    },
+    sidebarFooterSubtitle: {
+      title: 'Subtítulo do rodapé da barra lateral',
+      description:
+        'Linha secundária abaixo do título personalizado do rodapé; exige um título.',
+    },
+    sidebarFooterHref: {
+      title: 'Link do rodapé da barra lateral',
+      description:
+        'URL HTTP(S) aberta a partir do título personalizado do rodapé; exige um título.',
     },
     settingsMenuStyle: {
       title: 'Estilo do menu de configurações',

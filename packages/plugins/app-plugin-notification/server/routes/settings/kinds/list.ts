@@ -37,7 +37,7 @@ const route: AppApiRouteContribution<
   const kinds = () => container.resolve(notificationTemplateRegistryToken);
   router.onError(notificationErrorHandler).get(
     '/notifications/kinds',
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
     access('read'),
     describeRoute({

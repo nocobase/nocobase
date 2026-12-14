@@ -29,7 +29,7 @@ const mailDownloadOriginalMessage: AppApiRouteContribution<AppPluginApplication>
 
     return new Hono().onError(handleMailApiError).get(
       '/mail/accounts/:accountId/messages/:messageId/original',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMailAccess(access),
       describeMailRoute(

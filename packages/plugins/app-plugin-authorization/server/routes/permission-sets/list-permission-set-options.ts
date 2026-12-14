@@ -39,7 +39,11 @@ const authorizationListPermissionSetOptions: AppApiRouteContribution<AppPluginAp
         },
       }),
       async (context) =>
-        context.json({ data: await authorizationOptions(host) }),
+        context.json({
+          data: await authorizationOptions(host, {
+            roleEditor: !context.var.authz.identity?.keyScope,
+          }),
+        }),
     );
   });
 

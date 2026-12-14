@@ -432,12 +432,12 @@ test('documents only actual responses with a shared device schema and list total
     [
       '/api/webPush/subscriptions/{id}',
       'patch',
-      ['200', '400', '401', '404', '500'],
+      ['200', '400', '401', '403', '404', '500'],
     ],
     [
       '/api/webPush/subscriptions/{id}/test',
       'post',
-      ['202', '400', '401', '404', '429', '500', '503'],
+      ['202', '400', '401', '403', '404', '429', '500', '503'],
     ],
   ] as const)
     expect(Object.keys(paths[path]![method]!.responses!)).toEqual(statuses);
@@ -448,7 +448,7 @@ test('documents only actual responses with a shared device schema and list total
   ]);
   expect(
     Object.keys(paths['/api/webPush/subscriptions/{id}']!.delete!.responses!),
-  ).toEqual(['204', '400', '401', '404', '500']);
+  ).toEqual(['204', '400', '401', '403', '404', '500']);
   expect(
     paths['/api/webPush/subscriptions/{id}/test']!.post!.responses!['400'],
   ).toMatchObject({

@@ -5,6 +5,32 @@ function: Runtime configuration API and store commands
 ```json
 [
   {
+    "key": "configuration-api.named-entries",
+    "title": "An administrator adds a mailer, a notification channel, and a mail provider without editing deployment files",
+    "expected": "The preview leaves the revision unchanged. After saving and restarting, the configured names appear with credentials masked and the selected default mailer is enabled.",
+    "permission": true
+  },
+  {
+    "key": "configuration-api.replace-entry",
+    "title": "An administrator switches a named mailer from SMTP to Resend",
+    "expected": "A direct provider edit is refused. Replacing the mailer removes the stored SMTP host and credentials, and only the Resend fields remain after restart."
+  },
+  {
+    "key": "configuration-api.keep-entry-secret",
+    "title": "An administrator updates a channel without reentering its credentials",
+    "expected": "Saving the edited channel with [redacted] keeps the existing secret and shows the new settings after restart."
+  },
+  {
+    "key": "configuration-api.cli-named-entry",
+    "title": "An operator creates and edits a named entry with the CLI",
+    "expected": "The JSON entry and subsequent field edits are stored under the requested name. A stale revision is refused and config.yml stays unchanged."
+  },
+  {
+    "key": "configuration-api.reset-entry",
+    "title": "An operator removes all runtime overrides for a named entry",
+    "expected": "After restart, a store-only entry disappears and a deployed entry uses its file or environment values again. The built-in inbox cannot be removed."
+  },
+  {
     "key": "configuration-api.cli-sign-in",
     "title": "An operator checks password sign-in settings from the command line",
     "expected": "`config get auth` lists enabled, disableSignUp and autoSignIn separately with their actual values or null when unset. Credentials stay masked."

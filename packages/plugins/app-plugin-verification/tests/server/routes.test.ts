@@ -1,3 +1,8 @@
+import {
+  authenticationToken,
+  type Auth,
+  type AuthEnv,
+} from '@nocobase/app-plugin-authentication';
 import { createApiClient } from '@nocobase/app-client';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { userPhoneDirectoryToken } from '@nocobase/app-plugin-notification-providers/sms';
@@ -8,6 +13,10 @@ import {
   issueStepUpToken,
   sendVerificationCode,
 } from '@nocobase/app-plugin-verification/client';
+import {
+  handleVerificationError,
+  requireUnscopedPerson,
+} from '@nocobase/app-plugin-verification/server/route-kit';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
   findApiDocumentSchemaProblems,
@@ -16,6 +25,7 @@ import {
 } from '@nocobase/app-server/router';
 import { createAppTest, type TestApp } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
+import { Hono } from 'hono';
 import { afterEach, expect, vi } from 'vitest';
 
 import {
@@ -100,6 +110,82 @@ async function person(app: TestApp, name: string) {
   expect(created.status).toBe(200);
   return signIn(app, { email, password });
 }
+
+async function sameAsMeKey(auth: Auth, cookie: string) {
+  const signedIn = await auth.getSession(new Headers({ cookie }));
+  if (!signedIn) throw new Error('Missing test session');
+  // Better Auth uses the key itself as the session token, even without a scope.
+  const token = 'fixture-unscoped';
+  vi.spyOn(auth, 'getSession').mockResolvedValue({
+    ...signedIn,
+    session: { ...signedIn.session, token },
+  });
+  return token;
+}
+
+test('keeps the public guard for ejected verification routes and rejects API keys', async ({
+  app,
+  testApp,
+}) => {
+  const auth = app.container.resolve(authenticationToken);
+  const router = new Hono<AuthEnv>()
+    .onError(handleVerificationError)
+    .post(sendPath, auth.optional(), requireUnscopedPerson(auth), (context) =>
+      context.json({ userId: context.get('auth')?.user.id ?? null }),
+    );
+  const send = (headers: Record<string, string>) =>
+    router.request(sendPath, {
+      method: 'POST',
+      headers: { origin: 'http://localhost', ...headers },
+    });
+  const { cookie, user } = await person(testApp, 'legacy');
+  const anonymous = await send({});
+  expect(await anonymous.json()).toEqual({ userId: null });
+  const signedIn = await send({ cookie });
+  expect(signedIn.status).toBe(200);
+  expect(await signedIn.json()).toEqual({ userId: user.id });
+
+  vi.spyOn(auth, 'isScopedSession').mockResolvedValueOnce(true);
+  const scoped = await send({ cookie });
+  expect(scoped.status).toBe(403);
+  expect(await scoped.json()).toMatchObject({
+    error: { reason: 'VERIFICATION_SESSION_REQUIRED' },
+  });
+
+  const token = await sameAsMeKey(auth, cookie);
+  const denied = await send({ 'x-api-key': token });
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({
+    error: { reason: 'API_KEY_SESSION_FORBIDDEN' },
+  });
+});
+
+test('rejects a same-as-me key before any verification input or SMS delivery', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const session = await person(testApp, 'keyholder');
+  const auth = app.container.resolve(authenticationToken);
+  const token = await sameAsMeKey(auth, session.cookie);
+  const transport = captureSms();
+  for (const [path, method] of [
+    [sendPath, 'POST'],
+    [phonePath, 'GET'],
+    [phonePath, 'PUT'],
+    [stepUpPath, 'POST'],
+  ]) {
+    const result = await request(path, {
+      method,
+      headers: { 'x-api-key': token },
+    });
+    expect(result.status).toBe(403);
+    expect(await result.json()).toMatchObject({
+      error: { reason: 'API_KEY_SESSION_FORBIDDEN' },
+    });
+  }
+  expect(transport.messages).toHaveLength(0);
+});
 
 test('checks the production route declarations and only permits anonymous public sends', async ({
   app,

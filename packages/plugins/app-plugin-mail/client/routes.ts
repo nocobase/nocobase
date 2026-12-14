@@ -9,7 +9,7 @@ import {
 } from '@nocobase/app-client/plugins';
 import { Mail, UsersRound } from 'lucide-react';
 
-import { MAIL_ACCESS } from '../shared/access.js';
+import { MAIL_PAGES } from '../shared/access.js';
 import { useMailNavigationBadge } from './hooks/use-mail-navigation-badge.js';
 
 /** Where a business page sits in the application's navigation; `false` leaves it out of the menu. */
@@ -44,7 +44,7 @@ export function mailRoutes(
           name: 'mail',
           path: '/mail',
           auth: 'required',
-          authz: MAIL_ACCESS.workspace,
+          authz: MAIL_PAGES.workspace,
           ...navigationOf(options.mail, {
             title: 'navigation.mail',
             icon: Mail,
@@ -58,7 +58,7 @@ export function mailRoutes(
           name: 'mailTeam',
           path: '/mail/team',
           auth: 'required',
-          authz: MAIL_ACCESS.teamView,
+          authz: MAIL_PAGES.team,
           ...navigationOf(options.mailTeam, {
             title: 'navigation.mailTeam',
             icon: UsersRound,
@@ -89,7 +89,7 @@ export function mailRoutes(
         parent: SYSTEM_SETTINGS_CATEGORIES.messages,
         name: 'mailSettings',
         path: '/mail',
-        authz: MAIL_ACCESS.settingsRead,
+        authz: MAIL_PAGES.settings,
         navigation: {
           title: 'navigation.mailSettings',
           icon: Mail,

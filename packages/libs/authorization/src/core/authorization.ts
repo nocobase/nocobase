@@ -461,6 +461,7 @@ export class Authorization {
             check,
             identity,
             this.resources,
+            this.recordAccess,
             grants,
             constraints,
             (target, scoped) =>
