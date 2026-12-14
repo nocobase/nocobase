@@ -85,7 +85,7 @@ function: Roles and permission inspection
   {
     "key": "roles.workbench-sections",
     "title": "An administrator edits a role's permissions apart from its members",
-    "expected": "The role's tabs are Page access, Business operations, System settings, any extension tabs and Members in one row, with no separate Permissions and Members switch above them; every tab shows only its icon and title, with no number beside it, also after a change and on phones. The save bar at the bottom says there are unsaved changes, without counting them, and that they include high-risk permissions when they do. Permission changes, including those made in extension tabs, wait for Review and save and are listed there with their high-risk count; members change at once. After changing a permission, then adding or removing a member in Members and returning to Page access, the unsaved change is still there and Members still lists the saved members. The system administrator shows every page and action on, read-only, together with the extension tabs it may open and Members.",
+    "expected": "The role's tabs are Page access, Business operations, System settings, any extension tabs and Members in one tab bar, which may wrap onto a second line on phones, with no separate Permissions and Members switch above them; every tab shows only its icon and title, with no number beside it, also after a change and on phones. The save bar at the bottom says there are unsaved changes, without counting them, and that they include high-risk permissions when they do. Permission changes, including those made in extension tabs, wait for Review and save and are listed there with their high-risk count; members change at once. After changing a permission, then adding or removing a member in Members and returning to Page access, the unsaved change is still there and Members still lists the saved members. The system administrator shows every page and action on, read-only, together with the extension tabs it may open and Members.",
     "permission": true
   },
   {
@@ -126,7 +126,7 @@ function: Roles and permission inspection
   {
     "key": "roles.members-list",
     "title": "An administrator reviews a role's members on a desktop and on a phone",
-    "expected": "At 1440 px the Members tab shows Add members at the top right and a table with each member's name and email, a Type column only when members are of more than one kind, and the row actions; there is no banner, member count, initial avatar or other-roles column. Check permissions is a text link and Remove a quiet button that turns red on hover, and a note under the list says member changes take effect at once without affecting unsaved permission changes. At 390 px each member is a compact card with its actions below it, and nothing scrolls sideways."
+    "expected": "At 1440 px the Members tab shows Add members at the top right and a table with each member's name and email (a service account's username), a Type column only when members are of more than one kind, and the row actions; there is no banner, member count, initial avatar or other-roles column. Check permissions is a text link and Remove a quiet button that turns red on hover, and a note under the list says member changes take effect at once without affecting unsaved permission changes. At 390 px each member is a compact card with its actions below it, and nothing scrolls sideways."
   },
   {
     "key": "roles.members-check-link",

@@ -253,6 +253,8 @@ const settings = {
   disable: 'Disable',
   revokeSessions: 'Revoke sessions',
   saved: 'Saved "{{name}}"',
+  // Read by role pages ejected before the New role dialog returned; keep until such copies are gone.
+  required: 'Enter a value for this field',
   protected: 'Protected',
   protectedHint:
     'This role is protected. Only explicitly permitted changes are available.',
@@ -363,6 +365,9 @@ const settings = {
     restrictions: 'Restriction rules: {{count}}',
     wide: 'Default access opens every record of this table to every role that can view it. Consider narrowing it in Data rules.',
   },
+  // Read by role pages ejected before Members became a permission tab.
+  roleSections: 'Role sections',
+  sectionPermissions: 'Permissions',
   roleCreated: 'Created the role “{{name}}”',
   roleRenamed: 'Renamed the role to “{{name}}”',
   roleDuplicated: 'Duplicated the role as “{{name}}”',

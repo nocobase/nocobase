@@ -24,7 +24,12 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useLocation, useOutletContext, useParams } from 'react-router';
+import {
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router';
 import {
   type PermissionEditorExtraTab,
   type PermissionLapsedGrant,
@@ -180,6 +185,15 @@ export function useRoleForm(
   const toaster = useToaster();
   const location = useLocation();
   const parent = useOutletContext<RolesOutletContext>();
+  const navigate = useNavigate();
+  const { base, openCreate } = parent;
+  // A role page ejected before the New role dialog returned still renders this form at the New role address. Such a
+  // copy has no key to edit, so the address does what the current page does: back to the list, with the dialog open.
+  useEffect(() => {
+    if (key) return;
+    openCreate();
+    void navigate({ pathname: base, search: '' }, { replace: true });
+  }, [key, base, openCreate, navigate]);
   const sourceKey = key;
   const request = useSettingsData<{ data: PermissionSet }>(
     `authorization/permissionSets/${encodeURIComponent(key ?? '')}`,

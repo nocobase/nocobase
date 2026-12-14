@@ -3,7 +3,7 @@ import { useSettingsData, useRolePermission } from './hooks.js';
 import type { useTranslation } from '@nocobase/i18n/client';
 import type { PermissionSet, LocalizedText } from '../authorization-client.js';
 import { resolveListState, useToaster } from '@nocobase/app-client';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   matchPath,
   useLocation,
@@ -97,11 +97,11 @@ export function useRoles(
   const [action, setAction] = useState<RoleAction>();
   const [editorLocked, setEditorLocked] = useState(false);
   // The New role address opens the same dialog as the list's New role button, over the list.
-  function openCreate() {
+  const openCreate = useCallback(() => {
     setAction((current) =>
       current?.kind === 'create' ? current : { kind: 'create' },
     );
-  }
+  }, [setAction]);
   const context: RolesOutletContext = {
     reload: request.reload,
     base,

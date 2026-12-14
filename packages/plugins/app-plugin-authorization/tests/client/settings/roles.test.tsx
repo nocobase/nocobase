@@ -9,6 +9,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Routes, Route } from 'react-router';
 import { expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
 import {
   appNamespaces,
   appWords,
@@ -139,11 +140,15 @@ function api(roles: PermissionSet[]) {
   );
 }
 
-function mount(route: string, calls: ReturnType<typeof api>) {
+function mount(
+  route: string,
+  calls: ReturnType<typeof api>,
+  create: ReactElement = <RoleCreate />,
+) {
   return renderWithApp(
     <Routes>
       <Route path='/settings/roles' element={<RolesPage />}>
-        <Route path='create' element={<RoleCreate />} />
+        <Route path='create' element={create} />
         <Route path=':key/edit' element={<RoleForm />} />
       </Route>
     </Routes>,
@@ -372,11 +377,16 @@ it('announces a slow retry after the role list fails to load, from the retry but
   expect(screen.queryByText(enUS.listFeedback.failed)).not.toBeInTheDocument();
 });
 
-it('opens the New role dialog over the list from the New role address', async () => {
+// An application that ejected the role form before the dialog returned routes the New role address to its copy.
+it.each([
+  ['the New role page', <RoleCreate key='create' />],
+  ['a role form ejected for the New role address', <RoleForm key='form' />],
+])('opens the New role dialog over the list from %s', async (_, create) => {
   const user = userEvent.setup();
   await mount(
     '/settings/roles/create',
     api([{ key: 'sales', title: 'Sales', grants: [] }]),
+    create,
   );
   // The list opens its first role behind the dialog.
   const dialog = await screen.findByRole('dialog', { name: words.newRole });

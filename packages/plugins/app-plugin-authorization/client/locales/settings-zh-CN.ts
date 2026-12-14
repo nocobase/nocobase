@@ -245,6 +245,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   disable: '禁用',
   revokeSessions: '撤销会话',
   saved: '已保存“{{name}}”',
+  // Read by role pages ejected before the New role dialog returned; keep until such copies are gone.
+  required: '请填写此字段',
   protected: '受保护',
   protectedHint: '此角色受系统保护，仅允许明确授权的修改。',
   unsaved: '有未保存的更改',
@@ -349,6 +351,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     restrictions: '限制规则 {{count}} 条',
     wide: '默认访问已设为「全部记录」，所有拥有查看权的角色都能看到此表全部数据；建议在数据规则中收窄。',
   },
+  // Read by role pages ejected before Members became a permission tab.
+  roleSections: '角色分区',
+  sectionPermissions: '权限配置',
   roleCreated: '已创建角色「{{name}}」',
   roleRenamed: '已将角色重命名为「{{name}}」',
   roleDuplicated: '已复制为角色「{{name}}」',

@@ -35,14 +35,15 @@ function provider(container: ServiceContainer): UsersProvider {
 function userAdministration(
   enabled: ReadonlySet<string>,
   calls: ListAdministratedUsersInput[],
+  accounts: Readonly<Record<string, Partial<AdministratedUser>>> = {},
 ): UserAdministrationService {
   const service: UserAdministrationService = {
     withConnection: () => service,
     list: (input = {}) => {
       calls.push(input);
-      const items = (input.userIds ?? [])
+      const items = (input.userIds ?? [...enabled])
         .filter((id) => enabled.has(id))
-        .map((id) => ({ id }) as AdministratedUser);
+        .map((id) => ({ id, ...accounts[id] }) as AdministratedUser);
       return Promise.resolve({
         items,
         total: items.length,
@@ -122,6 +123,55 @@ describe('the user subject type this plugin declares', () => {
       { search: 'abc', page: 2, pageSize: 30, status: 'enabled' },
       { userIds: ['one'], pageSize: 100 },
     ]);
+  });
+
+  it('describes people by their email and service accounts by their username, in searches and name resolution', async () => {
+    const container = new ServiceContainer();
+    const authorization = createAppAuthorization({ connection });
+    const calls: ListAdministratedUsersInput[] = [];
+    container.instance(authorizationToken, authorization);
+    container.instance(
+      userAdministrationServiceToken,
+      userAdministration(new Set(['ada', 'bob', 'bot']), calls, {
+        ada: {
+          name: 'Ada',
+          kind: 'person',
+          username: 'ada',
+          email: 'ada@example.com',
+        },
+        bob: { name: 'Bob', kind: 'person', email: 'bob@example.com' },
+        bot: {
+          name: 'Sync',
+          kind: 'service',
+          username: 'sync-bot',
+          email: '0b9e@service.invalid',
+        },
+      }),
+    );
+    await provider(container).boot();
+    const selection =
+      authorization.subjects.get('user')?.administration?.selection;
+    if (selection?.type !== 'collection') throw new Error('Missing selector');
+    const context = {
+      authz: {
+        policy: () => Promise.resolve({ read: true }),
+      } as unknown as AuthorizationContext,
+    };
+    const expected = [
+      { id: 'ada', title: 'Ada', description: 'ada@example.com' },
+      { id: 'bob', title: 'Bob', description: 'bob@example.com' },
+      { id: 'bot', title: 'Sync', description: 'sync-bot' },
+    ];
+
+    await expect(selection.list({}, context)).resolves.toEqual({
+      items: expected,
+      total: 3,
+    });
+    await expect(
+      selection.resolve(['ada', 'bob', 'bot'], context),
+    ).resolves.toEqual(expected);
+    // The whole page resolves in one read.
+    expect(calls).toHaveLength(2);
   });
 
   it('boots an application that has no authorization at all', async () => {
