@@ -6,6 +6,7 @@ import { ZodError } from 'zod';
 
 import { EXIT_CODES, type ExitCode } from '@nocobase/agent-protocol';
 
+import { fieldViolationLines } from '../parse/exit.ts';
 import { appCliConfig, appCliPaths, type AppCliPaths } from '../config.ts';
 import {
   apiSuggestionsOf,
@@ -30,19 +31,11 @@ export class UsageError extends Error {
 export function asCliError(error: unknown): Error {
   if (error instanceof AppApiError) {
     return asCliError(
-      new CliCommandError(
-        error.reason,
-        [
-          `${error.reason}: ${error.message}`,
-          ...(error.fieldViolations ?? []).map(
-            ({ field, description }) => `${field}: ${description}`,
-          ),
-        ].join('\n'),
-        {
-          exit: error.exitCode,
-          suggestions: apiSuggestionsOf(error.metadata),
-        },
-      ),
+      new CliCommandError(error.reason, `${error.reason}: ${error.message}`, {
+        exit: error.exitCode,
+        suggestions: apiSuggestionsOf(error.metadata),
+        details: { fieldViolations: error.fieldViolations },
+      }),
     );
   }
   if (error instanceof UsageError)
@@ -51,6 +44,7 @@ export function asCliError(error: unknown): Error {
     return new Errors.CLIError(
       [
         error.message,
+        ...fieldViolationLines(error.details),
         ...error.suggestions.map((suggestion) =>
           suggestion.run
             ? `${suggestion.message} (${[suggestion.run.command, ...suggestion.run.args].join(' ')})`

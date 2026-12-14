@@ -14,6 +14,7 @@ import {
   apiExitCode,
   CliParseError,
   commandWords,
+  fieldViolationLines,
   helpColumns,
   needsLocalFiles,
   parseCommandLine,
@@ -92,6 +93,9 @@ function commandDocs(bin: string, command: CliCommand): string {
     'REQUEST',
     `  ${command.method} ${command.path}`,
     ...(command.action ? ['', 'ACTION', `  ${command.action}`] : []),
+    ...(command.requiresAny?.length
+      ? ['', 'REQUIRES ONE OF', `  ${command.requiresAny.join(', ')}`]
+      : []),
     ...(needsLocalFiles(command)
       ? [
           '',
@@ -331,9 +335,7 @@ async function call(
           (filled.method !== 'GET' && response.status >= 500
             ? ' The write result may be unknown; query the record before retrying. Cancellation does not imply rollback.'
             : ''),
-        suggestions: (error?.fieldViolations ?? []).map(
-          ({ field, description }) => ({ message: `${field}: ${description}` }),
-        ),
+        suggestions: [],
         details: {
           httpStatus: response.status,
           ...(error?.status ? { status: error.status } : {}),
@@ -386,9 +388,16 @@ export function cliCommand(
           }
         : {
             stdout: '',
-            stderr: `Error: ${failure.error.message} (${failure.error.code})\n${failure.error.suggestions
-              .map((suggestion) => `  ${suggestion.message}\n`)
-              .join('')}`,
+            stderr: [
+              `Error: ${failure.error.message} (${failure.error.code})`,
+              ...fieldViolationLines(failure.error.details).map(
+                (line) => `  ${line}`,
+              ),
+              ...failure.error.suggestions.map(
+                (suggestion) => `  ${suggestion.message}`,
+              ),
+              '',
+            ].join('\n'),
             exitCode: failure.exit,
           };
     const plain = args.filter((arg) => arg !== '--json');

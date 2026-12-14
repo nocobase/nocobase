@@ -47,6 +47,16 @@ function shell(commands: readonly CliCommand[], send: CommandSurface['send']) {
 }
 
 describe('Sandbox CLI public parser/request compatibility (adapter contracts, not business acceptance)', () => {
+  it('shows alternative actions in the command documentation', async () => {
+    const bash = shell(
+      [{ ...command, requiresAny: ['records/edit', 'records/manage'] }],
+      vi.fn(),
+    );
+    expect((await bash.exec('acme docs record update')).stdout).toContain(
+      'records/edit, records/manage',
+    );
+  });
+
   it('reports the invalid field in the online shell', async () => {
     const fieldViolations = [
       { field: 'scopes.fin', description: 'Expected an array' },
@@ -70,7 +80,11 @@ describe('Sandbox CLI public parser/request compatibility (adapter contracts, no
       'acme record update abc --file body.json --json',
     );
     expect(JSON.parse(result.stdout)).toMatchObject({
-      error: { code: 'INVALID_INPUT', details: { fieldViolations } },
+      error: {
+        code: 'INVALID_INPUT',
+        suggestions: [],
+        details: { fieldViolations },
+      },
     });
     expect(
       (await bash.exec('acme record update abc --file body.json')).stderr,

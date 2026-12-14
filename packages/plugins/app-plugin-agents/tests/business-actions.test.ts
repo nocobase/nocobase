@@ -30,6 +30,7 @@ const resources = [
       view: { agentDefault: true },
       delete: { humanOnly: 'People only' },
       export: {},
+      edit: {},
     },
   },
   {
@@ -95,6 +96,7 @@ describe('business actions from the authorization plugin', () => {
     expect(catalog.keys()).toEqual([
       'crm.deals/view',
       'crm.deals/export',
+      'crm.deals/edit',
       'reports.sales/read',
       'books.loans/view',
     ]);
@@ -145,32 +147,71 @@ describe('business actions from the authorization plugin', () => {
     );
   });
 
-  it('refuses a direct write by a consultation even when its parent can perform it', async () => {
-    const policy = runActionPolicy(authorization(), {
-      actions: createAgentActionCatalog(),
-      gate: createCallerGate(),
-    });
-    const run: { parentRunId?: string } = {};
-    const app = new Hono().post(
-      '/export',
-      async (context, next) => {
-        const decision = await policy(context, {
-          type: 'run',
-          id: 'child',
-          userId: 'bob',
-          scheme: 'runToken',
-          data: { run: { run }, agent: { actions: ['crm.deals/export'] } },
-        });
-        if (decision === false) return context.body(null, 403);
-        await next();
-      },
-      describeRoute({ ...cliRoute({ action: 'crm.deals/export' }) }),
-      (context) => context.body(null, 204),
-    );
-    expect((await app.request('/export', { method: 'POST' })).status).toBe(204);
-    run.parentRunId = 'parent';
-    expect((await app.request('/export', { method: 'POST' })).status).toBe(403);
-  });
+  const view = 'crm.deals/view';
+  const edit = 'crm.deals/edit';
+  const exportDeals = 'crm.deals/export';
+  const writes = [edit, exportDeals];
+  const guarded = { action: view, requiresAny: writes };
+  const unavailable = ['crm.deals/delete', 'crm.deals/unknown'];
+  it.each([
+    ['direct write', { action: edit }, [edit], false, 204],
+    ['consultation write', { action: edit }, [edit], true, 403],
+    ['only the primary action', guarded, [view], false, 403],
+    ['missing primary action', guarded, writes, false, 403],
+    ['first alternative', guarded, [view, edit], false, 204],
+    ['second alternative', guarded, [view, exportDeals], false, 204],
+    ['consultation with both writes', guarded, [view, ...writes], true, 403],
+    [
+      'consultation with a read',
+      { requiresAny: [...writes, view] },
+      [view],
+      true,
+      204,
+    ],
+    ['no primary action', { requiresAny: writes }, [view], false, 403],
+    [
+      'universal primary action',
+      { action: RUN_SELF_ACTION, requiresAny: writes },
+      [],
+      false,
+      403,
+    ],
+    [
+      'human-only and unregistered alternatives',
+      { action: view, requiresAny: unavailable },
+      [view, ...unavailable],
+      false,
+      403,
+    ],
+  ] as const)(
+    'checks a direct request with %s',
+    async (_name, route, actions, child, status) => {
+      const policy = runActionPolicy(authorization(), {
+        actions: createAgentActionCatalog(),
+        gate: createCallerGate(),
+      });
+      const run = child ? { parentRunId: 'parent' } : {};
+      const app = new Hono().post(
+        '/export',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: 'run',
+            id: 'run',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { run: { run }, agent: { actions } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute(route) }),
+        (context) => context.body(null, 204),
+      );
+      expect((await app.request('/export', { method: 'POST' })).status).toBe(
+        status,
+      );
+    },
+  );
 
   it('gives way to what the application provides itself', async () => {
     const catalog = createAgentActionCatalog();

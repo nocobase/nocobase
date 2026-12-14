@@ -128,6 +128,10 @@ const CliCommandSchema = z
     examples: z.array(z.string()).optional(),
     identities: z.array(Identity),
     action: z.string().optional(),
+    requiresAny: z.array(z.string()).optional().meta({
+      description:
+        'The caller must hold at least one of these actions in addition to the primary action, if any.',
+    }),
   })
   .meta({ ref: 'CliCommand' });
 

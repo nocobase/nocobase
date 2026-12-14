@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { configureAppCli } from '../src/config.ts';
 import { setOriginalArgv, unknownCommandError } from '../src/dynamic/index.ts';
+import { commandDocs } from '../src/docs.ts';
+import { CliCommandSchema } from '../src/dynamic/manifest.ts';
 import { send } from '../src/dynamic/execute.ts';
 import { renderAnswer } from '../src/dynamic/output.ts';
 import { errorJsonOf } from '../src/lib/envelope.ts';
@@ -35,6 +37,18 @@ const manifest: CliManifest = {
 };
 
 describe('CLI experience', () => {
+  it('documents the alternative actions from the manifest', () => {
+    configureAppCli(TEST_CLI);
+    const parsed = CliCommandSchema.parse({
+      ...command,
+      action: 'issues/view',
+      requiresAny: ['issues/edit', 'issues/manage'],
+    });
+    expect(commandDocs(parsed, 'acme')).toContain(
+      'The caller must hold one of issues/edit, issues/manage.',
+    );
+  });
+
   it('retains invalid fields from the response in JSON and plain output', async () => {
     const fieldViolations = [
       { field: 'scopes.fin', description: 'Expected an array' },

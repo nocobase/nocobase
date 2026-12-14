@@ -19,6 +19,7 @@ import {
   emptyResponse,
   generateApiDocument,
   listResponse,
+  renderCliReference,
   type CliCaller,
   type CliCommand,
   type CliService,
@@ -566,6 +567,11 @@ describe('deriveCliCommands', () => {
       'records/design or records/configure',
     );
     expect(manifest('records/design').commands).toEqual([]);
+    expect(
+      renderCliReference(manifest('records/view', 'records/design')),
+    ).toContain(
+      'action `records/view` and one of `records/design`, `records/configure`',
+    );
     for (const key of ['records/design', 'records/configure'])
       expect(manifest('records/view', key).commands.map((c) => c.id)).toEqual([
         'records:copy',
@@ -770,7 +776,7 @@ describe('GET /api/cli/manifest', () => {
     );
   });
 
-  it('lists the identity schemes the document declares in the manifest route security', async () => {
+  it('documents alternative actions and the supported identity schemes for the manifest', async () => {
     const app = createApp((cli) => {
       cli.addCaller(() => person);
       cli.addIdentityScheme('runToken', 'run');
@@ -789,6 +795,9 @@ describe('GET /api/cli/manifest', () => {
     });
     await app.start();
     const document = await docs.getDocument();
+    expect(document.components?.schemas?.CliCommand).toMatchObject({
+      properties: { requiresAny: { type: 'array', items: { type: 'string' } } },
+    });
     expect(document.paths?.['/api/cli/manifest']?.get?.security).toEqual([
       { apiKeyAuth: [] },
       { runToken: [] },

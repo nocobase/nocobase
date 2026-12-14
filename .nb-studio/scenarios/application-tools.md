@@ -11,9 +11,15 @@ function: Application setup and operations
     "permission": true
   },
   {
+    "key": "application-tools.agent-direct-action",
+    "title": "An agent calls a business operation directly",
+    "expected": "The agent can use either granted alternative alongside the required action. A view-only agent or a read-only consultation receives a permission error on writes.",
+    "permission": true
+  },
+  {
     "key": "application-tools.cli-validation",
     "title": "A caller identifies the invalid field in a rejected command",
-    "expected": "The application CLI and the built-in agent shell show the invalid field path and description in the terminal and in error.details.fieldViolations with --json."
+    "expected": "The application CLI, including commands with an operation key, and the built-in agent shell show the field path and description in the terminal. With --json, field errors appear in error.details.fieldViolations and suggestions contain only next steps."
   },
   {
     "key": "application-tools.configure",

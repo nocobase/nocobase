@@ -47,6 +47,9 @@ export function commandDocs(command: CliCommand, bin: string): string {
     '',
     'WHO',
     `  ${who}${command.action ? `, holding the action ${command.action}` : ''}.`,
+    ...(command.requiresAny?.length
+      ? [`  The caller must hold one of ${command.requiresAny.join(', ')}.`]
+      : []),
     ...(command.confirm
       ? [
           '',

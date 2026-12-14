@@ -5,4 +5,4 @@
 '@nocobase/app-plugin-agents': patch
 ---
 
-Filter CLI commands by additional alternative actions and show invalid fields in terminal errors and in the optional JSON error.details.fieldViolations array.
+Check alternative business actions when listing CLI commands and handling direct agent requests and show invalid fields in terminal errors and in the optional JSON error.details.fieldViolations array.
