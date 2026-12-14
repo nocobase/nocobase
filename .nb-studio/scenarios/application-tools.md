@@ -22,6 +22,11 @@ function: Application setup and operations
     "permission": true
   },
   {
+    "key": "application-tools.runtime-typecheck",
+    "title": "An app developer checks a script with a plugin that uses TypeScript 6 in a production build",
+    "expected": "The plugin accepts a valid script that uses built-in JavaScript globals such as Number and Promise."
+  },
+  {
     "key": "application-tools.upgrade",
     "title": "An app operator upgrades a previously generated application",
     "expected": "The upgraded application opens with its existing data and retained user customizations.",
