@@ -56,7 +56,8 @@ import {
 } from '../../lib/format.js';
 import { createConfigFormRegistry } from '../../lib/registry.js';
 import { RestartDialog, SaveDialog } from './dialogs.js';
-import { DraftBar, useLeaveGuard } from './draft-bar.js';
+import { DraftBar } from './draft-bar.js';
+import { useLeaveGuard } from './use-leave-guard.js';
 import type { Draft, DraftChange } from './item-row.js';
 import { NO_FILTERS, withFilters } from './filters.js';
 import { fieldRegistrationOf, sectionOf } from './model.js';

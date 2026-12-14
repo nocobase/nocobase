@@ -772,6 +772,7 @@ function EntryForm({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const entryPath = `${group.path}.${entry?.name ?? name}`;
   // What the form held when it opened, so closing asks only once something was typed or chosen.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the values this form opened with.
   const [opened] = useState(() => JSON.stringify(values));
   const dirty =
     name !== (entry?.name ?? '') ||
@@ -899,6 +900,7 @@ function EntryForm({
                 {group.discriminator}
               </code>
             </FieldLegend>
+            {/* ui-component-exception: the entry dialog asks before discarding input through useUnsavedChangesGuard and useGuardedClose from @nocobase/app-client and checks with a dry run; FeedbackForm is a template component a plugin cannot import. */}
             <RadioGroup
               value={variant}
               onValueChange={(next) =>
@@ -925,7 +927,9 @@ function EntryForm({
                       <span className='block text-sm font-medium'>
                         {variantTitle(shell, group, option)}
                       </span>
-                      <span className='block font-mono text-xs font-normal text-muted-foreground'>
+                      <span
+                        className={`block text-xs font-normal text-muted-foreground ${description ? '' : 'font-mono'}`}
+                      >
                         {description ?? option}
                       </span>
                     </span>

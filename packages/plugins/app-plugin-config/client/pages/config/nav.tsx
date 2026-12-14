@@ -76,9 +76,6 @@ const CATEGORY_ICONS: Readonly<Record<string, LucideIcon>> = {
   [BOOTSTRAP_CATEGORY]: Database,
 };
 
-export const categoryIcon = (id: string): LucideIcon =>
-  CATEGORY_ICONS[id] ?? Puzzle;
-
 function SectionBadge({
   state,
 }: {
@@ -173,7 +170,7 @@ function CategoryFlyout({
   readonly onSelect: (section: string) => void;
 }): ReactElement {
   const shell = useConfigShell();
-  const Icon = categoryIcon(category.id);
+  const Icon = CATEGORY_ICONS[category.id] ?? Puzzle;
   const title = shell.text(category.title) ?? category.id;
   return (
     <SidebarMenuItem data-category={category.id}>
@@ -291,7 +288,7 @@ export function SectionSidebar({
                       onSelect={select}
                     />
                   );
-                const Icon = categoryIcon(category.id);
+                const Icon = CATEGORY_ICONS[category.id] ?? Puzzle;
                 const title = shell.text(category.title) ?? category.id;
                 const open = filtering || !folded.has(category.id);
                 return (

@@ -516,6 +516,28 @@ it('saves a change after a dry run and reports that it applies now', async () =>
   expect(
     within(await row('logging.level')).getByText('Unsaved'),
   ).toBeInTheDocument();
+  // The change list shows each unsaved change with its old and new value, and undoes one on its own.
+  await userEvent.click(
+    within(await row('acme.feature.enabled')).getByRole('switch'),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'View changes' }));
+  const changes = await screen.findByRole('dialog', {
+    name: 'Unsaved changes',
+  });
+  const level = changes.querySelector<HTMLElement>(
+    '[data-draft-path="logging.level"]',
+  )!;
+  expect(within(level).getByText('info')).toHaveClass('line-through');
+  expect(within(level).getByText('debug')).toBeInTheDocument();
+  await userEvent.click(
+    within(changes).getByRole('button', {
+      name: 'Undo this change: acme.feature.enabled',
+    }),
+  );
+  expect(
+    changes.querySelector('[data-draft-path="acme.feature.enabled"]'),
+  ).toBeNull();
+  await userEvent.keyboard('{Escape}');
   await userEvent.click(
     screen.getByRole('button', { name: 'Check and save (1)' }),
   );
@@ -1800,6 +1822,15 @@ it('adds a mail provider to an empty group after a dry run, pointing at the fiel
   await userEvent.click(providers.getByRole('button', { name: 'Add' }));
   const dialog = within(await screen.findByRole('dialog'));
   await userEvent.type(dialog.getByRole('textbox', { name: /^Name/u }), 'work');
+  // Closing with input asks first; keeping it leaves the form as it was.
+  await userEvent.keyboard('{Escape}');
+  const discard = within(
+    await screen.findByRole('alertdialog', {
+      name: 'Discard unsaved changes?',
+    }),
+  );
+  await userEvent.click(discard.getByRole('button', { name: 'Keep editing' }));
+  expect(dialog.getByRole('textbox', { name: /^Name/u })).toHaveValue('work');
   await userEvent.click(dialog.getByRole('radio', { name: /imap-smtp/u }));
   expect(dialog.getByRole('spinbutton', { name: /imap\.port/u })).toHaveValue(
     993,
@@ -2221,6 +2252,9 @@ it('searches across sections, opens one from the results and keeps the open sect
     document.querySelector('[data-section-link="logging"]'),
   ).toHaveAttribute('aria-current', 'page');
   await userEvent.type(screen.getByRole('searchbox'), 'redis');
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '?section=logging&q=redis',
+  );
   // The list narrows to the matching sections, each with a way into its panel.
   const nav = screen.getByRole('navigation', {
     name: 'Configuration sections',
@@ -2233,6 +2267,14 @@ it('searches across sections, opens one from the results and keeps the open sect
   expect(
     document.querySelector('[data-entry="jobs.backends.redis"]'),
   ).not.toBeNull();
+  // Choosing a section while searching goes to its results and keeps the search.
+  await userEvent.click(
+    nav.querySelector<HTMLElement>('[data-section-link="jobs"]')!,
+  );
+  expect(screen.getByRole('searchbox')).toHaveValue('redis');
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '?section=jobs&q=redis',
+  );
   // A type the group offers but no entry uses finds nothing; a value saved and waiting for a restart is found.
   await userEvent.clear(screen.getByRole('searchbox'));
   await userEvent.type(screen.getByRole('searchbox'), 'imap-smtp');

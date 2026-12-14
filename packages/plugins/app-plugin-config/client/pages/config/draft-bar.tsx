@@ -1,30 +1,11 @@
 /**
  * The floating bar of unsaved changes: how many there are, a list of them to review, undo or go to, and the way to
- * check and save them. While changes wait, leaving the page asks first.
+ * check and save them.
  */
-import { useNavigationGuard } from '@nocobase/app-client';
 import { ArrowRight, ListChecks, Undo2 } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactElement,
-} from 'react';
-import { useLocation } from 'react-router';
+import { useState, type ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import {
   Popover,
@@ -104,7 +85,7 @@ export function DraftBar({
             </PopoverHeader>
             <ul className='max-h-80 space-y-1 overflow-y-auto'>
               {paths.map((path) => {
-                const draft = drafts[path]!;
+                const draft = drafts[path];
                 const item = byPath.get(path);
                 const secret = draft.originSecret;
                 const title = shell.labels.title(path);
@@ -192,68 +173,5 @@ export function DraftBar({
         </Button>
       </div>
     </div>
-  );
-}
-
-/**
- * Asks before leaving the page while changes are unsaved: a link, the browser's back button, or reloading and closing
- * the tab. Moving within the page, such as another section, tab or filter, changes only the query and never asks.
- */
-export function useLeaveGuard(
-  dirty: boolean,
-  t: Translate,
-): ReactElement | null {
-  const location = useLocation();
-  const [asking, setAsking] = useState(false);
-  const stateRef = useRef({ dirty, pathname: location.pathname });
-  const pendingRef = useRef<((value: boolean) => void) | undefined>(undefined);
-  useLayoutEffect(() => {
-    stateRef.current = { dirty, pathname: location.pathname };
-  }, [dirty, location.pathname]);
-  const decide = useCallback((value: boolean) => {
-    pendingRef.current?.(value);
-    pendingRef.current = undefined;
-    setAsking(false);
-  }, []);
-  useEffect(() => () => pendingRef.current?.(false), []);
-  useNavigationGuard(
-    useCallback((attempt) => {
-      const current = stateRef.current;
-      if (!current.dirty) return true;
-      const pathname = attempt.destination?.pathname;
-      if (pathname === undefined || pathname === current.pathname) return true;
-      pendingRef.current?.(false);
-      setAsking(true);
-      return new Promise<boolean>((resolve) => {
-        pendingRef.current = resolve;
-      });
-    }, []),
-  );
-  useEffect(() => {
-    if (!dirty) return;
-    const handler = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty]);
-  return (
-    <AlertDialog open={asking} onOpenChange={(next) => !next && decide(false)}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('workspace.leaveTitle')}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t('workspace.leaveDescription')}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t('workspace.stay')}</AlertDialogCancel>
-          <AlertDialogAction variant='destructive' onClick={() => decide(true)}>
-            {t('workspace.discard')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }

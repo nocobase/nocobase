@@ -1,4 +1,4 @@
-import { useToaster } from '@nocobase/app-client';
+import { copyText, useToaster } from '@nocobase/app-client';
 import { Copy } from 'lucide-react';
 import type { ReactElement } from 'react';
 
@@ -23,16 +23,13 @@ export function CopyCommand({
 }): ReactElement {
   const toaster = useToaster();
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(command);
+    if (await copyText(command))
       toaster.show({
         type: 'success',
         title: t('workspace.copied'),
         description: command,
       });
-    } catch {
-      toaster.show({ type: 'error', title: t('workspace.copyFailed') });
-    }
+    else toaster.show({ type: 'error', title: t('workspace.copyFailed') });
   };
   if (label)
     return (

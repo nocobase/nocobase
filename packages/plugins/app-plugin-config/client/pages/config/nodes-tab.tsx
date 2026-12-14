@@ -79,7 +79,7 @@ function NodeState({
 /** Whether an instance is online, as a word beside its id rather than a coloured dot alone. */
 function NodeId({ node }: { readonly node: ConfigNode }): ReactElement {
   return (
-    <span className='inline-flex min-w-0 items-center gap-1.5 font-mono font-medium'>
+    <span className='flex max-w-56 min-w-0 items-center gap-1.5 font-mono font-medium'>
       <span
         className={`size-2 shrink-0 rounded-full ${node.online ? 'bg-(--status-success)' : 'bg-muted-foreground/40'}`}
         aria-hidden
@@ -335,7 +335,7 @@ export function NodesTab({
               <TableBody>
                 {cluster.items.map((node) => (
                   <TableRow key={node.nodeId} data-node={node.nodeId}>
-                    <TableCell className='max-w-64 pl-4'>
+                    <TableCell className='pl-4'>
                       <NodeId node={node} />
                     </TableCell>
                     <TableCell>
@@ -365,6 +365,7 @@ export function NodesTab({
           ) : (
             <ul className='divide-y'>
               {cluster.items.map((node) => (
+                // ui-component-exception: the few instances GET /api/config/status reports, unpaged and unsorted; DataTable is a template component a plugin cannot import.
                 <li
                   key={node.nodeId}
                   data-node={node.nodeId}

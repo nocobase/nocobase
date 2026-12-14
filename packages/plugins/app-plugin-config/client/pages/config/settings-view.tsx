@@ -238,7 +238,7 @@ function Workspace(): ReactElement {
         <div
           role='toolbar'
           aria-label={t('filters.all')}
-          className='flex flex-wrap items-center gap-2 rounded-t-xl border-b bg-card p-3'
+          className='flex flex-wrap items-center gap-2 rounded-t-xl border-b bg-card p-3 md:sticky md:top-0 md:z-10'
         >
           <SidebarTrigger />
           {(isMobile || state === 'collapsed') && (

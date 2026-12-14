@@ -12,7 +12,7 @@ function: Application configuration settings page
   {
     "key": "configuration-page.sections",
     "title": "An administrator opens a configuration section from the section list",
-    "expected": "The section list groups every top-level key under App and appearance, Business and integrations, Accounts and security, API and cluster, Extensions or Startup infrastructure, with its title, key, state dot and number of settings; Startup infrastructure stays folded until opened; the open section stays in the address, so reloading the page shows it again."
+    "expected": "The section sidebar groups every top-level key under App and appearance, Business and integrations, Accounts and security, API and cluster, Extensions or Startup infrastructure, each category open with its icon and its sections under a guide line; each category folds on its own and Collapse all / Expand all folds or opens them all; badges appear only for unsaved changes, a waiting restart or search matches; the open section stays in the address, so reloading the page shows it again."
   },
   {
     "key": "configuration-page.automatic-sign-in",
@@ -120,12 +120,12 @@ function: Application configuration settings page
   {
     "key": "configuration-page.search",
     "title": "An administrator searches every section for a word such as redis or smtp",
-    "expected": "The section list narrows to the sections that match and the results show only the settings and entries that match, including a value saved and waiting for a restart, never a whole card just because it offers a matching type; each section has an Open button that leads to its panel, and the state filters work across sections the same way, still finding an entry by the title of its type."
+    "expected": "The section list narrows to the sections that match and the results show only the settings and entries that match, including a value saved and waiting for a restart, never a whole card just because it offers a matching type; choosing a section on the left scrolls to its results and keeps the search and filter, which stay in the address after a reload; each result has an Open button that leads to its panel, and the state filters work across sections the same way, still finding an entry by the title of its type."
   },
   {
     "key": "configuration-page.phone",
     "title": "An administrator changes configuration on a phone",
-    "expected": "At phone width the section list becomes a Section select above the panel, and named entry dialogs and their fields stack in one column."
+    "expected": "At phone width the page does not scroll sideways, the sidebar button opens the section list in a sheet, the toolbar offers a Section select and a state select, named entry dialogs and their fields stack in one column, and Instance sync shows one card per instance."
   },
   {
     "key": "configuration-page.client-panel",
@@ -154,6 +154,21 @@ function: Application configuration settings page
     "title": "An administrator goes from a business settings page to its configuration section",
     "expected": "Mailbox connections, File storage and Notifications show Configure Providers, Configure disks and Configure channels, which open Application configuration at that section, to someone who may open that page and read its settings; an empty Mailbox connections also offers Add a Provider to someone who may change settings; with only one of the two permissions, or without that plugin, the buttons are absent.",
     "permission": true
+  },
+  {
+    "key": "configuration-page.icon-rail",
+    "title": "An administrator folds the section sidebar to icons and switches sections",
+    "expected": "The sidebar button or rail folds the section list to a column of category icons; choosing an icon opens its sections in a menu beside it, and the toolbar shows a Section select grouped by category; either opens the chosen section, and the application's own sidebar and its keyboard shortcut are unaffected."
+  },
+  {
+    "key": "configuration-page.review-changes",
+    "title": "An administrator reviews and undoes unsaved changes before saving",
+    "expected": "The save bar's View changes lists every unsaved change with its old and new value; undoing one removes it from the list and the bar's count, going to one opens its section at the setting, and Check and save then saves only what remains, confirmed by a toast."
+  },
+  {
+    "key": "configuration-page.leave-unsaved",
+    "title": "An administrator leaves the page with unsaved changes",
+    "expected": "Following a link to another page asks Discard unsaved changes? first; Keep editing stays with the changes intact, Discard and leave opens the other page; switching sections, tabs or filters never asks."
   }
 ]
 ```

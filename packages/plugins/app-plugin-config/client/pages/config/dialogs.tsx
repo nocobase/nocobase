@@ -99,6 +99,7 @@ export function SaveDialog({
                   ? t('save.secretChanged')
                   : formatValue(entry.after, false, t);
             return (
+              // ui-component-exception: the changes under review with their dry-run verdicts, not a list of records.
               <li
                 key={change.path}
                 data-path={change.path}
