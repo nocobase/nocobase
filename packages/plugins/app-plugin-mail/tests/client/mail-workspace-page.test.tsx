@@ -3803,6 +3803,40 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('offers the other filters behind a Filter button and shows those in use as removable chips', async () => {
+      await renderPage(<MailTeamPage />);
+      await screen.findAllByRole('button', { name: 'one' });
+      await user.click(screen.getByRole('button', { name: 'Filter' }));
+      const popover = await screen.findByRole('dialog');
+      await user.click(
+        within(popover).getByRole('checkbox', { name: 'Starred only' }),
+      );
+      await waitFor(() =>
+        expect(mail.listManagedMessages).toHaveBeenLastCalledWith(
+          expect.objectContaining({ starred: true }),
+        ),
+      );
+      expect(
+        within(popover).getByRole('button', { name: 'Reset filters' }),
+      ).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      await user.click(
+        await screen.findByRole('button', {
+          name: 'Remove filter Starred only',
+        }),
+      );
+      await waitFor(() =>
+        expect(mail.listManagedMessages).toHaveBeenLastCalledWith({
+          page: 1,
+          pageSize: 20,
+        }),
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Remove filter Starred only' }),
+      ).not.toBeInTheDocument();
+    });
+
     it('clears the selection when the filters or the page size change', async () => {
       mail.listManagedMessages.mockResolvedValue({
         items: [member('one'), member('two')],
@@ -3932,7 +3966,12 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       );
       vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:quote');
       vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
-      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+      const clicked: boolean[] = [];
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+        function (this: HTMLAnchorElement) {
+          clicked.push(this.isConnected);
+        },
+      );
       await renderPage(<MailTeamPage />);
       const [row] = await screen.findAllByRole('button', { name: 'one' });
       await user.click(row!);
@@ -3958,6 +3997,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
           'one-file',
         ),
       );
+      // Safari needs the anchor in the document and the file's address after the click returns.
+      await waitFor(() => expect(clicked).toEqual([true]));
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled();
 
       await user.click(
         within(sheet).getByRole('button', { name: 'Next message' }),

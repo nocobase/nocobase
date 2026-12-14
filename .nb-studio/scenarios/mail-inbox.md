@@ -77,7 +77,7 @@ function: Mailbox and message management
   {
     "key": "mail-inbox.quick-actions",
     "title": "A user stars, marks, archives or deletes a conversation from its list row",
-    "expected": "The conversation shows the change without being opened, and deleting from Trash asks for confirmation first.",
+    "expected": "The conversation shows the change without being opened, the row's actions stay disabled until the change finishes, and deleting from Trash asks for confirmation first.",
     "permission": true
   },
   {
@@ -95,7 +95,7 @@ function: Mailbox and message management
   {
     "key": "mail.team-filters",
     "title": "A supervisor narrows Team mail by member, account, participant, read status, star and folder",
-    "expected": "The list shows only matching synchronized messages, an invalid participant is reported as typed, and resetting restores the full list.",
+    "expected": "The list shows only matching synchronized messages, an invalid participant is reported as typed, and resetting restores the full list. On a phone, the filters beyond member and keyword open from a Filter button and the ones in use show as removable chips.",
     "permission": true,
     "requires": ["mail"]
   },

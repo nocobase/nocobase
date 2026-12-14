@@ -333,7 +333,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(formatMailListTime(undefined, 'en-US', now)).toBe('');
   });
 
-  it('checks rows for a batch and offers row actions without opening them', () => {
+  it('checks rows for a batch and offers row actions without opening them', async () => {
     const onSelect = vi.fn();
     const onCheckedChange = vi.fn();
     const toggleStarred = vi.fn();
@@ -390,10 +390,22 @@ describe('[UI][SEC] mail client components and capability states', () => {
       expect.objectContaining({ key: 'account-1:message:message-1' }),
       true,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Star' }));
+    let finish: () => void = () => undefined;
+    toggleStarred.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const star = screen.getByRole('button', { name: 'Star' });
+    fireEvent.click(star);
+    fireEvent.click(star);
+    expect(toggleStarred).toHaveBeenCalledTimes(1);
     expect(toggleStarred).toHaveBeenCalledWith(
       expect.objectContaining({ message }),
     );
+    expect(star).toBeDisabled();
+    await act(async () => finish());
+    expect(star).toBeEnabled();
     expect(
       screen.queryByRole('button', { name: 'Archive' }),
     ).not.toBeInTheDocument();
