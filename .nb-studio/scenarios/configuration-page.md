@@ -74,12 +74,12 @@ function: Application configuration settings page
   {
     "key": "configuration-page.change-entry-type",
     "title": "An administrator switches a mail sender from SMTP to Resend",
-    "expected": "The dialog warns that changing the type replaces the whole entry; once saved the sender shows Resend and Waiting for restart, and editing it again before the restart shows only the Resend fields and saves a new sender address without an error."
+    "expected": "The dialog warns that changing the type replaces the whole entry; once saved the sender shows Resend and Waiting for restart, and editing it again before the restart shows only the Resend fields and saves a new sender address without an error; a config.yml sender whose host an environment variable sets switches the same way, and after the restart runs as Resend without that host."
   },
   {
     "key": "configuration-page.remove-entry",
     "title": "An administrator deletes a mail sender added online",
-    "expected": "After Delete and its check, the sender shows Removed after restart with only View, which shows the values it runs with until the restart, and it is no longer offered in the default sender or channel mailer lists."
+    "expected": "After Delete and its check, the sender shows Removed after restart with only View, which shows the values it runs with until the restart, and it is no longer offered in the default sender or channel mailer lists; after the instance restarts the sender is gone from the card."
   },
   {
     "key": "configuration-page.restore-entry",
@@ -97,6 +97,11 @@ function: Application configuration settings page
     "expected": "Right after the sender is saved, the email channel's Mailer list offers it; saving the channel shows the new sender on the channel's row and the channel waits for a restart."
   },
   {
+    "key": "configuration-page.empty-reference",
+    "title": "An administrator adds an email channel before any mail sender exists",
+    "expected": "The channel's Mailer list is empty and says that there are no system mail senders yet and to add one in their section first."
+  },
+  {
     "key": "configuration-page.secrets-keys",
     "title": "An administrator adds a provider that needs a secret before secrets keys are set",
     "expected": "The dialog warns that secrets keys are not set and refuses to save a new secret, while a type or entry without a new secret, such as IMAP / SMTP, saves normally."
@@ -110,7 +115,7 @@ function: Application configuration settings page
   {
     "key": "configuration-page.search",
     "title": "An administrator searches every section for a word such as redis or smtp",
-    "expected": "The section list narrows to the sections that match and the results show only the settings and entries that match, including a value saved and waiting for a restart, never a whole card just because it offers a matching type; each section has an Open button that leads to its panel, and the state filters work across sections the same way."
+    "expected": "The section list narrows to the sections that match and the results show only the settings and entries that match, including a value saved and waiting for a restart, never a whole card just because it offers a matching type; each section has an Open button that leads to its panel, and the state filters work across sections the same way, still finding an entry by the title of its type."
   },
   {
     "key": "configuration-page.phone",
