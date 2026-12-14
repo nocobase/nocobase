@@ -420,6 +420,45 @@ describe('WorkflowTasksPage', () => {
     expect(holder.navigate).toHaveBeenCalledWith('/mobile/page/workflow-tasks/demo/pending/1');
   });
 
+  it.each([
+    { path: '/mobile/inbox', tab: true, expected: 'review' },
+    { path: '/mobile/page/workflow-tasks', expected: 'review' },
+    { path: '/mobile/page/workflow-tasks', hideReview: true, expected: 'demo' },
+    { path: '/mobile/page/workflow-tasks/demo/completed', explicit: true, expected: 'demo' },
+    { path: '/admin/workflow/tasks', expected: 'demo' },
+  ])('opens $expected at $path', async ({ path, tab, hideReview, explicit, expected }) => {
+    const demo = createTaskTypes().taskType;
+    const review = createTaskTypes({
+      key: 'review',
+      title: 'Review tasks',
+      collection: 'reviews',
+      defaultOnMobile: true,
+      alwaysShow: !hideReview,
+    }).taskType;
+    const demoTasks = { listMine: vi.fn().mockResolvedValue({ data: [] }) };
+    const reviews = { listMine: vi.fn().mockResolvedValue({ data: [] }) };
+    holder.ctx = makeCtx(createMultiTaskTypes({ demo, review }), {
+      demoTasks,
+      reviews,
+      userWorkflowTasks: { listMine: vi.fn().mockResolvedValue({ data: [] }) },
+    });
+    holder.params = explicit ? { taskType: 'demo', status: 'completed' } : {};
+    holder.location = { pathname: path, search: '?keep=1', hash: '#here' };
+
+    renderWithApp(<WorkflowTasksPage mobileTabPath={tab ? path : undefined} />);
+
+    const [selected, other] = expected === 'review' ? [reviews, demoTasks] : [demoTasks, reviews];
+    await waitFor(() => expect(selected.listMine).toHaveBeenCalled());
+    expect(other.listMine).not.toHaveBeenCalled();
+    if (explicit) {
+      expect(holder.navigate).not.toHaveBeenCalled();
+      expect(demo.useActionParams).toHaveBeenCalledWith('completed', undefined);
+    } else {
+      const base = tab ? path + '/workflow-tasks' : path;
+      expect(holder.navigate).toHaveBeenCalledWith(`${base}/${expected}/pending?keep=1#here`, { replace: true });
+    }
+  });
+
   it('keeps status and detail navigation on the configured mobile tab and restores a detail from its URL', async () => {
     const getPopupRecord = vi.fn().mockResolvedValue({ data: { data: { id: 7, title: 'Approval' } } });
     const { registry, taskType } = createTaskTypes({ getPopupRecord });

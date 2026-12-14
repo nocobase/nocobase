@@ -135,11 +135,14 @@ function getWorkflowTaskListTotal(payload: ReturnType<typeof normalizeWorkflowTa
 function useCurrentTaskType(
   taskTypes: ReturnType<typeof getWorkflowTaskRegistry>,
   counts: ReturnType<typeof useWorkflowTaskCounts>['counts'],
-  taskType?: string,
+  route: ReturnType<typeof useWorkflowTasksRoute>,
 ) {
   const taskTypeKeys = useMemo(() => getWorkflowTaskTypeKeys(taskTypes), [taskTypes]);
   const availableTaskTypeKeys = useMemo(() => getAvailableWorkflowTaskTypeKeys(taskTypes, counts), [counts, taskTypes]);
-  const currentTaskTypeKey = taskType ?? availableTaskTypeKeys[0] ?? taskTypeKeys[0];
+  const mobileDefault = route.isMobileRoute
+    ? availableTaskTypeKeys.find((key) => taskTypes?.get(key)?.defaultOnMobile)
+    : undefined;
+  const currentTaskTypeKey = route.taskType ?? mobileDefault ?? availableTaskTypeKeys[0] ?? taskTypeKeys[0];
   const currentTaskType = currentTaskTypeKey ? taskTypes?.get(currentTaskTypeKey) : undefined;
 
   return {
@@ -527,12 +530,12 @@ function WorkflowTasksPageContent(props: {
   }, [currentTaskType?.title, t]);
 
   useEffect(() => {
-    if (!route.taskType && availableTaskTypeKeys.length) {
-      navigate(route.getPath(availableTaskTypeKeys[0], route.status), {
+    if (!route.taskType && currentTaskTypeKey && availableTaskTypeKeys.length) {
+      navigate(route.getPath(currentTaskTypeKey, route.status), {
         replace: true,
       });
     }
-  }, [availableTaskTypeKeys, navigate, route]);
+  }, [availableTaskTypeKeys.length, currentTaskTypeKey, navigate, route]);
 
   useEffect(() => {
     if (paginationState.signature !== listSignature) {
@@ -877,7 +880,7 @@ export default function WorkflowTasksPage({ mobileTabPath }: { mobileTabPath?: s
   const ctx = useFlowContext() as WorkflowTaskFlowContext | undefined;
   const taskTypes = getWorkflowTaskRegistry(ctx);
   const countsState = useWorkflowTaskCounts(ctx, taskTypes);
-  const currentTaskTypeState = useCurrentTaskType(taskTypes, countsState.counts, route.taskType);
+  const currentTaskTypeState = useCurrentTaskType(taskTypes, countsState.counts, route);
   const loadWorkflowTaskStats = useMemoizedFn(async (params) => {
     const listMine = ctx?.api.resource('userWorkflowTaskStats').listMine;
     return listMine ? listMine(params) : { data: { data: [], meta: {} } };
