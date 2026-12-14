@@ -5,6 +5,37 @@ function: Runtime configuration API and store commands
 ```json
 [
   {
+    "key": "configuration-api.discover-groups",
+    "title": "An administrator discovers available configuration options in a new application",
+    "expected": "The configuration response includes empty mail providers, supported disk types, read-only backends and database connections, and indicates whether credentials can be saved. View-only users see all groups as read-only.",
+    "permission": true
+  },
+  {
+    "key": "configuration-api.default-disk",
+    "title": "An administrator makes a new upload disk the default",
+    "expected": "The preview leaves the current disk unchanged. After saving and restarting, new files go to the selected disk under storage/uploads."
+  },
+  {
+    "key": "configuration-api.disk-boundary",
+    "title": "An administrator tries to store uploads outside the allowed directory",
+    "expected": "Both preview and save reject paths and symbolic links outside storage/uploads. The built-in local disk stays protected and existing deployment paths remain unchanged."
+  },
+  {
+    "key": "configuration-api.disk-credentials",
+    "title": "An administrator updates an S3 disk without reentering the access keys",
+    "expected": "The edited disk keeps its credentials when the administrator submits [redacted], and the configuration response never shows either key."
+  },
+  {
+    "key": "configuration-api.role-disk",
+    "title": "An administrator changes an S3 disk using IAM to Alibaba Cloud OSS using an ECS RAM role",
+    "expected": "The new disk settings can be saved without application secrets keys and only the OSS settings remain after restart."
+  },
+  {
+    "key": "configuration-api.remove-disk",
+    "title": "An administrator removes a disk added through runtime configuration",
+    "expected": "After the administrator selects another default and restarts, the removed disk no longer appears in the disk list."
+  },
+  {
     "key": "configuration-api.named-entries",
     "title": "An administrator adds a mailer, a notification channel, and a mail provider without editing deployment files",
     "expected": "The preview leaves the revision unchanged. After saving and restarting, the configured names appear with credentials masked and the selected default mailer is enabled.",

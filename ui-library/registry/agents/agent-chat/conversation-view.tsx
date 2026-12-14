@@ -35,6 +35,7 @@ import {
   useRetryRun,
   useSendMessage,
   useResendMessage,
+  useAgentSlot,
   type OnlineAgentResendOptions,
   type ChatTimelineItem,
 } from '@nocobase/app-plugin-agents/client/chat';
@@ -877,6 +878,23 @@ function ConversationBody({
   const insertText = useCallback((text: string) => {
     insertRef.current?.(text);
   }, []);
+  // A conversation opened in a business scope shows that scope's own empty state, when one is registered.
+  const scoped =
+    conversationId !== null && panel.scoped?.conversationId === conversationId
+      ? panel.scoped
+      : null;
+  const emptyStateSlot = useAgentSlot('emptyState');
+  const emptyScope =
+    scoped && emptyStateSlot.some((entry) => entry.scope === scoped.scope)
+      ? scoped.scope
+      : undefined;
+  const emptyStateProps = {
+    agentId: target?.id ?? null,
+    conversationId,
+    scope: scoped?.scope ?? null,
+    subject: scoped?.subject ?? null,
+    insertText,
+  };
   // In the panel the agent, model and thinking choices sit in its header.
   const headerSlot = useHeaderChoiceSlot();
 
@@ -1031,7 +1049,18 @@ function ConversationBody({
               : cn('px-4', !resendNotice && 'pt-3'),
           )}
         >
-          {empty && panel.emptyIntroHidden ? (
+          {empty && emptyScope !== undefined ? (
+            <div
+              className='flex flex-1 flex-col justify-center gap-3 py-6'
+              data-testid='chat-scoped-empty-state'
+            >
+              <AgentSlotOutlet
+                name='emptyState'
+                scope={emptyScope}
+                props={emptyStateProps}
+              />
+            </div>
+          ) : empty && panel.emptyIntroHidden ? (
             <div className='flex-1' />
           ) : empty ? (
             <div className='flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center'>
@@ -1051,10 +1080,7 @@ function ConversationBody({
                       : 'chat.emptyDescription',
                   )}
               </p>
-              <AgentSlotOutlet
-                name='emptyState'
-                props={{ agentId: target?.id ?? null, insertText }}
-              />
+              <AgentSlotOutlet name='emptyState' props={emptyStateProps} />
             </div>
           ) : (
             <>

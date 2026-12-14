@@ -205,7 +205,10 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
   };
   const rejectedWake = new RejectedWakeGuard();
   const manager = new HostManager({
-    closeRequests: () => server.closeAllConnections(),
+    closeRequests: () => {
+      server.closeAllConnections();
+      for (const socket of upgrades) socket.destroy();
+    },
     logger,
     mode,
     registry,
@@ -314,6 +317,7 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
     }
   };
 
+  const upgrades = new Set<Duplex>();
   const server = createServer((req, res) => {
     const release = registry.enterRequest();
     if (!release) {
@@ -338,6 +342,13 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
       rejectWebSocketUpgrade(socket, 503, new Headers({ 'retry-after': '2' }));
       return;
     }
+    // Keep the handshake in the ordinary request count, even for callers that ignore open sockets.
+    const disconnected = registry.enterRequest(true);
+    upgrades.add(socket);
+    socket.once('close', () => {
+      upgrades.delete(socket);
+      disconnected?.();
+    });
     const upgradePromise = dispatchAppWebSocket(
       req,
       socket,

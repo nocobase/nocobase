@@ -5,6 +5,10 @@ import type { Logger } from '@nocobase/logging';
 import { AppRuntimeRegistry } from '../dist/app-registry.js';
 import { deploymentSignal } from '../dist/deployment-control.js';
 import { activateForRequest } from '../dist/on-demand.js';
+import {
+  rotationLimit,
+  sampleRotationPressure,
+} from '../dist/management/index.js';
 import type { IncomingMessage } from 'node:http';
 
 const registries: AppRuntimeRegistry[] = [];
@@ -365,6 +369,23 @@ it('pauses only unloaded revisions while resident traffic and same-revision rest
   expect(host.getMetrics().capacityEvictions).toBe(1);
 });
 
+it('rejects rotation recovery without evicting an otherwise eligible App', async () => {
+  const host = registry({ maxActiveApps: 1 });
+  await host.create('healthy');
+  await host.register('recovering');
+  laterThanRecentUse();
+  await expect(
+    host.withoutCapacityEviction(() => host.ensureActive('recovering')),
+  ).rejects.toMatchObject({ code: 'APP_CAPACITY_EXCEEDED' });
+  expect(host.isActive('healthy')).toBe(true);
+  expect(host.getMetrics().capacityEvictions).toBe(0);
+
+  // Ordinary admission can reclaim the same idle App outside the recovery scope.
+  await host.ensureActive('recovering');
+  expect(host.isActive('healthy')).toBe(false);
+  expect(host.getMetrics().capacityEvictions).toBe(1);
+});
+
 it('does not reclaim an App with a live socket to admit another App', async () => {
   const host = registry({
     maxActiveApps: 1,
@@ -533,12 +554,17 @@ it('keeps ingress gated until existing responses complete or the configured drai
   expect(finished).toBe(true);
   release();
   host.resumeAfterRotationFailure();
+  const disconnect = host.enterRequest(true)!;
   const releaseNext = host.enterRequest()!;
+  expect(host.prepareRotation(false, true)).toBe(false);
   expect(host.prepareRotation(true, true)).toBe(true);
   const completes = host.drainIngress(100);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(vi.getTimerCount()).toBe(1);
   releaseNext();
-  await completes;
   expect(vi.getTimerCount()).toBe(0);
+  expect(await completes).toBe(true);
+  disconnect();
 });
 
 it.each([401, 403])(
@@ -660,4 +686,68 @@ it('reports why running Apps hold capacity and why a refused start waits, until 
   expect(host.lifecycle('fresh')?.waiting).toBe('recycle');
   vi.setSystemTime(Date.now() + 61_000);
   expect(host.lifecycle('fresh')?.waiting).toBeUndefined();
+});
+
+it('counts only inactive in-process revisions and requires sustained memory pressure in the same process', async () => {
+  const host = registry();
+  await host.create('a');
+  expect(host.inactiveRevisions()).toBe(0);
+  await host.evict('a');
+  expect(host.inactiveRevisions()).toBe(1);
+  const counters = {
+    ...host.getMetrics(),
+    inactiveRevisions: host.inactiveRevisions(),
+    startCapacity: {
+      canStart: false,
+      reason: 'memory' as const,
+      availableMemoryBytes: 0,
+    },
+  };
+  const enabled = { enabled: true, revision: 1 };
+  const sample = (
+    now: number,
+    previous?: ReturnType<typeof sampleRotationPressure>,
+  ) => sampleRotationPressure(enabled, 'a', counters, now, previous);
+  const first = sample(0);
+  expect(sample(9999, first)?.count).toBe(1);
+  const second = sample(10000, first);
+  expect(sample(20000, second)?.count).toBe(3);
+  expect(
+    sampleRotationPressure(enabled, 'b', counters, 20000, second)?.count,
+  ).toBe(1);
+  expect(
+    sampleRotationPressure(
+      { ...enabled, enabled: false },
+      'a',
+      counters,
+      20000,
+      second,
+    ),
+  ).toBeUndefined();
+  for (const override of [
+    { inactiveRevisions: 0 },
+    { rotationPending: true },
+    { startCapacity: host.startCapacity() },
+    {
+      startCapacity: {
+        ...counters.startCapacity,
+        reason: 'maxActiveApps' as const,
+      },
+    },
+  ])
+    expect(
+      sampleRotationPressure(
+        enabled,
+        'a',
+        { ...counters, ...override },
+        20000,
+        second,
+      ),
+    ).toBeUndefined();
+  await host.ensureActive('a');
+  expect(host.inactiveRevisions()).toBe(0);
+  expect(rotationLimit([0], 899999)).toBe('cooldown');
+  expect(rotationLimit([0], 900000)).toBeUndefined();
+  expect(rotationLimit([0, 900000], 3599999)).toBe('limit');
+  expect(rotationLimit([0, 900000], 3600000)).toBeUndefined();
 });

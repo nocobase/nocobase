@@ -113,7 +113,7 @@ export async function resolveAppRuntime(
   const context = createAppRuntimeConfigContext(definition, scope, base);
   const appConfig = definition.createAppConfig(context);
   await appConfig.loadAll();
-  registerDriveConfig(appConfig);
+  registerDriveConfig(appConfig, context.paths.storageDir);
   registerCachingConfig(appConfig);
   registerBackupConfig(appConfig);
   appConfig.defineSections(

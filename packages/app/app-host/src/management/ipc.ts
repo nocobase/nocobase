@@ -78,6 +78,7 @@ export class IpcHostManagementClient implements HostManagementService {
     /** Gate incoming requests even while responses are active, then drain for this many milliseconds. */
     drainTimeoutMs?: number;
     resume?: boolean;
+    clearPause?: boolean;
   }): Promise<boolean> {
     // A full configured request drain must not race the ordinary management RPC timeout.
     return this.call(

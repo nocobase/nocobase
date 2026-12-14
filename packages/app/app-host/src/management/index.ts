@@ -12,3 +12,4 @@ export * from './runtime.ts';
 export * from './types.ts';
 
 export type { DeploymentLogListener } from '../deployment-log.js';
+export * from './rotation.js';

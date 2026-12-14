@@ -52,6 +52,7 @@ import type {
 import type { AppPaths } from './types.js';
 import { diffConfig, type ConfigDiff } from './config-diff.js';
 import {
+  configFieldFor,
   isVisibleConfigLeaf,
   mergeAppConfigRules,
   normalizeAppConfigRules,
@@ -70,7 +71,6 @@ import {
   matchApply,
   matchesConfigPath,
   overlapsSecret,
-  own,
   prefixes,
   readonlyReason,
   variantOf,
@@ -84,6 +84,11 @@ import {
   provenanceFor,
   type LoadedConfigSources,
 } from './config-sources.js';
+import {
+  namedEntryGroups,
+  type ConfigNamedEntryGroup,
+  type ConfigSectionMeta,
+} from './named-entries.js';
 import { acceptsEntryLeaf, expandEntryChanges } from './dynamic-entries.js';
 import { normalizeNotificationChannelAliases } from './channel-type.js';
 import { redactConnection } from './credentials.js';
@@ -436,6 +441,10 @@ export class AppConfig {
     return this.redact(this.candidate.desired.raw());
   }
 
+  public isStored(path: string): boolean {
+    return this.candidate.store.has(path);
+  }
+
   public provenance(key: string): AppConfigProvenance | undefined;
   public provenance(): Readonly<Record<string, AppConfigProvenance>>;
   public provenance(
@@ -491,6 +500,31 @@ export class AppConfig {
       errors: [...this.issues],
       warnings: [...this.warnings],
     };
+  }
+
+  public sectionMetadata(): readonly ConfigSectionMeta[] {
+    const names = new Set([
+      ...Object.keys(this.defaults.raw()),
+      ...this.sections.keys(),
+    ]);
+    return [...names].map((section) => ({
+      section,
+      bootstrap: this.sections.get(section)?.bootstrap ?? false,
+    }));
+  }
+
+  public namedEntries(): readonly ConfigNamedEntryGroup[] {
+    const known = this.candidate.known.raw();
+    return [...this.sections].flatMap(([section, rules]) =>
+      namedEntryGroups(
+        section,
+        rules,
+        Boolean(this.store),
+        (path) => this.isLocked(path, known),
+        (path) => this.isSensitive(path, null),
+        (path, value) => this.conceals(path, value),
+      ),
+    );
   }
 
   public manifest(
@@ -1596,7 +1630,7 @@ export class AppConfig {
       const [section, ...parts] = path.split('.');
       const relative = parts.join('.');
       const rules = this.sections.get(section) ?? noRules;
-      const field = rules.fields && own(rules.fields, relative);
+      const field = configFieldFor(rules, relative);
       const desiredRaw = configValueAt(desiredValues, path);
       const runningRaw = configValueAt(runningValues, path);
       const raw = desiredRaw === undefined ? runningRaw : desiredRaw;

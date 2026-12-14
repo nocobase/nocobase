@@ -121,6 +121,175 @@ describe('application config', () => {
     }
   });
 
+  it('lists empty groups and read-only backends independently of configured leaves', async () => {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath,
+      env: {},
+    });
+    const { config } = runtime;
+    try {
+      expect(
+        config.namedEntries().find((group) => group.path === 'mail.providers'),
+      ).toMatchObject({ writable: false, readonlyReason: 'storeDisabled' });
+      await config.attachStore(emptyStore);
+      const groups = new Map(
+        config.namedEntries().map((group) => [group.path, group]),
+      );
+      for (const path of [
+        'drive.disks',
+        'mail.providers',
+        'mailers',
+        'notification.channels',
+      ]) {
+        expect(groups.get(path)).toMatchObject({
+          writable: true,
+          apply: 'restart',
+        });
+      }
+      const disks = groups.get('drive.disks')!;
+      expect(disks.protected).toEqual(['local']);
+      expect(disks.variants.fs.hasSecret).toBe(false);
+      expect(disks.variants.s3.fields).toContainEqual({
+        path: 'credentials.secretAccessKey',
+        type: 'string',
+        secret: true,
+      });
+      expect(disks.variants.oss.fields).toContainEqual({
+        path: 'credentials.provider',
+        type: 'string',
+        enum: ['aliyun-ecs-ram-role'],
+      });
+      expect(
+        disks.variants.s3.fields.some(
+          (field) => field.path === 'credentials.provider',
+        ),
+      ).toBe(false);
+      expect(
+        groups.get('mail.providers')!.variants['imap-smtp'].fields,
+      ).toContainEqual({
+        path: 'imap.port',
+        type: 'number',
+        required: true,
+        default: 993,
+      });
+      expect(
+        groups.get('notification.channels')!.variants.email.fields,
+      ).toContainEqual({
+        path: 'mailer',
+        type: 'string',
+        references: 'mailers',
+      });
+      for (const path of [
+        'jobs.backends',
+        'caching.providers',
+        'concurrency.backends',
+        'queue.backends',
+        'messageBroker.backends',
+        'session.stores',
+      ]) {
+        expect(groups.get(path)).toMatchObject({
+          writable: false,
+          readonlyReason: 'notWritable',
+        });
+      }
+      expect(groups.get('database.connections')).toMatchObject({
+        writable: false,
+        readonlyReason: 'bootstrap',
+      });
+      expect(
+        groups.get('session.stores')!.variants.redis.fields,
+      ).toContainEqual({ path: 'password', type: 'string', secret: true });
+      expect(
+        config.items().find((item) => item.path === 'concurrency.default'),
+      ).toMatchObject({ editable: true, apply: 'live' });
+      expect(config.items().some((item) => item.path.includes('*'))).toBe(
+        false,
+      );
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
+  it('validates only stored disks and allows role credentials without sealing keys', async () => {
+    const file = path.join(configRoot, 'drives.yml');
+    const fs = (location: string) => ({
+      driver: 'fs',
+      visibility: 'private',
+      location,
+    });
+    await writeFile(
+      file,
+      JSON.stringify({ drive: { disks: { custom: fs('storage/custom') } } }),
+    );
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath: file,
+      env: { APP_STORAGE_DIR: path.join(configRoot, 'storage') },
+    });
+    const { config } = runtime;
+    try {
+      await config.attachStore({ ...emptyStore, supportsSecrets: false });
+      const preview = (value: unknown, path = 'drive.disks.assets') =>
+        config.update([{ op: 'set', path, value }], {
+          expectedRevision: '0',
+          dryRun: true,
+        });
+      const s3 = {
+        driver: 's3',
+        visibility: 'private',
+        region: 'us-east-1',
+        bucket: 'test',
+      };
+      for (const disk of [
+        fs('storage/uploads'),
+        fs('storage/uploads/avatars'),
+        s3,
+        {
+          ...s3,
+          driver: 'oss',
+          region: 'oss-cn-hangzhou',
+          credentials: { provider: 'aliyun-ecs-ram-role', roleName: 'assets' },
+        },
+      ]) {
+        await expect(preview(disk)).resolves.toMatchObject({ dryRun: true });
+      }
+      expect(config.get('drive.disks.custom.location')).toBe('storage/custom');
+      await expect(
+        preview('public', 'drive.disks.custom.visibility'),
+      ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+      await expect(preview(fs('storage/logs'))).rejects.toMatchObject({
+        code: 'CONFIG_INVALID',
+        issues: expect.arrayContaining([
+          expect.objectContaining({ path: 'drive.disks.assets.location' }),
+        ]),
+      });
+      await expect(
+        preview({ ...s3, credentials: { accessKeyId: 'test' } }),
+      ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+      await expect(
+        preview({ ...s3, credentials: { provider: 'aliyun-ecs-ram-role' } }),
+      ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
+      await expect(preview('missing', 'drive.default')).rejects.toMatchObject({
+        code: 'CONFIG_INVALID',
+      });
+      await expect(preview(s3, 'drive.disks.local')).rejects.toMatchObject({
+        code: 'CONFIG_PATH_NOT_WRITABLE',
+      });
+      await expect(
+        preview('storage/uploads', 'drive.disks.local.location'),
+      ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
+      await expect(
+        config.update([{ op: 'unset', path: 'drive.disks.local' }], {
+          expectedRevision: '0',
+          dryRun: true,
+        }),
+      ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
   it('finds no variant residuals in config.example.yml', async () => {
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,

@@ -97,6 +97,7 @@ export {
   type ChatPanelValue,
   type ChatSourcesValue,
   type OpenChatOptions,
+  type OpenScopedChatOptions,
 } from './chat/provider.js';
 export {
   CHAT_POLL_MS,
@@ -224,6 +225,7 @@ export {
   type ChatPanelMode,
   type ChatPanelState,
   type ChatPanelView,
+  type ChatScopedConversation,
 } from './chat/panel-state.js';
 export {
   sidePanelTarget,

@@ -25,6 +25,7 @@ import {
   ConfigStoreError,
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
 import type { AppRestartOrchestrator } from '@nocobase/app-server/runtime';
@@ -258,6 +259,11 @@ async function routerFor(
         await next();
       },
   }));
+  if (fixture.application.container.has(secretsServiceToken))
+    container.instance(
+      secretsServiceToken,
+      fixture.application.container.resolve(secretsServiceToken),
+    );
   if (sync && fixture.application.container.has(configSyncToken))
     container.instance(
       configSyncToken,
@@ -411,6 +417,9 @@ describe('configuration API', () => {
   it('refuses even a preview of a credential without sealing keys', async () => {
     const fixture = await application({ env: { SECRETS_KEYS: '' } });
     const { call } = await routerFor(fixture, () => 'update');
+    expect((await call('GET', '/config')).body.meta.status.store.sealed).toBe(
+      false,
+    );
     const response = await call('PATCH', '/config', {
       expectedRevision: '0',
       dryRun: true,
@@ -471,7 +480,31 @@ describe('configuration API', () => {
     expect(list.body.meta).toMatchObject({
       total: 3,
       revision: { store: '1', deployment: expect.any(String) },
-      status: { store: { name: 'database' } },
+      status: { store: { name: 'database', sealed: true } },
+      sections: expect.arrayContaining([
+        { section: 'database', bootstrap: true },
+        { section: 'mailers', bootstrap: false },
+      ]),
+      namedEntries: expect.arrayContaining([
+        expect.objectContaining({
+          path: 'mailers',
+          writable: true,
+          reserved: ['default'],
+          variants: expect.objectContaining({
+            smtp: {
+              hasSecret: true,
+              fields: expect.arrayContaining([
+                expect.objectContaining({ path: 'auth.pass', secret: true }),
+              ]),
+            },
+          }),
+        }),
+        expect.objectContaining({
+          path: 'database.connections',
+          writable: false,
+          readonlyReason: 'bootstrap',
+        }),
+      ]),
     });
     // A restart setting keeps its running value until the restart.
     expect(fixture.application.config.get('feature.label')).toBe('deployment');
@@ -511,6 +544,11 @@ describe('configuration API', () => {
     // Without update permission the permission is the reason for every item, whatever else would also stop a write.
     const readOnly = await call('GET', '/config?section=feature');
     expect(readOnly.body.data).toHaveLength(3);
+    for (const group of readOnly.body.meta.namedEntries)
+      expect(group).toMatchObject({
+        writable: false,
+        readonlyReason: 'noPermission',
+      });
     for (const item of readOnly.body.data)
       expect(item).toMatchObject({
         editable: false,
@@ -852,6 +890,7 @@ describe('configuration API', () => {
     expect(list.body.meta.status.store).toEqual({
       name: 'customWithNodes',
       shared: true,
+      sealed: true,
     });
     const write = await call('PATCH', '/config', {
       expectedRevision: 'r-0',
@@ -993,6 +1032,16 @@ describe('configuration API', () => {
       info: { title: 'Test', version: '1.0.0' },
     });
     expect(findApiDocumentSchemaProblems(document)).toEqual([]);
+    expect(document.components?.schemas?.ConfigListMeta).toMatchObject({
+      required: expect.arrayContaining(['sections', 'namedEntries', 'status']),
+      properties: {
+        status: {
+          properties: {
+            store: { required: expect.arrayContaining(['sealed']) },
+          },
+        },
+      },
+    });
     expect(
       Object.values(document.paths ?? {}).flatMap((item) =>
         ['get', 'patch', 'post'].flatMap(

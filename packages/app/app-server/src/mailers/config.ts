@@ -164,6 +164,16 @@ export function defineMailersConfig(
       MAILERS_DEFAULT: envString('default', { required: false }),
       ...definition.env,
     },
+    fields: {
+      default: { type: 'string', references: 'mailers' },
+      '*.enabled': { type: 'boolean', default: true },
+      '*.host': { required: true },
+      '*.port': { type: 'number', required: true },
+      '*.secure': { type: 'boolean' },
+      '*.apiKey': { required: true },
+      '*.replyTo': { advanced: true },
+      ...definition.fields,
+    },
     public: [],
     dynamicEntries: {
       '*': { keyPattern: '^[A-Za-z][A-Za-z0-9_-]*$', reserved: ['default'] },

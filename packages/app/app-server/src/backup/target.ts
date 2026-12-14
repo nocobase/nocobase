@@ -276,7 +276,7 @@ export async function resolveAppBackupTarget(
       );
     }
   }
-  const drive = resolveAppDriveConfig(app.config);
+  const drive = resolveAppDriveConfig(app.config, app.paths);
   const manager = drive && createDriveManager(drive);
   const disks: BackupDisk[] = [];
   const driveDisks = drive?.disks ?? {};

@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   sampleHostMemory,
   type HostMemoryUsage,
@@ -200,10 +201,14 @@ export class AppRuntimeRegistry {
   private readonly startupTimeoutMs: number;
   private readonly maxPendingStarts: number;
   private pendingStarts = 0;
+  private readonly recovering = new AsyncLocalStorage<boolean>();
   private readonly loadedRevisions = new Set<string>();
+  private readonly inProcessRuntimes = new WeakSet<ActiveAppHandle>();
   private rotationPending = false;
   private rotationReady = false;
+  // Established sockets block an idle reservation, but only requests and handshakes need to finish during a forced drain.
   private ingress = 0;
+  private upgraded = 0;
   private readonly ingressWaiters = new Set<() => void>();
   private preparing = 0;
   private readonly appMemory: number;
@@ -896,6 +901,18 @@ export class AppRuntimeRegistry {
     };
   }
 
+  /** Count distinct module identities, including stopped Apps whose definition has been removed. */
+  inactiveRevisions(): number {
+    let count = this.loadedRevisions.size;
+    for (const runtime of this.runtimes.values())
+      if (this.inProcessRuntimes.has(runtime)) count--;
+    return count;
+  }
+
+  withoutCapacityEviction<T>(action: () => T): T {
+    return this.recovering.run(true, action);
+  }
+
   private revisionKey(definition: AppDefinition): string {
     const code = definition.code ?? definition.release;
     const server = definition.server ?? definition.api;
@@ -911,7 +928,8 @@ export class AppRuntimeRegistry {
   pauseNewRevisions(): void {
     this.rotationPending = true;
   }
-  resumeAfterRotationFailure(): void {
+  resumeAfterRotationFailure(clearPause: boolean = false): void {
+    if (clearPause) this.rotationPending = false;
     this.rotationReady = false;
   }
   isRotating(): boolean {
@@ -919,17 +937,21 @@ export class AppRuntimeRegistry {
   }
 
   /** The listener leases ingress before its first await, including assets and upgrade handshakes. */
-  enterRequest(): (() => void) | null {
+  enterRequest(upgraded = false): (() => void) | null {
     if (this.rotationReady) return null;
-    this.ingress += 1;
+    if (upgraded) this.upgraded++;
+    else this.ingress++;
     let released = false;
     return () => {
-      if (!released) {
-        released = true;
-        this.ingress -= 1;
-        if (this.ingress === 0 && this.rotationReady)
-          for (const resolve of this.ingressWaiters) resolve();
+      if (released) return;
+      released = true;
+      if (upgraded) {
+        this.upgraded--;
+        return;
       }
+      this.ingress--;
+      if (this.ingress === 0 && this.rotationReady)
+        for (const resolve of this.ingressWaiters) resolve();
     };
   }
 
@@ -976,6 +998,7 @@ export class AppRuntimeRegistry {
   ): boolean {
     if (
       (!drainRequests && this.ingress > 0) ||
+      (!ignoreConnections && this.upgraded > 0) ||
       this.preparing > 0 ||
       this.operations.size > 0 ||
       this.pendingStarts > 0 ||
@@ -1225,8 +1248,6 @@ export class AppRuntimeRegistry {
           `App backend "${definition.backend}" is not available on this host`,
         );
       }
-      if (definition.backend === 'in-process')
-        this.loadedRevisions.add(this.revisionKey(definition));
       const factoryStartedAt = Date.now();
       // A backend that runs the App elsewhere loads no server module here.
       const createApp: AppFactory =
@@ -1237,6 +1258,8 @@ export class AppRuntimeRegistry {
               );
             }
           : await this.resolveFactory(definition);
+      if (definition.backend === 'in-process')
+        this.loadedRevisions.add(this.revisionKey(definition));
       if (expired())
         throw new Error('App module resolved after the startup deadline');
       const factoryDurationMs = Date.now() - factoryStartedAt;
@@ -1269,6 +1292,8 @@ export class AppRuntimeRegistry {
         activatableRuntime.activate();
       }
 
+      if (definition.backend === 'in-process')
+        this.inProcessRuntimes.add(runtime);
       this.metrics.activations += 1;
       this.metrics.lastActivationDurationMs = Date.now() - startedAt;
       this.logger?.info(
@@ -1362,6 +1387,7 @@ export class AppRuntimeRegistry {
     let waiting = fullReason();
     if (
       waiting &&
+      !this.recovering.getStore() &&
       this.evictIdleOnCapacity &&
       (!shared ||
         !this.rotationPending ||
