@@ -260,9 +260,18 @@ function restrictBootstrap(
   };
 }
 
-/** A group of a startup section, whose variant registrations keep only their titles and descriptions. */
-export const isBootstrapGroup = (group: ConfigNamedEntryGroupView): boolean =>
-  group.readonlyReason === 'bootstrap';
+/**
+ * A group of a startup section, whose variant registrations keep only their titles and descriptions. Decided by the
+ * section's `bootstrap` flag, not the group's `readonlyReason`: the server reports `noPermission` there to a user who
+ * cannot update, while the section is still a startup one.
+ */
+export const isBootstrapGroup = (
+  meta: Pick<ConfigListMeta, 'sections'>,
+  group: ConfigNamedEntryGroupView,
+): boolean =>
+  meta.sections.some(
+    (entry) => entry.section === group.section && entry.bootstrap === true,
+  );
 
 /**
  * Every section the application has, under its category in order. A section is listed when the server describes it,
@@ -365,6 +374,7 @@ export function entryFieldRegistration(
   variant: string | undefined,
   name: string,
   field: string,
+  bootstrap: boolean,
 ): ConfigFieldRegistration | undefined {
   const own =
     variant !== undefined
@@ -375,7 +385,7 @@ export function entryFieldRegistration(
   );
   const found =
     own ?? fieldFor(registry.sections.get(group.section)?.fields, inSection);
-  return found && isBootstrapGroup(group) ? textOnly(found) : found;
+  return found && bootstrap ? textOnly(found) : found;
 }
 
 /**
@@ -404,8 +414,9 @@ export function fieldRegistrationOf(
       typeof variant === 'string' ? variant : undefined,
       name,
       path.slice(entryPath.length + 1),
+      bootstrap(section),
     );
-    if (field) return bootstrap(section) ? textOnly(field) : field;
+    if (field) return field;
   }
   const registration = registry.sections.get(section);
   const field = fieldFor(registration?.fields, path.slice(section.length + 1));

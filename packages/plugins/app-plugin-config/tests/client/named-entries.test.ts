@@ -259,6 +259,89 @@ it('writes what the store or config.yml holds for a field an environment variabl
   expect(bare.value).not.toHaveProperty('host');
 });
 
+it('edits other fields of an entry whose required field only an environment variable provides, without writing the variable', () => {
+  const edit = (
+    group: ConfigNamedEntryGroupView,
+    variant: string,
+    items: ConfigItemView[],
+    changes: Record<string, unknown>,
+  ) => {
+    const entry = buildEntries(group, items)[0]!;
+    const fields = formFields(group.variants[variant]);
+    const values = initialValues(fields, entry, variant);
+    return buildEntryValue({
+      group,
+      variant,
+      fields,
+      values: { ...values, ...changes },
+      entry,
+      sealed: true,
+    });
+  };
+  const fromEnv = (path: string, value: unknown, secret = false) =>
+    leaf(path, value, {
+      source: 'env',
+      variable: path.toUpperCase().replaceAll('.', '_'),
+      status: 'lockedByEnv',
+      secret,
+    });
+  // An ordinary field: SMTP's host.
+  const smtp = edit(
+    MAILERS,
+    'smtp',
+    [
+      leaf('mailers.system.provider', 'smtp'),
+      fromEnv('mailers.system.host', 'env.example.com'),
+      leaf('mailers.system.port', 465),
+    ],
+    { 'auth.user': 'sender' },
+  );
+  expect(smtp.errors).toEqual({});
+  expect(smtp.value).toEqual({
+    provider: 'smtp',
+    port: 465,
+    auth: { user: 'sender' },
+  });
+  // A secret: Resend's API key.
+  const resend = {
+    ...MAILERS.variants.resend!,
+    fields: [
+      ...MAILERS.variants.resend!.fields,
+      { path: 'from', type: 'string' as const },
+    ],
+  };
+  const group = { ...MAILERS, variants: { ...MAILERS.variants, resend } };
+  const withKey = edit(
+    group,
+    'resend',
+    [
+      leaf('mailers.system.provider', 'resend'),
+      fromEnv('mailers.system.apiKey', '[redacted]', true),
+      leaf('mailers.system.from', 'old@example.com'),
+    ],
+    { from: 'new@example.com' },
+  );
+  expect(withKey.errors).toEqual({});
+  expect(withKey.newSecrets).toEqual([]);
+  expect(withKey.value).toEqual({
+    provider: 'resend',
+    from: 'new@example.com',
+  });
+  // Switching to the type afresh still needs the field: the variable belongs to the old entry's shape.
+  expect(
+    edit(
+      MAILERS,
+      'resend',
+      [
+        leaf('mailers.system.provider', 'smtp'),
+        fromEnv('mailers.system.apiKey', '[redacted]', true),
+        leaf('mailers.system.host', 'smtp.example.com'),
+      ],
+      {},
+    ).errors,
+  ).toEqual({ apiKey: 'required' });
+});
+
 it('edits an entry whose type change waits for a restart from the new type, without the old fields or an alias', () => {
   // smtp → resend saved: the old fields are removed after the restart, the new key waits.
   const [switched] = buildEntries(MAILERS, [
@@ -441,15 +524,29 @@ it("finds an entry field's registration on its variant, then on its section, and
     fields: { clientSecret: { title: 'Client secret' } },
   });
   expect(
-    entryFieldRegistration(registry, providers, 'gmail', 'google', 'clientId'),
+    entryFieldRegistration(
+      registry,
+      providers,
+      'gmail',
+      'google',
+      'clientId',
+      false,
+    ),
   ).toEqual({ title: 'Client ID', component: Control });
   // A new entry has no name yet.
   expect(
-    entryFieldRegistration(registry, providers, 'gmail', '', 'clientId')
+    entryFieldRegistration(registry, providers, 'gmail', '', 'clientId', false)
       ?.component,
   ).toBe(Control);
   expect(
-    entryFieldRegistration(registry, providers, 'gmail', '', 'clientSecret'),
+    entryFieldRegistration(
+      registry,
+      providers,
+      'gmail',
+      '',
+      'clientSecret',
+      false,
+    ),
   ).toEqual({ title: 'Client secret' });
   expect(
     entryFieldRegistration(
@@ -458,6 +555,7 @@ it("finds an entry field's registration on its variant, then on its section, and
       'gmail',
       'google',
       'clientId',
+      true,
     ),
   ).toEqual({ title: 'Client ID' });
 });

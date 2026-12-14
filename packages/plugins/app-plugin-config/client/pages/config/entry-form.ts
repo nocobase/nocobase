@@ -2,7 +2,8 @@
  * The entry dialog's form as data: which inputs a variant has, what they start from, and the whole entry they write.
  * An entry is always written whole (`set <group>.<name>`), so editing keeps leaves the variant accepts but the form does
  * not show, and a secret left blank is sent back as `[redacted]`, which keeps the stored secret. A leaf an environment
- * variable hides is written as the store or config.yml holds it, never as the variable's value.
+ * variable hides is written as the store or config.yml holds it, never as the variable's value; one only the variable
+ * provides is left out of the write.
  */
 import type {
   ConfigNamedEntryFieldView,
@@ -231,6 +232,12 @@ export function buildEntryValue({
     ? nest(acceptedValues(entry, group.variants[variant]))
     : {};
   const kept = storedSecrets(entry, variant);
+  // A required leaf only an environment variable provides has nothing to write: left blank it is omitted, and the
+  // server's checks, which see the variable, decide whether the entry is complete.
+  const fromEnvironment = (path: string): boolean =>
+    same &&
+    entry?.shadowed[path] !== undefined &&
+    entry.writeValues[path] === undefined;
   const errors: Record<string, FieldError> = {};
   const newSecrets: string[] = [];
   for (const field of fields) {
@@ -244,7 +251,8 @@ export function buildEntryValue({
       } else if (kept.has(field.path)) setPath(value, field.path, REDACTED);
       else {
         deletePath(value, field.path);
-        if (field.required) errors[field.path] = 'required';
+        if (field.required && !fromEnvironment(field.path))
+          errors[field.path] = 'required';
       }
       continue;
     }
@@ -263,7 +271,8 @@ export function buildEntryValue({
     const text = typeof raw === 'string' ? raw.trim() : '';
     if (text === '') {
       deletePath(value, field.path);
-      if (field.required) errors[field.path] = 'required';
+      if (field.required && !fromEnvironment(field.path))
+        errors[field.path] = 'required';
       continue;
     }
     if (field.type === 'number') {

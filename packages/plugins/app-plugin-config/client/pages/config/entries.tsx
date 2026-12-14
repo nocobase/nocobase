@@ -196,7 +196,7 @@ function EntryRow({
   const lock = lockOf(shell, group, entry);
   // A startup group takes only titles and descriptions from registrations, never a summary function.
   const registration =
-    entry.variant !== undefined && !isBootstrapGroup(group)
+    entry.variant !== undefined && !isBootstrapGroup(shell.meta, group)
       ? shell.registry.variants.get(group.path, entry.variant)
       : undefined;
   const summary =
@@ -643,7 +643,10 @@ function EntryForm({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const entryPath = `${group.path}.${entry?.name ?? name}`;
   const { busy, failure, submit } = useEntryCommit(onClose, onSaving);
-  const registration = shell.registry.variants.get(group.path, variant);
+  // A startup group's entries are never edited; it takes no form from registrations either.
+  const registration = isBootstrapGroup(shell.meta, group)
+    ? undefined
+    : shell.registry.variants.get(group.path, variant);
   const Custom = registration?.component
     ? registration.component
     : registration?.lazy
@@ -949,6 +952,7 @@ function EntryField({
     variant,
     name,
     field.path,
+    isBootstrapGroup(shell.meta, group),
   );
   const title = shell.text(registration?.title) ?? field.path;
   const description = shell.text(registration?.description);
