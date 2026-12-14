@@ -4,7 +4,7 @@ import type { EnvironmentMapping } from '@nocobase/config/providers/env';
 
 import type { AppRuntimeContext } from '../runtime/definition.js';
 import {
-  isFixedPath,
+  dynamicEntryOf,
   isSecret,
   matchesConfigPath,
   own,
@@ -85,15 +85,30 @@ export interface AppConfigRules extends ConfigRules {
   readonly env?: Readonly<Record<string, EnvironmentMapping>>;
 }
 
+export function configFieldFor(
+  rules: AppConfigRules,
+  path: string,
+): AppConfigField | undefined {
+  if (!rules.fields) return undefined;
+  const exact = own(rules.fields, path);
+  if (exact) return exact;
+  const entry = dynamicEntryOf(rules, path);
+  if (!entry?.valid || !entry.field) return undefined;
+  const pattern = [
+    ...entry.path.split('.').slice(0, -1),
+    '*',
+    entry.field,
+  ].join('.');
+  return own(rules.fields, pattern);
+}
+
 /** A leaf that may be shown even under a secret-looking name. Only public paths reach anonymous browsers. */
 export function isVisibleConfigLeaf(
   rules: AppConfigRules,
   path: string,
 ): boolean {
   return (
-    ((rules.fields &&
-      isFixedPath(path) &&
-      own(rules.fields, path)?.secret === false) ||
+    (configFieldFor(rules, path)?.secret === false ||
       rules.public.some((pattern) => matchesConfigPath(pattern, path))) &&
     !isSecret(rules, path)
   );

@@ -52,6 +52,7 @@ import type {
 import type { AppPaths } from './types.js';
 import { diffConfig, type ConfigDiff } from './config-diff.js';
 import {
+  configFieldFor,
   isVisibleConfigLeaf,
   mergeAppConfigRules,
   normalizeAppConfigRules,
@@ -70,7 +71,6 @@ import {
   matchApply,
   matchesConfigPath,
   overlapsSecret,
-  own,
   prefixes,
   readonlyReason,
   variantOf,
@@ -1626,7 +1626,7 @@ export class AppConfig {
       const [section, ...parts] = path.split('.');
       const relative = parts.join('.');
       const rules = this.sections.get(section) ?? noRules;
-      const field = rules.fields && own(rules.fields, relative);
+      const field = configFieldFor(rules, relative);
       const desiredRaw = configValueAt(desiredValues, path);
       const runningRaw = configValueAt(runningValues, path);
       const raw = desiredRaw === undefined ? runningRaw : desiredRaw;

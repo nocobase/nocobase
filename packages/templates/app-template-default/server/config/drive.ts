@@ -1,12 +1,7 @@
-import {
-  defineAppConfig,
-  type AppConfigFactory,
-} from '@nocobase/app-server/config';
+import { defineDriveConfig } from '@nocobase/app-server/drive';
 import type { AppDriveConfig } from '@nocobase/drive';
 
-// Only the local disk is built in. Object storage such as S3 or Alibaba Cloud OSS is added in config.yml; see the
-// commented `drive` example in config.example.yml.
-const drive: AppConfigFactory<AppDriveConfig> = defineAppConfig(({ paths }) => {
+const drive = defineDriveConfig(({ paths }) => {
   const disks: AppDriveConfig['disks'] = {
     local: {
       driver: 'fs',

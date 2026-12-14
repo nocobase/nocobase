@@ -1,11 +1,16 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { prepareDriveStorage, type AppDriveConfig } from '../src/index.js';
+import {
+  validateStoredUploadLocation,
+  storedUploadLocation,
+  prepareDriveStorage,
+  type AppDriveConfig,
+} from '../src/index.js';
 
 const tempDirs: string[] = [];
 
@@ -60,3 +65,62 @@ function createConfig(root: string): AppDriveConfig {
     },
   };
 }
+
+describe('stored filesystem locations', () => {
+  it.each([
+    'storage',
+    'storage/database.sqlite',
+    'storage/logs',
+    'storage/jobs',
+    'storage/sessions',
+    'storage/deployment',
+    'storage/audit-exports',
+    'storage/.nocobase-backup',
+    'storage/uploads-other',
+    'storage/uploads/../database.sqlite',
+    'storage/uploads/../uploads',
+    '/tmp/x',
+    'C:/uploads',
+    'C:\\temp',
+    '\\\\share\\folder',
+    'storage\\uploads\\a',
+    'storage/uploads/a\0b',
+  ])('rejects %s', (location) => {
+    expect(() => storedUploadLocation('storage', location)).toThrow(
+      'storage/uploads',
+    );
+  });
+
+  it('resolves against the instance storage directory and checks links before directory creation', async () => {
+    const storage = await mkdtemp(path.join(tmpdir(), 'disk-location-'));
+    tempDirs.push(storage);
+    const root = path.join(storage, 'uploads');
+    expect(storedUploadLocation(storage, 'storage/uploads')).toBe(root);
+    expect(storedUploadLocation(storage, 'storage/uploads/avatars')).toBe(
+      path.join(root, 'avatars'),
+    );
+    await mkdir(path.join(root, 'photos'), { recursive: true });
+    await symlink(path.join(root, 'photos'), path.join(root, 'inside'), 'dir');
+    await symlink(storage, path.join(root, 'outside'), 'dir');
+    await symlink(
+      path.join(storage, 'missing'),
+      path.join(root, 'broken'),
+      'dir',
+    );
+    await validateStoredUploadLocation(storage, 'storage/uploads/inside/new');
+    expect(existsSync(path.join(root, 'photos', 'new'))).toBe(false);
+    for (const link of ['outside', 'broken']) {
+      await expect(
+        validateStoredUploadLocation(
+          storage,
+          'storage/uploads/' + link + '/new',
+        ),
+      ).rejects.toThrow('storage/uploads');
+    }
+    await rm(root, { recursive: true });
+    await symlink(storage, root, 'dir');
+    await expect(
+      validateStoredUploadLocation(storage, 'storage/uploads'),
+    ).rejects.toThrow('storage/uploads');
+  });
+});

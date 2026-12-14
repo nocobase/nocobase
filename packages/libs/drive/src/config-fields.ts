@@ -47,3 +47,21 @@ export const driveDiskConfigFields: FieldLists =
 export const driveDiskConfigAliases: Readonly<
   Partial<Record<Driver, Readonly<Record<string, string>>>>
 > = {};
+
+/** A runtime write must name the credentials of the selected driver, never arbitrary SDK options. */
+export const driveDiskEntryFields: Readonly<Record<Driver, readonly string[]>> =
+  {
+    fs: driveDiskConfigFields.fs,
+    s3: [
+      ...driveDiskConfigFields.s3.filter((key) => key !== 'credentials'),
+      'credentials.accessKeyId',
+      'credentials.secretAccessKey',
+    ],
+    oss: [
+      ...driveDiskConfigFields.oss.filter((key) => key !== 'credentials'),
+      'credentials.accessKeyId',
+      'credentials.accessKeySecret',
+      'credentials.provider',
+      'credentials.roleName',
+    ],
+  };
