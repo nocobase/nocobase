@@ -11,6 +11,9 @@ export async function saveMailDownload(
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = fileName;
+  // Safari starts the download only from an anchor in the document, and reads the URL after `click()` returns.
+  document.body.append(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

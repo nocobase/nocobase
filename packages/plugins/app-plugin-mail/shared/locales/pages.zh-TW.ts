@@ -119,6 +119,8 @@ const pagesZhTW: MailPagesResource = {
       readState: '閱讀狀態',
       received: '收到',
       resetFilters: '重設篩選',
+      filter: '篩選',
+      removeFilter: '移除篩選 {{value}}',
       selectedCount: '已選 {{count}} 封',
       sent: '寄出',
       starredOnly: '僅星號',

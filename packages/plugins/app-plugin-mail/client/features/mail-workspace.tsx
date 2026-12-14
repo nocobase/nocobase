@@ -1750,7 +1750,7 @@ export function MailWorkspaceView({
                 onCheckedChange={batchBusy ? undefined : setRowChecked}
                 quickActions={{
                   toggleStarred: (row) =>
-                    void runRows(
+                    runRows(
                       {
                         kind: row.messages.some((message) => message.starred)
                           ? 'unstar'
@@ -1760,7 +1760,7 @@ export function MailWorkspaceView({
                       false,
                     ),
                   toggleRead: (row) =>
-                    void runRows(
+                    runRows(
                       {
                         kind: row.messages.some((message) => !message.read)
                           ? 'read'
@@ -1769,12 +1769,11 @@ export function MailWorkspaceView({
                       [row],
                       false,
                     ),
-                  archive: (row) =>
-                    void runRows({ kind: 'archive' }, [row], false),
+                  archive: (row) => runRows({ kind: 'archive' }, [row], false),
                   canArchive: rowCanArchive,
                   delete: (row) => {
                     if (rowsInTrash([row])) setPendingDelete([row]);
-                    else void runRows({ kind: 'delete' }, [row], false);
+                    else return runRows({ kind: 'delete' }, [row], false);
                   },
                   canDelete: rowCanDelete,
                 }}

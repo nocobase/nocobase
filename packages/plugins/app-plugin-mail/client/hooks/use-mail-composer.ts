@@ -313,13 +313,17 @@ export function useMailComposer({
     },
     [inlineBodyImages],
   );
+  const templateChoiceRef = useRef(0);
   const applyTemplate = (rendered: {
     readonly subject: string;
     readonly text: string;
     readonly html: string;
   }): void => {
+    const choice = ++templateChoiceRef.current;
     void inlineBodyImages(rendered.html).then(({ html, uploads }) => {
       keepInlinedUploads(uploads);
+      // A later template wins over this one when its images finish uploading first.
+      if (choice !== templateChoiceRef.current) return;
       setComposer((current) =>
         current
           ? { ...current, subject: rendered.subject, text: rendered.text, html }

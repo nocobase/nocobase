@@ -8,6 +8,7 @@ import {
   Download,
   Paperclip,
   Search,
+  SlidersHorizontal,
   Star,
   X,
 } from 'lucide-react';
@@ -17,12 +18,15 @@ import {
   useMemo,
   useState,
   type KeyboardEvent,
-  type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
 
 import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
+import {
+  MailDataList,
+  type MailDataListColumn,
+} from '../components/mail-data-list.js';
 import { MailMessageContent } from '../components/mail-message-content.js';
 import { MailLogPagination } from '../components/mail-log-tables.js';
 import type { MailTeamState } from '../hooks/use-mail-team.js';
@@ -39,6 +43,11 @@ import {
   InputGroupInput,
 } from '../components/ui/input-group.js';
 import { MailSelect } from '../components/mail-select.js';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '../components/ui/popover.js';
 import {
   Sheet,
   SheetContent,
@@ -137,17 +146,251 @@ export function MailTeamView({
   const openIndex = open
     ? messages.items.findIndex((message) => key(message) === key(open))
     : -1;
-  const rowProps = (message: MailMessageSummary) => ({
-    'data-slot': 'mail-team-row',
-    onClick: (event: MouseEvent<HTMLElement>) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest('[data-slot="checkbox"], button, a, label')
-      )
-        return;
-      setOpen(message);
+  const accountFilter = (className: string): ReactElement => (
+    <MailSelect
+      aria-label={t('pages.team.account', { defaultValue: 'Account' })}
+      className={className}
+      searchable
+      emptyText={noMatches}
+      onValueChange={setAccountId}
+      options={[
+        {
+          value: '',
+          label: t('pages.team.allAccounts', {
+            defaultValue: 'All accounts',
+          }),
+        },
+        ...memberAccounts.map((account) => ({
+          value: account.id,
+          label: account.address,
+        })),
+      ]}
+      value={accountId}
+    />
+  );
+  const participantFilter = (
+    className: string,
+    place: string,
+  ): ReactElement => (
+    <div className={cn('grid gap-1', className)}>
+      <InputGroup className='h-9'>
+        <InputGroupAddon>
+          <AtSign aria-hidden='true' />
+        </InputGroupAddon>
+        <InputGroupInput
+          aria-label={t('pages.team.participant', {
+            defaultValue: 'Address or @domain',
+          })}
+          aria-invalid={participantInvalid}
+          aria-errormessage={
+            participantInvalid ? `${participantId}-${place}-error` : undefined
+          }
+          onChange={(event) => setParticipantInput(event.target.value)}
+          placeholder={t('pages.team.participant', {
+            defaultValue: 'Address or @domain',
+          })}
+          value={participantInput}
+        />
+      </InputGroup>
+      {participantInvalid ? (
+        <FieldError id={`${participantId}-${place}-error`} className='text-xs'>
+          {t('pages.team.participantInvalid', {
+            defaultValue:
+              'Enter a full email address or @domain. The list is not filtered until it is valid.',
+          })}
+        </FieldError>
+      ) : null}
+    </div>
+  );
+  const readStateFilter = (className: string): ReactElement => (
+    <MailSelect
+      aria-label={t('pages.team.readState', {
+        defaultValue: 'Read status',
+      })}
+      className={className}
+      onValueChange={(next) =>
+        setReadState(next === 'unread' || next === 'read' ? next : '')
+      }
+      options={[
+        {
+          value: '',
+          label: t('pages.team.anyReadState', {
+            defaultValue: 'Read and unread',
+          }),
+        },
+        {
+          value: 'unread',
+          label: t('pages.team.unread', { defaultValue: 'Unread' }),
+        },
+        {
+          value: 'read',
+          label: t('pages.team.read', { defaultValue: 'Read' }),
+        },
+      ]}
+      value={readState}
+    />
+  );
+  const folderFilter = (className: string): ReactElement => (
+    <MailSelect
+      aria-label={t('pages.team.folder', { defaultValue: 'Folder' })}
+      className={className}
+      onValueChange={(next) =>
+        setFolder(next === 'inbox' || next === 'sent' ? next : '')
+      }
+      options={[
+        {
+          value: '',
+          label: t('pages.team.anyFolder', {
+            defaultValue: 'All folders',
+          }),
+        },
+        {
+          value: 'inbox',
+          label: t('workspace.defaultFolders.inbox', {
+            defaultValue: 'Inbox',
+          }),
+        },
+        {
+          value: 'sent',
+          label: t('workspace.defaultFolders.sent', {
+            defaultValue: 'Sent',
+          }),
+        },
+      ]}
+      value={folder}
+    />
+  );
+  const starredFilter = (className?: string): ReactElement => (
+    <label
+      className={cn(
+        'flex h-9 items-center gap-2 rounded-md border px-3 text-sm',
+        className,
+      )}
+    >
+      <Checkbox
+        checked={starredOnly}
+        onCheckedChange={(checked) => setStarredOnly(checked)}
+      />
+      {t('pages.team.starredOnly', { defaultValue: 'Starred only' })}
+    </label>
+  );
+  const readStateLabel = {
+    unread: t('pages.team.unread', { defaultValue: 'Unread' }),
+    read: t('pages.team.read', { defaultValue: 'Read' }),
+  };
+  const folderLabel = {
+    inbox: t('workspace.defaultFolders.inbox', { defaultValue: 'Inbox' }),
+    sent: t('workspace.defaultFolders.sent', { defaultValue: 'Sent' }),
+  };
+  // On a phone the filters beyond member and keyword live in a popover; the ones in use show as chips below the bar.
+  const participant = participantInput.trim();
+  const chips: {
+    readonly key: string;
+    readonly label: string;
+    readonly remove: () => void;
+  }[] = [
+    ...(accountId
+      ? [
+          {
+            key: 'account',
+            label: accountById.get(accountId)?.address ?? accountId,
+            remove: () => setAccountId(''),
+          },
+        ]
+      : []),
+    ...(participant && !participantInvalid
+      ? [
+          {
+            key: 'participant',
+            label: participant,
+            remove: () => setParticipantInput(''),
+          },
+        ]
+      : []),
+    ...(readState
+      ? [
+          {
+            key: 'readState',
+            label: readStateLabel[readState],
+            remove: () => setReadState(''),
+          },
+        ]
+      : []),
+    ...(folder
+      ? [
+          {
+            key: 'folder',
+            label: folderLabel[folder],
+            remove: () => setFolder(''),
+          },
+        ]
+      : []),
+    ...(starredOnly
+      ? [
+          {
+            key: 'starred',
+            label: t('pages.team.starredOnly', {
+              defaultValue: 'Starred only',
+            }),
+            remove: () => setStarredOnly(false),
+          },
+        ]
+      : []),
+  ];
+  const columns: readonly MailDataListColumn<MailMessageSummary>[] = [
+    {
+      key: 'time',
+      header: t('pages.logs.time', { defaultValue: 'Time' }),
+      className: 'w-32',
+      cell: (message) => (
+        <span
+          className='whitespace-nowrap text-muted-foreground tabular-nums'
+          title={formatMailDateTime(message.receivedAt ?? message.sentAt)}
+        >
+          {formatMailListTime(message.receivedAt ?? message.sentAt)}
+        </span>
+      ),
     },
-  });
+    {
+      key: 'member',
+      header: t('pages.team.memberAccount', {
+        defaultValue: 'Member · account',
+      }),
+      className: 'w-1/5',
+      cell: (message) => {
+        const account = accountById.get(message.accountId);
+        return (
+          <div className='min-w-0'>
+            <p className='truncate font-medium'>
+              {account?.ownerName ?? account?.userId ?? '—'}
+            </p>
+            <p className='truncate text-xs text-muted-foreground'>
+              {account?.address}
+            </p>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'counterpart',
+      header: t('pages.team.counterpart', { defaultValue: 'With' }),
+      className: 'w-1/5',
+      cell: (message) => (
+        <TeamCounterpart
+          account={accountById.get(message.accountId)}
+          message={message}
+          t={t}
+        />
+      ),
+    },
+    {
+      key: 'subject',
+      header: t('pages.logs.subject', { defaultValue: 'Subject' }),
+      cell: (message) => (
+        <TeamSubject message={message} onOpen={() => setOpen(message)} t={t} />
+      ),
+    },
+  ];
 
   return (
     <PageContainer>
@@ -182,56 +425,11 @@ export function MailTeamView({
             ]}
             value={userId}
           />
-          <MailSelect
-            aria-label={t('pages.team.account', { defaultValue: 'Account' })}
-            className='w-full sm:w-52'
-            searchable
-            emptyText={noMatches}
-            onValueChange={setAccountId}
-            options={[
-              {
-                value: '',
-                label: t('pages.team.allAccounts', {
-                  defaultValue: 'All accounts',
-                }),
-              },
-              ...memberAccounts.map((account) => ({
-                value: account.id,
-                label: account.address,
-              })),
-            ]}
-            value={accountId}
-          />
-          <div className='grid w-full gap-1 sm:w-56'>
-            <InputGroup className='h-9'>
-              <InputGroupAddon>
-                <AtSign aria-hidden='true' />
-              </InputGroupAddon>
-              <InputGroupInput
-                aria-label={t('pages.team.participant', {
-                  defaultValue: 'Address or @domain',
-                })}
-                aria-invalid={participantInvalid}
-                aria-errormessage={
-                  participantInvalid ? `${participantId}-error` : undefined
-                }
-                onChange={(event) => setParticipantInput(event.target.value)}
-                placeholder={t('pages.team.participant', {
-                  defaultValue: 'Address or @domain',
-                })}
-                value={participantInput}
-              />
-            </InputGroup>
-            {participantInvalid ? (
-              <FieldError id={`${participantId}-error`} className='text-xs'>
-                {t('pages.team.participantInvalid', {
-                  defaultValue:
-                    'Enter a full email address or @domain. The list is not filtered until it is valid.',
-                })}
-              </FieldError>
-            ) : null}
+          <div className='hidden sm:contents'>
+            {accountFilter('w-52')}
+            {participantFilter('w-56', 'bar')}
           </div>
-          <InputGroup className='h-9 w-full sm:w-52'>
+          <InputGroup className='h-9 min-w-0 flex-1 sm:w-52 sm:flex-none'>
             <InputGroupAddon>
               <Search aria-hidden='true' />
             </InputGroupAddon>
@@ -259,71 +457,81 @@ export function MailTeamView({
               </InputGroupAddon>
             ) : null}
           </InputGroup>
-          <MailSelect
-            aria-label={t('pages.team.readState', {
-              defaultValue: 'Read status',
-            })}
-            className='w-full sm:w-44'
-            onValueChange={(next) =>
-              setReadState(next === 'unread' || next === 'read' ? next : '')
-            }
-            options={[
-              {
-                value: '',
-                label: t('pages.team.anyReadState', {
-                  defaultValue: 'Read and unread',
-                }),
-              },
-              {
-                value: 'unread',
-                label: t('pages.team.unread', { defaultValue: 'Unread' }),
-              },
-              {
-                value: 'read',
-                label: t('pages.team.read', { defaultValue: 'Read' }),
-              },
-            ]}
-            value={readState}
-          />
-          <MailSelect
-            aria-label={t('pages.team.folder', { defaultValue: 'Folder' })}
-            className='w-full sm:w-36'
-            onValueChange={(next) =>
-              setFolder(next === 'inbox' || next === 'sent' ? next : '')
-            }
-            options={[
-              {
-                value: '',
-                label: t('pages.team.anyFolder', {
-                  defaultValue: 'All folders',
-                }),
-              },
-              {
-                value: 'inbox',
-                label: t('workspace.defaultFolders.inbox', {
-                  defaultValue: 'Inbox',
-                }),
-              },
-              {
-                value: 'sent',
-                label: t('workspace.defaultFolders.sent', {
-                  defaultValue: 'Sent',
-                }),
-              },
-            ]}
-            value={folder}
-          />
-          <label className='flex h-9 items-center gap-2 rounded-md border px-3 text-sm'>
-            <Checkbox
-              checked={starredOnly}
-              onCheckedChange={(checked) => setStarredOnly(checked)}
-            />
-            {t('pages.team.starredOnly', { defaultValue: 'Starred only' })}
-          </label>
-          {filtered ? (
-            <Button className='h-9' onClick={resetFilters} variant='ghost'>
-              {t('pages.team.resetFilters', { defaultValue: 'Reset filters' })}
-            </Button>
+          <Popover>
+            <PopoverTrigger
+              render={<Button className='h-9 sm:hidden' variant='outline' />}
+              data-slot='mail-team-filter-trigger'
+            >
+              <SlidersHorizontal aria-hidden='true' className='size-4' />
+              {t('pages.team.filter', { defaultValue: 'Filter' })}
+              {chips.length > 0 ? (
+                <span
+                  aria-hidden='true'
+                  className='size-1.5 rounded-full bg-primary'
+                />
+              ) : null}
+            </PopoverTrigger>
+            <PopoverContent
+              align='end'
+              className='w-[min(20rem,calc(100vw-2rem))] gap-2 p-3'
+            >
+              {accountFilter('w-full')}
+              {participantFilter('w-full', 'popover')}
+              {readStateFilter('w-full')}
+              {folderFilter('w-full')}
+              {starredFilter()}
+              {filtered ? (
+                <Button
+                  className='h-9 self-start'
+                  onClick={resetFilters}
+                  variant='ghost'
+                >
+                  {t('pages.team.resetFilters', {
+                    defaultValue: 'Reset filters',
+                  })}
+                </Button>
+              ) : null}
+            </PopoverContent>
+          </Popover>
+          <div className='hidden sm:contents'>
+            {readStateFilter('w-44')}
+            {folderFilter('w-36')}
+            {starredFilter()}
+            {filtered ? (
+              <Button className='h-9' onClick={resetFilters} variant='ghost'>
+                {t('pages.team.resetFilters', {
+                  defaultValue: 'Reset filters',
+                })}
+              </Button>
+            ) : null}
+          </div>
+          {chips.length > 0 ? (
+            <div
+              className='flex w-full flex-wrap gap-1.5 sm:hidden'
+              data-slot='mail-team-filter-chips'
+            >
+              {chips.map((chip) => (
+                <span
+                  className='inline-flex h-7 max-w-full items-center gap-1 rounded-full border bg-muted/50 ps-2.5 pe-1 text-xs'
+                  data-slot='mail-team-filter-chip'
+                  key={chip.key}
+                >
+                  <span className='truncate'>{chip.label}</span>
+                  <Button
+                    aria-label={t('pages.team.removeFilter', {
+                      value: chip.label,
+                      defaultValue: 'Remove filter {{value}}',
+                    })}
+                    className='size-5 rounded-full'
+                    onClick={chip.remove}
+                    size='icon-xs'
+                    variant='ghost'
+                  >
+                    <X aria-hidden='true' className='size-3' />
+                  </Button>
+                </span>
+              ))}
+            </div>
           ) : null}
         </div>
         {canProcess && selected.size > 0 ? (
@@ -377,170 +585,40 @@ export function MailTeamView({
             {notice}
           </p>
         ) : null}
-        {messages.items.length === 0 ? (
-          <p
-            className='px-4 py-10 text-center text-sm text-muted-foreground'
-            role={messages.loading ? 'status' : undefined}
-          >
-            {messages.loading
-              ? t('pages.loading', { defaultValue: 'Loading…' })
-              : t('pages.team.empty', {
-                  defaultValue: 'No synchronized mail matches.',
-                })}
-          </p>
-        ) : (
-          <>
-            <table
-              className='hidden w-full table-fixed text-left text-sm md:table'
-              data-slot='mail-team-table'
-            >
-              <thead className='border-b bg-muted/30 text-xs text-muted-foreground'>
-                <tr>
-                  {canProcess ? (
-                    <th className='w-10 px-4 py-3'>
-                      <Checkbox
-                        aria-label={t('pages.team.selectAll', {
-                          defaultValue: 'Select all on this page',
-                        })}
-                        checked={allSelected}
-                        indeterminate={!allSelected && selected.size > 0}
-                        onCheckedChange={(checked) =>
-                          setSelected(
-                            checked
-                              ? new Set(messages.items.map(key))
-                              : new Set(),
-                          )
-                        }
-                      />
-                    </th>
-                  ) : null}
-                  <th className='w-32 px-4 py-3 font-medium'>
-                    {t('pages.logs.time', { defaultValue: 'Time' })}
-                  </th>
-                  <th className='w-1/5 px-4 py-3 font-medium'>
-                    {t('pages.team.memberAccount', {
-                      defaultValue: 'Member · account',
-                    })}
-                  </th>
-                  <th className='w-1/5 px-4 py-3 font-medium'>
-                    {t('pages.team.counterpart', { defaultValue: 'With' })}
-                  </th>
-                  <th className='px-4 py-3 font-medium'>
-                    {t('pages.logs.subject', { defaultValue: 'Subject' })}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className='divide-y'>
-                {messages.items.map((message) => {
-                  const account = accountById.get(message.accountId);
-                  return (
-                    <tr
-                      {...rowProps(message)}
-                      className={cn(
-                        'cursor-pointer align-top transition-colors hover:bg-muted/40',
-                        open && key(open) === key(message) && 'bg-muted/60',
-                      )}
-                      key={key(message)}
-                    >
-                      {canProcess ? (
-                        <td className='px-4 py-3'>
-                          <Checkbox
-                            aria-label={message.subject}
-                            checked={selected.has(key(message))}
-                            onCheckedChange={(checked) =>
-                              toggle(message, checked)
-                            }
-                          />
-                        </td>
-                      ) : null}
-                      <td
-                        className='px-4 py-3 whitespace-nowrap text-muted-foreground tabular-nums'
-                        title={formatMailDateTime(
-                          message.receivedAt ?? message.sentAt,
-                        )}
-                      >
-                        {formatMailListTime(
-                          message.receivedAt ?? message.sentAt,
-                        )}
-                      </td>
-                      <td className='px-4 py-3'>
-                        <p className='truncate font-medium'>
-                          {account?.ownerName ?? account?.userId ?? '—'}
-                        </p>
-                        <p className='truncate text-xs text-muted-foreground'>
-                          {account?.address}
-                        </p>
-                      </td>
-                      <td className='px-4 py-3 text-muted-foreground'>
-                        <TeamCounterpart
-                          account={account}
-                          message={message}
-                          t={t}
-                        />
-                      </td>
-                      <td className='px-4 py-3'>
-                        <TeamSubject
-                          message={message}
-                          onOpen={() => setOpen(message)}
-                          t={t}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <ul className='divide-y md:hidden' data-slot='mail-team-cards'>
-              {messages.items.map((message) => {
-                const account = accountById.get(message.accountId);
-                return (
-                  <li
-                    {...rowProps(message)}
-                    className={cn(
-                      'flex cursor-pointer gap-3 px-4 py-3 transition-colors hover:bg-muted/40',
-                      open && key(open) === key(message) && 'bg-muted/60',
-                    )}
-                    key={key(message)}
-                  >
-                    {canProcess ? (
-                      <Checkbox
-                        aria-label={message.subject}
-                        className='mt-0.5'
-                        checked={selected.has(key(message))}
-                        onCheckedChange={(checked) => toggle(message, checked)}
-                      />
-                    ) : null}
-                    <div className='grid min-w-0 flex-1 gap-1'>
-                      <div className='flex min-w-0 items-center gap-2 text-xs text-muted-foreground'>
-                        <span className='min-w-0 truncate'>
-                          {account?.ownerName ?? account?.userId ?? '—'} ·{' '}
-                          {account?.address}
-                        </span>
-                        <span className='ms-auto shrink-0 tabular-nums'>
-                          {formatMailListTime(
-                            message.receivedAt ?? message.sentAt,
-                          )}
-                        </span>
-                      </div>
-                      <div className='text-sm text-muted-foreground'>
-                        <TeamCounterpart
-                          account={account}
-                          message={message}
-                          t={t}
-                        />
-                      </div>
-                      <TeamSubject
-                        message={message}
-                        onOpen={() => setOpen(message)}
-                        t={t}
-                      />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
+        <MailDataList
+          className='rounded-none border-0'
+          columns={columns}
+          empty={t('pages.team.empty', {
+            defaultValue: 'No synchronized mail matches.',
+          })}
+          loading={messages.loading}
+          onRowClick={setOpen}
+          rowClassName={(message) =>
+            open && key(open) === key(message) && 'bg-muted/60'
+          }
+          rowKey={key}
+          rows={messages.items}
+          selection={
+            canProcess
+              ? {
+                  isSelected: (message) => selected.has(key(message)),
+                  onSelectedChange: toggle,
+                  rowLabel: (message) => message.subject,
+                  allSelected,
+                  someSelected: selected.size > 0,
+                  onSelectAll: (checked) =>
+                    setSelected(
+                      checked ? new Set(messages.items.map(key)) : new Set(),
+                    ),
+                  selectAllLabel: t('pages.team.selectAll', {
+                    defaultValue: 'Select all on this page',
+                  }),
+                }
+              : undefined
+          }
+          slot='mail-team-row'
+          tableClassName='table-fixed'
+        />
         <MailLogPagination
           loading={messages.loading}
           onPageChange={messages.setPage}
@@ -625,7 +703,7 @@ function TeamCounterpart({
     : t('pages.team.received', { defaultValue: 'Received' });
   const Icon = sent ? ArrowUpRight : ArrowDownLeft;
   return (
-    <span className='flex min-w-0 items-center gap-1.5'>
+    <span className='flex min-w-0 items-center gap-1.5 text-muted-foreground'>
       <Icon
         aria-label={label}
         role='img'

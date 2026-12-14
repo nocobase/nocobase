@@ -126,6 +126,8 @@ const pagesEnUS = {
       readState: 'Read status',
       received: 'Received',
       resetFilters: 'Reset filters',
+      filter: 'Filter',
+      removeFilter: 'Remove filter {{value}}',
       selectedCount: '{{count}} selected',
       sent: 'Sent',
       starredOnly: 'Starred only',

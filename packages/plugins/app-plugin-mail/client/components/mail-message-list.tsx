@@ -10,7 +10,7 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 
 import type { MailLabel, MailMessageSummary } from '../mail-client.js';
@@ -49,16 +49,26 @@ export interface MailMessageListLabels {
   readonly delete?: string;
 }
 
-/** What a row offers on hover and focus; each receives the row's conversation as one or more loaded messages. */
+/**
+ * What a row offers on hover and focus; each receives the row's conversation as one or more loaded messages. An action
+ * that returns a promise disables the row's actions until it settles, so a second click sends no second request.
+ */
 export interface MailMessageListQuickActions {
-  readonly toggleStarred?: (row: MailMessageListRow) => void;
-  readonly toggleRead?: (row: MailMessageListRow) => void;
+  readonly toggleStarred?: (row: MailMessageListRow) => QuickActionResult;
+  readonly toggleRead?: (row: MailMessageListRow) => QuickActionResult;
   /** Absent, or answering false, hides archiving for the row. */
-  readonly archive?: (row: MailMessageListRow) => void;
+  readonly archive?: (row: MailMessageListRow) => QuickActionResult;
   readonly canArchive?: (row: MailMessageListRow) => boolean;
-  readonly delete?: (row: MailMessageListRow) => void;
+  readonly delete?: (row: MailMessageListRow) => QuickActionResult;
   readonly canDelete?: (row: MailMessageListRow) => boolean;
 }
+
+// The quick actions cover the row's star and time wherever they show, which is on hover and focus unless the pointer
+// is coarse; the static star and time hide under exactly that condition, so the row never shows two stars.
+const QUICK_ACTIONS_COVER =
+  'not-pointer-coarse:group-focus-within/row:invisible not-pointer-coarse:group-hover/row:invisible';
+
+type QuickActionResult = void | Promise<unknown>;
 
 export interface MailMessageListProps {
   /** Account addresses by id, shown on each row with `showAccount`. */
@@ -210,9 +220,7 @@ export function MailMessageList({
                       role='img'
                       className={cn(
                         'size-3.5 shrink-0 fill-amber-400 text-amber-500',
-                        // The quick actions take this place on hover and carry their own star.
-                        quickActions &&
-                          'pointer-fine:group-focus-within/row:invisible pointer-fine:group-hover/row:invisible',
+                        quickActions && QUICK_ACTIONS_COVER,
                       )}
                     />
                   ) : null}
@@ -222,8 +230,7 @@ export function MailMessageList({
                       message.read
                         ? 'text-muted-foreground'
                         : 'font-medium text-foreground',
-                      quickActions &&
-                        'pointer-fine:group-focus-within/row:invisible pointer-fine:group-hover/row:invisible',
+                      quickActions && QUICK_ACTIONS_COVER,
                     )}
                     dateTime={message.receivedAt ?? message.sentAt}
                   >
@@ -336,11 +343,27 @@ function RowQuickActions({
   readonly row: MailMessageListRow;
 }): ReactElement {
   const { message } = row;
+  // Set synchronously, so a double click that lands before the next render is ignored too.
+  const runningRef = useRef(false);
+  const [running, setRunning] = useState(false);
+  const start = (action: () => QuickActionResult): void => {
+    if (runningRef.current) return;
+    const result = action();
+    if (!result) return;
+    runningRef.current = true;
+    setRunning(true);
+    void result
+      .catch(() => undefined)
+      .finally(() => {
+        runningRef.current = false;
+        setRunning(false);
+      });
+  };
   const items: {
     readonly key: string;
     readonly icon: LucideIcon;
     readonly label: string;
-    readonly run: () => void;
+    readonly run: () => QuickActionResult;
     readonly filled?: boolean;
     readonly danger?: boolean;
   }[] = [];
@@ -381,6 +404,7 @@ function RowQuickActions({
   return (
     <div
       className='absolute end-3 top-2 z-10 flex items-center gap-0.5 rounded-md border bg-background p-0.5 opacity-0 shadow-sm transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:hidden'
+      aria-busy={running || undefined}
       data-slot='mail-message-row-actions'
     >
       {items.map(({ key, icon: Icon, label, run, filled, danger }) => (
@@ -391,8 +415,9 @@ function RowQuickActions({
             danger && 'hover:text-destructive',
             filled && 'text-amber-500',
           )}
+          disabled={running}
           key={key}
-          onClick={run}
+          onClick={() => start(run)}
           title={label}
           type='button'
           variant='ghost'

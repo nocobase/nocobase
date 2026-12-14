@@ -123,6 +123,8 @@ const pagesPtBR: MailPagesResource = {
       readState: 'Status de leitura',
       received: 'Recebida',
       resetFilters: 'Redefinir filtros',
+      filter: 'Filtrar',
+      removeFilter: 'Remover o filtro {{value}}',
       selectedCount: '{{count}} selecionadas',
       sent: 'Enviada',
       starredOnly: 'Somente com estrela',

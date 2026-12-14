@@ -123,6 +123,8 @@ const pagesEsES: MailPagesResource = {
       readState: 'Estado de lectura',
       received: 'Recibido',
       resetFilters: 'Restablecer filtros',
+      filter: 'Filtrar',
+      removeFilter: 'Quitar el filtro {{value}}',
       selectedCount: '{{count}} seleccionados',
       sent: 'Enviado',
       starredOnly: 'Solo destacados',

@@ -123,6 +123,8 @@ const pagesDeDE: MailPagesResource = {
       readState: 'Lesestatus',
       received: 'Empfangen',
       resetFilters: 'Filter zurücksetzen',
+      filter: 'Filter',
+      removeFilter: 'Filter {{value}} entfernen',
       selectedCount: '{{count}} ausgewählt',
       sent: 'Gesendet',
       starredOnly: 'Nur markierte',

@@ -121,6 +121,8 @@ const pagesJaJP: MailPagesResource = {
       readState: '既読状態',
       received: '受信',
       resetFilters: 'フィルターをリセット',
+      filter: 'フィルター',
+      removeFilter: 'フィルター {{value}} を解除',
       selectedCount: '{{count}} 件選択中',
       sent: '送信',
       starredOnly: 'スター付きのみ',

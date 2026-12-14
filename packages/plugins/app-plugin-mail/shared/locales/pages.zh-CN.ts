@@ -118,6 +118,8 @@ const pagesZhCN: MailPagesResource = {
       readState: '阅读状态',
       received: '收到',
       resetFilters: '重置筛选',
+      filter: '筛选',
+      removeFilter: '移除筛选 {{value}}',
       selectedCount: '已选 {{count}} 封',
       sent: '发出',
       starredOnly: '仅星标',

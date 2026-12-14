@@ -122,6 +122,8 @@ const pagesIdID: MailPagesResource = {
       readState: 'Status baca',
       received: 'Diterima',
       resetFilters: 'Atur ulang filter',
+      filter: 'Filter',
+      removeFilter: 'Hapus filter {{value}}',
       selectedCount: '{{count}} dipilih',
       sent: 'Terkirim',
       starredOnly: 'Hanya berbintang',

@@ -121,6 +121,8 @@ const pagesViVN: MailPagesResource = {
       readState: 'Trạng thái đọc',
       received: 'Đã nhận',
       resetFilters: 'Đặt lại bộ lọc',
+      filter: 'Bộ lọc',
+      removeFilter: 'Gỡ bộ lọc {{value}}',
       selectedCount: 'Đã chọn {{count}}',
       sent: 'Đã gửi',
       starredOnly: 'Chỉ thư gắn sao',
