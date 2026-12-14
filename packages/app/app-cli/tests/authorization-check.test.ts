@@ -71,6 +71,23 @@ it('qualifies local portal page keys for resource placements and grants', () => 
   expect(checkAuthorization(root)).toEqual([]);
 });
 
+it('checks plugin imports and examples in a workspace with a custom template', () => {
+  const template = 'packages/templates/shop';
+  write(template + '/server/plugins.ts', "import sales from 'sales/server';");
+  write(
+    template + '/node_modules/sales/server/provider.ts',
+    "authz.resources.define({id:'counter',title:'Counter',actions:{open:{title:'Open'}}});",
+  );
+  write('packages/examples/order-form/package.json', '{"name":"order-form"}');
+  write(
+    'packages/examples/order-form/server/routes.ts',
+    "authz.guard(actionAccess('counter','typo'));",
+  );
+  expect(checkAuthorization(root)).toEqual([
+    expect.objectContaining({ code: 'UNKNOWN_ACTION' }),
+  ]);
+});
+
 it.each([
   [
     'server/loop.ts',

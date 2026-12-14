@@ -543,18 +543,25 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
   const catalog = new Catalog(root);
   const modules = new Map<string, Source>();
   const units: Unit[] = [];
-  const template = path.join(root, 'packages/templates/app-template-default');
-  const app = existsSync(template) ? template : root;
-  const roots = new Set([app]);
-  if (app !== root)
+  // A workspace may host multiple application templates. Discover their composition
+  // roots, then follow each application's plugin imports just as in a standalone app.
+  const templates = globSync('packages/templates/*/server/plugins.ts', {
+    cwd: root,
+  });
+  const apps = templates.length
+    ? templates.map((file) => path.dirname(path.dirname(path.join(root, file))))
+    : [root];
+  const roots = new Set(apps);
+  if (templates.length)
     for (const p of globSync('packages/examples/*/package.json', { cwd: root }))
       roots.add(path.dirname(path.join(root, p)));
-  for (const file of globSync('packages/**/package.json', {
-    cwd: app,
-    exclude: (p) =>
-      ['node_modules', 'dist', 'tests', 'skills'].includes(path.basename(p)),
-  }))
-    roots.add(path.dirname(path.join(app, file)));
+  for (const app of apps)
+    for (const file of globSync('packages/**/package.json', {
+      cwd: app,
+      exclude: (p) =>
+        ['node_modules', 'dist', 'tests', 'skills'].includes(path.basename(p)),
+    }))
+      roots.add(path.dirname(path.join(app, file)));
   for (const dir of roots) {
     for (const entry of ['client/plugins.ts', 'server/plugins.ts']) {
       const file = path.join(dir, entry);
@@ -589,7 +596,7 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
     const packageName =
       typeof metadata.name === 'string' ? metadata.name : path.basename(dir);
     // A standalone example may reuse a sibling's resources, e.g. invoice printing uses the sales catalog.
-    if (dir === app && app === root)
+    if (dir === root)
       for (const pkg of Object.keys(fields(metadata.peerDependencies))) {
         if (!/^@nocobase\/app-plugin-[a-z-]+-example$/.test(pkg)) continue;
         const location = path.join(dir, 'node_modules', pkg);
