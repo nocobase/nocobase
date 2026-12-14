@@ -230,7 +230,11 @@ const messages = {
       'Choose from your current permissions. Select View users manually to include the user directory. You cannot change permissions after creating the key.',
     sameAsMe: 'Same as me',
     sameAsMeHint:
-      'Follows your permissions, including future grants. Excludes the user directory and actions reserved for people.',
+      'Follows the actions your roles allow, including future grants. Never includes page access, the user directory or people-only actions.',
+    sameAsMeKeeps:
+      'Keeps in step with every action your roles allow that is not people-only, and with all four layers of data rules, exactly as for you.',
+    sameAsMeNever:
+      'Never includes page access, and cannot call people-only actions such as managing accounts, roles, data rules, API keys or model service keys.',
     sameAsMeOff:
       'Turned off by your administrator: a key must say what it may do.',
     sameAsMeWarning:
@@ -304,7 +308,7 @@ const messages = {
     description: 'Description',
     what: 'What it can do',
     sameAsMe:
-      'This key can do everything you can do, including what you are given later.',
+      'This key can take every action your roles allow that is not people-only, including what you are given later, under the same data rules as you. It never holds page access or people-only actions.',
     lapsed_one:
       '{{count}} permission no longer works: you no longer have it, so the key lost it too. It comes back when you get it again.',
     lapsed_other:

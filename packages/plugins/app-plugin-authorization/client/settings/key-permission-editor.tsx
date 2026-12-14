@@ -1,11 +1,13 @@
 /**
- * The permission table of a credential such as an API key: the role editor's Business data and System settings tabs,
- * limited to what the person giving it holds. It lists only resources and actions they hold, says which actions of a
- * listed object they do not hold, greys out actions only a person may take with the reason, and offers only record
- * scopes no wider than theirs. Page access belongs to roles and is not shown. Read-only, it shows a key's permissions,
- * the ones the key lost with its holder struck through.
+ * The permission table of a credential such as an API key: the role editor's shell with its Business operations and
+ * System settings tabs, and the extension tabs that apply to keys, limited to what the person giving it holds. It lists
+ * only resources and actions they hold, says which actions of a listed object they do not hold, and offers only record
+ * scopes no wider than theirs. Page access belongs to roles and actions only a person may take never reach a key: both
+ * are left out and listed, folded, under the table. Read-only, it shows a key's permissions, the ones the key lost with
+ * its holder struck through.
  */
 import { useClientApplication } from '@nocobase/app-client';
+import { cn } from 'cn';
 import { NamespaceScope, useTranslation } from '@nocobase/i18n/client';
 import {
   createElement,
@@ -15,13 +17,19 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ComponentType,
   type ReactElement,
   type ReactNode,
 } from 'react';
 
-import { higherRisk } from '#components/permission-editor-model';
+import {
+  applyQuickSetMany,
+  higherRisk,
+  viewActionOf,
+  type PermissionGrants,
+} from '#components/permission-editor-model';
 import {
   PermissionEditor,
   type PermissionEditorExtraTab,
@@ -54,6 +62,7 @@ import {
   type PermissionWorkspace,
 } from './permissions-model.js';
 import { SettingsError, SettingsLoading } from './shared.js';
+import { KeyHiddenPermissions, KeyQuickBar } from './key-permission-parts.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
 
 /** One action the person giving a key holds, as `GET /api/apiKeys/grantable` lists it. */
@@ -86,6 +95,33 @@ export interface KeyPermissionCeiling {
   }[];
 }
 
+/**
+ * The quick settings above a key's table. Each button shows when set: `true` uses the table's own setting, a function
+ * replaces it, such as a host applying a template the server resolved. High-risk and sensitive actions are never
+ * turned on this way; they are turned on one by one.
+ */
+export interface KeyQuickSettings {
+  /** Templates offered in a menu, applied by `onTemplate`. */
+  readonly templates?: readonly {
+    readonly id: string;
+    readonly title: string;
+  }[];
+  /** The template the draft was last set from, shown in the menu. */
+  readonly template?: string;
+  readonly onTemplate?: (id: string) => void;
+  /** Every action the giver may give a key. */
+  readonly everything?: boolean | (() => void);
+  /** View of every object and settings module. */
+  readonly readOnly?: boolean | (() => void);
+  readonly clear?: boolean | (() => void);
+}
+
+/** An object whose actions a key may never hold, listed under the table. */
+export interface KeyHiddenObject {
+  readonly label: string;
+  readonly actions: readonly string[];
+}
+
 export interface KeyPermissionEditorProps {
   /** The key's grants, as a Permission Set stores them. */
   readonly value: readonly PermissionGrant[];
@@ -100,8 +136,10 @@ export interface KeyPermissionEditorProps {
    * names what it shows read-only, such as the actions a key kept after its holder lost them.
    */
   readonly catalogPath?: string;
-  /** Shown above the tabs, such as templates and quick settings. */
+  /** Shown above the tabs, before the quick settings. */
   readonly header?: ReactNode;
+  /** The quick settings and templates shown above the tabs; none without it. */
+  readonly quick?: KeyQuickSettings;
   /** A control under a business object's actions, such as the records a key is limited to, by its resource. */
   readonly objectExtra?: (resource: {
     readonly type: string;
@@ -231,14 +269,19 @@ function keyWorkspace(
 ): {
   readonly objects: readonly PermissionObject[];
   readonly settings: readonly PermissionSettingsPage[];
+  readonly hidden: readonly KeyHiddenObject[];
 } {
+  const hidden = new Map<string, string[]>();
   const held = new Map<string, KeyPermissionCeilingAction>();
   for (const grant of options.ceiling?.grants ?? [])
     for (const action of grant.actions)
       held.set(`${resourceKey(grant.resource)}/${action.action}`, action);
   const bindingOf = (action: PermissionAction): PermissionBinding | undefined =>
     workspace.bindings.get(action.id);
-  const limit = (object: PermissionObject): PermissionObject | undefined => {
+  const limit = (
+    object: PermissionObject,
+    label = object.label,
+  ): PermissionObject | undefined => {
     const missing: string[] = [];
     const actions = object.actions.flatMap((action): PermissionAction[] => {
       const binding = bindingOf(action);
@@ -254,14 +297,11 @@ function keyWorkspace(
         missing.push(action.label);
         return [];
       }
-      if (entry?.humanOnly)
-        return [
-          {
-            ...action,
-            managed: true,
-            humanOnly: options.text(entry.humanOnly),
-          },
-        ];
+      // No key holds an action only a person may take: it is left out and listed under the table.
+      if (entry?.humanOnly || action.humanOnly) {
+        hidden.set(label, [...(hidden.get(label) ?? []), action.label]);
+        return [];
+      }
       // Whichever says higher, the table or the server, so a high-risk action always asks first.
       const risk = higherRisk(action.risk, entry?.risk);
       return [
@@ -296,12 +336,46 @@ function keyWorkspace(
   });
   const settings = workspace.settings.flatMap((page) => {
     const kept = page.objects.flatMap((object) => {
-      const limited = limit(object);
+      const limited = limit(
+        object,
+        page.objects.length > 1 && object.label !== page.label
+          ? `${page.label} · ${object.label}`
+          : page.label,
+      );
       return limited ? [limited] : [];
     });
     return kept.length ? [{ ...page, objects: kept }] : [];
   });
-  return { objects, settings };
+  return {
+    objects,
+    settings,
+    hidden: [...hidden].map(([label, actions]) => ({ label, actions })),
+  };
+}
+
+/**
+ * A quick setting applied to a key's draft: View of every object whose View is not risky, every action that is not
+ * risky, or nothing. Actions a person may not give stay as they are.
+ */
+export function quickKeyGrants(
+  objects: readonly PermissionObject[],
+  grants: PermissionGrants,
+  mode: 'everything' | 'readOnly' | 'clear',
+): PermissionGrants {
+  if (mode === 'clear')
+    return applyQuickSetMany(objects, grants, objects, 'none').grants;
+  if (mode === 'everything')
+    return applyQuickSetMany(objects, grants, objects, 'all').grants;
+  const cleared = applyQuickSetMany(objects, grants, objects, 'none').grants;
+  return applyQuickSetMany(
+    objects,
+    cleared,
+    objects.filter((object) => {
+      const view = viewActionOf(object);
+      return view && !view.risk && !view.managed;
+    }),
+    'view',
+  ).grants;
 }
 
 /**
@@ -325,6 +399,7 @@ function KeyPermissionTable({
   readOnly = false,
   lapsed,
   header,
+  quick,
   objectExtra,
   onRisky,
   catalogPath = 'authorization/permissionSets/grantableOptions',
@@ -619,11 +694,27 @@ function KeyPermissionTable({
       }),
     [ceiling],
   );
+  const [tabSummaries, setTabSummaries] = useState<ReadonlyMap<string, number>>(
+    () => new Map(),
+  );
+  const summarize = useCallback((key: string, enabled: number): void => {
+    setTabSummaries((current) =>
+      current.get(key) === enabled
+        ? current
+        : new Map(current).set(key, enabled),
+    );
+  }, []);
   const extraTabs = useMemo<readonly PermissionEditorExtraTab[]>(
     () =>
       keyTabs.map((tab) => ({
         value: `extension:${tab.key}`,
         label: text(tab.title),
+        ...(tab.icon
+          ? { icon: <tab.icon aria-hidden className='size-4' /> }
+          : {}),
+        ...(tabSummaries.has(tab.key)
+          ? { count: String(tabSummaries.get(tab.key)) }
+          : {}),
         content: (
           <Suspense fallback={<SettingsLoading />}>
             <KeyTabContent
@@ -652,12 +743,24 @@ function KeyPermissionTable({
                       tab.resourceTypes,
                       tab.ownsResource,
                     ),
+                onSummary: (summary) => summarize(tab.key, summary.enabled),
               }}
             />
           </Suspense>
         ),
       })),
-    [keyTabs, text, readOnly, onChange, value, lapsed, ceiling, ceilingGrants],
+    [
+      keyTabs,
+      text,
+      readOnly,
+      onChange,
+      value,
+      lapsed,
+      ceiling,
+      ceilingGrants,
+      tabSummaries,
+      summarize,
+    ],
   );
 
   if (options.error) return <SettingsError error={options.error} />;
@@ -667,42 +770,78 @@ function KeyPermissionTable({
     if (readOnly || !onChange) return;
     onChange(grantsOf(next, draft.chosen));
   };
+  const settingsObjects = limited.settings.flatMap((page) => page.objects);
+  const quickSet = (mode: 'everything' | 'readOnly' | 'clear') => (): void =>
+    change({
+      ...draft.draft,
+      grants: quickKeyGrants(
+        [...limited.objects, ...settingsObjects],
+        draft.draft.grants,
+        mode,
+      ),
+    });
+  const quickBar =
+    quick && !readOnly && onChange ? (
+      <KeyQuickBar
+        templates={quick.templates}
+        template={quick.template}
+        onTemplate={quick.onTemplate}
+        everything={
+          typeof quick.everything === 'function'
+            ? quick.everything
+            : quick.everything
+              ? quickSet('everything')
+              : undefined
+        }
+        readOnly={
+          typeof quick.readOnly === 'function'
+            ? quick.readOnly
+            : quick.readOnly
+              ? quickSet('readOnly')
+              : undefined
+        }
+        clear={
+          typeof quick.clear === 'function'
+            ? quick.clear
+            : quick.clear
+              ? quickSet('clear')
+              : undefined
+        }
+      />
+    ) : null;
 
   return (
-    <PermissionEditor
-      menus={[]}
-      objects={objects}
-      settings={limited.settings.map((page) => ({
-        ...page,
-        objects: withRecords(page.objects),
-      }))}
-      value={draft.draft}
-      onChange={change}
-      readOnly={readOnly}
-      framed={false}
-      showTabCounts={false}
-      builtInTabs={['objects', 'settings']}
-      tabs={extraTabs}
-      // An application without business objects opens on what it has.
-      defaultTab={
-        !objects.length && limited.settings.length ? 'settings' : 'objects'
-      }
-      header={header}
-      labels={{
-        ...labels,
-        settingsEntryColumn: t('settings.keyPermissions.settingsEntryColumn'),
-        settingsGroupEnabled: (enabled, total) =>
-          t('settings.keyPermissions.settingsGroupEnabled', { enabled, total }),
-        settingsVisible: (pages) =>
-          t('settings.keyPermissions.settingsVisible', {
-            pages: new Intl.ListFormat(i18n.language, {
-              type: 'conjunction',
-            }).format(pages),
-          }),
-        settingsNoneVisible: t('settings.keyPermissions.settingsNoneVisible'),
-      }}
-      {...(className ? { className } : {})}
-    />
+    <div className={cn('grid min-w-0 gap-3', className)}>
+      <PermissionEditor
+        menus={[]}
+        objects={objects}
+        settings={limited.settings.map((page) => ({
+          ...page,
+          objects: withRecords(page.objects),
+        }))}
+        value={draft.draft}
+        onChange={change}
+        readOnly={readOnly}
+        framed={false}
+        credential
+        builtInTabs={['objects', 'settings']}
+        tabs={extraTabs}
+        // An application without business objects opens on what it has.
+        defaultTab={
+          !objects.length && limited.settings.length ? 'settings' : 'objects'
+        }
+        header={
+          header || quickBar ? (
+            <div className='grid min-w-0 gap-2'>
+              {header}
+              {quickBar}
+            </div>
+          ) : undefined
+        }
+        labels={labels}
+      />
+      {readOnly ? null : <KeyHiddenPermissions hidden={limited.hidden} />}
+    </div>
   );
 }
 

@@ -11,6 +11,5 @@ export { KeyCreateActions } from './components/key-create-actions.js';
 export { KeyOptionPicker } from './components/key-option-picker.js';
 export { KeySecret } from './components/key-secret.js';
 export { PermissionTable } from './components/permission-table.js';
-export { RecordPicker } from './components/record-picker.js';
-export { ScopeRecordPicker } from './components/scope-record-picker.js';
+export { RecordPicker, ScopeRecordPicker } from './components/record-picker.js';
 export { formatDate } from './lib/format.js';
