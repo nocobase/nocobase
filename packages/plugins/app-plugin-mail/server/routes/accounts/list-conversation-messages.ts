@@ -31,7 +31,7 @@ const mailListConversationMessages: AppApiRouteContribution<AppPluginApplication
 
     return new Hono().onError(handleMailApiError).get(
       '/mail/accounts/:accountId/conversations/:conversationId/messages',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMailAccess(access),
       describeMailRoute(

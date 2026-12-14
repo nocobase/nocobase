@@ -1,3 +1,4 @@
+import { MailReadAccess } from '@nocobase/app-plugin-mail/client';
 import {
   MailWorkspaceView,
   useMailAccountsHref,
@@ -8,6 +9,14 @@ import type { ReactElement } from 'react';
 
 /** Composes the Mail workspace with a link to personal settings when registered. */
 export default function MailPage(): ReactElement {
+  return (
+    <MailReadAccess action='workspace'>
+      <Content />
+    </MailReadAccess>
+  );
+}
+
+function Content(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-mail');
   const accountsHref = useMailAccountsHref();
   const search = useMailWorkspaceSearch();

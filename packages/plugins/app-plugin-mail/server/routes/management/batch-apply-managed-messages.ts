@@ -29,10 +29,10 @@ const mailBatchApplyManagedMessages: AppApiRouteContribution<AppPluginApplicatio
 
     return new Hono().onError(handleMailApiError).post(
       '/mail/management/messages/batchApply',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
-      mailJsonBodyLimit,
       requireMailAccess(access),
+      mailJsonBodyLimit,
       describeMailRoute(
         access,
         'mailBatchApplyManagedMessages',
@@ -40,7 +40,7 @@ const mailBatchApplyManagedMessages: AppApiRouteContribution<AppPluginApplicatio
         { '200': dataResponse(MailManagementActionResultSchema) },
         {
           description:
-            'Each message succeeds or fails on its own; the result reports both. Viewing alone (`mail:mail.management/view`) is not enough.',
+            'Each message succeeds or fails on its own; the result reports both. Viewing alone (`mail.team/view`) is not enough.',
           errors: { 413: true },
         },
       ),

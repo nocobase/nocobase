@@ -1,5 +1,5 @@
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { type AppIdentityConfig } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -14,11 +14,9 @@ import {
   resolveMailOAuthCallbackUrl,
   resolveMailOAuthOrigin,
   mailServiceToken,
-  MAIL_ACCESS,
   StartAuthorizationInput,
   MailAuthorizationSchema,
   describeMailRoute,
-  requireMailAccess,
   connectSyncFolders,
   operationContext,
   handleMailApiError,
@@ -28,18 +26,15 @@ import {
 const mailCreateAuthorization: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container, config, publicBasePath }) => {
     const authentication = container.resolve(authenticationToken);
-    const authorization = container.resolve(authorizationToken);
-    const access = MAIL_ACCESS.workspace;
     const mail = container.resolve(mailServiceToken);
 
     return new Hono().onError(handleMailApiError).post(
-      '/mail/authorizations',
+      '/me/mail/authorizations',
       authentication.required(),
-      authorization.middleware(),
+      requireSignInSession(),
       mailJsonBodyLimit,
-      requireMailAccess(access),
       describeMailRoute(
-        access,
+        'session',
         'mailCreateAuthorization',
         'Start connecting an OAuth account',
         { '201': dataResponse(MailAuthorizationSchema) },

@@ -1,3 +1,5 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { MAIL_ACCESS } from '../../shared/access.js';
 import {
   notifyComposerCompletion,
   reportComposerCompletionError,
@@ -215,12 +217,11 @@ export function useMailComposer({
   const sendableComposerIdentities = composerIdentities.filter(
     (identity) => identity.canSend,
   );
-  const composerCanSend = Boolean(
-    composerAccount?.status === 'active' && composerProviderCapabilities?.send,
-  );
+  const { can: sendAllowed } = useCan(MAIL_ACCESS.send);
   const composerCanDraft = Boolean(
     composerAccount?.status === 'active' && composerProviderCapabilities?.send,
   );
+  const composerCanSend = sendAllowed && composerCanDraft;
   useEffect(() => {
     let active = true;
     const next = request.value;

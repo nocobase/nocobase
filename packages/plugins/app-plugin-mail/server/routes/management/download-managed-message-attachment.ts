@@ -30,7 +30,7 @@ const mailDownloadManagedMessageAttachment: AppApiRouteContribution<AppPluginApp
 
     return new Hono().onError(handleMailApiError).get(
       '/mail/management/accounts/:accountId/messages/:messageId/attachments/:attachmentId',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMailAccess(access),
       describeMailRoute(

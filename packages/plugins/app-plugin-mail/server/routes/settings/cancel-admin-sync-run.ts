@@ -1,3 +1,4 @@
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -11,8 +12,8 @@ import { Hono } from 'hono';
 import {
   mailServiceToken,
   MAIL_ACCESS,
-  SyncRunParams,
-  MailSyncRunSchema,
+  AdminSyncRunParams,
+  MailAdminSyncRunSchema,
   describeMailRoute,
   requireMailAccess,
   operationContext,
@@ -30,14 +31,15 @@ const mailCancelAdminSyncRun: AppApiRouteContribution<AppPluginApplication> =
     return new Hono().onError(handleMailApiError).post(
       '/mail/settings/syncRuns/:syncRunId/cancel',
       authentication.required(),
+      requireSignInSession(),
       authorization.middleware(),
-      mailJsonBodyLimit,
       requireMailAccess(access),
+      mailJsonBodyLimit,
       describeMailRoute(
         access,
         'mailCancelAdminSyncRun',
         "Cancel any member's synchronization run",
-        { '200': dataResponse(MailSyncRunSchema) },
+        { '200': dataResponse(MailAdminSyncRunSchema) },
         {
           errors: {
             400: 'The run is not pending or running (`MAIL_SYNC_RUN_STATE_INVALID`).',
@@ -45,7 +47,7 @@ const mailCancelAdminSyncRun: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      apiValidator('param', SyncRunParams),
+      apiValidator('param', AdminSyncRunParams),
       async (context) =>
         context.json({
           data: await mail.cancelManagedSyncRun(

@@ -450,7 +450,10 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
     } as Auth);
     container.instance(authorizationToken, {
       middleware: () => async (context, next) => {
-        context.set('authz', { can: async () => true });
+        context.set('authz', {
+          can: async () => true,
+          require: async () => {},
+        });
         await next();
       },
     } as unknown as AppAuthorization);

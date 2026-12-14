@@ -30,10 +30,10 @@ const mailModifyMessageLabels: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).post(
       '/mail/accounts/:accountId/messages/:messageId/modifyLabels',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
-      mailJsonBodyLimit,
       requireMailAccess(access),
+      mailJsonBodyLimit,
       describeMailRoute(
         access,
         'mailModifyMessageLabels',

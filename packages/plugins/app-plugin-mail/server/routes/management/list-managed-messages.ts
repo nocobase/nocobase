@@ -29,7 +29,7 @@ const mailListManagedMessages: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).get(
       '/mail/management/messages',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMailAccess(access),
       describeMailRoute(

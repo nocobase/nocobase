@@ -5509,6 +5509,9 @@ importers:
       '@nocobase/app-client':
         specifier: workspace:^
         version: link:../../app/app-client
+      '@nocobase/app-plugin-api-keys':
+        specifier: workspace:^
+        version: link:../app-plugin-api-keys
       '@nocobase/app-plugin-authentication':
         specifier: workspace:^
         version: link:../app-plugin-authentication

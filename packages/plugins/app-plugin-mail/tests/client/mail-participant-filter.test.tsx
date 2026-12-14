@@ -63,7 +63,7 @@ async function setup(locale = 'en-US', page = <MailWorkspacePage />) {
           ),
         );
       if (path.includes('/messages/')) return detail();
-      if (path === 'mail/accounts')
+      if (path === 'me/mail/accounts')
         return {
           data: [
             {
@@ -292,3 +292,7 @@ describe('participant workspace filter through the application API client', () =
     },
   );
 });
+
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({ can: true }),
+}));

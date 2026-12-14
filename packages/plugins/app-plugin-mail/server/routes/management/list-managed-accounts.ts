@@ -30,7 +30,7 @@ const mailListManagedAccounts: AppApiRouteContribution<AppPluginApplication> =
       .onError(handleMailApiError)
       .get(
         '/mail/management/accounts',
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         requireMailAccess(access),
         describeMailRoute(

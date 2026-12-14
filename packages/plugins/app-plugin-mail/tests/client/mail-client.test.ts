@@ -75,7 +75,7 @@ describe('MailClient', () => {
         reason: 'MAIL_ACCESS_DENIED',
         domain: 'mail',
         method: 'GET',
-        url: '/api/mail/accounts',
+        url: '/api/me/mail/accounts',
       });
     expect(
       mailErrorMessage(
@@ -120,7 +120,7 @@ describe('MailClient', () => {
 
   it('maps account and authorization calls onto the Mail API', async () => {
     const request = vi.fn(async ({ path }: { path: string }) => {
-      if (path === 'mail/accounts') return { data: [{ id: 'account-1' }] };
+      if (path === 'me/mail/accounts') return { data: [{ id: 'account-1' }] };
       return {
         data: {
           authorizationUrl: 'https://accounts.example.test/authorize',
@@ -178,7 +178,7 @@ describe('MailClient', () => {
       client.startAuthorization({ type: 'gmail', name: 'google' }),
     ).resolves.toMatchObject({ state: 'state-1' });
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/authorizations',
+      path: 'me/mail/authorizations',
       method: 'POST',
       json: { type: 'gmail', name: 'google' },
     });
@@ -191,7 +191,7 @@ describe('MailClient', () => {
       displayName: 'User',
     });
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/accounts/connect',
+      path: 'me/mail/accounts/connect',
       method: 'POST',
       json: {
         type: 'imap-smtp',
@@ -204,18 +204,18 @@ describe('MailClient', () => {
     });
     await client.previewSyncFolders('account/1', ['INBOX']);
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/accounts/account%2F1/previewSyncFolders',
+      path: 'me/mail/accounts/account%2F1/previewSyncFolders',
       method: 'POST',
       json: { syncFolderIds: ['INBOX'] },
     });
     await client.listFolders('account/1', { includeUnsynced: true });
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/accounts/account%2F1/folders',
+      path: 'me/mail/accounts/account%2F1/folders',
       query: { includeUnsynced: 'true' },
     });
     await client.listFolders('account/1');
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/accounts/account%2F1/folders',
+      path: 'me/mail/accounts/account%2F1/folders',
     });
     request.mockResolvedValueOnce({
       data: [{ providerFolderId: 'INBOX', synced: true }],
@@ -244,7 +244,7 @@ describe('MailClient', () => {
       failed: true,
     });
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/accounts/account%2F1/folders',
+      path: 'me/mail/accounts/account%2F1/folders',
       query: { includeUnsynced: 'true' },
     });
   });
@@ -362,7 +362,7 @@ describe('MailClient', () => {
       maxMessages: 1000,
     });
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/accounts/account%2F1/sync',
+      path: 'me/mail/accounts/account%2F1/sync',
       method: 'POST',
       json: {
         mode: 'initial',
@@ -387,18 +387,18 @@ describe('MailClient', () => {
       isDefault: true,
     });
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/accounts/account%2F1/signatures/signature%2F1',
+      path: 'me/mail/accounts/account%2F1/signatures/signature%2F1',
       method: 'PATCH',
       json: { name: 'Sales', text: 'Regards', isDefault: true },
     });
 
     await client.listLabels();
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/labels',
+      path: 'me/mail/labels',
     });
     await client.createLabel('Customers', 'green');
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/labels',
+      path: 'me/mail/labels',
       method: 'POST',
       json: { name: 'Customers', color: 'green' },
     });
@@ -408,13 +408,13 @@ describe('MailClient', () => {
       color: 'violet',
     });
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/labels/label%2F1',
+      path: 'me/mail/labels/label%2F1',
       method: 'PATCH',
       json: { name: 'Customers', color: 'violet' },
     });
     await client.deleteLabel('label/1');
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/labels/label%2F1',
+      path: 'me/mail/labels/label%2F1',
       method: 'DELETE',
     });
     await client.updateMessageLabels({
@@ -506,7 +506,7 @@ describe('MailClient', () => {
     const client = new MailClient(appClient(request));
 
     await client.listTemplates();
-    expect(request).toHaveBeenLastCalledWith({ path: 'mail/templates' });
+    expect(request).toHaveBeenLastCalledWith({ path: 'me/mail/templates' });
     await client.saveTemplate({
       id: 'template-1',
       name: 'Welcome',
@@ -514,7 +514,7 @@ describe('MailClient', () => {
       text: 'Welcome aboard',
     });
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/templates/template-1',
+      path: 'me/mail/templates/template-1',
       method: 'PATCH',
       json: {
         name: 'Welcome',
@@ -524,7 +524,7 @@ describe('MailClient', () => {
     });
     await client.deleteTemplate('template/1');
     expect(request).toHaveBeenLastCalledWith({
-      path: 'mail/templates/template%2F1',
+      path: 'me/mail/templates/template%2F1',
       method: 'DELETE',
     });
   });

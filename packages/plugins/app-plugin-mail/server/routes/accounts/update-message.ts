@@ -32,10 +32,10 @@ const mailUpdateMessage: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).patch(
       '/mail/accounts/:accountId/messages/:messageId',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
-      mailJsonBodyLimit,
       requireMailAccess(access),
+      mailJsonBodyLimit,
       describeMailRoute(
         access,
         'mailUpdateMessage',
