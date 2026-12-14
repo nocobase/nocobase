@@ -157,7 +157,8 @@ function: Roles and permission inspection
   {
     "key": "roles.members-list",
     "title": "An administrator reviews a role's members on a desktop and on a phone",
-    "expected": "At 1440 px the Members tab shows Add members at the top right and a table with each member's name and email (their username when they have none), a Type column only when members are of more than one kind, and the row actions; there is no banner, member count, initial avatar or other-roles column. Check permissions is a text link and Remove a quiet button that turns red on hover, and, for an administrator who can change members, a note under the list says member changes take effect at once without affecting unsaved permission changes. At 390 px each member is a compact card with its actions below it, and nothing scrolls sideways."
+    "expected": "At 1440 px the Members tab shows Add members at the top right and a table with each member's name and email (their username when they have none), a Type column only when members are of more than one kind, and the row actions; there is no banner, member count, initial avatar or other-roles column. Check permissions is a text link and Remove a quiet button that turns red on hover, and, for an administrator who can change members, a note under the list says member changes take effect at once without affecting unsaved permission changes; someone who can only view the role sees neither Remove nor that note. At 390 px each member is a compact card with its actions below it, and nothing scrolls sideways.",
+    "permission": true
   },
   {
     "key": "roles.members-check-link",
