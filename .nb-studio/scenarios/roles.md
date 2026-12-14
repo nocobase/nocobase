@@ -85,13 +85,18 @@ function: Roles and permission inspection
   {
     "key": "roles.workbench-sections",
     "title": "An administrator edits a role's permissions apart from its members",
-    "expected": "The role shows a Permissions section and a Members section; every section and permission tab shows only its icon and title, with no number beside it, also after a change and on phones. The save bar at the bottom shows how many changes are unsaved, and a permission tab with unsaved changes keeps its marker. Permission changes, including those made in extension tabs, wait for Review and save and are listed there with their high-risk count; members change at once. New role in the role list opens a new role with Page access, Business operations and System settings and without Members, saved once with its permissions. The system administrator shows every page and action on, read-only, together with the extension tabs it may open, also read-only. After adding or removing a member and switching to Permissions and back, Members lists the saved members.",
+    "expected": "The role shows a Permissions section and a Members section; every section and permission tab shows only its icon and title, with no number beside it, also after a change and on phones. The save bar at the bottom says there are unsaved changes, without counting them, and that they include high-risk permissions when they do. Permission changes, including those made in extension tabs, wait for Review and save and are listed there with their high-risk count; members change at once. New role in the role list opens a new role with Page access, Business operations and System settings and without Members, saved once with its permissions. The system administrator shows every page and action on, read-only, together with the extension tabs it may open, also read-only. After adding or removing a member and switching to Permissions and back, Members lists the saved members.",
     "permission": true
+  },
+  {
+    "key": "roles.editor-layout",
+    "title": "An administrator scans a role's permissions on a desktop and on a phone",
+    "expected": "No tab, module, group or save bar shows a count. Page access lists Menu pages and Other pages, both unfolded, each folding with its chevron; Home is checked, cannot be changed and is tagged Everyone, and each page links to Adjust operations. Business operations lists each module beside its operations at 1440 px, with View first and its data scope right beside it. System settings shows Module, Enter page and Operations columns at 1440 px, with an Enter page switch per module and its actions in aligned columns; at 390 px each module stacks with its switch beside its title. Show permission IDs adds each ID under its title in all three tabs."
   },
   {
     "key": "roles.page-defaults-undo",
     "title": "An administrator opens a page for a role and keeps or undoes the View it brings",
-    "expected": "Checking a page under Page access, or Allow access for Roles under System settings, also turns on the View its objects declare and says so with an Undo link; Undo turns off only that View, the page stays checked and a warning says it opens empty with a button that turns View back on.",
+    "expected": "Checking a page under Page access, or turning on the Enter page switch of Roles under System settings, also turns on the View its objects declare and says so with an Undo link; Undo turns off only that View, the page stays checked and a warning says it opens empty with a button that turns View back on.",
     "permission": true
   },
   {
@@ -103,7 +108,7 @@ function: Roles and permission inspection
   {
     "key": "roles.settings-page-access",
     "title": "An administrator grants System settings actions without the page",
-    "expected": "A settings module whose actions are on while Page access is off shows a warning with Open the page, which turns Page access on and clears the warning; a resource that works without its page shows No page needed instead of a warning; Data rules is its own row, so granting only data rules never asks to open Roles; capabilities without a settings page are listed last with actions only.",
+    "expected": "A settings module whose actions are on while its Enter page switch is off shows a warning under its actions with Open the page, which turns the switch on and clears the warning; a resource that works without its page shows No page needed instead of a warning; Data rules is its own row, so granting only data rules never asks to open Roles; capabilities without a settings page are listed last with actions only.",
     "permission": true
   },
   {
