@@ -1,0 +1,204 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { checkAuthorization } from '../src/lib/authorization-check.ts';
+
+let root: string;
+function write(file: string, source: string) {
+  const target = path.join(root, file);
+  mkdirSync(path.dirname(target), { recursive: true });
+  writeFileSync(target, source);
+}
+
+const register = `import {id} from '../shared/access.js';
+authz.resources.define({id,collection:'orders',title:{key:'title',ns:'sales'},usedOn:[{page:'orders'}],
+ actions:{view:{title:'View orders'},edit:{title:'Edit orders',humanOnly:'Requires a session'}}});`;
+
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), 'authorization-'));
+  write('package.json', '{"name":"sales"}');
+  write(
+    'shared/access.ts',
+    `export const id='sales.orders'; export const view=actionAccess(id,'view');export const page=pageAccess('orders');`,
+  );
+  write('server/provider.ts', register);
+  write('client/locales/en-US.ts', "export default {title:'Orders'};");
+  write('client/locales/zh-CN.ts', "export default {title:'订单'};");
+  write(
+    'client/routes.ts',
+    `import {page,view} from '../shared/access.js';
+ defineAppRoutes([{name:'group',children:[{componentLoader:load,authz:page,children:[{componentLoader:load},{componentLoader:load,authz:[view,'unrestricted']}]}]}]);`,
+  );
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+it('accepts separate page and action grants, inherited children, optional pages and scoped reads', () => {
+  write(
+    'client/public.ts',
+    `defineAppRoutes([{auth:'guest',componentLoader:load}]);definePersonalSettingsRoutes([{componentLoader:load}]);`,
+  );
+  write(
+    'server/routes.ts',
+    `import {view} from '../shared/access.js';
+ router.get('/orders',auth.required({scopedKeys:true}),authz.guard(view),async c=>{
+ const policy=await c.var.authz.policy(view);return db.repository('orders').withPolicy(policy);
+ });`,
+  );
+  write(
+    'database/seeds/orders.ts',
+    `import {view,page} from '../../shared/access.js';
+ definePermissionSet('reader').grant(page).grant(view,{scope:'recordsIOwn'});`,
+  );
+  expect(checkAuthorization(root)).toEqual([]);
+});
+
+it.each([
+  [
+    'client/portal.ts',
+    `definePortalRoutes({id:'store',routes:[{name:'overview',componentLoader:load}]});`,
+    'MISSING_AUTHZ',
+  ],
+  [
+    'server/other.ts',
+    `router.use('/orders/*',auth.required({scopedKeys:true}));const guard=authz.guard(actionAccess('sales.orders','edit'));router.put('/orders/:id',guard,handler);`,
+    'HUMAN_ONLY',
+  ],
+  [
+    'server/table.ts',
+    `const {orders}=await ctx.policies(actionAccess('sales.orders','view'));const repo=tx.repository('invoices');repo.withPolicy(orders);`,
+    'POLICY_TABLE',
+  ],
+  [
+    'database/seeds/bad.ts',
+    `defineDefaultAccessRule('one',{type:'resource',id:'sales.orders'}).scope('typo','orders',selection.recordAccess('allRecords'));`,
+    'UNKNOWN_ACTION',
+  ],
+
+  [
+    'server/page.ts',
+    `import {page} from '../shared/access.js';authz.guard([page]);`,
+    'SERVER_PAGE',
+  ],
+  [
+    'server/page.ts',
+    `ctx.require({resource:{type:'page',id:'orders'},action:'access'});`,
+    'SERVER_PAGE',
+  ],
+  [
+    'server/probe.ts',
+    `ctx.can({resource:{type:'page',id:'orders'},action:'access'});`,
+    'SERVER_PAGE',
+  ],
+  [
+    'server/admin.ts',
+    `authz.resources.define({id:'sales.orders',surface:'settings',title:'Sales',actions:{}});`,
+    'RESOURCE_SURFACE',
+  ],
+  [
+    'server/mixed.ts',
+    `authz.resources.define({id:'admin',surface:'settings',title:'System',actions:{read:{title:'Read'}}});
+ router.get('/x',authz.guard(actionAccess('admin','read')),()=>{});router.get('/x',authz.guard(actionAccess('sales.orders','view')),()=>{});`,
+    'ROUTE_SURFACE',
+  ],
+  [
+    'client/bad.ts',
+    `defineAppRoutes([{children:[{name:'orders',componentLoader:load}]}]);`,
+    'MISSING_AUTHZ',
+  ],
+  [
+    'client/bad.ts',
+    `defineSystemSettingsRoutes([{name:'group',authz:'skip',children:[]}]);`,
+    'GROUP_AUTHZ',
+  ],
+  [
+    'client/bad.ts',
+    `defineAppRoutes([{componentLoader:load,authz:actionAccess('unknown','edit')}]);`,
+    'UNKNOWN_RESOURCE',
+  ],
+  [
+    'client/bad.ts',
+    `defineAppRoutes([{componentLoader:load,authz:[actionAccess('sales.orders','typo')]}]);`,
+    'UNKNOWN_ACTION',
+  ],
+  [
+    'server/bad.ts',
+    `authz.guard(actionAccess('ghost','read'));`,
+    'UNKNOWN_RESOURCE',
+  ],
+  [
+    'server/bad.ts',
+    `ctx.require(actionAccess('sales.orders','typo'));`,
+    'UNKNOWN_ACTION',
+  ],
+  [
+    'server/bad.ts',
+    `ctx.policy(actionAccess('orders','view'));`,
+    'UNKNOWN_RESOURCE',
+  ],
+  [
+    'server/bad.ts',
+    `ctx.policies(actionAccess('sales.orders','delete'));`,
+    'UNKNOWN_ACTION',
+  ],
+  [
+    'server/bad.ts',
+    `import {view} from '../shared/access.js'; const p=await ctx.policy(view);db.repository<Order>('invoices').withPolicy(p);`,
+    'POLICY_TABLE',
+  ],
+  [
+    'server/bad.ts',
+    `authz.resources.define({id:'billing',title:'Billing',collections:{invoice:'invoices'},actions:{view:{title:'Read',scopes:[{slot:'invoice',on:'read'}]}}});const p=await ctx.policies(actionAccess('billing','view'));tx.repository('orders').withPolicy(p.invoice);`,
+    'POLICY_TABLE',
+  ],
+  [
+    'server/provider.ts',
+    register.replace("page:'orders'", "page:'ghost'"),
+    'UNKNOWN_PAGE',
+  ],
+  [
+    'database/seeds/bad.ts',
+    `definePermissionSet('reader').grant(actionAccess('ghost','view'));`,
+    'UNKNOWN_RESOURCE',
+  ],
+  [
+    'database/seeds/bad.ts',
+    `const grants=[{resource:{type:'resource',id:'sales.orders'},actions:[{action:'publish'}]}];`,
+    'UNKNOWN_ACTION',
+  ],
+  [
+    'database/seeds/bad.ts',
+    `definePermissionSet('reader').grant(actionAccess('sales.orders','view'),{scope:'bad'});`,
+    'UNKNOWN_RECORD_ACCESS',
+  ],
+  [
+    'database/seeds/bad.ts',
+    `const grant={recordAccessKey:'ghost'};`,
+    'UNKNOWN_RECORD_ACCESS',
+  ],
+  ['client/locales/zh-CN.ts', 'export default {};', 'MISSING_TRANSLATION'],
+  [
+    'client/locales/en-US.ts',
+    "export default {title:'sales.orders'};",
+    'MISSING_TRANSLATION',
+  ],
+  [
+    'server/bad.ts',
+    `router.post('/orders',auth.required({scopedKeys:true}),authz.guard(actionAccess('sales.orders','edit')),handler);`,
+    'HUMAN_ONLY',
+  ],
+  ...['settings.add', 'compositeResources.define', 'ui.place'].map((method) => [
+    'server/legacy.ts',
+    `authz.${method}({});`,
+    'DEPRECATED_API',
+  ]),
+])('diagnoses %s with %s as %s', (file, code, expected) => {
+  write(file, code);
+  expect(checkAuthorization(root)).toEqual([
+    expect.objectContaining({
+      code: expected,
+      line: expect.any(Number),
+      file: expect.any(String),
+    }),
+  ]);
+});

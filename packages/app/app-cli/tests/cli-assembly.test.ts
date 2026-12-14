@@ -70,6 +70,7 @@ describe('built-in commands by location', () => {
     ).sort();
 
     expect(none).toEqual([
+      'authorization:check',
       'commands',
       'package:remove',
       'plugin:eject',

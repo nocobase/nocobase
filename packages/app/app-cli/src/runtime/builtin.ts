@@ -21,6 +21,7 @@ export type AppLocationKind = 'source' | 'deployment' | 'none';
  * `package.json` dependencies to edit, and none of the development tooling these commands spawn.
  */
 export const DEVELOPMENT_TOPICS: readonly string[] = Object.freeze([
+  'authorization',
   'build',
   'cli',
   'dev',
@@ -58,6 +59,7 @@ export const TREE_COMMANDS: readonly string[] = Object.freeze(['commands']);
 
 export const builtinTopics: Readonly<Record<string, { description: string }>> =
   Object.freeze({
+    authorization: { description: 'Check authorization declarations.' },
     backup: {
       description: 'Create, verify, inspect and restore application backups.',
     },
