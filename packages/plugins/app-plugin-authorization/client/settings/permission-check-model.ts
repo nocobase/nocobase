@@ -1,73 +1,29 @@
+import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
+import {
+  findAction,
+  menuLeaves,
+  menuWarnings,
+  pageAccessGaps,
+  viewActionOf,
+  type PermissionAction,
+  type PermissionGrant,
+  type PermissionObject,
+  type PermissionValue,
+} from '#components/permission-editor-model';
 import type {
   AuthorizationDecision,
   AuthorizationOptionsResponse,
   AuthorizationSubject,
   LocalizedText,
 } from '../authorization-client.js';
-import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import type { DataRuleKind } from './data-rule-kinds.js';
 import type { DataRule } from './default-access-model.js';
-
-/** A resource the inspector can decide on, with the actions it declares. */
-export interface CheckResource {
-  readonly type: string;
-  readonly id: string;
-  readonly title: LocalizedText;
-  readonly section: LocalizedText;
-  readonly actions: readonly {
-    readonly name: string;
-    readonly title: LocalizedText;
-  }[];
-}
-
-export const checkResourceKey = (resource: {
-  readonly type: string;
-  readonly id: string;
-}): string => `${resource.type}:${resource.id}`;
-
-/** Every resource of the inspector's catalog with at least one action, then each data table, once each. */
-export function checkResources(
-  catalog: AuthorizationOptionsResponse,
-): readonly CheckResource[] {
-  const seen = new Set<string>();
-  const resources: CheckResource[] = [];
-  for (const section of catalog.sections)
-    for (const sub of section.subsections)
-      for (const resource of sub.resources) {
-        const key = checkResourceKey(resource);
-        if (seen.has(key) || !resource.actions.length) continue;
-        seen.add(key);
-        resources.push({
-          type: resource.type,
-          id: resource.id,
-          title: resource.title,
-          section: section.title,
-          actions: resource.actions.map(({ name, title }) => ({ name, title })),
-        });
-      }
-  for (const collection of catalog.collections) {
-    const key = checkResourceKey({
-      type: 'database.collection',
-      id: collection.name,
-    });
-    if (seen.has(key)) continue;
-    seen.add(key);
-    resources.push({
-      type: 'database.collection',
-      id: collection.name,
-      title: collection.title ?? collection.name,
-      section: {
-        key: 'settings.permissionCheck.tables',
-        ns: AUTHORIZATION_NAMESPACE,
-      },
-      actions: ['read', 'create', 'update', 'delete'].map((name) => ({
-        name,
-        title: { key: `options.actions.${name}`, ns: AUTHORIZATION_NAMESPACE },
-      })),
-    });
-  }
-  return resources;
-}
+import {
+  pagePermissionTitle,
+  routeChecks,
+  type PagePermissionTitles,
+} from './page-permissions.js';
+import type { PermissionWorkspace } from './permissions-model.js';
 
 /**
  * The sources of the grants a decision matched, each once: `{ plugin: 'permission-sets', id }` names a role. A role
@@ -121,8 +77,12 @@ export function matchingRules(
 export interface ScopeDetail {
   /** The data table's name. */
   readonly collection: string;
-  /** Each source's record selection, such as a role's "Own records". */
+  /**
+   * Each source's record selection, such as a role's "Own records": `expand` adds records (a role, default access,
+   * a sharing rule), `restrict` limits them (a restriction rule).
+   */
   readonly selections: readonly {
+    readonly effect: 'expand' | 'restrict';
     readonly source: { readonly plugin: string; readonly id: string };
     readonly selection: {
       readonly type: string;
@@ -189,7 +149,8 @@ export function scopeDetails(
     resource: { type: string; id: string };
     decision: AuthorizationDecision;
   }[] =
-    conditions?.type === 'composite' && Array.isArray(conditions.checks)
+    (conditions?.type === 'composite' || conditions?.type === 'resource') &&
+    Array.isArray(conditions.checks)
       ? (conditions.checks as readonly {
           resource: { type: string; id: string };
           decision: AuthorizationDecision;
@@ -210,7 +171,11 @@ export function scopeDetails(
     .filter((check) => check.decision.effect === 'conditional')
     .map((check) => {
       const selections = check.decision.reasons.flatMap((reason) => {
-        if (reason.code !== 'SELECTION_EXPANDED') return [];
+        if (
+          reason.code !== 'SELECTION_EXPANDED' &&
+          reason.code !== 'SELECTION_RESTRICTED'
+        )
+          return [];
         const source: unknown = reason.details?.source;
         const selection: unknown = reason.details?.selection;
         if (
@@ -223,6 +188,10 @@ export function scopeDetails(
           return [];
         return [
           {
+            effect:
+              reason.code === 'SELECTION_RESTRICTED'
+                ? ('restrict' as const)
+                : ('expand' as const),
             source: { plugin: source.plugin, id: source.id },
             selection: {
               type: selection.type,
@@ -244,4 +213,451 @@ export function scopeDetails(
         ...(described ? { conditions: described } : {}),
       };
     });
+}
+
+// The overview: the subject's decided permissions, laid out as the role editor lays out a role's.
+
+/** One decision's key: the resource and the action, as the inspector answers them. */
+export const decisionKey = (
+  resource: { readonly type: string; readonly id: string },
+  action: string,
+): string => `${resource.type}:${resource.id}.${action}`;
+
+/** Whether a decision lets the action through, on every record or on some. */
+export const isAllowed = (
+  decision: AuthorizationDecision | undefined,
+): boolean => decision !== undefined && decision.effect !== 'deny';
+
+/** A resource an extension tab, such as Multi-portal, owns, with the actions the inspector decides on it. */
+export interface CheckTabResource {
+  readonly type: string;
+  readonly id: string;
+  readonly title: LocalizedText;
+  readonly actions: readonly {
+    readonly name: string;
+    readonly title: LocalizedText;
+  }[];
+}
+
+/**
+ * Every check the overview makes, once each: each action the workspace binds and each page a menu opens, then the
+ * extension tabs' actions. A credential, such as an API key, never opens a page, so it is asked about none.
+ */
+export function overviewChecks(
+  workspace: PermissionWorkspace,
+  extra: readonly CheckTabResource[],
+  credential: boolean,
+): readonly AuthorizationCheckInput[] {
+  const checks = new Map<string, AuthorizationCheckInput>();
+  const add = (
+    resource: { readonly type: string; readonly id: string },
+    action: string,
+  ): void => {
+    if (credential && resource.type === 'page') return;
+    const key = decisionKey(resource, action);
+    if (!checks.has(key))
+      checks.set(key, {
+        resource: { type: resource.type, id: resource.id },
+        action,
+      });
+  };
+  for (const pages of workspace.menuPages.values())
+    for (const page of pages) add({ type: 'page', id: page }, 'access');
+  for (const binding of workspace.bindings.values())
+    add(binding.resource, binding.action);
+  for (const resource of extra)
+    for (const action of resource.actions) add(resource, action.name);
+  return [...checks.values()];
+}
+
+/** A check without its subject. */
+export interface AuthorizationCheckInput {
+  readonly resource: { readonly type: string; readonly id: string };
+  readonly action: string;
+}
+
+/**
+ * What the subject has, in the role editor's terms: a menu is checked when one of its pages opens, and an action is on
+ * when the inspector lets it through. Data scopes are not draft values here; the check explains them under each object.
+ */
+export function effectiveValue(
+  workspace: PermissionWorkspace,
+  decisions: ReadonlyMap<string, AuthorizationDecision>,
+): PermissionValue {
+  const menus = [...workspace.menuPages]
+    .filter(([, pages]) =>
+      pages.some((page) =>
+        isAllowed(
+          decisions.get(decisionKey({ type: 'page', id: page }, 'access')),
+        ),
+      ),
+    )
+    .map(([menu]) => menu);
+  const grants: Record<string, PermissionGrant> = {};
+  for (const [id, binding] of workspace.bindings)
+    if (isAllowed(decisions.get(decisionKey(binding.resource, binding.action))))
+      grants[id] = {};
+  return { menus, grants };
+}
+
+/**
+ * An object as the check shows it: without scope selects, since the decision, not a draft, says which records are
+ * reached, and, for a credential, without page actions, which it never takes, and with the actions only a person
+ * takes kept off and marked so.
+ */
+export function checkObject(
+  object: PermissionObject,
+  workspace: PermissionWorkspace,
+  credential: boolean,
+): PermissionObject {
+  return {
+    ...object,
+    actions: object.actions.flatMap((action): PermissionAction[] => {
+      const binding = workspace.bindings.get(action.id);
+      if (credential && binding?.resource.type === 'page') return [];
+      const { scopes: _scopes, ...rest } = action;
+      return [
+        credential && action.humanOnly ? { ...rest, managed: true } : rest,
+      ];
+    }),
+  };
+}
+
+/** A configuration contradiction the overview points out, read from the page declarations (`usedOn`). */
+export type ConsistencyIssue =
+  | {
+      /** A page opens, but the object it lists cannot be viewed: it opens empty or answers 403. */
+      readonly kind: 'empty-page';
+      readonly page: string;
+      readonly object: string;
+      readonly action: string;
+      readonly target: AuthorizationCheckInput | undefined;
+    }
+  | {
+      /** Operations are on, but every page that uses them is closed: they are reachable only through the API. */
+      readonly kind: 'unreachable';
+      readonly object: string;
+      readonly pages: readonly string[];
+      readonly target: AuthorizationCheckInput | undefined;
+    };
+
+/**
+ * Both kinds of contradiction in the subject's decided permissions: business pages through their menus' `uses`, and
+ * settings pages through the operations opening them turns on (`defaultFor`) and the objects they hold.
+ */
+export function consistencyIssues(
+  workspace: PermissionWorkspace,
+  value: PermissionValue,
+): readonly ConsistencyIssue[] {
+  const target = (id: string): AuthorizationCheckInput | undefined => {
+    const binding = workspace.bindings.get(id);
+    return binding
+      ? { resource: binding.resource, action: binding.action }
+      : undefined;
+  };
+  const firstOn = (object: PermissionObject): string | undefined =>
+    object.actions.find((action) => value.grants[action.id])?.id;
+  const issues: ConsistencyIssue[] = [
+    ...menuWarnings(workspace.menus, workspace.objects, value).map(
+      (warning): ConsistencyIssue => ({
+        kind: 'empty-page',
+        page: warning.menu.label,
+        object: warning.object.label,
+        action: warning.action.label,
+        target: target(warning.action.id),
+      }),
+    ),
+    ...pageAccessGaps(workspace.menus, workspace.objects, value).map(
+      (gap): ConsistencyIssue => ({
+        kind: 'unreachable',
+        object: gap.object.label,
+        pages: gap.menus.map((menu) => menu.label),
+        target: target(firstOn(gap.object) ?? ''),
+      }),
+    ),
+  ];
+  for (const page of workspace.settings) {
+    const entry = page.standalone
+      ? undefined
+      : page.objects[0] &&
+        (viewActionOf(page.objects[0]) ?? page.objects[0].actions[0]);
+    if (!entry) continue;
+    if (value.grants[entry.id]) {
+      const missing = (page.defaults ?? []).find((id) => !value.grants[id]);
+      const found = missing ? findAction(page.objects, missing) : undefined;
+      if (found)
+        issues.push({
+          kind: 'empty-page',
+          page: page.label,
+          object: found.object.label,
+          action: found.action.label,
+          target: target(found.action.id),
+        });
+      continue;
+    }
+    const on = page.objects.find(
+      (object) =>
+        !page.unlinked?.includes(object.id) &&
+        object.actions.some(
+          (action) => action.id !== entry.id && value.grants[action.id],
+        ),
+    );
+    if (on)
+      issues.push({
+        kind: 'unreachable',
+        object: on.label,
+        pages: [page.label],
+        target: target(
+          on.actions.find(
+            (action) => action.id !== entry.id && value.grants[action.id],
+          )?.id ?? '',
+        ),
+      });
+  }
+  return issues;
+}
+
+/** One object in the Check one picker, under the tab of the role editor that lists it. */
+export interface CheckTarget {
+  /** `type:id` of the resource, as the page address names it. */
+  readonly key: string;
+  readonly resource: { readonly type: string; readonly id: string };
+  readonly label: string;
+  readonly actions: readonly {
+    readonly name: string;
+    readonly label: string;
+  }[];
+  /** The data scopes the resource declares, by action, for their registered titles. */
+  readonly scopes?: Readonly<
+    Record<
+      string,
+      readonly { readonly collection: string; readonly title: string }[]
+    >
+  >;
+}
+
+/** The picker's groups, in the role editor's tab order. */
+export interface CheckTargetGroup {
+  readonly key: string;
+  readonly label: string;
+  readonly targets: readonly CheckTarget[];
+}
+
+/**
+ * What Check one offers, grouped as the role editor's tabs: the pages (left out for a credential), the business
+ * objects, the settings pages' objects and each extension tab's resources. Raw data tables are not offered; the
+ * low-level view explains them.
+ */
+export function checkTargets(
+  workspace: PermissionWorkspace,
+  options: {
+    readonly credential: boolean;
+    readonly labels: {
+      readonly menus: string;
+      readonly objects: string;
+      readonly settings: string;
+      readonly access: string;
+    };
+    readonly tabs: readonly {
+      readonly key: string;
+      readonly label: string;
+      readonly resources: readonly CheckTabResource[];
+    }[];
+    readonly text: (value: LocalizedText) => string;
+  },
+): readonly CheckTargetGroup[] {
+  const pages: CheckTarget[] = [];
+  const seenPages = new Set<string>();
+  for (const menu of menuLeaves(workspace.menus))
+    for (const page of workspace.menuPages.get(menu.id) ?? []) {
+      if (seenPages.has(page)) continue;
+      seenPages.add(page);
+      pages.push({
+        key: `page:${page}`,
+        resource: { type: 'page', id: page },
+        label: menu.label,
+        actions: [{ name: 'access', label: options.labels.access }],
+      });
+    }
+  const targetsOf = (
+    objects: readonly PermissionObject[],
+    label: (object: PermissionObject) => string,
+  ): CheckTarget[] => {
+    const found = new Map<
+      string,
+      { target: CheckTarget; actions: { name: string; label: string }[] }
+    >();
+    for (const object of objects)
+      for (const action of object.actions) {
+        const binding = workspace.bindings.get(action.id);
+        if (!binding) continue;
+        if (options.credential && binding.resource.type === 'page') continue;
+        const key = `${binding.resource.type}:${binding.resource.id}`;
+        let entry = found.get(key);
+        if (!entry) {
+          entry = {
+            target: {
+              key,
+              resource: binding.resource,
+              label: label(object),
+              actions: [],
+            },
+            actions: [],
+          };
+          found.set(key, entry);
+        }
+        if (!entry.actions.some((item) => item.name === binding.action))
+          entry.actions.push({ name: binding.action, label: action.label });
+      }
+    return [...found.values()].map(({ target, actions }) => ({
+      ...target,
+      actions,
+    }));
+  };
+  const groups: CheckTargetGroup[] = [
+    ...(options.credential
+      ? []
+      : [{ key: 'menus', label: options.labels.menus, targets: pages }]),
+    {
+      key: 'objects',
+      label: options.labels.objects,
+      targets: targetsOf(workspace.objects, (object) => object.label),
+    },
+    {
+      key: 'settings',
+      label: options.labels.settings,
+      targets: workspace.settings.flatMap((page) =>
+        targetsOf(page.objects, (object) =>
+          object.label === page.label
+            ? page.label
+            : `${page.label} · ${object.label}`,
+        ),
+      ),
+    },
+    ...options.tabs.map((tab) => ({
+      key: tab.key,
+      label: tab.label,
+      targets: tab.resources.map((resource): CheckTarget => ({
+        key: `${resource.type}:${resource.id}`,
+        resource: { type: resource.type, id: resource.id },
+        label: options.text(resource.title),
+        actions: resource.actions.map((action) => ({
+          name: action.name,
+          label: options.text(action.title),
+        })),
+      })),
+    })),
+  ];
+  return groups.filter((group) => group.targets.length > 0);
+}
+
+/** The layers a data scope is made of, in the order the authorizer combines them. */
+export type ScopeLayer =
+  'role' | 'defaultAccess' | 'sharingRules' | 'restrictionRules' | 'other';
+
+/** The layer of one source of a data scope: a role's own scope, or one of the three kinds of data rule. */
+export function scopeLayer(source: { readonly plugin: string }): ScopeLayer {
+  switch (source.plugin) {
+    case 'permission-sets':
+      return 'role';
+    case 'default-access':
+      return 'defaultAccess';
+    case 'sharing-rules':
+      return 'sharingRules';
+    case 'restriction-rules':
+      return 'restrictionRules';
+    default:
+      return 'other';
+  }
+}
+
+/** A conditional decision's data scopes, each with its sources by layer, every layer listed even when empty. */
+export function scopeLayers(detail: ScopeDetail): readonly {
+  readonly layer: Exclude<ScopeLayer, 'other'>;
+  readonly entries: ScopeDetail['selections'];
+}[] {
+  const layers = [
+    'role',
+    'defaultAccess',
+    'sharingRules',
+    'restrictionRules',
+  ] as const;
+  return layers.map((layer) => ({
+    layer,
+    entries: detail.selections.filter(
+      (entry) =>
+        scopeLayer(entry.source) === layer ||
+        (layer === 'role' && scopeLayer(entry.source) === 'other'),
+    ),
+  }));
+}
+
+// Configuration health
+
+/** A page whose route declares no title: the role editor names it by its path. */
+export interface UntitledPage {
+  readonly page: string;
+  readonly path: string;
+}
+
+/** Pages the role editor can only name by their path, because no route declares a title for them. */
+export function untitledPages(
+  routes: readonly AppClientRegisteredRoute[],
+  titles: PagePermissionTitles,
+): readonly UntitledPage[] {
+  const named = new Set<string>();
+  const unnamed = new Map<string, string>();
+  const visit = (items: readonly AppClientRegisteredRoute[]): void => {
+    for (const route of items) {
+      for (const { resource } of routeChecks(route)) {
+        if (resource.type !== 'page') continue;
+        if (pagePermissionTitle(route, titles)) named.add(resource.id);
+        else if (!unnamed.has(resource.id))
+          unnamed.set(resource.id, route.path);
+      }
+      visit(route.children ?? []);
+    }
+  };
+  visit(routes);
+  return [...unnamed]
+    .filter(([page]) => !named.has(page))
+    .map(([page, path]) => ({ page, path }));
+}
+
+/**
+ * Registered resources with actions that no tab of the role editor lists, so no role can be given them there: neither
+ * the workspace's objects and settings pages nor an extension tab shows them.
+ */
+export function unexposedResources(
+  catalog: AuthorizationOptionsResponse,
+  workspace: PermissionWorkspace,
+  owned: (resource: { readonly type: string; readonly id: string }) => boolean,
+): readonly CheckTabResource[] {
+  const shown = new Set(
+    [...workspace.bindings.values()].map(
+      (binding) => `${binding.resource.type}:${binding.resource.id}`,
+    ),
+  );
+  const found = new Map<string, CheckTabResource>();
+  for (const section of catalog.sections)
+    for (const sub of section.subsections)
+      for (const resource of sub.resources) {
+        const key = `${resource.type}:${resource.id}`;
+        if (
+          resource.type === 'page' ||
+          resource.type === 'database.collection' ||
+          !resource.actions.length ||
+          shown.has(key) ||
+          found.has(key) ||
+          owned(resource)
+        )
+          continue;
+        found.set(key, {
+          type: resource.type,
+          id: resource.id,
+          title: resource.title,
+          actions: resource.actions.map(({ name, title }) => ({ name, title })),
+        });
+      }
+  return [...found.values()];
 }

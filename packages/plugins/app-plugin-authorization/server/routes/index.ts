@@ -20,6 +20,7 @@ import inspectorDecideAccess from './inspector/decide-access.js';
 import inspectorBatchDecideAccess from './inspector/batch-decide-access.js';
 import inspectorInspectRecords from './inspector/inspect-records.js';
 import inspectorGetConfiguredAccess from './inspector/get-configured-access.js';
+import inspectorGetConfigurationHealth from './inspector/get-configuration-health.js';
 
 const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   permissionsGet,
@@ -42,6 +43,7 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   inspectorBatchDecideAccess,
   inspectorInspectRecords,
   inspectorGetConfiguredAccess,
+  inspectorGetConfigurationHealth,
 ];
 
 export default routes;

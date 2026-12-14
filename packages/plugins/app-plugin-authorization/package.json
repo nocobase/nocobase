@@ -46,7 +46,8 @@
         "authorizationDecideAccess": "server/routes/inspector/decide-access.ts",
         "authorizationBatchDecideAccess": "server/routes/inspector/batch-decide-access.ts",
         "authorizationInspectRecords": "server/routes/inspector/inspect-records.ts",
-        "authorizationGetConfiguredAccess": "server/routes/inspector/get-configured-access.ts"
+        "authorizationGetConfiguredAccess": "server/routes/inspector/get-configured-access.ts",
+        "authorizationGetConfigurationHealth": "server/routes/inspector/get-configuration-health.ts"
       }
     }
   },

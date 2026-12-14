@@ -308,6 +308,21 @@ export interface ConfiguredCredential {
   objects: Readonly<Record<string, readonly string[]>>;
 }
 
+/** What Permission check's configuration health reads from the server. */
+export interface ConfigurationHealth {
+  /** Stored grants that no longer apply, such as an action a resource no longer declares. */
+  readonly storedGrants: readonly {
+    readonly permissionSet: string;
+    readonly resource?: { readonly type: string; readonly id: string };
+    readonly action?: string;
+    /** Where in the set's grants a write grant's problem is, when no resource is named. */
+    readonly field?: string;
+    readonly reason: string;
+  }[];
+  /** Registered resources placed in no section of the workspace. */
+  readonly unplaced: readonly { readonly type: string; readonly id: string }[];
+}
+
 export interface ConfiguredPermissionSet {
   key: string;
   title?: PermissionSet['title'];
@@ -578,6 +593,11 @@ export class AuthorizationClient {
       subject,
       ...input,
     });
+  }
+
+  /** Stored grants that no longer apply and resources placed nowhere, as start-up reports them. */
+  inspectHealth(): Promise<ConfigurationHealth> {
+    return this.get('authorization/inspector/health');
   }
 
   inspectConfigured(subject: AuthorizationSubject): Promise<ConfiguredAccess> {

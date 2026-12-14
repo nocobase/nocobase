@@ -297,6 +297,36 @@ export const ConfiguredAccessSchema: z.ZodObject = z
   })
   .meta({ ref: 'AuthorizationConfiguredAccess' });
 
+export const ConfigurationHealthSchema: z.ZodObject = z
+  .object({
+    storedGrants: z
+      .array(
+        z.object({
+          permissionSet: z.string().meta({
+            description: 'The key of the Permission Set holding the grant.',
+          }),
+          resource: ReferenceSchema.optional(),
+          action: z.string().optional(),
+          field: z.string().optional().meta({
+            description:
+              'Where in the set’s grants a write grant’s problem is, when no resource is named.',
+          }),
+          reason: z.string().meta({
+            description: 'Why the grant no longer applies.',
+          }),
+        }),
+      )
+      .meta({
+        description:
+          'Stored grants that no longer apply, such as an action a resource no longer declares.',
+      }),
+    unplaced: z.array(ReferenceSchema).meta({
+      description:
+        'Registered resources placed in no section, listed under Other in the workspace.',
+    }),
+  })
+  .meta({ ref: 'AuthorizationConfigurationHealth' });
+
 export const AuthorizationSnapshotSchema: z.ZodObject = z
   .object({
     unrestricted: z.boolean().meta({

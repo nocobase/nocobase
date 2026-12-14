@@ -2,22 +2,38 @@ import type { AppAuthorization } from './authorization.js';
 import { databaseHost } from './database/api.js';
 import { databaseGrantViolations } from './database/grant-validation.js';
 
+/** One stored grant that no longer applies, as Permission check's configuration health lists it. */
+export interface StoredGrantIssue {
+  /** The key of the Permission Set that holds the grant. */
+  readonly permissionSet: string;
+  /** The resource and action granted; absent for a write grant found by its place in the set (`field`). */
+  readonly resource?: { readonly type: string; readonly id: string };
+  readonly action?: string;
+  /** Where in the set's grants a write grant's problem is, such as `grants[2].actions[0]`. */
+  readonly field?: string;
+  /** Why it no longer applies, as the registry or the database check says it. */
+  readonly reason: string;
+  /** The whole problem in one English sentence, as start-up reports it. */
+  readonly message: string;
+}
+
 /**
- * Every stored grant that no longer applies, one message naming its Permission Set, resource, action and problem: a
- * composite grant that no longer expands against the current composite definitions, and a `database.collection`
- * create or update grant, given directly or through a composite action, that names a field or relation a write can no
- * longer use. The Permission Set routes refuse both when a set is saved, so these come from a seed, a direct write, or
- * a Collection or definition that changed afterwards.
+ * Every stored grant that no longer applies, naming its Permission Set, resource, action and problem: a grant that no
+ * longer validates against the current resource or composite definitions, and a `database.collection` create or update
+ * grant, given directly or through a composite action, that names a field or relation a write can no longer use. The
+ * Permission Set routes refuse both when a set is saved, so these come from a seed, a direct write, or a Collection or
+ * definition that changed afterwards.
  */
-export async function storedGrantProblems(
+export async function storedGrantIssues(
   authz: AppAuthorization,
-): Promise<string[]> {
+): Promise<StoredGrantIssue[]> {
   const sets = await authz.permissionSets.list();
   const checker = databaseHost(authz.database);
-  const problems: string[] = [];
+  const issues: StoredGrantIssue[] = [];
   for (const set of sets) {
     for (const grant of set.grants) {
       const label = `${grant.resource.type}:${grant.resource.id}`;
+      const resource = { type: grant.resource.type, id: grant.resource.id };
       for (const action of grant.actions) {
         const registry =
           grant.resource.type === 'resource'
@@ -29,9 +45,13 @@ export async function storedGrantProblems(
           ...(action.policy === undefined ? {} : { policy: action.policy }),
         });
         if (reason !== undefined) {
-          problems.push(
-            `Permission set ${set.key} grants ${label}.${action.action}, which no longer applies: ${reason}`,
-          );
+          issues.push({
+            permissionSet: set.key,
+            resource,
+            action: action.action,
+            reason,
+            message: `Permission set ${set.key} grants ${label}.${action.action}, which no longer applies: ${reason}`,
+          });
           continue;
         }
         if (
@@ -46,18 +66,32 @@ export async function storedGrantProblems(
           checker,
           definition?.grants ?? [],
         ))
-          problems.push(
-            `Permission set ${set.key} grants ${label}.${action.action}, whose database grants name what a write cannot use: ${violation.description}`,
-          );
+          issues.push({
+            permissionSet: set.key,
+            resource,
+            action: action.action,
+            reason: violation.description,
+            message: `Permission set ${set.key} grants ${label}.${action.action}, whose database grants name what a write cannot use: ${violation.description}`,
+          });
       }
     }
     if (!checker) continue;
     for (const violation of await databaseGrantViolations(checker, set.grants))
-      problems.push(
-        `Permission set ${set.key} has a write grant that no longer applies at ${violation.field}: ${violation.description}`,
-      );
+      issues.push({
+        permissionSet: set.key,
+        field: violation.field,
+        reason: violation.description,
+        message: `Permission set ${set.key} has a write grant that no longer applies at ${violation.field}: ${violation.description}`,
+      });
   }
-  return problems;
+  return issues;
+}
+
+/** The messages of `storedGrantIssues`, as start-up reports them. */
+export async function storedGrantProblems(
+  authz: AppAuthorization,
+): Promise<string[]> {
+  return (await storedGrantIssues(authz)).map((issue) => issue.message);
 }
 
 export interface StoredGrantReportOptions {

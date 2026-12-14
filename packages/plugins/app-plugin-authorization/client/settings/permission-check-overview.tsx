@@ -1,0 +1,665 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { CheckIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
+
+import {
+  PermissionEditor,
+  type PermissionEditorExtraTab,
+  type PermissionObject,
+} from '#components/permission-editor';
+import { menuLeaves } from '#components/permission-editor-model';
+import { Button } from '#components/ui/button';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
+import type {
+  AuthorizationDecision,
+  AuthorizationSubject,
+} from '../authorization-client.js';
+import { useAuthorizationClient } from '../use-authorization-client.js';
+import { useLocalizedText } from './localized-text.js';
+import type { CheckContext } from './permission-check-context.js';
+import { useLoad, useOperatorNames } from './permission-check-load.js';
+import {
+  checkObject,
+  consistencyIssues,
+  decisionKey,
+  effectiveValue,
+  isAllowed,
+  matchedSources,
+  overviewChecks,
+  scopeDetails,
+  type AuthorizationCheckInput,
+  type ConsistencyIssue,
+} from './permission-check-model.js';
+import { ScopeBadge } from './permission-check-scope.js';
+import { usePermissionEditorLabels } from './permission-editor-labels.js';
+import type { PermissionWorkspace } from './permissions-model.js';
+import { SettingsError, SettingsLoading } from './shared.js';
+
+/** The inspector decides at most this many checks a request. */
+const BATCH = 100;
+
+/** Decides every check, a batch per request, the batches at once. */
+async function decideAll(
+  authz: ReturnType<typeof useAuthorizationClient>,
+  subject: AuthorizationSubject,
+  checks: readonly AuthorizationCheckInput[],
+): Promise<ReadonlyMap<string, AuthorizationDecision>> {
+  const batches: AuthorizationCheckInput[][] = [];
+  for (let start = 0; start < checks.length; start += BATCH)
+    batches.push(checks.slice(start, start + BATCH));
+  const answers = await Promise.all(
+    batches.map((batch) => authz.inspectBatch(subject, batch)),
+  );
+  const found = new Map<string, AuthorizationDecision>();
+  for (const list of answers)
+    for (const inspection of list)
+      found.set(
+        decisionKey(inspection.resource, inspection.action),
+        inspection.decision,
+      );
+  return found;
+}
+
+/**
+ * Everything a subject may do now, laid out exactly as the role editor lays out a role: the same tabs (Page access,
+ * Business operations, System settings and the extension tabs, without Page access for an API key), the same groups
+ * and rows, read-only. Each row shows what the server decides for this subject, not what one role stores, with the
+ * roles it comes from and, for an operation within a data scope, where its records come from.
+ */
+export function PermissionOverview({
+  subject,
+  credential,
+  context,
+  roleTitle,
+  onPick,
+}: {
+  readonly subject: AuthorizationSubject;
+  readonly credential: boolean;
+  readonly context: CheckContext;
+  readonly roleTitle: (key: string) => string;
+  readonly onPick: (resource: string, action: string) => void;
+}): ReactElement {
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+  const authz = useAuthorizationClient();
+  const labels = usePermissionEditorLabels();
+  const { workspace, tabs } = context;
+  const checks = useMemo(
+    () =>
+      overviewChecks(
+        workspace,
+        tabs.flatMap((tab) => tab.resources),
+        credential,
+      ),
+    [workspace, tabs, credential],
+  );
+  const decided = useLoad(
+    useCallback(
+      () => decideAll(authz, subject, checks),
+      [authz, subject, checks],
+    ),
+  );
+  const decisions = decided.data;
+  const value = useMemo(
+    () =>
+      decisions
+        ? effectiveValue(workspace, decisions)
+        : { menus: [], grants: {} },
+    [workspace, decisions],
+  );
+  const decisionOf = useCallback(
+    (actionId: string) => {
+      const binding = workspace.bindings.get(actionId);
+      return binding
+        ? decisions?.get(decisionKey(binding.resource, binding.action))
+        : undefined;
+    },
+    [workspace, decisions],
+  );
+  const withFootnote = useCallback(
+    (object: PermissionObject): PermissionObject => {
+      const shown = checkObject(object, workspace, credential);
+      return {
+        ...shown,
+        footnote: (
+          <ObjectFootnote
+            object={shown}
+            workspace={workspace}
+            decisionOf={decisionOf}
+            context={context}
+            roleTitle={roleTitle}
+            onPick={onPick}
+          />
+        ),
+      };
+    },
+    [workspace, credential, decisionOf, context, roleTitle, onPick],
+  );
+  const objects = useMemo(
+    () => workspace.objects.map(withFootnote),
+    [workspace, withFootnote],
+  );
+  const settings = useMemo(
+    () =>
+      workspace.settings.map((page) => ({
+        ...page,
+        objects: page.objects.map(withFootnote),
+      })),
+    [workspace, withFootnote],
+  );
+  const extraTabs = useMemo<readonly PermissionEditorExtraTab[]>(
+    () =>
+      tabs.map((tab) => ({
+        value: `extension:${tab.key}`,
+        label: tab.label,
+        ...(tab.icon ? { icon: tab.icon } : {}),
+        content: (
+          <ExtensionTabDecisions
+            tab={tab}
+            decisions={decisions}
+            context={context}
+            roleTitle={roleTitle}
+            onPick={onPick}
+          />
+        ),
+      })),
+    [tabs, decisions, context, roleTitle, onPick],
+  );
+  const issues = useMemo(
+    () => (credential ? [] : consistencyIssues(workspace, value)),
+    [credential, workspace, value],
+  );
+
+  if (decided.error)
+    return <SettingsError error={decided.error} retry={decided.retry} />;
+  if (!decisions) return <SettingsLoading />;
+  const allowed = (actions: readonly string[]): number =>
+    actions.filter((id) => Boolean(value.grants[id])).length;
+  const summary = [
+    ...(credential
+      ? []
+      : [
+          {
+            key: 'menus',
+            label: labels.menusTab,
+            count: menuLeaves(workspace.menus).filter(
+              (menu) => !menu.public && value.menus.includes(menu.id),
+            ).length,
+          },
+        ]),
+    {
+      key: 'objects',
+      label: labels.objectsTab,
+      count: allowed(
+        objects.flatMap((object) => object.actions.map((action) => action.id)),
+      ),
+    },
+    {
+      key: 'settings',
+      label: labels.settingsTab,
+      count: allowed(
+        settings.flatMap((page) =>
+          page.objects.flatMap((object) =>
+            object.actions.map((action) => action.id),
+          ),
+        ),
+      ),
+    },
+    ...tabs.map((tab) => ({
+      key: `extension:${tab.key}`,
+      label: tab.label,
+      count: tab.resources
+        .flatMap((resource) =>
+          resource.actions.map((action) =>
+            decisions.get(decisionKey(resource, action.name)),
+          ),
+        )
+        .filter(isAllowed).length,
+    })),
+  ];
+  return (
+    <div className='flex flex-col gap-4'>
+      <section
+        aria-label={t('settings.permissionCheck.summary')}
+        data-slot='permission-check-summary'
+        className='grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5'
+      >
+        {summary.map((entry) => (
+          <div
+            key={entry.key}
+            data-slot='permission-check-summary-tab'
+            data-tab={entry.key}
+            className='rounded-lg border bg-muted/40 px-3 py-2'
+          >
+            <div className='truncate text-xs text-muted-foreground'>
+              {entry.label}
+            </div>
+            <div className='text-sm'>
+              <span className='text-base font-semibold'>{entry.count}</span>{' '}
+              <span className='text-muted-foreground'>
+                {t('settings.permissionCheck.allowedCount')}
+              </span>
+            </div>
+          </div>
+        ))}
+      </section>
+      {credential ? null : <ConsistencyList issues={issues} onPick={onPick} />}
+      <PermissionEditor
+        tabVariant='line'
+        className='rounded-lg'
+        menus={credential ? [] : workspace.menus}
+        objects={objects}
+        settings={settings}
+        value={value}
+        onChange={() => undefined}
+        readOnly
+        credential={credential}
+        {...(credential
+          ? { builtInTabs: ['objects', 'settings'] as const }
+          : {})}
+        defaultTab={credential ? 'objects' : 'menus'}
+        tabs={extraTabs}
+        labels={{
+          ...labels,
+          readOnly: t('settings.permissionCheck.overviewHint'),
+        }}
+      />
+      <LowLevelView subject={subject} context={context} roleTitle={roleTitle} />
+    </div>
+  );
+}
+
+/** The roles an object's operations come from, and for each one within a data scope, where its records come from. */
+function ObjectFootnote({
+  object,
+  workspace,
+  decisionOf,
+  context,
+  roleTitle,
+  onPick,
+}: {
+  readonly object: PermissionObject;
+  readonly workspace: PermissionWorkspace;
+  readonly decisionOf: (actionId: string) => AuthorizationDecision | undefined;
+  readonly context: CheckContext;
+  readonly roleTitle: (key: string) => string;
+  readonly onPick: (resource: string, action: string) => void;
+}): ReactElement {
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+  const operatorNames = useOperatorNames();
+  const decided = object.actions.flatMap((action) => {
+    const decision = decisionOf(action.id);
+    const binding = workspace.bindings.get(action.id);
+    return decision && binding ? [{ action, decision, binding }] : [];
+  });
+  const roles = [
+    ...new Set(
+      decided.flatMap(({ decision }) =>
+        isAllowed(decision)
+          ? matchedSources(decision)
+              .filter((source) => source.plugin === 'permission-sets')
+              .map((source) => roleTitle(source.id))
+          : [],
+      ),
+    ),
+  ];
+  const scoped = decided.filter(
+    ({ decision }) =>
+      decision.effect === 'conditional' &&
+      scopeDetails(decision, operatorNames).length > 0,
+  );
+  const first = decided[0];
+  return (
+    <span
+      className='flex flex-wrap items-center gap-x-2 gap-y-1'
+      data-slot='permission-check-sources'
+    >
+      <span>
+        {roles.length
+          ? t('settings.permissionCheck.fromRoles', { roles: roles.join(', ') })
+          : decided.some(({ decision }) => isAllowed(decision))
+            ? t('settings.permissionCheck.fromOther')
+            : t('settings.permissionCheck.noneAllowed')}
+      </span>
+      {scoped.map(({ action, decision, binding }) => (
+        <ScopeBadge
+          key={action.id}
+          label={t('settings.permissionCheck.scopeOf', {
+            action: action.label,
+          })}
+          decision={decision}
+          context={context}
+          resource={binding.resource}
+          action={binding.action}
+          roleTitle={roleTitle}
+        />
+      ))}
+      {first && (
+        <button
+          type='button'
+          data-slot='permission-check-why'
+          className='text-foreground underline underline-offset-4'
+          onClick={() =>
+            onPick(
+              `${first.binding.resource.type}:${first.binding.resource.id}`,
+              first.binding.action,
+            )
+          }
+        >
+          {t('settings.permissionCheck.why')}
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** What an extension tab, such as Multi-portal, owns, decided for the subject. */
+function ExtensionTabDecisions({
+  tab,
+  decisions,
+  context,
+  roleTitle,
+  onPick,
+}: {
+  readonly tab: CheckContext['tabs'][number];
+  readonly decisions: ReadonlyMap<string, AuthorizationDecision> | undefined;
+  readonly context: CheckContext;
+  readonly roleTitle: (key: string) => string;
+  readonly onPick: (resource: string, action: string) => void;
+}): ReactElement {
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+  const text = useLocalizedText();
+  if (!tab.resources.length)
+    return (
+      <p className='text-sm text-muted-foreground'>
+        {t('settings.permissionCheck.nothingInTab')}
+      </p>
+    );
+  return (
+    <ul
+      className='divide-y rounded-lg border'
+      data-slot='permission-check-extension'
+    >
+      {tab.resources.map((resource) => (
+        <li
+          key={`${resource.type}:${resource.id}`}
+          className='flex flex-col gap-1.5 px-4 py-3'
+        >
+          <span className='text-sm font-semibold'>{text(resource.title)}</span>
+          <ul className='flex flex-wrap gap-x-4 gap-y-1 text-sm'>
+            {resource.actions.map((action) => {
+              const decision = decisions?.get(
+                decisionKey(resource, action.name),
+              );
+              const on = isAllowed(decision);
+              return (
+                <li
+                  key={action.name}
+                  className='inline-flex items-center gap-1.5'
+                  data-effect={decision?.effect}
+                >
+                  {on ? (
+                    <CheckIcon aria-hidden className='size-4 text-primary' />
+                  ) : (
+                    <XIcon
+                      aria-hidden
+                      className='size-4 text-muted-foreground'
+                    />
+                  )}
+                  <button
+                    type='button'
+                    className={
+                      on
+                        ? 'underline-offset-4 hover:underline'
+                        : 'text-muted-foreground underline-offset-4 hover:underline'
+                    }
+                    onClick={() =>
+                      onPick(`${resource.type}:${resource.id}`, action.name)
+                    }
+                  >
+                    {text(action.title)}
+                  </button>
+                  {decision?.effect === 'conditional' && (
+                    <ScopeBadge
+                      decision={decision}
+                      context={context}
+                      resource={resource}
+                      action={action.name}
+                      roleTitle={roleTitle}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The two kinds of contradiction between pages and operations, each with a way to check it. */
+function ConsistencyList({
+  issues,
+  onPick,
+}: {
+  readonly issues: readonly ConsistencyIssue[];
+  readonly onPick: (resource: string, action: string) => void;
+}): ReactElement {
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+  return (
+    <section
+      className='flex flex-col gap-2 rounded-lg border px-4 py-3'
+      data-slot='permission-check-consistency'
+    >
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <h3 className='text-sm font-medium'>
+          {t('settings.permissionCheck.consistency.title')}
+        </h3>
+        <span
+          className={
+            issues.length
+              ? 'rounded-4xl border border-amber-600/30 bg-amber-500/10 px-2 text-xs leading-5 text-amber-700 dark:text-amber-400'
+              : 'rounded-4xl border border-emerald-600/30 bg-emerald-600/10 px-2 text-xs leading-5 text-emerald-700 dark:text-emerald-400'
+          }
+        >
+          {issues.length
+            ? t('settings.permissionCheck.consistency.count', {
+                count: issues.length,
+              })
+            : t('settings.permissionCheck.consistency.fine')}
+        </span>
+      </div>
+      {issues.length === 0 ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('settings.permissionCheck.consistency.none')}
+        </p>
+      ) : (
+        <ul className='flex flex-col gap-1.5'>
+          {issues.map((issue) => (
+            <li
+              key={
+                issue.kind === 'empty-page'
+                  ? `${issue.kind}:${issue.page}:${issue.object}`
+                  : `${issue.kind}:${issue.object}`
+              }
+              data-slot='permission-check-issue'
+              data-kind={issue.kind}
+              className='flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5 text-sm text-amber-700 dark:text-amber-400'
+            >
+              <span className='inline-flex min-w-0 items-start gap-1.5'>
+                <TriangleAlertIcon
+                  aria-hidden
+                  className='mt-0.5 size-4 shrink-0'
+                />
+                <span>
+                  {issue.kind === 'empty-page'
+                    ? t('settings.permissionCheck.consistency.emptyPage', {
+                        page: issue.page,
+                        object: issue.object,
+                        action: issue.action,
+                      })
+                    : t('settings.permissionCheck.consistency.unreachable', {
+                        object: issue.object,
+                        pages: issue.pages.join(', '),
+                      })}
+                </span>
+              </span>
+              {issue.target && (
+                <Button
+                  type='button'
+                  variant='link'
+                  size='sm'
+                  className='h-5 px-0'
+                  onClick={() =>
+                    onPick(
+                      `${issue.target!.resource.type}:${issue.target!.resource.id}`,
+                      issue.target!.action,
+                    )
+                  }
+                >
+                  {t('settings.permissionCheck.why')}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const TABLE_ACTIONS = ['read', 'create', 'update', 'delete'] as const;
+
+/**
+ * The data tables underneath, as the database layer decides them: what an engineer reads to see the raw conditions.
+ * Folded away, and read only once opened.
+ */
+function LowLevelView({
+  subject,
+  context,
+  roleTitle,
+}: {
+  readonly subject: AuthorizationSubject;
+  readonly context: CheckContext;
+  readonly roleTitle: (key: string) => string;
+}): ReactElement {
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className='rounded-lg border px-4 py-3 text-sm'
+      data-slot='permission-check-low-level'
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className='cursor-pointer text-muted-foreground'>
+        {t('settings.permissionCheck.lowLevel.title')}
+      </summary>
+      {open && (
+        <TableDecisions
+          subject={subject}
+          context={context}
+          roleTitle={roleTitle}
+        />
+      )}
+    </details>
+  );
+}
+
+function TableDecisions({
+  subject,
+  context,
+  roleTitle,
+}: {
+  readonly subject: AuthorizationSubject;
+  readonly context: CheckContext;
+  readonly roleTitle: (key: string) => string;
+}): ReactElement {
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+  const text = useLocalizedText();
+  const authz = useAuthorizationClient();
+  const operatorNames = useOperatorNames();
+  const { collections } = context.catalog;
+  const checks = useMemo(
+    () =>
+      collections.flatMap((collection) =>
+        TABLE_ACTIONS.map((action) => ({
+          resource: { type: 'database.collection', id: collection.name },
+          action,
+        })),
+      ),
+    [collections],
+  );
+  const decided = useLoad(
+    useCallback(
+      () => decideAll(authz, subject, checks),
+      [authz, subject, checks],
+    ),
+  );
+  if (decided.error)
+    return <SettingsError error={decided.error} retry={decided.retry} />;
+  if (!decided.data) return <SettingsLoading />;
+  const decisions = decided.data;
+  return (
+    <div className='mt-3 flex flex-col gap-2'>
+      <p className='text-muted-foreground'>
+        {t('settings.permissionCheck.lowLevel.hint')}
+      </p>
+      {collections.length === 0 ? (
+        <p className='text-muted-foreground'>
+          {t('settings.permissionCheck.lowLevel.none')}
+        </p>
+      ) : (
+        <ul className='divide-y rounded-md border' data-slot='low-level-tables'>
+          {collections.map((collection) => (
+            <li key={collection.name} className='flex flex-col gap-1 px-3 py-2'>
+              <span className='flex flex-wrap items-baseline gap-2'>
+                <span className='font-medium'>
+                  {collection.title === undefined
+                    ? collection.name
+                    : text(collection.title)}
+                </span>
+                <code className='text-xs text-muted-foreground'>
+                  database.collection:{collection.name}
+                </code>
+              </span>
+              <ul className='flex flex-col gap-0.5 font-mono text-xs'>
+                {TABLE_ACTIONS.map((action) => {
+                  const decision = decisions.get(
+                    decisionKey(
+                      { type: 'database.collection', id: collection.name },
+                      action,
+                    ),
+                  );
+                  const conditions = decision
+                    ? scopeDetails(decision, operatorNames)
+                        .flatMap((detail) =>
+                          detail.conditions ? [detail.conditions] : [],
+                        )
+                        .join(' ∧ ')
+                    : '';
+                  const roles = decision
+                    ? matchedSources(decision)
+                        .filter((source) => source.plugin === 'permission-sets')
+                        .map((source) => roleTitle(source.id))
+                    : [];
+                  return (
+                    <li
+                      key={action}
+                      data-effect={decision?.effect}
+                      className='break-all text-muted-foreground'
+                    >
+                      <span className='text-foreground'>{action}</span> →{' '}
+                      {decision?.effect ?? '—'}
+                      {roles.length ? ` · ${roles.join(', ')}` : ''}
+                      {conditions ? ` · ${conditions}` : ''}
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

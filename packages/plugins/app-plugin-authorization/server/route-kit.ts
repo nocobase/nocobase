@@ -496,6 +496,7 @@ export { authorizationToken } from './tokens.js';
 export type { AuthorizationEnv } from '@nocobase/authorization/core';
 /** Schemas for permission snapshots, permission sets, and the inspector. */
 export * from './extension/administration-schemas.js';
+export { storedGrantIssues, type StoredGrantIssue } from './stored-grants.js';
 /** Shared schemas for the rule and subject pickers. */
 export * from './extension/schemas.js';
 /** The OpenAPI tag shared by authorization endpoints. */
