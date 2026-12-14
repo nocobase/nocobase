@@ -437,6 +437,96 @@ const frFR: ConfigClientResource = {
       readOnly: 'Lecture seule',
     },
   },
+  clientPanel: {
+    preview: {
+      label: "Aperçu en direct",
+      unsaved: "Inclut des modifications non enregistrées",
+      settings: "Paramètres système",
+      inUserMenu: "Paramètres",
+    },
+    brand: {
+      title: "Marque",
+      appTitle: "Titre de l’application",
+      favicon: "Icône de l’onglet",
+      imagePlaceholder: "/logo.svg ou https://…",
+      watermark: "Afficher un filigrane",
+      watermarkDescription: "Affiche le titre de l’application en transparence derrière chaque page.",
+      logos: {
+        light: "Logo (mode clair)",
+        dark: "Logo (mode sombre)",
+        mark: "Symbole du logo (mode clair)",
+        markDark: "Symbole du logo (mode sombre)",
+      },
+    },
+    appearance: {
+      title: "Jeu de couleurs et thème",
+      scheme: "Jeu de couleurs",
+      schemes: {
+        system: {
+          title: "Suivre le système",
+          description: "Clair ou sombre selon l’appareil",
+        },
+        light: {
+          title: "Clair",
+          description: "Pages lumineuses et contrastées",
+        },
+        dark: {
+          title: "Sombre",
+          description: "Pages atténuées, moins éblouissantes",
+        },
+      },
+      theme: "Thème",
+      themes: {
+        default: {
+          title: "Par défaut",
+          description: "Espacement standard",
+        },
+        compact: {
+          title: "Compact",
+          description: "Espacement resserré, plus de contenu à l’écran",
+        },
+      },
+    },
+    layout: {
+      title: "Navigation et mise en page",
+      sidebar: "Style de la barre latérale",
+      sidebars: {
+        sidebar: {
+          title: "Contre le bord",
+          description: "La barre latérale classique à côté de la page",
+        },
+        floating: {
+          title: "Flottante",
+          description: "Une carte flottante aux coins arrondis",
+        },
+        inset: {
+          title: "Encastrée",
+          description: "La page comme une carte surélevée à côté de la barre latérale",
+        },
+      },
+      entry: "Accès aux paramètres système",
+      entries: {
+        sidebar: {
+          title: "Barre latérale, en bas à gauche",
+          description: "Sous la navigation de la barre latérale",
+        },
+        header: {
+          title: "Menu utilisateur",
+          description: "Dans le menu sous l’avatar",
+        },
+        none: {
+          title: "Masqué",
+          description: "Ouvert uniquement par son adresse",
+        },
+      },
+      footer: "Pied de la barre latérale",
+      footerDescription: "Un titre, un sous-titre et un lien en bas de la barre latérale ; laissez le titre vide pour le pied par défaut.",
+      footerTitle: "Titre",
+      footerSubtitle: "Sous-titre",
+      footerHref: "Lien",
+    },
+    more: "Plus de paramètres",
+  },
   panel: {
     open: 'Ouvrir {{section}}',
     editable: 'Modifiable en ligne',

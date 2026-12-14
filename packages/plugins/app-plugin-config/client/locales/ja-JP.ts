@@ -399,6 +399,96 @@ const jaJP: ConfigClientResource = {
       readOnly: '読み取り専用',
     },
   },
+  clientPanel: {
+    preview: {
+      label: "ライブプレビュー",
+      unsaved: "未保存の変更を含みます",
+      settings: "システム設定",
+      inUserMenu: "設定",
+    },
+    brand: {
+      title: "ブランド",
+      appTitle: "アプリケーション名",
+      favicon: "ブラウザタブのアイコン",
+      imagePlaceholder: "/logo.svg または https://…",
+      watermark: "透かしを表示",
+      watermarkDescription: "すべてのページの背景にアプリケーション名を薄く表示します。",
+      logos: {
+        light: "ロゴ（ライトモード）",
+        dark: "ロゴ（ダークモード）",
+        mark: "ロゴマーク（ライトモード）",
+        markDark: "ロゴマーク（ダークモード）",
+      },
+    },
+    appearance: {
+      title: "配色とテーマ",
+      scheme: "配色",
+      schemes: {
+        system: {
+          title: "システムに合わせる",
+          description: "デバイスの設定に合わせてライトまたはダーク",
+        },
+        light: {
+          title: "ライト",
+          description: "明るくコントラストの高い画面",
+        },
+        dark: {
+          title: "ダーク",
+          description: "まぶしさを抑えた暗い画面",
+        },
+      },
+      theme: "テーマ",
+      themes: {
+        default: {
+          title: "デフォルト",
+          description: "標準の余白",
+        },
+        compact: {
+          title: "コンパクト",
+          description: "余白を詰めて一画面により多く表示",
+        },
+      },
+    },
+    layout: {
+      title: "ナビゲーションとレイアウト",
+      sidebar: "サイドバーのスタイル",
+      sidebars: {
+        sidebar: {
+          title: "端に沿う",
+          description: "ページの横に並ぶ標準のサイドバー",
+        },
+        floating: {
+          title: "フローティング",
+          description: "角丸のフローティングカード",
+        },
+        inset: {
+          title: "インセット",
+          description: "ページがサイドバーの横に浮き上がったカード",
+        },
+      },
+      entry: "システム設定の入口",
+      entries: {
+        sidebar: {
+          title: "サイドバーの左下",
+          description: "サイドバーのナビゲーションの下",
+        },
+        header: {
+          title: "ユーザーメニュー",
+          description: "アバターの下のメニュー内",
+        },
+        none: {
+          title: "非表示",
+          description: "アドレスからのみ開く",
+        },
+      },
+      footer: "サイドバーのフッター",
+      footerDescription: "サイドバー下部のタイトル、サブタイトル、リンク。タイトルが空なら既定のフッターを使います。",
+      footerTitle: "タイトル",
+      footerSubtitle: "サブタイトル",
+      footerHref: "リンク",
+    },
+    more: "その他の設定",
+  },
   panel: {
     open: '{{section}} を開く',
     editable: 'オンラインで変更可能',

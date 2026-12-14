@@ -95,6 +95,7 @@ function lockOf(
 export function NamedEntriesCard({
   group,
   entryNames: only,
+  renderActions,
 }: ConfigNamedEntriesCardProps): ReactElement {
   const shell = useConfigShell();
   const { t, items, meta } = shell;
@@ -106,11 +107,17 @@ export function NamedEntriesCard({
   const entries = only ? all.filter((entry) => only.includes(entry.name)) : all;
   const groupLock = lockOf(shell, group, undefined);
   const defaultItem = shell.byPath.get(`${group.section}.default`);
+  // An unsaved choice of default shows at once, as the select beside the card does.
+  const defaultDraft = defaultItem ? shell.drafts[defaultItem.path] : undefined;
   const currentDefault =
     defaultItem &&
     meta.namedEntries.filter((other) => other.section === group.section)
       .length === 1
-      ? (defaultItem.pendingValue ?? defaultItem.value)
+      ? defaultDraft?.op === 'set'
+        ? defaultDraft.value
+        : defaultDraft?.op === 'unset'
+          ? defaultItem.baseValue
+          : (defaultItem.pendingValue ?? defaultItem.value)
       : undefined;
   return (
     <section
@@ -166,6 +173,7 @@ export function NamedEntriesCard({
               entry={entry}
               isDefault={currentDefault === entry.name}
               onOpen={(mode) => setDialog({ mode, name: entry.name })}
+              {...(renderActions ? { renderActions } : {})}
             />
           ))}
         </ul>
@@ -185,10 +193,12 @@ function EntryRow({
   entry,
   isDefault,
   onOpen,
+  renderActions,
 }: {
   readonly entry: NamedEntry;
   readonly isDefault: boolean;
   readonly onOpen: (mode: ConfigEntryDialogProps['mode']) => void;
+  readonly renderActions?: ConfigNamedEntriesCardProps['renderActions'];
 }): ReactElement {
   const shell = useConfigShell();
   const { t } = shell;
@@ -212,6 +222,17 @@ function EntryRow({
     );
   // Only a stored entry can be removed; one in config.yml returns to it, a built-in one stays.
   const removable = !lock && entry.stored && !entry.removing;
+  const pending =
+    entry.pending || entry.leaves.some((leaf) => shell.pending.has(leaf.path));
+  const extra = renderActions?.({
+    path: entry.path,
+    name: entry.name,
+    variant: entry.variant,
+    values: entry.values,
+    pending,
+    removing: entry.removing,
+    protected: entry.protected,
+  });
   return (
     <li
       data-entry={entry.path}
@@ -249,8 +270,7 @@ function EntryRow({
               {t('entries.removing')}
             </Badge>
           ) : (
-            (entry.pending ||
-              entry.leaves.some((leaf) => shell.pending.has(leaf.path))) && (
+            pending && (
               <Badge variant='outline' className={amber}>
                 {t('item.pendingRestart')}
               </Badge>
@@ -263,7 +283,8 @@ function EntryRow({
           </p>
         )}
       </div>
-      <div className='flex shrink-0 flex-wrap gap-1.5 self-end sm:self-auto'>
+      <div className='flex shrink-0 flex-wrap items-center gap-1.5 self-end sm:self-auto'>
+        {extra}
         {lock || entry.removing ? (
           <Button
             type='button'

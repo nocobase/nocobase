@@ -420,6 +420,96 @@ const deDE: ConfigClientResource = {
       readOnly: 'Schreibgeschützt',
     },
   },
+  clientPanel: {
+    preview: {
+      label: "Live-Vorschau",
+      unsaved: "Enthält ungespeicherte Änderungen",
+      settings: "Systemeinstellungen",
+      inUserMenu: "Einstellungen",
+    },
+    brand: {
+      title: "Marke",
+      appTitle: "Anwendungstitel",
+      favicon: "Browser-Tab-Symbol",
+      imagePlaceholder: "/logo.svg oder https://…",
+      watermark: "Wasserzeichen anzeigen",
+      watermarkDescription: "Zeigt den Anwendungstitel blass hinter jeder Seite.",
+      logos: {
+        light: "Logo (heller Modus)",
+        dark: "Logo (dunkler Modus)",
+        mark: "Logozeichen (heller Modus)",
+        markDark: "Logozeichen (dunkler Modus)",
+      },
+    },
+    appearance: {
+      title: "Farbschema und Design",
+      scheme: "Farbschema",
+      schemes: {
+        system: {
+          title: "Wie das System",
+          description: "Hell oder dunkel je nach Gerät",
+        },
+        light: {
+          title: "Hell",
+          description: "Helle Seiten mit hohem Kontrast",
+        },
+        dark: {
+          title: "Dunkel",
+          description: "Gedämpfte Seiten mit weniger Blendung",
+        },
+      },
+      theme: "Design",
+      themes: {
+        default: {
+          title: "Standard",
+          description: "Normale Abstände",
+        },
+        compact: {
+          title: "Kompakt",
+          description: "Engere Abstände, mehr auf dem Bildschirm",
+        },
+      },
+    },
+    layout: {
+      title: "Navigation und Layout",
+      sidebar: "Seitenleistenstil",
+      sidebars: {
+        sidebar: {
+          title: "Am Rand",
+          description: "Die klassische Seitenleiste neben der Seite",
+        },
+        floating: {
+          title: "Schwebend",
+          description: "Eine schwebende Karte mit runden Ecken",
+        },
+        inset: {
+          title: "Eingesetzt",
+          description: "Die Seite als erhöhte Karte neben der Seitenleiste",
+        },
+      },
+      entry: "Zugang zu den Systemeinstellungen",
+      entries: {
+        sidebar: {
+          title: "Seitenleiste unten links",
+          description: "Unter der Navigation in der Seitenleiste",
+        },
+        header: {
+          title: "Benutzermenü",
+          description: "Im Menü unter dem Avatar",
+        },
+        none: {
+          title: "Ausgeblendet",
+          description: "Nur über die Adresse erreichbar",
+        },
+      },
+      footer: "Fußzeile der Seitenleiste",
+      footerDescription: "Titel, Untertitel und Link unten in der Seitenleiste; ohne Titel erscheint die Standardfußzeile.",
+      footerTitle: "Titel",
+      footerSubtitle: "Untertitel",
+      footerHref: "Link",
+    },
+    more: "Weitere Einstellungen",
+  },
   panel: {
     open: '{{section}} öffnen',
     editable: 'Online änderbar',

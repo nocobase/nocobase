@@ -405,6 +405,96 @@ const idID: ConfigClientResource = {
       readOnly: 'Hanya baca',
     },
   },
+  clientPanel: {
+    preview: {
+      label: "Pratinjau langsung",
+      unsaved: "Termasuk perubahan yang belum disimpan",
+      settings: "Pengaturan sistem",
+      inUserMenu: "Pengaturan",
+    },
+    brand: {
+      title: "Merek",
+      appTitle: "Judul aplikasi",
+      favicon: "Ikon tab browser",
+      imagePlaceholder: "/logo.svg atau https://…",
+      watermark: "Tampilkan tanda air",
+      watermarkDescription: "Menampilkan judul aplikasi samar di belakang setiap halaman.",
+      logos: {
+        light: "Logo (mode terang)",
+        dark: "Logo (mode gelap)",
+        mark: "Tanda logo (mode terang)",
+        markDark: "Tanda logo (mode gelap)",
+      },
+    },
+    appearance: {
+      title: "Skema warna dan tema",
+      scheme: "Skema warna",
+      schemes: {
+        system: {
+          title: "Ikuti sistem",
+          description: "Terang atau gelap sesuai perangkat",
+        },
+        light: {
+          title: "Terang",
+          description: "Halaman terang dengan kontras tinggi",
+        },
+        dark: {
+          title: "Gelap",
+          description: "Halaman redup dengan silau lebih sedikit",
+        },
+      },
+      theme: "Tema",
+      themes: {
+        default: {
+          title: "Default",
+          description: "Jarak standar",
+        },
+        compact: {
+          title: "Ringkas",
+          description: "Jarak lebih rapat, lebih banyak di layar",
+        },
+      },
+    },
+    layout: {
+      title: "Navigasi dan tata letak",
+      sidebar: "Gaya bilah sisi",
+      sidebars: {
+        sidebar: {
+          title: "Menempel di tepi",
+          description: "Bilah sisi klasik di samping halaman",
+        },
+        floating: {
+          title: "Mengambang",
+          description: "Kartu mengambang dengan sudut membulat",
+        },
+        inset: {
+          title: "Tersisip",
+          description: "Halaman sebagai kartu terangkat di samping bilah sisi",
+        },
+      },
+      entry: "Akses pengaturan sistem",
+      entries: {
+        sidebar: {
+          title: "Bilah sisi, kiri bawah",
+          description: "Di bawah navigasi bilah sisi",
+        },
+        header: {
+          title: "Menu pengguna",
+          description: "Di menu di bawah avatar",
+        },
+        none: {
+          title: "Tersembunyi",
+          description: "Hanya dibuka dari alamatnya",
+        },
+      },
+      footer: "Footer bilah sisi",
+      footerDescription: "Judul, subjudul, dan tautan di bagian bawah bilah sisi; kosongkan judul untuk footer default.",
+      footerTitle: "Judul",
+      footerSubtitle: "Subjudul",
+      footerHref: "Tautan",
+    },
+    more: "Pengaturan lainnya",
+  },
   panel: {
     open: 'Buka {{section}}',
     editable: 'Dapat diubah online',

@@ -1,0 +1,682 @@
+/**
+ * The `client` section's panel: a miniature of the application shell that follows every unsaved change, above grouped
+ * controls for the title, watermark, logos, color scheme, theme, sidebar, System settings entry and sidebar footer.
+ * Every control writes the page's drafts, so the save bar saves them with everything else; settings without a control
+ * here are listed below with the generic rows. Loaded only when the section is opened.
+ */
+import type {
+  ConfigDraft,
+  ConfigItemView,
+  ConfigSectionComponentProps,
+} from '@nocobase/app-client/config';
+import {
+  Bell,
+  Lock,
+  Monitor,
+  Moon,
+  Settings,
+  Sun,
+  type LucideIcon,
+} from 'lucide-react';
+import {
+  useId,
+  useSyncExternalStore,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+
+import { Badge } from '#components/ui/badge';
+import { Input } from '#components/ui/input';
+import { Switch } from '#components/ui/switch';
+
+import { currentValue, type Translate } from '../../lib/format.js';
+import { useConfigShell } from './shell.js';
+
+const LOGOS = ['light', 'dark', 'mark', 'markDark'] as const;
+const SCHEMES = ['system', 'light', 'dark'] as const;
+const SIDEBARS = ['sidebar', 'floating', 'inset'] as const;
+const ENTRIES = ['sidebar', 'header', 'none'] as const;
+/** Theme presets the page has words for; any other preset the server lists is offered by its id. */
+const KNOWN_THEMES = new Set(['default', 'compact']);
+
+/** Every path this panel has a control for, relative to the section. */
+const CONTROLLED = new Set([
+  'app.title',
+  'app.favicon',
+  'app.watermark',
+  ...LOGOS.map((logo) => `app.logo.${logo}`),
+  'app.defaultColorScheme',
+  'app.defaultTheme',
+  'layout.sidebarVariant',
+  'systemSettings.entry',
+  'layout.sidebarFooter.title',
+  'layout.sidebarFooter.subtitle',
+  'layout.sidebarFooter.href',
+]);
+
+const SCHEME_ICONS: Readonly<Record<(typeof SCHEMES)[number], LucideIcon>> = {
+  system: Monitor,
+  light: Sun,
+  dark: Moon,
+};
+
+interface Field {
+  readonly path: string;
+  readonly item: ConfigItemView | undefined;
+  /** What the control shows: the draft when there is one, else the value a save would replace. */
+  readonly value: unknown;
+  readonly editable: boolean;
+  readonly draft: ConfigDraft | undefined;
+  readonly set: (next: unknown) => void;
+}
+
+const isEmpty = (value: unknown) =>
+  value === undefined || value === null || value === '';
+
+/** Reads and writes one setting of the section through the page's drafts. */
+function useFields(
+  props: ConfigSectionComponentProps,
+): (path: string) => Field {
+  const byPath = new Map(props.items.map((item) => [item.path, item]));
+  return (rel) => {
+    const path = `${props.section}.${rel}`;
+    const item = byPath.get(path);
+    const draft = props.drafts[path];
+    const original = item ? currentValue(item) : undefined;
+    const value =
+      draft?.op === 'set'
+        ? draft.value
+        : draft?.op === 'unset'
+          ? item?.baseValue
+          : original;
+    const editable = props.canEdit && !!item?.actions.includes('set');
+    const set = (next: unknown) => {
+      if (!item) return;
+      // Back to the value in use is no change; clearing a stored text returns to the value without the store.
+      if (Object.is(next, original) || (isEmpty(next) && isEmpty(original)))
+        props.onDraft(path, undefined);
+      else if (isEmpty(next))
+        props.onDraft(
+          path,
+          item.source === 'store' && item.actions.includes('reset')
+            ? { op: 'unset' }
+            : undefined,
+        );
+      else props.onDraft(path, { op: 'set', value: next });
+    };
+    return { path, item, value, editable, draft, set };
+  };
+}
+
+const text = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+
+/** The color scheme a `system` choice shows on this browser. */
+function useSystemDark(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia?.('(prefers-color-scheme: dark)');
+      query?.addEventListener('change', onChange);
+      return () => query?.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
+    () => false,
+  );
+}
+
+export default function ClientSection(
+  props: ConfigSectionComponentProps,
+): ReactElement {
+  const { t } = useConfigShell();
+  const field = useFields(props);
+  const title = field('app.title');
+  const favicon = field('app.favicon');
+  const watermark = field('app.watermark');
+  const scheme = field('app.defaultColorScheme');
+  const theme = field('app.defaultTheme');
+  const sidebar = field('layout.sidebarVariant');
+  const entry = field('systemSettings.entry');
+  const footerTitle = field('layout.sidebarFooter.title');
+  const footerSubtitle = field('layout.sidebarFooter.subtitle');
+  const footerHref = field('layout.sidebarFooter.href');
+  const logos = Object.fromEntries(
+    LOGOS.map((logo) => [logo, field(`app.logo.${logo}`)]),
+  ) as Record<(typeof LOGOS)[number], Field>;
+  const themes = (theme.item?.enum ?? []).filter(
+    (value): value is string => typeof value === 'string',
+  );
+  const rest = props.items.filter(
+    (item) => !CONTROLLED.has(item.path.slice(props.section.length + 1)),
+  );
+  const unsaved = Object.keys(props.drafts).some((path) =>
+    path.startsWith(`${props.section}.`),
+  );
+  return (
+    <div className='space-y-4' data-client-panel>
+      <Preview
+        title={text(title.value)}
+        scheme={text(scheme.value) || 'system'}
+        theme={text(theme.value) || 'default'}
+        sidebar={text(sidebar.value) || 'sidebar'}
+        entry={text(entry.value) || 'sidebar'}
+        footerTitle={text(footerTitle.value)}
+        footerSubtitle={text(footerSubtitle.value)}
+        watermark={watermark.value === true}
+        logos={{
+          light: text(logos.light.value),
+          dark: text(logos.dark.value),
+        }}
+        unsaved={unsaved}
+        t={t}
+      />
+
+      <Card title={t('clientPanel.brand.title')} code='client.app.*'>
+        <div className='grid gap-3 md:grid-cols-2'>
+          <TextField
+            field={title}
+            label={t('clientPanel.brand.appTitle')}
+            placeholder='NocoBase'
+            t={t}
+          />
+          <TextField
+            field={favicon}
+            label={t('clientPanel.brand.favicon')}
+            placeholder={t('clientPanel.brand.imagePlaceholder')}
+            image
+            t={t}
+          />
+        </div>
+        <SwitchField
+          field={watermark}
+          label={t('clientPanel.brand.watermark')}
+          description={t('clientPanel.brand.watermarkDescription')}
+          t={t}
+        />
+        <div className='grid gap-3 sm:grid-cols-2'>
+          {LOGOS.map((logo) => (
+            <TextField
+              key={logo}
+              field={logos[logo]}
+              label={t(`clientPanel.brand.logos.${logo}`)}
+              tag={logo}
+              placeholder={t('clientPanel.brand.imagePlaceholder')}
+              image
+              boxed
+              t={t}
+            />
+          ))}
+        </div>
+      </Card>
+
+      <Card
+        title={t('clientPanel.appearance.title')}
+        code='defaultColorScheme / defaultTheme'
+      >
+        <Choices
+          field={scheme}
+          label={t('clientPanel.appearance.scheme')}
+          options={SCHEMES.map((value) => ({
+            value,
+            title: t(`clientPanel.appearance.schemes.${value}.title`),
+            description: t(
+              `clientPanel.appearance.schemes.${value}.description`,
+            ),
+            icon: SCHEME_ICONS[value],
+          }))}
+          fallback='system'
+          t={t}
+        />
+        {themes.length > 0 && (
+          <Choices
+            field={theme}
+            label={t('clientPanel.appearance.theme')}
+            options={themes.map((value) => ({
+              value,
+              title: KNOWN_THEMES.has(value)
+                ? t(`clientPanel.appearance.themes.${value}.title`)
+                : value,
+              ...(KNOWN_THEMES.has(value)
+                ? {
+                    description: t(
+                      `clientPanel.appearance.themes.${value}.description`,
+                    ),
+                  }
+                : {}),
+            }))}
+            fallback='default'
+            compact
+            t={t}
+          />
+        )}
+      </Card>
+
+      <Card title={t('clientPanel.layout.title')} code='client.layout.*'>
+        <Choices
+          field={sidebar}
+          label={t('clientPanel.layout.sidebar')}
+          options={SIDEBARS.map((value) => ({
+            value,
+            title: t(`clientPanel.layout.sidebars.${value}.title`),
+            description: t(`clientPanel.layout.sidebars.${value}.description`),
+          }))}
+          fallback='sidebar'
+          t={t}
+        />
+        <Choices
+          field={entry}
+          label={t('clientPanel.layout.entry')}
+          options={ENTRIES.map((value) => ({
+            value,
+            title: t(`clientPanel.layout.entries.${value}.title`),
+            description: t(`clientPanel.layout.entries.${value}.description`),
+          }))}
+          fallback='sidebar'
+          t={t}
+        />
+        <div className='space-y-2'>
+          <p className='text-sm font-medium'>
+            {t('clientPanel.layout.footer')}
+          </p>
+          <p className='text-xs text-muted-foreground'>
+            {t('clientPanel.layout.footerDescription')}
+          </p>
+          <div className='grid gap-3 md:grid-cols-3'>
+            <TextField
+              field={footerTitle}
+              label={t('clientPanel.layout.footerTitle')}
+              t={t}
+            />
+            <TextField
+              field={footerSubtitle}
+              label={t('clientPanel.layout.footerSubtitle')}
+              t={t}
+            />
+            <TextField
+              field={footerHref}
+              label={t('clientPanel.layout.footerHref')}
+              placeholder='https://'
+              t={t}
+            />
+          </div>
+        </div>
+      </Card>
+
+      {rest.length > 0 && (
+        <div className='space-y-2'>
+          <h3 className='text-sm font-semibold'>{t('clientPanel.more')}</h3>
+          <props.ui.ItemList items={rest} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Card({
+  title,
+  code,
+  children,
+}: {
+  readonly title: string;
+  readonly code: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <section aria-label={title} className='space-y-3 rounded-lg border p-3 sm:p-4'>
+      <header className='flex flex-wrap items-center justify-between gap-2'>
+        <h3 className='text-sm font-semibold'>{title}</h3>
+        <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground'>
+          {code}
+        </code>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/** Why a control cannot be changed, when the setting itself says so. */
+function LockNote({
+  field,
+  t,
+}: {
+  readonly field: Field;
+  readonly t: Translate;
+}): ReactNode {
+  if (field.editable || !field.item) return null;
+  return (
+    <Badge variant='outline' className='font-normal text-muted-foreground'>
+      <Lock aria-hidden />
+      {field.item.source === 'env' && field.item.variable
+        ? field.item.variable
+        : t('panel.readOnly')}
+    </Badge>
+  );
+}
+
+function Unsaved({
+  field,
+  t,
+}: {
+  readonly field: Field;
+  readonly t: Translate;
+}): ReactNode {
+  return field.draft ? (
+    <Badge variant='secondary'>{t('item.unsaved')}</Badge>
+  ) : null;
+}
+
+function TextField({
+  field,
+  label,
+  tag,
+  placeholder,
+  image = false,
+  boxed = false,
+  t,
+}: {
+  readonly field: Field;
+  readonly label: string;
+  readonly tag?: string;
+  readonly placeholder?: string;
+  /** Shows the image the value points at. */
+  readonly image?: boolean;
+  readonly boxed?: boolean;
+  readonly t: Translate;
+}): ReactElement {
+  const id = useId();
+  const value = text(field.value);
+  return (
+    <div
+      data-path={field.path}
+      className={`min-w-0 space-y-1.5 ${boxed ? 'rounded-lg border bg-muted/30 p-2.5' : ''}`}
+    >
+      <div className='flex flex-wrap items-center gap-1.5'>
+        <label htmlFor={id} className='text-xs font-medium'>
+          {label}
+        </label>
+        {tag && (
+          <code className='ml-auto rounded bg-muted px-1 font-mono text-[11px] text-muted-foreground'>
+            {tag}
+          </code>
+        )}
+        <Unsaved field={field} t={t} />
+        <LockNote field={field} t={t} />
+      </div>
+      <div className='flex items-center gap-2'>
+        {image && (
+          <span className='flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background'>
+            {value ? (
+              <img
+                src={value}
+                alt=''
+                className='max-h-full max-w-full object-contain'
+              />
+            ) : null}
+          </span>
+        )}
+        <Input
+          id={id}
+          value={value}
+          placeholder={placeholder}
+          disabled={!field.editable}
+          onChange={(event) => field.set(event.target.value)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function SwitchField({
+  field,
+  label,
+  description,
+  t,
+}: {
+  readonly field: Field;
+  readonly label: string;
+  readonly description: string;
+  readonly t: Translate;
+}): ReactElement {
+  const id = useId();
+  return (
+    <div
+      data-path={field.path}
+      className='flex items-start justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2.5'
+    >
+      <div className='min-w-0 space-y-0.5'>
+        <div className='flex flex-wrap items-center gap-1.5'>
+          <label htmlFor={id} className='text-sm font-medium'>
+            {label}
+          </label>
+          <Unsaved field={field} t={t} />
+          <LockNote field={field} t={t} />
+        </div>
+        <p className='text-xs text-muted-foreground'>{description}</p>
+      </div>
+      <Switch
+        id={id}
+        checked={field.value === true}
+        disabled={!field.editable}
+        onCheckedChange={(checked) => field.set(checked)}
+      />
+    </div>
+  );
+}
+
+interface Choice {
+  readonly value: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly icon?: LucideIcon;
+}
+
+/** A row of cards of which one is chosen, the way a radio group is. */
+function Choices({
+  field,
+  label,
+  options,
+  fallback,
+  compact = false,
+  t,
+}: {
+  readonly field: Field;
+  readonly label: string;
+  readonly options: readonly Choice[];
+  /** What the application uses while the setting is empty. */
+  readonly fallback: string;
+  readonly compact?: boolean;
+  readonly t: Translate;
+}): ReactElement {
+  const selected = text(field.value) || fallback;
+  return (
+    <div data-path={field.path} className='space-y-2'>
+      <div className='flex flex-wrap items-center gap-1.5'>
+        <p className='text-sm font-medium' id={`${field.path}-label`}>
+          {label}
+        </p>
+        <Unsaved field={field} t={t} />
+        <LockNote field={field} t={t} />
+      </div>
+      <div
+        role='radiogroup'
+        aria-labelledby={`${field.path}-label`}
+        className={`grid gap-2 ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'sm:grid-cols-3'}`}
+      >
+        {options.map(({ value, title, description, icon: Icon }) => {
+          const active = selected === value;
+          return (
+            <button
+              key={value}
+              type='button'
+              role='radio'
+              aria-checked={active}
+              disabled={!field.editable}
+              onClick={() => field.set(value)}
+              className={`flex min-w-0 items-start gap-2 rounded-lg border px-3 py-2 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 ${
+                active
+                  ? 'border-primary bg-primary/5 text-primary'
+                  : 'hover:bg-muted'
+              }`}
+            >
+              {Icon && <Icon className='mt-0.5 size-4 shrink-0' aria-hidden />}
+              <span className='min-w-0'>
+                <span className='block text-sm font-medium'>{title}</span>
+                {description && (
+                  <span className='block text-xs text-muted-foreground'>
+                    {description}
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The application shell in miniature, drawn from the values the controls show. */
+function Preview({
+  title,
+  scheme,
+  theme,
+  sidebar,
+  entry,
+  footerTitle,
+  footerSubtitle,
+  watermark,
+  logos,
+  unsaved,
+  t,
+}: {
+  readonly title: string;
+  readonly scheme: string;
+  readonly theme: string;
+  readonly sidebar: string;
+  readonly entry: string;
+  readonly footerTitle: string;
+  readonly footerSubtitle: string;
+  readonly watermark: boolean;
+  readonly logos: { readonly light: string; readonly dark: string };
+  readonly unsaved: boolean;
+  readonly t: Translate;
+}): ReactElement {
+  const systemDark = useSystemDark();
+  const dark = scheme === 'dark' || (scheme === 'system' && systemDark);
+  const name = title || 'NocoBase';
+  const logo = dark ? logos.dark || logos.light : logos.light;
+  const compact = theme === 'compact';
+  const gap = compact ? 'gap-1' : 'gap-1.5';
+  const ground = dark ? 'bg-zinc-950 text-zinc-100' : 'bg-zinc-100 text-zinc-900';
+  const surface = dark ? 'bg-zinc-900' : 'bg-white';
+  const line = dark ? 'border-zinc-800' : 'border-zinc-200';
+  const bar = dark ? 'bg-zinc-700' : 'bg-zinc-200';
+  const side =
+    sidebar === 'floating'
+      ? `m-2 rounded-lg border shadow-sm ${line} ${surface}`
+      : sidebar === 'inset'
+        ? ''
+        : `border-r ${line} ${surface}`;
+  const main =
+    sidebar === 'inset'
+      ? `my-2 mr-2 rounded-lg border shadow-sm ${line} ${surface}`
+      : '';
+  return (
+    <figure
+      aria-label={t('clientPanel.preview.label')}
+      className='space-y-1.5'
+      data-preview
+      data-scheme={dark ? 'dark' : 'light'}
+      data-sidebar={sidebar}
+      data-entry={entry}
+    >
+      <figcaption className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
+        {t('clientPanel.preview.label')}
+        {unsaved && (
+          <Badge variant='secondary'>{t('clientPanel.preview.unsaved')}</Badge>
+        )}
+      </figcaption>
+      <div
+        className={`relative flex h-48 overflow-hidden rounded-lg border text-[11px] ${ground}`}
+      >
+        <aside className={`flex w-36 shrink-0 flex-col p-2 ${gap} ${side}`}>
+          <div className='flex min-w-0 items-center gap-1.5 pb-1'>
+            {logo ? (
+              <img
+                src={logo}
+                alt=''
+                className='h-4 max-w-24 object-contain'
+              />
+            ) : (
+              <span className='flex size-4 shrink-0 items-center justify-center rounded bg-primary text-[9px] font-bold text-primary-foreground'>
+                {name.slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <span className='truncate font-semibold' data-preview-title>
+              {name}
+            </span>
+          </div>
+          <span className='h-2 w-4/5 rounded bg-primary/70' />
+          <span className={`h-2 w-3/5 rounded ${bar}`} />
+          <span className={`h-2 w-2/3 rounded ${bar}`} />
+          <div className='mt-auto space-y-1'>
+            {entry === 'sidebar' && (
+              <span className='flex items-center gap-1 opacity-80'>
+                <Settings className='size-3' aria-hidden />
+                {t('clientPanel.preview.settings')}
+              </span>
+            )}
+            {footerTitle && (
+              <span className='block min-w-0' data-preview-footer>
+                <span className='block truncate font-medium'>
+                  {footerTitle}
+                </span>
+                {footerSubtitle && (
+                  <span className='block truncate opacity-60'>
+                    {footerSubtitle}
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+        </aside>
+        <div className={`flex min-w-0 flex-1 flex-col ${main}`}>
+          <div
+            className={`flex items-center justify-end gap-1.5 border-b px-2 py-1.5 ${line}`}
+          >
+            <Bell className='size-3 opacity-60' aria-hidden />
+            {entry === 'header' && (
+              <span
+                className={`flex items-center gap-1 rounded-full border px-1.5 ${line}`}
+              >
+                <Settings className='size-3' aria-hidden />
+                {t('clientPanel.preview.inUserMenu')}
+              </span>
+            )}
+            <span className='size-4 rounded-full bg-primary/60' />
+          </div>
+          <div className={`grid flex-1 grid-cols-3 p-2 ${gap}`}>
+            {[0, 1, 2].map((index) => (
+              <span
+                key={index}
+                className={`rounded border ${line} ${dark ? 'bg-zinc-900' : 'bg-zinc-50'}`}
+              />
+            ))}
+          </div>
+        </div>
+        {watermark && (
+          <div
+            aria-hidden
+            className='pointer-events-none absolute inset-0 grid grid-cols-3 place-items-center overflow-hidden text-xs font-semibold opacity-10'
+            data-preview-watermark
+          >
+            {Array.from({ length: 6 }, (_, index) => (
+              <span key={index} className='-rotate-12 whitespace-nowrap'>
+                {name}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </figure>
+  );
+}
