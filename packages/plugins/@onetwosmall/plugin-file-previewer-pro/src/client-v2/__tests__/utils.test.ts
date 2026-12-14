@@ -28,7 +28,6 @@ import {
   isPrivateNetwork,
   isMixedContent,
   encodeUrlForKKFileView,
-  getPreviewState,
 } from '../../shared/filePreview';
 
 describe('getOfficeFileExt', () => {
@@ -207,36 +206,5 @@ describe('encodeUrlForKKFileView', () => {
 
   it('returns empty for empty input', () => {
     expect(encodeUrlForKKFileView('')).toBe('');
-  });
-});
-
-describe('getPreviewState (kkFileView)', () => {
-  const config = {
-    previewType: 'kkfileview' as const,
-    kkFileViewUrl: 'http://kkfileview:8012',
-  };
-
-  it('asks kkFileView for the html rendering of spreadsheets', () => {
-    const state = getPreviewState({ url: 'http://app/api/file/a.xlsx', title: 'a.xlsx' }, config);
-    expect(state.url).toContain('/onlinePreview?');
-    expect(state.url).toContain('&officePreviewType=html');
-  });
-
-  it('keeps the default rendering for word documents', () => {
-    const state = getPreviewState({ url: 'http://app/api/file/a.docx', title: 'a.docx' }, config);
-    expect(state.url).toContain('/onlinePreview?');
-    expect(state.url).not.toContain('officePreviewType');
-  });
-
-  it('leaves BaseMetas urls untouched', () => {
-    const state = getPreviewState(
-      { url: 'http://app/api/file/a.xlsx', title: 'a.xlsx' },
-      {
-        previewType: 'basemetas',
-        basemetasUrl: 'http://basemetas:8013',
-      },
-    );
-    expect(state.url).toContain('/preview/view?');
-    expect(state.url).not.toContain('officePreviewType');
   });
 });

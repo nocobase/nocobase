@@ -7,15 +7,6 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-/**
- * This file is part of the NocoBase (R) project.
- * Copyright (c) 2020-2024 NocoBase Co., Ltd.
- * Authors: NocoBase Team.
- *
- * This project is dual-licensed under AGPL-3.0 and NocoBase Commercial License.
- * For more information, please refer to: https://www.nocobase.com/agreement.
- */
-
 import type { IncomingMessage } from 'http';
 import type { Duplex } from 'stream';
 import { Gateway, Plugin } from '@nocobase/server';
@@ -26,6 +17,7 @@ import {
   PREVIEWER_RESOURCE,
 } from '../shared/constants';
 import { getPreviewTokenTtlMs, signPreviewToken, verifyPreviewToken } from './previewToken';
+import { isNormalizableSpreadsheet, normalizeWorkbook } from './spreadsheet';
 
 /** Action on the settings resource that issues a short-lived file URL. */
 export const CREATE_PREVIEW_URL_ACTION = 'createPreviewUrl';
@@ -298,7 +290,17 @@ export class PluginFilePreviewerOfficeServer extends Plugin {
       }
       try {
         const { stream, contentType } = await fileManager.getFileStream(file);
-        ctx.set('Content-Type', contentType || file.mimetype || 'application/octet-stream');
+        const resolvedType = contentType || file.mimetype || 'application/octet-stream';
+        if (isNormalizableSpreadsheet(file.extname)) {
+          // kkFileView 5 lays spreadsheets out in the browser; hand it a workbook whose cells carry their references.
+          const body = this.normalizeSpreadsheet(file, await readStreamToBuffer(stream));
+          ctx.set('Content-Type', resolvedType);
+          ctx.set('Content-Length', String(body.length));
+          ctx.status = 200;
+          ctx.body = body;
+          return;
+        }
+        ctx.set('Content-Type', resolvedType);
         ctx.status = 200;
         ctx.body = stream;
         return;
@@ -386,7 +388,7 @@ export class PluginFilePreviewerOfficeServer extends Plugin {
 
     try {
       const { stream, contentType } = await fileManager.getFileStream(file);
-      const body = await readStreamToBuffer(stream);
+      const body = this.normalizeSpreadsheet(file, await readStreamToBuffer(stream));
       writePlainResponse(
         socket,
         200,
@@ -402,6 +404,17 @@ export class PluginFilePreviewerOfficeServer extends Plugin {
       this.app.logger.warn(`[file-previewer-pro] failed to answer preview upgrade for ${file.id}: ${String(error)}`);
       writePlainResponse(socket, 502, 'Bad Gateway');
     }
+  }
+
+  /**
+   * Hand kkFileView 5 a workbook its client-side parser can lay out: rows and cells get their `r` reference and inline
+   * strings become plain values. Anything unexpected falls back to the original bytes.
+   */
+  private normalizeSpreadsheet(file: FileRecordLike, body: Buffer): Buffer {
+    if (!isNormalizableSpreadsheet(file.extname)) {
+      return body;
+    }
+    return normalizeWorkbook(body) || body;
   }
 }
 
