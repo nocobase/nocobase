@@ -287,9 +287,7 @@ export function permissionWorkspace(
     entry: PermissionWorkspaceSelection['business'][number],
     resource: CatalogResource,
   ): string | undefined => {
-    const selected = resource.actions.filter((action) =>
-      entry.actions.includes(action.name),
-    );
+    const selected = resource.actions;
     return (
       entry.view ??
       selected.find((action) => action.name === 'view')?.name ??
@@ -322,9 +320,8 @@ export function permissionWorkspace(
     entry: PermissionWorkspaceSelection['business'][number],
     resource: CatalogResource,
   ): PermissionObject | undefined => {
-    const selected = resource.actions.filter((action) =>
-      entry.actions.includes(action.name),
-    );
+    // The server decides which actions there are; a deprecated selection only adds descriptions, risks and scopes.
+    const selected = resource.actions;
     if (!selected.length) return undefined;
     const viewName = viewNameOf(entry, resource);
     const viewId = viewName ? permissionRowId(resource, viewName) : undefined;
@@ -735,44 +732,81 @@ export function permissionWorkspace(
       navigationTitle(category.route, titles) ?? category.route.name,
     );
     for (const module of category.modules) {
-      const label = text(
+      const moduleLabel = text(
         navigationTitle(module.route, titles) ?? module.route.name,
       );
-      const resources = routeResources(module.route, false);
-      const pages = resources
-        .filter((resource) => resource.type === 'page')
-        .map((resource) => resource.id)
-        .filter((page) => !seenPages.has(page));
-      pages.forEach((page) => seenPages.add(page));
-      const pageObjects = pages.map((page, index) =>
-        pageObject(
-          page,
-          index === 0 ? label : text(pageTitles.get(page) ?? page),
-        ),
+      // A module with pages of its own, such as Roles and Data rules under Roles & permissions, is one card per page,
+      // so granting one page's actions never asks to open another. Pages with the same title share a card.
+      const tabs = (module.route.children ?? []).filter(
+        (child) => child.navigation && child.componentLoader,
       );
-      const linked = pages.flatMap((page) => settingsByPage.get(page) ?? []);
-      const used = [...resources, ...linked]
-        .filter((resource) => resource.type !== 'page')
-        .flatMap((resource) => {
-          const object = settingsObject(resource);
-          return object ? [object] : [];
+      const units = new Map<string, AppClientRegisteredRoute[]>();
+      if (tabs.length > 1)
+        for (const tab of tabs) {
+          const title = text(navigationTitle(tab, titles) ?? tab.name);
+          units.set(title, [...(units.get(title) ?? []), tab]);
+        }
+      else units.set(moduleLabel, [module.route]);
+      for (const [label, routes] of units) {
+        const [first] = routes as [AppClientRegisteredRoute];
+        const resources = routes.flatMap((route) =>
+          routeResources(route, false),
+        );
+        const pages = resources
+          .filter((resource) => resource.type === 'page')
+          .map((resource) => resource.id)
+          .filter((page, index, all) => all.indexOf(page) === index)
+          .filter((page) => !seenPages.has(page));
+        pages.forEach((page) => seenPages.add(page));
+        const pageObjects = pages.map((page, index) =>
+          pageObject(
+            page,
+            index === 0 ? label : text(pageTitles.get(page) ?? page),
+          ),
+        );
+        const linked = pages.flatMap((page) => settingsByPage.get(page) ?? []);
+        const used = [...resources, ...linked]
+          .filter((resource) => resource.type !== 'page')
+          .flatMap((resource) => {
+            const object = settingsObject(resource);
+            return object ? [object] : [];
+          });
+        const objectsUsed = [...pageObjects, ...used].filter(
+          (object, index, all) =>
+            all.findIndex((item) => item.id === object.id) === index,
+        );
+        if (!objectsUsed.length) continue;
+        const unlinked = pages.flatMap((page) => [
+          ...(unlinkedByPage.get(page) ?? []),
+        ]);
+        // The actions opening this page turns on, as each declares with `defaultFor`.
+        const defaults = objectsUsed.flatMap((object) =>
+          object.actions.flatMap((action) => {
+            const binding = bindings.get(action.id);
+            const declared = binding
+              ? catalog
+                  .get(resourceKey(binding.resource))
+                  ?.actions.find((item) => item.name === binding.action)
+                  ?.defaultFor
+              : undefined;
+            return declared?.some((page) => pages.includes(page))
+              ? [action.id]
+              : [];
+          }),
+        );
+        settings.push({
+          id:
+            units.size > 1
+              ? `admin:${first.packageName}:${first.name}`
+              : `admin:${module.route.packageName}:${module.route.name}`,
+          label,
+          group,
+          code: first.path,
+          objects: objectsUsed,
+          ...(unlinked.length ? { unlinked } : {}),
+          ...(defaults.length ? { defaults } : {}),
         });
-      const pageObjectsUsed = [...pageObjects, ...used].filter(
-        (object, index, all) =>
-          all.findIndex((item) => item.id === object.id) === index,
-      );
-      if (!pageObjectsUsed.length) continue;
-      const unlinked = pages.flatMap((page) => [
-        ...(unlinkedByPage.get(page) ?? []),
-      ]);
-      settings.push({
-        id: `admin:${module.route.packageName}:${module.route.name}`,
-        label,
-        group,
-        code: module.route.path,
-        objects: pageObjectsUsed,
-        ...(unlinked.length ? { unlinked } : {}),
-      });
+      }
     }
   }
   // Settings capabilities no settings page uses, such as an index rebuild run from elsewhere: listed last, with their

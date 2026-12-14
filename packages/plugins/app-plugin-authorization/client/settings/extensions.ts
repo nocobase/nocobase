@@ -56,7 +56,10 @@ export interface AuthorizationContentTab<TProps> extends RegisteredTab {
    * The tab's own icon, such as a grid for Multi-portal and a plug for Multi-app, so extension tabs are told apart.
    * Without one the tab shows a generic blocks icon.
    */
-  readonly icon?: ComponentType<{ readonly className?: string; 'aria-hidden'?: boolean }>;
+  readonly icon?: ComponentType<{
+    readonly className?: string;
+    'aria-hidden'?: boolean;
+  }>;
   /**
    * The authorization surfaces whose resources the tab owns, such as `['portal:*']`: a trailing `*` matches a prefix.
    * Resources of these surfaces are left to the tab and never listed under Business operations or System settings.
@@ -157,6 +160,11 @@ export interface AuthorizationRoleTabProps {
    * so a tab written before it keeps working.
    */
   readonly onSummary?: (summary: AuthorizationRoleTabSummary) => void;
+  /**
+   * Report how many high-risk actions the tab has on; the host counts them with the role's other high-risk changes and
+   * lists them before saving. Kept beside `onSummary` for tabs that report only their risk.
+   */
+  readonly onRisky?: (count: number) => void;
 }
 
 /** What a role tab reports to its host through `onSummary`. */

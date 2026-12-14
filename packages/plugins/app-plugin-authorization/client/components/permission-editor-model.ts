@@ -105,6 +105,8 @@ export interface PermissionSettingsPage {
    * personal settings: their actions work without opening the page, so no "page not open" warning is raised.
    */
   readonly unlinked?: readonly string[] | undefined;
+  /** The actions opening the page turns on, as their resources declare with `defaultFor`. */
+  readonly defaults?: readonly string[] | undefined;
   /** A capability with no settings page of its own: it has actions and no Open page entry. */
   readonly standalone?: boolean | undefined;
 }

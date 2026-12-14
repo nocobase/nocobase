@@ -109,7 +109,9 @@ export function useRoles(
     if (action) {
       const name = text(
         result?.title ??
-          (action.kind === 'create' ? '' : (action.role.title ?? action.role.key)),
+          (action.kind === 'create'
+            ? ''
+            : (action.role.title ?? action.role.key)),
       );
       toaster.show({
         type: 'success',

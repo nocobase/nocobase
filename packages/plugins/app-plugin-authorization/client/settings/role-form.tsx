@@ -53,6 +53,7 @@ function RoleEditor(): ReactElement {
     highRisk,
     changes,
     notes,
+    extensionChanges,
     extraTabs,
     tabBadges,
     reviewing,
@@ -114,7 +115,13 @@ function RoleEditor(): ReactElement {
             {item === 'permissions'
               ? dirty && allowed
                 ? t('settings.sectionUnsaved', {
-                    count: changes.length + notes.length,
+                    count:
+                      changes.length +
+                      notes.length +
+                      extensionChanges.reduce(
+                        (sum, tab) => sum + tab.items.length,
+                        0,
+                      ),
                   })
                 : t('settings.sectionDraft')
               : memberCount === undefined
@@ -283,7 +290,15 @@ function RoleEditor(): ReactElement {
                         highRisk
                           ? 'settings.unsavedCountRisky'
                           : 'settings.unsavedCount',
-                        { count: changes.length + notes.length },
+                        {
+                          count:
+                            changes.length +
+                            notes.length +
+                            extensionChanges.reduce(
+                              (sum, tab) => sum + tab.items.length,
+                              0,
+                            ),
+                        },
                       ),
                     }
                   : labels
@@ -302,6 +317,7 @@ function RoleEditor(): ReactElement {
         <RoleReview
           changes={changes}
           notes={notes}
+          extensions={extensionChanges}
           busy={busy}
           onCancel={() => setReviewing(false)}
           onConfirm={() => void persist()}

@@ -20,8 +20,14 @@ const page = { type: 'page', id: 'settings.roles', action: 'access' };
 const grants = defineAuthorizationMigrationV1({
   name,
   journal,
+  // A role merely named `system-key-*` is a role: only a key that exists loses what keys may not hold.
+  exactSystemKeys: true,
   mappings: [...actions].map(([old, action]) => ({
-    from: { type: 'settings', id: 'authorization.permission-sets', action: old },
+    from: {
+      type: 'settings',
+      id: 'authorization.permission-sets',
+      action: old,
+    },
     to: [{ ...resource, action }, ...(old === 'read' ? [page] : [])],
   })),
   // Role administration was never meant for credentials or agents.

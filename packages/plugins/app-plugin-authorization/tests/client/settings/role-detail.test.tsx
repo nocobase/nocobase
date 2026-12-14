@@ -210,15 +210,19 @@ function api(
   );
 }
 
-function mount(calls: ReturnType<typeof api>) {
+function mount(
+  calls: ReturnType<typeof api>,
+  route = '/settings/roles/sales/edit',
+) {
   return renderWithApp(
     <Routes>
       <Route path='/settings/roles' element={<RolesPage />}>
+        <Route path='create' element={<RoleForm />} />
         <Route path=':key/edit' element={<RoleForm />} />
       </Route>
     </Routes>,
     {
-      route: '/settings/roles/sales/edit',
+      route,
       namespaces: appNamespaces,
       routes,
       authorization: { workspace: selection },
@@ -502,4 +506,106 @@ it('offers Permission check only to a person who may open it', async () => {
       name: words.members.removeMember.replace('{{name}}', 'Alice'),
     }),
   ).toBeVisible();
+});
+
+it.each([
+  ['an existing role', '/settings/roles/sales/edit'],
+  ['a new role', '/settings/roles/create'],
+])(
+  'lists what an extension tab changed and its high-risk actions before saving %s',
+  async (_name, route) => {
+    const user = userEvent.setup();
+    const view = await mount(api(role()), route);
+    view.app.container.resolve(authorizationSettingsToken).roleTabs.add({
+      key: 'portals',
+      title: 'Multi-portal',
+      surfaces: ['portal:*'],
+      resourceTypes: ['portal'],
+      component: async () => ({
+        default: ({ onChange, onSummary, value }) => (
+          <button
+            type='button'
+            onClick={() => {
+              onChange(
+                [
+                  {
+                    resource: { type: 'portal', id: 'shop' },
+                    actions: [{ action: 'publish' }],
+                  },
+                ],
+                () => 'Shop portal',
+              );
+              onSummary?.({ enabled: value.length + 1, risky: 1 });
+            }}
+          >
+            Open the shop portal
+          </button>
+        ),
+      }),
+    });
+    if (route.endsWith('/create')) {
+      await user.type(await screen.findByLabelText(/Role name/), 'Shop');
+      await user.type(screen.getByLabelText(/^Key/), 'shop');
+    }
+    await user.click(await screen.findByRole('tab', { name: /Multi-portal/ }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Open the shop portal' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: words.reviewAndSave, exact: true }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: words.review.title,
+    });
+    expect(within(dialog).getByText('Multi-portal')).toBeVisible();
+    expect(
+      within(dialog).getByText(/Multi-portal · .* · Shop portal/),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        words.review.extensionRisky.replace('{{count}}', '1'),
+      ),
+    ).toBeVisible();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      words.review.highRisk_one.replace('{{count}}', '1'),
+    );
+  },
+);
+
+it('lists a grant for an action no longer declared and drops it from the draft at once when removed', async () => {
+  const user = userEvent.setup();
+  const roles: PermissionSet[] = [
+    {
+      key: 'sales',
+      title: 'Sales',
+      revision: 'one',
+      grants: [
+        {
+          resource: { type: 'composite', id: 'crm.customers' },
+          actions: [{ action: 'legacyExport' }],
+        },
+      ],
+    },
+  ];
+  await mount(api(roles));
+  await user.click(
+    await screen.findByRole('tab', { name: new RegExp(editor.objectsTab) }),
+  );
+  const lapsed = await screen.findByRole('region', {
+    name: editor.lapsedHeading,
+  });
+  expect(within(lapsed).getByText(/legacyExport/)).toHaveClass('line-through');
+  await user.click(
+    within(lapsed).getByRole('button', { name: editor.removeLapsed }),
+  );
+  expect(
+    screen.queryByRole('region', { name: editor.lapsedHeading }),
+  ).not.toBeInTheDocument();
+  await user.click(
+    screen.getByRole('button', { name: words.reviewAndSave, exact: true }),
+  );
+  await user.click(
+    await screen.findByRole('button', { name: words.review.confirm }),
+  );
+  await waitFor(() => expect(roles[0]?.grants).toEqual([]));
 });

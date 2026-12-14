@@ -27,7 +27,8 @@ const viVN: LocaleResource<typeof enUS> = {
       edit: 'Sửa',
       delete: 'Xóa',
       assign: 'Gán thành viên',
-      humanOnly: 'Thay đổi vai trò làm thay đổi những gì thành viên được làm, nên chỉ người đã đăng nhập mới được thực hiện.',
+      humanOnly:
+        'Thay đổi vai trò làm thay đổi những gì thành viên được làm, nên chỉ người đã đăng nhập mới được thực hiện.',
     },
     defaultAndSharing: 'Sử dụng phạm vi dữ liệu mặc định',
     actions: {

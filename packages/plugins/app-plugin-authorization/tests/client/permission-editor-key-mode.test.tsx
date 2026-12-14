@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   PermissionEditor,
   type PermissionObject,
+  type PermissionMenuNode,
   type PermissionSettingsPage,
   type PermissionValue,
 } from '../../client/components/permission-editor.js';
@@ -100,16 +101,20 @@ describe('the role permission editor', () => {
   function Editor(props: {
     readonly initial: PermissionValue;
     readonly settings?: readonly PermissionSettingsPage[];
+    readonly menus?: readonly PermissionMenuNode[];
+    readonly menuDefaults?: Readonly<Record<string, readonly string[]>>;
+    readonly tab?: 'menus' | 'objects' | 'settings';
   }) {
     const [value, setValue] = useState(props.initial);
     return (
       <PermissionEditor
-        menus={[]}
+        menus={props.menus ?? []}
+        menuDefaults={props.menuDefaults}
         objects={[orders]}
         settings={props.settings}
         value={value}
         onChange={setValue}
-        defaultTab={props.settings ? 'settings' : 'objects'}
+        defaultTab={props.tab ?? (props.settings ? 'settings' : 'objects')}
       />
     );
   }
@@ -183,5 +188,73 @@ describe('the role permission editor', () => {
       within(logs).getAllByRole('checkbox', { name: 'Allow access' })[0],
     ).toBeChecked();
     expect(within(logs).queryByRole('note')).not.toBeInTheDocument();
+  });
+
+  it('takes back only the View a page turned on, and then says the page opens empty', async () => {
+    const user = userEvent.setup();
+    render(
+      <Editor
+        tab='menus'
+        initial={{ menus: [], grants: {} }}
+        menus={[
+          {
+            id: 'menu:orders',
+            label: 'Order list',
+            uses: { primary: ['resource:orders'] },
+          },
+        ]}
+        menuDefaults={{ 'menu:orders': ['orders/view'] }}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Order list' }));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('checkbox', { name: 'Order list' })).toBeChecked();
+    expect(screen.getByText('Opens empty')).toBeVisible();
+    // Turning View on from the warning brings the page back to working order.
+    await user.click(screen.getByRole('button', { name: 'Turn on “View”' }));
+    expect(screen.queryByText('Opens empty')).not.toBeInTheDocument();
+  });
+
+  it('turns on what a settings page declares when it opens, takes back only that, and asks for it while missing', async () => {
+    const user = userEvent.setup();
+    const roles: PermissionSettingsPage = {
+      id: 'roles',
+      label: 'Roles',
+      objects: [
+        {
+          id: 'page:settings.roles',
+          label: 'Roles',
+          actions: [{ id: 'roles/open', label: 'Allow access', view: true }],
+        },
+        {
+          id: 'resource:authorization.roles',
+          label: 'Roles',
+          actions: [{ id: 'roles/view', label: 'View roles', view: true }],
+        },
+      ],
+      defaults: ['roles/view'],
+    };
+    render(<Editor initial={{ menus: [], grants: {} }} settings={[roles]} />);
+    const region = screen.getByRole('region', { name: 'Roles' });
+    await user.click(
+      within(region).getByRole('checkbox', { name: 'Allow access' }),
+    );
+    expect(
+      within(region).getByRole('checkbox', { name: 'View roles' }),
+    ).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(
+      within(region).getByRole('checkbox', { name: 'Allow access' }),
+    ).toBeChecked();
+    expect(
+      within(region).getByRole('checkbox', { name: 'View roles' }),
+    ).not.toBeChecked();
+    expect(within(region).getByRole('note')).toHaveTextContent(
+      'The page opens, but this role cannot view what it lists',
+    );
+    await user.click(
+      within(region).getByRole('button', { name: 'Turn on “View roles”' }),
+    );
+    expect(within(region).queryByRole('note')).not.toBeInTheDocument();
   });
 });

@@ -112,6 +112,7 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       pageNotOpen: k('pageNotOpen'),
       openPage: k('openPage'),
       noPageNeeded: k('noPageNeeded'),
+      pageMissingView: k('pageMissingView'),
       turnedOff: (actions, dependents) =>
         dependents.length
           ? k('turnedOffWith', {

@@ -190,9 +190,13 @@ describe('the Permission Set routes', () => {
   it('separates editing permission sets from managing assignments', async () => {
     const authz = authorization();
     await authz.permissionSets.create({ key: 'target', grants: [] });
-    // Every role write needs View as well.
+    // A write needs no View, as it never did, and grants no reading.
     for (const action of ['update', 'assign'])
-      await holding(authz, action, [roles(['read', action])]);
+      await holding(authz, action, [roles([action])]);
+    // A grant stored under the former settings item keeps its meaning through the alias.
+    await holding(authz, 'legacy', [
+      settings('authorization.permission-sets', ['assign']),
+    ]);
     const router = await mountedRouter(authz);
     const edit = (user: string) =>
       router.request(
@@ -209,6 +213,10 @@ describe('the Permission Set routes', () => {
     expect((await assign('update')).status).toBe(403);
     expect((await edit('assign')).status).toBe(403);
     expect((await assign('assign')).status).toBe(201);
+    expect(
+      (await router.request(`${PATH}/target`, json('GET', undefined, 'update')))
+        .status,
+    ).toBe(403);
     const [created] = await authz.permissionSets.listAssignments('target');
     expect(
       (
@@ -218,6 +226,15 @@ describe('the Permission Set routes', () => {
         )
       ).status,
     ).toBe(204);
+    expect(
+      (
+        await router.request(
+          `${PATH}/target/assignments`,
+          json('POST', { subject: { type: 'user', id: 'bob' } }, 'legacy'),
+        )
+      ).status,
+    ).toBe(201);
+    expect((await edit('legacy')).status).toBe(403);
   });
 
   it('reports protection and unrestricted access from the read endpoints', async () => {

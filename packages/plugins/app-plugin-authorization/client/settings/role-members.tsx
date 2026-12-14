@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
 } from 'react';
@@ -57,6 +58,7 @@ export function RoleMembers({
   editable,
   checkHref,
   onCount,
+  initialAssignments,
 }: {
   readonly permissionSet: string;
   readonly types: readonly RoleMemberType[];
@@ -69,6 +71,8 @@ export function RoleMembers({
   readonly checkHref?: ((userId: string) => string) | undefined;
   /** Told how many members hold the role whenever the list loads. */
   readonly onCount?: ((count: number) => void) | undefined;
+  /** The assignments the host already read, used for the first load instead of reading them again. */
+  readonly initialAssignments?: readonly PermissionSetAssignment[] | undefined;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const authz = useAuthorizationClient();
@@ -86,6 +90,8 @@ export function RoleMembers({
     [t],
   );
   const [members, setMembers] = useState<readonly Member[]>();
+  // Read once, for the first load only: later loads always ask again.
+  const initialRef = useRef(initialAssignments);
   const [error, setError] = useState<unknown>();
   const [attempt, setAttempt] = useState(0);
   const [removing, setRemoving] = useState<string>();
@@ -102,7 +108,11 @@ export function RoleMembers({
     let active = true;
     void (async () => {
       try {
-        const assignments = await authz.listAssignments(permissionSet);
+        const initial = initialRef.current;
+        const assignments =
+          attempt === 0 && initial
+            ? initial
+            : await authz.listAssignments(permissionSet);
         const byType = new Map<string, string[]>();
         for (const assignment of assignments) {
           const ids = byType.get(assignment.subject.type) ?? [];

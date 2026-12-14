@@ -147,7 +147,10 @@ export default function RolesPage(): ReactElement {
                 size='icon-sm'
                 aria-label={t('settings.newRole')}
                 title={t('settings.newRole')}
-                onClick={() => setAction({ kind: 'create' })}
+                // A new role opens the full permission draft, saved once with its name.
+                onClick={() =>
+                  void navigate({ pathname: `${base}/create`, search: '' })
+                }
               >
                 <PlusIcon />
               </Button>

@@ -325,6 +325,7 @@ const settings = {
   unsavedCountRisky_other:
     '{{count}} unsaved changes · includes high-risk permissions',
   review: {
+    extensionRisky: 'High risk: {{count}}',
     title: 'Review changes',
     description_one:
       'Check this change before saving it. Members are not listed: adding or removing one takes effect at once.',
@@ -353,19 +354,15 @@ const settings = {
   ruleHints: {
     inEffect:
       'Data rules in effect: {{rules}}. They add to and limit what this role can see.',
-    defaults_one: '{{count}} default access',
-    defaults_other: '{{count}} default access rules',
-    sharing_one: '{{count}} sharing rule',
-    sharing_other: '{{count}} sharing rules',
-    restrictions_one: '{{count}} restriction rule',
-    restrictions_other: '{{count}} restriction rules',
+    defaults: 'Default access: {{count}}',
+    sharing: 'Sharing rules: {{count}}',
+    restrictions: 'Restriction rules: {{count}}',
     wide: 'Default access opens every record of this table to every role that can view it. Consider narrowing it in Data rules.',
   },
   roleSections: 'Role sections',
   sectionPermissions: 'Permissions',
   sectionDraft: 'Draft',
-  sectionUnsaved_one: '{{count}} unsaved',
-  sectionUnsaved_other: '{{count}} unsaved',
+  sectionUnsaved: '{{count}} unsaved',
   sectionInstant: 'Instant',
   sectionInstantCount: 'Instant · {{count}}',
   roleCreated: 'Created the role “{{name}}”',
@@ -526,12 +523,11 @@ const settings = {
     noSettingsPageEntry: 'No page of its own',
     pageNotOpen: 'Actions are on, but this role cannot open the page.',
     openPage: 'Open the page',
+    pageMissingView:
+      'The page opens, but this role cannot view what it lists, so it opens empty.',
     noPageNeeded: 'No page needed',
     turnedOff: 'Turned off {{actions}}.',
-    turnedOffWith_one:
-      'Turned off {{actions}}, and {{dependents}}, which needs it.',
-    turnedOffWith_other:
-      'Turned off {{actions}}, and {{dependents}}, which need it.',
+    turnedOffWith: 'Turned off {{actions}}, and what needs it: {{dependents}}.',
     lapsedHeading: 'No longer available',
     lapsedHint:
       'These grants name operations the application no longer declares. They do nothing; remove them to clean up the role.',

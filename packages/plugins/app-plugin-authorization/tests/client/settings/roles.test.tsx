@@ -178,7 +178,8 @@ it('lists the roles beside the editor, opens the first one and only offers a tit
   expect(within(list).getByText(words.protected)).toBeVisible();
   // The first role opens at once: the system administrator, which has nothing to set.
   expect(await screen.findByText(editor.unrestrictedDescription)).toBeVisible();
-  // Permissions and Members are the role's two sections; an unrestricted role has no permission tabs to set.
+  // Permissions and Members are the role's two sections; an unrestricted role shows its permission tabs read-only,
+  // with every page and action on.
   const sections = screen.getByRole('tablist', { name: words.roleSections });
   expect(
     within(sections)
@@ -186,9 +187,14 @@ it('lists the roles beside the editor, opens the first one and only offers a tit
       .map((tab) => tab.getAttribute('aria-selected')),
   ).toEqual(['true', 'false']);
   expect(
-    screen.queryByRole('tab', { name: new RegExp(editor.menusTab) }),
-  ).not.toBeInTheDocument();
-  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    screen.getByRole('tab', { name: new RegExp(editor.menusTab) }),
+  ).toHaveAttribute('aria-selected', 'true');
+  const boxes = screen.getAllByRole('checkbox');
+  expect(boxes.length).toBeGreaterThan(0);
+  for (const box of boxes) {
+    expect(box).toBeChecked();
+    expect(box).toHaveAttribute('aria-disabled', 'true');
+  }
   await user.click(
     within(sections).getByRole('tab', {
       name: new RegExp(words.members.tab),
@@ -254,9 +260,7 @@ it('saves menu access apart from the actions, explains escalation and asks befor
   await user.click(
     screen.getByRole('tab', { name: new RegExp(editor.settingsTab) }),
   );
-  const permissionSets = screen.getByRole('region', {
-    name: words.permissionManagement,
-  });
+  const permissionSets = screen.getByRole('region', { name: words.roles });
   expect(permissionSets).toBeVisible();
   await user.click(screen.getByRole('checkbox', { name: 'Change roles' }));
   const confirm = await screen.findByRole('alertdialog');
@@ -379,17 +383,26 @@ it('creates, copies and deletes roles from the list while targeting the chosen r
   const list = within(
     await screen.findByRole('complementary', { name: words.roles }),
   );
+  // New role opens the full draft: the role is created once, with the permissions set before saving.
   await user.click(await list.findByRole('button', { name: words.newRole }));
-  const create = within(
-    await screen.findByRole('dialog', { name: words.newRole }),
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await user.type(await screen.findByLabelText(/Role name/), 'Staff');
+  await user.type(screen.getByLabelText(new RegExp(`^${words.key}`)), 'staff');
+  const home = screen.getByRole('checkbox', {
+    name: appWords['en-US'].navigation.home,
+  });
+  await waitFor(() =>
+    expect(home).not.toHaveAttribute('aria-disabled', 'true'),
   );
-  await user.type(create.getByLabelText(/Role name/), 'Staff');
-  await user.type(create.getByLabelText(new RegExp(`^${words.key}`)), 'staff');
+  await user.click(home);
   await user.click(
-    create.getByRole('button', { name: words.createRoleAction }),
+    screen.getByRole('button', { name: words.reviewAndSave, exact: true }),
+  );
+  await user.click(
+    await screen.findByRole('button', { name: words.review.confirm }),
   );
   await screen.findByRole('heading', { name: 'Staff' });
-  expect(roles.find((role) => role.key === 'staff')?.grants).toEqual([]);
+  expect(roles.find((role) => role.key === 'staff')?.grants).toEqual(grants);
   const nav = within(list.getByRole('navigation'));
   const actions = () =>
     nav.getByRole('button', {

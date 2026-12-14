@@ -171,7 +171,8 @@ describeMigration('202612140001_authorization_role_grants', {
       .insertInto('authorizationPermissionSets')
       .values({
         id: 'role-admin',
-        key: 'role-admin',
+        // Without the API keys plugin no permission set is a system key's, whatever its name.
+        key: 'system-key-role-admin',
         grants: JSON.stringify(legacyRoleGrants),
         title: null,
         revision: 'initial',
@@ -184,7 +185,7 @@ describeMigration('202612140001_authorization_role_grants', {
     const row = await connection.query
       .selectFrom('authorizationPermissionSets')
       .select(['grants'])
-      .where('key', '=', 'role-admin')
+      .where('key', '=', 'system-key-role-admin')
       .executeTakeFirstOrThrow();
     const grants: unknown =
       typeof row.grants === 'string' ? JSON.parse(row.grants) : row.grants;
@@ -203,12 +204,81 @@ describeMigration('202612140001_authorization_role_grants', {
     const row = await connection.query
       .selectFrom('authorizationPermissionSets')
       .select(['grants'])
-      .where('key', '=', 'role-admin')
+      .where('key', '=', 'system-key-role-admin')
       .executeTakeFirstOrThrow();
     const grants: unknown =
       typeof row.grants === 'string' ? JSON.parse(row.grants) : row.grants;
     expect(grants).toEqual(legacyRoleGrants);
   },
+});
+
+it('moves role grants for roles and exempt roles alike, removes them only from real system keys, and rolls back', async () => {
+  const fixture = await createTestDatabase();
+  try {
+    await migratePlugins(
+      fixture.database,
+      'app-plugin-authorization',
+      'app-plugin-api-keys',
+    );
+    const context = migrationContext(fixture.database.connection());
+    const { query } = context;
+    const old = [
+      {
+        resource: { type: 'settings', id: 'authorization.permission-sets' },
+        actions: [{ action: 'read' }, { action: 'assign' }],
+      },
+    ];
+    const dates = { createdAt: new Date(), updatedAt: new Date() };
+    // A role, a role only named like a system key, and a real system key's set.
+    for (const key of ['staff', 'system-key-exempt', 'system-key-real'])
+      await query
+        .insertInto('authorizationPermissionSets')
+        .values({ ...dates, id: key, key, grants: JSON.stringify(old) })
+        .execute();
+    await query
+      .insertInto('apikey')
+      .values({ ...dates, id: 'key-real', key: 'hash', referenceId: 'owner' })
+      .execute();
+    await query
+      .insertInto('apiKeySystemKeys')
+      .values({ ...dates, identityId: 'real', keyId: 'key-real' })
+      .execute();
+    const migration = (
+      await import('../../database/migrations/202612140001_authorization_role_grants.js')
+    ).default;
+    const grantsOf = async (key: string): Promise<unknown> => {
+      const row = await query
+        .selectFrom('authorizationPermissionSets')
+        .select(['grants'])
+        .where('key', '=', key)
+        .executeTakeFirstOrThrow();
+      return typeof row.grants === 'string'
+        ? JSON.parse(row.grants)
+        : row.grants;
+    };
+    const migrated = [
+      {
+        resource: { type: 'resource', id: 'authorization.roles' },
+        actions: [{ action: 'view' }, { action: 'assign' }],
+      },
+      {
+        resource: { type: 'page', id: 'settings.roles' },
+        actions: [{ action: 'access' }],
+      },
+    ];
+    await migration.up(context);
+    // Applying it again changes nothing.
+    await migration.up(context);
+    expect(await grantsOf('staff')).toEqual(migrated);
+    expect(await grantsOf('system-key-exempt')).toEqual(migrated);
+    // Role administration is for people only, and a key never opens a page.
+    expect(await grantsOf('system-key-real')).toEqual([]);
+    await migration.down!(context);
+    for (const key of ['staff', 'system-key-exempt', 'system-key-real'])
+      expect(await grantsOf(key)).toEqual(old);
+  } finally {
+    await fixture.destroy();
+  }
 });
 
 it('replays and rolls back grants, key scopes and imports, data rules and agent actions without granting keys a page', async () => {

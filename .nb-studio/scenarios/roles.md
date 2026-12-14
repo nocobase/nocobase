@@ -60,8 +60,8 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.read-only-viewer",
-    "title": "A role that may only view roles opens them read-only",
-    "expected": "An identity holding only Roles & permissions · View sees Permission management and can open each role's grants, but no create, save, delete or assign controls are offered; /settings/roles/create shows \"Access denied\", and a change sent directly to the API is refused with 403 and leaves the role unchanged. A member without the grant does not see Permission management at all.",
+    "title": "A role that may open Roles and view roles sees them read-only",
+    "expected": "An identity holding access to the Roles page and Roles & permissions · View sees Roles under Roles & permissions and can open each role's grants, but no create, save, delete or assign controls are offered; /settings/roles/create shows \"Access denied\", and a change sent directly to the API is refused with 403 and leaves the role unchanged. An identity holding only Assign members can add and remove members of a role through the API without being able to read roles. A member without these grants does not see Roles at all.",
     "permission": true
   },
   {
@@ -85,13 +85,13 @@ function: Roles and permission inspection
   {
     "key": "roles.workbench-sections",
     "title": "An administrator edits a role's permissions apart from its members",
-    "expected": "The role shows a Permissions section, marked Draft or with its unsaved count, and a Members section marked Instant with the member count. Permission changes wait for Review and save, members change at once, and a new role shows Page access, Business operations and System settings without Members.",
+    "expected": "The role shows a Permissions section, marked Draft or with its unsaved count, and a Members section marked Instant with the member count. Permission changes, including those made in extension tabs, wait for Review and save and are listed there with their high-risk count; members change at once. New role in the role list opens a new role with Page access, Business operations and System settings and without Members, saved once with its permissions. The system administrator shows every page and action on, read-only.",
     "permission": true
   },
   {
     "key": "roles.page-defaults-undo",
     "title": "An administrator opens a page for a role and keeps or undoes the View it brings",
-    "expected": "Checking a page under Page access also turns on the View its business objects declare and says so with an Undo link; choosing Undo leaves both the page and the View off.",
+    "expected": "Checking a page under Page access, or Allow access for Roles under System settings, also turns on the View its objects declare and says so with an Undo link; Undo turns off only that View, the page stays checked and a warning says it opens empty with a button that turns View back on.",
     "permission": true
   },
   {
@@ -103,7 +103,7 @@ function: Roles and permission inspection
   {
     "key": "roles.settings-page-access",
     "title": "An administrator grants System settings actions without the page",
-    "expected": "A module whose actions are on while Page access is off shows a warning with Open the page, which turns Page access on and clears the warning; a resource that works without its page shows No page needed instead of a warning, and capabilities without a settings page are listed last with actions only.",
+    "expected": "A settings module whose actions are on while Page access is off shows a warning with Open the page, which turns Page access on and clears the warning; a resource that works without its page shows No page needed instead of a warning; Data rules is its own row, so granting only data rules never asks to open Roles; capabilities without a settings page are listed last with actions only.",
     "permission": true
   },
   {

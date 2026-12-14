@@ -50,11 +50,15 @@ export function installAuthorizationAdministration(
  * Role administration as a resource: `pageAccess('settings.roles')` opens the Roles page and
  * `actionAccess('authorization.roles', action)` guards each operation.
  */
-export function defineRoleResource(authz: Pick<Authorization, 'resources'>): void {
+export function defineRoleResource(
+  authz: Pick<Authorization, 'resources'>,
+): void {
   // Changing a role changes what its members may do, so no credential nor agent may hold any of these, and every write
   // is high risk. The former settings item is an alias, so checks written against it keep their meaning.
   const humanOnly = text('options.roles.humanOnly');
-  const write = { requires: ['view'], humanOnly, risk: 'high' } as const;
+  // Writes keep the boundaries the settings item had: assigning or editing never needed reading the list first, so they
+  // require nothing and grant no reading either.
+  const write = { humanOnly, risk: 'high' } as const;
   authz.resources.define({
     id: ROLES_RESOURCE_ID,
     surface: 'settings',

@@ -378,9 +378,10 @@ it('exposes pages in permission sets and inspection while data rules only list b
         section.subsections.some((item) => item.recordType?.type === 'page'),
       ),
     ).toBe(workspace);
-    // Rule plugins can only target composites with data scopes.
+    // Rule plugins can only target composites with data scopes; the workspace also lists unified resources such as
+    // role administration.
     expect([...new Set(resources.map((item) => item.type))]).toEqual(
-      workspace ? ['composite', 'settings'] : ['composite'],
+      workspace ? ['composite', 'resource', 'settings'] : ['composite'],
     );
     expect(subsections('business')).toEqual([
       'example.sales',

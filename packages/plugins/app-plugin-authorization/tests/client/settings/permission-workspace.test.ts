@@ -192,13 +192,22 @@ const source = {
               pageLinks: ['settings.roles'],
               title: 'Roles',
               actions: [
-                { name: 'view', title: 'View' },
+                { name: 'view', title: 'View', defaultFor: ['settings.roles'] },
                 {
                   name: 'edit',
                   title: 'Edit',
                   risk: 'high',
                   requires: ['view'],
                 },
+              ],
+            },
+            {
+              type: 'settings',
+              id: 'authorization.default-access',
+              title: 'Default access',
+              actions: [
+                { name: 'read', title: 'Read' },
+                { name: 'create', title: 'Create' },
               ],
             },
             {
@@ -509,29 +518,9 @@ describe('role permission workspace', () => {
     expect(objectOf(ws, 'Unselected')?.actions.map((a) => a.label)).toEqual([
       'View',
     ]);
-    // Selecting it still decides: the application's entry is used, not the plugin's full list.
-    const { workspace: selected } = await workspace(
-      {
-        ...selection,
-        business: [
-          ...selection.business,
-          {
-            type: 'fixtureApprovals',
-            id: 'fixtureApprovals.flows',
-            actions: ['view'],
-          },
-        ],
-      },
-      withPlugin,
-    );
-    expect(
-      objectOf(selected, 'Approval flows')?.actions.map(
-        (action) => action.label,
-      ),
-    ).toEqual(['View flows']);
-    // An entry without an action it shows hides the business rather than listing all of it.
-    for (const actions of [[], ['unregistered']]) {
-      const { workspace: hidden } = await workspace(
+    // A deprecated selection naming fewer actions no longer hides the ones the server declares.
+    for (const actions of [['view'], [], ['unregistered']]) {
+      const { workspace: chosen } = await workspace(
         {
           ...selection,
           business: [
@@ -541,7 +530,11 @@ describe('role permission workspace', () => {
         },
         withPlugin,
       );
-      expect(objectOf(hidden, 'Approval flows')).toBeUndefined();
+      expect(
+        objectOf(chosen, 'Approval flows')?.actions.map(
+          (action) => action.label,
+        ),
+      ).toEqual(['View flows', 'Design drafts', 'Publish']);
     }
   });
 
@@ -617,7 +610,22 @@ describe('role permission workspace', () => {
     const { workspace: ws } = await workspace();
     const page = (label: string) =>
       ws.settings.find((item) => item.label === label);
-    const roles = page(enUS.settings.permissionManagement)!;
+    // Roles & permissions has pages of its own: Roles is its own card, apart from Data rules.
+    const roles = page(enUS.settings.roles)!;
+    expect(page(enUS.settings.permissionManagement)).toBeUndefined();
+    expect(roles.objects.map((object) => object.id)).toEqual([
+      'page:settings.roles',
+      'resource:authorization.roles',
+    ]);
+    // Opening Roles turns on viewing roles, as its resource declares.
+    expect(roles.defaults).toEqual([
+      permissionRowId({ type: 'resource', id: 'authorization.roles' }, 'view'),
+    ]);
+    // Data rules is a card of its own: granting it never asks to open Roles.
+    const rules = page(enUS.settings.dataRules)!;
+    expect(rules.objects.map((object) => object.id)).toEqual([
+      'settings:authorization.default-access',
+    ]);
     const sets = roles.objects.find(
       (object) => object.id === 'resource:authorization.roles',
     )!;

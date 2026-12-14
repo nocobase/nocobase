@@ -257,6 +257,8 @@ export interface PermissionEditorLabels {
   readonly openPage: string;
   /** A settings module whose only actions are on objects that work without its page. */
   readonly noPageNeeded: string;
+  /** A settings page that opens, while what it lists cannot be viewed. */
+  readonly pageMissingView: string;
   /** Turned off at once, with what needed it; the message offers Undo. */
   readonly turnedOff: (
     actions: readonly string[],
@@ -465,6 +467,8 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   pageNotOpen: 'Actions are on, but this role cannot open the page.',
   openPage: 'Open the page',
   noPageNeeded: 'No page needed',
+  pageMissingView:
+    'The page opens, but this role cannot view what it lists, so it opens empty.',
   turnedOff: (actions, dependents) =>
     dependents.length
       ? `Turned off ${list(actions)}, and ${list(dependents)}, which ${dependents.length === 1 ? 'needs' : 'need'} it.`
@@ -1312,10 +1316,10 @@ const FILTERS: readonly PermissionFilter[] = [
 export function PermissionEditor({
   menus,
   objects,
-  value,
+  value: givenValue,
   onChange,
   unrestricted = false,
-  readOnly = false,
+  readOnly: givenReadOnly = false,
   header,
   footer,
   dirty = false,
@@ -1338,11 +1342,30 @@ export function PermissionEditor({
   const words: PermissionEditorLabels = { ...DEFAULT_LABELS, ...labels };
   const id = useId();
   const searchRef = useRef<HTMLInputElement>(null);
+  // An unrestricted role holds everything: its tabs show every page and action on, read-only.
+  const readOnly = givenReadOnly || unrestricted;
+  const everything = useMemo<PermissionValue | undefined>(
+    () =>
+      unrestricted
+        ? {
+            menus: menuLeaves(menus)
+              .filter((menu) => !menu.public && isMenuToggleable(menu))
+              .map((menu) => menu.id),
+            grants: Object.fromEntries(
+              [...objects, ...settings.flatMap((page) => page.objects)]
+                .flatMap((object) => object.actions)
+                .map((action) => [action.id, {}]),
+            ),
+          }
+        : undefined,
+    [unrestricted, menus, objects, settings],
+  );
+  const value = everything ?? givenValue;
   // Business operations always shows, with an empty state, so every role editor has the same tabs; System settings
   // shows when the application has settings pages.
-  const visibleBuiltIns = unrestricted
-    ? []
-    : builtInTabs.filter((key) => key !== 'settings' || settings.length > 0);
+  const visibleBuiltIns = builtInTabs.filter(
+    (key) => key !== 'settings' || settings.length > 0,
+  );
   const availableTabs = [
     ...visibleBuiltIns,
     ...extraTabs.map((extra) => extra.value),
@@ -1424,6 +1447,8 @@ export function PermissionEditor({
     next: PermissionValue,
     changeNotices: readonly PermissionNotice[],
     extra: readonly string[] = [],
+    /** What Undo restores; the draft before the change unless only what it turned on besides should go. */
+    undoTo: PermissionValue = value,
   ): void => {
     // A change that alters nothing, such as a select echoing the value it was given, keeps the current message.
     if (
@@ -1441,7 +1466,7 @@ export function PermissionEditor({
     setShown({ value, expected: next });
     setToast(
       messages.length
-        ? { messages, ...(changedOthers ? { undo: value } : {}) }
+        ? { messages, ...(changedOthers ? { undo: undoTo } : {}) }
         : undefined,
     );
     setPending(undefined);
@@ -1487,7 +1512,35 @@ export function PermissionEditor({
         });
         return;
       }
-      commit(setActionEnabled(allObjects, value.grants, action.id, true));
+      const change = setActionEnabled(
+        allObjects,
+        value.grants,
+        action.id,
+        true,
+      );
+      // Opening a settings page turns on what its resources declare for it (`defaultFor`); Undo takes back only those.
+      const page = settings.find(
+        (item) => !item.standalone && entryOf(item)?.id === action.id,
+      );
+      const linked = page?.defaults?.length
+        ? enableDefaults(allObjects, change.grants, page.defaults)
+        : undefined;
+      if (linked?.added.length) {
+        commitValue(
+          { menus: value.menus, grants: linked.grants },
+          [...change.notices, ...linked.notices],
+          [
+            words.defaultsAdded(
+              linked.added.map(
+                (added) => findAction(allObjects, added)?.action.label ?? added,
+              ),
+            ),
+          ],
+          { menus: value.menus, grants: change.grants },
+        );
+        return;
+      }
+      commit(change);
       return;
     }
     // Turning off what others need turns them off too, at once; the message names them and offers Undo.
@@ -1572,7 +1625,8 @@ export function PermissionEditor({
           (id) => findAction(allObjects, id)?.action.label ?? id,
         ),
         object: owner?.object.id ?? '',
-        undo: value,
+        // Undo takes back only the operations the page turned on; the page stays checked and shows what it lacks.
+        undo: next,
       });
     }
   };
@@ -2089,9 +2143,14 @@ export function PermissionEditor({
    */
   const pageAccessState = (
     page: PermissionSettingsPage,
-  ): 'warn' | 'fine' | undefined => {
+  ): 'warn' | 'fine' | 'missing' | undefined => {
     const entry = entryOf(page);
-    if (!entry || value.grants[entry.id]) return undefined;
+    if (!entry) return undefined;
+    if (value.grants[entry.id])
+      // The page opens, but what it lists cannot be viewed: it opens empty.
+      return page.defaults?.some((id) => !value.grants[id])
+        ? 'missing'
+        : undefined;
     const on = page.objects.filter((object) =>
       object.actions.some(
         (action) => action.id !== entry.id && value.grants[action.id],
@@ -2106,6 +2165,7 @@ export function PermissionEditor({
     page.objects.some((object) => object.actions.some((action) => action.risk));
   const pageWarned = (page: PermissionSettingsPage): boolean =>
     pageAccessState(page) === 'warn' ||
+    pageAccessState(page) === 'missing' ||
     page.objects.some((object) => warnedObject(object.id));
   const shownSettings = settings.filter(
     (page) =>
@@ -2300,6 +2360,35 @@ export function PermissionEditor({
                 {words.openPage}
               </Button>
             )}
+          </div>
+        )}
+        {access === 'missing' && (
+          <div
+            role='note'
+            data-slot='permission-settings-missing-view'
+            className='col-span-full col-start-2 flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-2.5 py-1.5 text-xs text-amber-900 dark:text-amber-200'
+          >
+            <TriangleAlertIcon aria-hidden className='size-3 shrink-0' />
+            <span className='min-w-0 flex-1 basis-48'>
+              {words.pageMissingView}
+            </span>
+            {!readOnly &&
+              (page.defaults ?? [])
+                .filter((id) => !value.grants[id])
+                .map((id) => {
+                  const found = findAction(allObjects, id);
+                  return found ? (
+                    <Button
+                      key={id}
+                      type='button'
+                      variant='outline'
+                      size='xs'
+                      onClick={() => toggle(found.action, true)}
+                    >
+                      {words.openView(found.action.label)}
+                    </Button>
+                  ) : null;
+                })}
           </div>
         )}
         {page.objects.flatMap((object) => hintLines(object.id))}
