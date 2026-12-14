@@ -10,13 +10,13 @@
 import { BlockSchemaComponentPlugin, CollectionManagerSchemaComponentProvider } from '@nocobase/client';
 import { mockApp } from '@nocobase/client/demo-utils';
 import PluginACLClient from '@nocobase/plugin-acl/client';
-import { fireEvent, render, screen, within } from '@nocobase/test/client';
+import { fireEvent, render, screen, waitFor, within } from '@nocobase/test/client';
 import { createInstance } from 'i18next';
 import React from 'react';
 import PluginDataSourceManagerClient from '../..';
 import { DataSourcePermissionManager } from '../PermissionManager';
 
-// These tests only open the scope selector. Leave destructive actions inert.
+// Leave destructive scope actions inert.
 vi.mock('@nocobase/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@nocobase/client')>()),
   useDestroyActionProps: () => ({}),
@@ -115,11 +115,110 @@ describe('role data source permission display names', () => {
     const drawer = (await screen.findByText('Configure permission', { exact: true })).closest<HTMLElement>(
       '[role="dialog"]',
     );
+    expect(await within(drawer).findByRole('radio', { name: 'General' })).toBeChecked();
     fireEvent.click(await within(drawer).findByRole('radio', { name: 'Individual' }));
     const viewRow = await screen.findByRole('row', { name: /View/ });
     fireEvent.mouseDown(within(viewRow).getByRole('combobox'));
     expect(await screen.findByRole('cell', { name: label('All records') })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: label('Own records') })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '{{t("Own records")}}' })).toBeInTheDocument();
+  });
+});
+
+describe('role collection permission drawer', () => {
+  it('blocks editing and saving until existing permissions load, including after a failed request', async () => {
+    const app = mockApp({
+      providers: [CollectionManagerSchemaComponentProvider],
+      plugins: [BlockSchemaComponentPlugin, PluginACLClient, PluginDataSourceManagerClient],
+      apis: {
+        'dataSources/external/roles:get': { data: { roleName: 'admin', strategy: { actions: [] } } },
+        'availableActions:list': { data: [{ name: 'view', displayName: 'View', allowConfigureFields: true }] },
+        'dataSources:list': { data: [{ key: 'external', displayName: 'External' }] },
+        'dataSources:listEnabled': { data: [] },
+        'roles/admin/dataSourcesCollections:list': {
+          data: [
+            {
+              name: 'orders',
+              roleName: 'admin',
+              usingConfig: 'resourceAction',
+              exists: true,
+              fields: [{ name: 'title', uiSchema: { title: 'Title' } }],
+            },
+          ],
+        },
+        'roles/admin/dataSourceResources:get': {
+          data: { usingActionsConfig: true, actions: [{ name: 'view', fields: ['title'] }] },
+        },
+        'roles/admin/dataSourceResources:update': { data: {} },
+      },
+    });
+    let fail: (error: Error) => void;
+    const pending = new Promise<never>((_resolve, reject) => {
+      fail = reject;
+    });
+    let reads = 0;
+    const update = vi.fn();
+    app.apiClient.axios.interceptors.response.use((response) => {
+      if (response.config.url === 'roles/admin/dataSourceResources:get') {
+        reads++;
+        if (reads === 1) {
+          return pending;
+        }
+        if (reads === 2) {
+          return { ...response, data: { data: null } };
+        }
+      }
+      if (response.config.url === 'roles/admin/dataSourceResources:update') {
+        update(JSON.parse(response.config.data));
+      }
+      return response;
+    });
+    app.addComponents({ ACLActionProvider: ({ children }) => <>{children}</> });
+    app.router.add('root', {
+      path: '/',
+      Component: () => <DataSourcePermissionManager role={{ name: 'admin', snippets: [] }} />,
+    });
+    const Root = app.getRootComponent();
+    render(<Root />);
+    const source = await screen.findByRole('row', { name: /external/ });
+    fireEvent.click(within(source).getByText('Configure'));
+    fireEvent.click(await screen.findByText('Action permissions', { exact: true }));
+    const row = await screen.findByRole('row', { name: /orders/ });
+    expect(await within(row).findByText('Individual')).toBeInTheDocument();
+    fireEvent.click(within(row).getByText('Configure'));
+    const dialog = within((await screen.findByText('Configure permission')).closest<HTMLElement>('[role="dialog"]'));
+    await waitFor(() => expect(reads).toBe(1));
+    expect(await dialog.findByRole('status')).toBeInTheDocument();
+    const submit = (await dialog.findByText('Submit')).closest('button');
+    expect(submit).toBeDisabled();
+    expect(dialog.queryByRole('radio')).not.toBeInTheDocument();
+
+    fail(new Error('Connection interrupted'));
+    expect(await dialog.findByText('Data loading failed')).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    expect(dialog.queryByRole('radio')).not.toBeInTheDocument();
+    fireEvent.click(submit);
+    fireEvent.click(dialog.getByText('Try again'));
+    await waitFor(() => expect(reads).toBe(2));
+    expect(await dialog.findByText('Data loading failed')).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    fireEvent.click(dialog.getByText('Try again'));
+    expect(await dialog.findByRole('radio', { name: 'Individual' })).toBeChecked();
+    const title = await dialog.findByRole('row', { name: /Title/ });
+    expect(within(title).getByRole('checkbox')).toBeChecked();
+    expect(submit).toBeEnabled();
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'orders',
+          dataSourceKey: 'external',
+          usingActionsConfig: true,
+          actions: [expect.objectContaining({ name: 'view', fields: ['title'] })],
+        }),
+      ),
+    );
   });
 });
