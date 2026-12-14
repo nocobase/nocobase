@@ -15,6 +15,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const router = new Hono();
 
+    // This public probe exposes no business records. Protect a business endpoint with authentication and authz.guard(actionAccess(id, action)) before validation, independently of browser page access.
     router.get(
       '/serviceProviderExample/status',
       describeRoute({

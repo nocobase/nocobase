@@ -11,7 +11,7 @@ import {
   JobsExampleAuthorizationProvider,
 } from '../server/authorization.js';
 
-it('registers the schedules settings item with its update action', async () => {
+it('registers the schedules resource and maps legacy schedule grants', async () => {
   const authz = createAppAuthorization({ config: { plugins: [] } });
   const container = new ServiceContainer();
   container.instance(authorizationToken, authz);
@@ -19,10 +19,17 @@ it('registers the schedules settings item with its update action', async () => {
     container,
   } as unknown as AppPluginApplication).boot();
 
+  expect(authz.resources.get(JOBS_EXAMPLE_SETTINGS)).toMatchObject({
+    surface: 'settings',
+    actions: { manage: { title: expect.any(Object) } },
+  });
   expect(
-    authz.resourceTypes.get('settings').items?.get(JOBS_EXAMPLE_SETTINGS),
-  ).toMatchObject({ actions: [expect.objectContaining({ name: 'update' })] });
-  expect(
-    authz.ui.placementOf({ type: 'settings', id: JOBS_EXAMPLE_SETTINGS }),
-  ).toMatchObject({ section: 'jobsExample' });
+    authz.resources.normalize({
+      resource: { type: 'settings', id: JOBS_EXAMPLE_SETTINGS },
+      action: 'update',
+    }),
+  ).toEqual({
+    resource: { type: 'resource', id: JOBS_EXAMPLE_SETTINGS },
+    action: 'manage',
+  });
 });

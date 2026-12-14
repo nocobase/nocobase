@@ -23,7 +23,7 @@ export interface SettingsItemDefinition {
 
 /** `authz.settings`. */
 export interface SettingsApi {
-  /** Re-adding an identical item is a no-op; a different one throws. */
+  /** @deprecated Use `authz.resources.define` with `surface: 'settings'`. */
   add(item: SettingsItemDefinition): void;
   /** A grant of registered actions on a registered item. */
   grant(id: string, actions: readonly string[]): PermissionGrant;

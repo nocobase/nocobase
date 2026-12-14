@@ -18,7 +18,11 @@ Every package directly under `packages/plugins/` declares `nocobase.pluginPolicy
 
 ## Business Permissions of a Plugin
 
-A plugin registers its own businesses with the authorization plugin from its `shared/access.ts`: a resource type of its own named by the business ids' prefix (`pm` for `pm.issues`), titles and one-line descriptions in its namespace, each level of an action its own action (`edit.related`, `edit.all`; an action without related records as itself), placed in the permission workspace. An action no credential or agent may take declares `humanOnly` with the reason; one every agent may take for a person who holds it declares `agentDefault: true` (never both). A business placed under Business is listed in the role editor without the application selecting it. An application reads what is registered at runtime rather than keeping a union of the plugins' constants. `packages/tools/create-plugin/template/AGENTS.md` carries the rule for generated plugins; change both together.
+Share stable checks in `shared/access.ts` using `pageAccess('orders')` and `actionAccess('orders', 'view')` from `@nocobase/authorization/core`. Put the page check on the browser entry and action checks on action routes and buttons. Keep pure navigation groups free of `authz`. Use explicit `'skip'` for pages open to everyone signed in.
+
+In a server provider's `boot`, register each resource once with `authz.resources.define({ id: 'orders', title, collection: 'orders', usedOn: ['orders'], actions: { view: { title: viewTitle } } })`. Localize titles in the plugin namespace. Use separate IDs and endpoints for administration (`surface: 'settings'`). Mark human-only operations with a localized `humanOnly` reason and keep scoped keys disabled on those routes.
+
+After authentication, put `authz.guard(check)` before validation. Use `await ctx.require(check)` for a switch without a collection. For records, use `const policy = await ctx.policy(check)` and `db.repository('orders').withPolicy(policy)` for reads and writes, including inside transactions. For multiple tables declare `collections` and per-action `scopes`, then apply each slot from `await ctx.policies(check)`. Keep page checks in the browser. Run `pnpm nocobase authorization check` before shipping.
 
 ## Application Themes and UI Styling
 
