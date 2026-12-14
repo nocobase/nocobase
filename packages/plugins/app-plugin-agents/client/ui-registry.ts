@@ -161,9 +161,18 @@ export interface AgentSlotProps {
     readonly conversationId: string;
     readonly message: Readonly<AppUIMessage>;
   };
-  /** Under the empty state of a new conversation, before its first message. */
+  /**
+   * Under the empty state of a new conversation, before its first message. A registration with a `scope` takes the
+   * place of the introduction instead, on a conversation opened in that scope (`openScopedChat`).
+   */
   readonly emptyState: {
     readonly agentId: string | null;
+    /** The conversation, null before it is created. */
+    readonly conversationId: string | null;
+    /** The business scope the conversation was opened in (`openScopedChat`), null for any other. */
+    readonly scope: string | null;
+    /** What the scoped conversation is about (`OpenScopedChatOptions.subject`), null when nothing was named. */
+    readonly subject: string | null;
     /** Puts text into the composer, never sending it. */
     readonly insertText: (text: string) => void;
   };
@@ -177,6 +186,12 @@ export interface AgentSlotRegistration<S extends AgentSlotName> {
   readonly component: ComponentType<AgentSlotProps[S]>;
   /** Lower first; defaults to 0, ties in registration order. */
   readonly order?: number;
+  /**
+   * `emptyState` only: the business scope this component belongs to. It then replaces the panel's own introduction on
+   * an empty conversation opened in that scope, also when the introduction is hidden (`hideEmptyIntro`), and shows
+   * nowhere else. Left out, the component shows under the introduction of every empty conversation.
+   */
+  readonly scope?: string;
 }
 
 export interface AgentSlot<S extends AgentSlotName> {
@@ -210,10 +225,21 @@ function slot<S extends AgentSlotName>(name: S): AgentSlot<S> {
         !Number.isFinite(registration.order)
       )
         throw new Error(`Slot "${name}" order of "${key}" must be finite.`);
+      if (registration.scope !== undefined) {
+        if (name !== 'emptyState')
+          throw new Error(`Only the emptyState slot takes a scope ("${key}").`);
+        nonEmpty(
+          `The scope of slot "${name}" component "${key}"`,
+          registration.scope,
+        );
+      }
       slotSequence += 1;
       return slotStores[name].set(key, {
         ...(registration as unknown as AgentSlotRegistration<AgentSlotName>),
         key,
+        ...(registration.scope !== undefined
+          ? { scope: registration.scope.trim() }
+          : {}),
         sequence: slotSequence,
       });
     },
@@ -232,12 +258,13 @@ const slots: AgentSlots = {
   emptyState: slot('emptyState'),
 };
 
-/** The components registered in a slot, in order, each with its key. */
+/** The components registered in a slot, in order, each with its key and, in `emptyState`, its scope. */
 export function useAgentSlot<S extends AgentSlotName>(
   name: S,
 ): readonly {
   readonly key: string;
   readonly component: ComponentType<AgentSlotProps[S]>;
+  readonly scope?: string;
 }[] {
   const store = slotStores[name];
   useSyncExternalStore(store.subscribe, store.version, store.version);
@@ -252,6 +279,7 @@ export function useAgentSlot<S extends AgentSlotName>(
     .map((entry) => ({
       key: entry.key,
       component: entry.component as unknown as ComponentType<AgentSlotProps[S]>,
+      ...(entry.scope !== undefined ? { scope: entry.scope } : {}),
     }));
 }
 

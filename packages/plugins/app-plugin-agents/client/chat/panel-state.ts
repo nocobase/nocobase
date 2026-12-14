@@ -19,6 +19,20 @@ export interface ChatPanelState {
   readonly newAgentId: string | null;
   /** The kind of agent the person switched the panel to; null or left out: chosen from the agents (`resolveChatAgentMode`). */
   readonly agentMode?: ConversationMode | null;
+  /**
+   * The business scope of a conversation the panel opened through `openScopedChat`, and what it is about; it describes
+   * the panel's conversation only while `conversationId` is still that conversation.
+   */
+  readonly scoped?: ChatScopedConversation | null;
+}
+
+/** A conversation opened in an online agent's business scope (`openScopedChat`). */
+export interface ChatScopedConversation {
+  readonly conversationId: string;
+  /** The scope the conversation was created with, such as `approvals`. */
+  readonly scope: string;
+  /** What the conversation is about, such as an approval's id; null when the caller named nothing. */
+  readonly subject: string | null;
 }
 
 export const CHAT_PANEL_STORAGE_KEY = 'nocobase:agents-chat-panel';
@@ -33,6 +47,7 @@ export const INITIAL_PANEL_STATE: ChatPanelState = {
   conversationId: null,
   newAgentId: null,
   agentMode: null,
+  scoped: null,
 };
 
 /**
@@ -113,6 +128,16 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value ? value : null;
 }
 
+function scopedOf(value: unknown): ChatScopedConversation | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  const conversationId = text(record.conversationId);
+  const scope = text(record.scope);
+  return conversationId && scope
+    ? { conversationId, scope, subject: text(record.subject) }
+    : null;
+}
+
 export function readPanelState(storage?: Storage | null): ChatPanelState {
   try {
     const raw = storageOf(storage)?.getItem(CHAT_PANEL_STORAGE_KEY);
@@ -131,6 +156,7 @@ export function readPanelState(storage?: Storage | null): ChatPanelState {
         value.agentMode === 'online' || value.agentMode === 'runner'
           ? value.agentMode
           : null,
+      scoped: scopedOf(value.scoped),
     };
   } catch {
     return INITIAL_PANEL_STATE;

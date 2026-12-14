@@ -820,6 +820,118 @@ describe('ChatProvider', () => {
     );
   });
 
+  it('opens a scoped conversation once, and keeps it while it is empty or about the same subject', async () => {
+    const created: string[] = [];
+    const sent: Record<string, AppUIMessage[]> = {};
+    let failCreate = false;
+    function scopedRoutes(): Routes {
+      const extra: Routes = {
+        'POST agents/conversations': async () => {
+          // Slow enough for a second click to arrive while the first is creating.
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          if (failCreate) throw new Error('offline');
+          const id = `s${created.length + 1}`;
+          created.push(id);
+          sent[id] = [];
+          return detail({ id, title: null, mode: 'online' });
+        },
+      };
+      for (const id of ['s1', 's2', 's3', 's4'])
+        extra[`agents/conversations/${id}/messages`] = () => ({
+          data: sent[id] ?? [],
+          meta: { lastSeq: sent[id]?.length ?? 0 },
+        });
+      return routes(extra);
+    }
+    resetApi(scopedRoutes());
+    function Scoped(): ReactElement {
+      const panel = useChatPanel();
+      const ask = (scope: string, subject?: string) =>
+        void panel.openScopedChat({
+          scope,
+          ...(subject ? { subject } : {}),
+          draft: `About ${subject ?? scope}`,
+        });
+      return (
+        <>
+          <p data-testid='scoped'>
+            {`${panel.conversationId ?? 'new'} ${panel.scoped?.conversationId ?? '-'} ${panel.scoped?.scope ?? '-'} ${panel.scoped?.subject ?? '-'}`}
+          </p>
+          <button type='button' onClick={() => ask('approvals', 'A')}>
+            approval A
+          </button>
+          <button type='button' onClick={() => ask('approvals', 'B')}>
+            approval B
+          </button>
+          <button type='button' onClick={() => ask('orders')}>
+            orders
+          </button>
+        </>
+      );
+    }
+    renderChat(
+      '/approvals',
+      <>
+        <Scoped />
+        <Probe />
+      </>,
+    );
+    const scoped = () => screen.getByTestId('scoped');
+
+    // Two quick clicks create one conversation in the scope.
+    fireEvent.click(screen.getByText('approval A'));
+    fireEvent.click(screen.getByText('approval A'));
+    await waitFor(() =>
+      expect(scoped()).toHaveTextContent('s1 s1 approvals A'),
+    );
+    expect(created).toEqual(['s1']);
+    expect(callsTo('POST', 'agents/conversations').at(0)?.json).toEqual({
+      agentId: 'online',
+      config: { scope: ['approvals'] },
+    });
+    expect(screen.getByTestId('panel')).toHaveTextContent('open chat s1');
+
+    // Still empty: another approval reuses it, with its own draft.
+    fireEvent.click(screen.getByText('approval B'));
+    await waitFor(() =>
+      expect(scoped()).toHaveTextContent('s1 s1 approvals B'),
+    );
+    expect(screen.getByTestId('draft')).toHaveTextContent('About B');
+    expect(created).toEqual(['s1']);
+
+    // Once it has messages, the same approval keeps it and another one starts its own.
+    sent.s1 = [message(1, 'user', 'Who approves this?')];
+    fireEvent.click(screen.getByText('approval B'));
+    await waitFor(() =>
+      expect(screen.getByTestId('draft')).toHaveTextContent('About B'),
+    );
+    await waitFor(() =>
+      expect(scoped()).toHaveTextContent('s1 s1 approvals B'),
+    );
+    fireEvent.click(screen.getByText('approval A'));
+    await waitFor(() =>
+      expect(scoped()).toHaveTextContent('s2 s2 approvals A'),
+    );
+    expect(created).toEqual(['s1', 's2']);
+
+    // Another scope never takes the empty conversation of this one.
+    fireEvent.click(screen.getByText('orders'));
+    await waitFor(() => expect(scoped()).toHaveTextContent('s3 s3 orders -'));
+
+    // Once the person moves to another conversation, its scope no longer applies.
+    fireEvent.click(screen.getByText('new conversation'));
+    await waitFor(() => expect(scoped()).toHaveTextContent('new s3 orders'));
+    fireEvent.click(screen.getByText('orders'));
+    await waitFor(() => expect(scoped()).toHaveTextContent('s4 s4 orders -'));
+
+    // When creating fails, the panel opens a fresh composer with the draft.
+    failCreate = true;
+    fireEvent.click(screen.getByText('approval A'));
+    await waitFor(() => expect(scoped()).toHaveTextContent('new s4'));
+    expect(screen.getByTestId('draft')).toHaveTextContent('About A');
+    expect(created).toEqual(['s1', 's2', 's3', 's4']);
+  });
+
   it('keeps a draft for the composer and what the page shows', async () => {
     function Page(): null {
       useChatContextSource({ kind: 'issue', id: 'i1', label: 'PM-1 Fix' });
