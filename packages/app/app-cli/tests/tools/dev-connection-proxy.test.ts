@@ -7,7 +7,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 
 import { monitorBackend } from '../../src/tools/scripts/dev/backend-monitor.mjs';
 import { createDevConnectionProxy } from '../../src/tools/scripts/dev/connection-proxy.mjs';
@@ -128,12 +128,8 @@ it('stops dev without probing or writing to a process that takes the selected ba
 }, 30000);
 
 it('requires the worker to confirm each connection even after reporting ready', async () => {
-  const failure = vi.fn();
-  const backend = await monitorBackend(failure);
-  cleanup.push(async () => backend.close());
-  const control = net.connect(backend.pipe);
-  await once(control, 'connect');
-  control.write('ready\n');
+  const backend = monitorBackend();
+  backend.onMessage({ type: 'ready' });
   const server = net.createServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -157,11 +153,10 @@ it('requires the worker to confirm each connection even after reporting ready', 
   const [socket] = (await once(server, 'connection')) as [net.Socket];
   cleanup.push(async () => socket.destroy());
   const received = once(socket, 'data');
-  control.write(`+${socket.remotePort}\n`);
+  backend.onMessage({ type: 'accepted', port: socket.remotePort });
   const [data] = (await received) as [Buffer];
   expect(data.toString()).toBe('payload');
-  control.destroy();
-  await vi.waitFor(() => expect(failure).toHaveBeenCalledOnce());
+  backend.onMessage({ type: 'restart' });
   expect(backend.ready).toBe(false);
   expect(foreign.bytesRead).toBe(0);
 });

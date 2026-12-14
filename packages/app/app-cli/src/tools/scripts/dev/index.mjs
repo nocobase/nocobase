@@ -38,6 +38,9 @@ const rootDir = path.resolve(process.env.NOCOBASE_TOOL_ROOT || process.cwd());
 const viteDevPreferredPort = 5173;
 const isolated = process.env.NOCOBASE_DEV_ISOLATED === 'true';
 const isolatedChildren = new Set();
+const watchServer = fileURLToPath(
+  new URL('./watch-server.mjs', import.meta.url),
+);
 const backendWatch = new URL('./backend-watch.mjs', import.meta.url).href;
 const isolatedStartup = new AbortController();
 const isolatedViteEntry = fileURLToPath(
@@ -148,7 +151,6 @@ let dependencyWatchers = [];
 let dependencyRestartTimer;
 let instanceLock;
 let connectionProxy;
-let backend;
 
 const shutdown = (exitCode = 0, terminateChildren = false) => {
   if (shuttingDown) return;
@@ -167,7 +169,6 @@ const shutdown = (exitCode = 0, terminateChildren = false) => {
   for (const watcher of dependencyWatchers.splice(0)) watcher.close();
   instanceLock?.release();
   void connectionProxy?.close();
-  backend?.close();
 
   // The supervisor owns the complete process group. Exiting the worker starts
   // Execa's graceful termination and bounded escalation for all descendants.
@@ -343,13 +344,8 @@ if (!proxyTarget) {
         label: 'development backend',
         preferredPort: 14000,
       });
-  if (!strictStartup) {
-    backend = await monitorBackend(() => {
-      console.error(
-        `[dev] Application server exited unexpectedly on 127.0.0.1:${backendPort}. Stopping dev.`,
-      );
-      shutdown(1, true);
-    });
+  const backend = strictStartup ? undefined : monitorBackend();
+  if (backend) {
     connectionProxy = await createDevConnectionProxy({
       backend,
       host: appServerHost,
@@ -359,7 +355,6 @@ if (!proxyTarget) {
   }
   const serverEnv = {
     ...nextEnv,
-    ...(backend ? { NOCOBASE_DEV_BACKEND_PIPE: backend.pipe } : {}),
     ...resolveDevShutdownEnv(nextEnv),
     APP_SERVER_HOST: strictStartup ? appServerHost : '127.0.0.1',
     APP_SERVER_PORT: String(backendPort),
@@ -381,12 +376,12 @@ if (!proxyTarget) {
   progress('Starting application server');
   const serverChild = spawnDevProcess(
     'server',
-    isolated ? process.execPath : 'tsx',
+    isolated || !strictStartup ? process.execPath : 'tsx',
     [
       ...(isolated
         ? ['--import', 'tsx']
         : [
-            ...(strictStartup ? [] : ['watch']),
+            ...(strictStartup ? [] : [watchServer, 'watch']),
             '--tsconfig',
             'tsconfig.server.json',
           ]),
@@ -404,8 +399,14 @@ if (!proxyTarget) {
       'server/standalone.ts',
     ],
     serverEnv,
-    { stdio: ['pipe', 'inherit', 'inherit'] },
+    {
+      stdio: strictStartup
+        ? ['pipe', 'inherit', 'inherit']
+        : ['pipe', 'inherit', 'inherit', 'ipc'],
+    },
   );
+  if (backend)
+    serverChild.on('message', (message) => backend.onMessage(message));
 
   if (!strictStartup && serverChild.stdin) {
     // Background runs may receive EOF; internal restart input must remain writable.

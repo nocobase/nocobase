@@ -38,12 +38,11 @@ export async function createDevConnectionProxy({
       };
       socket.once('connect', () => backend.confirm(socket, forward));
       socket.once('error', (error) => {
-        socket.destroy();
-        if (!connected && error.code === 'ECONNREFUSED' && !client.destroyed) {
+        if (connected || error.code !== 'ECONNREFUSED') client.destroy();
+      });
+      socket.once('close', () => {
+        if (!connected && !client.destroyed)
           retry = setTimeout(connect, retryMs);
-        } else {
-          client.destroy();
-        }
       });
     };
     client.on('error', () => client.destroy());
