@@ -28,7 +28,7 @@ import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
 import { useProviderTitle } from './hooks.js';
 import { MAIL_ADMIN_ACCOUNT_STATUSES } from './model.js';
-import { TabError } from './shared.js';
+import { TabError } from '../../components/mail-tab-error.js';
 
 const STATUS_TONES: Readonly<Record<string, MailStatusTone>> = {
   active: 'success',

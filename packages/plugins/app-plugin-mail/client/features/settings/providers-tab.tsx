@@ -21,13 +21,9 @@ import {
   type MailProviderNote,
   type MailSettingsProvider,
 } from './model.js';
-import {
-  CopyField,
-  DefinitionRows,
-  ProviderIcon,
-  SkeletonRows,
-  TabError,
-} from './shared.js';
+import { CopyField, DefinitionRows, ProviderIcon } from './shared.js';
+import { SkeletonRows } from '../../components/mail-skeleton-rows.js';
+import { TabError } from '../../components/mail-tab-error.js';
 import type { MailSettingsResource } from '../../hooks/use-mail-settings.js';
 
 function NoteText({ note }: { readonly note: MailProviderNote }): ReactElement {

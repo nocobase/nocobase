@@ -24,7 +24,8 @@ import {
   RUNTIME_GUIDE_TAB,
   type MailGuideTab,
 } from './model.js';
-import { CopyButton, CopyField } from './shared.js';
+import { CopyButton } from '../../components/mail-copy-button.js';
+import { CopyField } from './shared.js';
 
 interface GuideContent {
   readonly steps: readonly string[];

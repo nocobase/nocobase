@@ -11,7 +11,9 @@ import type {
 } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { absoluteUrl, RUNTIME_ENVIRONMENT_VARIABLES } from './model.js';
-import { CopyField, SkeletonRows, SourceBadge, TabError } from './shared.js';
+import { SkeletonRows } from '../../components/mail-skeleton-rows.js';
+import { TabError } from '../../components/mail-tab-error.js';
+import { CopyField, SourceBadge } from './shared.js';
 
 type RuntimeKey = keyof typeof RUNTIME_ENVIRONMENT_VARIABLES;
 

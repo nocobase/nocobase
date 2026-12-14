@@ -45,7 +45,7 @@ import {
 } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
-import { TabError } from './shared.js';
+import { TabError } from '../../components/mail-tab-error.js';
 
 const SYNC_STATUSES = [
   'failed',

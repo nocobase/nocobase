@@ -2,9 +2,6 @@ import { type MailSettingsOverview } from '../../mail-client.js';
 
 export type MailSettingsProvider = MailSettingsOverview['providers'][number];
 
-/** How long a copy button says "Copied" before it reads "Copy" again. */
-export const COPIED_RESET_MS = 1500;
-
 /** The built-in Provider types, in the order the page lists them. */
 export const BUILT_IN_PROVIDER_TYPES = [
   'imap-smtp',
