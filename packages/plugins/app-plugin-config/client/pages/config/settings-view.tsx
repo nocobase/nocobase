@@ -63,6 +63,13 @@ function scrollToSection(section: string): void {
     `[data-section="${CSS.escape(section)}"]`,
   );
   if (!target) return;
+  // The toolbar stays on top while scrolling on wider screens: stop below it, whatever its height after wrapping.
+  const toolbar = document.querySelector<HTMLElement>('[data-config-toolbar]');
+  const covering =
+    toolbar && getComputedStyle(toolbar).position === 'sticky'
+      ? toolbar.offsetHeight
+      : 0;
+  target.style.scrollMarginTop = `${covering + 12}px`;
   target.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   target.dataset.highlighted = 'true';
   window.setTimeout(() => delete target.dataset.highlighted, 1600);
@@ -78,6 +85,7 @@ export function SettingsView(): ReactElement {
           toggle: t('workspace.toggle'),
           title: t('workspace.title'),
           description: t('workspace.description'),
+          close: t('common.close'),
         }),
         [t],
       )}
@@ -162,6 +170,8 @@ function Workspace(): ReactElement {
     write(next.query);
     setParams((previous) => withFilters(previous, next), { replace: true });
   };
+  // Leaving the results for a section's panel is a step of its own, so Back returns to the results; anything else
+  // replaces the current entry.
   const openSection = (section: string, keepFilters: boolean) =>
     setParams(
       (previous) => {
@@ -171,7 +181,7 @@ function Workspace(): ReactElement {
         query.set('section', section);
         return query;
       },
-      { replace: true },
+      { replace: keepFilters || browsing },
     );
   // While filtering, choosing a section scrolls to its results and keeps the filters; else it opens its panel.
   const select = (section: string) => {
@@ -237,6 +247,7 @@ function Workspace(): ReactElement {
       <SidebarInset className='rounded-xl md:rounded-l-none'>
         <div
           role='toolbar'
+          data-config-toolbar
           aria-label={t('filters.all')}
           className='flex flex-wrap items-center gap-2 rounded-t-xl border-b bg-card p-3 md:sticky md:top-0 md:z-10'
         >
@@ -246,7 +257,8 @@ function Workspace(): ReactElement {
               <Separator orientation='vertical' className='h-4' />
               <Select
                 value={selected?.key ?? null}
-                onValueChange={(value) => value && select(value)}
+                // The toolbar's select always opens the whole panel; the list on the left keeps the filters.
+                onValueChange={(value) => value && openSection(value, false)}
                 items={sections.map((section) => ({
                   value: section.key,
                   label: sectionTitle(section.key),

@@ -87,7 +87,9 @@ export function DraftBar({
               {paths.map((path) => {
                 const draft = drafts[path];
                 const item = byPath.get(path);
-                const secret = draft.originSecret;
+                // Secret when it was typed or is now, or when the setting is gone, as the save dialog decides.
+                const secret = !item || item.secret || draft.originSecret;
+                const stale = shell.stale.get(path);
                 const title = shell.labels.title(path);
                 return (
                   <li
@@ -104,20 +106,26 @@ export function DraftBar({
                           {path}
                         </p>
                       )}
-                      <p className='flex flex-wrap items-center gap-1 font-mono text-xs'>
-                        <span className='text-muted-foreground line-through'>
-                          {item
-                            ? formatValue(currentValue(item), secret, t)
-                            : '—'}
-                        </span>
-                        <ArrowRight
-                          className='size-3 text-muted-foreground'
-                          aria-hidden
-                        />
-                        <span className='font-semibold'>
-                          {nextText(draft, secret, item?.baseValue, t)}
-                        </span>
-                      </p>
+                      {stale ? (
+                        <p className='text-xs text-destructive'>
+                          {t('item.stale.title')} {t(`item.stale.${stale}`)}
+                        </p>
+                      ) : (
+                        <p className='flex flex-wrap items-center gap-1 font-mono text-xs'>
+                          <span className='text-muted-foreground line-through'>
+                            {item
+                              ? formatValue(currentValue(item), secret, t)
+                              : '—'}
+                          </span>
+                          <ArrowRight
+                            className='size-3 text-muted-foreground'
+                            aria-hidden
+                          />
+                          <span className='font-semibold'>
+                            {nextText(draft, secret, item?.baseValue, t)}
+                          </span>
+                        </p>
+                      )}
                     </div>
                     <Button
                       type='button'
@@ -125,7 +133,11 @@ export function DraftBar({
                       variant='ghost'
                       aria-label={`${t('workspace.undo')}: ${path}`}
                       title={t('workspace.undo')}
-                      onClick={() => shell.onDraft(path, undefined)}
+                      onClick={() => {
+                        // Undoing the last change closes the list, so the next change does not reopen it.
+                        if (paths.length === 1) setOpen(false);
+                        shell.onDraft(path, undefined);
+                      }}
                     >
                       <Undo2 aria-hidden />
                     </Button>
@@ -158,7 +170,15 @@ export function DraftBar({
             {t('draft.discardStale')}
           </Button>
         )}
-        <Button type='button' size='sm' variant='outline' onClick={onDiscard}>
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          onClick={() => {
+            setOpen(false);
+            onDiscard();
+          }}
+        >
           {t('draft.discard')}
         </Button>
         <Button

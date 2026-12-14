@@ -9,7 +9,7 @@ import type {
   ConfigSectionComponentProps,
   ConfigVariantFormProps,
 } from '@nocobase/app-client/config';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import config, {
   CONFIG_NAMESPACE,
@@ -242,6 +242,21 @@ function Location() {
   return <output data-testid='location'>{useLocation().search}</output>;
 }
 
+/** Leaves the page, or goes back, the way a link or the browser's Back does. */
+function Leave() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type='button' onClick={() => void navigate('/elsewhere')}>
+        Go elsewhere
+      </button>
+      <button type='button' onClick={() => void navigate(-1)}>
+        Go back
+      </button>
+    </>
+  );
+}
+
 async function renderPage(
   handler: Handler,
   route = '/',
@@ -252,6 +267,7 @@ async function renderPage(
     <>
       <ConfigPage />
       <Location />
+      <Leave />
     </>,
     {
       plugins: [plugin],
@@ -2301,7 +2317,13 @@ it('searches across sections, opens one from the results and keeps the open sect
   expect(screen.getByRole('searchbox')).toHaveValue('');
   expect(screen.getByTestId('location')).toHaveTextContent('?section=jobs');
   expect(within(panel()).getByText('Background jobs')).toBeInTheDocument();
-  // With the list folded to its icons, the toolbar offers the sections in a select.
+  // Back returns to the results, search included.
+  await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '?section=jobs&q=redis',
+  );
+  expect(screen.getByRole('searchbox')).toHaveValue('redis');
+  // With the list folded to its icons, the toolbar's select opens a whole panel, even while searching.
   await userEvent.click(
     screen.getAllByRole('button', {
       name: 'Show or hide the section list',
@@ -2312,7 +2334,9 @@ it('searches across sections, opens one from the results and keeps the open sect
     /API and rate limits/u,
   );
   expect(screen.getByTestId('location')).toHaveTextContent('?section=api');
+  expect(screen.getByRole('searchbox')).toHaveValue('');
   expect(await row('api.timeout')).not.toBeNull();
+  expect(rowNow('api.bodyLimit')).not.toBeNull();
 });
 
 function AcmeForm({ items, ui, onDraft }: ConfigSectionComponentProps) {
@@ -2879,4 +2903,110 @@ it('previews a logo config.yml sets as one path, and turns the default watermark
     'src',
     '/assets/custom-logo.svg',
   );
+});
+
+it('never shows in the change list a value typed for a setting that has since become secret', async () => {
+  let listed = ITEMS;
+  await renderPage((call) =>
+    call.method === 'GET' && call.path === 'config'
+      ? { data: listed, meta: meta() }
+      : defaultHandler(call),
+  );
+  const timeout = within(await row('api.timeout')).getByRole('textbox');
+  await userEvent.clear(timeout);
+  await userEvent.type(timeout, 'leaky-value');
+  // Same path, now secret: the server answers it redacted.
+  listed = ITEMS.map((entry) =>
+    entry.path === 'api.timeout'
+      ? { ...entry, secret: true, value: '[redacted]', baseValue: '[redacted]' }
+      : entry,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(
+    await within(await row('api.timeout')).findByText(
+      /whether the setting is secret has changed/u,
+    ),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'View changes' }));
+  const changes = await screen.findByRole('dialog', {
+    name: 'Unsaved changes',
+  });
+  expect(
+    within(changes).getByText(/whether the setting is secret has changed/u),
+  ).toBeInTheDocument();
+  expect(document.body.textContent).not.toContain('leaky-value');
+  // Undoing the last change closes the list; the next change does not reopen it.
+  await userEvent.click(
+    within(changes).getByRole('button', {
+      name: 'Undo this change: api.timeout',
+    }),
+  );
+  await vi.waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Unsaved changes' }),
+    ).toBeNull(),
+  );
+  await userEvent.click(
+    within(await row('acme.feature.enabled')).getByRole('switch'),
+  );
+  expect(
+    screen.getByRole('button', { name: 'View changes' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull();
+});
+
+it('writes nothing for an edited entry whose dry run answers after Cancel, and asks before leaving the page with it', async () => {
+  const check = deferred<unknown>();
+  const api = await renderPage((call) => {
+    if (call.method === 'GET' && call.path === 'config')
+      return {
+        data: [...ITEMS, ...GOOGLE],
+        meta: meta({}, [JOBS_BACKENDS, MAIL_PROVIDERS]),
+      };
+    if (call.method === 'PATCH' && isDryRun(call))
+      return check.promise.then(() => ({ data: { ...UPDATE, dryRun: true } }));
+    return defaultHandler(call);
+  }, '/?section=mail');
+  const writes = () =>
+    api.mock.calls.filter(
+      ([call]) => call.method === 'PATCH' && !isDryRun(call),
+    );
+  await userEvent.click(
+    within(
+      document.querySelector<HTMLElement>(
+        '[data-entry="mail.providers.google"]',
+      )!,
+    ).getByRole('button', { name: 'Edit' }),
+  );
+  const dialog = within(await screen.findByRole('dialog'));
+  const clientId = dialog.getByRole('textbox', { name: /clientId/u });
+  await userEvent.clear(clientId);
+  await userEvent.type(clientId, 'other.apps.googleusercontent.com');
+  // Leaving the page with the form's input asks first, and staying keeps it.
+  // The open dialog keeps the page out of reach, as a browser's Back would not be.
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Go elsewhere', hidden: true }),
+  );
+  const leave = within(
+    await screen.findByRole('alertdialog', {
+      name: 'Discard unsaved changes?',
+    }),
+  );
+  await userEvent.click(leave.getByRole('button', { name: 'Keep editing' }));
+  expect(screen.getByTestId('location')).toHaveTextContent('?section=mail');
+  expect(clientId).toHaveValue('other.apps.googleusercontent.com');
+  // Cancel during the dry run stops it: the late answer writes nothing, whatever the question gets.
+  await userEvent.click(dialog.getByRole('button', { name: 'Check and save' }));
+  await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  const discard = within(
+    await screen.findByRole('alertdialog', {
+      name: 'Discard unsaved changes?',
+    }),
+  );
+  await act(async () => check.resolve(undefined));
+  expect(writes()).toHaveLength(0);
+  await userEvent.click(discard.getByRole('button', { name: 'Keep editing' }));
+  expect(clientId).toBeEnabled();
+  expect(clientId).toHaveValue('other.apps.googleusercontent.com');
+  expect(writes()).toHaveLength(0);
 });

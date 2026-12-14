@@ -120,12 +120,12 @@ function: Application configuration settings page
   {
     "key": "configuration-page.search",
     "title": "An administrator searches every section for a word such as redis or smtp",
-    "expected": "The section list narrows to the sections that match and the results show only the settings and entries that match, including a value saved and waiting for a restart, never a whole card just because it offers a matching type; choosing a section on the left scrolls to its results and keeps the search and filter, which stay in the address after a reload; each result has an Open button that leads to its panel, and the state filters work across sections the same way, still finding an entry by the title of its type."
+    "expected": "The section list narrows to the sections that match and the results show only the settings and entries that match, including a value saved and waiting for a restart, never a whole card just because it offers a matching type; choosing a section on the left scrolls its results fully into view below the toolbar and keeps the search and filter, which stay in the address after a reload; Open on a result, or choosing a section in the toolbar's select, shows that section's whole panel, and Back returns to the results with the search and filter as they were; the state filters work across sections the same way, still finding an entry by the title of its type."
   },
   {
     "key": "configuration-page.phone",
-    "title": "An administrator changes configuration on a phone",
-    "expected": "At phone width the page does not scroll sideways, the sidebar button opens the section list in a sheet, the toolbar offers a Section select and a state select, named entry dialogs and their fields stack in one column, and Instance sync shows one card per instance."
+    "title": "An administrator changes a setting on a phone",
+    "expected": "At phone width the page does not scroll sideways, the sidebar button opens the section list in a sheet whose close button is in the interface language, the toolbar offers a Section select and a state select, and a changed setting saves through the save bar; named entry dialogs and their fields stack in one column."
   },
   {
     "key": "configuration-page.client-panel",
@@ -163,12 +163,27 @@ function: Application configuration settings page
   {
     "key": "configuration-page.review-changes",
     "title": "An administrator reviews and undoes unsaved changes before saving",
-    "expected": "The save bar's View changes lists every unsaved change with its old and new value; undoing one removes it from the list and the bar's count, going to one opens its section at the setting, and Check and save then saves only what remains, confirmed by a toast."
+    "expected": "The save bar's View changes lists every unsaved change with its old and new value, and for a setting that is or has become secret, or no longer accepts the change, only that it changes or why it can no longer be saved, never the typed value; undoing one removes it from the list and the bar's count, undoing the last closes the list so the next change does not reopen it, going to one opens its section at the setting, and Check and save then saves only what remains, confirmed by a toast."
   },
   {
     "key": "configuration-page.leave-unsaved",
     "title": "An administrator leaves the page with unsaved changes",
-    "expected": "Following a link to another page asks Discard unsaved changes? first; Keep editing stays with the changes intact, Discard and leave opens the other page; switching sections, tabs or filters never asks."
+    "expected": "Following a link, going Back or reloading with unsaved changes on the page or input in an open entry dialog asks Discard unsaved changes? first; Keep editing stays with the changes and the dialog's input intact, Discard and leave opens the other page; switching sections, tabs or filters never asks."
+  },
+  {
+    "key": "configuration-page.phone-instance-sync",
+    "title": "An operator checks instance sync on a phone",
+    "expected": "At phone width Instance sync shows the four summary cards and one card per instance with its sync state, store revision, waiting restarts, layer fingerprints and its last sync and heartbeat times, and the page does not scroll sideways."
+  },
+  {
+    "key": "configuration-page.copy-command",
+    "title": "An administrator copies the CLI command for a section or a setting",
+    "expected": "The command button in a section's header, and the copy button under a setting's Source and CLI, put the shown nocobase config command on the clipboard and a toast says Command copied; when the browser refuses, a toast says the command could not be copied."
+  },
+  {
+    "key": "configuration-page.discard-entry",
+    "title": "An administrator cancels an entry they started editing",
+    "expected": "Cancel, Escape or × on an entry dialog with input asks Discard unsaved changes? first; Keep editing returns to the form with the input kept and the check stopped, Discard closes it, and nothing is saved either way, even when the check was still running."
   }
 ]
 ```

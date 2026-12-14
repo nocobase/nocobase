@@ -43,6 +43,8 @@ export interface SidebarLabels {
   /** The title and description of the phone sheet, read by assistive technology. */
   readonly title: string;
   readonly description: string;
+  /** The accessible name of the phone sheet's close button. */
+  readonly close: string;
 }
 
 type SidebarContextProps = {
@@ -147,6 +149,7 @@ function Sidebar({
           data-sidebar='sidebar'
           data-slot='sidebar'
           data-mobile='true'
+          closeLabel={labels.close}
           className='w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground'
           style={
             {

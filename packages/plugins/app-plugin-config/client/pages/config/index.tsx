@@ -57,7 +57,7 @@ import {
 import { createConfigFormRegistry } from '../../lib/registry.js';
 import { RestartDialog, SaveDialog } from './dialogs.js';
 import { DraftBar } from './draft-bar.js';
-import { useLeaveGuard } from './use-leave-guard.js';
+import { PageLeaveContext, useLeaveGuard } from './use-leave-guard.js';
 import type { Draft, DraftChange } from './item-row.js';
 import { NO_FILTERS, withFilters } from './filters.js';
 import { fieldRegistrationOf, sectionOf } from './model.js';
@@ -399,87 +399,71 @@ export default function ConfigPage(): ReactElement {
         ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     }, 50);
   };
-  const leaveDialog = useLeaveGuard(draftCount > 0, t);
+  const leave = useLeaveGuard(draftCount > 0, t);
 
   return (
-    <section className='w-full space-y-4 p-4 pb-24 sm:p-6 sm:pb-24 md:p-8 md:pb-24'>
-      <header className='flex items-start justify-between gap-3'>
-        <div className='min-w-0 space-y-1'>
-          <h1 className='flex flex-wrap items-center gap-2 font-heading text-2xl font-semibold tracking-tight'>
-            {t('page.title')}
-            {meta && (
-              <StatusBadge
-                tone={storeOn ? 'success' : 'neutral'}
-                className='font-mono'
-              >
-                {storeOn
-                  ? t('page.storeBadge', { store: storeName, revision })
-                  : t('page.noStoreBadge')}
-              </StatusBadge>
-            )}
-          </h1>
-          <div className='flex items-center gap-1 text-sm text-muted-foreground'>
-            <p className='min-w-0'>{t('workspace.summary')}</p>
-            <Popover>
-              <PopoverTrigger
-                render={
-                  <Button
-                    type='button'
-                    size='icon-xs'
-                    variant='ghost'
-                    aria-label={t('workspace.help')}
-                  />
-                }
-              >
-                <CircleHelp aria-hidden />
-              </PopoverTrigger>
-              <PopoverContent className='w-80 text-sm'>
-                {t('page.precedence')}
-              </PopoverContent>
-            </Popover>
+    <PageLeaveContext.Provider value={leave.scope}>
+      <section className='w-full space-y-4 p-4 pb-24 sm:p-6 sm:pb-24 md:p-8 md:pb-24'>
+        <header className='flex items-start justify-between gap-3'>
+          <div className='min-w-0 space-y-1'>
+            <h1 className='flex flex-wrap items-center gap-2 font-heading text-2xl font-semibold tracking-tight'>
+              {t('page.title')}
+              {meta && (
+                <StatusBadge
+                  tone={storeOn ? 'success' : 'neutral'}
+                  className='font-mono'
+                >
+                  {storeOn
+                    ? t('page.storeBadge', { store: storeName, revision })
+                    : t('page.noStoreBadge')}
+                </StatusBadge>
+              )}
+            </h1>
+            <div className='flex items-center gap-1 text-sm text-muted-foreground'>
+              <p className='min-w-0'>{t('workspace.summary')}</p>
+              <Popover>
+                <PopoverTrigger
+                  render={
+                    <Button
+                      type='button'
+                      size='icon-xs'
+                      variant='ghost'
+                      aria-label={t('workspace.help')}
+                    />
+                  }
+                >
+                  <CircleHelp aria-hidden />
+                </PopoverTrigger>
+                <PopoverContent className='w-80 text-sm'>
+                  {t('page.precedence')}
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
-        </div>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type='button'
-                size='icon'
-                variant='outline'
-                aria-label={t('page.refresh')}
-                onClick={refresh}
-                disabled={list.loading}
-              />
-            }
-          >
-            <RotateCw aria-hidden />
-          </TooltipTrigger>
-          <TooltipContent>{t('page.refresh')}</TooltipContent>
-        </Tooltip>
-      </header>
-
-      {list.data !== undefined && list.error !== undefined && (
-        <Alert variant='destructive' role='alert'>
-          <AlertTriangle aria-hidden />
-          <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
-            {t('page.refreshFailed')}
-            <Button
-              type='button'
-              size='sm'
-              variant='outline'
-              onClick={list.reload}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type='button'
+                  size='icon'
+                  variant='outline'
+                  aria-label={t('page.refresh')}
+                  onClick={refresh}
+                  disabled={list.loading}
+                />
+              }
             >
-              {t('page.retry')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-      {!list.data ? (
-        list.error ? (
+              <RotateCw aria-hidden />
+            </TooltipTrigger>
+            <TooltipContent>{t('page.refresh')}</TooltipContent>
+          </Tooltip>
+        </header>
+
+        {list.data !== undefined && list.error !== undefined && (
           <Alert variant='destructive' role='alert'>
             <AlertTriangle aria-hidden />
             <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
-              {t('page.loadFailed')}
+              {t('page.refreshFailed')}
               <Button
                 type='button'
                 size='sm'
@@ -490,167 +474,194 @@ export default function ConfigPage(): ReactElement {
               </Button>
             </AlertDescription>
           </Alert>
-        ) : (
-          <div className='flex items-center gap-2 text-sm text-muted-foreground'>
-            <Spinner />
-            {t('common.loading')}
-          </div>
-        )
-      ) : (
-        <>
-          {!storeOn && (
-            <Alert>
-              <Info aria-hidden />
-              <AlertTitle>{t('page.noStore.title')}</AlertTitle>
-              <AlertDescription>
-                {t('page.noStore.description')}
-              </AlertDescription>
-            </Alert>
-          )}
-          {!access.isPending && !canUpdate && (
-            <Alert>
-              <ShieldCheck aria-hidden />
-              <AlertTitle>{t('page.readOnly.title')}</AlertTitle>
-              <AlertDescription>
-                {t('page.readOnly.description')}
-              </AlertDescription>
-            </Alert>
-          )}
-          {pending.length > 0 && (
-            <Alert data-pending-banner>
-              <AlertTriangle aria-hidden className='text-(--status-warning)' />
-              <AlertTitle>
-                {t('page.pending.title', { count: pending.length })}
-                {pendingAll ? t('page.pending.all') : ''}
-              </AlertTitle>
-              <AlertDescription className='space-y-2'>
-                <p className='font-mono text-xs break-all'>
-                  {t('page.pending.paths', {
-                    paths: pending.map((target) => target.path).join(', '),
-                  })}
-                </p>
-                <div className='flex flex-wrap gap-2'>
-                  <Button
-                    type='button'
-                    size='sm'
-                    variant='outline'
-                    onClick={showPending}
-                  >
-                    {t('page.pending.showOnly')}
-                  </Button>
-                  {canRestart && (
-                    <Button type='button' size='sm' onClick={openRestart}>
-                      <RotateCw aria-hidden />
-                      {t('page.pending.restart')}
-                    </Button>
-                  )}
-                </div>
-              </AlertDescription>
-            </Alert>
-          )}
-          {meta && meta.status.errors.length > 0 && (
-            <Alert variant='destructive'>
+        )}
+        {!list.data ? (
+          list.error ? (
+            <Alert variant='destructive' role='alert'>
               <AlertTriangle aria-hidden />
-              <AlertDescription className='font-mono text-xs break-all'>
-                {t('page.storeErrors', {
-                  paths: meta.status.errors
-                    .map((error) => error.path)
-                    .join(', '),
-                })}
+              <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
+                {t('page.loadFailed')}
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='outline'
+                  onClick={list.reload}
+                >
+                  {t('page.retry')}
+                </Button>
               </AlertDescription>
             </Alert>
-          )}
+          ) : (
+            <div className='flex items-center gap-2 text-sm text-muted-foreground'>
+              <Spinner />
+              {t('common.loading')}
+            </div>
+          )
+        ) : (
+          <>
+            {!storeOn && (
+              <Alert>
+                <Info aria-hidden />
+                <AlertTitle>{t('page.noStore.title')}</AlertTitle>
+                <AlertDescription>
+                  {t('page.noStore.description')}
+                </AlertDescription>
+              </Alert>
+            )}
+            {!access.isPending && !canUpdate && (
+              <Alert>
+                <ShieldCheck aria-hidden />
+                <AlertTitle>{t('page.readOnly.title')}</AlertTitle>
+                <AlertDescription>
+                  {t('page.readOnly.description')}
+                </AlertDescription>
+              </Alert>
+            )}
+            {pending.length > 0 && (
+              <Alert data-pending-banner>
+                <AlertTriangle
+                  aria-hidden
+                  className='text-(--status-warning)'
+                />
+                <AlertTitle>
+                  {t('page.pending.title', { count: pending.length })}
+                  {pendingAll ? t('page.pending.all') : ''}
+                </AlertTitle>
+                <AlertDescription className='space-y-2'>
+                  <p className='font-mono text-xs break-all'>
+                    {t('page.pending.paths', {
+                      paths: pending.map((target) => target.path).join(', '),
+                    })}
+                  </p>
+                  <div className='flex flex-wrap gap-2'>
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='outline'
+                      onClick={showPending}
+                    >
+                      {t('page.pending.showOnly')}
+                    </Button>
+                    {canRestart && (
+                      <Button type='button' size='sm' onClick={openRestart}>
+                        <RotateCw aria-hidden />
+                        {t('page.pending.restart')}
+                      </Button>
+                    )}
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
+            {meta && meta.status.errors.length > 0 && (
+              <Alert variant='destructive'>
+                <AlertTriangle aria-hidden />
+                <AlertDescription className='font-mono text-xs break-all'>
+                  {t('page.storeErrors', {
+                    paths: meta.status.errors
+                      .map((error) => error.path)
+                      .join(', '),
+                  })}
+                </AlertDescription>
+              </Alert>
+            )}
 
-          <Tabs value={tab} onValueChange={(value) => selectTab(value as Tab)}>
-            <TabsList variant='line' className='w-full justify-start border-b'>
-              <TabsTrigger value='items' className='flex-none'>
-                <SlidersHorizontal aria-hidden />
-                {t('page.tabs.items')}
-                <span className='font-mono text-xs text-muted-foreground'>
-                  {items.length}
-                </span>
-              </TabsTrigger>
-              <TabsTrigger value='nodes' className='flex-none'>
-                <Server aria-hidden />
-                {t('page.tabs.nodes')}
-                <span className='font-mono text-xs text-muted-foreground'>
-                  {nodes
-                    ? `${nodes.nodes.online}/${nodes.nodes.total}`
-                    : storeOn
-                      ? ''
-                      : t('page.single')}
-                </span>
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value='items' className='pt-3'>
-              {shell && (
-                <ConfigShellProvider value={shell}>
-                  <SettingsView />
-                </ConfigShellProvider>
-              )}
-            </TabsContent>
-            <TabsContent value='nodes' className='pt-3'>
-              <NodesTab
-                status={status}
-                nodes={nodes}
-                storeOn={storeOn}
-                canRestart={canRestart}
-                onRestart={openRestart}
-                locale={i18n.language || 'en-US'}
-                t={t}
-              />
-            </TabsContent>
-          </Tabs>
-        </>
-      )}
+            <Tabs
+              value={tab}
+              onValueChange={(value) => selectTab(value as Tab)}
+            >
+              <TabsList
+                variant='line'
+                className='w-full justify-start border-b'
+              >
+                <TabsTrigger value='items' className='flex-none'>
+                  <SlidersHorizontal aria-hidden />
+                  {t('page.tabs.items')}
+                  <span className='font-mono text-xs text-muted-foreground'>
+                    {items.length}
+                  </span>
+                </TabsTrigger>
+                <TabsTrigger value='nodes' className='flex-none'>
+                  <Server aria-hidden />
+                  {t('page.tabs.nodes')}
+                  <span className='font-mono text-xs text-muted-foreground'>
+                    {nodes
+                      ? `${nodes.nodes.online}/${nodes.nodes.total}`
+                      : storeOn
+                        ? ''
+                        : t('page.single')}
+                  </span>
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value='items' className='pt-3'>
+                {shell && (
+                  <ConfigShellProvider value={shell}>
+                    <SettingsView />
+                  </ConfigShellProvider>
+                )}
+              </TabsContent>
+              <TabsContent value='nodes' className='pt-3'>
+                <NodesTab
+                  status={status}
+                  nodes={nodes}
+                  storeOn={storeOn}
+                  canRestart={canRestart}
+                  onRestart={openRestart}
+                  locale={i18n.language || 'en-US'}
+                  t={t}
+                />
+              </TabsContent>
+            </Tabs>
+          </>
+        )}
 
-      {shell && (
-        <ConfigShellProvider value={shell}>
-          <DraftBar
-            stalePaths={stalePaths}
-            canCheck={draftEval.canCheck}
-            checking={checking}
-            onDiscard={() => setDrafts({})}
-            onDiscardStale={discardStale}
-            onCheck={() => void check()}
-            onJump={jumpTo}
-          />
-        </ConfigShellProvider>
-      )}
-      {leaveDialog}
+        {shell && (
+          <ConfigShellProvider value={shell}>
+            <DraftBar
+              stalePaths={stalePaths}
+              canCheck={draftEval.canCheck}
+              checking={checking}
+              onDiscard={() => setDrafts({})}
+              onDiscardStale={discardStale}
+              onCheck={() => void check()}
+              onJump={jumpTo}
+            />
+          </ConfigShellProvider>
+        )}
+        {leave.dialog}
 
-      <SaveDialog
-        open={saveOpen}
-        review={review}
-        stale={reviewStale}
-        canCheck={draftEval.canCheck}
-        checking={checking}
-        preview={preview}
-        saving={saving}
-        failure={saveFailure}
-        onClose={() => setSaveOpen(false)}
-        onConfirm={() => void save()}
-        onRecheck={() => void check()}
-        onRefresh={() => {
-          setSaveOpen(false);
-          refresh();
-        }}
-        labels={labels}
-        t={t}
-      />
-      <RestartDialog
-        open={restartOpen}
-        targets={pending}
-        canRestart={canRestart}
-        scope={scope}
-        onScope={setScope}
-        restarting={restarting}
-        failure={restartFailure}
-        onClose={() => setRestartOpen(false)}
-        onConfirm={() => void restart()}
-        labels={labels}
-        t={t}
-      />
-    </section>
+        <SaveDialog
+          open={saveOpen}
+          review={review}
+          stale={reviewStale}
+          canCheck={draftEval.canCheck}
+          checking={checking}
+          preview={preview}
+          saving={saving}
+          failure={saveFailure}
+          onClose={() => setSaveOpen(false)}
+          onConfirm={() => void save()}
+          onRecheck={() => void check()}
+          onRefresh={() => {
+            setSaveOpen(false);
+            refresh();
+          }}
+          labels={labels}
+          t={t}
+        />
+        <RestartDialog
+          open={restartOpen}
+          targets={pending}
+          canRestart={canRestart}
+          scope={scope}
+          onScope={setScope}
+          restarting={restarting}
+          failure={restartFailure}
+          onClose={() => setRestartOpen(false)}
+          onConfirm={() => void restart()}
+          labels={labels}
+          t={t}
+        />
+      </section>
+    </PageLeaveContext.Provider>
   );
 }
