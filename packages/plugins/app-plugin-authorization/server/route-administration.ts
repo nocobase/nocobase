@@ -1,4 +1,3 @@
-import { AUTHENTICATION_SETTINGS_ID } from '@nocobase/app-plugin-authentication';
 import type { Authorization } from '@nocobase/authorization/core';
 import type { PermissionSetsAuthorizationApi } from '@nocobase/authorization/permission-sets';
 import { AUTHORIZATION_NAMESPACE } from '../shared.js';
@@ -14,7 +13,7 @@ const action = (name: string) => ({
 });
 
 /**
- * The Permission Set and Authentication settings items, and the Permission Set and inspector routes. The inspector is not a settings item:
+ * The Permission Set settings item, and the Permission Set and inspector routes. The inspector is not a settings item:
  * it is never offered as a grantable permission, and its routes admit only an unrestricted identity.
  */
 export function installAuthorizationAdministration(
@@ -32,16 +31,5 @@ export function installAuthorizationAdministration(
   authz.ui.place(
     { type: 'settings', id: PERMISSION_SETS_SETTINGS },
     { section: AUTHORIZATION_SETTINGS_SECTION, order: 0 },
-  );
-  // Reading the Authentication settings. The authentication plugin owns the page and the route; it cannot
-  // depend on this plugin, so the item is declared here and the provider binds its check.
-  authz.settings.add({
-    id: AUTHENTICATION_SETTINGS_ID,
-    title: text('options.settings.authentication-settings'),
-    actions: [action('read')],
-  });
-  authz.ui.place(
-    { type: 'settings', id: AUTHENTICATION_SETTINGS_ID },
-    { section: AUTHORIZATION_SETTINGS_SECTION, order: 10 },
   );
 }

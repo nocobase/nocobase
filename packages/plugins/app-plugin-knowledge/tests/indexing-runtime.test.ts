@@ -1,8 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  createAuthorization,
-  ResourceItems,
-} from '@nocobase/authorization/core';
+import { createAuthorization } from '@nocobase/authorization/core';
 import { createJobExecutorService } from '@nocobase/jobs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sqliteVecIndexingExtension } from '../server/extension/sqlite-vec/index.js';
@@ -31,12 +28,12 @@ const auth = () => {
       },
     ],
   });
-  const items = new ResourceItems();
-  items.add({
+  authorization.resources.define({
     id: 'kb.indexing',
-    actions: [{ name: 'read' }, { name: 'configure' }, { name: 'rebuild' }],
+    title: 'Index',
+    surface: 'settings',
+    actions: { read: {}, manage: { humanOnly: 'Only people' }, rebuild: {} },
   });
-  authorization.resourceTypes.add({ type: 'settings', items });
   return authorization.for({
     principal: { type: 'user', id: 'admin' },
     subjects: [],

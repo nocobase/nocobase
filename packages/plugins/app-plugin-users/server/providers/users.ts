@@ -14,7 +14,10 @@ import { databaseManagerToken } from '@nocobase/db';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import type { DatabaseConnection } from '@nocobase/db';
-import type { AppIdentityConfig } from '@nocobase/app-server/config';
+import {
+  resolveConfigStoreType,
+  type AppIdentityConfig,
+} from '@nocobase/app-server/config';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -66,7 +69,9 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
   private invitationMailer?: ReturnType<typeof createNotificationMailer>;
 
   public override register(): void {
-    this.invitationMailer = createNotificationMailer(this.app);
+    // Stored mailer references are available only after database startup.
+    if (resolveConfigStoreType(this.app.config) === 'none')
+      this.invitationMailer = createNotificationMailer(this.app);
     const accountEvents = createUserAccountEvents((error, event) => {
       const container = this.app.container;
       const message = 'User account event listener failed.';
@@ -107,7 +112,7 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       const identity = this.app.config.get<AppIdentityConfig>('app');
       return createUserManagementService({
         database: resolver.resolve(databaseManagerToken),
-        mailer: this.invitationMailer,
+        mailer: (this.invitationMailer ??= createNotificationMailer(this.app)),
         invitationWork: this.invitationWork,
         site: {
           ...(identity?.publicOrigin

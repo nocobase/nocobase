@@ -33,7 +33,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     const authz = app.container.resolve(authorizationToken);
     router.onError(apiErrorHandler).put(
       '/tableViewSettings',
-      auth.required(),
+      auth.required({ scopedKeys: true }),
       authz.middleware(),
       bodyLimit({ maxSize: 64 * 1024 }),
       describeRoute({

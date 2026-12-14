@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { every } from 'hono/combine';
 import { describeAudit } from '@nocobase/audit';
 import { auditOperationName } from './audit-operation-name.js';
@@ -43,9 +44,9 @@ export type ApiKeysRouteEnv = {
   Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
 };
 
-export const readAccess: string = `${signInOnly} Requires \`settings:apiKeys\` \`read\`.`;
+export const readAccess: string = `${signInOnly} Requires \`resource:apiKeys\` \`read\`.`;
 
-export const manageAccess: string = `${signInOnly} Requires \`settings:apiKeys\` \`manage\`.`;
+export const manageAccess: string = `${signInOnly} Requires \`resource:apiKeys\` \`manage\`.`;
 
 export const systemKeyNotFound: ReturnType<typeof apiErrorResponse> =
   apiErrorResponse(404, 'No system key with this id (`SYSTEM_KEY_NOT_FOUND`).');
@@ -288,10 +289,7 @@ export function access(
   action: 'read' | 'manage',
 ): MiddlewareHandler<ApiKeysRouteEnv> {
   return async (context, next) => {
-    await context.get('authz').require({
-      resource: { type: 'settings', id: API_KEYS_SETTINGS },
-      action,
-    });
+    await context.get('authz').require(actionAccess(API_KEYS_SETTINGS, action));
     await next();
   };
 }

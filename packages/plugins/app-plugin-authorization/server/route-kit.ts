@@ -12,6 +12,7 @@ import {
 } from '@nocobase/authorization/core';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import type { MiddlewareHandler, ErrorHandler } from 'hono';
+import { PERMISSION_SETS } from '../shared.js';
 import { authorizationToken } from './tokens.js';
 import {
   requireSettings,
@@ -63,7 +64,8 @@ export interface PermissionSetSummary extends PermissionSet {
   readonly unrestricted?: boolean;
 }
 
-export const PERMISSION_SETS_SETTINGS = 'authorization.permission-sets';
+export const PERMISSION_SETS_SETTINGS: typeof PERMISSION_SETS.id =
+  PERMISSION_SETS.id;
 
 type Api = PermissionSetsApi;
 

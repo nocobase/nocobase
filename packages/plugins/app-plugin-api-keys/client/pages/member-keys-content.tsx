@@ -1,11 +1,10 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import type { Dispatch, SetStateAction } from 'react';
 import { useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import type { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useState } from 'react';
 import { useApiKeysAdminApi, type MemberKey } from '../lib/admin-api.js';
-
-const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
 
 const IDLE_DAYS = 90;
 
@@ -39,7 +38,7 @@ export function useMemberKeys(
 ): MemberKeysState {
   const admin = useApiKeysAdminApi();
   const toaster = useToaster();
-  const { can: mayManage } = useCan({ resource: API_KEYS, action: 'manage' });
+  const { can: mayManage } = useCan(actionAccess('apiKeys', 'manage'));
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [page, setPage] = useState(1);

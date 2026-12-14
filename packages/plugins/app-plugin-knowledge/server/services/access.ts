@@ -27,6 +27,7 @@ import {
 import {
   evaluateNodes,
   keyedNodes,
+  minLevel,
   spaceLevelFor,
   type AclEntry,
   type NodeAccess,
@@ -48,6 +49,11 @@ const spaceNotFound = () => notFound('Knowledge space', 'SPACE_NOT_FOUND');
 /** Who is asking: a person, or an actor (an application-defined kind, such as an agent) acting for one. */
 export interface KnowledgeReader {
   readonly userId: string;
+  /** The HTTP key's maximum operation. The holder's own ACLs still apply. */
+  readonly keyAccess?: {
+    readonly action: 'read' | 'propose';
+    readonly related: boolean;
+  };
   readonly actor?: {
     readonly kind: string;
     readonly id: string;
@@ -60,6 +66,8 @@ export interface KnowledgeReader {
 export interface KnowledgeReaderAccess {
   /** What the reader may do in `space`. */
   access(space: SpaceRef): Promise<KnowledgeAccess>;
+  /** The host's relation for a related-only key. Without a relation, the key sees no spaces. */
+  related?(space: SpaceRef, action: 'read' | 'propose'): Promise<boolean>;
   /** Optional application catalogue, including readable spaces that have not been materialized yet. Cached for this reader/request. */
   directory?(): Promise<
     readonly (SpaceRef & {
@@ -71,7 +79,7 @@ export interface KnowledgeReaderAccess {
 
 /** The application's spaces and their access, bound to `knowledgeAccessToken`. */
 export interface KnowledgeAccessResolver {
-  /** Authorize run agents (actor kind `agent`) as their initiating user, retaining the actor for audit. Default: intersect both parties and cap actors at propose. */
+  /** Authorize run agents (actor kind `agent`) as their initiating user, retaining the actor for audit. Default: intersect both parties. Actors are always capped at propose. */
   readonly actorAuthorization?: 'initiator';
   /** `space` in its normal form when the application has such a space; null otherwise (400 `INVALID_SCOPE`). */
   space(space: SpaceRef): SpaceRef | null;
@@ -220,7 +228,23 @@ export function createAccessCheck(
 ): AccessCheck {
   const answers = snapshot?.answers ?? context.access.forReader(reader);
   const principal = authorizationReader(context.access, reader);
-  const actor = Boolean(principal.actor);
+  // Initiator mode changes whose ACL entries apply, never the human-only ceiling.
+  const actor = Boolean(reader.actor);
+  const keyAccess = reader.keyAccess;
+  const related = new Map<string, Promise<boolean>>();
+  function inScope(space: SpaceRef): Promise<boolean> {
+    if (!keyAccess?.related) return Promise.resolve(true);
+    const key = keyOf(space);
+    let answer = related.get(key);
+    if (!answer) {
+      answer =
+        answers.related?.(space, keyAccess.action) ?? Promise.resolve(false);
+      related.set(key, answer);
+    }
+    return answer;
+  }
+  const limit = (level: KnowledgeLevel) =>
+    keyAccess ? minLevel(level, keyAccess.action) : level;
   const known = new Map<string, Promise<KnowledgeAccess>>();
   const acls = new Map<string, Promise<SpaceAcl>>();
   const refs = new Map<string, Promise<SpaceRef | null>>();
@@ -229,11 +253,13 @@ export function createAccessCheck(
     const key = keyOf(space);
     let found = known.get(key);
     if (!found) {
-      found = answers
-        .access(space)
-        .then((answer) =>
-          accessOf(spaceLevelFor(levelOf({ ...NONE, ...answer }), actor)),
+      found = (async () => {
+        if (keyAccess && !(await inScope(space))) return NONE;
+        const answer = await answers.access(space);
+        return accessOf(
+          limit(spaceLevelFor(levelOf({ ...NONE, ...answer }), actor)),
         );
+      })();
       known.set(key, found);
     }
     return found;
@@ -259,7 +285,8 @@ export function createAccessCheck(
       sees: levelRank(level) >= 1,
       manages: level === 'manage',
     });
-    if (!record) return flat(null);
+    // A document grant cannot extend a key to an unrelated space.
+    if (!record || (keyAccess && !(await inScope(space)))) return flat(null);
     const entries: readonly AclEntry[] = snapshot
       ? (snapshot.entries.get(record.id) ?? [])
       : await accessRepo(conn).findMany({
@@ -302,6 +329,10 @@ export function createAccessCheck(
       parties,
       actor,
     });
+    if (keyAccess) {
+      for (const [id, node] of evaluated)
+        evaluated.set(id, { ...node, level: limit(node.level) });
+    }
     const keyed = keyedNodes(nodes, entries);
     const readable = [...keyed].filter(
       (id) => levelRank(evaluated.get(id)?.level ?? 'none') >= 1,

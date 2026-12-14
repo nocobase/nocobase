@@ -112,7 +112,7 @@ describe('app client routes', () => {
         authorizedAs: 'settings.restrictionRules',
       },
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
-      { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
+      { name: 'databaseExplorer', authorizedAs: 'settings.databaseExplorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
       { name: 'personalAppearance', authorizedAs: null },

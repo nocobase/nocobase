@@ -858,6 +858,21 @@ describe('app server', () => {
       }
     };
     await checkRuleAccess(key.key);
+    // Following the administrator grants neither key management nor other session-only operations.
+    for (const [method, path] of [
+      ['GET', 'authentication/settings'],
+      ['GET', 'apiKeys/grantable'],
+      ['POST', 'webPush/subscriptions'],
+      ['PATCH', 'webPush/subscriptions/missing'],
+      ['POST', 'webPush/subscriptions/missing/test'],
+      ['DELETE', 'webPush/subscriptions/missing'],
+    ]) {
+      const denied = await requestApp(app, baseUrl + '/api/' + path, {
+        method,
+        headers: { 'x-api-key': key.key },
+      });
+      expect({ path, status: denied.status }).toEqual({ path, status: 403 });
+    }
     // A key that follows its administrator has no explicit directory grant.
     const keyUsers = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { 'x-api-key': key.key },

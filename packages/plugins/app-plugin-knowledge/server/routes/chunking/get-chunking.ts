@@ -66,7 +66,10 @@ export function knowledgeGetChunkingRoute(
 
 const knowledgeGetChunking: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'read',
+    );
     return knowledgeGetChunkingRoute(context, authenticate);
   });
 

@@ -43,8 +43,8 @@ function: Application configuration settings page
   {
     "key": "configuration-page.permissions",
     "permission": true,
-    "title": "Only people granted Application configuration see and change it",
-    "expected": "A user with View sees the values with a view-only notice and no editor or restart button; a user without the grant has no menu entry and gets Access denied at /settings/config."
+    "title": "An operator reviews application configuration",
+    "expected": "Page access and Read show the values with a view-only notice. Without page access the menu and direct page are unavailable. An API key with Read can retrieve configuration but cannot change it without Manage."
   },
   {
     "key": "configuration-page.no-store",

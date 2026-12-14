@@ -287,6 +287,44 @@ const enUS = {
       title: 'Application name',
       description: 'Shown in the browser tab and on the sign-in page.',
     },
+    defaultColorScheme: {
+      title: 'Default color scheme',
+      description: 'Color scheme used before a user chooses one.',
+    },
+    defaultTheme: {
+      title: 'Default theme',
+      description: 'Theme preset used before a user chooses one.',
+    },
+    appLogoLight: {
+      title: 'Logo (light mode)',
+      description:
+        'Full sidebar logo for light mode: a root-relative path (/assets/...), HTTP(S) URL or inline image.',
+    },
+    appLogoDark: {
+      title: 'Logo (dark mode)',
+      description:
+        'Full sidebar logo for dark mode; falls back to the light logo when unset.',
+    },
+    appLogoMark: {
+      title: 'Logo mark (light mode)',
+      description:
+        'Square mark for the collapsed sidebar, sign-in page and shared links.',
+    },
+    appLogoMarkDark: {
+      title: 'Logo mark (dark mode)',
+      description:
+        'Square mark for dark mode; falls back to the light mark, dark logo or light logo.',
+    },
+    appFavicon: {
+      title: 'Browser tab icon',
+      description:
+        'Root-relative path (/assets/...), HTTP(S) URL or inline image for the browser tab icon.',
+    },
+    appWatermark: {
+      title: 'Background watermark',
+      description:
+        'Show the NocoBase geometry behind the content; off by default once a custom logo is set.',
+    },
     systemSettingsEntry: {
       title: 'System settings entry',
       description:
@@ -296,6 +334,21 @@ const enUS = {
       title: 'Personal settings open mode',
       description:
         'Open personal settings from the account menu as a page or a dialog.',
+    },
+    sidebarFooterTitle: {
+      title: 'Sidebar footer title',
+      description:
+        'Custom heading shown at the bottom of the sidebar in place of the NocoBase slogan.',
+    },
+    sidebarFooterSubtitle: {
+      title: 'Sidebar footer subtitle',
+      description:
+        'Secondary line below the custom sidebar footer title; requires a title.',
+    },
+    sidebarFooterHref: {
+      title: 'Sidebar footer link',
+      description:
+        'HTTP(S) URL opened from the custom sidebar footer title; requires a title.',
     },
     settingsMenuStyle: {
       title: 'Settings menu style',

@@ -54,7 +54,7 @@ describe('@nocobase/app-plugin-notification routes', () => {
 
     expect(response.status).toBe(200);
     expect(require).toHaveBeenCalledWith({
-      resource: { type: 'settings', id: 'notification' },
+      resource: { type: 'resource', id: 'notification' },
       action: 'read',
     });
   });
@@ -81,7 +81,7 @@ describe('@nocobase/app-plugin-notification routes', () => {
 
     expect(response.status).toBe(403);
     expect(require).toHaveBeenCalledWith({
-      resource: { type: 'settings', id: 'notification' },
+      resource: { type: 'resource', id: 'notification' },
       action,
     });
   });

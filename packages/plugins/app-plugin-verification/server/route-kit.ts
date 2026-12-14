@@ -1,3 +1,4 @@
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import {
   type Auth,
   type AuthEnv,
@@ -5,6 +6,7 @@ import {
 } from '@nocobase/app-plugin-authentication';
 import { ApiError, apiErrorHandler } from '@nocobase/app-server/router';
 import type { ErrorHandler, MiddlewareHandler } from 'hono';
+import { every } from 'hono/combine';
 import { verificationError } from './services/verification.js';
 import { apiErrorResponse } from '@nocobase/app-server/router';
 /** Reusable tags for this plugin's API routes. */
@@ -69,7 +71,7 @@ export const noVerificationCache: MiddlewareHandler<AuthEnv> = async (
 };
 
 /** Restrict identified callers to ordinary person sessions. */
-export const requireUnscopedPerson =
+export const requirePerson =
   (auth: Auth): MiddlewareHandler<AuthEnv> =>
   async (context, next) => {
     const session = context.get('auth');
@@ -86,3 +88,8 @@ export const requireUnscopedPerson =
     }
     await next();
   };
+
+/** @deprecated Use requireSignInSession() followed by requirePerson(auth) in new routes. */
+export function requireUnscopedPerson(auth: Auth): MiddlewareHandler<AuthEnv> {
+  return every(requireSignInSession(), requirePerson(auth));
+}

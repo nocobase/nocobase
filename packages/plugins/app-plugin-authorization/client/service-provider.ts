@@ -25,6 +25,7 @@ import {
 } from './settings/tab-keys.js';
 import {
   AUTHORIZATION_NAMESPACE,
+  PERMISSION_SETS,
   AUTHORIZATION_GLOBAL_PERMISSIONS_CHANGED_TOPIC,
   AUTHORIZATION_PERMISSIONS_CHANGED_TOPIC,
 } from '../shared.js';
@@ -98,7 +99,7 @@ export function authorizationSettingsProvider(
           order: 10,
           path: '/roles',
           authz: {
-            resource: { type: 'settings', id: 'authorization.permission-sets' },
+            resource: PERMISSION_SETS,
             action: 'read',
           },
         });

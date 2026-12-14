@@ -54,7 +54,7 @@ export default class AppConfigSet extends AppCommand {
     }),
     'json-value': Flags.boolean({
       description:
-        'Parse the right side of each assignment as JSON, including arrays and objects.',
+        'Parse key=value assignments or a path and its separate value as JSON. A complete named entry replaces its stored fields.',
     }),
     'from-file': Flags.string({
       description:

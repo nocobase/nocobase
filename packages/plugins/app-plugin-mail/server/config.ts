@@ -95,13 +95,176 @@ export const mailEnvironmentMappings: Readonly<
   ]),
 );
 
+function validateStoredProvider(provider: MailProviderConfigEntry): void {
+  const text = (value: unknown) => typeof value === 'string' && !!value.trim();
+  for (const key of ['scopes', 'pushLabelIds']) {
+    const list = provider[key];
+    if (list !== undefined && (!Array.isArray(list) || !list.every(text)))
+      throw new TypeError('Invalid list.');
+  }
+  for (const key of [
+    'tenant',
+    'pushTopicName',
+    'sentFolder',
+    'trashFolder',
+    'draftsFolder',
+    'password',
+  ]) {
+    if (provider[key] !== undefined && !text(provider[key]))
+      throw new TypeError('Invalid provider field.');
+  }
+  for (const key of [
+    'authorizationEndpoint',
+    'tokenEndpoint',
+    'apiBaseUrl',
+    'authorityBaseUrl',
+    'graphBaseUrl',
+  ]) {
+    const value = provider[key];
+    if (value === undefined) continue;
+    if (typeof value !== 'string') throw new TypeError('Invalid URL.');
+    const url = new URL(value);
+    if (
+      url.protocol !== 'https:' ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.search ||
+      url.hash ||
+      ![
+        'accounts.google.com',
+        'oauth2.googleapis.com',
+        'gmail.googleapis.com',
+        'www.googleapis.com',
+        'login.microsoftonline.com',
+        'graph.microsoft.com',
+      ].includes(url.hostname)
+    )
+      throw new TypeError('Invalid provider URL.');
+  }
+  if (provider.type === 'imap-smtp') {
+    for (const endpoint of [provider.imap, provider.smtp]) {
+      if (
+        !isRecord(endpoint) ||
+        !text(endpoint.host) ||
+        typeof endpoint.port !== 'number' ||
+        !Number.isInteger(endpoint.port) ||
+        endpoint.port < 1 ||
+        endpoint.port > 65535 ||
+        typeof endpoint.secure !== 'boolean' ||
+        (endpoint.rejectUnauthorized !== undefined &&
+          typeof endpoint.rejectUnauthorized !== 'boolean')
+      )
+        throw new TypeError('Invalid mail endpoint.');
+    }
+    if (
+      provider.sentCopyMode !== undefined &&
+      provider.sentCopyMode !== 'server' &&
+      provider.sentCopyMode !== 'client'
+    )
+      throw new TypeError('Invalid sent copy mode.');
+  } else if (!text(provider.clientId) || !text(provider.clientSecret)) {
+    throw new TypeError('OAuth client credentials are required.');
+  }
+}
+
 /** Application-owned default configuration factory for the Mail module. */
 export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
   defaults: DEFAULT_MAIL_CONFIG,
   env: mailSectionEnvironmentMappings,
-  writable: ['automaticSyncIntervalMs', 'syncBatchSize', 'logRetentionDays'],
+  dynamicEntries: { 'providers.*': { keyPattern: '^[A-Za-z][A-Za-z0-9_-]*$' } },
+  variants: {
+    'providers.*': {
+      by: 'type',
+      fields: {
+        gmail: [
+          'enabled',
+          'clientId',
+          'clientSecret',
+          'scopes',
+          'pushTopicName',
+          'pushLabelIds',
+          'quota',
+          'authorizationEndpoint',
+          'tokenEndpoint',
+          'apiBaseUrl',
+        ],
+        microsoft: [
+          'enabled',
+          'clientId',
+          'clientSecret',
+          'tenant',
+          'scopes',
+          'authorityBaseUrl',
+          'graphBaseUrl',
+        ],
+        'imap-smtp': [
+          'enabled',
+          'imap',
+          'smtp',
+          'sentCopyMode',
+          'sentFolder',
+          'trashFolder',
+          'draftsFolder',
+          'password',
+        ],
+      },
+    },
+  },
+  writable: [
+    'automaticSyncIntervalMs',
+    'syncBatchSize',
+    'logRetentionDays',
+    ...[
+      'type',
+      'enabled',
+      'clientId',
+      'clientSecret',
+      'scopes',
+      'pushTopicName',
+      'pushLabelIds',
+      'tenant',
+      'authorizationEndpoint',
+      'tokenEndpoint',
+      'apiBaseUrl',
+      'authorityBaseUrl',
+      'graphBaseUrl',
+      'quota.projectId',
+      'quota.unitsPerUserPerMinute',
+      'quota.unitsPerProjectPerMinute',
+      'sentCopyMode',
+      'sentFolder',
+      'trashFolder',
+      'draftsFolder',
+      'password',
+      ...['imap', 'smtp'].flatMap((protocol) =>
+        ['host', 'port', 'secure', 'rejectUnauthorized'].map(
+          (field) => protocol + '.' + field,
+        ),
+      ),
+    ].map((field) => 'providers.*.' + field),
+  ],
+  secret: [
+    'providers.*.clientSecret',
+    'providers.*.password',
+    'providers.*.apiKey',
+    'providers.*.secret',
+  ],
   apply: 'restart',
   validate(value, context) {
+    for (const [name, provider] of Object.entries(value.providers ?? {})) {
+      const path = 'providers.' + name;
+      if (!context.isStored?.(path)) continue;
+      try {
+        resolveMailConfig({ providers: { [name]: provider } });
+        validateStoredProvider(provider);
+      } catch {
+        context.error(
+          path,
+          'Supply valid credentials, provider settings and quota limits for the selected mail provider.',
+        );
+      }
+    }
     for (const [path, resolve] of [
       ['automaticSyncIntervalMs', resolveMailAutomaticSyncIntervalFromMs],
       ['syncBatchSize', resolveMailSyncBatchSize],

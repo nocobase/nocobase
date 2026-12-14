@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import type { AuthorizationContext } from '@nocobase/authorization/core';
 import type { DatabaseConnection } from '@nocobase/db';
 import type { JobExecutionContext } from '@nocobase/jobs';
@@ -86,10 +87,7 @@ const retrySchema = rebuildSchema.extend({
 const requestHash = (value: unknown): string =>
   sha256(canonicalJson(z.json().parse(value)));
 const requireAction = (context: AuthorizationContext, action: string) =>
-  context.require({
-    resource: { type: 'settings', id: 'kb.indexing' },
-    action,
-  });
+  context.require(actionAccess('kb.indexing', action));
 const cleanupAt = (now: Date) =>
   new Date(now.getTime() + 86400000).toISOString();
 
@@ -1212,10 +1210,7 @@ export function createKnowledgeIndexing(
     input: SaveIndexingRequest,
     operation: 'save' | 'rebuild',
   ): Promise<IndexingReceipt> {
-    await requireAction(
-      context,
-      operation === 'save' ? 'configure' : 'rebuild',
-    );
+    await requireAction(context, operation === 'save' ? 'manage' : 'rebuild');
     const request = requestSchema.parse(input);
     if (request.config && !request.acknowledgeFullRebuild)
       throw invalid(
@@ -1460,14 +1455,8 @@ export function createKnowledgeIndexing(
           config: configOf(row),
           updatedAt: row.updatedAt,
           capabilities: {
-            configure: await context.can({
-              resource: { type: 'settings', id: 'kb.indexing' },
-              action: 'configure',
-            }),
-            rebuild: await context.can({
-              resource: { type: 'settings', id: 'kb.indexing' },
-              action: 'rebuild',
-            }),
+            configure: await context.can(actionAccess('kb.indexing', 'manage')),
+            rebuild: await context.can(actionAccess('kb.indexing', 'rebuild')),
           },
         };
       },

@@ -21,6 +21,7 @@ import {
   envString,
   type ConfigNodeStatus,
 } from '@nocobase/app-server/config';
+import { defineMailersConfig } from '@nocobase/app-server/mailers/config';
 import { Application } from '@nocobase/app-server/application';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { ServiceProvider } from '@nocobase/service-provider';
@@ -1465,6 +1466,64 @@ describe('configuration store commands', () => {
     argv: readonly string[],
   ) => runAppCommand(bindAppCommand(command, context), [...argv, '--json']);
 
+  it('routes named JSON, leaf edits and resets to the store before a deployment entry exists', async () => {
+    const context = await storeApplication({}, undefined, {
+      sections: { mailers: defineMailersConfig() },
+    });
+    const root = 'mailers.system';
+    const value = { provider: 'smtp', host: 'test', port: 25 };
+    const create = [
+      root,
+      '--json-value',
+      JSON.stringify(value),
+      '--target',
+      'auto',
+    ];
+    expect(
+      (await run(AppConfigSet, context, [...create, '--dry-run'])).json(),
+    ).toMatchObject({ result: { data: { target: 'store', dryRun: true } } });
+    expect((await run(AppConfigSet, context, create)).json()).toMatchObject({
+      result: { data: { revision: '1', takesEffect: 'restart' } },
+    });
+    const update = await run(AppConfigSet, context, [
+      root + '.port=465',
+      root + '.secure=true',
+    ]);
+    expect(update.json()).toMatchObject({
+      result: { data: { revision: '2', target: 'store' } },
+    });
+    const refused = await run(AppConfigSet, context, [
+      root,
+      '--json-value',
+      JSON.stringify({
+        provider: 'resend',
+        apiKey: 'synthetic-private',
+        from: 'ops@example.org',
+      }),
+      '--target',
+      'store',
+    ]);
+    expect(refused.stdout + refused.stderr).not.toContain('synthetic-private');
+    expect(refused.json()).toMatchObject({
+      error: { code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' },
+    });
+    const stale = await run(AppConfigUnset, context, [
+      root,
+      '--target',
+      'store',
+      '--if-revision',
+      '1',
+    ]);
+    expect(stale.json()).toMatchObject({
+      error: { code: 'CONFIG_REVISION_CONFLICT' },
+    });
+    expect(
+      (await run(AppConfigUnset, context, [root, '--target', 'store'])).json(),
+    ).toMatchObject({ result: { data: { revision: '3' } } });
+    expect(context.snapshot().entries).toEqual({});
+    expect(await readFile(context.configFile, 'utf8')).not.toContain('mailers');
+  });
+
   it('uses the probe revision to set and reset the store without removing the file baseline', async () => {
     const context = await storeApplication(
       {},
@@ -2101,6 +2160,31 @@ describe('configuration store commands', () => {
         ])
       ).exitCode,
     ).toBe(2);
+  });
+
+  it('round-trips a named store entry without allowing its discriminator to be cleared alone', async () => {
+    const context = await storeApplication({}, undefined, {
+      sections: { mailers: defineMailersConfig() },
+    });
+    const root = 'mailers.ops';
+    const file = path.join(context.rootDir, 'export.json');
+    await run(AppConfigSet, context, [
+      root,
+      '--json-value',
+      JSON.stringify({ provider: 'smtp', host: 'example.org', port: 25 }),
+    ]);
+    const entries = context.snapshot().entries;
+    expect(entries[root + '.provider']).toBe('smtp');
+    await run(AppConfigStoreExport, context, ['--file', file]);
+    expect(
+      (
+        await run(AppConfigStoreClear, context, ['--path', root + '.provider'])
+      ).json(),
+    ).toMatchObject({ error: { code: 'CONFIG_PATH_NOT_WRITABLE' } });
+    await run(AppConfigStoreClear, context, []);
+    expect(context.snapshot().entries).toEqual({});
+    await run(AppConfigStoreImport, context, [file]);
+    expect(context.snapshot().entries).toEqual(entries);
   });
 
   it('exports, clears and imports the store', async () => {

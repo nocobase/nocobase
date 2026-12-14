@@ -1,6 +1,6 @@
 /**
  * What this plugin offers to be granted: its page and the business actions of its spaces, with the levels each offers.
- * The plugin registers the actions with the authorization plugin from here (the `kb` resource type, each level its own
+ * The plugin registers the actions with the authorization plugin from here (a unified resource, each level its own
  * action: `read.related`, `read.all`; `server/providers/authorization.ts`). The application that assembles it keeps
  * the roles and stores the grants; the plugin never decides who may do what on its own: it asks the application's
  * access resolver (`knowledgeAccessToken`, `server/tokens.ts`) what a reader may do in each space, and an application
@@ -103,7 +103,7 @@ export function accessText(key: string): {
 }
 
 /** The authorization resource type the businesses are registered under; every business id starts with it. */
-export const RESOURCE_TYPE = 'kb';
+export const RESOURCE_TYPE = 'resource';
 
 /** The permission workspace subsection (under business) that lists the businesses. */
 export const BUSINESS_SECTION = 'kb';

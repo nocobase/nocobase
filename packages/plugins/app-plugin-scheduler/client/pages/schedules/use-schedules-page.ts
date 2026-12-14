@@ -17,7 +17,7 @@ import {
   type Occurrence,
   type Schedule,
 } from '../../lib/api.js';
-import { SCHEDULER_SETTINGS } from '../../routes.js';
+import { scheduleAccess } from '../../../shared/access.js';
 import { type OpenRun } from './run-sheet.js';
 import { useNow } from './use-now.js';
 import { useSearchParam } from './use-search-param.js';
@@ -47,10 +47,7 @@ export function useSchedulesPage(): SchedulesPageState {
   const tab: Tab = TABS.find((item) => item === tabParam) ?? 'tasks';
   const [scheduleId, setScheduleId] = useSearchParam('schedule');
   const [run, setRun] = useState<OpenRun>();
-  const canManage = useCan({
-    resource: { type: 'settings', id: SCHEDULER_SETTINGS },
-    action: 'manage',
-  }).can;
+  const canManage = useCan(scheduleAccess('manage')).can;
   const list = useLoad(() => api.listSchedules(), 'schedules');
   const schedules = list.data?.schedules ?? [];
   const openRun = (occurrence: Occurrence, schedule?: Schedule) => {

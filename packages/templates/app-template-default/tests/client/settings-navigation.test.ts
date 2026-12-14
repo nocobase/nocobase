@@ -282,7 +282,7 @@ it('places database browsing in System and hides its card when access is denied'
   expect(page.path).toBe('/settings/database-explorer');
   expect(page.auth).toBe('required');
   expect(page.authz).toEqual({
-    resource: { type: 'page', id: 'database-explorer' },
+    resource: { type: 'page', id: 'settings.databaseExplorer' },
     action: 'access',
   });
   const account = [

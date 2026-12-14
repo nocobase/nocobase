@@ -378,6 +378,22 @@ describe('system keys', () => {
       expect(
         (await asKey(created.secret, '/settings/orders/read')).status,
       ).toBe(200);
+      for (const path of [
+        'grantable',
+        'scopeOptions',
+        'scopeObjects/orders',
+        'objects/orders',
+        'scopeRecords',
+      ]) {
+        const response = await asKey(
+          created.secret,
+          '/api/apiKeys/' + path + '?system=true',
+        );
+        expect({ path, status: response.status }).toEqual({
+          path,
+          status: 403,
+        });
+      }
     } finally {
       await call('/systemApiKeys/' + id, adminCookie, 'DELETE');
     }
@@ -631,7 +647,7 @@ describe('system keys', () => {
     ).toBe('gone');
   });
 
-  it('opens to settings:apiKeys read, and changes only with manage', async () => {
+  it('opens to apiKeys read, and changes only with manage', async () => {
     // Disabling the member above ended their session.
     memberCookie = await signIn('max@example.com');
     expect((await call('/systemApiKeys', memberCookie)).status).toBe(403);
@@ -892,7 +908,7 @@ describe('system keys', () => {
           grants: [
             ...holds.grants,
             {
-              resource: { type: 'settings', id: 'apiKeys' },
+              resource: { type: 'resource', id: 'apiKeys' },
               actions: [{ action: 'read' }],
             },
           ],

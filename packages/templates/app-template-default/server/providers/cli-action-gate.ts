@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import type { Application } from '@nocobase/app-server/application';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
@@ -15,7 +16,7 @@ const CLI_ACTIONS: Readonly<
   >
 > = {
   // The Users plugin's user scope commands (`user scope types`, `candidates`, `resolve`): Users · View.
-  'users/view': { resource: { type: 'resource', id: 'users' }, action: 'view' },
+  'users/view': actionAccess('users', 'view'),
 };
 
 /**

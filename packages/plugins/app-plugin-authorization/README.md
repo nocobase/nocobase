@@ -86,35 +86,29 @@ export default {
 
 All registration runs in a provider's `boot`, before the first request.
 
-### Settings item
+### Settings resources
+
+The Scheduler plugin registers its own operations. This example shows its registration inside the plugin. Applications that load Scheduler only need to grant access.
 
 ```ts
-authz.ui.sections.add({
-  name: 'automation',
-  title: { key: 'nav.automation', ns: '@nocobase/app-plugin-scheduler' },
-  parent: 'administration',
+const text = (name: string) => ({
+  key: `authorization.${name}`,
+  ns: '@nocobase/app-plugin-scheduler',
 });
-authz.settings.add({
+authz.resources.define({
   id: 'scheduler.schedules',
-  title: { key: 'authorization.title', ns: '@nocobase/app-plugin-scheduler' },
-  actions: [
-    {
-      name: 'read',
-      title: {
-        key: 'authorization.read',
-        ns: '@nocobase/app-plugin-scheduler',
-      },
-    },
-  ],
+  surface: 'settings',
+  title: text('title'),
+  usedOn: ['settings.schedules'],
+  legacyAliases: [{ type: 'settings', id: 'scheduler.schedules' }],
+  actions: {
+    read: { title: text('read') },
+    manage: { title: text('manage'), risk: 'high' },
+  },
 });
-authz.ui.place(
-  { type: 'settings', id: 'scheduler.schedules' },
-  { section: 'automation' },
-);
-const grant = authz.settings.grant('scheduler.schedules', ['read']);
 ```
 
-A settings item may declare any action names. `settings.grant` refuses an id or action nobody registered. Where a permission management page lists it is a separate `authz.ui.place`; an unplaced item is listed under the "Other" subsection of `administration`, the `settings` type's default section, and startup logs a warning. Check a settings action on the server with `requireSettings` from `./server/extension` or with `context.require({ resource: { type: 'settings', id: 'scheduler.schedules' }, action: 'read' })`.
+`usedOn` links the operations to the page in the role editor. To let a user open Schedules and see its data, grant both `settings.schedules` page access and the `scheduler.schedules` read action as shown in the [permission set example](#permission-set). For an API-only reader, grant just the action. Existing seeds using `authz.settings.grant('scheduler.schedules', ['read'])` grant only that action through the legacy alias.
 
 ### Collection
 
@@ -269,7 +263,11 @@ await authz.permissionSets.create(
   definePermissionSet('sales-engineer')
     .title('Sales engineer')
     .grant(authz.pages.grant('sales.quotes'))
-    .grant(authz.settings.grant('scheduler.schedules', ['read']))
+    .grant(authz.pages.grant('settings.schedules'))
+    .grant({
+      resource: { type: 'resource', id: 'scheduler.schedules' },
+      actions: [{ action: 'read' }],
+    })
     .grant(
       quotes.reference().grant({
         view: { quotes: 'allRecords' },
@@ -323,13 +321,12 @@ Each rule API exists only when its plugin is configured; see the [default access
 Every route installs authentication, then `authz.middleware()`, which sets the `authz` variable to the request's `AuthorizationContext`. A denied `require` throws `AuthorizationDeniedError`, which the application answers as `403 PERMISSION_DENIED` with reason `AUTHORIZATION_DENIED` and domain `authorization` in the standard error body, so a route needs no `onError` for it.
 
 ```ts
+import { actionAccess } from '@nocobase/authorization/core/access';
+
 router.use('*', authentication.required(), authz.middleware());
 router.post('/quotes/:id/submit', async (c) => {
   const context = c.get('authz');
-  await context.require({
-    resource: { type: 'settings', id: 'scheduler.schedules' },
-    action: 'read',
-  });
+  await context.require(actionAccess('scheduler.schedules', 'read'));
   const decision = await context.authorize({
     resource: { type: 'composite', id: 'sales.quotes' },
     action: 'submit',
@@ -410,20 +407,19 @@ const { can, isPending, error, retry } = useCan({
 ### Route `authz`
 
 ```ts
+import { pageAccess } from '@nocobase/authorization/core/access';
+
 defineRoutes([
   {
     name: 'sales.quotes',
     path: '/quotes',
-    authz: { resource: { type: 'page', id: 'sales.quotes' }, action: 'access' },
+    authz: pageAccess('sales.quotes'),
     componentLoader,
   },
   {
     name: 'schedules',
     path: '/schedules',
-    authz: {
-      resource: { type: 'settings', id: 'scheduler.schedules' },
-      action: 'read',
-    },
+    authz: pageAccess('settings.schedules'),
     componentLoader,
   },
 ]);

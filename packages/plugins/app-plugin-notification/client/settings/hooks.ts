@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 
-import { NOTIFICATION_SETTINGS_RESOURCE } from '../../shared/access.js';
+import { notificationAccess } from '../../shared/access.js';
 import { requestFailure, type RequestFailure } from '../text.js';
 import {
   notificationSettingsApi,
@@ -23,8 +23,7 @@ export function useSettingsApi(): NotificationSettingsApi {
 
 /** Whether the viewer may send tests and retry deliveries. */
 export function useCanManageNotifications(): boolean {
-  return useCan({ resource: NOTIFICATION_SETTINGS_RESOURCE, action: 'manage' })
-    .can;
+  return useCan(notificationAccess('manage')).can;
 }
 
 export type Loaded<T> =

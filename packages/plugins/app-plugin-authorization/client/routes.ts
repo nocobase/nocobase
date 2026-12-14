@@ -5,10 +5,8 @@ import {
 } from '@nocobase/app-client/plugins';
 import { KeyRound, SearchCheck, ShieldCheck } from 'lucide-react';
 
-const PERMISSION_SETS = {
-  type: 'settings',
-  id: 'authorization.permission-sets',
-} as const;
+import { PERMISSION_SETS } from '../shared.js';
+
 /**
  * Roles and permissions, in the Accounts category of the system settings. Each top tab of the page is a page of this
  * module with its own address; the route names and their `authz` ids are what stored page grants and links refer to,
