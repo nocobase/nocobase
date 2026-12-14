@@ -421,15 +421,16 @@ const viVN: ConfigClientResource = {
       label: 'Xem trước trực tiếp',
       unsaved: 'Bao gồm thay đổi chưa lưu',
       settings: 'Cài đặt hệ thống',
-      inUserMenu: 'Cài đặt',
+      inHeader: 'Cài đặt',
     },
     brand: {
       title: 'Thương hiệu',
       appTitle: 'Tên ứng dụng',
       favicon: 'Biểu tượng tab trình duyệt',
       imagePlaceholder: '/logo.svg hoặc https://…',
-      watermark: 'Hiện hình mờ',
-      watermarkDescription: 'Hiện mờ tên ứng dụng phía sau mỗi trang.',
+      watermark: 'Hiện hình mờ thương hiệu',
+      watermarkDescription:
+        'Một hình thương hiệu mờ phía sau phần đầu mỗi trang. Khi chưa đặt, hình hiện nếu ứng dụng chưa có logo riêng.',
       logos: {
         light: 'Logo (chế độ sáng)',
         dark: 'Logo (chế độ tối)',
@@ -490,8 +491,8 @@ const viVN: ConfigClientResource = {
           description: 'Dưới phần điều hướng của thanh bên',
         },
         header: {
-          title: 'Menu người dùng',
-          description: 'Trong menu dưới ảnh đại diện',
+          title: 'Thanh trên cùng, cạnh ảnh đại diện',
+          description: 'Nút cài đặt ở thanh trên cùng, cạnh ảnh đại diện',
         },
         none: {
           title: 'Ẩn',

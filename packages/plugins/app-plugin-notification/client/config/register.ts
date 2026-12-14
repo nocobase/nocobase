@@ -13,6 +13,7 @@ import {
 } from '@nocobase/app-client/config';
 
 import { NOTIFICATION_NAMESPACE } from '../text.js';
+import { CHANNEL_ICONS } from './icons.js';
 
 export const NOTIFICATION_CHANNELS_PATH = 'notification.channels';
 
@@ -37,11 +38,11 @@ function shown(value: unknown): string | undefined {
 const join = (parts: readonly (string | undefined)[]): string | undefined =>
   parts.filter(Boolean).join(' · ') || undefined;
 
-/** Setting values and product names only, so a summary reads the same in every language. */
-export function summarizeChannel({
-  variant,
-  values,
-}: ConfigNamedEntrySummaryInput): string | undefined {
+/** What a channel's row says about it, from its type's settings; never a credential. */
+function describeChannel(
+  variant: string | undefined,
+  values: ConfigNamedEntrySummaryInput['values'],
+): string | undefined {
   switch (variant) {
     case 'email': {
       const mailer = shown(values.mailer);
@@ -71,10 +72,30 @@ export function summarizeChannel({
         templates.length ? templates.join(', ') : undefined,
       ]);
     }
+    case 'feishu-webhook':
+    case 'dingtalk-webhook':
+    case 'wecom-webhook':
+      // The URL carries the bot's token and the secret signs requests: only whether one is set.
+      return join([
+        'Webhook',
+        values.secret !== undefined && values.secret !== ''
+          ? 'HMAC-SHA256'
+          : undefined,
+      ]);
     default:
-      // A webhook's URL and signing secret are credentials: there is nothing else to show.
-      return variant?.endsWith('-webhook') ? '' : undefined;
+      return undefined;
   }
+}
+
+/** Setting values and product names only, so a summary reads the same in every language. */
+export function summarizeChannel({
+  variant,
+  values,
+}: ConfigNamedEntrySummaryInput): string | undefined {
+  return join([
+    describeChannel(variant, values),
+    values.enabled === false ? 'enabled: false' : undefined,
+  ]);
 }
 
 const ENABLED = { enabled: field('enabled', true) };
@@ -145,6 +166,7 @@ export function registerNotificationConfigForms(
         title: text(`variants.${variant}.title`),
         description: text(`variants.${variant}.description`),
         hint: text(`variants.${variant}.hint`),
+        ...(CHANNEL_ICONS[variant] ? { icon: CHANNEL_ICONS[variant] } : {}),
         summarize: summarizeChannel,
         fields,
       }),

@@ -425,16 +425,16 @@ const deDE: ConfigClientResource = {
       label: 'Live-Vorschau',
       unsaved: 'Enthält ungespeicherte Änderungen',
       settings: 'Systemeinstellungen',
-      inUserMenu: 'Einstellungen',
+      inHeader: 'Einstellungen',
     },
     brand: {
       title: 'Marke',
       appTitle: 'Anwendungstitel',
       favicon: 'Browser-Tab-Symbol',
       imagePlaceholder: '/logo.svg oder https://…',
-      watermark: 'Wasserzeichen anzeigen',
+      watermark: 'Marken-Wasserzeichen anzeigen',
       watermarkDescription:
-        'Zeigt den Anwendungstitel blass hinter jeder Seite.',
+        'Eine blasse Markengrafik hinter dem oberen Rand jeder Seite. Ohne Einstellung erscheint sie, solange die Anwendung kein eigenes Logo hat.',
       logos: {
         light: 'Logo (heller Modus)',
         dark: 'Logo (dunkler Modus)',
@@ -495,8 +495,9 @@ const deDE: ConfigClientResource = {
           description: 'Unter der Navigation in der Seitenleiste',
         },
         header: {
-          title: 'Benutzermenü',
-          description: 'Im Menü unter dem Avatar',
+          title: 'Kopfzeile, neben dem Avatar',
+          description:
+            'Eine Einstellungsschaltfläche in der Kopfzeile neben dem Avatar',
         },
         none: {
           title: 'Ausgeblendet',

@@ -10,7 +10,9 @@ import {
   type ConfigSectionRegistration,
   type ConfigVariantRegistration,
 } from '@nocobase/app-client/config';
-import { screen, within } from '@testing-library/react';
+import { actionAccess, pageAccess } from '@nocobase/app-client/plugins';
+import { act, screen, within } from '@testing-library/react';
+import { createContext, useContext, useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,18 +23,25 @@ import FileStoragePage from '../client/pages/file-storage/index.js';
 
 const NAMESPACE = '@nocobase/app-plugin-file';
 
-const permission = vi.hoisted(() => ({ can: true }));
+// The grants the caller holds, each a check as `pageAccess` / `actionAccess` build it.
+const permission = vi.hoisted(() => ({ grants: [] as unknown[] }));
 vi.mock('@nocobase/app-plugin-authorization/client', () => ({
-  useCan: () => ({
-    can: permission.can,
+  useCan: (check: unknown) => ({
+    can: permission.grants.some(
+      (grant) => JSON.stringify(grant) === JSON.stringify(check),
+    ),
     isPending: false,
     error: undefined,
     retry: () => undefined,
   }),
 }));
 
+const CHECK = actionAccess('fileStorage', 'check');
+const PAGE = pageAccess('settings.config');
+const READ = actionAccess('config.application', 'read');
+
 beforeEach(() => {
-  permission.can = true;
+  permission.grants = [CHECK];
 });
 
 function json(body: unknown, status = 200): Response {
@@ -78,15 +87,20 @@ const row = (
   ...overrides,
 });
 
-/** The page's entry card, reduced to the row actions the panel adds. */
+const ROWS = [
+  row('local', { values: { location: 'storage/uploads/one' } }),
+  row('archive', { pending: true }),
+  row('old', { removing: true }),
+];
+const Rows = createContext<readonly ConfigNamedEntryRowInput[]>(ROWS);
+let setRows: (rows: readonly ConfigNamedEntryRowInput[]) => void = () =>
+  undefined;
+
+/** The page's entry card, reduced to the row actions the panel adds; a test changes its rows as a reload would. */
 function Card({ renderActions }: ConfigNamedEntriesCardProps) {
   return (
     <ul>
-      {[
-        row('local'),
-        row('archive', { pending: true }),
-        row('old', { removing: true }),
-      ].map((entry) => (
+      {useContext(Rows).map((entry) => (
         <li key={entry.name} data-entry={entry.name}>
           {renderActions?.(entry)}
         </li>
@@ -95,9 +109,19 @@ function Card({ renderActions }: ConfigNamedEntriesCardProps) {
   );
 }
 
+function Harness(props: ConfigSectionComponentProps) {
+  const [rows, update] = useState<readonly ConfigNamedEntryRowInput[]>(ROWS);
+  setRows = update;
+  return (
+    <Rows.Provider value={rows}>
+      <DriveConfigSection {...props} />
+    </Rows.Provider>
+  );
+}
+
 async function renderPanel(
   overrides: Partial<ConfigSectionComponentProps> = {},
-  check = (disk: string) =>
+  check: (disk: string) => Response | Promise<Response> = (disk) =>
     json({
       data: { disk, ok: true, checkedAt: new Date().toISOString(), steps: [] },
     }),
@@ -116,7 +140,7 @@ async function renderPanel(
     ui: { NamedEntriesCard: Card, ItemList: () => null },
     ...overrides,
   } as ConfigSectionComponentProps;
-  await renderWithApp(<DriveConfigSection {...props} />, {
+  await renderWithApp(<Harness {...props} />, {
     plugins: [file()],
     namespace: NAMESPACE,
     fetch: (request) => {
@@ -260,8 +284,52 @@ describe('drive in Application configuration', () => {
     );
   });
 
+  it('drops a result once the disk it was for changes, waits for a restart, or the answer arrives late', async () => {
+    const ok = (disk: string) =>
+      json({
+        data: {
+          disk,
+          ok: true,
+          checkedAt: new Date().toISOString(),
+          steps: [],
+        },
+      });
+    let defer = false;
+    let late: (() => void) | undefined;
+    const { entry } = await renderPanel({}, (disk) =>
+      defer
+        ? new Promise<Response>((resolve) => (late = () => resolve(ok(disk))))
+        : ok(disk),
+    );
+    const check = () =>
+      userEvent.click(
+        entry('local').getByRole('button', { name: 'Check local' }),
+      );
+    await check();
+    expect(await entry('local').findByRole('status')).toHaveTextContent(
+      'Read and write OK',
+    );
+    // Another location saved online and waiting for a restart: the result was for the old one.
+    const moved = { location: 'storage/uploads/two' };
+    act(() => setRows([row('local', { values: moved, pending: true })]));
+    expect(entry('local').queryByRole('status')).toBe(null);
+    // Once the restart applies it, the disk has not been checked yet.
+    act(() => setRows([row('local', { values: moved })]));
+    expect(entry('local').queryByRole('status')).toBe(null);
+    // An answer that arrives after the settings changed again is not shown either.
+    defer = true;
+    await check();
+    act(() =>
+      setRows([
+        row('local', { values: { location: 'storage/uploads/three' } }),
+      ]),
+    );
+    await act(async () => late?.());
+    expect(entry('local').queryByRole('status')).toBe(null);
+  });
+
   it('offers no test to a caller without the check permission, and no default without the update one', async () => {
-    permission.can = false;
+    permission.grants = [];
     const { entry } = await renderPanel({ canEdit: false });
     expect(entry('local').queryAllByRole('button')).toHaveLength(0);
     expect(entry('archive').queryAllByRole('button')).toHaveLength(0);
@@ -272,7 +340,8 @@ describe('file storage page and Application configuration', () => {
   const storage = () =>
     json({ data: { defaultDisk: 'local', disks: [], usages: [] } });
 
-  it('links to the drive section for a caller who may open it', async () => {
+  it('links to the drive section for a caller who may open it and read its settings', async () => {
+    permission.grants = [PAGE, READ];
     await renderWithApp(<FileStoragePage />, {
       plugins: [file()],
       namespace: NAMESPACE,
@@ -288,8 +357,8 @@ describe('file storage page and Application configuration', () => {
     ).toHaveAttribute('href', '/settings/config?section=drive');
   });
 
-  it('offers no link without the configuration plugin or the permission to open it', async () => {
-    permission.can = false;
+  it('offers no link to a caller who may open the page but not read its settings', async () => {
+    permission.grants = [PAGE];
     await renderWithApp(<FileStoragePage />, {
       plugins: [file()],
       namespace: NAMESPACE,

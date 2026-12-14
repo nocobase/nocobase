@@ -427,16 +427,16 @@ const ptBR: ConfigClientResource = {
       label: 'Pré-visualização ao vivo',
       unsaved: 'Inclui alterações não salvas',
       settings: 'Configurações do sistema',
-      inUserMenu: 'Configurações',
+      inHeader: 'Configurações',
     },
     brand: {
       title: 'Marca',
       appTitle: 'Título do aplicativo',
       favicon: 'Ícone da aba do navegador',
       imagePlaceholder: '/logo.svg ou https://…',
-      watermark: 'Mostrar marca d’água',
+      watermark: 'Mostrar a marca d’água da marca',
       watermarkDescription:
-        'Mostra o título do aplicativo de forma suave atrás de cada página.',
+        'Um gráfico suave da marca atrás do topo de cada página. Sem definição, aparece a menos que o aplicativo tenha logo próprio.',
       logos: {
         light: 'Logo (modo claro)',
         dark: 'Logo (modo escuro)',
@@ -498,8 +498,9 @@ const ptBR: ConfigClientResource = {
           description: 'Abaixo da navegação da barra lateral',
         },
         header: {
-          title: 'Menu do usuário',
-          description: 'No menu sob o avatar',
+          title: 'Cabeçalho, ao lado do avatar',
+          description:
+            'Um botão de configurações no cabeçalho, ao lado do avatar',
         },
         none: {
           title: 'Oculto',

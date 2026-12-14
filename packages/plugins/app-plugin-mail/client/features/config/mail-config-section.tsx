@@ -11,34 +11,36 @@ import { useHref } from 'react-router';
 
 import { CopyButton } from '../../components/mail-copy-button.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
+import { resolveCallbackOrigin, resolveCallbackUrl } from './callback-url.js';
 import { MAIL_PROVIDERS_PATH } from './register.js';
 
-/** Where the callback is served when `mail.oauthCallbackUrl` is not set. */
-const DEFAULT_CALLBACK_PATH = '/mail/oauth/callback';
-
 /**
- * The redirect URL the running application serves: an absolute setting as it is, a path under this application's base
- * path on the origin the browser reached it at.
+ * The redirect URL the server registers: the application's public origin, when `app.publicOrigin` sets one, and its
+ * public base path, which the router's base name is.
  */
-function useCallbackUrl(configured: unknown): string {
-  const value =
-    typeof configured === 'string' && configured.trim()
-      ? configured.trim()
-      : DEFAULT_CALLBACK_PATH;
-  const absolute = /^https?:\/\//iu.test(value);
-  const href = useHref(absolute ? '/' : value);
-  return absolute ? value : new URL(href, window.location.origin).toString();
+function useCallbackUrl(
+  configured: unknown,
+  publicOrigin: unknown,
+): string {
+  const basePath = useHref('/');
+  return resolveCallbackUrl(
+    configured,
+    resolveCallbackOrigin(publicOrigin, window.location.origin),
+    basePath,
+  );
 }
 
 export default function MailConfigSection({
   section,
   items,
+  allItems,
   namedEntries,
   ui,
 }: ConfigSectionComponentProps): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const callbackUrl = useCallbackUrl(
     items.find((item) => item.path === `${section}.oauthCallbackUrl`)?.value,
+    allItems.find((item) => item.path === 'app.publicOrigin')?.value,
   );
   const providers = namedEntries.find(
     (group) => group.path === MAIL_PROVIDERS_PATH,

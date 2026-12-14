@@ -265,6 +265,8 @@ export interface ConfigVariantRegistration {
   readonly description?: ConfigFormText;
   /** Guidance at the top of the entry dialog, such as where to register an OAuth callback. */
   readonly hint?: ConfigFormText;
+  /** An icon shown before the entry's name on its row. */
+  readonly icon?: ComponentType<{ readonly className?: string }>;
   /** The summary shown on an entry's row. */
   readonly summarize?: (
     entry: ConfigNamedEntrySummaryInput,

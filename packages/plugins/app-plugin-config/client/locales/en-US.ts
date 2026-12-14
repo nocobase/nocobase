@@ -413,16 +413,16 @@ const enUS = {
       label: 'Live preview',
       unsaved: 'Includes unsaved changes',
       settings: 'System settings',
-      inUserMenu: 'Settings',
+      inHeader: 'Settings',
     },
     brand: {
       title: 'Brand',
       appTitle: 'Application title',
       favicon: 'Browser tab icon',
       imagePlaceholder: '/logo.svg or https://…',
-      watermark: 'Show a watermark',
+      watermark: 'Show the brand watermark',
       watermarkDescription:
-        'Shows the application title faintly behind every page.',
+        'A faint brand graphic behind the top of every page. When not set, it shows unless the application has a logo of its own.',
       logos: {
         light: 'Logo (light mode)',
         dark: 'Logo (dark mode)',
@@ -483,8 +483,8 @@ const enUS = {
           description: 'Below the navigation in the sidebar',
         },
         header: {
-          title: 'User menu',
-          description: 'In the menu under the avatar',
+          title: 'Header, beside the avatar',
+          description: 'A settings button in the header, next to the avatar',
         },
         none: {
           title: 'Hidden',

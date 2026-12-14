@@ -442,16 +442,16 @@ const frFR: ConfigClientResource = {
       label: 'Aperçu en direct',
       unsaved: 'Inclut des modifications non enregistrées',
       settings: 'Paramètres système',
-      inUserMenu: 'Paramètres',
+      inHeader: 'Paramètres',
     },
     brand: {
       title: 'Marque',
       appTitle: 'Titre de l’application',
       favicon: 'Icône de l’onglet',
       imagePlaceholder: '/logo.svg ou https://…',
-      watermark: 'Afficher un filigrane',
+      watermark: 'Afficher le filigrane de la marque',
       watermarkDescription:
-        'Affiche le titre de l’application en transparence derrière chaque page.',
+        'Un graphisme discret de la marque derrière le haut de chaque page. Non défini, il s’affiche sauf si l’application a son propre logo.',
       logos: {
         light: 'Logo (mode clair)',
         dark: 'Logo (mode sombre)',
@@ -513,8 +513,9 @@ const frFR: ConfigClientResource = {
           description: 'Sous la navigation de la barre latérale',
         },
         header: {
-          title: 'Menu utilisateur',
-          description: 'Dans le menu sous l’avatar',
+          title: 'En-tête, à côté de l’avatar',
+          description:
+            'Un bouton de paramètres dans l’en-tête, à côté de l’avatar',
         },
         none: {
           title: 'Masqué',

@@ -323,15 +323,16 @@ const zhCN: ConfigClientResource = {
       label: '实时预览',
       unsaved: '包含未保存的修改',
       settings: '系统设置',
-      inUserMenu: '设置',
+      inHeader: '设置',
     },
     brand: {
       title: '品牌标识',
       appTitle: '应用名称',
       favicon: '浏览器标签图标',
       imagePlaceholder: '/logo.svg 或 https://…',
-      watermark: '显示水印',
-      watermarkDescription: '在每个页面背景淡淡地显示应用名称。',
+      watermark: '显示品牌水印',
+      watermarkDescription:
+        '每个页面顶部背景中淡淡的品牌图形。未设置时，应用没有自定义 Logo 就显示。',
       logos: {
         light: '浅色 Logo',
         dark: '深色 Logo',
@@ -392,8 +393,8 @@ const zhCN: ConfigClientResource = {
           description: '位于侧栏导航下方',
         },
         header: {
-          title: '用户菜单',
-          description: '放在头像下的菜单里',
+          title: '顶栏头像旁',
+          description: '在顶栏头像旁显示设置按钮',
         },
         none: {
           title: '隐藏',

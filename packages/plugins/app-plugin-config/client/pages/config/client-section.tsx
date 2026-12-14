@@ -11,6 +11,7 @@ import type {
 } from '@nocobase/app-client/config';
 import {
   Bell,
+  Box,
   Lock,
   Monitor,
   Moon,
@@ -144,6 +145,17 @@ export default function ClientSection(
   const themes = (theme.item?.enum ?? []).filter(
     (value): value is string => typeof value === 'string',
   );
+  // What the Default template's shell uses while a setting is empty: the first preset the server allows, the watermark
+  // unless a logo of the application's own replaces the NocoBase mark, and each logo falling back as the shell's do.
+  const defaultTheme = themes[0] ?? 'default';
+  const logo = resolveLogo({
+    light: text(logos.light.value),
+    dark: text(logos.dark.value),
+    mark: text(logos.mark.value),
+    markDark: text(logos.markDark.value),
+  });
+  const showsWatermark =
+    typeof watermark.value === 'boolean' ? watermark.value : !logo;
   const rest = props.items.filter(
     (item) => !CONTROLLED.has(item.path.slice(props.section.length + 1)),
   );
@@ -155,16 +167,13 @@ export default function ClientSection(
       <Preview
         title={text(title.value)}
         scheme={text(scheme.value) || 'system'}
-        theme={text(theme.value) || 'default'}
+        theme={text(theme.value) || defaultTheme}
         sidebar={text(sidebar.value) || 'sidebar'}
         entry={text(entry.value) || 'sidebar'}
         footerTitle={text(footerTitle.value)}
         footerSubtitle={text(footerSubtitle.value)}
-        watermark={watermark.value === true}
-        logos={{
-          light: text(logos.light.value),
-          dark: text(logos.dark.value),
-        }}
+        watermark={showsWatermark}
+        logo={logo}
         unsaved={unsaved}
         t={t}
       />
@@ -187,6 +196,7 @@ export default function ClientSection(
         </div>
         <SwitchField
           field={watermark}
+          checked={showsWatermark}
           label={t('clientPanel.brand.watermark')}
           description={t('clientPanel.brand.watermarkDescription')}
           t={t}
@@ -242,7 +252,8 @@ export default function ClientSection(
                   }
                 : {}),
             }))}
-            fallback='default'
+            fallback={defaultTheme}
+            swatch
             compact
             t={t}
           />
@@ -429,11 +440,14 @@ function TextField({
 
 function SwitchField({
   field,
+  checked,
   label,
   description,
   t,
 }: {
   readonly field: Field;
+  /** What the application shows, which an empty setting decides by a rule of its own. */
+  readonly checked: boolean;
   readonly label: string;
   readonly description: string;
   readonly t: Translate;
@@ -457,9 +471,9 @@ function SwitchField({
       <Switch
         id={id}
         aria-label={label}
-        checked={field.value === true}
+        checked={checked}
         disabled={!field.editable}
-        onCheckedChange={(checked) => field.set(checked)}
+        onCheckedChange={(next) => field.set(next)}
       />
     </div>
   );
@@ -479,6 +493,7 @@ function Choices({
   options,
   fallback,
   compact = false,
+  swatch = false,
   t,
 }: {
   readonly field: Field;
@@ -487,6 +502,8 @@ function Choices({
   /** What the application uses while the setting is empty. */
   readonly fallback: string;
   readonly compact?: boolean;
+  /** Shows each option as a miniature page in its theme preset's own colors and spacing. */
+  readonly swatch?: boolean;
   readonly t: Translate;
 }): ReactElement {
   const selected = text(field.value) || fallback;
@@ -521,6 +538,7 @@ function Choices({
               }`}
             >
               {Icon && <Icon className='mt-0.5 size-4 shrink-0' aria-hidden />}
+              {swatch && <PresetSwatch preset={value} />}
               <span className='min-w-0'>
                 <span className='block text-sm font-medium'>{title}</span>
                 {description && (
@@ -547,7 +565,7 @@ function Preview({
   footerTitle,
   footerSubtitle,
   watermark,
-  logos,
+  logo: logos,
   unsaved,
   t,
 }: {
@@ -559,14 +577,14 @@ function Preview({
   readonly footerTitle: string;
   readonly footerSubtitle: string;
   readonly watermark: boolean;
-  readonly logos: { readonly light: string; readonly dark: string };
+  readonly logo: ResolvedLogo | undefined;
   readonly unsaved: boolean;
   readonly t: Translate;
 }): ReactElement {
   const systemDark = useSystemDark();
   const dark = scheme === 'dark' || (scheme === 'system' && systemDark);
   const name = title || 'NocoBase';
-  const logo = dark ? logos.dark || logos.light : logos.light;
+  const logo = logos ? (dark ? logos.dark : logos.light) : undefined;
   const compact = theme === 'compact';
   const gap = compact ? 'gap-1' : 'gap-1.5';
   const ground = dark
@@ -601,7 +619,8 @@ function Preview({
         )}
       </figcaption>
       <div
-        className={`relative flex h-48 overflow-hidden rounded-lg border text-[11px] ${ground}`}
+        data-theme={theme}
+        className={`theme-preview relative flex h-48 overflow-hidden rounded-lg border text-[11px] ${ground}`}
       >
         <aside className={`flex w-36 shrink-0 flex-col p-2 ${gap} ${side}`}>
           <div className='flex min-w-0 items-center gap-1.5 pb-1'>
@@ -650,7 +669,7 @@ function Preview({
                 className={`flex items-center gap-1 rounded-full border px-1.5 ${line}`}
               >
                 <Settings className='size-3' aria-hidden />
-                {t('clientPanel.preview.inUserMenu')}
+                {t('clientPanel.preview.inHeader')}
               </span>
             )}
             <span className='size-4 rounded-full bg-primary/60' />
@@ -665,19 +684,66 @@ function Preview({
           </div>
         </div>
         {watermark && (
-          <div
+          <Box
             aria-hidden
-            className='pointer-events-none absolute inset-0 grid grid-cols-3 place-items-center overflow-hidden text-xs font-semibold opacity-10'
             data-preview-watermark
-          >
-            {Array.from({ length: 6 }, (_, index) => (
-              <span key={index} className='-rotate-12 whitespace-nowrap'>
-                {name}
-              </span>
-            ))}
-          </div>
+            className='pointer-events-none absolute top-6 right-3 size-24 text-primary opacity-[0.08]'
+          />
         )}
       </div>
     </figure>
+  );
+}
+
+interface ResolvedLogo {
+  readonly light: string;
+  readonly dark: string;
+  readonly mark: string;
+  readonly markDark: string;
+}
+
+/**
+ * The logos the shell shows, by the Default template's rule (`resolveLogo` in its `client/lib/shell-config.ts`): the
+ * first of light, mark, dark and mark (dark) stands in for those not set. Undefined when none is set.
+ */
+function resolveLogo(value: {
+  readonly light: string;
+  readonly dark: string;
+  readonly mark: string;
+  readonly markDark: string;
+}): ResolvedLogo | undefined {
+  const base = value.light || value.mark || value.dark || value.markDark;
+  if (!base) return undefined;
+  return {
+    light: base,
+    dark: value.dark || base,
+    mark: value.mark || base,
+    markDark: value.markDark || value.mark || value.dark || base,
+  };
+}
+
+/**
+ * A theme preset as a small page in its own tokens: an application styles `.theme-preview[data-theme]` with each
+ * preset's colors and spacing, as the Default template does for its Preferences page.
+ */
+function PresetSwatch({ preset }: { readonly preset: string }): ReactElement {
+  return (
+    <span
+      aria-hidden
+      data-theme={preset}
+      className='theme-preview grid h-12 w-16 shrink-0 grid-cols-[1rem_minmax(0,1fr)] overflow-hidden rounded-md border border-foreground/10 bg-background'
+    >
+      <span className='flex flex-col gap-0.5 border-e bg-card p-0.5'>
+        <span className='h-1 rounded-xs bg-primary' />
+        <span className='h-1 rounded-xs bg-muted' />
+        <span className='h-1 rounded-xs bg-muted' />
+      </span>
+      <span className='flex flex-col gap-(--preview-gap,0.125rem) p-(--preview-pad,0.25rem)'>
+        <span className='h-1.5 w-1/2 rounded-xs bg-foreground/70' />
+        <span className='h-(--preview-row,0.375rem) rounded-xs border bg-card' />
+        <span className='h-(--preview-row,0.375rem) rounded-xs border bg-card' />
+        <span className='h-1.5 w-1/3 self-end rounded-sm bg-primary' />
+      </span>
+    </span>
   );
 }

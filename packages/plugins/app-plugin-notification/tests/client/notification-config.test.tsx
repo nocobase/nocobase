@@ -10,6 +10,7 @@ import {
   type ConfigSectionRegistration,
   type ConfigVariantRegistration,
 } from '@nocobase/app-client/config';
+import { actionAccess, pageAccess } from '@nocobase/app-client/plugins';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -20,10 +21,13 @@ import notification from '../../client/index.js';
 
 const NAMESPACE = '@nocobase/app-plugin-notification';
 
-const permission = vi.hoisted(() => ({ can: true }));
+// The grants the caller holds, each a check as `pageAccess` / `actionAccess` build it.
+const permission = vi.hoisted(() => ({ grants: [] as unknown[] }));
 vi.mock('@nocobase/app-plugin-authorization/client', () => ({
-  useCan: () => ({
-    can: permission.can,
+  useCan: (check: unknown) => ({
+    can: permission.grants.some(
+      (grant) => JSON.stringify(grant) === JSON.stringify(check),
+    ),
     isPending: false,
     error: undefined,
     retry: () => undefined,
@@ -55,8 +59,15 @@ const CHANNELS = {
   variants: { email: {}, 'feishu-webhook': {} },
 } as unknown as ConfigNamedEntryGroupView;
 
-const leaf = (path: string, value: unknown) =>
-  ({ path, value }) as ConfigItemView;
+const leaf = (path: string, value: unknown, pendingValue?: unknown) =>
+  ({
+    path,
+    value,
+    ...(pendingValue !== undefined ? { pendingValue } : {}),
+  }) as ConfigItemView;
+
+const PAGE = pageAccess('settings.config');
+const READ = actionAccess('config.application', 'read');
 
 describe('notification in Application configuration', () => {
   it('registers the section under Business, lazily, with every channel type the server offers', async () => {
@@ -84,6 +95,7 @@ describe('notification in Application configuration', () => {
       'wecom-webhook',
     ]);
     expect(variants.every(({ hint }) => hint !== undefined)).toBe(true);
+    expect(variants.every(({ icon }) => icon !== undefined)).toBe(true);
   });
 
   it('summarizes a channel by its sender or templates, and a webhook by nothing', () => {
@@ -103,7 +115,16 @@ describe('notification in Application configuration', () => {
         'templates.alert.templateId': 'SMS_2',
       }),
     ).toBe('aliyun · Acme · verification, alert');
-    expect(summary('feishu-webhook', { webhookUrl: '[redacted]' })).toBe('');
+    expect(summary('feishu-webhook', { webhookUrl: '[redacted]' })).toBe(
+      'Webhook',
+    );
+    expect(
+      summary('dingtalk-webhook', {
+        webhookUrl: '[redacted]',
+        secret: '[redacted]',
+        enabled: false,
+      }),
+    ).toBe('Webhook · HMAC-SHA256 · enabled: false');
   });
 
   it('lists the built-in channels apart from the others, to view only', async () => {
@@ -115,6 +136,9 @@ describe('notification in Application configuration', () => {
         leaf('notification.channels.webPush.type', 'web-push'),
         leaf('notification.channels.ops.type', 'feishu-webhook'),
         leaf('notification.channels.ops.webhookUrl', '[redacted]'),
+        // Removed and waiting for a restart: still the email channel it runs as.
+        leaf('notification.channels.old.type', 'email', null),
+        leaf('notification.channels.old.mailer', 'system', null),
       ],
       namedEntries: [CHANNELS],
       ui: {
@@ -138,7 +162,8 @@ describe('notification in Application configuration', () => {
     expect(builtIn.getByText('In-app messages')).toBeVisible();
     expect(builtIn.getByText('Built in and protected')).toBeVisible();
     expect(builtIn.getByText('Browser push')).toBeVisible();
-    expect(screen.getByText('card ops')).toBeVisible();
+    expect(screen.getByText('card ops,old')).toBeVisible();
+    expect(builtIn.queryByText('old')).toBe(null);
     fireEvent.click(
       within(
         document.querySelector<HTMLElement>('[data-builtin-channel="inbox"]')!,
@@ -151,7 +176,8 @@ describe('notification in Application configuration', () => {
     });
   });
 
-  it('links to the section only when the configuration plugin is installed and its page may be opened', async () => {
+  it('links to the section only when the configuration plugin is installed and its page and settings may be read', async () => {
+    permission.grants = [PAGE, READ];
     await renderWithApp(
       <ConfigSectionLink section='notification'>
         Configure channels
@@ -170,7 +196,29 @@ describe('notification in Application configuration', () => {
     ).toHaveAttribute('href', '/settings/config?section=notification');
   });
 
+  it.each([
+    ['the page alone', [PAGE]],
+    ['reading the settings alone', [READ]],
+  ])('offers no link to a caller with %s', async (_, grants) => {
+    permission.grants = grants;
+    await renderWithApp(
+      <ConfigSectionLink section='notification'>
+        Configure channels
+      </ConfigSectionLink>,
+      {
+        namespace: NAMESPACE,
+        services: (app) =>
+          app.container.instance(
+            configFormRegistryToken,
+            recordingRegistry().registry,
+          ),
+      },
+    );
+    expect(screen.queryByRole('link')).toBe(null);
+  });
+
   it('offers no link without the configuration plugin', async () => {
+    permission.grants = [PAGE, READ];
     await renderWithApp(
       <ConfigSectionLink section='notification'>
         Configure channels

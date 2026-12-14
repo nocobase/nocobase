@@ -220,6 +220,7 @@ function EntryRow({
       entry,
       entry.variant !== undefined ? group.variants[entry.variant] : undefined,
     );
+  const Icon = registration?.icon;
   // Only a stored entry can be removed; one in config.yml returns to it, a built-in one stays.
   const removable = !lock && entry.stored && !entry.removing;
   const pending =
@@ -238,50 +239,60 @@ function EntryRow({
       data-entry={entry.path}
       className='flex flex-col gap-2 border-b px-3 py-2.5 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:px-4'
     >
-      <div className='min-w-0 space-y-1'>
-        <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+      <div className='flex min-w-0 items-start gap-2.5'>
+        {Icon && (
           <span
-            className={`font-mono text-sm font-semibold ${entry.removing ? 'text-muted-foreground line-through' : ''}`}
+            aria-hidden
+            className='flex size-8 shrink-0 items-center justify-center rounded-md border bg-background'
           >
-            {entry.name}
+            <Icon className='size-4' />
           </span>
-          <Badge variant='outline'>
-            {variantTitle(shell, group, entry.variant)}
-          </Badge>
-          {isDefault && (
-            <Badge variant='secondary'>{t('entries.currentDefault')}</Badge>
-          )}
-          {entry.protected ? (
-            <Badge variant='outline' className='text-muted-foreground'>
-              <Lock aria-hidden />
-              {t('entries.protected')}
+        )}
+        <div className='min-w-0 space-y-1'>
+          <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+            <span
+              className={`font-mono text-sm font-semibold ${entry.removing ? 'text-muted-foreground line-through' : ''}`}
+            >
+              {entry.name}
+            </span>
+            <Badge variant='outline'>
+              {variantTitle(shell, group, entry.variant)}
             </Badge>
-          ) : entry.stored ? (
-            <Badge variant='secondary'>{t('item.source.store')}</Badge>
-          ) : entry.baseSourceName ? (
-            <Badge variant='outline'>{entry.baseSourceName}</Badge>
-          ) : (
-            <Badge variant='outline' className='text-muted-foreground'>
-              {t('item.source.defaults')}
-            </Badge>
-          )}
-          {entry.removing ? (
-            <Badge variant='outline' className={amber}>
-              {t('entries.removing')}
-            </Badge>
-          ) : (
-            pending && (
-              <Badge variant='outline' className={amber}>
-                {t('item.pendingRestart')}
+            {isDefault && (
+              <Badge variant='secondary'>{t('entries.currentDefault')}</Badge>
+            )}
+            {entry.protected ? (
+              <Badge variant='outline' className='text-muted-foreground'>
+                <Lock aria-hidden />
+                {t('entries.protected')}
               </Badge>
-            )
+            ) : entry.stored ? (
+              <Badge variant='secondary'>{t('item.source.store')}</Badge>
+            ) : entry.baseSourceName ? (
+              <Badge variant='outline'>{entry.baseSourceName}</Badge>
+            ) : (
+              <Badge variant='outline' className='text-muted-foreground'>
+                {t('item.source.defaults')}
+              </Badge>
+            )}
+            {entry.removing ? (
+              <Badge variant='outline' className={amber}>
+                {t('entries.removing')}
+              </Badge>
+            ) : (
+              pending && (
+                <Badge variant='outline' className={amber}>
+                  {t('item.pendingRestart')}
+                </Badge>
+              )
+            )}
+          </div>
+          {summary && (
+            <p className='font-mono text-xs break-all text-muted-foreground'>
+              {summary}
+            </p>
           )}
         </div>
-        {summary && (
-          <p className='font-mono text-xs break-all text-muted-foreground'>
-            {summary}
-          </p>
-        )}
       </div>
       <div className='flex shrink-0 flex-wrap items-center gap-1.5 self-end sm:self-auto'>
         {extra}

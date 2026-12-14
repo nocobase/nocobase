@@ -330,15 +330,16 @@ const zhTW: ConfigClientResource = {
       label: '即時預覽',
       unsaved: '包含未儲存的變更',
       settings: '系統設定',
-      inUserMenu: '設定',
+      inHeader: '設定',
     },
     brand: {
       title: '品牌識別',
       appTitle: '應用程式名稱',
       favicon: '瀏覽器分頁圖示',
       imagePlaceholder: '/logo.svg 或 https://…',
-      watermark: '顯示浮水印',
-      watermarkDescription: '在每個頁面背景淡淡地顯示應用程式名稱。',
+      watermark: '顯示品牌浮水印',
+      watermarkDescription:
+        '每個頁面頂部背景中淡淡的品牌圖形。未設定時，應用程式沒有自訂 Logo 就顯示。',
       logos: {
         light: '淺色 Logo',
         dark: '深色 Logo',
@@ -399,8 +400,8 @@ const zhTW: ConfigClientResource = {
           description: '位於側欄導覽下方',
         },
         header: {
-          title: '使用者選單',
-          description: '放在頭像下的選單裡',
+          title: '頂欄頭像旁',
+          description: '在頂欄頭像旁顯示設定按鈕',
         },
         none: {
           title: '隱藏',

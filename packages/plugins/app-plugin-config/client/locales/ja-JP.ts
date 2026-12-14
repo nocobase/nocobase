@@ -404,16 +404,16 @@ const jaJP: ConfigClientResource = {
       label: 'ライブプレビュー',
       unsaved: '未保存の変更を含みます',
       settings: 'システム設定',
-      inUserMenu: '設定',
+      inHeader: '設定',
     },
     brand: {
       title: 'ブランド',
       appTitle: 'アプリケーション名',
       favicon: 'ブラウザタブのアイコン',
       imagePlaceholder: '/logo.svg または https://…',
-      watermark: '透かしを表示',
+      watermark: 'ブランドの透かしを表示',
       watermarkDescription:
-        'すべてのページの背景にアプリケーション名を薄く表示します。',
+        '各ページ上部の背景に薄く表示されるブランドの図形。未設定の場合、独自のロゴがなければ表示します。',
       logos: {
         light: 'ロゴ（ライトモード）',
         dark: 'ロゴ（ダークモード）',
@@ -474,8 +474,8 @@ const jaJP: ConfigClientResource = {
           description: 'サイドバーのナビゲーションの下',
         },
         header: {
-          title: 'ユーザーメニュー',
-          description: 'アバターの下のメニュー内',
+          title: 'ヘッダーのアバターの横',
+          description: 'ヘッダーのアバターの横に設定ボタンを表示',
         },
         none: {
           title: '非表示',

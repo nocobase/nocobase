@@ -89,7 +89,7 @@ function: Application configuration settings page
   {
     "key": "configuration-page.default-disk",
     "title": "An administrator adds a storage disk and makes it the default",
-    "expected": "Right after the disk is saved, the Drive section's default disk list offers it and its row on the Disks card offers Set as default; choosing it either way marks it Current default at once as an unsaved change, and after saving it is the default disk."
+    "expected": "Right after the disk is saved, the Drive section's default disk list offers it and its row on the Disks card offers Set as default; choosing it either way marks it Current default at once as an unsaved change; after Check and save the default disk shows Waiting for restart, and once the instances restart new uploads go to the new disk."
   },
   {
     "key": "configuration-page.channel-mailer",
@@ -105,7 +105,7 @@ function: Application configuration settings page
     "key": "configuration-page.read-only-entries",
     "title": "An operator reviews job, cache, lock, queue, broker, session and database backends",
     "permission": true,
-    "expected": "Each backend group shows the same card as editable groups, marked Read-only · config.yml, with View opening the masked values and the CLI command; built-in entries such as inbox and local, and every group for someone who may only view or when the store is off, show only View."
+    "expected": "Each backend group shows the same card as editable groups, marked Read-only · config.yml, with View opening the masked values and the CLI command; built-in entries such as inbox and local, and every group for someone who may only view or when the store is off, offer only View, except that a running disk also offers Test connection to someone with the file storage check permission."
   },
   {
     "key": "configuration-page.search",
@@ -120,29 +120,29 @@ function: Application configuration settings page
   {
     "key": "configuration-page.client-panel",
     "title": "An administrator rebrands the application from the Interface and appearance panel",
-    "expected": "The panel's live preview follows every unsaved change to the title, watermark, logos, color scheme, theme, sidebar style, System settings entry and sidebar footer; after Check and save the application shows the new title, colors, sidebar and footer without a restart, and a viewer sees every control disabled.",
+    "expected": "The panel's live preview follows every unsaved change to the title, brand watermark, logos, color scheme, theme preset, sidebar style, System settings entry and sidebar footer, and with nothing set shows what the application shows: the first theme preset, the brand watermark unless a logo of its own is set, and the mark standing in for a missing main logo; after Check and save the application shows the new title, colors, sidebar and footer without a restart, and a viewer sees every control disabled.",
     "permission": true
   },
   {
     "key": "configuration-page.mail-callback",
     "title": "An administrator copies the OAuth redirect URL while adding a Gmail provider",
-    "expected": "The Mailboxes panel shows the application's OAuth redirect URL, including its base path, with Copy above the Mail Providers card, and choosing Gmail or Microsoft 365 in the add dialog shows how to register that URL with Google or Microsoft."
+    "expected": "The Mailboxes panel shows the OAuth redirect URL with Copy above the Mail Providers card; the copied address is the one the application sends Google or Microsoft, on the public origin and base path the application is configured with even when the page was opened at another address, and choosing Gmail or Microsoft 365 in the add dialog shows how to register it."
   },
   {
     "key": "configuration-page.test-disk",
     "title": "An administrator tests a storage disk from the File storage panel",
-    "expected": "Test connection on a running disk shows Read and write OK or why it failed on the disk's row; a disk saved online and waiting for a restart has Test connection disabled with a note that it can be tested after the restart; someone without the check permission sees no Test connection.",
+    "expected": "Test connection on a running disk shows Read and write OK or why it failed on the disk's row; once the disk's settings change the earlier result disappears, a disk saved online and waiting for a restart has Test connection disabled with a note that it can be tested after the restart, and someone without the check permission sees no Test connection.",
     "permission": true
   },
   {
     "key": "configuration-page.notification-channels",
     "title": "An administrator reviews notification channels in Application configuration",
-    "expected": "Built-in channels lists In-app messages as built in and protected and Browser push as provided by a plugin, each only to view; the Notification channels card below lists only the other channels with their sender or template summaries and offers Add."
+    "expected": "Built-in channels lists In-app messages as built in and protected and Browser push as provided by a plugin, each only to view; the Notification channels card below lists only the other channels, each with its type's icon and a summary of its sender, templates or signing without any credential, offers Add, and keeps a channel being removed there as Removed after restart until the restart."
   },
   {
     "key": "configuration-page.settings-links",
     "title": "An administrator goes from a business settings page to its configuration section",
-    "expected": "Mailbox connections, File storage and Notifications show Configure Providers, Configure disks and Configure channels, which open Application configuration at that section; an empty Mailbox connections also offers Add a Provider; without access to Application configuration, or without that plugin, the buttons are absent.",
+    "expected": "Mailbox connections, File storage and Notifications show Configure Providers, Configure disks and Configure channels, which open Application configuration at that section, to someone who may open that page and read its settings; an empty Mailbox connections also offers Add a Provider to someone who may change settings; with only one of the two permissions, or without that plugin, the buttons are absent.",
     "permission": true
   }
 ]

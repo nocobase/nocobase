@@ -17,7 +17,15 @@ import {
   registerMailConfigForms,
   summarizeMailProvider,
 } from '../../client/features/config/register.js';
+import {
+  resolveCallbackOrigin,
+  resolveCallbackUrl,
+} from '../../client/features/config/callback-url.js';
 import locales from '../../client/locales/index.js';
+import {
+  resolveMailOAuthCallbackUrl,
+  resolveMailOAuthOrigin,
+} from '../../server/config.js';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 
 function recordingRegistry() {
@@ -96,6 +104,7 @@ describe('Mail in Application configuration', () => {
     const props = {
       section: 'mail',
       items,
+      allItems: items,
       namedEntries: [providers],
       ui: {
         NamedEntriesCard: ({ group }) => <p>{`card ${group.path}`}</p>,
@@ -116,6 +125,72 @@ describe('Mail in Application configuration', () => {
     expect(screen.getByText('card mail.providers')).toBeVisible();
     expect(
       screen.getByText('rows mail.oauthCallbackUrl,mail.syncBatchSize'),
+    ).toBeVisible();
+  });
+
+  it.each([
+    [
+      'the browser origin at the root',
+      undefined,
+      'http://localhost:3000',
+      '',
+      undefined,
+    ],
+    [
+      'the public origin under a base path',
+      'https://apps.example.com',
+      'http://localhost:3000',
+      '/main',
+      undefined,
+    ],
+    [
+      'a loopback alias of the browser origin',
+      'http://127.0.0.1:13000',
+      'http://localhost:13000',
+      '/main',
+      '/mail/oauth/callback?x=1',
+    ],
+    [
+      'an absolute callback',
+      'https://apps.example.com',
+      'http://localhost:3000',
+      '/main',
+      'https://auth.example.com/main/mail/oauth/callback',
+    ],
+  ])(
+    'copies the redirect URL the server registers, for %s',
+    (_, publicOrigin, browserOrigin, basePath, configured) => {
+      const server = resolveMailOAuthCallbackUrl(
+        configured,
+        resolveMailOAuthOrigin(publicOrigin, browserOrigin),
+        basePath,
+      );
+      expect(
+        resolveCallbackUrl(
+          configured,
+          resolveCallbackOrigin(publicOrigin, browserOrigin),
+          basePath,
+        ),
+      ).toBe(server);
+    },
+  );
+
+  it('copies the callback on the public origin the application sets', async () => {
+    const props = {
+      section: 'mail',
+      items: [] as ConfigItemView[],
+      allItems: [
+        { path: 'app.publicOrigin', value: 'https://apps.example.com' },
+      ] as ConfigItemView[],
+      namedEntries: [],
+      ui: { NamedEntriesCard: () => null, ItemList: () => null },
+    } as unknown as ConfigSectionComponentProps;
+    await renderWithApp(<MailConfigSection {...props} />, {
+      namespace: MAIL_PLUGIN_NS,
+      namespaces: { [MAIL_PLUGIN_NS]: locales },
+    });
+    expect(
+      screen.getByText('https://apps.example.com/mail/oauth/callback'),
     ).toBeVisible();
   });
 });

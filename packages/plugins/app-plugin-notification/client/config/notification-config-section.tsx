@@ -1,7 +1,7 @@
 /**
  * The `notification` section's panel on System settings › Application configuration: the built-in channels, which
- * cannot be changed or removed here, apart from the channels that can, each kind with its icon; then the page's
- * channel card for the others and the remaining settings. Loaded only when the section is opened.
+ * cannot be changed or removed here, apart from the channels that can; then the page's channel card for the others,
+ * whose rows carry their type's icon, and the remaining settings. Loaded only when the section is opened.
  */
 import type {
   ConfigItemView,
@@ -9,33 +9,13 @@ import type {
   ConfigSectionComponentProps,
 } from '@nocobase/app-client/config';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  BellIcon,
-  EyeIcon,
-  InboxIcon,
-  LockIcon,
-  MailIcon,
-  MessageSquareIcon,
-  SmartphoneIcon,
-  type LucideIcon,
-} from 'lucide-react';
+import { BellIcon, EyeIcon, LockIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { Button } from '../components/ui/button.js';
 import { NOTIFICATION_NAMESPACE } from '../text.js';
+import { CHANNEL_ICONS } from './icons.js';
 import { NOTIFICATION_CHANNELS_PATH } from './register.js';
-
-const ICONS: Readonly<Record<string, LucideIcon>> = {
-  'in-app': InboxIcon,
-  'web-push': BellIcon,
-  email: MailIcon,
-  smtp: MailIcon,
-  resend: MailIcon,
-  sms: SmartphoneIcon,
-  'feishu-webhook': MessageSquareIcon,
-  'dingtalk-webhook': MessageSquareIcon,
-  'wecom-webhook': MessageSquareIcon,
-};
 
 interface Channel {
   readonly name: string;
@@ -54,8 +34,11 @@ function channelsOf(
     if (!item.path.startsWith(prefix)) continue;
     const rest = item.path.slice(prefix.length);
     if (rest.endsWith(suffix)) {
+      // A channel removed and waiting for a restart lists `pendingValue: null`: it is what it runs as until then.
       const value =
-        item.pendingValue !== undefined ? item.pendingValue : item.value;
+        item.pendingValue !== undefined && item.pendingValue !== null
+          ? item.pendingValue
+          : item.value;
       channels.set(
         rest.slice(0, -suffix.length),
         typeof value === 'string' ? value : undefined,
@@ -108,7 +91,7 @@ export default function NotificationConfigSection({
           </header>
           <ul>
             {builtIn.map((channel) => {
-              const Icon = (channel.type && ICONS[channel.type]) || BellIcon;
+              const Icon = (channel.type && CHANNEL_ICONS[channel.type]) || BellIcon;
               return (
                 <li
                   key={channel.name}
@@ -120,9 +103,11 @@ export default function NotificationConfigSection({
                   </span>
                   <div className='min-w-0 flex-1'>
                     <p className='flex flex-wrap items-center gap-1.5 text-sm font-medium'>
-                      {t(`channelTypes.${channel.type ?? ''}`, {
-                        defaultValue: channel.type ?? channel.name,
-                      })}
+                      {channel.type
+                        ? t(`channelTypes.${channel.type}`, {
+                            defaultValue: channel.type,
+                          })
+                        : channel.name}
                       <code className='font-mono text-xs text-muted-foreground'>
                         {channel.name}
                       </code>

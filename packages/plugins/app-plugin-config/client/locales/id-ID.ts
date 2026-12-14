@@ -410,16 +410,16 @@ const idID: ConfigClientResource = {
       label: 'Pratinjau langsung',
       unsaved: 'Termasuk perubahan yang belum disimpan',
       settings: 'Pengaturan sistem',
-      inUserMenu: 'Pengaturan',
+      inHeader: 'Pengaturan',
     },
     brand: {
       title: 'Merek',
       appTitle: 'Judul aplikasi',
       favicon: 'Ikon tab browser',
       imagePlaceholder: '/logo.svg atau https://…',
-      watermark: 'Tampilkan tanda air',
+      watermark: 'Tampilkan tanda air merek',
       watermarkDescription:
-        'Menampilkan judul aplikasi samar di belakang setiap halaman.',
+        'Grafik merek samar di belakang bagian atas setiap halaman. Bila tidak diatur, tampil kecuali aplikasi punya logo sendiri.',
       logos: {
         light: 'Logo (mode terang)',
         dark: 'Logo (mode gelap)',
@@ -480,8 +480,8 @@ const idID: ConfigClientResource = {
           description: 'Di bawah navigasi bilah sisi',
         },
         header: {
-          title: 'Menu pengguna',
-          description: 'Di menu di bawah avatar',
+          title: 'Header, di samping avatar',
+          description: 'Tombol pengaturan di header, di samping avatar',
         },
         none: {
           title: 'Tersembunyi',

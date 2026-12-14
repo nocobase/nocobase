@@ -12,7 +12,7 @@ import type {
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CheckCircle2, CircleAlert, Star, Stethoscope } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import type { CheckResult } from '../../shared/storage.js';
 import { FILE_STORAGE_CHECK } from '../../shared/storage-access.js';
@@ -20,10 +20,21 @@ import { Button } from '../components/ui/button.js';
 import { FILE_NAMESPACE } from '../namespace.js';
 import { DRIVE_DISKS_PATH } from './register.js';
 
-type Check =
+type Check = (
   | { readonly state: 'running' }
   | { readonly state: 'done'; readonly result: CheckResult }
-  | { readonly state: 'error' };
+  | { readonly state: 'error' }
+) & {
+  /** The disk's settings the check ran against; another value means another disk, never checked. */
+  readonly settings: string;
+  readonly request: number;
+};
+
+/** A disk's settings as one comparable value. */
+const settingsOf = (entry: ConfigNamedEntryRowInput): string =>
+  JSON.stringify(
+    Object.entries(entry.values).sort(([a], [b]) => a.localeCompare(b)),
+  );
 
 /** The value a setting has once a waiting restart applies, or its draft. */
 function chosen(props: ConfigSectionComponentProps, path: string): unknown {
@@ -60,25 +71,41 @@ export default function DriveConfigSection(
     );
   };
 
-  const check = async (name: string) => {
-    setChecks((previous) => ({ ...previous, [name]: { state: 'running' } }));
+  const requests = useRef(0);
+  const check = async (entry: ConfigNamedEntryRowInput) => {
+    const { name } = entry;
+    const request = ++requests.current;
+    const settings = settingsOf(entry);
+    const finish = (next: Check) =>
+      // An answer for an older request, or for settings changed since, is dropped.
+      setChecks((previous) =>
+        previous[name]?.request === request
+          ? { ...previous, [name]: next }
+          : previous,
+      );
+    setChecks((previous) => ({
+      ...previous,
+      [name]: { state: 'running', settings, request },
+    }));
     try {
       const response = await api.request<{ data: CheckResult }>({
         method: 'POST',
         path: `/file/disks/${encodeURIComponent(name)}/check`,
       });
-      setChecks((previous) => ({
-        ...previous,
-        [name]: { state: 'done', result: response.data },
-      }));
+      finish({ state: 'done', result: response.data, settings, request });
     } catch {
-      setChecks((previous) => ({ ...previous, [name]: { state: 'error' } }));
+      finish({ state: 'error', settings, request });
     }
   };
 
   const renderActions = (entry: ConfigNamedEntryRowInput): ReactNode => {
     if (entry.removing) return null;
-    const status = checks[entry.name];
+    const recorded = checks[entry.name];
+    // A result stands for the running disk with these settings only: not once they change or wait for a restart.
+    const status =
+      recorded && !entry.pending && recorded.settings === settingsOf(entry)
+        ? recorded
+        : undefined;
     return (
       <>
         {status && status.state !== 'running' && (
@@ -93,7 +120,7 @@ export default function DriveConfigSection(
             title={entry.pending ? t('configForms.check.pending') : undefined}
             aria-label={t('storage.check.runDisk', { disk: entry.name })}
             data-disk-check={entry.name}
-            onClick={() => void check(entry.name)}
+            onClick={() => void check(entry)}
           >
             <Stethoscope aria-hidden='true' />
             {status?.state === 'running'

@@ -234,12 +234,12 @@ export function ProvidersTab({
             })}
           </p>
           <ConfigSectionHref section='mail'>
-            {(href) => (
+            {(access) => (
               <div className='mt-4 flex flex-wrap justify-center gap-2'>
-                {href ? (
+                {access?.canManage ? (
                   <Button
                     nativeButton={false}
-                    render={<Link to={href} />}
+                    render={<Link to={access.href} />}
                     role='link'
                     data-config-section-link='mail'
                   >
@@ -249,7 +249,7 @@ export function ProvidersTab({
                 ) : null}
                 <Button
                   onClick={onOpenGuide}
-                  variant={href ? 'outline' : 'default'}
+                  variant={access?.canManage ? 'outline' : 'default'}
                 >
                   <BookOpen aria-hidden='true' className='size-4' />
                   {t('pages.settings.providers.howToAdd', {

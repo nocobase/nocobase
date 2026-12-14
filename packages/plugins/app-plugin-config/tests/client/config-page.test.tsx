@@ -2304,9 +2304,11 @@ it('edits the client section in its own panel, previewing every unsaved change, 
   await userEvent.type(title, 'Acme Cloud');
   await userEvent.click(screen.getByRole('radio', { name: /^Dark/u }));
   await userEvent.click(screen.getByRole('radio', { name: /^Floating/u }));
-  await userEvent.click(screen.getByRole('radio', { name: /^User menu/u }));
   await userEvent.click(
-    screen.getByRole('switch', { name: 'Show a watermark' }),
+    screen.getByRole('radio', { name: /^Header, beside the avatar/u }),
+  );
+  await userEvent.click(
+    screen.getByRole('switch', { name: 'Show the brand watermark' }),
   );
   expect(preview.querySelector('[data-preview-title]')).toHaveTextContent(
     'Acme Cloud',
@@ -2438,4 +2440,109 @@ it('gives a registered panel row actions on the entry card and shows an unsaved 
   expect(row('backup').getByText('Current default')).toBeInTheDocument();
   expect(row('local').queryByText('Current default')).toBeNull();
   expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+});
+
+it('previews the shell as the template shows empty settings: the first preset, the watermark until a logo of its own, and the logo fallbacks', async () => {
+  const empty = CLIENT_ITEMS.map((leaf) =>
+    leaf.path === 'client.app.title' ? leaf : { ...leaf, value: null },
+  );
+  const logo = (name: string) =>
+    item(`client.app.logo.${name}`, {
+      ...editable,
+      value: null,
+      apply: 'live',
+      status: 'default',
+      actions: ['set'],
+    });
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [...ITEMS, ...empty, logo('light'), logo('mark')],
+            meta: meta(),
+          }
+        : defaultHandler(call),
+    '/?section=client',
+  );
+  const preview = await screen.findByRole('figure', { name: 'Live preview' });
+  const shell = preview.querySelector<HTMLElement>('[data-theme]')!;
+  // The server lists the presets in the template's order; the first is the default.
+  expect(shell).toHaveAttribute('data-theme', 'compact');
+  expect(screen.getByRole('radio', { name: /^Compact/u })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  expect(preview.querySelector('[data-preview-watermark]')).not.toBeNull();
+  expect(
+    screen.getByRole('switch', { name: 'Show the brand watermark' }),
+  ).toBeChecked();
+  // A mark alone stands in for the main logo too, and a logo of its own turns the watermark off.
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Logo mark (light mode)' }),
+    {
+      target: { value: '/mark.svg' },
+    },
+  );
+  expect(preview.querySelector('img')).toHaveAttribute('src', '/mark.svg');
+  expect(preview.querySelector('[data-preview-watermark]')).toBeNull();
+  await userEvent.click(screen.getByRole('radio', { name: /^Default/u }));
+  expect(shell).toHaveAttribute('data-theme', 'default');
+});
+
+it('shows a registered variant icon and summary on the rows of a shared entry card', async () => {
+  const CHANNELS: ConfigNamedEntryGroupView = {
+    path: 'acme.channels',
+    section: 'acme',
+    reserved: [],
+    protected: [],
+    discriminator: 'type',
+    writable: true,
+    apply: 'restart',
+    variants: {
+      webhook: { hasSecret: true, fields: [] },
+      sms: { hasSecret: true, fields: [] },
+    },
+  };
+  const Bot = ({ className }: { readonly className?: string }) => (
+    <svg data-testid='bot-icon' className={className} />
+  );
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [
+              ...ITEMS,
+              item('acme.channels.ops.type', { value: 'webhook' }),
+              item('acme.channels.ops.url', {
+                value: '[redacted]',
+                secret: true,
+              }),
+              item('acme.channels.texts.type', { value: 'sms' }),
+            ],
+            meta: meta({}, [JOBS_BACKENDS, CHANNELS]),
+          }
+        : defaultHandler(call),
+    '/?section=acme',
+    config({
+      variants: [
+        {
+          path: 'acme.channels',
+          variant: 'webhook',
+          icon: Bot,
+          summarize: () => 'Webhook · HMAC-SHA256',
+        },
+      ],
+    }),
+  );
+  const ops = within(
+    await vi.waitFor(() =>
+      document.querySelector<HTMLElement>('[data-entry="acme.channels.ops"]')!,
+    ),
+  );
+  expect(ops.getByTestId('bot-icon')).toBeInTheDocument();
+  expect(ops.getByText('Webhook · HMAC-SHA256')).toBeInTheDocument();
+  const texts = document.querySelector<HTMLElement>(
+    '[data-entry="acme.channels.texts"]',
+  )!;
+  expect(within(texts).queryByTestId('bot-icon')).toBeNull();
 });
