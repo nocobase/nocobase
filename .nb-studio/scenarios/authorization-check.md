@@ -10,6 +10,16 @@ function: Authorization checks
     "expected": "The command reports a successful authorization check without starting the application."
   },
   {
+    "key": "authorization-check.workspace",
+    "title": "A maintainer checks every workspace plugin, including those absent from the default application",
+    "expected": "The report identifies invalid permission declarations in plugins that the template does not import."
+  },
+  {
+    "key": "authorization-check.routers",
+    "title": "A developer checks administrative and business routers mounted at different prefixes",
+    "expected": "Separate routers can share a relative path, while conflicting permissions on the same router endpoint produce a diagnostic."
+  },
+  {
     "key": "authorization-check.routes",
     "title": "A developer finds routes that mix page permissions, actions or surfaces",
     "expected": "The report identifies the offending route declaration and explains the permission mismatch."

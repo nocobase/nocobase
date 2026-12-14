@@ -103,7 +103,6 @@ class Catalog {
   readonly usages: Usage[] = [];
   readonly locales = new Map<string, unknown>();
   readonly legacy = new Set(oldCalls);
-  readonly endpoints = new Map<string, string>();
   readonly root: string;
   constructor(root: string) {
     this.root = root;
@@ -176,7 +175,15 @@ class Catalog {
         );
       for (const check of items(row.authz)) {
         const resource = fields(fields(check).resource);
-        if (resource.type === 'page' && typeof resource.id === 'string') {
+        if (resource.type === 'page') {
+          if (typeof resource.id !== 'string' || !resource.id.trim()) {
+            this.report(
+              site,
+              'PAGE_ID',
+              'Declare a statically readable page ID for ' + label + '.',
+            );
+            continue;
+          }
           // Portal page keys are local to the manifest. Seeds and usedOn use the qualified ID.
           const id = surface.startsWith('portal:')
             ? surface + '/' + resource.id
@@ -308,18 +315,13 @@ class Catalog {
       );
     if (use.route) {
       const route = use.route;
-      const previous = route.path && this.endpoints.get(route.path);
-      if (
-        (previous && previous !== surface) ||
-        (route.surfaces.size && !route.surfaces.has(surface))
-      )
+      if (route.surfaces.size && !route.surfaces.has(surface))
         this.report(
           use,
           'ROUTE_SURFACE',
           `Route ${route.path ?? ''} mixes authorization surfaces.`,
         );
       route.surfaces.add(surface);
-      if (route.path) this.endpoints.set(route.path, surface);
       // A can() probe may redact optional fields on a less privileged route.
       if (
         use.kind !== 'can' &&
@@ -372,7 +374,12 @@ function scan(unit: Unit, catalog: Catalog): void {
   const seed = /(?:^|\/)seeds?(?:-data)?(?:\/|\.)/.test(relative);
   const loops: t.ForOfStatement[] = [];
   const routes: { node: t.CallExpression; route: Route }[] = [];
-  const scopedPaths: string[] = [];
+  // Hono paths are relative to the mounted router. Only registrations on the
+  // same receiver in this module share an endpoint or inherit its middleware.
+  const routers = new Map<
+    string,
+    { scopedPaths: string[]; endpoints: Map<string, Set<string>> }
+  >();
 
   t.traverseFast(source.tree, (node) => {
     const site = { unit, node };
@@ -488,6 +495,20 @@ function scan(unit: Unit, catalog: Catalog): void {
     ) {
       const url = source.value(first);
       if (typeof url === 'string' && (url.startsWith('/') || url === '*')) {
+        let router = receiver;
+        while (
+          t.isCallExpression(router) &&
+          t.isMemberExpression(router.callee) &&
+          (methods.has(name(router.callee)) || name(router.callee) === 'use')
+        )
+          router = router.callee.object;
+        const key = source.receiverKey(router);
+        let state = routers.get(key);
+        if (!state) {
+          state = { scopedPaths: [], endpoints: new Map() };
+          routers.set(key, state);
+        }
+        const { scopedPaths, endpoints } = state;
         const middleware = node.arguments
           .slice(1)
           .map((arg) => fields(source.value(arg)));
@@ -495,8 +516,11 @@ function scan(unit: Unit, catalog: Catalog): void {
         if (method === 'use') {
           if (scoped) scopedPaths.push(url);
         } else {
+          const endpoint = method + ' ' + url;
+          const surfaces = endpoints.get(endpoint) ?? new Set<string>();
+          endpoints.set(endpoint, surfaces);
           const route = {
-            path: method + ' ' + url,
+            path: endpoint,
             scoped:
               scoped ||
               scopedPaths.some(
@@ -505,7 +529,7 @@ function scan(unit: Unit, catalog: Catalog): void {
                   p === url ||
                   (p.endsWith('*') && url.startsWith(p.slice(0, -1))),
               ),
-            surfaces: new Set<string>(),
+            surfaces,
           };
           routes.unshift({ node, route });
           for (const [i, arg] of middleware.entries()) {
@@ -553,7 +577,9 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
     : [root];
   const roots = new Set(apps);
   if (templates.length)
-    for (const p of globSync('packages/examples/*/package.json', { cwd: root }))
+    for (const p of globSync('packages/{plugins,examples}/*/package.json', {
+      cwd: root,
+    }))
       roots.add(path.dirname(path.join(root, p)));
   for (const app of apps)
     for (const file of globSync('packages/**/package.json', {

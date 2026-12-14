@@ -125,6 +125,16 @@ export class Source {
     if (source && entry) return { source, ...entry };
     return source?.lookup(ref.key, 0, seen);
   }
+  receiverKey(node: t.Node): string {
+    if (t.isIdentifier(node)) {
+      const binding = this.lookup(node.name, node.start!);
+      return binding ? node.name + '@' + binding.node.start : node.name;
+    }
+    if (t.isMemberExpression(node) && !node.computed)
+      return this.receiverKey(node.object) + '.' + name(node.property);
+    if (t.isThisExpression(node)) return 'this';
+    return '@' + node.start;
+  }
   exported(key: string): unknown {
     return this.value(this.declarations.get(key)?.[0]?.node);
   }

@@ -88,7 +88,80 @@ it('checks plugin imports and examples in a workspace with a custom template', (
   ]);
 });
 
+it('scans workspace plugins even when the template does not import them', () => {
+  write('packages/templates/shop/server/plugins.ts', 'export default [];');
+  write('packages/plugins/catalog/package.json', '{"name":"catalog"}');
+  const file = 'packages/plugins/catalog/server/provider.ts';
+  write(
+    file,
+    "authz.resources.define({id:'stock',title:'Stock',usedOn:['missing'],actions:{}});",
+  );
+  expect(checkAuthorization(root)).toEqual([
+    expect.objectContaining({
+      file: path.normalize(file),
+      code: 'UNKNOWN_PAGE',
+    }),
+  ]);
+});
+
+const settings = `authz.resources.define({id:'admin',surface:'settings',title:'System',actions:{read:{title:'Read'}}});`;
+const admin = "authz.guard(actionAccess('admin','read'))";
+const orders = "authz.guard(actionAccess('sales.orders','view'))";
+
+it('keeps relative endpoints on separately mounted routers in different files independent', () => {
+  write(
+    'server/settings.ts',
+    `${settings} export const router = new Hono(); router.get('/',${admin},handler);`,
+  );
+  write(
+    'server/orders.ts',
+    `export const router = new Hono(); router.get('/',${orders},handler);`,
+  );
+  write(
+    'server/routes.ts',
+    `import {router as settings} from './settings.js';
+    import {router as orders} from './orders.js';
+    app.route('/settings',settings).route('/orders',orders);`,
+  );
+  expect(checkAuthorization(root)).toEqual([]);
+});
+
+it('keeps scoped key middleware and surfaces local to a child router', () => {
+  write(
+    'server/routes.ts',
+    `${settings}
+    const a = new Hono(), b = new Hono();
+    a.use('*',auth.required({scopedKeys:true}));
+    a.get('/',${admin},handler);
+    b.get('/',authz.guard(actionAccess('sales.orders','edit')),handler);`,
+  );
+  expect(checkAuthorization(root)).toEqual([]);
+});
+
+it('diagnoses a dynamic client page ID at its route declaration', () => {
+  write(
+    'client/settings.ts',
+    `defineSystemSettingsRoutes([{componentLoader, authz:pageAccess(ids.x)}]);`,
+  );
+  expect(checkAuthorization(root)).toEqual([
+    expect.objectContaining({
+      code: 'PAGE_ID',
+      message: expect.stringContaining('statically readable page ID'),
+    }),
+  ]);
+});
+
 it.each([
+  [
+    'server/chain.ts',
+    `${settings} router.get('/',${admin},handler).get('/',${orders},handler);`,
+    'ROUTE_SURFACE',
+  ],
+  [
+    'server/same.ts',
+    `${settings} router.get('/',${admin},${orders},handler);`,
+    'ROUTE_SURFACE',
+  ],
   [
     'server/loop.ts',
     `for(const check of [actionAccess('sales.orders','view'),pageAccess('orders')]) ctx.require(check);`,
