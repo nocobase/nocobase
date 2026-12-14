@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import type {
+  ConfigFieldComponentProps,
   ConfigNamedEntryGroupView,
   ConfigSectionComponentProps,
 } from '@nocobase/app-client/config';
@@ -1874,6 +1875,128 @@ it('keeps a stored secret when an entry is edited, and blocks a new one without 
   );
 });
 
+it('writes nothing once the dialog is closed during the dry run, and cannot be closed while it writes', async () => {
+  const check = deferred<unknown>();
+  const write = deferred<unknown>();
+  const api = await renderPage((call) => {
+    if (call.method === 'GET' && call.path === 'config')
+      return {
+        data: [...ITEMS, ...GOOGLE],
+        meta: meta({}, [JOBS_BACKENDS, MAIL_PROVIDERS]),
+      };
+    if (call.method === 'PATCH')
+      return (isDryRun(call) ? check : write).promise.then(() => ({
+        data: { ...UPDATE, dryRun: isDryRun(call) },
+      }));
+    return defaultHandler(call);
+  }, '/?section=mail');
+  const google = () =>
+    within(
+      document.querySelector<HTMLElement>(
+        '[data-entry="mail.providers.google"]',
+      )!,
+    );
+  const writes = () =>
+    api.mock.calls.filter(
+      ([call]) => call.method === 'PATCH' && !isDryRun(call),
+    );
+  await userEvent.click(google().getByRole('button', { name: 'Edit' }));
+  let dialog = within(await screen.findByRole('dialog'));
+  await userEvent.click(dialog.getByRole('button', { name: 'Check and save' }));
+  // The inputs are frozen while the check runs, and closing stops the write.
+  expect(dialog.getByRole('textbox', { name: /clientId/u })).toBeDisabled();
+  await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await act(async () => check.resolve(undefined));
+  expect(writes()).toHaveLength(0);
+  // Once the write is under way, neither Cancel nor Escape closes the dialog.
+  await userEvent.click(google().getByRole('button', { name: 'Delete' }));
+  dialog = within(await screen.findByRole('dialog'));
+  await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+  await vi.waitFor(() => expect(writes()).toHaveLength(1));
+  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  await act(async () => write.resolve(undefined));
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+/** A mail panel an application registers, made of the page's building blocks. */
+function MailForm({ items, ui }: ConfigSectionComponentProps) {
+  return (
+    <div>
+      <p>Mail console</p>
+      <ui.DefaultSection />
+      <ui.ItemList items={items} />
+    </div>
+  );
+}
+
+function PortPicker({ onChange }: ConfigFieldComponentProps) {
+  return (
+    <button type='button' onClick={() => onChange(1993)}>
+      Use port 1993
+    </button>
+  );
+}
+
+it('composes a registered panel from the building blocks and uses a field control the section registers in the entry dialog', async () => {
+  const api = await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [...ITEMS, ...GOOGLE],
+            meta: meta({}, [JOBS_BACKENDS, MAIL_PROVIDERS]),
+          }
+        : defaultHandler(call),
+    '/?section=mail',
+    config({
+      sections: [
+        {
+          section: 'mail',
+          component: MailForm,
+          fields: { 'providers.*.imap.port': { component: PortPicker } },
+        },
+      ],
+    }),
+  );
+  expect(await screen.findByText('Mail console')).toBeInTheDocument();
+  // The default panel shows the open section; the item list leaves the card's leaves out.
+  expect(
+    document.querySelectorAll('[data-entry="mail.providers.google"]'),
+  ).toHaveLength(1);
+  expect(rowNow('mail.providers.google.clientId')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await userEvent.type(dialog.getByRole('textbox', { name: /^Name/u }), 'work');
+  await userEvent.click(dialog.getByRole('button', { name: /imap-smtp/u }));
+  await userEvent.type(
+    dialog.getByRole('textbox', { name: /imap\.host/u }),
+    'imap.example.com',
+  );
+  await userEvent.click(dialog.getByRole('button', { name: 'Use port 1993' }));
+  await userEvent.click(dialog.getByRole('button', { name: 'Check and save' }));
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(
+    api.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.method === 'PATCH')
+      .at(-1)?.json,
+  ).toEqual({
+    expectedRevision: '14',
+    changes: [
+      {
+        op: 'set',
+        path: 'mail.providers.work',
+        value: {
+          type: 'imap-smtp',
+          imap: { host: 'imap.example.com', port: 1993 },
+        },
+      },
+    ],
+  });
+});
+
 it('shows read-only groups and an entry group without permission on the same card, only to view', async () => {
   permission.canUpdate = false;
   await renderPage(
@@ -1922,7 +2045,27 @@ it('shows read-only groups and an entry group without permission on the same car
 });
 
 it('searches across sections, opens one from the results and keeps the open section in the address', async () => {
-  await renderPage(defaultHandler, '/?section=logging');
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [
+              ...ITEMS,
+              ...GOOGLE.map((leaf) =>
+                leaf.path.endsWith('.clientId')
+                  ? {
+                      ...leaf,
+                      pendingValue: 'new.apps.googleusercontent.com',
+                      status: 'pendingRestart' as const,
+                    }
+                  : leaf,
+              ),
+            ],
+            meta: meta({}, [JOBS_BACKENDS, MAIL_PROVIDERS]),
+          }
+        : defaultHandler(call),
+    '/?section=logging',
+  );
   expect(screen.getByTestId('location')).toHaveTextContent('?section=logging');
   expect(
     document.querySelector('[data-section-link="logging"]'),
@@ -1940,6 +2083,17 @@ it('searches across sections, opens one from the results and keeps the open sect
   expect(
     document.querySelector('[data-entry="jobs.backends.redis"]'),
   ).not.toBeNull();
+  // A type the group offers but no entry uses finds nothing; a value saved and waiting for a restart is found.
+  await userEvent.clear(screen.getByRole('searchbox'));
+  await userEvent.type(screen.getByRole('searchbox'), 'imap-smtp');
+  expect(document.querySelector('[data-group="mail.providers"]')).toBeNull();
+  await userEvent.clear(screen.getByRole('searchbox'));
+  await userEvent.type(screen.getByRole('searchbox'), 'new.apps');
+  expect(
+    document.querySelector('[data-entry="mail.providers.google"]'),
+  ).not.toBeNull();
+  await userEvent.clear(screen.getByRole('searchbox'));
+  await userEvent.type(screen.getByRole('searchbox'), 'redis');
   await userEvent.click(screen.getByRole('button', { name: 'Open jobs' }));
   expect(screen.getByRole('searchbox')).toHaveValue('');
   expect(screen.getByTestId('location')).toHaveTextContent('?section=jobs');
@@ -1971,10 +2125,38 @@ function AcmeForm({ items, ui, onDraft }: ConfigSectionComponentProps) {
 }
 
 it('renders a section form the application registers, with the page building blocks, but never for a startup section', async () => {
+  const listeners: ConfigNamedEntryGroupView = {
+    ...JOBS_BACKENDS,
+    path: 'server.listeners',
+    section: 'server',
+    discriminator: 'kind',
+    readonlyReason: 'bootstrap',
+    variants: { http: { hasSecret: false, fields: [] } },
+  };
   await renderPage(
-    defaultHandler,
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [
+              ...ITEMS,
+              item('server.listeners.main.kind', {
+                value: 'http',
+                readonlyReason: 'bootstrap',
+              }),
+            ],
+            meta: meta({}, [JOBS_BACKENDS, listeners]),
+          }
+        : defaultHandler(call),
     '/?section=acme',
     config({
+      variants: [
+        {
+          path: 'server.listeners',
+          variant: 'http',
+          title: 'HTTP listener',
+          summarize: () => 'Summarized by the application',
+        },
+      ],
       categories: [{ id: 'business', title: 'Our business', order: 1 }],
       sections: [
         {
@@ -2013,6 +2195,9 @@ it('renders a section form the application registers, with the page building blo
   const server = within(await openSection('server'));
   expect(server.getByText('Web server')).toBeInTheDocument();
   expect(server.queryByText('Acme console')).toBeNull();
+  // A startup entry takes the registered title, never the registered summary.
+  expect(server.getByText('HTTP listener')).toBeInTheDocument();
+  expect(server.queryByText('Summarized by the application')).toBeNull();
   expect(
     within(await row('server.port')).getByText('Loaded at startup'),
   ).toBeInTheDocument();

@@ -69,12 +69,32 @@ function: Application configuration settings page
   {
     "key": "configuration-page.edit-entry",
     "title": "An administrator edits a system mail sender without retyping its password",
-    "expected": "The edit dialog leaves the stored password blank with Leave blank to keep; saving keeps the password, changing the type warns that the whole entry is replaced, and a new sender is offered at once in the default sender and channel mailer lists."
+    "expected": "The edit dialog leaves the stored password blank with Leave blank to keep, and a field an environment variable overrides starts from the stored value and names the variable in use; after Check and save the sender shows the new value, the password still works and the stored value under the variable is unchanged."
+  },
+  {
+    "key": "configuration-page.change-entry-type",
+    "title": "An administrator switches a mail sender from SMTP to Resend",
+    "expected": "The dialog warns that changing the type replaces the whole entry; once saved the sender shows Resend and Waiting for restart, and editing it again before the restart shows only the Resend fields and saves a new sender address without an error."
   },
   {
     "key": "configuration-page.remove-entry",
-    "title": "An administrator deletes a stored entry or restores one from config.yml",
-    "expected": "Delete removes an entry added online and Restore default removes the online changes of an entry from config.yml; a running entry shows Removed after restart until the instances restart."
+    "title": "An administrator deletes a mail sender added online",
+    "expected": "After Delete and its check, the sender shows Removed after restart with only View, which shows the values it runs with until the restart, and it is no longer offered in the default sender or channel mailer lists."
+  },
+  {
+    "key": "configuration-page.restore-entry",
+    "title": "An administrator restores a mail provider from config.yml after changing it online",
+    "expected": "Restore default replaces Changed online with the config.yml badge, the provider shows its config.yml values again and no longer offers Restore default."
+  },
+  {
+    "key": "configuration-page.default-disk",
+    "title": "An administrator adds a storage disk and makes it the default",
+    "expected": "Right after the disk is saved, the Drive section's default disk list offers it; choosing it and saving shows it as the default disk, marked Current default on the Disks card."
+  },
+  {
+    "key": "configuration-page.channel-mailer",
+    "title": "An administrator sends a notification channel's mail through a newly added sender",
+    "expected": "Right after the sender is saved, the email channel's Mailer list offers it; saving the channel shows the new sender on the channel's row and the channel waits for a restart."
   },
   {
     "key": "configuration-page.secrets-keys",
@@ -90,7 +110,7 @@ function: Application configuration settings page
   {
     "key": "configuration-page.search",
     "title": "An administrator searches every section for a word such as redis or smtp",
-    "expected": "The section list narrows to the sections that match and the results show each section's matching settings and entries with an Open button that leads to that section's panel; the state filters work across sections the same way."
+    "expected": "The section list narrows to the sections that match and the results show only the settings and entries that match, including a value saved and waiting for a restart, never a whole card just because it offers a matching type; each section has an Open button that leads to its panel, and the state filters work across sections the same way."
   },
   {
     "key": "configuration-page.phone",

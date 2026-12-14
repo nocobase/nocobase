@@ -326,9 +326,6 @@ export function EntryDialog({
     if (!next && saving) return;
     onOpenChange(next);
   };
-  useEffect(() => {
-    if (!open) setSaving(false);
-  }, [open]);
   // A dialog asked to change what the caller cannot change shows it instead.
   const effective =
     mode === 'add' || mode === 'edit' || mode === 'remove'
