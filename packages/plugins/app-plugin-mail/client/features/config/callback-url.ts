@@ -42,8 +42,10 @@ export function resolveCallbackOrigin(
 }
 
 /**
- * Never throws, since it runs while the page renders: an absolute setting that does not parse is shown as it is, and
- * an origin that does not parse, such as `app.publicOrigin: example.com`, gives way to the browser's.
+ * Never throws, since it runs while the page renders. A value with a scheme is absolute, as on the server, so
+ * `https:/example.com/cb` resolves to `https://example.com/cb` there and here alike. A value the server would refuse,
+ * such as `http:/`, `//` or one with a fragment, is shown as it is; an origin that does not parse, such as
+ * `app.publicOrigin: example.com`, gives way to the browser's.
  */
 export function resolveCallbackUrl(
   configured: unknown,
@@ -54,23 +56,32 @@ export function resolveCallbackUrl(
   const value =
     (typeof configured === 'string' && configured.trim()) ||
     DEFAULT_MAIL_OAUTH_CALLBACK_PATH;
-  if (/^https?:\/\//iu.test(value)) {
-    try {
-      return new URL(value).toString();
-    } catch {
-      return value;
-    }
+  if (/^[a-z][a-z\d+.-]*:/iu.test(value)) {
+    const absolute = parse(value);
+    return absolute &&
+      (absolute.protocol === 'http:' || absolute.protocol === 'https:') &&
+      !absolute.hash
+      ? absolute.toString()
+      : value;
   }
-  const relative = new URL(value, 'https://mail-callback.invalid');
+  const relative = parse(value, RELATIVE_BASE);
+  if (!relative || relative.origin !== RELATIVE_BASE || relative.hash)
+    return value;
   const path =
     `${normalizeBasePath(publicBasePath)}${normalizeBasePath(relative.pathname)}` ||
     '/';
-  let resolved: URL;
-  try {
-    resolved = new URL(path, origin);
-  } catch {
-    resolved = new URL(path, browserOrigin);
-  }
+  const resolved = parse(path, origin) ?? parse(path, browserOrigin);
+  if (!resolved) return value;
   resolved.search = relative.search;
   return resolved.toString();
+}
+
+const RELATIVE_BASE = 'https://mail-callback.invalid';
+
+function parse(value: string, base?: string): URL | undefined {
+  try {
+    return new URL(value, base);
+  } catch {
+    return undefined;
+  }
 }

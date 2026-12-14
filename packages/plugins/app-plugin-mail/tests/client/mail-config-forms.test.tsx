@@ -157,6 +157,13 @@ describe('Mail in Application configuration', () => {
       '/main',
       'https://auth.example.com/main/mail/oauth/callback',
     ],
+    [
+      'an absolute callback written with one slash',
+      'https://apps.example.com',
+      'http://localhost:3000',
+      '/main',
+      'https:/example.com/main/cb',
+    ],
   ])(
     'copies the redirect URL the server registers, for %s',
     (_, publicOrigin, browserOrigin, basePath, configured) => {
@@ -189,6 +196,14 @@ describe('Mail in Application configuration', () => {
       'https://',
       'https://',
     ],
+    ...['https:/', 'http:/', '//', '//evil.example.com/cb', '/cb#x'].map(
+      (value) => [
+        `the refused ${value}`,
+        'https://apps.example.com',
+        value,
+        value,
+      ],
+    ),
   ])(
     'shows a redirect URL instead of failing, for %s',
     (_, publicOrigin, configured, expected) => {
@@ -203,6 +218,23 @@ describe('Mail in Application configuration', () => {
       ).toBe(expected);
     },
   );
+
+  it('renders a callback the server would refuse as it is', async () => {
+    const props = {
+      section: 'mail',
+      items: [{ path: 'mail.oauthCallbackUrl', value: 'http:/' }],
+      allItems: [
+        { path: 'app.publicOrigin', value: 'https://apps.example.com' },
+      ] as ConfigItemView[],
+      namedEntries: [],
+      ui: { NamedEntriesCard: () => null, ItemList: () => null },
+    } as unknown as ConfigSectionComponentProps;
+    await renderWithApp(<MailConfigSection {...props} />, {
+      namespace: MAIL_PLUGIN_NS,
+      namespaces: { [MAIL_PLUGIN_NS]: locales },
+    });
+    expect(screen.getByText('http:/')).toBeVisible();
+  });
 
   it('copies the callback on the public origin the application sets', async () => {
     const props = {
