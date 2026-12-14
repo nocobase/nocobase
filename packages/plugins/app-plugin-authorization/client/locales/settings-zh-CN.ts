@@ -327,6 +327,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   disable: '禁用',
   revokeSessions: '撤销会话',
   saved: '已保存“{{name}}”',
+  // Read by role pages ejected before the New role dialog returned; keep until such copies are gone.
   required: '请填写此字段',
   protected: '受保护',
   protectedHint: '此角色受系统保护，仅允许明确授权的修改。',
@@ -409,7 +410,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     highRisk_other:
       '有 {{count}} 处修改授予了高危权限，请确认这个角色里的每个人都应该拥有。',
     role: '角色',
-    renamed: '名称改为“{{name}}”',
     lapsedRemoved: '移除已失效授权 {{name}}',
     other: '记录筛选条件有修改',
     tabs: {
@@ -432,6 +432,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     restrictions: '限制规则 {{count}} 条',
     wide: '默认访问已设为「全部记录」，所有拥有查看权的角色都能看到此表全部数据；建议在数据规则中收窄。',
   },
+  // Read by role pages ejected before Members became a permission tab.
   roleSections: '角色分区',
   sectionPermissions: '权限配置',
   roleCreated: '已创建角色「{{name}}」',
@@ -439,15 +440,10 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   roleDuplicated: '已复制为角色「{{name}}」',
   roleDeleted: '已删除角色「{{name}}」',
   members: {
-    assigned: '已分配成员',
-    immediateTitle: '即时生效：',
     removeTitle: '将 {{name}} 移出此角色？',
     removeHint: '移除后立即失去仅由此角色授予的权限；不影响未保存的权限修改。',
-    otherRoles: '其他角色',
     checkPermissions: '查看权限',
     tab: '成员',
-    description_one: '{{count}} 位成员拥有这个角色。',
-    description_other: '{{count}} 位成员拥有这个角色。',
     empty: '还没有人拥有这个角色。',
     member: '成员',
     type: '类型',
@@ -464,7 +460,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     removeMember: '移除 {{name}}',
     removed: '已移除 {{name}}',
     keepOne: '这个角色至少保留一位成员。',
-    immediate: '添加和移除成员会立即生效，无需保存。',
+    immediate: '成员增删即时生效，不影响未保存的权限修改。',
     more: '显示 {{total}} 个中的 {{shown}} 个，搜索以缩小范围。',
   },
   keyPermissions: {

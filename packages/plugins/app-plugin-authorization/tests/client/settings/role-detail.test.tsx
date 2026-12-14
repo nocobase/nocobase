@@ -217,7 +217,6 @@ function mount(
   return renderWithApp(
     <Routes>
       <Route path='/settings/roles' element={<RolesPage />}>
-        <Route path='create' element={<RoleForm />} />
         <Route path=':key/edit' element={<RoleForm />} />
       </Route>
     </Routes>,
@@ -246,12 +245,12 @@ it('turns on the operations a page declares when it is checked and lists where e
   );
   expect(flash).toBeVisible();
   expect(screen.queryByText(editor.opensEmpty)).not.toBeInTheDocument();
-  // With a change, the Permissions section still shows only its icon and title, and the save bar counts nothing.
-  const permissionsSection = within(
-    screen.getByRole('tablist', { name: words.roleSections }),
-  ).getByRole('tab', { name: new RegExp(words.sectionPermissions) });
-  expect(permissionsSection.textContent?.trim()).toBe(words.sectionPermissions);
-  expect(permissionsSection.querySelector('svg')).not.toBeNull();
+  // With a change, the tabs still show only their icon and title, and the save bar counts nothing.
+  const pagesTab = screen.getByRole('tab', {
+    name: new RegExp(editor.menusTab),
+  });
+  expect(pagesTab.textContent?.trim()).toBe(editor.menusTab);
+  expect(pagesTab.querySelector('svg')).not.toBeNull();
   expect(screen.getByText(words.unsaved)).toBeVisible();
   // The page links to its operations, without counting them.
   expect(
@@ -384,7 +383,7 @@ it('adds and removes members at once and keeps the last one', async () => {
   await user.click(
     await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
   );
-  expect(await screen.findByRole('listitem', { name: /Alice/ })).toBeVisible();
+  expect(await screen.findByRole('row', { name: /Alice/ })).toBeVisible();
   // With users only, the type would repeat the same word on every row.
   expect(screen.queryByText('Users')).not.toBeInTheDocument();
   // A user member's permissions open in Permission check with the user picked.
@@ -412,7 +411,7 @@ it('adds and removes members at once and keeps the last one', async () => {
   ).toBeVisible();
   expect(assignments.map((item) => item.subject.id)).toEqual(['u1', 'u2']);
   await user.keyboard('{Escape}');
-  expect(await screen.findByRole('listitem', { name: /Bob/ })).toBeVisible();
+  expect(await screen.findByRole('row', { name: /Bob/ })).toBeVisible();
   // Members change apart from the role's draft, which stays unchanged, so there is nothing to save.
   expect(
     screen.queryByRole('button', { name: words.reviewAndSave, exact: true }),
@@ -431,9 +430,7 @@ it('adds and removes members at once and keeps the last one', async () => {
   );
   await waitFor(() => expect(assignments).toHaveLength(1));
   await waitFor(() =>
-    expect(
-      screen.queryByRole('listitem', { name: /Bob/ }),
-    ).not.toBeInTheDocument(),
+    expect(screen.queryByRole('row', { name: /Bob/ })).not.toBeInTheDocument(),
   );
   await user.click(
     screen.getByRole('button', {
@@ -447,6 +444,41 @@ it('adds and removes members at once and keeps the last one', async () => {
   );
   expect(await screen.findByText(words.members.keepOne)).toBeVisible();
   expect(assignments).toHaveLength(1);
+});
+
+it('keeps unsaved permission changes while members change on the Members tab', async () => {
+  const user = userEvent.setup();
+  const assignments: PermissionSetAssignment[] = [
+    { id: 'a-u1', subject: { type: 'user', id: 'u1' }, permissionSet: 'sales' },
+  ];
+  await mount(api(role(), assignments));
+  const crm = await screen.findByRole('checkbox', { name: crmTitle });
+  await waitFor(() => expect(crm).not.toHaveAttribute('aria-disabled', 'true'));
+  await user.click(crm);
+  expect(screen.getByText(words.unsaved)).toBeVisible();
+  // Members is a tab beside the permission tabs, with a note that its changes apply at once.
+  await user.click(
+    screen.getByRole('tab', { name: new RegExp(words.members.tab) }),
+  );
+  expect(await screen.findByRole('row', { name: /Alice/ })).toBeVisible();
+  expect(screen.getByText(words.members.immediate)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: words.members.add }));
+  await user.click(
+    await within(
+      await screen.findByRole('dialog', { name: words.members.addTitle }),
+    ).findByRole('button', {
+      name: words.members.addMember.replace('{{name}}', 'Bob'),
+    }),
+  );
+  await screen.findByText(words.members.added.replace('{{name}}', 'Bob'));
+  await user.keyboard('{Escape}');
+  expect(await screen.findByRole('row', { name: /Bob/ })).toBeVisible();
+  await user.click(
+    screen.getByRole('tab', { name: new RegExp(editor.menusTab) }),
+  );
+  expect(await screen.findByRole('checkbox', { name: crmTitle })).toBeChecked();
+  expect(screen.getByText(words.unsaved)).toBeVisible();
+  expect(assignments.map((item) => item.subject.id)).toEqual(['u1', 'u2']);
 });
 
 it('shows a tab another package registers for a role', async () => {
@@ -491,6 +523,86 @@ it('keeps showing a role tab’s failed load instead of loading it again', async
   expect(loads).toBe(1);
 });
 
+it.each([
+  ['a desktop', false],
+  ['a phone', true],
+])(
+  'tells members of several kinds apart by their type on %s',
+  async (_, phone) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: phone,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      const user = userEvent.setup();
+      const calls = api(role(), [
+        {
+          id: 'a-u1',
+          subject: { type: 'user', id: 'u1' },
+          permissionSet: 'sales',
+        },
+        {
+          id: 'a-t1',
+          subject: { type: 'team', id: 't1' },
+          permissionSet: 'sales',
+        },
+      ]);
+      const answer = calls.getMockImplementation()!;
+      calls.mockImplementation((request) => {
+        if (request.path === 'authorization/permissionSets/options')
+          return {
+            data: {
+              ...options,
+              subjectTypes: [
+                ...options.subjectTypes,
+                {
+                  type: 'team',
+                  title: 'Team',
+                  selection: { type: 'collection' },
+                },
+              ],
+            },
+          };
+        if (
+          request.path === 'authorization/permissionSets/subjects/team/resolve'
+        )
+          return { data: [{ id: 't1', title: 'Sales team' }] };
+        return answer(request);
+      });
+      await mount(calls);
+      await user.click(
+        await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
+      );
+      const member = phone ? 'listitem' : 'row';
+      const alice = await screen.findByRole(member, { name: 'Alice' });
+      const team = await screen.findByRole(member, { name: 'Sales team' });
+      expect(within(alice).getByText('User')).toBeVisible();
+      expect(within(team).getByText('Team')).toBeVisible();
+      // Only a person's permissions can be checked.
+      expect(
+        within(alice).getByRole('link', {
+          name: words.members.checkPermissions,
+        }),
+      ).toBeVisible();
+      expect(
+        within(team).queryByRole('link', {
+          name: words.members.checkPermissions,
+        }),
+      ).toBeNull();
+      // A phone lists cards, so nothing scrolls sideways; a desktop has a Type column.
+      if (phone) expect(screen.queryByRole('table')).toBeNull();
+      else
+        expect(
+          screen.getByRole('columnheader', { name: words.members.type }),
+        ).toBeVisible();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
 it('offers Permission check only to a person who may open it', async () => {
   const user = userEvent.setup();
   const roleAction = (action: string) => ({
@@ -522,7 +634,7 @@ it('offers Permission check only to a person who may open it', async () => {
   await user.click(
     await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
   );
-  expect(await screen.findByRole('listitem', { name: /Alice/ })).toBeVisible();
+  expect(await screen.findByRole('row', { name: /Alice/ })).toBeVisible();
   // Permission check opens to an unrestricted role only, so nobody else is sent to a page that refuses them.
   expect(
     screen.queryByRole('link', { name: words.members.checkPermissions }),
@@ -587,10 +699,7 @@ it('shows a role administrator the data rules they may view on each table', asyn
   ).toBe(false);
 });
 
-it.each([
-  ['an existing role', '/settings/roles/sales/edit'],
-  ['a new role', '/settings/roles/create'],
-])(
+it.each([['an existing role', '/settings/roles/sales/edit']])(
   'lists what an extension tab changed and its high-risk actions before saving %s',
   async (_name, route) => {
     const user = userEvent.setup();
@@ -622,10 +731,6 @@ it.each([
         ),
       }),
     });
-    if (route.endsWith('/create')) {
-      await user.type(await screen.findByLabelText(/Role name/), 'Shop');
-      await user.type(screen.getByLabelText(/^Key/), 'shop');
-    }
     await user.click(await screen.findByRole('tab', { name: /Multi-portal/ }));
     await user.click(
       await screen.findByRole('button', { name: 'Open the shop portal' }),
@@ -693,7 +798,7 @@ it.each([
   ['adding', ['u1'], 'Bob', ['Alice', 'Bob']],
   ['removing', ['u1', 'u2'], 'Bob', ['Alice']],
 ] as const)(
-  'shows the saved members and their count after %s a member and coming back from Permissions',
+  'shows the saved members and their count after %s a member and coming back from Page access',
   async (change, initial, name, expected) => {
     const user = userEvent.setup();
     const assignments: PermissionSetAssignment[] = initial.map((id) => ({
@@ -705,7 +810,7 @@ it.each([
     const membersTab = () =>
       screen.findByRole('tab', { name: new RegExp(words.members.tab) });
     await user.click(await membersTab());
-    await screen.findByRole('listitem', { name: /Alice/ });
+    await screen.findByRole('row', { name: /Alice/ });
     if (change === 'adding') {
       await user.click(screen.getByRole('button', { name: words.members.add }));
       const dialog = await screen.findByRole('dialog', {
@@ -718,7 +823,7 @@ it.each([
       );
       await screen.findByText(words.members.added.replace('{{name}}', name));
       await user.keyboard('{Escape}');
-      await screen.findByRole('listitem', { name: new RegExp(name) });
+      await screen.findByRole('row', { name: new RegExp(name) });
     } else {
       await user.click(
         screen.getByRole('button', {
@@ -732,15 +837,13 @@ it.each([
       );
       await waitFor(() =>
         expect(
-          screen.queryByRole('listitem', { name: new RegExp(name) }),
+          screen.queryByRole('row', { name: new RegExp(name) }),
         ).not.toBeInTheDocument(),
       );
     }
-    // Leave for Permissions and come back: the list shows what is saved. The section shows only its title.
+    // Leave for Page access and come back: the list shows what is saved. The tab shows only its title.
     await user.click(
-      within(
-        screen.getByRole('tablist', { name: words.roleSections }),
-      ).getByRole('tab', { name: new RegExp(words.sectionPermissions) }),
+      screen.getByRole('tab', { name: new RegExp(editor.menusTab) }),
     );
     expect((await membersTab()).textContent?.trim()).toBe(words.members.tab);
     await user.click(await membersTab());
@@ -795,7 +898,7 @@ it.each([
   ['adding', ['u1'], 'Bob', ['Alice', 'Bob']],
   ['removing', ['u1', 'u2'], 'Bob', ['Alice']],
 ] as const)(
-  'keeps updating the members after %s one when Permissions is opened before the list is read again',
+  'keeps updating the members after %s one when Page access is opened before the list is read again',
   async (change, initial, name, expected) => {
     const user = userEvent.setup();
     const assignments: PermissionSetAssignment[] = initial.map((id) => ({
@@ -825,10 +928,10 @@ it.each([
       return result;
     }) as unknown as typeof answer;
     await mount(calls);
-    const sections = () =>
-      within(screen.getByRole('tablist', { name: words.roleSections }));
     const membersTab = () =>
-      sections().getByRole('tab', { name: new RegExp(words.members.tab) });
+      screen.getByRole('tab', { name: new RegExp(words.members.tab) });
+    const pagesTab = () =>
+      screen.getByRole('tab', { name: new RegExp(editor.menusTab) });
     const listed = () =>
       [...document.querySelectorAll('[data-slot=role-member]')].map((item) =>
         item.getAttribute('aria-label'),
@@ -836,7 +939,7 @@ it.each([
     await user.click(
       await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
     );
-    await screen.findByRole('listitem', { name: /Alice/ });
+    await screen.findByRole('row', { name: /Alice/ });
     if (change === 'adding') {
       await user.click(screen.getByRole('button', { name: words.members.add }));
       const dialog = await screen.findByRole('dialog', {
@@ -863,20 +966,12 @@ it.each([
       await screen.findByText(words.members.removed.replace('{{name}}', name));
     }
     // Leave at once, before the list is read again; the read answers while Members is closed.
-    await user.click(
-      sections().getByRole('tab', {
-        name: new RegExp(words.sectionPermissions),
-      }),
-    );
+    await user.click(pagesTab());
     release();
     for (let round = 0; round < 2; round += 1) {
       await user.click(membersTab());
       await waitFor(() => expect(listed()).toEqual(expected));
-      await user.click(
-        sections().getByRole('tab', {
-          name: new RegExp(words.sectionPermissions),
-        }),
-      );
+      await user.click(pagesTab());
     }
     expect(assignments.map((item) => item.subject.id)).toEqual(
       expected.map(

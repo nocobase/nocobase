@@ -22,7 +22,7 @@
     "ejectable": {
       "client": {
         "settingsRoles": "client/settings/roles.tsx",
-        "settingsRoleCreate": "client/settings/role-form.tsx",
+        "settingsRoleCreate": "client/settings/role-create.tsx",
         "settingsRoleEdit": "client/settings/role-form.tsx",
         "settingsPermissionCheck": "client/settings/permission-check.tsx"
       },

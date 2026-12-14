@@ -13,7 +13,7 @@ function: Roles and permission inspection
   {
     "key": "roles.create",
     "title": "An administrator creates a role",
-    "expected": "The new role appears in the role selector with the configured name and actions.",
+    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use is reported under the key field without closing the dialog, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
     "permission": true
   },
   {
@@ -116,7 +116,7 @@ function: Roles and permission inspection
   {
     "key": "roles.workbench-sections",
     "title": "An administrator edits a role's permissions apart from its members",
-    "expected": "The role shows a Permissions section and a Members section; every section and permission tab shows only its icon and title, with no number beside it, also after a change and on phones. The save bar at the bottom says there are unsaved changes, without counting them, and that they include high-risk permissions when they do. Permission changes, including those made in extension tabs, wait for Review and save and are listed there with their high-risk count; members change at once. New role in the role list opens a new role with Page access, Business operations and System settings and without Members, saved once with its permissions. The system administrator shows every page and action on, read-only, together with the extension tabs it may open, also read-only. After adding or removing a member and switching to Permissions and back, Members lists the saved members.",
+    "expected": "The role's tabs are Page access, Business operations, System settings, any extension tabs and Members in one tab bar, which may wrap onto a second line on phones, with no separate Permissions and Members switch above them; every tab shows only its icon and title, with no number beside it, also after a change and on phones. The save bar at the bottom says there are unsaved changes, without counting them, and that they include high-risk permissions when they do. Permission changes, including those made in extension tabs, wait for Review and save and are listed there with their high-risk count; members change at once. After changing a permission, then adding or removing a member in Members and returning to Page access, the unsaved change is still there and Members still lists the saved members. The system administrator shows every page and action on, read-only, together with the extension tabs it may open and Members.",
     "permission": true
   },
   {
@@ -152,6 +152,12 @@ function: Roles and permission inspection
     "key": "roles.lapsed-grant",
     "title": "An administrator removes a grant that is no longer available",
     "expected": "A stored action the application no longer declares is listed struck through under No longer available in Business operations; after Remove and saving, the role no longer holds it.",
+    "permission": true
+  },
+  {
+    "key": "roles.members-list",
+    "title": "An administrator reviews a role's members on a desktop and on a phone",
+    "expected": "At 1440 px the Members tab shows Add members at the top right and a table with each member's name and email (their username when they have none), a Type column only when members are of more than one kind, and the row actions; there is no banner, member count, initial avatar or other-roles column. Check permissions is a text link and Remove a quiet button that turns red on hover, and, for an administrator who can change members, a note under the list says member changes take effect at once without affecting unsaved permission changes; someone who can only view the role sees neither Remove nor that note. At 390 px each member is a compact card with its actions below it, and nothing scrolls sideways.",
     "permission": true
   },
   {

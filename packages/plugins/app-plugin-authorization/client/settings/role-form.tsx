@@ -1,15 +1,12 @@
 import { FeedbackForm } from '#components/feedback-form';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement } from 'react';
-import { ShieldIcon, UsersRoundIcon } from 'lucide-react';
-import { cn } from 'cn';
-import { useParams, useSearchParams } from 'react-router';
+import { useMemo, type ReactElement } from 'react';
+import { UsersRoundIcon } from 'lucide-react';
+import { useParams } from 'react-router';
 import { Badge } from '#components/ui/badge';
 import { PermissionEditor } from '@nocobase/app-plugin-authorization/client/permission-editor';
 import { RoleReview } from '@nocobase/app-plugin-authorization/client/role-review';
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
-import { Label } from '#components/ui/label';
 import {
   ConfirmAction,
   SettingsError,
@@ -22,16 +19,9 @@ export type { RolesOutletContext } from '@nocobase/app-plugin-authorization/clie
 function RoleEditor(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const {
-    creating,
     name,
     roleKey,
     readOnly,
-    nameInvalid,
-    setNameDraft,
-    keyInvalid,
-    keyConflict,
-    setKeyConflict,
-    setKeyDraft,
     unrestricted,
     initial,
     dirty,
@@ -67,119 +57,36 @@ function RoleEditor(): ReactElement {
     removeLapsed,
     objectHints,
   } = useRoleForm(t);
-  // Permissions are a draft saved together; members take effect at once. A new role has no members yet.
-  const [section, setSection] = useState<'permissions' | 'members'>(
-    'permissions',
-  );
-  const showMembers = section === 'members' && members !== undefined;
-  const sections = members !== undefined && (
-    <div
-      role='tablist'
-      aria-label={t('settings.roleSections')}
-      data-slot='role-sections'
-      className='grid w-full shrink-0 grid-cols-2 gap-1 rounded-lg border bg-muted/60 p-1 sm:inline-grid sm:w-auto'
-    >
-      {(['permissions', 'members'] as const).map((item) => (
-        <button
-          key={item}
-          type='button'
-          role='tab'
-          aria-selected={section === item}
-          data-slot='role-section'
-          className={cn(
-            'inline-flex min-h-8 min-w-0 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3',
-            section === item && 'bg-background text-foreground shadow-sm',
-          )}
-          onClick={() => setSection(item)}
-        >
-          {item === 'permissions' ? (
-            <ShieldIcon aria-hidden className='size-4' />
-          ) : (
-            <UsersRoundIcon aria-hidden className='size-4' />
-          )}
-          {t(
-            item === 'permissions'
-              ? 'settings.sectionPermissions'
-              : 'settings.members.tab',
-          )}
-        </button>
-      ))}
-    </div>
+  // Members sit beside the permission tabs. They take effect at once, apart from the permission draft, which switching
+  // tabs keeps.
+  const tabs = useMemo(
+    () =>
+      members
+        ? [
+            ...extraTabs,
+            {
+              value: 'members',
+              icon: <UsersRoundIcon aria-hidden className='size-4' />,
+              label: t('settings.members.tab'),
+              content: members,
+            },
+          ]
+        : extraTabs,
+    [extraTabs, members, t],
   );
   const header = (
     <div className='flex flex-col gap-3'>
-      {creating ? (
-        <div className='flex flex-wrap items-end gap-3'>
-          <div className='flex min-w-48 flex-1 flex-col gap-1.5'>
-            <Label htmlFor='role-name'>
-              {t('settings.roleName')}
-              <span aria-hidden className='text-destructive'>
-                *
-              </span>
-            </Label>
-            <Input
-              id='role-name'
-              name='title'
-              required
-              value={name}
-              disabled={readOnly}
-              aria-invalid={nameInvalid}
-              aria-errormessage={nameInvalid ? 'role-name-error' : undefined}
-              onChange={(event) => setNameDraft(event.target.value)}
-            />
-            {nameInvalid && (
-              <p id='role-name-error' className='text-xs text-destructive'>
-                {t('settings.required')}
-              </p>
-            )}
-          </div>
-          <div className='flex min-w-40 flex-col gap-1.5 sm:max-w-56'>
-            <Label htmlFor='role-key'>
-              {t('settings.key')}
-              <span aria-hidden className='text-destructive'>
-                *
-              </span>
-            </Label>
-            <Input
-              id='role-key'
-              name='key'
-              required
-              value={roleKey}
-              disabled={!creating || readOnly}
-              aria-invalid={keyInvalid}
-              aria-errormessage={keyInvalid ? 'role-key-error' : undefined}
-              onChange={(event) => {
-                setKeyConflict(false);
-                setKeyDraft(event.target.value);
-              }}
-            />
-            {keyInvalid && (
-              <p id='role-key-error' className='text-xs text-destructive'>
-                {t(keyConflict ? 'settings.keyConflict' : 'settings.required')}
-              </p>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className='flex flex-wrap items-start justify-between gap-3'>
-          <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
-            <h2 className='min-w-0 text-lg font-semibold break-words'>
-              {name}
-            </h2>
-            <code className='max-w-full truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-muted-foreground'>
-              {roleKey}
-            </code>
-            {unrestricted ? (
-              <Badge variant='secondary'>
-                {t('settings.unrestrictedRole')}
-              </Badge>
-            ) : initial?.protection ? (
-              <Badge variant='outline'>{t('settings.protected')}</Badge>
-            ) : null}
-          </div>
-          {sections}
-        </div>
-      )}
+      <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+        <h2 className='min-w-0 text-lg font-semibold break-words'>{name}</h2>
+        <code className='max-w-full truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-muted-foreground'>
+          {roleKey}
+        </code>
+        {unrestricted ? (
+          <Badge variant='secondary'>{t('settings.unrestrictedRole')}</Badge>
+        ) : initial?.protection ? (
+          <Badge variant='outline'>{t('settings.protected')}</Badge>
+        ) : null}
+      </div>
       {initial?.protection && !unrestricted && (
         <p className='text-sm text-muted-foreground'>
           {t('settings.protectedHint')}
@@ -224,7 +131,7 @@ function RoleEditor(): ReactElement {
             errorContent={<SettingsError error={error} inline />}
             onSubmit={(event) => {
               event.preventDefault();
-              void save(event.currentTarget);
+              void save();
             }}
             noValidate
             className='flex flex-col gap-4'
@@ -234,18 +141,9 @@ function RoleEditor(): ReactElement {
                 {validationError}
               </p>
             )}
-            {showMembers && (
-              <div className='flex flex-col gap-3 px-4 pt-3 pb-4'>
-                {header}
-                {members}
-              </div>
-            )}
             <PermissionEditor
               tabVariant='line'
-              className={cn(
-                'rounded-none border-0 bg-transparent',
-                showMembers && 'hidden',
-              )}
+              className='rounded-none border-0 bg-transparent'
               menus={workspace?.menus ?? []}
               objects={objects}
               settings={workspace?.settings ?? []}
@@ -254,8 +152,7 @@ function RoleEditor(): ReactElement {
               unrestricted={unrestricted}
               readOnly={readOnly}
               dirty={dirty}
-              // The members view shows the header itself; the hidden editor keeps none, so it appears once.
-              header={showMembers ? undefined : header}
+              header={header}
               footer={footer}
               labels={
                 dirty && highRisk
@@ -263,7 +160,7 @@ function RoleEditor(): ReactElement {
                   : labels
               }
               menuDefaults={workspace?.menuDefaults}
-              tabs={extraTabs}
+              tabs={tabs}
               objectHints={objectHints}
               lapsed={lapsed}
               onRemoveLapsed={readOnly ? undefined : removeLapsed}
@@ -295,6 +192,5 @@ function RoleEditor(): ReactElement {
 }
 export default function RoleForm(): ReactElement {
   const { key } = useParams();
-  const [search] = useSearchParams();
-  return <RoleEditor key={key ?? `$new:${search.get('copy') ?? ''}`} />;
+  return <RoleEditor key={key} />;
 }

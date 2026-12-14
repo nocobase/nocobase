@@ -340,6 +340,7 @@ const settings = {
   disable: 'Disable',
   revokeSessions: 'Revoke sessions',
   saved: 'Saved "{{name}}"',
+  // Read by role pages ejected before the New role dialog returned; keep until such copies are gone.
   required: 'Enter a value for this field',
   protected: 'Protected',
   protectedHint:
@@ -428,7 +429,6 @@ const settings = {
     highRisk_other:
       '{{count}} changes give high-risk permissions. Make sure everyone in this role should have them.',
     role: 'Role',
-    renamed: 'Renamed to “{{name}}”',
     lapsedRemoved: 'Removed the lapsed grant {{name}}',
     other: 'Record filters changed',
     tabs: {
@@ -451,6 +451,7 @@ const settings = {
     restrictions: 'Restriction rules: {{count}}',
     wide: 'Default access opens every record of this table to every role that can view it. Consider narrowing it in Data rules.',
   },
+  // Read by role pages ejected before Members became a permission tab.
   roleSections: 'Role sections',
   sectionPermissions: 'Permissions',
   roleCreated: 'Created the role “{{name}}”',
@@ -458,16 +459,11 @@ const settings = {
   roleDuplicated: 'Duplicated the role as “{{name}}”',
   roleDeleted: 'Deleted the role “{{name}}”',
   members: {
-    assigned: 'Assigned members',
-    immediateTitle: 'Takes effect at once.',
     removeTitle: 'Remove {{name}} from this role?',
     removeHint:
       'They lose what only this role allowed right away; unsaved permission changes are not affected.',
-    otherRoles: 'Other roles',
     checkPermissions: 'Check permissions',
     tab: 'Members',
-    description_one: '{{count}} member holds this role.',
-    description_other: '{{count}} members hold this role.',
     empty: 'Nobody holds this role yet.',
     member: 'Member',
     type: 'Type',
@@ -485,7 +481,7 @@ const settings = {
     removed: 'Removed {{name}}',
     keepOne: 'This role must keep at least one member.',
     immediate:
-      'Adding and removing members takes effect at once, without saving.',
+      'Adding and removing members takes effect at once and does not affect unsaved permission changes.',
     more: 'Showing {{shown}} of {{total}}. Search to narrow the list.',
   },
   keyPermissions: {

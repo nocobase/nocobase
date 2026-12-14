@@ -62,7 +62,7 @@ export function SettingsError({
         </Button>
       )}
       {retry && ![400, 401, 403, 404, 409].includes(Number(status)) && (
-        <Button variant='outline' size='sm' onClick={retry}>
+        <Button type='button' variant='outline' size='sm' onClick={retry}>
           {t('settings.retry')}
         </Button>
       )}

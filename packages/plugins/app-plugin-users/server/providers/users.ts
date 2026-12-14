@@ -12,7 +12,10 @@ import { registerNotificationUserLocales } from '../preferences/notification-loc
 import { createApplicationUserRoleScope } from '../services/permission-set-scope.js';
 import { databaseManagerToken } from '@nocobase/db';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
-import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
+import {
+  type AdministratedUser,
+  userAdministrationServiceToken,
+} from '@nocobase/app-plugin-authentication';
 import type { DatabaseConnection } from '@nocobase/db';
 import {
   resolveConfigStoreType,
@@ -191,7 +194,7 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
                 items: result.items.map((user) => ({
                   id: user.id,
                   title: user.name,
-                  description: user.username ?? user.email,
+                  description: memberDescription(user),
                 })),
                 total: result.total,
               };
@@ -208,7 +211,7 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
               return result.items.map((user) => ({
                 id: user.id,
                 title: user.name,
-                description: user.username ?? user.email,
+                description: memberDescription(user),
               }));
             },
           },
@@ -351,4 +354,14 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
     }
     return enabled;
   }
+}
+
+/**
+ * What a role's member list shows under a user's name: the email people recognize, or the username of an account
+ * without one. Only people are listed; a service account, should one ever reach here, never shows its generated
+ * address.
+ */
+function memberDescription(user: AdministratedUser): string | undefined {
+  if (user.kind === 'service') return undefined;
+  return user.email || user.username;
 }

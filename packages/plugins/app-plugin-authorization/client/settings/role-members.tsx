@@ -1,6 +1,6 @@
 import { ApiClientError, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon, SearchCheckIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import {
   useCallback,
@@ -10,6 +10,7 @@ import {
   type ReactElement,
 } from 'react';
 
+import { useIsPhone } from '#components/data-table/use-is-phone';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -19,6 +20,14 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#components/ui/table';
 import type { LocalizedText, SubjectOption } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
@@ -124,24 +133,25 @@ export function RoleMembers({
   const showType =
     new Set((members ?? []).map((member) => member.assignment.subject.type))
       .size > 1;
+  const phone = useIsPhone(true);
+  const actions = Boolean(checkHref) || editable;
   const actionsOf = (member: Member): ReactElement | null =>
     (checkHref && member.assignment.subject.type === 'user') || editable ? (
-      <div className='flex shrink-0 flex-wrap items-center gap-2'>
+      <div className='flex flex-wrap items-center gap-1 md:flex-nowrap md:justify-end'>
         {checkHref && member.assignment.subject.type === 'user' && (
           <Link
             to={checkHref(member.assignment.subject.id)}
-            className='inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-2.5 text-sm font-medium shadow-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4'
+            className='rounded-sm text-sm text-primary md:px-2 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
           >
-            <SearchCheckIcon aria-hidden />
             {t('settings.members.checkPermissions')}
           </Link>
         )}
         {editable && (
           <Button
             type='button'
-            variant='outline'
+            variant='ghost'
             size='sm'
-            className='text-destructive hover:text-destructive'
+            className='hover:bg-destructive/10 hover:text-destructive'
             disabled={removing !== undefined}
             aria-label={t('settings.members.removeMember', {
               name: member.title,
@@ -158,74 +168,96 @@ export function RoleMembers({
   if (!members) return <SettingsLoading />;
   return (
     <div className='flex flex-col gap-3' data-slot='role-members'>
-      <div
-        data-slot='role-members-banner'
-        className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-sm'
-      >
-        <p className='min-w-0 flex-1 basis-60'>
-          <span className='font-medium'>
-            {t('settings.members.immediateTitle')}
-          </span>{' '}
-          <span className='text-muted-foreground'>
-            {t('settings.members.immediate')}
-          </span>
-        </p>
-        {editable && directories.length > 0 && (
+      {editable && directories.length > 0 && (
+        <div className='flex justify-end'>
           <Button type='button' size='sm' onClick={() => setAdding(true)}>
             <PlusIcon />
             {t('settings.members.add')}
           </Button>
-        )}
-      </div>
-      <div className='min-w-0 overflow-hidden rounded-lg border'>
-        <div className='flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground'>
-          <span>{t('settings.members.assigned')}</span>
-          <span className='tabular-nums'>
-            {t('settings.members.description', { count: members.length })}
-          </span>
         </div>
-        {members.length === 0 ? (
-          <p className='p-6 text-center text-sm text-muted-foreground'>
-            {t('settings.members.empty')}
-          </p>
-        ) : (
-          <ul className='divide-y' data-slot='role-member-list'>
+      )}
+      {members.length === 0 ? (
+        <p className='rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground'>
+          {t('settings.members.empty')}
+        </p>
+      ) : phone ? (
+        // A phone lists each member as a card with its actions under it, so nothing scrolls sideways.
+        <ul
+          className='divide-y rounded-lg border'
+          data-slot='role-member-cards'
+        >
+          {members.map((member) => (
+            <li
+              key={member.assignment.id}
+              aria-label={member.title}
+              data-slot='role-member'
+              className='flex flex-col gap-1.5 p-3'
+            >
+              <div className='min-w-0'>
+                <div className='font-medium break-words'>{member.title}</div>
+                {member.description && (
+                  <div className='text-xs break-all text-muted-foreground'>
+                    {member.description}
+                  </div>
+                )}
+                {showType && (
+                  <div className='text-xs text-muted-foreground'>
+                    {typeTitle(member.assignment.subject.type)}
+                  </div>
+                )}
+              </div>
+              {actionsOf(member)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('settings.members.member')}</TableHead>
+              {showType && <TableHead>{t('settings.members.type')}</TableHead>}
+              {actions && (
+                <TableHead className='text-right'>
+                  <span className='sr-only'>{t('settings.actions')}</span>
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {members.map((member) => (
-              <li
+              <TableRow
                 key={member.assignment.id}
                 aria-label={member.title}
                 data-slot='role-member'
-                className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5'
               >
-                <span
-                  aria-hidden
-                  className='flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground'
-                >
-                  {member.title.slice(0, 1).toLocaleUpperCase()}
-                </span>
-                <div className='min-w-0 flex-1 basis-40'>
-                  <div className='flex min-w-0 flex-wrap items-baseline gap-x-2'>
-                    <span className='font-medium break-words'>
-                      {member.title}
-                    </span>
-                    {member.description && (
-                      <span className='text-xs break-all text-muted-foreground'>
-                        {member.description}
-                      </span>
-                    )}
-                  </div>
-                  {showType && (
-                    <div className='text-xs text-muted-foreground'>
-                      {typeTitle(member.assignment.subject.type)}
+                <TableCell className='whitespace-normal'>
+                  <div className='font-medium break-words'>{member.title}</div>
+                  {member.description && (
+                    <div className='text-xs break-all text-muted-foreground'>
+                      {member.description}
                     </div>
                   )}
-                </div>
-                {actionsOf(member)}
-              </li>
+                </TableCell>
+                {showType && (
+                  <TableCell className='text-muted-foreground'>
+                    {typeTitle(member.assignment.subject.type)}
+                  </TableCell>
+                )}
+                {actions && (
+                  <TableCell className='w-px text-right whitespace-nowrap'>
+                    {actionsOf(member)}
+                  </TableCell>
+                )}
+              </TableRow>
             ))}
-          </ul>
-        )}
-      </div>
+          </TableBody>
+        </Table>
+      )}
+      {editable && (
+        <p className='text-xs text-muted-foreground'>
+          {t('settings.members.immediate')}
+        </p>
+      )}
       {adding && (
         <AddMembers
           permissionSet={permissionSet}
