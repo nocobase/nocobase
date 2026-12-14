@@ -13,7 +13,7 @@ import {
   MAIL_ACCESS,
   ManagedLogsQuery,
   MailLogCursorListMeta,
-  MailSyncRunSchema,
+  MailAdminSyncRunSchema,
   describeMailRoute,
   requireMailAccess,
   rejectPageNumber,
@@ -32,17 +32,17 @@ const mailListAdminSyncRuns: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).get(
       '/mail/settings/syncRuns',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMailAccess(access),
       describeMailRoute(
         access,
         'mailListAdminSyncRuns',
         "List every member's synchronization runs",
-        { '200': listResponse(MailSyncRunSchema, MailLogCursorListMeta) },
+        { '200': listResponse(MailAdminSyncRunSchema, MailLogCursorListMeta) },
         {
           description:
-            'Newest first, paged by `pageToken`. `canManage` is true for a caller who also holds `settings:mail.admin/manage`. A failure carries its code and category only.',
+            'Newest first, paged by `pageToken`. `canManage` is true for a caller who also holds `mail.admin/manage`. A failure carries its code and category only.',
           errors: {
             400: '`pageToken` is not a token this list answered, or the request pages by `page`, which this list replaced with `pageToken` (`INVALID_MAIL_REQUEST`).',
           },

@@ -1737,3 +1737,7 @@ async function renderPage(
     },
   });
 }
+
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({ can: true }),
+}));

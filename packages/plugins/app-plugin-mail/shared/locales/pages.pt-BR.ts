@@ -12,6 +12,11 @@ const pagesPtBR: MailPagesResource = {
       'Provedores de e-mail, o status de cada conta e os registros de sincronização e envio.',
   },
   access: {
+    denied: 'Você não tem permissão para ver esses dados de e-mail.',
+    workspace: {
+      title: 'Espaço de e-mail',
+      actions: { use: 'Usar a caixa de correio', send: 'Enviar e-mails' },
+    },
     section: 'Correio',
     team: {
       title: 'Correio da equipe',
@@ -22,6 +27,8 @@ const pagesPtBR: MailPagesResource = {
       },
     },
     settings: {
+      sessionRequired:
+        'É necessário iniciar uma sessão para gerenciar tarefas de e-mail.',
       title: 'Conexões de caixas de e-mail',
       actions: {
         read: 'Visualizar',

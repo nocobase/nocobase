@@ -1,3 +1,4 @@
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -11,7 +12,7 @@ import { Hono } from 'hono';
 import {
   mailServiceToken,
   MAIL_ACCESS,
-  SubmissionParams,
+  AdminSubmissionParams,
   MailManagedSubmissionSchema,
   describeMailRoute,
   requireMailAccess,
@@ -30,9 +31,10 @@ const mailCancelAdminSubmission: AppApiRouteContribution<AppPluginApplication> =
     return new Hono().onError(handleMailApiError).post(
       '/mail/settings/submissions/:submissionId/cancel',
       authentication.required(),
+      requireSignInSession(),
       authorization.middleware(),
-      mailJsonBodyLimit,
       requireMailAccess(access),
+      mailJsonBodyLimit,
       describeMailRoute(
         access,
         'mailCancelAdminSubmission',
@@ -45,7 +47,7 @@ const mailCancelAdminSubmission: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      apiValidator('param', SubmissionParams),
+      apiValidator('param', AdminSubmissionParams),
       async (context) =>
         context.json({
           data: await mail.cancelManagedSubmission(

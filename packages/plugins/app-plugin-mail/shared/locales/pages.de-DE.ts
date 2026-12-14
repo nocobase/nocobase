@@ -12,6 +12,11 @@ const pagesDeDE: MailPagesResource = {
       'E-Mail-Anbieter, der Status jedes Kontos sowie Synchronisierungs- und Sendeprotokolle.',
   },
   access: {
+    denied: 'Sie dürfen diese E-Mail-Daten nicht ansehen.',
+    workspace: {
+      title: 'E-Mail-Arbeitsbereich',
+      actions: { use: 'Postfach verwenden', send: 'E-Mails senden' },
+    },
     section: 'E-Mail',
     team: {
       title: 'Team-E-Mail',
@@ -22,6 +27,8 @@ const pagesDeDE: MailPagesResource = {
       },
     },
     settings: {
+      sessionRequired:
+        'Die Verwaltung von E-Mail-Aufträgen erfordert eine Anmeldung.',
       title: 'Postfachverbindungen',
       actions: {
         read: 'Anzeigen',

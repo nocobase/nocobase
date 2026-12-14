@@ -1,5 +1,5 @@
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiValidator,
@@ -10,12 +10,10 @@ import {
 import { Hono } from 'hono';
 import {
   mailServiceToken,
-  MAIL_ACCESS,
   AccountParams,
   UpdateAccountInput,
   MailUpdatedAccountSchema,
   describeMailRoute,
-  requireMailAccess,
   operationContext,
   handleMailApiError,
   mailJsonBodyLimit,
@@ -24,18 +22,15 @@ import {
 const mailUpdateAccount: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const authentication = container.resolve(authenticationToken);
-    const authorization = container.resolve(authorizationToken);
-    const access = MAIL_ACCESS.workspace;
     const mail = container.resolve(mailServiceToken);
 
     return new Hono().onError(handleMailApiError).patch(
-      '/mail/accounts/:accountId',
+      '/me/mail/accounts/:accountId',
       authentication.required(),
-      authorization.middleware(),
+      requireSignInSession(),
       mailJsonBodyLimit,
-      requireMailAccess(access),
       describeMailRoute(
-        access,
+        'session',
         'mailUpdateAccount',
         'Update an account',
         { '200': dataResponse(MailUpdatedAccountSchema) },

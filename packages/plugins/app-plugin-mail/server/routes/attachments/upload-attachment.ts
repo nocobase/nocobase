@@ -34,7 +34,7 @@ const mailUploadAttachment: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).post(
       '/mail/attachments',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMailAccess(access),
       describeMailRoute(

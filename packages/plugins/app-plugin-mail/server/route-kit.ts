@@ -1,3 +1,4 @@
+import { AuthorizationDeniedError } from '@nocobase/authorization/core';
 import {
   MAIL_CONNECTION_REASONS,
   MailProviderRequestError,
@@ -24,7 +25,11 @@ import { getRequestLocale, getRequestTranslator } from '@nocobase/i18n/server';
 import { type Context, type MiddlewareHandler, type ErrorHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { MailIdempotencyConflictError } from './operations/send-mail.js';
-import { mailAccessKey, type MailAccessRequirement } from '../shared/access.js';
+import {
+  MAIL_ACCESS,
+  mailAccessKey,
+  type MailAccessRequirement,
+} from '../shared/access.js';
 
 /** The request context after Mail authentication and authorization. */
 export type MailRoutesEnv = {
@@ -58,7 +63,7 @@ interface MailRouteOptions {
 
 /** Documents the Mail operation and the permission the CLI requires. */
 export function describeMailRoute(
-  access: MailAccessRequirement,
+  access: MailAccessRequirement | 'personal' | 'session',
   operationId: string,
   summary: string,
   responses: Record<string, ApiResponseObject>,
@@ -72,12 +77,28 @@ export function describeMailRoute(
         ? apiErrorResponse(status)
         : apiErrorResponse(status, description);
   }
-  const requirement = `Requires the \`${mailAccessKey(access)}\` permission.`;
+  const interactive =
+    access === 'session' || access === MAIL_ACCESS.settingsManage;
+  const requirement =
+    typeof access === 'string'
+      ? interactive
+        ? 'Requires a sign-in session for the current user.'
+        : 'Requires authentication as the current user.'
+      : `Requires the \`${mailAccessKey(access)}\` permission.${interactive ? ' Requires a sign-in session.' : ''}`;
   return describeRoute({
     tags: ['Mail'],
-    // The command line offers the route only to a caller holding the same permission the route checks.
+    security: interactive
+      ? [{ cookieAuth: [] }]
+      : typeof access === 'string'
+        ? [{ cookieAuth: [] }, { apiKeyAuth: [] }]
+        : [{ cookieAuth: [] }, { apiKeyAuth: [] }, { runToken: [] }],
     ...cliRoute(
-      options.cli === false ? false : { action: mailAccessKey(access) },
+      typeof access === 'string' || interactive
+        ? false
+        : {
+            action: mailAccessKey(access),
+            ...(options.cli === false ? { hidden: true } : {}),
+          },
     ),
     operationId,
     summary,
@@ -94,17 +115,22 @@ export function requireMailAccess(
   access: MailAccessRequirement,
 ): MiddlewareHandler<MailRoutesEnv> {
   return async (context, next) => {
-    if (await context.get('authz').can(access)) return next();
-    return apiErrorHandler(
-      new ApiError({
-        status: 'PERMISSION_DENIED',
-        reason: 'MAIL_ACCESS_DENIED',
-        domain: MAIL_DOMAIN,
-        message: `The ${mailAccessKey(access)} permission is required.`,
-        ...localized(context, 'errors.accessDenied'),
-      }),
-      context,
-    );
+    try {
+      await context.get('authz').require(access);
+    } catch (error) {
+      if (!(error instanceof AuthorizationDeniedError)) throw error;
+      return apiErrorHandler(
+        new ApiError({
+          status: 'PERMISSION_DENIED',
+          reason: 'MAIL_ACCESS_DENIED',
+          domain: MAIL_DOMAIN,
+          message: `The ${mailAccessKey(access)} permission is required.`,
+          ...localized(context, 'errors.accessDenied'),
+        }),
+        context,
+      );
+    }
+    await next();
   };
 }
 

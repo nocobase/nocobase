@@ -12,6 +12,11 @@ const pagesEsES: MailPagesResource = {
       'Proveedores de correo, el estado de cada cuenta y los registros de sincronización y envío.',
   },
   access: {
+    denied: 'No tienes permiso para ver estos datos de correo.',
+    workspace: {
+      title: 'Espacio de correo',
+      actions: { use: 'Usar el buzón', send: 'Enviar correo' },
+    },
     section: 'Correo',
     team: {
       title: 'Correo del equipo',
@@ -22,6 +27,8 @@ const pagesEsES: MailPagesResource = {
       },
     },
     settings: {
+      sessionRequired:
+        'Se requiere iniciar sesión para gestionar las tareas de correo.',
       title: 'Conexiones de buzones',
       actions: {
         read: 'Ver',

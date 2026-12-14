@@ -32,7 +32,7 @@ const mailGetSettingsOverview: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).get(
       '/mail/settings/overview',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMailAccess(access),
       describeMailRoute(

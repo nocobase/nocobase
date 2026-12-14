@@ -10,6 +10,11 @@ const pagesZhTW: MailPagesResource = {
     mailSettingsDescription: '郵件提供者、各帳號狀態、同步日誌和傳送日誌。',
   },
   access: {
+    denied: '你沒有查看這些郵件資料的權限。',
+    workspace: {
+      title: '郵件工作台',
+      actions: { use: '使用信箱', send: '傳送郵件' },
+    },
     section: '郵件',
     team: {
       title: '團隊郵件',
@@ -20,6 +25,7 @@ const pagesZhTW: MailPagesResource = {
       },
     },
     settings: {
+      sessionRequired: '管理郵件工作需要本人登入。',
       title: '信箱接入',
       actions: {
         read: '檢視',

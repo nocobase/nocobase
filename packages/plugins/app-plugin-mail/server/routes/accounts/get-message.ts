@@ -31,7 +31,7 @@ const mailGetMessage: AppApiRouteContribution<AppPluginApplication> =
       .onError(handleMailApiError)
       .get(
         '/mail/accounts/:accountId/messages/:messageId',
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         requireMailAccess(access),
         describeMailRoute(

@@ -24,15 +24,15 @@ const mailRetrySubmission: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const authentication = container.resolve(authenticationToken);
     const authorization = container.resolve(authorizationToken);
-    const access = MAIL_ACCESS.workspace;
+    const access = MAIL_ACCESS.send;
     const mail = container.resolve(mailServiceToken);
 
     return new Hono().onError(handleMailApiError).post(
       '/mail/submissions/:submissionId/retry',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
-      mailJsonBodyLimit,
       requireMailAccess(access),
+      mailJsonBodyLimit,
       describeMailRoute(
         access,
         'mailRetrySubmission',

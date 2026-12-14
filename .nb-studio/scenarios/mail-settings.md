@@ -95,7 +95,13 @@ function: Mail settings and operations
   {
     "key": "mail.settings-access",
     "title": "Mail settings show providers and logs to readers and retries to managers",
-    "expected": "An identity holding Mail settings · View sees System settings › Messages › Mail with providers, every account's status and the sync and send logs, without retry or cancel controls for other members' work. Mail settings · Manage adds retry and cancel. A member without either does not see Mail settings, and its API answers 403.",
+    "expected": "With the settings page and Read, a member sees providers and logs without message content. Only a signed-in manager can retry or cancel jobs. Page access alone reveals no account data.",
+    "permission": true
+  },
+  {
+    "key": "mail-settings.legacy-key",
+    "title": "An administrator imports mail permissions from a legacy API key",
+    "expected": "The imported key retains the selected Team mail actions and read access to Mail settings. The administrator sees that managing mail jobs requires a signed-in person if the import includes that permission.",
     "permission": true
   },
   {
