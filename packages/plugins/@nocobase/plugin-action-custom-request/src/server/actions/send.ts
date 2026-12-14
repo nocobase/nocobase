@@ -12,8 +12,10 @@ import { parse, serverRequest } from '@nocobase/utils';
 
 import { appendArrayColumn } from '@nocobase/evaluators';
 import Application from '@nocobase/server';
-import axios from 'axios';
+import axios, { type AxiosRequestConfig } from 'axios';
 import set from 'lodash/set';
+import { TLSSocket } from 'node:tls';
+import { URL } from 'node:url';
 import CustomRequestPlugin from '../plugin';
 
 const UnsafePathSegments = new Set(['__proto__', 'prototype', 'constructor']);
@@ -126,6 +128,40 @@ const getRequestBaseURL = (ctx: Context) => {
   return undefined;
 };
 
+const isRelativePath = (url?: string) =>
+  typeof url === 'string' && !!url && !URL.canParse(url) && !url.trim().startsWith('//') && !url.includes('\\');
+
+function getSessionTarget(ctx: Context, config: AxiosRequestConfig, options: Record<string, unknown>) {
+  if (!isRelativePath(config.url) || config.auth || getForbiddenRuntimeTargetOptionKeys(options).length) {
+    return;
+  }
+  for (const [name, value] of Object.entries(config.headers ?? {})) {
+    const key = name.trim().toLowerCase();
+    if (key === 'authorization' || key === 'host' || (key === 'x-app' && value !== ctx.app.name)) {
+      return;
+    }
+  }
+
+  // Only authenticated self-requests use our listener. Incoming Host and proxy headers do not establish trust.
+  const socket = ctx.req.socket;
+  if (!socket.localAddress || !socket.localPort) return;
+  const host = socket.localAddress.includes(':') ? `[${socket.localAddress}]` : socket.localAddress;
+  const origin = new URL(`${socket instanceof TLSSocket ? 'https' : 'http'}://${host}:${socket.localPort}`).origin;
+  const apiPath = ctx.app.resourceManager.options.prefix || process.env.API_BASE_PATH || '/api';
+  const prefix = apiPath.trim().replace(/^\/?/, '/').replace(/\/+$/, '');
+  const isLocalApi = (target: URL) =>
+    target.origin === origin &&
+    target.pathname.startsWith(`${prefix}/`) &&
+    !target.pathname.startsWith(`${prefix}/__app/`) &&
+    !target.searchParams.has('__appName');
+
+  if (!isLocalApi(new URL(axios.getUri({ ...config, baseURL: origin })))) return;
+  return {
+    origin,
+    keepAuthorizationOnRedirect: (target: URL, location: string) => isRelativePath(location) && isLocalApi(target),
+  };
+}
+
 export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) {
   const resourceName = ctx.action.resourceName;
   const { filterByTk, values = {} } = ctx.action.params;
@@ -228,6 +264,7 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
       )?.toJSON() || {};
   }
 
+  const token = ctx.getBearerToken();
   const variables = {
     currentRecord: {
       ...currentRecordValues,
@@ -235,7 +272,7 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     },
     currentUser,
     currentTime: new Date().toISOString(),
-    $nToken: ctx.getBearerToken(),
+    $nToken: token,
     $nForm,
     $env: ctx.app.environment.getVariables(),
     $nSelectedRecord,
@@ -259,6 +296,14 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     data: getParsedValue(toJSON(data), variables),
   };
 
+  const local = token ? getSessionTarget(ctx, axiosRequestConfig, options) : undefined;
+  if (local) {
+    axiosRequestConfig.baseURL = local.origin;
+    axiosRequestConfig.proxy = false;
+    axiosRequestConfig.headers.Authorization = 'Bearer ' + token;
+    if (ctx.app.name !== 'main') axiosRequestConfig.headers['x-app'] = ctx.app.name;
+  }
+
   const requestUrl = axios.getUri(axiosRequestConfig);
   this.logger.info(`custom-request:send:${filterByTk} request url ${requestUrl}`);
   this.logger.info(
@@ -272,7 +317,7 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   );
 
   try {
-    const res = await serverRequest(axiosRequestConfig);
+    const res = await serverRequest(axiosRequestConfig, local?.keepAuthorizationOnRedirect);
     this.logger.info(`custom-request:send:${filterByTk} success`);
     ctx.body = res.data;
     if (res.headers['content-disposition']) {
