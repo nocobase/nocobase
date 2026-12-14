@@ -112,6 +112,8 @@ const viVN: LocaleResource<typeof enUS> = {
     quotedMessage: 'Tin nhắn được trích dẫn',
     uploadImage: 'Tải hình ảnh lên',
     invalidImageType: 'Chọn hình ảnh PNG, JPEG, GIF hoặc WebP.',
+    inlineImagesFailed:
+      'Một số hình ảnh không thể đính kèm và vẫn được nhúng trong thư, nơi một số ứng dụng thư không hiển thị chúng.',
     previousPage: 'Trang trước',
     nextPage: 'Trang tiếp theo',
     submissionUnknown:

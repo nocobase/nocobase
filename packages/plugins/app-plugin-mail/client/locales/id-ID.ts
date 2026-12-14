@@ -112,6 +112,8 @@ const idID: LocaleResource<typeof enUS> = {
     quotedMessage: 'Pesan yang dikutip',
     uploadImage: 'Unggah gambar',
     invalidImageType: 'Pilih gambar PNG, JPEG, GIF atau WebP.',
+    inlineImagesFailed:
+      'Beberapa gambar tidak dapat dilampirkan dan tetap tersemat di pesan, yang tidak ditampilkan oleh sebagian aplikasi email.',
     previousPage: 'Halaman sebelumnya',
     nextPage: 'Halaman selanjutnya',
     submissionUnknown:

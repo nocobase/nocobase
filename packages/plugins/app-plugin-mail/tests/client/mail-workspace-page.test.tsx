@@ -2252,6 +2252,106 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     }
   });
 
+  it('sends the images of the default and a chosen signature as inline attachments', async () => {
+    let uploads = 0;
+    mail.uploadAttachment.mockImplementation(async (file: File) => ({
+      id: `image-${++uploads}`,
+      fileName: file.name,
+      contentType: file.type,
+      size: file.size,
+      expiresAt: '2026-09-08T00:00:00.000Z',
+    }));
+    mail.listSignatures.mockResolvedValue([
+      {
+        id: 'signature-default',
+        accountId: 'account-1',
+        name: 'Default',
+        text: 'Regards, Sales',
+        html: '<p>Regards, Sales</p><img src="data:image/png;base64,iVBORw0KGgo=" alt="Sales logo">',
+        isDefault: true,
+        createdAt: '2026-09-08T00:00:00.000Z',
+        updatedAt: '2026-09-08T00:00:00.000Z',
+      },
+      {
+        id: 'signature-support',
+        accountId: 'account-1',
+        name: 'Support',
+        text: 'Support team',
+        html: '<p>Support team</p><img src="data:image/gif;base64,R0lGODlh" alt="Support logo">',
+        isDefault: false,
+        createdAt: '2026-09-08T00:00:00.000Z',
+        updatedAt: '2026-09-08T00:00:00.000Z',
+      },
+    ]);
+    await renderPage(<MailWorkspacePage />);
+    const compose = await screen.findByRole('button', { name: 'Compose' });
+    await waitFor(() => expect(compose).toBeEnabled());
+    await user.click(compose);
+    expect(await screen.findByAltText('Sales logo')).toHaveAttribute(
+      'src',
+      '/api/mail/attachments/image-1',
+    );
+    await user.click(screen.getByRole('button', { name: 'Signature' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Support' }));
+    expect(await screen.findByAltText('Support logo')).toHaveAttribute(
+      'src',
+      '/api/mail/attachments/image-2',
+    );
+    expect(screen.queryByAltText('Sales logo')).not.toBeInTheDocument();
+    await setFormValue(screen.getByLabelText('To'), 'first@example.com');
+    await setFormValue(screen.getByLabelText('Subject'), 'Logo');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => expect(mail.sendMessage).toHaveBeenCalled());
+    const input = mail.sendMessage.mock.calls[0]![0] as {
+      html: string;
+      attachmentIds: string[];
+    };
+    expect(input.html).toContain('src="cid:nocobase-image-2@mail.inline"');
+    expect(input.html).not.toContain('data:');
+    expect(input.html).not.toContain('Regards, Sales');
+    expect(input.attachmentIds).toEqual(['image-2']);
+  });
+
+  it('keeps a template image that cannot be uploaded embedded and still sends', async () => {
+    mail.uploadAttachment.mockRejectedValue(new Error('storage unavailable'));
+    mail.listTemplates.mockResolvedValue([
+      {
+        id: 'template-1',
+        name: 'Launch',
+        subject: 'Launch',
+        text: 'Launch day',
+        html: '<p>Launch day</p><img src="data:image/png;base64,iVBORw0KGgo=" alt="Banner">',
+        scope: 'private',
+      },
+    ]);
+    await renderPage(<MailWorkspacePage />);
+    const compose = await screen.findByRole('button', { name: 'Compose' });
+    await waitFor(() => expect(compose).toBeEnabled());
+    await user.click(compose);
+    await user.click(await screen.findByRole('button', { name: 'Template' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Launch' }));
+    expect(
+      await screen.findByText(
+        'Some images could not be attached and stay embedded in the message, where some mail apps do not show them.',
+      ),
+    ).toBeInTheDocument();
+    await setFormValue(screen.getByLabelText('To'), 'first@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() =>
+      expect(mail.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subject: 'Launch',
+          html: expect.stringContaining(
+            'src="data:image/png;base64,iVBORw0KGgo="',
+          ),
+          attachmentIds: [],
+        }),
+      ),
+    );
+  });
+
   it('does not allow sending without a subject and message body', async () => {
     const user = userEvent.setup();
     await renderPage(<MailWorkspacePage />);

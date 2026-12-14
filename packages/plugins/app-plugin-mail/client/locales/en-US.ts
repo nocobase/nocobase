@@ -110,6 +110,8 @@ const ownEnUS = {
     quotedMessage: 'Quoted message',
     uploadImage: 'Upload image',
     invalidImageType: 'Choose a PNG, JPEG, GIF or WebP image.',
+    inlineImagesFailed:
+      'Some images could not be attached and stay embedded in the message, where some mail apps do not show them.',
     previousPage: 'Previous page',
     nextPage: 'Next page',
     submissionUnknown:

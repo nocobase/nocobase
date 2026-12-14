@@ -100,6 +100,8 @@ const zhCN: MailResource = {
     quotedMessage: '引用原文',
     uploadImage: '上传图片',
     invalidImageType: '请选择 PNG、JPEG、GIF 或 WebP 图片。',
+    inlineImagesFailed:
+      '部分图片未能作为附件上传，已原样保留在正文中，部分邮件客户端可能无法显示。',
     previousPage: '上一页',
     nextPage: '下一页',
     submissionUnknown:

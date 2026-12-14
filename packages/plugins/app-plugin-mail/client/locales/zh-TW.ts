@@ -100,6 +100,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     quotedMessage: '引用的訊息',
     uploadImage: '上傳圖片',
     invalidImageType: '選擇 PNG、JPEG、GIF 或 WebP 影像。',
+    inlineImagesFailed:
+      '部分圖片未能作為附件上傳，已原樣保留在內文中，部分郵件用戶端可能無法顯示。',
     previousPage: '上一頁',
     nextPage: '下一頁',
     submissionUnknown:

@@ -112,6 +112,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     quotedMessage: '引用メッセージ',
     uploadImage: '画像をアップロードする',
     invalidImageType: 'PNG、JPEG、GIF、または WebP 画像を選択します。',
+    inlineImagesFailed:
+      '一部の画像を添付できなかったため、本文にそのまま埋め込まれています。一部のメールアプリでは表示されない場合があります。',
     previousPage: '前のページへ',
     nextPage: '次のページ',
     submissionUnknown:

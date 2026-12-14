@@ -113,6 +113,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     quotedMessage: 'Mensagem citada',
     uploadImage: 'Carregar imagem',
     invalidImageType: 'Escolha uma imagem PNG, JPEG, GIF ou WebP.',
+    inlineImagesFailed:
+      'Algumas imagens não puderam ser anexadas e continuam incorporadas à mensagem, onde alguns aplicativos de e-mail não as exibem.',
     previousPage: 'Página anterior',
     nextPage: 'Próxima página',
     submissionUnknown:

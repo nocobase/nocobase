@@ -112,6 +112,8 @@ const frFR: LocaleResource<typeof enUS> = {
     quotedMessage: 'Message cité',
     uploadImage: 'Télécharger une image',
     invalidImageType: 'Choisissez une image PNG, JPEG, GIF ou WebP.',
+    inlineImagesFailed:
+      'Certaines images n’ont pas pu être jointes et restent intégrées au message, où certaines applications de messagerie ne les affichent pas.',
     previousPage: 'Page précédente',
     nextPage: 'Page suivante',
     submissionUnknown:

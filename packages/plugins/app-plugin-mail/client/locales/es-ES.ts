@@ -113,6 +113,8 @@ const esES: LocaleResource<typeof enUS> = {
     quotedMessage: 'Mensaje citado',
     uploadImage: 'Subir imagen',
     invalidImageType: 'Elija una imagen PNG, JPEG, GIF o WebP.',
+    inlineImagesFailed:
+      'Algunas imágenes no se pudieron adjuntar y permanecen incrustadas en el mensaje, donde algunas aplicaciones de correo no las muestran.',
     previousPage: 'Página anterior',
     nextPage: 'Página siguiente',
     submissionUnknown:

@@ -116,6 +116,8 @@ const deDE: LocaleResource<typeof enUS> = {
     quotedMessage: 'Zitierte Nachricht',
     uploadImage: 'Bild hochladen',
     invalidImageType: 'Wählen Sie ein PNG-, JPEG-, GIF- oder WebP-Bild.',
+    inlineImagesFailed:
+      'Einige Bilder konnten nicht angehängt werden und bleiben in die Nachricht eingebettet, wo manche Mail-Apps sie nicht anzeigen.',
     previousPage: 'Vorherige Seite',
     nextPage: 'Nächste Seite',
     submissionUnknown:
