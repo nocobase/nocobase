@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { InfoIcon } from 'lucide-react';
+import { HistoryIcon, InfoIcon, KeyRoundIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
@@ -179,28 +179,34 @@ export default function SystemKeyDetailPage(): ReactElement {
               </AlertDescription>
             </Alert>
           ) : null}
+          {/* A segmented control, so it does not stack a second underlined tab row on the permission tabs below. */}
           <div
             role='tablist'
             aria-label={key.name ?? ''}
-            className='flex gap-4 border-b'
+            data-slot='system-key-sections'
+            className='inline-flex w-fit max-w-full rounded-lg bg-muted p-0.5'
           >
-            {(['permissions', 'activity'] as const).map((value) => (
-              <button
-                key={value}
-                type='button'
-                role='tab'
-                aria-selected={tab === value}
-                onClick={() => setTab(value)}
-                className={cn(
-                  'border-b-2 pb-2 text-sm',
-                  tab === value
-                    ? 'border-foreground font-medium'
-                    : 'border-transparent text-muted-foreground',
-                )}
-              >
-                {t(`system.detail.${value}`)}
-              </button>
-            ))}
+            {(['permissions', 'activity'] as const).map((value) => {
+              const Icon = value === 'permissions' ? KeyRoundIcon : HistoryIcon;
+              return (
+                <button
+                  key={value}
+                  type='button'
+                  role='tab'
+                  aria-selected={tab === value}
+                  onClick={() => setTab(value)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm',
+                    tab === value
+                      ? 'bg-background font-medium text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <Icon aria-hidden className='size-3.5' />
+                  {t(`system.detail.${value}`)}
+                </button>
+              );
+            })}
           </div>
           {tab === 'permissions' ? (
             <SystemKeyPermissions

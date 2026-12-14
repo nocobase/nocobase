@@ -178,6 +178,7 @@ function CreateForm({
           ceiling={grantable}
           systemKey
           scopeRecords={(props) => <ScopeRecordPicker {...props} />}
+          quick={{ readOnly: true, clear: true }}
           objectExtra={(resource) =>
             sources.has(resource.id) && granted.has(resource.id) ? (
               <RecordPicker
