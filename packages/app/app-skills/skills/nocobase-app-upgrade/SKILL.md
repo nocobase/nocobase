@@ -150,7 +150,7 @@ When BASE → TARGET changes notification contracts, read [Notification upgrades
 
 When the target adds standard form feedback, follow [form feedback source upgrades](references/form-feedback-upgrade.md). Reconcile copied components and application-owned form consumers as well as dependencies, and verify new and retained applications with the same scenarios.
 
-When the template changes the permission workspace, follow [Permission editor source upgrades](references/edge-cases.md#permission-editor-source-upgrades). Merge copied permission models and translations while preserving application-specific descriptions, grants and role behavior; a dependency update alone does not update them.
+When BASE → TARGET changes authorization, read [Authorization upgrades](references/authorization-upgrade.md) **before starting TARGET or applying migrations**. Plan the outage and backup, reconcile custom grants, split endpoints and overrides, then verify key removals and run both contract checks.
 
 When the template introduces or changes the System settings structure (one settings entry, a home page of cards, tabs inside a module), follow [System settings navigation upgrades](references/settings-navigation-upgrade.md). Merge the navigation transform, routing, settings pages and locales, and move existing administration pages into categories without changing their names, paths or authorization; updating dependencies alone keeps the old navigation. When TARGET takes User management from `@nocobase/app-plugin-users`, remove or convert the application's copy of the Users pages as [its section](references/settings-navigation-upgrade.md#user-management-from-the-users-plugin) describes.
 

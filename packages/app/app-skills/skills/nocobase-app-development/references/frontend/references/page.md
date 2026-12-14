@@ -115,11 +115,11 @@ Build a link that targets a deeper route from that route's segment, as ["Overlay
 
 ## 4. authz: page authorization
 
-`authz` is a `{ resource: { type, id }, action }` request, `'skip'`, or `'unrestricted'`. Nothing is inferred from the route name. Menus, page loading and the permission set page all read the resolved value, which comes from the root down:
+Use `pageAccess` and `actionAccess` from `@nocobase/app-client/plugins` or shared constants from `@nocobase/authorization/core`. An array of checks is OR. Authentication and authorization are separate.
 
 - **A page that declares `authz`** uses it. A malformed value raises an error at registration.
-- **A nested page that omits it** inherits the value of its nearest ancestor page, through navigation groups and any number of levels. A child that declares its own value overrides it for itself and its descendants.
-- **The first page on a path that omits it** still registers, with a development warning naming the route, its path and the default applied. A protected page (`auth: 'required'`) becomes `'unrestricted'`: only identities with unrestricted access, such as root, may open it, and it is hidden from everyone else's menus. A `guest` or `optional` page becomes `'skip'`.
+- **Nested pages** inherit the nearest page check. An explicit child check must pass in addition to all ancestor checks.
+- **Protected entries** without a check default to `'unrestricted'` with a development warning. Guest, optional and personal settings entries default to `'skip'`.
 
 **Always declare `authz` on the first page of every path.** The default keeps an omission from stopping the application; it is not a design choice. `'unrestricted'` may also be declared explicitly for a page only root may open; nothing grants it, so it never appears in the permission set page.
 
@@ -127,22 +127,18 @@ Build a link that targets a deeper route from that route's segment, as ["Overlay
 - A navigation group cannot have `authz` (it raises an error at registration) and carries no permission of its own.
 - A child page renders only after the parent page's check passes. Writing `'skip'` on a child page does not bypass the parent page's check; `'skip'` skips only this page's own check, while the sign-in requirement, the parent's check and server authorization all still apply.
 - Without permission, the menu entry is hidden, and opening the URL directly shows "Access denied" without loading the page component. While the check is pending, protected content is not shown; a failed check is treated as no permission.
-- Only root, which is unrestricted, holds every page permission. Every other identity, including one you think of as an administrator, needs the page grant in a permission set. When the feature is for people who do not have it yet, seed or assign the grant as the `nocobase-app-plugin-authorization` Skill describes, and say in your report who can open the page.
-- **`auth` and `authz` both act only in the browser**. Endpoints must do their own authentication and authorization (`auth.required()`, `authorization.middleware()`).
-- **A page grant opens the page and authorizes no endpoint.** The endpoints of a restricted App page check a business action instead: an action of a `composite` registered with `authz.compositeResources.define`, which the same permission set grants beside the page. Design the composite, its actions and data scopes with the `nocobase-app-plugin-authorization` Skill; never make an endpoint check `page` `access`.
+- A page opens only the browser entry. Authenticate and enforce independent actions on the [server](../../server-routes.md). Never authorize an API with a page check.
 
-| Situation                                                                                            | What to write                                                                                                                                  |
-| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Every signed-in user may use it (the home page; its endpoints are also open to every signed-in user) | `authz: 'skip'`                                                                                                                                |
-| Only for people who have been granted access                                                         | `authz: { resource: { type: 'page', id: '<id>' }, action: 'access' }`; its endpoints check a `composite` action the same permission set grants |
-| A child page that needs nothing beyond its parent's check                                            | Omit `authz` to inherit the parent's value, or write `authz: 'skip'`                                                                           |
-| A child page that needs its own authorization                                                        | `authz: { resource: { type: 'page', id: '<id>' }, action: 'access' }`                                                                          |
-| Only root, never assignable                                                                          | `authz: 'unrestricted'`                                                                                                                        |
-| A settings page                                                                                      | Its settings item: see [section 5](#5-settings-pages)                                                                                          |
+| Entry                  | Browser declaration                       |
+| ---------------------- | ----------------------------------------- |
+| All signed-in users    | `authz: 'skip'`                           |
+| Business module        | `authz: pageAccess('projects')`           |
+| Detail                 | Inherit the parent                        |
+| Edit child             | `authz: actionAccess('projects', 'edit')` |
+| Privileged diagnostics | `authz: 'unrestricted'`                   |
+| System settings        | `authz: pageAccess('settings.projects')`  |
 
-A page and the endpoints it calls must agree: an `/api/projects` open to every signed-in user goes with `authz: 'skip'`. Had the page a page grant, `/api/projects` would check a business action such as `composite:projects` `read`, granted with the page, not the page grant itself.
-
-**The resource id is the permission identifier**: the permission set page lists every route whose `authz` checks `page` `access`, keyed by `authz.resource.id` (deduplicated), under the Pages entry with its navigation groups in menu order. Stored grants reference that id, so changing it requires migrating them; renaming the route alone does not.
+A stable page ID is the stored grant identifier. Group several URLs under one module grant and keep it independent of path changes.
 
 ### Permission display names
 
@@ -164,11 +160,7 @@ The Default template uses the same registered personal settings routes for pages
   // An entry in the application's own Projects category, which its settings routes declare once as
   // `{ name: 'projects', category: true, navigation: { title: 'settings.categories.projects', order: 50 }, children: [] }`.
   parent: 'projects',
-  // Opens for identities granted read on the project-settings item; the endpoints check the same item.
-  authz: {
-    resource: { type: 'settings', id: 'project-settings' },
-    action: 'read',
-  },
+  authz: pageAccess('settings.projects'),
   componentLoader: () => import('./pages/settings/projects/index.js'),
   name: 'project-settings',
   navigation: {
@@ -181,12 +173,8 @@ The Default template uses the same registered personal settings routes for pages
 },
 ```
 
-A configuration page checks a **settings item** rather than a page grant: a named administration capability that the server registers and its endpoints check, so the page and its API follow one grant.
+Register `projectSettings` with `authz.resources.define` on `surface: 'settings'` and `usedOn: ['settings.projects']`. Guard loading with `actionAccess('projectSettings', 'read')` and saving with `actionAccess('projectSettings', 'manage')`. Use `useCan` for the save button. Show read-only values to readers and hide empty navigation groups. See [application permissions](../../authorization.md).
 
-- **Register the item on the server** in the `boot()` of the provider that owns the feature, with the service resolved from `authorizationToken`: `authz.settings.add({ id: 'project-settings', title, actions: [{ name: 'read' }, { name: 'update' }] })`, placed in the permission workspace with `authz.ui.place` (after `authz.ui.sections.add` when it needs a subsection of its own); an unplaced item is listed under "Other" with a startup warning. The server denies an item or action nobody registered, so an unregistered item keeps the page closed. The endpoints check the same item per action, `read` for loading and `update` for saving; see ["Authorization, when identity is not enough" in `../../server-routes.md`](../../server-routes.md#authorization-when-identity-is-not-enough). Actions are business actions (`read`, `update`); there is no conversion such as `list`, `show` or `edit`. Read the `nocobase-app-plugin-authorization` Skill before designing several items or actions.
-- **Gate the write controls on the write action**: `useCan({ resource: { type: 'settings', id: 'project-settings' }, action: 'update' })` ([section 8](#8-show-actions-by-permission-usecan)). Without it, render the values read-only instead of hiding the page; the server checks `update` on the save endpoint no matter what the page shows.
-- Without permission the entry leaves the settings menu and the URL does not load the component, as on any page; a category or module group whose pages are all denied disappears with them.
-- A settings page with sections that different people manage uses one settings item per section, or one item with several actions, as the `nocobase-app-plugin-authorization` Skill describes.
 - The page body, one Card per topic with its own load and save, is [`settings.tsx`](../../../assets/ui-reference/client/pages/ui-reference/settings.tsx).
 
 ### Append to a navigation group declared elsewhere
@@ -375,11 +363,7 @@ export function ExportProjectsButton({
   onExport,
 }: ExportProjectsButtonProps): ReactElement | null {
   const { t } = useTranslation();
-  // A business action: the composite resource the server defines and the export endpoint checks with the same pair.
-  const { can } = useCan({
-    resource: { type: 'composite', id: 'projects' },
-    action: 'export',
-  });
+  const { can } = useCan(actionAccess('projects', 'export'));
   // can is false while pending and on failure: the button never appears and then disappears.
   if (!can) return null;
   return (
@@ -391,20 +375,12 @@ export function ExportProjectsButton({
 }
 ```
 
-- The resource is one the server knows; an unknown type or id is denied to everyone but root, so a button that shows for root can still be missing for everyone else. The types a page checks:
-
-  | `resource.type` | `action`                                                     | Registered by                                                              |
-  | --------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
-  | `page`          | `access`                                                     | Nothing on the server: the client routes whose `authz` checks it           |
-  | `settings`      | The actions `authz.settings.add` declared (`read`, `update`) | `authz.settings.add` in a server provider ([section 5](#5-settings-pages)) |
-  | `composite`     | The business actions of the composite (`export`, `submit`)   | `authz.compositeResources.define` in a server provider                     |
-
-  Design composites, their actions and data scopes with the `nocobase-app-plugin-authorization` Skill before you add a `useCan` for one; `database.collection` grants belong inside composites, not in page code.
+- Register the action with `authz.resources.define`. Use an array of checks when any one suffices.
 
 - It returns `{ can, isPending, error, retry }` and follows live updates to the current session and permissions. `can` is `false` both while the check is pending and when it fails.
 - Call it only at the top level of a component, never inside a condition; when no check is needed, pass `{ enabled: false }` as the second argument. A disabled check returns `can: false`, so combine it with your own condition (`enabled ? can : true`) instead of hiding on `!can` alone.
 - The three outcomes: `isPending` shows nothing for a single action or navigation entry and a loading state for a block whose content depends on the answer; `error` (the check failed, not a denial) hides a single action or tab as a denial does, while a dependent block shows a retryable error that calls `retry`; `can` false without an error hides the action, or renders the block read-only when the user may still see it (settings pages).
-- Use it for page permissions too, for example for an entry on the home page that points to a page: `useCan({ resource: { type: 'page', id: 'projects' }, action: 'access' })`.
+- For a link to a module, check `useCan(pageAccess('projects'))`.
 - **`useCan` answers "does this user have this feature", not "can this record be acted on"**. For actions that depend on record state or data scope, the server returns the actions available for each record in the list or detail response, and the UI shows them accordingly; the endpoint checks again when it executes.
 - In a component, get the authorization client with `useAuthorizationClient()`; outside React, resolve `authorizationClientToken` from the application container and call `client.can({ resource, action })`. When state you maintain yourself must reload after permissions change, use `useAuthorizationRevision()`. Do not use a global authorization client, and do not store permission results in module-level variables (they linger after switching accounts).
 - **Hiding something in the UI does not replace endpoint authorization.** When the business has different job responsibilities, data scopes or field permissions, read the `nocobase-app-plugin-authorization` Skill first.
@@ -514,7 +490,7 @@ After the change, run `pnpm exec vitest run tests/client/client-routes.test.ts`.
 
 Root holds every grant, so a hidden page, a denied tab or a read-only settings card only appears for another account. On the local development application:
 
-1. As root, create a permission set for the check through the authorization plugin's API, as the `nocobase-app-plugin-authorization` Skill describes, that grants exactly what the state needs: nothing for a hidden page, the page's `access` for a visible one, `read` without `update` on the settings item for a read-only card.
+1. Create a test role through authorized administration. Try a page-only grant separately from a settings page plus `read` without `manage`.
 2. Ask the user to create a test account with that permission set as its role, or to assign the set to an existing test account. Do not choose or enter its password yourself.
 3. Confirm the decision before looking at the page with the authorization plugin's check endpoint for that account and each action.
 4. Ask the user to sign in as the test account into a second session file, `capture.mjs login --state storage/ui-workflow/auth-limited.json` ([`../scripts/capture.md`](../scripts/capture.md)), and take the permission shots with `"state": "storage/ui-workflow/auth-limited.json"` in their configuration. The same session calls the endpoints "as an ordinary user".

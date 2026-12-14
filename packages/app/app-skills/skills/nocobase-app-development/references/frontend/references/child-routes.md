@@ -193,14 +193,11 @@ A tab page (`summary.tsx`, `owners.tsx`) default-exports its content, such as a 
 
 ### When tabs have their own permissions
 
-A tab that the parent page's check covers declares `authz: 'skip'`. A tab only for people granted access declares its own request, `authz: { resource: { type: 'page', id: 'project-reports-owners' }, action: 'access' }`, and the parent page checks the same permission with `useCan` so tabs without permission are not shown and the default tab is decided only after the check finishes. Here the business wants "By owner" by default, and "Summary" without permission for it:
+Let an ordinary tab inherit. For a restricted tab use `authz: actionAccess('projectReports', 'viewOwners')` and check the same operation before choosing the default tab.
 
 ```tsx
 // Keep in sync with the authz of the owners child route in routes.ts.
-const ownersAccess = useCan({
-  resource: { type: 'page', id: 'project-reports-owners' },
-  action: 'access',
-});
+const ownersAccess = useCan(actionAccess('projectReports', 'viewOwners'));
 // can is false while pending and on failure, so a failed check hides the tab like a denial; the tab route's own check
 // still decides a direct URL.
 const tabs = [
@@ -407,7 +404,7 @@ A page that shows a record whose detail is a page of its own — an orders list'
 ## 7. Settings pages
 
 - A settings page is an ordinary App page in the System settings structure ([section 5 of `page.md`](page.md#5-settings-pages)); a settings module with several views uses URL-backed tabs through `SettingsModulePage` ([System settings navigation](../../settings-navigation.md)).
-- A settings page checks its settings item; its child pages and tabs inherit that check or declare another action or item of their own, never a page grant.
+- A settings entry uses `pageAccess`. Each tab inherits or adds an action check.
 
 ## 8. Verify
 

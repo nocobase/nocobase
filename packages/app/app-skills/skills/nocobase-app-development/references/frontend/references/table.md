@@ -98,10 +98,7 @@ Loading keeps the body's footprint at once and shows the indicator and one statu
 `ListFeedback` takes `state`, `children` (shown for `ready` and `refresh-failed`), `empty` and `emptyAction` (business-specific content and action for `empty` only, never the standard create button) and `identity`. `ListFeedbackActions` renders the recovery controls in the host's existing toolbar: it takes `state`, `onClear`, `filtered` (a search or filter is applied, so Clear filters shows with the rows too, not only for `no-results`), `onRetry` and `busy`; Retry is a `PendingButton`, so pass the real retry request's pending state as `busy`. `DataTable` places these controls itself when `onClearFilters` or `onRetry` is passed. Pass the current query's stable identity, such as its request path, as `identity` (`loadingIdentity` on `DataTable`), so a new query restarts the display delay without remounting the list.
 
 ```tsx
-const createPermission = useCan({
-  resource: { type: 'project', id: '*' },
-  action: 'create',
-});
+const createPermission = useCan(actionAccess('projects', 'create'));
 const requestPath = `projects?${new URLSearchParams({ q: search.trim(), ...(status ? { status } : {}), page: String(page), pageSize: String(pageSize), orderBy })}`;
 const request = useListData<ProjectList>(requestPath, {
   active,

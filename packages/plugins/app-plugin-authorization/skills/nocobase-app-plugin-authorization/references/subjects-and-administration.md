@@ -104,22 +104,6 @@ Expose `administration: { title, selection }` for assignment and rule pickers. A
 
 Test direct and inherited grants together. Removing a membership, disabling a team or revoking its permission set must stop inherited access on a new request while preserving independent direct grants. The server re-evaluates membership on each request, so membership changes affect only client freshness: call `authz.permissionSets.withTransaction(connection).notifyAssignmentsChanged({ type: 'user', id })` inside the membership transaction for each affected user; it refreshes that user's clients once the transaction commits. Outside a transaction, call the unbound `authz.permissionSets.notifyAssignmentsChanged` after the write. An assignment change on any non-user subject already refreshes every client.
 
-## Choose scope mechanisms deliberately
-
-The rule mechanisms below are optional. Follow [capability discovery](optional-capabilities.md) and read the owning installed Skill before choosing one; missing Skills mean separate development is required.
-
-| Business requirement                               | Mechanism                      | Verify                                                                   |
-| -------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------ |
-| A job can submit quotes                            | Permission-set business action | A sharing-only user is still denied                                      |
-| Every holder can consult public reference records  | Default access                 | Baseline does not unintentionally widen write scope                      |
-| A selected team collaborates on a delegated record | Sharing rule                   | Grant each necessary action/scope, including parent access               |
-| Confidential records must remain excluded          | Restriction rule               | Sharing and additional sets cannot reopen them at the protected boundary |
-| A record's ownership follows its project           | Custom record access           | Actual parent/membership data determines scope                           |
-
-Positive selections from permission sets, default access and sharing combine; restrictions intersect them. A grant whose data scope selects nothing can still obtain default access and sharing. A restriction is the set of records still allowed, not a list of records to deny. A rule on a composite matches one action and data scope branch; a rule on a `database.collection` covers every branch. Relation targets do not automatically inherit standalone target restrictions. Root/unrestricted users bypass these constraints, so they are unsuitable for testing ordinary boundaries.
-
-Use each installed rule Skill for integration, APIs and initialization. Runtime routes use these services, not direct table writes. Controlled installation seeds follow [code and seeds](code-and-seeds.md). Do not add a parallel roles implementation or silently enable an absent plugin.
-
 ## Permission-set lifecycle
 
 Use `create`, `update`, `assign`, `revoke` and `replaceSubjectAssignments`; updates contain the complete definition. For user-management editors, pass the explicit `managedPermissionSets` subset so unrelated assignments survive. Let ordinary administrators use the existing permission workspace rather than creating a second editor.
@@ -128,22 +112,12 @@ Code-owned sets can declare `authz.permissionSets.protect({ owner, keys, allow, 
 
 `revoke` and `replaceSubjectAssignments` run in the database store's transaction. For disabling or deleting a user, bind `authz.permissionSets.withTransaction(connection)`, call `assertSubjectRemovable(subject)`, and perform the user mutation in that same transaction. Call `notifyAssignmentsChanged(subject)` on the bound API in that transaction; it publishes only after a successful commit. Test simultaneous removals as well as the single remaining administrator; the invariant is at least one active assignment, not merely one stored row.
 
-## Settings development
+## Extension surfaces
 
-An administration surface is a settings item: register it with `authz.settings.add({ id, title, section?, actions })`, grant it with `authz.settings.grant(id, actions)`, declare `authz: { resource: { type: 'settings', id }, action }` on the application page that edits it and check the matching action on every endpoint. Separate read from create, update, delete and other write actions according to actual operations. Registration makes the item grantable; a permission-set assignment grants it.
+Use `authz.surfaces.register({ id, agentDefaultVisible, beforeAuthorize })` before declaring resources on a new surface. The callback receives `{ actor, authz }`. Return `{ allow: false, reason }` when disabled, then check the independent container grant with `await authz.can(containerCheck, actor)`. Avoid recursive checks against the same surface. Verify the gate across direct checks, policies, delegated jobs, snapshots and unrestricted actors.
 
-Register each ejectable rule endpoint as its own `defineApiRoutes` contribution, mounted by the server plugin's `routes` array. Use its full path below `/api`, such as `/authorization/sharingRules/options`. Put the sign-in guard and settings permission first. Declare the endpoint with `describeRoute()` and `AUTHORIZATION_API_TAGS`, validate inputs with `apiValidator` and the exported Zod schemas, and list each operation in `nocobase.ejectable.server`. The built-in Sharing Rules plugin uses this structure for the rule and support endpoints. Verify each route's guards in isolation and assert that its `operationId` appears in OpenAPI.
-
-The `authz.routes.add` dispatcher and `createRouteHandler` and `createRuleSupportRoutes` helpers are compatibility APIs for existing extensions. The dispatcher documents registered routers via `documentAuthorizationRoutes`. A plain handler behind the dispatcher is reported as undeclared. Resolve the application API client inside hooks and components. Keep validation, translations, transactions and persistence with the plugin that owns the rule.
-
-Follow the bundled [client and settings workflow](client-development.md#settings-screens) and [settings items](runtime-api.md#settings-items).
+With Multi-portal installed, use its `portalSurface(id)` and `portalAccess(id)` from `@nocobase/app-plugin-multi-portal/shared`. The extension owns the outer gate. Declare local pages through `definePortalRoutes`, use qualified IDs for stored page grants and `usedOn`, and call the scoped API with `usePortalApi()`. Check the route root, portal switcher, `/api/portals/<key>/*` dispatcher and underlying action surface. A key may need the container grant and operation but never a page. Keep portal management on a separate settings resource. Use [editor extensions](client-development.md#extend-the-roles-and-permissions-page) for the tab.
 
 ## Diagnose and accept
 
-1. Check installed plugins, collection and composite registration, and action and data scope spelling. A catalog item or action nobody registered is denied with `RESOURCE_ACTION_NOT_SUPPORTED`.
-2. Inspect the verified principal, authenticated audience, active memberships and effective permission-set assignments.
-3. Evaluate the same resource and action as the endpoint with the request context's `authorize`, including params when required, and read its `reasons`.
-4. Inspect each collection's policy and the applied default/sharing/restriction sources. Confirm the endpoint binds those policies rather than recomputing broader ones.
-5. Inspect workflow state and relation target constraints separately from the grant decision.
-
-The inspector API admits only an unrestricted identity, such as a holder of the root Permission Set; anyone else gets `403`, whatever settings they hold. It is not a settings item, role editors never offer it, and applications ship no permission check page. It reports decisions and sources, not accessible-record counts. Client snapshots and configured-permission shields indicate visibility/configuration, not proof that a particular record can be changed. Include direct API denials, revocation, rollback, session switching and pending checks in acceptance evidence.
+Inspect configuration health for obsolete resources, actions or slots. Development startup can reject stale grants. Reconcile persisted data through an authorized migration. In Permission check, compare the effective subject, assignment sources, action decision and sample rows with real API requests. Review [optional rule effects](optional-capabilities.md) before widening any role. Keep the inspector restricted to authorized administrators.

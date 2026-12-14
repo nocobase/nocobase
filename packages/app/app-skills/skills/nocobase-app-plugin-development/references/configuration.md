@@ -1,6 +1,6 @@
 # Plugin Configuration
 
-Use Server configuration for deployment values, typed Client factory options for composition choices, and settings items plus APIs for administrator-managed business data. A Client plugin declaration has no `config` contribution. The application owns composition and configuration files; a plugin exports its configuration factory and documents the section under which the application registers it.
+Use Server configuration for deployment values, typed Client factory options for composition choices, and settings resources and separate APIs for administrator-managed business data. A Client plugin declaration has no `config` contribution. The application owns composition and configuration files; a plugin exports its configuration factory and documents the section under which the application registers it.
 
 ## Define defaults, environment mappings and validation
 
@@ -72,7 +72,7 @@ Read Server-published fields through `app.config.public.get()`. `app.config.get(
 
 The executable [Server configuration tests](../assets/testing-example/tests/server/config.test.ts) start the registered plugin, prove environment-over-file precedence, inspect the public projection for secret exclusion, and reject an invalid final value. The [Client configuration test](../assets/testing-example/tests/client/public-config.test.tsx) verifies the typed accessor against a runtime public payload. Run them with the [complete example's validation command](testing-example.md#run-the-example-checks).
 
-Configuration and registration are separate contracts. A plugin being registered does not automatically install its exported configuration factory, and a valid configuration does not prove the plugin is enabled. Document both in the plugin's App-facing Skill; keep interactive administration in [settings items and APIs](system-settings.md).
+Configuration and registration are separate contracts. A plugin being registered does not automatically install its exported configuration factory, and a valid configuration does not prove the plugin is enabled. Document both in the plugin's App-facing Skill; keep interactive administration in [settings resources and APIs](system-settings.md).
 
 ### Check CLI writes from the App root
 

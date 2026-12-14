@@ -37,7 +37,7 @@ Permission-set assignment belongs to the authorization plugin and its API; do no
 
 - Disabling a parent is a check on the ancestor chain, not a cascade that rewrites child rows.
 - Never accept membership, departments or subjects from the client. `resolveFor` reads the database, and background work that calls `authz.for(identity)` supplies verified subjects itself.
-- `list`, `resolve` and the picker run behind the settings item of the endpoint calling them — permission sets, the inspector or a rule plugin — not behind your organisation item. Add a check of your own in them only if the directory has an independent boundary.
+- Use the calling endpoint's action for `list`, `resolve` and pickers. Apply independent directory permissions and row policies when required. A selection never authorizes assignment.
 - Inspecting a department through the authorization plugin's inspector API shows the department's own grants, not the union of its members'. Inspect a member to see what inheritance gives that person.
 - A department id stored in an assignment outlives the department; disable instead of deleting so its assignments stay readable and revocable.
 - Never build a separate role-to-permission table; it would bypass the workspace, the inspector and the rule plugins.

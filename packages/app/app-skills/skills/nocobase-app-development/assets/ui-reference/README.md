@@ -25,34 +25,35 @@ Everything else is in the Default template already: the file components (`client
 
 - Merge `enUS` and `zhCN` from `locales.ts` as `uiReference` into `client/locales/en-US.ts` and `zh-CN.ts`.
 - Add `uiReferenceRoutes` and the spread `uiReferenceFileRoutes` (the upload and content routes of the project file collection) to `server/routes/index.ts`, and the default export of `server/providers/ui-reference-exports.ts` to the providers array in `server/providers/index.ts`; the export job needs the application's jobs service. The routes serve two resources, `uiReferenceProjects` and `uiReferenceTasks`.
-- Register the `uiReference` resource with a `read` action through `authorization.resources.define`. Grant it to readers and check it in the project and task list and detail handlers. The Default app uses the registered `uiReference/read` action for those four commands. Give the action to each Runner agent that needs it. Keep the other routes restricted to signed-in people ([agent read access](../../references/http-api.md#let-the-built-in-agent-read-business-data)).
+- The provider registers two switches for the shared example dataset. Grant `uiReference/read` for the four project and task list and detail operations, including eligible Agents. The remaining protected operations require human-only `uiReference/manage`. Keep record-scoped business data separate from this demonstration.
 - Declare the routes below in `client/routes.ts`, and give the overlays without a title of their own a permission title in `client/pages/settings/page-permission-titles.ts`: `ui-reference-new` (`uiReference.create`), `ui-reference-list-edit` and `ui-reference-edit` (`uiReference.edit`), `ui-reference-batch` (`uiReference.batchTitle`), `ui-reference-drawer` and `ui-reference-overview-drawer` (`uiReference.quickView`), `ui-reference-print` (`uiReference.printTitle`), `ui-reference-task-new` (`uiReference.createTask`) and `ui-reference-task-edit` (`uiReference.editTask`).
-- Grant the `ui-reference` page, which covers all three menu entries, to the people who should see it; never to every member just to run the example. The installation seed creates the `ui-reference-member` role (Permission Set) with that page; give it to people on the Users page, which also makes them assignable to tasks.
+- The installation seed creates `ui-reference-member` with the shared page grant and both operations. Assign it only to people who may manage the example. If an older copy is installed, preserve administrator changes and explicitly review the new actions before updating existing roles.
 
 ```ts
 // import { FilePenLine, LayoutDashboard, ListChecks } from 'lucide-react';
+// import { actionAccess, pageAccess } from '@nocobase/app-client/plugins';
 {
   name: 'ui-reference',
   path: '/ui-reference',
   auth: 'required',
-  authz: { resource: { type: 'page', id: 'ui-reference' }, action: 'access' },
+  authz: pageAccess('ui-reference'),
   navigation: { title: 'uiReference.title', icon: FilePenLine },
   componentLoader: () => import('./pages/ui-reference/list.js'),
   children: [
-    { name: 'ui-reference-new', path: 'new', presentation: { kind: 'dialog', title: 'uiReference.create' }, componentLoader: () => import('./pages/ui-reference/form-dialog.js') },
+    { name: 'ui-reference-new', authz: actionAccess('uiReference', 'manage'), path: 'new', presentation: { kind: 'dialog', title: 'uiReference.create' }, componentLoader: () => import('./pages/ui-reference/form-dialog.js') },
     // The row menu's Edit: the same dialog alone over the list, so closing it returns to the list.
-    { name: 'ui-reference-list-edit', path: 'edit/:id', presentation: { kind: 'dialog', title: 'uiReference.edit' }, componentLoader: () => import('./pages/ui-reference/form-dialog.js') },
-    { name: 'ui-reference-batch', path: 'batch', presentation: { kind: 'dialog', title: 'uiReference.batchTitle' }, componentLoader: () => import('./pages/ui-reference/batch-edit.js') },
-    { name: 'ui-reference-wizard', path: 'wizard', breadcrumb: { title: 'uiReference.wizardTitle' }, presentation: { kind: 'child-page' }, componentLoader: () => import('./pages/ui-reference/wizard.js') },
-    { name: 'ui-reference-settings', path: 'settings', breadcrumb: { title: 'uiReference.settingsTitle' }, presentation: { kind: 'child-page' }, componentLoader: () => import('./pages/ui-reference/settings.js') },
+    { name: 'ui-reference-list-edit', authz: actionAccess('uiReference', 'manage'), path: 'edit/:id', presentation: { kind: 'dialog', title: 'uiReference.edit' }, componentLoader: () => import('./pages/ui-reference/form-dialog.js') },
+    { name: 'ui-reference-batch', authz: actionAccess('uiReference', 'manage'), path: 'batch', presentation: { kind: 'dialog', title: 'uiReference.batchTitle' }, componentLoader: () => import('./pages/ui-reference/batch-edit.js') },
+    { name: 'ui-reference-wizard', authz: actionAccess('uiReference', 'manage'), path: 'wizard', breadcrumb: { title: 'uiReference.wizardTitle' }, presentation: { kind: 'child-page' }, componentLoader: () => import('./pages/ui-reference/wizard.js') },
+    { name: 'ui-reference-settings', authz: actionAccess('uiReference', 'manage'), path: 'settings', breadcrumb: { title: 'uiReference.settingsTitle' }, presentation: { kind: 'child-page' }, componentLoader: () => import('./pages/ui-reference/settings.js') },
     { name: 'ui-reference-drawer', path: ':id/drawer', presentation: { kind: 'drawer', title: 'uiReference.quickView' }, componentLoader: () => import('./pages/ui-reference/detail-drawer.js') },
     {
       name: 'ui-reference-detail', path: ':id', breadcrumb: { title: 'uiReference.detail' }, presentation: { kind: 'child-page' },
       componentLoader: () => import('./pages/ui-reference/detail-page.js'),
       children: [
         // The detail page's Edit: the same dialog over the page, so closing it returns to the page.
-        { name: 'ui-reference-edit', path: 'edit', presentation: { kind: 'dialog', title: 'uiReference.edit' }, componentLoader: () => import('./pages/ui-reference/form-dialog.js') },
-        { name: 'ui-reference-budget', path: 'budget', breadcrumb: { title: 'uiReference.budgetTitle' }, presentation: { kind: 'child-page' }, componentLoader: () => import('./pages/ui-reference/master-detail.js') },
+        { name: 'ui-reference-edit', authz: actionAccess('uiReference', 'manage'), path: 'edit', presentation: { kind: 'dialog', title: 'uiReference.edit' }, componentLoader: () => import('./pages/ui-reference/form-dialog.js') },
+        { name: 'ui-reference-budget', authz: actionAccess('uiReference', 'manage'), path: 'budget', breadcrumb: { title: 'uiReference.budgetTitle' }, presentation: { kind: 'child-page' }, componentLoader: () => import('./pages/ui-reference/master-detail.js') },
       ],
     },
   ],
@@ -62,7 +63,7 @@ Everything else is in the Default template already: the file components (`client
   name: 'ui-reference-print',
   path: '/ui-reference/:id/print',
   auth: 'required',
-  authz: { resource: { type: 'page', id: 'ui-reference' }, action: 'access' },
+  authz: pageAccess('ui-reference'),
   layout: 'none',
   componentLoader: () => import('./pages/ui-reference/print-page.js'),
 },
@@ -70,7 +71,7 @@ Everything else is in the Default template already: the file components (`client
   name: 'ui-reference-overview',
   path: '/ui-reference-overview',
   auth: 'required',
-  authz: { resource: { type: 'page', id: 'ui-reference' }, action: 'access' },
+  authz: pageAccess('ui-reference'),
   navigation: { title: 'uiReference.overviewTitle', icon: LayoutDashboard },
   componentLoader: () => import('./pages/ui-reference/dashboard.js'),
   children: [
@@ -82,12 +83,12 @@ Everything else is in the Default template already: the file components (`client
   name: 'ui-reference-tasks',
   path: '/ui-reference-tasks',
   auth: 'required',
-  authz: { resource: { type: 'page', id: 'ui-reference' }, action: 'access' },
+  authz: pageAccess('ui-reference'),
   navigation: { title: 'uiReference.tasksTitle', icon: ListChecks },
   componentLoader: () => import('./pages/ui-reference/queue-split.js'),
   children: [
-    { name: 'ui-reference-task-new', path: 'new', presentation: { kind: 'dialog', title: 'uiReference.createTask' }, componentLoader: () => import('./pages/ui-reference/relation-picker.js') },
-    { name: 'ui-reference-task-edit', path: ':taskId/edit', presentation: { kind: 'dialog', title: 'uiReference.editTask' }, componentLoader: () => import('./pages/ui-reference/relation-picker.js') },
+    { name: 'ui-reference-task-new', authz: actionAccess('uiReference', 'manage'), path: 'new', presentation: { kind: 'dialog', title: 'uiReference.createTask' }, componentLoader: () => import('./pages/ui-reference/relation-picker.js') },
+    { name: 'ui-reference-task-edit', authz: actionAccess('uiReference', 'manage'), path: ':taskId/edit', presentation: { kind: 'dialog', title: 'uiReference.editTask' }, componentLoader: () => import('./pages/ui-reference/relation-picker.js') },
   ],
 },
 ```

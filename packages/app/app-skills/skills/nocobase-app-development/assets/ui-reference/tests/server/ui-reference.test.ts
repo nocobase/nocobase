@@ -3,6 +3,9 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { actionAccess, pageAccess } from '@nocobase/authorization/core';
+import { definePermissionSet } from '@nocobase/authorization/permission-sets';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -30,7 +33,8 @@ const write = (body: unknown, method = 'POST'): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-test('gates every route with the page grant and validates projects', async ({
+test('gates the shared dataset with separate read and management actions and validates projects', async ({
+  app,
   testApp,
   request,
 }) => {
@@ -45,10 +49,27 @@ test('gates every route with the page grant and validates projects', async ({
     headers: { 'content-type': 'application/json', origin: 'http://localhost' },
     body: JSON.stringify(member),
   });
-  const denied = await signIn(testApp, member);
-  expect((await denied.fetch('/uiReferenceProjects')).status).toBe(403);
+  const session = await signIn(testApp, member);
+  const sets = app.container.resolve(authorizationToken).permissionSets;
+  const subject = { type: 'user', id: session.user.id };
+  const pageOnly = definePermissionSet('example-browser')
+    .grant(pageAccess('ui-reference'))
+    .build();
+  await sets.create(pageOnly);
+  await sets.assign({ permissionSet: pageOnly.key, subject });
+  expect((await session.fetch('/uiReferenceProjects')).status).toBe(403);
   expect(
-    (await denied.fetch('/uiReferenceProjects', write({ name: 'Denied' })))
+    (await session.fetch('/uiReferenceProjects', write({ name: 'Denied' })))
+      .status,
+  ).toBe(403);
+  const reader = definePermissionSet('example-reader')
+    .grant(actionAccess('uiReference', 'read'))
+    .build();
+  await sets.create(reader);
+  await sets.assign({ permissionSet: reader.key, subject });
+  expect((await session.fetch('/uiReferenceProjects')).status).toBe(200);
+  expect(
+    (await session.fetch('/uiReferenceProjects', write({ name: 'Denied' })))
       .status,
   ).toBe(403);
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);

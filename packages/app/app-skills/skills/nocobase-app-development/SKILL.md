@@ -97,7 +97,7 @@ To change a page or an API route a plugin or the framework provides, follow [plu
 
 Install, update and customize plugins, and remove a direct NocoBase package, as [plugins](references/plugins.md) describes: `pnpm nocobase plugin register`, `plugin update` and `package remove` keep the manifest, the lockfile, the composition roots and the synchronized Skills consistent, so never hand-edit only one of them.
 
-Whenever you add business permissions, declare them on the server: the role editor lists every registered business by itself. `permissionWorkspaceSelection` in `client/pages/settings/permission-workspace.ts` is deprecated and optional; use it only to add descriptions, scope titles and page references until it is removed. Use the [three-tab role editor guide](references/authorization.md#configure-the-three-tab-role-editor) to match page and object IDs, translate each action description and scope title, and check the result with an ordinary user.
+For any permission change, follow [the authorization workflow](references/authorization.md). Declare browser entries with `pageAccess` and operations with `actionAccess`. Register the catalog through `authz.resources.define`, guard each API and bind its repository policies. Run `pnpm nocobase authorization check` and verify effective access.
 
 Business role assignments must be visible and editable through administration. Default to explicit users; do not assign application roles to every authenticated identity or broaden the inherited member role merely to enable a feature. Follow [permission assignment safety](references/authorization.md#visible-and-manageable-assignments) and run the template's initialized-assignment guard before delivery.
 

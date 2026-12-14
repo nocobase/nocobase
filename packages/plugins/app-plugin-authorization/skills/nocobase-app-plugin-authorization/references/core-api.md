@@ -4,24 +4,37 @@ Resolve the existing `authorizationToken` in the application. This reference cov
 
 ## Evaluate a request
 
-`authz.middleware()` sets the request's `authz` variable to an `AuthorizationContext` for the signed-in identity. The principal is the authenticated actor; subjects add verified memberships such as teams, and the principal itself also matches grants. Subject ids are literals, including the `*` in `authenticated:*`. A context built by hand with `authz.for(identity)` uses exactly the identity it is given: resolve and include memberships yourself.
+Run authentication first. `authz.guard(check)` establishes the authorization context if needed and tests availability before validation. An array is OR. Require independent checks separately for AND. In a Hono handler reuse `const ctx = c.var.authz`. For a handler without a guard, install `authz.middleware()` after authentication before accessing that variable. For delegated work use `authz.for(identity)` with verified subjects and credential constraints. Never share a context across requests.
 
-| `AuthorizationContext` member              | Result and use                                                                                                                                                                                                           |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `authorize({ resource, action, params? })` | The full decision: `permit`, `deny`, or `conditional` with `conditions`, and `reasons`                                                                                                                                   |
-| `can(request)`                             | `true` only for `permit`; a business check reports feature availability, not record access                                                                                                                               |
-| `require(request)`                         | Throws `AuthorizationDeniedError`, which the application answers as `403 PERMISSION_DENIED` with reason `AUTHORIZATION_DENIED` without an `onError`, unless the decision is `permit`; use for unconditional capabilities |
-| `snapshot()`                               | `{ unrestricted, permissions }` for the client; not an executable data policy                                                                                                                                            |
+| Method                | Purpose                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| `ctx.can(check)`      | Feature availability, insufficient to decide whether a row is accessible                        |
+| `ctx.require(check)`  | Unconditional switch. A refusal raises `AuthorizationDeniedError` (403).                        |
+| `ctx.policy(check)`   | Policy for the declared single collection, including read alignment for a target write          |
+| `ctx.policies(check)` | Policies keyed by **slot**. Apply each to its declared collection.                              |
+| `ctx.snapshot()`      | Browser permissions, including applicable exclusions. Never execute a snapshot as a row policy. |
 
-Create one context per request and reuse it within that request only, never across identities. Its grant and rule reads are shared by the underlying checks of a business action. Execute a conditional decision only through the adapter that understands its conditions. Unknown types, unregistered catalog items or actions, conditional decisions without conditions and handler failures deny.
+The action must be granted first. For each scoped branch, effective rows are `(default access ∪ role selections ∪ sharing) ∩ restrictions ∩ applicable key limits`. An absent positive selection does not mean all rows. A missing positive grant can deny with `NO_RECORD_ACCESS`. An applicable filter matching nothing returns zero rows. Never catch a denial and retry with an unbound repository.
+
+```ts
+const policy = await ctx.policy(approveOrder);
+await db.transaction(async (tx) => {
+  const orders = tx.repository('orders').withPolicy(policy);
+  const target = await orders.findOne({ filter: { id: orderId } });
+  if (!target) throw orderNotFound();
+  await approvePendingOrder(orders, orderId);
+});
+```
+
+The application helper must use that same bound repository and include the expected state in the update predicate. Keep hidden and missing IDs indistinguishable. Recheck authorization on idempotent replay.
 
 ## Permission sets
 
-`definePermissionSet(key).title(title).grant(...grants).build()` from `@nocobase/authorization/permission-sets` returns `{ key, title?, grants }`. Each grant is `{ resource: { type, id }, actions: [{ action, policy? }] }`; build them with `authz.pages.grant(id)`, `authz.settings.grant(id, actions)` and a composite reference's `grant(...)` rather than by hand. A composite grant stores `policy: { type: 'composite', scopes }`, one value per data scope: a record access key such as `'recordsIOwn'`, or a record selection. An empty value `''` selects nothing. Titles accept strings or `{ key, ns }`.
+Build grants with [page and action checks](code-and-seeds.md). Read the revision and pass it as the third argument to `update` when replacing a definition. Use the existing service for all live changes.
 
 | `authz.permissionSets`                                                                     | Contract                                                                |
 | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `create(input)`, `update(key, input)`                                                      | A complete `{ key, title?, grants }` definition, not a partial patch    |
+| `create(input)`, `update(key, input, expectedRevision)`                                    | A complete `{ key, title?, grants }` definition, not a partial patch    |
 | `get(key)`, `list()`, `delete(key)`                                                        | Read and remove definitions                                             |
 | `assign({ id?, permissionSet, subject })`, `revoke(id)`                                    | Create or remove an assignment                                          |
 | `listAssignments(permissionSet?)`                                                          | Every assignment, or those of one set                                   |

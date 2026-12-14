@@ -245,7 +245,7 @@ Use the hook from any plugin page rendered below the Provider. Test the Provider
 
 ## URL-controlled Tabs with child access
 
-This is a plugin-owned business page for browsing audit events, with Overview and Activity views. Administration such as retention configuration belongs to settings items and APIs, with any editor owned by the application; see [system settings](system-settings.md).
+This business page uses a module grant and two independent actions on the `auditLog` resource. Register `overview` and `activity` in provider boot. Keep retention [administration](system-settings.md) separate.
 
 Generate `tabs` into this plugin before using the next page:
 
@@ -258,32 +258,26 @@ Keep the generated primitives in `client/components/ui/`, then replace their `@/
 
 ```ts
 // client/routes.ts
-import { defineAppRoutes } from '@nocobase/app-client/plugins';
+import { actionAccess, defineAppRoutes, pageAccess } from '@nocobase/app-client/plugins';
 
 const routes = defineAppRoutes([
   {
     name: 'audit-log',
     path: '/audit-log',
     navigation: { title: 'navigation.auditLog' },
-    authz: { resource: { type: 'page', id: 'audit-log' }, action: 'access' },
+    authz: pageAccess('audit-log'),
     componentLoader: () => import('./pages/audit-log/index.js'),
     children: [
       {
         name: 'overview',
         path: 'overview',
-        authz: {
-          resource: { type: 'page', id: 'audit-log-overview' },
-          action: 'access',
-        },
+        authz: actionAccess('auditLog', 'overview'),
         componentLoader: () => import('./pages/audit-log/overview.js'),
       },
       {
         name: 'activity',
         path: 'activity',
-        authz: {
-          resource: { type: 'page', id: 'audit-log-activity' },
-          action: 'access',
-        },
+        authz: actionAccess('auditLog', 'activity'),
         componentLoader: () => import('./pages/audit-log/activity.js'),
       },
     ],
@@ -297,6 +291,7 @@ The parent asks the current authorization Client for the same resource/action pa
 
 ```tsx
 // client/pages/audit-log/index.tsx
+import { actionAccess } from '@nocobase/authorization/core';
 import { useService } from '@nocobase/app-client';
 import {
   authorizationClientToken,
@@ -329,14 +324,12 @@ const AUDIT_LOG_TABS: readonly AuditLogTabDefinition[] = [
   {
     value: 'overview',
     labelKey: 'auditLog.tabs.overview',
-    resource: { type: 'page', id: 'audit-log-overview' },
-    action: 'access',
+    ...actionAccess('auditLog', 'overview'),
   },
   {
     value: 'activity',
     labelKey: 'auditLog.tabs.activity',
-    resource: { type: 'page', id: 'audit-log-activity' },
-    action: 'access',
+    ...actionAccess('auditLog', 'activity'),
   },
 ];
 
@@ -517,10 +510,10 @@ const api = vi.fn((call: ApiCall) =>
     : new Response(null, { status: 404 }),
 );
 
-function pagePermission(
+function tabPermission(
   id: string,
 ): AuthorizationSnapshot['permissions'][number] {
-  return { resource: { type: 'page', id: `audit-log-${id}` }, actions: ['access'] };
+  return { resource: { type: 'resource', id: 'auditLog' }, actions: [id] };
 }
 
 function LocationProbe(): ReactElement {
@@ -578,7 +571,7 @@ describe('AuditLogPage', () => {
   it('redirects the exact parent to the first accessible Tab and preserves its query', async () => {
     snapshot = {
       unrestricted: false,
-      permissions: [pagePermission('activity')],
+      permissions: [tabPermission('activity')],
     };
 
     await renderAt('/audit-log?source=menu');

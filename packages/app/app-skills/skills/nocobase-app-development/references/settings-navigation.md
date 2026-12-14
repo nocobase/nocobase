@@ -41,11 +41,12 @@ A settings page is declared with `defineSystemSettingsRoutes()` from `@nocobase/
 
 - Its `path` is relative to `/settings`: `path: '/users'` opens at `/settings/users`, and `path: '/'` at `/settings` itself. The category never appears in the URL.
 - A top-level page names its category with `parent`, such as `parent: SYSTEM_SETTINGS_CATEGORIES.account` (the id `'account'`). A page naming a category nobody declares, or one the application hides, is shown under `other`, with a warning in development. A top-level group must declare `kind: 'module'`, or `category: true` to add a category, as [categories](#categories) describes.
-- Without an `authz` of its own, a settings page admits only unrestricted administrators (`authz: 'unrestricted'`); `auth` defaults to `required`. Declare `authz` with the grant the module's API checks to open it to other roles.
+- Give the first protected page a stable `pageAccess` check. Missing checks fall back to `'unrestricted'`. The API separately guards a settings action.
 
 ```ts
 import {
   defineSystemSettingsRoutes,
+  pageAccess,
   SYSTEM_SETTINGS_CATEGORIES,
 } from '@nocobase/app-client/plugins';
 
@@ -54,7 +55,7 @@ export default defineSystemSettingsRoutes([
     parent: SYSTEM_SETTINGS_CATEGORIES.data,
     name: 'storage',
     path: '/storage', // /settings/storage
-    authz: { resource: { type: 'settings', id: 'storage' }, action: 'read' },
+    authz: pageAccess('settings.fileStorage'),
     navigation: {
       title: 'settings.storage',
       description: 'settings.storageDescription',
@@ -108,7 +109,7 @@ Personal settings have `account` (100, account security, preferences and notific
 
 ## URLs, breadcrumbs and permissions
 
-Each module and tab keeps a URL of its own under `/settings`, so refresh, bookmarks and Back and Forward work, and the trail reads System settings → module → view with System settings linking back to the home. Navigate inside a module with relative links or `useResolvedPath('..')` rather than a hard-coded absolute path, so the module works wherever it is mounted. Moving an existing page into settings keeps its route `name` and `authz`, so its page id and stored grants keep working. When its URL changes, as for a page that was declared with `defineAppRoutes()` outside `/settings`, keep the old URL working with a redirect and say so in the delivery; route definitions reject wildcards, so a template lists its redirects in `client/lib/settings-redirects.ts`, which the shared `AppRouter` renders; Default lists none.
+Each module and tab keeps a URL of its own under `/settings`, so refresh, bookmarks and Back and Forward work, and the trail reads System settings → module → view with System settings linking back to the home. Navigate inside a module with relative links or `useResolvedPath('..')` rather than a hard-coded absolute path, so the module works wherever it is mounted. When moving a module across surfaces, migrate the stored grants and give administration its own IDs. When its URL changes, as for a page that was declared with `defineAppRoutes()` outside `/settings`, keep the old URL working with a redirect and say so in the delivery; route definitions reject wildcards, so a template lists its redirects in `client/lib/settings-redirects.ts`, which the shared `AppRouter` renders; Default lists none.
 
 ## Personal settings
 
@@ -164,14 +165,11 @@ defineSystemSettingsRoutes([
     breadcrumb: { title: 'settings.notificationManagement' },
     children: [
       {
-        // /settings/notifications/logs. The page checks the same grant as GET /api/notifications/logs.
+        // The logs API separately requires notification/read.
         name: 'notificationLogs',
         path: '/notifications/logs',
         auth: 'required',
-        authz: {
-          resource: { type: 'page', id: 'notification.logs' },
-          action: 'access',
-        },
+        authz: pageAccess('settings.notifications'),
         navigation: { title: 'settings.notificationLogs' },
         breadcrumb: { title: 'settings.notificationLogs' },
         componentLoader: () => import('./pages/settings/notification-logs.js'),
