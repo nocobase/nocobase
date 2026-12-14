@@ -3,104 +3,40 @@
  * through the application's API client. The shapes mirror `server/routes/schemas.ts`.
  */
 import { ApiClientError, useApiClient } from '@nocobase/app-client';
+import type {
+  ConfigChangeInput,
+  ConfigItemView,
+  ConfigListMeta,
+  ConfigTakesEffect,
+  ConfigUpdateResult,
+} from '@nocobase/app-client/config';
 import { useMemo } from 'react';
 
-export type ConfigItemType =
-  'string' | 'number' | 'boolean' | 'null' | 'array' | 'object';
-
-export type ConfigReadonlyReason =
-  | 'bootstrap'
-  | 'notWritable'
-  | 'locked'
-  | 'variantKey'
-  | 'unknownPath'
-  | 'storeDisabled'
-  | 'shadowedByEnv'
-  | 'noPermission';
-
-export type ConfigItemStatus =
-  'default' | 'customized' | 'pendingRestart' | 'lockedByEnv' | 'readonly';
-
-export type ConfigApply = 'live' | 'restart' | 'restart-all';
+export type {
+  ConfigApply,
+  ConfigItemStatus,
+  ConfigItemType,
+  ConfigListMeta,
+  ConfigNamedEntryFieldView,
+  ConfigNamedEntryGroupView,
+  ConfigNamedEntryVariantView,
+  ConfigReadonlyReason,
+  ConfigSectionMetaView,
+  ConfigUpdateResult,
+  ConfigWarning,
+} from '@nocobase/app-client/config';
 
 /** One configuration value, as `GET /api/config` lists it. */
-export interface ConfigItem {
-  readonly path: string;
-  readonly type: ConfigItemType;
-  readonly value: unknown;
-  readonly pendingValue?: unknown;
-  readonly source: 'defaults' | 'deployment' | 'store' | 'env' | 'runtime';
-  readonly sourceName?: string;
-  readonly variable?: string;
-  readonly storeValue?: unknown;
-  readonly shadowedBy?: string;
-  readonly baseValue?: unknown;
-  readonly baseSource?:
-    | { readonly source: 'defaults' }
-    | { readonly source: 'deployment'; readonly sourceName: string };
-  readonly editable: boolean;
-  readonly readonlyReason?: ConfigReadonlyReason;
-  readonly apply: ConfigApply;
-  readonly secret: boolean;
-  readonly enum?: readonly unknown[];
-  readonly status: ConfigItemStatus;
-  readonly actions: readonly ('set' | 'reset')[];
-}
-
-export interface ConfigWarning {
-  readonly level: 'warning';
-  readonly code?: string;
-  readonly path: string;
-  readonly message: string;
-  readonly fix?: string;
-}
-
-export interface ConfigListMeta {
-  readonly total: number;
-  readonly revision: {
-    readonly store: string;
-    readonly deployment: string;
-    readonly env: string;
-  };
-  readonly status: {
-    readonly store: { readonly name: string; readonly shared: boolean };
-    readonly pendingRestart: readonly string[];
-    readonly pendingRestartAll: readonly string[];
-    readonly errors: readonly {
-      readonly path: string;
-      readonly message: string;
-    }[];
-    readonly warnings: readonly ConfigWarning[];
-  };
-}
+export type ConfigItem = ConfigItemView;
 
 export interface ConfigList {
   readonly items: readonly ConfigItem[];
   readonly meta: ConfigListMeta;
 }
 
-export type ConfigChange =
-  | { readonly op: 'set'; readonly path: string; readonly value: unknown }
-  | { readonly op: 'unset'; readonly path: string };
+export type ConfigChange = ConfigChangeInput;
 
-export type TakesEffect = 'now' | 'restart' | 'restartAll' | 'shadowed';
-
-export interface ConfigUpdateResult {
-  readonly revision: string;
-  readonly changed: boolean;
-  readonly changedPaths: readonly string[];
-  readonly applied: readonly string[];
-  readonly pendingRestart: readonly string[];
-  readonly pendingRestartAll: readonly string[];
-  readonly shadowed: readonly {
-    readonly path: string;
-    readonly variable?: string;
-  }[];
-  readonly warnings: readonly ConfigWarning[];
-  readonly dryRun: boolean;
-  readonly takesEffect: TakesEffect;
-  readonly hint: string;
-}
+export type TakesEffect = ConfigTakesEffect;
 
 export interface ConfigNode {
   readonly nodeId: string;

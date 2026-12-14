@@ -47,29 +47,6 @@ const idID: ConfigClientResource = {
     },
     storeErrors: 'Beberapa nilai tersimpan tidak dapat digunakan: {{paths}}',
   },
-  groups: {
-    all: 'Semua pengaturan',
-    general: 'Dasar dan tampilan',
-    apiLogging: 'API dan log',
-    authMessages: 'Akun dan pesan',
-    cluster: 'Kluster dan konkurensi',
-    other: 'Lainnya',
-    bootstrap: 'Infrastruktur startup',
-    descriptions: {
-      general: 'Alamat publik, bahasa default, branding, dan navigasi',
-      apiLogging: 'Batas permintaan, batas waktu, dan level log',
-      authMessages: 'Metode masuk, sesi, pengirim, dan saluran notifikasi',
-      cluster: 'Backend job, kunci, dan sinkronisasi konfigurasi antar-instans',
-      other: 'Pengaturan plugin lain, ditampilkan berdasarkan path',
-      bootstrap:
-        'Dimuat saat startup; ubah di config.yml atau variabel lingkungan',
-      bootstrapCollapsed:
-        'Database, kunci, port, dan pengaturan lain yang dimuat saat startup; klik untuk menampilkan',
-    },
-    count_one: '{{count}} item',
-    count_other: '{{count}} item',
-    bootstrapReadOnly: 'Hanya baca',
-  },
   filters: {
     search: 'Cari berdasarkan nama, path, deskripsi, atau variabel lingkungan…',
     clear: 'Hapus',
@@ -271,7 +248,276 @@ const idID: ConfigClientResource = {
     },
     none: 'Tidak ada',
   },
+  categories: {
+    app: 'Aplikasi dan tampilan',
+    business: 'Bisnis dan integrasi',
+    security: 'Akun dan keamanan',
+    runtime: 'API dan klaster',
+    extensions: 'Ekstensi',
+    bootstrap: 'Infrastruktur awal',
+  },
+  sections: {
+    client: {
+      title: 'Antarmuka dan tampilan',
+      description: 'Merek, logo, skema warna, tema, dan tata letak navigasi',
+    },
+    app: {
+      title: 'Aplikasi',
+      description: 'Origin publik, jalur dasar, dan identitas aplikasi',
+    },
+    i18n: {
+      title: 'Bahasa',
+      description: 'Bahasa antarmuka bawaan untuk pengunjung baru',
+    },
+    spa: {
+      title: 'Aplikasi satu halaman',
+      description: 'Dari mana aplikasi browser disajikan',
+    },
+    mail: {
+      title: 'Kotak surat',
+      description:
+        'Penyedia email untuk kotak surat pribadi dan tim, serta sinkronisasi',
+    },
+    drive: {
+      title: 'Penyimpanan file',
+      description: 'Disk penyimpanan dan disk bawaan untuk unggahan',
+    },
+    mailers: {
+      title: 'Pengirim sistem',
+      description:
+        'Pengirim untuk reset kata sandi, undangan, dan email sistem lainnya',
+    },
+    notification: {
+      title: 'Saluran notifikasi',
+      description: 'Saluran email, SMS, dan webhook untuk mengirim notifikasi',
+    },
+    agents: {
+      title: 'Agen AI',
+      description: 'Proses, percakapan, dan runner agen',
+    },
+    push: {
+      title: 'Push browser',
+      description: 'Kontak dan kunci notifikasi push browser',
+    },
+    auth: {
+      title: 'Autentikasi',
+      description: 'Metode masuk, pendaftaran, dan reset kata sandi',
+    },
+    session: {
+      title: 'Sesi',
+      description: 'Penyimpanan sesi, masa berlaku, dan cookie',
+    },
+    users: {
+      title: 'Pengguna',
+      description: 'Administrator pertama dan bawaan pengguna',
+    },
+    authorization: {
+      title: 'Otorisasi',
+      description: 'Bawaan peran dan kontrol akses',
+    },
+    sso: {
+      title: 'Single sign-on',
+      description: 'Penyedia identitas untuk aplikasi yang terhubung',
+    },
+    platform: {
+      title: 'Masuk platform',
+      description: 'Masuk melalui aplikasi utama',
+    },
+    api: {
+      title: 'API dan batas',
+      description: 'Ukuran body, batas waktu, dan batas permintaan /api',
+    },
+    logging: {
+      title: 'Log',
+      description: 'Level log, file, dan keluaran konsol',
+    },
+    audit: { title: 'Log audit', description: 'Peristiwa yang dicatat' },
+    jobs: {
+      title: 'Tugas latar belakang',
+      description: 'Backend tugas dan yang bawaan',
+    },
+    caching: { title: 'Cache', description: 'Penyedia cache dan yang bawaan' },
+    concurrency: {
+      title: 'Kunci',
+      description: 'Backend kunci; bawaan dapat dialihkan secara online',
+    },
+    queue: { title: 'Antrean', description: 'Backend antrean dan yang bawaan' },
+    messageBroker: {
+      title: 'Perantara pesan',
+      description: 'Backend tempat instans bertukar pesan',
+    },
+    scheduler: {
+      title: 'Penjadwal',
+      description: 'Tugas terjadwal dan backend tugasnya',
+    },
+    realtime: {
+      title: 'Waktu nyata',
+      description: 'Koneksi waktu nyata ke browser',
+    },
+    backup: {
+      title: 'Cadangan',
+      description: 'Penyimpanan, koneksi, dan alat cadangan',
+    },
+    database: {
+      title: 'Basis data',
+      description: 'Koneksi basis data, dimuat saat mulai',
+    },
+    server: {
+      title: 'Server',
+      description: 'Host, port, dan keluaran saat mulai',
+    },
+    secrets: {
+      title: 'Kunci rahasia',
+      description: 'Kunci utama untuk nilai terenkripsi',
+    },
+    config: {
+      title: 'Penyimpanan konfigurasi',
+      description:
+        'Tempat perubahan online disimpan dan cara instans disinkronkan',
+    },
+    snowflake: {
+      title: 'Pembuatan ID',
+      description: 'Worker dan epoch Snowflake',
+    },
+  },
+  entryGroups: {
+    mailProviders: 'Penyedia email',
+    notificationChannels: 'Saluran',
+    driveDisks: 'Disk',
+    sessionStores: 'Penyimpanan sesi',
+    concurrencyBackends: 'Backend kunci',
+    jobsBackends: 'Backend tugas',
+    queueBackends: 'Backend antrean',
+    messageBrokerBackends: 'Backend perantara',
+    cachingProviders: 'Penyedia cache',
+    databaseConnections: 'Koneksi',
+  },
+  variants: { email: 'Email', sms: 'SMS', fs: 'Disk lokal' },
+  sectionNav: {
+    label: 'Bagian konfigurasi',
+    all: 'Semua bagian',
+    sections: 'Bagian: {{count}}',
+    select: 'Bagian',
+    unsaved: 'Ada perubahan belum disimpan',
+    status: {
+      editable: 'Ada pengaturan yang dapat Anda ubah',
+      pending: 'Menunggu mulai ulang',
+      readOnly: 'Hanya baca',
+    },
+  },
+  panel: {
+    open: 'Buka {{section}}',
+    editable: 'Dapat diubah online',
+    readOnly: 'Hanya baca',
+    empty: 'Bagian ini tidak memiliki pengaturan.',
+  },
+  entries: {
+    count: 'Entri: {{count}}',
+    add: 'Tambah',
+    readOnly: 'Hanya baca',
+    readOnlyFile: 'Hanya baca · config.yml',
+    empty: 'Tidak ada entri.',
+    emptyWritable: 'Belum ada entri. Tambahkan untuk menggunakannya.',
+    currentDefault: 'Bawaan saat ini',
+    protected: 'Bawaan, dilindungi',
+    removing: 'Dihapus setelah mulai ulang',
+    removingNote:
+      'Entri ini sudah dihapus dari penyimpanan dan hilang setelah instans dimulai ulang.',
+    view: 'Lihat',
+    edit: 'Ubah',
+    remove: 'Hapus',
+    restore: 'Pulihkan bawaan',
+    unknownVariant: 'Jenis tidak dikenal',
+    missing: 'Entri ini sudah tidak ada di daftar.',
+    locks: {
+      unknownVariant: {
+        title: 'Jenis ini tidak dapat diubah di sini',
+        description:
+          'Jenis entri ini berasal dari plugin atau config.yml, jadi di sini hanya dapat dilihat.',
+      },
+      protected: {
+        title: 'Bawaan dan dilindungi',
+        description:
+          'Aplikasi bergantung pada entri ini, jadi tidak dapat diubah atau dihapus secara online.',
+      },
+      notWritable: {
+        title: 'Dikelola di config.yml',
+        description:
+          'Entri ini milik deployment. Ubah di config.yml atau variabel lingkungan, lalu mulai ulang.',
+      },
+      bootstrap: {
+        title: 'Dimuat saat mulai',
+        description:
+          'Aplikasi membacanya sebelum penyimpanan konfigurasi. Ubah di config.yml atau variabel lingkungan, lalu mulai ulang.',
+      },
+      locked: {
+        title: 'Dikunci oleh deployment',
+        description:
+          'Deployment mengunci grup ini, jadi tidak dapat diubah secara online.',
+      },
+      noPermission: {
+        title: 'Hanya lihat',
+        description:
+          'Mengubah entri memerlukan izin “Konfigurasi aplikasi · Ubah”.',
+      },
+      storeDisabled: {
+        title: 'Penyimpanan konfigurasi mati',
+        description:
+          'Aktifkan penyimpanan dengan config.store.type: database untuk mengubah entri secara online.',
+      },
+    },
+    conflict:
+      'Orang lain menyimpan konfigurasi lebih dulu. Tutup dialog ini, muat ulang, lalu coba lagi.',
+    removeTitle: 'Hapus {{name}}',
+    restoreTitle: 'Pulihkan {{name}} ke bawaan',
+    removeNote:
+      'Entri dihapus dari penyimpanan dan hilang setelah instans dimulai ulang.',
+    restoreNote:
+      'Perubahan online dihapus; setelah mulai ulang, entri kembali memakai nilainya dari {{source}}.',
+    addTitle: 'Tambah ke {{group}}',
+    editTitle: 'Ubah {{name}}',
+    writesTo: 'Disimpan sebagai satu entri di {{path}} setelah uji coba.',
+    sealed: {
+      title: 'Kunci rahasia belum diatur',
+      description:
+        'Jenis ini menyimpan rahasia, yang memerlukan secrets.keys di config.yml (atau SECRETS_KEYS). Jenis dan pengaturan tanpa rahasia baru tetap dapat disimpan.',
+    },
+    variant: 'Jenis',
+    replaceNote: 'Mengganti jenis akan menggantikan seluruh entri.',
+    advanced: 'Opsi lanjutan ({{count}})',
+    dryRunNote:
+      'Diperiksa dengan uji coba, lalu disimpan pada revisi penyimpanan #{{revision}}.',
+    save: 'Periksa dan simpan',
+    name: 'Nama',
+    nameHint:
+      'Huruf, angka, - dan _, diawali huruf. Nama tidak dapat diubah nanti.',
+    nameErrors: {
+      required: 'Masukkan nama.',
+      pattern: 'Gunakan huruf, angka, - dan _, diawali huruf.',
+      reserved: 'Nama ini dicadangkan.',
+      exists: 'Entri dengan nama ini sudah ada.',
+    },
+    errors: {
+      required: 'Wajib.',
+      number: 'Masukkan angka.',
+      json: 'Masukkan JSON yang valid.',
+      sealed: 'Tidak dapat disimpan sampai kunci rahasia diatur.',
+    },
+    secretKeep: 'Disimpan terenkripsi · kosongkan untuk mempertahankan',
+    shadowed:
+      'Yang dipakai adalah nilai {{variable}}. Menyimpan mempertahankan nilai yang ditampilkan di sini.',
+    mapPlaceholder: 'Objek JSON, misalnya {"name": {...}}',
+  },
   catalog: {
+    mailersDefault: {
+      title: 'Pengirim bawaan',
+      description:
+        'Pengirim untuk email sistem saat tidak ada yang ditentukan.',
+    },
+    driveDefault: {
+      title: 'Disk bawaan',
+      description: 'Disk tempat unggahan baru disimpan.',
+    },
     publicOrigin: {
       title: 'Origin publik',
       description:

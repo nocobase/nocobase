@@ -50,32 +50,6 @@ const ptBR: ConfigClientResource = {
     },
     storeErrors: 'Alguns valores armazenados não puderam ser usados: {{paths}}',
   },
-  groups: {
-    all: 'Todas as configurações',
-    general: 'Básico e aparência',
-    apiLogging: 'API e logs',
-    authMessages: 'Contas e mensagens',
-    cluster: 'Cluster e concorrência',
-    other: 'Outros',
-    bootstrap: 'Infraestrutura de inicialização',
-    descriptions: {
-      general: 'Endereço público, idioma padrão, marca e navegação',
-      apiLogging: 'Limites de requisição, tempos limite e níveis de log',
-      authMessages:
-        'Métodos de login, sessões, remetentes e canais de notificação',
-      cluster:
-        'Backends de jobs, bloqueios e sincronização de configuração entre instâncias',
-      other: 'Configurações de outros plugins, exibidas pelo caminho',
-      bootstrap:
-        'Carregadas na inicialização; altere-as no config.yml ou em variáveis de ambiente',
-      bootstrapCollapsed:
-        'Banco de dados, chaves, portas e outras configurações carregadas na inicialização; clique para exibir',
-    },
-    count_one: '{{count}} item',
-    count_other: '{{count}} itens',
-    count_many: '{{count}} itens',
-    bootstrapReadOnly: 'Somente leitura',
-  },
   filters: {
     search: 'Pesquisar por nome, caminho, descrição ou variável de ambiente…',
     clear: 'Limpar',
@@ -286,7 +260,282 @@ const ptBR: ConfigClientResource = {
     },
     none: 'Nenhuma',
   },
+  categories: {
+    app: 'Aplicativo e aparência',
+    business: 'Negócio e integrações',
+    security: 'Contas e segurança',
+    runtime: 'API e cluster',
+    extensions: 'Extensões',
+    bootstrap: 'Infraestrutura de inicialização',
+  },
+  sections: {
+    client: {
+      title: 'Interface e aparência',
+      description:
+        'Marca, logotipos, esquema de cores, tema e layout da navegação',
+    },
+    app: {
+      title: 'Aplicativo',
+      description: 'Origem pública, caminho base e identidade do aplicativo',
+    },
+    i18n: {
+      title: 'Idiomas',
+      description: 'Idioma padrão da interface para novos visitantes',
+    },
+    spa: {
+      title: 'Aplicativo de página única',
+      description: 'De onde o aplicativo do navegador é servido',
+    },
+    mail: {
+      title: 'Caixas de correio',
+      description:
+        'Provedores de e-mail para caixas pessoais e de equipe, e sincronização',
+    },
+    drive: {
+      title: 'Armazenamento de arquivos',
+      description: 'Discos de armazenamento e disco padrão para envios',
+    },
+    mailers: {
+      title: 'Remetentes do sistema',
+      description:
+        'Remetentes de redefinição de senha, convites e outros e-mails do sistema',
+    },
+    notification: {
+      title: 'Canais de notificação',
+      description:
+        'Canais de e-mail, SMS e webhook pelos quais as notificações são enviadas',
+    },
+    agents: {
+      title: 'Agentes de IA',
+      description: 'Execuções, conversas e executores de agentes',
+    },
+    push: {
+      title: 'Push do navegador',
+      description: 'Contato e chaves das notificações push do navegador',
+    },
+    auth: {
+      title: 'Autenticação',
+      description: 'Métodos de login, cadastro e redefinição de senha',
+    },
+    session: {
+      title: 'Sessões',
+      description: 'Armazenamentos, duração e cookies de sessão',
+    },
+    users: {
+      title: 'Usuários',
+      description: 'O primeiro administrador e os padrões de usuário',
+    },
+    authorization: {
+      title: 'Autorização',
+      description: 'Padrões de papéis e controle de acesso',
+    },
+    sso: {
+      title: 'Login único',
+      description: 'O provedor de identidade dos aplicativos conectados',
+    },
+    platform: {
+      title: 'Login da plataforma',
+      description: 'Login pelo aplicativo principal',
+    },
+    api: {
+      title: 'API e limites',
+      description: 'Tamanho do corpo, tempos limite e limites de /api',
+    },
+    logging: {
+      title: 'Logs',
+      description: 'Nível de log, arquivos e saída do console',
+    },
+    audit: {
+      title: 'Log de auditoria',
+      description: 'Quais eventos são registrados',
+    },
+    jobs: {
+      title: 'Tarefas em segundo plano',
+      description: 'Backends de tarefas e o padrão',
+    },
+    caching: { title: 'Cache', description: 'Provedores de cache e o padrão' },
+    concurrency: {
+      title: 'Bloqueios',
+      description: 'Backends de bloqueio; o padrão pode ser trocado online',
+    },
+    queue: { title: 'Filas', description: 'Backends de filas e o padrão' },
+    messageBroker: {
+      title: 'Intermediário de mensagens',
+      description: 'Backends pelos quais as instâncias trocam mensagens',
+    },
+    scheduler: {
+      title: 'Agendador',
+      description: 'Tarefas agendadas e seu backend de tarefas',
+    },
+    realtime: {
+      title: 'Tempo real',
+      description: 'Conexões em tempo real com o navegador',
+    },
+    backup: {
+      title: 'Backup',
+      description: 'Armazenamento, conexões e ferramentas de backup',
+    },
+    database: {
+      title: 'Banco de dados',
+      description: 'Conexões de banco de dados, carregadas na inicialização',
+    },
+    server: {
+      title: 'Servidor',
+      description: 'Host, porta e saída de inicialização',
+    },
+    secrets: {
+      title: 'Chaves de segredos',
+      description: 'Chaves mestras dos valores criptografados',
+    },
+    config: {
+      title: 'Armazenamento de configuração',
+      description:
+        'Onde as alterações online são salvas e como as instâncias sincronizam',
+    },
+    snowflake: {
+      title: 'Geração de IDs',
+      description: 'Worker e época do Snowflake',
+    },
+  },
+  entryGroups: {
+    mailProviders: 'Provedores de e-mail',
+    notificationChannels: 'Canais',
+    driveDisks: 'Discos',
+    sessionStores: 'Armazenamentos de sessão',
+    concurrencyBackends: 'Backends de bloqueio',
+    jobsBackends: 'Backends de tarefas',
+    queueBackends: 'Backends de filas',
+    messageBrokerBackends: 'Backends do intermediário',
+    cachingProviders: 'Provedores de cache',
+    databaseConnections: 'Conexões',
+  },
+  variants: { email: 'E-mail', sms: 'SMS', fs: 'Disco local' },
+  sectionNav: {
+    label: 'Seções de configuração',
+    all: 'Todas as seções',
+    sections: 'Seções: {{count}}',
+    select: 'Seção',
+    unsaved: 'Alterações não salvas',
+    status: {
+      editable: 'Tem configurações que você pode alterar',
+      pending: 'Aguardando reinício',
+      readOnly: 'Somente leitura',
+    },
+  },
+  panel: {
+    open: 'Abrir {{section}}',
+    editable: 'Editável online',
+    readOnly: 'Somente leitura',
+    empty: 'Esta seção não tem configurações.',
+  },
+  entries: {
+    count: 'Entradas: {{count}}',
+    add: 'Adicionar',
+    readOnly: 'Somente leitura',
+    readOnlyFile: 'Somente leitura · config.yml',
+    empty: 'Nenhuma entrada.',
+    emptyWritable: 'Nenhuma entrada ainda. Adicione uma para usá-la.',
+    currentDefault: 'Padrão atual',
+    protected: 'Integrado, protegido',
+    removing: 'Removido após reiniciar',
+    removingNote:
+      'Esta entrada foi removida do armazenamento e desaparece quando as instâncias reiniciarem.',
+    view: 'Ver',
+    edit: 'Editar',
+    remove: 'Excluir',
+    restore: 'Restaurar padrão',
+    unknownVariant: 'Tipo desconhecido',
+    missing: 'Esta entrada não está mais na lista.',
+    locks: {
+      unknownVariant: {
+        title: 'Este tipo não pode ser editado aqui',
+        description:
+          'O tipo desta entrada vem de um plugin ou do config.yml, então aqui ela só pode ser vista.',
+      },
+      protected: {
+        title: 'Integrado e protegido',
+        description:
+          'O aplicativo depende desta entrada, então ela não pode ser alterada ou excluída online.',
+      },
+      notWritable: {
+        title: 'Gerenciado no config.yml',
+        description:
+          'Estas entradas pertencem à implantação. Altere-as no config.yml ou em variáveis de ambiente e reinicie.',
+      },
+      bootstrap: {
+        title: 'Carregado na inicialização',
+        description:
+          'O aplicativo as lê antes do armazenamento de configuração. Altere-as no config.yml ou em variáveis de ambiente e reinicie.',
+      },
+      locked: {
+        title: 'Bloqueado pela implantação',
+        description:
+          'A implantação bloqueia este grupo, então ele não pode ser alterado online.',
+      },
+      noPermission: {
+        title: 'Somente visualização',
+        description:
+          'Alterar entradas requer a permissão “Configuração do aplicativo · Alterar”.',
+      },
+      storeDisabled: {
+        title: 'O armazenamento de configuração está desligado',
+        description:
+          'Ative o armazenamento com config.store.type: database para alterar entradas online.',
+      },
+    },
+    conflict:
+      'Outra pessoa salvou a configuração antes. Feche esta janela, atualize e tente novamente.',
+    removeTitle: 'Excluir {{name}}',
+    restoreTitle: 'Restaurar {{name}} para o padrão',
+    removeNote:
+      'A entrada é excluída do armazenamento e desaparece quando as instâncias reiniciarem.',
+    restoreNote:
+      'As alterações online são removidas; após reiniciar, a entrada volta a usar o valor de {{source}}.',
+    addTitle: 'Adicionar a {{group}}',
+    editTitle: 'Editar {{name}}',
+    writesTo: 'Salvo como uma entrada em {{path}} após um teste.',
+    sealed: {
+      title: 'As chaves de segredos não estão definidas',
+      description:
+        'Este tipo guarda segredos, que precisam de secrets.keys no config.yml (ou SECRETS_KEYS). Tipos e configurações sem um novo segredo ainda podem ser salvos.',
+    },
+    variant: 'Tipo',
+    replaceNote: 'Mudar o tipo substitui a entrada inteira.',
+    advanced: 'Opções avançadas ({{count}})',
+    dryRunNote:
+      'Verificado com um teste e salvo na revisão #{{revision}} do armazenamento.',
+    save: 'Verificar e salvar',
+    name: 'Nome',
+    nameHint:
+      'Letras, dígitos, - e _, começando com uma letra. O nome não pode ser alterado depois.',
+    nameErrors: {
+      required: 'Informe um nome.',
+      pattern: 'Use letras, dígitos, - e _, começando com uma letra.',
+      reserved: 'Este nome é reservado.',
+      exists: 'Já existe uma entrada com este nome.',
+    },
+    errors: {
+      required: 'Obrigatório.',
+      number: 'Informe um número.',
+      json: 'Informe um JSON válido.',
+      sealed:
+        'Não pode ser salvo até que as chaves de segredos sejam definidas.',
+    },
+    secretKeep: 'Armazenado criptografado · deixe em branco para manter',
+    shadowed:
+      'Em uso: o valor de {{variable}}. Ao salvar, o valor mostrado aqui é mantido.',
+    mapPlaceholder: 'Objeto JSON, como {"name": {...}}',
+  },
   catalog: {
+    mailersDefault: {
+      title: 'Remetente padrão',
+      description:
+        'O remetente usado pelos e-mails do sistema quando nenhum é indicado.',
+    },
+    driveDefault: {
+      title: 'Disco padrão',
+      description: 'O disco onde os novos envios são armazenados.',
+    },
     publicOrigin: {
       title: 'Origem pública',
       description:

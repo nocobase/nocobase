@@ -50,33 +50,6 @@ const esES: ConfigClientResource = {
     },
     storeErrors: 'Algunos valores almacenados no se pudieron usar: {{paths}}',
   },
-  groups: {
-    all: 'Todos los ajustes',
-    general: 'Básicos y apariencia',
-    apiLogging: 'API y registros',
-    authMessages: 'Cuentas y mensajes',
-    cluster: 'Clúster y concurrencia',
-    other: 'Otros',
-    bootstrap: 'Infraestructura de arranque',
-    descriptions: {
-      general: 'Dirección pública, idioma predeterminado, marca y navegación',
-      apiLogging:
-        'Límites de solicitudes, tiempos de espera y niveles de registro',
-      authMessages:
-        'Métodos de inicio de sesión, sesiones, remitentes y canales de notificación',
-      cluster:
-        'Backends de tareas, bloqueos y sincronización de configuración entre instancias',
-      other: 'Ajustes de otros plugins, mostrados por su ruta',
-      bootstrap:
-        'Se cargan al iniciar; cámbielos en config.yml o en variables de entorno',
-      bootstrapCollapsed:
-        'Base de datos, claves, puertos y otros ajustes que se cargan al iniciar; haga clic para mostrar',
-    },
-    count_one: '{{count}} elemento',
-    count_other: '{{count}} elementos',
-    count_many: '{{count}} elementos',
-    bootstrapReadOnly: 'Solo lectura',
-  },
   filters: {
     search: 'Buscar por nombre, ruta, descripción o variable de entorno…',
     clear: 'Borrar',
@@ -284,7 +257,292 @@ const esES: ConfigClientResource = {
     },
     none: 'Ninguno',
   },
+  categories: {
+    app: 'Aplicación y apariencia',
+    business: 'Negocio e integraciones',
+    security: 'Cuentas y seguridad',
+    runtime: 'API y clúster',
+    extensions: 'Extensiones',
+    bootstrap: 'Infraestructura de arranque',
+  },
+  sections: {
+    client: {
+      title: 'Interfaz y apariencia',
+      description:
+        'Marca, logotipos, esquema de color, tema y diseño de navegación',
+    },
+    app: {
+      title: 'Aplicación',
+      description: 'Origen público, ruta base e identidad de la aplicación',
+    },
+    i18n: {
+      title: 'Idiomas',
+      description:
+        'Idioma predeterminado de la interfaz para nuevos visitantes',
+    },
+    spa: {
+      title: 'Aplicación de página única',
+      description: 'Desde dónde se sirve la aplicación del navegador',
+    },
+    mail: {
+      title: 'Buzones',
+      description:
+        'Proveedores de correo para buzones personales y de equipo, y sincronización',
+    },
+    drive: {
+      title: 'Almacenamiento de archivos',
+      description:
+        'Discos de almacenamiento y disco predeterminado para subidas',
+    },
+    mailers: {
+      title: 'Remitentes del sistema',
+      description:
+        'Remitentes de restablecimiento de contraseña, invitaciones y otro correo del sistema',
+    },
+    notification: {
+      title: 'Canales de notificación',
+      description:
+        'Canales de correo, SMS y webhook por los que se envían las notificaciones',
+    },
+    agents: {
+      title: 'Agentes de IA',
+      description: 'Ejecuciones, conversaciones y ejecutores de agentes',
+    },
+    push: {
+      title: 'Notificaciones push',
+      description: 'Contacto y claves de las notificaciones push del navegador',
+    },
+    auth: {
+      title: 'Autenticación',
+      description:
+        'Métodos de inicio de sesión, registro y restablecimiento de contraseña',
+    },
+    session: {
+      title: 'Sesiones',
+      description: 'Almacenes, duración y cookies de sesión',
+    },
+    users: {
+      title: 'Usuarios',
+      description:
+        'El primer administrador y los valores predeterminados de usuario',
+    },
+    authorization: {
+      title: 'Autorización',
+      description: 'Valores predeterminados de roles y control de acceso',
+    },
+    sso: {
+      title: 'Inicio de sesión único',
+      description: 'El proveedor de identidad de las aplicaciones conectadas',
+    },
+    platform: {
+      title: 'Inicio de sesión de plataforma',
+      description: 'Inicio de sesión a través de la aplicación principal',
+    },
+    api: {
+      title: 'API y límites',
+      description: 'Tamaño del cuerpo, tiempos de espera y límites de /api',
+    },
+    logging: {
+      title: 'Registros',
+      description: 'Nivel de registro, archivos y salida de consola',
+    },
+    audit: {
+      title: 'Registro de auditoría',
+      description: 'Qué eventos se registran',
+    },
+    jobs: {
+      title: 'Trabajos en segundo plano',
+      description: 'Backends de trabajos y el predeterminado',
+    },
+    caching: {
+      title: 'Caché',
+      description: 'Proveedores de caché y el predeterminado',
+    },
+    concurrency: {
+      title: 'Bloqueos',
+      description:
+        'Backends de bloqueo; el predeterminado se puede cambiar en línea',
+    },
+    queue: {
+      title: 'Colas',
+      description: 'Backends de colas y el predeterminado',
+    },
+    messageBroker: {
+      title: 'Intermediario de mensajes',
+      description: 'Backends por los que las instancias intercambian mensajes',
+    },
+    scheduler: {
+      title: 'Planificador',
+      description: 'Tareas programadas y su backend de trabajos',
+    },
+    realtime: {
+      title: 'Tiempo real',
+      description: 'Conexiones en tiempo real con el navegador',
+    },
+    backup: {
+      title: 'Copias de seguridad',
+      description: 'Almacenamiento, conexiones y herramientas de copia',
+    },
+    database: {
+      title: 'Base de datos',
+      description: 'Conexiones de base de datos, cargadas al arrancar',
+    },
+    server: {
+      title: 'Servidor',
+      description: 'Host, puerto y salida de arranque',
+    },
+    secrets: {
+      title: 'Claves de secretos',
+      description: 'Claves maestras de los valores cifrados',
+    },
+    config: {
+      title: 'Almacén de configuración',
+      description:
+        'Dónde se guardan los cambios en línea y cómo se sincronizan las instancias',
+    },
+    snowflake: {
+      title: 'Generación de ID',
+      description: 'Worker y época de Snowflake',
+    },
+  },
+  entryGroups: {
+    mailProviders: 'Proveedores de correo',
+    notificationChannels: 'Canales',
+    driveDisks: 'Discos',
+    sessionStores: 'Almacenes de sesión',
+    concurrencyBackends: 'Backends de bloqueo',
+    jobsBackends: 'Backends de trabajos',
+    queueBackends: 'Backends de colas',
+    messageBrokerBackends: 'Backends del intermediario',
+    cachingProviders: 'Proveedores de caché',
+    databaseConnections: 'Conexiones',
+  },
+  variants: { email: 'Correo', sms: 'SMS', fs: 'Disco local' },
+  sectionNav: {
+    label: 'Secciones de configuración',
+    all: 'Todas las secciones',
+    sections: 'Secciones: {{count}}',
+    select: 'Sección',
+    unsaved: 'Cambios sin guardar',
+    status: {
+      editable: 'Tiene ajustes que puede cambiar',
+      pending: 'Esperando reinicio',
+      readOnly: 'Solo lectura',
+    },
+  },
+  panel: {
+    open: 'Abrir {{section}}',
+    editable: 'Editable en línea',
+    readOnly: 'Solo lectura',
+    empty: 'Esta sección no tiene ajustes.',
+  },
+  entries: {
+    count: 'Entradas: {{count}}',
+    add: 'Añadir',
+    readOnly: 'Solo lectura',
+    readOnlyFile: 'Solo lectura · config.yml',
+    empty: 'Sin entradas.',
+    emptyWritable: 'Aún no hay entradas. Añada una para usarla.',
+    currentDefault: 'Predeterminado actual',
+    protected: 'Integrado, protegido',
+    removing: 'Se elimina tras reiniciar',
+    removingNote:
+      'Esta entrada se eliminó del almacén y desaparece cuando se reinician las instancias.',
+    view: 'Ver',
+    edit: 'Editar',
+    remove: 'Eliminar',
+    restore: 'Restablecer',
+    unknownVariant: 'Tipo desconocido',
+    missing: 'Esta entrada ya no aparece en la lista.',
+    locks: {
+      unknownVariant: {
+        title: 'Este tipo no se puede editar aquí',
+        description:
+          'El tipo de esta entrada lo aporta un plugin o config.yml, así que aquí solo se puede ver.',
+      },
+      protected: {
+        title: 'Integrado y protegido',
+        description:
+          'La aplicación depende de esta entrada, así que no se puede cambiar ni eliminar en línea.',
+      },
+      notWritable: {
+        title: 'Gestionado en config.yml',
+        description:
+          'Estas entradas pertenecen al despliegue. Cámbielas en config.yml o en variables de entorno y reinicie.',
+      },
+      bootstrap: {
+        title: 'Se carga al arrancar',
+        description:
+          'La aplicación las lee antes del almacén de configuración. Cámbielas en config.yml o en variables de entorno y reinicie.',
+      },
+      locked: {
+        title: 'Bloqueado por el despliegue',
+        description:
+          'El despliegue bloquea este grupo, así que no se puede cambiar en línea.',
+      },
+      noPermission: {
+        title: 'Solo lectura',
+        description:
+          'Cambiar entradas requiere el permiso «Configuración de la aplicación · Cambiar».',
+      },
+      storeDisabled: {
+        title: 'El almacén de configuración está desactivado',
+        description:
+          'Active el almacén con config.store.type: database para cambiar entradas en línea.',
+      },
+    },
+    conflict:
+      'Otra persona guardó la configuración antes. Cierre este diálogo, actualice e inténtelo de nuevo.',
+    removeTitle: 'Eliminar {{name}}',
+    restoreTitle: 'Restablecer {{name}}',
+    removeNote:
+      'La entrada se elimina del almacén y desaparece cuando se reinician las instancias.',
+    restoreNote:
+      'Se quitan los cambios en línea; tras reiniciar, la entrada vuelve a usar su valor de {{source}}.',
+    addTitle: 'Añadir a {{group}}',
+    editTitle: 'Editar {{name}}',
+    writesTo: 'Se guarda como una entrada en {{path}} tras una prueba en seco.',
+    sealed: {
+      title: 'No hay claves de secretos',
+      description:
+        'Este tipo guarda secretos, que necesitan secrets.keys en config.yml (o SECRETS_KEYS). Los tipos y ajustes sin un secreto nuevo se pueden guardar.',
+    },
+    variant: 'Tipo',
+    replaceNote: 'Cambiar el tipo sustituye la entrada completa.',
+    advanced: 'Opciones avanzadas ({{count}})',
+    dryRunNote:
+      'Se comprueba con una prueba en seco y se guarda en la revisión #{{revision}} del almacén.',
+    save: 'Comprobar y guardar',
+    name: 'Nombre',
+    nameHint:
+      'Letras, dígitos, - y _, empezando por una letra. El nombre no se puede cambiar después.',
+    nameErrors: {
+      required: 'Introduzca un nombre.',
+      pattern: 'Use letras, dígitos, - y _, empezando por una letra.',
+      reserved: 'Este nombre está reservado.',
+      exists: 'Ya existe una entrada con este nombre.',
+    },
+    errors: {
+      required: 'Obligatorio.',
+      number: 'Introduzca un número.',
+      json: 'Introduzca JSON válido.',
+      sealed: 'No se puede guardar hasta configurar las claves de secretos.',
+    },
+    secretKeep: 'Guardado cifrado · déjelo en blanco para conservarlo',
+    shadowed:
+      'Se usa el valor de {{variable}}. Al guardar se conserva el valor que se muestra aquí.',
+    mapPlaceholder: 'Objeto JSON, como {"name": {...}}',
+  },
   catalog: {
+    mailersDefault: {
+      title: 'Remitente predeterminado',
+      description:
+        'El remitente que usa el correo del sistema cuando no se indica otro.',
+    },
+    driveDefault: {
+      title: 'Disco predeterminado',
+      description: 'El disco donde se guardan las nuevas subidas.',
+    },
     publicOrigin: {
       title: 'Origen público',
       description:

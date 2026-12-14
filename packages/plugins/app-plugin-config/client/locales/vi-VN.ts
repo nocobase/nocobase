@@ -47,30 +47,6 @@ const viVN: ConfigClientResource = {
     },
     storeErrors: 'Không thể sử dụng một số giá trị đã lưu: {{paths}}',
   },
-  groups: {
-    all: 'Tất cả thiết lập',
-    general: 'Cơ bản và giao diện',
-    apiLogging: 'API và nhật ký',
-    authMessages: 'Tài khoản và tin nhắn',
-    cluster: 'Cụm và đồng thời',
-    other: 'Khác',
-    bootstrap: 'Hạ tầng khởi động',
-    descriptions: {
-      general:
-        'Địa chỉ công khai, ngôn ngữ mặc định, thương hiệu và điều hướng',
-      apiLogging: 'Giới hạn yêu cầu, thời gian chờ và mức nhật ký',
-      authMessages: 'Phương thức đăng nhập, phiên, người gửi và kênh thông báo',
-      cluster: 'Backend tác vụ, khóa và đồng bộ cấu hình giữa các phiên bản',
-      other: 'Thiết lập của các plugin khác, hiển thị theo đường dẫn',
-      bootstrap:
-        'Được tải khi khởi động; thay đổi trong config.yml hoặc biến môi trường',
-      bootstrapCollapsed:
-        'Cơ sở dữ liệu, khóa, cổng và các thiết lập khác được tải khi khởi động; nhấp để hiển thị',
-    },
-    count_one: '{{count}} mục',
-    count_other: '{{count}} mục',
-    bootstrapReadOnly: 'Chỉ đọc',
-  },
   filters: {
     search: 'Tìm theo tên, đường dẫn, mô tả hoặc biến môi trường…',
     clear: 'Xóa',
@@ -275,7 +251,281 @@ const viVN: ConfigClientResource = {
     },
     none: 'Không có',
   },
+  categories: {
+    app: 'Ứng dụng và giao diện',
+    business: 'Nghiệp vụ và tích hợp',
+    security: 'Tài khoản và bảo mật',
+    runtime: 'API và cụm máy',
+    extensions: 'Tiện ích mở rộng',
+    bootstrap: 'Hạ tầng khởi động',
+  },
+  sections: {
+    client: {
+      title: 'Giao diện',
+      description: 'Thương hiệu, logo, bảng màu, chủ đề và bố cục điều hướng',
+    },
+    app: {
+      title: 'Ứng dụng',
+      description: 'Nguồn công khai, đường dẫn gốc và định danh ứng dụng',
+    },
+    i18n: {
+      title: 'Ngôn ngữ',
+      description: 'Ngôn ngữ giao diện mặc định cho khách mới',
+    },
+    spa: {
+      title: 'Ứng dụng một trang',
+      description: 'Nơi phục vụ ứng dụng trình duyệt',
+    },
+    mail: {
+      title: 'Hộp thư',
+      description: 'Nhà cung cấp thư cho hộp thư cá nhân, nhóm và đồng bộ thư',
+    },
+    drive: {
+      title: 'Lưu trữ tệp',
+      description: 'Ổ lưu trữ và ổ mặc định cho tệp tải lên',
+    },
+    mailers: {
+      title: 'Người gửi hệ thống',
+      description:
+        'Người gửi thư đặt lại mật khẩu, lời mời và thư hệ thống khác',
+    },
+    notification: {
+      title: 'Kênh thông báo',
+      description: 'Kênh email, SMS và webhook dùng để gửi thông báo',
+    },
+    agents: {
+      title: 'Tác tử AI',
+      description: 'Lượt chạy, hội thoại và trình chạy của tác tử',
+    },
+    push: {
+      title: 'Thông báo đẩy',
+      description: 'Liên hệ và khóa của thông báo đẩy trên trình duyệt',
+    },
+    auth: {
+      title: 'Xác thực',
+      description: 'Phương thức đăng nhập, đăng ký và đặt lại mật khẩu',
+    },
+    session: {
+      title: 'Phiên',
+      description: 'Kho lưu phiên, thời hạn và cookie',
+    },
+    users: {
+      title: 'Người dùng',
+      description: 'Quản trị viên đầu tiên và mặc định người dùng',
+    },
+    authorization: {
+      title: 'Phân quyền',
+      description: 'Mặc định vai trò và kiểm soát truy cập',
+    },
+    sso: {
+      title: 'Đăng nhập một lần',
+      description: 'Nhà cung cấp danh tính cho các ứng dụng kết nối',
+    },
+    platform: {
+      title: 'Đăng nhập nền tảng',
+      description: 'Đăng nhập qua ứng dụng chính',
+    },
+    api: {
+      title: 'API và giới hạn',
+      description:
+        'Kích thước nội dung, thời gian chờ và giới hạn yêu cầu của /api',
+    },
+    logging: {
+      title: 'Nhật ký',
+      description: 'Mức nhật ký, tệp và đầu ra bảng điều khiển',
+    },
+    audit: {
+      title: 'Nhật ký kiểm toán',
+      description: 'Những sự kiện được ghi lại',
+    },
+    jobs: {
+      title: 'Tác vụ nền',
+      description: 'Backend tác vụ và backend mặc định',
+    },
+    caching: {
+      title: 'Bộ nhớ đệm',
+      description: 'Nhà cung cấp bộ nhớ đệm và nhà cung cấp mặc định',
+    },
+    concurrency: {
+      title: 'Khóa',
+      description: 'Backend khóa; có thể đổi mặc định trực tuyến',
+    },
+    queue: {
+      title: 'Hàng đợi',
+      description: 'Backend hàng đợi và backend mặc định',
+    },
+    messageBroker: {
+      title: 'Trung gian thông điệp',
+      description: 'Backend để các phiên bản trao đổi thông điệp',
+    },
+    scheduler: {
+      title: 'Lập lịch',
+      description: 'Tác vụ theo lịch và backend tác vụ của chúng',
+    },
+    realtime: {
+      title: 'Thời gian thực',
+      description: 'Kết nối thời gian thực với trình duyệt',
+    },
+    backup: {
+      title: 'Sao lưu',
+      description: 'Lưu trữ, kết nối và công cụ sao lưu',
+    },
+    database: {
+      title: 'Cơ sở dữ liệu',
+      description: 'Kết nối cơ sở dữ liệu, tải khi khởi động',
+    },
+    server: {
+      title: 'Máy chủ',
+      description: 'Máy chủ, cổng và đầu ra khi khởi động',
+    },
+    secrets: {
+      title: 'Khóa bí mật',
+      description: 'Khóa chính cho các giá trị được mã hóa',
+    },
+    config: {
+      title: 'Kho cấu hình',
+      description: 'Nơi lưu thay đổi trực tuyến và cách các phiên bản đồng bộ',
+    },
+    snowflake: {
+      title: 'Tạo ID',
+      description: 'Worker và mốc thời gian Snowflake',
+    },
+  },
+  entryGroups: {
+    mailProviders: 'Nhà cung cấp thư',
+    notificationChannels: 'Kênh',
+    driveDisks: 'Ổ lưu trữ',
+    sessionStores: 'Kho lưu phiên',
+    concurrencyBackends: 'Backend khóa',
+    jobsBackends: 'Backend tác vụ',
+    queueBackends: 'Backend hàng đợi',
+    messageBrokerBackends: 'Backend trung gian',
+    cachingProviders: 'Nhà cung cấp bộ nhớ đệm',
+    databaseConnections: 'Kết nối',
+  },
+  variants: { email: 'Email', sms: 'SMS', fs: 'Ổ đĩa cục bộ' },
+  sectionNav: {
+    label: 'Các phần cấu hình',
+    all: 'Tất cả các phần',
+    sections: 'Số phần: {{count}}',
+    select: 'Phần',
+    unsaved: 'Có thay đổi chưa lưu',
+    status: {
+      editable: 'Có thiết lập bạn có thể thay đổi',
+      pending: 'Đang chờ khởi động lại',
+      readOnly: 'Chỉ đọc',
+    },
+  },
+  panel: {
+    open: 'Mở {{section}}',
+    editable: 'Có thể sửa trực tuyến',
+    readOnly: 'Chỉ đọc',
+    empty: 'Phần này không có thiết lập nào.',
+  },
+  entries: {
+    count: 'Mục: {{count}}',
+    add: 'Thêm',
+    readOnly: 'Chỉ đọc',
+    readOnlyFile: 'Chỉ đọc · config.yml',
+    empty: 'Không có mục nào.',
+    emptyWritable: 'Chưa có mục nào. Thêm một mục để sử dụng.',
+    currentDefault: 'Mặc định hiện tại',
+    protected: 'Tích hợp sẵn, được bảo vệ',
+    removing: 'Xóa sau khi khởi động lại',
+    removingNote:
+      'Mục này đã bị xóa khỏi kho và sẽ biến mất sau khi các phiên bản khởi động lại.',
+    view: 'Xem',
+    edit: 'Sửa',
+    remove: 'Xóa',
+    restore: 'Khôi phục mặc định',
+    unknownVariant: 'Loại không xác định',
+    missing: 'Mục này không còn trong danh sách.',
+    locks: {
+      unknownVariant: {
+        title: 'Không thể sửa loại này tại đây',
+        description:
+          'Loại của mục này do plugin hoặc config.yml cung cấp nên ở đây chỉ có thể xem.',
+      },
+      protected: {
+        title: 'Tích hợp sẵn và được bảo vệ',
+        description:
+          'Ứng dụng phụ thuộc vào mục này nên không thể sửa hoặc xóa trực tuyến.',
+      },
+      notWritable: {
+        title: 'Quản lý trong config.yml',
+        description:
+          'Các mục này thuộc về triển khai. Hãy sửa trong config.yml hoặc biến môi trường rồi khởi động lại.',
+      },
+      bootstrap: {
+        title: 'Tải khi khởi động',
+        description:
+          'Ứng dụng đọc chúng trước kho cấu hình. Hãy sửa trong config.yml hoặc biến môi trường rồi khởi động lại.',
+      },
+      locked: {
+        title: 'Bị triển khai khóa',
+        description: 'Triển khai khóa nhóm này nên không thể sửa trực tuyến.',
+      },
+      noPermission: {
+        title: 'Chỉ xem',
+        description: 'Sửa mục cần quyền “Cấu hình ứng dụng · Thay đổi”.',
+      },
+      storeDisabled: {
+        title: 'Kho cấu hình đang tắt',
+        description:
+          'Bật kho bằng config.store.type: database để sửa mục trực tuyến.',
+      },
+    },
+    conflict:
+      'Người khác đã lưu cấu hình trước. Hãy đóng hộp thoại, làm mới rồi thử lại.',
+    removeTitle: 'Xóa {{name}}',
+    restoreTitle: 'Khôi phục {{name}} về mặc định',
+    removeNote:
+      'Mục sẽ bị xóa khỏi kho và biến mất sau khi các phiên bản khởi động lại.',
+    restoreNote:
+      'Các thay đổi trực tuyến sẽ bị gỡ; sau khi khởi động lại, mục dùng lại giá trị từ {{source}}.',
+    addTitle: 'Thêm vào {{group}}',
+    editTitle: 'Sửa {{name}}',
+    writesTo: 'Lưu thành một mục tại {{path}} sau khi chạy thử.',
+    sealed: {
+      title: 'Chưa đặt khóa bí mật',
+      description:
+        'Loại này lưu bí mật, cần secrets.keys trong config.yml (hoặc SECRETS_KEYS). Các loại và thiết lập không có bí mật mới vẫn lưu được.',
+    },
+    variant: 'Loại',
+    replaceNote: 'Đổi loại sẽ thay thế toàn bộ mục.',
+    advanced: 'Tùy chọn nâng cao ({{count}})',
+    dryRunNote:
+      'Kiểm tra bằng chạy thử rồi lưu vào bản sửa đổi #{{revision}} của kho.',
+    save: 'Kiểm tra và lưu',
+    name: 'Tên',
+    nameHint:
+      'Chữ cái, chữ số, - và _, bắt đầu bằng chữ cái. Không thể đổi tên sau này.',
+    nameErrors: {
+      required: 'Nhập tên.',
+      pattern: 'Dùng chữ cái, chữ số, - và _, bắt đầu bằng chữ cái.',
+      reserved: 'Tên này đã được dành riêng.',
+      exists: 'Đã có mục cùng tên.',
+    },
+    errors: {
+      required: 'Bắt buộc.',
+      number: 'Nhập một số.',
+      json: 'Nhập JSON hợp lệ.',
+      sealed: 'Không thể lưu cho đến khi đặt khóa bí mật.',
+    },
+    secretKeep: 'Đã lưu mã hóa · để trống để giữ nguyên',
+    shadowed:
+      'Đang dùng giá trị của {{variable}}. Khi lưu, giá trị hiển thị ở đây được giữ nguyên.',
+    mapPlaceholder: 'Đối tượng JSON, ví dụ {"name": {...}}',
+  },
   catalog: {
+    mailersDefault: {
+      title: 'Người gửi mặc định',
+      description: 'Người gửi dùng cho thư hệ thống khi không chỉ định.',
+    },
+    driveDefault: {
+      title: 'Ổ mặc định',
+      description: 'Ổ lưu các tệp mới tải lên.',
+    },
     publicOrigin: {
       title: 'Địa chỉ công khai',
       description:

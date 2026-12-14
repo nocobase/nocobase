@@ -1,5 +1,15 @@
+import type {
+  ConfigDraft,
+  ConfigDraftChange,
+  ConfigFieldComponentProps,
+} from '@nocobase/app-client/config';
 import { ChevronDown, ChevronUp, Lock, Undo2 } from 'lucide-react';
-import { useId, type ReactElement, type ReactNode } from 'react';
+import {
+  useId,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
@@ -12,31 +22,19 @@ import {
   baseSourceText,
   cliCommand,
   currentValue,
-  descriptionOf,
   formatValue,
-  titleOf,
+  type Labels,
   type Translate,
 } from '../../lib/format.js';
 
 /** A change an editor asks for: a value to store, or the stored value to remove. */
-export type DraftChange =
-  | {
-      readonly op: 'set';
-      readonly value: unknown;
-      /** What the user typed into an array field, kept while it is not a valid JSON array. */
-      readonly text?: string;
-      readonly invalid?: boolean;
-    }
-  | { readonly op: 'unset' };
+export type DraftChange = ConfigDraftChange;
 
 /**
  * A change waiting in the draft, with what its setting was when the draft was made. Neither is ever updated: a
  * typed secret stays a secret, whatever the list says later.
  */
-export type Draft = DraftChange & {
-  readonly originSecret: boolean;
-  readonly originType: ConfigItem['type'];
-};
+export type Draft = ConfigDraft;
 
 /** A value as an input holds it. */
 function inputText(value: unknown): string {
@@ -64,6 +62,8 @@ export function ItemRow({
   onChange,
   onUndo,
   onReset,
+  labels,
+  fieldComponent,
   t,
 }: {
   readonly item: ConfigItem;
@@ -82,11 +82,14 @@ export function ItemRow({
   readonly onChange: (draft: DraftChange | undefined) => void;
   readonly onUndo: () => void;
   readonly onReset: () => void;
+  readonly labels: Labels;
+  /** A registered control that replaces the input. */
+  readonly fieldComponent?: ComponentType<ConfigFieldComponentProps>;
   readonly t: Translate;
 }): ReactElement {
   const id = useId();
-  const title = titleOf(item.path, t);
-  const description = descriptionOf(item.path, t);
+  const title = labels.title(item.path);
+  const description = labels.description(item.path);
   // The server's actions say what the store accepts; the caller's permission and the store being on decide too.
   const canSet = canEdit && item.actions.includes('set');
   const canReset = canEdit && item.actions.includes('reset');
@@ -155,6 +158,7 @@ export function ItemRow({
             onChange={onChange}
             onUndo={onUndo}
             onReset={canReset ? onReset : undefined}
+            fieldComponent={fieldComponent}
             t={t}
           />
         ) : (
@@ -305,12 +309,14 @@ function StaleDraft({
 /** A setting only other instances wait for: what it is, what the restart reaches, and that its new value is theirs. */
 export function RemoteRow({
   target,
+  labels,
   t,
 }: {
   readonly target: RestartTarget;
+  readonly labels: Labels;
   readonly t: Translate;
 }): ReactElement {
-  const title = titleOf(target.path, t);
+  const title = labels.title(target.path);
   return (
     <div
       data-path={target.path}
@@ -415,6 +421,7 @@ function Editor({
   onChange,
   onUndo,
   onReset,
+  fieldComponent: FieldComponent,
   t,
 }: {
   readonly id: string;
@@ -424,6 +431,7 @@ function Editor({
   readonly onChange: (draft: DraftChange | undefined) => void;
   readonly onUndo: () => void;
   readonly onReset: (() => void) | undefined;
+  readonly fieldComponent: ComponentType<ConfigFieldComponentProps> | undefined;
   readonly t: Translate;
 }): ReactElement {
   const undo = draft ? (
@@ -458,7 +466,18 @@ function Editor({
     </Button>
   ) : null;
   let control: ReactNode;
-  if (item.type === 'boolean')
+  if (FieldComponent)
+    control = (
+      <div className='min-w-0 flex-1'>
+        <FieldComponent
+          path={item.path}
+          item={item}
+          value={value}
+          onChange={(next) => set(next)}
+        />
+      </div>
+    );
+  else if (item.type === 'boolean')
     control = (
       <label className='flex flex-1 items-center gap-2 text-sm'>
         <Switch
