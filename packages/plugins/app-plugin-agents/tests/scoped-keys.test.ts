@@ -41,15 +41,20 @@ const keyScope: KeyScope = {
   ],
 };
 
-/** The identity carries `keyScope` when the request has `x-test-scoped`, as the API keys plugin's step adds it. */
+/** Authorization identifies both scoped keys and keys that follow their owner. */
 function fakeAuthorization(): { middleware(): MiddlewareHandler } {
   return {
     middleware: () => async (context, next) => {
       const scoped = context.req.header('x-test-scoped') === 'yes';
+      const scope = scoped
+        ? keyScope
+        : context.req.header('x-app-key')
+          ? { ...keyScope, allows: () => true }
+          : undefined;
       context.set('authz', {
         identity: {
           principal: { type: 'user', id: 'alice' },
-          ...(scoped ? { keyScope } : {}),
+          ...(scope ? { keyScope: scope } : {}),
         },
         can: ({
           resource,
@@ -57,7 +62,7 @@ function fakeAuthorization(): { middleware(): MiddlewareHandler } {
         }: {
           resource: { type: string; id: string };
           action: string;
-        }) => Promise.resolve(!scoped || keyScope.allows(resource, action)),
+        }) => Promise.resolve(!scope || scope.allows(resource, action)),
       } as never);
       await next();
     },
@@ -97,7 +102,7 @@ beforeEach(async () => {
       },
       session: {
         id: 's',
-        token: headers.get('x-api-key') ?? 't',
+        token: headers.get('x-api-key') ?? headers.get('x-app-key') ?? 't',
         userId: 'alice',
         expiresAt: new Date(Date.now() + 60_000),
         createdAt: now,
@@ -129,6 +134,26 @@ afterEach(() => h.close());
 const scoped = { 'x-test-scoped': 'yes', 'x-api-key': 'k' };
 
 describe('scoped API keys', () => {
+  it('requires a sign-in for personal and human-only runtime writes even for a key acting as its owner', async () => {
+    const post = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    };
+    for (const surface of ['me', 'settings']) {
+      const path = `/api/${surface}/agents/runners/registrationTokens`;
+      expect((await router.request(path, post)).status).toBe(201);
+      expect(
+        (
+          await router.request(path, {
+            ...post,
+            headers: { ...post.headers, 'x-app-key': 'k' },
+          })
+        ).status,
+      ).toBe(403);
+    }
+  });
+
   it('reach the command manifest, and the caller carries the key scope', async () => {
     h.services.gate.set({
       allowed: (identity) => {

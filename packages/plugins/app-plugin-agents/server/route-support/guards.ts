@@ -70,10 +70,7 @@ export function agentsGuards(container: Container): {
           }
         : null,
       can: async (item, action) => {
-        if (
-          HUMAN_ONLY_SETTINGS[item]?.[action] &&
-          context.req.header('x-api-key')
-        )
+        if (HUMAN_ONLY_SETTINGS[item]?.[action] && authz.identity.keyScope)
           return false;
         if (auth.credential) {
           if (!identity || HUMAN_ONLY_SETTINGS[item]?.[action]) return false;
@@ -178,19 +175,22 @@ export function agentsGuards(container: Container): {
   );
 
   // The personal routes never inherit administrative visibility, even for a root user.
-  const personal: MiddlewareHandler<AdminEnv> = every(
-    person,
-    async (context, next) => {
-      if (context.req.method !== 'GET' && context.req.header('x-api-key'))
-        throw forbidden('Sign in to change personal settings.');
-      context.set('caller', {
-        ...context.get('caller'),
-        can: async () => false,
-        scope: async () => 'none',
-      });
-      await next();
-    },
-  );
+  const ownOnly: MiddlewareHandler<GuardEnv> = async (context, next) => {
+    // Authorization identifies even an unrestricted personal key, regardless of its header.
+    const who = context.get('caller');
+    if (
+      context.req.method !== 'GET' &&
+      (who.keyScope || context.get('auth')?.credential)
+    )
+      throw forbidden('Sign in to change personal settings.');
+    context.set('caller', {
+      ...who,
+      can: async () => false,
+      scope: async () => 'none',
+    });
+    await next();
+  };
+  const personal: MiddlewareHandler<AdminEnv> = every(person, ownOnly);
   const settings = (
     item: SettingsItem,
     action: SettingsAction,

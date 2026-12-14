@@ -7,7 +7,7 @@ function: Agent runtime administration
   {
     "key": "agent-runtimes.self-service",
     "title": "A member generates a personal runtime installation command",
-    "expected": "Personal settings offers an installation command without requiring access to the Runtimes settings page. The runtime is personal, and another member cannot retrieve the registration or change the runtime.",
+    "expected": "Personal settings offers an installation command without requiring access to the Runtimes settings page. An API key cannot generate the command on the member’s behalf. The runtime is personal, and another member cannot retrieve the registration or change the runtime.",
     "permission": true
   },
   {

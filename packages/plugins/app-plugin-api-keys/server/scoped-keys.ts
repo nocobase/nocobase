@@ -43,9 +43,13 @@ import {
   type KeyTemplateView,
   type LocalizedText,
 } from '../shared/scopes.js';
-import { ownKeyPolicySlotOf, type ApiKeysPlugin } from './api-keys.js';
+import {
+  ownKeyPolicySlotOf,
+  requestApiKeyHeaders,
+  type ApiKeysPlugin,
+} from './api-keys.js';
 import { MAX_KEY_NAME } from './constants.js';
-import { API_KEY_HEADER, isApiKeySession } from './key-sessions.js';
+import { isApiKeySession } from './key-sessions.js';
 import {
   readRules,
   writeRules,
@@ -101,7 +105,7 @@ export class ApiKeyRequestError extends Error {
 }
 
 export interface ScopedApiKeysOptions {
-  readonly auth: Pick<Auth, 'pluginApi'>;
+  readonly auth: Pick<Auth, 'pluginApi'> & Partial<Pick<Auth, 'plugin'>>;
   readonly connection: () => DatabaseConnection;
   readonly scopes: ApiKeyScopes;
   /** The application's authorization, to say what a user holds and to build their identity; optional. */
@@ -402,9 +406,15 @@ function personless(scope: KeyScope): KeyScope {
 
 export class ScopedApiKeys {
   private readonly resolved = new WeakMap<Request, Promise<KeyScope | null>>();
+  private readonly keyHeaders: readonly string[] | undefined;
   private ownKeyPolicy: OwnKeyPolicy | null = null;
 
-  constructor(private readonly options: ScopedApiKeysOptions) {}
+  constructor(private readonly options: ScopedApiKeysOptions) {
+    const plugin = options.auth.plugin?.<ApiKeysPlugin>('api-key');
+    this.keyHeaders = plugin?.options?.configurations
+      ? requestApiKeyHeaders(plugin)
+      : undefined;
+  }
 
   /**
    * Sets who may create keys of their own (`/api/apiKeys` and Better Auth's `/api-key/create`). Returns what removes
@@ -1391,7 +1401,7 @@ export class ScopedApiKeys {
   ): Promise<KeyScope | null> {
     const scope = await this.resolve(session, request);
     if (scope) return scope;
-    return isApiKeySession(session, request.headers, [API_KEY_HEADER])
+    return isApiKeySession(session, request.headers, this.keyHeaders)
       ? this.options.scopes.unbounded(session.session.id)
       : null;
   }
@@ -1483,7 +1493,7 @@ export class ScopedApiKeys {
     request: Request,
   ): Promise<KeyScope | null> {
     // Better Auth's key session carries the key as its token and the key's id as its id; a cookie session never does.
-    if (!isApiKeySession(session, request.headers, [API_KEY_HEADER]))
+    if (!isApiKeySession(session, request.headers, this.keyHeaders))
       return null;
     const row = await this.options
       .connection()
