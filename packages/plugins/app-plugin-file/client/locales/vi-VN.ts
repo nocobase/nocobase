@@ -267,106 +267,118 @@ const viVN: LocaleResource<typeof enUS> = {
   'files.status.error': 'Thất bại',
   configForms: {
     section: {
-      title: "Lưu trữ tệp",
-      description: "Các ổ đĩa lưu tệp và ổ đĩa mặc định cho tệp tải lên mới",
-      disks: "Ổ đĩa lưu trữ",
+      title: 'Lưu trữ tệp',
+      description: 'Các ổ đĩa lưu tệp và ổ đĩa mặc định cho tệp tải lên mới',
+      disks: 'Ổ đĩa lưu trữ',
     },
     links: {
-      configure: "Cấu hình ổ đĩa",
+      configure: 'Cấu hình ổ đĩa',
     },
-    setDefault: "Đặt làm mặc định",
+    setDefault: 'Đặt làm mặc định',
     check: {
-      run: "Kiểm tra kết nối",
-      pending: "Ổ đĩa này chưa chạy. Hãy kiểm tra sau lần khởi động lại áp dụng nó.",
-      pendingNote: "Các ổ đĩa chờ khởi động lại có thể kiểm tra sau khi khởi động lại áp dụng chúng.",
+      run: 'Kiểm tra kết nối',
+      pending:
+        'Ổ đĩa này chưa chạy. Hãy kiểm tra sau lần khởi động lại áp dụng nó.',
+      pendingNote:
+        'Các ổ đĩa chờ khởi động lại có thể kiểm tra sau khi khởi động lại áp dụng chúng.',
     },
     variants: {
       fs: {
-        title: "Ổ đĩa cục bộ",
-        description: "Một thư mục trên máy chủ ứng dụng",
-        hint: "Ổ đĩa thêm ở đây lưu tệp trong storage/uploads/: nhập vị trí là đường dẫn tương đối như storage/uploads/archive. Thư mục khác chỉ đặt được trong config.yml.",
+        title: 'Ổ đĩa cục bộ',
+        description: 'Một thư mục trên máy chủ ứng dụng',
+        hint: 'Ổ đĩa thêm ở đây lưu tệp trong storage/uploads/: nhập vị trí là đường dẫn tương đối như storage/uploads/archive. Thư mục khác chỉ đặt được trong config.yml.',
       },
       s3: {
-        title: "Amazon S3 hoặc tương thích",
-        description: "Amazon S3, MinIO, Cloudflare R2 và các dịch vụ tương thích S3 khác",
-        hint: "Để trống khóa truy cập để dùng chuỗi thông tin xác thực mặc định của AWS SDK, như vai trò IAM của máy chủ. Chỉ đặt endpoint cho dịch vụ tương thích S3.",
+        title: 'Amazon S3 hoặc tương thích',
+        description:
+          'Amazon S3, MinIO, Cloudflare R2 và các dịch vụ tương thích S3 khác',
+        hint: 'Để trống khóa truy cập để dùng chuỗi thông tin xác thực mặc định của AWS SDK, như vai trò IAM của máy chủ. Chỉ đặt endpoint cho dịch vụ tương thích S3.',
       },
       oss: {
-        title: "Alibaba Cloud OSS",
-        description: "Dịch vụ lưu trữ đối tượng của Alibaba Cloud",
-        hint: "Dùng một cặp AccessKey, hoặc đặt nguồn thông tin xác thực là aliyun-ecs-ram-role để dùng vai trò RAM của phiên bản ECS, không dùng cả hai. Vùng luôn có dạng oss-<region>, như oss-cn-hangzhou.",
+        title: 'Alibaba Cloud OSS',
+        description: 'Dịch vụ lưu trữ đối tượng của Alibaba Cloud',
+        hint: 'Dùng một cặp AccessKey, hoặc đặt nguồn thông tin xác thực là aliyun-ecs-ram-role để dùng vai trò RAM của phiên bản ECS, không dùng cả hai. Vùng luôn có dạng oss-<region>, như oss-cn-hangzhou.',
       },
     },
     fields: {
       default: {
-        title: "Ổ đĩa mặc định",
-        description: "Nơi lưu tệp tải lên mới; tệp đã có không bị di chuyển.",
+        title: 'Ổ đĩa mặc định',
+        description: 'Nơi lưu tệp tải lên mới; tệp đã có không bị di chuyển.',
       },
       visibility: {
-        title: "Mức hiển thị",
-        description: "private: tải xuống cần đăng nhập và quyền. public: tệp có liên kết công khai.",
+        title: 'Mức hiển thị',
+        description:
+          'private: tải xuống cần đăng nhập và quyền. public: tệp có liên kết công khai.',
       },
       maxFileSizeMb: {
-        title: "Kích thước tệp tối đa (MB)",
-        description: "Tệp lớn nhất ổ đĩa này nhận.",
+        title: 'Kích thước tệp tối đa (MB)',
+        description: 'Tệp lớn nhất ổ đĩa này nhận.',
       },
       location: {
-        title: "Vị trí",
-        description: "Đường dẫn tương đối trong storage/uploads/, như storage/uploads/archive.",
+        title: 'Vị trí',
+        description:
+          'Đường dẫn tương đối trong storage/uploads/, như storage/uploads/archive.',
       },
       url: {
-        title: "URL công khai",
-        description: "Nơi phục vụ tệp công khai, khi máy chủ web phục vụ thư mục này.",
+        title: 'URL công khai',
+        description:
+          'Nơi phục vụ tệp công khai, khi máy chủ web phục vụ thư mục này.',
       },
       bucket: {
-        title: "Bucket",
+        title: 'Bucket',
       },
       region: {
-        title: "Vùng",
-        description: "Ví dụ us-east-1.",
+        title: 'Vùng',
+        description: 'Ví dụ us-east-1.',
       },
       ossRegion: {
-        title: "Vùng",
-        description: "Luôn có dạng oss-<region>, như oss-cn-hangzhou.",
+        title: 'Vùng',
+        description: 'Luôn có dạng oss-<region>, như oss-cn-hangzhou.',
       },
       accessKeyId: {
-        title: "ID khóa truy cập",
+        title: 'ID khóa truy cập',
       },
       secretAccessKey: {
-        title: "Khóa truy cập bí mật",
-        description: "Được lưu mã hóa. Để trống cả hai khóa để dùng vai trò IAM.",
+        title: 'Khóa truy cập bí mật',
+        description:
+          'Được lưu mã hóa. Để trống cả hai khóa để dùng vai trò IAM.',
       },
       accessKeySecret: {
-        title: "Bí mật AccessKey",
-        description: "Được lưu mã hóa. Để trống cả hai khóa khi dùng vai trò RAM của ECS.",
+        title: 'Bí mật AccessKey',
+        description:
+          'Được lưu mã hóa. Để trống cả hai khóa khi dùng vai trò RAM của ECS.',
       },
       endpoint: {
-        title: "Endpoint",
-        description: "Chỉ cho dịch vụ tương thích S3, như https://minio.example.com.",
+        title: 'Endpoint',
+        description:
+          'Chỉ cho dịch vụ tương thích S3, như https://minio.example.com.',
       },
       cdnUrl: {
-        title: "URL CDN",
-        description: "CDN đặt trước bucket, dùng cho liên kết công khai.",
+        title: 'URL CDN',
+        description: 'CDN đặt trước bucket, dùng cho liên kết công khai.',
       },
       forcePathStyle: {
-        title: "URL kiểu đường dẫn",
-        description: "Một số dịch vụ tương thích S3 như MinIO cần bật.",
+        title: 'URL kiểu đường dẫn',
+        description: 'Một số dịch vụ tương thích S3 như MinIO cần bật.',
       },
       domain: {
-        title: "Tên miền riêng",
-        description: "Tên miền HTTPS riêng tùy chọn gắn với bucket.",
+        title: 'Tên miền riêng',
+        description: 'Tên miền HTTPS riêng tùy chọn gắn với bucket.',
       },
       internal: {
-        title: "Mạng nội bộ",
-        description: "Truy cập OSS qua mạng nội bộ Alibaba Cloud từ ECS cùng vùng.",
+        title: 'Mạng nội bộ',
+        description:
+          'Truy cập OSS qua mạng nội bộ Alibaba Cloud từ ECS cùng vùng.',
       },
       credentialsProvider: {
-        title: "Nguồn thông tin xác thực",
-        description: "aliyun-ecs-ram-role dùng vai trò RAM của phiên bản ECS thay cho AccessKey.",
+        title: 'Nguồn thông tin xác thực',
+        description:
+          'aliyun-ecs-ram-role dùng vai trò RAM của phiên bản ECS thay cho AccessKey.',
       },
       roleName: {
-        title: "Tên vai trò RAM",
-        description: "Vai trò RAM của ECS sẽ dùng; để trống thì dùng vai trò gắn với phiên bản.",
+        title: 'Tên vai trò RAM',
+        description:
+          'Vai trò RAM của ECS sẽ dùng; để trống thì dùng vai trò gắn với phiên bản.',
       },
     },
   },

@@ -1,11 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangle, BookOpen, Info } from 'lucide-react';
+import { AlertTriangle, BookOpen, Info, SlidersHorizontal } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router';
 
-import {
-  ConfigSectionLink,
-  useConfigSectionHref,
-} from '../../components/config-section-link.js';
+import { ConfigSectionHref } from '../../components/config-section-link.js';
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -96,7 +94,6 @@ export function ProvidersTab({
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const title = useProviderTitle();
-  const configHref = useConfigSectionHref('mail');
   if (!overview.data) {
     if (overview.error)
       return <TabError message={overview.error} onRetry={overview.reload} />;
@@ -236,20 +233,32 @@ export function ProvidersTab({
                 'Members need a Provider before they can connect a mailbox in Personal settings › Mail accounts. Add Providers under mail.providers in config.yml and restart the application.',
             })}
           </p>
-          <div className='mt-4 flex flex-wrap justify-center gap-2'>
-            <ConfigSectionLink section='mail' variant='default'>
-              {t('configForms.links.addProvider')}
-            </ConfigSectionLink>
-            <Button
-              onClick={onOpenGuide}
-              variant={configHref ? 'outline' : 'default'}
-            >
-              <BookOpen aria-hidden='true' className='size-4' />
-              {t('pages.settings.providers.howToAdd', {
-                defaultValue: 'How to add a Provider',
-              })}
-            </Button>
-          </div>
+          <ConfigSectionHref section='mail'>
+            {(href) => (
+              <div className='mt-4 flex flex-wrap justify-center gap-2'>
+                {href ? (
+                  <Button
+                    nativeButton={false}
+                    render={<Link to={href} />}
+                    role='link'
+                    data-config-section-link='mail'
+                  >
+                    <SlidersHorizontal aria-hidden='true' className='size-4' />
+                    {t('configForms.links.addProvider')}
+                  </Button>
+                ) : null}
+                <Button
+                  onClick={onOpenGuide}
+                  variant={href ? 'outline' : 'default'}
+                >
+                  <BookOpen aria-hidden='true' className='size-4' />
+                  {t('pages.settings.providers.howToAdd', {
+                    defaultValue: 'How to add a Provider',
+                  })}
+                </Button>
+              </div>
+            )}
+          </ConfigSectionHref>
         </div>
       )}
       <footer className='flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 text-sm sm:flex-row sm:flex-wrap sm:items-center'>

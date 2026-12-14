@@ -606,6 +606,46 @@ const zhCN: AgentsResource = {
     page: '第 {{page}} / {{pages}} 页',
     total: '共 {{count}} 项',
   },
+  configForms: {
+    section: {
+      title: 'AI 智能体',
+      description: '智能体运行和对话保留多久，以及运行器如何连接本应用',
+    },
+    fields: {
+      runsRetentionDays: {
+        title: '运行记录保留天数',
+        description: '已结束的运行保留多久，0 表示永久保留。',
+      },
+      runsRetryBaseDelayMs: {
+        title: '重试延迟（毫秒）',
+        description: '运行失败后第一次重试前等待的时间，之后的重试等待更久。',
+      },
+      archivedRetentionDays: {
+        title: '已归档对话保留天数',
+        description: '已归档的对话保留多久，0 表示永久保留。',
+      },
+      runnersSweepIntervalMs: {
+        title: '运行器检查间隔（毫秒）',
+        description: '多久检查一次停止上报的运行器。',
+      },
+      appId: {
+        title: '应用 ID',
+        description: '运行器注册本应用时使用的标识。',
+      },
+      appName: {
+        title: '应用名称',
+        description: '运行器显示的本应用名称。',
+      },
+      cliName: {
+        title: '命令行名称',
+        description: '运行器运行本应用 CLI 时使用的命令。',
+      },
+      cliPackageKind: {
+        title: '命令行包',
+        description: '运行器从哪里安装命令行。',
+      },
+    },
+  },
 };
 
 const withShell: AgentsResource & typeof shellZhCN = {

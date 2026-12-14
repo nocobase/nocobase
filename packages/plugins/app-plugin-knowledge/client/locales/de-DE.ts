@@ -746,6 +746,46 @@ const deDE: LocaleResource<typeof enUS> = {
     requestFailed:
       'Die Anfrage ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
   },
+  configForms: {
+    section: {
+      title: 'Wissensdatenbank',
+      description:
+        'Wo Dateien der Wissensdatenbank liegen, wie Dokumente indexiert und ungenutzte Uploads aufgeräumt werden',
+    },
+    fields: {
+      proposals: {
+        title: 'Vorschläge',
+        description:
+          'Agenten und Mitglieder können Änderungen zur Prüfung vorschlagen; aus blendet Vorschläge aus, ohne Dokumente zu ändern.',
+      },
+      disk: {
+        title: 'Datenträger',
+        description:
+          'Der Datenträger des Dateispeichers für Dateien der Wissensdatenbank.',
+      },
+      indexing: {
+        title: 'Indexierung',
+      },
+      jobs: {
+        title: 'Jobs-Konfiguration',
+        description:
+          'Die Jobs-Konfiguration für die Indexierung; leer folgt sie jobs.default.',
+      },
+      maxFileSize: {
+        title: 'Maximale Dateigröße (Bytes)',
+        description: 'Die größte Datei, die die Wissensdatenbank speichert.',
+      },
+      cleanupIntervalMinutes: {
+        title: 'Aufräumintervall (Minuten)',
+        description: 'Wie oft ungenutzte Uploads aufgeräumt werden.',
+      },
+      cleanupGraceHours: {
+        title: 'Schonfrist beim Aufräumen (Stunden)',
+        description:
+          'Wie alt ein ungenutzter Upload sein muss, bevor er entfernt wird.',
+      },
+    },
+  },
 };
 
 export default deDE;

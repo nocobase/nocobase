@@ -678,114 +678,125 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   configForms: {
     section: {
-      title: "メールボックス",
-      description: "メンバーがメールボックスを接続するメールプロバイダーと、メールの同期方法",
-      providers: "メールプロバイダー",
+      title: 'メールボックス',
+      description:
+        'メンバーがメールボックスを接続するメールプロバイダーと、メールの同期方法',
+      providers: 'メールプロバイダー',
     },
     callback: {
-      title: "OAuth リダイレクト URL",
-      description: "Gmail または Microsoft 365 のプロバイダーを追加する前に、この URL を Google Cloud Console または Microsoft Entra ID に登録してください。",
+      title: 'OAuth リダイレクト URL',
+      description:
+        'Gmail または Microsoft 365 のプロバイダーを追加する前に、この URL を Google Cloud Console または Microsoft Entra ID に登録してください。',
     },
     links: {
-      configure: "プロバイダーを設定",
-      addProvider: "プロバイダーを追加",
+      configure: 'プロバイダーを設定',
+      addProvider: 'プロバイダーを追加',
     },
     variants: {
       gmail: {
-        title: "Gmail",
-        description: "Google OAuth で Gmail または Google Workspace に接続",
-        hint: "Google Cloud Console で種類が「ウェブ アプリケーション」の OAuth クライアントを作成し、プロバイダーの上に表示されている OAuth リダイレクト URL を「承認済みのリダイレクト URI」に追加してから、クライアント ID とクライアント シークレットをここに入力します。",
+        title: 'Gmail',
+        description: 'Google OAuth で Gmail または Google Workspace に接続',
+        hint: 'Google Cloud Console で種類が「ウェブ アプリケーション」の OAuth クライアントを作成し、プロバイダーの上に表示されている OAuth リダイレクト URL を「承認済みのリダイレクト URI」に追加してから、クライアント ID とクライアント シークレットをここに入力します。',
       },
       microsoft: {
-        title: "Microsoft 365",
-        description: "Microsoft Entra ID で Exchange Online に接続",
-        hint: "Microsoft Entra ID にアプリケーションを登録し、プロバイダーの上に表示されている OAuth リダイレクト URL を Web リダイレクト URI に追加してクライアント シークレットを作成し、アプリケーション（クライアント）ID とシークレットをここに入力します。",
+        title: 'Microsoft 365',
+        description: 'Microsoft Entra ID で Exchange Online に接続',
+        hint: 'Microsoft Entra ID にアプリケーションを登録し、プロバイダーの上に表示されている OAuth リダイレクト URL を Web リダイレクト URI に追加してクライアント シークレットを作成し、アプリケーション（クライアント）ID とシークレットをここに入力します。',
       },
-      "imap-smtp": {
-        title: "IMAP / SMTP",
-        description: "社内メールサーバーなど、IMAP と SMTP に対応したメールサービス",
-        hint: "ここに保存するのはサーバーのアドレスだけなので、シークレットは不要です。メンバーはメールボックスを接続するときに自分のアドレスとパスワードまたはアプリ パスワードを入力します。",
+      'imap-smtp': {
+        title: 'IMAP / SMTP',
+        description:
+          '社内メールサーバーなど、IMAP と SMTP に対応したメールサービス',
+        hint: 'ここに保存するのはサーバーのアドレスだけなので、シークレットは不要です。メンバーはメールボックスを接続するときに自分のアドレスとパスワードまたはアプリ パスワードを入力します。',
       },
     },
     fields: {
       enabled: {
-        title: "有効",
-        description: "メンバーはこのプロバイダーで新しいメールボックスを接続できます。",
+        title: '有効',
+        description:
+          'メンバーはこのプロバイダーで新しいメールボックスを接続できます。',
       },
       clientId: {
-        title: "クライアント ID",
+        title: 'クライアント ID',
       },
       clientSecret: {
-        title: "クライアント シークレット",
-        description: "暗号化して保存します。編集時に空のままにすると現在のシークレットを保持します。",
+        title: 'クライアント シークレット',
+        description:
+          '暗号化して保存します。編集時に空のままにすると現在のシークレットを保持します。',
       },
       scopes: {
-        title: "スコープ",
-        description: "既定の代わりに要求する OAuth スコープ。",
+        title: 'スコープ',
+        description: '既定の代わりに要求する OAuth スコープ。',
       },
       pushTopicName: {
-        title: "Pub/Sub トピック",
-        description: "リアルタイム同期に使う Google Cloud Pub/Sub トピック（例: projects/<project>/topics/<topic>）。プッシュ Webhook URL も設定してください。",
+        title: 'Pub/Sub トピック',
+        description:
+          'リアルタイム同期に使う Google Cloud Pub/Sub トピック（例: projects/<project>/topics/<topic>）。プッシュ Webhook URL も設定してください。',
       },
       tenant: {
-        title: "テナント",
-        description: "common、organizations、またはディレクトリ（テナント）ID。",
+        title: 'テナント',
+        description:
+          'common、organizations、またはディレクトリ（テナント）ID。',
       },
       imapHost: {
-        title: "IMAP ホスト",
+        title: 'IMAP ホスト',
       },
       imapPort: {
-        title: "IMAP ポート",
+        title: 'IMAP ポート',
       },
       imapSecure: {
-        title: "IMAP で最初から TLS",
-        description: "最初から TLS で接続します。通常はポート 993 です。",
+        title: 'IMAP で最初から TLS',
+        description: '最初から TLS で接続します。通常はポート 993 です。',
       },
       smtpHost: {
-        title: "SMTP ホスト",
+        title: 'SMTP ホスト',
       },
       smtpPort: {
-        title: "SMTP ポート",
+        title: 'SMTP ポート',
       },
       smtpSecure: {
-        title: "SMTP で最初から TLS",
-        description: "最初から TLS で接続します。通常はポート 465 です。",
+        title: 'SMTP で最初から TLS',
+        description: '最初から TLS で接続します。通常はポート 465 です。',
       },
       sentCopyMode: {
-        title: "送信済みのコピー",
-        description: "server: メールサーバーが送信済みメールを保存します。client: サーバーが保存しない場合に、アプリケーションが送信済みフォルダーへコピーを保存します。",
+        title: '送信済みのコピー',
+        description:
+          'server: メールサーバーが送信済みメールを保存します。client: サーバーが保存しない場合に、アプリケーションが送信済みフォルダーへコピーを保存します。',
       },
       automaticSyncIntervalMs: {
-        title: "自動同期の間隔（ミリ秒）",
-        description: "接続済みメールボックスを同期する間隔。60000 以上。",
+        title: '自動同期の間隔（ミリ秒）',
+        description: '接続済みメールボックスを同期する間隔。60000 以上。',
       },
       syncBatchSize: {
-        title: "同期 1 回あたりのメール数",
-        description: "1〜200。",
+        title: '同期 1 回あたりのメール数',
+        description: '1〜200。',
       },
       logRetentionDays: {
-        title: "ログの保存期間（日）",
-        description: "完了した同期と送信の記録を保存する日数。0 は無期限です。",
+        title: 'ログの保存期間（日）',
+        description: '完了した同期と送信の記録を保存する日数。0 は無期限です。',
       },
       oauthCallbackUrl: {
-        title: "OAuth リダイレクト URL のパス",
-        description: "Google と Microsoft が承認後に戻る先。config.yml または MAIL_OAUTH_CALLBACK_URL で設定します。",
+        title: 'OAuth リダイレクト URL のパス',
+        description:
+          'Google と Microsoft が承認後に戻る先。config.yml または MAIL_OAUTH_CALLBACK_URL で設定します。',
       },
       oauthReturnUrl: {
-        title: "承認後のページ",
-        description: "メールボックスを接続したメンバーが移動するページ。",
+        title: '承認後のページ',
+        description: 'メールボックスを接続したメンバーが移動するページ。',
       },
       pushWebhookUrl: {
-        title: "プッシュ Webhook URL",
-        description: "Gmail のプッシュ通知を受け取る公開 URL。",
+        title: 'プッシュ Webhook URL',
+        description: 'Gmail のプッシュ通知を受け取る公開 URL。',
       },
       pushWebhookSecret: {
-        title: "プッシュ Webhook シークレット",
-        description: "プッシュ通知が自分の Pub/Sub サブスクリプションから来たことを確認します。",
+        title: 'プッシュ Webhook シークレット',
+        description:
+          'プッシュ通知が自分の Pub/Sub サブスクリプションから来たことを確認します。',
       },
       jobs: {
-        title: "ジョブ設定",
-        description: "同期と予約送信に使うジョブ設定。空なら jobs.default に従います。",
+        title: 'ジョブ設定',
+        description:
+          '同期と予約送信に使うジョブ設定。空なら jobs.default に従います。',
       },
     },
   },

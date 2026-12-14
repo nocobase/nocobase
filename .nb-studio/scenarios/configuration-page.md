@@ -89,7 +89,7 @@ function: Application configuration settings page
   {
     "key": "configuration-page.default-disk",
     "title": "An administrator adds a storage disk and makes it the default",
-    "expected": "Right after the disk is saved, the Drive section's default disk list offers it; choosing it and saving shows it as the default disk, marked Current default on the Disks card."
+    "expected": "Right after the disk is saved, the Drive section's default disk list offers it and its row on the Disks card offers Set as default; choosing it either way marks it Current default at once as an unsaved change, and after saving it is the default disk."
   },
   {
     "key": "configuration-page.channel-mailer",
@@ -116,6 +116,34 @@ function: Application configuration settings page
     "key": "configuration-page.phone",
     "title": "An administrator changes configuration on a phone",
     "expected": "At phone width the section list becomes a Section select above the panel, and named entry dialogs and their fields stack in one column."
+  },
+  {
+    "key": "configuration-page.client-panel",
+    "title": "An administrator rebrands the application from the Interface and appearance panel",
+    "expected": "The panel's live preview follows every unsaved change to the title, watermark, logos, color scheme, theme, sidebar style, System settings entry and sidebar footer; after Check and save the application shows the new title, colors, sidebar and footer without a restart, and a viewer sees every control disabled.",
+    "permission": true
+  },
+  {
+    "key": "configuration-page.mail-callback",
+    "title": "An administrator copies the OAuth redirect URL while adding a Gmail provider",
+    "expected": "The Mailboxes panel shows the application's OAuth redirect URL, including its base path, with Copy above the Mail Providers card, and choosing Gmail or Microsoft 365 in the add dialog shows how to register that URL with Google or Microsoft."
+  },
+  {
+    "key": "configuration-page.test-disk",
+    "title": "An administrator tests a storage disk from the File storage panel",
+    "expected": "Test connection on a running disk shows Read and write OK or why it failed on the disk's row; a disk saved online and waiting for a restart has Test connection disabled with a note that it can be tested after the restart; someone without the check permission sees no Test connection.",
+    "permission": true
+  },
+  {
+    "key": "configuration-page.notification-channels",
+    "title": "An administrator reviews notification channels in Application configuration",
+    "expected": "Built-in channels lists In-app messages as built in and protected and Browser push as provided by a plugin, each only to view; the Notification channels card below lists only the other channels with their sender or template summaries and offers Add."
+  },
+  {
+    "key": "configuration-page.settings-links",
+    "title": "An administrator goes from a business settings page to its configuration section",
+    "expected": "Mailbox connections, File storage and Notifications show Configure Providers, Configure disks and Configure channels, which open Application configuration at that section; an empty Mailbox connections also offers Add a Provider; without access to Application configuration, or without that plugin, the buttons are absent.",
+    "permission": true
   }
 ]
 ```

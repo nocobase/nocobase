@@ -72,7 +72,8 @@ export function summarizeChannel({
       ]);
     }
     default:
-      return undefined;
+      // A webhook's URL and signing secret are credentials: there is nothing else to show.
+      return variant?.endsWith('-webhook') ? '' : undefined;
   }
 }
 

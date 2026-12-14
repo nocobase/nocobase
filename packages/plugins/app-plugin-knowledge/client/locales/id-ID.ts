@@ -734,6 +734,45 @@ const idID: LocaleResource<typeof enUS> = {
     forbidden: 'Anda tidak mempunyai izin untuk melakukan ini.',
     requestFailed: 'Permintaan gagal. Silakan coba lagi.',
   },
+  configForms: {
+    section: {
+      title: 'Basis pengetahuan',
+      description:
+        'Tempat file basis pengetahuan disimpan, cara dokumen diindeks, dan cara unggahan yang tidak dipakai dibersihkan',
+    },
+    fields: {
+      proposals: {
+        title: 'Usulan',
+        description:
+          'Mengizinkan agen dan anggota mengusulkan perubahan untuk ditinjau; mati menyembunyikan usulan tanpa mengubah dokumen.',
+      },
+      disk: {
+        title: 'Disk',
+        description: 'Disk penyimpanan file untuk file basis pengetahuan.',
+      },
+      indexing: {
+        title: 'Pengindeksan',
+      },
+      jobs: {
+        title: 'Konfigurasi tugas',
+        description:
+          'Konfigurasi tugas tempat pengindeksan berjalan; kosong mengikuti jobs.default.',
+      },
+      maxFileSize: {
+        title: 'Ukuran file maksimum (byte)',
+        description: 'File terbesar yang disimpan basis pengetahuan.',
+      },
+      cleanupIntervalMinutes: {
+        title: 'Interval pembersihan (menit)',
+        description: 'Seberapa sering unggahan yang tidak dipakai dibersihkan.',
+      },
+      cleanupGraceHours: {
+        title: 'Masa tenggang pembersihan (jam)',
+        description:
+          'Berapa lama unggahan yang tidak dipakai harus ada sebelum dihapus.',
+      },
+    },
+  },
 };
 
 export default idID;

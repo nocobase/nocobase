@@ -132,7 +132,7 @@ export function NamedEntriesCard({
             {group.path}.*
           </code>
           <Badge variant='outline' className='text-muted-foreground'>
-            {t('entries.count', { count: all.length })}
+            {t('entries.count', { count: entries.length })}
           </Badge>
           {group.apply !== 'live' && (
             <Badge variant='outline' className='text-muted-foreground'>

@@ -673,114 +673,125 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   configForms: {
     section: {
-      title: "Hộp thư",
-      description: "Nhà cung cấp thư mà thành viên dùng để kết nối hộp thư, và cách đồng bộ thư",
-      providers: "Nhà cung cấp thư",
+      title: 'Hộp thư',
+      description:
+        'Nhà cung cấp thư mà thành viên dùng để kết nối hộp thư, và cách đồng bộ thư',
+      providers: 'Nhà cung cấp thư',
     },
     callback: {
-      title: "URL chuyển hướng OAuth",
-      description: "Đăng ký URL này trong Google Cloud Console hoặc Microsoft Entra ID trước khi thêm nhà cung cấp Gmail hoặc Microsoft 365.",
+      title: 'URL chuyển hướng OAuth',
+      description:
+        'Đăng ký URL này trong Google Cloud Console hoặc Microsoft Entra ID trước khi thêm nhà cung cấp Gmail hoặc Microsoft 365.',
     },
     links: {
-      configure: "Cấu hình nhà cung cấp",
-      addProvider: "Thêm nhà cung cấp",
+      configure: 'Cấu hình nhà cung cấp',
+      addProvider: 'Thêm nhà cung cấp',
     },
     variants: {
       gmail: {
-        title: "Gmail",
-        description: "Gmail hoặc Google Workspace, qua Google OAuth",
-        hint: "Tạo một ứng dụng khách OAuth loại Ứng dụng web trong Google Cloud Console và thêm URL chuyển hướng OAuth hiển thị phía trên danh sách nhà cung cấp vào URI chuyển hướng được ủy quyền. Sau đó sao chép ID và mã bí mật ứng dụng khách vào đây.",
+        title: 'Gmail',
+        description: 'Gmail hoặc Google Workspace, qua Google OAuth',
+        hint: 'Tạo một ứng dụng khách OAuth loại Ứng dụng web trong Google Cloud Console và thêm URL chuyển hướng OAuth hiển thị phía trên danh sách nhà cung cấp vào URI chuyển hướng được ủy quyền. Sau đó sao chép ID và mã bí mật ứng dụng khách vào đây.',
       },
       microsoft: {
-        title: "Microsoft 365",
-        description: "Exchange Online, qua Microsoft Entra ID",
-        hint: "Đăng ký một ứng dụng trong Microsoft Entra ID, thêm URL chuyển hướng OAuth hiển thị phía trên danh sách nhà cung cấp làm URI chuyển hướng Web, tạo mã bí mật ứng dụng khách rồi sao chép ID ứng dụng (khách) và mã bí mật vào đây.",
+        title: 'Microsoft 365',
+        description: 'Exchange Online, qua Microsoft Entra ID',
+        hint: 'Đăng ký một ứng dụng trong Microsoft Entra ID, thêm URL chuyển hướng OAuth hiển thị phía trên danh sách nhà cung cấp làm URI chuyển hướng Web, tạo mã bí mật ứng dụng khách rồi sao chép ID ứng dụng (khách) và mã bí mật vào đây.',
       },
-      "imap-smtp": {
-        title: "IMAP / SMTP",
-        description: "Mọi dịch vụ thư có IMAP và SMTP, như máy chủ thư của công ty",
-        hint: "Ở đây chỉ lưu địa chỉ máy chủ nên không cần mã bí mật. Thành viên tự nhập địa chỉ và mật khẩu hoặc mật khẩu ứng dụng khi kết nối hộp thư.",
+      'imap-smtp': {
+        title: 'IMAP / SMTP',
+        description:
+          'Mọi dịch vụ thư có IMAP và SMTP, như máy chủ thư của công ty',
+        hint: 'Ở đây chỉ lưu địa chỉ máy chủ nên không cần mã bí mật. Thành viên tự nhập địa chỉ và mật khẩu hoặc mật khẩu ứng dụng khi kết nối hộp thư.',
       },
     },
     fields: {
       enabled: {
-        title: "Bật",
-        description: "Thành viên có thể kết nối hộp thư mới qua nhà cung cấp này.",
+        title: 'Bật',
+        description:
+          'Thành viên có thể kết nối hộp thư mới qua nhà cung cấp này.',
       },
       clientId: {
-        title: "ID ứng dụng khách",
+        title: 'ID ứng dụng khách',
       },
       clientSecret: {
-        title: "Mã bí mật ứng dụng khách",
-        description: "Được lưu mã hóa. Khi sửa, để trống để giữ mã hiện tại.",
+        title: 'Mã bí mật ứng dụng khách',
+        description: 'Được lưu mã hóa. Khi sửa, để trống để giữ mã hiện tại.',
       },
       scopes: {
-        title: "Phạm vi",
-        description: "Các phạm vi OAuth yêu cầu thay cho mặc định.",
+        title: 'Phạm vi',
+        description: 'Các phạm vi OAuth yêu cầu thay cho mặc định.',
       },
       pushTopicName: {
-        title: "Chủ đề Pub/Sub",
-        description: "Chủ đề Google Cloud Pub/Sub cho đồng bộ thời gian thực, như projects/<project>/topics/<topic>. Cũng cần đặt URL webhook đẩy.",
+        title: 'Chủ đề Pub/Sub',
+        description:
+          'Chủ đề Google Cloud Pub/Sub cho đồng bộ thời gian thực, như projects/<project>/topics/<topic>. Cũng cần đặt URL webhook đẩy.',
       },
       tenant: {
-        title: "Tenant",
-        description: "common, organizations hoặc ID thư mục (tenant) của bạn.",
+        title: 'Tenant',
+        description: 'common, organizations hoặc ID thư mục (tenant) của bạn.',
       },
       imapHost: {
-        title: "Máy chủ IMAP",
+        title: 'Máy chủ IMAP',
       },
       imapPort: {
-        title: "Cổng IMAP",
+        title: 'Cổng IMAP',
       },
       imapSecure: {
-        title: "IMAP qua TLS",
-        description: "Kết nối bằng TLS ngay từ đầu, thường ở cổng 993.",
+        title: 'IMAP qua TLS',
+        description: 'Kết nối bằng TLS ngay từ đầu, thường ở cổng 993.',
       },
       smtpHost: {
-        title: "Máy chủ SMTP",
+        title: 'Máy chủ SMTP',
       },
       smtpPort: {
-        title: "Cổng SMTP",
+        title: 'Cổng SMTP',
       },
       smtpSecure: {
-        title: "SMTP qua TLS",
-        description: "Kết nối bằng TLS ngay từ đầu, thường ở cổng 465.",
+        title: 'SMTP qua TLS',
+        description: 'Kết nối bằng TLS ngay từ đầu, thường ở cổng 465.',
       },
       sentCopyMode: {
-        title: "Bản sao thư đã gửi",
-        description: "server: máy chủ thư giữ thư đã gửi. client: ứng dụng lưu bản sao vào thư mục Đã gửi, cho máy chủ không làm việc đó.",
+        title: 'Bản sao thư đã gửi',
+        description:
+          'server: máy chủ thư giữ thư đã gửi. client: ứng dụng lưu bản sao vào thư mục Đã gửi, cho máy chủ không làm việc đó.',
       },
       automaticSyncIntervalMs: {
-        title: "Khoảng đồng bộ tự động (ms)",
-        description: "Bao lâu đồng bộ các hộp thư đã kết nối một lần; tối thiểu 60000.",
+        title: 'Khoảng đồng bộ tự động (ms)',
+        description:
+          'Bao lâu đồng bộ các hộp thư đã kết nối một lần; tối thiểu 60000.',
       },
       syncBatchSize: {
-        title: "Số thư mỗi lượt đồng bộ",
-        description: "Từ 1 đến 200.",
+        title: 'Số thư mỗi lượt đồng bộ',
+        description: 'Từ 1 đến 200.',
       },
       logRetentionDays: {
-        title: "Giữ nhật ký (ngày)",
-        description: "Giữ các lượt đồng bộ và gửi đã xong trong bao lâu; 0 là giữ mãi.",
+        title: 'Giữ nhật ký (ngày)',
+        description:
+          'Giữ các lượt đồng bộ và gửi đã xong trong bao lâu; 0 là giữ mãi.',
       },
       oauthCallbackUrl: {
-        title: "Đường dẫn chuyển hướng OAuth",
-        description: "Nơi Google và Microsoft quay về sau khi ủy quyền. Đặt trong config.yml hoặc bằng MAIL_OAUTH_CALLBACK_URL.",
+        title: 'Đường dẫn chuyển hướng OAuth',
+        description:
+          'Nơi Google và Microsoft quay về sau khi ủy quyền. Đặt trong config.yml hoặc bằng MAIL_OAUTH_CALLBACK_URL.',
       },
       oauthReturnUrl: {
-        title: "Trang sau khi ủy quyền",
-        description: "Nơi thành viên đến sau khi kết nối hộp thư.",
+        title: 'Trang sau khi ủy quyền',
+        description: 'Nơi thành viên đến sau khi kết nối hộp thư.',
       },
       pushWebhookUrl: {
-        title: "URL webhook đẩy",
-        description: "URL công khai nhận thông báo đẩy của Gmail.",
+        title: 'URL webhook đẩy',
+        description: 'URL công khai nhận thông báo đẩy của Gmail.',
       },
       pushWebhookSecret: {
-        title: "Mã bí mật webhook đẩy",
-        description: "Xác nhận thông báo đẩy đến từ gói đăng ký Pub/Sub của bạn.",
+        title: 'Mã bí mật webhook đẩy',
+        description:
+          'Xác nhận thông báo đẩy đến từ gói đăng ký Pub/Sub của bạn.',
       },
       jobs: {
-        title: "Cấu hình tác vụ",
-        description: "Cấu hình tác vụ chạy đồng bộ và gửi theo lịch; để trống thì theo jobs.default.",
+        title: 'Cấu hình tác vụ',
+        description:
+          'Cấu hình tác vụ chạy đồng bộ và gửi theo lịch; để trống thì theo jobs.default.',
       },
     },
   },

@@ -92,16 +92,15 @@ function useFields(
     const editable = props.canEdit && !!item?.actions.includes('set');
     const set = (next: unknown) => {
       if (!item) return;
-      // Back to the value in use is no change; clearing a stored text returns to the value without the store.
+      // Back to the value in use is no change; clearing a stored value returns to the value without the store.
       if (Object.is(next, original) || (isEmpty(next) && isEmpty(original)))
         props.onDraft(path, undefined);
-      else if (isEmpty(next))
-        props.onDraft(
-          path,
-          item.source === 'store' && item.actions.includes('reset')
-            ? { op: 'unset' }
-            : undefined,
-        );
+      else if (
+        isEmpty(next) &&
+        item.source === 'store' &&
+        item.actions.includes('reset')
+      )
+        props.onDraft(path, { op: 'unset' });
       else props.onDraft(path, { op: 'set', value: next });
     };
     return { path, item, value, editable, draft, set };
@@ -321,7 +320,10 @@ function Card({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <section aria-label={title} className='space-y-3 rounded-lg border p-3 sm:p-4'>
+    <section
+      aria-label={title}
+      className='space-y-3 rounded-lg border p-3 sm:p-4'
+    >
       <header className='flex flex-wrap items-center justify-between gap-2'>
         <h3 className='text-sm font-semibold'>{title}</h3>
         <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground'>
@@ -454,6 +456,7 @@ function SwitchField({
       </div>
       <Switch
         id={id}
+        aria-label={label}
         checked={field.value === true}
         disabled={!field.editable}
         onCheckedChange={(checked) => field.set(checked)}
@@ -566,7 +569,9 @@ function Preview({
   const logo = dark ? logos.dark || logos.light : logos.light;
   const compact = theme === 'compact';
   const gap = compact ? 'gap-1' : 'gap-1.5';
-  const ground = dark ? 'bg-zinc-950 text-zinc-100' : 'bg-zinc-100 text-zinc-900';
+  const ground = dark
+    ? 'bg-zinc-950 text-zinc-100'
+    : 'bg-zinc-100 text-zinc-900';
   const surface = dark ? 'bg-zinc-900' : 'bg-white';
   const line = dark ? 'border-zinc-800' : 'border-zinc-200';
   const bar = dark ? 'bg-zinc-700' : 'bg-zinc-200';
@@ -601,11 +606,7 @@ function Preview({
         <aside className={`flex w-36 shrink-0 flex-col p-2 ${gap} ${side}`}>
           <div className='flex min-w-0 items-center gap-1.5 pb-1'>
             {logo ? (
-              <img
-                src={logo}
-                alt=''
-                className='h-4 max-w-24 object-contain'
-              />
+              <img src={logo} alt='' className='h-4 max-w-24 object-contain' />
             ) : (
               <span className='flex size-4 shrink-0 items-center justify-center rounded bg-primary text-[9px] font-bold text-primary-foreground'>
                 {name.slice(0, 1).toUpperCase()}

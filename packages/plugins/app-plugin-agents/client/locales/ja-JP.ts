@@ -2505,6 +2505,49 @@ const jaJP: LocaleResource<typeof enUS> = {
     page: '{{page}} / {{pages}} ページ',
     total: '全 {{count}} 件',
   },
+  configForms: {
+    section: {
+      title: 'AI エージェント',
+      description:
+        'エージェントの実行と会話の保存期間、ランナーがこのアプリケーションに接続する方法',
+    },
+    fields: {
+      runsRetentionDays: {
+        title: '実行記録の保存期間（日）',
+        description: '終了した実行を保存する日数。0 は無期限です。',
+      },
+      runsRetryBaseDelayMs: {
+        title: '再試行の待ち時間（ミリ秒）',
+        description:
+          '失敗した実行を最初に再試行するまでの待ち時間。以降はより長く待ちます。',
+      },
+      archivedRetentionDays: {
+        title: 'アーカイブ済み会話の保存期間（日）',
+        description: 'アーカイブした会話を保存する日数。0 は無期限です。',
+      },
+      runnersSweepIntervalMs: {
+        title: 'ランナーの確認間隔（ミリ秒）',
+        description: '報告が止まったランナーを確認する間隔。',
+      },
+      appId: {
+        title: 'アプリケーション ID',
+        description: 'ランナーがこのアプリケーションを登録するときの識別子。',
+      },
+      appName: {
+        title: 'アプリケーション名',
+        description: 'ランナーに表示されるこのアプリケーションの名前。',
+      },
+      cliName: {
+        title: 'コマンドライン名',
+        description:
+          'ランナーがこのアプリケーションの CLI を実行するコマンド。',
+      },
+      cliPackageKind: {
+        title: 'コマンドラインのパッケージ',
+        description: 'ランナーがコマンドラインをインストールする場所。',
+      },
+    },
+  },
 };
 
 export default jaJP;

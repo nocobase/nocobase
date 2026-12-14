@@ -49,9 +49,14 @@ export default function MailConfigSection({
         aria-label={t('configForms.callback.title')}
         className='flex flex-col gap-3 rounded-lg border border-primary/20 bg-primary/5 p-3 sm:flex-row sm:items-center sm:p-4'
       >
-        <Link2 aria-hidden='true' className='hidden size-4 shrink-0 text-primary sm:block' />
+        <Link2
+          aria-hidden='true'
+          className='hidden size-4 shrink-0 text-primary sm:block'
+        />
         <div className='min-w-0 flex-1 space-y-1'>
-          <p className='text-sm font-medium'>{t('configForms.callback.title')}</p>
+          <p className='text-sm font-medium'>
+            {t('configForms.callback.title')}
+          </p>
           <p className='text-xs text-muted-foreground'>
             {t('configForms.callback.description')}
           </p>

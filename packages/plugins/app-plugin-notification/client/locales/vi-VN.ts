@@ -415,145 +415,147 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   configForms: {
     section: {
-      title: "Kênh thông báo",
-      description: "Các kênh gửi thông báo; hộp thư trong ứng dụng có sẵn",
-      channels: "Kênh thông báo",
+      title: 'Kênh thông báo',
+      description: 'Các kênh gửi thông báo; hộp thư trong ứng dụng có sẵn',
+      channels: 'Kênh thông báo',
     },
     links: {
-      configure: "Cấu hình kênh",
+      configure: 'Cấu hình kênh',
     },
     builtIn: {
-      title: "Kênh có sẵn",
-      description: "Luôn sẵn dùng. Không thể sửa hay xóa ở đây.",
-      protected: "Có sẵn và được bảo vệ",
-      plugin: "Do một plugin cung cấp và cấu hình trong phần riêng của nó",
-      view: "Xem",
+      title: 'Kênh có sẵn',
+      description: 'Luôn sẵn dùng. Không thể sửa hay xóa ở đây.',
+      protected: 'Có sẵn và được bảo vệ',
+      plugin: 'Do một plugin cung cấp và cấu hình trong phần riêng của nó',
+      view: 'Xem',
     },
     variants: {
       email: {
-        title: "Email",
-        description: "Gửi qua một người gửi thư hệ thống",
-        hint: "Chọn một người gửi trong Người gửi thư hệ thống (mailers). Người gửi được thêm và sửa ở phần đó; kênh này chỉ tham chiếu một người gửi.",
+        title: 'Email',
+        description: 'Gửi qua một người gửi thư hệ thống',
+        hint: 'Chọn một người gửi trong Người gửi thư hệ thống (mailers). Người gửi được thêm và sửa ở phần đó; kênh này chỉ tham chiếu một người gửi.',
       },
       smtp: {
-        title: "SMTP",
-        description: "Một máy chủ SMTP riêng",
-        hint: "Cho kênh có máy chủ SMTP riêng. Khi nhiều tính năng cùng gửi thư, nên dùng kênh Email với người gửi dùng chung.",
+        title: 'SMTP',
+        description: 'Một máy chủ SMTP riêng',
+        hint: 'Cho kênh có máy chủ SMTP riêng. Khi nhiều tính năng cùng gửi thư, nên dùng kênh Email với người gửi dùng chung.',
       },
       resend: {
-        title: "Resend",
-        description: "API email của Resend",
-        hint: "Tạo khóa API trong bảng điều khiển Resend và xác minh tên miền của địa chỉ gửi.",
+        title: 'Resend',
+        description: 'API email của Resend',
+        hint: 'Tạo khóa API trong bảng điều khiển Resend và xác minh tên miền của địa chỉ gửi.',
       },
       sms: {
-        title: "SMS",
-        description: "SMS của Alibaba Cloud hoặc Tencent Cloud",
-        hint: "Chọn dịch vụ rồi điền thông tin xác thực trong aliyun hoặc tencent. Mỗi loại thông báo cần một mẫu đã duyệt: đặt templates.<kind>.templateId và templates.<kind>.params.<name> cho các tham số.",
+        title: 'SMS',
+        description: 'SMS của Alibaba Cloud hoặc Tencent Cloud',
+        hint: 'Chọn dịch vụ rồi điền thông tin xác thực trong aliyun hoặc tencent. Mỗi loại thông báo cần một mẫu đã duyệt: đặt templates.<kind>.templateId và templates.<kind>.params.<name> cho các tham số.',
       },
-      "feishu-webhook": {
-        title: "Webhook Feishu",
-        description: "Bot nhóm Feishu",
-        hint: "Thêm một bot tùy chỉnh vào nhóm Feishu và dán URL webhook của nó. Đặt mã ký khi bật xác minh chữ ký.",
+      'feishu-webhook': {
+        title: 'Webhook Feishu',
+        description: 'Bot nhóm Feishu',
+        hint: 'Thêm một bot tùy chỉnh vào nhóm Feishu và dán URL webhook của nó. Đặt mã ký khi bật xác minh chữ ký.',
       },
-      "dingtalk-webhook": {
-        title: "Webhook DingTalk",
-        description: "Robot nhóm DingTalk",
-        hint: "Thêm một robot tùy chỉnh vào nhóm DingTalk và dán URL webhook của nó. Đặt mã ký khi robot dùng chữ ký.",
+      'dingtalk-webhook': {
+        title: 'Webhook DingTalk',
+        description: 'Robot nhóm DingTalk',
+        hint: 'Thêm một robot tùy chỉnh vào nhóm DingTalk và dán URL webhook của nó. Đặt mã ký khi robot dùng chữ ký.',
       },
-      "wecom-webhook": {
-        title: "Webhook WeCom",
-        description: "Robot nhóm WeCom",
-        hint: "Thêm một robot nhóm trong WeCom và dán URL webhook bắt đầu bằng https://qyapi.weixin.qq.com/.",
+      'wecom-webhook': {
+        title: 'Webhook WeCom',
+        description: 'Robot nhóm WeCom',
+        hint: 'Thêm một robot nhóm trong WeCom và dán URL webhook bắt đầu bằng https://qyapi.weixin.qq.com/.',
       },
     },
     fields: {
       enabled: {
-        title: "Bật",
-        description: "Thông báo được gửi qua kênh này.",
+        title: 'Bật',
+        description: 'Thông báo được gửi qua kênh này.',
       },
       mailer: {
-        title: "Người gửi thư",
-        description: "Mục người gửi thư hệ thống mà kênh này dùng.",
+        title: 'Người gửi thư',
+        description: 'Mục người gửi thư hệ thống mà kênh này dùng.',
       },
       from: {
-        title: "Người gửi",
-        description: "Ví dụ NocoBase <noreply@example.com>.",
+        title: 'Người gửi',
+        description: 'Ví dụ NocoBase <noreply@example.com>.',
       },
       replyTo: {
-        title: "Địa chỉ trả lời",
+        title: 'Địa chỉ trả lời',
       },
       host: {
-        title: "Máy chủ SMTP",
+        title: 'Máy chủ SMTP',
       },
       port: {
-        title: "Cổng SMTP",
+        title: 'Cổng SMTP',
       },
       secure: {
-        title: "TLS trực tiếp",
-        description: "Kết nối bằng TLS ngay từ đầu, thường ở cổng 465.",
+        title: 'TLS trực tiếp',
+        description: 'Kết nối bằng TLS ngay từ đầu, thường ở cổng 465.',
       },
       authUser: {
-        title: "Tên người dùng",
+        title: 'Tên người dùng',
       },
       authPass: {
-        title: "Mật khẩu",
-        description: "Được lưu mã hóa. Khi sửa, để trống để giữ giá trị hiện tại.",
+        title: 'Mật khẩu',
+        description:
+          'Được lưu mã hóa. Khi sửa, để trống để giữ giá trị hiện tại.',
       },
       apiKey: {
-        title: "Khóa API",
-        description: "Được lưu mã hóa. Khi sửa, để trống để giữ giá trị hiện tại.",
+        title: 'Khóa API',
+        description:
+          'Được lưu mã hóa. Khi sửa, để trống để giữ giá trị hiện tại.',
       },
       service: {
-        title: "Dịch vụ SMS",
-        description: "aliyun hoặc tencent; điền thông tin xác thực tương ứng.",
+        title: 'Dịch vụ SMS',
+        description: 'aliyun hoặc tencent; điền thông tin xác thực tương ứng.',
       },
       signName: {
-        title: "Chữ ký",
-        description: "Chữ ký SMS đã được duyệt.",
+        title: 'Chữ ký',
+        description: 'Chữ ký SMS đã được duyệt.',
       },
       templateId: {
-        title: "ID mẫu",
-        description: "Mẫu đã duyệt cho loại thông báo này.",
+        title: 'ID mẫu',
+        description: 'Mẫu đã duyệt cho loại thông báo này.',
       },
       templateParam: {
-        title: "Tham số mẫu",
-        description: "Điền tham số mẫu bằng một giá trị của thông báo.",
+        title: 'Tham số mẫu',
+        description: 'Điền tham số mẫu bằng một giá trị của thông báo.',
       },
       aliyunAccessKeyId: {
-        title: "AccessKey ID Alibaba Cloud",
+        title: 'AccessKey ID Alibaba Cloud',
       },
       aliyunAccessKeySecret: {
-        title: "Bí mật AccessKey Alibaba Cloud",
+        title: 'Bí mật AccessKey Alibaba Cloud',
       },
       aliyunEndpoint: {
-        title: "Endpoint Alibaba Cloud",
+        title: 'Endpoint Alibaba Cloud',
       },
       aliyunRegionId: {
-        title: "Vùng Alibaba Cloud",
+        title: 'Vùng Alibaba Cloud',
       },
       tencentSecretId: {
-        title: "SecretId Tencent Cloud",
+        title: 'SecretId Tencent Cloud',
       },
       tencentSecretKey: {
-        title: "SecretKey Tencent Cloud",
+        title: 'SecretKey Tencent Cloud',
       },
       tencentSdkAppId: {
-        title: "SdkAppId SMS",
-        description: "ID ứng dụng SMS trong bảng điều khiển Tencent Cloud.",
+        title: 'SdkAppId SMS',
+        description: 'ID ứng dụng SMS trong bảng điều khiển Tencent Cloud.',
       },
       tencentEndpoint: {
-        title: "Endpoint Tencent Cloud",
+        title: 'Endpoint Tencent Cloud',
       },
       tencentRegion: {
-        title: "Vùng Tencent Cloud",
+        title: 'Vùng Tencent Cloud',
       },
       webhookUrl: {
-        title: "URL webhook",
-        description: "Được lưu mã hóa vì chứa mã thông báo của bot.",
+        title: 'URL webhook',
+        description: 'Được lưu mã hóa vì chứa mã thông báo của bot.',
       },
       secret: {
-        title: "Mã ký",
-        description: "Chỉ khi bot xác minh chữ ký.",
+        title: 'Mã ký',
+        description: 'Chỉ khi bot xác minh chữ ký.',
       },
     },
   },

@@ -1,0 +1,306 @@
+import { renderWithApp } from '@nocobase/app-testing/client';
+import {
+  configFormRegistryToken,
+  type ConfigFormRegistry,
+  type ConfigItemView,
+  type ConfigNamedEntryGroupView,
+  type ConfigNamedEntriesCardProps,
+  type ConfigNamedEntryRowInput,
+  type ConfigSectionComponentProps,
+  type ConfigSectionRegistration,
+  type ConfigVariantRegistration,
+} from '@nocobase/app-client/config';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import file from '../client/index.js';
+import DriveConfigSection from '../client/config/drive-config-section.js';
+import { summarizeDisk } from '../client/config/register.js';
+import FileStoragePage from '../client/pages/file-storage/index.js';
+
+const NAMESPACE = '@nocobase/app-plugin-file';
+
+const permission = vi.hoisted(() => ({ can: true }));
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({
+    can: permission.can,
+    isPending: false,
+    error: undefined,
+    retry: () => undefined,
+  }),
+}));
+
+beforeEach(() => {
+  permission.can = true;
+});
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function recordingRegistry() {
+  const sections: ConfigSectionRegistration[] = [];
+  const variants: ConfigVariantRegistration[] = [];
+  const registry: ConfigFormRegistry = {
+    categories: { register: () => () => undefined, list: () => [] },
+    sections: {
+      register: (entry) => (sections.push(entry), () => undefined),
+      get: () => undefined,
+    },
+    variants: {
+      register: (entry) => (variants.push(entry), () => undefined),
+      get: () => undefined,
+    },
+  };
+  return { registry, sections, variants };
+}
+
+const DISKS = {
+  path: 'drive.disks',
+  section: 'drive',
+} as ConfigNamedEntryGroupView;
+
+const row = (
+  name: string,
+  overrides: Partial<ConfigNamedEntryRowInput> = {},
+): ConfigNamedEntryRowInput => ({
+  path: `drive.disks.${name}`,
+  name,
+  variant: 'fs',
+  values: {},
+  pending: false,
+  removing: false,
+  protected: false,
+  ...overrides,
+});
+
+/** The page's entry card, reduced to the row actions the panel adds. */
+function Card({ renderActions }: ConfigNamedEntriesCardProps) {
+  return (
+    <ul>
+      {[
+        row('local'),
+        row('archive', { pending: true }),
+        row('old', { removing: true }),
+      ].map((entry) => (
+        <li key={entry.name} data-entry={entry.name}>
+          {renderActions?.(entry)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+async function renderPanel(
+  overrides: Partial<ConfigSectionComponentProps> = {},
+  check = (disk: string) =>
+    json({
+      data: { disk, ok: true, checkedAt: new Date().toISOString(), steps: [] },
+    }),
+) {
+  const onDraft = vi.fn();
+  const checks = vi.fn(check);
+  const props = {
+    section: 'drive',
+    items: [
+      { path: 'drive.default', value: 'local', actions: ['set'] },
+    ] as ConfigItemView[],
+    namedEntries: [DISKS],
+    canEdit: true,
+    drafts: {},
+    onDraft,
+    ui: { NamedEntriesCard: Card, ItemList: () => null },
+    ...overrides,
+  } as ConfigSectionComponentProps;
+  await renderWithApp(<DriveConfigSection {...props} />, {
+    plugins: [file()],
+    namespace: NAMESPACE,
+    fetch: (request) => {
+      const match = /\/api\/file\/disks\/([^/]+)\/check$/.exec(
+        new URL(request.url).pathname,
+      );
+      return request.method === 'POST' && match
+        ? checks(decodeURIComponent(match[1]!))
+        : json({ error: { message: 'Not found' } }, 404);
+    },
+  });
+  const entry = (name: string) =>
+    within(document.querySelector<HTMLElement>(`[data-entry="${name}"]`)!);
+  return { onDraft, checks, entry };
+}
+
+describe('drive in Application configuration', () => {
+  it('registers the section under Business, lazily, and the three disk drivers when the configuration plugin is installed', async () => {
+    const { registry, sections, variants } = recordingRegistry();
+    await renderWithApp(<p>app</p>, {
+      plugins: [file()],
+      namespace: NAMESPACE,
+      services: (app) =>
+        app.container.instance(configFormRegistryToken, registry),
+    });
+    expect(sections).toEqual([
+      expect.objectContaining({ section: 'drive', category: 'business' }),
+    ]);
+    expect(typeof (await sections[0]!.lazy!()).default).toBe('function');
+    expect(variants.map(({ variant }) => variant)).toEqual(['fs', 's3', 'oss']);
+  });
+
+  it('starts without the configuration plugin', async () => {
+    await renderWithApp(<p>app</p>, {
+      plugins: [file()],
+      namespace: NAMESPACE,
+    });
+    expect(screen.getByText('app')).toBeVisible();
+  });
+
+  it('summarizes a disk by where it stores files and how it signs in, never by a secret', () => {
+    const summary = (variant: string, values: Record<string, unknown>) =>
+      summarizeDisk({ path: 'drive.disks.x', name: 'x', variant, values });
+    expect(
+      summary('fs', {
+        location: 'storage/uploads/archive',
+        visibility: 'private',
+      }),
+    ).toBe('storage/uploads/archive · private');
+    expect(
+      summary('s3', {
+        bucket: 'assets',
+        region: 'us-east-1',
+        visibility: 'public',
+      }),
+    ).toBe('Bucket assets · us-east-1 · public · IAM role');
+    expect(
+      summary('oss', {
+        bucket: 'assets',
+        region: 'oss-cn-hangzhou',
+        'credentials.provider': 'aliyun-ecs-ram-role',
+      }),
+    ).toBe('Bucket assets · oss-cn-hangzhou · ECS RAM role');
+  });
+
+  it('makes a disk the default as an unsaved change, and only for a caller who can change settings', async () => {
+    const { onDraft, entry } = await renderPanel();
+    expect(
+      entry('local').queryByRole('button', { name: 'Set as default' }),
+    ).toBe(null);
+    await userEvent.click(
+      entry('archive').getByRole('button', { name: 'Set as default' }),
+    );
+    expect(onDraft).toHaveBeenCalledWith('drive.default', {
+      op: 'set',
+      value: 'archive',
+    });
+  });
+
+  it('keeps the current default when it is chosen again', async () => {
+    const { onDraft, entry } = await renderPanel({
+      drafts: {
+        'drive.default': {
+          op: 'set',
+          value: 'archive',
+          originSecret: false,
+          originType: 'string',
+        },
+      },
+    });
+    await userEvent.click(
+      entry('local').getByRole('button', { name: 'Set as default' }),
+    );
+    expect(onDraft).toHaveBeenCalledWith('drive.default', undefined);
+  });
+
+  it('tests a running disk, and not one waiting for a restart or being removed', async () => {
+    const { checks, entry } = await renderPanel();
+    const archive = entry('archive').getByRole('button', {
+      name: 'Check archive',
+    });
+    expect(archive).toBeDisabled();
+    expect(archive).toHaveAttribute(
+      'title',
+      'This disk is not running yet. Test it after the restart that applies it.',
+    );
+    expect(entry('old').queryAllByRole('button')).toHaveLength(0);
+    await userEvent.click(
+      entry('local').getByRole('button', { name: 'Check local' }),
+    );
+    expect(await entry('local').findByRole('status')).toHaveTextContent(
+      'Read and write OK',
+    );
+    expect(checks).toHaveBeenCalledWith('local');
+  });
+
+  it('says why a check failed', async () => {
+    const { entry } = await renderPanel({}, (disk) =>
+      json({
+        data: {
+          disk,
+          ok: false,
+          checkedAt: new Date().toISOString(),
+          steps: [
+            {
+              step: 'write',
+              status: 'failed',
+              detail: null,
+              reason: 'WRITE_FAILED',
+              errorName: 'AccessDenied',
+            },
+          ],
+        },
+      }),
+    );
+    await userEvent.click(
+      entry('local').getByRole('button', { name: 'Check local' }),
+    );
+    expect(await entry('local').findByRole('status')).toHaveTextContent(
+      'Writing failed',
+    );
+  });
+
+  it('offers no test to a caller without the check permission, and no default without the update one', async () => {
+    permission.can = false;
+    const { entry } = await renderPanel({ canEdit: false });
+    expect(entry('local').queryAllByRole('button')).toHaveLength(0);
+    expect(entry('archive').queryAllByRole('button')).toHaveLength(0);
+  });
+});
+
+describe('file storage page and Application configuration', () => {
+  const storage = () =>
+    json({ data: { defaultDisk: 'local', disks: [], usages: [] } });
+
+  it('links to the drive section for a caller who may open it', async () => {
+    await renderWithApp(<FileStoragePage />, {
+      plugins: [file()],
+      namespace: NAMESPACE,
+      fetch: storage,
+      services: (app) =>
+        app.container.instance(
+          configFormRegistryToken,
+          recordingRegistry().registry,
+        ),
+    });
+    expect(
+      await screen.findByRole('link', { name: 'Configure disks' }),
+    ).toHaveAttribute('href', '/settings/config?section=drive');
+  });
+
+  it('offers no link without the configuration plugin or the permission to open it', async () => {
+    permission.can = false;
+    await renderWithApp(<FileStoragePage />, {
+      plugins: [file()],
+      namespace: NAMESPACE,
+      fetch: storage,
+      services: (app) =>
+        app.container.instance(
+          configFormRegistryToken,
+          recordingRegistry().registry,
+        ),
+    });
+    expect(await screen.findByText('File storage')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Configure disks' })).toBe(null);
+  });
+});

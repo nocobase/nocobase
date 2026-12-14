@@ -137,6 +137,8 @@ if (this.app.container.has(configFormRegistryToken))
   });
 ```
 
+A panel that adds actions to the rows of a named entry card, such as a connection test or making an entry the default, passes `renderActions` to `<ui.NamedEntriesCard group={group} renderActions={(entry) => …} />`; each row's entry says whether it waits for a restart (`pending`), is being removed or is protected. Mail, file storage and notification register their sections this way in the open-source plugins, and their settings pages link to `/settings/config?section=<key>` only when the registry is bound and the caller may open the page.
+
 `variants.register({ path, variant, title, hint, summarize, fields, lazy })` describes one variant of a named entry group, such as a new mail provider type. Registrations merge by priority, the application (`config({ categories, sections, variants })` in `client/plugins.ts`) over plugins over the built-in ones; `fields` merge by key, and a second form at the same priority throws unless it passes `override: true`. A section the server marks `bootstrap` stays read-only under Startup infrastructure whatever is registered; only its titles and descriptions apply.
 
 ## Rename or remove a writable field

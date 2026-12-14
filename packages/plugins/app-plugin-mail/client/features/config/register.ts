@@ -92,7 +92,9 @@ const VARIANTS = {
 } as const;
 
 /** Registers the section when the configuration page is installed; returns a function that removes it again. */
-export function registerMailConfigForms(container: ServiceContainer): () => void {
+export function registerMailConfigForms(
+  container: ServiceContainer,
+): () => void {
   if (!container.has(configFormRegistryToken)) return () => undefined;
   const registry = container.resolve(configFormRegistryToken);
   const removals = [

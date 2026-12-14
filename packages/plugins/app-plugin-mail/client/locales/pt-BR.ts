@@ -683,114 +683,130 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   configForms: {
     section: {
-      title: "Caixas de correio",
-      description: "Provedores de e-mail pelos quais os membros conectam suas caixas e como o e-mail é sincronizado",
-      providers: "Provedores de e-mail",
+      title: 'Caixas de correio',
+      description:
+        'Provedores de e-mail pelos quais os membros conectam suas caixas e como o e-mail é sincronizado',
+      providers: 'Provedores de e-mail',
     },
     callback: {
-      title: "URL de redirecionamento OAuth",
-      description: "Registre esta URL no Google Cloud Console ou no Microsoft Entra ID antes de adicionar um provedor Gmail ou Microsoft 365.",
+      title: 'URL de redirecionamento OAuth',
+      description:
+        'Registre esta URL no Google Cloud Console ou no Microsoft Entra ID antes de adicionar um provedor Gmail ou Microsoft 365.',
     },
     links: {
-      configure: "Configurar provedores",
-      addProvider: "Adicionar provedor",
+      configure: 'Configurar provedores',
+      addProvider: 'Adicionar provedor',
     },
     variants: {
       gmail: {
-        title: "Gmail",
-        description: "Gmail ou Google Workspace, via Google OAuth",
-        hint: "Crie no Google Cloud Console um cliente OAuth do tipo aplicativo da Web e adicione a URL de redirecionamento OAuth mostrada acima dos provedores aos URIs de redirecionamento autorizados. Depois copie aqui o ID e a chave secreta do cliente.",
+        title: 'Gmail',
+        description: 'Gmail ou Google Workspace, via Google OAuth',
+        hint: 'Crie no Google Cloud Console um cliente OAuth do tipo aplicativo da Web e adicione a URL de redirecionamento OAuth mostrada acima dos provedores aos URIs de redirecionamento autorizados. Depois copie aqui o ID e a chave secreta do cliente.',
       },
       microsoft: {
-        title: "Microsoft 365",
-        description: "Exchange Online, via Microsoft Entra ID",
-        hint: "Registre um aplicativo no Microsoft Entra ID, adicione a URL de redirecionamento OAuth mostrada acima dos provedores como URI de redirecionamento Web, crie um segredo do cliente e copie aqui o ID do aplicativo (cliente) e o segredo.",
+        title: 'Microsoft 365',
+        description: 'Exchange Online, via Microsoft Entra ID',
+        hint: 'Registre um aplicativo no Microsoft Entra ID, adicione a URL de redirecionamento OAuth mostrada acima dos provedores como URI de redirecionamento Web, crie um segredo do cliente e copie aqui o ID do aplicativo (cliente) e o segredo.',
       },
-      "imap-smtp": {
-        title: "IMAP / SMTP",
-        description: "Qualquer serviço de e-mail com IMAP e SMTP, como um servidor da empresa",
-        hint: "Aqui ficam só os endereços dos servidores, então nenhum segredo é necessário. Cada membro informa o próprio endereço e senha ou senha de app ao conectar uma caixa.",
+      'imap-smtp': {
+        title: 'IMAP / SMTP',
+        description:
+          'Qualquer serviço de e-mail com IMAP e SMTP, como um servidor da empresa',
+        hint: 'Aqui ficam só os endereços dos servidores, então nenhum segredo é necessário. Cada membro informa o próprio endereço e senha ou senha de app ao conectar uma caixa.',
       },
     },
     fields: {
       enabled: {
-        title: "Ativado",
-        description: "Os membros podem conectar novas caixas por este provedor.",
+        title: 'Ativado',
+        description:
+          'Os membros podem conectar novas caixas por este provedor.',
       },
       clientId: {
-        title: "ID do cliente",
+        title: 'ID do cliente',
       },
       clientSecret: {
-        title: "Segredo do cliente",
-        description: "Guardado criptografado. Ao editar, deixe vazio para manter o atual.",
+        title: 'Segredo do cliente',
+        description:
+          'Guardado criptografado. Ao editar, deixe vazio para manter o atual.',
       },
       scopes: {
-        title: "Escopos",
-        description: "Escopos OAuth solicitados no lugar dos padrões.",
+        title: 'Escopos',
+        description: 'Escopos OAuth solicitados no lugar dos padrões.',
       },
       pushTopicName: {
-        title: "Tópico Pub/Sub",
-        description: "O tópico do Google Cloud Pub/Sub para sincronização em tempo real, como projects/<project>/topics/<topic>. Configure também a URL do webhook de push.",
+        title: 'Tópico Pub/Sub',
+        description:
+          'O tópico do Google Cloud Pub/Sub para sincronização em tempo real, como projects/<project>/topics/<topic>. Configure também a URL do webhook de push.',
       },
       tenant: {
-        title: "Locatário",
-        description: "common, organizations ou o ID do seu diretório (locatário).",
+        title: 'Locatário',
+        description:
+          'common, organizations ou o ID do seu diretório (locatário).',
       },
       imapHost: {
-        title: "Host IMAP",
+        title: 'Host IMAP',
       },
       imapPort: {
-        title: "Porta IMAP",
+        title: 'Porta IMAP',
       },
       imapSecure: {
-        title: "IMAP com TLS",
-        description: "Conecta com TLS desde o início, normalmente na porta 993.",
+        title: 'IMAP com TLS',
+        description:
+          'Conecta com TLS desde o início, normalmente na porta 993.',
       },
       smtpHost: {
-        title: "Host SMTP",
+        title: 'Host SMTP',
       },
       smtpPort: {
-        title: "Porta SMTP",
+        title: 'Porta SMTP',
       },
       smtpSecure: {
-        title: "SMTP com TLS",
-        description: "Conecta com TLS desde o início, normalmente na porta 465.",
+        title: 'SMTP com TLS',
+        description:
+          'Conecta com TLS desde o início, normalmente na porta 465.',
       },
       sentCopyMode: {
-        title: "Cópia dos enviados",
-        description: "server: o servidor de e-mail guarda os enviados. client: o aplicativo salva uma cópia na pasta Enviados, para servidores que não guardam.",
+        title: 'Cópia dos enviados',
+        description:
+          'server: o servidor de e-mail guarda os enviados. client: o aplicativo salva uma cópia na pasta Enviados, para servidores que não guardam.',
       },
       automaticSyncIntervalMs: {
-        title: "Intervalo de sincronização automática (ms)",
-        description: "Com que frequência as caixas conectadas são sincronizadas; no mínimo 60000.",
+        title: 'Intervalo de sincronização automática (ms)',
+        description:
+          'Com que frequência as caixas conectadas são sincronizadas; no mínimo 60000.',
       },
       syncBatchSize: {
-        title: "Mensagens por lote de sincronização",
-        description: "De 1 a 200.",
+        title: 'Mensagens por lote de sincronização',
+        description: 'De 1 a 200.',
       },
       logRetentionDays: {
-        title: "Retenção de registros (dias)",
-        description: "Por quanto tempo sincronizações e envios concluídos são mantidos; 0 mantém para sempre.",
+        title: 'Retenção de registros (dias)',
+        description:
+          'Por quanto tempo sincronizações e envios concluídos são mantidos; 0 mantém para sempre.',
       },
       oauthCallbackUrl: {
-        title: "Caminho de redirecionamento OAuth",
-        description: "Para onde o Google e a Microsoft voltam após a autorização. Defina em config.yml ou com MAIL_OAUTH_CALLBACK_URL.",
+        title: 'Caminho de redirecionamento OAuth',
+        description:
+          'Para onde o Google e a Microsoft voltam após a autorização. Defina em config.yml ou com MAIL_OAUTH_CALLBACK_URL.',
       },
       oauthReturnUrl: {
-        title: "Página após a autorização",
-        description: "Para onde os membros vão depois de conectar uma caixa.",
+        title: 'Página após a autorização',
+        description: 'Para onde os membros vão depois de conectar uma caixa.',
       },
       pushWebhookUrl: {
-        title: "URL do webhook de push",
-        description: "A URL pública que recebe as notificações de push do Gmail.",
+        title: 'URL do webhook de push',
+        description:
+          'A URL pública que recebe as notificações de push do Gmail.',
       },
       pushWebhookSecret: {
-        title: "Segredo do webhook de push",
-        description: "Confirma que as notificações vêm da sua assinatura do Pub/Sub.",
+        title: 'Segredo do webhook de push',
+        description:
+          'Confirma que as notificações vêm da sua assinatura do Pub/Sub.',
       },
       jobs: {
-        title: "Configuração de tarefas",
-        description: "A configuração de tarefas em que a sincronização e os envios agendados rodam; vazia, segue jobs.default.",
+        title: 'Configuração de tarefas',
+        description:
+          'A configuração de tarefas em que a sincronização e os envios agendados rodam; vazia, segue jobs.default.',
       },
     },
   },

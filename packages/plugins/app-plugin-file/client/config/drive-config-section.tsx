@@ -26,10 +26,7 @@ type Check =
   | { readonly state: 'error' };
 
 /** The value a setting has once a waiting restart applies, or its draft. */
-function chosen(
-  props: ConfigSectionComponentProps,
-  path: string,
-): unknown {
+function chosen(props: ConfigSectionComponentProps, path: string): unknown {
   const draft = props.drafts[path];
   const item = props.items.find((candidate) => candidate.path === path);
   if (draft?.op === 'set') return draft.value;
@@ -130,7 +127,9 @@ export default function DriveConfigSection(
 
   return (
     <div className='space-y-3' data-drive-config-panel>
-      {disks && <ui.NamedEntriesCard group={disks} renderActions={renderActions} />}
+      {disks && (
+        <ui.NamedEntriesCard group={disks} renderActions={renderActions} />
+      )}
       {canCheck && pending && (
         <p className='text-xs text-muted-foreground'>
           {t('configForms.check.pendingNote')}

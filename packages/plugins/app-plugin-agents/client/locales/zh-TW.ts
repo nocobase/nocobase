@@ -2453,6 +2453,46 @@ const zhTW: LocaleResource<typeof enUS> = {
     page: '第 {{page}} / {{pages}} 頁',
     total: '共 {{count}} 項',
   },
+  configForms: {
+    section: {
+      title: 'AI 智慧代理',
+      description: '智慧代理執行與對話保留多久，以及執行器如何連接本應用程式',
+    },
+    fields: {
+      runsRetentionDays: {
+        title: '執行記錄保留天數',
+        description: '已結束的執行保留多久，0 表示永久保留。',
+      },
+      runsRetryBaseDelayMs: {
+        title: '重試延遲（毫秒）',
+        description: '執行失敗後第一次重試前等待的時間，之後的重試等待更久。',
+      },
+      archivedRetentionDays: {
+        title: '已封存對話保留天數',
+        description: '已封存的對話保留多久，0 表示永久保留。',
+      },
+      runnersSweepIntervalMs: {
+        title: '執行器檢查間隔（毫秒）',
+        description: '多久檢查一次停止回報的執行器。',
+      },
+      appId: {
+        title: '應用程式 ID',
+        description: '執行器註冊本應用程式時使用的識別碼。',
+      },
+      appName: {
+        title: '應用程式名稱',
+        description: '執行器顯示的本應用程式名稱。',
+      },
+      cliName: {
+        title: '命令列名稱',
+        description: '執行器執行本應用程式 CLI 時使用的指令。',
+      },
+      cliPackageKind: {
+        title: '命令列套件',
+        description: '執行器從哪裡安裝命令列。',
+      },
+    },
+  },
 };
 
 export default zhTW;

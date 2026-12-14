@@ -5,6 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  configFormRegistryToken,
+  type ConfigFormRegistry,
+} from '@nocobase/app-client/config';
+import {
   MailSettingsView,
   useMailSettings,
 } from '@nocobase/app-plugin-mail/client/mail-settings';
@@ -27,6 +31,16 @@ const mail = vi.hoisted(() => ({
 }));
 
 vi.mock('../../client/runtime.js', () => ({ useMailClient: () => mail }));
+
+const configPage = vi.hoisted(() => ({ can: true }));
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({
+    can: configPage.can,
+    isPending: false,
+    error: undefined,
+    retry: () => undefined,
+  }),
+}));
 
 type Provider = MailSettingsOverview['providers'][number];
 
@@ -101,11 +115,21 @@ function SettingsPage() {
   return <MailSettingsView state={state} t={t} />;
 }
 
-const render = (route = '/') =>
+const render = (route = '/', { configPlugin = false } = {}) =>
   renderWithApp(<SettingsPage />, {
     route,
     namespace: MAIL_PLUGIN_NS,
     namespaces: { [MAIL_PLUGIN_NS]: locales },
+    // The application configuration plugin binds the registry; the page only checks that it is there.
+    ...(configPlugin
+      ? {
+          services: (app) =>
+            app.container.instance(
+              configFormRegistryToken,
+              {} as ConfigFormRegistry,
+            ),
+        }
+      : {}),
   });
 
 describe('[UI] Mail settings page', () => {
@@ -283,6 +307,38 @@ describe('[UI] Mail settings page', () => {
         1,
       ),
     );
+  });
+});
+
+describe('[UI] Mail settings and Application configuration', () => {
+  beforeEach(() => {
+    for (const mock of Object.values(mail)) mock.mockReset();
+    mail.getSettingsOverview.mockResolvedValue({ ...overview, providers: [] });
+    mail.listManagedAccounts.mockResolvedValue([]);
+    configPage.can = true;
+  });
+
+  it('links to the mail section of Application configuration from the header and an empty Provider list', async () => {
+    await render('/', { configPlugin: true });
+    expect(
+      await screen.findByRole('link', { name: 'Add a Provider' }),
+    ).toHaveAttribute('href', '/settings/config?section=mail');
+    expect(
+      screen.getByRole('link', { name: 'Configure Providers' }),
+    ).toHaveAttribute('href', '/settings/config?section=mail');
+  });
+
+  it('offers no link to a caller who may not open Application configuration', async () => {
+    configPage.can = false;
+    await render('/', { configPlugin: true });
+    expect(await screen.findByText('No mail Providers yet')).toBeVisible();
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('offers no link when the configuration plugin is not installed', async () => {
+    await render('/');
+    expect(await screen.findByText('No mail Providers yet')).toBeVisible();
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 });
 
