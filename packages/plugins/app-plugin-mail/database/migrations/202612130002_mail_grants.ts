@@ -48,11 +48,13 @@ const grants = defineAuthorizationMigrationV1({
 const migration: MigrationDefinition = defineMigration({
   name,
   async up(context) {
-    await context.builder.createCollection(journal, (c) => {
-      c.string('key', { length: 128 }).primary().notNull();
-      c.json('value').notNull();
-      c.datetime('updatedAt').notNull();
-    });
+    if (!(await context.builder.hasCollection(journal))) {
+      await context.builder.createCollection(journal, (c) => {
+        c.string('key', { length: 128 }).primary().notNull();
+        c.json('value').notNull();
+        c.datetime('updatedAt').notNull();
+      });
+    }
     await grants.up(context);
   },
   async down(context) {

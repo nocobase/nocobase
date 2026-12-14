@@ -57,6 +57,7 @@ export const MAIL_RESOURCES: readonly ResourceDefinition[] = [
   },
   {
     id: MAIL_ACCESS.teamView.resource.id,
+    legacyAliases: [{ type: 'mail', id: 'mail.management' }],
     usedOn: [MAIL_PAGES.team.resource.id],
     title: text('team.title'),
     description: text('team.description'),
@@ -68,6 +69,7 @@ export const MAIL_RESOURCES: readonly ResourceDefinition[] = [
   {
     id: MAIL_ACCESS.settingsRead.resource.id,
     surface: 'settings',
+    legacyAliases: [{ type: 'settings', id: 'mail.admin' }],
     usedOn: [MAIL_PAGES.settings.resource.id],
     title: text('settings.title'),
     actions: {

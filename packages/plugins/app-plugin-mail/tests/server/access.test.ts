@@ -1,4 +1,8 @@
 import {
+  createApiKeyScopes,
+  ScopedApiKeys,
+} from '@nocobase/app-plugin-api-keys/server';
+import {
   authenticationToken,
   type Auth,
 } from '@nocobase/app-plugin-authentication';
@@ -81,10 +85,7 @@ class RoleStore implements PermissionSetStore {
   }
 }
 
-async function roleRouter(
-  grants: readonly PermissionGrant[],
-  mail: Partial<MailService> = {},
-): Promise<Hono> {
+async function mailAuthorization(grants: readonly PermissionGrant[]) {
   const authorization = createAuthorization({
     plugins: [
       permissionSetsPlugin({ store: new RoleStore(grants) }),
@@ -98,6 +99,14 @@ async function roleRouter(
   await new MailAuthorizationProvider({
     container: registration,
   } as AppPluginApplication).boot();
+  return authorization;
+}
+
+async function roleRouter(
+  grants: readonly PermissionGrant[],
+  mail: Partial<MailService> = {},
+): Promise<Hono> {
+  const authorization = await mailAuthorization(grants);
   const container = new ServiceContainer();
   container.instance(authenticationToken, {
     required: () => async (context, next) => {
@@ -178,14 +187,7 @@ const grant = (type: string, id: string, ...actions: string[]) => ({
 
 describe('[SEC] Mail permissions registered with the authorization plugin', () => {
   it('registers workspace, team and admin actions on their respective surfaces', async () => {
-    const authorization = createAuthorization({
-      plugins: [pagesPlugin(), settingsPlugin(), uiPlugin()],
-    }) as unknown as AppAuthorization;
-    const container = new ServiceContainer();
-    container.instance(authorizationToken, authorization);
-    await new MailAuthorizationProvider({
-      container,
-    } as AppPluginApplication).boot();
+    const authorization = await mailAuthorization([]);
     expect(authorization.resources.get('mail.workspace')).toMatchObject({
       surface: 'app',
       usedOn: ['mail.workspace'],
@@ -204,6 +206,40 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
         manage: { humanOnly: expect.anything() },
       },
     });
+  });
+
+  it('imports legacy team and settings grants for keys but keeps management human-only', async () => {
+    const team = grant('resource', 'mail.team', 'view', 'process');
+    const read = grant('resource', 'mail.admin', 'read');
+    const admin = grant('resource', 'mail.admin', 'read', 'manage');
+    const authorization = await mailAuthorization([team, admin]);
+    expect(
+      authorization.settings.grant('mail.admin', ['read', 'manage']),
+    ).toEqual(admin);
+    const identity = { principal: { type: 'user', id: 'member' } };
+    const keys = new ScopedApiKeys({
+      auth: { pluginApi: vi.fn() },
+      connection: vi.fn(),
+      scopes: createApiKeyScopes(),
+      authorization: () => authorization,
+    });
+    await expect(
+      keys.checkPermissions(
+        {
+          grants: [
+            grant('mail', 'mail.management', 'view', 'process'),
+            grant('settings', 'mail.admin', 'read'),
+          ],
+        },
+        identity,
+      ),
+    ).resolves.toEqual({ grants: [team, read] });
+
+    const manage = grant('settings', 'mail.admin', 'manage');
+    expect(authorization.humanOnly(manage.resource, 'manage')).toBeDefined();
+    await expect(
+      keys.checkPermissions({ grants: [manage] }, identity),
+    ).rejects.toMatchObject({ code: 'KEY_ACTION_HUMAN_ONLY' });
   });
 
   it('rejects every restricted route for a role that only holds page grants', async () => {

@@ -470,6 +470,15 @@ describeMigration('202612130002_mail_grants', {
     },
   ],
   before: async ({ connection }) => {
+    // Simulate an interrupted upgrade that committed the journal DDL before migrating grants.
+    await connection.builder.createCollection(
+      'mailAuthorizationJournal',
+      (c) => {
+        c.string('key', { length: 128 }).primary().notNull();
+        c.json('value').notNull();
+        c.datetime('updatedAt').notNull();
+      },
+    );
     for (const key of ['member', 'system-key-mail']) {
       await connection.query
         .insertInto(table)

@@ -99,6 +99,12 @@ function: Mail settings and operations
     "permission": true
   },
   {
+    "key": "mail-settings.legacy-key",
+    "title": "An administrator imports mail permissions from a legacy API key",
+    "expected": "The imported key retains the selected Team mail actions and read access to Mail settings. The administrator sees that managing mail jobs requires a signed-in person if the import includes that permission.",
+    "permission": true
+  },
+  {
     "key": "mail-settings.providers-layout",
     "title": "An administrator reviews mail Providers on a phone and on a desktop",
     "expected": "At 390 px wide, the Providers tab of System settings › Mailbox connections shows one card per Provider, and each card's name, type, capabilities, account count and source are readable without scrolling sideways. At 1440 px wide, the same Providers appear as a table with Name, Type, Capabilities, Accounts and Source columns."
