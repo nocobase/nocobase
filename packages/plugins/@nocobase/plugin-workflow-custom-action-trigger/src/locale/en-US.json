@@ -1,6 +1,6 @@
 {
   "Allowed roles": "Allowed roles",
-  "Leave empty to keep the existing permissions. The root role can always trigger this workflow.": "Leave empty to keep the existing permissions. The root role can always trigger this workflow.",
+  "Leave empty to allow everyone to trigger this workflow.": "Leave empty to allow everyone to trigger this workflow.",
   "You do not have permission to trigger this workflow.": "You do not have permission to trigger this workflow.",
   "Associations to use": "Associations to use",
   "Binding scope": "Binding scope",

@@ -1,6 +1,6 @@
 {
   "Allowed roles": "允许触发的角色",
-  "Leave empty to keep the existing permissions. The root role can always trigger this workflow.": "留空时沿用原有权限。超级管理员（root）始终可以触发此工作流。",
+  "Leave empty to allow everyone to trigger this workflow.": "留空所有人能触发",
   "You do not have permission to trigger this workflow.": "你没有权限触发此工作流。",
   "Associations to use": "待使用的关系数据",
   "Binding scope": "绑定范围",
