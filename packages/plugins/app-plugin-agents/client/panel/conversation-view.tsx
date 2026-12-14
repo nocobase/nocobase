@@ -1,4 +1,3 @@
-import { pageAccess } from '@nocobase/authorization/core';
 import { SnapshotView } from './snapshot-view.js';
 /**
  * One conversation, the panel's main view: the messages as a log (older pages on demand), what an application adds
@@ -44,6 +43,7 @@ import type { ModelRef, ReasoningLevel } from '../../shared/models.js';
 import { BotMessageSquareIcon, GlobeIcon, PaperclipIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { ClientApplicationContext } from '@nocobase/app-client';
+import { pageAccess } from '@nocobase/app-client/plugins';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { createPortal } from 'react-dom';
 import {
