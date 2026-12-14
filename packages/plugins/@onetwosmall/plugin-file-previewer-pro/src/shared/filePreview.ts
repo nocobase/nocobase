@@ -50,6 +50,11 @@ const getFileUrlValue = (file: OfficePreviewFile): string => {
   return (typeof file === 'string' ? file : file?.url) || '';
 };
 
+/** Extensions kkFileView 5 renders in the browser with Luckysheet/LuckyExcel instead of converting them. */
+const SPREADSHEET_EXTENSIONS = ['xls', 'xlsx', 'xlsm', 'xlsb', 'csv', 'tsv', 'ods', 'et', 'ett'];
+
+const isSpreadsheetFile = (file: OfficePreviewFile): boolean => SPREADSHEET_EXTENSIONS.includes(getOfficeFileExt(file));
+
 export const getOfficeFileExt = (file: OfficePreviewFile): string => {
   const value = typeof file === 'string' ? file : file?.extname || file?.name || file?.filename || file?.url || '';
   const clean = value.split('?')[0].split('#')[0];
@@ -252,9 +257,14 @@ export const getPreviewState = (
     return { url: mixedContent ? '' : url, warnings, iframeError: mixedContent };
   }
 
+  // kkFileView 5 renders spreadsheets in the browser with Luckysheet/LuckyExcel instead of converting them, and those
+  // workbooks - cells stored as inline strings are the usual trigger - come back as an empty sheet. The service-side HTML
+  // conversion renders the same file correctly (it is what the preview page's own "跳转HTML预览" link switches to), so ask
+  // for it explicitly for spreadsheet extensions.
+  const spreadsheetQuery = isSpreadsheetFile(file) ? '&officePreviewType=html' : '';
   const url = `${serviceUrl}/onlinePreview?url=${encodeUrlForKKFileView(fileUrl)}&fullfilename=${encodeURIComponent(
     fileName,
-  )}`;
+  )}${spreadsheetQuery}`;
   return { url: mixedContent ? '' : url, warnings, iframeError: mixedContent };
 };
 

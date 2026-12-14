@@ -7,6 +7,15 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+/**
+ * This file is part of the NocoBase (R) project.
+ * Copyright (c) 2020-2024 NocoBase Co., Ltd.
+ * Authors: NocoBase Team.
+ *
+ * This project is dual-licensed under AGPL-3.0 and NocoBase Commercial License.
+ * For more information, please refer to: https://www.nocobase.com/agreement.
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   getOfficeFileExt,
@@ -19,6 +28,7 @@ import {
   isPrivateNetwork,
   isMixedContent,
   encodeUrlForKKFileView,
+  getPreviewState,
 } from '../../shared/filePreview';
 
 describe('getOfficeFileExt', () => {
@@ -197,5 +207,36 @@ describe('encodeUrlForKKFileView', () => {
 
   it('returns empty for empty input', () => {
     expect(encodeUrlForKKFileView('')).toBe('');
+  });
+});
+
+describe('getPreviewState (kkFileView)', () => {
+  const config = {
+    previewType: 'kkfileview' as const,
+    kkFileViewUrl: 'http://kkfileview:8012',
+  };
+
+  it('asks kkFileView for the html rendering of spreadsheets', () => {
+    const state = getPreviewState({ url: 'http://app/api/file/a.xlsx', title: 'a.xlsx' }, config);
+    expect(state.url).toContain('/onlinePreview?');
+    expect(state.url).toContain('&officePreviewType=html');
+  });
+
+  it('keeps the default rendering for word documents', () => {
+    const state = getPreviewState({ url: 'http://app/api/file/a.docx', title: 'a.docx' }, config);
+    expect(state.url).toContain('/onlinePreview?');
+    expect(state.url).not.toContain('officePreviewType');
+  });
+
+  it('leaves BaseMetas urls untouched', () => {
+    const state = getPreviewState(
+      { url: 'http://app/api/file/a.xlsx', title: 'a.xlsx' },
+      {
+        previewType: 'basemetas',
+        basemetasUrl: 'http://basemetas:8013',
+      },
+    );
+    expect(state.url).toContain('/preview/view?');
+    expect(state.url).not.toContain('officePreviewType');
   });
 });
