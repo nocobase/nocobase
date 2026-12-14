@@ -1,4 +1,7 @@
 {
+  "Allowed roles": "允许触发的角色",
+  "Leave empty to keep the existing permissions. The root role can always trigger this workflow.": "留空时沿用原有权限。超级管理员（root）始终可以触发此工作流。",
+  "You do not have permission to trigger this workflow.": "你没有权限触发此工作流。",
   "Associations to use": "待使用的关系数据",
   "Binding scope": "绑定范围",
   "Button is not configured properly, please contact the administrator.": "按钮未正确配置，请联系管理员。",

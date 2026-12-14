@@ -8,6 +8,8 @@
  */
 
 import { QuestionCircleOutlined } from '@ant-design/icons';
+import { RemoteSelect } from '@nocobase/client-v2';
+import { useFlowEngine } from '@nocobase/flow-engine';
 import { CollectionCascader, AppendsSelect } from '@nocobase/plugin-workflow/client-v2';
 import { Form, Radio, Space, Tooltip } from 'antd';
 import React, { useEffect, useRef } from 'react';
@@ -59,6 +61,28 @@ function CollectionField({ disabled }: { disabled?: boolean }) {
   );
 }
 
+function TriggerRolesField() {
+  const { api } = useFlowEngine().context;
+  const t = useT();
+
+  return (
+    <Form.Item
+      name={['config', 'triggerRoles']}
+      label={t('Allowed roles')}
+      extra={t('Leave empty to keep the existing permissions. The root role can always trigger this workflow.')}
+    >
+      <RemoteSelect<{ name: string; title?: string }>
+        mode="multiple"
+        request={async () => {
+          const response = await api.resource('roles').list({ fields: ['name', 'title'], paginate: false });
+          return response.data.data;
+        }}
+        mapOptions={({ name, title }) => ({ value: name, label: title ? t(title) : name })}
+      />
+    </Form.Item>
+  );
+}
+
 export function CustomActionTriggerPresetConfig() {
   const t = useT();
 
@@ -73,6 +97,7 @@ export function CustomActionTriggerPresetConfig() {
         <ContextTypeRadio />
       </Form.Item>
       <CollectionField />
+      <TriggerRolesField />
     </>
   );
 }
@@ -96,6 +121,7 @@ export function CustomActionTriggerConfig() {
         <ContextTypeRadio disabled />
       </Form.Item>
       <CollectionField disabled />
+      <TriggerRolesField />
       {collection ? (
         <Form.Item
           name={['config', 'appends']}

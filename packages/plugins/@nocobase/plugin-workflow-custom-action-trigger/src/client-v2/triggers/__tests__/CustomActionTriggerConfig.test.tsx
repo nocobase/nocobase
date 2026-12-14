@@ -8,24 +8,42 @@
  */
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { Form } from 'antd';
+import { FlowEngine, FlowEngineProvider } from '@nocobase/flow-engine';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { Form, type FormInstance } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
 import { CONTEXT_TYPE } from '../../../common/constants';
-import { CustomActionTriggerConfig } from '../CustomActionTriggerConfig';
+import { CustomActionTriggerConfig, CustomActionTriggerPresetConfig } from '../CustomActionTriggerConfig';
 
-function TestForm() {
-  const [form] = Form.useForm();
-
-  React.useEffect(() => {
-    form.setFieldsValue({ config: { type: CONTEXT_TYPE.SINGLE_RECORD, collection: 'posts' } });
-  }, [form]);
-
-  return (
-    <Form form={form}>
-      <CustomActionTriggerConfig />
-    </Form>
+function renderForm(preset = false) {
+  const engine = new FlowEngine();
+  const list = vi.fn().mockResolvedValue({
+    data: {
+      data: [
+        { name: 'member', title: 'Member' },
+        { name: 'reviewer', title: 'Reviewer' },
+      ],
+    },
+  });
+  const resource = vi.fn(() => ({ list }));
+  engine.context.defineProperty('api', { value: { resource } });
+  const onValuesChange = vi.fn();
+  const form = React.createRef<FormInstance>();
+  render(
+    <FlowEngineProvider engine={engine}>
+      <Form ref={form} onValuesChange={onValuesChange}>
+        {preset ? <CustomActionTriggerPresetConfig /> : <CustomActionTriggerConfig />}
+      </Form>
+    </FlowEngineProvider>,
   );
+  if (!preset) {
+    act(() => {
+      form.current.setFieldsValue({
+        config: { type: CONTEXT_TYPE.SINGLE_RECORD, collection: 'posts', triggerRoles: ['member'] },
+      });
+    });
+  }
+  return { resource, list, onValuesChange };
 }
 
 vi.mock('@nocobase/plugin-workflow/client-v2', () => ({
@@ -39,8 +57,25 @@ vi.mock('../../locale', () => ({
 
 describe('CustomActionTriggerConfig', () => {
   it('uses the core client namespace for the collection field label', async () => {
-    render(<TestForm />);
+    renderForm();
 
     expect(await screen.findByText('client:Collection')).toBeInTheDocument();
+  });
+
+  it('stores role names when creating a global trigger', async () => {
+    const { resource, list, onValuesChange } = renderForm(true);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Allowed roles' }));
+    fireEvent.click(await screen.findByText('Reviewer'));
+    expect(resource).toHaveBeenCalledWith('roles');
+    expect(list).toHaveBeenCalledWith({ fields: ['name', 'title'], paginate: false });
+    expect(onValuesChange.mock.calls.at(-1)[0]).toEqual({ config: { triggerRoles: ['reviewer'] } });
+  });
+
+  it('shows existing roles by title and allows multiple selections on a record trigger', async () => {
+    const { onValuesChange } = renderForm();
+    expect(await screen.findByText('Member')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Allowed roles' }));
+    fireEvent.click(await screen.findByText('Reviewer'));
+    expect(onValuesChange.mock.calls.at(-1)[0]).toEqual({ config: { triggerRoles: ['member', 'reviewer'] } });
   });
 });

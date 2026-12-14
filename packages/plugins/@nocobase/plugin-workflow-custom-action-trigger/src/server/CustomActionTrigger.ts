@@ -57,6 +57,7 @@ export default class CustomActionTrigger extends Trigger {
       otherwise: Joi.string().allow(null, ''),
     }),
     appends: Joi.array().items(Joi.string()).optional(),
+    triggerRoles: Joi.array().items(Joi.string().trim().strict()).unique(),
   });
 
   validateConfig(config: Record<string, any>) {
@@ -70,8 +71,24 @@ export default class CustomActionTrigger extends Trigger {
     return null;
   }
 
+  private assertTriggerRole(context: ResourcerContext, workflow: WorkflowModel) {
+    const triggerRoles: unknown = workflow.config?.triggerRoles;
+    if (triggerRoles === undefined || (Array.isArray(triggerRoles) && triggerRoles.length === 0)) {
+      return;
+    }
+
+    const currentRoles: string[] = context.state.currentRoles ?? [];
+    if (
+      currentRoles.includes('root') ||
+      (Array.isArray(triggerRoles) && currentRoles.some((role) => triggerRoles.includes(role)))
+    ) {
+      return;
+    }
+    context.throw(403, context.t('You do not have permission to trigger this workflow.', { ns: NAMESPACE }));
+  }
+
   async globalTriggerAction(context: ResourcerContext, next: Next) {
-    const { triggerWorkflows, values = {} } = context.action!.params;
+    const { triggerWorkflows, values = {} } = context.action.params;
 
     const { currentUser, currentRole } = context.state;
     const { model: UserModel } = this.workflow.db.getCollection('users');
@@ -100,6 +117,7 @@ export default class CustomActionTrigger extends Trigger {
         workflow.type === (<typeof CustomActionTrigger>this.constructor).TYPE &&
         (workflow.config?.type === CONTEXT_TYPE.GLOBAL || workflow.config?.type == null)
       ) {
+        this.assertTriggerRole(context, workflow);
         workflows.push(workflow);
       }
     }
@@ -122,7 +140,7 @@ export default class CustomActionTrigger extends Trigger {
     const {
       resourceName,
       params: { filterByTk, values, triggerWorkflows = '', associatedIndex },
-    } = context.action!;
+    } = context.action;
 
     if (!triggerWorkflows) {
       return context.throw(400, 'parameter "triggerWorkflows" is required');
@@ -168,6 +186,7 @@ export default class CustomActionTrigger extends Trigger {
         workflow.type === (<typeof CustomActionTrigger>this.constructor).TYPE &&
         workflow.config?.collection === jointCollectionName
       ) {
+        this.assertTriggerRole(context, workflow);
         workflows.push(workflow);
       }
     }
@@ -252,7 +271,7 @@ export default class CustomActionTrigger extends Trigger {
         { tag: 'customActionTriggerRestore', after: 'acl' },
       );
 
-      // TODO: ACL on `workflows:trigger` action
+      // The trigger handler checks each matching workflow's role restrictions before executing any of them.
       dataSource.acl.allow('workflows', ['trigger'], 'loggedIn');
     });
 
@@ -281,7 +300,7 @@ export default class CustomActionTrigger extends Trigger {
       return context.throw(500, 'No action done, please contact the administrator');
     }
 
-    const { resourceName, actionName } = context.action!;
+    const { resourceName, actionName } = context.action;
 
     for (const [index, event] of syncGroup.entries()) {
       const workflow = event[0];
