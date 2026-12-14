@@ -879,6 +879,7 @@ const chats = new Map<string, SDKChat<Chat.AppUIMessage>>();
 const demoWatermarks = new Map<string, number>();
 const stopReplies = new Map<string, () => void>();
 let generation = 0;
+let scopedSeed = 0;
 function demoChat(id: string): SDKChat<Chat.AppUIMessage> {
   let chat = chats.get(id);
   if (!chat) {
@@ -1269,6 +1270,7 @@ const unavailable: Chat.ChatPanelValue = {
   conversationId: null,
   newAgentId: null,
   openChat: noop,
+  openScopedChat: async () => undefined,
   closeChat: noop,
   toggleChat: noop,
   setMode: noop,
@@ -1380,6 +1382,7 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
     conversationId: null as string | null,
     newAgentId: null as string | null,
     agentMode: null as ConversationMode | null,
+    scoped: null as Chat.ChatScopedConversation | null,
   });
   const memoryKey = `demo:${memoryScope ?? ''}`;
   const [lastAgentId, setLastAgentId] = useState(() =>
@@ -1484,6 +1487,54 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
     },
     [resetComposer],
   );
+  // Like the real provider: the scoped conversation is kept when it has no message yet or is about the same subject.
+  const scopedRef = useRef<Chat.ChatScopedConversation | null>(null);
+  const openScopedChat = useCallback(
+    async ({ scope, subject, ...open }: Chat.OpenScopedChatOptions) => {
+      const previous = scopedRef.current;
+      const scoped =
+        previous &&
+        previous.conversationId === conversationRef.current &&
+        previous.scope === scope
+          ? previous
+          : null;
+      const reuse =
+        scoped !== null &&
+        ((subject !== undefined && scoped.subject === subject) ||
+          !store.messages[scoped.conversationId]?.length);
+      let id = scoped?.conversationId ?? '';
+      if (!reuse) {
+        const agent = CHAT_AGENTS[0]!;
+        id = `scoped-${Date.now().toString(36)}-${++scopedSeed}`;
+        const created = conversation(id, agent.id, '', {
+          title: null,
+          mode: 'online',
+          execution: { status: 'idle' },
+          lastMessageAt: new Date().toISOString(),
+        });
+        update((current) => ({
+          ...current,
+          conversations: [created, ...current.conversations],
+          messages: { ...current.messages, [id]: [] },
+        }));
+      }
+      // Its own context and draft replace what an earlier open left.
+      if (reuse) {
+        setPinned([]);
+        setContextChange((current) => ({
+          revision: (current?.revision ?? 0) + 1,
+          pin: open.pin,
+          uiSources: open.uiSources,
+        }));
+        setEmptyIntroHidden(Boolean(open.hideEmptyIntro));
+      }
+      openChat({ ...open, draft: open.draft ?? '', conversationId: id });
+      const next = { conversationId: id, scope, subject: subject ?? null };
+      scopedRef.current = next;
+      setState((current) => ({ ...current, scoped: next }));
+    },
+    [openChat],
+  );
   const closeChat = useCallback(
     () => setState((current) => ({ ...current, open: false })),
     [],
@@ -1509,6 +1560,7 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
       ...state,
       available,
       openChat,
+      openScopedChat,
       closeChat,
       toggleChat,
       setMode: (mode) => setState((current) => ({ ...current, mode })),
@@ -1556,6 +1608,7 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
       state,
       available,
       openChat,
+      openScopedChat,
       closeChat,
       toggleChat,
       pinned,
@@ -2229,3 +2282,4 @@ export const RestoredPageDraftContext: typeof Chat.RestoredPageDraftContext =
   createContext<ContextType<typeof Chat.RestoredPageDraftContext>>(null);
 export const PageDraftStoreContext: typeof Chat.PageDraftStoreContext =
   createContext<ContextType<typeof Chat.PageDraftStoreContext>>(null);
+export { useAgentSlot } from '../../../../client/ui-registry.js';

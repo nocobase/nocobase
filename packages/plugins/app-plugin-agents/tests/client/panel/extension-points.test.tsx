@@ -368,6 +368,69 @@ describe('slots', () => {
     await waitFor(() => expect(box.value).toBe('Summarize this week\nQuote'));
   });
 
+  it('shows a scope’s own empty state in place of the introduction, also when the introduction is hidden', async () => {
+    const scopedProps: AgentSlotProps['emptyState'][] = [];
+    undos.push(
+      agentsUi.slots.emptyState.add({
+        key: 'general',
+        component: () => <p>General tip</p>,
+      }),
+      agentsUi.slots.emptyState.add({
+        key: 'approvals',
+        scope: 'approvals',
+        component: (props) => {
+          scopedProps.push(props);
+          return (
+            <button
+              type='button'
+              onClick={() => props.insertText('Draft a leave approval')}
+            >
+              Example
+            </button>
+          );
+        },
+      }),
+    );
+    function OpenScoped({ scope }: { readonly scope: string }): null {
+      const { openScopedChat } = useChatPanel();
+      useEffect(() => {
+        void openScopedChat({ scope, subject: 'a1', hideEmptyIntro: true });
+      }, [openScopedChat, scope]);
+      return null;
+    }
+    const view = render(
+      <Shell>
+        <OpenScoped scope='approvals' />
+        <ChatPanel />
+      </Shell>,
+    );
+    const example = await screen.findByRole('button', { name: 'Example' });
+    expect(screen.queryByText('General tip')).toBeNull();
+    expect(scopedProps.at(-1)).toMatchObject({
+      scope: 'approvals',
+      subject: 'a1',
+    });
+    expect(scopedProps.at(-1)?.conversationId).toBeTruthy();
+    fireEvent.click(example);
+    const box = screen.getByLabelText<HTMLTextAreaElement>(
+      'Message to the agent',
+    );
+    await waitFor(() => expect(box.value).toBe('Draft a leave approval'));
+    view.unmount();
+    resetChatDemo();
+
+    // Another scope has none of its own: the introduction stays hidden, as asked.
+    render(
+      <Shell>
+        <OpenScoped scope='orders' />
+        <ChatPanel />
+      </Shell>,
+    );
+    await screen.findByLabelText('Message to the agent');
+    expect(screen.queryByRole('button', { name: 'Example' })).toBeNull();
+    expect(screen.queryByText('General tip')).toBeNull();
+  });
+
   it('adds message actions to a conversation’s messages', async () => {
     const seen: AgentSlotProps['messageActions'][] = [];
     undos.push(

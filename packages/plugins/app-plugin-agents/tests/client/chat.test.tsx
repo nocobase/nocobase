@@ -64,6 +64,7 @@ const {
   useChatPageTracking,
   useChatPanel,
   useChatSources,
+  useChatUIContextSource,
 } = await import('../../client/chat/provider.js');
 const {
   CHAT_POLL_MS,
@@ -90,7 +91,7 @@ const {
 } = await import('../../client/chat/message-model.js');
 const { panelStateFromSearch, withoutPanelParams, isChatShortcut } =
   await import('../../client/chat/panel-state.js');
-const { contextChips, buildPageContext } =
+const { contextChips, buildPageContext, uiItemKey } =
   await import('../../client/chat/context-model.js');
 
 const AT = '2026-10-01T08:00:00.000Z';
@@ -818,6 +819,277 @@ describe('ChatProvider', () => {
     await waitFor(() =>
       expect(screen.getByTestId('panel')).toHaveTextContent('open chat'),
     );
+  });
+
+  describe('scoped conversations', () => {
+    let created: string[];
+    let sent: Record<string, AppUIMessage[]>;
+    let createGate: { promise: Promise<void>; resolve: () => void } | null;
+    let createFails: boolean;
+    let sendGate: { promise: Promise<void>; resolve: () => void } | null;
+    const gate = () => {
+      let resolve!: () => void;
+      const promise = new Promise<void>((done) => {
+        resolve = done;
+      });
+      return { promise, resolve };
+    };
+
+    beforeEach(() => {
+      created = [];
+      sent = {};
+      createGate = null;
+      createFails = false;
+      sendGate = null;
+      const extra: Routes = {
+        'POST agents/conversations': async () => {
+          await createGate?.promise;
+          if (createFails) throw new Error('offline');
+          const id = `s${created.length + 1}`;
+          created.push(id);
+          sent[id] = [];
+          return detail({ id, title: null, mode: 'online' });
+        },
+      };
+      for (const id of ['s1', 's2', 's3', 's4']) {
+        extra[`agents/conversations/${id}/messages`] = () => ({
+          data: sent[id] ?? [],
+          meta: { lastSeq: sent[id]?.length ?? 0 },
+        });
+        extra[`agents/conversations/${id}`] = () =>
+          detail({ id, title: null, mode: 'online' });
+        extra[`POST agents/conversations/${id}/messages`] = async (request) => {
+          await sendGate?.promise;
+          const json = request.json as { message: AppUIMessage };
+          sent[id] = [
+            ...(sent[id] ?? []),
+            message((sent[id]?.length ?? 0) + 1, 'user', 'sent', {
+              metadata: { clientId: json.message.id },
+            }),
+          ];
+          return sdkResponse();
+        };
+      }
+      resetApi(routes(extra));
+    });
+
+    /** The page: two approvals it can hand over, as a designer does. */
+    function ApprovalPage(): null {
+      for (const id of ['approval-a', 'approval-b'])
+        // eslint-disable-next-line react-hooks/rules-of-hooks -- a fixed list
+        useChatUIContextSource({
+          kind: 'approvalFlows',
+          id,
+          label: id,
+          getSnapshot: () => ({ kind: 'approvalFlows', id, form: id }),
+        });
+      return null;
+    }
+
+    /** Opens like a business entry, and sends what the composer would: its pinned items and selected UI sources. */
+    function Entry(): ReactElement {
+      const panel = useChatPanel();
+      const sources = useChatSources();
+      const messages = useConversationMessages(panel.conversationId);
+      const send = useSendMessage({
+        conversationId: panel.conversationId,
+        agentId: 'online',
+        source: 'panel',
+        dispatch: messages.dispatch,
+        onCreated: () => undefined,
+      });
+      const [error, setError] = useState('');
+      const ask = (
+        scope: string,
+        subject: string | undefined,
+        draft: string | undefined,
+      ) => {
+        panel
+          .openScopedChat({
+            scope,
+            ...(subject
+              ? { subject, uiSources: [{ kind: 'approvalFlows', id: subject }] }
+              : {}),
+            ...(subject
+              ? { pin: { kind: 'approvalPin', id: subject, label: subject } }
+              : {}),
+            ...(draft !== undefined ? { draft } : {}),
+          })
+          .catch((reason: Error) => setError(reason.message));
+      };
+      return (
+        <>
+          <p data-testid='scoped'>
+            {`${panel.conversationId ?? 'new'} ${panel.scoped?.scope ?? '-'} ${panel.scoped?.subject ?? '-'}`}
+          </p>
+          <p data-testid='scoped-draft'>{panel.draft?.text ?? ''}</p>
+          <p data-testid='scoped-error'>{error}</p>
+          <button
+            type='button'
+            onClick={() => ask('approvals', 'approval-a', 'About A')}
+          >
+            approval A
+          </button>
+          <button
+            type='button'
+            onClick={() => ask('approvals', 'approval-b', 'About B')}
+          >
+            approval B
+          </button>
+          <button
+            type='button'
+            onClick={() => ask('approvals', undefined, undefined)}
+          >
+            new approval
+          </button>
+          <button
+            type='button'
+            onClick={() => ask('orders', undefined, 'About orders')}
+          >
+            orders
+          </button>
+          <button
+            type='button'
+            onClick={() => {
+              const input = {
+                route: '/approvals',
+                pinned: panel.pinned,
+                sources: sources.items,
+                uiSources: sources.uiSources.filter((source) =>
+                  sources.selectedUIKeys.has(uiItemKey(source)),
+                ),
+                filter: sources.filter,
+                selection: sources.selection,
+                removed: sources.removed,
+              };
+              void sources.snapshotUI().then((ui) =>
+                send({
+                  content: panel.draft?.text ?? '',
+                  context: buildPageContext(ui ? { ...input, ui } : input),
+                }),
+              );
+            }}
+          >
+            send
+          </button>
+          <button type='button' onClick={() => panel.selectConversation(null)}>
+            leave
+          </button>
+        </>
+      );
+    }
+
+    const scoped = () => screen.getByTestId('scoped');
+    const click = (name: string) => fireEvent.click(screen.getByText(name));
+    const sentBodies = (id: string) =>
+      callsTo('POST', `agents/conversations/${id}/messages`).map((call) =>
+        JSON.stringify(call.json),
+      );
+
+    function renderEntry(): void {
+      renderChat(
+        '/approvals',
+        <>
+          <ApprovalPage />
+          <Entry />
+        </>,
+      );
+    }
+
+    it('creates one conversation for quick clicks, and the last open’s draft wins', async () => {
+      createGate = gate();
+      renderEntry();
+      click('approval A');
+      click('approval B');
+      await waitFor(() =>
+        expect(callsTo('POST', 'agents/conversations')).toHaveLength(1),
+      );
+      createGate.resolve();
+      await waitFor(() =>
+        expect(scoped()).toHaveTextContent('s1 approvals approval-b'),
+      );
+      expect(screen.getByTestId('scoped-draft')).toHaveTextContent('About B');
+      expect(created).toEqual(['s1']);
+      expect(callsTo('POST', 'agents/conversations')[0]?.json).toEqual({
+        agentId: 'online',
+        config: { scope: ['approvals'] },
+      });
+    });
+
+    it('sends only the last open’s context, and an entry without a subject clears the earlier one', async () => {
+      renderEntry();
+      click('approval A');
+      await waitFor(() =>
+        expect(scoped()).toHaveTextContent('s1 approvals approval-a'),
+      );
+      click('approval B');
+      await waitFor(() =>
+        expect(scoped()).toHaveTextContent('s1 approvals approval-b'),
+      );
+      click('new approval');
+      await waitFor(() => expect(scoped()).toHaveTextContent('s1 approvals -'));
+      expect(screen.getByTestId('scoped-draft')).toHaveTextContent('');
+      click('approval B');
+      await waitFor(() =>
+        expect(scoped()).toHaveTextContent('s1 approvals approval-b'),
+      );
+      click('send');
+      await waitFor(() => expect(sentBodies('s1')).toHaveLength(1));
+      const body = sentBodies('s1')[0]!;
+      expect(body).toContain('approval-b');
+      expect(body).not.toContain('approval-a');
+      expect(created).toEqual(['s1']);
+
+      // With a message, the same approval keeps it; another approval and another scope start their own.
+      click('approval B');
+      await waitFor(() =>
+        expect(screen.getByTestId('scoped-draft')).toHaveTextContent('About B'),
+      );
+      expect(scoped()).toHaveTextContent('s1 approvals approval-b');
+      click('approval A');
+      await waitFor(() =>
+        expect(scoped()).toHaveTextContent('s2 approvals approval-a'),
+      );
+      click('orders');
+      await waitFor(() => expect(scoped()).toHaveTextContent('s3 orders -'));
+      click('leave');
+      await waitFor(() => expect(scoped()).toHaveTextContent('new orders'));
+      click('orders');
+      await waitFor(() => expect(scoped()).toHaveTextContent('s4 orders -'));
+    });
+
+    it('does not hand a conversation whose first message is still being sent to another approval', async () => {
+      sendGate = gate();
+      renderEntry();
+      click('approval A');
+      await waitFor(() =>
+        expect(scoped()).toHaveTextContent('s1 approvals approval-a'),
+      );
+      click('send');
+      await waitFor(() => expect(sentBodies('s1')).toHaveLength(1));
+      click('approval B');
+      await waitFor(() =>
+        expect(scoped()).toHaveTextContent('s2 approvals approval-b'),
+      );
+      sendGate.resolve();
+    });
+
+    it('leaves the panel as it was and rejects when creating fails', async () => {
+      renderEntry();
+      click('approval A');
+      await waitFor(() =>
+        expect(scoped()).toHaveTextContent('s1 approvals approval-a'),
+      );
+      click('send');
+      await waitFor(() => expect(sent.s1).toHaveLength(1));
+      createFails = true;
+      click('orders');
+      await waitFor(() =>
+        expect(screen.getByTestId('scoped-error')).toHaveTextContent('offline'),
+      );
+      expect(scoped()).toHaveTextContent('s1 approvals approval-a');
+      expect(screen.getByTestId('scoped-draft')).toHaveTextContent('About A');
+    });
   });
 
   it('keeps a draft for the composer and what the page shows', async () => {
