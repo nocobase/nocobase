@@ -429,9 +429,11 @@ describe('the whole permissions of an API key', () => {
         'portal.quotes/view',
       ]),
     );
-    expect(screen.getByRole('tab', { name: /Multi-portal/ }).textContent).toBe(
-      'Multi-portal',
-    );
+    // Changed, every tab still shows only its icon and title.
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab.textContent).not.toMatch(/\d/);
+      expect(tab.querySelector('svg')).not.toBeNull();
+    }
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     expect(saved.at(-1)).toEqual([]);
   });
