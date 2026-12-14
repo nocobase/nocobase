@@ -22,6 +22,7 @@ it.each([true, false])(
       ),
       {
         strictStartup,
+        backendWatch: 'file:///backend-watch.mjs',
         isolated: false,
         path,
         serverEnv: {},
@@ -70,6 +71,7 @@ it('preserves startup failure and delegates descendant cleanup to the supervisor
       dependencyWatchers: [{ close: closeDependencyWatcher }],
       instanceLock: { release },
       connectionProxy: undefined,
+      backend: undefined,
       process: processMock,
     },
   );

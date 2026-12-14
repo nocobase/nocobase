@@ -9,6 +9,7 @@ export async function createDevConnectionProxy({
   host,
   port,
   targetPort,
+  backend,
   connectTimeoutMs = 30_000,
   retryMs = 50,
 }) {
@@ -21,16 +22,21 @@ export async function createDevConnectionProxy({
     const timeout = setTimeout(() => client.destroy(), connectTimeoutMs);
     const connect = () => {
       if (client.destroyed) return;
+      if (!backend.ready) {
+        retry = setTimeout(connect, retryMs);
+        return;
+      }
       const socket = net.connect({ host: '127.0.0.1', port: targetPort });
       upstream = socket;
       let connected = false;
-      socket.once('connect', () => {
-        if (client.destroyed) return socket.destroy();
+      const forward = () => {
+        if (client.destroyed || socket.destroyed) return socket.destroy();
         connected = true;
         clearTimeout(timeout);
         client.pipe(socket);
         socket.pipe(client);
-      });
+      };
+      socket.once('connect', () => backend.confirm(socket, forward));
       socket.once('error', (error) => {
         socket.destroy();
         if (!connected && error.code === 'ECONNREFUSED' && !client.destroyed) {

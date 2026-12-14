@@ -359,6 +359,7 @@ describe('remote development runner', () => {
       ),
     ).toEqual([5173, 13399, 14000]);
     expect(run.createDevConnectionProxy).toHaveBeenCalledExactlyOnceWith({
+      backend: { pipe: 'test-pipe' },
       host: '127.0.0.1',
       port: 13399,
       targetPort: 14000,
@@ -369,6 +370,7 @@ describe('remote development runner', () => {
     });
     expect(run.spawnDevProcess.mock.calls[1]?.[3]).toMatchObject({
       APP_SERVER_PORT: '14000',
+      NOCOBASE_DEV_BACKEND_PIPE: 'test-pipe',
       APP_SERVER_HOST: '127.0.0.1',
       BETTER_AUTH_TRUSTED_ORIGINS:
         'http://localhost:13399,http://127.0.0.1:13399',
@@ -414,6 +416,7 @@ describe('remote development runner', () => {
       '--strictPort',
     ]);
     expect(run.createDevConnectionProxy).toHaveBeenCalledExactlyOnceWith({
+      backend: { pipe: 'test-pipe' },
       host: '0.0.0.0',
       port: 13000,
       targetPort: 14000,
@@ -772,6 +775,9 @@ async function runDevMode(
       findAvailablePort,
       createDevConnectionProxy,
       connectionProxy: undefined,
+      backend: undefined,
+      backendWatch: 'file:///backend-watch.mjs',
+      monitorBackend: async () => ({ pipe: 'test-pipe' }),
       resolveDevTrustedOrigins,
       DEFAULT_APP_BASE_PATH,
       normalizeBasePath,

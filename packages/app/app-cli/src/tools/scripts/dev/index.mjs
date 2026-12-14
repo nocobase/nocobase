@@ -13,6 +13,7 @@ import { assertConfigurationPresent } from '../utils/config-presence.mjs';
 import { resolvePluginWatchIncludes } from './plugin-watches.mjs';
 import { resolveWorkspaceWatchIncludes } from './workspace-watches.mjs';
 import { createDevConnectionProxy } from './connection-proxy.mjs';
+import { monitorBackend } from './backend-monitor.mjs';
 import { resolveConfigWatch, watchConfigFiles } from './config-watch.mjs';
 import {
   DEPENDENCY_SETTLE_MS,
@@ -37,6 +38,7 @@ const rootDir = path.resolve(process.env.NOCOBASE_TOOL_ROOT || process.cwd());
 const viteDevPreferredPort = 5173;
 const isolated = process.env.NOCOBASE_DEV_ISOLATED === 'true';
 const isolatedChildren = new Set();
+const backendWatch = new URL('./backend-watch.mjs', import.meta.url).href;
 const isolatedStartup = new AbortController();
 const isolatedViteEntry = fileURLToPath(
   new URL('./isolated-vite.mjs', import.meta.url),
@@ -146,6 +148,7 @@ let dependencyWatchers = [];
 let dependencyRestartTimer;
 let instanceLock;
 let connectionProxy;
+let backend;
 
 const shutdown = (exitCode = 0, terminateChildren = false) => {
   if (shuttingDown) return;
@@ -164,6 +167,7 @@ const shutdown = (exitCode = 0, terminateChildren = false) => {
   for (const watcher of dependencyWatchers.splice(0)) watcher.close();
   instanceLock?.release();
   void connectionProxy?.close();
+  backend?.close();
 
   // The supervisor owns the complete process group. Exiting the worker starts
   // Execa's graceful termination and bounded escalation for all descendants.
@@ -340,7 +344,14 @@ if (!proxyTarget) {
         preferredPort: 14000,
       });
   if (!strictStartup) {
+    backend = await monitorBackend(() => {
+      console.error(
+        `[dev] Application server exited unexpectedly on 127.0.0.1:${backendPort}. Stopping dev.`,
+      );
+      shutdown(1, true);
+    });
     connectionProxy = await createDevConnectionProxy({
+      backend,
       host: appServerHost,
       port: appServerPort,
       targetPort: backendPort,
@@ -348,6 +359,7 @@ if (!proxyTarget) {
   }
   const serverEnv = {
     ...nextEnv,
+    ...(backend ? { NOCOBASE_DEV_BACKEND_PIPE: backend.pipe } : {}),
     ...resolveDevShutdownEnv(nextEnv),
     APP_SERVER_HOST: strictStartup ? appServerHost : '127.0.0.1',
     APP_SERVER_PORT: String(backendPort),
@@ -386,6 +398,8 @@ if (!proxyTarget) {
             '--exclude',
             `${path.parse(rootDir).root.replaceAll('\\', '/')}**/node_modules/**`,
             ...pluginWatchIncludes.flatMap((include) => ['--include', include]),
+            '--import',
+            backendWatch,
           ]),
       'server/standalone.ts',
     ],
