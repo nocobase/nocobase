@@ -359,6 +359,7 @@ describe('remote development runner', () => {
       ),
     ).toEqual([5173, 13399, 14000]);
     expect(run.createDevConnectionProxy).toHaveBeenCalledExactlyOnceWith({
+      backend: { ready: false },
       host: '127.0.0.1',
       port: 13399,
       targetPort: 14000,
@@ -414,6 +415,7 @@ describe('remote development runner', () => {
       '--strictPort',
     ]);
     expect(run.createDevConnectionProxy).toHaveBeenCalledExactlyOnceWith({
+      backend: { ready: false },
       host: '0.0.0.0',
       port: 13000,
       targetPort: 14000,
@@ -494,7 +496,7 @@ describe('remote development runner', () => {
       ]),
     ).toEqual([
       ['client', 'vite'],
-      ['server', 'tsx'],
+      ['server', process.execPath],
     ]);
     expect(run.resolvePluginWatchIncludes).toHaveBeenCalledTimes(1);
     expect(run.resolveConfigWatch).toHaveBeenCalledTimes(1);
@@ -742,6 +744,7 @@ async function runDevMode(
       _env: Record<string, string | undefined>,
       _options: unknown,
     ) => ({
+      on: vi.fn(),
       stdin: label === 'server' ? serverStdin : undefined,
     }),
   );
@@ -772,6 +775,9 @@ async function runDevMode(
       findAvailablePort,
       createDevConnectionProxy,
       connectionProxy: undefined,
+      backendWatch: 'file:///backend-watch.mjs',
+      watchServer: '/watch-server.mjs',
+      monitorBackend: () => ({ ready: false }),
       resolveDevTrustedOrigins,
       DEFAULT_APP_BASE_PATH,
       normalizeBasePath,
@@ -790,6 +796,7 @@ async function runDevMode(
       parseProxyTarget: (value: string | undefined) =>
         value ? new URL(value) : undefined,
       process: {
+        execPath: process.execPath,
         exit: vi.fn(),
         stdin: { pipe: vi.fn() },
       },

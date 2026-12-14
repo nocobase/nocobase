@@ -38,6 +38,10 @@ Changes to `.env` and `.env.local` (including creation, atomic replacement, and 
 
 In normal watch mode the public entry port stays open while the application backend restarts on a private loopback port. New connections wait up to 30 seconds for that backend, so shared-package edits can update client modules even during a server restart. Requests already sent to the old backend are never replayed; a pending API call or realtime connection can still be interrupted. Keep using the printed `Local:` URL rather than the private backend port. Strict startup and remote-backend mode do not use this connection proxy.
 
+If the backend exits unexpectedly before it first starts listening, `pnpm dev` stops the proxy and Vite and exits with an error. After the first successful listen, a broken edit leaves the watcher running and pauses forwarding. Fix and save the source file to resume at the same `Local:` URL.
+
+A backend port conflict (`EADDRINUSE`) stops `pnpm dev` even during a reload. Check which process owns the reported address and port. Leave unrelated processes running and restart `pnpm dev` to select a free port. Wait for its new `Local:` URL before sending requests.
+
 Changes to `package.json`, the lockfile, and the package manager's install state restart the local server once they have been quiet for a few seconds. An install writes several of them over as long as fetching and linking take, so restarting on the first write would bring the server back against a half-installed `node_modules` — and the next write would arrive while it was still shutting down, which is where the watcher escalates to SIGKILL. Waiting for quiet turns one install into one restart.
 
 ## One development server per application
