@@ -8,7 +8,6 @@ const entries = ['sidebar', 'header', 'none'];
 const menuStyles = ['collapsible', 'grouped', 'submenu'];
 const sidebarVariants = ['sidebar', 'floating', 'inset'];
 const imageUrlPattern = /^(?:\/(?![/\\])|https?:\/\/.+|data:image\/.+)/iu;
-const httpUrlPattern = /^https?:\/\/.+/iu;
 const logoVariants = ['light', 'dark', 'mark', 'markDark'] as const;
 
 interface ClientLogoVariants {
@@ -126,6 +125,18 @@ function isValidImageUrl(value: unknown): value is string {
   return typeof value === 'string' && imageUrlPattern.test(value.trim());
 }
 
+function isValidHttpUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed || /\s/u.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export default defineAppConfig<ClientSettings>({
   defaults: { personalSettings: { openMode: 'page' } },
   fields,
@@ -177,10 +188,7 @@ export default defineAppConfig<ClientSettings>({
           'layout.sidebarFooter.subtitle',
           'must be a non-empty string.',
         );
-      if (
-        href !== undefined &&
-        (typeof href !== 'string' || !httpUrlPattern.test(href.trim()))
-      )
+      if (href !== undefined && !isValidHttpUrl(href))
         context.error('layout.sidebarFooter.href', 'Use an HTTP(S) URL.');
     }
     for (const [path, value, choices] of [

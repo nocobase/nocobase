@@ -72,7 +72,7 @@ const LOCALES = [
 
 interface CatalogEntry {
   /** The key under `catalog.` in the locale resources, holding `title` and `description`. */
-  readonly key?: string;
+  readonly key: string;
   readonly options?: readonly string[];
 }
 
@@ -81,8 +81,17 @@ export const CONFIG_CATALOG: Readonly<Record<string, CatalogEntry>> = {
   'app.publicOrigin': { key: 'publicOrigin' },
   'i18n.defaultLocale': { key: 'defaultLocale', options: LOCALES },
   'client.app.title': { key: 'appTitle' },
-  'client.app.defaultColorScheme': { options: ['light', 'dark', 'system'] },
-  'client.app.defaultTheme': { options: ['default', 'compact'] },
+  'client.app.defaultColorScheme': {
+    key: 'defaultColorScheme',
+    options: ['light', 'dark', 'system'],
+  },
+  'client.app.defaultTheme': { key: 'defaultTheme' },
+  'client.app.logo.light': { key: 'appLogoLight' },
+  'client.app.logo.dark': { key: 'appLogoDark' },
+  'client.app.logo.mark': { key: 'appLogoMark' },
+  'client.app.logo.markDark': { key: 'appLogoMarkDark' },
+  'client.app.favicon': { key: 'appFavicon' },
+  'client.app.watermark': { key: 'appWatermark' },
   'client.systemSettings.entry': {
     key: 'systemSettingsEntry',
     options: ['sidebar', 'header', 'none'],
@@ -91,6 +100,9 @@ export const CONFIG_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     key: 'personalSettingsOpenMode',
     options: ['page', 'dialog'],
   },
+  'client.layout.sidebarFooter.title': { key: 'sidebarFooterTitle' },
+  'client.layout.sidebarFooter.subtitle': { key: 'sidebarFooterSubtitle' },
+  'client.layout.sidebarFooter.href': { key: 'sidebarFooterHref' },
   'client.layout.settingsMenuStyle': {
     key: 'settingsMenuStyle',
     options: ['collapsible', 'grouped', 'submenu'],
@@ -140,7 +152,13 @@ export function optionsOf(
   items: readonly ConfigItem[],
 ): readonly string[] | undefined {
   if (item.type !== 'string' || item.secret) return undefined;
-  let options = CONFIG_CATALOG[item.path]?.options;
+  const declared =
+    Array.isArray(item.enum) &&
+    item.enum.length > 0 &&
+    item.enum.every((entry): entry is string => typeof entry === 'string')
+      ? item.enum
+      : undefined;
+  let options = declared ?? CONFIG_CATALOG[item.path]?.options;
   const [section, leaf, ...rest] = item.path.split('.');
   const container =
     section === undefined ? undefined : NAMED_CONFIGURATIONS[section];

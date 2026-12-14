@@ -269,6 +269,50 @@ describe('application config', () => {
         await expect(preview({ [path]: value })).rejects.toMatchObject({
           code: 'CONFIG_INVALID',
         });
+      for (const invalidHref of [
+        'https://',
+        'https://bad url',
+        'https://example.com/a b',
+      ])
+        await expect(
+          preview({
+            'client.layout.sidebarFooter.title': 'Acme Cloud',
+            'client.layout.sidebarFooter.href': invalidHref,
+          }),
+        ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
+  it('exposes custom sidebar footer leaves and theme enum choices from config.example.yml', async () => {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath: path.join(templateRootDir, 'config.example.yml'),
+      env: { SECRETS_KEYS: `1:${'a'.repeat(64)}` },
+    });
+    try {
+      await runtime.config.attachStore(emptyStore);
+      const items = new Map(
+        runtime.config.items().map((item) => [item.path, item]),
+      );
+      for (const footerPath of [
+        'client.layout.sidebarFooter.title',
+        'client.layout.sidebarFooter.subtitle',
+        'client.layout.sidebarFooter.href',
+      ]) {
+        expect(items.get(footerPath)?.editable).toBe(true);
+        expect(runtime.config.canWriteToStore(footerPath)).toBe(true);
+      }
+      expect(items.get('client.app.defaultTheme')?.enum).toEqual([
+        'compact',
+        'default',
+      ]);
+      expect(items.get('client.app.defaultColorScheme')?.enum).toEqual([
+        'light',
+        'dark',
+        'system',
+      ]);
     } finally {
       await runtime.scope.destroy();
     }

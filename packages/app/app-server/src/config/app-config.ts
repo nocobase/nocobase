@@ -69,6 +69,7 @@ import {
   matchApply,
   matchesConfigPath,
   overlapsSecret,
+  own,
   prefixes,
   readonlyReason,
   variantOf,
@@ -691,7 +692,9 @@ export class AppConfig {
     };
     const scan = (key: string, value: unknown): void => {
       if (Array.isArray(value)) {
-        value.forEach((entry, index) => scan(`${key}.${index}`, entry));
+        value.forEach((entry, index) => {
+          if (!containsFunction(entry)) scan(`${key}.${index}`, entry);
+        });
         return;
       }
       if (isConfigMapping(value)) {
@@ -1588,7 +1591,9 @@ export class AppConfig {
     }
     return [...paths].map((path): AppConfigItem => {
       const [section, ...parts] = path.split('.');
+      const relative = parts.join('.');
       const rules = this.sections.get(section) ?? noRules;
+      const field = rules.fields && own(rules.fields, relative);
       const desiredRaw = configValueAt(desiredValues, path);
       const runningRaw = configValueAt(runningValues, path);
       const raw = desiredRaw === undefined ? runningRaw : desiredRaw;
@@ -1622,11 +1627,24 @@ export class AppConfig {
       // A setting waiting for a restart keeps its running value until then; the value after the restart is separate.
       const waiting =
         pending.has(path) && !isDeepStrictEqual(runningRaw, desiredRaw);
+      const allowed =
+        !secret &&
+        field?.enum?.length &&
+        field.enum.every(
+          (entry) =>
+            (typeof entry === 'string' &&
+              !copies.has(entry) &&
+              redactConnection(entry) === entry) ||
+            typeof entry === 'boolean' ||
+            (typeof entry === 'number' && Number.isFinite(entry)),
+        )
+          ? field.enum
+          : undefined;
       return {
         path,
         type:
           raw === undefined
-            ? (rules.fields?.[parts.join('.')]?.type ?? 'null')
+            ? (field?.type ?? 'null')
             : raw === null
               ? 'null'
               : Array.isArray(raw)
@@ -1658,8 +1676,9 @@ export class AppConfig {
         ...(reason ? { readonlyReason: reason } : {}),
         storeWritable: refusal === undefined,
         stored: storedValue !== undefined || unsealable.has(path),
-        apply: rules.bootstrap ? 'restart' : matchApply(rules, parts.join('.')),
+        apply: rules.bootstrap ? 'restart' : matchApply(rules, relative),
         secret,
+        ...(allowed ? { enum: allowed } : {}),
         status: refusal
           ? 'readonly'
           : hidden
@@ -1909,6 +1928,21 @@ function withoutNodeIdentity(values: ConfigMap): ConfigMap {
   const { node: _node, ...rest } = section;
   const { config: _config, ...others } = values;
   return Object.keys(rest).length ? { ...others, config: rest } : others;
+}
+
+/** Runtime code objects (such as Better Auth plugin instances) are not serializable secret values. */
+function containsFunction(
+  value: unknown,
+  seen: Set<unknown> = new Set(),
+): boolean {
+  if (typeof value === 'function') return true;
+  if (typeof value !== 'object' || value === null || seen.has(value))
+    return false;
+  seen.add(value);
+  if (Array.isArray(value))
+    return value.some((entry) => containsFunction(entry, seen));
+  if (!isConfigMapping(value)) return false;
+  return Object.values(value).some((entry) => containsFunction(entry, seen));
 }
 
 /** A short, stable hash of a configuration layer, so instances can compare layers without sharing values. */

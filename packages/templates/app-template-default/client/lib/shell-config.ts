@@ -134,14 +134,13 @@ export function readSidebarFooter(
     typeof value.title === 'string' &&
     value.title.trim()
   ) {
+    const href = httpUrl(value.href);
     const text: SidebarFooterText = {
       title: value.title.trim(),
       ...(typeof value.subtitle === 'string' && value.subtitle.trim()
         ? { subtitle: value.subtitle.trim() }
         : {}),
-      ...(typeof value.href === 'string' && /^https?:\/\//iu.test(value.href)
-        ? { href: value.href }
-        : {}),
+      ...(href ? { href } : {}),
     };
     return text;
   }
@@ -184,6 +183,20 @@ function imageUrl(value: unknown): string | undefined {
   if (/^\/(?!\/)/u.test(url) || /^https?:\/\//iu.test(url)) return url;
   if (/^data:image\//iu.test(url)) return url;
   return undefined;
+}
+
+function httpUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const url = value.trim();
+  if (!url || /\s/u.test(url)) return undefined;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? url
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

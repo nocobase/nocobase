@@ -77,7 +77,12 @@ export function buildConfigManifest(
       redactConnection(value, (secret) => {
         if (secret) copies.add(secret);
       });
-    } else if (Array.isArray(value) || isConfigMapping(value)) {
+    } else if (Array.isArray(value)) {
+      for (const [part, child] of value.entries()) {
+        if (!containsFunction(child))
+          collect(child, section, path ? `${path}.${part}` : String(part));
+      }
+    } else if (isConfigMapping(value)) {
       for (const [part, child] of Object.entries(value))
         collect(child, section, path ? `${path}.${part}` : part);
     }
@@ -202,6 +207,20 @@ export function buildConfigManifest(
         }),
     ),
   };
+}
+
+function containsFunction(
+  value: unknown,
+  seen: Set<unknown> = new Set(),
+): boolean {
+  if (typeof value === 'function') return true;
+  if (typeof value !== 'object' || value === null || seen.has(value))
+    return false;
+  seen.add(value);
+  if (Array.isArray(value))
+    return value.some((entry) => containsFunction(entry, seen));
+  if (!isConfigMapping(value)) return false;
+  return Object.values(value).some((entry) => containsFunction(entry, seen));
 }
 
 function typeOf(value: unknown): ConfigManifestPath['type'] {

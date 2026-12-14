@@ -138,6 +138,10 @@ export const ConfigItemSchema: z.ZodType<ConfigItemView> = z
     readonlyReason: z.enum(readonlyReasons).optional(),
     apply: z.enum(['live', 'restart', 'restart-all']),
     secret: z.boolean(),
+    enum: z.array(z.unknown()).optional().meta({
+      description:
+        'Allowed scalar values declared for this field, when the server knows a fixed set of choices.',
+    }),
     status: z.enum(status),
     actions: z.array(z.enum(['set', 'reset'])).meta({
       description:

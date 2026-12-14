@@ -308,6 +308,46 @@ const frFR: ConfigClientResource = {
       description:
         "Affiché dans l'onglet du navigateur et sur la page de connexion.",
     },
+    defaultColorScheme: {
+      title: 'Thème de couleur par défaut',
+      description:
+        "Palette de couleurs utilisée avant qu'un utilisateur n'en choisisse une.",
+    },
+    defaultTheme: {
+      title: 'Thème par défaut',
+      description:
+        "Préréglage de thème utilisé avant qu'un utilisateur n'en choisisse un.",
+    },
+    appLogoLight: {
+      title: 'Logo (mode clair)',
+      description:
+        'Logo complet de la barre latérale en mode clair : chemin depuis la racine (/assets/...), URL HTTP(S) ou image intégrée.',
+    },
+    appLogoDark: {
+      title: 'Logo (mode sombre)',
+      description:
+        "Logo complet en mode sombre ; utilise le logo clair s'il n'est pas défini.",
+    },
+    appLogoMark: {
+      title: 'Icône du logo (mode clair)',
+      description:
+        'Marque carrée pour la barre latérale réduite, la page de connexion et les liens partagés.',
+    },
+    appLogoMarkDark: {
+      title: 'Icône du logo (mode sombre)',
+      description:
+        'Marque carrée en mode sombre ; se rabat sur la marque claire, le logo sombre ou le logo clair.',
+    },
+    appFavicon: {
+      title: "Icône d'onglet du navigateur",
+      description:
+        "Chemin depuis la racine (/assets/...), URL HTTP(S) ou image intégrée pour l'icône d'onglet.",
+    },
+    appWatermark: {
+      title: 'Filigrane de fond',
+      description:
+        "Affiche le motif géométrique NocoBase derrière le contenu ; désactivé par défaut lorsqu'un logo personnalisé est défini.",
+    },
     systemSettingsEntry: {
       title: 'Accès aux paramètres système',
       description:
@@ -317,6 +357,21 @@ const frFR: ConfigClientResource = {
       title: "Mode d'ouverture des paramètres personnels",
       description:
         'Ouvrir les paramètres personnels depuis le menu du compte sous forme de page ou de boîte de dialogue.',
+    },
+    sidebarFooterTitle: {
+      title: 'Titre du pied de barre latérale',
+      description:
+        'Titre personnalisé affiché en bas de la barre latérale à la place du slogan NocoBase.',
+    },
+    sidebarFooterSubtitle: {
+      title: 'Sous-titre du pied de barre latérale',
+      description:
+        'Ligne secondaire sous le titre personnalisé du pied de barre latérale ; nécessite un titre.',
+    },
+    sidebarFooterHref: {
+      title: 'Lien du pied de barre latérale',
+      description:
+        'URL HTTP(S) ouverte depuis le titre personnalisé du pied de barre latérale ; nécessite un titre.',
     },
     settingsMenuStyle: {
       title: 'Style du menu des paramètres',

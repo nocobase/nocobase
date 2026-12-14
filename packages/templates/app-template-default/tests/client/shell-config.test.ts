@@ -114,8 +114,28 @@ describe('shell configuration', () => {
       },
     });
     expect(config.systemSettings).toEqual({ entry: 'header', enabled: false });
-    // Only an http(s) link is kept.
+    // Only a valid http(s) link is kept, trimmed like the title and subtitle.
     expect(config.sidebarFooter).toEqual({ title: 'Acme', subtitle: 'v3' });
+    expect(
+      read({
+        layout: {
+          sidebarFooter: {
+            title: 'Acme',
+            href: '  https://example.com/docs  ',
+          },
+        },
+      }).sidebarFooter,
+    ).toEqual({ title: 'Acme', href: 'https://example.com/docs' });
+    expect(
+      read({
+        layout: {
+          sidebarFooter: {
+            title: 'Acme',
+            href: 'https://bad url',
+          },
+        },
+      }).sidebarFooter,
+    ).toEqual({ title: 'Acme' });
     expect(read({ layout: { sidebarFooter: false } }).sidebarFooter).toBe(
       false,
     );
