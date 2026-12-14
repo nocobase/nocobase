@@ -245,7 +245,8 @@
     "lucide-react": "catalog:",
     "react": "^19.0.0",
     "react-day-picker": "^10.0.1",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-router": "catalog:"
   },
   "dependencies": {
     "@sinclair/typebox": "catalog:",

@@ -467,7 +467,6 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       ['/api/me/mail/accounts/account-1/identities', 0],
       ['/api/me/mail/accounts/account-1/signatures', 0],
       ['/api/me/mail/accounts/account-1/folders', 0],
-      ['/api/mail/settings/accounts', 0],
       ['/api/mail/management/accounts', 0],
       ['/api/mail/management/accounts/account-1/folders', 0],
     ] as const) {
@@ -858,41 +857,61 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     });
   });
 
-  it("lists every member's accounts for an authorized Settings user, with filters", async () => {
+  it("lists every member's accounts for an authorized Settings user, with filters, status counts and pages", async () => {
+    const account = (id: string, status: string, removalFailed?: boolean) => ({
+      id,
+      userId: 'user-2',
+      provider: { type: 'gmail', name: 'google' },
+      address: `${id}@example.com`,
+      status,
+      ...(removalFailed ? { removalFailed } : {}),
+    });
     const listAdminAccounts = vi.fn<MailService['listAdminAccounts']>(
       async () => [
-        {
-          id: 'account-2',
-          userId: 'user-2',
-          provider: { type: 'gmail', name: 'google' },
-          address: 'other@example.com',
-          status: 'reauthorizationRequired',
-          lastSyncedAt: '2026-09-06T08:00:00.000Z',
-        },
+        account('a', 'reauthorizationRequired'),
+        account('b', 'reauthorizationRequired'),
+        account('c', 'active'),
+        account('d', 'removing'),
+        account('e', 'removing', true),
       ],
     );
     const router = await createRouter(true, service({ listAdminAccounts }));
 
     const response = await router.request(
-      '/api/mail/settings/accounts?status=reauthorizationRequired,suspended&provider=google&userId=user-2&q=other',
+      '/api/mail/settings/accounts?status=reauthorizationRequired,removalFailed&provider=google&userId=user-2&q=other&page=2&pageSize=2',
     );
 
     expect(response.status).toBe(200);
+    // The status filter is applied after the counts, so every status keeps its count.
     expect(listAdminAccounts).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: 'user-1' }),
-      {
-        statuses: ['reauthorizationRequired', 'suspended'],
-        providerName: 'google',
-        userId: 'user-2',
-        q: 'other',
-      },
+      { providerName: 'google', userId: 'user-2', q: 'other' },
     );
-    expect(await response.json()).toMatchObject({
-      data: [{ userId: 'user-2', address: 'other@example.com' }],
-      meta: { total: 1 },
+    expect(await response.json()).toEqual({
+      data: [expect.objectContaining({ id: 'e', removalFailed: true })],
+      meta: {
+        total: 3,
+        page: 2,
+        pageSize: 2,
+        statusCounts: {
+          reauthorizationRequired: 2,
+          active: 1,
+          removing: 1,
+          removalFailed: 1,
+        },
+      },
     });
+    // Without page or pageSize the whole list is returned, as the member filter needs it.
+    const whole = (await (
+      await router.request('/api/mail/settings/accounts')
+    ).json()) as { data: unknown[]; meta: { total: number } };
+    expect(whole.data).toHaveLength(5);
+    expect(whole.meta.total).toBe(5);
     expect(
       (await router.request('/api/mail/settings/accounts?status=a;b')).status,
+    ).toBe(400);
+    expect(
+      (await router.request('/api/mail/settings/accounts?pageSize=101')).status,
     ).toBe(400);
   });
 

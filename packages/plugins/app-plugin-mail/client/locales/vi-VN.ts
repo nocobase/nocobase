@@ -27,6 +27,9 @@ const viVN: LocaleResource<typeof enUS> = {
     selectPage: 'Trang {{page}}',
     jumpTo: 'Tới trang',
     go: 'Đi',
+    pageOf: 'Trang {{page}} / {{pageCount}}',
+    firstPage: 'Trang đầu',
+    lastPage: 'Trang cuối',
   },
   logs: {
     pagination: 'Phân trang nhật ký',

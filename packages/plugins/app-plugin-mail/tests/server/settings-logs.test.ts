@@ -71,7 +71,10 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       adapters: { resolve: () => Promise.reject(new Error('Not used.')) },
       outbox: { kick() {} },
       registry,
-      listProviderConfigs: () => [{ type: 'fixture', name: 'company' }],
+      listProviderConfigs: () => [
+        { type: 'fixture', name: 'company' },
+        { type: 'fixture', name: 'legacy', enabled: false },
+      ],
     } as unknown as ConstructorParameters<typeof DefaultMailService>[0]);
     for (const [user, id] of Object.entries(accounts))
       await store.saveAccount({
@@ -463,6 +466,19 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       pushWebhookSecret: WEBHOOK_SECRET,
       providers: {
         company: { type: 'fixture', clientId: 'id', clientSecret: SECRET },
+        // Disabled, yet listed with its configuration so the settings page can explain it.
+        legacy: {
+          type: 'fixture',
+          enabled: false,
+          imap: {
+            host: 'imap.example.test',
+            port: 993,
+            secure: true,
+            rejectUnauthorized: false,
+          },
+          password: SECRET,
+          unknownNested: { token: SECRET },
+        },
       },
     };
     const contribution = await mailApiRoutes.createRouter({
@@ -489,6 +505,16 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       paths: createAppPaths({ rootDir: '/missing' }),
       router: new Hono(),
       container,
+    });
+    // A revoked account is counted on its own, not as needing reauthorization.
+    await store.saveAccount({
+      id: randomUUID(),
+      userId: 'carol',
+      address: 'carol@example.test',
+      status: 'revoked',
+      provider: { type: 'fixture', name: 'company' },
+      credentialReference: 'unused',
+      scopes: [],
     });
     const router = new Hono();
     router.route('/api', contribution);
@@ -561,11 +587,27 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           name: 'company',
           type: 'fixture',
           source: 'config',
-          accountCount: 2,
+          accountCount: 3,
           attentionCount: 1,
+          enabled: true,
+          settings: { clientId: 'id', secrets: { clientSecret: true } },
+        },
+        {
+          name: 'legacy',
+          enabled: false,
+          accountCount: 0,
+          settings: {
+            imap: {
+              host: 'imap.example.test',
+              port: 993,
+              secure: true,
+              rejectUnauthorized: false,
+            },
+            secrets: { password: true },
+          },
         },
       ],
-      accounts: { total: 2, reauthorizationRequired: 1 },
+      accounts: { total: 3, reauthorizationRequired: 1 },
       runtime: {
         oauthCallbackUrl: {
           value: 'https://mail.example.com/main/mail/oauth/callback',
@@ -590,6 +632,7 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           userId: 'bob',
           status: 'reauthorizationRequired',
         }),
+        expect.objectContaining({ userId: 'carol', status: 'revoked' }),
       ],
     });
     expect(JSON.parse(bodies[3]!)).toMatchObject({

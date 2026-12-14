@@ -10,10 +10,12 @@ export interface MailStatusBadgeProps {
 
 const toneClasses: Readonly<Record<MailStatusTone, string>> = {
   neutral: 'border-border bg-muted text-muted-foreground',
-  success: 'border-primary/30 bg-primary/10 text-primary',
-  warning: 'border-accent bg-accent text-accent-foreground',
+  success:
+    'border-transparent bg-(--status-success-background) text-(--status-success)',
+  warning:
+    'border-transparent bg-(--status-warning-background) text-(--status-warning)',
   danger: 'border-destructive/30 bg-destructive/10 text-destructive',
-  info: 'border-secondary bg-secondary text-secondary-foreground',
+  info: 'border-transparent bg-primary/10 text-primary',
 };
 
 export function MailStatusBadge({

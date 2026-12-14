@@ -42,6 +42,8 @@ const MAX_MAIL_ATTACHMENT_IDS = 100;
 const MAX_MAIL_DRAFT_REVISION = 2147483647;
 const MAX_PAGE_SIZE = 100;
 const DEFAULT_PAGE_SIZE = 20;
+/** Rows per page when a page-numbered list is given a page without a size. */
+export const MAIL_DEFAULT_PAGE_SIZE: number = DEFAULT_PAGE_SIZE;
 
 const participant = z
   .string()
@@ -280,6 +282,8 @@ export const ManagedLogsQuery: z.ZodObject<
 /** Every member's accounts on the Mail settings page. */
 export const AdminAccountsQuery: z.ZodObject<
   {
+    page: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
+    pageSize: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
     status: z.ZodOptional<z.ZodString>;
     provider: z.ZodOptional<z.ZodString>;
     userId: z.ZodOptional<z.ZodString>;
@@ -287,7 +291,23 @@ export const AdminAccountsQuery: z.ZodObject<
   },
   z.core.$strip
 > = z.object({
-  status: statusList,
+  page: z.coerce.number().int().min(1).max(1_000_000).optional().meta({
+    description:
+      'The page to return, from 1. Without `page` and `pageSize` every matching account is returned.',
+  }),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_PAGE_SIZE)
+    .optional()
+    .meta({
+      description: `Accounts per page, ${DEFAULT_PAGE_SIZE} when only \`page\` is given.`,
+    }),
+  status: statusList.meta({
+    description:
+      'Statuses separated by commas, such as `reauthorizationRequired,revoked`; `removalFailed` matches accounts whose removal failed.',
+  }),
   provider: z
     .string()
     .max(MAX_MAIL_NAME_LENGTH)
@@ -1375,6 +1395,46 @@ function settingValue<T extends z.ZodType>(value: T) {
   return z.object({ value, source: settingSource });
 }
 
+const providerServerSummary = z
+  .object({
+    host: z.string().optional(),
+    port: z.number().optional(),
+    secure: z.boolean().optional().meta({
+      description: '`true` for implicit TLS, `false` for STARTTLS or none.',
+    }),
+    rejectUnauthorized: z.boolean().optional().meta({
+      description: '`false` when certificate verification is turned off.',
+    }),
+  })
+  .optional();
+
+const MailProviderSettingsSummarySchema = z
+  .object({
+    imap: providerServerSummary,
+    smtp: providerServerSummary,
+    sentCopyMode: z.string().optional(),
+    sentFolder: z.string().optional(),
+    clientId: z.string().optional(),
+    tenant: z.string().optional(),
+    pushTopicName: z.string().optional(),
+    quota: z
+      .object({
+        projectId: z.string().optional(),
+        unitsPerUserPerMinute: z.number().optional(),
+        unitsPerProjectPerMinute: z.number().optional(),
+      })
+      .optional(),
+    secrets: z.record(z.string(), z.boolean()).meta({
+      description:
+        'Whether each secret the Provider uses is set, such as `{ "clientSecret": true }`. Secret values are never returned.',
+    }),
+  })
+  .meta({
+    ref: 'MailProviderSettingsSummary',
+    description:
+      "A Provider's configuration as the settings page shows it: only listed fields that are configured, and secrets as set or not.",
+  });
+
 export const MailSettingsOverviewSchema: z.ZodType<MailSettingsOverview> = z
   .object({
     providers: z.array(
@@ -1390,8 +1450,14 @@ export const MailSettingsOverviewSchema: z.ZodType<MailSettingsOverview> = z
         }),
         accountCount: z.number(),
         attentionCount: z.number().meta({
-          description: 'Accounts that need reauthorization or were revoked.',
+          description:
+            'Accounts that need reauthorization; revoked accounts are not included.',
         }),
+        enabled: z.boolean().meta({
+          description:
+            '`false` when `mail.providers` sets `enabled: false`: members cannot connect it and its accounts neither sync nor send.',
+        }),
+        settings: MailProviderSettingsSummarySchema,
       }),
     ),
     accounts: z.object({
@@ -1639,6 +1705,27 @@ export const MailLogCursorListMeta: z.ZodType<{
       .meta({ description: 'The number of records matching the filters.' }),
   })
   .meta({ ref: 'MailLogCursorListMeta' });
+
+/** `meta` of the Mail settings account list. */
+export const MailAdminAccountListMeta: z.ZodType<{
+  total: number;
+  page?: number;
+  pageSize?: number;
+  statusCounts: Record<string, number>;
+}> = z
+  .object({
+    total: z
+      .number()
+      .int()
+      .meta({ description: 'The number of accounts matching the filters.' }),
+    page: z.number().int().optional(),
+    pageSize: z.number().int().optional(),
+    statusCounts: z.record(z.string(), z.number().int()).meta({
+      description:
+        'How many accounts match every filter except `status`, by status; failed removals count as `removalFailed`.',
+    }),
+  })
+  .meta({ ref: 'MailAdminAccountListMeta' });
 
 /** `meta` of a page-numbered log or table. */
 export const MailPageListMeta: z.ZodType<{

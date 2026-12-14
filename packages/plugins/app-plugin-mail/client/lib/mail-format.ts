@@ -1,13 +1,43 @@
-/** A date and time in the reader's locale, or a dash when there is none. */
-export function formatMailDateTime(value: string | undefined): string {
+/**
+ * The application's current language, which the i18n runtime writes to the document's `lang` whenever it changes, so
+ * dates follow the language the page is shown in rather than the browser's.
+ */
+export function currentMailLocale(): string | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const lang = document.documentElement.lang.trim();
+  if (!lang) return undefined;
+  try {
+    return Intl.DateTimeFormat.supportedLocalesOf(lang).length
+      ? lang
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A date and time in the application's language, or a dash when there is none. */
+export function formatMailDateTime(
+  value: string | undefined,
+  locale: string | undefined = currentMailLocale(),
+): string {
   if (!value) return '—';
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? '—'
-    : new Intl.DateTimeFormat(undefined, {
+    : new Intl.DateTimeFormat(locale, {
         dateStyle: 'medium',
         timeStyle: 'short',
       }).format(date);
+}
+
+/** A time of day such as `14:32` in the application's language. */
+export function formatMailTime(
+  value: number | string,
+  locale: string | undefined = currentMailLocale(),
+): string {
+  return new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(
+    new Date(value),
+  );
 }
 
 /** The start of a time window ending now, as an RFC 3339 time, or undefined for every time. */

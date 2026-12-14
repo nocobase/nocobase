@@ -28,6 +28,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     selectPage: 'Página {{page}}',
     jumpTo: 'Vá para a página',
     go: 'Vá',
+    pageOf: 'Página {{page}} de {{pageCount}}',
+    firstPage: 'Primeira página',
+    lastPage: 'Última página',
   },
   logs: {
     pagination: 'Paginação de log',

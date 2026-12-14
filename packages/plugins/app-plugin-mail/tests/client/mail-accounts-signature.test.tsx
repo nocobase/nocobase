@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { useLocation } from 'react-router';
 import { renderWithApp, type RenderedApp } from '@nocobase/app-testing/client';
 import {
   realtimeClientToken,
@@ -492,25 +493,38 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
           { key: 'policy', label: 'Policy', content: <p>Mailbox policy</p> },
         ],
       });
-      return <MailAccountsSettingsView t={t} state={state} />;
+      const location = useLocation();
+      return (
+        <>
+          <MailAccountsSettingsView t={t} state={state} />
+          <output data-testid='search'>{location.search}</output>
+        </>
+      );
     }
 
-    const originalUrl = window.location.href;
-    try {
-      window.history.replaceState(null, '', '?tab=policy&source=link');
-      await renderPage(<CustomMailAccountsPage />);
+    await renderPage(<CustomMailAccountsPage />, '/?tab=policy&source=link');
+    expect(screen.getByRole('tab', { name: 'Policy' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByText('Mailbox policy')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }));
+    expect(await screen.findByText('sender@example.com')).toBeVisible();
+    // The router keeps other parameters and drops the default tab's.
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\?source=link$/);
+
+    // Arrow keys and End move between tabs and select the one they reach.
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Accounts' }), {
+      key: 'End',
+    });
+    await waitFor(() =>
       expect(screen.getByRole('tab', { name: 'Policy' })).toHaveAttribute(
         'aria-selected',
         'true',
-      );
-      expect(screen.getByText('Mailbox policy')).toBeVisible();
-
-      fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }));
-      expect(await screen.findByText('sender@example.com')).toBeVisible();
-      expect(window.location.search).toBe('?source=link');
-    } finally {
-      window.history.replaceState(null, '', originalUrl);
-    }
+      ),
+    );
+    expect(screen.getByRole('tab', { name: 'Policy' })).toHaveFocus();
   });
 
   it('keeps the connected account table as the default view', async () => {
@@ -1696,8 +1710,12 @@ function folders() {
   }));
 }
 
-async function renderPage(ui: ReactElement): Promise<RenderedApp> {
+async function renderPage(
+  ui: ReactElement,
+  route?: string,
+): Promise<RenderedApp> {
   return renderWithApp(ui, {
+    ...(route ? { route } : {}),
     namespace: MAIL_PLUGIN_NS,
     namespaces: { [MAIL_PLUGIN_NS]: locales },
     services: (app) => {

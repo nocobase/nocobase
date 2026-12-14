@@ -42,8 +42,11 @@ import type {
   MailResolveDraftConflictInput,
 } from '../shared/mail.js';
 
+export { mailAdminAccountStatus } from '../shared/mail.js';
 export type {
   MailAdminAccountView,
+  MailProviderServerSummary,
+  MailProviderSettingsSummary,
   MailManagedSubmissionView,
   MailSettingSource,
   MailSettingValue,
@@ -203,6 +206,21 @@ export interface MailAdminAccountsRequest {
   readonly q?: string;
 }
 
+/** One page of the Mail settings account list. */
+export interface MailAdminAccountsPageRequest extends MailAdminAccountsRequest {
+  /** From 1. */
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+/** A page of the Mail settings account list with the matching total and the count of each status. */
+export interface MailAdminAccountsPage {
+  readonly items: readonly MailAdminAccountView[];
+  readonly total: number;
+  /** Accounts matching every filter except the statuses, by status; failed removals count as `removalFailed`. */
+  readonly statusCounts: Readonly<Record<string, number>>;
+}
+
 export interface MailManagedMessagesQuery extends MailPageRequest {
   /** Only this member's accounts. */
   readonly userId?: string;
@@ -291,6 +309,36 @@ export class MailClient {
         },
       })
       .then((response) => response.data);
+  }
+
+  /** One page of every member's accounts for the Mail settings page (`mail.admin/read`). */
+  public listManagedAccountsPage(
+    request: MailAdminAccountsPageRequest,
+  ): Promise<MailAdminAccountsPage> {
+    return this.client
+      .request<
+        ListResponse<
+          MailAdminAccountView,
+          { total: number; statusCounts?: Record<string, number> }
+        >
+      >({
+        path: 'mail/settings/accounts',
+        query: {
+          page: request.page,
+          pageSize: request.pageSize,
+          status: request.statuses?.length
+            ? request.statuses.join(',')
+            : undefined,
+          provider: request.provider,
+          userId: request.userId,
+          q: request.q,
+        },
+      })
+      .then((response) => ({
+        items: response.data,
+        total: response.meta?.total ?? response.data.length,
+        statusCounts: response.meta?.statusCounts ?? {},
+      }));
   }
 
   /** Every member's accounts for Team mail's filters (`mail.team/view`). */

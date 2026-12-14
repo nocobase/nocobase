@@ -42,14 +42,14 @@ const mailGetSettingsOverview: AppApiRouteContribution<AppPluginApplication> =
         { '200': dataResponse(MailSettingsOverviewSchema) },
         {
           description:
-            'The Providers members can connect with their capabilities and account counts, account totals, and the runtime configuration with where each value comes from. It never carries a secret: the push webhook secret is only reported as configured or not.',
+            "Every Provider, including configured ones with `enabled: false`, with its capabilities, account counts and its configuration without secrets; account totals; and the runtime configuration with where each value comes from. It never carries a secret: a Provider's `clientSecret` or `password` and the push webhook secret are only reported as set or not.",
         },
       ),
       async (context) => {
         const mailConfig = config.get<MailConfig>('mail')!;
         const identity = config.get<AppIdentityConfig>('app');
         const [providers, accountCounts] = await Promise.all([
-          mail.listProviders(),
+          mail.listProviders({ includeDisabled: true }),
           mail.countAccountsByProvider(operationContext(context)),
         ]);
         return context.json({

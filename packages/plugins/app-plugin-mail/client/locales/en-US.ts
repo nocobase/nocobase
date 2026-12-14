@@ -24,6 +24,9 @@ const ownEnUS = {
     selectPage: 'Page {{page}}',
     jumpTo: 'Go to page',
     go: 'Go',
+    pageOf: 'Page {{page}} of {{pageCount}}',
+    firstPage: 'First page',
+    lastPage: 'Last page',
   },
   logs: {
     pagination: 'Log pagination',
@@ -403,7 +406,7 @@ const ownEnUS = {
       deactivate: 'Deactivate',
       deactivateTitle: 'Deactivate mail account?',
       deactivateDescription:
-        'This account will stop synchronizing and sending mail and will be hidden from the Mail center. Synchronized mail will remain available in Mail management. You can activate the account again later.',
+        'This account will stop synchronizing and sending mail and will be hidden from Mail. Synchronized mail will remain available in Team mail. You can activate the account again later.',
       deactivateCancel: 'Cancel',
       deactivateConfirm: 'Deactivate account',
       deactivating: 'Deactivating…',

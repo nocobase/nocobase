@@ -27,6 +27,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     selectPage: 'ページ {{page}}',
     jumpTo: 'ページへ',
     go: '行く',
+    pageOf: '{{page}} / {{pageCount}} ページ',
+    firstPage: '最初のページ',
+    lastPage: '最後のページ',
   },
   logs: {
     pagination: 'ログのページネーション',
