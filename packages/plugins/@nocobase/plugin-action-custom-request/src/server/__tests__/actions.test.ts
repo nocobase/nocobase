@@ -12,6 +12,8 @@ import type { AddressInfo } from 'node:net';
 import { Context } from '@nocobase/actions';
 import Database, { Repository } from '@nocobase/database';
 import { createMockServer, MockServer } from '@nocobase/test';
+import axios from 'axios';
+import { vi } from 'vitest';
 
 describe('actions', () => {
   let app: MockServer;
@@ -302,16 +304,28 @@ describe('actions', () => {
       }
     });
 
-    it('authenticates local API calls behind a reverse proxy without relying on the public host', async () => {
+    it('preserves the original base URL and proxy settings for relative API calls', async () => {
       const proxied = app.agent(server);
       await proxied.login(user.id);
       const config = await repo.create({ values: { options: { url: '/api/receive', method: 'GET' } } });
-      const res = await proxied
-        .post(`/api/customRequests:send/${config.get('key')}`)
-        .set({ Host: 'app.example.test', 'X-Forwarded-Proto': 'https' })
-        .send({});
-      expect(res.status).toBe(200);
-      expect(res.body.hasAuthorization).toBe(true);
+      const originalProxy = app.proxy;
+      const request = vi.spyOn(axios, 'request').mockResolvedValueOnce({ data: { ok: true }, headers: {} });
+      try {
+        app.proxy = true;
+        const res = await proxied
+          .post(`/api/customRequests:send/${config.get('key')}`)
+          .set({ Host: 'app.example.test:8443', 'X-Forwarded-Proto': 'https' })
+          .send({});
+        expect(res.status).toBe(200);
+        const [outgoing] = request.mock.calls[0];
+        expect(outgoing.baseURL).toBe('https://app.example.test:8443');
+        expect(outgoing.url).toBe('/api/receive');
+        expect(outgoing.proxy).toBeUndefined();
+        expect(Boolean(outgoing.headers?.Authorization)).toBe(true);
+      } finally {
+        request.mockRestore();
+        app.proxy = originalProxy;
+      }
     });
 
     it('omits automatic authorization for absolute URLs, even on the same origin', async () => {

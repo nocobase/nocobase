@@ -15,7 +15,6 @@ import Application from '@nocobase/server';
 import axios, { type AxiosRequestConfig } from 'axios';
 import set from 'lodash/set';
 import { Readable } from 'node:stream';
-import { TLSSocket } from 'node:tls';
 import { URL } from 'node:url';
 import CustomRequestPlugin from '../plugin';
 
@@ -132,7 +131,7 @@ const getRequestBaseURL = (ctx: Context) => {
 const isRelativePath = (url?: string) =>
   typeof url === 'string' && !!url && !URL.canParse(url) && !url.trim().startsWith('//') && !url.includes('\\');
 
-function getSessionTarget(ctx: Context, config: AxiosRequestConfig, options: Record<string, unknown>) {
+function getSessionAuthPolicy(ctx: Context, config: AxiosRequestConfig, options: Record<string, unknown>) {
   if (!isRelativePath(config.url) || config.auth || getForbiddenRuntimeTargetOptionKeys(options).length) {
     return;
   }
@@ -143,11 +142,9 @@ function getSessionTarget(ctx: Context, config: AxiosRequestConfig, options: Rec
     }
   }
 
-  // Only authenticated self-requests use our listener. Incoming Host and proxy headers do not establish trust.
-  const socket = ctx.req.socket;
-  if (!socket.localAddress || !socket.localPort) return;
-  const host = socket.localAddress.includes(':') ? `[${socket.localAddress}]` : socket.localAddress;
-  const origin = new URL(`${socket instanceof TLSSocket ? 'https' : 'http'}://${host}:${socket.localPort}`).origin;
+  // Evaluate the resolved URL without changing how the request is routed.
+  if (!config.baseURL || !URL.canParse(config.baseURL)) return;
+  const { origin } = new URL(config.baseURL);
   const apiPath = ctx.app.resourceManager.options.prefix || process.env.API_BASE_PATH || '/api';
   const prefix = apiPath.trim().replace(/^\/?/, '/').replace(/\/+$/, '');
   const isLocalApi = (target: URL) =>
@@ -156,9 +153,8 @@ function getSessionTarget(ctx: Context, config: AxiosRequestConfig, options: Rec
     !target.pathname.startsWith(`${prefix}/__app/`) &&
     !target.searchParams.has('__appName');
 
-  if (!isLocalApi(new URL(axios.getUri({ ...config, baseURL: origin })))) return;
+  if (!isLocalApi(new URL(axios.getUri(config)))) return;
   return {
-    origin,
     keepAuthorizationOnRedirect: (target: URL, location: string) => isRelativePath(location) && isLocalApi(target),
   };
 }
@@ -297,12 +293,9 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     data: getParsedValue(toJSON(data), variables),
   };
 
-  const local = token ? getSessionTarget(ctx, axiosRequestConfig, options) : undefined;
-  if (local) {
-    axiosRequestConfig.baseURL = local.origin;
-    axiosRequestConfig.proxy = false;
+  const sessionAuth = token ? getSessionAuthPolicy(ctx, axiosRequestConfig, options) : undefined;
+  if (sessionAuth) {
     axiosRequestConfig.headers.Authorization = 'Bearer ' + token;
-    if (ctx.app.name !== 'main') axiosRequestConfig.headers['x-app'] = ctx.app.name;
   }
 
   const requestUrl = axios.getUri(axiosRequestConfig);
@@ -318,7 +311,7 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   );
 
   try {
-    const res = await serverRequest(axiosRequestConfig, local?.keepAuthorizationOnRedirect);
+    const res = await serverRequest(axiosRequestConfig, sessionAuth?.keepAuthorizationOnRedirect);
     this.logger.info(`custom-request:send:${filterByTk} success`);
     ctx.body = res.data;
     if (res.headers['content-disposition']) {
