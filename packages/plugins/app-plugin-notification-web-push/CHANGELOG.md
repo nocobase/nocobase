@@ -1,5 +1,77 @@
 # @nocobase/app-plugin-notification-web-push
 
+## 0.1.0-beta.18
+
+### Minor Changes
+
+- be9c9f0: Browser push is now installed and enabled in the default template, with its `push` configuration, a `webPush` channel, an install manifest at `<publicBasePath>/manifest.webmanifest`, the in-app unread count on the installed app's icon and the browser's push device removed before sign-out. Without `WEB_PUSH_PRIVATE_KEY` the application starts normally and the devices section says push is not configured.
+
+  Notifications sent with `notify()` now open their route under a non-root base path such as `/main` instead of failing, and a long title or body is shortened to fit the push payload without splitting emoji. Pushes reuse kept-alive connections and proxy pools, and a push that never reached the push service is reported as retryable rather than unconfirmed, so it is sent again when `notification.retry.maxAttempts` allows. System settings › Notifications summarizes the push setup (VAPID key, subscription encryption, masked contact, proxy host), explains a missing VAPID key or an unready secrets store, each turning the channel test off, and warns about a contact that still names `example.com`. Configuration rejects malformed VAPID private keys and empty `mailto:`/`https://` contacts, and startup warns while the contact still names `example.com`. Each person may subscribe up to 20 browsers (`push.maxDevices`), checked under a per-person lock; another one is refused with `409 PUSH_DEVICE_LIMIT_REACHED`. A save may name `replaces` to move one of the caller's devices to a new endpoint, keeping its ID, name and paused state. A push service's late 404/410 for an old endpoint no longer removes a device renewed meanwhile. Two saves of the same browser at once no longer fail, devices list oldest first, and every `/api/webPush` response carries `Cache-Control: no-store`. Device tests use the configured `web-push` channel, share their cooldown through the application cache and no longer spend it when they fail.
+
+  In the browser, a subscription made for an earlier VAPID key is replaced, a browser whose subscription belongs to the previous account subscribes afresh, removing a device always cleans up the browser even when the server no longer has it, and a browser already on is renewed in place when the server key changed. That renewal never adds a device, only turning push on does, and it stops when the device is gone or belongs to another account; a renewal whose save failed, such as offline, is sent again the next time the settings open. Signing out waits at most 5 seconds for the server and runs each cleanup step on its own, the worker moves a subscription the browser renewed on its own to the same device and stops when that device is gone or belongs to another account, clears the icon badge at sign-out and opens the application home for a malformed click URL. `notificationInApp({ appBadge })` receives the unread count for the app icon.
+
+### Patch Changes
+
+- 8325ee5: Personal settings › Notifications is rebuilt. It uses the standard page frame and opens with how the person is reached: the inbox, their account email and, with Web Push installed, how many of their devices have push on. A failed load shows only the reason and a retry, with separate messages for an expired session, a refused request and a lost connection. The preference table shows only the channel types a notification kind actually uses, so a configured channel nothing sends on no longer adds an empty column. Rows are grouped by category key, and column headings show the channel type's icon and name with the account email under Email. Each switch saves on its own with its own spinner and never locks the others. A failed save puts the switch back and says so in a toast, and reloading drops earlier choices. The note about required channels appears only when there is one. Without anything to choose, the card explains which notifications appear there. On a phone, each notification becomes a card with one labeled switch per channel.
+
+  The browser push devices section sits in a matching card with the registered and enabled counts. When this browser has not subscribed, an inline form names the device, submits with Enter, clears after success, and suggests a name such as `Chrome · macOS` from the user agent instead of the deprecated `navigator.platform`. Each device shows its type icon, this-device and enabled or paused badges and when it subscribed, with Send test, a pause switch and Remove; each row loads on its own, and Cancel in the removal dialog always works. A server without push, a browser without Web Push, iOS outside the Home Screen app and blocked notifications each get an alert that says what to do, with Check again for blocked notifications, and other devices stay listed.
+
+  A channel type display can now supply `PreferenceStatus` and `PreferenceNote` for the personal page, and `NotificationMethodStatus` and `useNotificationChannelTypePresentation` are exported from the client. `useNotificationPreferences()` now returns the cells being saved as a set and no longer returns `error`, and `LoadState` takes an optional `scope`.
+
+- d39a6af: Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Agent run tokens can read Knowledge documents and propose changes when authorized. They can no longer edit documents directly, manage permissions, or accept or reject proposals, even when acting for the initiator.
+
+  Stop all replicas before applying the authorization migration and restart them together.
+
+- Updated dependencies [8bc0034]
+- Updated dependencies [b8bc80f]
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [9432400]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [aa32ebb]
+- Updated dependencies [31f20e4]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [8325ee5]
+- Updated dependencies [87ac490]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.36
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/app-plugin-notification@2.0.0-beta.18
+  - @nocobase/app-plugin-i18n@1.0.0-beta.28
+  - @nocobase/db@1.0.0-beta.34
+
 ## 0.1.0-beta.17
 
 ### Patch Changes

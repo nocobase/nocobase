@@ -1,5 +1,11 @@
 # @nocobase/repository-input
 
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- ff23220: Allow routes to accept alternative permissions, reserve page access for people, and share page and action checks between client and server. Apply an API key's selected record IDs only to their own collection. Keep database server sources out of browser type checks that use the shared authorization helpers.
+
 ## 0.1.0-beta.3
 
 ### Patch Changes

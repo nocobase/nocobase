@@ -1,5 +1,101 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.30
+
+### Minor Changes
+
+- 635e4c7: Count Chat Agent conversations in the usage report alongside Coding Agent runs. Each Chat turn is recorded as a finished run with its tokens, so the usage page, its agent, person, model and agent type filters, and a conversation's own usage now include Chat Agents. Usage viewers count everyone's conversations without seeing their titles, and the usage and cost of a deleted conversation or model service stay in the report. Chat usage recorded before this release is listed apart on the usage page, and Other model use now shows only the application's own model calls, with a daily trend and totals.
+
+  The usage page adds key figures, an agent type filter, Reset filters, Chat and Coding badges, and CSV or JSON export, and groups models by the model service or coding tool that served them. On the Prices tab, every model of every model service can be priced, embedding and rerank models and disabled or deleted services included, with cache read and write prices, a currency and a note in a dialog that checks each amount. Deleting a model service keeps its prices. A price change made from an outdated table is refused with `REVISION_CONFLICT` when `PUT /api/agents/prices` carries the `revision` from `GET /api/agents/prices`, so two people saving at once never lose each other's prices.
+
+### Patch Changes
+
+- 8bc0034: Separate chat, personal and administrative Agent access and configure each agent's business, portal and system actions. Enforce key scopes and sign-in requirements for Agent writes with custom API key headers. Preserve authorization checks for previously ejected variable, skill, usage and runner routes. Stop application replicas before migrating existing grants and review custom API clients and ejected routes for the new paths.
+- 1a619b3: The chat side panel and the conversations page no longer show the same conversation twice. While My conversations is showing, the side panel stays closed, and the Agent button and ⌘J / Ctrl+J move the focus to the page's message box, opening a new conversation first where a phone shows only the list. On a shared conversation's read-only snapshot the button is disabled and says why, and the shortcut does nothing. The side panel shows the agent, model and thinking choices in its header. Open in side panel now returns to the page the person came from, or to Home after a direct link or a refresh, and the panel stays open there. The Agent button has the shape of the header's other buttons, a new icon and a pressed state. The side panel can be dragged wider or narrower from its left edge, and keeps that width across visits. Between 768px and 1279px wide it covers the right side of the page instead of narrowing it. A panel opened expanded by a link offers Restore panel. Moving a panel draft to the full page keeps its uploaded files instead of uploading them again, and keeps the Chat Agent or Coding Agent switch. The full-page button is disabled while a message is being sent. A failure to move the draft shows in red and clears when the conversation changes.
+
+  `/chat/:conversationId` now opens My conversations with that conversation selected; an application that leaves out the My conversations route keeps it as the conversation's own page. Both routes span the full content width, and the breadcrumb names the open conversation. The details column stays hidden until the person shows it, and the choice is kept. Messages and the message box keep a readable width. A conversation's title shows a placeholder while it loads. The empty conversation on this page no longer says that the page's content is sent as context. The page's conversation list searches titles and message text on the server and filters by agent and by where a conversation started. With both Chat Agents and Coding Agents configured, it switches between them. Each row names its agent and offers rename, share, archive or restore, and delete. The Archived button at the foot switches back to open conversations. Deleting the open conversation from its row returns to the list. Load more waits for the page it is loading, and a failed page shows with a retry. Switching between open and archived conversations no longer shows the other list for a moment. Each row opens with a button that no longer contains the row's other buttons. `ChatConversationPage` can restore an archived conversation, and its shared snapshot goes back to the conversation list.
+
+  Personal settings › Agent puts the default agent, reasoning effort and the new runtime preference (`runnerPreference`) in one compact Preferences card. When no agent is available, it explains that instead of offering a system default. My usage counts cached tokens, as the Usage page does. It lists each agent, notes runs without a price, says when there were no runs, and stacks its figures on narrow screens. My runtimes shows busy, low disk, waiting for update and upgrade required, and lists runtimes shared with the team. It offers Add a runtime only to people who can open Runtimes settings, and tells everyone else to ask an administrator. Registered preference sections follow their `order` among the built-in ones. A failed background refresh keeps what was loaded. `EffortPreference` and `RunnerPreference` are exported from `client/profile`.
+
+- c259b27: Fix the AI settings pages (Agents, Model services, Runtimes and Skills): actions now follow the permissions the server checks, the team default Agent is set from the Agent page again, the model service editor works with providers other plugins register and keeps invalid input visible, quota ceilings are saved per tool with the new `quotaLimitsPatch` field so concurrent saves no longer overwrite each other, skill drafts survive background refreshes and ask before being left, and the services, runtimes and skills lists gain search, filters and pages.
+- d493a9d: A business plugin can now open the chat panel on a conversation in its online agent scope with `useChatPanel().openScopedChat({ scope, subject, uiSources, draft })`. The panel keeps its conversation when it is in the same scope and has no message yet, or when it is about the same subject, and replaces its context and draft with those of the latest entry, so a message never carries another record's context; otherwise it creates one conversation in that scope. A first message still being sent keeps the conversation for its own record. If creating the conversation fails, the panel stays as it was and the call rejects, so the context never lands in a conversation outside the scope. Clicks made while one is being created wait for it, so opening the agent from several places in a row no longer fills the history with untitled conversations, and a conversation in progress about the same record is not replaced.
+
+  An `emptyState` slot registration can name a `scope`: it then replaces the panel's introduction on an empty conversation opened in that scope, also when the page asked to hide the introduction, so a business can explain what the agent may do there and offer examples that fill the message box. Every `emptyState` component now also receives the conversation, its scope and its subject.
+
+- 8bc0034: Enforce the configured agent actions on direct requests to CLI routes and document how the Default template derives mail and user scope commands from the authorization catalog.
+- a2cc867: Plugins can register application configuration forms with `defineConfigFormsProvider` or `registerConfigForms` from `@nocobase/app-client/config`. Agents, Knowledge, File, Mail and Notification now remove their forms when the client shuts down.
+- 957e1b5: Give the Interface and appearance, Mailboxes, File storage and Notification channels sections of System settings › Application configuration panels of their own: a live preview of the application shell above grouped branding, color, layout and footer controls; the OAuth redirect URL to copy above the mail Providers; setting a default disk and testing a running disk from its row; and the built-in notification channels apart from the others. Mail, file storage and notification settings pages link to their section for people who may open it, and the AI agents and knowledge base sections get translated titles. Named entry cards accept extra row actions through `renderActions`, and a variant registration can give its rows an `icon`.
+- 585f28e: Report missing configuration sections required by registered server plugins and their providers during configuration checks.
+- 18a8c01: Harden file storage and make it start cleanly.
+
+  `@nocobase/app-plugin-file`: the content route under `accessPath` now serves a record only when its `disk` is the exposure's disk and its `key` is exactly `<storagePrefix>/<uuid>.<ext>` (`<uuid>.<ext>` at the root), so a record written through a broad create or update Policy can no longer read other files on the disk, such as `config-store.yml` under the storage directory. Content URLs of objects stored under an earlier `storagePrefix` answer 404 until the objects are moved and their records updated. Every upload stores `Content-Disposition: attachment` with the object, and redirect mode now redirects only to a signed S3 or OSS URL, for public objects too, that makes the storage answer as an attachment; on a local disk or a custom driver it streams the file with the same headers as stream mode, so an uploaded HTML file can no longer run on a storage origin. Redirect mode checks that the object exists before redirecting, so a missing object answers 404 there too, and stream mode opens an S3 or OSS object once instead of checking it first. `getStorageUrl()` signs a bare `{ disk, key }` as an attachment named after the key. Stored filenames also drop C1 controls and bidirectional formatting characters and are capped at 255 characters. `uploadOne` and `uploadMany` now hold every file to the exposure's `maxSize`, which is now a per-file limit in bytes rather than a cap on the whole body, or without one to the exposure disk's `drive.disks.<disk>.maxFileSizeMb` (413 `FILE_TOO_LARGE`); `uploadMany` accepts at most `maxFiles` files per request, default 20 (400 `TOO_MANY_FILES`); and the body may carry `maxFiles` such files plus their multipart envelope (413 `BODY_TOO_LARGE`). The body's size, the file parts in every field and each file's size are checked on the request stream as it arrives, with or without a `Content-Length` and for chunked requests, so a batch over a limit is refused as a whole and reading stops at once, and a file sent outside the `file` field is refused instead of dropped. The file storage routes answer `Cache-Control: private, no-store`; a disk check times each step out after 15 seconds, deletes its temporary file again once a write that outlived its timeout lands, keeps the disk busy until then, joins a check already running for the same disk, is recorded in the audit log and logs through the application's logger. `GET /api/file/storage` reads each setting's source from the configuration's provenance, so values from the configuration store, a deployment file or the environment show as `config`, adds `sources.urls`, shows an OSS custom domain's host and counts it in the location's source, no longer flags a directory named `..files` as outside the application, and counts each feature's files per disk (`stats.disks`). A rolled back upload now tries to remove every object even when one removal fails.
+
+  `@nocobase/drive`: an S3 disk may omit `credentials` to use the AWS SDK's default chain, such as an IAM role; a disk with an unknown `driver` fails when used instead of silently becoming an S3 disk; `parseDriveDiskConfig()` accepts `oss` disks with the rules the OSS driver applies; OSS errors keep the upstream error `code` (such as `AccessDenied`) without the SDK message; and the local filesystem driver refuses to read the backup bookkeeping under `.nocobase-backup`.
+
+  `@nocobase/app-server`: serving the page no longer creates Drive while the routes are built, so an application whose default disk is an `s3` disk without a bucket starts and an administrator can open the file storage settings to see why; an `s3` placeholder whose bucket holds only spaces is dropped like an empty one.
+
+  `@nocobase/app-plugin-agents` and `@nocobase/app-plugin-mail` no longer create Drive while booting for the same reason: Agents falls back to the default upload limit until Drive can be created, and Mail creates Drive when an attachment is first stored.
+
+  `@nocobase/app-template-default`: new applications no longer declare an empty `s3` disk, which the file storage page reported as incomplete; `config.example.yml` carries a commented S3 disk example instead.
+
+- e613ce1: Keep business Skills available alongside team defaults in online chats, allow applications to set a model step limit for a scope, and tell users when a turn reaches that limit.
+- 585f28e: Enable validated scalar overrides for client settings, locale, logging, API limits, authentication, agents and mail. Refresh client settings on the next page request and restrict concurrency writes to the default backend selector.
+- Updated dependencies [b8bc80f]
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [9432400]
+- Updated dependencies [5e0140d]
+- Updated dependencies [18a8c01]
+- Updated dependencies [bd5ddee]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [87aa522]
+- Updated dependencies [78ef556]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [c86221c]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [b8f2103]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+- Updated dependencies [5e0140d]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.47
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-cli@1.0.0-beta.49
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/app-plugin-file@1.0.0-beta.40
+  - @nocobase/db@1.0.0-beta.34
+  - @nocobase/authorization@1.0.0-beta.20
+
 ## 2.0.0-beta.29
 
 ### Minor Changes

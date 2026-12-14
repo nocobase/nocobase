@@ -1,5 +1,14 @@
 # @nocobase/db
 
+## 1.0.0-beta.34
+
+### Patch Changes
+
+- bfc4951: Route configuration edits automatically, report shadowed writes, and support validated JSON batches. Scripts that relied on the implicit file target for writable settings should pass `--target file`.
+- ff23220: Allow routes to accept alternative permissions, reserve page access for people, and share page and action checks between client and server. Apply an API key's selected record IDs only to their own collection. Keep database server sources out of browser type checks that use the shared authorization helpers.
+- Updated dependencies [ff23220]
+  - @nocobase/repository-input@0.1.0-beta.4
+
 ## 1.0.0-beta.33
 
 ### Minor Changes

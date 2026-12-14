@@ -1,5 +1,11 @@
 # @nocobase/agent-runner
 
+## 0.1.0-beta.43
+
+### Patch Changes
+
+- 3a05191: Report exhausted usage allowances as quota failures even when a provider returns HTTP 429.
+
 ## 0.1.0-beta.42
 
 ### Minor Changes

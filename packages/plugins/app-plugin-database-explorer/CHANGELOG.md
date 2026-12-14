@@ -1,5 +1,69 @@
 # @nocobase/app-plugin-database-explorer
 
+## 1.0.0-beta.24
+
+### Minor Changes
+
+- 91bd7fa: Database Explorer reads more of a database's structure and fails more precisely. The settings page shows a table's comment, each field's description, default value and attributes, its indexes, constraints and a view's SQL, and an on-demand physical structure view with columns, foreign keys and indexes; a Refresh button rereads the list and the open table without a restart. Its field table switches to a compact list by the width the panel actually has, so headings no longer collide when the sidebar or assistant panel is open, and permanent errors such as a denied schema read no longer offer a pointless retry.
+
+  On the server, connection summaries report `database` and `schema` for any dialect, including commercial ones such as KingbaseES, Dameng and OceanBase, without revealing hosts or credentials. A Collection that does not resolve answers `400 COLLECTION_UNRESOLVABLE` instead of a misleading `503 CONNECTION_UNREACHABLE`, a blank Collection name is refused as invalid input, a connection that does not answer within 30 seconds gets `504 INSPECTION_TIMEOUT`, `refresh=true` drops cached definitions before reading, every response is `Cache-Control: private, no-store`, and a listing page may hold up to 500 Collections. The response schemas are exported as object schemas so ejected routes can extend them.
+
+### Patch Changes
+
+- d39a6af: Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Agent run tokens can read Knowledge documents and propose changes when authorized. They can no longer edit documents directly, manage permissions, or accept or reject proposals, even when acting for the initiator.
+
+  Stop all replicas before applying the authorization migration and restart them together.
+
+- Updated dependencies [b8bc80f]
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [9432400]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [87aa522]
+- Updated dependencies [78ef556]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [c86221c]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [b8f2103]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.47
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/db@1.0.0-beta.34
+  - @nocobase/authorization@1.0.0-beta.20
+
 ## 1.0.0-beta.23
 
 ### Patch Changes

@@ -1,5 +1,180 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- 723f1ba: Configure the application shell from `config.yml`: `client.systemSettings.entry` places the System settings entry at the bottom of the sidebar, in the header or nowhere, and `client.systemSettings.enabled: false` removes the settings pages; `client.app.logo`, `favicon` and `watermark` brand the sidebar, the sign-in pages, the browser tab and links shared elsewhere, which the server now writes into the page's head; `client.layout.sidebarFooter` shows the full, one-line, custom or no footer. The System settings menu gains a search box and folding categories with their entry counts, and full-height pages such as Knowledge fill the content area under any banner instead of subtracting the header from the viewport.
+- 90fffb1: The system settings menu, the personal settings menu and the personal settings dialog now share one menu, styled by the new `client.layout.settingsMenuStyle`: `collapsible` (the default; category headings fold their entries, with the arrow at the heading's end and no entry count), `grouped` (static headings, always open) or `submenu` (each category an entry with its icon over an indented list, opening in a popover when the sidebar shows icons only). Category headings are no longer dimmed, the menus keep the sidebar's standard row height, and in the icon-only sidebar a line separates the categories' entries. The settings search box and the way back stay in view above the scrolling menu, and the personal settings identity is a standard sidebar row set off by a separator, also in the dialog, where it shows the person's email.
+
+  The new `client.layout.sidebarVariant` chooses the sidebar's container: `sidebar` (the default), `floating` or `inset`, where the header and the page become a rounded card beside the sidebar. Phones keep the navigation drawer.
+
+  `@nocobase/app-client` gives every built-in settings category an icon, and a category a plugin adds without one a generic icon. It now declares `lucide-react` as a peer dependency.
+
+- be9c9f0: Browser push is now installed and enabled in the default template, with its `push` configuration, a `webPush` channel, an install manifest at `<publicBasePath>/manifest.webmanifest`, the in-app unread count on the installed app's icon and the browser's push device removed before sign-out. Without `WEB_PUSH_PRIVATE_KEY` the application starts normally and the devices section says push is not configured.
+
+  Notifications sent with `notify()` now open their route under a non-root base path such as `/main` instead of failing, and a long title or body is shortened to fit the push payload without splitting emoji. Pushes reuse kept-alive connections and proxy pools, and a push that never reached the push service is reported as retryable rather than unconfirmed, so it is sent again when `notification.retry.maxAttempts` allows. System settings › Notifications summarizes the push setup (VAPID key, subscription encryption, masked contact, proxy host), explains a missing VAPID key or an unready secrets store, each turning the channel test off, and warns about a contact that still names `example.com`. Configuration rejects malformed VAPID private keys and empty `mailto:`/`https://` contacts, and startup warns while the contact still names `example.com`. Each person may subscribe up to 20 browsers (`push.maxDevices`), checked under a per-person lock; another one is refused with `409 PUSH_DEVICE_LIMIT_REACHED`. A save may name `replaces` to move one of the caller's devices to a new endpoint, keeping its ID, name and paused state. A push service's late 404/410 for an old endpoint no longer removes a device renewed meanwhile. Two saves of the same browser at once no longer fail, devices list oldest first, and every `/api/webPush` response carries `Cache-Control: no-store`. Device tests use the configured `web-push` channel, share their cooldown through the application cache and no longer spend it when they fail.
+
+  In the browser, a subscription made for an earlier VAPID key is replaced, a browser whose subscription belongs to the previous account subscribes afresh, removing a device always cleans up the browser even when the server no longer has it, and a browser already on is renewed in place when the server key changed. That renewal never adds a device, only turning push on does, and it stops when the device is gone or belongs to another account; a renewal whose save failed, such as offline, is sent again the next time the settings open. Signing out waits at most 5 seconds for the server and runs each cleanup step on its own, the worker moves a subscription the browser renewed on its own to the same device and stops when that device is gone or belongs to another account, clears the icon badge at sign-out and opens the application home for a malformed click URL. `notificationInApp({ appBadge })` receives the unread count for the app icon.
+
+### Patch Changes
+
+- 8bc0034: Separate chat, personal and administrative Agent access and configure each agent's business, portal and system actions. Enforce key scopes and sign-in requirements for Agent writes with custom API key headers. Preserve authorization checks for previously ejected variable, skill, usage and runner routes. Stop application replicas before migrating existing grants and review custom API clients and ejected routes for the new paths.
+- eae4198: Add System settings › Application configuration (`/settings/config`), registered in the Default template. It lists every runtime setting with where its value comes from, in groups with search and state filters; settings loaded at startup are folded away. People with «Application configuration · Change» edit the settings the server marks as changeable, review each change with a dry run that says when it takes effect, save them together, and reset stored values to their defaults. Secrets are entered blank and never shown. A setting waiting for a restart shows its running value beside the one after the restart, and the page asks the deployment to restart instances, explaining how to restart by hand when it cannot. A save based on an outdated revision says so and keeps the unsaved changes. The Instance sync tab shows each instance's store revision, pending restarts and load errors, and warns when instances are not notified of changes or run with different deployment settings. Without a configuration store, or for people who may only view it, the page is read-only.
+- 218da73: Declare in `client/plugins.ts` which sign-in methods and provider buttons the sign-in page renders, so that System settings › Authentication marks a method such as LDAP as not shown until the sign-in page offers it.
+- ead00ec: Harden request and configuration auditing. Configuration updates and restarts are now recorded through the same redaction rules as requests, with an `operationNameI18n` under `audit.operations.config`, and only while audit has an active destination; with audit disabled or without destinations they keep their default application log entry. Routes served through a forwarded router, such as a portal's, record the roles their own context authorized instead of an empty list, and with `autoDetect` a route hidden from the API document by a function is audited when that function returns `false`.
+
+  Redaction no longer hides business fields such as `statusCode`, `countryCode`, `orderCode`, `postalCode`, `statement` or a business `state`, and now hides `privateKey`, `passphrase`, `pin`, `cvv`, `cvc`, `ssn` and `jwt`; the request log keeps hiding an OAuth callback's `code` and `state` query parameters. Custom `redact.fields` and `redact.paths` ignore case. String values are masked in fixed formats only: a value containing `Bearer` or `Basic` followed by any non-space text, or a JSON Web Token, is replaced whole, and each URL loses its user information, query, fragment and webhook token. An oversized snapshot is now marked `{ "$auditTruncated": true }`, with `size` when known, instead of `{ "truncated": true }`.
+
+  Several `describeAudit()` declarations on one route combine, with settings a later one provides winning, settings it leaves out kept and `redact` rules adding up, and a dynamic declaration that throws is reported without turning auditing off. With body capture on, a failed response keeps only the `code`, `status`, `reason` and `domain` of a valid standard error body, still subject to the redaction rules and size limit, and a request rejected before its body was read no longer waits a second for it. Failed writes and dropped events are reported per destination at most once a minute with their count, the remainder at the end of the minute or at shutdown, and only a machine-shaped error code (otherwise `UNKNOWN`), and the file driver's streams belong to one application, so another application in the same process no longer shares their size limit or retention.
+
+  The default template's `config.example.yml` now states that only one application instance may write to an audit file path.
+
+- 6a82c68: Check local plugin and portal pages during application and plugin lint, and flag hand-written record lists, status badges and forms with links to the matching examples.
+- 1931318: Allow live runtime editing of client layout, logo variant and sidebar footer settings (including custom footer fields out of the box), expose declared field enum choices on configuration items, add localized catalog labels for client settings, and offer dropdown choices with an empty placeholder for unset enum settings.
+- eecdac1: Show configuration write targets and revisions in one CLI lookup, discover settings by section, and report validation details and store-specific repair guidance.
+
+  Configuration discovery keeps `editable` consistent across the CLI and API and exposes `storeWritable` in the CLI. The Default template uses `APP_LOG_LEVEL` for the log level override.
+
+- e3c0f34: Discover named configuration groups, their available variants and whether credentials can be sealed through the configuration API, even when a group is empty.
+- 120b31c: Remove the built-in `file` configuration store (`config.store.type: file`, `config.store.path`, `config.store.shared`, `appFileConfigStore`, `CONFIG_STORE_FILE_UNDER_HOST`, and the `@nocobase/config/file-store` subpath export) and introduce `configStoreRegistryToken` with `ConfigStoreProvider` in `@nocobase/app-server` so plugins can register runtime configuration store backends selected by `config.store.type`, mirroring `configNotifierRegistryToken`.
+
+  `ConfigStore` in `@nocobase/config` now supports optional `supportsSecrets?: boolean` (replacing hardcoded `store.name === 'file'` secret checks) and optional `shutdown?(): Promise<void>`, which `ConfigStoreProvider` invokes when the application shuts down. Store registrations in `configStoreRegistryToken` accept `{ requiresDatabase?, createNodeStatusReader? }`, binding `configNodeStatusReaderToken` only for the active store so multiple store plugins can coexist without colliding. Selecting an unregistered non-`none` `config.store.type` explicitly falls back to disabled writes with a `CONFIG_STORE_DISABLED` warning listing registered stores.
+
+  `@nocobase/app-plugin-config` now registers the `database` store through `configStoreRegistryToken`, and its HTTP routes (`GET /api/config/status`, `POST /api/config/restart`, conflict handling) and `@nocobase/app-cli` (`config check`, `config status`, `config set|unset --target store`) resolve any registered store and optional node-status reader from the registry instead of hardcoding package names or store names. Updated the Default template's `config.example.yml` and the plugin development skill's configuration reference accordingly.
+
+  Deployments that previously configured `config.store.type: file` (or `APP_CONFIG_STORE=file`) now fall back to disabled runtime writes (`none`) with a `CONFIG_STORE_DISABLED` warning, and values stored in the standalone YAML store file are no longer loaded; move those values into `config.yml`, environment variables, or a registered configuration store such as `config.store.type: database`.
+
+- 91bd7fa: Database Explorer reads more of a database's structure and fails more precisely. The settings page shows a table's comment, each field's description, default value and attributes, its indexes, constraints and a view's SQL, and an on-demand physical structure view with columns, foreign keys and indexes; a Refresh button rereads the list and the open table without a restart. Its field table switches to a compact list by the width the panel actually has, so headings no longer collide when the sidebar or assistant panel is open, and permanent errors such as a denied schema read no longer offer a pointless retry.
+
+  On the server, connection summaries report `database` and `schema` for any dialect, including commercial ones such as KingbaseES, Dameng and OceanBase, without revealing hosts or credentials. A Collection that does not resolve answers `400 COLLECTION_UNRESOLVABLE` instead of a misleading `503 CONNECTION_UNREACHABLE`, a blank Collection name is refused as invalid input, a connection that does not answer within 30 seconds gets `504 INSPECTION_TIMEOUT`, `refresh=true` drops cached definitions before reading, every response is `Cache-Control: private, no-store`, and a listing page may hold up to 500 Collections. The response schemas are exported as object schemas so ejected routes can extend them.
+
+- 3c7d737: Remove the empty Workflow management placeholder pages from the Default application's System settings; an application adds Workflow management from the preinstalled block with its first business process. Settings module pages now show their module's description under the title, and a list's custom empty state no longer opens an extra gap inside spaced containers.
+- 18a8c01: Harden file storage and make it start cleanly.
+
+  `@nocobase/app-plugin-file`: the content route under `accessPath` now serves a record only when its `disk` is the exposure's disk and its `key` is exactly `<storagePrefix>/<uuid>.<ext>` (`<uuid>.<ext>` at the root), so a record written through a broad create or update Policy can no longer read other files on the disk, such as `config-store.yml` under the storage directory. Content URLs of objects stored under an earlier `storagePrefix` answer 404 until the objects are moved and their records updated. Every upload stores `Content-Disposition: attachment` with the object, and redirect mode now redirects only to a signed S3 or OSS URL, for public objects too, that makes the storage answer as an attachment; on a local disk or a custom driver it streams the file with the same headers as stream mode, so an uploaded HTML file can no longer run on a storage origin. Redirect mode checks that the object exists before redirecting, so a missing object answers 404 there too, and stream mode opens an S3 or OSS object once instead of checking it first. `getStorageUrl()` signs a bare `{ disk, key }` as an attachment named after the key. Stored filenames also drop C1 controls and bidirectional formatting characters and are capped at 255 characters. `uploadOne` and `uploadMany` now hold every file to the exposure's `maxSize`, which is now a per-file limit in bytes rather than a cap on the whole body, or without one to the exposure disk's `drive.disks.<disk>.maxFileSizeMb` (413 `FILE_TOO_LARGE`); `uploadMany` accepts at most `maxFiles` files per request, default 20 (400 `TOO_MANY_FILES`); and the body may carry `maxFiles` such files plus their multipart envelope (413 `BODY_TOO_LARGE`). The body's size, the file parts in every field and each file's size are checked on the request stream as it arrives, with or without a `Content-Length` and for chunked requests, so a batch over a limit is refused as a whole and reading stops at once, and a file sent outside the `file` field is refused instead of dropped. The file storage routes answer `Cache-Control: private, no-store`; a disk check times each step out after 15 seconds, deletes its temporary file again once a write that outlived its timeout lands, keeps the disk busy until then, joins a check already running for the same disk, is recorded in the audit log and logs through the application's logger. `GET /api/file/storage` reads each setting's source from the configuration's provenance, so values from the configuration store, a deployment file or the environment show as `config`, adds `sources.urls`, shows an OSS custom domain's host and counts it in the location's source, no longer flags a directory named `..files` as outside the application, and counts each feature's files per disk (`stats.disks`). A rolled back upload now tries to remove every object even when one removal fails.
+
+  `@nocobase/drive`: an S3 disk may omit `credentials` to use the AWS SDK's default chain, such as an IAM role; a disk with an unknown `driver` fails when used instead of silently becoming an S3 disk; `parseDriveDiskConfig()` accepts `oss` disks with the rules the OSS driver applies; OSS errors keep the upstream error `code` (such as `AccessDenied`) without the SDK message; and the local filesystem driver refuses to read the backup bookkeeping under `.nocobase-backup`.
+
+  `@nocobase/app-server`: serving the page no longer creates Drive while the routes are built, so an application whose default disk is an `s3` disk without a bucket starts and an administrator can open the file storage settings to see why; an `s3` placeholder whose bucket holds only spaces is dropped like an empty one.
+
+  `@nocobase/app-plugin-agents` and `@nocobase/app-plugin-mail` no longer create Drive while booting for the same reason: Agents falls back to the default upload limit until Drive can be created, and Mail creates Drive when an attachment is first stored.
+
+  `@nocobase/app-template-default`: new applications no longer declare an empty `s3` disk, which the file storage page reported as incomplete; `config.example.yml` carries a commented S3 disk example instead.
+
+- e9d2a8d: Turn the homepage's built-in capability cards into links that open each capability's own page, such as its system settings for administrators or the matching personal settings for everyone else, instead of opening a prompt to copy. A card appears only when its plugin is registered and the viewer may open its page, and a commercial template can add cards for its own plugins with their edition badge. The introduction keeps its example request and now reads "Build reliable business systems with AI + NocoBase".
+- 39769f2: Allow signed-in users to manage their own mailbox connections under /api/me/mail independently of page access. Separate sending, team processing and administration permissions and migrate existing grants.
+- 87ac490: Rebuild the Preferences page in personal settings around a searchable language picker, color mode cards and theme preset previews, and save the color mode and theme preset to the signed-in account so they follow people across browsers and tabs. A language change now switches the interface only after it is saved, so a failure leaves everything in the previous language; switching shows a loading indicator instead of a blank screen. The personal settings dialog keeps its menu expanded when the sidebar is collapsed and scrolls as one column on phones, and the way back on a phone lists the personal settings pages.
+- bfc4951: Route configuration edits automatically, report shadowed writes, and support validated JSON batches. Scripts that relied on the implicit file target for writable settings should pass `--target file`.
+- 5e0c017: Rebuild the role editor around page access and action access. A role now has a Permissions draft and a Members section that applies at once, New role opens that draft instead of creating an empty role, and the system administrator shows every permission on, read-only, extension tabs included; its permissions are split into Page access, Business operations and System settings, followed by extension tabs, each showing its icon and title with an unsaved marker, and offering filters, search and an optional view of permission IDs. Business operations and System settings are listed from what the server registers instead of an application selection: View is turned on with a page and turned off with what needs it, both with Undo; settings actions warn when their page is closed unless they work without it; capabilities without a settings page are listed last; data rules in effect are shown under each table; and grants that name removed actions can be cleaned up. Role administration becomes the `authorization.roles` resource opened by `pageAccess('settings.roles')`, is for people only and refuses API keys, keeps write-only grants such as assigning members working, and existing role grants are migrated, including roles only named like system keys. Extension tabs can declare an icon and owned surfaces, which decide the unified resources they read and save, receive lapsed grants and whether the role is unrestricted, report their high-risk actions for the review before saving, and reuse the editor's table. System settings lists one row per settings page, so Data rules no longer asks to open Roles, and opening a page turns on what its resources declare for it. Members are listed without loading every role, removals are confirmed, role operations confirm themselves, the role list keeps its search, loading, retry and empty states on phones, and the role dialog marks required fields and shows a taken key beside it. The application selection, `navigation.relatedSettings` and the template's leftover role editor copy are deprecated or removed.
+- 585f28e: Enable validated scalar overrides for client settings, locale, logging, API limits, authentication, agents and mail. Refresh client settings on the next page request and restrict concurrency writes to the default backend selector.
+- d39a6af: Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Agent run tokens can read Knowledge documents and propose changes when authorized. They can no longer edit documents directly, manage permissions, or accept or reject proposals, even when acting for the initiator.
+
+  Stop all replicas before applying the authorization migration and restart them together.
+
+- 26282db: Every category of the System settings menu starts open, and the categories a viewer folded or opened stay that way while they move between settings pages; opening a page from a folded category opens it, and clearing a search brings back what the viewer had folded.
+- 281704f: In the `submenu` settings menu style, a category name too long for the sidebar now stays on one line and ends in an ellipsis before its fold arrow, instead of wrapping into the next entry; hovering it shows the full name.
+- ff23220: Allow routes to accept alternative permissions, reserve page access for people, and share page and action checks between client and server. Apply an API key's selected record IDs only to their own collection. Keep database server sources out of browser type checks that use the shared authorization helpers.
+- e3c0f34: Manage filesystem, S3 and Alibaba Cloud OSS disks and select a default through runtime configuration. Stored filesystem locations stay under the application's uploads directory.
+- 9fcbd08: Use separate browser page grants and server action policies in plugin examples and scaffolding. Mark legacy permission registration APIs as deprecated.
+- b0bb42e: Separate the Users page from account actions, enforce record scopes on directory queries and account changes (including previously ejected write routes), and require a sign-in session for personal preferences.
+- cfb7f36: Stop preinstalling Verification in new applications: the Default template no longer lists `@nocobase/app-plugin-verification`, and the plugin now declares the `do-not-preinstall` policy. Applications that need one-time codes, verified phones or step-up confirmation install it on demand and synchronize Skills to read its guide; the application development Skill says so where it points to the Verification Skill.
+- Updated dependencies [8bc0034]
+- Updated dependencies [1a619b3]
+- Updated dependencies [c259b27]
+- Updated dependencies [635e4c7]
+- Updated dependencies [d493a9d]
+- Updated dependencies [b8bc80f]
+- Updated dependencies [eae4198]
+- Updated dependencies [ead00ec]
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [a4a79f6]
+- Updated dependencies [723f1ba]
+- Updated dependencies [91bd7fa]
+- Updated dependencies [9432400]
+- Updated dependencies [5e0140d]
+- Updated dependencies [18a8c01]
+- Updated dependencies [bd5ddee]
+- Updated dependencies [bae93cd]
+- Updated dependencies [0d02342]
+- Updated dependencies [39769f2]
+- Updated dependencies [d14ece8]
+- Updated dependencies [b0e639d]
+- Updated dependencies [d14ece8]
+- Updated dependencies [7eae7fe]
+- Updated dependencies [2f054b9]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [aa32ebb]
+- Updated dependencies [31f20e4]
+- Updated dependencies [e613ce1]
+- Updated dependencies [585f28e]
+- Updated dependencies [87aa522]
+- Updated dependencies [78ef556]
+- Updated dependencies [8325ee5]
+- Updated dependencies [87ac490]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [e2c9409]
+- Updated dependencies [c86221c]
+- Updated dependencies [5e0c017]
+- Updated dependencies [c86221c]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [b8f2103]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+- Updated dependencies [be9c9f0]
+- Updated dependencies [5e0140d]
+  - @nocobase/app-plugin-agents@2.0.0-beta.30
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.36
+  - @nocobase/app-plugin-authorization@1.0.0-beta.47
+  - @nocobase/app-plugin-config@0.1.0-beta.2
+  - @nocobase/audit@0.1.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-cli@1.0.0-beta.49
+  - @nocobase/app-plugin-mail@1.0.0-beta.36
+  - @nocobase/app-plugin-users@2.0.0-beta.30
+  - @nocobase/app-plugin-file@1.0.0-beta.40
+  - @nocobase/app-plugin-notification@2.0.0-beta.18
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.33
+  - @nocobase/config@0.1.0-beta.6
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.24
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.15
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.25
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.18
+  - @nocobase/app-plugin-i18n@1.0.0-beta.28
+  - @nocobase/app-plugin-foundation@0.1.0-beta.27
+  - @nocobase/db@1.0.0-beta.34
+  - @nocobase/authorization@1.0.0-beta.20
+  - @nocobase/repository-input@0.1.0-beta.4
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.28
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.27
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.26
+
 ## 3.0.0-beta.1
 
 ### Minor Changes
