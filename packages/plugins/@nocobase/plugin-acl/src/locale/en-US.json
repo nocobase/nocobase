@@ -1,4 +1,7 @@
 {
+  "Duplicate role": "Duplicate role",
+  "Copy of {{title}}": "Copy of {{title}}",
+  "Invalid role name or UID": "Invalid role name or UID",
   "Invalid system permission": "Invalid system permission",
   "Role not found": "Role not found",
   "Accessible": "Accessible",

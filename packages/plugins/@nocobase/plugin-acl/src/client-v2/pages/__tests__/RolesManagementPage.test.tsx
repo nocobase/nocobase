@@ -21,6 +21,7 @@ interface MockPermissionTabOptions {
 
 const {
   createRole,
+  duplicateRole,
   currentUserRole,
   getRole,
   getPermissionsTabs,
@@ -37,6 +38,7 @@ const {
 } = vi.hoisted(() => {
   const state = {
     createRole: vi.fn(),
+    duplicateRole: vi.fn(),
     currentUserRole: {
       name: 'manager',
       title: 'Manager',
@@ -112,14 +114,7 @@ vi.mock('ahooks', async () => {
       }
 
       if (options?.manual) {
-        return {
-          loading: false,
-          runAsync: async (...args: unknown[]) => {
-            const result = await (service as (...input: unknown[]) => Promise<unknown>)(...args);
-            (options.onSuccess as ((value: unknown) => void) | undefined)?.(result);
-            return result;
-          },
-        };
+        return actual.useRequest(service as () => Promise<unknown>, options);
       }
 
       return {
@@ -152,6 +147,7 @@ vi.mock('@nocobase/flow-engine', async () => {
           list: vi.fn(),
           get: getRole,
           create: createRole,
+          duplicate: duplicateRole,
           update: updateRole,
           destroy: vi.fn(),
           setSystemRoleMode,
@@ -179,7 +175,7 @@ vi.mock('@nocobase/flow-engine', async () => {
 });
 
 vi.mock('../../locale', () => ({
-  useT: () => (value: string) => value,
+  useT: () => (value: string, options?: { title: string }) => value.replace('{{title}}', options?.title ?? ''),
 }));
 
 describe('RolesManagementPage', () => {
@@ -364,6 +360,37 @@ describe('RolesManagementPage', () => {
     expect(success).toHaveBeenCalledWith('Saved successfully');
     expect(rolesRefresh).toHaveBeenCalled();
     expect(selectedRoleRefresh).toHaveBeenCalled();
+  });
+
+  it('duplicates the role from the clicked menu with a new display name and UID', async () => {
+    roles.push({ name: 'member', title: 'Member' });
+    duplicateRole.mockResolvedValue({});
+    render(
+      <App>
+        <RolesManagementPage />
+      </App>,
+    );
+    const buttons = await screen.findAllByLabelText('more');
+    fireEvent.click(buttons[1].closest('button'));
+    fireEvent.click(await screen.findByText('Duplicate'));
+    expect(await screen.findByRole('dialog', { name: 'Duplicate role' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Role display name')).toHaveValue('Copy of Member');
+    expect(screen.getByLabelText('Role UID')).toHaveValue('r_test');
+    expect(screen.queryByText('Default role')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Role display name'), { target: { value: 'Operator' } });
+    fireEvent.change(screen.getByLabelText('Role UID'), { target: { value: ' operator ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(duplicateRole).toHaveBeenCalledWith({
+        filterByTk: 'member',
+        values: { title: 'Operator', name: 'operator' },
+      }),
+    );
+    expect(rolesRefresh).toHaveBeenCalled();
+    expect(createRole).not.toHaveBeenCalled();
+    expect(updateRole).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('should show the empty state when no roles are returned', async () => {

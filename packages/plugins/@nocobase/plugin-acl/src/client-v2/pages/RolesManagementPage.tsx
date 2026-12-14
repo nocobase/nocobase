@@ -31,6 +31,7 @@ import {
   theme,
 } from 'antd';
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { DuplicateRoleModal } from '../../shared/DuplicateRoleModal';
 import { ResourceFormDrawer } from '../components/ResourceFormDrawer';
 import { useT } from '../locale';
 import PluginAclClientV2 from '../plugin';
@@ -229,6 +230,7 @@ export default function RolesManagementPage() {
       }
     >
   >(new Map());
+  const [duplicateSource, setDuplicateSource] = useState<Role | null>(null);
   const [selectedRoleName, setSelectedRoleName] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [activeTabKey, setActiveTabKey] = useState('permissions');
@@ -338,6 +340,10 @@ export default function RolesManagementPage() {
       label: t('Edit'),
     },
     {
+      key: 'duplicate',
+      label: t('Duplicate'),
+    },
+    {
       key: 'delete',
       label: t('Delete'),
       disabled: role.default,
@@ -347,6 +353,10 @@ export default function RolesManagementPage() {
   const handleRoleMenuClick = useMemoizedFn(async (key: string, role: Role) => {
     if (key === 'edit') {
       openRoleDrawer(role);
+      return;
+    }
+    if (key === 'duplicate') {
+      setDuplicateSource(role);
       return;
     }
     if (key === 'delete') {
@@ -588,6 +598,19 @@ export default function RolesManagementPage() {
           )}
         </div>
       </div>
+      {duplicateSource && (
+        <DuplicateRoleModal
+          t={t}
+          sourceTitle={t(duplicateSource.title)}
+          onClose={() => setDuplicateSource(null)}
+          onSubmit={async (values) => {
+            await ctx.api.resource('roles').duplicate({ filterByTk: duplicateSource.name, values });
+            ctx.message.success(t('Saved successfully'));
+            await service.refreshAsync();
+            setSelectedRoleName(values.name);
+          }}
+        />
+      )}
     </Card>
   );
 }
