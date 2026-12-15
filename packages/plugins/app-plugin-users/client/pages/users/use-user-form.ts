@@ -25,6 +25,7 @@ import {
   type To,
 } from 'react-router';
 
+import { USERNAME_MESSAGES, usernameProblem } from '../../lib/username.js';
 import { USERS_NAMESPACE } from '../../namespace.js';
 import {
   UsersClient,
@@ -49,20 +50,69 @@ const OWN_FIELDS: ReadonlySet<string> = new Set([
   'password',
 ]);
 
-/** The fields a refusal's reason names. */
+/** The field a refusal's reason names, and the message shown under it. */
 const FIELD_REASONS: Readonly<
-  Record<string, 'email' | 'username' | 'password'>
+  Record<
+    string,
+    {
+      readonly field: 'email' | 'username' | 'password';
+      readonly message: string;
+    }
+  >
 > = {
-  USER_EMAIL_CONFLICT: 'email',
-  USER_USERNAME_CONFLICT: 'username',
-  PASSWORD_TOO_SHORT: 'password',
-  PASSWORD_TOO_LONG: 'password',
+  USER_EMAIL_CONFLICT: {
+    field: 'email',
+    message: 'management.errors.emailConflict',
+  },
+  USER_USERNAME_CONFLICT: {
+    field: 'username',
+    message: 'management.errors.usernameConflict',
+  },
+  INVALID_USERNAME: { field: 'username', message: USERNAME_MESSAGES.invalid },
+  PASSWORD_TOO_SHORT: {
+    field: 'password',
+    message: 'management.passwordPolicy',
+  },
+  PASSWORD_TOO_LONG: {
+    field: 'password',
+    message: 'management.passwordPolicy',
+  },
 };
-const FIELD_MESSAGES = {
-  email: 'management.errors.emailConflict',
-  username: 'management.errors.usernameConflict',
-  password: 'management.passwordPolicy',
-} as const;
+
+/**
+ * Refusals that prove a save under its original key was never made: they depend only on the request itself, or on
+ * another account already holding the email or username, which the original save would have claimed under that key.
+ */
+const NOT_SAVED_REASONS: ReadonlySet<string> = new Set([
+  ...Object.keys(FIELD_REASONS),
+  'USER_IDENTITY_CONFLICT',
+]);
+
+/**
+ * A retry under the original key was refused for one of {@link NOT_SAVED_REASONS}: the server looks the key up before
+ * the write and records it in the same transaction, so the original save was never made. Any other refusal, such as one
+ * about the key itself (`OPERATION_CLOCK_SKEW`, `OPERATION_EXPIRED`), a 400 without a reason, a 403 or a server error,
+ * says nothing about the original save, which stays unknown.
+ */
+function refusedAsNotSaved(error: unknown): boolean {
+  return (
+    error instanceof ApiClientError &&
+    (error.status === 400 || error.status === 409) &&
+    NOT_SAVED_REASONS.has(error.reason ?? '')
+  );
+}
+
+/** One save as it was sent, which "Retry" sends again while its result is unknown. */
+interface SaveAttempt<TValues> {
+  readonly request: {
+    readonly userId: string | undefined;
+    readonly creating: boolean;
+    readonly input: object;
+  };
+  /** The fields and role selections the request was built from, which a retry shows again. */
+  readonly fields: TValues;
+  readonly roleDraft: Record<string, UserRoleValue>;
+}
 
 /** A text field's value; a field still holding `null` or `undefined` shows as empty. */
 function textValue(value: unknown): string {
@@ -170,6 +220,24 @@ export interface UserFormFrameState {
   readonly busy: boolean;
   /** Why the last save failed, when it was not a field's fault. */
   readonly error: unknown;
+  /**
+   * The last save failed without a known result (a server error, a lost response or a timeout), so it may have been
+   * saved: the form explains this instead of `error` and offers `retry`.
+   */
+  readonly outcomeUnknown: boolean;
+  /**
+   * Sends the save whose result is unknown again, exactly as it was sent, under the same idempotency key, so a save the
+   * server already made is not made twice. Absent when that save is no longer known to this form, such as after a
+   * reload.
+   */
+  readonly retry: (() => void) | undefined;
+  /**
+   * An earlier save of this form has an unknown result and its input is gone, as when the form was closed and opened
+   * again: the form asks the viewer to check whether it was saved, and sends nothing until `resolve`, which the viewer
+   * uses once they have checked that it was not. Saving then starts a new operation.
+   */
+  readonly unresolved:
+    { readonly id: string; readonly resolve: () => void } | undefined;
   /** The viewer may save this form at all. */
   readonly allowed: boolean;
   /**
@@ -352,6 +420,18 @@ export function useUserForm<
   const [error, setError] = useState<unknown>();
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  // The last save sent, which "Retry" sends again while its result is unknown.
+  const [lastAttempt, setLastAttempt] = useState<SaveAttempt<Values>>();
+  // `acknowledgeOutcome` does not notify the controller's subscribers, so the form renders again itself to read the
+  // released state.
+  const [, setAcknowledged] = useState(0);
+  // "Retry" submits the form like Create or Save, so the form's own feedback starts a new attempt, then sends the
+  // retained request instead of the fields.
+  const retryRequested = useRef(false);
+  const acknowledgeNotCommitted = () => {
+    submission.acknowledgeOutcome('not-committed');
+    setAcknowledged((count) => count + 1);
+  };
   const formId = creating ? 'new-user' : 'edit-user';
   const allowed = creating ? canCreate && canAssign : canUpdate || canAssign;
 
@@ -368,6 +448,14 @@ export function useUserForm<
       errors.email = t('management.invalidEmail');
     if (creating && !values.password.trim())
       errors.password = t('management.required');
+    // An existing username that predates the rules may stay as it is; only a new one is checked.
+    const username = values.username.trim();
+    const problem =
+      username &&
+      username.toLowerCase() !== (initial?.username ?? '').toLowerCase()
+        ? usernameProblem(username)
+        : undefined;
+    if (problem) errors.username = t(USERNAME_MESSAGES[problem]);
     return errors;
   };
   const fieldError = (name: string): string | undefined => {
@@ -376,6 +464,16 @@ export function useUserForm<
   };
   const save = async (form: HTMLFormElement, confirmed = false) => {
     if (busy || !allowed) return;
+    if (retryRequested.current) {
+      retryRequested.current = false;
+      if (submission.pending && lastAttempt) {
+        // Show what is being sent again, in case the viewer edited the form since.
+        setDraftFields(lastAttempt.fields);
+        setRoleDraft(lastAttempt.roleDraft);
+        await send(form, lastAttempt);
+        return;
+      }
+    }
     setSubmitted(true);
     const invalid = clientErrors(fields);
     if (Object.keys(invalid).length) {
@@ -421,49 +519,74 @@ export function useUserForm<
       setConfirmRoles(true);
       return;
     }
+    const { name, username, email } = fields;
+    const extra = Object.fromEntries(
+      Object.entries(fields).filter(([key]) => !OWN_FIELDS.has(key)),
+    );
+    const input = creating
+      ? {
+          ...fields,
+          name: name.trim(),
+          email: email.trim(),
+          ...(username.trim()
+            ? { username: username.trim() }
+            : { username: undefined }),
+          roleScopes: roles,
+        }
+      : {
+          ...(canUpdate
+            ? {
+                ...extra,
+                name: name.trim(),
+                email: email.trim(),
+                username: username.trim() || null,
+              }
+            : {}),
+          ...(canAssign && Object.keys(changedRoles).length
+            ? { roleScopes: changedRoles }
+            : {}),
+        };
+    const attempt: SaveAttempt<Values> = {
+      request: { userId, creating, input },
+      fields,
+      roleDraft,
+    };
+    // An earlier save's result is unknown but its input is gone (the form was reopened): the notice above the form asks
+    // the viewer to check the list first, and nothing is sent until they confirm.
+    if (submission.pending && !lastAttempt) {
+      document.getElementById(`${formId}-unresolved`)?.focus();
+      return;
+    }
+    // While an earlier save's result is unknown, it stays the one "Retry" sends, and the controller refuses this one.
+    if (!submission.pending) setLastAttempt(attempt);
+    await send(form, attempt);
+  };
+  /** Sends one save; a retry sends the same attempt again. */
+  const send = async (form: HTMLFormElement, attempt: SaveAttempt<Values>) => {
+    const recovering = submission.pending;
     setRequestBusy(true);
     setError(undefined);
     setServerErrors({});
     try {
-      const { name, username, email } = fields;
-      const extra = Object.fromEntries(
-        Object.entries(fields).filter(([key]) => !OWN_FIELDS.has(key)),
-      );
-      const input = creating
-        ? {
-            ...fields,
-            name: name.trim(),
-            email: email.trim(),
-            ...(username.trim()
-              ? { username: username.trim() }
-              : { username: undefined }),
-            roleScopes: roles,
-          }
-        : {
-            ...(canUpdate
-              ? {
-                  ...extra,
-                  name: name.trim(),
-                  email: email.trim(),
-                  username: username.trim() || null,
-                }
-              : {}),
-            ...(canAssign && Object.keys(changedRoles).length
-              ? { roleScopes: changedRoles }
-              : {}),
-          };
+      // The snapshot the controller hands back is the request it first saw, so a retry cannot send edited values.
       const updated = await submission.run(
-        { userId, creating, input },
-        (idempotencyKey) =>
-          creating
-            ? client.create<TUser>(input as CreateUserInput, idempotencyKey)
-            : client.update<TUser>(
-                userId,
-                input as UpdateUserInput,
+        attempt.request,
+        (idempotencyKey, signal, request) =>
+          request.creating
+            ? client.create<TUser>(
+                request.input as unknown as CreateUserInput,
                 idempotencyKey,
+                signal,
+              )
+            : client.update<TUser>(
+                request.userId!,
+                request.input as UpdateUserInput,
+                idempotencyKey,
+                signal,
               ),
       );
       if (!updated) return;
+      setLastAttempt(undefined);
       setDirty(false);
       reloadParent?.(updated);
       toaster.show({
@@ -477,15 +600,23 @@ export function useUserForm<
       void navigate(closeTo, { replace: true });
     } catch (next) {
       setConfirmRoles(false);
+      // The original save is known not to have been made, so the form is free again: the viewer corrects the input and
+      // saves it as a new operation.
+      if (recovering && refusedAsNotSaved(next)) {
+        acknowledgeNotCommitted();
+        setLastAttempt(undefined);
+      }
       // A refusal that names one field marks that field; `USER_IDENTITY_CONFLICT` cannot tell the email from the
       // username apart, so it stays a message for the whole form.
       const field =
         next instanceof ApiClientError
           ? FIELD_REASONS[next.reason ?? '']
           : undefined;
-      if (field && (field !== 'password' || creating)) {
-        setServerErrors({ [field]: t(FIELD_MESSAGES[field]) });
-        form.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus();
+      if (field && (field.field !== 'password' || creating)) {
+        setServerErrors({ [field.field]: t(field.message) });
+        form
+          .querySelector<HTMLInputElement>(`[name="${field.field}"]`)
+          ?.focus();
       } else {
         setError(next);
       }
@@ -550,6 +681,25 @@ export function useUserForm<
       reloadOptions: usersOptions.reload,
       busy,
       error,
+      outcomeUnknown: Boolean(error) && submission.pending,
+      unresolved:
+        submission.pending && !lastAttempt && !busy
+          ? {
+              id: `${formId}-unresolved`,
+              resolve: () => {
+                acknowledgeNotCommitted();
+                setError(undefined);
+              },
+            }
+          : undefined,
+      retry:
+        submission.pending && lastAttempt
+          ? () => {
+              if (!formRef.current || busy) return;
+              retryRequested.current = true;
+              formRef.current.requestSubmit();
+            }
+          : undefined,
       allowed,
       assignRoleRequired:
         creating && canCreate && !assignCheck.isPending && !canAssign,

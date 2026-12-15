@@ -279,9 +279,6 @@ const jaJP: LocaleResource<typeof enUS> = {
         'ファイルを保存するディスクと、新しいアップロードの既定ディスク',
       disks: 'ストレージディスク',
     },
-    links: {
-      configure: 'ディスクを設定',
-    },
     setDefault: '既定にする',
     check: {
       run: '接続をテスト',

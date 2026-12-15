@@ -108,3 +108,50 @@ export const listWorkspacePackages = (rootDir) => {
       .filter(([name]) => typeof name === 'string'),
   );
 };
+
+// dev-local gives the app its own install, but its workspace: dependencies belong to the enclosing repository.
+// Keep ordinary workspaces (including create-app's packages/*) and the dev server's install watches independent.
+function enclosingBuildRoot(app) {
+  const file = path.join(app, WORKSPACE_FILE);
+  if (!fs.existsSync(file)) return;
+  const patterns = parse(fs.readFileSync(file, 'utf8'))?.packages;
+  if (patterns?.length !== 1 || patterns[0] !== '.') return;
+  const outer = findWorkspaceRoot(path.dirname(app));
+  if (!outer) return;
+  const manifest = readJson(path.join(app, 'package.json'));
+  const dependencies = {
+    ...manifest.devDependencies,
+    ...manifest.dependencies,
+  };
+  if (
+    Object.values(dependencies).some((version) =>
+      version.startsWith('workspace:'),
+    )
+  )
+    return { outer, dependencies };
+}
+
+export function resolveBuildWorkspace(rootDir) {
+  const app = path.resolve(rootDir);
+  const local = enclosingBuildRoot(app);
+  const root = local?.outer ?? findWorkspaceRoot(app) ?? app;
+  const packages = listWorkspacePackages(local?.outer ?? app);
+  const linkedNonMembers = new Set();
+  if (local) {
+    // An explicit link can select a package outside the workspace globs, or replace a same-named member.
+    for (const [name, version] of Object.entries(local.dependencies)) {
+      if (!version.startsWith('link:')) continue;
+      const directory = fs.realpathSync(
+        path.resolve(app, version.slice('link:'.length)),
+      );
+      if (readJson(path.join(directory, 'package.json')).name !== name)
+        throw new Error(`Expected linked package ${name} at ${directory}`);
+      const member = packages.get(name);
+      if (!member || fs.realpathSync(member) !== directory) {
+        linkedNonMembers.add(name);
+        packages.set(name, directory);
+      }
+    }
+  }
+  return { root, packages, linkedNonMembers, isLocalApp: Boolean(local) };
+}

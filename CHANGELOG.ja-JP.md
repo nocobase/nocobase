@@ -2,6 +2,38 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-15.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.2)
+
+### 🎉 新機能
+
+- **[バックアップ]** PostgreSQL のホスト型テナントは、同じデータベース内の他のテナントを停止せずに自分のスキーマをバックアップおよび復元できます。 ([#12140](https://github.com/nocobase/nocobase/pull/12140))
+
+### 🚀 改善
+
+- **[クライアント]** WebSocket 接続が遅い、または遮断されていても、サインイン済みのユーザーはすぐにアプリケーションに入れるようになり、全画面の「接続できません」ページは再試行操作付きの操作を妨げないネットワーク通知に置き換わりました。 ([#12132](https://github.com/nocobase/nocobase/pull/12132))
+- **[設定]** 実行時の設定変更は既定でデータベースに保存されるようになり、「アプリケーション設定」ページはメニューに表示されない読み取り専用の画面になりました。 ([#12134](https://github.com/nocobase/nocobase/pull/12134))
+- **[Agent]** チャットのサイドパネルでは、全画面の会話と同じく入力欄のツールバーに Agent の選択が表示され、新しい会話でも既存の会話でも検索や見出しのない同じ一覧から Agent を選べます。Chat Agent / Coding Agent の切り替えはなくなり、会話一覧にはすべての会話が表示され、新しい会話ではどの Agent も選べます。 ([#12136](https://github.com/nocobase/nocobase/pull/12136))
+
+### 🐛 不具合修正
+
+- **[Agent]** Chat Agent のターンがステップ上限に達すると、一時停止として表示され「続ける」ボタンが表示されます。また、Agent の仮想シェルで /dev/null に書き込むコマンドが失敗しなくなりました。 ([#12116](https://github.com/nocobase/nocobase/pull/12116))
+- **[CLI]**
+  - CLI が追加の権限条件に応じてコマンドを絞り込み、入力エラーのある項目を表示するようになりました。 ([#12117](https://github.com/nocobase/nocobase/pull/12117))
+  - 本番ビルドでプラグインが TypeScript 6 を使ってスクリプトをチェックする際に、組み込み型が見つからないと誤って報告される問題を修正しました。 ([#12118](https://github.com/nocobase/nocobase/pull/12118))
+- **[ユーザー]** ユーザーの作成・編集や招待の承諾で、ユーザー名が規則に合わない場合はサーバーエラーではなくユーザー名欄の下に理由を表示し、保存結果が不明な場合は「再試行」を表示します。 ([#12131](https://github.com/nocobase/nocobase/pull/12131))
+- **[権限]** ロールの編集時に、高リスクの権限の説明が確認ダイアログに表示され、確認後も選択した権限の横で確認できます。 ([#12135](https://github.com/nocobase/nocobase/pull/12135))
+
+## [nocobase-v3-beta/2026-12-15.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.1)
+
+### 🚀 改善
+
+- **[設定]** アプリケーション設定に、アイコン表示へ折りたためるセクションサイドバーを導入しました。セクションを選んでも検索と絞り込みが保たれ、保存前に未保存の変更を一覧で確認でき、未保存のまま離れる前に確認します。 ([#12122](https://github.com/nocobase/nocobase/pull/12122))
+
+### 🐛 不具合修正
+
+- **[通知]** `{{document.title}}` のようにドットを含む変数を持つ通知種別で、既定の文面を再び保存できるようになりました。 ([#12099](https://github.com/nocobase/nocobase/pull/12099))
+- **[CLI]** `nocobase dev` はバックエンドの初回起動に失敗した場合やポートが競合した場合に別のアプリへリクエストを転送せずに停止し、再読み込み時のコードの誤りを修正すると元の URL で利用を再開できます。 ([#12121](https://github.com/nocobase/nocobase/pull/12121))
+
 ## [nocobase-v3-beta/2026-12-14.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-14.1)
 
 ### 🎉 新機能

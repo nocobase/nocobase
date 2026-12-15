@@ -33,6 +33,36 @@ function: User management
     "permission": true
   },
   {
+    "key": "users.create-username-rules",
+    "title": "An administrator creates a user with a username that breaks the username rules",
+    "expected": "The Username field of New user always shows the rule (3 to 30 characters, only English letters, digits, underscores and periods). Entering zhang-san, 张三 or ab shows the specific reason under Username and sends nothing, and a request sent directly is refused with 400 naming the username field. Changing it to zhangsan in the same open dialog creates the account, and leaving it empty also creates one."
+  },
+  {
+    "key": "users.edit-username-rules",
+    "title": "An administrator renames a user's username to one that breaks the username rules",
+    "expected": "In Edit user, changing the username to zhang-san shows the reason under Username and saves nothing, and a request sent directly is refused with 400 naming the username field. An existing username left unchanged still saves with other edits, and changing it to zhang.san saves it."
+  },
+  {
+    "key": "users.save-outcome-unknown",
+    "title": "An administrator retries a new user whose save result is unknown",
+    "expected": "After a server error or lost connection, the New user dialog stays open with the input kept and says the last save's result is unknown, with a Retry action and a pointer to the Users list; editing the form and saving again sends nothing. Retry sends the original content again and the account appears in Users exactly once, and a retry refused for a reason that does not prove the first save failed keeps the unknown-result message and Retry."
+  },
+  {
+    "key": "users.edit-outcome-unknown",
+    "title": "An administrator retries an edit whose save result is unknown",
+    "expected": "After a server error or lost connection, Edit user stays open with the edits kept and says the last save's result is unknown, with a Retry action. Retry saves the original edits once, and the user's details show them after a refresh."
+  },
+  {
+    "key": "users.retry-refused",
+    "title": "An administrator corrects a new user after a retry is refused",
+    "expected": "When Retry of a save with an unknown result is answered that the username is invalid or already used, the reason shows under Username and the unknown-result message disappears. Changing the username and choosing Create then creates the account."
+  },
+  {
+    "key": "users.reopen-outcome-unknown",
+    "title": "An administrator reopens New user after leaving a save whose result is unknown",
+    "expected": "Reopening New user shows at once that an earlier save has an unknown result and asks to check the Users list; Create sends nothing until Not saved, continue is chosen. After that the form saves the new input as a new account."
+  },
+  {
     "key": "users.edit",
     "title": "An administrator edits a user",
     "expected": "The updated name persists after refresh. A visible account outside the edit scope shows an access denial. Hidden accounts look the same as missing accounts. A denied edit leaves the profile and roles unchanged, including in an application that took over the user update route before upgrading.",
@@ -96,6 +126,16 @@ function: User management
     "title": "An invited user accepts an invitation",
     "expected": "The new account can sign in with the role stated in the invitation.",
     "permission": true
+  },
+  {
+    "key": "users.accept-invite-username",
+    "title": "An invited user picks a username that breaks the username rules",
+    "expected": "The invitation page shows the username rule under Username. Entering zhang-san explains the reason under the field and sends nothing, a request sent directly is refused with 400 naming the username field, and the invitation stays open; a corrected username creates the account."
+  },
+  {
+    "key": "users.accept-invite-outcome-unknown",
+    "title": "An invited user retries after losing the connection while accepting",
+    "expected": "After the connection drops while accepting, the page keeps the input locked, says it could not confirm whether the account was created and offers Retry. Retry creates exactly one account; when the lost request had already accepted the invitation, the page says the account was created and offers Go to sign in instead of signing in automatically."
   },
   {
     "key": "users.resend-invite",

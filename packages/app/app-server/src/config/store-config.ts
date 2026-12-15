@@ -12,7 +12,10 @@ import type { ConfigNodeStatusReader } from './sync.js';
 
 export interface AppConfigStoreSettings {
   readonly store?: {
-    /** `'none'` (default) or a store type registered in `configStoreRegistryToken` (such as `'database'`). */
+    /**
+     * `'database'` (default), another store type registered in `configStoreRegistryToken`, or `'none'`. Without the
+     * configuration plugin or a default database connection the default is `'none'`.
+     */
     readonly type?: string;
     /** Optional backend-specific settings read by the registered store adapter. */
     readonly [option: string]: unknown;
@@ -132,7 +135,7 @@ export const defineConfigStoreSettings: AppConfigFactory<AppConfigStoreSettings>
   defineAppConfig<AppConfigStoreSettings>({
     bootstrap: true,
     defaults: {
-      store: { type: 'none' },
+      store: { type: 'database' },
       locked: [],
       notifier: { adapter: 'inProcess' },
       sync: { pollIntervalMs: 30_000 },
@@ -196,6 +199,9 @@ export const defineConfigStoreSettings: AppConfigFactory<AppConfigStoreSettings>
       }
     },
   });
+
+/** The plugin that registers the `database` store. */
+export const CONFIG_STORE_PLUGIN = '@nocobase/app-plugin-config';
 
 export function resolveConfigStoreType(config: AppConfigAccessor): string {
   return config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'none';

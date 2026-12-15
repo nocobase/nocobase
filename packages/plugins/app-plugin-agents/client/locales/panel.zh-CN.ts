@@ -269,11 +269,12 @@ const agentChatZhCN: AgentChatLocale = {
       taken: 'Agent 已收到，无法撤回',
     },
     failure: {
-      stepLimit:
-        '本轮已达到 {{limit}} 步上限。请发送一条新消息，接着本轮已有的工具结果继续。',
+      stepLimit: '本轮达到 {{limit}} 步上限，已暂停。对话和工具结果已保留。',
       failed: '回复失败',
       unknown: '结果未确认',
       cancelled: '已取消',
+      paused: '已暂停',
+      continue: '继续',
       check: '部分操作可能已经完成，再次发送前请先核对。',
       disconnected:
         '连接中断，这条回复可能已经完成。请先刷新历史确认，再决定是否重新发送。',
@@ -427,13 +428,6 @@ const agentChatZhCN: AgentChatLocale = {
       inspect: '查看上下文：{{label}}',
       preview: '上下文：{{label}}',
     },
-    modes: {
-      label: 'Agent 类型',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: '切换到 Chat Agent',
-      switchToRunner: '切换到 Coding Agent',
-    },
     agents: {
       models: '模型',
       defaultModel: '默认模型',
@@ -443,8 +437,6 @@ const agentChatZhCN: AgentChatLocale = {
       modelOnlySwitch: '模型：{{name}} · {{service}}；选择模型',
       modelLoadFailed: '无法加载会话模型',
       modelChangeFailed: '无法确认模型切换结果',
-      modelSearch: '搜索模型',
-      noMatchingModels: '没有匹配的模型',
       modelHint: '选择与在线大模型对话。',
       mixedHint: '选择与在线大模型或运行环境中的 Agent 对话。',
       search: '搜索模型或 Agent',

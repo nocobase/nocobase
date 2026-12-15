@@ -33,6 +33,7 @@ function UserFormContent(): ReactElement {
         form={form}
         name='username'
         label={t('management.username')}
+        description={t('management.usernameHint')}
       />
       <UserFormTextField
         form={form}

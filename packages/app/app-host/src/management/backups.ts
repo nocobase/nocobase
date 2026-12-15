@@ -26,6 +26,7 @@ import { assertOperationId } from './operation-log.ts';
 import { HostManagementError, type OperationCheckpoint } from './scopes.ts';
 import type {
   HostBackup,
+  HostBackupOptions,
   HostDeploymentSpec,
   HostRestoreResult,
   HostStatus,
@@ -67,7 +68,7 @@ export class HostBackups {
   create(
     appId: string,
     backupId: string,
-    options: { readonly offline?: boolean } = {},
+    options: Pick<HostBackupOptions, 'offline' | 'filesOnly'> = {},
   ): Promise<HostBackup> {
     assertAppId(appId);
     assertOperationId(backupId);
@@ -98,7 +99,7 @@ export class HostBackups {
       readonly configRevision?: string;
       readonly configSha256?: string;
     },
-    options: { readonly offline?: boolean },
+    options: Pick<HostBackupOptions, 'offline' | 'filesOnly'>,
   ): Promise<HostBackup> {
     const { configRevision, configSha256 } = prepared;
     const runner = await this.runnerFor(prepared.definition);
@@ -114,6 +115,7 @@ export class HostBackups {
         '--output',
         archive,
         ...(options.offline ? ['--offline'] : []),
+        ...(options.filesOnly ? ['--files-only'] : []),
         '--json',
       ])) as { size?: unknown; sha256?: unknown };
       if (
@@ -130,6 +132,7 @@ export class HostBackups {
         archive,
         '--sha256',
         created.sha256,
+        ...(options.filesOnly ? ['--files-only'] : []),
         '--json',
       ]);
       const manifest = (await runCommand(runner, [
@@ -144,7 +147,8 @@ export class HostBackups {
         createdAt: new Date(this.now()).toISOString(),
         size: created.size,
         sha256: created.sha256,
-        complete: isComplete(manifest),
+        ...(options.filesOnly ? { filesOnly: true } : {}),
+        complete: isComplete(manifest, options.filesOnly),
         manifest,
         version: spec.artifact?.version ?? null,
         artifact: releaseOf(runner, spec),
@@ -173,6 +177,7 @@ export class HostBackups {
     options: {
       readonly backupId: string;
       readonly sha256?: string;
+      readonly filesOnly?: boolean;
       readonly deployment: HostDeploymentSpec;
       /** The restore operation's ID, which names the copy of its configuration a retry deploys. */
       readonly operationId?: string;
@@ -342,6 +347,7 @@ export class HostBackups {
     options: {
       readonly backupId: string;
       readonly sha256?: string;
+      readonly filesOnly?: boolean;
       readonly deployment: HostDeploymentSpec;
       readonly checkpoint?: OperationCheckpoint;
       /** The deployment carries other configuration than the backup's: refused once the other checks passed. */
@@ -355,6 +361,11 @@ export class HostBackups {
       throw new HostManagementError(
         `App "${appId}" has no backup "${options.backupId}" on this Host`,
         'BACKUP_NOT_FOUND',
+      );
+    if (Boolean(backup.filesOnly) !== Boolean(options.filesOnly))
+      throw new HostManagementError(
+        `Backup "${backup.backupId}" requires the same filesOnly setting for creation and restore`,
+        'BACKUP_INCOMPLETE',
       );
     if (!backup.complete)
       throw new HostManagementError(
@@ -384,6 +395,7 @@ export class HostBackups {
         `${runner.backupsDir}/${archiveName(backup.backupId)}`,
         '--sha256',
         sha256,
+        ...(options.filesOnly ? ['--files-only'] : []),
         '--json',
       ]);
     } finally {
@@ -418,6 +430,7 @@ export class HostBackups {
       `${runner.backupsDir}/${archiveName(backup.backupId)}`,
       '--sha256',
       sha256,
+      ...(options.filesOnly ? ['--files-only'] : []),
       '--json',
     ])) as Record<string, unknown>;
     // The checkpoint names the configuration the data was restored with (its digest, never its content), which a
@@ -545,10 +558,12 @@ export class HostBackups {
 }
 
 /**
- * Whether an archive restores everything by itself: every database exported (`dump`), every disk's files in it, and
- * nothing the command listed as a limitation (an external recovery point, a remote disk's versioning).
+ * A files-only archive may refer to remote disks, but it must still cover every local disk.
  */
-export function isComplete(manifest: Record<string, unknown>): boolean {
+export function isComplete(
+  manifest: Record<string, unknown>,
+  filesOnly: boolean = false,
+): boolean {
   const connections = manifest.connections;
   const disks = manifest.disks;
   const limitations = manifest.limitations;
@@ -558,9 +573,18 @@ export function isComplete(manifest: Record<string, unknown>): boolean {
     Array.isArray(limitations) &&
     limitations.length === 0 &&
     connections.every(
-      (connection) => (connection as { mode?: unknown })?.mode === 'dump',
+      (connection) =>
+        (connection as { mode?: unknown })?.mode ===
+        (filesOnly ? 'excluded' : 'dump'),
     ) &&
-    disks.every((disk) => (disk as { mode?: unknown })?.mode === 'files')
+    disks.every((disk: { mode?: unknown; driver?: unknown } | null) => {
+      return (
+        disk?.mode === 'files' ||
+        (filesOnly &&
+          disk?.mode === 'reference' &&
+          (disk.driver === 's3' || disk.driver === 'oss'))
+      );
+    })
   );
 }
 

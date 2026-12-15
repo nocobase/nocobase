@@ -284,9 +284,6 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Discos onde os arquivos ficam e o disco padrão para novos envios',
       disks: 'Discos de armazenamento',
     },
-    links: {
-      configure: 'Configurar discos',
-    },
     setDefault: 'Definir como padrão',
     check: {
       run: 'Testar conexão',

@@ -134,6 +134,11 @@ function: Agent conversation replies
     "expected": "The failure card reports that the reply stopped without showing model advice, internal error details, or actions unavailable for that reply."
   },
   {
+    "key": "agent-chat.step-limit-continue",
+    "title": "A user continues a Chat Agent reply that paused at its step limit",
+    "expected": "The reply shows a Paused card that says the turn reached its step limit and its conversation and tool results are kept, with Continue instead of Resend. In a conversation that can no longer take messages, Continue is disabled. Continue sends a new message, and the agent goes on from the tool results it already has without redoing them."
+  },
+  {
     "key": "agent-chat.full-tool-output",
     "title": "A user reads past a long tool output preview",
     "expected": "The full saved output, including a long single line, opens while the Runner is still working and in reopened history. It replaces the preview and starts with a truncation notice if the output exceeded 64 KB. Closing it restores the preview.",

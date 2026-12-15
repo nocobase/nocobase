@@ -210,7 +210,7 @@ docker run --rm -e INITIAL_ADMIN_PASSWORD -e APP_CONFIG_FILE=/config/config.yml 
   users.initialAdmin.password=INITIAL_ADMIN_PASSWORD
 ```
 
-同样可在容器中运行 `config get --json`，查看配置的实际值及来源，敏感值会隐藏。运行 `config unset logging.level` 删除 YAML 中的配置项，删除整个映射时加 `--entry`。两个写命令都可用 `--dry-run` 预览。
+同样可在容器中运行 `config get --json`，查看配置的实际值及来源，敏感值会隐藏。运行 `config unset logging.level --target file` 删除 YAML 中的配置项，删除整个映射时加 `--entry`。两个写命令都可用 `--dry-run` 预览。
 
 config.yml 和 storage/ 始终保存在宿主机，更新镜像时继续使用。项目的 .env 不会自动传入容器；如需额外变量，在配置检查和启动命令中使用相同的 -e 或 --env-file 参数。
 

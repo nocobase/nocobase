@@ -268,6 +268,9 @@ export interface AgentChatLocale {
       readonly stepLimit: string;
       readonly unknown: string;
       readonly cancelled: string;
+      /** The card title of a turn stopped by its step limit, and its action to go on. */
+      readonly paused: string;
+      readonly continue: string;
       /** What a reply that did not finish means when there is no reason to give. */
       readonly check: string;
       readonly disconnected: string;
@@ -408,13 +411,6 @@ export interface AgentChatLocale {
       readonly inspect: string;
       readonly preview: string;
     };
-    readonly modes: {
-      readonly label: string;
-      readonly online: string;
-      readonly runner: string;
-      readonly switchToOnline: string;
-      readonly switchToRunner: string;
-    };
     readonly agents: {
       readonly models: string;
       readonly defaultModel: string;
@@ -424,8 +420,6 @@ export interface AgentChatLocale {
       readonly modelOnlySwitch: string;
       readonly modelLoadFailed: string;
       readonly modelChangeFailed: string;
-      readonly modelSearch: string;
-      readonly noMatchingModels: string;
       readonly modelHint: string;
       readonly mixedHint: string;
       readonly search: string;
@@ -837,10 +831,12 @@ const agentChatEnUS: AgentChatLocale = {
     },
     failure: {
       stepLimit:
-        'This turn reached its limit of {{limit}} steps. Send a new message to continue using the existing tool results.',
+        'This turn paused at its limit of {{limit}} steps. The conversation and tool results are kept.',
       failed: 'Reply failed',
       unknown: 'Result not confirmed',
       cancelled: 'Cancelled',
+      paused: 'Paused',
+      continue: 'Continue',
       check:
         'Some actions may have completed. Check them before sending again.',
       disconnected:
@@ -1010,13 +1006,6 @@ const agentChatEnUS: AgentChatLocale = {
       inspect: 'Show context: {{label}}',
       preview: 'Context: {{label}}',
     },
-    modes: {
-      label: 'Agent type',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Switch to Chat Agent',
-      switchToRunner: 'Switch to Coding Agent',
-    },
     agents: {
       models: 'Models',
       defaultModel: 'Default model',
@@ -1026,8 +1015,6 @@ const agentChatEnUS: AgentChatLocale = {
       modelOnlySwitch: 'Model: {{name}} · {{service}}; choose a model',
       modelLoadFailed: 'Could not load the conversation model',
       modelChangeFailed: 'Could not confirm the model change',
-      modelSearch: 'Search models',
-      noMatchingModels: 'No matching models',
       modelHint: 'Choose an online model to chat with.',
       mixedHint:
         'Choose an online model or an Agent on a runtime to chat with.',

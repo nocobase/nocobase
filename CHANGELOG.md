@@ -2,6 +2,38 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-15.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.2)
+
+### 🎉 New Features
+
+- **[Backup]** Hosted PostgreSQL tenants can back up and restore their own schema while other tenants in the same database stay online. ([#12140](https://github.com/nocobase/nocobase/pull/12140))
+
+### 🚀 Improvements
+
+- **[Client]** Signed-in users enter the application right away even when the WebSocket connection is slow or blocked, and a non-blocking notice with a retry action replaces the full-screen "Unable to connect" page. ([#12132](https://github.com/nocobase/nocobase/pull/12132))
+- **[Configuration]** Runtime configuration changes are stored in the database by default, and the Application configuration page is now a read-only view that no menu lists. ([#12134](https://github.com/nocobase/nocobase/pull/12134))
+- **[Agents]** The chat side panel shows the agent picker in the message box toolbar, as the full-page conversation does, and new and existing conversations offer the same plain list of agents without search or headings. The Chat Agent / Coding Agent switch is gone: conversation lists show every conversation, and a new conversation offers every agent. ([#12136](https://github.com/nocobase/nocobase/pull/12136))
+
+### 🐛 Bug Fixes
+
+- **[Agents]** A Chat Agent turn that reaches its step limit now shows as paused with a Continue button, and commands that write to /dev/null no longer fail in the agent's virtual shell. ([#12116](https://github.com/nocobase/nocobase/pull/12116))
+- **[CLI]**
+  - The CLI filters commands by additional permission choices and shows which fields failed validation. ([#12117](https://github.com/nocobase/nocobase/pull/12117))
+  - Fixed false errors about missing built-in types when plugins check scripts with TypeScript 6 in production builds. ([#12118](https://github.com/nocobase/nocobase/pull/12118))
+- **[Users]** A username that breaks the username rules is now explained under the Username field when creating or editing a user or accepting an invitation, instead of failing with a server error, and a save whose result is unknown offers a Retry. ([#12131](https://github.com/nocobase/nocobase/pull/12131))
+- **[Permissions]** The role editor shows high-risk permission descriptions in the confirmation dialog and beside selected actions. ([#12135](https://github.com/nocobase/nocobase/pull/12135))
+
+## [nocobase-v3-beta/2026-12-15.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.1)
+
+### 🚀 Improvements
+
+- **[Configuration]** Application configuration now has a collapsible section sidebar that folds to icons, keeps your search and filters when you pick a section, lists unsaved changes before saving and asks before you leave with unsaved changes. ([#12122](https://github.com/nocobase/nocobase/pull/12122))
+
+### 🐛 Bug Fixes
+
+- **[Notifications]** Notification kinds whose variables contain a dot, such as `{{document.title}}`, can save their default text again. ([#12099](https://github.com/nocobase/nocobase/pull/12099))
+- **[CLI]** `nocobase dev` stops on initial backend startup failure or a port conflict without forwarding requests to another application and recovers from broken edits at the same URL. ([#12121](https://github.com/nocobase/nocobase/pull/12121))
+
 ## [nocobase-v3-beta/2026-12-14.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-14.1)
 
 ### 🎉 New Features

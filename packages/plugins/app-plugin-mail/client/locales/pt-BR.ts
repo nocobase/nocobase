@@ -751,10 +751,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       description:
         'Registre esta URL no Google Cloud Console ou no Microsoft Entra ID antes de adicionar um provedor Gmail ou Microsoft 365.',
     },
-    links: {
-      configure: 'Configurar provedores',
-      addProvider: 'Adicionar provedor',
-    },
     variants: {
       gmail: {
         title: 'Gmail',

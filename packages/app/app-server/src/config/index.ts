@@ -83,6 +83,11 @@ export {
   type ConfigManifestPath,
 } from './config-manifest.js';
 export * from './sync.js';
+export {
+  ConfigRestartError,
+  type ConfigRestartRequest,
+  type ConfigRestartResult,
+} from './restart.js';
 export { isCredentialProperty, redactConnection } from './credentials.js';
 export { ConfigNotifierProvider } from './notifier-provider.js';
 export {

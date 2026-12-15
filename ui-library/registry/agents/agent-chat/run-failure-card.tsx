@@ -1,6 +1,7 @@
 /**
  * How a reply ended when it did not finish, said once, in the reply's own place: a white card whose icon alone carries
- * the state's color — failed (red), its result not confirmed (amber) or cancelled (grey) — with a short title, what it
+ * the state's color — failed (red), its result not confirmed (amber), cancelled (grey) or paused at its step limit
+ * (the primary color) — with a short title, what it
  * means, the original error behind "View details" when there is one, and, on the conversation's latest turn only, what
  * to do next. `RunFailureCard` is a Runner run's failure (its `runFailed` reason, a retry and the run's own record) in
  * the same card.
@@ -10,6 +11,8 @@ import { useLocale } from '@nocobase/i18n/client';
 import {
   ChevronDownIcon,
   CircleAlertIcon,
+  CirclePauseIcon,
+  PlayIcon,
   CircleXIcon,
   RefreshCwIcon,
   RotateCcwIcon,
@@ -29,8 +32,11 @@ import { RunTranscriptRow } from '#components/agent-run-history';
 import { ChatMarkdown } from './chat-markdown.js';
 import { useChatTranslation, useTranscriptLabels } from './chat-i18n.js';
 
-/** How a reply ended without finishing: it failed, its result is not confirmed, or it was cancelled. */
-export type ReplyStatus = 'failed' | 'unknown' | 'cancelled';
+/**
+ * How a reply ended without finishing: it failed, its result is not confirmed, it was cancelled, or it paused at its
+ * turn's step limit with its progress kept.
+ */
+export type ReplyStatus = 'failed' | 'unknown' | 'cancelled' | 'paused';
 
 const icons: Record<ReplyStatus, { icon: LucideIcon; className: string }> = {
   failed: { icon: CircleAlertIcon, className: 'text-destructive' },
@@ -39,6 +45,7 @@ const icons: Record<ReplyStatus, { icon: LucideIcon; className: string }> = {
     className: 'text-amber-600 dark:text-amber-400',
   },
   cancelled: { icon: CircleXIcon, className: 'text-muted-foreground' },
+  paused: { icon: CirclePauseIcon, className: 'text-primary' },
 };
 
 /** A toggle that reads like a quiet link: "View details", "View run log". */
@@ -182,7 +189,7 @@ export function ReplyStatusCard({
   const { icon: Icon, className: tone } = icons[status];
   return (
     <div
-      role={status === 'cancelled' ? 'status' : 'alert'}
+      role={status === 'cancelled' || status === 'paused' ? 'status' : 'alert'}
       className={cn(
         'flex min-w-0 gap-2.5 rounded-lg border bg-card px-3.5 py-3 text-sm text-card-foreground',
         className,
@@ -234,6 +241,29 @@ export function ResendAction({
     >
       <RotateCcwIcon data-icon='inline-start' />
       {t('chat.failure.resend')}
+    </Button>
+  );
+}
+
+/** Let a reply paused at its step limit go on from the tool results it already has. */
+export function ContinueAction({
+  onClick,
+  disabled,
+}: {
+  readonly onClick: () => void;
+  readonly disabled?: boolean;
+}): ReactElement {
+  const { t } = useChatTranslation();
+  return (
+    <Button
+      type='button'
+      size='sm'
+      variant='outline'
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <PlayIcon data-icon='inline-start' />
+      {t('chat.failure.continue')}
     </Button>
   );
 }

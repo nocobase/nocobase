@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   findWorkspaceRoot,
   listWorkspacePackages,
+  resolveBuildWorkspace,
 } from '../../src/tools/scripts/utils/workspace-packages.mjs';
 
 const temporaryDirectories: string[] = [];
@@ -61,6 +62,40 @@ function createMonorepo(patterns: readonly string[]): string {
 }
 
 describe('listWorkspacePackages', () => {
+  it('uses the enclosing packages only for a single-app install with workspace dependencies', () => {
+    const root = createMonorepo(['packages/*/*', '!packages/templates/*']);
+    const app = writePackage(path.join(root, 'local/default'), 'local-app');
+    writeFileSync(path.join(app, 'pnpm-workspace.yaml'), "packages: ['.']\n");
+    const file = path.join(app, 'package.json');
+    const name = '@fixture/plugin-demo';
+    writeFileSync(
+      file,
+      JSON.stringify({ name: 'local-app', dependencies: { [name]: '^1' } }),
+    );
+    expect(resolveBuildWorkspace(app).root).toBe(app);
+    expect(resolveBuildWorkspace(app).packages.has(name)).toBe(false);
+
+    writeFileSync(
+      file,
+      JSON.stringify({
+        name: 'local-app',
+        dependencies: { [name]: 'workspace:*' },
+      }),
+    );
+    expect(findWorkspaceRoot(app)).toBe(app);
+    const workspace = resolveBuildWorkspace(app);
+    expect(workspace.root).toBe(root);
+    expect(workspace.packages).toEqual(
+      new Map([[name, path.join(root, 'packages/plugins/plugin-demo')]]),
+    );
+
+    writeFileSync(
+      path.join(app, 'pnpm-workspace.yaml'),
+      "packages: ['packages/*']\n",
+    );
+    expect(resolveBuildWorkspace(app).root).toBe(app);
+  });
+
   it('includes the root application and its internal packages without discovering neighbouring projects', () => {
     const parent = createDirectory();
     const root = writePackage(path.join(parent, 'app'), '@fixture/root-app');

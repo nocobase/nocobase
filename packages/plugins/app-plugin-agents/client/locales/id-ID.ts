@@ -1405,7 +1405,7 @@ const idID: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'id-ID'),
     failure: {
       stepLimit:
-        'Giliran ini mencapai batas {{limit}} langkah. Kirim pesan baru untuk melanjutkan dengan hasil alat yang sudah ada.',
+        'Giliran ini dijeda pada batas {{limit}} langkah. Percakapan dan hasil alat tetap tersimpan.',
       detailsUnavailable: 'Rincian kegagalan model tidak dapat dibaca.',
       detailsLoading: 'Memuat rincian…',
       providerCode: 'Kode kesalahan penyedia: {{code}}',
@@ -1426,6 +1426,8 @@ const idID: LocaleResource<typeof enUS> = {
       failed: 'Balasan gagal',
       unknown: 'Hasil belum dikonfirmasi',
       cancelled: 'Dibatalkan',
+      paused: 'Dijeda',
+      continue: 'Lanjutkan',
       check:
         'Beberapa tindakan mungkin sudah selesai. Periksa sebelum mengirim lagi.',
       disconnected:
@@ -1590,8 +1592,6 @@ const idID: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Model: {{name}} · {{service}}; pilih model',
       modelLoadFailed: 'Tidak dapat memuat model percakapan',
       modelChangeFailed: 'Tidak dapat mengonfirmasi perubahan model',
-      modelSearch: 'Cari model',
-      noMatchingModels: 'Tidak ada model yang cocok',
       modelHint: 'Pilih model online untuk diajak mengobrol.',
       mixedHint:
         'Pilih model daring atau agen di lingkungan eksekusi untuk memulai obrolan.',
@@ -1776,13 +1776,6 @@ const idID: LocaleResource<typeof enUS> = {
       remove: 'Hapus konteks: {{label}}',
       inspect: 'Tampilkan konteks: {{label}}',
       preview: 'Konteks: {{label}}',
-    },
-    modes: {
-      label: 'Jenis Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Beralih ke Chat Agent',
-      switchToRunner: 'Beralih ke Coding Agent',
     },
     history: {
       title: 'Percakapan',

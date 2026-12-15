@@ -47,6 +47,50 @@ function shell(commands: readonly CliCommand[], send: CommandSurface['send']) {
 }
 
 describe('Sandbox CLI public parser/request compatibility (adapter contracts, not business acceptance)', () => {
+  it('shows alternative actions in the command documentation', async () => {
+    const bash = shell(
+      [{ ...command, requiresAny: ['records/edit', 'records/manage'] }],
+      vi.fn(),
+    );
+    expect((await bash.exec('acme docs record update')).stdout).toContain(
+      'records/edit, records/manage',
+    );
+  });
+
+  it('reports the invalid field in the online shell', async () => {
+    const fieldViolations = [
+      { field: 'scopes.fin', description: 'Expected an array' },
+    ];
+    const invalid = () =>
+      Response.json(
+        {
+          error: {
+            code: 400,
+            status: 'INVALID_ARGUMENT',
+            reason: 'INVALID_INPUT',
+            domain: 'records',
+            message: 'Invalid input',
+            fieldViolations,
+          },
+        },
+        { status: 400 },
+      );
+    const bash = shell([command], async () => invalid());
+    const result = await bash.exec(
+      'acme record update abc --file body.json --json',
+    );
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      error: {
+        code: 'INVALID_INPUT',
+        suggestions: [],
+        details: { fieldViolations },
+      },
+    });
+    expect(
+      (await bash.exec('acme record update abc --file body.json')).stderr,
+    ).toContain('scopes.fin: Expected an array');
+  });
+
   it('lists operation-key commands and refuses execution before sending while retaining help', async () => {
     const send = vi.fn<CommandSurface['send']>();
     const bash = shell(

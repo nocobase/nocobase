@@ -134,7 +134,14 @@ const source = {
                 { name: 'view', title: 'View' },
                 { name: 'update', title: 'Edit' },
                 { name: 'approve', title: 'Approve' },
-                { name: 'refund', title: 'Refund' },
+                {
+                  name: 'refund',
+                  title: 'Refund',
+                  description: {
+                    key: 'refund.help',
+                    defaultValue: 'Returns funds to the customer.',
+                  },
+                },
                 { name: 'sign', title: 'Sign' },
               ],
               dataScopes: {
@@ -182,7 +189,12 @@ const source = {
               id: 'fixture-personal',
               title: 'Personal tools',
               actions: [
-                { name: 'create', title: 'Create personal tool', risk: 'high' },
+                {
+                  name: 'create',
+                  title: 'Create personal tool',
+                  risk: 'high',
+                  description: 'Allows running custom tools.',
+                },
               ],
             },
             {
@@ -217,7 +229,12 @@ const source = {
               pageLinks: ['settings.users'],
               title: 'Users',
               actions: [
-                { name: 'view', title: 'View users', risk: 'sensitive' },
+                {
+                  name: 'view',
+                  title: 'View users',
+                  risk: 'sensitive',
+                  description: 'Lists user accounts.',
+                },
                 {
                   name: 'assignRole',
                   title: 'Assign roles',
@@ -451,7 +468,12 @@ describe('role permission workspace', () => {
         ['departments', undefined],
       ],
     );
-    expect(refund).toMatchObject({ risk: 'high', business: true });
+    expect(refund).toMatchObject({
+      risk: 'high',
+      business: true,
+      description: 'Returns funds to the customer.',
+      warning: 'Returns funds to the customer.',
+    });
     // A second object on the same page is an object of its own, never flattened into the first.
     expect(
       objectOf(ws, 'Contacts')?.actions.map((action) => action.label),
@@ -681,8 +703,10 @@ describe('role permission workspace', () => {
     expect(users.actions[0]).toMatchObject({
       label: 'View users',
       risk: 'sensitive',
+      description: 'Lists user accounts.',
       view: true,
     });
+    expect(users.actions[0]).not.toHaveProperty('warning');
     expect(
       users.actions.find((action) => action.label === 'Assign roles'),
     ).toMatchObject({ risk: 'high' });
@@ -719,6 +743,7 @@ describe('role permission workspace', () => {
     expect(personalAction).toMatchObject({
       label: 'Create personal tool',
       risk: 'high',
+      warning: 'Allows running custom tools.',
     });
     const personalOnly = setActionEnabled(
       personal.objects,

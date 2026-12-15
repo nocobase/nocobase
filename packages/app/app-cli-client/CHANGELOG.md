@@ -1,5 +1,11 @@
 # @nocobase/app-cli-client
 
+## 0.1.0-beta.33
+
+### Patch Changes
+
+- e63ec2e: Check alternative business actions when listing CLI commands and handling direct agent requests and show invalid fields in terminal errors and in the optional JSON error.details.fieldViolations array.
+
 ## 0.1.0-beta.32
 
 ### Patch Changes

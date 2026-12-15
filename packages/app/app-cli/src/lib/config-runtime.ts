@@ -260,7 +260,7 @@ async function announce(app: Application, revision: string): Promise<boolean> {
   }
 }
 
-/** The update result `PATCH /api/config` returns, for a store write from the command line. */
+/** The result of a store write from the command line. */
 export interface ConfigStoreWriteResult extends Omit<
   AppConfigUpdateResult,
   'changed' | 'takesEffect'

@@ -1,4 +1,4 @@
-import { AlertTriangle, Info, RotateCw } from 'lucide-react';
+import { AlertTriangle, Info } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
@@ -6,7 +6,6 @@ import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -179,8 +178,6 @@ export function NodesTab({
   status,
   nodes,
   storeOn,
-  canRestart,
-  onRestart,
   locale,
   t,
 }: {
@@ -193,9 +190,6 @@ export function NodesTab({
   readonly nodes: ConfigClusterStatus | undefined;
   /** Whether the latest configuration list reports a store; without one, earlier node status no longer applies. */
   readonly storeOn: boolean;
-  /** Whether the caller may restart and a setting waits for a restart on this or another online instance. */
-  readonly canRestart: boolean;
-  readonly onRestart: () => void;
   readonly locale: string;
   readonly t: Translate;
 }): ReactElement {
@@ -301,19 +295,6 @@ export function NodesTab({
         <CardHeader className='border-b'>
           <CardTitle>{t('workspace.nodesTitle')}</CardTitle>
           <CardDescription>{t('workspace.nodesDescription')}</CardDescription>
-          {canRestart && waiting > 0 && (
-            <CardAction>
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                onClick={onRestart}
-              >
-                <RotateCw aria-hidden />
-                {t('nodes.restart')}
-              </Button>
-            </CardAction>
-          )}
         </CardHeader>
         <CardContent className='px-0'>
           {!isMobile ? (

@@ -12,7 +12,7 @@ const deDE: ConfigClientResource = {
     entryDiscard:
       'Ihre Eingaben in diesem Formular sind nicht gespeichert und gehen verloren.',
     summary:
-      'Laufzeiteinstellungen verwalten, die Herkunft jedes Werts sehen und Instanzen synchron halten.',
+      'Sehen Sie die verwendeten Einstellungen, die Herkunft jedes Werts und ob die Instanzen synchron sind.',
     help: 'Wie Werte kombiniert werden',
     toggle: 'Abschnittsliste ein- oder ausblenden',
     title: 'Abschnitte',
@@ -30,15 +30,8 @@ const deDE: ConfigClientResource = {
     copyFailed: 'Der Befehl konnte nicht kopiert werden',
     inherited: 'Nicht gesetzt · verwendet {{value}}',
     notSet: 'Nicht gesetzt',
-    changesOpen: 'Änderungen anzeigen',
-    changesTitle: 'Ungespeicherte Änderungen',
-    jump: 'Zur Einstellung',
-    undo: 'Diese Änderung rückgängig machen',
     leaveTitle: 'Ungespeicherte Änderungen verwerfen?',
-    leaveDescription:
-      'Noch nicht gespeicherte Änderungen an Einstellungen gehen verloren.',
     stay: 'Weiter bearbeiten',
-    discard: 'Verwerfen und verlassen',
     entriesNote:
       'Einträge werden in ihrem eigenen Dialog geprüft und gespeichert, getrennt von der Speicherleiste.',
     sync: 'Synchronisierung',
@@ -54,8 +47,6 @@ const deDE: ConfigClientResource = {
   },
   nav: {
     title: 'Anwendungskonfiguration',
-    description:
-      'Laufzeiteinstellungen, Herkunft jedes Werts und Instanz-Synchronisierung',
   },
   page: {
     title: 'Anwendungskonfiguration',
@@ -78,18 +69,17 @@ const deDE: ConfigClientResource = {
       all: ' (einschließlich Einstellungen, die einen Neustart aller Instanzen erfordern)',
       paths: 'Ausstehend: {{paths}}',
       showOnly: 'Nur diese anzeigen',
-      restart: 'Neu starten zum Übernehmen',
     },
     noStore: {
       title:
         'Schreibgeschützt: Der Laufzeit-Konfigurationsspeicher ist deaktiviert',
       description:
-        'Um Einstellungen hier zu ändern und Instanzen synchron zu halten, setzen Sie config.store.type: database in config.yml oder APP_CONFIG_STORE=database.',
+        'Ändern Sie config.yml oder Umgebungsvariablen und starten Sie neu. Für Änderungen im laufenden Betrieb setzen Sie config.store.type: database.',
     },
     readOnly: {
       title: 'Sie können die Konfiguration anzeigen, aber nicht ändern',
       description:
-        'Zum Ändern von Einstellungen und Neustarten von Instanzen ist die Berechtigung „Anwendungskonfiguration · Ändern“ erforderlich.',
+        'Verwenden Sie nocobase config set oder bearbeiten Sie config.yml und starten Sie neu.',
     },
     storeErrors:
       'Einige gespeicherte Werte konnten nicht verwendet werden: {{paths}}',
@@ -175,91 +165,17 @@ const deDE: ConfigClientResource = {
     },
   },
   draft: {
-    count_one: '{{count}} ungespeicherte Änderung',
-    count_other: '{{count}} ungespeicherte Änderungen',
-    note: 'Änderungen werden mit einem Probelauf geprüft, bevor sie gemeinsam gespeichert werden.',
-    stale:
-      'Machen Sie die Änderungen an Einstellungen rückgängig, die nicht mehr wie zuvor angeboten werden: {{paths}}',
     discard: 'Verwerfen',
-    discardStale: 'Ungültige Änderungen rückgängig machen',
-    review: 'Prüfen und speichern ({{count}})',
     checking: 'Wird geprüft…',
   },
   save: {
-    title: 'Änderungen überprüfen',
-    description:
-      'Basierend auf Speicherrevision #{{revision}}; {{count}} Änderung(en) werden gespeichert.',
-    effect: {
-      now: 'Alles wird sofort wirksam; kein Neustart erforderlich.',
-      restart:
-        'Einige Änderungen werden nach dem Neustart der Instanzen wirksam.',
-      restartAll:
-        'Einige Änderungen werden erst nach dem Neustart aller Instanzen wirksam.',
-      shadowed:
-        'Eine Umgebungsvariable überschreibt einige Änderungen, daher bleibt der aktive Wert bestehen.',
-    },
-    verdict: {
-      now: 'Sofort',
-      restart: 'Nach Neustart',
-      restartAll: 'Nach Neustart aller Instanzen',
-      shadowed: 'Durch Umgebung überschrieben',
-    },
-    set: 'Ändern',
-    unset: 'Zurücksetzen',
-    secretChanged: 'neues Geheimnis',
-    audit:
-      'Das Audit-Protokoll erfasst die Pfade, die Revision und wer gespeichert hat, nie geheime Werte.',
-    stale:
-      'Die Änderungen oder die Store-Revision haben sich nach der Prüfung geändert. Vor dem Speichern erneut prüfen.',
-    blocked:
-      'Einige Änderungen können so nicht mehr gespeichert werden. Gehen Sie zurück und machen Sie zuerst die ungültigen Änderungen rückgängig.',
-    recheck: 'Erneut prüfen',
-    back: 'Zurück zur Bearbeitung',
-    confirm: 'Speichern',
     saving: 'Wird gespeichert…',
-    savedNow:
-      'Revision #{{revision}} gespeichert; die Änderungen sind wirksam.',
-    savedRestart:
-      'Revision #{{revision}} gespeichert; einige Änderungen werden nach einem Neustart wirksam.',
-    savedShadowed:
-      'Revision #{{revision}} gespeichert; eine Umgebungsvariable behält den aktiven Wert bei.',
-    unchanged: 'Nichts wurde geändert.',
-    conflict:
-      'Jemand anderes hat die Konfiguration zuerst gespeichert (jetzt Revision #{{revision}}). Aktualisieren Sie, um diese Änderungen zu sehen; Ihre ungespeicherten Änderungen bleiben erhalten.',
-    conflictRefresh: 'Aktualisieren',
     invalid: 'Die Änderungen wurden abgelehnt:',
     failed: 'Die Änderungen konnten nicht gespeichert werden.',
   },
   restart: {
-    title: 'Instanzen neu starten, um ausstehende Einstellungen zu übernehmen',
-    description:
-      'Fordert das Deployment auf, die Anwendungsinstanzen neu zu starten.',
     remote: 'Den Wert nach dem Neustart kennen nur die anderen Instanzen.',
-    allWarning:
-      'Dieser Neustart übernimmt eine Einstellung, die einen Neustart aller Instanzen erfordert, daher starten alle Instanzen neu.',
-    nothing: 'Keine Einstellung wartet auf einen Neustart.',
-    scope: 'Welche Instanzen',
-    scopes: {
-      auto: 'Automatisch (empfohlen)',
-      autoDescription:
-        'Alle Instanzen gleichzeitig, wenn eine Einstellung es erfordert, sonst nacheinander.',
-      rolling: 'Nacheinander (rollierend)',
-      rollingDescription:
-        'Startet die Instanzen nacheinander neu, damit die Anwendung verfügbar bleibt.',
-      all: 'Alle gleichzeitig',
-      allDescription:
-        'Startet alle Instanzen gemeinsam neu, für Einstellungen, die alle Instanzen teilen müssen.',
-    },
     cancel: 'Abbrechen',
-    confirm: 'Neu starten',
-    restarting: 'Wird angefordert…',
-    requested: 'Neustart angefordert ({{scope}}).',
-    unavailable:
-      'Dieses Deployment kann Instanzen nicht von hier aus neu starten.',
-    unavailableHint:
-      'Starten Sie jede Anwendungsinstanz manuell neu, zum Beispiel über Ihren Prozessmanager.',
-    notNeeded: 'Keine Einstellung wartet auf einen Neustart.',
-    failed: 'Der Neustart konnte nicht angefordert werden.',
   },
   nodes: {
     online: 'Online-Instanzen',
@@ -269,7 +185,6 @@ const deDE: ConfigClientResource = {
     shared: 'gemeinsam',
     local: 'nur dieser Prozess',
     unknown: 'unbekannt',
-    restart: 'Wartende Instanzen neu starten',
     unavailableTitle: 'Kein Instanz-Synchronisierungsstatus in diesem Modus',
     unavailable:
       'Der Instanzstatus erfordert einen Konfigurationsspeicher, der Instanzen verfolgt, z. B. APP_CONFIG_STORE=database. Jede Einstellung wird hier aus der config.yml und der Umgebung dieser Instanz aufgelöst.',
@@ -616,12 +531,12 @@ const deDE: ConfigClientResource = {
       noPermission: {
         title: 'Nur Ansicht',
         description:
-          'Zum Ändern von Einträgen ist die Berechtigung „Anwendungskonfiguration · Ändern“ nötig.',
+          'Verwenden Sie nocobase config set oder bearbeiten Sie config.yml und starten Sie neu.',
       },
       storeDisabled: {
         title: 'Der Konfigurationsspeicher ist aus',
         description:
-          'Schalten Sie den Speicher mit config.store.type: database ein, um Einträge online zu ändern.',
+          'Ändern Sie config.yml oder Umgebungsvariablen und starten Sie neu. Für Änderungen im laufenden Betrieb setzen Sie config.store.type: database.',
       },
     },
     conflict:

@@ -107,7 +107,7 @@ function: Application configuration file
   {
     "key": "configuration-file.store-default-on",
     "title": "An operator starts a new or upgraded application without configuring the store",
-    "expected": "`config status` shows the database store, and a runtime write through `PATCH /api/config` or `config set --target store` is saved."
+    "expected": "`config status` shows the database store, and a runtime write through `config set --target store` is saved."
   },
   {
     "key": "configuration-file.store-turned-off",

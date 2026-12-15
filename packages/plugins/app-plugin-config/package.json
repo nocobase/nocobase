@@ -1,8 +1,8 @@
 {
   "name": "@nocobase/app-plugin-config",
   "displayName": "Application configuration",
-  "description": "Persist application runtime configuration in the default database, serve it through an API and keep instances in step.",
-  "version": "0.1.0-beta.2",
+  "description": "Persist application runtime configuration in the default database, let plugins change their settings at runtime and keep instances in step.",
+  "version": "0.1.0-beta.4",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -64,7 +64,6 @@
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-server": "workspace:^",
-    "@nocobase/audit": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
@@ -80,7 +79,6 @@
     "@nocobase/app-plugin-authentication": "workspace:*",
     "@nocobase/app-plugin-authorization": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
-    "@nocobase/audit": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
     "@nocobase/i18n": "workspace:*",
     "@testing-library/jest-dom": "catalog:",
@@ -117,8 +115,8 @@
       "zh-CN": "应用配置"
     },
     "description": {
-      "en-US": "Persist application runtime configuration in the default database, serve it through an API and keep instances in step.",
-      "zh-CN": "将应用的运行时配置保存到默认数据库，通过接口查看和修改，并让各实例保持一致。"
+      "en-US": "Persist application runtime configuration in the default database, let plugins change their settings at runtime and keep instances in step.",
+      "zh-CN": "将应用的运行时配置保存到默认数据库，让各插件在运行时修改自己的配置，并让各实例保持一致。"
     },
     "pluginPolicy": "preinstall-and-enable",
     "ejectable": {

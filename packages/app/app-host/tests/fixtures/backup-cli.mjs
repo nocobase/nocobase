@@ -15,6 +15,7 @@ import path from 'node:path';
 
 const [topic, command, ...rest] = process.argv.slice(2);
 const name = `${topic} ${command}`;
+const filesOnly = rest.includes('--files-only');
 const storage = process.env.APP_STORAGE_DIR;
 const flag = (key) => {
   const index = rest.indexOf(key);
@@ -42,7 +43,7 @@ if (process.env.BACKUP_CLI_PID)
 if (process.env.BACKUP_CLI_LOG)
   appendFileSync(
     process.env.BACKUP_CLI_LOG,
-    `${name} ${process.env.APP_CONFIG_FILE ? readFileSync(process.env.APP_CONFIG_FILE, 'utf8').split('\n')[0] : 'no-config'}\n`,
+    `${name}${filesOnly ? ' --files-only' : ''} ${process.env.APP_CONFIG_FILE ? readFileSync(process.env.APP_CONFIG_FILE, 'utf8').split('\n')[0] : 'no-config'}\n`,
   );
 // `$BACKUP_CLI_HOLD_COMMAND` (such as `restore`) holds only that command.
 const hold =
@@ -66,6 +67,7 @@ const manifest = {
   ],
   disks: [{ name: 'local', mode: 'files', count: 1, size: 1 }],
   limitations: [],
+  ...(filesOnly ? { connections: [] } : {}),
   ...JSON.parse(process.env.BACKUP_CLI_MANIFEST ?? '{}'),
 };
 switch (command) {
@@ -115,7 +117,7 @@ switch (command) {
       JSON.parse(readFileSync(file, 'utf8')).data,
     );
     succeed({
-      connections: [{ name: 'main', status: 'restored' }],
+      connections: filesOnly ? [] : [{ name: 'main', status: 'restored' }],
       disks: [{ name: 'local', status: 'restored' }],
       missingFiles: [],
     });

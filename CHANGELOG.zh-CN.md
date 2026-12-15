@@ -2,6 +2,38 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-15.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.2)
+
+### 🎉 新特性
+
+- **[备份]** 使用 PostgreSQL 的托管租户可以单独备份和还原自己的 Schema，同库其他租户可继续使用。 ([#12140](https://github.com/nocobase/nocobase/pull/12140))
+
+### 🚀 优化
+
+- **[客户端]** 即使 WebSocket 连接缓慢或被阻断，已登录用户也能直接进入应用；原先的全屏"连接失败"页改为带重试操作、不阻断页面的网络状态提示。 ([#12132](https://github.com/nocobase/nocobase/pull/12132))
+- **[配置]** 运行时配置默认保存到数据库；「应用配置」页面改为只读，不再出现在菜单中。 ([#12134](https://github.com/nocobase/nocobase/pull/12134))
+- **[Agent]** 对话侧边面板的 Agent 选择器移到输入框工具栏，与全屏会话页一致；新对话和已有对话都使用同一个无搜索、无分组的平铺 Agent 列表。去掉了 Chat Agent / Coding Agent 模式切换：会话列表展示全部会话，新对话可直接选择任意 Agent。 ([#12136](https://github.com/nocobase/nocobase/pull/12136))
+
+### 🐛 修复
+
+- **[Agent]** Chat Agent 单轮达到步数上限时显示为“已暂停”并提供“继续”按钮；Agent 虚拟 Shell 中写入 /dev/null 的命令不再失败。 ([#12116](https://github.com/nocobase/nocobase/pull/12116))
+- **[命令行]**
+  - 命令行按可选权限过滤可用命令，并显示未通过校验的字段。 ([#12117](https://github.com/nocobase/nocobase/pull/12117))
+  - 修复了生产构建中插件使用 TypeScript 6 检查脚本时误报内置类型缺失的问题。 ([#12118](https://github.com/nocobase/nocobase/pull/12118))
+- **[用户]** 新建、编辑用户或接受邀请时，用户名不符合规则会在用户名输入框下方说明原因，不再返回服务器错误；保存结果未知时提供"重试"。 ([#12131](https://github.com/nocobase/nocobase/pull/12131))
+- **[权限]** 编辑角色时，勾选高危权限会在确认弹窗中显示权限说明，确认后仍可在该权限旁查看。 ([#12135](https://github.com/nocobase/nocobase/pull/12135))
+
+## [nocobase-v3-beta/2026-12-15.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.1)
+
+### 🚀 优化
+
+- **[配置]** 应用配置页改为可折叠的配置段侧栏，可收起为图标栏；选择配置段时保留搜索与筛选，保存前可查看改动清单，未保存离开时会先确认。 ([#12122](https://github.com/nocobase/nocobase/pull/12122))
+
+### 🐛 修复
+
+- **[通知]** 变量名带点的通知类型（如 `{{document.title}}`）又可以保存默认文案了。 ([#12099](https://github.com/nocobase/nocobase/pull/12099))
+- **[命令行]** 后端首次启动失败或端口冲突时，`nocobase dev` 会停止运行并避免把请求转发给其他应用，热更新时的代码错误修复后可继续使用原地址。 ([#12121](https://github.com/nocobase/nocobase/pull/12121))
+
 ## [nocobase-v3-beta/2026-12-14.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-14.1)
 
 ### 🎉 新特性

@@ -98,6 +98,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       protectedRole: '此角色受保護，不能在這裡指派或移除。',
       selfDelete: '不能刪除自己的帳號。',
       serviceAccountPassword: '服務帳號沒有密碼，只能透過 API 金鑰存取。',
+      invalidUsername:
+        '使用者名稱不符合規則：3～30 個字元，僅支援英文字母、數字、底線和英文句點。',
+      usernameCharacters:
+        '使用者名稱只能包含英文字母、數字、底線和英文句點，不支援中文、空格和連字號。',
+      usernameLength: '使用者名稱長度需為 3～30 個字元。',
       usernameConflict: '此使用者名稱已被其他帳號使用。',
     },
     actions: '操作',
@@ -166,7 +171,13 @@ const zhTW: LocaleResource<typeof enUS> = {
       revokeSessions: '已撤銷「{{name}}」的登入工作階段',
     },
     userSearch: '搜尋姓名、使用者名稱或電子郵件',
+    outcomeUnresolved:
+      '此表單上一次提交的結果未知，且原填寫內容已不在此處。請先在使用者清單中確認是否已儲存；若沒有，點擊「未儲存，繼續」重新填寫。',
+    outcomeNotSaved: '未儲存，繼續',
     username: '使用者名稱',
+    usernameHint: '3～30 個字元，僅支援英文字母、數字、底線和英文句點',
+    outcomeUnknown:
+      '上次提交結果未知，已保留您的輸入。請點擊「重試」依原內容重新提交，或到使用者列表中確認是否已儲存。',
     users: '使用者管理',
     usersDescription: '管理使用者帳號、角色及登入工作階段。',
   },
@@ -301,7 +312,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     email: '電子郵件',
     name: '名稱',
     username: '使用者名稱（選填）',
-    usernameHint: '填寫後可使用此名稱登入。',
+    outcomeUnknown:
+      '無法確認帳號是否已建立，已保留您的輸入。請點擊「重試」依原內容重新提交，不會重複建立帳號。',
+    usernameHint:
+      '填寫後可使用此名稱登入。3～30 個字元，僅支援英文字母、數字、底線和英文句點。',
     password: '密碼',
     nameRequired: '輸入您的姓名。',
     passwordTooShort: '密碼至少需要{{min}}個字元。',
@@ -314,6 +328,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     existingAccount: '該地址已有賬戶。使用它登入以繼續。',
     alreadyHaveAccount: '已有帳號？前往登入',
     goToLogin: '前往登入',
+    accountCreated: '帳號已建立，請登入後繼續。',
     errors: {
       notFound: '此邀請連結無效。',
       expired: '此邀請已過期。要求換一張新的。',

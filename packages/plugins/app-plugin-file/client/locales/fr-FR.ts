@@ -291,9 +291,6 @@ const frFR: LocaleResource<typeof enUS> = {
         'Les disques où sont stockés les fichiers, et le disque par défaut des nouveaux envois',
       disks: 'Disques de stockage',
     },
-    links: {
-      configure: 'Configurer les disques',
-    },
     setDefault: 'Définir par défaut',
     check: {
       run: 'Tester la connexion',

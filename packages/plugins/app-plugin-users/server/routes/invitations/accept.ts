@@ -47,7 +47,7 @@ const usersAcceptInvitation: AppApiRouteContribution<AppPluginApplication> =
           200: dataResponse(AcceptedInvitationSchema),
           400: apiErrorResponse(
             400,
-            'The invitation is unknown or closed, the account input is invalid, the invited account must sign in (`INVITATION_SIGN_IN_REQUIRED`).',
+            'The invitation is unknown or closed, the account input is invalid (`INVALID_USERNAME` with a field violation on `username`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`), the invited account must sign in (`INVITATION_SIGN_IN_REQUIRED`).',
           ),
           ...apiErrorResponses,
           409: apiErrorResponse(

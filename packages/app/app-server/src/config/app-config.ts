@@ -49,7 +49,13 @@ import type {
   AppConfigReloadResult,
   AppConfigSource,
 } from './app-config-types.js';
+import type { ApiError } from '../router/api-error.js';
 import type { AppPaths } from './types.js';
+import {
+  ConfigRestartError,
+  type ConfigRestartRequest,
+  type ConfigRestartResult,
+} from './restart.js';
 import { diffConfig, type ConfigDiff } from './config-diff.js';
 import {
   configFieldFor,
@@ -762,6 +768,23 @@ export class AppConfig {
 
   public setRuntimeHooks(hooks: AppConfigRuntimeHooks): void {
     this.hooks = { ...this.hooks, ...hooks };
+  }
+
+  /** The standard `/api` error for an error `update()` or `requestRestart()` threw, or `undefined` for any other. */
+  public async toApiError(error: unknown): Promise<ApiError | undefined> {
+    return this.hooks.toApiError?.(error);
+  }
+
+  /** Asks the registered restart orchestrator to restart for the settings online instances wait for. */
+  public async requestRestart(
+    request: ConfigRestartRequest,
+  ): Promise<ConfigRestartResult> {
+    if (!this.hooks.requestRestart)
+      throw new ConfigRestartError(
+        'CONFIG_RESTART_UNAVAILABLE',
+        'No application runs this configuration. Restart the application instances by hand.',
+      );
+    return this.hooks.requestRestart(request);
   }
 
   /**
@@ -1982,13 +2005,13 @@ function takesEffect(
   if (restartAll.length > 0)
     return {
       takesEffect: 'restartAll',
-      hint: `Restart every instance for ${restartAll.join(', ')} to take effect: POST /api/config/restart, or restart them by hand.`,
+      hint: `Restart every instance for ${restartAll.join(', ')} to take effect.`,
     };
   const restart = among(diff.pendingRestart);
   if (restart.length > 0)
     return {
       takesEffect: 'restart',
-      hint: `Restart the application for ${restart.join(', ')} to take effect: POST /api/config/restart, or restart it by hand.`,
+      hint: `Restart the application for ${restart.join(', ')} to take effect.`,
     };
   return {
     takesEffect: 'now',

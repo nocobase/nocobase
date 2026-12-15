@@ -5,6 +5,23 @@ function: Application setup and operations
 ```json
 [
   {
+    "key": "application-tools.cli-action-choice",
+    "title": "A caller finds commands allowed by alternative business actions",
+    "expected": "The CLI offers the command to a caller who holds the common action and either additional action, and lists the missing permissions for a caller with only the common action.",
+    "permission": true
+  },
+  {
+    "key": "application-tools.agent-direct-action",
+    "title": "An agent calls a business operation directly",
+    "expected": "The agent can use either granted alternative alongside the required action. A view-only agent or a read-only consultation receives a permission error on writes.",
+    "permission": true
+  },
+  {
+    "key": "application-tools.cli-validation",
+    "title": "A caller identifies the invalid field in a rejected command",
+    "expected": "The application CLI, including commands with an operation key, and the built-in agent shell show the field path and description in the terminal. With --json, field errors appear in error.details.fieldViolations and suggestions contain only next steps."
+  },
+  {
     "key": "application-tools.configure",
     "title": "An app operator initializes and validates a new application configuration",
     "expected": "The configuration check confirms the selected database and application settings."
@@ -20,6 +37,11 @@ function: Application setup and operations
     "title": "An app operator starts a production build",
     "expected": "The deployed entry URL serves the application and an authorized user can sign in.",
     "permission": true
+  },
+  {
+    "key": "application-tools.runtime-typecheck",
+    "title": "An app developer checks a script with a plugin that uses TypeScript 6 in a production build",
+    "expected": "The plugin accepts a valid script that uses built-in JavaScript globals such as Number and Promise."
   },
   {
     "key": "application-tools.upgrade",

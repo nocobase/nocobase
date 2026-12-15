@@ -1,5 +1,5 @@
 /**
- * The `knowledge` section of System settings › Application configuration: its category, title and the titles of its
+ * The `knowledge` section of the Application configuration page: its category, title and the titles of its
  * settings, registered through `configFormRegistryToken` when the application configuration plugin is installed. The
  * page renders the section with its generic panel.
  */

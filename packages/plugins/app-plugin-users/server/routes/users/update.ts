@@ -48,7 +48,7 @@ const usersUpdateUser: AppApiRouteContribution<AppPluginApplication> =
           ...apiErrorResponses,
           400: apiErrorResponse(
             400,
-            'A role scope refuses the caller acting on this account (`FAILED_PRECONDITION`, the reason the scope chose).',
+            'The username breaks the username rules (`INVALID_USERNAME`, with a field violation on `username`), or a role scope refuses the caller acting on this account (`FAILED_PRECONDITION`, the reason the scope chose).',
           ),
           404: apiErrorResponse(404),
           409: apiErrorResponse(

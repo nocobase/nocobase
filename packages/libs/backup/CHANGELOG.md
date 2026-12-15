@@ -1,5 +1,11 @@
 # @nocobase/backup
 
+## 0.1.0-beta.2
+
+### Patch Changes
+
+- 55ceadd: Limit hosted tenant PostgreSQL backups and restores to the tenant's configured schema and reject restores to a different schema.
+
 ## 0.1.0-beta.1
 
 ### Patch Changes

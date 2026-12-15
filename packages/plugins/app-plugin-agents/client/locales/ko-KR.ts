@@ -1382,7 +1382,7 @@ const koKR: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'ko-KR'),
     failure: {
       stepLimit:
-        '이번 응답은 {{limit}}단계 제한에 도달했습니다. 새 메시지를 보내 기존 도구 결과로 계속하세요.',
+        '이번 응답은 {{limit}}단계 제한에 도달해 일시 중지되었습니다. 대화와 도구 결과는 유지됩니다.',
       detailsUnavailable: '모델 오류 세부 정보를 읽을 수 없습니다.',
       detailsLoading: '세부 정보를 불러오는 중…',
       providerCode: '제공업체 오류 코드: {{code}}',
@@ -1403,6 +1403,8 @@ const koKR: LocaleResource<typeof enUS> = {
       failed: '답변 실패',
       unknown: '결과 미확인',
       cancelled: '취소됨',
+      paused: '일시 중지됨',
+      continue: '계속하기',
       check:
         '일부 작업이 이미 완료되었을 수 있습니다. 다시 보내기 전에 확인하세요.',
       disconnected:
@@ -1566,8 +1568,6 @@ const koKR: LocaleResource<typeof enUS> = {
       modelOnlySwitch: '모델: {{name}} · {{service}}. 모델 선택',
       modelLoadFailed: '대화 모델을 불러올 수 없습니다',
       modelChangeFailed: '모델 변경을 확인할 수 없습니다',
-      modelSearch: '모델 검색',
-      noMatchingModels: '일치하는 모델 없음',
       modelHint: '대화할 온라인 모델을 선택하세요.',
       mixedHint: '대화할 온라인 모델 또는 실행 환경의 에이전트를 선택하세요.',
       search: '모델 또는 Agent 검색',
@@ -1753,13 +1753,6 @@ const koKR: LocaleResource<typeof enUS> = {
       remove: '컨텍스트 제거: {{label}}',
       inspect: '컨텍스트 표시: {{label}}',
       preview: '컨텍스트: {{label}}',
-    },
-    modes: {
-      label: 'Agent 유형',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Chat Agent로 전환',
-      switchToRunner: 'Coding Agent로 전환',
     },
     history: {
       title: '대화',

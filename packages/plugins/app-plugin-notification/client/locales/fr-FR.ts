@@ -430,9 +430,6 @@ const frFR: LocaleResource<typeof enUS> = {
         'Les canaux par lesquels partent les notifications ; la boîte de réception de l’application est intégrée',
       channels: 'Canaux de notification',
     },
-    links: {
-      configure: 'Configurer les canaux',
-    },
     builtIn: {
       title: 'Canaux intégrés',
       description:

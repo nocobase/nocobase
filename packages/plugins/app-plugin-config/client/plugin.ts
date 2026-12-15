@@ -10,8 +10,8 @@ import serviceProviders, {
 } from './service-provider.js';
 
 /**
- * Registers the plugin's translations, the configuration form registry (`configFormRegistryToken`) and System
- * settings › Application configuration (`client/routes.ts`), at `/settings/config`. An application adds or overrides
+ * Registers the plugin's translations, the configuration form registry (`configFormRegistryToken`) and the read-only
+ * Application configuration page (`client/routes.ts`) at `/settings/config`. An application adds or overrides
  * categories, sections and variants with `config({ categories, sections, variants })`, and replaces the page with
  * `routeComponentOverrides`.
  */

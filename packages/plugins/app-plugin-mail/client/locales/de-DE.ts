@@ -755,10 +755,6 @@ const deDE: LocaleResource<typeof enUS> = {
       description:
         'Tragen Sie diese URL in der Google Cloud Console oder in Microsoft Entra ID ein, bevor Sie einen Gmail- oder Microsoft-365-Provider hinzufügen.',
     },
-    links: {
-      configure: 'Provider konfigurieren',
-      addProvider: 'Provider hinzufügen',
-    },
     variants: {
       gmail: {
         title: 'Gmail',

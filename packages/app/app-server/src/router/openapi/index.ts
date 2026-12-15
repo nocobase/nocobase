@@ -37,6 +37,7 @@ export {
 } from './document.js';
 export {
   declaredRouteActionOf,
+  declaredRouteActionsOf,
   declaredRouteOf,
   routeAcceptsScheme,
 } from './declared.js';

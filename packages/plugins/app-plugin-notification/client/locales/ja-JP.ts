@@ -414,9 +414,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       description: '通知を送るチャネル。アプリ内の受信箱は組み込みです',
       channels: '通知チャネル',
     },
-    links: {
-      configure: 'チャネルを設定',
-    },
     builtIn: {
       title: '組み込みのチャネル',
       description: '常に利用できます。ここでは変更も削除もできません。',

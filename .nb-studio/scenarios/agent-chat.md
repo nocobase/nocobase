@@ -38,9 +38,9 @@ function: Agent conversations
     "expected": "A conversation started before its model had a Chat Agent shows its model service and model, such as Acme AI · deep, where the agent's name would be."
   },
   {
-    "key": "agent-chat.mode-switch",
-    "title": "A user switches the chat panel between Chat Agents and Coding Agents",
-    "expected": "With both kinds configured, a new conversation and the conversation list show a Chat Agent | Coding Agent switch; choosing Coding Agent opens a new conversation that goes to a Coding Agent, choosing Chat Agent opens one that goes to a Chat Agent, and with no usable Chat Agent the switch does not appear."
+    "key": "agent-chat.pick-any-agent",
+    "title": "A user starts a conversation with any Chat Agent or Coding Agent from one list",
+    "expected": "With both kinds configured, the side panel, its conversation list and the My conversations page show no Chat Agent / Coding Agent switch; a new conversation starts with the last used or default agent, its picker lists every Chat Agent and Coding Agent, the web search button appears only while a Chat Agent is chosen, and the chosen agent answers the first message."
   },
   {
     "key": "agent-chat.default-agent",
@@ -256,8 +256,8 @@ function: Agent conversations
   },
   {
     "key": "agent-chat.find",
-    "title": "A user finds a conversation in My conversations",
-    "expected": "Search matches titles and message text, the agent and source filters narrow the list, each row names its agent, and Archived at the foot of the list switches to archived conversations and back."
+    "title": "A user finds a conversation in My conversations or the side panel's history",
+    "expected": "Both lists show Chat Agent and Coding Agent conversations together; search matches titles and message text, filtering by any agent, a Chat Agent included, leaves only that agent's conversations, the source filter narrows the list, each row names its agent, and Archived at the foot of the list switches to archived conversations and back."
   },
   {
     "key": "agent-chat.dock-from-page",
@@ -294,7 +294,7 @@ function: Agent conversations
   {
     "key": "agent-chat.panel-choices",
     "title": "A user picks the agent or model for a conversation in the side panel",
-    "expected": "The side panel shows the agent and model picker once, in its header above the conversation title, and the chosen agent or model answers the next message."
+    "expected": "The side panel shows only the conversation title and its buttons on one header row, with a Coding Agent conversation's agent and runner in the composer toolbar, and the agent picker once, in the composer toolbar beside the attach and web search buttons, as on the full-page view; in a new and an existing conversation the picker opens the same plain list of agents with no search box or headings, an agent that cannot answer shows grayed out with a short reason and cannot be clicked even when it is the current one, a long name truncates so the reason and the check stay visible, and the chosen agent answers the next message."
   }
 ]
 ```
