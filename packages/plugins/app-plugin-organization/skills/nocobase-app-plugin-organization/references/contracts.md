@@ -127,13 +127,16 @@ export async function createContract(
     await connection
       .repository('contracts')
       .withPolicy(policy)
-      .createOne({
-        values: {
-          id: randomUUID(),
-          title: input.title,
-          ownerId: userId,
-          departmentId: selected.departmentId,
-        },
+      // Create grants write access only. Insert one row without reading it back.
+      .createMany({
+        values: [
+          {
+            id: randomUUID(),
+            title: input.title,
+            ownerId: userId,
+            departmentId: selected.departmentId,
+          },
+        ],
       });
   });
 }

@@ -7,7 +7,7 @@ function: Department choices in business applications
   {
     "key": "department-choices.search",
     "title": "A contract reader searches the available departments",
-    "expected": "The reader can find authorized departments by name and see only visible paths, even without access to Organization settings. A settings reader without the business grant cannot see contract choices.",
+    "expected": "Readers with All records or My departments can search the departments offered for contracts and see only visible paths, even without access to Organization settings. A settings reader without the business grant cannot see contract choices.",
     "permission": true
   },
   {
@@ -19,7 +19,7 @@ function: Department choices in business applications
   {
     "key": "department-choices.transfer",
     "title": "A coordinator transfers a contract to another department",
-    "expected": "Only active destinations allowed by the transfer rule are offered and accepted. A forged destination leaves the contract unchanged.",
+    "expected": "Only active destinations allowed by the transfer rule are offered. A forged destination or a move outside the coordinator's record permissions leaves the contract unchanged.",
     "permission": true
   },
   {
@@ -31,7 +31,7 @@ function: Department choices in business applications
   {
     "key": "department-choices.history",
     "title": "A reader looks up department names for old contracts",
-    "expected": "The reader sees authorized names and paths once per department, including approved historical names. Missing and hidden departments return no label.",
+    "expected": "The list shows each authorized department name and path once, including approved historical names and names on the reader's own cross-department contracts. Missing departments and departments referenced only by unreadable contracts return no label.",
     "permission": true
   },
   {

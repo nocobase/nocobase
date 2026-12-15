@@ -166,14 +166,40 @@ export async function seedOrganization(
 }
 
 export async function qualityAccounts(app: TestApp, password: string) {
+  await app.database.builder().createCollection('contracts', (table) => {
+    table.string('id', { length: 36 }).primary();
+    table.string('ownerId', { length: 64 }).notNull();
+    table.string('departmentId', { length: 36 }).notNull();
+    table.integer('amount');
+    table.string('state', { length: 20 });
+  });
   const authz = app.application.container.resolve(authorizationToken);
+  const fields = ['id', 'ownerId', 'departmentId', 'state', 'amount'];
   authz.resources.define({
     id: 'contracts',
     title: 'Contracts',
+    collections: { contracts: 'contracts' },
+    recordAccess: [
+      'organization.myDepartments',
+      'organization.myDepartmentsAndBelow',
+      'allRecords',
+      'customFilter',
+    ],
     actions: {
-      view: { title: 'View' },
-      create: { title: 'Create' },
-      transfer: { title: 'Transfer' },
+      view: {
+        title: 'View',
+        scopes: [{ slot: 'contracts', on: 'read', fields }],
+      },
+      create: {
+        title: 'Create',
+        requires: ['view'],
+        scopes: [{ slot: 'contracts', on: 'create', fields }],
+      },
+      transfer: {
+        title: 'Transfer',
+        requires: ['view'],
+        scopes: [{ slot: 'contracts', on: 'update', fields: ['departmentId'] }],
+      },
       administer: { title: 'Administer' },
     },
   });
@@ -227,20 +253,34 @@ export async function qualityAccounts(app: TestApp, password: string) {
         `Fixture account creation failed for ${key} (${response.status}): ${await response.text()}`,
       );
     const { user } = (await response.json()) as { user: { id: string } };
+    const scopedAction = (action: string) => ({
+      action,
+      policy: {
+        type: 'composite',
+        scopes: {
+          contracts:
+            key === 'manager' ? 'allRecords' : 'organization.myDepartments',
+        },
+      },
+    });
     const businessActions =
       key === 'manager'
-        ? ['view', 'administer']
+        ? [scopedAction('view'), { action: 'administer' }]
         : key === 'spare'
-          ? ['view', 'create', 'transfer']
+          ? [
+              scopedAction('view'),
+              { action: 'create' },
+              scopedAction('transfer'),
+            ]
           : key === 'reader'
-            ? ['view']
+            ? [scopedAction('view')]
             : [];
     const grants = [
       ...(businessActions.length
         ? [
             {
               resource: { type: 'resource', id: 'contracts' },
-              actions: businessActions.map((action) => ({ action })),
+              actions: businessActions,
             },
           ]
         : []),

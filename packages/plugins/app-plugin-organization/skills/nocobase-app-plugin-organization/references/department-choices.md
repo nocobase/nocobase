@@ -42,7 +42,33 @@ export function registerChoices(
 - `transfer` requires a resolver. For a record-specific rule, pass `recordId` to options and to the write check. Treat it as untrusted. Check the source record and destination against the caller's rights, returning no choices for an inaccessible source. Use the supplied connection for database reads. Resolve action policies before entering a write transaction.
 - `admin` gives access to every active department. Register it only behind a separate privileged business action, for example `departments.register('contracts.admin', { action: actionAccess('sales.contracts', 'administer'), scenario: 'admin' })` after declaring and granting that action. Keep ordinary View, Create and Transfer grants separate.
 
-The resolver receives the verified `userId`, `authorization` context, active `membershipIds`, `connection`, optional `recordId` and, for names only, deduplicated `requestedIds`. It may return a promise. To label historical contracts, authorize the stored IDs in a batch under View. For example, add this read-only source in the same provider for contracts that the user can read. For a list, batch the authorized row lookups or derive the allowed IDs from the already authorized page on the server.
+The source checks action availability with `context.can(action)`. Both **All records** and **My departments** can open the same source. The source rule limits department choices. Bind the action's `context.policies(action)` to the repository for every contract read and write, including queries inside a resolver.
+
+## Label readable contracts
+
+The resolver receives the verified `userId`, `authorization` context, active `membershipIds`, `connection`, optional `recordId` and, for names only, deduplicated `requestedIds`. It may return a promise. A user's own contract can belong to a department outside the filter tree. For the list, send the page's department IDs to `contracts.listLabels/resolveNames`. Register this separate source in the same provider to grant display names for departments on readable contracts. The View policy filters the rows before the database selects one per requested department.
+
+```ts
+departments.register('contracts.listLabels', {
+  action: viewContracts,
+  scenario: 'filter',
+  async scope({ authorization, connection, requestedIds }) {
+    if (!requestedIds?.length) return { ids: [] };
+    const { contracts } = await authorization.policies(viewContracts);
+    const rows = await connection
+      .repository('contracts')
+      .withPolicy(contracts)
+      .findMany({
+        filter: (f) => f.string('departmentId').in([...requestedIds]),
+        distinct: ['departmentId'],
+        select: (s) => s.fields('departmentId'),
+      });
+    return { ids: [], labelIds: rows.map((row) => String(row.departmentId)) };
+  },
+});
+```
+
+For a detail page, restrict the lookup to the requested contract.
 
 ```ts
 departments.register('contracts.detail', {
@@ -128,7 +154,11 @@ Use this same policy-bound repository and filter for aggregates, detail constrai
 
 ## Recheck on save
 
-Resolve a fresh source from the write request's authorization context and a constant source name before the transaction. In the [create and transfer examples](contracts.md#server-operations), use the following checks inside the transaction. Never accept the earlier options response as proof. Replace the membership check and insert in the example's `createContract` with the following block, retaining its imports and `currentUser` helper.
+Resolve a fresh source from the write request's authorization context and a constant source name. Before opening the transaction, call `context.policies()` with each action the write or its resolver needs. For a transfer that reads the source, call both `context.policies(viewContracts)` and `context.policies(transferContracts)`. Reuse that same context so the resolver can use the cached decisions without borrowing a second connection. Use the supplied transaction connection for record lookups.
+
+`requireSelection` rechecks eligibility at that point in the transaction. It takes no organization lock. A concurrent revocation can still commit between this check and the business commit. If eligibility must hold through commit, serialize the check and write with organization changes using the same lock protocol. Never accept an earlier options response as proof.
+
+In the [create example](contracts.md#server-operations), replace the membership check and insert with this block, retaining the imports and `currentUser` helper. Use `createMany` without `select` for a write that returns no row.
 
 ```ts
 const create = await container
@@ -143,13 +173,15 @@ await database.transaction(async (connection) => {
   await connection
     .repository('contracts')
     .withPolicy(policy)
-    .createOne({
-      values: {
-        id: randomUUID(),
-        title: input.title,
-        ownerId: currentUser(context),
-        departmentId,
-      },
+    .createMany({
+      values: [
+        {
+          id: randomUUID(),
+          title: input.title,
+          ownerId: currentUser(context),
+          departmentId,
+        },
+      ],
     });
 });
 ```

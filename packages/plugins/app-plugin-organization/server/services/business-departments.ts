@@ -79,7 +79,8 @@ export function createBusinessDepartments(
       const definition = sources.get(source);
       const { principal } = context.identity;
       if (!definition || principal.type !== 'user') deny();
-      await context.require(definition.action);
+      // A scoped action opens the source. The application binds its row policies to business queries.
+      if (!(await context.can(definition.action))) deny();
       const userId = principal.id;
 
       // Only the raw snapshot is shared. Recompute the caller's grants for every operation.

@@ -22,6 +22,7 @@ import { organizationServer } from '../fixtures/app.js';
 import { qualityAccounts, seedOrganization } from '../fixtures/quality-seed.js';
 
 const base = '/organization/departmentSources/contracts.';
+const viewContracts = actionAccess('contracts', 'view');
 const post = (body: object) => ({
   method: 'POST',
   headers: { 'content-type': 'application/json', origin: 'http://localhost' },
@@ -59,6 +60,29 @@ async function contracts(app: TestApp) {
       if (row.departmentId === retired.id) row.status = 'revoked';
   });
   const business = app.application.container.resolve(businessDepartmentsToken);
+  await app.database.repository('contracts').createMany({
+    values: [
+      { id: 'own', ownerId: userId, departmentId: marketing.id },
+      { id: 'peer', ownerId: 'peer', departmentId: root.id },
+    ],
+  });
+  business.register('contracts.listLabels', {
+    action: viewContracts,
+    scenario: 'filter',
+    async scope({ authorization, connection, requestedIds }) {
+      if (!requestedIds?.length) return { ids: [] };
+      const { contracts } = await authorization.policies(viewContracts);
+      const rows = await connection
+        .repository('contracts')
+        .withPolicy(contracts)
+        .findMany({
+          filter: (f) => f.string('departmentId').in([...requestedIds]),
+          distinct: ['departmentId'],
+          select: (s) => s.fields('departmentId'),
+        });
+      return { ids: [], labelIds: rows.map((row) => String(row.departmentId)) };
+    },
+  });
   const authz = app.application.container.resolve(authorizationToken);
   const principal = { type: 'user', id: userId };
   const authorize = (source: string) =>
@@ -92,6 +116,40 @@ const test = createAppTest({
     { scope: 'file' },
   ],
 });
+
+for (const [key, scope] of [
+  ['manager', 'All records'],
+  ['spare', 'My departments'],
+] as const) {
+  test(`limits contract options and resolves readable labels with ${scope}`, async ({
+    fixture,
+  }) => {
+    const { login, authz, marketing, root } = fixture;
+    const user = await login(key);
+    const context = authz.for({
+      principal: { type: 'user', id: user.user.id },
+    });
+    expect(await context.authorize(viewContracts)).toMatchObject({
+      effect: 'conditional',
+    });
+    expect(await context.can(viewContracts)).toBe(true);
+    const result = await user.fetch(base + 'list/options?q=Operations');
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({ data: [] });
+    const ids = [marketing.id, root.id, marketing.id];
+    const names = await user.fetch(
+      base + 'listLabels/resolveNames',
+      post({ ids }),
+    );
+    const { data } = (await names.json()) as DepartmentNamesResult;
+    expect(data.map((row) => row.id)).toEqual(
+      key === 'manager' ? [marketing.id, root.id] : [marketing.id],
+    );
+    expect(
+      await (await user.fetch(base + 'listLabels/options')).json(),
+    ).toMatchObject({ data: [] });
+  });
+}
 
 test('only the registered business action opens a source, without access to Organization settings', async ({
   fixture,
@@ -164,6 +222,7 @@ test('only the registered business action opens a source, without access to Orga
     await (await viewer.fetch(base + 'list/options?q=Operations')).json(),
   ).toMatchObject({ data: [] });
   expect((await viewer.fetch(base + 'create/options')).status).toBe(403);
+  expect((await viewer.fetch(base + 'transfer/options')).status).toBe(403);
 });
 
 test('resolves a page of distinct historical labels in one authorized batch without exposing hidden ancestors', async ({
@@ -331,15 +390,16 @@ test('intersects stored contract departments with row access and other filters b
   database,
   fixture,
 }) => {
-  const { authorize, principal, sales, support, east, marketing, retired } =
-    fixture;
-  await database.builder().createCollection('contracts', (table) => {
-    table.string('id', { length: 36 }).primary();
-    table.string('ownerId', { length: 64 });
-    table.string('departmentId', { length: 36 });
-    table.integer('amount');
-    table.string('state', { length: 20 });
-  });
+  const {
+    authz,
+    business,
+    principal,
+    sales,
+    support,
+    east,
+    marketing,
+    retired,
+  } = fixture;
   const rows = database.repository('contracts');
   const contract = (
     id: string,
@@ -358,14 +418,20 @@ test('intersects stored contract departments with row access and other filters b
       contract('7', east.id, principal.id),
     ],
   });
-  const create = await authorize('create');
-  const transfer = await authorize('transfer');
+  const context = authz.for({ principal });
+  const create = await business.authorize(context, 'contracts.create');
+  const { contracts: createPolicy } = await context.policies(
+    actionAccess('contracts', 'create'),
+  );
   const save = (id: string, departmentId?: string) =>
     database.transaction(async (tx) => {
       const selected = await create.requireSelection(tx, departmentId);
       await tx
         .repository('contracts')
-        .createOne({ values: contract(id, selected, principal.id, 'closed') });
+        .withPolicy(createPolicy)
+        .createMany({
+          values: [contract(id, selected, principal.id, 'closed')],
+        });
     });
   await save('8');
   expect(await rows.findOne({ filter: { id: '8' } })).toMatchObject({
@@ -375,31 +441,39 @@ test('intersects stored contract departments with row access and other filters b
     reason: 'DEPARTMENT_ACCESS_DENIED',
   });
   expect(await rows.count({ filter: { id: '9' } })).toBe(0);
-  await database.transaction(async (tx) => {
-    const target = await transfer.requireSelection(tx, marketing.id, '8');
-    await tx.repository('contracts').updateOne({
-      filter: { id: '8', departmentId: sales.id },
-      values: { departmentId: target },
+  const transfer = await business.authorize(context, 'contracts.transfer');
+  const { contracts: transferPolicy } = await context.policies(
+    actionAccess('contracts', 'transfer'),
+  );
+  const move = (id: string, from: string) =>
+    database.transaction(async (tx) => {
+      const target = await transfer.requireSelection(tx, marketing.id, id);
+      await tx
+        .repository('contracts')
+        .withPolicy(transferPolicy)
+        .updateOne({
+          filter: { id, departmentId: from },
+          values: { departmentId: target },
+        });
     });
+  // The destination is allowed, but the peer's row would leave the transfer scope.
+  await expect(move('1', sales.id)).rejects.toMatchObject({
+    code: 'SCOPE_VIOLATION',
   });
+  expect(await rows.findOne({ filter: { id: '1' } })).toMatchObject({
+    departmentId: sales.id,
+  });
+  await expect(move('2', east.id)).rejects.toMatchObject({
+    code: 'RECORD_NOT_FOUND',
+  });
+  await move('8', sales.id);
   expect(await rows.findOne({ filter: { id: '8' } })).toMatchObject({
     departmentId: marketing.id,
   });
-  const list = await authorize('list');
+  const list = await business.authorize(context, 'contracts.list');
   // The business policy is narrower than the option tree. Only the owner's East contract is readable.
-  const view = rows.withPolicy({
-    read: {
-      fields: ['id', 'amount', 'departmentId', 'state'],
-      scope: (f) =>
-        f.or([
-          f.string('ownerId').eq(principal.id),
-          f.string('departmentId').in([sales.id, support.id]),
-        ]),
-    },
-    update: false,
-    create: false,
-    delete: false,
-  });
+  const { contracts: viewPolicy } = await context.policies(viewContracts);
+  const view = rows.withPolicy(viewPolicy);
   const verify = async (selection: unknown, expected: string[]) => {
     const node = await list.filter(
       selection,
