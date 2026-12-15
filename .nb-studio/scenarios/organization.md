@@ -188,6 +188,24 @@ function: Organization departments and members
     "permission": true
   },
   {
+    "key": "organization.users-primary-department",
+    "title": "A user with My department access opens Users after a transfer",
+    "expected": "Without signing in again, the user sees people who share the new primary department. Keeping the former department as a secondary membership does not keep its people in the list.",
+    "permission": true
+  },
+  {
+    "key": "organization.users-unassigned",
+    "title": "A user with only My department access opens Users after leaving the last department",
+    "expected": "The list is empty and the total is zero even when other people have no department.",
+    "permission": true
+  },
+  {
+    "key": "organization.profile-department",
+    "title": "A user edits their profile while their Users access is limited to My department",
+    "expected": "The profile cannot change the primary department or give the user access to another department's people.",
+    "permission": true
+  },
+  {
     "key": "organization.account-removal",
     "title": "An administrator deletes an account where the application allows account deletion",
     "expected": "The deleted person leaves every department and no longer heads one, the pickers stop offering them, earlier history still shows their name, and when the deletion fails nothing about their departments changes.",

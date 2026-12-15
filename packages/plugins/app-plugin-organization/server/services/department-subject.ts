@@ -1,4 +1,5 @@
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
+import type { SetPrimaryDepartment } from '@nocobase/app-plugin-users/server/tokens';
 import type { DatabaseConnection } from '@nocobase/db';
 import {
   groupBy,
@@ -11,7 +12,7 @@ import type {
   OrganizationMembership,
   OrganizationQueryService,
 } from '../tokens.js';
-import { memberships } from './query-rules.js';
+import { memberships, primaryDepartmentId } from './query-rules.js';
 import type { OrganizationSnapshots } from './snapshots.js';
 
 const subject = 'organization.department';
@@ -101,9 +102,14 @@ export function departmentGrantCandidates({
   for (const change of changes) {
     if (
       change.op === 'update' &&
-      !['userId', 'positionId', 'departmentId', 'parentId', 'status'].includes(
-        change.field,
-      )
+      ![
+        'userId',
+        'positionId',
+        'isPrimary',
+        'departmentId',
+        'parentId',
+        'status',
+      ].includes(change.field)
     )
       continue;
     if (change.collection === 'assignments') assignments.add(change.id);
@@ -137,6 +143,7 @@ export function departmentGrantCandidates({
 export async function refreshDepartmentGrants(
   authz: AppAuthorization,
   commit: OrganizationCommit,
+  setPrimaryDepartment?: SetPrimaryDepartment,
 ): Promise<void> {
   const users = departmentGrantCandidates(commit);
   if (!users.size) return;
@@ -150,18 +157,31 @@ export async function refreshDepartmentGrants(
   const previous = index(commit.before);
   const current = index(commit.after);
   const changed: string[] = [];
-  const sets = authz.permissionSets.withTransaction(commit.connection);
+  const primaryChanges = new Map<string | null, string[]>();
   for (const id of users) {
-    const left = inherited(memberships(previous, id));
-    const right = inherited(memberships(current, id));
-    if (left.size === right.size && [...left].every((key) => right.has(key)))
-      continue;
-    changed.push(id);
-    // Any non-user subject refreshes all clients. Register only one after-commit callback.
-    if (changed.length > targetedLimit) {
-      await sets.notifyAssignmentsChanged({ type: subject, id: '*' });
-      return;
+    const departmentId = primaryDepartmentId(current, id);
+    if (primaryDepartmentId(previous, id) !== departmentId) {
+      const ids = primaryChanges.get(departmentId) ?? [];
+      ids.push(id);
+      primaryChanges.set(departmentId, ids);
+    } else {
+      if (changed.length > targetedLimit) continue;
+      const left = inherited(memberships(previous, id));
+      const right = inherited(memberships(current, id));
+      if (left.size === right.size && [...left].every((key) => right.has(key)))
+        continue;
     }
+    changed.push(id);
+  }
+  // The notification limit must never truncate the directory update.
+  if (setPrimaryDepartment) {
+    for (const [departmentId, ids] of primaryChanges)
+      await setPrimaryDepartment(commit.connection, ids, departmentId);
+  }
+  const sets = authz.permissionSets.withTransaction(commit.connection);
+  if (changed.length > targetedLimit) {
+    await sets.notifyAssignmentsChanged({ type: subject, id: '*' });
+    return;
   }
   for (const id of changed)
     await sets.notifyAssignmentsChanged({ type: 'user', id });
