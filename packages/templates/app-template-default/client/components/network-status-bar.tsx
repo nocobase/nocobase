@@ -4,7 +4,7 @@ import {
   useService,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { RefreshCw, WifiOff } from 'lucide-react';
+import { ChevronDown, RefreshCw, WifiOff } from 'lucide-react';
 import {
   useContext,
   useEffect,
@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 
 import { Button } from '#components/ui/button';
@@ -79,34 +80,117 @@ function NetworkStatusNotice({
   }, [episode]);
   if (!problem || !episode || confirmed !== episode) return null;
   return (
+    <NetworkStatusStrip
+      className={className}
+      icon={
+        problem === 'offline' ? (
+          <WifiOff aria-hidden className='size-4 shrink-0' />
+        ) : (
+          <RefreshCw
+            aria-hidden
+            className='size-4 shrink-0 motion-safe:animate-spin'
+          />
+        )
+      }
+      message={t(
+        problem === 'offline' ? 'network.offline' : 'network.unstable',
+      )}
+      action={
+        problem === 'unstable' ? (
+          <Button
+            size='sm'
+            variant='outline'
+            className='shrink-0'
+            onClick={() => realtime.reconnect()}
+          >
+            {t('network.retry')}
+          </Button>
+        ) : null
+      }
+    />
+  );
+}
+
+/** Whether the element's text is cut by its single-line truncation, measured again on every resize. */
+function useTruncated(element: HTMLElement | null, watch: unknown): boolean {
+  const [truncated, setTruncated] = useState(false);
+  useEffect(() => {
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void =>
+      setTruncated(element.scrollWidth > element.clientWidth + 1);
+    // The observer reports once when it starts, then on every resize.
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element, watch]);
+  return truncated;
+}
+
+interface NetworkStatusStripProps {
+  readonly className?: string;
+  readonly icon: ReactNode;
+  readonly message: string;
+  readonly action: ReactNode;
+}
+
+/**
+ * The strip itself. Below the `md` breakpoint the message keeps to one line, ending in an ellipsis, and a toggle
+ * beside it unfolds the full text in place and folds it again; a tap on the message does the same. From `md` up the
+ * message has the room to show in full, wrapping if it must, so nothing is cut and no toggle shows. The strip remounts
+ * with each problem episode, so a new notice always starts folded.
+ */
+function NetworkStatusStrip({
+  className,
+  icon,
+  message,
+  action,
+}: NetworkStatusStripProps): ReactElement {
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const [text, setText] = useState<HTMLSpanElement | null>(null);
+  const truncated = useTruncated(text, message);
+  const foldable = truncated || expanded;
+  const toggle = (): void => setExpanded((current) => !current);
+  return (
     <div
       role='status'
       className={cn(
-        'flex shrink-0 items-center gap-3 border-b border-(--status-warning)/25 bg-(--status-warning-background) px-3 py-2 text-sm text-(--status-warning) md:px-4',
+        'flex shrink-0 items-center gap-2 border-b border-(--status-warning)/25 bg-(--status-warning-background) px-3 py-1.5 text-sm text-(--status-warning) md:gap-3 md:px-4 md:py-2',
         className,
       )}
     >
-      {problem === 'offline' ? (
-        <WifiOff aria-hidden className='size-4 shrink-0' />
-      ) : (
-        <RefreshCw
-          aria-hidden
-          className='size-4 shrink-0 motion-safe:animate-spin'
-        />
-      )}
-      <span className='min-w-0 flex-1'>
-        {t(problem === 'offline' ? 'network.offline' : 'network.unstable')}
+      {icon}
+      {/* ui-component-exception: on a phone the folded message itself unfolds on a tap, as the toggle beside it does for keyboard and screen reader users */}
+      <span
+        ref={setText}
+        className={cn(
+          'min-w-0 flex-1',
+          !expanded && 'max-md:truncate',
+          foldable && 'max-md:cursor-pointer',
+        )}
+        onClick={foldable ? toggle : undefined}
+      >
+        {message}
       </span>
-      {problem === 'unstable' ? (
+      {foldable ? (
         <Button
-          size='sm'
-          variant='outline'
-          className='shrink-0'
-          onClick={() => realtime.reconnect()}
+          size='icon-sm'
+          variant='ghost'
+          className='shrink-0 text-inherit hover:bg-(--status-warning)/10 hover:text-inherit md:hidden'
+          aria-expanded={expanded}
+          aria-label={t(expanded ? 'network.showLess' : 'network.showMore')}
+          onClick={toggle}
         >
-          {t('network.retry')}
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              'size-4 transition-transform',
+              expanded && 'rotate-180',
+            )}
+          />
         </Button>
       ) : null}
+      {action}
     </div>
   );
 }

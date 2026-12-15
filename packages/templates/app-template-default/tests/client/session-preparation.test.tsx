@@ -59,6 +59,7 @@ const runtime = await createTestI18nRuntime({
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 async function setup() {
@@ -271,6 +272,48 @@ it('shows a lasting connection problem without blocking the page, retries, and h
   await probe.connection('open');
   await act(async () => vi.advanceTimersByTime(5000));
   expect(screen.queryByRole('status', hidden)).toBeNull();
+});
+
+it('folds a message that does not fit on one line and unfolds it on request', async () => {
+  // jsdom lays nothing out: report the message as wider than its line, as on a narrow phone.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly callback: () => void) {}
+      observe(): void {
+        this.callback();
+      }
+      disconnect(): void {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(400);
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+  const probe = await setup();
+  await probe.connection('open');
+  await screen.findByText('Protected dialog');
+  vi.useFakeTimers();
+  await probe.connection('reconnecting');
+  await act(async () => vi.advanceTimersByTime(3000));
+  const message = screen.getByText(/The network connection is unstable/, {
+    ignore: '[role=status]',
+  });
+  expect(message).toHaveClass('max-md:truncate');
+  const toggle = screen.getByRole('button', {
+    name: 'Show the full notice',
+    ...hidden,
+  });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(toggle);
+  expect(message).not.toHaveClass('max-md:truncate');
+  expect(
+    screen.getByRole('button', { name: 'Show less', ...hidden }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  // A tap on the message folds it again, and Retry now stays beside it throughout.
+  fireEvent.click(message);
+  expect(message).toHaveClass('max-md:truncate');
+  expect(
+    screen.getByRole('button', { name: 'Retry now', ...hidden }),
+  ).toBeInTheDocument();
 });
 
 it('tells an offline user to check the network until the device is back online', async () => {

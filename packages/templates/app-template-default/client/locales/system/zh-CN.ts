@@ -69,6 +69,8 @@ const systemZhCN: SystemResource = {
   'network.offline': '网络已断开，请检查网络连接。',
   'network.unstable': '网络连接不稳定，页面暂时无法自动刷新，正在重连…',
   'network.retry': '立即重试',
+  'network.showMore': '展开完整提示',
+  'network.showLess': '收起',
 
   'auth.passwordResetSuccess': '密码已重置，请用新密码登录。',
   'auth.requestNewResetLink': '重新申请重置链接',

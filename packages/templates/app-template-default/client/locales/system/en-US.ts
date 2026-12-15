@@ -73,6 +73,8 @@ const systemEnUS = {
   'network.unstable':
     "The network connection is unstable, so pages can't update automatically for now. Reconnecting…",
   'network.retry': 'Retry now',
+  'network.showMore': 'Show the full notice',
+  'network.showLess': 'Show less',
 
   'auth.passwordResetSuccess':
     'Your password has been reset. Sign in with your new password.',

@@ -129,7 +129,12 @@ function: Application shell and plugin inventory
   {
     "key": "application.network-notice-phone",
     "title": "A phone user uses the navigation and reaches the last item of a long page while the network notice shows",
-    "expected": "On a 390px-wide phone with the connection notice showing as a warning strip below the top bar, the top bar's buttons still respond, and on a long page such as System settings › System › Plugins the last item and its button are fully visible at the end of the scroll and respond to a tap; Retry now still works."
+    "expected": "On a 390px-wide phone with the connection notice showing as a one-line warning strip below the top bar, the top bar's buttons still respond, and on a long page such as System settings › System › Plugins the last item and its button are fully visible at the end of the scroll and respond to a tap; Retry now still works."
+  },
+  {
+    "key": "application.network-notice-expand",
+    "title": "A phone user reads the full network notice and folds it again",
+    "expected": "On a 390px-wide phone the network notice shows on one line ending in an ellipsis with Retry now beside it; tapping the expand toggle or the message shows the whole message, and tapping again folds it back to one line. On a 1440px-wide desktop the full message shows on one line with no expand toggle."
   }
 ]
 ```
