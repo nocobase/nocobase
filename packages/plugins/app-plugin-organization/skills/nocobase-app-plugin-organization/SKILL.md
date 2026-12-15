@@ -11,6 +11,10 @@ Applications created from the Default template include Organization and enable i
 
 Run `pnpm nocobase db apply` after registration and after adding the business migration. By default, `pnpm dev` also applies pending migrations at startup. Run `pnpm nocobase skills sync` after upgrades. Follow the installed `nocobase-app-plugin-authorization` Skill for route middleware, the role editor and seeds. A consuming plugin declares shared runtime packages as peers.
 
+## Keep the primary department in sync
+
+Register Users before Organization. For imports, plan application and rollback, call the live `organizationServiceToken` service's `mutate` once with the final changes. Its commit hook updates the Users **My department** scope from the active primary assignment, position and department in the same transaction. Let the hook handle this even when several assignments change together. Never copy a primary department from profile input or write it during a draft, dry run or historical read. For business record scopes use all active memberships as described below.
+
 ## Give each contract a department
 
 1. Add scalar string columns `ownerId` (the responsible user's ID) and `departmentId` (the department's ID). Index both. Relation fields cannot replace these columns. Keep ownership separate from the creator and store IDs even when names change. See the [new collection migration](references/contracts.md#new-collection).

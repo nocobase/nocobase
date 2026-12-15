@@ -5,6 +5,7 @@ import {
   type UserRemovalHook,
 } from '@nocobase/app-plugin-authentication/server';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
+import usersPlugin from '@nocobase/app-plugin-users/server';
 import {
   authorizationToken,
   condition,
@@ -25,11 +26,19 @@ import {
 } from '../../server/index.js';
 import { dataScopeFilter } from '../../server/index.js';
 import { findUsers } from '../../server/route-kit.js';
-import type { Assignment, Department } from '../../shared/index.js';
+import {
+  OrganizationIndex,
+  transferMembers,
+  removeDepartment,
+  type Assignment,
+  type Department,
+} from '../../shared/index.js';
 import { organizationServer } from '../fixtures/app.js';
 import { commits, extension, planId } from '../fixtures/extension.js';
 
-const test = createAppTest({ createServer: organizationServer([extension]) });
+const test = createAppTest({
+  createServer: organizationServer([usersPlugin, extension]),
+});
 const live = '/organization';
 const draft = `${live}/plans/${planId}`;
 
@@ -358,6 +367,199 @@ test('returns ORGANIZATION_BUSY when another transaction holds the write lock', 
   });
 }, 15_000);
 
+async function storedDepartment(connection: TestApp['connection'], id: string) {
+  const row = await connection.query
+    .selectFrom('user')
+    .select('departmentId')
+    .where('id', '=', id)
+    .executeTakeFirst<{ departmentId: string | null }>();
+  return row?.departmentId;
+}
+
+test('Users follows the live primary assignment in the same session, including concurrent bulk transfers', async ({
+  testApp,
+}) => {
+  const manager = await person(testApp, 'Directory Manager', [
+    'read',
+    'manage',
+  ]);
+  const actor = await person(testApp, 'Directory Viewer', []);
+  const id = actor.user.id;
+  const [eastMember, westMember, peer] = await Promise.all(
+    ['East', 'West', 'Moving'].map(
+      async (name) => (await person(testApp, 'Directory ' + name, [])).user.id,
+    ),
+  );
+  const root = await getRoot(manager);
+  const east = await addDepartment(manager, 'Directory East', root.id);
+  const west = await addDepartment(manager, 'Directory West', root.id);
+  const members = (team: Department) =>
+    `${live}/departments/${team.id}/members`;
+  const join = async (team: Department, ...userIds: string[]) =>
+    read(await manager.fetch(members(team), json('POST', { userIds })));
+  const leave = async (team: Department) => {
+    expect(
+      (await manager.fetch(members(team) + '/' + id, json('DELETE'))).status,
+    ).toBe(204);
+  };
+  await join(east, eastMember);
+  await join(west, westMember);
+  const { container } = testApp.application;
+  const queries = container.resolve(organizationQueryServiceToken);
+  const sets = container.resolve(authorizationToken).permissionSets;
+  const key = 'directory-' + randomUUID();
+  await sets.create({
+    key,
+    grants: [
+      {
+        resource: { type: 'resource', id: 'users' },
+        actions: [
+          {
+            action: 'view',
+            policy: {
+              type: 'composite',
+              scopes: { user: 'users.myDepartment' },
+            },
+          },
+        ],
+      },
+    ],
+  });
+  await sets.assign({ subject: { type: 'user', id }, permissionSet: key });
+  const check = async (team: Department | null, ...others: string[]) => {
+    const expected = team?.id ?? null;
+    expect(await storedDepartment(testApp.connection, id)).toBe(expected);
+    const rows = (await queries.membershipsOf([id])).get(id)!;
+    expect(
+      rows.filter((row) => row.isMain).map((row) => row.departmentId),
+    ).toEqual(team ? [expected] : []);
+    const visible = team
+      ? [id, team.id === east.id ? eastMember : westMember, ...others]
+      : [];
+    const { data, meta } = await read<{
+      data: { id: string }[];
+      meta: { total: number };
+    }>(await actor.fetch('/users'));
+    expect(data.map((row) => row.id).sort()).toEqual(visible.sort());
+    expect(meta.total).toBe(visible.length);
+  };
+  await check(null);
+  await join(east, id);
+  await check(east);
+  await join(west, id);
+  await check(east);
+  expect((await queries.membershipsOf([id])).get(id)).toHaveLength(2);
+  await read(
+    await actor.fetch(
+      '/auth/update-user',
+      json('POST', { name: 'Directory Renamed', departmentId: west.id }),
+    ),
+  );
+  await check(east);
+  await read(
+    await manager.fetch(
+      members(west) + '/' + id,
+      json('PATCH', { isMain: true }),
+    ),
+  );
+  await check(west);
+  await leave(west);
+  await check(east);
+  await leave(east);
+  await check(null);
+
+  const transfer = async (team: Department, dryRun = false) =>
+    read(
+      await manager.fetch(
+        live + '/members/transfer',
+        json('POST', {
+          userIds: [id, peer],
+          departmentId: team.id,
+          previousMain: 'end',
+          dryRun,
+        }),
+      ),
+    );
+  const before = commits.length;
+  await transfer(east, true);
+  await check(null);
+  expect(commits).toHaveLength(before);
+  await Promise.all([transfer(east), transfer(west)]);
+  expect(commits).toHaveLength(before + 2);
+  const last = new OrganizationIndex(commits.at(-1)!.after);
+  const team = last.memberships(id).find((row) => row.isMain)!.department;
+  await check(team, peer);
+  expect(await storedDepartment(testApp.connection, peer)).toBe(team.id);
+  const revision = await queries.revision();
+  const service = container.resolve(organizationServiceToken);
+  await expect(
+    service.mutate(
+      {
+        actorId: manager.user.id,
+        summary: 'Retire a department',
+        source: 'plan',
+      },
+      (model) => {
+        model.departments.find((row) => row.id === team.id)!.status = 'revoked';
+      },
+      {
+        force: true,
+        async finalize({ connection }) {
+          expect(await storedDepartment(connection, id)).toBeNull();
+          throw new Error('Cancel after directory update');
+        },
+      },
+    ),
+  ).rejects.toThrow('Cancel after directory update');
+  expect(await queries.revision()).toBe(revision);
+  expect(commits).toHaveLength(before + 2);
+  await check(team, peer);
+});
+
+test('projects only the final live state when an extension moves people and removes a department', async ({
+  testApp,
+}) => {
+  const manager = await person(testApp, 'Extension Manager', [
+    'read',
+    'manage',
+  ]);
+  const id = manager.user.id;
+  const root = await getRoot(manager);
+  const retiring = await addDepartment(manager, 'Retiring', root.id);
+  const target = await addDepartment(manager, 'Successor', root.id);
+  const org = testApp.application.container.resolve(organizationServiceToken);
+  const defaults = {
+    today: '2026-01-01',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    newId: () => randomUUID(),
+  };
+  const before = commits.length;
+  await org.mutate(
+    { actorId: id, summary: 'Import', source: 'import' },
+    (model) => transferMembers(model, [id], retiring.id, 'end', defaults),
+  );
+  expect(await storedDepartment(testApp.connection, id)).toBe(retiring.id);
+  await org.mutate(
+    { actorId: id, summary: 'Reorganize', source: 'plan' },
+    (model) => {
+      transferMembers(model, [id], root.id, 'end', defaults);
+      transferMembers(model, [id], target.id, 'end', defaults);
+      removeDepartment(model, retiring.id);
+    },
+  );
+  expect(await storedDepartment(testApp.connection, id)).toBe(target.id);
+  await org.mutate(
+    { actorId: id, summary: 'Roll back', source: 'rollback' },
+    (model) => transferMembers(model, [id], root.id, 'end', defaults),
+  );
+  expect(await storedDepartment(testApp.connection, id)).toBe(root.id);
+  expect(commits.slice(before).map((row) => row.source)).toEqual([
+    'import',
+    'plan',
+    'rollback',
+  ]);
+});
+
 test('limits new assignments to current person accounts and ends assignments when the account is deleted', async ({
   testApp,
 }) => {
@@ -677,6 +879,13 @@ test('pages more than 100 current members of one department through the user ser
     expect(meta.total).toBe(rows.length);
     seen.push(...data.map(({ user }) => user.id));
   }
+  expect(
+    await testApp.connection.query
+      .selectFrom('user')
+      .select('id')
+      .where('departmentId', '=', crowd.id)
+      .execute(),
+  ).toHaveLength(rows.length);
   expect(seen).toHaveLength(rows.length);
   expect(new Set(seen)).toEqual(new Set(rows.map(({ id }) => id)));
   expect(
@@ -736,10 +945,14 @@ test('ends the memberships of several deleted accounts together, rolls back with
   ]);
   // Nothing was kept: both accounts, their memberships and the department manager are back.
   expect(await assigned()).toEqual([1, 1]);
+  for (const id of ids)
+    expect(await storedDepartment(testApp.connection, id)).toBe(team.id);
   expect(await auth.get(first.user.id)).toBeDefined();
   const before = commits.length;
   await auth.removeMany(ids, manager.user.id, 'en-US');
   expect(await assigned()).toEqual([0, 0]);
+  for (const id of ids)
+    expect(await storedDepartment(testApp.connection, id)).toBeNull();
   expect(commits.slice(before).map(({ summary }) => summary)).toEqual([
     expect.stringContaining('BatchFirst'),
     expect.stringContaining('BatchSecond'),
@@ -989,6 +1202,9 @@ test('isolates draft changes, rejects new errors, and rolls back when a commit h
       json('POST', { userIds: [planner.user.id] }),
     ),
   );
+  expect(
+    await storedDepartment(testApp.connection, planner.user.id),
+  ).toBeNull();
   const peopleCount = vi.spyOn(
     Object.getPrototypeOf(
       testApp.application.container
