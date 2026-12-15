@@ -280,6 +280,10 @@ async function renderPage(
     },
   );
   await screen.findByRole('heading', { name: /Application configuration/u });
+  // The heading shows while the settings still load; Refresh turns on once they have answered, loaded or failed.
+  await vi.waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled(),
+  );
   return api;
 }
 
