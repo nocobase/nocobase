@@ -15,6 +15,10 @@ Run `pnpm nocobase db apply` after registration and after adding the business mi
 
 Departments and Members are System settings pages by default. To show them in the application's business menu, under a path such as `/hr`, keep or remove the settings entries, or mount only some pages, pass `routes` to `organization()` in `client/plugins.ts`. Never copy the pages or redirect to `/settings`. Read [where the organization pages open](references/pages.md) for the options, permissions, links, examples and the convention extension pages follow.
 
+## Keep the primary department in sync
+
+Register Users before Organization. For imports, plan application and rollback, call the live `organizationServiceToken` service's `mutate` once with the final changes. Its commit hook updates the Users **My department** scope from the active primary assignment, position and department in the same transaction. Let the hook handle this even when several assignments change together. Never copy a primary department from profile input or write it during a draft, dry run or historical read. For business record scopes use all active memberships as described below.
+
 ## Give each contract a department
 
 1. Add scalar string columns `ownerId` (the responsible user's ID) and `departmentId` (the department's ID). Index both. Relation fields cannot replace these columns. Keep ownership separate from the creator and store IDs even when names change. See the [new collection migration](references/contracts.md#new-collection).

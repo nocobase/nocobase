@@ -121,6 +121,14 @@ function startingPosition(
   )?.positionId;
 }
 
+export function primaryDepartmentId(
+  index: OrganizationIndex,
+  userId: string,
+): string | null {
+  const id = startingPosition(index, userId);
+  return id ? (activePosition(index, id)?.departmentId ?? null) : null;
+}
+
 // Follow positions, never a manager's own primary assignment.
 export function managementCandidates(
   { index, next }: QuerySnapshot,

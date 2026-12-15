@@ -8,6 +8,7 @@ import {
   authorizationToken,
   type AppAuthorization,
 } from '@nocobase/app-plugin-authorization';
+import { setPrimaryDepartmentToken } from '@nocobase/app-plugin-users/server/tokens';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
@@ -134,8 +135,13 @@ export class OrganizationProvider extends ServiceProvider<AppPluginApplication> 
       this.app.container.resolve(organizationQueryServiceToken),
       service.snapshots,
     );
+    const setPrimaryDepartment = this.app.container.has(
+      setPrimaryDepartmentToken,
+    )
+      ? this.app.container.resolve(setPrimaryDepartmentToken)
+      : undefined;
     service.registerCommitHook((commit) =>
-      refreshDepartmentGrants(authz, commit),
+      refreshDepartmentGrants(authz, commit, setPrimaryDepartment),
     );
     registerOrganizationAccess(authz);
     if (this.app.container.has(beforeUserRemovalToken)) {

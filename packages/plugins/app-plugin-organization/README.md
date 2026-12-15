@@ -21,6 +21,12 @@ An application can also, or instead, put both pages in its business menu, where 
 
 `ORGANIZATION_ROUTES` names the settings route ids and `ORGANIZATION_MENU_ROUTES` the menu route ids, which stay stable: another plugin or the application replaces a page's component with `routeComponentOverrides` under them, keeping the path, permission, and menu entry, and an override for an entry the application did not mount is dropped. Both pages are also ejectable; `@nocobase/app-plugin-organization/client/page-kit` exports `DepartmentsView`, `MembersView`, and the dialogs they compose. An extension that adds organization pages mounts them with `defineOrganizationPageRoutes()` and the same options, so they follow the application's choice.
 
+## Primary department in Users
+
+With Users enabled, **My department** in user management matches people who share the viewer's current primary department. A viewer without one sees nobody through that scope. Adding a second membership leaves the primary department unchanged. Ending the primary assignment promotes the earliest remaining active assignment or clears the department if none remains. The next request uses the new scope, even in an existing session. Profile edits cannot change it.
+
+Organization starts synchronizing a person on their first assignment. Installation does not rewrite existing accounts. Live changes update `user.departmentId` in the same transaction through the Users service, including account removal. A failed change rolls back both sides. Drafts, dry runs and historical reads leave the directory alone. The organization scopes below still use all active memberships, and existing business records keep their original department.
+
 ## Deleted accounts
 
 Organization joins the authentication plugin's account removal: when an account is deleted, its active memberships end and the departments it managed are left without a manager, in the same transaction, and the change is recorded with the deleting person as the actor and in their language. If any later step of the deletion fails, the organization keeps its memberships. Deleted and service accounts never appear in the pages, the pickers or the counts. Memberships a deleted account kept from before the hook ran stay out of the pages too; with the account's id, remove them with `DELETE /api/organization/departments/{departmentId}/members/{userId}` and clear the manager role with `PATCH` on the same path and `{ "isHead": false }`.
