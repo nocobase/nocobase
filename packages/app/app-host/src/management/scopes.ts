@@ -506,10 +506,14 @@ export class ManagedScopes {
       scopeId,
       appId,
       options.operationId,
-      requestDigest({ offline: options.offline === true }),
+      requestDigest({
+        offline: options.offline === true,
+        filesOnly: options.filesOnly || undefined,
+      }),
       () =>
         this.backups.create(appId, options.operationId, {
           offline: options.offline,
+          filesOnly: options.filesOnly,
         }),
     );
   }
@@ -532,6 +536,7 @@ export class ManagedScopes {
       requestDigest({
         backupId: options.backupId,
         sha256: options.sha256 ?? null,
+        filesOnly: options.filesOnly || undefined,
         deployment: target,
       }),
       (checkpoint) => {
@@ -540,6 +545,7 @@ export class ManagedScopes {
         return this.backups.restore(appId, {
           backupId: options.backupId,
           sha256: options.sha256,
+          filesOnly: options.filesOnly,
           deployment,
           operationId: options.operationId,
           checkpoint,

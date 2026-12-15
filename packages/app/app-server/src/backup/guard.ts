@@ -26,7 +26,7 @@ export async function withStoppedApplication<T>(
         'The application is still serving requests. Stop it before restoring.',
       );
     }
-    await assertBackupDatabasesIdle(connections);
+    if (connections.length) await assertBackupDatabasesIdle(connections);
     return await operation();
   } finally {
     release();

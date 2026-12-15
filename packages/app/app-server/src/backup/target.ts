@@ -227,7 +227,7 @@ function contains(parent: string, child: string): boolean {
 
 export async function resolveAppBackupTarget(
   app: Application,
-  options: { tenant?: boolean } = {},
+  options: { filesOnly?: boolean; tenant?: boolean } = {},
 ): Promise<BackupTarget> {
   const backup = app.config.get<AppBackupConfig>('backup') ?? {};
   const manifest = await readAppPackage(app.paths.root());
@@ -238,7 +238,17 @@ export async function resolveAppBackupTarget(
     );
   const database = app.config.get<AppDatabaseConfig>('database');
   const connections: BackupConnection[] = [];
-  if (database && database.default !== 'none') {
+  const databasePaths: string[] = [];
+  if (options.filesOnly) {
+    // With no connections the backup library cannot infer which files on a Drive disk belong to SQLite.
+    for (const config of Object.values(database?.connections ?? {})) {
+      if (config.dialect !== 'sqlite') continue;
+      const file = text(config, 'database') ?? text(config, 'filename');
+      if (!file || file === ':memory:') continue;
+      for (const suffix of ['', '-wal', '-shm', '-journal'])
+        databasePaths.push(app.paths.storage(file + suffix));
+    }
+  } else if (database && database.default !== 'none') {
     const plan = planAppDatabaseTasks(database, ['migrations'], {
       all: true,
       paths: app.paths,
@@ -401,6 +411,7 @@ export async function resolveAppBackupTarget(
       fingerprint: createHash('sha256').update(value).digest('hex'),
     })),
     skipPaths: [
+      ...databasePaths,
       ...configs,
       app.configurationFile
         ? app.paths.root(app.configurationFile)

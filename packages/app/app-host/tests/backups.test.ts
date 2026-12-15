@@ -37,7 +37,7 @@ import { createAppHost } from '../src/index.ts';
 import type { OperationLog } from '../src/management/operation-log.ts';
 import { MemoryOperationLog } from '../src/management/operation-log.ts';
 import { AppHostSupervisor } from '../src/supervisor.ts';
-import { HostBackups } from '../src/management/backups.ts';
+import { HostBackups, isComplete } from '../src/management/backups.ts';
 import type { ManagedReconciler } from '../src/management/managed-reconciler.ts';
 import type { AppRuntimeRegistry } from '../src/app-registry.ts';
 
@@ -178,6 +178,28 @@ function alive(pid: number): boolean {
   }
 }
 
+it('accepts only complete local disks and remote references for files-only backups', () => {
+  const manifest = {
+    connections: [],
+    disks: [{ mode: 'reference', driver: 'oss' }],
+    limitations: [],
+  };
+  expect(isComplete(manifest)).toBe(false);
+  expect(isComplete(manifest, true)).toBe(true);
+  expect(
+    isComplete(
+      { ...manifest, disks: [{ mode: 'excluded', driver: 'fs' }] },
+      true,
+    ),
+  ).toBe(false);
+  expect(
+    isComplete({ ...manifest, connections: [{ mode: 'dump' }] }, true),
+  ).toBe(false);
+  expect(isComplete({ ...manifest, limitations: ['incomplete'] }, true)).toBe(
+    false,
+  );
+});
+
 describe('backups on a managed Host', () => {
   beforeAll(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'app-host-backups-'));
@@ -254,6 +276,58 @@ describe('backups on a managed Host', () => {
       appId: 'demo',
       result: backup,
     });
+  });
+
+  it('keeps files-only backups separate from full backups across creation, restore and retries', async () => {
+    await host.applyDeployment(
+      spec('files-d', withCli, {
+        BACKUP_CLI_MANIFEST: JSON.stringify({
+          disks: [
+            { name: 'local', mode: 'files' },
+            { name: 'remote', driver: 's3', mode: 'reference' },
+          ],
+        }),
+      }),
+    );
+    await data('original');
+    await commands();
+    const create = { operationId: 'files-b', scope, filesOnly: true };
+    const backup = await host.createBackup!('demo', create);
+    expect(backup).toMatchObject({
+      filesOnly: true,
+      complete: true,
+      manifest: { connections: [] },
+    });
+    await expect(
+      host.createBackup!('demo', { ...create, filesOnly: false }),
+    ).rejects.toMatchObject({ code: 'OPERATION_CONFLICT' });
+    await data('later');
+    const restore = {
+      scope,
+      backupId: backup.backupId,
+      deployment: spec('files-r', withCli),
+      operationId: 'files-r',
+    };
+    await expect(
+      host.restoreBackup!('demo', { ...restore, operationId: 'full-r' }),
+    ).rejects.toMatchObject({ code: 'BACKUP_INCOMPLETE' });
+    expect(await running()).toBe(true);
+    const result = await host.restoreBackup!('demo', {
+      ...restore,
+      filesOnly: true,
+    });
+    expect(result.restore).toMatchObject({ connections: [] });
+    expect(await data()).toBe('original');
+    await expect(host.restoreBackup!('demo', restore)).rejects.toMatchObject({
+      code: 'OPERATION_CONFLICT',
+    });
+    expect(await commands()).toEqual([
+      'backup create --files-only demo: true',
+      'backup verify --files-only demo: true',
+      'backup inspect demo: true',
+      'backup verify --files-only demo: true',
+      'backup restore --files-only demo: true',
+    ]);
   });
 
   it('backs an App up with the configuration published since it was deployed, and restores it only with that one', async () => {

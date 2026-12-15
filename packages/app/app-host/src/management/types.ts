@@ -279,9 +279,11 @@ export interface HostBackup {
   /** Archive bytes. */
   size: number;
   sha256: string;
+  /** Set for archives created without databases. Restore these with `filesOnly: true`. */
+  filesOnly?: boolean;
   /**
-   * Whether the archive restores everything on its own: every database exported, every disk's files included, no
-   * limitations. A backup that needs an external recovery point or a remote disk's versioning is not complete.
+   * Whether the archive covers the requested scope without limitations. Full backups require every database
+   * exported and every disk's files included. Files-only backups can reference remote disks in place.
    */
   complete: boolean;
   /** `backup inspect` of the archive: the App, version, each database and disk, and limitations. */
@@ -305,6 +307,8 @@ export interface HostBackupOptions {
   scope?: HostScope;
   /** Require the App to be stopped (`backup create --offline`); by default the backup is taken while it runs. */
   offline?: boolean;
+  /** Archive local files and record remote disk references without accessing databases. */
+  filesOnly?: boolean;
 }
 
 export interface HostRestoreOptions {
@@ -314,6 +318,8 @@ export interface HostRestoreOptions {
   backupId: string;
   /** The archive checksum to require; the one recorded with the backup by default. */
   sha256?: string;
+  /** Restore local files from a files-only backup without accessing databases. */
+  filesOnly?: boolean;
   /**
    * What the App runs once its data is restored: normally the deployment it ran when the backup was taken, since the
    * backup's release has to restore it. The App is stopped first, restored with this deployment's release,
