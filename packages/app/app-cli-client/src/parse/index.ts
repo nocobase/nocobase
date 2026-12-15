@@ -16,7 +16,7 @@ export {
   type CliParseIo,
   type CliParseOptions,
 } from './arguments.ts';
-export { apiExitCode } from './exit.ts';
+export { apiExitCode, fieldViolationLines } from './exit.ts';
 export {
   flagRows,
   helpColumns,

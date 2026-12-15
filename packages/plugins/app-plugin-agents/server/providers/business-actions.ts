@@ -1,5 +1,5 @@
 import type { CredentialRoutePolicy } from '@nocobase/app-plugin-authentication';
-import { declaredRouteActionOf } from '@nocobase/app-server/router';
+import { declaredRouteActionsOf } from '@nocobase/app-server/router';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization';
 import type {
   AuthorizationTitle,
@@ -117,19 +117,33 @@ export function runActionPolicy(
 ): CredentialRoutePolicy {
   return (context, credential) => {
     if (credential.type !== RUN_CREDENTIAL || services.gate.custom()) return;
-    const key = declaredRouteActionOf(context);
-    if (!key || key === RUN_SELF_ACTION || key === AGENTS_VIEW_ACTION) return;
+    const { action, requiresAny } = declaredRouteActionsOf(context);
     const data = credential.data as RunCredentialData | undefined;
-    if (services.actions.provided() || !data?.agent?.actions?.includes(key))
+    const allowed = (key: string): boolean => {
+      if (services.actions.provided() || !data?.agent?.actions?.includes(key))
+        return false;
+      if (data.run.run.parentRunId && !isReadingAction(key)) return false;
+      const separator = key.lastIndexOf('/');
+      if (separator < 1) return false;
+      const registered = authz.resources.getAction(
+        key.slice(0, separator),
+        key.slice(separator + 1),
+      );
+      return registered !== undefined && registered.humanOnly === undefined;
+    };
+    if (
+      action &&
+      action !== RUN_SELF_ACTION &&
+      action !== AGENTS_VIEW_ACTION &&
+      !allowed(action)
+    )
       return false;
-    if (data.run.run.parentRunId && !isReadingAction(key)) return false;
-    const separator = key.lastIndexOf('/');
-    if (separator < 1) return false;
-    const action = authz.resources.getAction(
-      key.slice(0, separator),
-      key.slice(separator + 1),
-    );
-    if (!action || action.humanOnly) return false;
+    if (
+      requiresAny !== undefined &&
+      (!Array.isArray(requiresAny) ||
+        (requiresAny.length && !requiresAny.some(allowed)))
+    )
+      return false;
   };
 }
 
