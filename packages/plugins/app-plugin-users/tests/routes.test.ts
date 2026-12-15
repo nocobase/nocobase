@@ -952,6 +952,42 @@ describe('@nocobase/app-plugin-users API routes', () => {
     });
   });
 
+  it('returns 400 naming the username field when the username breaks its rules', async () => {
+    const service = userService();
+    vi.mocked(service.create).mockRejectedValue(
+      new UserAdministrationError(
+        'INVALID_USERNAME',
+        'Username may contain only letters, digits, underscores and dots',
+      ),
+    );
+    const router = await createUsersRouter(
+      createApplication('allowed', service),
+    );
+
+    const response = await router.request('/users', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Zhang San',
+        username: 'zhang-san',
+        email: 'zhang@example.com',
+        password: 'secret123',
+        roleScopes: { hub: 'hub-viewer' },
+      }),
+    });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: {
+        code: 400,
+        status: 'INVALID_ARGUMENT',
+        reason: 'INVALID_USERNAME',
+        domain: 'authentication',
+        fieldViolations: [{ field: 'username' }],
+      },
+    });
+  });
+
   it('answers FAILED_PRECONDITION when disabling would remove the last assignment', async () => {
     const service = userService();
     vi.mocked(service.disable).mockRejectedValue(

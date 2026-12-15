@@ -101,19 +101,20 @@ Each route is described, with its parameters, request and response schemas and e
 
 The list accepts `page`, `pageSize` (default 20, capped at 100), `q` (name, username or email), `status`, and `roleScope` with `role`. Every input is validated: an unknown body field or an invalid value answers `400 INVALID_ARGUMENT` with reason `INVALID_INPUT`. Failures use the standard error body; branch on `error.reason`:
 
-| Reason                                                                                                                                    | Status                                    | Domain           |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ---------------- |
-| `USER_NOT_FOUND`                                                                                                                          | `404 NOT_FOUND`                           | `users`          |
-| `ROLE_SCOPE_NOT_FOUND`                                                                                                                    | `404` in the path, else `400`             | `users`          |
-| `ROLE_SCOPE_REQUIRED`, `INVALID_ROLE_SCOPE_VALUE`                                                                                         | `400 INVALID_ARGUMENT`                    | `users`          |
-| `SELF_DELETE_NOT_ALLOWED`, `USER_DELETION_NOT_CONFIGURED`, `PROTECTED_ROLE_ASSIGNMENT` and the reasons of an application role scope       | `400 FAILED_PRECONDITION`                 | `users`          |
-| `INVITATION_NOT_FOUND`: no invitation by that id, or, from `lookup` and `accept`, by that token (`400` with a field violation on `token`) | `404 NOT_FOUND` or `400 INVALID_ARGUMENT` | `users`          |
-| `INVITATION_EXPIRED`, `INVITATION_ACCEPTED`, `INVITATION_REVOKED`, `INVITATION_CLOSED`                                                    | `400 FAILED_PRECONDITION`                 | `users`          |
-| `INVALID_PREFERENCE_KEY`, `INVALID_PREFERENCE_VALUE`, `TOO_MANY_PREFERENCES`                                                              | `400 INVALID_ARGUMENT`                    | `users`          |
-| `USER_SCOPE_TYPE_NOT_FOUND`, `INVALID_USER_SCOPE_PARAMS`, `USER_SCOPE_REFERENCE_NOT_FOUND`, with a field violation `conditions.<index>…`  | `400 INVALID_ARGUMENT`                    | `users`          |
-| `LAST_ASSIGNMENT`                                                                                                                         | `400 FAILED_PRECONDITION`                 | `authorization`  |
-| `USER_EMAIL_CONFLICT`, `USER_USERNAME_CONFLICT`, `USER_IDENTITY_CONFLICT`                                                                 | `409 ALREADY_EXISTS`                      | `authentication` |
-| `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`                                                                                                 | `400 INVALID_ARGUMENT`                    | `authentication` |
+| Reason                                                                                                                                                       | Status                                    | Domain           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | ---------------- |
+| `USER_NOT_FOUND`                                                                                                                                             | `404 NOT_FOUND`                           | `users`          |
+| `ROLE_SCOPE_NOT_FOUND`                                                                                                                                       | `404` in the path, else `400`             | `users`          |
+| `ROLE_SCOPE_REQUIRED`, `INVALID_ROLE_SCOPE_VALUE`                                                                                                            | `400 INVALID_ARGUMENT`                    | `users`          |
+| `SELF_DELETE_NOT_ALLOWED`, `USER_DELETION_NOT_CONFIGURED`, `PROTECTED_ROLE_ASSIGNMENT` and the reasons of an application role scope                          | `400 FAILED_PRECONDITION`                 | `users`          |
+| `INVITATION_NOT_FOUND`: no invitation by that id, or, from `lookup` and `accept`, by that token (`400` with a field violation on `token`)                    | `404 NOT_FOUND` or `400 INVALID_ARGUMENT` | `users`          |
+| `INVITATION_EXPIRED`, `INVITATION_ACCEPTED`, `INVITATION_REVOKED`, `INVITATION_CLOSED`                                                                       | `400 FAILED_PRECONDITION`                 | `users`          |
+| `INVALID_PREFERENCE_KEY`, `INVALID_PREFERENCE_VALUE`, `TOO_MANY_PREFERENCES`                                                                                 | `400 INVALID_ARGUMENT`                    | `users`          |
+| `USER_SCOPE_TYPE_NOT_FOUND`, `INVALID_USER_SCOPE_PARAMS`, `USER_SCOPE_REFERENCE_NOT_FOUND`, with a field violation `conditions.<index>…`                     | `400 INVALID_ARGUMENT`                    | `users`          |
+| `LAST_ASSIGNMENT`                                                                                                                                            | `400 FAILED_PRECONDITION`                 | `authorization`  |
+| `USER_EMAIL_CONFLICT`, `USER_USERNAME_CONFLICT`, `USER_IDENTITY_CONFLICT`                                                                                    | `409 ALREADY_EXISTS`                      | `authentication` |
+| `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`                                                                                                                    | `400 INVALID_ARGUMENT`                    | `authentication` |
+| `INVALID_USERNAME`: the username is not 3 to 30 letters, digits, underscores or dots (the `username()` plugin's rules), with a field violation on `username` | `400 INVALID_ARGUMENT`                    | `authentication` |
 
 A role scope reports a refusal by throwing `UserRoleScopeError(reason, message, status)`: `404` answers `NOT_FOUND`, `409` answers `FAILED_PRECONDITION`, and `400` answers `INVALID_ARGUMENT`.
 

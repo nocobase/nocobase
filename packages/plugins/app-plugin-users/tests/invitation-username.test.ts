@@ -139,6 +139,28 @@ describe('invitation usernames with real account creation', () => {
     },
   );
 
+  it('refuses an invalid username without consuming the link', async () => {
+    const token = await invite();
+    await expect(
+      invitations.acceptInvitation({
+        token,
+        name: 'Nia',
+        password: 'secret-password',
+        username: 'zhang-san',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_USERNAME' });
+    expect((await users.list()).total).toBe(1);
+    const result = await invitations.acceptInvitation({
+      token,
+      name: 'Nia',
+      password: 'secret-password',
+      username: 'zhangsan',
+    });
+    expect(await users.get(result.userId)).toMatchObject({
+      username: 'zhangsan',
+    });
+  });
+
   it('ignores supplied account details for an authenticated existing account', async () => {
     const token = await invite();
     const existing = await users.create({
