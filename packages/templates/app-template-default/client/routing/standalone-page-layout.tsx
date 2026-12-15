@@ -1,11 +1,14 @@
 import type { ReactElement } from 'react';
 import { Outlet } from 'react-router';
 
+import { NetworkStatusBar } from '#components/network-status-bar';
+
 export function StandalonePageLayout(): ReactElement {
   return (
-    // A signed-in standalone page keeps the network notice's height free at its end (`SessionPreparation`); guest
-    // pages have no notice, so the unset variable reserves nothing.
-    <div className='relative min-h-svh pb-(--network-status-inset)'>
+    <div className='relative min-h-svh'>
+      {/* A signed-in standalone page has no header: the network notice heads the page and stays in view while it
+        scrolls. Guest pages are outside the signed-in region and show none. */}
+      <NetworkStatusBar className='sticky top-0 z-40' />
       <Outlet />
     </div>
   );

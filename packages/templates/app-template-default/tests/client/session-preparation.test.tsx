@@ -26,6 +26,7 @@ import { MemoryRouter, Outlet } from 'react-router';
 import type { RealtimeConnectionState } from '@nocobase/realtime/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AppRouter } from '../../client/routing/app-router.js';
+import { NetworkStatusBar } from '../../client/components/network-status-bar.js';
 import {
   Dialog,
   DialogContent,
@@ -35,11 +36,22 @@ import {
 import enUS from '../../client/locales/en-US.js';
 
 const AuthorizationProvider = reactProviders[0].component;
+// Both layouts place the network notice above their page, as the real ones do below the header.
 vi.mock('../../client/layouts/app-layout.js', () => ({
-  AppLayout: () => <Outlet />,
+  AppLayout: () => (
+    <>
+      <NetworkStatusBar />
+      <Outlet />
+    </>
+  ),
 }));
 vi.mock('../../client/routing/standalone-page-layout.js', () => ({
-  StandalonePageLayout: () => <Outlet />,
+  StandalonePageLayout: () => (
+    <>
+      <NetworkStatusBar />
+      <Outlet />
+    </>
+  ),
 }));
 const runtime = await createTestI18nRuntime({
   application: { namespace: 'test', resources: enUS },
@@ -233,15 +245,7 @@ it('clears mounted private list memory when the signed-in identity changes', asy
 // The probe page's modal dialog hides the rest of the page from the accessibility tree.
 const hidden = { hidden: true } as const;
 
-function networkInset(): string {
-  const boundary = document.querySelector<HTMLElement>(
-    '[style*="--network-status-inset"]',
-  );
-  return boundary?.style.getPropertyValue('--network-status-inset') ?? '';
-}
-
 it('shows a lasting connection problem without blocking the page, retries, and hides once connected', async () => {
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(72);
   const probe = await setup();
   await probe.connection('open');
   await screen.findByText('Protected dialog');
@@ -254,8 +258,6 @@ it('shows a lasting connection problem without blocking the page, retries, and h
     'The network connection is unstable',
   );
   expect(screen.getByText('Protected dialog')).toBeVisible();
-  // The layouts reserve the height the notice covers, so it never hides a page's last item.
-  expect(networkInset()).toBe('72px');
   fireEvent.click(screen.getByRole('button', { name: 'Retry now', ...hidden }));
   expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
   // Retrying keeps the notice until the connection actually opens.
@@ -263,7 +265,6 @@ it('shows a lasting connection problem without blocking the page, retries, and h
   expect(screen.getByRole('status', hidden)).toBeInTheDocument();
   await probe.connection('open');
   expect(screen.queryByRole('status', hidden)).toBeNull();
-  expect(networkInset()).toBe('0px');
   // A brief drop that recovers within the delay never shows.
   await probe.connection('reconnecting');
   await act(async () => vi.advanceTimersByTime(2000));
@@ -289,4 +290,16 @@ it('tells an offline user to check the network until the device is back online',
   onLine.mockReturnValue(true);
   await act(async () => window.dispatchEvent(new Event('online')));
   expect(screen.queryByRole('status', hidden)).toBeNull();
+});
+
+it('shows no network notice on guest pages outside the signed-in region', async () => {
+  const probe = await setup();
+  await screen.findByText('Protected dialog');
+  await probe.logout();
+  expect(await screen.findByText('Login route')).toBeVisible();
+  vi.useFakeTimers();
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  await act(async () => window.dispatchEvent(new Event('offline')));
+  await act(async () => vi.advanceTimersByTime(5000));
+  expect(screen.queryByRole('status')).toBeNull();
 });

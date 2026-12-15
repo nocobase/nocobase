@@ -108,7 +108,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.enter-without-websocket",
     "title": "A signed-in user opens the application while WebSocket connections are blocked",
-    "expected": "With /ws unreachable, the user goes straight to the home page and permitted pages load their data without a long wait or a full-screen connection error; after a few seconds a notice at the bottom says the network connection is unstable and pages can't update automatically, and the page stays usable."
+    "expected": "With /ws unreachable, the user goes straight to the home page and permitted pages load their data without a long wait or a full-screen connection error; after a few seconds a warning notice below the top bar says the network connection is unstable and pages can't update automatically, and the page stays usable."
   },
   {
     "key": "application.network-notice-retry",
@@ -128,8 +128,8 @@ function: Application shell and plugin inventory
   },
   {
     "key": "application.network-notice-phone",
-    "title": "A phone user reaches the last item of a long page while the network notice shows",
-    "expected": "On a 390px-wide phone with the connection notice showing, the user scrolls a long page such as System settings › System › Plugins to the end; the last item and its button sit fully above the notice and respond to a tap, and Retry now still works."
+    "title": "A phone user uses the navigation and reaches the last item of a long page while the network notice shows",
+    "expected": "On a 390px-wide phone with the connection notice showing as a warning strip below the top bar, the top bar's buttons still respond, and on a long page such as System settings › System › Plugins the last item and its button are fully visible at the end of the scroll and respond to a tap; Retry now still works."
   }
 ]
 ```
