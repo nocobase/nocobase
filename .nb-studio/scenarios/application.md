@@ -82,7 +82,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.sidebar-footer",
     "title": "An operator chooses the sidebar footer",
-    "expected": "layout.sidebarFooter shows the full NocoBase footer, a one-line footer, the operator's own title and subtitle without a NocoBase link, or no footer; on settings pages the full footer becomes one line."
+    "expected": "layout.sidebarFooter shows two compact lines with the NocoBase brand, CE/Pro/EE edition badge and template version by default, a one-line footer in compact mode, the operator's own title and subtitle without a NocoBase link, or no footer, staying consistent between application and settings pages."
   },
   {
     "key": "application.full-height-page",

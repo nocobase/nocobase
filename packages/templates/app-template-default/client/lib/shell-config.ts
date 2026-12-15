@@ -167,6 +167,49 @@ export function readSidebarVariant(
     : 'sidebar';
 }
 
+export type ProductEdition = 'ce' | 'pro' | 'ee';
+
+const EXPLICIT_EDITIONS: Readonly<Record<string, ProductEdition>> = {
+  ce: 'ce',
+  community: 'ce',
+  pro: 'pro',
+  professional: 'pro',
+  ee: 'ee',
+  enterprise: 'ee',
+};
+
+const OFFICIAL_TEMPLATE_PREFIX = '@nocobase/app-template-';
+
+const TEMPLATE_SUFFIX_EDITIONS: Readonly<Record<string, ProductEdition>> = {
+  default: 'ce',
+  pro: 'pro',
+  enterprise: 'ee',
+  'multi-app': 'ee',
+  'sub-app': 'ee',
+  'multi-portal': 'ee',
+};
+
+/**
+ * Resolves the NocoBase product edition badge (`ce` / `pro` / `ee`) from an explicit `nocobase.edition` declaration or
+ * the recorded official template package. Custom third-party templates without an edition declaration return undefined.
+ */
+export function resolveSidebarEdition(
+  declaredEdition: unknown,
+  templatePackage: string | undefined,
+): ProductEdition | undefined {
+  if (typeof declaredEdition === 'string') {
+    const normalized = declaredEdition.trim().toLowerCase();
+    if (Object.hasOwn(EXPLICIT_EDITIONS, normalized)) {
+      return EXPLICIT_EDITIONS[normalized];
+    }
+  }
+  if (!templatePackage?.startsWith(OFFICIAL_TEMPLATE_PREFIX)) return undefined;
+  const suffix = templatePackage.slice(OFFICIAL_TEMPLATE_PREFIX.length);
+  return Object.hasOwn(TEMPLATE_SUFFIX_EDITIONS, suffix)
+    ? TEMPLATE_SUFFIX_EDITIONS[suffix]
+    : undefined;
+}
+
 /** The shell's settings; the defaults where no application is mounted, as in a focused component test. */
 export function useShellConfig(): ShellConfig {
   const config = useContext(ClientApplicationContext)?.config;

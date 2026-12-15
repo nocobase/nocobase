@@ -138,12 +138,17 @@ describe('shell translations', () => {
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent('Overview');
-    expect(screen.getByText('Build reliable business systems')).toBeVisible();
-    expect(screen.getByText(/^Based on the .+ template v/)).toBeVisible();
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
+    expect(within(footer).getByText('CE')).toBeVisible();
+    expect(
+      within(footer).getByTitle(/^Based on the .+ template v/),
+    ).toBeVisible();
     await act(() => runtime.changeLanguage('zh-CN'));
     expect(screen.getByRole('navigation', { name: '面包屑' })).toBeVisible();
-    expect(screen.getByText('Build reliable business systems')).toBeVisible();
-    expect(screen.getByText(/^基于 .+ 模板 v/)).toBeVisible();
+    expect(within(footer).getByText('CE')).toBeVisible();
+    expect(within(footer).getByTitle(/^基于 .+ 模板 v/)).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'NocoBase' }).parentElement,
     ).toHaveTextContent('AI + NocoBase');
@@ -1042,14 +1047,44 @@ describe('configured shell', () => {
     },
   );
 
-  it('shows the footer as configured, and the full footer as one line on settings pages', async () => {
+  it('keeps the configured footer consistent across application and settings pages', async () => {
     await setup(<AppLayout routes={settingsFixture()} />, '/projects');
-    const footer = () => document.querySelector('[data-slot=sidebar-footer]');
+    const footer = () =>
+      document.querySelector<HTMLElement>('[data-slot=sidebar-footer]');
+    const settingsLink = screen.getByRole('link', { name: 'System settings' });
+    expect(settingsLink.closest('.app-navigation')).not.toBeNull();
     expect(footer()).toHaveAttribute('data-footer', 'default');
+    expect(within(footer()!).getByText('CE')).toBeVisible();
+    expect(
+      within(footer()!).getByTitle(/^Based on the .+ template v/),
+    ).toBeVisible();
+    fireEvent.click(settingsLink);
+    await screen.findByRole('navigation', { name: 'Settings navigation' });
+    expect(footer()).toHaveAttribute('data-footer', 'default');
+    expect(within(footer()!).getByText('CE')).toBeVisible();
+    expect(
+      within(footer()!).getByTitle(/^Based on the .+ template v/),
+    ).toBeVisible();
+  });
+
+  it('shows the single-line compact footer with edition badge across pages', async () => {
+    await setup(<AppLayout routes={settingsFixture()} />, '/projects', {
+      layout: { sidebarFooter: 'compact' },
+    });
+    const footer = () =>
+      document.querySelector<HTMLElement>('[data-slot=sidebar-footer]');
+    expect(footer()).toHaveAttribute('data-footer', 'compact');
+    expect(within(footer()!).getByText('CE')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/^Based on the .+ template v/),
+    );
+    expect(
+      within(footer()!).getByRole('link', { name: 'NocoBase' }),
+    ).not.toHaveAttribute('title');
     fireEvent.click(screen.getByRole('link', { name: 'System settings' }));
     await screen.findByRole('navigation', { name: 'Settings navigation' });
     expect(footer()).toHaveAttribute('data-footer', 'compact');
-    expect(footer()).not.toHaveTextContent('Build reliable business systems');
+    expect(within(footer()!).getByText('CE')).toBeVisible();
   });
 
   it('hides the footer or shows the application’s own text', async () => {
@@ -1077,6 +1112,7 @@ describe('configured shell', () => {
     ).toHaveAttribute('href', 'https://acme.example');
     expect(footer).toHaveTextContent('Internal platform');
     expect(within(footer).queryByRole('link', { name: 'NocoBase' })).toBeNull();
+    expect(footer.querySelector('[data-edition]')).toBeNull();
   });
 
   it('brands the sidebar with the configured logo and title, without the NocoBase watermark', async () => {
