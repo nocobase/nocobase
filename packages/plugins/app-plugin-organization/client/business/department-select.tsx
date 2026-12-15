@@ -35,6 +35,7 @@ import { DepartmentNotice } from './notice.js';
 import type { DepartmentSourceOptions } from './types.js';
 
 const SEARCH_DELAY_MS = 250;
+const NO_OPTIONS: readonly DepartmentOption[] = [];
 
 interface Choice {
   readonly id: string;
@@ -65,6 +66,12 @@ interface CommonProps extends DepartmentSourceOptions {
    */
   readonly includeDescendants?: boolean;
   readonly onIncludeDescendantsChange?: (includeDescendants: boolean) => void;
+  /**
+   * Called with selected IDs the source no longer offers or names, such as a transfer target a narrowed permission or
+   * a changed record excludes. The field shows them as “Unavailable department” and leaves the value to the caller:
+   * a write form should clear them so they cannot be submitted.
+   */
+  readonly onUnavailable?: (ids: string[]) => void;
   readonly className?: string;
 }
 
@@ -98,13 +105,6 @@ export interface DepartmentSelectMultipleProps extends CommonProps {
 
 export type DepartmentSelectProps =
   DepartmentSelectSingleProps | DepartmentSelectMultipleProps;
-
-interface Known {
-  readonly store: DepartmentStore;
-  readonly scope: string;
-  revision: string | undefined;
-  options: Map<string, DepartmentOption>;
-}
 
 function toIds(value: string | null | readonly string[] | undefined): string[] {
   if (value === undefined || value === null) return [];
@@ -140,15 +140,7 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [term, setTerm] = useState('');
-  // Options this field has listed, to name its value without another request. They belong to one session and
-  // permission revision (the store), one source and record, and one organization revision: anything else names the
-  // value again through the source, so a narrowed permission never keeps showing a department's name or path.
   const store = useDepartmentStore();
-  const scope = JSON.stringify([source, recordId ?? null]);
-  const cache = useRef<Known>(undefined);
-  if (cache.current?.store !== store || cache.current.scope !== scope)
-    cache.current = { store, scope, revision: undefined, options: new Map() };
-  const known = cache.current;
 
   useEffect(() => {
     const timer = setTimeout(() => setTerm(input.trim()), SEARCH_DELAY_MS);
@@ -161,35 +153,73 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     pageSize,
     enabled: enabled && open,
   });
-  if (options.revision !== undefined && options.revision !== known.revision) {
-    if (known.revision !== undefined) known.options = new Map();
-    known.revision = options.revision;
-  }
-  for (const option of options.options) known.options.set(option.id, option);
-
-  // Names for selected IDs this component has not listed, such as a saved record's department.
-  const unnamed = ids.filter((value) => !known.options.has(value));
+  // Only the current answer names a value directly. Anything else, such as a value listed before the list was
+  // refreshed, on another page or outside the search, is named through the source's names, which follow the same
+  // session, permissions and revision; a value the source no longer offers then shows as unavailable.
+  // While closed, the last answer of this session, source and record still names the value; opening again refreshes
+  // it, and a refused answer leaves nothing.
+  const scope = JSON.stringify([source, recordId ?? null]);
+  const last = useRef<{
+    readonly store: DepartmentStore;
+    readonly scope: string;
+    readonly options: readonly DepartmentOption[];
+  }>(undefined);
+  if (open && options.status !== 'idle')
+    last.current = { store, scope, options: options.options };
+  const answer = open
+    ? options.options
+    : last.current?.store === store && last.current.scope === scope
+      ? last.current.options
+      : NO_OPTIONS;
+  const listed = useMemo(
+    () => new Map(answer.map((option) => [option.id, option])),
+    [answer],
+  );
+  const unnamed = ids.filter((value) => !listed.has(value));
   const names = useDepartmentNames(source, unnamed, {
     recordId,
     enabled: enabled && unnamed.length > 0,
   });
+
+  // Once a list has been answered again, confirm the selected values it lacks: they may have been named before the
+  // record or the permissions changed. Values the answer contains are confirmed by it.
+  const settled =
+    options.status === 'success' && !options.isRefreshing
+      ? options.options
+      : undefined;
+  const unnamedKey = unnamed.join(',');
+  useEffect(() => {
+    if (settled && unnamedKey)
+      store.names(source, recordId).recheck(unnamedKey.split(','));
+    // Only a new answer starts a check.
+  }, [settled]);
+
+  const unavailable = unnamed.filter((value) => names.get(value) === null);
+  const unavailableKey = unavailable.join(',');
+  const { onUnavailable } = props;
+  useEffect(() => {
+    if (unavailableKey) onUnavailable?.(unavailableKey.split(','));
+    // Report each set of unavailable values once.
+  }, [unavailableKey]);
 
   const mine = useMyDepartments(source, {
     recordId,
     enabled: enabled && !multiple && props.defaultToMain === true,
   });
 
-  const emit = (next: string[]) => {
+  const emit = (next: string[], extra?: DepartmentOption) => {
+    const find = (value: string) =>
+      listed.get(value) ?? (extra?.id === value ? extra : undefined);
     if (props.value === undefined) setOwn(next);
     if (props.multiple === true)
       props.onChange?.(
         next,
-        next.map((value) => known.options.get(value)),
+        next.map((value) => find(value)),
       );
     else
       props.onChange?.(
         next[0] ?? null,
-        next[0] ? (known.options.get(next[0]) ?? null) : null,
+        next[0] ? (find(next[0]) ?? null) : null,
       );
   };
 
@@ -203,14 +233,11 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     }
     if (mine.status !== 'success') return;
     defaulted.current = true;
-    if (mine.main) {
-      known.options.set(mine.main.id, mine.main);
-      emit([mine.main.id]);
-    }
+    if (mine.main) emit([mine.main.id], mine.main);
   });
 
   const choice = (value: string): Choice => {
-    const option = known.options.get(value);
+    const option = listed.get(value);
     if (option)
       return { id: value, name: option.name, path: option.path, option };
     const label = names.get(value);

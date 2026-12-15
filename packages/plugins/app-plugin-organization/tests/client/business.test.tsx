@@ -446,6 +446,66 @@ describe('DepartmentSelect', () => {
     expect(fake.requests('contracts.transfer', 'options')).toHaveLength(2);
   });
 
+  it('marks a chosen target unavailable once the record or permission no longer offers it, without clearing valid ones', async () => {
+    const fake = fakeWith({
+      'contracts.transfer': { ids: new Set([D.east, D.west]) },
+    });
+    const unavailable: string[][] = [];
+    function Dialog(): ReactElement {
+      const [target, setTarget] = useState<string | null>(null);
+      return (
+        <>
+          <DepartmentSelect
+            source='contracts.transfer'
+            recordId='c-1'
+            aria-label='Target'
+            value={target}
+            onChange={setTarget}
+            onUnavailable={(ids) => {
+              unavailable.push(ids);
+              setTarget(null);
+            }}
+          />
+          <button type='button' disabled={!target}>
+            Transfer
+          </button>
+        </>
+      );
+    }
+    await renderBusiness(<Dialog />, fake);
+    const target = screen.getByRole('combobox', { name: 'Target' });
+    await userEvent.click(target);
+    await userEvent.click(await screen.findByRole('option', { name: /West/ }));
+    expect((target as HTMLInputElement).value).toBe('West');
+    // Searching for something else is no reason to drop a valid choice.
+    await userEvent.click(target);
+    await userEvent.type(target, 'Eas');
+    await screen.findByRole('option', { name: /East/ });
+    await userEvent.keyboard('{Escape}');
+    expect((target as HTMLInputElement).value).toBe('West');
+    expect(unavailable).toEqual([]);
+
+    // The contract moves to West at the same revision: West is no longer a destination.
+    fake.sources.set('contracts.transfer', { ids: new Set([D.east]) });
+    await userEvent.click(target);
+    await waitFor(() => expect(unavailable).toEqual([[D.west]]));
+    await userEvent.keyboard('{Escape}');
+    expect((target as HTMLInputElement).value).toBe('');
+    expect(
+      (screen.getByRole('button', { name: 'Transfer' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+
+    // Chosen again, then refused outright: the old name does not survive the 403.
+    fake.sources.set('contracts.transfer', { ids: new Set([D.east]) });
+    await userEvent.click(target);
+    await userEvent.click(await screen.findByRole('option', { name: /East/ }));
+    fake.sources.set('contracts.transfer', { ids: new Set(), status: 403 });
+    await userEvent.click(target);
+    await screen.findByText('You do not have access to these departments.');
+    await waitFor(() => expect(unavailable).toEqual([[D.west], [D.east]]));
+  });
+
   it('names a saved value the list has not loaded, and marks one the user cannot see', async () => {
     const fake = fakeWith({
       'contracts.transfer': { ids: new Set([D.support]) },
@@ -625,6 +685,9 @@ describe('DepartmentLabel and useDepartmentNames', () => {
           >
             Add Support
           </button>
+          <button type='button' onClick={() => setIds((v) => [...v, D.sales])}>
+            Add Sales
+          </button>
         </>
       );
     }
@@ -642,8 +705,8 @@ describe('DepartmentLabel and useDepartmentNames', () => {
     );
     expect(screen.getByTestId(D.west).textContent).toBe('West');
 
-    // A batch sent before the next change answers after a later batch reported it.
-    fake.hold = (call) =>
+    // Support is answered at r2 but delivered late, after Support is renamed and a later batch reports r3.
+    fake.freeze = (call) =>
       (call.json as { ids?: string[] } | undefined)?.ids?.includes(D.support) ??
       false;
     await userEvent.click(screen.getByRole('button', { name: 'Add Support' }));
@@ -652,20 +715,23 @@ describe('DepartmentLabel and useDepartmentNames', () => {
         fake.requests('contracts.listLabels', 'resolveNames').at(-1)?.json,
       ).toEqual({ ids: [D.support] }),
     );
-    fake.hold = undefined;
-    fake.departments.find((d) => d.id === D.west)!.name = 'West Coast';
+    fake.freeze = undefined;
+    fake.departments.find((d) => d.id === D.support)!.name = 'Support Desk';
     fake.revision = 'r3';
-    act(() => {
-      window.dispatchEvent(new Event('focus'));
-    });
-    fake.release();
+    await userEvent.click(screen.getByRole('button', { name: 'Add Sales' }));
     await waitFor(() =>
-      expect(
-        [D.east, D.west, D.support].map(
-          (id) => screen.getByTestId(id).textContent,
-        ),
-      ).toEqual(['East Coast', 'West Coast', 'Support']),
+      expect(screen.getByTestId(D.support).textContent).toBe('Support Desk'),
     );
+    // The stale r2 answer arrives last and changes nothing.
+    await act(async () => {
+      fake.release();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(
+      [D.east, D.west, D.support, D.sales].map(
+        (id) => screen.getByTestId(id).textContent,
+      ),
+    ).toEqual(['East Coast', 'West', 'Support Desk', 'Sales']);
   });
 
   it('makes every label unavailable once a name request is refused, and stops asking', async () => {
@@ -707,6 +773,49 @@ describe('DepartmentLabel and useDepartmentNames', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
     expect(fake.requests('contracts.listLabels', 'resolveNames')).toHaveLength(
       asked,
+    );
+  });
+
+  it('keeps a refused name lookup refused when the same source reports a new revision, until permissions change', async () => {
+    const fake = fakeWith({
+      'contracts.list': { ids: new Set([D.sales, D.east]), namesStatus: 403 },
+    });
+    const { switchIdentity } = await renderBusiness(
+      <>
+        <p data-testid='label'>
+          <DepartmentLabel source='contracts.list' id={D.east} />
+        </p>
+        <DepartmentSelect source='contracts.list' aria-label='Department' />
+      </>,
+      fake,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('label').textContent).toBe('—'),
+    );
+    expect(fake.requests('contracts.list', 'resolveNames')).toHaveLength(1);
+    // The options of the same source answer, then answer again at a new organization revision.
+    await userEvent.click(screen.getByRole('combobox', { name: 'Department' }));
+    await screen.findByRole('option', { name: /East/ });
+    await userEvent.keyboard('{Escape}');
+    fake.revision = 'r2';
+    await userEvent.click(screen.getByRole('combobox', { name: 'Department' }));
+    await waitFor(() =>
+      expect(fake.requests('contracts.list', 'options')).toHaveLength(2),
+    );
+    await screen.findByRole('option', { name: /East/ });
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(fake.requests('contracts.list', 'resolveNames')).toHaveLength(1);
+    expect(screen.getByTestId('label').textContent).toBe('—');
+    await userEvent.keyboard('{Escape}');
+
+    // A real permission change lifts the refusal.
+    fake.sources.set('contracts.list', { ids: new Set([D.sales, D.east]) });
+    act(() => switchIdentity());
+    await waitFor(() =>
+      expect(screen.getByTestId('label').textContent).toBe('East'),
     );
   });
 

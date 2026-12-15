@@ -49,6 +49,8 @@ export interface FakeSource {
   memberships?: Map<string, boolean>;
   status?: number;
   reason?: string;
+  /** Refuses only name requests, such as a source whose names need another action. */
+  namesStatus?: number;
 }
 
 export class FakeDepartmentSources {
@@ -67,6 +69,8 @@ export class FakeDepartmentSources {
   public before?: (call: ApiCall) => void;
   /** Holds answers until `release()`, to test fast switching. */
   public hold?: (call: ApiCall) => boolean;
+  /** Computes answers at once but delivers them on `release()`, so they carry the revision of the time they were asked. */
+  public freeze?: (call: ApiCall) => boolean;
   private readonly held: (() => void)[] = [];
 
   public release(): void {
@@ -121,11 +125,23 @@ export class FakeDepartmentSources {
       );
     if (!match) return new Response('Not found', { status: 404 });
     this.calls.push(call);
+    if (this.freeze?.(call)) {
+      const frozen = this.respond(call, match);
+      await new Promise<void>((resolve) => this.held.push(resolve));
+      return frozen;
+    }
     if (this.hold?.(call))
       await new Promise<void>((resolve) => this.held.push(resolve));
+    return this.respond(call, match);
+  }
+
+  private respond(call: ApiCall, match: RegExpExecArray): unknown {
     this.before?.(call);
     const source = this.sources.get(decodeURIComponent(match[1]!));
-    if (!source || source.status)
+    const status =
+      source?.status ??
+      (match[2] === 'resolveNames' ? source?.namesStatus : undefined);
+    if (!source || status)
       return Response.json(
         {
           error: {
@@ -133,7 +149,7 @@ export class FakeDepartmentSources {
             message: 'denied',
           },
         },
-        { status: source?.status ?? 403 },
+        { status: status ?? 403 },
       );
     const visible = new Set(
       [...source.ids].filter(

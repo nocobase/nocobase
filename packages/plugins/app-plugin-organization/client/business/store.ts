@@ -5,6 +5,8 @@
  *
  * A source and record form a scope. Each response's `meta.revision` is compared for equality only: when it differs
  * from what the scope has seen, every other list page and name of that scope is discarded and reloaded from page one.
+ * A refused read is the exception: it stays refused, and is not requested again, until a reload or a session or
+ * permission change.
  */
 import { ApiClientError, type ApiClient } from '@nocobase/app-client';
 
@@ -124,8 +126,15 @@ export abstract class Entry {
 
   /** Nobody watches any more: cancel what is in flight. */
   protected abstract unwatched(): void;
-  /** Forget the result and reload it if watched. */
+  /**
+   * Forget the result and reload it if watched, because the scope reported another organization revision. A refused
+   * result stays refused: only `reload()`, the session or the permissions lift a refusal.
+   */
   public abstract invalidate(): void;
+  /** What `reload()` from a hook does: forget everything, including a refusal, and ask again. */
+  public abstract reload(): void;
+  /** Another read of the scope was refused: show nothing and ask nothing until a reload. */
+  public abstract deny(error: DepartmentQueryError): void;
   /** Reload a watched result in the background when it is older than the focus threshold. */
   public abstract revalidate(): void;
   public abstract dispose(): void;
@@ -202,6 +211,7 @@ export class Query<T> extends Entry {
         // A refused read must not leave earlier results on screen.
         const data = error.kind === 'forbidden' ? undefined : this.current.data;
         this.set({ status: 'error', data, error, fetching: false });
+        if (isDenied(error)) this.store.deny(this.scope, error, this);
       },
     );
   }
@@ -215,6 +225,11 @@ export class Query<T> extends Entry {
   }
 
   public invalidate(): void {
+    if (isDenied(this.current.error)) return;
+    this.reload();
+  }
+
+  public reload(): void {
     this.controller?.abort();
     this.controller = undefined;
     this.stale = true;
@@ -233,6 +248,13 @@ export class Query<T> extends Entry {
       return;
     if (Date.now() - this.fetchedAt < REVALIDATE_AFTER_MS) return;
     this.fetch();
+  }
+
+  public deny(error: DepartmentQueryError): void {
+    this.controller?.abort();
+    this.controller = undefined;
+    this.stale = false;
+    this.set({ status: 'error', data: undefined, error, fetching: false });
   }
 
   public retry(): void {
@@ -338,14 +360,15 @@ export class OptionsQuery extends Query<OptionPages> {
         if (isAbort(cause, controller.signal)) return;
         const error = toDepartmentError(cause);
         this.moreState = { loading: false, error };
-        if (error.kind === 'forbidden')
+        if (isDenied(error)) {
           this.set({
             status: 'error',
             data: undefined,
             error,
             fetching: false,
           });
-        else this.set({ ...this.snapshot() });
+          this.store.deny(this.scope, error, this);
+        } else this.set({ ...this.snapshot() });
       },
     );
   }
@@ -357,11 +380,18 @@ export class OptionsQuery extends Query<OptionPages> {
     super.unwatched();
   }
 
-  public override invalidate(): void {
+  public override reload(): void {
     this.more?.abort();
     this.more = undefined;
     this.moreState = { loading: false, error: null };
-    super.invalidate();
+    super.reload();
+  }
+
+  public override deny(error: DepartmentQueryError): void {
+    this.more?.abort();
+    this.more = undefined;
+    this.moreState = { loading: false, error: null };
+    super.deny(error);
   }
 
   public override dispose(): void {
@@ -542,15 +572,7 @@ export class NameScope extends Entry {
 
   private fail(batch: readonly string[], error: DepartmentQueryError): void {
     if (isDenied(error)) {
-      // Every name of the scope goes, not just this batch's, and nothing is asked again automatically.
-      this.denied = error;
-      this.cancel();
-      for (const id of new Set([
-        ...this.resolved.keys(),
-        ...this.watchers.keys(),
-      ]))
-        this.resolved.set(id, { label: null, error });
-      this.bump();
+      this.deny(error);
       return;
     }
     for (const id of batch) {
@@ -561,17 +583,46 @@ export class NameScope extends Entry {
     this.bump();
   }
 
+  /** Every name of the scope goes, not just one batch's, and nothing is asked again automatically. */
+  public deny(error: DepartmentQueryError): void {
+    this.denied = error;
+    this.cancel();
+    for (const id of new Set([
+      ...this.resolved.keys(),
+      ...this.watchers.keys(),
+    ]))
+      this.resolved.set(id, { label: null, error });
+    this.bump();
+  }
+
   protected unwatched(): void {}
 
-  /** Reloads the watched IDs, dropping every earlier label, failure and refusal. */
+  /** Reloads the watched IDs for another revision, dropping every earlier label and failure but not a refusal. */
   public invalidate(): void {
+    if (this.denied) return;
     this.cancel();
     this.resolved.clear();
     this.releasedIds.clear();
     this.revision = undefined;
-    this.denied = null;
     this.request([...this.watchers.keys()]);
     this.bump();
+  }
+
+  public reload(): void {
+    this.denied = null;
+    this.invalidate();
+  }
+
+  /**
+   * Asks again for labels already shown, keeping them until the answer, such as for a selected value a refreshed
+   * list no longer contains.
+   */
+  public recheck(ids: readonly string[]): void {
+    if (this.denied) return;
+    this.request(
+      ids.filter((id) => this.watchers.has(id)),
+      new Set(ids),
+    );
   }
 
   /** Reloads only the IDs whose lookup failed. */
@@ -766,12 +817,18 @@ export class DepartmentStore {
       if (entry.scope === scope && entry !== from) entry.invalidate();
   }
 
-  /** Reloads every list and name of a source and record. */
+  /** A list of the scope was refused: its other lists and its names are refused too, until a reload. */
+  public deny(scope: string, error: DepartmentQueryError, from: Entry): void {
+    for (const entry of this.entries.values())
+      if (entry.scope === scope && entry !== from) entry.deny(error);
+  }
+
+  /** Reloads every list and name of a source and record, lifting a refusal. */
   public reload(source: string, recordId: string | undefined): void {
     const scope = scopeKey(source, recordId);
     this.revisions.delete(scope);
     for (const entry of this.entries.values())
-      if (entry.scope === scope) entry.invalidate();
+      if (entry.scope === scope) entry.reload();
   }
 
   /** Revalidates what is on screen, such as when the window regains focus. */
