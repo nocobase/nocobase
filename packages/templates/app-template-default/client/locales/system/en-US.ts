@@ -69,10 +69,10 @@ const systemEnUS = {
     edgeHelp: 'Press Enter or Space to select a transition.',
   },
   settings,
-  'auth.preparingSession': 'Preparing your session…',
-  'auth.connectionFailed': 'Unable to connect',
-  'auth.connectionFailedDescription':
-    'The realtime connection could not be prepared. Retry to enter the application, or sign out.',
+  'network.offline': "You're offline. Check your network connection.",
+  'network.unstable':
+    "The network connection is unstable, so pages can't update automatically for now. Reconnecting…",
+  'network.retry': 'Retry now',
 
   'auth.passwordResetSuccess':
     'Your password has been reset. Sign in with your new password.',

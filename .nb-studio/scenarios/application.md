@@ -104,6 +104,21 @@ function: Application shell and plugin inventory
     "key": "examples-ui.full-width-page",
     "title": "A user works on a full-width page and its child page on a wide screen",
     "expected": "On a screen wider than 1440px plus the sidebar, a page declared full width and the covering child page it opens both span the whole content column beside the sidebar."
+  },
+  {
+    "key": "application.enter-without-websocket",
+    "title": "A signed-in user opens the application while WebSocket connections are blocked",
+    "expected": "With /ws unreachable, the user goes straight to the home page and permitted pages load their data without a long wait or a full-screen connection error; after a few seconds a notice at the bottom says the network connection is unstable and pages can't update automatically, and the page stays usable."
+  },
+  {
+    "key": "application.network-notice-retry",
+    "title": "A user retries after the connection drops and sees the notice clear when it recovers",
+    "expected": "When the connection stays down for a few seconds a notice with Retry now appears without blocking the page; once the server is reachable again, after Retry now or on its own, the notice disappears and the page shows current data and permissions."
+  },
+  {
+    "key": "application.offline-notice",
+    "title": "A user whose device goes offline is told to check the network",
+    "expected": "A few seconds after the device goes offline, a notice says the user is offline and should check the network connection, with no retry button; it disappears as soon as the device is back online."
   }
 ]
 ```

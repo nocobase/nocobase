@@ -23,6 +23,7 @@ import {
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { MemoryRouter, Outlet } from 'react-router';
+import type { RealtimeConnectionState } from '@nocobase/realtime/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AppRouter } from '../../client/routing/app-router.js';
 import {
@@ -43,7 +44,10 @@ vi.mock('../../client/routing/standalone-page-layout.js', () => ({
 const runtime = await createTestI18nRuntime({
   application: { namespace: 'test', resources: enUS },
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 async function setup() {
   const allowed = {
@@ -57,14 +61,16 @@ async function setup() {
   const request = vi.fn().mockResolvedValue(allowed);
   const authz = new AuthorizationClient({ request } as never);
   const services = new ServiceContainer();
-  const listeners = new Set<() => void>();
+  const stateListeners = new Set<(state: RealtimeConnectionState) => void>();
   const realtime = {
     active: true,
+    // A blocked or slow connection never opens unless a test says so.
+    state: 'connecting' as RealtimeConnectionState,
     reconnect: vi.fn(),
-    onOpen: (listener: () => void) => {
-      listeners.add(listener);
+    onStateChange: (listener: (state: RealtimeConnectionState) => void) => {
+      stateListeners.add(listener);
       return () => {
-        listeners.delete(listener);
+        stateListeners.delete(listener);
       };
     },
   };
@@ -160,8 +166,6 @@ async function setup() {
     </TestI18nProvider>,
   );
   await act(async () => {});
-  // Register after preparation to prove ordering does not depend on effects.
-  listeners.add(() => authz.invalidate());
   return {
     allowed,
     request,
@@ -173,10 +177,15 @@ async function setup() {
     cleaned,
     accepted,
     old,
-    open: async () => {
+    connection: async (state: RealtimeConnectionState) => {
       await act(async () => {
-        for (const listener of listeners) listener();
+        realtime.state = state;
+        for (const listener of [...stateListeners]) listener(state);
       });
+    },
+    // What a permission notification or a recovered connection does.
+    invalidate: async () => {
+      await act(async () => authz.invalidate());
     },
     logout: async () => {
       session = null;
@@ -189,17 +198,15 @@ async function setup() {
   };
 }
 
-it('mounts only after the initial handshake and preserves runtime fail-closed portal cleanup', async () => {
+it('mounts pages at once while the connection never opens and preserves runtime fail-closed portal cleanup', async () => {
   const probe = await setup();
-  expect(probe.mounted).not.toHaveBeenCalled();
-  expect(probe.request).not.toHaveBeenCalled();
-  await probe.open();
   await screen.findByText('Protected dialog');
   expect(probe.mounted).toHaveBeenCalledOnce();
   expect(probe.request).toHaveBeenCalledOnce();
+  expect(probe.realtime.reconnect).toHaveBeenCalledOnce();
   const next = Promise.withResolvers<typeof probe.allowed>();
   probe.request.mockReturnValueOnce(next.promise);
-  await probe.open();
+  await probe.invalidate();
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(probe.cleaned).toHaveBeenCalledOnce();
   await act(async () => probe.old.resolve());
@@ -213,40 +220,62 @@ it('mounts only after the initial handshake and preserves runtime fail-closed po
 
 it('clears mounted private list memory when the signed-in identity changes', async () => {
   const probe = await setup();
-  await probe.open();
   const filter = await screen.findByRole('textbox', { name: 'Private filter' });
   fireEvent.change(filter, { target: { value: 'private condition' } });
   expect(filter).toHaveValue('private condition');
   await probe.switchUser();
-  await probe.open();
+  expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
   expect(
     await screen.findByRole('textbox', { name: 'Private filter' }),
   ).toHaveValue('');
 });
 
-it('keeps a timed-out session closed, supports retry, and reports sign-out failure', async () => {
-  vi.useFakeTimers();
+// The probe page's modal dialog hides the rest of the page from the accessibility tree.
+const hidden = { hidden: true } as const;
+
+it('shows a lasting connection problem without blocking the page, retries, and hides once connected', async () => {
   const probe = await setup();
-  await act(async () => vi.advanceTimersByTime(10_000));
-  expect(screen.getByText('Unable to connect')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-  await act(async () => {});
-  expect(screen.getByRole('alert')).toHaveTextContent('Unable to sign out');
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await probe.connection('open');
+  await screen.findByText('Protected dialog');
+  vi.useFakeTimers();
+  await probe.connection('reconnecting');
+  await act(async () => vi.advanceTimersByTime(2999));
+  expect(screen.queryByRole('status', hidden)).toBeNull();
+  await act(async () => vi.advanceTimersByTime(1));
+  expect(screen.getByRole('status', hidden)).toHaveTextContent(
+    'The network connection is unstable',
+  );
+  expect(screen.getByText('Protected dialog')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry now', ...hidden }));
   expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
-  expect(screen.queryByText('Unable to connect')).toBeNull();
-  await probe.open();
-  expect(probe.mounted).toHaveBeenCalledOnce();
+  // Retrying keeps the notice until the connection actually opens.
+  await probe.connection('connecting');
+  expect(screen.getByRole('status', hidden)).toBeInTheDocument();
+  await probe.connection('open');
+  expect(screen.queryByRole('status', hidden)).toBeNull();
+  // A brief drop that recovers within the delay never shows.
+  await probe.connection('reconnecting');
+  await act(async () => vi.advanceTimersByTime(2000));
+  await probe.connection('open');
+  await act(async () => vi.advanceTimersByTime(5000));
+  expect(screen.queryByRole('status', hidden)).toBeNull();
 });
 
-it('can sign out of a failed initialization without a working realtime connection', async () => {
-  vi.useFakeTimers();
+it('tells an offline user to check the network until the device is back online', async () => {
   const probe = await setup();
-  await act(async () => vi.advanceTimersByTime(10_000));
-  probe.signOut.mockResolvedValueOnce({});
-  probe.getSession.mockResolvedValueOnce({ data: null });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-  await act(async () => {});
-  expect(screen.getByText('Login route')).toBeVisible();
-  expect(probe.mounted).not.toHaveBeenCalled();
+  await probe.connection('open');
+  await screen.findByText('Protected dialog');
+  vi.useFakeTimers();
+  const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  await act(async () => window.dispatchEvent(new Event('offline')));
+  await act(async () => vi.advanceTimersByTime(3000));
+  expect(screen.getByRole('status', hidden)).toHaveTextContent(
+    "You're offline. Check your network connection.",
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Retry now', ...hidden }),
+  ).toBeNull();
+  onLine.mockReturnValue(true);
+  await act(async () => window.dispatchEvent(new Event('online')));
+  expect(screen.queryByRole('status', hidden)).toBeNull();
 });

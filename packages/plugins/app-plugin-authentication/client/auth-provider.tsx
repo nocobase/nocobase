@@ -65,13 +65,12 @@ export function AuthenticationProvider({
     session?.session.id ?? null,
   ]);
   const signedIn = session !== null;
-  // Only an already-created connection is reconnected; none means nothing is subscribed yet.
-  const realtime = () =>
-    services.has(realtimeClientToken)
+  // Only an already-created connection with subscriptions is reconnected; otherwise nothing would use it.
+  const reconnect = useCallback((): void => {
+    const realtime = services.has(realtimeClientToken)
       ? services.resolveIfCreated(realtimeClientToken)
       : undefined;
-  const retryPreparation = useCallback((): void => {
-    realtime()?.reconnect();
+    if (realtime?.active) realtime.reconnect();
   }, [services]);
   const previousSessionRef = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -82,8 +81,8 @@ export function AuthenticationProvider({
     // Reconnect as the current identity on sign-in, sign-out, account switches and cookie startup, since an open
     // connection alone does not prove whose it is. Nothing waits for it: HTTP carries the session and its
     // permissions, and the connection catches up in the background, its acknowledgements invalidating what was read.
-    if (changed && (signedIn || hadSession)) realtime()?.reconnect();
-  }, [isPending, sessionKey, signedIn, services]);
+    if (changed && (signedIn || hadSession)) reconnect();
+  }, [isPending, sessionKey, signedIn, reconnect]);
   return (
     <AuthenticationContext.Provider
       value={{
@@ -92,7 +91,7 @@ export function AuthenticationProvider({
         isPending,
         refresh,
         preparation: 'ready',
-        retryPreparation,
+        retryPreparation: reconnect,
       }}
     >
       {children}
