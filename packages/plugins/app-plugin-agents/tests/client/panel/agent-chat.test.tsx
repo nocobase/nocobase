@@ -472,10 +472,15 @@ describe('ChatPanel', () => {
     expect(
       await screen.findByRole('heading', { name: 'Fix the build' }),
     ).toBeVisible();
-    // The conversation's agent is its identity: in the header, with no picker left.
-    expect(await screen.findByTestId('chat-agent')).toHaveTextContent(
-      'Coding agent',
-    );
+    // The conversation's agent is its identity: read-only in the composer's toolbar, with no picker left.
+    const named = await screen.findByTestId('chat-agent');
+    expect(named).toHaveTextContent('Coding agent');
+    expect(named.closest('[data-testid="chat-composer"]')).not.toBeNull();
+    expect(
+      within(screen.getByTestId('conversation-header')).queryByTestId(
+        'chat-agent',
+      ),
+    ).toBeNull();
     expect(screen.queryByTestId('chat-agent-picker')).toBeNull();
   });
 
@@ -548,6 +553,15 @@ describe('ChatPanel modes and layout', () => {
     const panel = await screen.findByTestId('chat-panel');
     const modes = await within(panel).findByTestId('chat-mode-switch');
     expect(modes).toHaveAccessibleName('Agent type');
+    // Above the composer: the panel's header keeps its one row.
+    expect(
+      within(within(panel).getByTestId('chat-composer')).getByTestId(
+        'chat-mode-switch',
+      ),
+    ).toBe(modes);
+    const header = within(panel).getByTestId('conversation-header');
+    expect(header.childElementCount).toBe(1);
+    expect(within(header).queryByTestId('chat-mode-switch')).toBeNull();
     // The person's default is a Coding Agent.
     expect(within(modes).getByTestId('chat-mode-runner')).toHaveAttribute(
       'aria-pressed',
@@ -569,8 +583,8 @@ describe('ChatPanel modes and layout', () => {
     await waitFor(() => expect(picker).toHaveTextContent('Assistant'));
     // The conversation list offers it too.
     fireEvent.click(within(panel).getByTestId('chat-history-button'));
-    const header = await within(panel).findByTestId('chat-history-header');
-    expect(within(header).getByTestId('chat-mode-switch')).toBeInTheDocument();
+    const history = await within(panel).findByTestId('chat-history-header');
+    expect(within(history).getByTestId('chat-mode-switch')).toBeInTheDocument();
   });
 
   it('hides the switch while only one kind of agent is configured', async () => {
@@ -610,9 +624,17 @@ describe('ChatPanel modes and layout', () => {
     renderPanel('welcome-tour', <Elsewhere />);
     const panel = await screen.findByTestId('chat-panel');
     const newButton = await within(panel).findByTestId('chat-new-conversation');
-    const headerButtons = within(newButton.closest('header')!).getAllByRole(
-      'button',
-    );
+    const header = newButton.closest('header')!;
+    // One row and nothing under it: the agent and its runner are named in the composer.
+    expect(header.childElementCount).toBe(1);
+    expect(within(header).queryByTestId('chat-agent')).toBeNull();
+    expect(within(header).queryByTestId('conversation-runner')).toBeNull();
+    expect(
+      within(within(panel).getByTestId('chat-composer')).getByTestId(
+        'conversation-runner',
+      ),
+    ).toHaveTextContent('Dev machine');
+    const headerButtons = within(header).getAllByRole('button');
     expect(
       headerButtons.map((button) => button.getAttribute('aria-label')),
     ).toEqual([
@@ -1070,6 +1092,12 @@ it.each([
       expect(chip).toHaveAttribute('data-status', 'online');
     } else
       expect(within(header).queryByTestId('conversation-runner')).toBeNull();
+    // The workspace's header names them: the composer does not again.
+    expect(
+      within(within(panel).getByTestId('chat-composer')).queryByTestId(
+        'chat-agent',
+      ),
+    ).toBeNull();
     fireEvent.click(
       within(panel).getByRole('button', { name: 'Show details' }),
     );

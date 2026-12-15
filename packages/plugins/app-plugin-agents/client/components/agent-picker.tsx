@@ -702,8 +702,11 @@ export function AgentPicker({
             {offered.map((agent) => (
               <DropdownMenuItem
                 key={agent.id}
-                // An agent that cannot answer the viewer now says why and cannot be picked.
-                disabled={!agent.availability.online && agent.id !== value}
+                // An agent that cannot answer the viewer now says why and cannot be picked; the flat list disables
+                // the current one too, keeping its check.
+                disabled={
+                  !agent.availability.online && (flat || agent.id !== value)
+                }
                 onClick={() => onSelect(agent.id)}
                 data-agent={agent.id}
                 className={flat ? undefined : 'items-start'}
@@ -711,15 +714,16 @@ export function AgentPicker({
                 {flat ? (
                   <>
                     <span
-                      // The name keeps its room; why it cannot be picked takes what is left.
-                      className='max-w-full shrink-0 grow truncate'
+                      // The name truncates in what the reason and the check leave.
+                      className='min-w-0 flex-1 truncate'
                       title={agentName(agent) ?? words.none}
                     >
                       {agentName(agent) ?? words.none}
                     </span>
                     {agent.availability.online ? null : (
                       <span
-                        className='min-w-0 truncate text-xs text-muted-foreground'
+                        // Why it cannot be picked keeps up to half the row.
+                        className='max-w-1/2 shrink-0 truncate text-xs text-muted-foreground'
                         title={availabilityText(agent.availability, words)}
                         data-testid='agent-picker-unavailable'
                       >

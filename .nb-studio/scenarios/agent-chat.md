@@ -291,7 +291,7 @@ function: Agent conversations
   {
     "key": "agent-chat.panel-choices",
     "title": "A user picks the agent or model for a conversation in the side panel",
-    "expected": "The side panel shows the conversation title on one header row and the agent picker once, in the composer toolbar beside the attach and web search buttons, as on the full-page view; in a new and an existing conversation the picker opens the same plain list of agents with no search box or headings, an agent that cannot answer shows grayed out with a short reason, and the chosen agent answers the next message."
+    "expected": "The side panel shows only the conversation title and its buttons on one header row, with the Chat Agent / Coding Agent switch above the composer of a new conversation and a Coding Agent conversation's agent and runner in the composer toolbar, and the agent picker once, in the composer toolbar beside the attach and web search buttons, as on the full-page view; in a new and an existing conversation the picker opens the same plain list of agents with no search box or headings, an agent that cannot answer shows grayed out with a short reason and cannot be clicked even when it is the current one, a long name truncates so the reason and the check stay visible, and the chosen agent answers the next message."
   }
 ]
 ```

@@ -77,9 +77,11 @@ import { errorStatus, useChatTranslation } from './chat-i18n.js';
 import { useChatMode } from './chat-mode.js';
 import { LoadError } from './chat-ui.js';
 import { Composer } from './composer.js';
+import { ConversationMetadata } from './conversation-metadata.js';
 import { LiveSteps, TurnAnnouncer } from './live-steps.js';
 import { MessageItem, PendingItem } from './message-item.js';
 import { MessageActions, MessageEditor } from './message-actions.js';
+import { ModeSwitch } from './panel-header.js';
 import {
   RefreshHistoryAction,
   ReplyStatusCard,
@@ -103,11 +105,18 @@ export function ConversationView({
   conversationId,
   className,
   variant = 'panel',
+  identity = false,
 }: {
   readonly conversationId: string | null;
   readonly className?: string;
   /** `page`: the full-page view, its messages and composer centred at a readable width. */
   readonly variant?: ConversationVariant;
+  /**
+   * For a host whose header names neither the agent nor the mode, such as the simple panel: the switch between Chat
+   * Agents and Coding Agents above a new conversation's composer, and a conversation's agent and runner in its toolbar
+   * when it has no model to choose.
+   */
+  readonly identity?: boolean;
 }): ReactElement {
   const { t } = useChatTranslation();
   const panel = useChatPanel();
@@ -198,6 +207,7 @@ export function ConversationView({
       conversationId={conversationId}
       conversation={detail.data ?? null}
       onCreated={(id) => setCreated(id)}
+      identity={identity}
       className={className}
       variant={variant}
     />
@@ -219,11 +229,13 @@ function ConversationBody({
   onCreated,
   className,
   variant,
+  identity,
 }: {
   readonly conversationId: string | null;
   readonly conversation: ConversationDetail | null;
   readonly onCreated: (conversationId: string) => void;
   readonly className?: string;
+  readonly identity: boolean;
   readonly variant: ConversationVariant;
 }): ReactElement {
   const { t } = useChatTranslation();
@@ -939,6 +951,11 @@ function ConversationBody({
           selectModel.mutate(selected);
         }}
       />
+    ) : identity ? (
+      // The panel's header keeps one row: a conversation without a model to choose names its agent and runner here.
+      <div className='flex min-w-0 items-center gap-1'>
+        <ConversationMetadata conversation={conversation} />
+      </div>
     ) : null
   ) : (
     // Before the first message: who the conversation goes to.
@@ -1260,18 +1277,24 @@ function ConversationBody({
                 conversation={conversation}
                 chatAgentGone={chatAgentGone}
               />
-            ) : target === null && agents.isSuccess ? (
-              (offered?.length ?? 0) > 0 ? (
-                <p
-                  className='text-xs text-muted-foreground'
-                  data-testid='chat-choose-agent'
-                >
-                  {t('chat.chooseAgent')}
-                </p>
-              ) : (
-                <NoAgentNotice />
-              )
-            ) : null
+            ) : (
+              <>
+                {/* The panel's header keeps one row; a workspace has the switch above its list. */}
+                {identity ? <ModeSwitch /> : null}
+                {target === null && agents.isSuccess ? (
+                  (offered?.length ?? 0) > 0 ? (
+                    <p
+                      className='text-xs text-muted-foreground'
+                      data-testid='chat-choose-agent'
+                    >
+                      {t('chat.chooseAgent')}
+                    </p>
+                  ) : (
+                    <NoAgentNotice />
+                  )
+                ) : null}
+              </>
+            )
           }
         />
       </div>

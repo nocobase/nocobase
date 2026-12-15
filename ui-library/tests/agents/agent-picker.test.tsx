@@ -289,6 +289,35 @@ describe('AgentPicker models', () => {
     ).not.toBeNull();
   });
 
+  it('disables the current agent too in a flat list when it cannot answer, keeping its check and its reason beside a long name', async () => {
+    const onSelect = vi.fn();
+    const long =
+      'Claude · Opus 4.1 · Engineering Assistant for the release team';
+    render(
+      <AgentPicker
+        agents={[...AGENTS.slice(0, 3), { ...AGENTS[3]!, name: long }]}
+        value='reviewer'
+        onSelect={onSelect}
+        appearance='toolbar'
+        flat
+      />,
+    );
+    await userEvent.click(screen.getByTestId('agent-picker'));
+    const menu = await screen.findByRole('menu');
+    const reviewer = within(menu).getByRole('menuitem', { name: /Claude/u });
+    expect(reviewer).toHaveAttribute('aria-disabled', 'true');
+    expect(checkIn(reviewer)).not.toBeNull();
+    await userEvent.click(reviewer);
+    expect(onSelect).not.toHaveBeenCalled();
+    // The name truncates in what the reason and the check leave; neither of them shrinks away.
+    const [name, reason, check] = Array.from(reviewer.children);
+    expect(name).toHaveTextContent(long);
+    expect(name).toHaveClass('min-w-0', 'flex-1', 'truncate');
+    expect(reason).toHaveAttribute('data-testid', 'agent-picker-unavailable');
+    expect(reason).toHaveClass('shrink-0', 'max-w-1/2', 'truncate');
+    expect(check).toHaveClass('shrink-0');
+  });
+
   it('scrolls only the choices vertically while keeping search and hints outside the scroll area', async () => {
     render(
       <AgentPicker

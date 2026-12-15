@@ -26,7 +26,6 @@ import {
   ConversationHeader,
   ConversationHeading,
 } from './conversation-header.js';
-import { ConversationMetadata } from './conversation-metadata.js';
 import { DeleteConversationDialog } from './delete-conversation.js';
 import { useMediaQuery } from './use-media-query.js';
 import { useChatMode } from './chat-mode.js';
@@ -56,7 +55,6 @@ export function DefaultPanelHeader(): ReactElement {
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const store = useContext(PageDraftStoreContext);
-  const chatMode = useChatMode();
   const { chatPath } = useContext(AgentsOptionsContext);
   // The draft opens the conversation list, which the application may have left out.
   const { list: hasChatList } = useChatPages(chatPath);
@@ -141,13 +139,6 @@ export function DefaultPanelHeader(): ReactElement {
         }
         expanded={panel.mode === 'expanded'}
         onClose={panel.closeChat}
-        metadata={
-          conversation && !conversation.snapshot ? (
-            <ConversationMetadata conversation={conversation} />
-          ) : !conversation && chatMode.switchable ? (
-            <ModeSwitch />
-          ) : null
-        }
         menuItems={
           conversation && !conversation.snapshot ? (
             <>

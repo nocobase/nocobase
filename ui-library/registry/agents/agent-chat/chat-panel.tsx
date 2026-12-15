@@ -44,7 +44,7 @@ export function ChatPanel({ width }: ChatPanelProps = {}): ReactElement | null {
         conversation={
           <CapturingPageDraftContext.Provider value={store}>
             <PanelHeader />
-            <ConversationView conversationId={panel.conversationId} />
+            <ConversationView conversationId={panel.conversationId} identity />
           </CapturingPageDraftContext.Provider>
         }
       />
