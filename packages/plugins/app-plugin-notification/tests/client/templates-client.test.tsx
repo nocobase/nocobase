@@ -76,6 +76,10 @@ const editable: NotificationTemplateView = {
   id: 'approval.requested',
   name: 'Approval requested',
   locales: ['en-US', 'zh-CN'],
+  variables: [
+    ...item.variables,
+    { name: 'document.title', description: 'Document title' },
+  ],
 };
 const templates = [item, invitation, editable];
 
@@ -226,6 +230,10 @@ describe('notification template directory', () => {
     );
     expect(within(drawer).getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(within(drawer).getByText('Unsaved changes')).toBeVisible();
+    fireEvent.change(body, { target: { value: 'Check {{document.title}}' } });
+    // A declared dotted variable is known, so the draft can be saved.
+    await waitFor(() => expect(within(drawer).queryByRole('alert')).toBeNull());
+    expect(within(drawer).getByRole('button', { name: 'Save' })).toBeEnabled();
     fireEvent.change(body, { target: { value: 'Check {{title}}' } });
     expect(
       await within(drawer).findByText('Check Budget', {}, { timeout: 2000 }),
