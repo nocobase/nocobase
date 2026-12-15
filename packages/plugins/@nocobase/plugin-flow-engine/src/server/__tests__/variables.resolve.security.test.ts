@@ -70,6 +70,55 @@ describe('variables:resolve record slot projection security', () => {
     await app.destroy();
   });
 
+  const requestParams = { key: 'req-project', configured: true, variablePaths: ['ctx.popup.record.id'] };
+  it.each([
+    {
+      location: 'button',
+      use: 'CustomRequestActionModel',
+      stepParams: { customRequestClickSettings: { sendRequest: requestParams } },
+    },
+    {
+      location: 'legacy button',
+      use: 'CustomRequestActionModel',
+      stepParams: { customRequestSettings: { requestConfig: requestParams } },
+    },
+    {
+      location: 'event step',
+      use: 'TableBlockModel',
+      flowRegistry: { click: { steps: { send: { use: 'customRequest' } } } },
+      stepParams: { click: { send: requestParams } },
+    },
+    {
+      location: 'event defaults',
+      use: 'TableBlockModel',
+      flowRegistry: { click: { steps: { send: { use: 'customRequest', defaultParams: requestParams } } } },
+    },
+  ])('resolves only saved custom request popup variables for members ($location)', async ({ location, ...model }) => {
+    const uid = 'custom-request-popup';
+    await insertFlowModel({
+      uid,
+      ...model,
+      props: { variablePaths: ['ctx.popup.record.nickname'] },
+    });
+
+    const options = {
+      rd: session.rd(uid),
+      contextParams: { 'popup.record': { collection: 'users', dataSourceKey: 'main', filterByTk: '1' } },
+    };
+    const unconfigured = { 'ctx.popup.record.nickname': '{{ctx.popup.record.nickname}}' };
+    const response = await execResolve({
+      batch: [
+        { ...options, id: 'configured', template: { 'ctx.popup.record.id': '{{ctx.popup.record.id}}' } },
+        { ...options, id: 'unconfigured', template: unconfigured },
+      ],
+    });
+
+    expect(response.results).toEqual([
+      { id: 'configured', data: { 'ctx.popup.record.id': 1 } },
+      { id: 'unconfigured', data: unconfigured },
+    ]);
+  });
+
   it('resolves Markdown loop associations for members without authorizing unrelated fields', async () => {
     const uid = 'markdown-loop-association';
     const content = '{% for role in ctx.record.roles %}{{ role.name }};{% endfor %}';
