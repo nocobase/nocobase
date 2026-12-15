@@ -10,7 +10,9 @@ import type {
 import type { EnvironmentMapping } from '@nocobase/config/providers/env';
 import type { FileProviderOptions } from '@nocobase/config/providers/file';
 import type { ConfigManifest } from './config-manifest.js';
+import type { ApiError } from '../router/api-error.js';
 import type { ConfigReadonlyReason } from './config-rules.js';
+import type { ConfigRestartRequest, ConfigRestartResult } from './restart.js';
 import type {
   ConfigNamedEntryGroup,
   ConfigSectionMeta,
@@ -62,6 +64,16 @@ export interface AppConfigAccessor {
     changes: readonly ConfigChange[],
     options: AppConfigUpdateOptions,
   ): Promise<AppConfigUpdateResult>;
+  /**
+   * The standard `/api` error for an error `update()` or `requestRestart()` threw, or `undefined` for any other. A route
+   * that changes the configuration hands it to `apiErrorHandler`: `(await app.config.toApiError(error)) ?? error`.
+   */
+  toApiError?(error: unknown): Promise<ApiError | undefined>;
+  /**
+   * Asks the registered restart orchestrator, such as the Host, to restart for the settings this and the other online
+   * instances wait for. Throws `ConfigRestartError` without an orchestrator, or when nothing waits and `force` is unset.
+   */
+  requestRestart?(request: ConfigRestartRequest): Promise<ConfigRestartResult>;
   /** Every leaf with its sources, default and whether a store write can change it. Values are redacted. */
   items?(): readonly AppConfigItem[];
   sectionMetadata?(): readonly ConfigSectionMeta[];
@@ -263,6 +275,12 @@ export interface AppConfigShadowedPath {
 export interface AppConfigRuntimeHooks {
   readonly hostedLoggingLevel?: boolean;
   readonly audit?: (event: AppConfigAuditEvent) => void | Promise<void>;
+  /** Implements `toApiError()`. */
+  readonly toApiError?: (error: unknown) => Promise<ApiError | undefined>;
+  /** Implements `requestRestart()`. */
+  readonly requestRestart?: (
+    request: ConfigRestartRequest,
+  ) => Promise<ConfigRestartResult>;
   /**
    * Runs after every update that is not a dry run, whoever called it. `changed` is empty when nothing was written; a
    * failure is reported as a warning and never fails the update.

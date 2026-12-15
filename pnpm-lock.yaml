@@ -4825,9 +4825,6 @@ importers:
       '@nocobase/app-testing':
         specifier: workspace:*
         version: link:../../tools/app-testing
-      '@nocobase/audit':
-        specifier: workspace:*
-        version: link:../../libs/audit
       '@nocobase/dev-config':
         specifier: workspace:*
         version: link:../../tools/dev-config

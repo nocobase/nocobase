@@ -692,10 +692,6 @@ const zhCN: MailResource = {
       description:
         '添加 Gmail 或 Microsoft 365 服务商前，先把这个地址登记到 Google Cloud Console 或 Microsoft Entra ID。',
     },
-    links: {
-      configure: '配置服务商',
-      addProvider: '添加服务商',
-    },
     variants: {
       gmail: {
         title: 'Gmail',

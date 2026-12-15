@@ -271,9 +271,6 @@ const viVN: LocaleResource<typeof enUS> = {
       description: 'Các ổ đĩa lưu tệp và ổ đĩa mặc định cho tệp tải lên mới',
       disks: 'Ổ đĩa lưu trữ',
     },
-    links: {
-      configure: 'Cấu hình ổ đĩa',
-    },
     setDefault: 'Đặt làm mặc định',
     check: {
       run: 'Kiểm tra kết nối',

@@ -12,7 +12,7 @@ const viVN: ConfigClientResource = {
     entryDiscard:
       'Nội dung bạn đã nhập trong biểu mẫu này chưa được lưu và sẽ bị mất.',
     summary:
-      'Quản lý cài đặt khi chạy, xem nguồn gốc của từng giá trị và giữ các phiên bản đồng bộ.',
+      'Xem các thiết lập đang dùng, nguồn của từng giá trị và tình trạng đồng bộ của các phiên bản.',
     help: 'Cách các giá trị kết hợp',
     toggle: 'Hiện hoặc ẩn danh sách mục',
     title: 'Các mục',
@@ -29,14 +29,8 @@ const viVN: ConfigClientResource = {
     copyFailed: 'Không thể sao chép lệnh',
     inherited: 'Chưa đặt · dùng {{value}}',
     notSet: 'Chưa đặt',
-    changesOpen: 'Xem thay đổi',
-    changesTitle: 'Thay đổi chưa lưu',
-    jump: 'Đi tới cài đặt',
-    undo: 'Hoàn tác thay đổi này',
     leaveTitle: 'Bỏ các thay đổi chưa lưu?',
-    leaveDescription: 'Các thay đổi cài đặt chưa lưu sẽ bị mất.',
     stay: 'Tiếp tục chỉnh sửa',
-    discard: 'Bỏ và rời đi',
     entriesNote:
       'Các mục được kiểm tra và lưu trong hộp thoại riêng, tách biệt với thanh lưu.',
     sync: 'Đồng bộ',
@@ -52,8 +46,6 @@ const viVN: ConfigClientResource = {
   },
   nav: {
     title: 'Cấu hình ứng dụng',
-    description:
-      'Thiết lập thời gian chạy, nguồn của từng giá trị và đồng bộ phiên bản',
   },
   page: {
     title: 'Cấu hình ứng dụng',
@@ -76,17 +68,16 @@ const viVN: ConfigClientResource = {
       all: ' (bao gồm các thiết lập cần khởi động lại mọi phiên bản)',
       paths: 'Đang chờ: {{paths}}',
       showOnly: 'Chỉ hiển thị các mục này',
-      restart: 'Khởi động lại để áp dụng',
     },
     noStore: {
       title: 'Chỉ đọc: kho cấu hình thời gian chạy đang tắt',
       description:
-        'Để thay đổi thiết lập tại đây và giữ các phiên bản đồng bộ, hãy đặt config.store.type: database trong config.yml, hoặc APP_CONFIG_STORE=database.',
+        'Thay đổi config.yml hoặc biến môi trường rồi khởi động lại. Để cho phép thay đổi khi ứng dụng đang chạy, hãy đặt config.store.type: database.',
     },
     readOnly: {
       title: 'Bạn có thể xem cấu hình nhưng không thể thay đổi',
       description:
-        'Thay đổi thiết lập và khởi động lại phiên bản cần quyền “Cấu hình ứng dụng · Thay đổi”.',
+        'Dùng nocobase config set, hoặc sửa config.yml rồi khởi động lại.',
     },
     storeErrors: 'Không thể sử dụng một số giá trị đã lưu: {{paths}}',
   },
@@ -170,89 +161,17 @@ const viVN: ConfigClientResource = {
     },
   },
   draft: {
-    count_one: '{{count}} thay đổi chưa lưu',
-    count_other: '{{count}} thay đổi chưa lưu',
-    note: 'Các thay đổi được kiểm tra bằng chạy thử trước khi được lưu cùng nhau.',
-    stale:
-      'Hãy hoàn tác thay đổi ở các thiết lập không còn được cung cấp như trước: {{paths}}',
     discard: 'Hủy bỏ',
-    discardStale: 'Hoàn tác các thay đổi không hợp lệ',
-    review: 'Kiểm tra và lưu ({{count}})',
     checking: 'Đang kiểm tra…',
   },
   save: {
-    title: 'Xem lại các thay đổi',
-    description:
-      'Dựa trên phiên bản kho #{{revision}}; {{count}} thay đổi sẽ được lưu.',
-    effect: {
-      now: 'Mọi thay đổi có hiệu lực ngay; không cần khởi động lại.',
-      restart:
-        'Một số thay đổi có hiệu lực sau khi các phiên bản khởi động lại.',
-      restartAll:
-        'Một số thay đổi chỉ có hiệu lực sau khi mọi phiên bản khởi động lại.',
-      shadowed:
-        'Một biến môi trường ghi đè một số thay đổi, nên giá trị đang chạy được giữ nguyên.',
-    },
-    verdict: {
-      now: 'Ngay lập tức',
-      restart: 'Sau khi khởi động lại',
-      restartAll: 'Sau khi mọi phiên bản khởi động lại',
-      shadowed: 'Bị môi trường ghi đè',
-    },
-    set: 'Thay đổi',
-    unset: 'Đặt lại',
-    secretChanged: 'giá trị bí mật mới',
-    audit:
-      'Nhật ký kiểm toán ghi lại đường dẫn, phiên bản và người lưu, không bao giờ ghi giá trị bí mật.',
-    stale:
-      'Thay đổi hoặc phiên bản kho đã thay đổi sau khi kiểm tra. Hãy kiểm tra lại trước khi lưu.',
-    blocked:
-      'Một số thay đổi không thể lưu như hiện tại. Hãy quay lại và hoàn tác các thay đổi không hợp lệ trước.',
-    recheck: 'Kiểm tra lại',
-    back: 'Quay lại chỉnh sửa',
-    confirm: 'Lưu',
     saving: 'Đang lưu…',
-    savedNow: 'Đã lưu phiên bản #{{revision}}; các thay đổi đã có hiệu lực.',
-    savedRestart:
-      'Đã lưu phiên bản #{{revision}}; một số thay đổi có hiệu lực sau khi khởi động lại.',
-    savedShadowed:
-      'Đã lưu phiên bản #{{revision}}; một biến môi trường giữ nguyên giá trị đang chạy.',
-    unchanged: 'Không có gì thay đổi.',
-    conflict:
-      'Người khác đã lưu cấu hình trước (hiện là phiên bản #{{revision}}). Hãy làm mới để xem thay đổi của họ; các thay đổi chưa lưu của bạn vẫn được giữ.',
-    conflictRefresh: 'Làm mới',
     invalid: 'Các thay đổi bị từ chối:',
     failed: 'Không thể lưu các thay đổi.',
   },
   restart: {
-    title: 'Khởi động lại phiên bản để áp dụng các thiết lập đang chờ',
-    description:
-      'Yêu cầu hệ thống triển khai khởi động lại các phiên bản ứng dụng.',
     remote: 'Giá trị sau khi khởi động lại chỉ các phiên bản khác biết.',
-    allWarning:
-      'Lần khởi động lại này áp dụng một thiết lập cần khởi động lại mọi phiên bản, nên tất cả phiên bản sẽ khởi động lại.',
-    nothing: 'Không có thiết lập nào đang chờ khởi động lại.',
-    scope: 'Phiên bản nào',
-    scopes: {
-      auto: 'Tự động (khuyến nghị)',
-      autoDescription:
-        'Khởi động lại mọi phiên bản cùng lúc khi một thiết lập yêu cầu, nếu không thì lần lượt từng phiên bản.',
-      rolling: 'Lần lượt (cuốn chiếu)',
-      rollingDescription:
-        'Khởi động lại các phiên bản lần lượt để ứng dụng luôn sẵn sàng.',
-      all: 'Tất cả cùng lúc',
-      allDescription:
-        'Khởi động lại mọi phiên bản cùng nhau, cho các thiết lập mà mọi phiên bản phải dùng chung.',
-    },
     cancel: 'Hủy',
-    confirm: 'Khởi động lại',
-    restarting: 'Đang yêu cầu…',
-    requested: 'Đã yêu cầu khởi động lại ({{scope}}).',
-    unavailable: 'Triển khai này không thể khởi động lại phiên bản từ đây.',
-    unavailableHint:
-      'Hãy khởi động lại thủ công từng phiên bản ứng dụng, ví dụ qua trình quản lý tiến trình.',
-    notNeeded: 'Không có thiết lập nào đang chờ khởi động lại.',
-    failed: 'Không thể yêu cầu khởi động lại.',
   },
   nodes: {
     online: 'Phiên bản trực tuyến',
@@ -262,7 +181,6 @@ const viVN: ConfigClientResource = {
     shared: 'dùng chung',
     local: 'chỉ tiến trình này',
     unknown: 'không rõ',
-    restart: 'Khởi động lại các phiên bản đang chờ',
     unavailableTitle: 'Không có trạng thái đồng bộ phiên bản ở chế độ này',
     unavailable:
       'Trạng thái phiên bản cần một kho cấu hình có theo dõi phiên bản, chẳng hạn APP_CONFIG_STORE=database. Mỗi thiết lập ở đây được xác định từ config.yml và môi trường của phiên bản này.',
@@ -606,12 +524,13 @@ const viVN: ConfigClientResource = {
       },
       noPermission: {
         title: 'Chỉ xem',
-        description: 'Sửa mục cần quyền “Cấu hình ứng dụng · Thay đổi”.',
+        description:
+          'Dùng nocobase config set, hoặc sửa config.yml rồi khởi động lại.',
       },
       storeDisabled: {
         title: 'Kho cấu hình đang tắt',
         description:
-          'Bật kho bằng config.store.type: database để sửa mục trực tuyến.',
+          'Thay đổi config.yml hoặc biến môi trường rồi khởi động lại. Để cho phép thay đổi khi ứng dụng đang chạy, hãy đặt config.store.type: database.',
       },
     },
     conflict:

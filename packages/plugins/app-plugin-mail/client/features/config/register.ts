@@ -1,5 +1,5 @@
 /**
- * The `mail` section of System settings › Application configuration, registered through `configFormRegistryToken` when
+ * The `mail` section of the Application configuration page, registered through `configFormRegistryToken` when
  * the application configuration plugin is installed: its category, titles, the Provider types with their guidance and
  * row summaries, and a panel that adds the OAuth redirect URL above the Providers card. The panel is loaded only when
  * the section is opened.

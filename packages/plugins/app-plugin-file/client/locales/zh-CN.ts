@@ -259,9 +259,6 @@ const zhCN: LocaleResource<typeof enUS> = {
       description: '存放文件的磁盘，以及新上传文件的默认磁盘',
       disks: '存储磁盘',
     },
-    links: {
-      configure: '配置磁盘',
-    },
     setDefault: '设为默认',
     check: {
       run: '测试连通性',

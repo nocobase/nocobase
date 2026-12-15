@@ -94,6 +94,12 @@ A target release that drops `@nocobase/app-plugin-notification-provider` is the 
 
 `@nocobase/app-plugin-ai-employee`, `@nocobase/ai-employee` and `@nocobase/app-plugin-ai-employee-example` are no longer developed or released, so an application that still depends on them cannot follow the runtime past the versions their peer ranges accept. [Review their usage](#review-a-removed-plugins-usage) before removing anything. Their footprint is wider than a registration: the packages in `package.json`, their entries in all three composition roots, `server/config/ai.ts` and its `ai` key in `server/config/index.ts`, an `ai` section in `config.yml`, an application `ai/` directory of employees, tools and skills, and where present the global AI entry around `AppLayout`, `client/extensions/nocobase-ai` and the example's tasks page. Removing them leaves the plugin's tables and data in the database; an application that still needs AI employees has to replace the capability before it upgrades.
 
+### The runtime configuration store turns on
+
+A TARGET whose `config.example.yml` describes the store as on by default saves runtime setting changes in the default database. Merge `@nocobase/app-plugin-config` into `dependencies`, `client/plugins.ts` and `server/plugins.ts` when the application does not have it yet, and apply its migrations: without the plugin the store stays off. An explicit `config.store.type` or `APP_CONFIG_STORE` keeps its value. Values saved earlier, while the store was on, take effect again, so review `pnpm nocobase config list --status customized` after the upgrade. To keep the store off, set `APP_CONFIG_STORE=none`.
+
+That release also removes `PATCH /api/config` and `POST /api/config/restart` and the menu entry of `/settings/config`, which is read-only. Search application code for both routes and for links to the page. Replace a write with an application route that calls `app.config.update()`, or with `pnpm nocobase config set --target store`.
+
 ## `client/plugins.ts`, `server/plugins.ts`, `cli/plugins.ts`
 
 Composition roots: the template registers what it ships, `pnpm nocobase plugin register` appends what the user installed. Both sides append to the same region, which is exactly what a text merge gets wrong. Merge them as sets of registrations:

@@ -364,12 +364,12 @@ logging:
     # Set true for human-readable terminal output.
     pretty: false
 
-# The runtime configuration store is off by default (none): set type to database (or APP_CONFIG_STORE=database) to save
-# settings changed at runtime through /api/config or `config set --target store` on the default database connection.
-# Configure this section only as a deployment operator.
+# The runtime configuration store is on by default (database): settings changed at runtime, by a plugin's settings page
+# or `config set --target store`, are saved on the default database connection. Set type to none, or APP_CONFIG_STORE=none,
+# to turn it off. Configure this section only as a deployment operator.
 # config:
 #   store:
-#     type: database # none (default) or a registered store such as database.
+#     type: database # database (default), another registered store, or none.
 #   locked: [logging.level]
 #   notifier:
 #     adapter: inProcess # a registered adapter that reaches every instance, such as one a cluster plugin provides

@@ -1,3 +1,4 @@
+import { ConfigCapabilityProvider } from '../config/capability-provider.js';
 import { ConfigStoreProvider } from '../config/store-provider.js';
 import { enterRunningApplication } from '../backup/runtime-guard.js';
 import type { ReleaseStorageLock } from '@nocobase/drive';
@@ -239,6 +240,7 @@ export class Application<
     this.configStoreProvider = new ConfigStoreProvider(this);
     this.providerRegistry.add(this.configStoreProvider);
     this.addServiceProvider(ConfigNotifierProvider);
+    this.addServiceProvider(ConfigCapabilityProvider);
     this.addServiceProvider(RouterProvider);
     if (this.usesDefaultWebSocket) {
       this.addServiceProvider(RealtimeProvider);
@@ -476,7 +478,9 @@ export class Application<
 
   private async startServiceProviders(): Promise<void> {
     const configIssues = await this.validateConfig();
-    if (this.config.get('drive') || this.config.get('database')) {
+    // Only whether the sections exist matters here, so this is no early read of a value the store may change.
+    const { drive, database } = this.config.raw();
+    if (drive || database) {
       this.releaseStorage = await enterRunningApplication(this.paths);
     }
     this.registerProviders();

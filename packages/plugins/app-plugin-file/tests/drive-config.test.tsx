@@ -10,7 +10,7 @@ import {
   type ConfigSectionRegistration,
   type ConfigVariantRegistration,
 } from '@nocobase/app-client/config';
-import { actionAccess, pageAccess } from '@nocobase/app-client/plugins';
+import { actionAccess } from '@nocobase/app-client/plugins';
 import { act, screen, within } from '@testing-library/react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import userEvent from '@testing-library/user-event';
@@ -19,11 +19,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import file from '../client/index.js';
 import DriveConfigSection from '../client/config/drive-config-section.js';
 import { summarizeDisk } from '../client/config/register.js';
-import FileStoragePage from '../client/pages/file-storage/index.js';
 
 const NAMESPACE = '@nocobase/app-plugin-file';
 
-// The grants the caller holds, each a check as `pageAccess` / `actionAccess` build it.
+// The grants the caller holds, each a check as `actionAccess` builds it.
 const permission = vi.hoisted(() => ({ grants: [] as unknown[] }));
 vi.mock('@nocobase/app-plugin-authorization/client', () => ({
   useCan: (check: unknown) => ({
@@ -37,8 +36,6 @@ vi.mock('@nocobase/app-plugin-authorization/client', () => ({
 }));
 
 const CHECK = actionAccess('fileStorage', 'check');
-const PAGE = pageAccess('settings.config');
-const READ = actionAccess('config.application', 'read');
 
 beforeEach(() => {
   permission.grants = [CHECK];
@@ -461,43 +458,5 @@ describe('drive in Application configuration', () => {
     const { entry } = await renderPanel({ canEdit: false });
     expect(entry('local').queryAllByRole('button')).toHaveLength(0);
     expect(entry('archive').queryAllByRole('button')).toHaveLength(0);
-  });
-});
-
-describe('file storage page and Application configuration', () => {
-  const storage = () =>
-    json({ data: { defaultDisk: 'local', disks: [], usages: [] } });
-
-  it('links to the drive section for a caller who may open it and read its settings', async () => {
-    permission.grants = [PAGE, READ];
-    await renderWithApp(<FileStoragePage />, {
-      plugins: [file()],
-      namespace: NAMESPACE,
-      fetch: storage,
-      services: (app) =>
-        app.container.instance(
-          configFormRegistryToken,
-          recordingRegistry().registry,
-        ),
-    });
-    expect(
-      await screen.findByRole('link', { name: 'Configure disks' }),
-    ).toHaveAttribute('href', '/settings/config?section=drive');
-  });
-
-  it('offers no link to a caller who may open the page but not read its settings', async () => {
-    permission.grants = [PAGE];
-    await renderWithApp(<FileStoragePage />, {
-      plugins: [file()],
-      namespace: NAMESPACE,
-      fetch: storage,
-      services: (app) =>
-        app.container.instance(
-          configFormRegistryToken,
-          recordingRegistry().registry,
-        ),
-    });
-    expect(await screen.findByText('File storage')).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Configure disks' })).toBe(null);
   });
 });

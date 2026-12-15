@@ -5,11 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  configFormRegistryToken,
-  type ConfigFormRegistry,
-} from '@nocobase/app-client/config';
-import { actionAccess, pageAccess } from '@nocobase/app-client/plugins';
-import {
   MailSettingsView,
   useMailSettings,
 } from '@nocobase/app-plugin-mail/client/mail-settings';
@@ -32,19 +27,6 @@ const mail = vi.hoisted(() => ({
 }));
 
 vi.mock('../../client/runtime.js', () => ({ useMailClient: () => mail }));
-
-// The grants the caller holds, each a check as `pageAccess` / `actionAccess` build it.
-const configPage = vi.hoisted(() => ({ grants: [] as unknown[] }));
-vi.mock('@nocobase/app-plugin-authorization/client', () => ({
-  useCan: (check: unknown) => ({
-    can: configPage.grants.some(
-      (grant) => JSON.stringify(grant) === JSON.stringify(check),
-    ),
-    isPending: false,
-    error: undefined,
-    retry: () => undefined,
-  }),
-}));
 
 type Provider = MailSettingsOverview['providers'][number];
 
@@ -119,21 +101,11 @@ function SettingsPage() {
   return <MailSettingsView state={state} t={t} />;
 }
 
-const render = (route = '/', { configPlugin = false } = {}) =>
+const render = (route = '/') =>
   renderWithApp(<SettingsPage />, {
     route,
     namespace: MAIL_PLUGIN_NS,
     namespaces: { [MAIL_PLUGIN_NS]: locales },
-    // The application configuration plugin binds the registry; the page only checks that it is there.
-    ...(configPlugin
-      ? {
-          services: (app) =>
-            app.container.instance(
-              configFormRegistryToken,
-              {} as ConfigFormRegistry,
-            ),
-        }
-      : {}),
   });
 
 describe('[UI] Mail settings page', () => {
@@ -311,56 +283,6 @@ describe('[UI] Mail settings page', () => {
         1,
       ),
     );
-  });
-});
-
-const PAGE = pageAccess('settings.config');
-const READ = actionAccess('config.application', 'read');
-const MANAGE = actionAccess('config.application', 'manage');
-
-describe('[UI] Mail settings and Application configuration', () => {
-  beforeEach(() => {
-    for (const mock of Object.values(mail)) mock.mockReset();
-    mail.getSettingsOverview.mockResolvedValue({ ...overview, providers: [] });
-    mail.listManagedAccounts.mockResolvedValue([]);
-    configPage.grants = [];
-  });
-
-  it('links to the mail section from the header and offers to add a Provider to a caller who may change settings', async () => {
-    configPage.grants = [PAGE, READ, MANAGE];
-    await render('/', { configPlugin: true });
-    expect(
-      await screen.findByRole('link', { name: 'Add a Provider' }),
-    ).toHaveAttribute('href', '/settings/config?section=mail');
-    expect(
-      screen.getByRole('link', { name: 'Configure Providers' }),
-    ).toHaveAttribute('href', '/settings/config?section=mail');
-  });
-
-  it('only links to the section for a caller who may read but not change it', async () => {
-    configPage.grants = [PAGE, READ];
-    await render('/', { configPlugin: true });
-    expect(
-      await screen.findByRole('link', { name: 'Configure Providers' }),
-    ).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Add a Provider' })).toBe(null);
-  });
-
-  it.each([
-    ['the page alone', [PAGE, MANAGE]],
-    ['reading the settings alone', [READ, MANAGE]],
-  ])('offers no link to a caller with %s', async (_, grants) => {
-    configPage.grants = grants;
-    await render('/', { configPlugin: true });
-    expect(await screen.findByText('No mail Providers yet')).toBeVisible();
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
-  });
-
-  it('offers no link when the configuration plugin is not installed', async () => {
-    configPage.grants = [PAGE, READ, MANAGE];
-    await render('/');
-    expect(await screen.findByText('No mail Providers yet')).toBeVisible();
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 });
 

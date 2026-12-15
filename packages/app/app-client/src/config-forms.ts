@@ -1,5 +1,5 @@
 /**
- * `@nocobase/app-client/config`: the extension contract of System settings › Application configuration, mirroring
+ * `@nocobase/app-client/config`: the extension contract of the Application configuration page, mirroring
  * `@nocobase/app-server/config`. The configuration plugin binds the registry, renders the page and supplies
  * `props.ui`. These helpers register forms in boot() without importing that plugin or its UI.
  *
@@ -165,7 +165,7 @@ export interface ConfigListMeta {
   };
 }
 
-/** One change of `PATCH /api/config`. Setting a named entry writes the whole entry. */
+/** One configuration change. Setting a named entry writes the whole entry. */
 export type ConfigChangeInput =
   | { readonly op: 'set'; readonly path: string; readonly value: unknown }
   | { readonly op: 'unset'; readonly path: string };
@@ -408,7 +408,7 @@ export interface ConfigSectionComponentProps {
   /** The section's named entry groups. */
   readonly namedEntries: readonly ConfigNamedEntryGroupView[];
   readonly meta: ConfigListMeta;
-  /** The caller may change settings: the update permission and an enabled store. */
+  /** Whether the panel may offer editors. The configuration page is read-only and passes `false`. */
   readonly canEdit: boolean;
   readonly lockedReason?: 'noPermission' | 'storeDisabled';
   /** Scalar drafts, saved together from the page's save bar. */

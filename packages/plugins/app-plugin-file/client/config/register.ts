@@ -1,5 +1,5 @@
 /**
- * The `drive` section of System settings › Application configuration, registered through `configFormRegistryToken`
+ * The `drive` section of the Application configuration page, registered through `configFormRegistryToken`
  * when the application configuration plugin is installed: its category, titles, the disk drivers with their guidance
  * and row summaries, and a panel whose disk rows can become the default disk and run the storage check. The panel is
  * loaded only when the section is opened.

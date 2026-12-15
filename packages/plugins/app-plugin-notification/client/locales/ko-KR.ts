@@ -411,9 +411,6 @@ const koKR: LocaleResource<typeof enUS> = {
       description: '알림을 보내는 채널. 앱 내 받은편지함은 기본 제공됩니다',
       channels: '알림 채널',
     },
-    links: {
-      configure: '채널 구성',
-    },
     builtIn: {
       title: '기본 제공 채널',
       description:

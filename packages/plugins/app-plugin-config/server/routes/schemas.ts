@@ -5,7 +5,6 @@ import type {
   ConfigNamedEntryGroup,
   ConfigSectionMeta,
   AppConfigRevisions,
-  AppConfigUpdateResult,
   AppConfigWarning,
   ConfigClusterStatus,
   ConfigNodeView,
@@ -98,7 +97,7 @@ export const ConfigListQuery: z.ZodObject<{
     }),
   editable: z.enum(['true', 'false']).optional().meta({
     description:
-      'Only items the caller can (`true`) or cannot (`false`) change through a store write.',
+      'Only items a store write can (`true`) or cannot (`false`) change.',
   }),
   status: z.enum(status).optional().meta({
     description: 'Only items in this state, such as `customized`.',
@@ -165,7 +164,7 @@ export const ConfigItemSchema: z.ZodType<ConfigItemView> = z
     status: z.enum(status),
     actions: z.array(z.enum(['set', 'reset'])).meta({
       description:
-        'Store operations the caller may perform: `set` writes a value, `reset` removes the stored value.',
+        'Store operations the setting accepts, empty without `manage`: `set` writes a value, `reset` removes the stored value.',
     }),
   })
   .meta({ ref: 'ConfigItem' });
@@ -249,79 +248,6 @@ export const ConfigListMetaSchema: z.ZodType<ConfigListMeta> = z
   })
   .meta({ ref: 'ConfigListMeta' });
 
-const Change = z.discriminatedUnion('op', [
-  z.strictObject({
-    op: z.literal('set'),
-    path: z.string().min(1).max(300),
-    value: z
-      .union([
-        z.string(),
-        z.number(),
-        z.boolean(),
-        z.null(),
-        z.array(z.unknown()),
-        z.record(z.string(), z.unknown()),
-      ])
-      .meta({
-        description:
-          'A leaf value of the existing type or a complete object at a declared dynamic entry path. `[redacted]` leaves a secret unchanged.',
-      }),
-  }),
-  z.strictObject({
-    op: z.literal('unset'),
-    path: z.string().min(1).max(300),
-  }),
-]);
-
-export const ConfigUpdateBody: z.ZodType<{
-  expectedRevision: string;
-  dryRun?: boolean;
-  changes: (
-    { op: 'set'; path: string; value: unknown } | { op: 'unset'; path: string }
-  )[];
-}> = z.strictObject({
-  expectedRevision: z.string().meta({
-    description:
-      'The store revision the changes are based on, `revision.store` from `GET /api/config`.',
-  }),
-  dryRun: z.boolean().optional().meta({
-    description: 'Validate and preview without writing anything.',
-  }),
-  changes: z.array(Change).min(1).max(100),
-});
-
-/** The update result as the API and `config set --target store` report it: `changed` says whether anything was written. */
-export type ConfigUpdateView = Omit<AppConfigUpdateResult, 'changed'> & {
-  readonly changed: boolean;
-  readonly changedPaths: readonly string[];
-};
-
-export const ConfigUpdateSchema: z.ZodType<ConfigUpdateView> = z
-  .object({
-    revision: z.string(),
-    changed: z.boolean().meta({
-      description:
-        'Whether the store changed. `false` leaves the revision as it was and notifies no instance.',
-    }),
-    changedPaths: z.array(z.string()).meta({
-      description: 'The paths whose stored value changed.',
-    }),
-    applied: z.array(z.string()),
-    pendingRestart: z.array(z.string()),
-    pendingRestartAll: z.array(z.string()),
-    shadowed: z.array(
-      z.object({ path: z.string(), variable: z.string().optional() }),
-    ),
-    warnings: z.array(Warning),
-    dryRun: z.boolean(),
-    takesEffect: z.enum(['now', 'restart', 'restartAll', 'shadowed']).meta({
-      description:
-        'Only `now` means the running instance uses the new values; report a change as in effect only then.',
-    }),
-    hint: z.string(),
-  })
-  .meta({ ref: 'ConfigUpdateResult' });
-
 const Node: z.ZodType<ConfigNodeView> = z
   .object({
     nodeId: z.string(),
@@ -364,23 +290,3 @@ export const ConfigStatusSchema: z.ZodType<ConfigClusterStatus> = z
     warnings: z.array(z.object({ code: z.string(), message: z.string() })),
   })
   .meta({ ref: 'ConfigStatus' });
-
-export const ConfigRestartBody: z.ZodType<{
-  scope: 'auto' | 'rolling' | 'all';
-  force?: boolean;
-}> = z.strictObject({
-  scope: z.enum(['auto', 'rolling', 'all']).meta({
-    description:
-      '`auto` restarts all instances when a setting needs it and one instance at a time otherwise.',
-  }),
-  force: z.boolean().optional().meta({
-    description: 'Restart even when no setting is waiting for a restart.',
-  }),
-});
-
-export const ConfigRestartSchema: z.ZodType<{
-  readonly scope: 'rolling' | 'all';
-  readonly paths: readonly string[];
-}> = z
-  .object({ scope: z.enum(['rolling', 'all']), paths: z.array(z.string()) })
-  .meta({ ref: 'ConfigRestart' });

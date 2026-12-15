@@ -420,9 +420,6 @@ const idID: LocaleResource<typeof enUS> = {
         'Saluran tempat notifikasi dikirim; kotak masuk dalam aplikasi sudah bawaan',
       channels: 'Saluran notifikasi',
     },
-    links: {
-      configure: 'Atur saluran',
-    },
     builtIn: {
       title: 'Saluran bawaan',
       description: 'Selalu tersedia. Tidak dapat diubah atau dihapus di sini.',

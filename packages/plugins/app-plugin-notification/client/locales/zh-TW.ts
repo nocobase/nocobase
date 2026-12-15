@@ -393,9 +393,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       description: '通知發送的管道；站內訊息為內建管道',
       channels: '通知管道',
     },
-    links: {
-      configure: '設定管道',
-    },
     builtIn: {
       title: '內建管道',
       description: '始終可用，不能在這裡修改或刪除。',

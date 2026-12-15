@@ -112,7 +112,6 @@ import {
   type NamedEntry,
 } from './model.js';
 import { CopyCommand } from './copy-command.js';
-import { useLeaveLock, useUnsavedLeave } from './use-leave-guard.js';
 import { groupTitle, lazyComponent, variantTitle } from './labels.js';
 import { useConfigShell, type ConfigShell } from './shell.js';
 
@@ -404,8 +403,6 @@ export function EntryDialog({
   const [saving, setSaving] = useState(false);
   // Closing a form with unsaved input asks first, by Escape, the backdrop, × and Cancel alike.
   const guard = useUnsavedChangesGuard();
-  // While the dialog asks its own question, a Back waits for that answer instead of stacking a second question.
-  useLeaveLock(saving || guard.asking);
   const close = useGuardedClose(guard, () => onOpenChange(false));
   const changeOpen = (next: boolean) => {
     if (next) onOpenChange(true);
@@ -811,8 +808,6 @@ function EntryForm({
     variant !== startVariant ||
     JSON.stringify(values) !== opened;
   const markSaved = useUnsavedChanges(dirty);
-  // Leaving the page while the form holds input asks too, by a link, Back or reloading.
-  useUnsavedLeave(dirty);
   const {
     busy,
     failure,

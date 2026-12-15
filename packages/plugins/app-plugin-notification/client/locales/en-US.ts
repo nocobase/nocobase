@@ -415,9 +415,6 @@ const enUS = {
         'The channels notifications go out on; the in-app inbox is built in',
       channels: 'Notification channels',
     },
-    links: {
-      configure: 'Configure channels',
-    },
     builtIn: {
       title: 'Built-in channels',
       description: 'Always available. They cannot be changed or removed here.',

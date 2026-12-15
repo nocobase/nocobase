@@ -745,10 +745,6 @@ const idID: LocaleResource<typeof enUS> = {
       description:
         'Daftarkan URL ini di Google Cloud Console atau Microsoft Entra ID sebelum menambahkan penyedia Gmail atau Microsoft 365.',
     },
-    links: {
-      configure: 'Atur penyedia',
-      addProvider: 'Tambah penyedia',
-    },
     variants: {
       gmail: {
         title: 'Gmail',
