@@ -343,7 +343,9 @@ it.each(['/settings/users', '/users'])(
         exact: true,
       }),
     );
-    expect(await screen.findByText(enUS.management.outcomeUnknown)).toBeVisible();
+    expect(
+      await screen.findByText(enUS.management.outcomeUnknown),
+    ).toBeVisible();
     expect(name).toHaveValue('Alice updated');
     expect(screen.getByTestId('location')).toHaveTextContent('/edit');
     await user.click(
