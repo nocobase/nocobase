@@ -45,6 +45,7 @@ export {
   useHasRoute,
   useHeaderActions,
   useService,
+  useUserMenuItems,
 } from './hooks.js';
 export {
   PageBreadcrumbProvider,
@@ -111,6 +112,17 @@ export {
 } from './i18n.js';
 export { APP_CLIENT_NAMESPACE } from './namespace.js';
 export { default as appClientLocales } from './locales/index.js';
+export {
+  applyUserMenuItemOverrides,
+  defineUserMenuItemOverrides,
+  defineUserMenuItems,
+  resolveUserMenuItems,
+  type AppClientRegisteredUserMenuItem,
+  type AppClientUserMenuItemDefinition,
+  type AppClientUserMenuItemOverride,
+  type AppClientUserMenuItemProps,
+  type AppClientUserMenuItems,
+} from './user-menu-items.js';
 export {
   AppAsideOutlet,
   AppLayoutProviders,

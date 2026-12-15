@@ -410,4 +410,80 @@ describe('independent host without Agents, a database or background jobs', () =>
       'Not a CLI command name',
     );
   });
+
+  it('prefers the primary directory and falls back to secondary directories per product', async () => {
+    const primary = await mkdtemp(path.join(os.tmpdir(), 'cli-dist-primary-'));
+    const fallback = await mkdtemp(
+      path.join(os.tmpdir(), 'cli-dist-fallback-'),
+    );
+    roots.push(primary, fallback);
+
+    const writeProduct = async (
+      dir: string,
+      product: string,
+      version: string,
+      body: string,
+    ) => {
+      const content = Buffer.from(body);
+      await mkdir(path.join(dir, 'stable', product, version), {
+        recursive: true,
+      });
+      await writeFile(
+        path.join(dir, 'stable', product, version, 'cli.tar.gz'),
+        content,
+      );
+      await writeFile(
+        path.join(dir, 'stable', product, 'manifest.json'),
+        JSON.stringify({
+          schema: 1,
+          product,
+          versions: {
+            [version]: {
+              targets: {
+                universal: {
+                  file: `${version}/cli.tar.gz`,
+                  size: content.length,
+                  sha256: createHash('sha256').update(content).digest('hex'),
+                },
+              },
+            },
+          },
+        }),
+      );
+    };
+
+    await writeProduct(primary, 'acme', '2.0.0', 'primary-acme');
+    await writeProduct(fallback, 'acme', '1.0.0', 'fallback-acme');
+    await writeProduct(fallback, 'other', '1.2.0', 'fallback-other');
+
+    const store = createArtifactStore({
+      dir: primary,
+      fallbackDirs: [fallback],
+      npm: {
+        other: { package: '@example/other', version: '1.0.0' },
+        'nocobase-runner': {
+          package: '@nocobase/agent-runner',
+          version: '1.0.0',
+        },
+      },
+    });
+
+    const manifest = await store.manifest();
+    expect(manifest.products).toEqual({
+      acme: { version: '2.0.0', targets: ['universal'] },
+      other: { version: '1.2.0', targets: ['universal'] },
+    });
+
+    const acmeFile = await store.file('acme', '2.0.0', 'cli.tar.gz');
+    expect(acmeFile.path).toContain(primary);
+    const otherFile = await store.file('other', '1.2.0', 'cli.tar.gz');
+    expect(otherFile.path).toContain(fallback);
+
+    expect(await store.npmPackage('other')).toBeNull();
+    expect(await store.npmPackage('nocobase-runner')).toMatchObject({
+      kind: 'npm',
+      product: 'nocobase-runner',
+      version: '1.0.0',
+    });
+  });
 });

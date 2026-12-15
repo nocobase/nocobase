@@ -28,6 +28,11 @@ import {
   type AppClientLayoutExtensionDefinition,
   type AppClientLayoutExtensions,
 } from './layout-extensions.js';
+import {
+  defineUserMenuItems,
+  type AppClientUserMenuItemDefinition,
+  type AppClientUserMenuItems,
+} from './user-menu-items.js';
 import { APP_CLIENT_NAMESPACE } from './namespace.js';
 
 const CONTRIBUTION_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
@@ -529,6 +534,8 @@ export interface AppClientContribution<TOptions = void> {
   readonly locales?: AppClientLocales;
   /** Buttons in the header's right-hand area, left of the account menu (`AppClientHeaderActionDefinition`). */
   readonly headerActions?: AppClientHeaderActions<TOptions>;
+  /** Items in the signed-in account dropdown menu (`AppClientUserMenuItemDefinition`). */
+  readonly userMenuItems?: AppClientUserMenuItems<TOptions>;
   /** A provider around the signed-in layout and an aside beside its content (`AppClientLayoutExtensionDefinition`). */
   readonly layoutExtensions?: AppClientLayoutExtensions<TOptions>;
   readonly options?: TOptions;
@@ -572,6 +579,7 @@ export interface AppClientPluginRegistration {
   readonly reactProviders: readonly AppClientReactProviderDefinition[];
   readonly locales?: AppClientLocales;
   readonly headerActions: readonly AppClientHeaderActionDefinition[];
+  readonly userMenuItems: readonly AppClientUserMenuItemDefinition[];
   readonly layoutExtensions: readonly AppClientLayoutExtensionDefinition[];
   readonly routeComponentOverrides: readonly AppClientRouteComponentOverrideDefinition[];
   readonly options: unknown;
@@ -620,6 +628,9 @@ export function defineClientPlugin<TOptions = void>(
       locales: definition.locales,
       headerActions: defineHeaderActions(
         resolveContribution(definition.headerActions, resolvedOptions) ?? [],
+      ),
+      userMenuItems: defineUserMenuItems(
+        resolveContribution(definition.userMenuItems, resolvedOptions) ?? [],
       ),
       layoutExtensions: defineLayoutExtensions(
         resolveContribution(definition.layoutExtensions, resolvedOptions) ?? [],
