@@ -1365,7 +1365,48 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: '더 보기', less: '접기' },
-    options: panelEnUS.chat.options,
+    options: {
+      title: '대화 옵션',
+      summary: '대화 옵션: {{summary}}',
+      effort: '추론 강도',
+      effortValue: '추론 강도: {{level}}',
+      providerDefault: '제공자 기본값',
+      agentDefault: '기본값',
+      defaultEffort: '기본값',
+      runner: '실행 환경',
+      runnerValue: '실행 환경: {{name}}',
+      chooseRunner: '실행 환경 선택',
+      online: '{{n}}대 온라인',
+      auto: '자동',
+      autoHint: '개인 설정에 따름',
+      team: '팀',
+      personal: '개인',
+      noOtherRunner: '사용 가능한 다른 실행 환경이 없습니다',
+      switchTitle: '실행 환경을 {{name}}(으)로 전환할까요?',
+      switchDescription:
+        '지금은 아무것도 중단되지 않습니다. 다음 메시지가 이 대화를 {{name}}에 연결하고 그곳에서 새 도구 컨텍스트를 시작하며, {{current}}의 로컬 상태는 이어지지 않습니다.',
+      switchConfirm: '전환',
+      cancel: '취소',
+      pending:
+        '다음 메시지부터 실행 환경 {{name}}(으)로 전환됩니다(새 컨텍스트)',
+      pendingShort: '다음 메시지에서 {{name}}(으)로 전환',
+      pendingUnavailable:
+        '{{name}}을(를) 더 이상 사용할 수 없습니다. 전환을 취소하거나 다른 실행 환경을 선택하세요.',
+      runnerUnavailable:
+        '{{name}}을(를) 지금 사용할 수 없습니다. 다른 실행 환경을 선택하거나 자동을 사용하세요.',
+      useAuto: '자동 사용',
+      undo: '실행 취소',
+      efforts: {
+        off: '끄기',
+        minimal: '최소',
+        low: '낮음',
+        medium: '보통',
+        high: '높음',
+        xhigh: '매우 높음',
+        max: '최대',
+        ultra: '울트라',
+      },
+    },
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'ko-KR'),

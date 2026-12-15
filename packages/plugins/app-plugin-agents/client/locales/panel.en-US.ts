@@ -48,6 +48,7 @@ export interface AgentChatLocale {
       readonly defaultEffort: string;
       readonly runner: string;
       readonly runnerValue: string;
+      readonly chooseRunner: string;
       readonly online: string;
       readonly auto: string;
       readonly autoHint: string;
@@ -60,6 +61,9 @@ export interface AgentChatLocale {
       readonly cancel: string;
       readonly pending: string;
       readonly pendingShort: string;
+      readonly pendingUnavailable: string;
+      readonly runnerUnavailable: string;
+      readonly useAuto: string;
       readonly undo: string;
       readonly efforts: {
         readonly off: string;
@@ -642,6 +646,7 @@ const agentChatEnUS: AgentChatLocale = {
       defaultEffort: 'Default',
       runner: 'Runtime',
       runnerValue: 'Runtime: {{name}}',
+      chooseRunner: 'Choose a runtime',
       online: '{{n}} online',
       auto: 'Auto',
       autoHint: 'By your preference',
@@ -656,6 +661,11 @@ const agentChatEnUS: AgentChatLocale = {
       pending:
         'Your next message switches to the runtime {{name}} (fresh context)',
       pendingShort: 'Next message switches to {{name}}',
+      pendingUnavailable:
+        '{{name}} is no longer available. Undo the switch or choose another runtime.',
+      runnerUnavailable:
+        '{{name}} is not available now. Choose another runtime or use Auto.',
+      useAuto: 'Use Auto',
       undo: 'Undo',
       efforts: {
         off: 'Off',

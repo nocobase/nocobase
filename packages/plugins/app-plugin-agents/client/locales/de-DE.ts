@@ -1429,7 +1429,48 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'Mehr anzeigen', less: 'Weniger anzeigen' },
-    options: panelEnUS.chat.options,
+    options: {
+      title: 'Gesprächsoptionen',
+      summary: 'Gesprächsoptionen: {{summary}}',
+      effort: 'Denkaufwand',
+      effortValue: 'Denkaufwand: {{level}}',
+      providerDefault: 'Standard des Anbieters',
+      agentDefault: 'Standard',
+      defaultEffort: 'Standard',
+      runner: 'Laufzeitumgebung',
+      runnerValue: 'Laufzeitumgebung: {{name}}',
+      chooseRunner: 'Laufzeitumgebung wählen',
+      online: '{{n}} online',
+      auto: 'Automatisch',
+      autoHint: 'Nach Ihrer Einstellung',
+      team: 'Team',
+      personal: 'Persönlich',
+      noOtherRunner: 'Keine andere Laufzeitumgebung verfügbar',
+      switchTitle: 'Laufzeitumgebung zu {{name}} wechseln?',
+      switchDescription:
+        'Jetzt wird nichts angehalten. Ihre nächste Nachricht bindet dieses Gespräch an {{name}} und startet dort einen neuen Werkzeugkontext, ohne den lokalen Zustand von {{current}}.',
+      switchConfirm: 'Wechseln',
+      cancel: 'Abbrechen',
+      pending:
+        'Ihre nächste Nachricht wechselt zur Laufzeitumgebung {{name}} (neuer Kontext)',
+      pendingShort: 'Nächste Nachricht wechselt zu {{name}}',
+      pendingUnavailable:
+        '{{name}} ist nicht mehr verfügbar. Machen Sie den Wechsel rückgängig oder wählen Sie eine andere Laufzeitumgebung.',
+      runnerUnavailable:
+        '{{name}} ist gerade nicht verfügbar. Wählen Sie eine andere Laufzeitumgebung oder Automatisch.',
+      useAuto: 'Automatisch verwenden',
+      undo: 'Rückgängig',
+      efforts: {
+        off: 'Aus',
+        minimal: 'Minimal',
+        low: 'Niedrig',
+        medium: 'Mittel',
+        high: 'Hoch',
+        xhigh: 'Sehr hoch',
+        max: 'Maximal',
+        ultra: 'Ultra',
+      },
+    },
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'de-DE'),

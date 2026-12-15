@@ -80,6 +80,8 @@ export interface ComposerRunnerChoice {
   /** The runtime the next message switches an existing conversation to. */
   readonly pending?: ConversationRunner | null;
   readonly onChange: (runnerId: string | null) => void;
+  /** The list is opened: the runtimes offered are read again, as they come and go. */
+  readonly onOpen?: () => void;
   readonly disabled: boolean;
 }
 
@@ -117,10 +119,20 @@ function useRunnerWords(): {
   };
 }
 
-/** Whether the toolbar shows a runtime menu: an existing conversation's, or a new one with a runtime to pick. */
+/**
+ * Whether the toolbar shows a runtime menu: an existing conversation's (bound, or with a runtime to bind to), or a new
+ * one with a runtime to pick or one already picked.
+ */
 function runnerMenuShown(runner: ComposerRunnerChoice | undefined): boolean {
   if (!runner) return false;
-  return runner.auto ? runner.runners.length > 1 : Boolean(runner.current);
+  return runner.auto
+    ? runner.runners.length > 1 || runner.value !== null
+    : Boolean(runner.current) || runner.runners.length > 0;
+}
+
+/** An existing conversation's runtime menu opens on a list of its runtimes; when unbound, nothing is replaced. */
+function runnerMenuOpened(runner: ComposerRunnerChoice, open: boolean): void {
+  if (open) runner.onOpen?.();
 }
 
 /** The runtimes an existing conversation may switch to, its own first. */
@@ -222,13 +234,15 @@ function RunnerMenu({
     ? runner.value === null
       ? t('chat.options.auto')
       : words.name(runner.runners.find((item) => item.id === runner.value))
-    : words.name(runner.current);
+    : runner.current
+      ? words.name(runner.current)
+      : t('chat.options.chooseRunner');
   const label = pending
     ? t('chat.options.pendingShort', { name: words.name(pending) })
     : t('chat.options.runnerValue', { name: shown });
   const selected = pending?.id ?? runner.value ?? '';
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => runnerMenuOpened(runner, open)}>
       <DropdownMenuTrigger
         disabled={runner.disabled}
         render={
@@ -408,7 +422,8 @@ function RunnerList({
   const { items, others } = runnerList(runner);
   const selected = runner.pending?.id ?? runner.value;
   // A new conversation with a single runtime has nothing to choose: it only says where it runs.
-  const readOnly = runner.auto && runner.runners.length < 2;
+  const readOnly =
+    runner.auto && runner.runners.length < 2 && runner.value === null;
   const row = (
     key: string,
     id: string | null,
@@ -516,7 +531,9 @@ function OptionsPopover({
             ? words.name(runner.runners[0])
             : t('chat.options.auto')
           : words.name(runner.runners.find((item) => item.id === runner.value))
-        : words.name(runner.current)
+        : runner.current
+          ? words.name(runner.current)
+          : null
       : null;
   const summary = [
     search?.enabled ? t('chat.webSearch.title') : null,
@@ -529,7 +546,11 @@ function OptionsPopover({
     ? t('chat.options.summary', { summary })
     : t('chat.options.title');
   return (
-    <Popover>
+    <Popover
+      onOpenChange={(open) => {
+        if (runner) runnerMenuOpened(runner, open);
+      }}
+    >
       <PopoverTrigger
         render={
           <Button
@@ -565,7 +586,8 @@ function OptionsPopover({
       <PopoverContent
         side='top'
         align='start'
-        className='w-[min(20rem,calc(100vw-2rem))] gap-2.5'
+        // A long list of runtimes scrolls within the room above the composer, so its last one stays reachable.
+        className='max-h-(--available-height) w-[min(20rem,calc(100vw-2rem))] gap-2.5 overflow-y-auto overscroll-contain'
         data-testid='chat-options'
       >
         {search ? (
@@ -640,7 +662,13 @@ export function ComposerOptions({
       : undefined;
   const pick = (id: string | null) => {
     if (!runner) return;
-    if (runner.auto || id === null || id === runner.current?.id) {
+    // A new conversation's runtime, or an unbound one's first, replaces nothing: it applies without asking.
+    if (
+      runner.auto ||
+      !runner.current ||
+      id === null ||
+      id === runner.current.id
+    ) {
       runner.onChange(id);
       return;
     }
@@ -701,12 +729,19 @@ export function ComposerOptions({
   );
 }
 
-/** Above the composer while the next message will switch the conversation's runtime, with a one-click undo. */
+/**
+ * Above the composer while the next message will switch the conversation's runtime, with a one-click undo; or, when
+ * the runtime chosen is no longer offered, asking for another (`auto`: a new conversation's, undone to "Auto").
+ */
 export function PendingRunnerNotice({
   runner,
+  unavailable = false,
+  auto = false,
   onUndo,
 }: {
   readonly runner: ConversationRunner;
+  readonly unavailable?: boolean;
+  readonly auto?: boolean;
   readonly onUndo: () => void;
 }): ReactElement {
   const { t } = useChatTranslation();
@@ -716,9 +751,17 @@ export function PendingRunnerNotice({
       role='status'
       className='flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
       data-testid='chat-pending-runner'
+      data-unavailable={unavailable ? '' : undefined}
     >
       <span className='min-w-0 flex-1'>
-        {t('chat.options.pending', { name: words.name(runner) })}
+        {t(
+          unavailable
+            ? auto
+              ? 'chat.options.runnerUnavailable'
+              : 'chat.options.pendingUnavailable'
+            : 'chat.options.pending',
+          { name: words.name(runner) },
+        )}
       </span>
       <button
         type='button'
@@ -726,7 +769,7 @@ export function PendingRunnerNotice({
         onClick={onUndo}
         data-testid='chat-pending-runner-undo'
       >
-        {t('chat.options.undo')}
+        {t(auto ? 'chat.options.useAuto' : 'chat.options.undo')}
       </button>
     </div>
   );

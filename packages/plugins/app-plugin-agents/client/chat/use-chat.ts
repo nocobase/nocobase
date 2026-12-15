@@ -296,6 +296,8 @@ export function useChatRealtime(enabled: boolean): void {
     enabled ? RUNNERS_TOPIC : null,
     () => {
       controller.invalidateQuery(chatKeys.agents);
+      // A runtime coming online or going away changes the runtimes an open conversation may switch to.
+      controller.invalidateQuery(['agents', 'chat', 'runners']);
     },
     true,
   );
@@ -535,8 +537,9 @@ export function useSendMessage({
   /** The thinking level a new, explicitly native conversation starts with; absent leaves the Agent's default. */
   readonly thinking?: ReasoningLevel;
   /**
-   * A Coding Agent's reasoning effort sent with the message: a level, null for the Agent's default, absent to keep the
-   * conversation's (or, for a new one, the person's preferred) effort.
+   * A Coding Agent's reasoning effort sent with the message: a level, null for the Agent's default. A new conversation
+   * is created with it too; absent, it is created with the person's preferred effort and its first message carries
+   * the effort the server gave it.
    */
   readonly effort?: string | null;
   /** A Coding Agent's runner the message binds the conversation to, switching from the one it had. */
@@ -614,6 +617,9 @@ export function useSendMessage({
         create: {
           ...(agentId ? { agentId } : {}),
           source,
+          ...(!conversationId && agentId !== 'online' && effort !== undefined
+            ? { effort }
+            : {}),
           ...(!conversationId && agentId === 'online' && selectedModel
             ? {
                 selectedModel,

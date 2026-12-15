@@ -4,6 +4,7 @@ import type { ChatContextInput } from './context-model.js';
 import type { ModelRef, ReasoningLevel } from '../../shared/models.js';
 import type {
   ConversationMode,
+  ConversationRunner,
   MessageAttachment,
 } from '../../shared/conversations.js';
 
@@ -20,6 +21,12 @@ export interface PageDraft {
   model: ModelRef | null;
   thinking: ReasoningLevel | undefined;
   search: boolean;
+  /** A Coding Agent's effort chosen in the composer: null for the Agent's default, left out when none was chosen. */
+  effort?: string | null;
+  /** The runtime chosen for a new Coding Agent conversation; null or left out: Auto. */
+  runner?: ConversationRunner | null;
+  /** The runtime an existing conversation's next message switches to. */
+  pendingRunner?: ConversationRunner | null;
 }
 
 // Owned by the signed-in layout. Only a handoff navigation may claim the snapshot.
@@ -27,7 +34,16 @@ interface DraftReaders {
   /** Null while a message is being sent. The uploads it returns are handed over: leaving no longer discards them. */
   editor?: () => Pick<PageDraft, 'text' | 'files' | 'uploaded'> | null;
   context?: () => Promise<ChatContextInput>;
-  choices?: () => Pick<PageDraft, 'agent' | 'model' | 'thinking' | 'search'>;
+  choices?: () => Pick<
+    PageDraft,
+    | 'agent'
+    | 'model'
+    | 'thinking'
+    | 'search'
+    | 'effort'
+    | 'runner'
+    | 'pendingRunner'
+  >;
 }
 export class PageDraftStore {
   readonly readers: DraftReaders = {};

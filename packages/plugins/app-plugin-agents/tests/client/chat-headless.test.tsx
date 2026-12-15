@@ -350,6 +350,62 @@ describe('headless chat hooks', () => {
   );
 
   it.each([
+    { chosen: undefined, saved: 'high', create: {}, sent: 'high' },
+    {
+      chosen: 'xhigh',
+      saved: 'xhigh',
+      create: { effort: 'xhigh' },
+      sent: 'xhigh',
+    },
+    { chosen: null, saved: null, create: { effort: null }, sent: null },
+  ] as const)(
+    'creates a Runner conversation and sends its first message at one effort (chosen $chosen)',
+    async ({ chosen, saved, create, sent }) => {
+      const conversation = {
+        ...summary('c1'),
+        effort: saved,
+        availability: { online: true, reason: null, onlineRunners: 1 },
+        models: [],
+        canFallback: false,
+        canRestore: false,
+      };
+      resetApi({
+        'POST agents/conversations': () => conversation,
+        'POST agents/conversations/c1/messages': () => sdkResponse(),
+      });
+      const { result } = renderHook(
+        () =>
+          chat.useSendMessage({
+            conversationId: null,
+            agentId: 'coder',
+            source: 'panel',
+            ...(chosen === undefined ? {} : { effort: chosen }),
+            dispatch: () => undefined,
+            onCreated: () => undefined,
+          }),
+        {
+          wrapper: ({ children }: { children: ReactNode }) => (
+            <ChatClientProvider>{children}</ChatClientProvider>
+          ),
+        },
+      );
+      await act(async () => {
+        result.current({ content: 'Hello', context: undefined });
+      });
+      expect(callsTo('POST', 'agents/conversations')[0]?.json).toEqual({
+        agentId: 'coder',
+        source: 'panel',
+        ...create,
+      });
+      await waitFor(() =>
+        expect(
+          callsTo('POST', 'agents/conversations/c1/messages')[0]?.json,
+        ).toMatchObject({ effort: sent }),
+      );
+    },
+  );
+
+  it.each([
     { agentId: 'runner', conversationId: null },
     { agentId: null, conversationId: null },
     { agentId: 'online', conversationId: 'c1' },
@@ -399,6 +455,8 @@ describe('headless chat hooks', () => {
       expect(
         callsTo('POST', 'agents/conversations/c1/messages')[0]?.json,
       ).toEqual({
+        // A new Runner conversation's first message runs at the effort it was created with (here the default).
+        ...(conversationId ? {} : { effort: null }),
         message: {
           id: expect.any(String),
           role: 'user',

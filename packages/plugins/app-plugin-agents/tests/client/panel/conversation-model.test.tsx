@@ -498,3 +498,166 @@ it('switches a Runner conversation’s runtime with its next message only after 
     expect(screen.queryByTestId('chat-pending-runner')).toBeNull(),
   );
 });
+
+/** A Runner conversation on `r1` whose runtimes and Coding Agent catalog answer as given. */
+function runnerScene({
+  runners = [
+    { id: 'r1', name: 'mac-mini-01', status: 'online', trust: 'personal' },
+    { id: 'r2', name: 'linux-dev-02', status: 'online', trust: 'team' },
+  ],
+  catalog = true,
+}: {
+  readonly runners?: readonly object[];
+  readonly catalog?: boolean;
+} = {}) {
+  detail = {
+    ...detail,
+    mode: 'runner',
+    agent: { ...detail.agent, id: 'coder', name: 'Coder' },
+    effort: 'high',
+    runner: { id: 'r1', name: 'mac-mini-01', status: 'online' },
+  };
+  const base = host.request.getMockImplementation()!;
+  host.request.mockImplementation(async (input) => {
+    if (input.path === 'agents/conversations/c/runners')
+      return { data: runners };
+    if (input.path === 'agents/chatAgents')
+      return catalog
+        ? {
+            data: [
+              {
+                id: 'coder',
+                name: 'Coder',
+                description: null,
+                nameText: null,
+                descriptionText: null,
+                avatar: null,
+                mode: 'runner',
+                efforts: ['low', 'medium', 'high', 'xhigh'],
+                effort: 'medium',
+                isSystemDefault: false,
+                isMyDefault: false,
+                availability: { online: true, reason: null, onlineRunners: 2 },
+                runnerNames: ['mac-mini-01', 'linux-dev-02'],
+                personalOnly: false,
+              },
+            ],
+            meta: { chatAgentsAvailable: false },
+          }
+        : new Promise(() => {});
+    return base(input);
+  });
+}
+const runnerCalls = () =>
+  host.request.mock.calls.filter(
+    ([input]) => input.path === 'agents/conversations/c/runners',
+  ).length;
+
+it('keeps a runtime switch the server refused, so sending again still switches', async () => {
+  runnerScene();
+  host.stream.mockRejectedValueOnce(
+    Object.assign(new Error('refused'), {
+      domain: 'agents',
+      reason: 'INVALID_REQUEST',
+      status: 400,
+    }),
+  );
+  host.stream.mockImplementation(() => new Promise(() => {}));
+  mount();
+  const user = userEvent.setup();
+  const runner = await screen.findByTestId('chat-runner-menu');
+  await waitFor(() => expect(runner).toBeEnabled());
+  await user.click(runner);
+  await user.click(
+    await screen.findByRole('menuitemradio', { name: /linux-dev-02/ }),
+  );
+  await user.click(
+    within(await screen.findByTestId('chat-runner-switch')).getByRole(
+      'button',
+      { name: 'Switch' },
+    ),
+  );
+  await user.type(screen.getByRole('textbox'), 'Continue there{Enter}');
+  await user.click(await screen.findByRole('button', { name: 'Send again' }));
+  await waitFor(() => expect(host.stream).toHaveBeenCalledTimes(2));
+  for (const [input] of host.stream.mock.calls)
+    expect(input.json).toMatchObject({ runnerId: 'r2', effort: 'high' });
+});
+
+it('sends a Runner conversation’s saved effort while the agent catalog is still loading', async () => {
+  runnerScene({ catalog: false });
+  host.stream.mockImplementation(() => new Promise(() => {}));
+  mount();
+  const user = userEvent.setup();
+  await screen.findByTestId('chat-composer');
+  await user.type(screen.getByRole('textbox'), 'Keep going{Enter}');
+  await waitFor(() =>
+    expect(host.stream).toHaveBeenCalledWith(
+      expect.objectContaining({
+        json: expect.objectContaining({ effort: 'high' }),
+      }),
+    ),
+  );
+  // The composer still names the conversation's agent, fixed.
+  expect(
+    within(screen.getByTestId('chat-composer')).getByTestId('chat-agent'),
+  ).toHaveTextContent('Coder');
+});
+
+it('offers an unbound Runner conversation its runtimes, reading them again on opening, without asking to switch', async () => {
+  runnerScene();
+  detail = { ...detail, runner: null };
+  host.stream.mockImplementation(() => new Promise(() => {}));
+  mount();
+  const user = userEvent.setup();
+  const runner = await screen.findByTestId('chat-runner-menu');
+  await waitFor(() => expect(runner).toBeEnabled());
+  expect(runner).toHaveTextContent('Choose a runtime');
+  const before = runnerCalls();
+  await user.click(runner);
+  await waitFor(() => expect(runnerCalls()).toBeGreaterThan(before));
+  await user.click(
+    await screen.findByRole('menuitemradio', { name: /linux-dev-02/ }),
+  );
+  expect(screen.queryByTestId('chat-runner-switch')).toBeNull();
+  expect(await screen.findByTestId('chat-pending-runner')).toHaveTextContent(
+    'linux-dev-02',
+  );
+});
+
+it('holds the message when the pending runtime is no longer offered', async () => {
+  runnerScene();
+  host.stream.mockImplementation(() => new Promise(() => {}));
+  mount();
+  const user = userEvent.setup();
+  const runner = await screen.findByTestId('chat-runner-menu');
+  await waitFor(() => expect(runner).toBeEnabled());
+  await user.click(runner);
+  await user.click(
+    await screen.findByRole('menuitemradio', { name: /linux-dev-02/ }),
+  );
+  await user.click(
+    within(await screen.findByTestId('chat-runner-switch')).getByRole(
+      'button',
+      { name: 'Switch' },
+    ),
+  );
+  // linux-dev-02 goes offline: the runtimes are read again.
+  runnerScene({
+    runners: [
+      { id: 'r1', name: 'mac-mini-01', status: 'online', trust: 'personal' },
+    ],
+  });
+  await act(() =>
+    agentsQueryClient().invalidateQueries({ queryKey: chatKeys.runners('c') }),
+  );
+  const notice = await screen.findByTestId('chat-pending-runner');
+  await waitFor(() => expect(notice).toHaveAttribute('data-unavailable'));
+  expect(notice).toHaveTextContent('linux-dev-02 is no longer available');
+  await user.type(screen.getByRole('textbox'), 'Go{Enter}');
+  expect(host.stream).not.toHaveBeenCalled();
+  await user.click(screen.getByTestId('chat-pending-runner-undo'));
+  await user.type(screen.getByRole('textbox'), '{Enter}');
+  await waitFor(() => expect(host.stream).toHaveBeenCalledTimes(1));
+  expect(host.stream.mock.calls[0]![0].json).not.toHaveProperty('runnerId');
+});

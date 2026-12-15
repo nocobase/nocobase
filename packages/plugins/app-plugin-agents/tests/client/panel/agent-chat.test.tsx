@@ -1083,12 +1083,11 @@ it.each([
       expect(chip).toHaveAttribute('data-status', 'online');
     } else
       expect(within(header).queryByTestId('conversation-runner')).toBeNull();
-    // The workspace's header names them: the composer does not again.
-    expect(
-      within(within(panel).getByTestId('chat-composer')).queryByTestId(
-        'chat-agent',
-      ),
-    ).toBeNull();
+    // A Runner conversation's composer names its agent too, fixed; the runtime has its own control there.
+    const composer = within(panel).getByTestId('chat-composer');
+    if (runner)
+      expect(within(composer).getByTestId('chat-agent')).toBeVisible();
+    expect(within(composer).queryByTestId('conversation-runner')).toBeNull();
     fireEvent.click(
       within(panel).getByRole('button', { name: 'Show details' }),
     );

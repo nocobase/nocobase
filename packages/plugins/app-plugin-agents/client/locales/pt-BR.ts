@@ -1436,7 +1436,48 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'Mostrar mais', less: 'Mostrar menos' },
-    options: panelEnUS.chat.options,
+    options: {
+      title: 'Opções da conversa',
+      summary: 'Opções da conversa: {{summary}}',
+      effort: 'Esforço de raciocínio',
+      effortValue: 'Esforço de raciocínio: {{level}}',
+      providerDefault: 'Padrão do provedor',
+      agentDefault: 'Padrão',
+      defaultEffort: 'Padrão',
+      runner: 'Ambiente de execução',
+      runnerValue: 'Ambiente de execução: {{name}}',
+      chooseRunner: 'Escolher um ambiente de execução',
+      online: '{{n}} online',
+      auto: 'Automático',
+      autoHint: 'Conforme sua preferência',
+      team: 'Equipe',
+      personal: 'Pessoal',
+      noOtherRunner: 'Nenhum outro ambiente de execução disponível',
+      switchTitle: 'Mudar o ambiente de execução para {{name}}?',
+      switchDescription:
+        'Nada é interrompido agora. Sua próxima mensagem vincula esta conversa a {{name}} e inicia lá um novo contexto de ferramentas, sem o estado local de {{current}}.',
+      switchConfirm: 'Mudar',
+      cancel: 'Cancelar',
+      pending:
+        'Sua próxima mensagem muda para o ambiente de execução {{name}} (novo contexto)',
+      pendingShort: 'A próxima mensagem muda para {{name}}',
+      pendingUnavailable:
+        '{{name}} não está mais disponível. Desfaça a mudança ou escolha outro ambiente de execução.',
+      runnerUnavailable:
+        '{{name}} não está disponível agora. Escolha outro ambiente de execução ou use Automático.',
+      useAuto: 'Usar Automático',
+      undo: 'Desfazer',
+      efforts: {
+        off: 'Desligado',
+        minimal: 'Mínimo',
+        low: 'Baixo',
+        medium: 'Médio',
+        high: 'Alto',
+        xhigh: 'Muito alto',
+        max: 'Máximo',
+        ultra: 'Ultra',
+      },
+    },
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'pt-BR'),

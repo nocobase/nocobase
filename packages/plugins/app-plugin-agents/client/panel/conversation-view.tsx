@@ -121,17 +121,11 @@ export function ConversationView({
   conversationId,
   className,
   variant = 'panel',
-  identity = false,
 }: {
   readonly conversationId: string | null;
   readonly className?: string;
   /** `page`: the full-page view, its messages and composer centred at a readable width. */
   readonly variant?: ConversationVariant;
-  /**
-   * For a host whose header does not name the agent, such as the simple panel: a conversation's agent and runner in
-   * its composer's toolbar when it has no model to choose.
-   */
-  readonly identity?: boolean;
 }): ReactElement {
   const { t } = useChatTranslation();
   const panel = useChatPanel();
@@ -222,7 +216,6 @@ export function ConversationView({
       conversationId={conversationId}
       conversation={detail.data ?? null}
       onCreated={(id) => setCreated(id)}
-      identity={identity}
       className={className}
       variant={variant}
     />
@@ -244,13 +237,11 @@ function ConversationBody({
   onCreated,
   className,
   variant,
-  identity,
 }: {
   readonly conversationId: string | null;
   readonly conversation: ConversationDetail | null;
   readonly onCreated: (conversationId: string) => void;
   readonly className?: string;
-  readonly identity: boolean;
   readonly variant: ConversationVariant;
 }): ReactElement {
   const { t } = useChatTranslation();
@@ -287,13 +278,19 @@ function ConversationBody({
   // A Coding Agent's effort chosen here: undefined keeps the conversation's (or a new one's preferred), null the
   // Agent's default.
   const [chosenEffort, setChosenEffort] = useState<string | null | undefined>(
-    undefined,
+    restored?.effort,
   );
-  // A new Coding Agent conversation's runtime; null is "Auto", by the person's preference.
-  const [chosenRunner, setChosenRunner] = useState<string | null>(null);
-  // The runtime an existing Coding Agent conversation's next message switches to (`runnerId`).
+  // A new Coding Agent conversation's runtime; null is "Auto", by the person's preference. Kept while it is offline:
+  // the person chooses again rather than the conversation going elsewhere.
+  const [chosenRunner, setChosenRunner] = useState<ConversationRunner | null>(
+    restored?.runner ?? null,
+  );
+  // The runtime an existing Coding Agent conversation's next message switches to (`runnerId`). Cleared once the
+  // conversation runs there, so a refused message is sent again with it.
   const [pendingRunner, setPendingRunner] = useState<ConversationRunner | null>(
-    null,
+    restored && restored.id === conversationId
+      ? (restored.pendingRunner ?? null)
+      : null,
   );
   const runnerConversation =
     conversation?.mode === 'runner' && !conversation.snapshot
@@ -414,24 +411,53 @@ function ConversationBody({
   const preferredEffort = usePreferredEffort(
     panel.open && !conversation && codingAgent !== null,
   );
-  // What the next message runs at: the choice made here while the Agent still offers it, else the conversation's
-  // saved effort, else for a new conversation the person's preferred one; null is the Agent's default.
-  const effectiveEffort =
+  // A level chosen here while the Agent still offers it; null is the Agent's default.
+  const chosenLevel =
     chosenEffort !== undefined &&
     (chosenEffort === null || efforts.includes(chosenEffort))
       ? chosenEffort
+      : undefined;
+  // What the next message runs at as shown: the level chosen here, else the conversation's saved effort, else for a
+  // new conversation the person's preferred one; null is the Agent's default.
+  const effectiveEffort =
+    chosenLevel !== undefined
+      ? chosenLevel
       : conversation
         ? (conversation.effort ?? null)
         : preferredEffort && efforts.includes(preferredEffort)
           ? preferredEffort
           : null;
-  // A Runner conversation's effort and runtime: chosen runtimes only while still offered.
+  // What the next message carries. The server reads an omitted effort as the Agent's default, so a Runner
+  // conversation's message always carries one, its saved effort while the catalog has not said what it offers. A
+  // new conversation carries only a chosen level: unchosen, it is created with the person's preferred effort and its
+  // first message carries that (`ChatSubmissions`).
+  const sentEffort = runnerConversation
+    ? chosenLevel !== undefined
+      ? chosenLevel
+      : (runnerConversation.effort ?? null)
+    : !conversation && codingAgent
+      ? chosenLevel
+      : undefined;
   const newRunners = !conversation ? (codingAgent?.runners ?? []) : [];
-  const newRunnerId =
-    chosenRunner && newRunners.some((runner) => runner.id === chosenRunner)
-      ? chosenRunner
-      : null;
-  const sentRunnerId = conversation ? pendingRunner?.id : newRunnerId;
+  // A runtime chosen for a new conversation that is no longer offered: the message waits for another choice.
+  const chosenRunnerGone =
+    !conversation &&
+    chosenRunner !== null &&
+    agents.isSuccess &&
+    !newRunners.some((runner) => runner.id === chosenRunner.id);
+  // A pending switch to a runtime the conversation may no longer switch to.
+  const pendingRunnerGone =
+    pendingRunner !== null &&
+    conversationRunners.isSuccess &&
+    !conversationRunners.data.some((runner) => runner.id === pendingRunner.id);
+  const runnerGone = chosenRunnerGone || pendingRunnerGone;
+  const sentRunnerId = conversation ? pendingRunner?.id : chosenRunner?.id;
+  // The switch took effect: the conversation now runs where its message sent it.
+  const boundRunnerId = runnerConversation?.runner?.id ?? null;
+  useEffect(() => {
+    if (pendingRunner && boundRunnerId === pendingRunner.id)
+      setPendingRunner(null);
+  }, [boundRunnerId, pendingRunner]);
 
   useEffect(() => {
     if (!store) return;
@@ -440,8 +466,20 @@ function ConversationBody({
       model: chosenModel,
       thinking: chosenThinking,
       search: chosenSearch,
+      ...(chosenEffort !== undefined ? { effort: chosenEffort } : {}),
+      runner: chosenRunner,
+      pendingRunner,
     }));
-  }, [store, target, chosenModel, chosenThinking, chosenSearch]);
+  }, [
+    store,
+    target,
+    chosenModel,
+    chosenThinking,
+    chosenSearch,
+    chosenEffort,
+    chosenRunner,
+    pendingRunner,
+  ]);
 
   // Without a choice, the first Chat Agent: the picker shows who a new chat goes to.
   const firstChatModel: ModelRef | null = (() => {
@@ -517,10 +555,16 @@ function ConversationBody({
   const created = useCallback(
     (detail: ConversationDetail) => {
       onCreated(detail.id);
+      // The first message binds the new conversation to the runtime chosen for it; until it does, the choice is the
+      // conversation's pending switch, so a refused message is sent again with it.
+      if (chosenRunner) {
+        setPendingRunner(chosenRunner);
+        setChosenRunner(null);
+      }
       selectConversation(detail.id, undefined, { preserveComposer: true });
       resetSource();
     },
-    [onCreated, selectConversation, resetSource],
+    [onCreated, selectConversation, resetSource, chosenRunner],
   );
   const send = useSendMessage({
     conversationId,
@@ -536,8 +580,7 @@ function ConversationBody({
     ...(chatTarget && model ? { selectedModel: model } : {}),
     webSearch: chatTarget && searchSupported ? searchEnabled : undefined,
     thinking: chatTarget ? chosenThinking : undefined,
-    // Each Runner message carries its effort: the server reads an omitted one as the Agent's default.
-    ...(codingAgent && efforts.length ? { effort: effectiveEffort } : {}),
+    ...(sentEffort !== undefined ? { effort: sentEffort } : {}),
     ...(sentRunnerId ? { runnerId: sentRunnerId } : {}),
   });
 
@@ -1126,8 +1169,10 @@ function ConversationBody({
         value: runnerConversation.runner?.id ?? null,
         auto: false,
         current: runnerConversation.runner ?? null,
-        pending: pendingRunner,
+        // While its message is on its way, the switch is that message's.
+        pending: registryBlocked ? null : pendingRunner,
         disabled: runnerOptionsBlocked || !conversationRunners.isSuccess,
+        onOpen: () => void conversationRunners.refetch(),
         onChange: (id) =>
           setPendingRunner(
             id === null || id === runnerConversation.runner?.id
@@ -1136,15 +1181,40 @@ function ConversationBody({
           ),
       };
     }
-    if (conversation || !codingAgent || !newRunners.length) return undefined;
+    if (conversation || !codingAgent) return undefined;
+    // A chosen runtime no longer offered stays listed, offline, until the person chooses again.
+    const runners = chosenRunnerGone
+      ? [...newRunners, { ...chosenRunner!, status: 'offline' as const }]
+      : newRunners;
+    if (!runners.length) return undefined;
     return {
-      runners: newRunners,
-      value: newRunnerId,
+      runners,
+      value: chosenRunner?.id ?? null,
       auto: true,
       disabled: registryBlocked,
-      onChange: setChosenRunner,
+      onChange: (id) =>
+        setChosenRunner(
+          id === null
+            ? null
+            : (newRunners.find((runner) => runner.id === id) ?? null),
+        ),
     };
   })();
+  const runnerNotice =
+    runnerConversation && pendingRunner && !registryBlocked ? (
+      <PendingRunnerNotice
+        runner={pendingRunner}
+        unavailable={pendingRunnerGone}
+        onUndo={() => setPendingRunner(null)}
+      />
+    ) : chosenRunnerGone && !registryBlocked ? (
+      <PendingRunnerNotice
+        runner={chosenRunner!}
+        unavailable
+        auto
+        onUndo={() => setChosenRunner(null)}
+      />
+    ) : null;
 
   const choice: ReactNode = conversation ? (
     nativeConversation ? (
@@ -1178,12 +1248,12 @@ function ConversationBody({
           selectModel.mutate(selected);
         }}
       />
-    ) : identity ? (
-      // The panel's header keeps one row: a conversation without a model to choose names its agent and runner here.
+    ) : (
+      // A conversation without a model to choose names its agent here; its runtime has the options' own control.
       <div className='flex min-w-0 items-center gap-1'>
         <ConversationMetadata conversation={conversation} runner={false} />
       </div>
-    ) : null
+    )
   ) : (
     // Before the first message: who the conversation goes to.
     <NewChatChoice
@@ -1428,7 +1498,7 @@ function ConversationBody({
         ) : null}
         <Composer
           variant={variant}
-          disabled={sendBlocked}
+          disabled={sendBlocked || runnerGone}
           running={running}
           stopping={stopping}
           onStop={() => {
@@ -1437,10 +1507,10 @@ function ConversationBody({
           onSend={(content, context, attachments) => {
             if (modelChangeBlocked || resend.isPending) return false;
             if (!conversation && chatTarget && !nativeReady) return false;
+            // A runtime chosen but no longer offered is chosen again first, not replaced.
+            if (runnerGone) return false;
             const accepted = send({ content, context, attachments });
             if (accepted) {
-              // The switch goes with this message; the conversation now says where it runs.
-              setPendingRunner(null);
               // The next new conversation starts with the agent this one went to.
               if (target) panel.rememberAgent?.(target.id);
               focusComposer();
@@ -1504,17 +1574,14 @@ function ConversationBody({
           notice={
             conversation ? (
               <>
-                {pendingRunner ? (
-                  <PendingRunnerNotice
-                    runner={pendingRunner}
-                    onUndo={() => setPendingRunner(null)}
-                  />
-                ) : null}
+                {runnerNotice}
                 <AgentNotice
                   conversation={conversation}
                   chatAgentGone={chatAgentGone}
                 />
               </>
+            ) : runnerNotice ? (
+              runnerNotice
             ) : target === null && agents.isSuccess ? (
               (agents.data?.length ?? 0) > 0 ? (
                 <p

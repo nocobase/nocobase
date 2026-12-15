@@ -189,6 +189,9 @@ export class ChatSubmissions {
     const generation = this.generation;
     const operation = record.operation;
     let id = record.conversationId;
+    // A Runner message without an effort of its own runs at the one its new conversation was created with: the
+    // server reads an omitted effort as the Agent's default.
+    let effort = record.effort;
     if (!id) {
       try {
         const created = await this.deadline(
@@ -196,6 +199,8 @@ export class ChatSubmissions {
         );
         if (!this.valid(record, generation, operation)) return;
         id = created.id;
+        if (effort === undefined && created.mode === 'runner')
+          effort = created.effort ?? null;
         record.conversationId = id;
         record.status = 'sending';
         this.notify(created, record, true);
@@ -215,7 +220,7 @@ export class ChatSubmissions {
         this.api.sendMessage(id, {
           ...(record.agentId ? { agentId: record.agentId } : {}),
           ...(record.runnerId ? { runnerId: record.runnerId } : {}),
-          ...(record.effort !== undefined ? { effort: record.effort } : {}),
+          ...(effort !== undefined ? { effort } : {}),
           content: record.content,
           clientId: record.clientId,
           ...(record.context ? { context: record.context } : {}),

@@ -1444,7 +1444,48 @@ const esES: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'Mostrar más', less: 'Mostrar menos' },
-    options: panelEnUS.chat.options,
+    options: {
+      title: 'Opciones de la conversación',
+      summary: 'Opciones de la conversación: {{summary}}',
+      effort: 'Esfuerzo de razonamiento',
+      effortValue: 'Esfuerzo de razonamiento: {{level}}',
+      providerDefault: 'Predeterminado del proveedor',
+      agentDefault: 'Predeterminado',
+      defaultEffort: 'Predeterminado',
+      runner: 'Entorno de ejecución',
+      runnerValue: 'Entorno de ejecución: {{name}}',
+      chooseRunner: 'Elegir un entorno de ejecución',
+      online: '{{n}} en línea',
+      auto: 'Automático',
+      autoHint: 'Según tu preferencia',
+      team: 'Equipo',
+      personal: 'Personal',
+      noOtherRunner: 'No hay otro entorno de ejecución disponible',
+      switchTitle: '¿Cambiar el entorno de ejecución a {{name}}?',
+      switchDescription:
+        'Nada se detiene ahora. Tu próximo mensaje vincula esta conversación a {{name}} e inicia allí un contexto de herramientas nuevo, sin el estado local de {{current}}.',
+      switchConfirm: 'Cambiar',
+      cancel: 'Cancelar',
+      pending:
+        'Tu próximo mensaje cambia al entorno de ejecución {{name}} (contexto nuevo)',
+      pendingShort: 'El próximo mensaje cambia a {{name}}',
+      pendingUnavailable:
+        '{{name}} ya no está disponible. Deshaz el cambio o elige otro entorno de ejecución.',
+      runnerUnavailable:
+        '{{name}} no está disponible ahora. Elige otro entorno de ejecución o usa Automático.',
+      useAuto: 'Usar Automático',
+      undo: 'Deshacer',
+      efforts: {
+        off: 'Desactivado',
+        minimal: 'Mínimo',
+        low: 'Bajo',
+        medium: 'Medio',
+        high: 'Alto',
+        xhigh: 'Muy alto',
+        max: 'Máximo',
+        ultra: 'Ultra',
+      },
+    },
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'es-ES'),
