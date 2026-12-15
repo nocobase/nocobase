@@ -1,4 +1,3 @@
-import { cn } from 'cn';
 import { useContext, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import { ShareConversation } from './share-conversation.js';
@@ -28,7 +27,6 @@ import {
 } from './conversation-header.js';
 import { DeleteConversationDialog } from './delete-conversation.js';
 import { useMediaQuery } from './use-media-query.js';
-import { useChatMode } from './chat-mode.js';
 import { useChatTranslation } from './chat-i18n.js';
 import { replaceable } from '../ui-slots.js';
 
@@ -80,7 +78,6 @@ export function DefaultPanelHeader(): ReactElement {
       const key = store.save({
         id: panel.conversationId,
         agent: panel.newAgentId,
-        agentMode: panel.agentMode ?? null,
         model: null,
         thinking: undefined,
         search: false,
@@ -217,7 +214,6 @@ export function PanelHistoryHeader(): ReactElement {
       <h2 className='min-w-0 flex-1 truncate text-sm font-semibold'>
         {t('chat.list.label')}
       </h2>
-      <ModeSwitch />
       <NewConversationButton />
       {!(!phone && panel.mode === 'expanded' && panel.view !== 'history') && (
         <Button
@@ -232,60 +228,6 @@ export function PanelHistoryHeader(): ReactElement {
     </header>
   );
 }
-/**
- * The switch between Chat Agents and Coding Agents, each with its own conversations: shown only when both are
- * configured. Choosing the other one opens its new conversation, or its history when the history is shown.
- */
-export function ModeSwitch(): ReactElement | null {
-  const chat = useChatMode();
-  const { t } = useChatTranslation();
-  if (!chat.switchable || !chat.mode) return null;
-  return (
-    <div
-      role='group'
-      aria-label={t('chat.modes.label')}
-      data-testid='chat-mode-switch'
-      data-mode={chat.mode}
-      className='inline-flex shrink-0 items-center gap-1'
-    >
-      {chat.modes.map((mode) => {
-        const current = mode === chat.mode;
-        const label = t(
-          mode === 'online' ? 'chat.modes.online' : 'chat.modes.runner',
-        );
-        return (
-          <button
-            key={mode}
-            type='button'
-            aria-pressed={current}
-            title={
-              current
-                ? label
-                : t(
-                    mode === 'online'
-                      ? 'chat.modes.switchToOnline'
-                      : 'chat.modes.switchToRunner',
-                  )
-            }
-            data-testid={`chat-mode-${mode}`}
-            onClick={() => {
-              if (!current) chat.switchTo(mode);
-            }}
-            className={cn(
-              'h-7 rounded-full border px-2.5 text-xs whitespace-nowrap',
-              current
-                ? 'border-transparent bg-accent font-medium text-accent-foreground'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** Compatibility for page titles; all editing UI lives in ConversationHeading. */
 export function ConversationTitle({
   conversation,
@@ -315,7 +257,7 @@ export function ConversationTitle({
 
 /** Public list action retained for applications that compose their own list heading. */
 export function NewConversationButton(): ReactElement {
-  const mode = useChatMode();
+  const panel = useChatPanel();
   const { t } = useChatTranslation();
   return (
     <Button
@@ -323,7 +265,10 @@ export function NewConversationButton(): ReactElement {
       variant='ghost'
       size='icon-sm'
       aria-label={t('chat.newConversation')}
-      onClick={mode.startNew}
+      onClick={() => {
+        panel.selectConversation(null);
+        panel.focusComposer();
+      }}
     >
       <SquarePenIcon />
     </Button>

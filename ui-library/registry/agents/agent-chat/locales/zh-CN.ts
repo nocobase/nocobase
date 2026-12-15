@@ -427,13 +427,6 @@ const agentChatZhCN: AgentChatLocale = {
       inspect: '查看上下文：{{label}}',
       preview: '上下文：{{label}}',
     },
-    modes: {
-      label: 'Agent 类型',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: '切换到 Chat Agent',
-      switchToRunner: '切换到 Coding Agent',
-    },
     agents: {
       models: '模型',
       defaultModel: '默认模型',

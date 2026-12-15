@@ -408,13 +408,6 @@ export interface AgentChatLocale {
       readonly inspect: string;
       readonly preview: string;
     };
-    readonly modes: {
-      readonly label: string;
-      readonly online: string;
-      readonly runner: string;
-      readonly switchToOnline: string;
-      readonly switchToRunner: string;
-    };
     readonly agents: {
       readonly models: string;
       readonly defaultModel: string;
@@ -1007,13 +1000,6 @@ const agentChatEnUS: AgentChatLocale = {
       remove: 'Remove context: {{label}}',
       inspect: 'Show context: {{label}}',
       preview: 'Context: {{label}}',
-    },
-    modes: {
-      label: 'Agent type',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Switch to Chat Agent',
-      switchToRunner: 'Switch to Coding Agent',
     },
     agents: {
       models: 'Models',

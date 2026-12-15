@@ -26,14 +26,8 @@ import {
 } from '../../chat.js';
 import { ConversationView } from '../../panel/conversation-view.js';
 import { useMediaQuery } from '../../panel/use-media-query.js';
-import {
-  ChatWorkspace,
-  type ChatWorkspaceProps,
-} from '../../panel/workspace.js';
+import { ChatWorkspace } from '../../panel/workspace.js';
 import type { WorkspaceLayout } from '../../panel/workspace-layout.js';
-import { useChatMode } from '../../panel/chat-mode.js';
-import { ModeSwitch } from '../../panel/panel-header.js';
-import type { ConversationMode } from '../../../shared/conversations.js';
 import type { ReactNode } from 'react';
 
 /**
@@ -92,10 +86,6 @@ export function ConversationWorkspace({
       : null;
   const [agentId, setAgentId] = useState<string | null>(
     restored?.agent ?? null,
-  );
-  // The kind of agent the panel was switched to comes along with its draft.
-  const [agentMode, setAgentMode] = useState<ConversationMode | null>(
-    restored?.agentMode ?? null,
   );
   const [revision, setRevision] = useState(0);
   const focusRef = useRef<(() => void) | null>(null);
@@ -175,8 +165,6 @@ export function ConversationWorkspace({
         ...panel,
         open: true,
         conversationId: id,
-        agentMode,
-        setAgentMode,
         newAgentId: agentId,
         selectConversation: select,
         pinned: [],
@@ -190,8 +178,8 @@ export function ConversationWorkspace({
       }}
     >
       <RestoredPageDraftContext.Provider value={restored}>
-        <ScopedWorkspace
-          heading={heading}
+        <ChatWorkspace
+          list={{ heading }}
           conversationId={id}
           view={id || query.has('draft') ? 'conversation' : 'list'}
           onOpen={select}
@@ -207,34 +195,5 @@ export function ConversationWorkspace({
         />
       </RestoredPageDraftContext.Provider>
     </ChatPanelScope>
-  );
-}
-
-/**
- * The workspace under the page's own panel value: with both Chat Agents and Coding Agents configured, the list shows
- * one kind's conversations with the switch between them above, as the panel does.
- */
-function ScopedWorkspace({
-  heading,
-  ...props
-}: Omit<ChatWorkspaceProps, 'list'> & {
-  readonly heading: ReactNode;
-}): ReactElement {
-  const chatMode = useChatMode();
-  return (
-    <ChatWorkspace
-      {...props}
-      list={{
-        heading: chatMode.switchable ? (
-          <div className='flex min-w-0 flex-wrap items-center gap-2'>
-            <div className='min-w-0 flex-1'>{heading}</div>
-            <ModeSwitch />
-          </div>
-        ) : (
-          heading
-        ),
-        mode: chatMode.switchable ? chatMode.mode : null,
-      }}
-    />
   );
 }

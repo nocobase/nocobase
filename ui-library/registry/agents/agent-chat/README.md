@@ -16,38 +16,37 @@ An Agents npm upgrade does not replace source already installed into an applicat
 
 File preparation failures use the plugin's `noticeText` formatter for both ordered data notices and historical notices. The existing `params.fileInputReason` carries only an allowlisted reason, never a raw Provider/parser error or document text. Keep the block's English and Chinese failure wording aligned when updating installed source. Historical `Interrupted` notices without a reason remain generic; do not reclassify them using the currently selected model.
 
-| File                      | Exports                                                                                               |
-| ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `chat-panel.tsx`          | `ChatPanel`                                                                                           |
-| `panel-header.tsx`        | `PanelHeader`, `PanelHistoryHeader`, `NewConversationButton`, `ModeSwitchButton`, `ConversationTitle` |
-| `chat-mode.ts`            | `useChatMode`: the panel's mode (Chat Agents or Coding Agents), its agents, the switch and "+"        |
-| `conversation-view.tsx`   | `ConversationView`, `PAGE_COLUMN`                                                                     |
-| `message-item.tsx`        | `MessageItem`, `PendingItem`                                                                          |
-| `message-actions.tsx`     | `MessageActions`, `MessageEditor`: public-text copy and direct inline edit/resend controls            |
-| `process-steps.ts`        | The process model: step kinds, subjects, output text, diffs, plan, grouping                           |
-| `process-group.tsx`       | `ProcessGroup`, `PlanCard`, `SubAgentCard`, `TurnFooter`, `PhaseLine`                                 |
-| `clamped.tsx`             | `Clamped`: a person's long message as a preview that opens and folds again                            |
-| `run-failure-card.tsx`    | `RunFailureCard`: a failed run's reason, Retry and its record                                         |
-| `message-attachments.tsx` | `MessageAttachments`: a message's files through `attachment-list`                                     |
-| `live-steps.tsx`          | `LiveSteps`, `TurnAnnouncer`                                                                          |
-| `composer.tsx`            | `Composer`: its chips open a preview of what they carry                                               |
-| `context-chips.tsx`       | `SentContext`: a sent message's context, each chip opening a preview of what it carried               |
-| `agent-choice.tsx`        | `NewChatChoice`: the agent picker of a conversation not yet started                                   |
-| `agent-status.tsx`        | `AvailabilityDot`, `AgentLine`, `AgentNotice`                                                         |
-| `consultation-card.tsx`   | `ConsultationCard`                                                                                    |
-| `web-search-card.tsx`     | `WebSearchCard`: safe, expandable native search findings and sources                                  |
-| `history-list.tsx`        | `HistoryList`, `ChatHistoryDialog`                                                                    |
-| `conversation-page.tsx`   | `ChatConversationPage`                                                                                |
-| `launchers.tsx`           | `ChatHeaderButton`, `ChatFloatingButton`, `AskAgentButton`                                            |
-| `chat-markdown.tsx`       | `ChatMarkdown`: `markdown-view` with `mermaid` code blocks drawn by `@nocobase/markdown-mermaid`      |
-| `chat-ui.tsx`             | `ChatTag`, `Pulse`, `LoadError`                                                                       |
-| `chat-i18n.ts`            | `useChatTranslation`, `useTranscriptLabels`, `errorStatus`                                            |
-| `tool-card.tsx`           | `ToolCard`, `ConfirmationCard`: a tool call without a renderer of its own, and its approval           |
-| `history-groups.ts`       | `historyGroup`, `HISTORY_GROUPS`: Waiting for you, In progress, Recent                                |
-| `floating-clearance.ts`   | `useFloatingButtonBottom`, `measureFloatingClearance`                                                 |
-| `use-media-query.ts`      | `useMediaQuery`                                                                                       |
-| `locales/en-US.ts`        | the English resource (default export) and its `AgentChatLocale` type                                  |
-| `locales/zh-CN.ts`        | the Chinese resource                                                                                  |
+| File                      | Exports                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `chat-panel.tsx`          | `ChatPanel`                                                                                      |
+| `panel-header.tsx`        | `PanelHeader`, `PanelHistoryHeader`, `NewConversationButton`, `ConversationTitle`                |
+| `conversation-view.tsx`   | `ConversationView`, `PAGE_COLUMN`                                                                |
+| `message-item.tsx`        | `MessageItem`, `PendingItem`                                                                     |
+| `message-actions.tsx`     | `MessageActions`, `MessageEditor`: public-text copy and direct inline edit/resend controls       |
+| `process-steps.ts`        | The process model: step kinds, subjects, output text, diffs, plan, grouping                      |
+| `process-group.tsx`       | `ProcessGroup`, `PlanCard`, `SubAgentCard`, `TurnFooter`, `PhaseLine`                            |
+| `clamped.tsx`             | `Clamped`: a person's long message as a preview that opens and folds again                       |
+| `run-failure-card.tsx`    | `RunFailureCard`: a failed run's reason, Retry and its record                                    |
+| `message-attachments.tsx` | `MessageAttachments`: a message's files through `attachment-list`                                |
+| `live-steps.tsx`          | `LiveSteps`, `TurnAnnouncer`                                                                     |
+| `composer.tsx`            | `Composer`: its chips open a preview of what they carry                                          |
+| `context-chips.tsx`       | `SentContext`: a sent message's context, each chip opening a preview of what it carried          |
+| `agent-choice.tsx`        | `NewChatChoice`: the agent picker of a conversation not yet started                              |
+| `agent-status.tsx`        | `AvailabilityDot`, `AgentLine`, `AgentNotice`                                                    |
+| `consultation-card.tsx`   | `ConsultationCard`                                                                               |
+| `web-search-card.tsx`     | `WebSearchCard`: safe, expandable native search findings and sources                             |
+| `history-list.tsx`        | `HistoryList`, `ChatHistoryDialog`                                                               |
+| `conversation-page.tsx`   | `ChatConversationPage`                                                                           |
+| `launchers.tsx`           | `ChatHeaderButton`, `ChatFloatingButton`, `AskAgentButton`                                       |
+| `chat-markdown.tsx`       | `ChatMarkdown`: `markdown-view` with `mermaid` code blocks drawn by `@nocobase/markdown-mermaid` |
+| `chat-ui.tsx`             | `ChatTag`, `Pulse`, `LoadError`                                                                  |
+| `chat-i18n.ts`            | `useChatTranslation`, `useTranscriptLabels`, `errorStatus`                                       |
+| `tool-card.tsx`           | `ToolCard`, `ConfirmationCard`: a tool call without a renderer of its own, and its approval      |
+| `history-groups.ts`       | `historyGroup`, `HISTORY_GROUPS`: Waiting for you, In progress, Recent                           |
+| `floating-clearance.ts`   | `useFloatingButtonBottom`, `measureFloatingClearance`                                            |
+| `use-media-query.ts`      | `useMediaQuery`                                                                                  |
+| `locales/en-US.ts`        | the English resource (default export) and its `AgentChatLocale` type                             |
+| `locales/zh-CN.ts`        | the Chinese resource                                                                             |
 
 It installs `markdown-view`, `agent-run-history`, `agent-composer`, `agent-picker` and `attachment-list` beside it, in `client/components/`: `Composer` wires `agent-composer` to the panel (context chips, the draft, focus, and files through the plugin's `useChatAttachments`), `MessageAttachments` shows a message's files with `attachment-list`, and `NewChatChoice` and the availability dot are `agent-picker`'s in the chat's wording.
 
@@ -106,8 +105,8 @@ import {
 
 - **Place `ChatPanel` as a sibling of `<main>` inside a `relative flex` row.** From `md` it docks beside the content, which narrows to make room (420px wide by default, `width` to change it, at most half the window); "Full width" covers the row, positioned against it, so without `relative` the panel covers the whole page instead. Below `md` it is a full-screen dialog.
 - Give `ChatProvider` `memoryScope`, the signed-in person's id: the agent a new conversation last went to is remembered in `localStorage` for that person in this application, and the next new conversation starts with it, before the person's and the team's default agents.
-- The panel's header over a conversation is one row: its title, then neutral icon buttons: "+" for a new conversation, the conversation list, open on the full-page view (when the application has a page for it), full width, the conversation's menu and close. The agent picker stays in the composer's toolbar, as on the full-page view; above the composer, a new conversation has the switch between Chat Agent and Coding Agent (only when both are configured), and an existing conversation without a model to choose names its agent and runner in the toolbar (`ConversationView`'s `identity`, which `ChatPanel` sets; a workspace's header names them instead). The list's header has the mode, the switch between Chat Agent and Coding Agent (only when both are configured), "+" and close. The list shows only the viewer's own conversations, grouped into Waiting for you (the conversation needs its owner), In progress and Recent. Each mode has its own conversations: the history lists that mode's alone, and a new conversation chooses among that mode's agents (a Chat Agent by its model). The mode follows the open conversation's mode, else the one switched to, else that of the agent a new conversation goes to (the one asked for, the one used last, the person's default, the team's default).
-- Full width shows the conversation list in a column on the left, under its own header with the mode and "+", and the conversation on the right; following a link to another page brings the panel back to its usual width. The history is its search and agent filter, the list, and an "Archived" toggle at its foot; an empty list says so in one line.
+- The panel's header over a conversation is one row: its title, then neutral icon buttons: "+" for a new conversation, the conversation list, open on the full-page view (when the application has a page for it), full width, the conversation's menu and close. The agent picker stays in the composer's toolbar, as on the full-page view, and an existing conversation without a model to choose names its agent and runner in the toolbar (`ConversationView`'s `identity`, which `ChatPanel` sets; a workspace's header names them instead). The list's header has its title, "+" and close. The list shows all of the viewer's own conversations, Chat Agent and Coding Agent alike, grouped into Waiting for you (the conversation needs its owner), In progress and Recent; its search and filters find one. There is no switch between Chat Agents and Coding Agents: a new conversation goes to the agent asked for, the one used last, the person's default or the team's default, else the first Chat Agent, and its picker lists every agent. The agent picked decides what the conversation can do, such as whether it offers web search.
+- Full width shows the conversation list in a column on the left, under its own header with its title and "+", and the conversation on the right; following a link to another page brings the panel back to its usual width. The history is its search and agent filter, the list, and an "Archived" toggle at its foot; an empty list says so in one line.
 - The panel takes the focus when it opens, so Escape restores its width, then closes it, even before the composer is ready. Clicking a context chip, in the composer or under a sent message, opens a small dialog with what it carries.
 - `ChatHeaderButton` toggles the panel and names ⌘J / Ctrl+J in its tooltip; `ChatFloatingButton` shows below `md` only, and rises above a bar the page pins to the bottom of the screen. Hide it on a page that is a chat already.
 - A conversation's agent is chosen before its first message, in the composer's toolbar beside the attach and web search buttons, in the panel and on `ChatConversationPage` alike: `NewChatChoice` lists every enabled agent in one flat list, with no headings or search, saying why one cannot answer the viewer now; such an agent cannot be picked, even when it is the current one, which keeps its check. Once the conversation exists its agent is its identity: the panel's composer toolbar and `ChatConversationPage` show it read-only (`AgentLine`), the notice above the composer reports failure or historical read-only state, and a different configuration means a new conversation or an explicit idle configuration update. New conversations can explicitly choose a callable Runner agent; the saved executor stays bound for the conversation. An application's own place to start a conversation, such as a home page, renders `NewChatChoice` in its `agent-composer`'s `toolbar` so both look and work alike.

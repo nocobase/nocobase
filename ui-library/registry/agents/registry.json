@@ -190,11 +190,6 @@
           "target": "client/extensions/nocobase-agent-chat/panel-header.tsx"
         },
         {
-          "path": "agent-chat/chat-mode.ts",
-          "type": "registry:lib",
-          "target": "client/extensions/nocobase-agent-chat/chat-mode.ts"
-        },
-        {
           "path": "agent-chat/conversation-view.tsx",
           "type": "registry:component",
           "target": "client/extensions/nocobase-agent-chat/conversation-view.tsx"

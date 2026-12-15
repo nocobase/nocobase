@@ -74,14 +74,12 @@ import { cn } from 'cn';
 import { NewChatChoice, ConversationModelChoice } from './agent-choice.js';
 import { AgentNotice } from './agent-status.js';
 import { errorStatus, useChatTranslation } from './chat-i18n.js';
-import { useChatMode } from './chat-mode.js';
 import { LoadError } from './chat-ui.js';
 import { Composer } from './composer.js';
 import { ConversationMetadata } from './conversation-metadata.js';
 import { LiveSteps, TurnAnnouncer } from './live-steps.js';
 import { MessageItem, PendingItem } from './message-item.js';
 import { MessageActions, MessageEditor } from './message-actions.js';
-import { ModeSwitch } from './panel-header.js';
 import {
   RefreshHistoryAction,
   ReplyStatusCard,
@@ -346,21 +344,24 @@ function ConversationBody({
     conversationId ?? '',
     revision,
   );
-  const chatMode = useChatMode();
-  // The history mode sets the initial target; the draft picker offers both sources.
-  const offered = agents.data ? chatMode.agents : undefined;
+  // A new conversation goes to the agent asked for, the last used or a default, else the first Chat Agent; the
+  // picker offers every agent, and the one chosen decides what the conversation can do. A model picked without its
+  // Chat Agent (`ONLINE_AGENT_ID`) goes to a Chat Agent, with that model.
+  const firstChatAgent =
+    chatAgentsAvailable === false
+      ? undefined
+      : agents.data?.find((agent) => agent.mode === 'online');
   const target = conversation
     ? null
-    : (newConversationAgent(
-        offered,
-        panel.newAgentId,
-        panel.lastAgentId ?? null,
-      ) ??
-      // A Chat Agent chat, or a kind the person switched to, starts with its first agent.
-      (chatMode.mode === 'online' ||
-      (chatMode.mode !== null && panel.agentMode === chatMode.mode)
-        ? (offered?.[0] ?? null)
-        : null));
+    : panel.newAgentId === ONLINE_AGENT_ID
+      ? (firstChatAgent ?? null)
+      : (newConversationAgent(
+          agents.data,
+          panel.newAgentId,
+          panel.lastAgentId ?? null,
+        ) ??
+        firstChatAgent ??
+        null);
   // A new chat with a Chat Agent goes to the model it stands for.
   const chatTarget = target?.mode === 'online';
 
@@ -1279,10 +1280,8 @@ function ConversationBody({
               />
             ) : (
               <>
-                {/* The panel's header keeps one row; a workspace has the switch above its list. */}
-                {identity ? <ModeSwitch /> : null}
                 {target === null && agents.isSuccess ? (
-                  (offered?.length ?? 0) > 0 ? (
+                  (agents.data?.length ?? 0) > 0 ? (
                     <p
                       className='text-xs text-muted-foreground'
                       data-testid='chat-choose-agent'
