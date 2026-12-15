@@ -548,7 +548,10 @@ export function AgentPicker({
           toolbar
             ? models?.renderSettings
               ? 'w-max min-w-80 max-w-(--available-width)'
-              : 'w-72 max-w-(--available-width)'
+              : // A flat list leaves room for a name and why it cannot be picked.
+                flat
+                ? 'w-80 max-w-(--available-width)'
+                : 'w-72 max-w-(--available-width)'
             : 'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width)',
         )}
       >
@@ -708,14 +711,15 @@ export function AgentPicker({
                 {flat ? (
                   <>
                     <span
-                      className='min-w-0 flex-1 truncate'
+                      // The name keeps its room; why it cannot be picked takes what is left.
+                      className='max-w-full shrink-0 grow truncate'
                       title={agentName(agent) ?? words.none}
                     >
                       {agentName(agent) ?? words.none}
                     </span>
                     {agent.availability.online ? null : (
                       <span
-                        className='max-w-[60%] shrink-0 truncate text-xs text-muted-foreground'
+                        className='min-w-0 truncate text-xs text-muted-foreground'
                         title={availabilityText(agent.availability, words)}
                         data-testid='agent-picker-unavailable'
                       >
