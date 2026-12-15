@@ -18,10 +18,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { parse, stringify } from 'yaml';
-import {
-  findWorkspaceRoot,
-  listWorkspacePackages,
-} from './workspace-packages.mjs';
+import { resolveBuildWorkspace } from './workspace-packages.mjs';
 
 const rootDir = path.resolve(process.env.NOCOBASE_TOOL_ROOT || process.cwd());
 const distDir = path.join(rootDir, 'dist');
@@ -240,12 +237,18 @@ const writeDistWorkspace = () => {
     ].join('\n'),
   );
   // Runtime resolution rules must survive the fresh deployment install, including their catalog references.
-  const patchRoot = findWorkspaceRoot(rootDir) ?? rootDir;
+  const patchRoot = workspace.root;
   const workspacePath = path.join(patchRoot, 'pnpm-workspace.yaml');
   const workspaceSettings = fs.existsSync(workspacePath)
     ? (parse(fs.readFileSync(workspacePath, 'utf8')) ?? {})
     : {};
-  if (Object.keys(workspaceSettings.overrides ?? {}).length)
+  const overrides = Object.fromEntries(
+    Object.entries(workspaceSettings.overrides ?? {}).filter(
+      ([, value]) =>
+        !workspace.isLocalApp || !String(value).startsWith('link:'),
+    ),
+  );
+  if (Object.keys(overrides).length)
     fs.appendFileSync(
       distWorkspacePath,
       stringify({
@@ -255,7 +258,7 @@ const writeDistWorkspace = () => {
         ...(workspaceSettings.catalogs
           ? { catalogs: workspaceSettings.catalogs }
           : {}),
-        overrides: workspaceSettings.overrides,
+        overrides,
       }),
     );
   // Runtime patches are part of the deployable dependency contract, not just the development install.
@@ -318,7 +321,8 @@ if (!fs.existsSync(path.join(distDir, 'server'))) {
 }
 
 const rootPackage = readJson(rootPackagePath);
-const workspacePackages = listWorkspacePackages(rootDir);
+const workspace = resolveBuildWorkspace(rootDir);
+const workspacePackages = workspace.packages;
 const workspacePackageNames = new Set();
 const externalPackageNames = new Map();
 
@@ -352,6 +356,10 @@ const addExternalPackage = (
 const addPackage = (packageName) => {
   const packageDir = workspacePackages.get(packageName);
   if (!packageDir) {
+    if (workspace.isLocalApp)
+      throw new Error(
+        `Cannot find workspace package ${packageName} in ${workspace.root}`,
+      );
     addExternalPackage(packageName);
     return;
   }
@@ -402,8 +410,15 @@ const addDeclaredDatabaseDrivers = () => {
 
 // Start from what the application declares. `addPackage` follows workspace packages into `dist/vendor` and
 // records everything else for pnpm to install.
-for (const packageName of Object.keys(rootPackage.dependencies ?? {})) {
-  addPackage(packageName);
+for (const [name, version] of Object.entries(rootPackage.dependencies ?? {})) {
+  // A registry dependency added to the local app can share a name with an unrelated repository package.
+  if (
+    workspace.isLocalApp &&
+    !isWorkspaceVersion(version) &&
+    !version.startsWith('link:')
+  )
+    addExternalPackage(name);
+  else addPackage(name);
 }
 
 addDeclaredDatabaseDrivers();
