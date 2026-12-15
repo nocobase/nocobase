@@ -4929,6 +4929,24 @@ function applyCondition(
   }
   switch (node.operator) {
     case '$in':
+      // A driver's enum equality can be stricter than the column collation.
+      // Keep the alternatives together under the caller's AND or OR.
+      if (field?.type === 'enum') {
+        const members = node.value as readonly string[];
+        whereCallback(query, boolean, function enumMembership(): void {
+          members.forEach((value, index) => {
+            applyCondition(
+              this,
+              collection,
+              { ...node, operator: '$eq', value },
+              index === 0 ? 'and' : 'or',
+              sourceAlias,
+              client,
+            );
+          });
+        });
+        return;
+      }
       query[boolean === 'or' ? 'orWhereIn' : 'whereIn'](
         name,
         node.value as (string | number)[],

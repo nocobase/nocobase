@@ -30,8 +30,8 @@ function: Application data operations
   },
   {
     "key": "data-operations.membership",
-    "title": "A user filters accessible records by a set of identifiers",
-    "expected": "The page and total include only accessible matching records, each once. An empty set returns no records, and filtering on a restricted field is denied.",
+    "title": "A user filters accessible records by a set of identifiers or enum values",
+    "expected": "The page and total include each accessible match once. Enum values that differ in case or trailing spaces stay distinct. An empty set returns no records, and filtering on a restricted field is denied.",
     "permission": true
   },
   {

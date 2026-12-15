@@ -64,6 +64,18 @@ describeIntegrationDatabases('Enum field contract', (context) => {
         filter: (f) => f.string('status').in(['draft', 'x ', "a'b"]),
       }),
     ).toBe(3);
+    for (const members of [['draft'], ['x '], ['DRAFT', 'x', "a'b"]]) {
+      expect(
+        await repo.findMany({
+          filter: (f) => f.string('status').in(members),
+          select: (s) => s.fields('status'),
+          sort: (s) => s.field('code').asc(),
+        }),
+      ).toEqual(members.map((status) => ({ status })));
+      expect(
+        await repo.count({ filter: (f) => f.string('status').in(members) }),
+      ).toBe(members.length);
+    }
     await expect(
       repo.count({ filter: (f) => f.string('status').in(['unknown']) }),
     ).rejects.toMatchObject({ code: 'INVALID_FILTER' });

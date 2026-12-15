@@ -77,6 +77,14 @@ describeIntegrationDatabases('Repository Filter field types', (context) => {
         filter: (f) => f.number('key').in(['9007199254740993', 1]),
       }),
     ).toEqual([{ key: '9007199254740993' }]);
+    for (const members of [
+      ['9007199254740993'],
+      ['9007199254740993', '9007199254740994'],
+    ]) {
+      expect(
+        await records.count({ filter: (f) => f.number('key').in(members) }),
+      ).toBe(1);
+    }
   });
 
   it('filters time equality and nulls without treating them as dates', async () => {
