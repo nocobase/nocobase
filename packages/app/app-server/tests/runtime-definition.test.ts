@@ -92,6 +92,7 @@ describe('application runtime definition', () => {
       env: { APP_CONFIG_STORE: 'custom' },
       type: 'custom',
     },
+    { plugin: false, database: 'none', env: {}, code: 'vault', type: 'vault' },
     {
       plugin: true,
       database: 'main',
@@ -99,8 +100,8 @@ describe('application runtime definition', () => {
       type: 'none',
     },
   ])(
-    'selects the $type configuration store by default (plugin: $plugin, database: $database, env: $env)',
-    async ({ plugin, database, env, type }) => {
+    'selects the $type configuration store (plugin: $plugin, database: $database, env: $env, code: $code)',
+    async ({ plugin, database, env, code, type }) => {
       const pluginRoot = createAppRoot();
       writeFileSync(
         path.join(pluginRoot, 'package.json'),
@@ -124,6 +125,9 @@ describe('application runtime definition', () => {
           ),
           defaultConfigs: defaultAppConfigs({
             database: defineAppConfig(() => ({ default: database })),
+            ...(code
+              ? { config: defineAppConfig(() => ({ store: { type: code } })) }
+              : {}),
           }),
         },
         { ...createScope(createAppRoot()), env },

@@ -100,7 +100,7 @@ client:
   layout:
     # The sidebar's footer: default (the NocoBase slogan and template version, built-in default when omitted),
     # compact (one line), false (none), or your own text. Settings pages show default as compact.
-    # Leave unset (or use the object form below) to edit custom footer text online from Application configuration.
+    # Leave unset (or use the object form below) to change custom footer text at runtime with `config set`.
     # sidebarFooter: default
     # sidebarFooter:
     #   title: Acme Cloud
