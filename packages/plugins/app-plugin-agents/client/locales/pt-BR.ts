@@ -1642,8 +1642,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Modelo: {{name}} · {{service}}; escolher um modelo',
       modelLoadFailed: 'Não foi possível carregar o modelo da conversa',
       modelChangeFailed: 'Não foi possível confirmar a troca de modelo',
-      modelSearch: 'Pesquisar modelos',
-      noMatchingModels: 'Nenhum modelo correspondente',
       modelHint: 'Escolha um modelo online para conversar.',
       mixedHint:
         'Escolha um modelo online ou um agente em um ambiente de execução para conversar.',

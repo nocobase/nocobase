@@ -1645,8 +1645,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Модель: {{name}} · {{service}}; выберите модель',
       modelLoadFailed: 'Не удалось загрузить модель разговора',
       modelChangeFailed: 'Не удалось подтвердить смену модели',
-      modelSearch: 'Поиск моделей',
-      noMatchingModels: 'Нет подходящих моделей',
       modelHint: 'Выберите онлайн-модель для общения.',
       mixedHint:
         'Выберите для беседы онлайн-модель или агента в среде выполнения.',

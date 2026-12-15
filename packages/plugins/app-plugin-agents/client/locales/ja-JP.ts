@@ -1598,8 +1598,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'モデル：{{name}} · {{service}}。モデルを選ぶ',
       modelLoadFailed: '会話のモデルを読み込めませんでした',
       modelChangeFailed: 'モデルの変更を確認できませんでした',
-      modelSearch: 'モデルを検索',
-      noMatchingModels: '一致するモデルはありません',
       modelHint: 'チャットするオンラインのモデルを選んでください。',
       mixedHint:
         'チャットするオンラインモデルか実行環境のエージェントを選択してください。',

@@ -33,30 +33,19 @@ import { useChatMode } from './chat-mode.js';
 import { useChatTranslation } from './chat-i18n.js';
 import { replaceable } from '../ui-slots.js';
 
-export interface PanelHeaderProps {
-  /**
-   * Receives the element the conversation renders its choices into (the agent, the model and its thinking level);
-   * a replacement that leaves it out shows them in the composer's toolbar instead.
-   */
-  readonly choiceSlot?: ((element: HTMLElement | null) => void) | undefined;
-}
-
 /**
- * The panel's header over a conversation: its choices, the conversation list, a new conversation, the full-page view,
- * the panel's size, the conversation's menu and close, then its title; replaceable as `PanelHeader`.
+ * The panel's header over a conversation, on one row: its title, then the conversation list, a new conversation, the
+ * full-page view, the panel's size, the conversation's menu and close; replaceable as `PanelHeader`. The
+ * conversation's agent, model and thinking choices stay in the composer's toolbar, as on the full-page view.
  */
+export type PanelHeaderProps = Record<string, never>;
+
 function subscribeNothing(): () => void {
   return () => {};
 }
 
-/**
- * The panel's default header. With `choiceSlot` (the panel passes one), the conversation's agent, model and thinking
- * choices sit in its first row, beside its controls, and the title moves to a row of its own; without it they stay in
- * the composer's toolbar.
- */
-export function DefaultPanelHeader({
-  choiceSlot,
-}: PanelHeaderProps = {}): ReactElement {
+/** The panel's default header. */
+export function DefaultPanelHeader(): ReactElement {
   const panel = useChatPanel();
   const conversation = useConversation(panel.conversationId, {
     passive: true,
@@ -124,7 +113,6 @@ export function DefaultPanelHeader({
   return (
     <>
       <ConversationHeader
-        choiceSlot={choiceSlot}
         title={conversation?.title?.trim() || t('chat.newConversation')}
         onRename={
           conversation && !conversation.snapshot

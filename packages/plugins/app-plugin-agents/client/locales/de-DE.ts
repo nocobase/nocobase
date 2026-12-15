@@ -1635,8 +1635,6 @@ const deDE: LocaleResource<typeof enUS> = {
       modelLoadFailed:
         'Das Modell der Unterhaltung konnte nicht geladen werden',
       modelChangeFailed: 'Die Modelländerung konnte nicht bestätigt werden',
-      modelSearch: 'Modelle suchen',
-      noMatchingModels: 'Keine passenden Modelle',
       modelHint: 'Wählen Sie ein Online-Modell zum Chatten.',
       mixedHint:
         'Wählen Sie zum Chatten ein Online-Modell oder einen Agenten in einer Laufzeitumgebung.',

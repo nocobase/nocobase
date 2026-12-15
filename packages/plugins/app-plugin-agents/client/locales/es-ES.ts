@@ -1649,8 +1649,6 @@ const esES: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Modelo: {{name}} · {{service}}; elige un modelo',
       modelLoadFailed: 'No se pudo cargar el modelo de la conversación',
       modelChangeFailed: 'No se pudo confirmar el cambio de modelo',
-      modelSearch: 'Buscar modelos',
-      noMatchingModels: 'No hay modelos que coincidan',
       modelHint: 'Elige un modelo en línea con el que chatear.',
       mixedHint:
         'Elige un modelo en línea o un agente de un entorno de ejecución para chatear.',

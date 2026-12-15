@@ -431,11 +431,12 @@ describe('ChatPanel', () => {
 
   it('chooses the agent of a new conversation in the composer, then shows it read-only', async () => {
     renderPanel(null);
-    // The panel's header holds the choice, not the composer.
-    const slot = await screen.findByTestId('chat-header-choice');
-    const picker = await within(slot).findByTestId('chat-agent-picker');
+    // The composer's toolbar holds the choice, as on the full page; the panel's header stays one row without it.
+    const picker = await within(
+      await screen.findByTestId('chat-composer'),
+    ).findByTestId('chat-agent-picker');
     expect(
-      within(screen.getByTestId('chat-composer')).queryByTestId(
+      within(screen.getByTestId('conversation-header')).queryByTestId(
         'chat-agent-picker',
       ),
     ).toBeNull();
@@ -447,13 +448,18 @@ describe('ChatPanel', () => {
     // Before the first message the header names no agent: the picker chooses it.
     expect(screen.queryByTestId('chat-agent')).toBeNull();
     await userEvent.click(picker);
-    // A flat list of the agents that can answer now, by name: one that cannot is left out.
+    // A flat list of names with no headings; one that cannot answer now stays listed, disabled, saying why.
     const coding = await screen.findByRole('menuitem', {
       name: /Coding agent/u,
     });
-    expect(
-      screen.queryByRole('menuitem', { name: /Release manager/u }),
-    ).toBeNull();
+    const menu = screen.getByRole('menu');
+    expect(within(menu).queryByRole('searchbox')).toBeNull();
+    expect(menu.querySelector('[data-slot="dropdown-menu-label"]')).toBeNull();
+    const offline = within(menu).getByRole('menuitem', {
+      name: /Release manager/u,
+    });
+    expect(offline).toHaveAttribute('aria-disabled', 'true');
+    expect(offline).toHaveTextContent('No runtime online, cannot be chosen');
     fireEvent.click(coding);
     await waitFor(() =>
       expect(screen.getByTestId('chat-agent-picker')).toHaveTextContent(
@@ -610,14 +616,14 @@ describe('ChatPanel modes and layout', () => {
     expect(
       headerButtons.map((button) => button.getAttribute('aria-label')),
     ).toEqual([
+      // One row: the title (rename) first, then the controls; the conversation's choices are in the composer.
+      null,
       'New conversation',
       'Conversations',
       'Open full screen',
       'Full width',
       'More',
       'Close',
-      // The title (rename) has a row of its own under the controls and the conversation's choices.
-      null,
     ]);
     fireEvent.click(within(panel).getByTestId('chat-expand'));
     await waitFor(() => expect(panel).toHaveAttribute('data-mode', 'expanded'));

@@ -280,7 +280,7 @@ export interface AgentPickerNoneOption {
 
 /**
  * `field` looks like a form's select: as wide as its container, the chosen agent and its availability, no tags.
- * `toolbar` is sized for a composer's toolbar, which is an `@container`: model names stay complete and may wrap; Runner names keep a generous truncation limit.
+ * `toolbar` is sized for a composer's toolbar, which is an `@container`: one line, a long model or agent name truncated.
  */
 export type AgentPickerAppearance = 'field' | 'toolbar';
 
@@ -308,8 +308,9 @@ export interface AgentPickerProps {
   /** `field` (the default) for forms and settings, `toolbar` for a composer. */
   readonly appearance?: AgentPickerAppearance;
   /**
-   * One plain list of names, models and agents together, with no search, headings, descriptions or tags: the chat
-   * panel's Agent choice, where each model already stands for a Chat Agent.
+   * One plain list of names, models and agents together, with no search, headings, gaps between services, descriptions
+   * or tags, scrolling past its maximum height: the chat's Agent choice, where each model already stands for a Chat
+   * Agent. An agent that cannot answer the viewer now stays listed, disabled, with why in a few words.
    */
   readonly flat?: boolean;
   /** The trigger's content; the chosen agent by default. */
@@ -377,16 +378,11 @@ export function AgentPicker({
   const search = models ? query.trim().toLocaleLowerCase() : '';
   const matches = (text: string): boolean =>
     text.toLocaleLowerCase().includes(search);
-  const offered = (
-    models
-      ? agents.filter((agent) =>
-          matches(`${agentName(agent) ?? ''} ${agent.description ?? ''}`),
-        )
-      : agents
-  ).filter(
-    // The flat list names only who can answer now.
-    (agent) => !flat || agent.availability.online || agent.id === value,
-  );
+  const offered = models
+    ? agents.filter((agent) =>
+        matches(`${agentName(agent) ?? ''} ${agent.description ?? ''}`),
+      )
+    : agents;
   const modelOptions =
     models?.services.flatMap((service) =>
       service.models
@@ -458,9 +454,7 @@ export function AgentPicker({
             className={cn(
               toolbar ? TOOLBAR_TRIGGER : FIELD_TRIGGER,
               className,
-              toolbar &&
-                modelTrigger &&
-                'h-auto min-h-7 max-w-full @md:max-w-full',
+              toolbar && modelTrigger && 'max-w-full @md:max-w-full',
             )}
             aria-label={
               modelTrigger
@@ -493,9 +487,7 @@ export function AgentPicker({
             <span
               data-testid='agent-picker-model-name'
               className={cn(
-                toolbar
-                  ? 'min-w-0 whitespace-normal [overflow-wrap:anywhere]'
-                  : 'min-w-0 truncate',
+                'min-w-0 truncate',
                 toolbar ? 'font-medium text-foreground' : 'flex-1',
                 !selectedModel && 'text-muted-foreground',
               )}
@@ -553,7 +545,7 @@ export function AgentPicker({
         onClick={(event) => event.stopPropagation()}
         align={align}
         className={cn(
-          models && 'flex flex-col overflow-hidden',
+          (models || flat) && 'flex flex-col overflow-hidden',
           toolbar
             ? models?.renderSettings
               ? 'w-max min-w-80 max-w-(--available-width)'
@@ -601,13 +593,13 @@ export function AgentPicker({
         <div
           data-slot='agent-picker-options'
           className={
-            models
+            models || flat
               ? 'min-h-0 max-h-96 overflow-x-hidden overflow-y-auto [&_[data-slot=dropdown-menu-separator]]:mx-0'
               : undefined
           }
         >
           <DropdownMenuGroup>
-            {!models || bound ? (
+            {!flat && (!models || bound) ? (
               <DropdownMenuLabel>
                 {bound ? words.startWith : words.chooseFor}
               </DropdownMenuLabel>
@@ -624,7 +616,7 @@ export function AgentPicker({
             ) : null}
             {offered.length === 0 && (!models || offeredModels.length === 0) ? (
               <DropdownMenuItem disabled>
-                {models ? words.noResults : words.empty}
+                {models && !flat ? words.noResults : words.empty}
               </DropdownMenuItem>
             ) : null}
           </DropdownMenuGroup>
@@ -638,7 +630,8 @@ export function AgentPicker({
               {modelGroups.map(({ service, options }) => (
                 <DropdownMenuGroup
                   key={service.name}
-                  className='not-first:mt-1.5'
+                  // One plain list: services follow each other without a gap.
+                  className={flat ? undefined : 'not-first:mt-1.5'}
                 >
                   {flat ? null : (
                     <DropdownMenuLabel
@@ -715,9 +708,21 @@ export function AgentPicker({
               >
                 {flat ? (
                   <>
-                    <span className='min-w-0 flex-1 truncate'>
+                    <span
+                      className='min-w-0 flex-1 truncate'
+                      title={agentName(agent) ?? words.none}
+                    >
                       {agentName(agent) ?? words.none}
                     </span>
+                    {agent.availability.online ? null : (
+                      <span
+                        className='max-w-[60%] shrink-0 truncate text-xs text-muted-foreground'
+                        title={availabilityText(agent.availability, words)}
+                        data-testid='agent-picker-unavailable'
+                      >
+                        {availabilityText(agent.availability, words)}
+                      </span>
+                    )}
                     <span className='inline-flex size-3.5 shrink-0 items-center justify-center'>
                       {!bound && !models?.value && value === agent.id ? (
                         <CheckIcon className='size-3.5' aria-hidden='true' />

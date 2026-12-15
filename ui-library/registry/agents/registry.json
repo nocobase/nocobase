@@ -365,11 +365,6 @@
           "target": "client/extensions/nocobase-agent-chat/share-conversation.tsx"
         },
         {
-          "path": "agent-chat/header-slot.tsx",
-          "type": "registry:lib",
-          "target": "client/extensions/nocobase-agent-chat/header-slot.tsx"
-        },
-        {
           "path": "agent-chat/history-groups.ts",
           "type": "registry:lib",
           "target": "client/extensions/nocobase-agent-chat/history-groups.ts"

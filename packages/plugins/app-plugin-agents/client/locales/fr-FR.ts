@@ -1653,8 +1653,6 @@ const frFR: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Modèle : {{name}} · {{service}} ; choisir un modèle',
       modelLoadFailed: 'Impossible de charger le modèle de la conversation',
       modelChangeFailed: 'Impossible de confirmer le changement de modèle',
-      modelSearch: 'Rechercher des modèles',
-      noMatchingModels: 'Aucun modèle correspondant',
       modelHint: 'Choisissez un modèle en ligne avec lequel discuter.',
       mixedHint:
         'Choisissez un modèle en ligne ou un agent sur un environnement d’exécution pour discuter.',

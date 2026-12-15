@@ -166,12 +166,14 @@ describe('replaceable components', () => {
     renderPanel('release-plan');
     const panel = await screen.findByTestId('chat-panel');
     const customHeader = await within(panel).findByTestId('custom-header');
-    // The panel passes the header its choice slot; the default renders it, so the choices show once, in the header.
-    expect(typeof header.at(-1)?.choiceSlot).toBe('function');
-    const slot = within(customHeader).getByTestId('chat-header-choice');
-    expect(await within(slot).findByTestId('chat-model-picker')).toBeVisible();
-    expect(within(panel).getAllByTestId('chat-model-picker')).toHaveLength(1);
+    // The header has no choices: they show once, in the composer's toolbar.
+    expect(header.at(-1)).toEqual({});
+    expect(within(customHeader).queryByTestId('chat-model-picker')).toBeNull();
     const customComposer = within(panel).getByTestId('custom-composer');
+    expect(
+      await within(customComposer).findByTestId('chat-model-picker'),
+    ).toBeVisible();
+    expect(within(panel).getAllByTestId('chat-model-picker')).toHaveLength(1);
     expect(
       within(customComposer).getByTestId('chat-composer'),
     ).toBeInTheDocument();

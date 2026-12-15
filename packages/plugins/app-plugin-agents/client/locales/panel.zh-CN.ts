@@ -443,8 +443,6 @@ const agentChatZhCN: AgentChatLocale = {
       modelOnlySwitch: '模型：{{name}} · {{service}}；选择模型',
       modelLoadFailed: '无法加载会话模型',
       modelChangeFailed: '无法确认模型切换结果',
-      modelSearch: '搜索模型',
-      noMatchingModels: '没有匹配的模型',
       modelHint: '选择与在线大模型对话。',
       mixedHint: '选择与在线大模型或运行环境中的 Agent 对话。',
       search: '搜索模型或 Agent',

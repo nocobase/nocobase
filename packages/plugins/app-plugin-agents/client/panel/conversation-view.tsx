@@ -46,7 +46,6 @@ import { Link } from 'react-router';
 import { ClientApplicationContext } from '@nocobase/app-client';
 import { pageAccess } from '@nocobase/app-client/plugins';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { createPortal } from 'react-dom';
 import {
   useCallback,
   useContext,
@@ -87,7 +86,6 @@ import {
   ResendAction,
   type ReplyStatus,
 } from './run-failure-card.js';
-import { useHeaderChoiceSlot } from './header-slot.js';
 import { AgentSlotOutlet } from '../ui-slots.js';
 
 const NO_ITEMS: readonly ChatTimelineItem[] = [];
@@ -892,8 +890,6 @@ function ConversationBody({
     subject: scoped?.subject ?? null,
     insertText,
   };
-  // In the panel the agent, model and thinking choices sit in its header.
-  const headerSlot = useHeaderChoiceSlot();
 
   // Files dropped anywhere on the conversation go to the composer, which uploads them.
   const addFilesRef = useRef<((files: readonly File[]) => void) | null>(null);
@@ -1215,7 +1211,7 @@ function ConversationBody({
           conversationId={conversationId}
           agentId={conversation ? conversation.agent.id : (target?.id ?? null)}
           toolbar={
-            <div className='flex min-w-0 flex-wrap items-center gap-1'>
+            <div className='flex min-w-0 items-center gap-1'>
               {nativeConversation || chatTarget ? (
                 <Button
                   type='button'
@@ -1255,7 +1251,7 @@ function ConversationBody({
                   <GlobeIcon aria-hidden='true' />
                 </Button>
               ) : null}
-              {headerSlot ? null : choice}
+              {choice}
             </div>
           }
           notice={
@@ -1279,7 +1275,6 @@ function ConversationBody({
           }
         />
       </div>
-      {headerSlot && choice ? createPortal(choice, headerSlot) : null}
     </section>
   );
 }

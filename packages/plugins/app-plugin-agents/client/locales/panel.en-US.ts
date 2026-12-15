@@ -424,8 +424,6 @@ export interface AgentChatLocale {
       readonly modelOnlySwitch: string;
       readonly modelLoadFailed: string;
       readonly modelChangeFailed: string;
-      readonly modelSearch: string;
-      readonly noMatchingModels: string;
       readonly modelHint: string;
       readonly mixedHint: string;
       readonly search: string;
@@ -1026,8 +1024,6 @@ const agentChatEnUS: AgentChatLocale = {
       modelOnlySwitch: 'Model: {{name}} · {{service}}; choose a model',
       modelLoadFailed: 'Could not load the conversation model',
       modelChangeFailed: 'Could not confirm the model change',
-      modelSearch: 'Search models',
-      noMatchingModels: 'No matching models',
       modelHint: 'Choose an online model to chat with.',
       mixedHint:
         'Choose an online model or an Agent on a runtime to chat with.',

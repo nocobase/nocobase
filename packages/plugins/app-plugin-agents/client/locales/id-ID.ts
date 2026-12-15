@@ -1590,8 +1590,6 @@ const idID: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Model: {{name}} · {{service}}; pilih model',
       modelLoadFailed: 'Tidak dapat memuat model percakapan',
       modelChangeFailed: 'Tidak dapat mengonfirmasi perubahan model',
-      modelSearch: 'Cari model',
-      noMatchingModels: 'Tidak ada model yang cocok',
       modelHint: 'Pilih model online untuk diajak mengobrol.',
       mixedHint:
         'Pilih model daring atau agen di lingkungan eksekusi untuk memulai obrolan.',
