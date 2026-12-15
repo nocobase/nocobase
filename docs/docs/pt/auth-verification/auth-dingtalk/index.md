@@ -10,7 +10,7 @@ O **plugin** Autenticação: DingTalk permite que você faça login no NocoBase 
 
 ## Ativar o Plugin
 
-![](https://static-docs.nocobase.com/202406120929356.png)
+![](https://static-docs.nocobase.com/20260513231045.png)
 
 ## Solicitar Permissões de API no Console de Desenvolvedores do DingTalk
 
@@ -38,11 +38,18 @@ Adicionar - DingTalk
 
 ### Configuração
 
-![](https://static-docs.nocobase.com/202406120016896.png)
+![](https://static-docs.nocobase.com/20260513231225.png)
 
-- **Cadastrar automaticamente quando o usuário não existe** - Define se um novo usuário deve ser criado automaticamente caso o número de telefone não corresponda a nenhum usuário existente.
+- Cadastrar automaticamente se o usuário não existir — Cria uma conta se não houver correspondência por vínculo, nome de usuário ou telefone.
 - **Client ID e Client Secret** - Preencha com as informações que você copiou na etapa anterior.
 - **Redirect URL** - A URL de retorno (Callback URL). Copie-a e siga para a próxima etapa.
+
+### Login automático
+
+Ative o login automático no autenticador do DingTalk, escolha o modo e salve. Isso desativa o login automático nos demais autenticadores do DingTalk. Ao abrir um link do aplicativo no DingTalk, o NocoBase tenta fazer login automaticamente. Em um navegador comum, selecione DingTalk na página de login.
+
+- **OAuth** — Escolha o redirecionamento OAuth e configure a URL de retorno na próxima etapa. Após a autorização, você voltará à página original. Não é necessário configurar a página inicial de um microaplicativo.
+- **Microaplicativo do DingTalk** — Informe o `Corp ID` da organização e defina uma URL do NocoBase acessível pelo DingTalk como página inicial do microaplicativo. Ao abri-lo, o NocoBase obtém um `authCode` pela JSAPI do DingTalk para fazer login.
 
 ## Configurar a URL de Retorno no Console de Desenvolvedores do DingTalk
 

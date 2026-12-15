@@ -13,7 +13,7 @@ Plugin Autentikasi: DingTalk mendukung pengguna untuk login ke NocoBase mengguna
 
 ## Mengaktifkan Plugin
 
-![](https://static-docs.nocobase.com/202406120929356.png)
+![](https://static-docs.nocobase.com/20260513231045.png)
 
 ## Mendaftar Izin Antarmuka di DingTalk Developer Backend
 
@@ -41,11 +41,18 @@ Tambahkan - DingTalk
 
 ### Konfigurasi
 
-![](https://static-docs.nocobase.com/202406120016896.png)
+![](https://static-docs.nocobase.com/20260513231225.png)
 
-- Sign up automatically when the user does not exist - Apakah secara otomatis membuat pengguna baru ketika nomor telepon tidak cocok dengan pengguna yang ada.
+- Daftar otomatis jika pengguna belum ada — Buat pengguna jika tidak ada akun yang cocok berdasarkan tautan akun, nama pengguna, atau nomor telepon.
 - Client ID dan Client Secret - Isi dengan informasi yang disalin pada langkah sebelumnya.
 - Redirect URL - Callback URL, salin dan masuk ke langkah berikutnya.
+
+### Login otomatis
+
+Aktifkan login otomatis pada autentikator DingTalk, pilih mode, lalu simpan. Login otomatis pada autentikator DingTalk lainnya akan dinonaktifkan. NocoBase mencoba masuk secara otomatis saat pengguna membuka tautan aplikasi di dalam DingTalk. Di peramban biasa, pilih DingTalk pada halaman login.
+
+- **OAuth** — Pilih pengalihan OAuth dan atur URL callback pada langkah berikutnya. Setelah otorisasi, pengguna kembali ke halaman semula. Anda tidak perlu mengatur beranda aplikasi mikro.
+- **Aplikasi mikro DingTalk** — Masukkan `Corp ID` organisasi dan gunakan URL NocoBase yang dapat diakses dari DingTalk sebagai beranda aplikasi mikro. Saat aplikasi dibuka, NocoBase memperoleh `authCode` melalui JSAPI DingTalk untuk login.
 
 ## Mengkonfigurasi Callback URL di DingTalk Developer Backend
 

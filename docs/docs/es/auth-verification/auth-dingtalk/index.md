@@ -9,7 +9,7 @@ El plugin de Autenticación: DingTalk permite a los usuarios iniciar sesión en 
 
 ## Active el plugin
 
-![](https://static-docs.nocobase.com/202406120929356.png)
+![](https://static-docs.nocobase.com/20260513231045.png)
 
 ## Solicite permisos de API en la consola de desarrolladores de DingTalk
 
@@ -37,11 +37,18 @@ Agregar - DingTalk
 
 ### Configuración
 
-![](https://static-docs.nocobase.com/202406120016896.png)
+![](https://static-docs.nocobase.com/20260513231225.png)
 
-- Sign up automatically when the user does not exist - ¿Desea crear automáticamente un nuevo usuario si no se encuentra un usuario existente que coincida con el número de teléfono?
+- Registro automático si el usuario no existe — Crea una cuenta si no hay coincidencias por vinculación, nombre de usuario ni teléfono.
 - Client ID y Client Secret - Ingrese la información que copió en el paso anterior.
 - Redirect URL - URL de retorno (Callback URL), cópiela y continúe con el siguiente paso.
+
+### Inicio de sesión automático
+
+Active el inicio de sesión automático en el autenticador de DingTalk, elija el modo y guarde los cambios. Esta opción se desactivará en los demás autenticadores de DingTalk. NocoBase intentará iniciar la sesión al abrir un enlace a la aplicación dentro de DingTalk. En un navegador normal, seleccione DingTalk en la página de inicio de sesión.
+
+- **OAuth** — Elija la redirección OAuth y configure la URL de retorno en el siguiente paso. Tras la autorización, volverá a la página original. No necesita configurar la página de inicio de una microaplicación.
+- **Microaplicación de DingTalk** — Introduzca el `Corp ID` de su organización y configure como página de inicio de la microaplicación una URL de NocoBase accesible desde DingTalk. Al abrirla, NocoBase obtiene un `authCode` mediante la JSAPI de DingTalk para iniciar la sesión.
 
 ## Configure la URL de retorno en la consola de desarrolladores de DingTalk
 

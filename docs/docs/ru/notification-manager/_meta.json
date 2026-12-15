@@ -27,6 +27,11 @@
         "type": "custom-link",
         "label": "Feishu / Lark",
         "link": "/notification-manager/feishu/"
+      },
+      {
+        "type": "custom-link",
+        "label": "DingTalk",
+        "link": "/notification-manager/dingtalk/"
       }
     ]
   },

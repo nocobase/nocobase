@@ -10,7 +10,7 @@ Le plugin Authentification : DingTalk permet aux utilisateurs de se connecter à
 
 ## Activer le plugin
 
-![](https://static-docs.nocobase.com/202406120929356.png)
+![](https://static-docs.nocobase.com/20260513231045.png)
 
 ## Demander des autorisations d'API sur la console développeur DingTalk
 
@@ -38,11 +38,18 @@ Ajouter - DingTalk
 
 ### Configuration
 
-![](https://static-docs.nocobase.com/202406120016896.png)
+![](https://static-docs.nocobase.com/20260513231225.png)
 
-- **Inscription automatique si l'utilisateur n'existe pas** : Indique si un nouvel utilisateur doit être créé automatiquement lorsqu'aucun utilisateur existant ne correspond au numéro de téléphone.
+- Inscription automatique si l’utilisateur n’existe pas — Crée un compte si aucun compte existant ne correspond à l’association, au nom d’utilisateur ou au numéro de téléphone.
 - **Client ID et Client Secret** : Saisissez les informations copiées à l'étape précédente.
 - **URL de redirection** : Il s'agit de l'URL de rappel. Copiez-la et passez à l'étape suivante.
+
+### Connexion automatique
+
+Activez la connexion automatique dans l’authentificateur DingTalk, choisissez le mode et enregistrez. La connexion automatique est alors désactivée sur les autres authentificateurs DingTalk. Lorsque vous ouvrez un lien vers l’application dans DingTalk, NocoBase tente de vous connecter automatiquement. Dans un navigateur classique, sélectionnez DingTalk sur la page de connexion.
+
+- **OAuth** — Choisissez la redirection OAuth et configurez l’URL de rappel à l’étape suivante. Après autorisation, vous revenez à la page d’origine. Aucune page d’accueil de micro-application n’est nécessaire.
+- **Micro-application DingTalk** — Saisissez le `Corp ID` de votre organisation et utilisez une URL NocoBase accessible depuis DingTalk comme page d’accueil de la micro-application. À l’ouverture, NocoBase obtient un `authCode` via la JSAPI de DingTalk pour vous connecter.
 
 ## Configurer l'URL de rappel dans la console développeur DingTalk
 

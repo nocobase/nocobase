@@ -13,7 +13,7 @@ Plugin Xác thực: DingTalk hỗ trợ người dùng đăng nhập NocoBase b�
 
 ## Kích hoạt plugin
 
-![](https://static-docs.nocobase.com/202406120929356.png)
+![](https://static-docs.nocobase.com/20260513231045.png)
 
 ## Đăng ký quyền API trên DingTalk Developer Console
 
@@ -41,11 +41,18 @@ Thêm - DingTalk
 
 ### Cấu hình
 
-![](https://static-docs.nocobase.com/202406120016896.png)
+![](https://static-docs.nocobase.com/20260513231225.png)
 
-- Sign up automatically when the user does not exist - Khi không match được người dùng hiện có bằng số điện thoại, có tự động tạo người dùng mới hay không.
+- Tự động đăng ký nếu người dùng chưa tồn tại — Tạo người dùng khi không tìm thấy tài khoản nào khớp theo liên kết tài khoản, tên người dùng hoặc số điện thoại.
 - Client ID và Client Secret - Điền thông tin đã copy ở bước trước.
 - Redirect URL - Callback URL, copy và chuyển sang bước tiếp theo.
+
+### Đăng nhập tự động
+
+Bật đăng nhập tự động trong trình xác thực DingTalk, chọn chế độ rồi lưu. Thao tác này sẽ tắt đăng nhập tự động ở các trình xác thực DingTalk khác. Khi bạn mở liên kết ứng dụng trong DingTalk, NocoBase sẽ thử đăng nhập tự động. Trong trình duyệt thông thường, hãy chọn DingTalk trên trang đăng nhập.
+
+- **OAuth** — Chọn chuyển hướng OAuth và cấu hình URL gọi lại ở bước tiếp theo. Sau khi cấp quyền, bạn sẽ trở lại trang ban đầu. Bạn không cần cấu hình trang chủ của ứng dụng nhỏ.
+- **Ứng dụng nhỏ DingTalk** — Nhập `Corp ID` của tổ chức và đặt URL NocoBase mà DingTalk truy cập được làm trang chủ của ứng dụng nhỏ. Khi bạn mở ứng dụng, NocoBase lấy `authCode` qua JSAPI của DingTalk để đăng nhập.
 
 ## Cấu hình callback URL trên DingTalk Developer Console
 

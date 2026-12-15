@@ -27,6 +27,11 @@
         "type": "custom-link",
         "label": "飞书 / Lark",
         "link": "/notification-manager/feishu/"
+      },
+      {
+        "type": "custom-link",
+        "label": "钉钉",
+        "link": "/notification-manager/dingtalk/"
       }
     ]
   },
