@@ -653,6 +653,7 @@ const withShell: AgentsResource & typeof shellZhCN = {
   agents: mergeLocale(zhCN.agents, shellZhCN.agents),
   usage: mergeLocale(zhCN.usage, shellZhCN.usage),
   me: shellZhCN.me,
+  cli: shellZhCN.cli,
 };
 
 export default withShell;

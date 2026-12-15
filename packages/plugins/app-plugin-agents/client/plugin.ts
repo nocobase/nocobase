@@ -29,6 +29,10 @@ import { Bot } from 'lucide-react';
 
 import { AgentsConfigFormsProvider } from './config-forms.js';
 import { AgentHeaderButton } from './launchers/agent-header-button.js';
+import {
+  CliUserMenuItem,
+  CliUserMenuOverlay,
+} from './launchers/cli-user-menu-item.js';
 import locales from './locales/index.js';
 import { agentsSettingsRoutes } from './routes.js';
 import { useAgentAttention } from './shell/attention.js';
@@ -105,6 +109,17 @@ const factory = defineClientPlugin<AgentsClientOptions>({
             order: 900,
             component: AgentHeaderButton,
             badge: useAgentAttention,
+          },
+        ]
+      : [],
+  userMenuItems: (options) =>
+    resolveAgentsOptions(options).cliEntry
+      ? [
+          {
+            name: 'agents.cli',
+            order: 100,
+            component: CliUserMenuItem,
+            overlay: CliUserMenuOverlay,
           },
         ]
       : [],

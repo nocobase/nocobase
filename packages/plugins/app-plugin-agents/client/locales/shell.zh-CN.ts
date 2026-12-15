@@ -417,6 +417,45 @@ const shellZhCN: typeof shellEnUS = {
       loadFailed: '无法加载你的用量',
     },
   },
+  cli: {
+    menuLabel: '在 agent 中使用 {{appName}}',
+    dialogTitle: '在 agent 中使用 {{appName}}',
+    dialogDescription:
+      '安装 {{bin}} 命令行工具，让本地 Coding Agent（Claude Code、Codex、T3 Code 等）在你的权限范围内操作 {{appName}}。',
+    unavailableDescription: '当前实例尚未构建或挂载可分发的 {{bin}} CLI 包。',
+    unavailableTitle: '尚未生成应用 CLI 分发包',
+    unavailableHint:
+      '可在应用根目录执行以下命令生成通用版 {{bin}} CLI 包到 storage/runners/dist（生产构建 pnpm build 会自动打包到 dist/runners），或在本地开发时直接链接联调。',
+    buildUniversalLabel: '生成本地可分发的 CLI 通用包',
+    linkLocalLabel: '或在本地开发环境中直接链接 CLI',
+    prerequisites:
+      '需要 Node.js 24+。临时下载凭证 30 分钟内有效（最多下载 {{maxDownloads}} 次）。',
+    regenerateToken: '重新生成凭证',
+    mintingToken: '正在生成临时下载凭证…',
+    tokenError: '无法生成 CLI 下载凭证。',
+    tabs: {
+      agent: '发给 Agent',
+      manual: '手动安装',
+    },
+    agentTabHint:
+      '将以下提示词直接发送给 Claude Code、Codex 或 T3 Code，由它自动完成安装、导入 Skill 与登录引导：',
+    promptSkillStep: '3. 执行 `{{bin}} skills install` 安装内置 CLI Skill。\n',
+    agentPrompt:
+      '请在这台机器上安装并配置 {{appName}} 的 CLI（`{{bin}}`），以连接 {{serverUrl}}。\n\n1. 先确认已安装 Node.js 24 及以上版本（Windows 请在 WSL 中执行）。\n2. 使用以下临时下载凭证安装 CLI（请将 token 视为机密，不要在回复中回显）：\n{{installCommand}}\n{{skillStep}}4. 运行 `{{bin}} login --server {{serverUrl}}`，把浏览器授权链接和验证码发给我确认登录。\n5. 完成后运行 `{{bin}} whoami` 和 `{{bin}} --help` 验证连接和可用命令。',
+    platforms: {
+      unix: 'macOS / Linux',
+      windows: 'Windows (WSL)',
+    },
+    wslNote: 'Windows 环境请在 WSL Ubuntu 终端中执行以下命令。',
+    steps: {
+      install: '1. 安装 CLI',
+      login: '2. 浏览器设备码授权登录',
+      apiKeyHint:
+        '无头服务器或自动化脚本也可改用 API Key 环境变量（{{prefix}}_API_KEY）：',
+      skills: '3. 安装内置 Agent Skill',
+      verify: '4. 验证登录并查看可用命令',
+    },
+  },
 };
 
 export default shellZhCN;
