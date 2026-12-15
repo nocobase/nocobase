@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-organization
-description: Connect business records to NocoBase 3 Organization, assign roles to departments, choose the department on create, transfer records, query live memberships or managers, and mount the Departments and Members pages in the business menu.
+description: Connect business records to NocoBase 3 Organization, assign roles to departments, load department options and labels, filter business lists, choose the department on create, transfer records, query live memberships or managers, and mount the Departments and Members pages in the business menu.
 ---
 
 # Connect business records to Organization
@@ -24,6 +24,12 @@ Register Users before Organization. For imports, plan application and rollback, 
 1. Add scalar string columns `ownerId` (the responsible user's ID) and `departmentId` (the department's ID). Index both. Relation fields cannot replace these columns. Keep ownership separate from the creator and store IDs even when names change. See the [new collection migration](references/contracts.md#new-collection).
 2. For existing rows, add nullable columns first. Backfill from trusted historical assignments or an approved mapping in batches. Review unresolved rows before making the columns required. A missing department never matches a department filter. Owners with active memberships can still match, as can separate grants such as All records.
 3. Keep the stored department when a person moves. Never recalculate it from the owner's current membership on reads or ordinary edits.
+
+## Offer department choices without settings access
+
+Follow [Department choices for contracts](references/department-choices.md) to register one source per business action with `businessDepartmentsToken` from `@nocobase/app-plugin-organization/server/business`. Use its options and batch names endpoints for business screens. Give ordinary readers only the contracts page and View. Declare additional actions for creation, transfer or unrestricted department selection only where needed. Use the request's authorization context and keep results separate across credentials and permission changes.
+
+Apply `filter` to the business query before counting, aggregating, paging or exporting it. Omit the selection when clearing the filter. Check `requireSelection` inside the write transaction. Keep the application’s row policies in force throughout.
 
 ## Enforce the operations
 

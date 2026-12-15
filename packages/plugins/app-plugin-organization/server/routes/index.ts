@@ -13,6 +13,8 @@ import {
   organizationServiceToken,
   type OrganizationRouteOptions,
 } from '../tokens.js';
+import departmentOptions from './department-options.js';
+import departmentNames from './department-names.js';
 import listDepartments, { listDepartmentsRoute } from './list-departments.js';
 import createDepartment, {
   createDepartmentRoute,
@@ -95,6 +97,8 @@ const routes: readonly AppRouteContribution<AppPluginApplication>[] = [
   listAllMembers,
   updateUserDepartments,
   transferMembers,
+  departmentOptions,
+  departmentNames,
   extensionRoutes,
 ];
 export default routes;

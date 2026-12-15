@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { once } from 'node:events';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
@@ -8,6 +10,7 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
 import type { DatabaseConnection, Row } from '@nocobase/db';
 import {
+  businessDepartmentsToken,
   organizationQueryServiceToken,
   organizationServiceToken,
 } from '../../server/index.js';
@@ -129,10 +132,16 @@ export async function seedOrganization(
     await insertFixtureRows(session, 'organizationDepartments', departments);
     await insertFixtureRows(session, 'organizationPositions', positions);
     await insertFixtureRows(session, 'organizationAssignments', assignments);
+    // Sign-up can have populated the empty snapshot before the seed ran.
+    await session.query
+      .updateTable('organizationRevision')
+      .set({ revision: randomUUID() })
+      .where('id', '=', 1)
+      .execute();
   });
   return {
     organizationWriteLock: [{ id: '1' }],
-    // The migration owns this singleton. No route exposes the revision or accepts its id.
+    // The migration owns this singleton. Business lookups return its opaque revision.
     organizationRevision: [{ id: '1' }],
     departments: departments.map(({ id, parentId, name }) => ({
       id,
@@ -156,8 +165,63 @@ export async function seedOrganization(
   };
 }
 
-async function qualityAccounts(app: TestApp, password: string) {
+export async function qualityAccounts(app: TestApp, password: string) {
+  await app.database.builder().createCollection('contracts', (table) => {
+    table.string('id', { length: 36 }).primary();
+    table.string('ownerId', { length: 64 }).notNull();
+    table.string('departmentId', { length: 36 }).notNull();
+    table.integer('amount');
+    table.string('state', { length: 20 });
+  });
   const authz = app.application.container.resolve(authorizationToken);
+  const fields = ['id', 'ownerId', 'departmentId', 'state', 'amount'];
+  authz.resources.define({
+    id: 'contracts',
+    title: 'Contracts',
+    collections: { contracts: 'contracts' },
+    recordAccess: [
+      'organization.myDepartments',
+      'organization.myDepartmentsAndBelow',
+      'allRecords',
+      'customFilter',
+    ],
+    actions: {
+      view: {
+        title: 'View',
+        scopes: [{ slot: 'contracts', on: 'read', fields }],
+      },
+      create: {
+        title: 'Create',
+        requires: ['view'],
+        scopes: [{ slot: 'contracts', on: 'create', fields }],
+      },
+      transfer: {
+        title: 'Transfer',
+        requires: ['view'],
+        scopes: [{ slot: 'contracts', on: 'update', fields: ['departmentId'] }],
+      },
+      administer: { title: 'Administer' },
+    },
+  });
+  const business = app.application.container.resolve(businessDepartmentsToken);
+  business.register('contracts.list', {
+    scenario: 'filter',
+    action: actionAccess('contracts', 'view'),
+    scope: 'membershipsAndBelow',
+  });
+  business.register('contracts.create', {
+    scenario: 'create',
+    action: actionAccess('contracts', 'create'),
+  });
+  business.register('contracts.admin', {
+    scenario: 'admin',
+    action: actionAccess('contracts', 'administer'),
+  });
+  business.register('contracts.transfer', {
+    scenario: 'transfer',
+    action: actionAccess('contracts', 'transfer'),
+    scope: () => ({ ids: [staffId] }),
+  });
   await authz.permissionSets.create({ key: 'member', grants: [] });
   // Page access opens a settings page; the organization resource's actions read and change its data.
   const both = ['departments', 'members'] as const;
@@ -189,7 +253,37 @@ async function qualityAccounts(app: TestApp, password: string) {
         `Fixture account creation failed for ${key} (${response.status}): ${await response.text()}`,
       );
     const { user } = (await response.json()) as { user: { id: string } };
+    const scopedAction = (action: string) => ({
+      action,
+      policy: {
+        type: 'composite',
+        scopes: {
+          contracts:
+            key === 'manager' ? 'allRecords' : 'organization.myDepartments',
+        },
+      },
+    });
+    const businessActions =
+      key === 'manager'
+        ? [scopedAction('view'), { action: 'administer' }]
+        : key === 'spare'
+          ? [
+              scopedAction('view'),
+              { action: 'create' },
+              scopedAction('transfer'),
+            ]
+          : key === 'reader'
+            ? [scopedAction('view')]
+            : [];
     const grants = [
+      ...(businessActions.length
+        ? [
+            {
+              resource: { type: 'resource', id: 'contracts' },
+              actions: businessActions,
+            },
+          ]
+        : []),
       ...pages.map((page) => ({
         resource: { type: 'page', id: `settings.organization.${page}` },
         actions: [{ action: 'access' }],
@@ -335,6 +429,16 @@ async function main(): Promise<void> {
               entity: 'departments',
               id: teamId,
               markers: ['Quality Engineering'],
+              read: ['manager', 'reader'],
+              write: [],
+              readBack:
+                '/api/organization/departmentSources/contracts.list/options',
+              boundary: 'container',
+            },
+            {
+              entity: 'departments',
+              id: teamId,
+              markers: ['Quality Engineering'],
               read: ['manager', 'reader', 'members-reader'],
               write: ['manager'],
               readBack: '/api/organization/departments',
@@ -361,11 +465,14 @@ async function main(): Promise<void> {
           ],
           bindings: {
             values: {
+              source: 'contracts.list',
               departmentId: teamId,
               userId: readerId ?? userId(1),
               q: 'Quality Engineering',
             },
             writes: {
+              'POST /api/organization/departmentSources/{source}/resolveNames':
+                { ids: [teamId] },
               'POST /api/organization/departments': {
                 name: 'Quality New Department',
                 parentId: rootId,
@@ -405,6 +512,17 @@ async function main(): Promise<void> {
           // adding members need `organization:manage` on top of it, and never the Users plugin's read permission: the
           // picker lists people through `/organization/members`.
           declarations: [
+            // The API document has no single action for these application-defined sources.
+            {
+              resource:
+                'GET /api/organization/departmentSources/{source}/options',
+              action: 'contracts/view',
+            },
+            {
+              resource:
+                'POST /api/organization/departmentSources/{source}/resolveNames',
+              action: 'contracts/view',
+            },
             {
               resource: '/settings/organization/departments',
               action: 'page:settings.organization.departments/access',

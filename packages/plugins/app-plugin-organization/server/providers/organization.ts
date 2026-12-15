@@ -18,6 +18,8 @@ import {
 } from '../../shared/index.js';
 import { summariesFor } from '../locales.js';
 import { serverBusinessDate } from '../route-kit.js';
+import { businessDepartmentsToken } from '../business.js';
+import { createBusinessDepartments } from '../services/business-departments.js';
 import { registerDepartmentScopes } from '../services/data-scope.js';
 import {
   registerDepartmentSubject,
@@ -105,6 +107,12 @@ export class OrganizationProvider extends ServiceProvider<AppPluginApplication> 
           container.resolve(databaseManagerToken).connection(),
         ),
     );
+    this.app.container.singleton(businessDepartmentsToken, (container) => {
+      const service = container.resolve(
+        organizationServiceToken,
+      ) as DefaultOrganizationService;
+      return createBusinessDepartments(service.snapshots);
+    });
     this.app.container.singleton(organizationQueryServiceToken, (container) => {
       const service = container.resolve(
         organizationServiceToken,
