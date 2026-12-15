@@ -29,6 +29,13 @@ export {
 } from './providers/authentication.js';
 export * from './tokens.js';
 export * from './user-administration.js';
+export type {
+  DirectoryPerson,
+  PersonName,
+  PersonFilter,
+  PersonPage,
+  ListPeopleInput,
+} from './person-directory.js';
 
 export type { AuthConfig, AuthEmailConfig } from './config.js';
 export type { PasswordResetDiagnosis } from './password-reset.js';

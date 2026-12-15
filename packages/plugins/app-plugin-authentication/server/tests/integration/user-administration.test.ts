@@ -1,7 +1,10 @@
 // @vitest-environment node
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createUserAdministrationService } from '../../user-administration.js';
+import {
+  createUserAdministrationService,
+  type UserRemovalHook,
+} from '../../user-administration.js';
 import { createAuthFixture } from './support.js';
 
 describe('user administration', () => {
@@ -10,12 +13,14 @@ describe('user administration', () => {
     const fixture = await createAuthFixture({}, naming);
     fixtures.push(fixture);
     const disconnectUser = vi.fn();
+    const beforeRemove = new Set<UserRemovalHook>();
     const users = createUserAdministrationService({
+      beforeRemove,
       auth: fixture.auth,
       connection: fixture.connection,
       realtime: { disconnectUser } as never,
     });
-    return { ...fixture, users, disconnectUser };
+    return { ...fixture, users, disconnectUser, beforeRemove };
   };
   const setupList = async (naming?: { readonly underscored: boolean }) => {
     const fixture = await setup(naming);
@@ -217,6 +222,188 @@ describe('user administration', () => {
       }),
     });
     expect(response.status).toBe(200);
+  });
+
+  it('keeps service actors out of current people but retains their names in history', async () => {
+    const { users } = await setupList();
+    const robot = await users.createServiceAccount({ name: 'Service' });
+    await users.remove('plain', 'operator');
+    const ids = [
+      'inactive',
+      'absent',
+      robot.id,
+      'plain',
+      'inactive',
+      'percent',
+    ];
+    expect(await users.findPeopleByIds(ids)).toEqual([
+      { id: 'inactive', name: 'Alice Retired', email: 'retired@example.com' },
+      { id: 'percent', name: '100% Coverage', email: 'percent@example.com' },
+    ]);
+    expect(await users.historicalPersonNames(ids)).toEqual([
+      { id: 'inactive', name: 'Alice Retired' },
+      { id: robot.id, name: 'Service' },
+      { id: 'plain', name: 'Alice Smith' },
+      { id: 'percent', name: '100% Coverage' },
+    ]);
+    expect(await users.findPeopleByIds([])).toEqual([]);
+    expect(await users.historicalPersonNames([])).toEqual([]);
+    const page = await users.listPeople({ pageSize: 500 });
+    const listed = page.items.map(({ id }) => id);
+    expect(listed).not.toContain('plain');
+    expect(listed).not.toContain(robot.id);
+    expect(await users.countPeople()).toBe(4);
+    expect(await users.list({ pageSize: 500 })).toMatchObject({
+      total: 4,
+      pageSize: 100,
+    });
+    await users.remove(robot.id, 'operator');
+    expect(await users.historicalPersonNames([robot.id])).toEqual([
+      { id: robot.id, name: 'Service' },
+    ]);
+  });
+
+  it.each([undefined, { underscored: false }] as const)(
+    'filters before paging and counts the same people under naming %s',
+    async (naming) => {
+      const { users, connection } = await setupList(naming);
+      await connection.query
+        .updateTable('user')
+        .set({ name: 'Alice Smith', username: 'second_alice' })
+        .where('id', '=', 'inactive')
+        .execute();
+      const omitted = Array.from({ length: 20000 }, (_, i) => 'missing-' + i);
+      const filters = {
+        excludeUserIds: [
+          'percent',
+          ...omitted,
+          'percent',
+          'literal',
+          'underscore',
+        ],
+      };
+      const first = await users.listPeople({ ...filters, pageSize: 1 });
+      expect(first).toMatchObject({
+        total: 2,
+        items: [{ id: 'inactive', username: 'second_alice' }],
+      });
+      expect(
+        await users.listPeople({ ...filters, pageSize: 1, page: 2 }),
+      ).toMatchObject({ total: 2, items: [{ id: 'plain' }] });
+      expect(
+        await users.listPeople({ ...filters, pageSize: 1, page: 3 }),
+      ).toMatchObject({ total: 2, items: [] });
+      expect(await users.countPeople(filters)).toBe(2);
+      expect(await users.countPeople({ ...filters, search: 'SECOND_' })).toBe(
+        1,
+      );
+      expect(await users.countPeople({ search: 'A_C' })).toBe(1);
+      expect(
+        await users.countPeople({ search: '%', excludeUserIds: ['percent'] }),
+      ).toBe(0);
+      expect(await users.countPeople({ search: 'RETIRED@' })).toBe(1);
+      const ids = ['plain', ...omitted.slice(0, 901), 'plain', 'inactive'];
+      expect((await users.findPeopleByIds(ids)).map(({ id }) => id)).toEqual([
+        'plain',
+        'inactive',
+      ]);
+    },
+  );
+
+  it('runs removal hooks once for each live target and repeats only cleanup', async () => {
+    const { users, beforeRemove, connection, disconnectUser } =
+      await setupList();
+    const seen: string[] = [];
+    beforeRemove.add(async ({ connection: tx, user, actorId, locale }) => {
+      expect(tx).not.toBe(connection);
+      expect(actorId).toBe('operator');
+      expect(locale).toBe('fr');
+      expect(await users.withConnection(tx).get(user.id)).toMatchObject(user);
+      seen.push(user.id);
+    });
+    await users.removeMany(
+      ['plain', 'plain', 'inactive', 'absent'],
+      'operator',
+      'fr',
+    );
+    await users.remove('plain', 'operator');
+    expect(seen).toEqual(['inactive', 'plain']);
+    expect(disconnectUser).toHaveBeenCalledWith('plain');
+    expect(await users.get('plain')).toBeUndefined();
+    expect(await users.get('inactive')).toBeUndefined();
+  });
+
+  it('rolls back the entire batch and hook writes if a later hook rejects', async () => {
+    const { users, beforeRemove, disconnectUser } = await setupList();
+    beforeRemove.add(async ({ connection, user }) => {
+      await connection.query
+        .updateTable('user')
+        .set({ name: 'Changed' })
+        .where('id', '=', 'literal')
+        .execute();
+      if (user.id === 'plain') throw new Error('refused');
+    });
+    await expect(
+      users.removeMany(['inactive', 'plain'], 'operator'),
+    ).rejects.toThrow('refused');
+    expect((await users.get('literal'))?.name).toBe('abc report');
+    expect((await users.list()).total).toBe(5);
+    expect(disconnectUser).not.toHaveBeenCalled();
+  });
+
+  it('rolls back a completed hook when the account update is declined', async () => {
+    const fixture = await createAuthFixture({
+      databaseHooks: { user: { update: { before: async () => false } } },
+    });
+    fixtures.push(fixture);
+    const { cookie } = await fixture.signUp();
+    const cleanup: UserRemovalHook = async ({ connection, user }) => {
+      await connection.query
+        .updateTable('user')
+        .set({ name: 'Changed' })
+        .where('id', '=', user.id)
+        .execute();
+    };
+    const users = createUserAdministrationService({
+      ...fixture,
+      beforeRemove: new Set([cleanup]),
+    });
+    const [alice] = (await users.list()).items;
+    await expect(users.remove(alice!.id, 'operator')).rejects.toThrow(
+      'User deletion was declined.',
+    );
+    expect((await users.get(alice!.id))?.name).toBe('Alice');
+    expect(
+      (await fixture.router.request('/private', { headers: { cookie } }))
+        .status,
+    ).toBe(200);
+  });
+
+  it('defers session effects and hook writes to the caller’s outer commit', async () => {
+    const { users, connection, signUp, router, disconnectUser, beforeRemove } =
+      await setup();
+    const { cookie } = await signUp();
+    const [alice] = (await users.list()).items;
+    const committed = vi.fn();
+    beforeRemove.add(async ({ connection: tx }) => {
+      tx.afterCommit(committed);
+    });
+    await expect(
+      connection.transaction(async (tx) => {
+        const bound = users.withConnection(tx);
+        await bound.remove(alice!.id, 'operator');
+        expect(await bound.get(alice!.id)).toBeUndefined();
+        throw new Error('cancel');
+      }),
+    ).rejects.toThrow('cancel');
+    expect(disconnectUser).not.toHaveBeenCalled();
+    expect(committed).not.toHaveBeenCalled();
+    expect(
+      (await router.request('/private', { headers: { cookie } })).status,
+    ).toBe(200);
+    expect(
+      await connection.query.selectFrom('account').select('id').execute(),
+    ).toHaveLength(1);
   });
 
   it('soft deletes another user and removes login records', async () => {
