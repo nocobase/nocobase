@@ -524,6 +524,103 @@ it('checks the username rule before sending and shows the server refusing a user
   expect((username as HTMLInputElement).value).toBe('zhang_san');
 });
 
+function renderInvitation(accept: () => Promise<unknown>) {
+  mocks.request.mockImplementation(({ path }: { path: string }) =>
+    path.endsWith('/lookup')
+      ? Promise.resolve({
+          data: {
+            email: 'nia@example.com',
+            inviterName: 'Ann',
+            summary: [],
+            expiresAt: '2099-01-01T00:00:00Z',
+          },
+        })
+      : accept(),
+  );
+  render(
+    <MemoryRouter initialEntries={['/invite/token-1']}>
+      <Routes>
+        <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+        <Route path='/' element={<div>Joined</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const acceptCalls = () =>
+  mocks.request.mock.calls.filter(([call]) =>
+    (call as { path: string }).path.endsWith('/accept'),
+  ) as unknown as [{ json: Record<string, unknown> }][];
+
+async function fillInvitation(name: string) {
+  fireEvent.change(await screen.findByLabelText('accept.name'), {
+    target: { value: name },
+  });
+  fireEvent.change(screen.getByLabelText('accept.password'), {
+    target: { value: 'secret-password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+}
+
+it('keeps the request whose result was lost and retries only that one', async () => {
+  let attempt = 0;
+  renderInvitation(() => {
+    attempt += 1;
+    return attempt === 1
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : Promise.resolve({
+          data: { email: 'nia@example.com', existingAccount: false },
+        });
+  });
+  await fillInvitation('Nia');
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'accept.outcomeUnknown',
+  );
+  // Changed details are not sent while the first request's result is unknown.
+  fireEvent.change(screen.getByLabelText('accept.name'), {
+    target: { value: 'Nia changed' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+  await vi.waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toContain(
+      'accept.outcomeUnknown',
+    ),
+  );
+  expect(acceptCalls()).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'management.retry' }));
+  await screen.findByText('Joined');
+  expect(acceptCalls()).toHaveLength(2);
+  expect(acceptCalls()[1][0].json).toEqual(acceptCalls()[0][0].json);
+  expect(acceptCalls()[1][0].json).toMatchObject({ name: 'Nia' });
+});
+
+it('signs in when the retry finds the lost request already accepted the invitation', async () => {
+  const { ApiClientError } = await import('@nocobase/app-client');
+  const accepted = Object.assign(
+    new ApiClientError('Accepted', {
+      status: 409,
+      method: 'POST',
+      url: '/api/users/invitations/accept',
+      reason: 'INVITATION_ACCEPTED',
+    }),
+    { reason: 'INVITATION_ACCEPTED', status: 409 },
+  );
+  let attempt = 0;
+  renderInvitation(() => {
+    attempt += 1;
+    return Promise.reject(
+      attempt === 1 ? new TypeError('Failed to fetch') : accepted,
+    );
+  });
+  await fillInvitation('Nia');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'management.retry' }),
+  );
+  // The account the lost request created signs in with the password it was given.
+  await screen.findByText('Joined');
+  expect(acceptCalls()).toHaveLength(2);
+});
+
 it('hides account fields for the signed-in invited account', async () => {
   mocks.session.set({ user: { name: 'Nia', email: 'nia@example.com' } });
   mocks.request.mockResolvedValue({

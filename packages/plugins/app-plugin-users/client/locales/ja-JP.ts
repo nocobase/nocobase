@@ -188,6 +188,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       revokeSessions: '「{{name}}」のアクティブなセッションを取り消しました',
     },
     userSearch: '氏名、ユーザー名、メールアドレスで検索',
+    outcomeUnresolved:
+      'このフォームの前回の保存結果が不明で、入力内容は残っていません。まずユーザー一覧で保存されたか確認してください。見つからない場合は「保存されていない、続行」を選んで入力し直してください。',
+    outcomeNotSaved: '保存されていない、続行',
     username: 'ユーザー名',
     usernameHint:
       '3～30 文字。半角英字、数字、アンダースコア（_）、ピリオド（.）のみ使用できます。',
@@ -340,6 +343,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     email: 'メール',
     name: '名前',
     username: 'ユーザー名（任意）',
+    outcomeUnknown:
+      'アカウントが作成されたか確認できませんでした。入力内容は保持されています。「再試行」で同じ内容を再送信してください。アカウントが重複して作成されることはありません。',
     usernameHint:
       'このユーザー名でログインできます。3～30 文字、半角英字・数字・アンダースコア（_）・ピリオド（.）のみ。',
     password: 'パスワード',

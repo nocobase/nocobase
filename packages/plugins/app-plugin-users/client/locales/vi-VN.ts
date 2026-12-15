@@ -187,6 +187,9 @@ const viVN: LocaleResource<typeof enUS> = {
       revokeSessions: 'Đã thu hồi các phiên đang hoạt động của "{{name}}"',
     },
     userSearch: 'Tìm theo tên, tên đăng nhập hoặc email',
+    outcomeUnresolved:
+      'Không rõ kết quả của lần lưu trước từ biểu mẫu này, và dữ liệu đã nhập không còn ở đây. Hãy kiểm tra danh sách người dùng trước xem đã lưu chưa. Nếu chưa, chọn “Chưa lưu, tiếp tục” để điền lại biểu mẫu.',
+    outcomeNotSaved: 'Chưa lưu, tiếp tục',
     username: 'Tên đăng nhập',
     usernameHint:
       '3–30 ký tự: chỉ chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
@@ -338,6 +341,8 @@ const viVN: LocaleResource<typeof enUS> = {
     email: 'Email',
     name: 'Tên',
     username: 'Tên người dùng (không bắt buộc)',
+    outcomeUnknown:
+      'Không xác nhận được tài khoản của bạn đã được tạo hay chưa. Dữ liệu bạn nhập vẫn được giữ lại. Thử lại để gửi lại đúng thông tin đó; việc này không bao giờ tạo tài khoản thứ hai.',
     usernameHint:
       'Bạn có thể dùng tên người dùng này để đăng nhập. 3–30 ký tự: chỉ chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
     password: 'Mật khẩu',

@@ -187,6 +187,9 @@ const idID: LocaleResource<typeof enUS> = {
       revokeSessions: 'Sesi aktif "{{name}}" dicabut',
     },
     userSearch: 'Cari nama, nama pengguna, atau email',
+    outcomeUnresolved:
+      'Hasil penyimpanan sebelumnya dari formulir ini tidak diketahui, dan isian sebelumnya sudah tidak ada. Periksa dulu daftar pengguna apakah sudah tersimpan. Jika tidak ada, pilih “Tidak tersimpan, lanjutkan” untuk mengisi formulir lagi.',
+    outcomeNotSaved: 'Tidak tersimpan, lanjutkan',
     username: 'Nama pengguna',
     usernameHint:
       '3–30 karakter: hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
@@ -339,6 +342,8 @@ const idID: LocaleResource<typeof enUS> = {
     email: 'Email',
     name: 'Nama',
     username: 'Nama pengguna (opsional)',
+    outcomeUnknown:
+      'Kami tidak dapat memastikan apakah akun Anda sudah dibuat. Masukan Anda tetap disimpan. Coba lagi untuk mengirim data yang sama; ini tidak akan pernah membuat akun kedua.',
     usernameHint:
       'Anda dapat menggunakan nama pengguna ini untuk masuk. 3–30 karakter: hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
     password: 'Kata sandi',

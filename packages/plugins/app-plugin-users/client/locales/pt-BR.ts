@@ -187,6 +187,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       revokeSessions: 'Sessões ativas de "{{name}}" revogadas',
     },
     userSearch: 'Buscar nomes, nomes de usuário ou e-mails',
+    outcomeUnresolved:
+      'O resultado de um salvamento anterior deste formulário é desconhecido e o que foi digitado não está mais aqui. Verifique primeiro na lista de usuários se foi salvo. Se não estiver, escolha “Não foi salvo, continuar” para preencher o formulário novamente.',
+    outcomeNotSaved: 'Não foi salvo, continuar',
     username: 'Nome de usuário',
     usernameHint:
       '3–30 caracteres: apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
@@ -342,6 +345,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     email: 'E-mail',
     name: 'Nome',
     username: 'Nome de usuário (opcional)',
+    outcomeUnknown:
+      'Não foi possível confirmar se sua conta foi criada. O que você digitou foi mantido. Tente novamente para enviar os mesmos dados; isso nunca cria uma segunda conta.',
     usernameHint:
       'Você pode usar este nome de usuário para entrar. 3–30 caracteres: apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
     password: 'Senha',

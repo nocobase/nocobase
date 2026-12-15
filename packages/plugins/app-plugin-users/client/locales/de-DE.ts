@@ -195,6 +195,9 @@ const deDE: LocaleResource<typeof enUS> = {
       revokeSessions: 'Aktive Sitzungen von „{{name}}“ widerrufen',
     },
     userSearch: 'Namen, Benutzernamen oder E-Mail-Adressen suchen',
+    outcomeUnresolved:
+      'Das Ergebnis eines früheren Speicherns in diesem Formular ist unbekannt, und die Eingaben sind nicht mehr vorhanden. Prüfe zuerst in der Benutzerliste, ob gespeichert wurde. Falls nicht, wähle „Nicht gespeichert, weiter“, um das Formular neu auszufüllen.',
+    outcomeNotSaved: 'Nicht gespeichert, weiter',
     username: 'Benutzername',
     usernameHint:
       '3–30 Zeichen: nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
@@ -348,6 +351,8 @@ const deDE: LocaleResource<typeof enUS> = {
     email: 'E-Mail',
     name: 'Name',
     username: 'Benutzername (optional)',
+    outcomeUnknown:
+      'Wir konnten nicht bestätigen, ob dein Konto erstellt wurde. Deine Eingaben bleiben erhalten. Versuche es erneut, um dieselben Angaben noch einmal zu senden; dabei entsteht nie ein zweites Konto.',
     usernameHint:
       'Du kannst dich mit diesem Benutzernamen anmelden. 3–30 Zeichen: nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
     password: 'Passwort',

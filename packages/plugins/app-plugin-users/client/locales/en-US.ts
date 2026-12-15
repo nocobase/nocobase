@@ -183,6 +183,9 @@ const messages = {
       revokeSessions: 'Revoked active sessions for "{{name}}"',
     },
     userSearch: 'Search names, usernames or emails',
+    outcomeUnresolved:
+      'An earlier save from this form has an unknown result, and what was entered is no longer here. Check the Users list for it first. If it is not there, choose Not saved to fill in the form again.',
+    outcomeNotSaved: 'Not saved, continue',
     username: 'Username',
     usernameHint:
       '3–30 characters: English letters, digits, underscores (_) and periods (.) only.',
@@ -333,6 +336,8 @@ const messages = {
     email: 'Email',
     name: 'Name',
     username: 'Username (optional)',
+    outcomeUnknown:
+      'We could not confirm whether your account was created. Your input has been kept. Retry to send the same details again; this never creates a second account.',
     usernameHint:
       'You can use this username to sign in. 3–30 characters: English letters, digits, underscores (_) and periods (.) only.',
     password: 'Password',

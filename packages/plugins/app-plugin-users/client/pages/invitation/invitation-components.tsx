@@ -23,7 +23,10 @@ import {
   usernameProblem as brokenUsernameRule,
 } from '../../lib/username.js';
 import { USERS_NAMESPACE } from '../../namespace.js';
-import type { PublicUserInvitation } from '../../user-client.js';
+import type {
+  AcceptUserInvitationInput,
+  PublicUserInvitation,
+} from '../../user-client.js';
 import {
   errorKey,
   usePageLocale,
@@ -108,6 +111,28 @@ export function InvitationLoginLink({
   );
 }
 
+/** No answer says what became of the request: it was lost, timed out or failed on the server. */
+function outcomeUnknown(error: unknown): boolean {
+  if (!(error instanceof ApiClientError)) return true;
+  const status: unknown = Reflect.get(error, 'status');
+  return (
+    typeof status === 'number' &&
+    (status === 0 || status === 408 || status >= 500)
+  );
+}
+
+/** The same account details; the page's language may change in between without making it another request. */
+function sameAccount(
+  left: AcceptUserInvitationInput,
+  right: AcceptUserInvitationInput,
+): boolean {
+  return (
+    left.name === right.name &&
+    left.password === right.password &&
+    (left.username ?? '') === (right.username ?? '')
+  );
+}
+
 /**
  * Accepts an open invitation: a visitor gives a name, an optional username and a password, and the new account signs
  * in; the invited account joins from its own session; another account is asked to sign out first.
@@ -131,6 +156,8 @@ export function InvitationAcceptForm({
   const [problem, setProblem] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<'signedUp' | 'existing'>();
+  // What was sent when its result was lost: the only thing "Retry" sends until the result is known.
+  const [uncertain, setUncertain] = useState<AcceptUserInvitationInput>();
   const invitedSession =
     session?.user.email.toLowerCase() === invitation.email.toLowerCase();
 
@@ -186,7 +213,86 @@ export function InvitationAcceptForm({
       </div>
     );
 
-  const submit = async (event: FormEvent): Promise<void> => {
+  /** The invitation was accepted: the new account signs in, and the invited account's own session joins as it is. */
+  const joined = async (
+    existingAccount: boolean,
+    acceptedPassword: string,
+  ): Promise<void> => {
+    setDone('signedUp');
+    page.join();
+    if (!existingAccount)
+      await login.submit({
+        identifier: invitation.email,
+        password: acceptedPassword,
+      });
+  };
+
+  /** A refusal the invitee can act on: under the field it names, or above the button. */
+  const refused = (error: unknown, sent: AcceptUserInvitationInput): void => {
+    if (
+      error instanceof ApiClientError &&
+      error.reason === 'INVITATION_SIGN_IN_REQUIRED'
+    )
+      setDone('existing');
+    else if (
+      !invitedSession &&
+      sent.username &&
+      error instanceof ApiClientError &&
+      error.reason === 'USER_IDENTITY_CONFLICT'
+    )
+      setUsernameProblem(t('accept.errors.usernameConflict'));
+    else if (
+      !invitedSession &&
+      error instanceof ApiClientError &&
+      error.reason === 'INVALID_USERNAME'
+    ) {
+      setUsernameProblem(t(USERNAME_MESSAGES.invalid));
+      document.getElementById('invite-username')?.focus();
+    } else setProblem(t(`accept.errors.${errorKey(error)}`));
+  };
+
+  /**
+   * Sends `input`; `recovering` when it is the request whose result was lost. Accepting is one transaction on the
+   * server, so a lost request either created the account and closed the link, or did neither: sending the same input
+   * again can never create a second account.
+   */
+  const accept = async (
+    input: AcceptUserInvitationInput,
+    recovering: boolean,
+  ): Promise<void> => {
+    setProblem(undefined);
+    setUsernameProblem(undefined);
+    setSaving(true);
+    try {
+      let accepted: Awaited<ReturnType<typeof users.acceptInvitation>>;
+      try {
+        accepted = await users.acceptInvitation(input);
+      } catch (error) {
+        if (outcomeUnknown(error)) {
+          setUncertain(input);
+          setProblem(t('accept.outcomeUnknown'));
+          return;
+        }
+        setUncertain(undefined);
+        // The lost request was the one that went through: the link is now closed, and this person's account holds it.
+        if (
+          recovering &&
+          error instanceof ApiClientError &&
+          error.reason === 'INVITATION_ACCEPTED'
+        )
+          return await joined(invitedSession, input.password);
+        return refused(error, input);
+      }
+      setUncertain(undefined);
+      await joined(accepted.existingAccount, input.password);
+    } catch (error) {
+      setProblem(t(`accept.errors.${errorKey(error)}`));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submit = (event: FormEvent): void => {
     event.preventDefault();
     if (!invitedSession && !name.trim())
       return setProblem(t('accept.nameRequired'));
@@ -202,59 +308,30 @@ export function InvitationAcceptForm({
     }
     if (!invitedSession && password.length < MIN_PASSWORD)
       return setProblem(t('accept.passwordTooShort', { min: MIN_PASSWORD }));
-    setProblem(undefined);
-    setUsernameProblem(undefined);
-    setSaving(true);
-    try {
-      const accepted = await users.acceptInvitation({
-        token,
-        name: invitedSession
-          ? session?.user.name || invitation.email
-          : name.trim(),
-        password: invitedSession ? '' : password,
-        ...(!invitedSession && username.trim()
-          ? { username: username.trim() }
-          : {}),
-        // The language on screen becomes the new account's.
-        ...(!invitedSession && i18n.language ? { locale: i18n.language } : {}),
-      });
-      setDone('signedUp');
-      page.join();
-      if (!accepted.existingAccount)
-        await login.submit({ identifier: accepted.email, password });
-    } finally {
-      setSaving(false);
+    const input: AcceptUserInvitationInput = {
+      token,
+      name: invitedSession
+        ? session?.user.name || invitation.email
+        : name.trim(),
+      password: invitedSession ? '' : password,
+      ...(!invitedSession && username.trim()
+        ? { username: username.trim() }
+        : {}),
+      // The language on screen becomes the new account's.
+      ...(!invitedSession && i18n.language ? { locale: i18n.language } : {}),
+    };
+    if (uncertain) {
+      // Unchanged input is the retry itself; changed input waits until the lost request's result is known.
+      if (sameAccount(input, uncertain)) return void accept(uncertain, true);
+      setUsernameProblem(undefined);
+      setProblem(t('accept.outcomeUnknown'));
+      return;
     }
+    void accept(input, false);
   };
 
   return (
-    <form
-      className='space-y-5'
-      onSubmit={(event) => {
-        submit(event).catch((error: unknown) => {
-          if (
-            error instanceof ApiClientError &&
-            error.reason === 'INVITATION_SIGN_IN_REQUIRED'
-          )
-            setDone('existing');
-          else if (
-            !invitedSession &&
-            username.trim() &&
-            error instanceof ApiClientError &&
-            error.reason === 'USER_IDENTITY_CONFLICT'
-          )
-            setUsernameProblem(t('accept.errors.usernameConflict'));
-          else if (
-            !invitedSession &&
-            error instanceof ApiClientError &&
-            error.reason === 'INVALID_USERNAME'
-          ) {
-            setUsernameProblem(t(USERNAME_MESSAGES.invalid));
-            document.getElementById('invite-username')?.focus();
-          } else setProblem(t(`accept.errors.${errorKey(error)}`));
-        });
-      }}
-    >
+    <form className='space-y-5' onSubmit={submit}>
       <div className='space-y-2'>
         <Label htmlFor='invite-email'>{t('accept.email')}</Label>
         <Input id='invite-email' readOnly value={invitation.email} />
@@ -318,7 +395,23 @@ export function InvitationAcceptForm({
           </div>
         </>
       ) : null}
-      {problem ? <InvitationProblem>{problem}</InvitationProblem> : null}
+      {problem ? (
+        <InvitationProblem>
+          {problem}
+          {uncertain ? (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='ml-2'
+              disabled={saving}
+              onClick={() => void accept(uncertain, true)}
+            >
+              {t('management.retry')}
+            </Button>
+          ) : null}
+        </InvitationProblem>
+      ) : null}
       {done === 'signedUp' && login.error ? (
         <>
           <InvitationProblem>{login.error.message}</InvitationProblem>

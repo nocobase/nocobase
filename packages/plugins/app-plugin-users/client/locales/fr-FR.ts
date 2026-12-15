@@ -194,6 +194,9 @@ const frFR: LocaleResource<typeof enUS> = {
       revokeSessions: 'Sessions actives de « {{name}} » révoquées',
     },
     userSearch: 'Rechercher par nom, nom d’utilisateur ou e-mail',
+    outcomeUnresolved:
+      'Le résultat d’un enregistrement précédent de ce formulaire est inconnu et la saisie n’est plus disponible. Vérifiez d’abord dans la liste des utilisateurs s’il a été enregistré. Sinon, choisissez « Non enregistré, continuer » pour remplir à nouveau le formulaire.',
+    outcomeNotSaved: 'Non enregistré, continuer',
     username: 'Nom d’utilisateur',
     usernameHint:
       '3 à 30 caractères : uniquement des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.).',
@@ -348,6 +351,8 @@ const frFR: LocaleResource<typeof enUS> = {
     email: 'E-mail',
     name: 'Nom',
     username: 'Nom d’utilisateur (facultatif)',
+    outcomeUnknown:
+      'Nous n’avons pas pu confirmer la création de votre compte. Votre saisie a été conservée. Réessayez pour renvoyer les mêmes informations ; cela ne crée jamais un second compte.',
     usernameHint:
       'Vous pouvez utiliser ce nom d’utilisateur pour vous connecter. 3 à 30 caractères : uniquement des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.).',
     password: 'Mot de passe',

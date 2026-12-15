@@ -171,6 +171,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       revokeSessions: '已撤銷「{{name}}」的登入工作階段',
     },
     userSearch: '搜尋姓名、使用者名稱或電子郵件',
+    outcomeUnresolved:
+      '此表單上一次提交的結果未知，且原填寫內容已不在此處。請先在使用者清單中確認是否已儲存；若沒有，點擊「未儲存，繼續」重新填寫。',
+    outcomeNotSaved: '未儲存，繼續',
     username: '使用者名稱',
     usernameHint: '3～30 個字元，僅支援英文字母、數字、底線和英文句點',
     outcomeUnknown:
@@ -309,6 +312,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     email: '電子郵件',
     name: '名稱',
     username: '使用者名稱（選填）',
+    outcomeUnknown:
+      '無法確認帳號是否已建立，已保留您的輸入。請點擊「重試」依原內容重新提交，不會重複建立帳號。',
     usernameHint:
       '填寫後可使用此名稱登入。3～30 個字元，僅支援英文字母、數字、底線和英文句點。',
     password: '密碼',

@@ -79,6 +79,28 @@ const FIELD_REASONS: Readonly<
   },
 };
 
+/** Reasons about the operation key itself, which say nothing about whether the original save was made. */
+const OPERATION_REASONS: ReadonlySet<string> = new Set([
+  'OPERATION_EXPIRED',
+  'OPERATION_CONFLICT',
+  'OPERATION_KEY_REQUIRED',
+  'IDEMPOTENCY_UNAVAILABLE',
+  'REQUEST_TIMEOUT',
+]);
+
+/**
+ * A retry under the original key was refused on its merits (a field or role error, a conflict). The server looks the
+ * key up before anything else and records it in the same transaction as the write, so a fresh refusal under that key
+ * means the original save was never made.
+ */
+function refusedOnItsMerits(error: unknown): boolean {
+  return (
+    error instanceof ApiClientError &&
+    (error.status === 400 || error.status === 409) &&
+    !OPERATION_REASONS.has(error.reason ?? '')
+  );
+}
+
 /** One save as it was sent, which "Retry" sends again while its result is unknown. */
 interface SaveAttempt<TValues> {
   readonly request: {
@@ -208,6 +230,13 @@ export interface UserFormFrameState {
    * reload.
    */
   readonly retry: (() => void) | undefined;
+  /**
+   * An earlier save of this form has an unknown result and its input is gone, as when the form was closed and opened
+   * again: the form asks the viewer to check whether it was saved, and sends nothing until `resolve`, which the viewer
+   * uses once they have checked that it was not. Saving then starts a new operation.
+   */
+  readonly unresolved:
+    { readonly id: string; readonly resolve: () => void } | undefined;
   /** The viewer may save this form at all. */
   readonly allowed: boolean;
   /**
@@ -501,12 +530,19 @@ export function useUserForm<
       fields,
       roleDraft,
     };
+    // An earlier save's result is unknown but its input is gone (the form was reopened): the notice above the form asks
+    // the viewer to check the list first, and nothing is sent until they confirm.
+    if (submission.pending && !lastAttempt) {
+      document.getElementById(`${formId}-unresolved`)?.focus();
+      return;
+    }
     // While an earlier save's result is unknown, it stays the one "Retry" sends, and the controller refuses this one.
     if (!submission.pending) setLastAttempt(attempt);
     await send(form, attempt);
   };
   /** Sends one save; a retry sends the same attempt again. */
   const send = async (form: HTMLFormElement, attempt: SaveAttempt<Values>) => {
+    const recovering = submission.pending;
     setRequestBusy(true);
     setError(undefined);
     setServerErrors({});
@@ -514,16 +550,18 @@ export function useUserForm<
       // The snapshot the controller hands back is the request it first saw, so a retry cannot send edited values.
       const updated = await submission.run(
         attempt.request,
-        (idempotencyKey, _signal, request) =>
+        (idempotencyKey, signal, request) =>
           request.creating
             ? client.create<TUser>(
                 request.input as unknown as CreateUserInput,
                 idempotencyKey,
+                signal,
               )
             : client.update<TUser>(
                 request.userId!,
                 request.input as UpdateUserInput,
                 idempotencyKey,
+                signal,
               ),
       );
       if (!updated) return;
@@ -541,6 +579,12 @@ export function useUserForm<
       void navigate(closeTo, { replace: true });
     } catch (next) {
       setConfirmRoles(false);
+      // The original save is known not to have been made, so the form is free again: the viewer corrects the input and
+      // saves it as a new operation.
+      if (recovering && refusedOnItsMerits(next)) {
+        submission.acknowledgeOutcome('not-committed');
+        setLastAttempt(undefined);
+      }
       // A refusal that names one field marks that field; `USER_IDENTITY_CONFLICT` cannot tell the email from the
       // username apart, so it stays a message for the whole form.
       const field =
@@ -617,6 +661,16 @@ export function useUserForm<
       busy,
       error,
       outcomeUnknown: Boolean(error) && submission.pending,
+      unresolved:
+        submission.pending && !lastAttempt && !busy
+          ? {
+              id: `${formId}-unresolved`,
+              resolve: () => {
+                submission.acknowledgeOutcome('not-committed');
+                setError(undefined);
+              },
+            }
+          : undefined,
       retry:
         submission.pending && lastAttempt
           ? () => {

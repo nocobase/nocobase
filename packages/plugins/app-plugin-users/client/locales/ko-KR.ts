@@ -182,6 +182,9 @@ const koKR: LocaleResource<typeof enUS> = {
       revokeSessions: '"{{name}}"의 활성 세션을 취소했습니다',
     },
     userSearch: '이름, 사용자 이름 또는 이메일 검색',
+    outcomeUnresolved:
+      '이 양식의 이전 저장 결과를 알 수 없으며 입력했던 내용이 남아 있지 않습니다. 먼저 사용자 목록에서 저장되었는지 확인하세요. 없다면 “저장 안 됨, 계속”을 눌러 다시 입력하세요.',
+    outcomeNotSaved: '저장 안 됨, 계속',
     username: '사용자 이름',
     usernameHint:
       '3~30자, 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.',
@@ -330,6 +333,8 @@ const koKR: LocaleResource<typeof enUS> = {
     email: '이메일',
     name: '이름',
     username: '사용자 이름(선택)',
+    outcomeUnknown:
+      '계정이 생성되었는지 확인할 수 없습니다. 입력 내용은 유지되었습니다. “다시 시도”를 눌러 같은 내용을 다시 보내세요. 계정이 두 번 생성되지는 않습니다.',
     usernameHint:
       '이 사용자 이름으로 로그인할 수 있습니다. 3~30자, 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.',
     password: '비밀번호',

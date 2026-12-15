@@ -169,6 +169,9 @@ const zhCN: UsersResource = {
       revokeSessions: '已撤销“{{name}}”的登录会话',
     },
     userSearch: '搜索姓名、用户名或邮箱',
+    outcomeUnresolved:
+      '此表单上一次提交的结果未知，且原填写内容已不在此处。请先在用户列表中确认是否已保存；如果没有，点击“未保存，继续”重新填写。',
+    outcomeNotSaved: '未保存，继续',
     username: '用户名',
     usernameHint: '3～30 个字符，仅支持英文字母、数字、下划线和英文句点',
     outcomeUnknown:
@@ -307,6 +310,8 @@ const zhCN: UsersResource = {
     email: '邮箱',
     name: '姓名',
     username: '用户名（可选）',
+    outcomeUnknown:
+      '无法确认账号是否已创建，已保留您的输入。请点击“重试”按原内容重新提交，不会重复创建账号。',
     usernameHint:
       '填写后可用此用户名登录。3～30 个字符，仅支持英文字母、数字、下划线和英文句点。',
     password: '密码',

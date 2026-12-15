@@ -190,6 +190,9 @@ const esES: LocaleResource<typeof enUS> = {
       revokeSessions: 'Sesiones activas de "{{name}}" revocadas',
     },
     userSearch: 'Buscar por nombre, usuario o correo electrónico',
+    outcomeUnresolved:
+      'Se desconoce el resultado de un guardado anterior de este formulario y lo que se escribió ya no está aquí. Comprueba primero en la lista de usuarios si se guardó. Si no está, elige «No se guardó, continuar» para rellenar el formulario de nuevo.',
+    outcomeNotSaved: 'No se guardó, continuar',
     username: 'Nombre de usuario',
     usernameHint:
       '3–30 caracteres: solo letras inglesas, dígitos, guiones bajos (_) y puntos (.).',
@@ -344,6 +347,8 @@ const esES: LocaleResource<typeof enUS> = {
     email: 'Correo electrónico',
     name: 'Nombre',
     username: 'Nombre de usuario (opcional)',
+    outcomeUnknown:
+      'No pudimos confirmar si se creó tu cuenta. Se ha conservado lo que escribiste. Reintenta para enviar los mismos datos; nunca se creará una segunda cuenta.',
     usernameHint:
       'Puedes usar este nombre de usuario para iniciar sesión. 3–30 caracteres: solo letras inglesas, dígitos, guiones bajos (_) y puntos (.).',
     password: 'Contraseña',

@@ -739,6 +739,119 @@ it('explains an unknown save result and retries exactly the original input', asy
   expect(posts()[1][0].json).toMatchObject({ username: 'zhangsan' });
 });
 
+it.each([
+  [409, 'ALREADY_EXISTS', 'USER_USERNAME_CONFLICT', 'usernameConflict'],
+  [400, 'INVALID_ARGUMENT', 'INVALID_USERNAME', 'invalidUsername'],
+] as const)(
+  'frees the form when a retry is refused with %i, so the corrected input saves',
+  async (code, status, reason, message) => {
+    const user = userEvent.setup();
+    const view = await renderUsers('/users', '/create');
+    const answer = view.calls.getMockImplementation()!;
+    let attempt = 0;
+    view.calls.mockImplementation((call) => {
+      if (call.method !== 'POST') return answer(call);
+      attempt += 1;
+      if (attempt === 1)
+        return Response.json(
+          { error: { code: 500, status: 'INTERNAL', message: 'Unavailable' } },
+          { status: 500 },
+        );
+      if (attempt === 2)
+        return Response.json(
+          { error: { code, status, reason, message: 'internal details' } },
+          { status: code },
+        );
+      return answer(call);
+    });
+    await fillNewUser(user, 'zhang_san');
+    await user.click(
+      screen.getByRole('button', { name: 'Create', exact: true }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Retry', exact: true }),
+    );
+    // A refusal under the original key means the original save was never made: the field says why.
+    const username = screen.getByRole('textbox', { name: 'Username' });
+    await waitFor(() =>
+      expect(username).toHaveAccessibleDescription(
+        `${enUS.management.errors[message]} ${enUS.management.usernameHint}`,
+      ),
+    );
+    expect(
+      screen.queryByText(enUS.management.outcomeUnknown),
+    ).not.toBeInTheDocument();
+    await user.clear(username);
+    await user.type(username, 'zhangsan');
+    await user.click(
+      screen.getByRole('button', { name: 'Create', exact: true }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    const posts = view.calls.mock.calls.filter(
+      ([call]) => call.method === 'POST',
+    );
+    expect(posts).toHaveLength(3);
+    expect(posts[2][0].json).toMatchObject({ username: 'zhangsan' });
+  },
+);
+
+it('asks to check the list when the form reopens after a save with an unknown result', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers('/users', '/create');
+  const answer = view.calls.getMockImplementation()!;
+  let fail = true;
+  view.calls.mockImplementation((call) =>
+    call.method === 'POST' && fail
+      ? Response.json(
+          { error: { code: 500, status: 'INTERNAL', message: 'Unavailable' } },
+          { status: 500 },
+        )
+      : answer(call),
+  );
+  await fillNewUser(user, 'zhangsan');
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  expect(await screen.findByText(enUS.management.outcomeUnknown)).toBeVisible();
+  // Leaving discards the input, but not the unknown result.
+  await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: 'Confirm',
+      exact: true,
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  await user.click(await screen.findByRole('button', { name: 'New user' }));
+  expect(
+    await screen.findByText(enUS.management.outcomeUnresolved),
+  ).toBeVisible();
+  fail = false;
+  await fillNewUser(user, 'lisi');
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  const posts = () =>
+    view.calls.mock.calls.filter(([call]) => call.method === 'POST');
+  expect(posts()).toHaveLength(1);
+  expect(screen.getByText(enUS.management.outcomeUnresolved)).toBeVisible();
+  await user.click(
+    screen.getByRole('button', {
+      name: enUS.management.outcomeNotSaved,
+      exact: true,
+    }),
+  );
+  expect(
+    screen.queryByText(enUS.management.outcomeUnresolved),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  expect(posts()).toHaveLength(2);
+  expect(posts()[1][0].json).toMatchObject({ username: 'lisi' });
+});
+
 it('checks a changed username in the Edit user form but keeps an existing one', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/alice/edit');
