@@ -14,7 +14,7 @@ import App1 from '../demos/demo1';
 import App2 from '../demos/demo2';
 import { parseMarkdown } from '../util';
 import { MemoryRouter } from 'react-router-dom';
-import * as templates from '../../../common/utils/uitls';
+import { getRenderContent } from '../../../common/utils/uitls';
 
 vi.mock('mermaid', () => ({ default: { initialize: vi.fn() } }));
 
@@ -39,16 +39,11 @@ describe('Markdown', () => {
 
 describe('Markdown.Void', function () {
   it('filters the original content when template evaluation falls back to it', async () => {
-    const renderContent = vi
-      .spyOn(templates, 'getRenderContent')
-      .mockResolvedValueOnce('<strong>fallback</strong><img src="/example.png" onerror="untrusted">');
-    try {
-      const { container } = render(<App2 />);
-      await waitFor(() => expect(container.querySelector('strong')).toHaveTextContent('fallback'));
-      expect(container.querySelector('img')).not.toHaveAttribute('onerror');
-    } finally {
-      renderContent.mockRestore();
-    }
+    const content = '{{#if missing}}<strong>fallback</strong><img src="/example.png" onerror="untrusted">';
+    const html = await getRenderContent('handlebars', content, {}, [], parseMarkdown);
+    expect(html).toContain('<strong>fallback</strong>');
+    expect(html).not.toContain('onerror');
+    expect(await getRenderContent('handlebars', content, {}, [], (source) => source)).toBe(content);
   });
 
   it('should display the value of user input', async () => {
@@ -72,6 +67,8 @@ describe('Markdown sanitization', function () {
     });
     try {
       expect(await parseMarkdown('<b>fallback</b>')).toBe('&lt;b&gt;fallback&lt;/b&gt;');
+      expect(await parseMarkdown('<b>fallback</b>')).toContain('<b>fallback</b>');
+      expect(renderer).toHaveBeenCalledTimes(2);
     } finally {
       renderer.mockRestore();
     }

@@ -21,6 +21,7 @@ export const parseMarkdown = _.memoize(async (text: string) => {
     const html = md.render(text, { diagramImages });
     return sanitizeMarkdownHtml(html, diagramImages);
   } catch {
+    parseMarkdown.cache.delete(text);
     return _.escape(text);
   }
 });

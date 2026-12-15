@@ -64,6 +64,33 @@ describe('DisplayMarkdown', () => {
     expect(container.querySelector('script')).toBeNull();
   });
 
+  it('uses the rich text policy independently of a previous Markdown render of the same text', async () => {
+    const value = '<span data-label="original" style="color:green">Label</span><code>code</code>';
+    const { container, rerender } = render(<DisplayMarkdown value={value} />);
+    await waitFor(() => expect(container.querySelector('code')).toHaveTextContent('code'));
+    const sanitize = vi.fn(sanitizeRichTextHtml);
+    rerender(<DisplayMarkdown value={value} sanitizeHtml={sanitize} />);
+    await waitFor(() => expect(container.querySelector('code')).toBeNull());
+    expect(sanitize).toHaveBeenCalledWith(expect.stringContaining('data-label="original"'));
+    expect(container.querySelector('span')).not.toHaveAttribute('data-label');
+    expect(container.querySelector('span')).not.toHaveAttribute('style');
+    rerender(<DisplayMarkdown value={value} />);
+    await waitFor(() => expect(container.querySelector('code')).toHaveTextContent('code'));
+  });
+
+  it('retries a failed render of the same source', async () => {
+    const { default: md } = await import('../md');
+    const renderer = vi.spyOn(md, 'render').mockImplementationOnce(() => {
+      throw new Error('Temporary error');
+    });
+    try {
+      expect(await parseMarkdown('**Retry**')).toBe('**Retry**');
+      expect(await parseMarkdown('**Retry**')).toContain('<strong>Retry</strong>');
+    } finally {
+      renderer.mockRestore();
+    }
+  });
+
   it('renders decoded text as a text node', async () => {
     const payload = '&lt;img src=x onerror=alert(document.domain)&gt;';
     const { container } = render(<DisplayMarkdown value={payload} sanitizeHtml={sanitizeRichTextHtml} textOnly />);

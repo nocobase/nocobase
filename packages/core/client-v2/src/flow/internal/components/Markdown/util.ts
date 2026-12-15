@@ -10,34 +10,50 @@
 import { sanitizeMarkdownHtml } from '@nocobase/utils/client';
 import _ from 'lodash';
 import { useEffect, useState } from 'react';
+import { stripMarkdownIframes } from '../../../../utils/markdownSanitize';
 
-export const parseMarkdown = _.memoize(async (text: string) => {
+type HtmlSanitizer = (html: string) => string;
+
+// The same text may be displayed in both Markdown and rich text fields.
+const renderMarkdown = _.memoize(async (text: string) => {
+  const { default: md } = await import('./md');
+  const diagramImages = new Set<string>();
+  const html = md.render(text, { diagramImages });
+  return { html, diagramImages };
+});
+
+export async function parseMarkdown(text: string, sanitizeHtml?: HtmlSanitizer) {
   if (!text) {
     return text;
   }
   try {
-    const { default: md } = await import('./md');
-    const diagramImages = new Set<string>();
-    const html = md.render(text, { diagramImages });
-    return sanitizeMarkdownHtml(html, diagramImages);
+    const { html, diagramImages } = await renderMarkdown(text);
+    return sanitizeHtml ? sanitizeHtml(stripMarkdownIframes(html)) : sanitizeMarkdownHtml(html, diagramImages);
   } catch {
+    renderMarkdown.cache.delete(text);
     return _.escape(text);
   }
-});
+}
 
-export function useParseMarkdown(text: string) {
-  const [html, setHtml] = useState<any>('');
+export function useParseMarkdown(text: string, sanitizeHtml?: HtmlSanitizer) {
+  const [html, setHtml] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    parseMarkdown(text)
-      .then((r) => {
-        setHtml(r);
+    let current = true;
+    async function render() {
+      const result = await parseMarkdown(text, sanitizeHtml);
+      if (current) {
+        setHtml(result);
         setLoading(false);
-      })
-      .catch((error) => console.log(error));
-  }, [text]);
+      }
+    }
+    render();
+    return () => {
+      current = false;
+    };
+  }, [text, sanitizeHtml]);
 
   return { html, loading };
 }

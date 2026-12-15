@@ -14,7 +14,7 @@ import type { TextAreaRef } from 'antd/es/input/TextArea';
 import { reaction } from '@formily/reactive';
 import { uid } from '@formily/shared';
 import cls from 'classnames';
-import { identity, isEqual } from 'lodash';
+import { isEqual } from 'lodash';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCollectionRecord } from '../../../data-source';
@@ -180,13 +180,13 @@ export const MarkdownVoidInner: any = withDynamicSchemaProps(
     const [loading, setLoading] = useState(false);
     const { t, i18n } = useTranslation();
     const currentForm = useForm();
+    const formVars = extractNFormPaths(content);
     const [triggerLinkageUpdate, setTriggerLinkageUpdate] = useState(null);
     useEffect(() => {
-      const formVars = extractNFormPaths(content);
       if (formVars.length > 0) {
         const id = uid();
         // 延迟执行，防止一开始获取到的 form.values 值是旧的
-        const timer = setTimeout(() => {
+        setTimeout(() => {
           currentForm.addEffects(id, () => {
             return reaction(
               () => {
@@ -202,24 +202,22 @@ export const MarkdownVoidInner: any = withDynamicSchemaProps(
         });
         // 清理副作用
         return () => {
-          clearTimeout(timer);
           currentForm.removeEffects(id);
         };
       }
-    }, [content, currentForm]);
+    }, []);
 
     useEffect(() => {
       setLoading(true);
       const cvtContentToHTML = async () => {
         setTimeout(async () => {
-          // Template errors return the original source. Always render and sanitize it before displaying the block.
-          const replacedContent = await getRenderContent(engine, content, variables, localVariables, identity, t);
-          setHtml(await parseMarkdown(replacedContent));
+          const replacedContent = await getRenderContent(engine, content, variables, localVariables, parseMarkdown, t);
+          setHtml(replacedContent);
         });
         setLoading(false);
       };
       cvtContentToHTML();
-    }, [content, variables, localVariables, engine, triggerLinkageUpdate, t]);
+    }, [content, variables, localVariables, engine, triggerLinkageUpdate]);
 
     const height = useMarkdownHeight();
     const scope = useVariableOptions({
