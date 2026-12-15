@@ -79,25 +79,26 @@ const FIELD_REASONS: Readonly<
   },
 };
 
-/** Reasons about the operation key itself, which say nothing about whether the original save was made. */
-const OPERATION_REASONS: ReadonlySet<string> = new Set([
-  'OPERATION_EXPIRED',
-  'OPERATION_CONFLICT',
-  'OPERATION_KEY_REQUIRED',
-  'IDEMPOTENCY_UNAVAILABLE',
-  'REQUEST_TIMEOUT',
+/**
+ * Refusals that prove a save under its original key was never made: they depend only on the request itself, or on
+ * another account already holding the email or username, which the original save would have claimed under that key.
+ */
+const NOT_SAVED_REASONS: ReadonlySet<string> = new Set([
+  ...Object.keys(FIELD_REASONS),
+  'USER_IDENTITY_CONFLICT',
 ]);
 
 /**
- * A retry under the original key was refused on its merits (a field or role error, a conflict). The server looks the
- * key up before anything else and records it in the same transaction as the write, so a fresh refusal under that key
- * means the original save was never made.
+ * A retry under the original key was refused for one of {@link NOT_SAVED_REASONS}: the server looks the key up before
+ * the write and records it in the same transaction, so the original save was never made. Any other refusal, such as one
+ * about the key itself (`OPERATION_CLOCK_SKEW`, `OPERATION_EXPIRED`), a 400 without a reason, a 403 or a server error,
+ * says nothing about the original save, which stays unknown.
  */
-function refusedOnItsMerits(error: unknown): boolean {
+function refusedAsNotSaved(error: unknown): boolean {
   return (
     error instanceof ApiClientError &&
     (error.status === 400 || error.status === 409) &&
-    !OPERATION_REASONS.has(error.reason ?? '')
+    NOT_SAVED_REASONS.has(error.reason ?? '')
   );
 }
 
@@ -601,7 +602,7 @@ export function useUserForm<
       setConfirmRoles(false);
       // The original save is known not to have been made, so the form is free again: the viewer corrects the input and
       // saves it as a new operation.
-      if (recovering && refusedOnItsMerits(next)) {
+      if (recovering && refusedAsNotSaved(next)) {
         acknowledgeNotCommitted();
         setLastAttempt(undefined);
       }

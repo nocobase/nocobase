@@ -202,7 +202,7 @@ const deDE: LocaleResource<typeof enUS> = {
     usernameHint:
       '3–30 Zeichen: nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
     outcomeUnknown:
-      'Das Ergebnis des letzten Speicherns ist unbekannt; deine Eingaben bleiben erhalten. Versuche es erneut, um denselben Inhalt noch einmal zu senden, oder lade die Seite neu, um zu prüfen, ob gespeichert wurde.',
+      'Das Ergebnis des letzten Speicherns ist unbekannt; deine Eingaben bleiben erhalten. Versuche es erneut, um denselben Inhalt noch einmal zu senden, oder prüfe in der Benutzerliste, ob gespeichert wurde.',
     users: 'Benutzer',
     usersDescription: 'Konten, Zugriffe und aktive Sitzungen verwalten.',
   },
@@ -369,6 +369,8 @@ const deDE: LocaleResource<typeof enUS> = {
       'Für diese Adresse gibt es bereits ein Konto. Melden Sie sich damit an, um fortzufahren.',
     alreadyHaveAccount: 'Du hast schon ein Konto? Anmelden',
     goToLogin: 'Gehen Sie zur Anmeldung',
+    accountCreated:
+      'Dein Konto wurde erstellt. Melde dich an, um fortzufahren.',
     errors: {
       notFound: 'Dieser Einladungslink ist ungültig.',
       expired: 'Diese Einladung ist abgelaufen. Fordern Sie ein neues an.',

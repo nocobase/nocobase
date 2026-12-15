@@ -194,7 +194,7 @@ const viVN: LocaleResource<typeof enUS> = {
     usernameHint:
       '3–30 ký tự: chỉ chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
     outcomeUnknown:
-      'Không rõ kết quả của lần lưu gần nhất; dữ liệu bạn nhập vẫn được giữ lại. Thử lại để gửi lại đúng nội dung đó, hoặc tải lại trang để kiểm tra xem đã lưu chưa.',
+      'Không rõ kết quả của lần lưu gần nhất; dữ liệu bạn nhập vẫn được giữ lại. Thử lại để gửi lại đúng nội dung đó, hoặc kiểm tra danh sách người dùng xem đã lưu chưa.',
     users: 'Người dùng',
     usersDescription:
       'Quản lý tài khoản, quyền truy cập và các phiên đang hoạt động.',
@@ -359,6 +359,7 @@ const viVN: LocaleResource<typeof enUS> = {
       'Địa chỉ này đã có tài khoản. Đăng nhập bằng nó để tiếp tục.',
     alreadyHaveAccount: 'Đã có tài khoản? Đăng nhập',
     goToLogin: 'Vào đăng nhập',
+    accountCreated: 'Tài khoản của bạn đã được tạo. Hãy đăng nhập để tiếp tục.',
     errors: {
       notFound: 'Liên kết lời mời này không hợp lệ.',
       expired: 'Lời mời này đã hết hạn. Yêu cầu một cái mới.',

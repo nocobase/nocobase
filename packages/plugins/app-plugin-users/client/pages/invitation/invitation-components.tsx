@@ -121,18 +121,6 @@ function outcomeUnknown(error: unknown): boolean {
   );
 }
 
-/** The same account details; the page's language may change in between without making it another request. */
-function sameAccount(
-  left: AcceptUserInvitationInput,
-  right: AcceptUserInvitationInput,
-): boolean {
-  return (
-    left.name === right.name &&
-    left.password === right.password &&
-    (left.username ?? '') === (right.username ?? '')
-  );
-}
-
 /**
  * Accepts an open invitation: a visitor gives a name, an optional username and a password, and the new account signs
  * in; the invited account joins from its own session; another account is asked to sign out first.
@@ -155,8 +143,9 @@ export function InvitationAcceptForm({
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState<string>();
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState<'signedUp' | 'existing'>();
-  // What was sent when its result was lost: the only thing "Retry" sends until the result is known.
+  const [done, setDone] = useState<'signedUp' | 'existing' | 'created'>();
+  // What was sent when its result was lost: the only thing "Retry" sends until the result is known. The fields stay
+  // locked on it meanwhile, so a refusal of the retry always matches what they show.
   const [uncertain, setUncertain] = useState<AcceptUserInvitationInput>();
   const invitedSession =
     session?.user.email.toLowerCase() === invitation.email.toLowerCase();
@@ -202,6 +191,17 @@ export function InvitationAcceptForm({
       </div>
     );
   }
+
+  // A retry found that the lost request created the account; signing in is left to the sign-in page.
+  if (done === 'created')
+    return (
+      <div className='space-y-5'>
+        <p role='status' className='text-sm'>
+          {t('accept.accountCreated')}
+        </p>
+        <InvitationLoginLink />
+      </div>
+    );
 
   if (done === 'existing')
     return (
@@ -275,12 +275,15 @@ export function InvitationAcceptForm({
         }
         setUncertain(undefined);
         // The lost request was the one that went through: the link is now closed, and this person's account holds it.
+        // The invited account's own session joins as it is; a new account signs in on the sign-in page.
         if (
           recovering &&
           error instanceof ApiClientError &&
           error.reason === 'INVITATION_ACCEPTED'
-        )
-          return await joined(invitedSession, input.password);
+        ) {
+          if (invitedSession) return await joined(true, '');
+          return setDone('created');
+        }
         return refused(error, input);
       }
       setUncertain(undefined);
@@ -294,6 +297,8 @@ export function InvitationAcceptForm({
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+    // The fields are locked on the request whose result was lost, so submitting is its retry.
+    if (uncertain) return void accept(uncertain, true);
     if (!invitedSession && !name.trim())
       return setProblem(t('accept.nameRequired'));
     const usernameRule =
@@ -320,13 +325,6 @@ export function InvitationAcceptForm({
       // The language on screen becomes the new account's.
       ...(!invitedSession && i18n.language ? { locale: i18n.language } : {}),
     };
-    if (uncertain) {
-      // Unchanged input is the retry itself; changed input waits until the lost request's result is known.
-      if (sameAccount(input, uncertain)) return void accept(uncertain, true);
-      setUsernameProblem(undefined);
-      setProblem(t('accept.outcomeUnknown'));
-      return;
-    }
     void accept(input, false);
   };
 
@@ -345,6 +343,7 @@ export function InvitationAcceptForm({
               autoComplete='name'
               autoFocus
               maxLength={100}
+              readOnly={!!uncertain}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
@@ -354,6 +353,7 @@ export function InvitationAcceptForm({
             <Input
               id='invite-username'
               autoComplete='username'
+              readOnly={!!uncertain}
               value={username}
               aria-invalid={!!usernameProblem}
               aria-describedby={
@@ -389,6 +389,7 @@ export function InvitationAcceptForm({
               type='password'
               autoComplete='new-password'
               maxLength={128}
+              readOnly={!!uncertain}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />

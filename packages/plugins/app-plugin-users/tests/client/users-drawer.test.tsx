@@ -801,6 +801,79 @@ it.each([
   },
 );
 
+it.each([
+  ['a refusal of its key', { reason: 'OPERATION_CLOCK_SKEW' }],
+  ['a 400 without a reason', {}],
+] as const)(
+  'keeps the original key and the unknown result when a retry gets %s',
+  async (_, refusal) => {
+    const user = userEvent.setup();
+    const view = await renderUsers('/users', '/create');
+    const answer = view.calls.getMockImplementation()!;
+    let attempt = 0;
+    view.calls.mockImplementation((call) => {
+      if (call.method !== 'POST') return answer(call);
+      attempt += 1;
+      if (attempt === 1)
+        return Response.json(
+          { error: { code: 500, status: 'INTERNAL', message: 'Unavailable' } },
+          { status: 500 },
+        );
+      if (attempt === 2)
+        return Response.json(
+          {
+            error: {
+              code: 400,
+              status: 'INVALID_ARGUMENT',
+              message: 'Refused',
+              ...refusal,
+            },
+          },
+          { status: 400 },
+        );
+      return answer(call);
+    });
+    await fillNewUser(user, 'zhangsan');
+    await user.click(
+      screen.getByRole('button', { name: 'Create', exact: true }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Retry', exact: true }),
+    );
+    // The refusal says nothing about the original save, which may have been made: the form still says so.
+    await waitFor(() => expect(attempt).toBe(2));
+    expect(
+      await screen.findByText(enUS.management.outcomeUnknown),
+    ).toBeVisible();
+    const posts = () =>
+      view.calls.mock.calls.filter(([call]) => call.method === 'POST') as [
+        { json: unknown; headers?: Record<string, string> },
+      ][];
+    // Changed input is still not sent as a new operation.
+    const username = screen.getByRole('textbox', { name: 'Username' });
+    await user.clear(username);
+    await user.type(username, 'lisi');
+    await user.click(
+      screen.getByRole('button', { name: 'Create', exact: true }),
+    );
+    expect(
+      await screen.findByText(enUS.management.outcomeUnknown),
+    ).toBeVisible();
+    expect(posts()).toHaveLength(2);
+    await user.click(
+      screen.getByRole('button', { name: 'Retry', exact: true }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(posts()).toHaveLength(3);
+    expect(posts()[2][0].json).toEqual(posts()[0][0].json);
+    expect(posts()[2][0].headers?.['Idempotency-Key']).toBe(
+      posts()[0][0].headers?.['Idempotency-Key'],
+    );
+  },
+);
+
 it('asks to check the list when the form reopens after a save with an unknown result', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/create');

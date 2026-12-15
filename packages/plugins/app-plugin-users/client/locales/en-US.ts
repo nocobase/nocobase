@@ -190,7 +190,7 @@ const messages = {
     usernameHint:
       '3–30 characters: English letters, digits, underscores (_) and periods (.) only.',
     outcomeUnknown:
-      'The result of the last save is unknown, and your input has been kept. Retry to send the same content again, or refresh the page to check whether it was saved.',
+      'The result of the last save is unknown, and your input has been kept. Retry to send the same content again, or check the Users list to see whether it was saved.',
     users: 'Users',
     usersDescription: 'Manage accounts, access and active sessions.',
   },
@@ -354,6 +354,7 @@ const messages = {
       'This address already has an account. Sign in with it to continue.',
     alreadyHaveAccount: 'Already have an account? Sign in',
     goToLogin: 'Go to sign in',
+    accountCreated: 'Your account has been created. Sign in to continue.',
     errors: {
       notFound: 'This invitation link is not valid.',
       expired: 'This invitation has expired. Ask for a new one.',

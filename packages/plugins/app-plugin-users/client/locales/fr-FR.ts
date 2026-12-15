@@ -201,7 +201,7 @@ const frFR: LocaleResource<typeof enUS> = {
     usernameHint:
       '3 à 30 caractères : uniquement des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.).',
     outcomeUnknown:
-      'Le résultat du dernier enregistrement est inconnu ; votre saisie a été conservée. Réessayez pour renvoyer le même contenu, ou actualisez la page pour vérifier s’il a été enregistré.',
+      'Le résultat du dernier enregistrement est inconnu ; votre saisie a été conservée. Réessayez pour renvoyer le même contenu, ou vérifiez dans la liste des utilisateurs s’il a été enregistré.',
     users: 'Utilisateurs',
     usersDescription: 'Gérez les comptes, les accès et les sessions actives.',
     total_many: '{{count}} d’utilisateurs',
@@ -370,6 +370,7 @@ const frFR: LocaleResource<typeof enUS> = {
       'Cette adresse possède déjà un compte. Connectez-vous avec pour continuer.',
     alreadyHaveAccount: 'Vous avez déjà un compte ? Connectez-vous',
     goToLogin: 'Allez vous connecter',
+    accountCreated: 'Votre compte a été créé. Connectez-vous pour continuer.',
     errors: {
       notFound: "Ce lien d'invitation n'est pas valide.",
       expired: 'Cette invitation a expiré. Demandez-en un nouveau.',

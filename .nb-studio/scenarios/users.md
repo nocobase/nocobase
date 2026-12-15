@@ -45,7 +45,7 @@ function: User management
   {
     "key": "users.save-outcome-unknown",
     "title": "An administrator retries a new user whose save result is unknown",
-    "expected": "After a server error or lost connection, the New user dialog stays open with the input kept and says the last save's result is unknown, with a Retry action; editing the form and saving again sends nothing. Retry sends the original content again and the account appears in Users exactly once."
+    "expected": "After a server error or lost connection, the New user dialog stays open with the input kept and says the last save's result is unknown, with a Retry action and a pointer to the Users list; editing the form and saving again sends nothing. Retry sends the original content again and the account appears in Users exactly once, and a retry refused for a reason that does not prove the first save failed keeps the unknown-result message and Retry."
   },
   {
     "key": "users.edit-outcome-unknown",
@@ -135,7 +135,7 @@ function: User management
   {
     "key": "users.accept-invite-outcome-unknown",
     "title": "An invited user retries after losing the connection while accepting",
-    "expected": "After the connection drops while accepting, the page keeps the input, says it could not confirm whether the account was created and offers Retry; changed details are not sent. Retry signs the invitee in to exactly one new account, including when the lost request had already accepted the invitation."
+    "expected": "After the connection drops while accepting, the page keeps the input locked, says it could not confirm whether the account was created and offers Retry. Retry creates exactly one account; when the lost request had already accepted the invitation, the page says the account was created and offers Go to sign in instead of signing in automatically."
   },
   {
     "key": "users.resend-invite",

@@ -175,7 +175,7 @@ const zhCN: UsersResource = {
     username: '用户名',
     usernameHint: '3～30 个字符，仅支持英文字母、数字、下划线和英文句点',
     outcomeUnknown:
-      '上次提交结果未知，已保留您的输入。请点击“重试”按原内容重新提交，或刷新后确认是否已保存。',
+      '上次提交结果未知，已保留您的输入。请点击“重试”按原内容重新提交，或到用户列表中确认是否已保存。',
     users: '用户管理',
     usersDescription: '管理用户账户、角色及登录会话。',
   },
@@ -326,6 +326,7 @@ const zhCN: UsersResource = {
     existingAccount: '这个邮箱已有账号，请用它登录后继续。',
     alreadyHaveAccount: '已有账号？去登录',
     goToLogin: '去登录',
+    accountCreated: '账号已创建，请登录后继续。',
     errors: {
       notFound: '邀请链接无效。',
       expired: '邀请已过期，请联系邀请人重新发送。',

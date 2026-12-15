@@ -194,7 +194,7 @@ const idID: LocaleResource<typeof enUS> = {
     usernameHint:
       '3–30 karakter: hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
     outcomeUnknown:
-      'Hasil penyimpanan terakhir tidak diketahui; masukan Anda tetap disimpan di formulir. Coba lagi untuk mengirim isi yang sama, atau muat ulang halaman untuk memeriksa apakah sudah tersimpan.',
+      'Hasil penyimpanan terakhir tidak diketahui; masukan Anda tetap disimpan di formulir. Coba lagi untuk mengirim isi yang sama, atau periksa daftar pengguna untuk melihat apakah sudah tersimpan.',
     users: 'Pengguna',
     usersDescription: 'Kelola akun, akses, dan sesi aktif.',
   },
@@ -360,6 +360,7 @@ const idID: LocaleResource<typeof enUS> = {
       'Alamat ini sudah memiliki akun. Masuklah untuk melanjutkan.',
     alreadyHaveAccount: 'Sudah punya akun? Masuk',
     goToLogin: 'Pergi untuk masuk',
+    accountCreated: 'Akun Anda telah dibuat. Masuk untuk melanjutkan.',
     errors: {
       notFound: 'Tautan undangan ini tidak valid.',
       expired: 'Undangan ini telah kedaluwarsa. Minta yang baru.',

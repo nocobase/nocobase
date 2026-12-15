@@ -177,7 +177,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     username: '使用者名稱',
     usernameHint: '3～30 個字元，僅支援英文字母、數字、底線和英文句點',
     outcomeUnknown:
-      '上次提交結果未知，已保留您的輸入。請點擊「重試」依原內容重新提交，或重新整理後確認是否已儲存。',
+      '上次提交結果未知，已保留您的輸入。請點擊「重試」依原內容重新提交，或到使用者列表中確認是否已儲存。',
     users: '使用者管理',
     usersDescription: '管理使用者帳號、角色及登入工作階段。',
   },
@@ -328,6 +328,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     existingAccount: '該地址已有賬戶。使用它登入以繼續。',
     alreadyHaveAccount: '已有帳號？前往登入',
     goToLogin: '前往登入',
+    accountCreated: '帳號已建立，請登入後繼續。',
     errors: {
       notFound: '此邀請連結無效。',
       expired: '此邀請已過期。要求換一張新的。',

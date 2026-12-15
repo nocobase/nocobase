@@ -194,7 +194,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     usernameHint:
       '3–30 caracteres: apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
     outcomeUnknown:
-      'O resultado do último salvamento é desconhecido; o que você digitou foi mantido. Tente novamente para enviar o mesmo conteúdo ou atualize a página para verificar se foi salvo.',
+      'O resultado do último salvamento é desconhecido; o que você digitou foi mantido. Tente novamente para enviar o mesmo conteúdo ou confira na lista de usuários se foi salvo.',
     users: 'Usuários',
     usersDescription: 'Gerencie contas, acessos e sessões ativas.',
     total_many: '{{count}} de usuários',
@@ -363,6 +363,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Este endereço já possui uma conta. Faça login com ele para continuar.',
     alreadyHaveAccount: 'Já tem uma conta? Entre',
     goToLogin: 'Vá para fazer login',
+    accountCreated: 'Sua conta foi criada. Entre para continuar.',
     errors: {
       notFound: 'Este link de convite não é válido.',
       expired: 'Este convite expirou. Peça um novo.',

@@ -562,7 +562,7 @@ async function fillInvitation(name: string) {
   fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
 }
 
-it('keeps the request whose result was lost and retries only that one', async () => {
+it('locks the details of the request whose result was lost and retries only that one', async () => {
   let attempt = 0;
   renderInvitation(() => {
     attempt += 1;
@@ -576,17 +576,9 @@ it('keeps the request whose result was lost and retries only that one', async ()
   expect((await screen.findByRole('alert')).textContent).toContain(
     'accept.outcomeUnknown',
   );
-  // Changed details are not sent while the first request's result is unknown.
-  fireEvent.change(screen.getByLabelText('accept.name'), {
-    target: { value: 'Nia changed' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
-  await vi.waitFor(() =>
-    expect(screen.getByRole('alert').textContent).toContain(
-      'accept.outcomeUnknown',
-    ),
-  );
-  expect(acceptCalls()).toHaveLength(1);
+  // The details stay as they were sent until the first request's result is known.
+  for (const label of ['accept.name', 'accept.username', 'accept.password'])
+    expect(screen.getByLabelText(label)).toHaveProperty('readOnly', true);
   fireEvent.click(screen.getByRole('button', { name: 'management.retry' }));
   await screen.findByText('Joined');
   expect(acceptCalls()).toHaveLength(2);
@@ -594,7 +586,43 @@ it('keeps the request whose result was lost and retries only that one', async ()
   expect(acceptCalls()[1][0].json).toMatchObject({ name: 'Nia' });
 });
 
-it('signs in when the retry finds the lost request already accepted the invitation', async () => {
+it('unlocks the details when the retry is refused, with the refusal under the username it was sent with', async () => {
+  const { ApiClientError } = await import('@nocobase/app-client');
+  const invalid = Object.assign(
+    new ApiClientError('Invalid', {
+      status: 400,
+      method: 'POST',
+      url: '/api/users/invitations/accept',
+      reason: 'INVALID_USERNAME',
+    }),
+    { reason: 'INVALID_USERNAME', status: 400 },
+  );
+  let attempt = 0;
+  renderInvitation(() => {
+    attempt += 1;
+    return Promise.reject(
+      attempt === 1 ? new TypeError('Failed to fetch') : invalid,
+    );
+  });
+  fireEvent.change(await screen.findByLabelText('accept.username'), {
+    target: { value: 'zhang_san' },
+  });
+  await fillInvitation('Nia');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'management.retry' }),
+  );
+  await vi.waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toBe(
+      'management.errors.invalidUsername',
+    ),
+  );
+  const username = screen.getByLabelText('accept.username') as HTMLInputElement;
+  expect(username.value).toBe('zhang_san');
+  expect(username.readOnly).toBe(false);
+  expect(acceptCalls()).toHaveLength(2);
+});
+
+it('sends the new account to sign in when the retry finds the lost request already accepted the invitation', async () => {
   const { ApiClientError } = await import('@nocobase/app-client');
   const accepted = Object.assign(
     new ApiClientError('Accepted', {
@@ -616,8 +644,15 @@ it('signs in when the retry finds the lost request already accepted the invitati
   fireEvent.click(
     await screen.findByRole('button', { name: 'management.retry' }),
   );
-  // The account the lost request created signs in with the password it was given.
-  await screen.findByText('Joined');
+  // The account the lost request created signs in on the sign-in page, not automatically.
+  expect(await screen.findByText('accept.accountCreated')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('button', { name: 'accept.goToLogin' })
+      .getAttribute('href'),
+  ).toBe('/login');
+  expect(mocks.session.get()).toBeNull();
+  expect(screen.queryByText('Joined')).toBeNull();
   expect(acceptCalls()).toHaveLength(2);
 });
 

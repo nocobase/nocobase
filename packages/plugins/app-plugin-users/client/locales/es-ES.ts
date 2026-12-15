@@ -197,7 +197,7 @@ const esES: LocaleResource<typeof enUS> = {
     usernameHint:
       '3–30 caracteres: solo letras inglesas, dígitos, guiones bajos (_) y puntos (.).',
     outcomeUnknown:
-      'Se desconoce el resultado del último guardado; se ha conservado lo que escribiste. Reintenta para enviar el mismo contenido de nuevo o actualiza la página para comprobar si se guardó.',
+      'Se desconoce el resultado del último guardado; se ha conservado lo que escribiste. Reintenta para enviar el mismo contenido de nuevo o revisa la lista de usuarios para comprobar si se guardó.',
     users: 'Usuarios',
     usersDescription: 'Gestiona cuentas, accesos y sesiones activas.',
     total_many: '{{count}} de usuarios',
@@ -365,6 +365,7 @@ const esES: LocaleResource<typeof enUS> = {
       'Esta dirección ya tiene una cuenta. Inicia sesión con él para continuar.',
     alreadyHaveAccount: '¿Ya tienes una cuenta? Inicia sesión',
     goToLogin: 'Ir a iniciar sesión',
+    accountCreated: 'Tu cuenta se ha creado. Inicia sesión para continuar.',
     errors: {
       notFound: 'Este enlace de invitación no es válido.',
       expired: 'Esta invitación ha caducado. Pide uno nuevo.',

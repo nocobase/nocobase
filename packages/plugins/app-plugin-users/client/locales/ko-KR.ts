@@ -189,7 +189,7 @@ const koKR: LocaleResource<typeof enUS> = {
     usernameHint:
       '3~30자, 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.',
     outcomeUnknown:
-      '마지막 저장 결과를 알 수 없습니다. 입력 내용은 유지되었습니다. “다시 시도”를 눌러 같은 내용을 다시 보내거나, 페이지를 새로 고쳐 저장되었는지 확인하세요.',
+      '마지막 저장 결과를 알 수 없습니다. 입력 내용은 유지되었습니다. “다시 시도”를 눌러 같은 내용을 다시 보내거나, 사용자 목록에서 저장되었는지 확인하세요.',
     users: '사용자 관리',
     usersDescription: '계정, 접근 권한 및 활성 세션을 관리합니다.',
   },
@@ -351,6 +351,7 @@ const koKR: LocaleResource<typeof enUS> = {
       '이 주소로 이미 계정이 있습니다. 계속하려면 해당 계정으로 로그인하세요.',
     alreadyHaveAccount: '이미 계정이 있으신가요? 로그인',
     goToLogin: '로그인으로 이동',
+    accountCreated: '계정이 생성되었습니다. 계속하려면 로그인하세요.',
     errors: {
       notFound: '유효하지 않은 초대 링크입니다.',
       expired: '초대가 만료되었습니다. 새 초대를 요청하세요.',
