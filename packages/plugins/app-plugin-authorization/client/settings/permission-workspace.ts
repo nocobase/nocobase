@@ -251,6 +251,17 @@ export function permissionWorkspace(
   const recordAccessTitle = (key: string): string =>
     text(source.recordAccess.find((entry) => entry.key === key)?.title ?? key);
 
+  const actionDescription = (
+    value: LocalizedText | undefined,
+    risk: PermissionAction['risk'],
+  ) => {
+    if (!value) return {};
+    const description = text(value);
+    return risk === 'high'
+      ? { description, warning: description }
+      : { description };
+  };
+
   const scopeOptions = (
     keys: readonly string[],
     order: readonly string[] | undefined,
@@ -402,10 +413,11 @@ export function permissionWorkspace(
       });
       const description =
         entry.actionDescriptions?.[action.name] ?? action.description;
+      const risk = entry.risks?.[action.name] ?? action.risk;
       actions.push({
         id,
         label: text(action.title),
-        ...(description ? { description: text(description) } : {}),
+        ...actionDescription(description, risk),
         ...(isView ? { view: true } : {}),
         ...(!BASIC_ACTIONS.has(action.name) ? { business: true } : {}),
         ...(slots.length ? { scopes: slots } : {}),
@@ -416,9 +428,7 @@ export function permissionWorkspace(
               ),
             }
           : {}),
-        ...((entry.risks?.[action.name] ?? action.risk)
-          ? { risk: entry.risks?.[action.name] ?? action.risk }
-          : {}),
+        ...(risk ? { risk } : {}),
         ...(action.humanOnly ? { humanOnly: text(action.humanOnly) } : {}),
       });
       bindings.set(id, {
@@ -535,9 +545,7 @@ export function permissionWorkspace(
       actions.push({
         id,
         label: text(action.title),
-        ...(action.description
-          ? { description: text(action.description) }
-          : {}),
+        ...actionDescription(action.description, risk),
         ...(isView ? { view: true } : {}),
         ...(risk ? { risk } : {}),
         ...(action.humanOnly ? { humanOnly: text(action.humanOnly) } : {}),

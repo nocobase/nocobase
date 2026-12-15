@@ -24,6 +24,7 @@ import enUS from '../../../client/locales/en-US.js';
 
 const words = enUS.settings;
 const editor = words.permissionEditor;
+const editWarning = 'Changing roles affects all members of those roles.';
 /** The CRM page's menu title. */
 const crmTitle = appWords['en-US'].navigation.home;
 const routes = [
@@ -106,6 +107,7 @@ const options = {
                 {
                   name: 'edit',
                   title: 'Change roles',
+                  description: editWarning,
                   risk: 'high',
                   requires: ['view'],
                 },
@@ -321,12 +323,17 @@ it('reviews every change before saving and marks high-risk permissions', async (
   );
   // A high-risk setting is turned on only after confirming it.
   await user.click(screen.getByRole('checkbox', { name: 'Change roles' }));
+  const confirmation = await screen.findByRole('alertdialog');
+  expect(confirmation).toHaveTextContent(editWarning);
   await user.click(
-    within(await screen.findByRole('alertdialog')).getByRole('button', {
+    within(confirmation).getByRole('button', {
       name: editor.confirmRiskyAction,
     }),
   );
   expect(screen.getByRole('checkbox', { name: 'Change roles' })).toBeChecked();
+  expect(
+    screen.getByText(editWarning, { selector: ':not(.sr-only)' }),
+  ).toBeVisible();
   expect(screen.getByText(words.unsavedRisky)).toBeVisible();
 
   await user.click(

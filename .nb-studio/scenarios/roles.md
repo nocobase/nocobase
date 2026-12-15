@@ -23,6 +23,12 @@ function: Roles and permission inspection
     "permission": true
   },
   {
+    "key": "roles.high-risk-warning",
+    "title": "An administrator reviews the impact of granting a high-risk permission",
+    "expected": "In Business operations and System settings, a high-risk permission with a description shows it in the confirmation dialog and beside the selected action after confirmation. The warning disappears when the action is cleared.",
+    "permission": true
+  },
+  {
     "key": "roles.directory-read",
     "title": "An administrator grants a role read-only access to the user directory",
     "expected": "View users is labeled Sensitive and can be selected without a high-risk confirmation. The saved role shows View users enabled with account management actions still off.",
