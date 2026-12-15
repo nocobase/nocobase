@@ -109,3 +109,79 @@ const richTextSanitizeOptions = {
 export function sanitizeRichTextHtml(value: string) {
   return sanitizeHtml(value, richTextSanitizeOptions);
 }
+
+// Markdown also produces tables, highlighted code and diagrams. Keep those extensions out of rich text fields.
+const alignment = { 'text-align': [/^(?:left|center|right)$/] };
+const markdownSanitizeOptions = {
+  ...richTextSanitizeOptions,
+  allowedTags: [
+    ...richTextSanitizeOptions.allowedTags,
+    'abbr',
+    'code',
+    'dd',
+    'del',
+    'details',
+    'div',
+    'dl',
+    'dt',
+    'hr',
+    'ins',
+    'kbd',
+    'mark',
+    'pre',
+    'qr-code',
+    'small',
+    'sub',
+    'summary',
+    'sup',
+    'table',
+    'thead',
+    'tbody',
+    'tfoot',
+    'tr',
+    'th',
+    'td',
+  ],
+  nonTextTags: ['script', 'style', 'textarea', 'option', 'iframe', 'object', 'svg', 'math', 'template', 'noscript'],
+  allowedAttributes: {
+    ...richTextSanitizeOptions.allowedAttributes,
+    a: [...richTextSanitizeOptions.allowedAttributes.a, 'title'],
+    abbr: ['title'],
+    ol: ['start'],
+    details: ['open'],
+    'qr-code': ['value', 'size', 'color', 'bordered'],
+    th: ['style', 'colspan', 'rowspan'],
+    td: ['style', 'colspan', 'rowspan'],
+  },
+  allowedClasses: {
+    ...richTextSanitizeOptions.allowedClasses,
+    code: ['hljs', /^language-[\w.+#-]+$/],
+    span: [/^hljs-[\w-]+$/, 'class_', 'function_'],
+  },
+  allowedStyles: {
+    ...richTextSanitizeOptions.allowedStyles,
+    th: alignment,
+    td: alignment,
+    img: {
+      ...richTextSanitizeOptions.allowedStyles.img,
+      'max-width': [imageStyleDimensionPattern],
+      'max-height': [imageStyleDimensionPattern],
+    },
+  },
+};
+
+export function sanitizeMarkdownHtml(value: string, diagramImages?: ReadonlySet<string>) {
+  if (!diagramImages?.size) return sanitizeHtml(value, markdownSanitizeOptions);
+  return sanitizeHtml(value, {
+    ...markdownSanitizeOptions,
+    transformTags: {
+      ...markdownSanitizeOptions.transformTags,
+      img(tagName: string, attributes: HtmlAttributes) {
+        const attribs = sanitizeImageAttributes(attributes);
+        // Only the current Mermaid renderer can supply an SVG image. Never enable SVG for arbitrary HTML.
+        if (diagramImages.has(attributes.src)) attribs.src = attributes.src;
+        return { tagName, attribs };
+      },
+    },
+  });
+}
