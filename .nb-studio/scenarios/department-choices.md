@@ -1,0 +1,44 @@
+---
+function: Department choices in business applications
+---
+
+```json
+[
+  {
+    "key": "department-choices.search",
+    "title": "A contract reader searches the available departments",
+    "expected": "The reader can find authorized departments by name and see only visible paths, even without access to Organization settings. A settings reader without the business grant cannot see contract choices.",
+    "permission": true
+  },
+  {
+    "key": "department-choices.create",
+    "title": "An employee with several assignments chooses the department for a new contract",
+    "expected": "The primary department is marked and used by default. Only a current assignment can be saved, even if the employee moved after loading the choices.",
+    "permission": true
+  },
+  {
+    "key": "department-choices.transfer",
+    "title": "A coordinator transfers a contract to another department",
+    "expected": "Only active destinations allowed by the transfer rule are offered and accepted. A forged destination leaves the contract unchanged.",
+    "permission": true
+  },
+  {
+    "key": "department-choices.admin",
+    "title": "An authorized administrator chooses from the full department tree",
+    "expected": "The administrator can choose any active department. Ordinary employees cannot switch to this source to expand their choices.",
+    "permission": true
+  },
+  {
+    "key": "department-choices.history",
+    "title": "A reader looks up department names for old contracts",
+    "expected": "The reader sees authorized names and paths once per department, including approved historical names. Missing and hidden departments return no label.",
+    "permission": true
+  },
+  {
+    "key": "department-choices.filter",
+    "title": "A reader filters contracts by several departments and exports the result",
+    "expected": "The pages, count, sum and export cover the same readable records in the selected departments and optional sub-departments, without duplicates. An empty or unauthorized selection exposes no records. Clearing restores the original list, including the reader's own cross-department contracts.",
+    "permission": true
+  }
+]
+```
