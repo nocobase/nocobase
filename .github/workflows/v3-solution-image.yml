@@ -10,7 +10,9 @@ run-name: solution-image:${{ inputs.solution }} ${{ inputs.tag }}${{ inputs.dry_
 #                                         registry.cn-shanghai.aliyuncs.com/nocobase/nococrm:1.0.0-beta.103
 #
 # `latest` moves too when the tag is the Solution's newest release tag, so publishing an older release again leaves it
-# alone. Nothing runs it on its own; run it by hand from the default branch once the Solution's release tag is pushed:
+# alone. Each Solution's release workflow starts it once its release tag is pushed (the same `image` job in each, with
+# the organization secret SOLUTION_IMAGE_TOKEN: a token with Actions: write on this repository); without that secret,
+# or to publish a release again, run it by hand from the default branch:
 #
 #   gh workflow run v3-solution-image.yml -R nocobase/nocobase -f solution=NocoCRM -f tag=v1.0.0-beta.103
 #
