@@ -60,7 +60,7 @@ export const RolesMenu: React.FC & {
     });
     mutate(res?.data || {});
     setLoading(false);
-  }, [api, data, mutate]);
+  }, [data]);
   const { lastItem, setLastItem } = useLoadMoreObserver({ loadMore });
 
   const handleSelect = ({ key }) => {
