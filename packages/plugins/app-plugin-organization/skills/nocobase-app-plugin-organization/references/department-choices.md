@@ -93,6 +93,8 @@ Only grant `labelIds` the user may see, including any ancestors whose names may 
 
 ## Call from the application
 
+In React, prefer the [department components and hooks](business-components.md), which follow every rule below. Call the endpoints directly only from other clients.
+
 Use the application API client under its configured API base. Import the request and response types from `@nocobase/app-plugin-organization/shared` with `import type`. URL-encode the source. Keep membership, user ID, permission, scope and expanded department lists out of the request.
 
 | Request under `/api/organization/departmentSources/{source}` | Input                                                                                                                                                        | Response                                                                              |

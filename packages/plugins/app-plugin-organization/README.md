@@ -56,6 +56,8 @@ Applications can register department sources with `businessDepartmentsToken` fro
 
 Use `GET /api/organization/departmentSources/{source}/options` for a searchable tree and the caller's assignment markers. Use `POST /api/organization/departmentSources/{source}/resolveNames` for a batch of labels, including explicitly permitted historical names. Both return the live organization revision. The [business integration guide](skills/nocobase-app-plugin-organization/references/department-choices.md) covers registration, request types, refresh, errors, server-side filters and write checks.
 
+Business screens import `DepartmentFilterTree`, `DepartmentSelect`, `DepartmentLabel` and the hooks `useDepartmentTree`, `useDepartmentOptions`, `useDepartmentFilter`, `useMyDepartments` and `useDepartmentNames` from `@nocobase/app-plugin-organization/client/business`. They read only registered sources, share requests and caches per session and permissions, batch labels and load large trees page by page. They are maintained separately from the settings pages, and neither side imports the other. See [department components and hooks](skills/nocobase-app-plugin-organization/references/business-components.md) for a contract list, form and transfer dialog, and the same screen built with hooks only.
+
 ## Read the live organization from another server plugin
 
 Import the original token from `@nocobase/app-plugin-organization/server/tokens`. Declare the organization plugin as a peer dependency. A missing registration means the feature is unavailable. Hide it or report the missing plugin to the operator. An empty manager list means the plugin is present and found no manager.
