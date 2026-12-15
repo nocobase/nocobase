@@ -1,5 +1,11 @@
 # @nocobase/app-skills
 
+## 0.1.0-beta.85
+
+### Patch Changes
+
+- 8f206ff: Stop the development server on initial backend startup failure or a port conflict, prevent requests from reaching another application, and keep watching for fixes after a failed reload.
+
 ## 0.1.0-beta.84
 
 ### Patch Changes

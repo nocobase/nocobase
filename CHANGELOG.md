@@ -2,6 +2,17 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-15.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.1)
+
+### 🚀 Improvements
+
+- **[Configuration]** Application configuration now has a collapsible section sidebar that folds to icons, keeps your search and filters when you pick a section, lists unsaved changes before saving and asks before you leave with unsaved changes. ([#12122](https://github.com/nocobase/nocobase/pull/12122))
+
+### 🐛 Bug Fixes
+
+- **[Notifications]** Notification kinds whose variables contain a dot, such as `{{document.title}}`, can save their default text again. ([#12099](https://github.com/nocobase/nocobase/pull/12099))
+- **[CLI]** `nocobase dev` stops on initial backend startup failure or a port conflict without forwarding requests to another application and recovers from broken edits at the same URL. ([#12121](https://github.com/nocobase/nocobase/pull/12121))
+
 ## [nocobase-v3-beta/2026-12-14.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-14.1)
 
 ### 🎉 New Features

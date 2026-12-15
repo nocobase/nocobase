@@ -2,6 +2,17 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-15.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.1)
+
+### 🚀 改善
+
+- **[設定]** アプリケーション設定に、アイコン表示へ折りたためるセクションサイドバーを導入しました。セクションを選んでも検索と絞り込みが保たれ、保存前に未保存の変更を一覧で確認でき、未保存のまま離れる前に確認します。 ([#12122](https://github.com/nocobase/nocobase/pull/12122))
+
+### 🐛 不具合修正
+
+- **[通知]** `{{document.title}}` のようにドットを含む変数を持つ通知種別で、既定の文面を再び保存できるようになりました。 ([#12099](https://github.com/nocobase/nocobase/pull/12099))
+- **[CLI]** `nocobase dev` はバックエンドの初回起動に失敗した場合やポートが競合した場合に別のアプリへリクエストを転送せずに停止し、再読み込み時のコードの誤りを修正すると元の URL で利用を再開できます。 ([#12121](https://github.com/nocobase/nocobase/pull/12121))
+
 ## [nocobase-v3-beta/2026-12-14.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-14.1)
 
 ### 🎉 新機能
