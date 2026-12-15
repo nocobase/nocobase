@@ -1,5 +1,5 @@
 /**
- * The `mail` section's panel on System settings › Application configuration: the OAuth redirect URL to register with
+ * The `mail` section's panel on the Application configuration page: the OAuth redirect URL to register with
  * Google or Microsoft, ready to copy, then the page's own Providers card and the remaining Mail settings. Loaded only
  * when the section is opened.
  */

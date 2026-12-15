@@ -49,6 +49,7 @@ function text(config: object, key: string): string | undefined {
 function connectionConfig(
   name: string,
   source: ConnectionConfig,
+  tenant: boolean,
   migration: AppDatabaseMigrationConfig | undefined,
   refs: readonly AppBackupFileReference[],
   preference: NonNullable<AppBackupConfig['connections']>[string] | undefined,
@@ -171,7 +172,7 @@ function connectionConfig(
         tls: preference?.tls ?? (ssl ? { mode: standardTls } : undefined),
       };
       return source.dialect === 'postgres'
-        ? { ...server, dialect: 'postgres' }
+        ? { ...server, dialect: 'postgres', ...(tenant ? { schema } : {}) }
         : {
             ...server,
             dialect: 'mysql',
@@ -226,7 +227,7 @@ function contains(parent: string, child: string): boolean {
 
 export async function resolveAppBackupTarget(
   app: Application,
-  options: { filesOnly?: boolean } = {},
+  options: { filesOnly?: boolean; tenant?: boolean } = {},
 ): Promise<BackupTarget> {
   const backup = app.config.get<AppBackupConfig>('backup') ?? {};
   const manifest = await readAppPackage(app.paths.root());
@@ -266,6 +267,7 @@ export async function resolveAppBackupTarget(
         connectionConfig(
           name,
           config,
+          options.tenant === true && name === defaultConnectionName(database),
           phases.get(name),
           (backup.fileReferences ?? []).filter(
             (ref) =>

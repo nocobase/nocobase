@@ -166,7 +166,7 @@
               "language": "bash"
             },
             {
-              "text": "In the same container command, use config get --json to inspect effective values and their sources with secrets redacted. Use config unset logging.level to remove a YAML key, or add --entry to remove an entire map. Preview either write command with --dry-run."
+              "text": "In the same container command, use config get --json to inspect effective values and their sources with secrets redacted. Use config unset logging.level --target file to remove a YAML key, or add --entry to remove an entire map. Preview either write command with --dry-run."
             },
             {
               "text": "Keep config.yml and storage/ on the host and reuse them across image updates. The project’s .env is not passed to the container automatically; supply any additional variables with the same -e or --env-file options for configuration checks and startup."

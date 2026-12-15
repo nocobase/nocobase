@@ -1,5 +1,19 @@
 # @nocobase/app-plugin-authorization
 
+## 1.0.0-beta.48
+
+### Patch Changes
+
+- 85624f7: Show high-risk permission descriptions in the confirmation dialog and beside selected actions in the role editor.
+- Updated dependencies [5339f7b]
+- Updated dependencies [e63ec2e]
+- Updated dependencies [6961ba4]
+- Updated dependencies [55ceadd]
+- Updated dependencies [0eecfbe]
+  - @nocobase/app-client@4.0.0-beta.21
+  - @nocobase/app-plugin-authentication@2.0.0-beta.33
+  - @nocobase/app-server@5.0.0-beta.20
+
 ## 1.0.0-beta.47
 
 ### Minor Changes

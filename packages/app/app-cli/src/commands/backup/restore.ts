@@ -40,9 +40,10 @@ export default class BackupRestore extends AppCommand {
   public async run(): Promise<RestoreBackupResult> {
     const { args, flags } = await this.parse(BackupRestore);
     const result = await runBackupCommand((signal) =>
-      this.withApp(async ({ app }) => {
+      this.withApp(async ({ app, env }) => {
+        const tenant = Boolean(env.NOCOBASE_TENANT_ID);
         const filesOnly = flags['files-only'];
-        const target = await resolveAppBackupTarget(app, { filesOnly });
+        const target = await resolveAppBackupTarget(app, { filesOnly, tenant });
         const options = {
           sha256: flags.sha256,
           connections: flags.connection,
@@ -61,7 +62,7 @@ export default class BackupRestore extends AppCommand {
             error.code !== 'RESTORE_CONNECTION_MISSING'
           )
             throw error;
-          const { connections } = await resolveAppBackupTarget(app);
+          const { connections } = await resolveAppBackupTarget(app, { tenant });
           return restoreBackup(args.file, { ...target, connections }, options);
         }
       }),

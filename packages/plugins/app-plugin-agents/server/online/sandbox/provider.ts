@@ -62,7 +62,7 @@ class PreparedSandbox implements OnlineAgentSandboxPreparation {
 
   sandboxInstructions(bin?: string): string {
     return [
-      'Virtual shell: /tmp is the only writable directory; /skills is read-only. No host files, environment, network or external runtimes.',
+      'Virtual shell: /tmp is the only writable directory and /dev/null discards output; /skills is read-only. A write elsewhere stops the whole command. No host files, environment, network or external runtimes.',
       bin
         ? 'Application CLI: ' +
           bin +
@@ -264,10 +264,16 @@ class SandboxExecution implements OnlineAgentSandbox {
       return shellResult(await this.bash.exec(command, { signal }));
     } catch (error) {
       signal.throwIfAborted();
+      // just-bash aborts the whole command on a refused redirection; report it like any failed command.
       return {
         ok: false,
         output: clip(
-          error instanceof Error ? error.message : 'Virtual shell failed.',
+          [
+            'exit code 1',
+            '[stderr]',
+            error instanceof Error ? error.message : 'Virtual shell failed.',
+            'The command stopped at this error and its earlier output was discarded.',
+          ].join('\n'),
         ),
         exitCode: 1,
       };

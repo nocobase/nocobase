@@ -10,29 +10,14 @@ import {
   type ConfigSectionRegistration,
   type ConfigVariantRegistration,
 } from '@nocobase/app-client/config';
-import { actionAccess, pageAccess } from '@nocobase/app-client/plugins';
 import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { ConfigSectionLink } from '../../client/components/config-section-link.js';
 import NotificationConfigSection from '../../client/config/notification-config-section.js';
 import { summarizeChannel } from '../../client/config/register.js';
 import notification from '../../client/index.js';
 
 const NAMESPACE = '@nocobase/app-plugin-notification';
-
-// The grants the caller holds, each a check as `pageAccess` / `actionAccess` build it.
-const permission = vi.hoisted(() => ({ grants: [] as unknown[] }));
-vi.mock('@nocobase/app-plugin-authorization/client', () => ({
-  useCan: (check: unknown) => ({
-    can: permission.grants.some(
-      (grant) => JSON.stringify(grant) === JSON.stringify(check),
-    ),
-    isPending: false,
-    error: undefined,
-    retry: () => undefined,
-  }),
-}));
 
 function recordingRegistry() {
   const sections: ConfigSectionRegistration[] = [];
@@ -66,9 +51,6 @@ const leaf = (path: string, value: unknown, pendingValue?: unknown) =>
     value,
     ...(pendingValue !== undefined ? { pendingValue } : {}),
   }) as ConfigItemView;
-
-const PAGE = pageAccess('settings.config');
-const READ = actionAccess('config.application', 'read');
 
 describe('notification in Application configuration', () => {
   it('registers the section under Business, lazily, with every channel type the server offers', async () => {
@@ -209,57 +191,5 @@ describe('notification in Application configuration', () => {
       ...document.querySelectorAll<HTMLElement>('[data-builtin-channel]'),
     ].map((element) => element.dataset.builtinChannel);
     expect(names).toEqual(['inbox', 'odd']);
-  });
-
-  it('links to the section only when the configuration plugin is installed and its page and settings may be read', async () => {
-    permission.grants = [PAGE, READ];
-    await renderWithApp(
-      <ConfigSectionLink section='notification'>
-        Configure channels
-      </ConfigSectionLink>,
-      {
-        namespace: NAMESPACE,
-        services: (app) =>
-          app.container.instance(
-            configFormRegistryToken,
-            recordingRegistry().registry,
-          ),
-      },
-    );
-    expect(
-      screen.getByRole('link', { name: 'Configure channels' }),
-    ).toHaveAttribute('href', '/settings/config?section=notification');
-  });
-
-  it.each([
-    ['the page alone', [PAGE]],
-    ['reading the settings alone', [READ]],
-  ])('offers no link to a caller with %s', async (_, grants) => {
-    permission.grants = grants;
-    await renderWithApp(
-      <ConfigSectionLink section='notification'>
-        Configure channels
-      </ConfigSectionLink>,
-      {
-        namespace: NAMESPACE,
-        services: (app) =>
-          app.container.instance(
-            configFormRegistryToken,
-            recordingRegistry().registry,
-          ),
-      },
-    );
-    expect(screen.queryByRole('link')).toBe(null);
-  });
-
-  it('offers no link without the configuration plugin', async () => {
-    permission.grants = [PAGE, READ];
-    await renderWithApp(
-      <ConfigSectionLink section='notification'>
-        Configure channels
-      </ConfigSectionLink>,
-      { namespace: NAMESPACE },
-    );
-    expect(screen.queryByRole('link')).toBe(null);
   });
 });

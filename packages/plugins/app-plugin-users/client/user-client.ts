@@ -228,23 +228,28 @@ export class UsersClient {
       .then(({ data, meta }) => ({ items: data, ...meta }));
   }
 
+  /** `signal` abandons the request, as `useSubmission` does when its wait times out. */
   create<TUser extends ManagedUser = ManagedUser>(
     input: CreateUserInput,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<TUser> {
-    return this.send<TUser>('users', 'POST', input, idempotencyKey);
+    return this.send<TUser>('users', 'POST', input, idempotencyKey, signal);
   }
 
+  /** `signal` abandons the request, as `useSubmission` does when its wait times out. */
   update<TUser extends ManagedUser = ManagedUser>(
     userId: string,
     input: UpdateUserInput,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<TUser> {
     return this.send<TUser>(
       `users/${encodeURIComponent(userId)}`,
       'PATCH',
       input,
       idempotencyKey,
+      signal,
     );
   }
 
@@ -417,11 +422,13 @@ export class UsersClient {
     method: 'POST' | 'PATCH' | 'PUT',
     json?: unknown,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<T> {
     return this.api
       .request<DataResponse<T>>({
         path,
         method,
+        ...(signal ? { signal } : {}),
         ...(idempotencyKey
           ? { headers: { 'Idempotency-Key': idempotencyKey } }
           : {}),

@@ -260,9 +260,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       description: '存放檔案的磁碟，以及新上傳檔案的預設磁碟',
       disks: '儲存磁碟',
     },
-    links: {
-      configure: '設定磁碟',
-    },
     setDefault: '設為預設',
     check: {
       run: '測試連線',

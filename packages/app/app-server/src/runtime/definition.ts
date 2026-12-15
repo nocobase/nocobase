@@ -3,7 +3,12 @@ import { resolveDatabaseConfig } from '../database/resolve-config.js';
 import type { AppDatabaseConfig } from '../database/types.js';
 import type { AppConfigFactory } from '../config/index.js';
 import type { ConfigMap } from '@nocobase/config';
-import { AppConfig, defineConfigStoreSettings } from '../config/index.js';
+import {
+  AppConfig,
+  defineConfigStoreSettings,
+  resolveConfigStoreType,
+} from '../config/index.js';
+import { CONFIG_STORE_PLUGIN } from '../config/store-config.js';
 import { registerBackupConfig } from '../backup/config.js';
 import { registerCachingConfig } from '../caching/config.js';
 import { registerDriveConfig } from '../drive/config.js';
@@ -156,6 +161,17 @@ export async function resolveAppRuntime(
     }
   }
   await appConfig.loadSectionEnvironment(context.environment);
+  // The default store needs its plugin and a default database connection. Without them runtime writes stay off; another
+  // store the application or the deployment selects is kept, and reported when nothing registers it.
+  if (
+    resolveConfigStoreType(appConfig) === 'database' &&
+    (!context.plugins.plugins.some(
+      ({ definition: plugin }) => plugin.packageName === CONFIG_STORE_PLUGIN,
+    ) ||
+      !appConfig.get('database') ||
+      appConfig.get('database.default') === 'none')
+  )
+    appConfig.mergeDefaults({ config: { store: { type: 'none' } } });
   if (options.prepareDatabaseDrivers !== false)
     await prepareRuntimeDatabaseDrivers(appConfig);
   return runtime;

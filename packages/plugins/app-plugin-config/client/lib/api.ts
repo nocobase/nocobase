@@ -1,14 +1,11 @@
 /**
- * The configuration API as the settings page reads it: `/api/config`, `/api/config/status` and `/api/config/restart`
+ * The configuration API as the settings page reads it: `/api/config` and `/api/config/status`
  * through the application's API client. The shapes mirror `server/routes/schemas.ts`.
  */
 import { ApiClientError, useApiClient } from '@nocobase/app-client';
 import type {
-  ConfigChangeInput,
   ConfigItemView,
   ConfigListMeta,
-  ConfigTakesEffect,
-  ConfigUpdateResult,
 } from '@nocobase/app-client/config';
 import { useMemo } from 'react';
 
@@ -33,10 +30,6 @@ export interface ConfigList {
   readonly items: readonly ConfigItem[];
   readonly meta: ConfigListMeta;
 }
-
-export type ConfigChange = ConfigChangeInput;
-
-export type TakesEffect = ConfigTakesEffect;
 
 export interface ConfigNode {
   readonly nodeId: string;
@@ -79,22 +72,9 @@ export interface ConfigClusterStatus {
   }[];
 }
 
-export type RestartScope = 'auto' | 'rolling' | 'all';
-
-export interface ConfigRestartResult {
-  readonly scope: 'rolling' | 'all';
-  readonly paths: readonly string[];
-}
-
 export interface ConfigApi {
   list(): Promise<ConfigList>;
-  update(body: {
-    readonly expectedRevision: string;
-    readonly dryRun?: boolean;
-    readonly changes: readonly ConfigChange[];
-  }): Promise<ConfigUpdateResult>;
   status(): Promise<ConfigClusterStatus>;
-  restart(scope: RestartScope): Promise<ConfigRestartResult>;
 }
 
 export function useConfigApi(): ConfigApi {
@@ -108,25 +88,9 @@ export function useConfigApi(): ConfigApi {
         }>({ path: 'config' });
         return { items: response.data, meta: response.meta };
       },
-      async update(body) {
-        const response = await client.request<{ data: ConfigUpdateResult }>({
-          path: 'config',
-          method: 'PATCH',
-          json: body,
-        });
-        return response.data;
-      },
       async status() {
         const response = await client.request<{ data: ConfigClusterStatus }>({
           path: 'config/status',
-        });
-        return response.data;
-      },
-      async restart(scope) {
-        const response = await client.request<{ data: ConfigRestartResult }>({
-          path: 'config/restart',
-          method: 'POST',
-          json: { scope },
         });
         return response.data;
       },

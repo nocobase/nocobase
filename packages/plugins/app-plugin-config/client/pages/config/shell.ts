@@ -14,8 +14,8 @@ import { createContext, useContext, type Provider } from 'react';
 
 import type { ConfigItem, ConfigListMeta } from '../../lib/api.js';
 import type { Labels, Translate } from '../../lib/format.js';
-import type { Draft, DraftChange } from './item-row.js';
-import type { RestartTarget, StaleReason } from './review.js';
+import type { Draft, DraftChange, StaleReason } from './item-row.js';
+import type { RestartTarget } from './restart-targets.js';
 
 export interface ConfigShell {
   readonly items: readonly ConfigItem[];

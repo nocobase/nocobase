@@ -1,5 +1,5 @@
 /**
- * The `notification` section's panel on System settings › Application configuration: the built-in channels, which
+ * The `notification` section's panel on the Application configuration page: the built-in channels, which
  * cannot be changed or removed here, apart from the channels that can; then the page's channel card for the others,
  * whose rows carry their type's icon, and the remaining settings. Loaded only when the section is opened.
  */

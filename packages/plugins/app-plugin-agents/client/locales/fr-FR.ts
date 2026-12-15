@@ -1461,7 +1461,7 @@ const frFR: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'fr-FR'),
     failure: {
       stepLimit:
-        'Ce tour a atteint la limite de {{limit}} étapes. Envoyez un nouveau message pour continuer avec les résultats des outils.',
+        'Ce tour a été mis en pause à la limite de {{limit}} étapes. La conversation et les résultats des outils sont conservés.',
       detailsUnavailable:
         'Impossible de lire les détails de l’erreur du modèle.',
       detailsLoading: 'Chargement des détails…',
@@ -1483,6 +1483,8 @@ const frFR: LocaleResource<typeof enUS> = {
       failed: 'Échec de la réponse',
       unknown: 'Résultat non confirmé',
       cancelled: 'Annulée',
+      paused: 'En pause',
+      continue: 'Continuer',
       check:
         'Certaines actions ont peut-être déjà été effectuées. Vérifiez-les avant de renvoyer.',
       disconnected:
@@ -1653,8 +1655,6 @@ const frFR: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Modèle : {{name}} · {{service}} ; choisir un modèle',
       modelLoadFailed: 'Impossible de charger le modèle de la conversation',
       modelChangeFailed: 'Impossible de confirmer le changement de modèle',
-      modelSearch: 'Rechercher des modèles',
-      noMatchingModels: 'Aucun modèle correspondant',
       modelHint: 'Choisissez un modèle en ligne avec lequel discuter.',
       mixedHint:
         'Choisissez un modèle en ligne ou un agent sur un environnement d’exécution pour discuter.',
@@ -1846,13 +1846,6 @@ const frFR: LocaleResource<typeof enUS> = {
       remove: 'Retirer le contexte : {{label}}',
       inspect: 'Afficher le contexte : {{label}}',
       preview: 'Contexte : {{label}}',
-    },
-    modes: {
-      label: 'Type d’Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Passer à Chat Agent',
-      switchToRunner: 'Passer à Coding Agent',
     },
     history: {
       title: 'Conversations',

@@ -1412,7 +1412,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'ja-JP'),
     failure: {
       stepLimit:
-        'このターンは {{limit}} ステップの上限に達しました。新しいメッセージを送信して、これまでのツールの結果を使って続けてください。',
+        'このターンは {{limit}} ステップの上限に達したため一時停止しました。会話とツールの結果は保持されています。',
       detailsUnavailable: 'モデルエラーの詳細を読み込めませんでした。',
       detailsLoading: '詳細を読み込み中…',
       providerCode: 'プロバイダーのエラーコード：{{code}}',
@@ -1433,6 +1433,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       failed: '返信に失敗しました',
       unknown: '結果は未確認です',
       cancelled: 'キャンセルしました',
+      paused: '一時停止中',
+      continue: '続ける',
       check:
         '一部の操作はすでに完了している可能性があります。再送信する前に確認してください。',
       disconnected:
@@ -1598,8 +1600,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'モデル：{{name}} · {{service}}。モデルを選ぶ',
       modelLoadFailed: '会話のモデルを読み込めませんでした',
       modelChangeFailed: 'モデルの変更を確認できませんでした',
-      modelSearch: 'モデルを検索',
-      noMatchingModels: '一致するモデルはありません',
       modelHint: 'チャットするオンラインのモデルを選んでください。',
       mixedHint:
         'チャットするオンラインモデルか実行環境のエージェントを選択してください。',
@@ -1786,13 +1786,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       remove: 'コンテキストを削除：{{label}}',
       inspect: 'コンテキストを表示：{{label}}',
       preview: 'コンテキスト：{{label}}',
-    },
-    modes: {
-      label: 'Agent の種類',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Chat Agent に切り替え',
-      switchToRunner: 'Coding Agent に切り替え',
     },
     history: {
       title: '会話',

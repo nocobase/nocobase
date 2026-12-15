@@ -4,6 +4,7 @@ import {
 } from '../../client/layouts/use-sidebar-preference.js';
 import {
   apiClientToken,
+  realtimeClientToken,
   ClientApplicationContext,
   NavigationGuardProvider,
   type ClientApplication,
@@ -465,12 +466,18 @@ function renderApplication(
     [apiClientToken, apiClient],
     [authenticationClientToken, authClient],
     [authorizationClientToken, authorizationClient],
+    // An idle connection: these pages subscribe to nothing.
+    [
+      realtimeClientToken,
+      { state: 'idle', reconnect: vi.fn(), onStateChange: () => () => {} },
+    ],
   ]);
   const app = {
     config: createAppClientConfig({ rawConfig: options.config ?? {} }),
     runtime: { headerActions: [], routes: clientRoutes },
     services: {
       has: (token: unknown) => registered.has(token),
+      resolveIfCreated: (token: unknown) => registered.get(token),
       resolve: (token: unknown) => {
         if (registered.has(token)) return registered.get(token);
         throw new Error(`Unexpected service token: ${String(token)}`);

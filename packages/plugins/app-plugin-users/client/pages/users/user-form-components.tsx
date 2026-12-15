@@ -353,22 +353,57 @@ export function UserFormFrame<
         <SettingsLoading />
       ) : (
         !frame.loadError && (
-          <FeedbackForm
-            aria-busy={frame.busy}
-            submitting={frame.busy}
-            error={frame.error}
-            errorContent={<SettingsError error={frame.error} inline />}
-            id={formId}
-            ref={frame.formRef}
-            onSubmit={(event) => {
-              event.preventDefault();
-              frame.submit(event.currentTarget);
-            }}
-            noValidate
-            className='flex flex-col gap-4'
-          >
-            {children}
-          </FeedbackForm>
+          <>
+            {frame.unresolved ? (
+              <Alert id={frame.unresolved.id} tabIndex={-1} className='mb-4'>
+                <AlertDescription className='flex flex-col items-start gap-2'>
+                  {t('management.outcomeUnresolved')}
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={frame.unresolved.resolve}
+                  >
+                    {t('management.outcomeNotSaved')}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            <FeedbackForm
+              aria-busy={frame.busy}
+              submitting={frame.busy}
+              error={frame.error}
+              errorContent={
+                frame.outcomeUnknown ? (
+                  <>
+                    {t('management.outcomeUnknown')}
+                    {frame.retry ? (
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={frame.retry}
+                      >
+                        {t('management.retry')}
+                      </Button>
+                    ) : null}
+                  </>
+                ) : (
+                  <SettingsError error={frame.error} inline />
+                )
+              }
+              id={formId}
+              ref={frame.formRef}
+              onSubmit={(event) => {
+                event.preventDefault();
+                frame.submit(event.currentTarget);
+              }}
+              noValidate
+              className='flex flex-col gap-4'
+            >
+              {children}
+            </FeedbackForm>
+          </>
         )
       )}
       {frame.leaveDialog}

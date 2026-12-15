@@ -745,10 +745,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       description:
         'Gmail または Microsoft 365 のプロバイダーを追加する前に、この URL を Google Cloud Console または Microsoft Entra ID に登録してください。',
     },
-    links: {
-      configure: 'プロバイダーを設定',
-      addProvider: 'プロバイダーを追加',
-    },
     variants: {
       gmail: {
         title: 'Gmail',

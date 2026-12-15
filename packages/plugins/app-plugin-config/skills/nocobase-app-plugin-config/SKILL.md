@@ -1,20 +1,22 @@
 ---
 name: nocobase-app-plugin-config
-description: Enable the NocoBase database configuration store, integrate /api/config with an App-owned settings page, diagnose node drift or unreadable secrets, and migrate writable paths. Excludes general configuration declarations, deployment management and UI implementation.
+description: Let a plugin change its own settings at runtime through app.config, enable or turn off the NocoBase database configuration store, diagnose node drift or unreadable secrets, and migrate writable paths. Excludes general configuration declarations, deployment management and UI implementation.
 ---
 
 # Application configuration store
 
-`@nocobase/app-plugin-config` provides the `database` store, node synchronization, the management API and migration helpers on the server, and System settings › Application configuration with the `configFormRegistryToken` registry on the client. Other plugins and the App add categories, section titles, field controls and panels through `@nocobase/app-client/config` (see `references/configuration.md` in `nocobase-app-plugin-development`), and an App can replace the page with `routeComponentOverrides`. Follow the [management API](references/management-api.md) for permissions, previews, saves, conflicts and restarts.
+`@nocobase/app-plugin-config` provides the `database` store, node synchronization and migration helpers. It is a capability, not a settings product: a plugin whose settings should change at runtime serves its own routes and page, and calls `app.config.update()` from them. Follow [settings routes](references/settings-routes.md).
 
-Never read or write `configEntries`, `configMeta` or `configNodes` directly. Leave bootstrap settings and changes that require redeployment to the deployment owner. Do not build a second API for them. For `defineAppConfig` declarations and the general `pnpm nocobase config` workflow, see `references/services-and-jobs.md` and `references/cli.md` in `nocobase-app-development`.
+The plugin itself only reads: `GET /api/config` lists every setting with its source, `GET /api/config/status` reports every instance, and the read-only page at `/settings/config` shows both. No menu links to that page, so do not link to it from another page. Both routes require `config.application` `read` and reject the built-in Agent's run credential.
+
+Never read or write `configEntries`, `configMeta` or `configNodes` directly. Leave bootstrap settings and changes that require redeployment to the deployment owner. For `defineAppConfig` declarations and the general `pnpm nocobase config` workflow, see `references/configuration.md` in `nocobase-app-plugin-development` and `references/cli.md` in `nocobase-app-development`.
 
 ## Enable and verify the database store
 
 1. Check for the default export of `@nocobase/app-plugin-config/server` in `server/plugins.ts`. The Default template registers it. Configure a working default database connection and apply pending migrations before startup if the deployment manages them separately.
 2. Configure the same `secrets.keys` on every instance before storing sensitive values. The plugin seals them with the application's secrets service and includes them in key rotation.
-3. The store defaults to `none`. Set `config.store.type` to `database` in deployment configuration or set `APP_CONFIG_STORE=database`, then restart the instances. Switching stores leaves saved overrides behind and switching back can reactivate them.
-4. Run `pnpm nocobase config check`. With read access, confirm `meta.status.store.name` is `database` in `GET /api/config` and check the expected nodes in `GET /api/config/status`. Use the [dry run](references/management-api.md#preview-and-save) to verify an eligible path without changing it.
+3. The store defaults to `database` when this plugin is registered and the application has a default database connection, and to `none` otherwise. Set `config.store.type: none` or `APP_CONFIG_STORE=none` to turn it off, then restart the instances. Switching stores leaves saved overrides behind and switching back can reactivate them.
+4. Run `pnpm nocobase config check`, then `pnpm nocobase config status` to confirm the store and the expected nodes. Preview an eligible path with `pnpm nocobase config set <path>=<value> --target store --dry-run`.
 
 ## Keep instances in sync
 

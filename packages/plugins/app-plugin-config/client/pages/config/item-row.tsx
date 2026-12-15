@@ -31,7 +31,7 @@ import {
 
 import type { ConfigItem } from '../../lib/api.js';
 import { CopyCommand } from './copy-command.js';
-import type { RestartTarget, StaleReason } from './review.js';
+import type { RestartTarget } from './restart-targets.js';
 import {
   baseSourceText,
   cliCommand,
@@ -49,6 +49,10 @@ export type DraftChange = ConfigDraftChange;
  * typed secret stays a secret, whatever the list says later.
  */
 export type Draft = ConfigDraft;
+
+/** Why a draft can no longer be kept as it is. */
+export type StaleReason =
+  'missing' | 'action' | 'secret' | 'type' | 'permission';
 
 /** A value as an input holds it. */
 function inputText(value: unknown): string {

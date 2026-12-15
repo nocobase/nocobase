@@ -50,9 +50,12 @@ export default class BackupCreate extends AppCommand {
   public async run(): Promise<CreateBackupResult> {
     const { flags } = await this.parse(BackupCreate);
     const result = await runBackupCommand((signal) =>
-      this.withApp(async ({ app }) =>
+      this.withApp(async ({ app, env }) =>
         createBackup(
-          await resolveAppBackupTarget(app, { filesOnly: flags['files-only'] }),
+          await resolveAppBackupTarget(app, {
+            filesOnly: flags['files-only'],
+            tenant: Boolean(env.NOCOBASE_TENANT_ID),
+          }),
           {
             output: flags.output,
             online: !flags.offline,

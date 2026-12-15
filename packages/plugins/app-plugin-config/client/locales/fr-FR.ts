@@ -12,7 +12,7 @@ const frFR: ConfigClientResource = {
     entryDiscard:
       "Ce que vous avez saisi dans ce formulaire n'est pas enregistré et sera perdu.",
     summary:
-      "Gérez les paramètres d'exécution, voyez d'où vient chaque valeur et gardez les instances synchronisées.",
+      'Consultez les paramètres utilisés, l’origine de chaque valeur et la synchronisation des instances.',
     help: 'Ordre de priorité des valeurs',
     toggle: 'Afficher ou masquer la liste des sections',
     title: 'Sections',
@@ -30,15 +30,8 @@ const frFR: ConfigClientResource = {
     copyFailed: 'Impossible de copier la commande',
     inherited: 'Non défini · utilise {{value}}',
     notSet: 'Non défini',
-    changesOpen: 'Voir les modifications',
-    changesTitle: 'Modifications non enregistrées',
-    jump: 'Aller au paramètre',
-    undo: 'Annuler cette modification',
     leaveTitle: 'Abandonner les modifications non enregistrées ?',
-    leaveDescription:
-      'Les modifications de paramètres non enregistrées seront perdues.',
     stay: "Continuer l'édition",
-    discard: 'Abandonner et quitter',
     entriesNote:
       "Les entrées sont vérifiées et enregistrées dans leur propre boîte de dialogue, à part de la barre d'enregistrement.",
     sync: 'Synchronisation',
@@ -54,8 +47,6 @@ const frFR: ConfigClientResource = {
   },
   nav: {
     title: "Configuration de l'application",
-    description:
-      "Paramètres d'exécution, origine de chaque valeur et synchronisation des instances",
   },
   page: {
     title: "Configuration de l'application",
@@ -80,18 +71,17 @@ const frFR: ConfigClientResource = {
       all: ' (y compris des paramètres nécessitant le redémarrage de toutes les instances)',
       paths: 'En attente : {{paths}}',
       showOnly: 'Afficher uniquement ceux-ci',
-      restart: 'Redémarrer pour appliquer',
     },
     noStore: {
       title:
         "Lecture seule : le stockage de configuration d'exécution est désactivé",
       description:
-        'Pour modifier les paramètres ici et garder les instances synchronisées, définissez config.store.type: database dans config.yml, ou APP_CONFIG_STORE=database.',
+        'Modifiez config.yml ou les variables d’environnement, puis redémarrez. Pour autoriser les changements pendant l’exécution, définissez config.store.type: database.',
     },
     readOnly: {
       title: 'Vous pouvez consulter la configuration, mais pas la modifier',
       description:
-        "La modification des paramètres et le redémarrage des instances nécessitent l'autorisation « Configuration de l'application · Modifier ».",
+        'Utilisez nocobase config set, ou modifiez config.yml puis redémarrez.',
     },
     storeErrors:
       "Certaines valeurs stockées n'ont pas pu être utilisées : {{paths}}",
@@ -178,92 +168,18 @@ const frFR: ConfigClientResource = {
     },
   },
   draft: {
-    count_one: '{{count}} modification non enregistrée',
-    count_other: '{{count}} modifications non enregistrées',
-    count_many: '{{count}} modifications non enregistrées',
-    note: "Les modifications sont vérifiées par une simulation avant d'être enregistrées ensemble.",
-    stale:
-      'Annulez les modifications des paramètres qui ne sont plus proposés comme avant : {{paths}}',
     discard: 'Abandonner',
-    discardStale: 'Annuler les modifications invalides',
-    review: 'Vérifier et enregistrer ({{count}})',
     checking: 'Vérification…',
   },
   save: {
-    title: 'Vérifier les modifications',
-    description:
-      'Basé sur la révision #{{revision}} du stockage ; {{count}} modification(s) seront enregistrées.',
-    effect: {
-      now: "Tout prend effet immédiatement ; aucun redémarrage n'est nécessaire.",
-      restart:
-        'Certaines modifications prennent effet après le redémarrage des instances.',
-      restartAll:
-        "Certaines modifications ne prennent effet qu'après le redémarrage de toutes les instances.",
-      shadowed:
-        "Une variable d'environnement remplace certaines modifications ; la valeur en cours est donc conservée.",
-    },
-    verdict: {
-      now: 'Immédiatement',
-      restart: 'Après redémarrage',
-      restartAll: 'Après le redémarrage de toutes les instances',
-      shadowed: "Remplacé par l'environnement",
-    },
-    set: 'Modifier',
-    unset: 'Rétablir',
-    secretChanged: 'nouveau secret',
-    audit:
-      "Le journal d'audit enregistre les chemins, la révision et l'auteur de l'enregistrement, jamais les valeurs secrètes.",
-    stale:
-      'Les modifications ou la révision du stockage ont changé après la vérification. Vérifiez à nouveau avant d’enregistrer.',
-    blocked:
-      "Certaines modifications ne peuvent plus être enregistrées telles quelles. Revenez et annulez d'abord les modifications invalides.",
-    recheck: 'Vérifier à nouveau',
-    back: "Revenir à l'édition",
-    confirm: 'Enregistrer',
     saving: 'Enregistrement…',
-    savedNow:
-      'Révision #{{revision}} enregistrée ; les modifications sont en vigueur.',
-    savedRestart:
-      'Révision #{{revision}} enregistrée ; certaines modifications prennent effet après un redémarrage.',
-    savedShadowed:
-      "Révision #{{revision}} enregistrée ; une variable d'environnement conserve la valeur en cours.",
-    unchanged: "Rien n'a changé.",
-    conflict:
-      "Quelqu'un d'autre a enregistré la configuration avant vous (révision #{{revision}} désormais). Actualisez pour voir ses modifications ; vos modifications non enregistrées sont conservées.",
-    conflictRefresh: 'Actualiser',
     invalid: 'Les modifications ont été refusées :',
     failed: "Les modifications n'ont pas pu être enregistrées.",
   },
   restart: {
-    title: 'Redémarrer les instances pour appliquer les paramètres en attente',
-    description:
-      "Demande au déploiement de redémarrer les instances de l'application.",
     remote:
       'Sa valeur après le redémarrage n’est connue que des autres instances.',
-    allWarning:
-      'Ce redémarrage applique un paramètre qui exige de redémarrer toutes les instances : elles redémarreront toutes.',
-    nothing: "Aucun paramètre n'est en attente de redémarrage.",
-    scope: 'Quelles instances',
-    scopes: {
-      auto: 'Automatique (recommandé)',
-      autoDescription:
-        "Toutes les instances à la fois lorsqu'un paramètre l'exige, sinon une par une.",
-      rolling: 'Une par une (progressif)',
-      rollingDescription:
-        "Redémarre les instances l'une après l'autre pour garder l'application disponible.",
-      all: 'Toutes à la fois',
-      allDescription:
-        'Redémarre toutes les instances ensemble, pour les paramètres que toutes doivent partager.',
-    },
     cancel: 'Annuler',
-    confirm: 'Redémarrer',
-    restarting: 'Demande en cours…',
-    requested: 'Redémarrage demandé ({{scope}}).',
-    unavailable: "Ce déploiement ne peut pas redémarrer les instances d'ici.",
-    unavailableHint:
-      "Redémarrez manuellement chaque instance de l'application, par exemple via votre gestionnaire de processus.",
-    notNeeded: "Aucun paramètre n'est en attente de redémarrage.",
-    failed: "Le redémarrage n'a pas pu être demandé.",
   },
   nodes: {
     online: 'Instances en ligne',
@@ -273,7 +189,6 @@ const frFR: ConfigClientResource = {
     shared: 'partagé',
     local: 'ce processus uniquement',
     unknown: 'inconnu',
-    restart: 'Redémarrer les instances en attente',
     unavailableTitle:
       "Pas d'état de synchronisation des instances dans ce mode",
     unavailable:
@@ -634,12 +549,12 @@ const frFR: ConfigClientResource = {
       noPermission: {
         title: 'Consultation seule',
         description:
-          'Modifier les entrées nécessite l’autorisation « Configuration de l’application · Modifier ».',
+          'Utilisez nocobase config set, ou modifiez config.yml puis redémarrez.',
       },
       storeDisabled: {
         title: 'Le stockage de configuration est désactivé',
         description:
-          'Activez le stockage avec config.store.type: database pour modifier les entrées en ligne.',
+          'Modifiez config.yml ou les variables d’environnement, puis redémarrez. Pour autoriser les changements pendant l’exécution, définissez config.store.type: database.',
       },
     },
     conflict:

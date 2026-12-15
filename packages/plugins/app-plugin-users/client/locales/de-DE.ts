@@ -112,6 +112,11 @@ const deDE: LocaleResource<typeof enUS> = {
       selfDelete: 'Sie können Ihr eigenes Konto nicht löschen.',
       serviceAccountPassword:
         'Ein Dienstkonto hat kein Passwort; es meldet sich nur mit API-Schlüsseln an.',
+      invalidUsername:
+        'Dieser Benutzername erfüllt die Regeln nicht: 3–30 Zeichen, nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
+      usernameCharacters:
+        'Ein Benutzername darf nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.) enthalten, ohne Leerzeichen, Bindestriche oder andere Zeichen.',
+      usernameLength: 'Ein Benutzername muss 3 bis 30 Zeichen lang sein.',
       usernameConflict:
         'Dieser Benutzername wird bereits von einem anderen Konto verwendet.',
     },
@@ -190,7 +195,14 @@ const deDE: LocaleResource<typeof enUS> = {
       revokeSessions: 'Aktive Sitzungen von „{{name}}“ widerrufen',
     },
     userSearch: 'Namen, Benutzernamen oder E-Mail-Adressen suchen',
+    outcomeUnresolved:
+      'Das Ergebnis eines früheren Speicherns in diesem Formular ist unbekannt, und die Eingaben sind nicht mehr vorhanden. Prüfe zuerst in der Benutzerliste, ob gespeichert wurde. Falls nicht, wähle „Nicht gespeichert, weiter“, um das Formular neu auszufüllen.',
+    outcomeNotSaved: 'Nicht gespeichert, weiter',
     username: 'Benutzername',
+    usernameHint:
+      '3–30 Zeichen: nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
+    outcomeUnknown:
+      'Das Ergebnis des letzten Speicherns ist unbekannt; deine Eingaben bleiben erhalten. Versuche es erneut, um denselben Inhalt noch einmal zu senden, oder prüfe in der Benutzerliste, ob gespeichert wurde.',
     users: 'Benutzer',
     usersDescription: 'Konten, Zugriffe und aktive Sitzungen verwalten.',
   },
@@ -339,7 +351,10 @@ const deDE: LocaleResource<typeof enUS> = {
     email: 'E-Mail',
     name: 'Name',
     username: 'Benutzername (optional)',
-    usernameHint: 'Du kannst dich mit diesem Benutzernamen anmelden.',
+    outcomeUnknown:
+      'Wir konnten nicht bestätigen, ob dein Konto erstellt wurde. Deine Eingaben bleiben erhalten. Versuche es erneut, um dieselben Angaben noch einmal zu senden; dabei entsteht nie ein zweites Konto.',
+    usernameHint:
+      'Du kannst dich mit diesem Benutzernamen anmelden. 3–30 Zeichen: nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
     password: 'Passwort',
     nameRequired: 'Geben Sie Ihren Namen ein.',
     passwordTooShort: 'Das Passwort benötigt mindestens {{min}} Zeichen.',
@@ -354,6 +369,8 @@ const deDE: LocaleResource<typeof enUS> = {
       'Für diese Adresse gibt es bereits ein Konto. Melden Sie sich damit an, um fortzufahren.',
     alreadyHaveAccount: 'Du hast schon ein Konto? Anmelden',
     goToLogin: 'Gehen Sie zur Anmeldung',
+    accountCreated:
+      'Dein Konto wurde erstellt. Melde dich an, um fortzufahren.',
     errors: {
       notFound: 'Dieser Einladungslink ist ungültig.',
       expired: 'Diese Einladung ist abgelaufen. Fordern Sie ein neues an.',

@@ -101,7 +101,10 @@ export function NewChatChoice({
   );
 }
 
-/** Existing native conversations may change their model, never their Agent. */
+/**
+ * Existing native conversations may change their model, never their Agent: the same plain list as `NewChatChoice`, of
+ * the Chat Agents the conversation allows.
+ */
 export function ConversationModelChoice({
   services,
   model,
@@ -147,12 +150,11 @@ export function ConversationModelChoice({
           name: '{name}',
           service: '{service}',
         }),
-        search: t('chat.agents.modelSearch'),
-        noResults: t('chat.agents.noMatchingModels'),
       }}
       disabled={disabled}
       showHint={false}
       appearance='toolbar'
+      flat
       className='h-7 shrink px-1.5 @md:px-2'
       data-testid='chat-model-picker'
     />

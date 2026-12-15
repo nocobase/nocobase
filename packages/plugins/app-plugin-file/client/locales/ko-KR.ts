@@ -269,9 +269,6 @@ const koKR: LocaleResource<typeof enUS> = {
       description: '파일을 저장하는 디스크와 새 업로드의 기본 디스크',
       disks: '저장 디스크',
     },
-    links: {
-      configure: '디스크 구성',
-    },
     setDefault: '기본값으로 설정',
     check: {
       run: '연결 테스트',

@@ -12,7 +12,7 @@ const jaJP: ConfigClientResource = {
     entryDiscard:
       'このフォームに入力した内容はまだ保存されておらず、失われます。',
     summary:
-      '実行時の設定を管理し、各値の出どころを確認して、インスタンスを同期させます。',
+      '使用中の設定、各値の取得元、インスタンスの同期状態を確認できます。',
     help: '値の優先順位',
     toggle: 'セクション一覧の表示を切り替え',
     title: 'セクション',
@@ -29,14 +29,8 @@ const jaJP: ConfigClientResource = {
     copyFailed: 'コマンドをコピーできませんでした',
     inherited: '未設定 · {{value}} を使用',
     notSet: '未設定',
-    changesOpen: '変更一覧を表示',
-    changesTitle: '未保存の変更',
-    jump: '設定へ移動',
-    undo: 'この変更を取り消す',
     leaveTitle: '未保存の変更を破棄しますか？',
-    leaveDescription: 'まだ保存していない設定の変更は失われます。',
     stay: '編集を続ける',
-    discard: '破棄して移動',
     entriesNote:
       'エントリはそれぞれのダイアログで検証・保存され、保存バーとは別に扱われます。',
     sync: '同期',
@@ -52,7 +46,6 @@ const jaJP: ConfigClientResource = {
   },
   nav: {
     title: 'アプリケーション設定',
-    description: '実行時設定、各値の取得元、インスタンス同期',
   },
   page: {
     title: 'アプリケーション設定',
@@ -73,17 +66,16 @@ const jaJP: ConfigClientResource = {
       all: '（すべてのインスタンスの再起動が必要な設定を含む）',
       paths: '待機中：{{paths}}',
       showOnly: 'これらのみ表示',
-      restart: '再起動して反映',
     },
     noStore: {
       title: '読み取り専用：実行時設定ストアが無効です',
       description:
-        'ここで設定を変更し、インスタンス間で同期させるには、config.yml で config.store.type: database を設定するか、APP_CONFIG_STORE=database を設定してください。',
+        'config.yml または環境変数を変更して再起動してください。アプリケーションの実行中に変更できるようにするには、config.store.type: database を設定します。',
     },
     readOnly: {
       title: '設定を表示できますが、変更はできません',
       description:
-        '設定の変更とインスタンスの再起動には「アプリケーション設定 · 変更」権限が必要です。',
+        'nocobase config set を使用するか、config.yml を編集して再起動してください。',
     },
     storeErrors: '一部の保存済みの値を使用できませんでした：{{paths}}',
   },
@@ -167,89 +159,17 @@ const jaJP: ConfigClientResource = {
     },
   },
   draft: {
-    count_one: '{{count}} 件の未保存の変更',
-    count_other: '{{count}} 件の未保存の変更',
-    note: '変更はドライランで確認してからまとめて保存されます。',
-    stale:
-      '次の設定は以前と同じ形では提供されなくなりました。変更を取り消してください：{{paths}}',
     discard: '破棄',
-    discardStale: '無効な変更を取り消す',
-    review: '確認して保存（{{count}}）',
     checking: '確認中…',
   },
   save: {
-    title: '変更の確認',
-    description:
-      'ストアのリビジョン #{{revision}} に基づき、{{count}} 件の変更を保存します。',
-    effect: {
-      now: 'すべて即時反映されます。再起動は不要です。',
-      restart: '一部の変更はインスタンスの再起動後に反映されます。',
-      restartAll:
-        '一部の変更はすべてのインスタンスの再起動後にのみ反映されます。',
-      shadowed:
-        '一部の変更は環境変数で上書きされるため、実行中の値は変わりません。',
-    },
-    verdict: {
-      now: '即時',
-      restart: '再起動後',
-      restartAll: '全インスタンスの再起動後',
-      shadowed: '環境変数で上書き',
-    },
-    set: '変更',
-    unset: 'リセット',
-    secretChanged: '新しいシークレット',
-    audit:
-      '監査ログにはパス、リビジョン、保存者が記録され、シークレットの値は記録されません。',
-    stale:
-      'チェック後に変更内容またはストアのリビジョンが変わりました。保存する前にもう一度チェックしてください。',
-    blocked:
-      '一部の変更はこのままでは保存できません。戻って無効な変更を先に取り消してください。',
-    recheck: '再チェック',
-    back: '編集に戻る',
-    confirm: '保存',
     saving: '保存中…',
-    savedNow:
-      'リビジョン #{{revision}} を保存しました。変更は反映されています。',
-    savedRestart:
-      'リビジョン #{{revision}} を保存しました。一部の変更は再起動後に反映されます。',
-    savedShadowed:
-      'リビジョン #{{revision}} を保存しました。環境変数により実行中の値は維持されます。',
-    unchanged: '変更はありません。',
-    conflict:
-      '他のユーザーが先に設定を保存しました（現在のリビジョン #{{revision}}）。更新して変更内容を確認してください。未保存の変更は保持されます。',
-    conflictRefresh: '更新',
     invalid: '変更が拒否されました：',
     failed: '変更を保存できませんでした。',
   },
   restart: {
-    title: 'インスタンスを再起動して待機中の設定を反映',
-    description:
-      'デプロイ環境にアプリケーションインスタンスの再起動を要求します。',
     remote: '再起動後の値は他のインスタンスだけが把握しています。',
-    allWarning:
-      'この再起動にはすべてのインスタンスの再起動が必要な設定が含まれるため、すべてのインスタンスが再起動されます。',
-    nothing: '再起動待ちの設定はありません。',
-    scope: '対象インスタンス',
-    scopes: {
-      auto: '自動（推奨）',
-      autoDescription:
-        '設定が必要とする場合は全インスタンスを同時に、それ以外は 1 台ずつ再起動します。',
-      rolling: '1 台ずつ（ローリング）',
-      rollingDescription:
-        'アプリケーションを利用可能な状態に保つため、インスタンスを順番に再起動します。',
-      all: 'すべて同時',
-      allDescription:
-        'すべてのインスタンスで共通である必要がある設定のため、全インスタンスを同時に再起動します。',
-    },
     cancel: 'キャンセル',
-    confirm: '再起動',
-    restarting: '要求中…',
-    requested: '再起動を要求しました（{{scope}}）。',
-    unavailable: 'このデプロイではここからインスタンスを再起動できません。',
-    unavailableHint:
-      'プロセスマネージャーなどを使って、各アプリケーションインスタンスを手動で再起動してください。',
-    notNeeded: '再起動待ちの設定はありません。',
-    failed: '再起動を要求できませんでした。',
   },
   nodes: {
     online: 'オンラインのインスタンス',
@@ -259,7 +179,6 @@ const jaJP: ConfigClientResource = {
     shared: '共有',
     local: 'このプロセスのみ',
     unknown: '不明',
-    restart: '再起動待ちのインスタンスを再起動',
     unavailableTitle: 'このモードではインスタンス同期の状態はありません',
     unavailable:
       'インスタンスの状態を表示するには、APP_CONFIG_STORE=database のようにインスタンスを追跡する設定ストアが必要です。ここでの各設定は、このインスタンスの config.yml と環境変数から解決されています。',
@@ -591,12 +510,12 @@ const jaJP: ConfigClientResource = {
       noPermission: {
         title: '表示のみ',
         description:
-          'エントリーの変更には「アプリケーション設定 · 変更」権限が必要です。',
+          'nocobase config set を使用するか、config.yml を編集して再起動してください。',
       },
       storeDisabled: {
         title: '設定ストアがオフです',
         description:
-          'config.store.type: database でストアを有効にすると、エントリーをオンラインで変更できます。',
+          'config.yml または環境変数を変更して再起動してください。アプリケーションの実行中に変更できるようにするには、config.store.type: database を設定します。',
       },
     },
     conflict:

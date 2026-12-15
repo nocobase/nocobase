@@ -19,6 +19,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLayoutEffect } from 'react';
@@ -194,10 +195,10 @@ it('shows only allowed models in an existing native conversation and saves the c
   const picker = await ready();
   const user = userEvent.setup();
   await user.click(screen.getByText('First model'));
-  await screen.findByRole('menu');
-  expect(
-    screen.getByRole('searchbox', { name: 'Search models' }),
-  ).toBeVisible();
+  const menu = await screen.findByRole('menu');
+  // The same plain list as a new conversation's: no search, no service headings.
+  expect(within(menu).queryByRole('searchbox')).toBeNull();
+  expect(menu.querySelector('[data-slot="dropdown-menu-label"]')).toBeNull();
   expect(screen.queryByText('Outside scope')).toBeNull();
   expect(screen.queryByRole('menuitem', { name: /Agent/ })).toBeNull();
   await user.click(

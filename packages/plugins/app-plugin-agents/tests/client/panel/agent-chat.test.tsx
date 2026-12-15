@@ -431,11 +431,12 @@ describe('ChatPanel', () => {
 
   it('chooses the agent of a new conversation in the composer, then shows it read-only', async () => {
     renderPanel(null);
-    // The panel's header holds the choice, not the composer.
-    const slot = await screen.findByTestId('chat-header-choice');
-    const picker = await within(slot).findByTestId('chat-agent-picker');
+    // The composer's toolbar holds the choice, as on the full page; the panel's header stays one row without it.
+    const picker = await within(
+      await screen.findByTestId('chat-composer'),
+    ).findByTestId('chat-agent-picker');
     expect(
-      within(screen.getByTestId('chat-composer')).queryByTestId(
+      within(screen.getByTestId('conversation-header')).queryByTestId(
         'chat-agent-picker',
       ),
     ).toBeNull();
@@ -447,13 +448,18 @@ describe('ChatPanel', () => {
     // Before the first message the header names no agent: the picker chooses it.
     expect(screen.queryByTestId('chat-agent')).toBeNull();
     await userEvent.click(picker);
-    // A flat list of the agents that can answer now, by name: one that cannot is left out.
+    // A flat list of names with no headings; one that cannot answer now stays listed, disabled, saying why.
     const coding = await screen.findByRole('menuitem', {
       name: /Coding agent/u,
     });
-    expect(
-      screen.queryByRole('menuitem', { name: /Release manager/u }),
-    ).toBeNull();
+    const menu = screen.getByRole('menu');
+    expect(within(menu).queryByRole('searchbox')).toBeNull();
+    expect(menu.querySelector('[data-slot="dropdown-menu-label"]')).toBeNull();
+    const offline = within(menu).getByRole('menuitem', {
+      name: /Release manager/u,
+    });
+    expect(offline).toHaveAttribute('aria-disabled', 'true');
+    expect(offline).toHaveTextContent('No runtime online, cannot be chosen');
     fireEvent.click(coding);
     await waitFor(() =>
       expect(screen.getByTestId('chat-agent-picker')).toHaveTextContent(
@@ -466,10 +472,15 @@ describe('ChatPanel', () => {
     expect(
       await screen.findByRole('heading', { name: 'Fix the build' }),
     ).toBeVisible();
-    // The conversation's agent is its identity: in the header, with no picker left.
-    expect(await screen.findByTestId('chat-agent')).toHaveTextContent(
-      'Coding agent',
-    );
+    // The conversation's agent is its identity: read-only in the composer's toolbar, with no picker left.
+    const named = await screen.findByTestId('chat-agent');
+    expect(named).toHaveTextContent('Coding agent');
+    expect(named.closest('[data-testid="chat-composer"]')).not.toBeNull();
+    expect(
+      within(screen.getByTestId('conversation-header')).queryByTestId(
+        'chat-agent',
+      ),
+    ).toBeNull();
     expect(screen.queryByTestId('chat-agent-picker')).toBeNull();
   });
 
@@ -520,6 +531,21 @@ describe('ChatPanel modes and layout', () => {
     expect(
       within(history).getByText('Plan the onboarding release'),
     ).toBeVisible();
+    // A Chat Agent finds its own conversations, kept by their model rather than an agent id.
+    await userEvent.click(
+      within(history).getByRole('combobox', { name: 'Agent' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Fast model' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(history).queryByText('Fix the flaky sign-in test'),
+      ).toBeNull(),
+    );
+    expect(
+      within(history).getByText('Plan the onboarding release'),
+    ).toBeVisible();
     fireEvent.click(
       within(panel).getByRole('button', { name: 'New conversation' }),
     );
@@ -537,44 +563,29 @@ describe('ChatPanel modes and layout', () => {
     expect(box).toHaveValue('Review this change');
   });
 
-  it('switches a new conversation between Chat Agents and Coding Agents', async () => {
+  it('starts a new conversation with the default agent and offers every agent, with no switch between kinds', async () => {
     renderPanel(null);
     const panel = await screen.findByTestId('chat-panel');
-    const modes = await within(panel).findByTestId('chat-mode-switch');
-    expect(modes).toHaveAccessibleName('Agent type');
-    // The person's default is a Coding Agent.
-    expect(within(modes).getByTestId('chat-mode-runner')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    const picker = within(panel).getByTestId('chat-agent-picker');
-    expect(picker).toHaveTextContent('Assistant');
-    const chat = within(modes).getByRole('button', { name: 'Chat Agent' });
-    expect(chat).toHaveAttribute('title', 'Switch to Chat Agent');
-    fireEvent.click(chat);
-    await waitFor(() => expect(picker).toHaveTextContent('Fast model'));
-    expect(within(panel).getByTestId('chat-mode-switch')).toHaveAttribute(
-      'data-mode',
-      'online',
-    );
-    fireEvent.click(
-      within(panel).getByRole('button', { name: 'Coding Agent' }),
-    );
+    const picker = await within(panel).findByTestId('chat-agent-picker');
+    // The person's default is a Coding Agent; a Chat Agent is one pick away in the same list.
     await waitFor(() => expect(picker).toHaveTextContent('Assistant'));
-    // The conversation list offers it too.
-    fireEvent.click(within(panel).getByTestId('chat-history-button'));
-    const header = await within(panel).findByTestId('chat-history-header');
-    expect(within(header).getByTestId('chat-mode-switch')).toBeInTheDocument();
-  });
-
-  it('hides the switch while only one kind of agent is configured', async () => {
-    window.history.replaceState(null, '', '/?agents=runner');
-    renderPanel(null);
-    const panel = await screen.findByTestId('chat-panel');
-    expect(await within(panel).findByTestId('chat-title')).toHaveTextContent(
-      'New conversation',
-    );
     expect(within(panel).queryByTestId('chat-mode-switch')).toBeNull();
+    expect(
+      within(panel).getByTestId('conversation-header').childElementCount,
+    ).toBe(1);
+    expect(within(panel).queryByTestId('chat-web-search-toggle')).toBeNull();
+    await userEvent.click(picker);
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Fast model/u }),
+    );
+    await waitFor(() => expect(picker).toHaveTextContent('Fast model'));
+    // What the conversation can do follows the agent chosen.
+    expect(
+      within(panel).getByTestId('chat-web-search-toggle'),
+    ).toBeInTheDocument();
+    fireEvent.click(within(panel).getByTestId('chat-history-button'));
+    const history = await within(panel).findByTestId('chat-history-header');
+    expect(within(history).queryByTestId('chat-mode-switch')).toBeNull();
   });
 
   it('starts the history with its search and filters, ends it with the archived toggle, and says so in one line when empty', async () => {
@@ -604,20 +615,28 @@ describe('ChatPanel modes and layout', () => {
     renderPanel('welcome-tour', <Elsewhere />);
     const panel = await screen.findByTestId('chat-panel');
     const newButton = await within(panel).findByTestId('chat-new-conversation');
-    const headerButtons = within(newButton.closest('header')!).getAllByRole(
-      'button',
-    );
+    const header = newButton.closest('header')!;
+    // One row and nothing under it: the agent and its runner are named in the composer.
+    expect(header.childElementCount).toBe(1);
+    expect(within(header).queryByTestId('chat-agent')).toBeNull();
+    expect(within(header).queryByTestId('conversation-runner')).toBeNull();
+    expect(
+      within(within(panel).getByTestId('chat-composer')).getByTestId(
+        'conversation-runner',
+      ),
+    ).toHaveTextContent('Dev machine');
+    const headerButtons = within(header).getAllByRole('button');
     expect(
       headerButtons.map((button) => button.getAttribute('aria-label')),
     ).toEqual([
+      // One row: the title (rename) first, then the controls; the conversation's choices are in the composer.
+      null,
       'New conversation',
       'Conversations',
       'Open full screen',
       'Full width',
       'More',
       'Close',
-      // The title (rename) has a row of its own under the controls and the conversation's choices.
-      null,
     ]);
     fireEvent.click(within(panel).getByTestId('chat-expand'));
     await waitFor(() => expect(panel).toHaveAttribute('data-mode', 'expanded'));
@@ -1064,6 +1083,12 @@ it.each([
       expect(chip).toHaveAttribute('data-status', 'online');
     } else
       expect(within(header).queryByTestId('conversation-runner')).toBeNull();
+    // The workspace's header names them: the composer does not again.
+    expect(
+      within(within(panel).getByTestId('chat-composer')).queryByTestId(
+        'chat-agent',
+      ),
+    ).toBeNull();
     fireEvent.click(
       within(panel).getByRole('button', { name: 'Show details' }),
     );

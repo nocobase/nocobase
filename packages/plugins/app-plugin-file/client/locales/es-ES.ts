@@ -286,9 +286,6 @@ const esES: LocaleResource<typeof enUS> = {
         'Discos donde se guardan los archivos y disco predeterminado para las nuevas subidas',
       disks: 'Discos de almacenamiento',
     },
-    links: {
-      configure: 'Configurar discos',
-    },
     setDefault: 'Hacer predeterminado',
     check: {
       run: 'Probar conexión',

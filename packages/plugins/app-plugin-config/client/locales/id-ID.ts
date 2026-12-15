@@ -11,7 +11,7 @@ const idID: ConfigClientResource = {
     toolbar: 'Cari dan saring pengaturan',
     entryDiscard: 'Isian di formulir ini belum disimpan dan akan hilang.',
     summary:
-      'Kelola pengaturan runtime, lihat asal setiap nilai, dan jaga agar instans tetap sinkron.',
+      'Lihat pengaturan yang digunakan, asal setiap nilai, dan apakah instans selaras.',
     help: 'Cara nilai digabungkan',
     toggle: 'Tampilkan atau sembunyikan daftar bagian',
     title: 'Bagian',
@@ -28,14 +28,8 @@ const idID: ConfigClientResource = {
     copyFailed: 'Tidak dapat menyalin perintah',
     inherited: 'Belum diatur · memakai {{value}}',
     notSet: 'Belum diatur',
-    changesOpen: 'Lihat perubahan',
-    changesTitle: 'Perubahan belum disimpan',
-    jump: 'Ke pengaturan',
-    undo: 'Batalkan perubahan ini',
     leaveTitle: 'Buang perubahan yang belum disimpan?',
-    leaveDescription: 'Perubahan pengaturan yang belum disimpan akan hilang.',
     stay: 'Lanjut mengedit',
-    discard: 'Buang dan keluar',
     entriesNote:
       'Entri diperiksa dan disimpan di dialognya sendiri, terpisah dari bilah simpan.',
     sync: 'Sinkron',
@@ -51,8 +45,6 @@ const idID: ConfigClientResource = {
   },
   nav: {
     title: 'Konfigurasi aplikasi',
-    description:
-      'Pengaturan runtime, asal setiap nilai, dan sinkronisasi instans',
   },
   page: {
     title: 'Konfigurasi aplikasi',
@@ -75,17 +67,16 @@ const idID: ConfigClientResource = {
       all: ' (termasuk pengaturan yang memerlukan semua instans dimulai ulang)',
       paths: 'Menunggu: {{paths}}',
       showOnly: 'Tampilkan ini saja',
-      restart: 'Mulai ulang untuk menerapkan',
     },
     noStore: {
       title: 'Hanya baca: penyimpanan konfigurasi runtime nonaktif',
       description:
-        'Untuk mengubah pengaturan di sini dan menjaga instans tetap selaras, atur config.store.type: database di config.yml, atau APP_CONFIG_STORE=database.',
+        'Ubah config.yml atau variabel lingkungan lalu mulai ulang. Agar dapat diubah saat aplikasi berjalan, atur config.store.type: database.',
     },
     readOnly: {
       title: 'Anda dapat melihat konfigurasi tetapi tidak dapat mengubahnya',
       description:
-        'Mengubah pengaturan dan memulai ulang instans memerlukan izin “Konfigurasi aplikasi · Ubah”.',
+        'Gunakan nocobase config set, atau edit config.yml lalu mulai ulang.',
     },
     storeErrors: 'Beberapa nilai tersimpan tidak dapat digunakan: {{paths}}',
   },
@@ -169,87 +160,17 @@ const idID: ConfigClientResource = {
     },
   },
   draft: {
-    count_one: '{{count}} perubahan belum disimpan',
-    count_other: '{{count}} perubahan belum disimpan',
-    note: 'Perubahan diperiksa dengan uji coba sebelum disimpan bersama.',
-    stale:
-      'Batalkan perubahan pada pengaturan yang tidak lagi ditawarkan seperti sebelumnya: {{paths}}',
     discard: 'Buang',
-    discardStale: 'Batalkan perubahan tidak valid',
-    review: 'Periksa dan simpan ({{count}})',
     checking: 'Memeriksa…',
   },
   save: {
-    title: 'Tinjau perubahan',
-    description:
-      'Berdasarkan revisi penyimpanan #{{revision}}; {{count}} perubahan akan disimpan.',
-    effect: {
-      now: 'Semua langsung berlaku; tidak perlu dimulai ulang.',
-      restart: 'Beberapa perubahan berlaku setelah instans dimulai ulang.',
-      restartAll:
-        'Beberapa perubahan baru berlaku setelah semua instans dimulai ulang.',
-      shadowed:
-        'Variabel lingkungan menimpa beberapa perubahan, sehingga nilai yang berjalan tetap.',
-    },
-    verdict: {
-      now: 'Langsung',
-      restart: 'Setelah dimulai ulang',
-      restartAll: 'Setelah semua instans dimulai ulang',
-      shadowed: 'Ditimpa oleh lingkungan',
-    },
-    set: 'Ubah',
-    unset: 'Atur ulang',
-    secretChanged: 'rahasia baru',
-    audit:
-      'Log audit mencatat path, revisi, dan siapa yang menyimpannya, tidak pernah nilai rahasia.',
-    stale:
-      'Perubahan atau revisi penyimpanan berubah setelah pemeriksaan. Periksa lagi sebelum menyimpan.',
-    blocked:
-      'Beberapa perubahan tidak dapat disimpan apa adanya. Kembali dan batalkan dulu perubahan yang tidak valid.',
-    recheck: 'Periksa lagi',
-    back: 'Kembali mengedit',
-    confirm: 'Simpan',
     saving: 'Menyimpan…',
-    savedNow: 'Revisi #{{revision}} disimpan; perubahan sudah berlaku.',
-    savedRestart:
-      'Revisi #{{revision}} disimpan; beberapa perubahan berlaku setelah dimulai ulang.',
-    savedShadowed:
-      'Revisi #{{revision}} disimpan; variabel lingkungan mempertahankan nilai yang berjalan.',
-    unchanged: 'Tidak ada yang berubah.',
-    conflict:
-      'Orang lain telah menyimpan konfigurasi lebih dulu (sekarang revisi #{{revision}}). Muat ulang untuk melihat perubahan mereka; perubahan Anda yang belum disimpan tetap dipertahankan.',
-    conflictRefresh: 'Muat ulang',
     invalid: 'Perubahan ditolak:',
     failed: 'Perubahan tidak dapat disimpan.',
   },
   restart: {
-    title: 'Mulai ulang instans untuk menerapkan pengaturan yang menunggu',
-    description: 'Meminta deployment untuk memulai ulang instans aplikasi.',
     remote: 'Nilainya setelah dimulai ulang hanya diketahui instans lain.',
-    allWarning:
-      'Mulai ulang ini menerapkan pengaturan yang memerlukan semua instans dimulai ulang, sehingga semua instans akan dimulai ulang.',
-    nothing: 'Tidak ada pengaturan yang menunggu dimulai ulang.',
-    scope: 'Instans mana',
-    scopes: {
-      auto: 'Otomatis (disarankan)',
-      autoDescription:
-        'Semua instans sekaligus bila suatu pengaturan memerlukannya, jika tidak satu per satu.',
-      rolling: 'Satu per satu (bergulir)',
-      rollingDescription:
-        'Memulai ulang instans satu demi satu agar aplikasi tetap tersedia.',
-      all: 'Semua sekaligus',
-      allDescription:
-        'Memulai ulang semua instans bersamaan, untuk pengaturan yang harus sama di semua instans.',
-    },
     cancel: 'Batal',
-    confirm: 'Mulai ulang',
-    restarting: 'Meminta…',
-    requested: 'Mulai ulang diminta ({{scope}}).',
-    unavailable: 'Deployment ini tidak dapat memulai ulang instans dari sini.',
-    unavailableHint:
-      'Mulai ulang setiap instans aplikasi secara manual, misalnya melalui pengelola proses Anda.',
-    notNeeded: 'Tidak ada pengaturan yang menunggu dimulai ulang.',
-    failed: 'Mulai ulang tidak dapat diminta.',
   },
   nodes: {
     online: 'Instans online',
@@ -259,7 +180,6 @@ const idID: ConfigClientResource = {
     shared: 'bersama',
     local: 'hanya proses ini',
     unknown: 'tidak diketahui',
-    restart: 'Mulai ulang instans yang menunggu',
     unavailableTitle: 'Tidak ada status sinkronisasi instans dalam mode ini',
     unavailable:
       'Status instans memerlukan penyimpanan konfigurasi yang melacak instans, seperti APP_CONFIG_STORE=database. Setiap pengaturan di sini ditentukan dari config.yml dan lingkungan instans ini.',
@@ -596,12 +516,12 @@ const idID: ConfigClientResource = {
       noPermission: {
         title: 'Hanya lihat',
         description:
-          'Mengubah entri memerlukan izin “Konfigurasi aplikasi · Ubah”.',
+          'Gunakan nocobase config set, atau edit config.yml lalu mulai ulang.',
       },
       storeDisabled: {
         title: 'Penyimpanan konfigurasi mati',
         description:
-          'Aktifkan penyimpanan dengan config.store.type: database untuk mengubah entri secara online.',
+          'Ubah config.yml atau variabel lingkungan lalu mulai ulang. Agar dapat diubah saat aplikasi berjalan, atur config.store.type: database.',
       },
     },
     conflict:
