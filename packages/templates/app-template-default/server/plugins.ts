@@ -22,7 +22,6 @@ import {
 } from '@nocobase/app-server/plugins';
 import scheduler from '@nocobase/app-plugin-scheduler/server';
 import file from '@nocobase/app-plugin-file/server';
-import mail from '@nocobase/app-plugin-mail/server';
 
 const serverPlugins: AppServerPlugins = defineServerPlugins([
   concurrency,
@@ -43,7 +42,6 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   webPush,
   file,
   scheduler,
-  mail,
   agents,
   foundation,
 ]);

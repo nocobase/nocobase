@@ -130,18 +130,13 @@ describe('application config', () => {
     const { config } = runtime;
     try {
       expect(
-        config.namedEntries().find((group) => group.path === 'mail.providers'),
+        config.namedEntries().find((group) => group.path === 'drive.disks'),
       ).toMatchObject({ writable: false, readonlyReason: 'storeDisabled' });
       await config.attachStore(emptyStore);
       const groups = new Map(
         config.namedEntries().map((group) => [group.path, group]),
       );
-      for (const path of [
-        'drive.disks',
-        'mail.providers',
-        'mailers',
-        'notification.channels',
-      ]) {
+      for (const path of ['drive.disks', 'mailers', 'notification.channels']) {
         expect(groups.get(path)).toMatchObject({
           writable: true,
           apply: 'restart',
@@ -165,14 +160,6 @@ describe('application config', () => {
           (field) => field.path === 'credentials.provider',
         ),
       ).toBe(false);
-      expect(
-        groups.get('mail.providers')!.variants['imap-smtp'].fields,
-      ).toContainEqual({
-        path: 'imap.port',
-        type: 'number',
-        required: true,
-        default: 993,
-      });
       expect(
         groups.get('notification.channels')!.variants.email.fields,
       ).toContainEqual({
@@ -384,9 +371,6 @@ describe('application config', () => {
         'auth.emailAndPassword.disableSignUp': true,
         'agents.runs.retryBaseDelayMs': 0,
         'agents.runners.sweepIntervalMs': 10000,
-        'mail.automaticSyncIntervalMs': 60000,
-        'mail.syncBatchSize': 200,
-        'mail.logRetentionDays': 0,
       };
       expect((await preview(live)).applied).toEqual(Object.keys(live).sort());
       expect((await preview(restart)).pendingRestart).toEqual(
@@ -404,8 +388,6 @@ describe('application config', () => {
         'agents.skills.disk',
         'agents.uiRecovery',
         'agents.modelServices',
-        'mail.jobs',
-        'mail.oauthCallbackUrl',
         'concurrency.backends.memory.adapter',
         'logging.file.name',
         'app.publicOrigin',
@@ -431,9 +413,6 @@ describe('application config', () => {
         'auth.passwordReset.enabled': 1,
         'agents.runners.sweepIntervalMs': 0,
         'agents.runs.retentionDays': -1,
-        'mail.syncBatchSize': 201,
-        'mail.automaticSyncIntervalMs': 59999,
-        'mail.logRetentionDays': -1,
       }))
         await expect(preview({ [path]: value })).rejects.toMatchObject({
           code: 'CONFIG_INVALID',

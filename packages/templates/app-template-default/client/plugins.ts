@@ -25,7 +25,6 @@ import webPush, {
 import scheduler from '@nocobase/app-plugin-scheduler/client';
 import file from '@nocobase/app-plugin-file/client';
 import config from '@nocobase/app-plugin-config/client';
-import mail from '@nocobase/app-plugin-mail/client';
 
 const auditLabels = defineClientPlugin({
   packageName: '@nocobase/audit',
@@ -61,7 +60,6 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // The read-only configuration overview at /settings/config, which no menu links to.
   config(),
   scheduler(),
-  mail({ routes: { mail: false, mailTeam: false } }),
   // The Agent panel and ✦ in the header, the conversation page, System settings › AI and Personal settings › Agent.
   agents(),
   foundation(),

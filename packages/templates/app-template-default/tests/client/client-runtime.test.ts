@@ -17,7 +17,6 @@ import type { ClientApplication as ClientApplicationType } from '@nocobase/app-c
 
 import { defineAppRoutes } from '@nocobase/app-client/plugins';
 import agents from '@nocobase/app-plugin-agents/client';
-import mail from '@nocobase/app-plugin-mail/client';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import routeComponentOverrides from '../../client/overrides/index.ts';
@@ -40,16 +39,8 @@ describe('app client runtime', () => {
     expect(name()).toBe('Create a record');
   });
 
-  it('lets an application own the chat, inbox and mail URLs with the plugins registered', async () => {
-    const paths = [
-      '/chat',
-      '/chat/:conversationId',
-      '/inbox',
-      '/mail',
-      '/mail/team',
-      '/settings/mail',
-      '/me/mail',
-    ];
+  it('lets an application own the chat and inbox URLs with the plugins registered', async () => {
+    const paths = ['/chat', '/chat/:conversationId', '/inbox'];
     const runtime = await resolveAppRuntime(
       defineAppRuntime({
         packageName: '@example/custom',
@@ -57,7 +48,6 @@ describe('app client runtime', () => {
         plugins: defineClientPlugins([
           agents({ chatRoutes: false, panel: false, headerAction: false }),
           notificationInApp({ inboxRoute: false, headerButton: false }),
-          mail({ workspaceRoutes: false }),
         ]),
         systemSettingsRoutes: false,
         personalSettingsRoutes: false,
