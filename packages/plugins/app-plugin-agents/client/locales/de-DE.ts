@@ -1827,13 +1827,6 @@ const deDE: LocaleResource<typeof enUS> = {
       inspect: 'Kontext anzeigen: {{label}}',
       preview: 'Kontext: {{label}}',
     },
-    modes: {
-      label: 'Agent-Typ',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Zu Chat Agent wechseln',
-      switchToRunner: 'Zu Coding Agent wechseln',
-    },
     history: {
       title: 'Gespräche',
       fold: 'Unterhaltungsliste einklappen',

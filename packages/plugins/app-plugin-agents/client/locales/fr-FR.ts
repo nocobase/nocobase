@@ -1845,13 +1845,6 @@ const frFR: LocaleResource<typeof enUS> = {
       inspect: 'Afficher le contexte : {{label}}',
       preview: 'Contexte : {{label}}',
     },
-    modes: {
-      label: 'Type d’Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Passer à Chat Agent',
-      switchToRunner: 'Passer à Coding Agent',
-    },
     history: {
       title: 'Conversations',
       fold: 'Replier la liste des conversations',

@@ -1769,13 +1769,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       inspect: '檢視上下文：{{label}}',
       preview: '上下文：{{label}}',
     },
-    modes: {
-      label: 'Agent 類型',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: '切換到 Chat Agent',
-      switchToRunner: '切換到 Coding Agent',
-    },
     history: {
       title: '對話歷史',
       fold: '收合會話列表',

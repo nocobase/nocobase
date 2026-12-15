@@ -1785,13 +1785,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       inspect: 'コンテキストを表示：{{label}}',
       preview: 'コンテキスト：{{label}}',
     },
-    modes: {
-      label: 'Agent の種類',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Chat Agent に切り替え',
-      switchToRunner: 'Coding Agent に切り替え',
-    },
     history: {
       title: '会話',
       fold: '会話一覧を折りたたむ',

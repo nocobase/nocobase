@@ -1775,13 +1775,6 @@ const idID: LocaleResource<typeof enUS> = {
       inspect: 'Tampilkan konteks: {{label}}',
       preview: 'Konteks: {{label}}',
     },
-    modes: {
-      label: 'Jenis Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Beralih ke Chat Agent',
-      switchToRunner: 'Beralih ke Coding Agent',
-    },
     history: {
       title: 'Percakapan',
       fold: 'Lipat daftar percakapan',

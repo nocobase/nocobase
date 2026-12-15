@@ -1832,13 +1832,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       inspect: 'Mostrar contexto: {{label}}',
       preview: 'Contexto: {{label}}',
     },
-    modes: {
-      label: 'Tipo de Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Alternar para Chat Agent',
-      switchToRunner: 'Alternar para Coding Agent',
-    },
     history: {
       title: 'Conversas',
       fold: 'Recolher a lista de conversas',

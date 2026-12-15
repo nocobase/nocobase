@@ -1752,13 +1752,6 @@ const koKR: LocaleResource<typeof enUS> = {
       inspect: '컨텍스트 표시: {{label}}',
       preview: '컨텍스트: {{label}}',
     },
-    modes: {
-      label: 'Agent 유형',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Chat Agent로 전환',
-      switchToRunner: 'Coding Agent로 전환',
-    },
     history: {
       title: '대화',
       fold: '대화 목록 접기',

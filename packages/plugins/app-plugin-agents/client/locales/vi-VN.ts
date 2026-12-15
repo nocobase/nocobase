@@ -1772,13 +1772,6 @@ const viVN: LocaleResource<typeof enUS> = {
       inspect: 'Hiện ngữ cảnh: {{label}}',
       preview: 'Ngữ cảnh: {{label}}',
     },
-    modes: {
-      label: 'Loại Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Chuyển sang Chat Agent',
-      switchToRunner: 'Chuyển sang Coding Agent',
-    },
     history: {
       title: 'Cuộc trò chuyện',
       fold: 'Thu gọn danh sách cuộc trò chuyện',
