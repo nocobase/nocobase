@@ -4,6 +4,26 @@ import {
 } from '@nocobase/authorization/core';
 import type { DatabaseConnection, FilterNode } from '@nocobase/db';
 
+import type { SetPrimaryDepartment } from './tokens.js';
+
+export const setPrimaryDepartment: SetPrimaryDepartment = async (
+  connection,
+  userIds,
+  departmentId,
+) => {
+  // Leave room for the other bindings on drivers with a 999 parameter limit.
+  const batchSize = 900;
+  for (let offset = 0; offset < userIds.length; offset += batchSize) {
+    await connection.query
+      .updateTable('user')
+      .set({ departmentId })
+      .where('kind', '=', 'person')
+      .where('deletedAt', 'is', null)
+      .where('id', 'in', userIds.slice(offset, offset + batchSize))
+      .execute();
+  }
+};
+
 const title = (name: string) => ({
   key: 'recordAccess.' + name,
   ns: '@nocobase/app-plugin-users',

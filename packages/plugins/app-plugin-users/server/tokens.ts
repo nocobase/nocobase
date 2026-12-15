@@ -419,6 +419,18 @@ export const userAccountEventsToken: ServiceToken<UserAccountEvents> =
     '@nocobase/app-plugin-users/account-events',
   );
 
+/** Trusted directory writers only. Use the live mutation's transaction, never profile input. */
+export type SetPrimaryDepartment = (
+  connection: DatabaseConnection,
+  userIds: readonly string[],
+  departmentId: string | null,
+) => Promise<void>;
+
+export const setPrimaryDepartmentToken: ServiceToken<SetPrimaryDepartment> =
+  createServiceToken<SetPrimaryDepartment>(
+    '@nocobase/app-plugin-users/set-primary-department',
+  );
+
 export const userManagementServiceToken: ServiceToken<UserManagementService> =
   createServiceToken<UserManagementService>(
     '@nocobase/app-plugin-users/service',
