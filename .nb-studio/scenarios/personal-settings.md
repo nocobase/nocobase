@@ -45,7 +45,8 @@ function: Personal settings
   {
     "key": "personal-settings.account-isolation",
     "title": "Two people take turns signing in on the same browser",
-    "expected": "Each person sees their own language, color mode and theme preset after signing in, and a person who never chose them sees the application defaults instead of the previous person's choices."
+    "expected": "Each person sees their own language, color mode and theme preset after signing in, and a person who never chose them sees the application defaults instead of the previous person's choices.",
+    "permission": true
   },
   {
     "key": "personal-settings.appearance-save-failure",

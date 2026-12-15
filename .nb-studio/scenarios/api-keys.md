@@ -67,7 +67,8 @@ function: Personal and system API keys
   {
     "key": "api-keys.system-key-quick",
     "title": "An administrator sets a system key to read only",
-    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Activity lists the change."
+    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Activity lists the change.",
+    "permission": true
   },
   {
     "key": "api-keys.same-as-me-boundary",

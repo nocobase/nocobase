@@ -43,7 +43,8 @@ function: Application configuration settings page
   {
     "key": "configuration-page.restart",
     "title": "An administrator restarts instances for settings that wait for a restart",
-    "expected": "The banner, the Waiting for restart filter and the restart dialog list the same settings, waiting on this or another online instance, with this instance's running value beside the value after the restart; the restart dialog says when every instance restarts, asks for automatic, rolling or all instances, and without a restart orchestrator explains how to restart by hand."
+    "expected": "The banner, the Waiting for restart filter and the restart dialog list the same settings, waiting on this or another online instance, with this instance's running value beside the value after the restart; the restart dialog says when every instance restarts, asks for automatic, rolling or all instances, and without a restart orchestrator explains how to restart by hand. A viewer without the change permission sees the pending restart notice without the restart action, and a direct restart request is refused with 403.",
+    "permission": true
   },
   {
     "key": "configuration-page.permissions",
@@ -59,7 +60,8 @@ function: Application configuration settings page
   {
     "key": "configuration-page.instance-sync",
     "title": "An operator checks whether every instance runs the latest configuration",
-    "expected": "Instance sync lists each instance with its sync state, store revision, pending restarts and load errors, and warns when instances are not notified at once or run with different deployment settings."
+    "expected": "Instance sync lists each instance with its sync state, store revision, pending restarts and load errors, and warns when instances are not notified at once or run with different deployment settings. A viewer with Read sees instance status without restart controls, while callers without Read are refused with 403.",
+    "permission": true
   },
   {
     "key": "configuration-page.add-entry",

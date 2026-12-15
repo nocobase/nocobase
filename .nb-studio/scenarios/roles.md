@@ -55,7 +55,8 @@ function: Roles and permission inspection
   {
     "key": "roles.check-overview",
     "title": "An administrator reviews everything a member may do",
-    "expected": "Permission check shows the member's roles and, in the same Page access, Business operations and System settings tabs as the role editor, every page and operation the member is allowed now, each row naming the roles it comes from, and each extension tab shows its own view filled with what the member may do there; nothing on the page can be changed."
+    "expected": "Permission check shows the member's roles and, in the same Page access, Business operations and System settings tabs as the role editor, every page and operation the member is allowed now, each row naming the roles it comes from, and each extension tab shows its own view filled with what the member may do there; nothing on the page can be changed. Only an unrestricted administrator can view it; non-root administrators and API keys are refused.",
+    "permission": true
   },
   {
     "key": "roles.check-page",
@@ -81,7 +82,8 @@ function: Roles and permission inspection
   {
     "key": "roles.check-health",
     "title": "An administrator reviews the health of the permission configuration",
-    "expected": "Configuration health lists role grants that no longer apply with a link to the role, registered resources no tab of the role editor lists, and pages named only by their path; a clean configuration says there is nothing to fix."
+    "expected": "Configuration health lists role grants that no longer apply with a link to the role, registered resources no tab of the role editor lists, and pages named only by their path; a clean configuration says there is nothing to fix. Only an unrestricted administrator can open Configuration health; non-root administrators and API keys are refused.",
+    "permission": true
   },
   {
     "key": "roles.page-vs-operation",

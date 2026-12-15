@@ -59,6 +59,7 @@ function: Browser push notifications
     "key": "web-push.sign-out",
     "title": "A user signs out on a browser with push turned on",
     "expected": "Sign-out completes, the browser no longer appears among the user's devices and the installed app's icon badge is cleared.",
+    "permission": true,
     "requires": ["device"]
   },
   {
