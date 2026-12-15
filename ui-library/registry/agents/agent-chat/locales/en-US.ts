@@ -38,6 +38,40 @@ export interface AgentChatLocale {
       readonly adjustedToDefault: string;
       readonly warning: string;
     };
+    readonly options: {
+      readonly title: string;
+      readonly summary: string;
+      readonly effort: string;
+      readonly effortValue: string;
+      readonly providerDefault: string;
+      readonly agentDefault: string;
+      readonly defaultEffort: string;
+      readonly runner: string;
+      readonly runnerValue: string;
+      readonly online: string;
+      readonly auto: string;
+      readonly autoHint: string;
+      readonly team: string;
+      readonly personal: string;
+      readonly noOtherRunner: string;
+      readonly switchTitle: string;
+      readonly switchDescription: string;
+      readonly switchConfirm: string;
+      readonly cancel: string;
+      readonly pending: string;
+      readonly pendingShort: string;
+      readonly undo: string;
+      readonly efforts: {
+        readonly off: string;
+        readonly minimal: string;
+        readonly low: string;
+        readonly medium: string;
+        readonly high: string;
+        readonly xhigh: string;
+        readonly max: string;
+        readonly ultra: string;
+      };
+    };
     readonly webSearch: {
       readonly title: string;
       readonly queryCount: string;
@@ -597,6 +631,42 @@ const agentChatEnUS: AgentChatLocale = {
         'This model does not support the {{requested}} thinking level; the provider default was used for this reply.',
       warning:
         'The model may not have applied the {{level}} thinking level to this reply.',
+    },
+    options: {
+      title: 'Conversation options',
+      summary: 'Conversation options: {{summary}}',
+      effort: 'Reasoning effort',
+      effortValue: 'Reasoning effort: {{level}}',
+      providerDefault: "Provider's default",
+      agentDefault: 'Default',
+      defaultEffort: 'Default',
+      runner: 'Runtime',
+      runnerValue: 'Runtime: {{name}}',
+      online: '{{n}} online',
+      auto: 'Auto',
+      autoHint: 'By your preference',
+      team: 'Team',
+      personal: 'Personal',
+      noOtherRunner: 'No other runtime is available',
+      switchTitle: 'Switch the runtime to {{name}}?',
+      switchDescription:
+        "Nothing stops now. Your next message binds this conversation to {{name}} and starts a fresh tool context there, without {{current}}'s local state.",
+      switchConfirm: 'Switch',
+      cancel: 'Cancel',
+      pending:
+        'Your next message switches to the runtime {{name}} (fresh context)',
+      pendingShort: 'Next message switches to {{name}}',
+      undo: 'Undo',
+      efforts: {
+        off: 'Off',
+        minimal: 'Minimal',
+        low: 'Low',
+        medium: 'Medium',
+        high: 'High',
+        xhigh: 'Extra high',
+        max: 'Max',
+        ultra: 'Ultra',
+      },
     },
     webSearch: {
       title: 'Web search',

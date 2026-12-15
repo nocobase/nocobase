@@ -385,3 +385,116 @@ it('blocks model and search configuration while resend admission is pending', as
   expect(picker).toBeEnabled();
   expect(search).toBeEnabled();
 });
+it('saves an existing chat’s thinking level from the composer through the config patch', async () => {
+  config = { ...config, thinking: 'low' };
+  patch = async (body) => (config = { ...config, ...body.config });
+  mount();
+  await ready();
+  const menu = screen.getByTestId('chat-effort-menu');
+  await waitFor(() => expect(menu).toBeEnabled());
+  expect(menu).toHaveTextContent('Low');
+  const user = userEvent.setup();
+  await user.click(menu);
+  await user.click(await screen.findByRole('menuitemradio', { name: 'High' }));
+  await waitFor(() => expect(menu).toHaveTextContent('High'));
+  expect(host.request).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: 'agents/conversations/c/config',
+      method: 'PATCH',
+      json: { config: { thinking: 'high' } },
+    }),
+  );
+});
+it('switches a Runner conversation’s runtime with its next message only after confirming, and sends its effort', async () => {
+  detail = {
+    ...detail,
+    mode: 'runner',
+    agent: { ...detail.agent, id: 'coder', name: 'Coder' },
+    effort: 'high',
+    runner: { id: 'r1', name: 'mac-mini-01', status: 'online' },
+  };
+  const base = host.request.getMockImplementation()!;
+  host.request.mockImplementation(async (input) => {
+    if (input.path === 'agents/conversations/c/runners')
+      return {
+        data: [
+          {
+            id: 'r1',
+            name: 'mac-mini-01',
+            status: 'online',
+            trust: 'personal',
+          },
+          { id: 'r2', name: 'linux-dev-02', status: 'online', trust: 'team' },
+        ],
+      };
+    if (input.path === 'agents/chatAgents')
+      return {
+        data: [
+          {
+            id: 'coder',
+            name: 'Coder',
+            description: null,
+            nameText: null,
+            descriptionText: null,
+            avatar: null,
+            mode: 'runner',
+            efforts: ['low', 'medium', 'high', 'xhigh'],
+            effort: 'medium',
+            isSystemDefault: false,
+            isMyDefault: false,
+            availability: { online: true, reason: null, onlineRunners: 2 },
+            runnerNames: ['mac-mini-01', 'linux-dev-02'],
+            personalOnly: false,
+          },
+        ],
+        meta: { chatAgentsAvailable: false },
+      };
+    return base(input);
+  });
+  host.stream.mockImplementation(() => new Promise(() => {}));
+  mount();
+  const user = userEvent.setup();
+  const effort = await screen.findByTestId('chat-effort-menu');
+  expect(effort).toHaveTextContent('High');
+  await user.click(effort);
+  await user.click(
+    await screen.findByRole('menuitemradio', { name: 'Extra high' }),
+  );
+  const runner = screen.getByTestId('chat-runner-menu');
+  await waitFor(() => expect(runner).toBeEnabled());
+  await user.click(runner);
+  await user.click(
+    await screen.findByRole('menuitemradio', { name: /linux-dev-02/ }),
+  );
+  const dialog = await screen.findByTestId('chat-runner-switch');
+  expect(dialog).toHaveTextContent('Switch the runtime to linux-dev-02?');
+  await user.click(within(dialog).getByRole('button', { name: 'Switch' }));
+  expect(await screen.findByTestId('chat-pending-runner')).toHaveTextContent(
+    'linux-dev-02',
+  );
+  expect(runner).toHaveAttribute('data-pending');
+  await user.click(screen.getByTestId('chat-pending-runner-undo'));
+  expect(screen.queryByTestId('chat-pending-runner')).toBeNull();
+  await user.click(runner);
+  await user.click(
+    await screen.findByRole('menuitemradio', { name: /linux-dev-02/ }),
+  );
+  await user.click(
+    within(await screen.findByTestId('chat-runner-switch')).getByRole(
+      'button',
+      { name: 'Switch' },
+    ),
+  );
+  expect(host.stream).not.toHaveBeenCalled();
+  await user.type(screen.getByRole('textbox'), 'Continue there{Enter}');
+  await waitFor(() =>
+    expect(host.stream).toHaveBeenCalledWith(
+      expect.objectContaining({
+        json: expect.objectContaining({ runnerId: 'r2', effort: 'xhigh' }),
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(screen.queryByTestId('chat-pending-runner')).toBeNull(),
+  );
+});

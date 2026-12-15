@@ -128,7 +128,11 @@ function runnerList(runner: ComposerRunnerChoice): {
   readonly items: readonly ConversationRunner[];
   readonly others: number;
 } {
-  const current = runner.current;
+  // The conversation's own runtime as the list offers it (with whose it is), else as the conversation names it.
+  const current = runner.current
+    ? (runner.runners.find((item) => item.id === runner.current?.id) ??
+      runner.current)
+    : null;
   const others = runner.runners.filter((item) => item.id !== current?.id);
   return {
     items: current && !runner.auto ? [current, ...others] : runner.runners,
@@ -147,13 +151,16 @@ function EffortMenu({
   const [first, ...rest] = effort.options;
   const item = (option: EffortOption) => (
     <DropdownMenuRadioItem
+      closeOnClick
       key={option.value}
       value={option.value}
       className='gap-3 text-sm'
     >
       <span className='flex-1'>{option.label}</span>
       {option.hint ? (
-        <span className='text-xs text-muted-foreground'>{option.hint}</span>
+        <span className='text-xs whitespace-nowrap text-muted-foreground'>
+          {option.hint}
+        </span>
       ) : null}
     </DropdownMenuRadioItem>
   );
@@ -175,12 +182,12 @@ function EffortMenu({
         <span className='truncate'>{label}</span>
         <ChevronDownIcon className='size-3 shrink-0' aria-hidden='true' />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' side='top' className='w-52'>
+      <DropdownMenuContent align='start' side='top' className='w-56'>
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t('chat.options.effort')}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={effort.value}
-            onValueChange={(value) => {
+            onValueChange={(value: string) => {
               if (value !== effort.value) effort.onChange(value);
             }}
           >
@@ -254,11 +261,17 @@ function RunnerMenu({
           <DropdownMenuLabel>{t('chat.options.runner')}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={selected}
-            onValueChange={(value) => onPick(value === '' ? null : value)}
+            onValueChange={(value: string) =>
+              onPick(value === '' ? null : value)
+            }
           >
             {runner.auto ? (
               <>
-                <DropdownMenuRadioItem value='' className='gap-3 text-sm'>
+                <DropdownMenuRadioItem
+                  closeOnClick
+                  value=''
+                  className='gap-3 text-sm'
+                >
                   <span className='flex-1'>{t('chat.options.auto')}</span>
                   <span className='text-xs text-muted-foreground'>
                     {t('chat.options.autoHint')}
@@ -269,6 +282,7 @@ function RunnerMenu({
             ) : null}
             {items.map((item) => (
               <DropdownMenuRadioItem
+                closeOnClick
                 key={item.id}
                 value={item.id}
                 className='gap-2 text-sm'
@@ -347,7 +361,8 @@ function EffortSegments({
           if (!checked) effort.onChange(option.value);
         }}
         className={cn(
-          'min-h-7 flex-auto rounded-md px-2 text-xs whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50',
+          'min-h-7 rounded-md px-2 text-xs whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50',
+          plain ? 'shrink-0' : 'flex-auto',
           checked
             ? plain
               ? 'bg-accent font-medium text-accent-foreground'
