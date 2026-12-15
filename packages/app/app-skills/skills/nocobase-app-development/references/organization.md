@@ -1,6 +1,12 @@
 # Build an organisation dimension
 
-Use this reference when permission sets should follow where people sit in the organisation: departments, and optionally positions or roles. It builds the organisation in the application and plugs it into authorization as an inherited subject type, so an administrator assigns a permission set to a department and its members inherit it. Read [application permission development](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill, especially its `references/subjects-and-administration.md`, before starting.
+## Use the Organization plugin first
+
+Applications created from the Default template include `@nocobase/app-plugin-organization` and enable it. Check `package.json`, `server/plugins.ts` and `client/plugins.ts`. When it is registered, departments, memberships, heads, the department subject that roles are assigned to and the **My departments** and **My departments and sub-departments** record scopes already exist. Follow the installed `nocobase-app-plugin-organization` Skill to give business records an `ownerId` and a `departmentId`, enforce their operations and read the live organization through `organizationQueryServiceToken`.
+
+Never build a separate department or membership table next to it. Two trees drift apart, role assignments land on the wrong one and record scopes stop matching. An application created before the plugin joined the Default template registers it with `pnpm nocobase plugin register @nocobase/app-plugin-organization`; the [upgrade Skill](../../nocobase-app-upgrade/SKILL.md) lists the steps. Model a position or another dimension that roles are assigned to as its own subject on top of the plugin's departments, as [subjects, sync and seeds](organization/subjects.md#positions-and-roles) describes, and read department IDs and memberships from the query service.
+
+The walkthrough below applies only to an application that deliberately does not register the plugin. Read [application permission development](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill, especially its `references/subjects-and-administration.md`, before starting.
 
 ## When to use it, and its scope
 

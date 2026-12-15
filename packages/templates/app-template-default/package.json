@@ -195,6 +195,7 @@
     "@nocobase/app-plugin-notification-providers": "workspace:*",
     "@nocobase/app-plugin-notification-web-push": "workspace:*",
     "@nocobase/app-plugin-scheduler": "workspace:*",
+    "@nocobase/app-plugin-organization": "workspace:*",
     "@nocobase/app-plugin-users": "workspace:*",
     "@nocobase/app-server": "workspace:*",
     "@nocobase/audit": "workspace:*",
