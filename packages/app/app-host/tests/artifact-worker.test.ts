@@ -116,8 +116,10 @@ it('uses node-tar without a native tar and still rejects reserved paths', async 
   ).rejects.toThrow(/reserved/);
 });
 
-it.skipIf(process.platform === 'win32').each([true, false])(
-  'lists and extracts with native tar (pigz available: %s)',
+it
+  .skipIf(process.platform === 'win32')
+  .each(['available', 'missing', 'broken'])(
+  'lists and extracts with native tar (pigz %s)',
   async (pigz) => {
     const fixture = await archive('a file.txt', {
       type: 'Link',
@@ -133,28 +135,33 @@ exec /usr/bin/tar "$@"
       { mode: 0o755 },
     );
     await symlink('/usr/bin/gzip', path.join(fixture.dir, 'gzip'));
-    if (pigz) await symlink('/usr/bin/gzip', path.join(fixture.dir, 'pigz'));
+    const compressor = path.join(fixture.dir, 'pigz');
+    if (pigz === 'available') await symlink('/usr/bin/gzip', compressor);
+    if (pigz === 'broken')
+      await writeFile(compressor, '#!/bin/sh\nexit 127\n', { mode: 0o755 });
     vi.stubEnv('PATH', fixture.dir);
     await artifactWorker('extract', fixture.file, fixture.destination);
     const calls = (await readFile(log, 'utf8')).trim().split('\n').slice(1);
     expect(calls).toHaveLength(2);
     expect(calls[0]).toContain('-t');
     expect(calls[1]).toContain('-x --no-same-owner');
-    for (const call of calls) expect(call).toContain(pigz ? 'pigz' : '-z');
+    for (const call of calls)
+      expect(call).toContain(pigz === 'available' ? 'pigz' : '-z');
     expect(
       await readFile(path.join(fixture.destination, 'other'), 'utf8'),
     ).toBe('test');
   },
 );
 
-it.skipIf(process.platform === 'win32')(
-  'never retries a failed native preflight with node-tar',
-  async () => {
+it.skipIf(process.platform === 'win32').each(['listing', 'extraction'])(
+  'never retries a failed native %s with node-tar',
+  async (phase) => {
     const fixture = await archive('file.txt');
     await writeFile(
       path.join(fixture.dir, 'tar'),
       `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "tar (GNU tar)"; exit 0; fi
+if [ "$1" = "-tvP" ] && [ "${phase}" = "extraction" ]; then exit 0; fi
 exit 2
 `,
       { mode: 0o755 },
@@ -162,7 +169,7 @@ exit 2
     vi.stubEnv('PATH', fixture.dir);
     await expect(
       artifactWorker('extract', fixture.file, fixture.destination),
-    ).rejects.toThrow('tar failed (2)');
+    ).rejects.toThrow(`tar failed (2) during ${phase}`);
     expect(await readdir(fixture.destination)).toEqual([]);
   },
 );

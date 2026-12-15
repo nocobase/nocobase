@@ -82,12 +82,20 @@ async function extractWithNode(file: string, cwd: string): Promise<void> {
   });
 }
 
-async function version(command: string): Promise<string | undefined> {
+async function version(command: 'tar' | 'pigz'): Promise<string | undefined> {
   try {
-    return (await promisify(execFile)(command, ['--version'], { env })).stdout;
+    const { stdout, stderr } = await promisify(execFile)(
+      command,
+      ['--version'],
+      { env },
+    );
+    return stdout || stderr;
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT' || code === 'EACCES') return undefined;
+    // A tool can be installed but unusable (e.g. a missing shared library).
+    // Only probes may fall back. Never retry an archive operation.
+    const { code } = error as { code?: string | number };
+    if (typeof code === 'number' || code === 'ENOENT' || code === 'EACCES')
+      return undefined;
     throw error;
   }
 }
@@ -97,7 +105,12 @@ function runTar(
   check?: (line: string) => boolean,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const tar = spawn('tar', args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    // Do not relay raw stderr (including local paths and archive-controlled
+    // names) through deployment errors.
+    const tar = spawn('tar', args, {
+      env,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
     // The Host signals the entire group. Reap tar before releasing the queue
     // and never start extraction if the listing was cancelled as it finished.
     let cancelled = false;
@@ -106,10 +119,6 @@ function runTar(
     };
     process.once('SIGTERM', cancel);
     let rejected = false;
-    let diagnostic = '';
-    tar.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-      if (diagnostic.length < 1024) diagnostic += chunk.slice(0, 1024);
-    });
     if (check) {
       createInterface({ input: tar.stdout }).on('line', (line) => {
         if (!check(line)) rejected = true;
@@ -123,7 +132,7 @@ function runTar(
       else if (code !== 0)
         reject(
           new Error(
-            `Artifact tar failed (${signal ?? code}): ${diagnostic.trim()}`,
+            `Artifact tar failed (${signal ?? code}) during ${check ? 'listing' : 'extraction'}`,
           ),
         );
       else resolve();
