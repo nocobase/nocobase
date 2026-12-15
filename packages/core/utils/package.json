@@ -16,7 +16,7 @@
     "graphlib": "^2.1.8",
     "handlebars": "^4.7.8",
     "ipaddr.js": "^1.9.1",
-    "liquidjs": "^10.23.0",
+    "liquidjs": "^10.31.0",
     "multer": "^2.1.1",
     "object-path": "^0.11.8",
     "sanitize-html": "2.17.7",
