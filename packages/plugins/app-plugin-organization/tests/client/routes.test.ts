@@ -6,8 +6,12 @@ import {
 } from '@nocobase/app-client';
 import { describe, expect, it } from 'vitest';
 
-import { resolveOrganizationPageRoute } from '../../client/lib/page-links.js';
 import {
+  fillOrganizationPagePath,
+  resolveOrganizationPageRoute,
+} from '../../client/lib/page-links.js';
+import {
+  assertOrganizationPagePaths,
   defineOrganizationPageRoutes,
   ORGANIZATION_MENU_ROUTES,
   ORGANIZATION_ROUTES,
@@ -166,6 +170,164 @@ describe('organization routes', () => {
         '/settings/organization/members',
       ),
     ).toBeUndefined();
+    // `client.systemSettings.enabled: false` mounts no settings page, though the routes are still registered.
+    const menuMembers = resolve({
+      menu: { path: '/hr', pages: ['members'] },
+    }).routes;
+    expect(
+      resolveOrganizationPageRoute(menuMembers, 'departments', '/hr/members')
+        ?.path,
+    ).toBe('/settings/organization/departments');
+    expect(
+      resolveOrganizationPageRoute(menuMembers, 'departments', '/hr/members', {
+        systemSettings: false,
+      }),
+    ).toBeUndefined();
+    expect(
+      resolveOrganizationPageRoute(menuMembers, 'members', '/', {
+        systemSettings: false,
+      })?.path,
+    ).toBe('/hr/members');
+  });
+
+  it('mounts a page without navigation in both entries at its own address, beside the others and out of the menus', () => {
+    const options: OrganizationRouteOptions = {
+      menu: { path: '/hr', parent: `${APP}:hr` },
+    };
+    const { routes } = resolve(options, [
+      {
+        packageName: '@example/organization-extension',
+        routes: [
+          ...defineOrganizationPageRoutes(options, [
+            {
+              key: 'types',
+              path: '/types',
+              authz: pageAccess('settings.organization.types') as never,
+              breadcrumb: { title: 'navigation.types' },
+              componentLoader: page,
+            },
+          ]),
+        ],
+      },
+    ]);
+    const types = flatten(routes).filter(
+      (route) => route.packageName === '@example/organization-extension',
+    );
+    expect(
+      types.map((route) => [
+        route.name,
+        route.path,
+        route.navigation,
+        route.breadcrumb?.title,
+        route.authz,
+      ]),
+    ).toEqual([
+      [
+        'menuTypes',
+        '/hr/types',
+        undefined,
+        'navigation.types',
+        pageAccess('settings.organization.types'),
+      ],
+      [
+        'types',
+        '/settings/organization/types',
+        undefined,
+        'navigation.types',
+        pageAccess('settings.organization.types'),
+      ],
+    ]);
+    // Departments keeps its address and its menu entry.
+    expect(
+      flatten(routes)
+        .filter((route) => route.navigation && route.componentLoader)
+        .map((route) => route.path),
+    ).toEqual([
+      '/hr/departments',
+      '/hr/members',
+      '/hr/leave',
+      '/settings/organization/departments',
+      '/settings/organization/members',
+    ]);
+  });
+
+  it('fills a child route’s parameters in either entry, and links to nothing while one is missing', () => {
+    const options: OrganizationRouteOptions = {
+      settings: { pages: ['plans'] },
+      menu: { path: '/hr', pages: ['plans'] },
+    };
+    const extension = '@example/organization-extension';
+    const { routes } = resolve(options, [
+      {
+        packageName: extension,
+        routes: [
+          ...defineOrganizationPageRoutes(options, [
+            {
+              key: 'plans',
+              path: '/plans',
+              authz: pageAccess('settings.organization.plans') as never,
+              navigation: { title: 'navigation.plans', order: 30 },
+              componentLoader: page,
+              children: [
+                {
+                  name: 'planDetails',
+                  path: ':planId',
+                  breadcrumb: { title: 'navigation.plan' },
+                  componentLoader: page,
+                },
+              ],
+            },
+          ]),
+        ],
+      },
+    ]);
+    const link = (pathname: string, params?: Record<string, string>) => {
+      const route = resolveOrganizationPageRoute(
+        routes,
+        'planDetails',
+        pathname,
+        { packageName: extension },
+      );
+      return route && fillOrganizationPagePath(route.path, params);
+    };
+    expect(link('/hr/plans', { planId: 'p 1/2' })).toBe('/hr/plans/p%201%2F2');
+    expect(link('/settings/organization/plans', { planId: '7' })).toBe(
+      '/settings/organization/plans/7',
+    );
+    expect(link('/hr/plans')).toBeUndefined();
+    expect(link('/hr/plans', { planId: '' })).toBeUndefined();
+    // Mounted in neither entry.
+    const unmounted = resolve({ settings: false }, [
+      {
+        packageName: extension,
+        routes: [
+          ...defineOrganizationPageRoutes({ settings: false }, [
+            {
+              key: 'plans',
+              path: '/plans',
+              authz: pageAccess('settings.organization.plans') as never,
+              navigation: { title: 'navigation.plans' },
+              componentLoader: page,
+              children: [
+                { name: 'planDetails', path: ':planId', componentLoader: page },
+              ],
+            },
+          ]),
+        ],
+      },
+    ]).routes;
+    expect(
+      resolveOrganizationPageRoute(unmounted, 'planDetails', '/', {
+        packageName: extension,
+      }),
+    ).toBeUndefined();
+    expect(
+      fillOrganizationPagePath('/hr/plans/:planId/:tab?', { planId: '7' }),
+    ).toBe('/hr/plans/7');
+    expect(fillOrganizationPagePath('/hr/files/*', { '*': 'a b/c' })).toBe(
+      '/hr/files/a%20b/c',
+    );
+    expect(fillOrganizationPagePath('/hr/files/*')).toBeUndefined();
   });
 
   it('mounts an extension’s pages and their child routes where the same options say', () => {
@@ -208,20 +370,32 @@ describe('organization routes', () => {
       ['chartPositions', '/settings/organization/chart/positions'],
     ]);
     expect(
-      resolveOrganizationPageRoute(
-        routes,
-        'chart',
-        '/hr/members',
-        '@example/organization-extension',
-      )?.path,
+      resolveOrganizationPageRoute(routes, 'chart', '/hr/members', {
+        packageName: '@example/organization-extension',
+      })?.path,
     ).toBe('/hr/chart');
   });
 
   it('refuses a prefix at the root or under the settings surfaces, a repeated page and a path another route holds', () => {
-    for (const path of ['/', '', 'hr', '/settings/hr', '/me', '/hr/:id'])
+    for (const path of [
+      '/',
+      '',
+      'hr',
+      '/settings/hr',
+      '/me',
+      '/hr/:id',
+      '/api',
+      '/api/organization',
+      '/API/hr',
+      '/assets',
+      '/runtime-modules/hr',
+    ])
       expect(() => organizationRoutes({ menu: { path } })).toThrow(
         /Organization menu path/,
       );
+    // Only the leading segment is the server's; similar prefixes are ordinary paths.
+    for (const path of ['/apis', '/hr/api', '/asset-register', '/me-too'])
+      expect(() => resolve({ menu: { path } })).not.toThrow();
     expect(() =>
       organizationRoutes({
         menu: { path: '/hr', pages: ['members', 'members'] },
@@ -253,5 +427,43 @@ describe('organization routes', () => {
     ).toThrow(
       /Client route path "\/hr\/members" .* conflicts with route "@example\/app:people"/,
     );
+  });
+
+  it('refuses a menu group whose own path puts a page under a server prefix', () => {
+    const group = (path: string) =>
+      resolveAppClientContributions([
+        {
+          packageName: APP,
+          source: 'application',
+          routes: defineAppRoutes([
+            {
+              name: 'hr',
+              path,
+              navigation: { title: 'navigation.hr' },
+              children: [],
+            },
+          ]),
+        },
+        {
+          packageName: ORGANIZATION,
+          routes: [
+            ...organizationRoutes({
+              menu: { path: '/hr', parent: `${APP}:hr` },
+            }),
+          ],
+        },
+      ]).routes;
+    const api = group('/api');
+    expect(
+      flatten(api).find(
+        (route) => route.id === ORGANIZATION_MENU_ROUTES.members,
+      )?.path,
+    ).toBe('/api/hr/members');
+    expect(() => assertOrganizationPagePaths(api, ORGANIZATION)).toThrow(
+      /opens at "\/api\/hr\/departments", under "\/api"/,
+    );
+    expect(() =>
+      assertOrganizationPagePaths(group('/people'), ORGANIZATION),
+    ).not.toThrow();
   });
 });

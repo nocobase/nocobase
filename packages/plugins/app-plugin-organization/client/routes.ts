@@ -19,6 +19,7 @@ import {
   type AppClientRouteDefinition,
   type AppClientRouteNavigation,
   type AppClientRoutePresentation,
+  type AppClientRegisteredRoute,
 } from '@nocobase/app-client/plugins';
 import { Building2Icon, UsersIcon } from 'lucide-react';
 
@@ -101,7 +102,13 @@ export interface OrganizationPageDefinition {
   readonly path: string;
   /** The same check in both entries, so one grant opens the page wherever it is mounted. */
   readonly authz: AppClientRouteAuthz;
-  readonly navigation: AppClientRouteNavigation;
+  /**
+   * The page's menu entry in both entries. Leave it out for a page that opens only by its address, such as a tab
+   * beside Departments (`/settings/organization/types` and `<menu.path>/types`) that has a grant of its own but no menu
+   * entry; give such a page a `breadcrumb`.
+   */
+  readonly navigation?: AppClientRouteNavigation;
+  /** The page's trail entry; the navigation title by default. */
   readonly breadcrumb?: { readonly title: string };
   readonly presentation?: AppClientRoutePresentation;
   readonly componentLoader: AppClientRouteComponentLoader;
@@ -114,9 +121,48 @@ export interface OrganizationPageDefinition {
 
 const RESERVED_PREFIXES = [SYSTEM_SETTINGS_ROUTE_PATH, '/me'];
 
+/**
+ * First path segments the application server answers itself before the client router: the HTTP API, the built
+ * assets and the runtime module shims. A page there opens inside the application but fails when opened directly or
+ * refreshed, so no organization page may open there.
+ */
+const SERVER_PREFIXES = ['/api', '/assets', '/runtime-modules'];
+
+/** The server prefix `path` lies under, if any; `/apis` or `/hr/api` are ordinary paths. */
+export function organizationServerPrefixOf(path: string): string | undefined {
+  const normalized =
+    `/${path.split('/').filter(Boolean).join('/')}`.toLowerCase();
+  return SERVER_PREFIXES.find(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
+  );
+}
+
 /** The menu route name of a page key: `departments` → `menuDepartments`. */
 export function organizationMenuRouteName(key: string): string {
   return `menu${key.charAt(0).toUpperCase()}${key.slice(1)}`;
+}
+
+/**
+ * Refuses a registered page of `packageName` that ended up under a server prefix, such as `/api/...`, because its
+ * menu group declares a path of its own there. `menu.path` is checked when the routes are declared; this checks the
+ * final path once the application resolved the route tree.
+ */
+export function assertOrganizationPagePaths(
+  routes: readonly AppClientRegisteredRoute[],
+  packageName: string,
+): void {
+  for (const route of routes) {
+    const server =
+      route.packageName === packageName && route.componentLoader
+        ? organizationServerPrefixOf(route.path)
+        : undefined;
+    if (server)
+      throw new Error(
+        `Organization page "${route.id}" opens at "${route.path}", under "${server}", which the server answers itself; give its menu group another path.`,
+      );
+    if (route.children)
+      assertOrganizationPagePaths(route.children, packageName);
+  }
 }
 
 /** A normalized menu prefix such as `/hr`, or an error naming what is wrong. */
@@ -140,6 +186,11 @@ function menuPrefix(path: unknown): string {
   if (reserved)
     throw new Error(
       `Organization menu path "${normalized}" lies under "${reserved}"; keep the pages there with the settings option instead.`,
+    );
+  const server = organizationServerPrefixOf(normalized);
+  if (server)
+    throw new Error(
+      `Organization menu path "${normalized}" lies under "${server}", which the server answers itself; choose a prefix such as "/hr".`,
     );
   return normalized;
 }
@@ -215,8 +266,8 @@ export function defineOrganizationPageRoutes(
       path: `/organization/${segment(page.path)}`,
       auth: 'required',
       authz: page.authz,
-      navigation: page.navigation,
-      breadcrumb: page.breadcrumb ?? { title: page.navigation.title },
+      ...(page.navigation ? { navigation: page.navigation } : {}),
+      ...breadcrumbOf(page),
       ...(page.presentation ? { presentation: page.presentation } : {}),
       componentLoader: page.componentLoader,
       ...(page.children ? { children: page.children } : {}),
@@ -229,11 +280,15 @@ export function defineOrganizationPageRoutes(
       path: `${prefix ?? '/organization'}/${segment(page.path)}`,
       auth: 'required',
       authz: page.authz,
-      navigation: {
-        ...page.navigation,
-        order: (menu?.order ?? 0) + (page.navigation.order ?? 0),
-      },
-      breadcrumb: page.breadcrumb ?? { title: page.navigation.title },
+      ...(page.navigation
+        ? {
+            navigation: {
+              ...page.navigation,
+              order: (menu?.order ?? 0) + (page.navigation.order ?? 0),
+            },
+          }
+        : {}),
+      ...breadcrumbOf(page),
       ...(page.presentation ? { presentation: page.presentation } : {}),
       componentLoader: page.componentLoader,
       ...(page.children ? { children: menuChildren(page.children) } : {}),
@@ -247,6 +302,16 @@ export function defineOrganizationPageRoutes(
       disabled: !inMenu.has(page.key),
     }),
   ]);
+}
+
+/** The page's trail entry: its own, else its navigation title, else none. */
+function breadcrumbOf(page: OrganizationPageDefinition): {
+  readonly breadcrumb?: { readonly title: string };
+} {
+  const breadcrumb =
+    page.breadcrumb ??
+    (page.navigation ? { title: page.navigation.title } : undefined);
+  return breadcrumb ? { breadcrumb } : {};
 }
 
 /** A route's children for the menu entry, renamed like the page (`positions` → `menuPositions`) so ids stay unique. */

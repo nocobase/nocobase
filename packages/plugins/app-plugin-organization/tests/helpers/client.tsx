@@ -416,6 +416,7 @@ export function renderOrganizationPage(
     answer,
     routes,
     basePath,
+    systemSettings,
   }: {
     readonly actions?: readonly string[];
     /** The settings pages the viewer may open. */
@@ -427,6 +428,11 @@ export function renderOrganizationPage(
     readonly routes?: OrganizationRouteOptions;
     /** The application's base path, such as `/main`. */
     readonly basePath?: string;
+    /** The Default template's `client.systemSettings`, such as `{ enabled: false }`. */
+    readonly systemSettings?: {
+      readonly enabled?: boolean;
+      readonly entry?: string;
+    };
   } = {},
 ) {
   const rendered = renderWithApp(
@@ -435,7 +441,10 @@ export function renderOrganizationPage(
     </Routes>,
     {
       plugins: [organization({ routes })],
-      ...(basePath ? { config: { app: { basePath } } } : {}),
+      config: {
+        ...(basePath ? { app: { basePath } } : {}),
+        ...(systemSettings ? { systemSettings } : {}),
+      },
       namespace: '@nocobase/app-plugin-organization',
       route: `${path}${query}`,
       services,

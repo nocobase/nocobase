@@ -40,19 +40,24 @@ organization({
 
 With this, Departments opens at `<base path>/hr/departments` and Members at `<base path>/hr/members`, in the application's shell with its menu. Add `navigation.hr` to the application's client locales. Without `parent` the pages are top-level menu entries. Deep links, `?department=<id>`, refreshing and the browser's back and forward buttons work in both entries, because the page state lives in the address.
 
-The plugin refuses a configuration it cannot honor when the application starts: a `menu.path` of `/`, one under `/settings` or `/me`, or one with parameters; a page listed twice; and a list that is not page keys. A path another route already holds fails with the framework's `conflicts with route` error that names both routes; choose another prefix or rename the application's page. Registering `organization()` twice fails as for any plugin. A page key no page has, such as a misspelling, mounts nothing; check the menu after changing the lists.
+The plugin refuses a configuration it cannot honor when the application starts: a `menu.path` of `/`, one under `/settings` or `/me`, one with parameters, or one under a prefix the server answers itself (`/api`, `/assets` and `/runtime-modules`, where a page opens from the menu but not from a direct link or a refresh); a menu group whose own `path` puts a page under such a prefix; a page listed twice; and a list that is not page keys. A path another route already holds fails with the framework's `conflicts with route` error that names both routes; choose another prefix or rename the application's page. Registering `organization()` twice fails as for any plugin. A page key no page has, such as a misspelling, mounts nothing; check the menu after changing the lists.
 
 ## Permissions
 
 Each page keeps its one page grant in both entries: **Departments** (`settings.organization.departments`) and **Members** (`settings.organization.members`). Granting a page opens it wherever it is mounted, and existing grants keep working when the entries change. The ids keep their `settings.` prefix for that reason; do not register other page ids for the menu entries. The data still needs **View departments and members** (`organization` `read`), and changes need **Manage departments and members** (`organization` `manage`). The API checks those actions on every request, whichever entry sent it and for direct calls too.
 
-Role editing is unchanged. When the settings entries are removed, **Roles & permissions** lists the two pages under the business menu where they now appear, with the same grants, and the **Organization** permissions stay where they were. Removing the organization settings entries removes only this plugin's category; other settings pages and their permissions are not affected.
+Role editing is unchanged. When the settings entries are removed, **Roles & permissions** lists the two pages under the business menu where they now appear, with the same grants. The **Organization** actions then have no settings page to sit beside, so the role editor lists them under **System settings › Capabilities without a settings page**; grant them there. A manager needs the page grants, **View departments and members** and **Manage departments and members**; a read-only account needs the page grants and **View departments and members** only. Removing the organization settings entries removes only this plugin's category; other settings pages and their permissions are not affected.
 
 Check three accounts after changing the entries: one without the page grants, one with the pages and `read`, and one with `manage`. Each sees the same thing from the menu, from System settings and from a direct link, and the API answers them the same: 403 without the action, the data read-only with `read`, and changes accepted with `manage`.
 
 ## Links between the pages
 
-The pages link to each other: the empty Members page offers **Go to organization management**, and the Departments page shows **View members** for the selected department. A link opens the page in the entry the viewer is in, falls back to the other entry when the page is mounted only there, and is left out when the page is mounted nowhere or the viewer may not open it. The application's base path is added by the router.
+The pages link to each other in two separate places:
+
+- While the organization has no department, the Members page shows a setup note with **Go to organization management**, which opens Departments to create the first one.
+- Once departments exist, the Departments page shows **View members** for the department selected in the tree, which opens Members with that department selected (`?department=<id>`).
+
+A link opens the page in the entry the viewer is in, falls back to the other entry when the page is mounted only there, and is left out when the page is mounted nowhere or the viewer may not open it. System settings pages count as mounted only while the application mounts System settings: with `client.systemSettings.enabled: false` in `config.yml` no settings page opens, so links never point there, while `systemSettings.entry: 'none'` only hides the entry and links to settings pages still work. The application's base path is added by the router.
 
 Build links to these pages the same way in application code and in extensions:
 
@@ -66,7 +71,18 @@ const members = useOrganizationPageLink('members', {
 return members ? <Link to={members}>View members</Link> : null;
 ```
 
-`resolveOrganizationPageRoute(routes, key, pathname)` is the same choice without React, for a test or a helper.
+A link to a route with path parameters, such as an extension's child route `plans/:planId`, passes their values in `params`; each value is encoded as one segment, and the hook returns `undefined` while a required one is missing or empty, so a placeholder never ends up in a link:
+
+```tsx
+const plan = useOrganizationPageLink('planDetails', {
+  packageName: '@example/app-plugin-organization-plans',
+  params: { planId: plan.id },
+  search: { department: departmentId },
+});
+// '/hr/plans/42?department=7' in the menu, '/settings/organization/plans/42?department=7' in System settings
+```
+
+`resolveOrganizationPageRoute(routes, key, pathname, { packageName, systemSettings })` is the same choice without React, for a test or a helper, and `fillOrganizationPagePath(route.path, params)` fills the parameters the same way, returning `undefined` for a missing one.
 
 ## Replace a page
 
@@ -119,7 +135,8 @@ export default defineClientPlugin<{ routes?: OrganizationRouteOptions }>({
 });
 ```
 
-- The page opens at `/settings/organization/chart` in the Organization category and at `<menu.path>/chart` in the menu. Its settings route is named after the key (`chart`), its menu route `menuChart`, and its children are copied into both entries, the menu copies renamed the same way (`menuChartPositions`). Tabs are child routes whose paths are relative to the page, so the current tab comes from the address in both entries.
+- The page opens at `/settings/organization/chart` in the Organization category and at `<menu.path>/chart` in the menu. A `menu.path` under a server prefix is refused for the extension's pages too. Its settings route is named after the key (`chart`), its menu route `menuChart`, and its children are copied into both entries, the menu copies renamed the same way (`menuChartPositions`). Tabs that belong to the page are child routes whose paths are relative to the page, so the current tab comes from the address in both entries.
+- A tab that is a page of its own beside Departments, with its own grant and its own address such as `/settings/organization/types` and `<menu.path>/types`, is another page without `navigation`. It opens by its address in both entries and adds no menu entry; give it a `breadcrumb` and its own `authz`, and link to it with `useOrganizationPageLink('types', { packageName })` from the tab bar it shares with the other pages. Making it a child of Departments instead would move it to `/departments/types`.
 - `pages` in either entry lists keys of every package that uses the options, so `pages: ['members', 'chart']` mounts this plugin's Members and the extension's chart. A key that is left out is still declared but disabled, so its path stays free and overrides naming it are dropped.
 - `authz` is the same in both entries. Declare the page access once, list it in the server resource's `usedOn`, and never give a menu entry its own page id.
 - `navigation.order` orders the page among the organization pages: Departments is 10 and Members 20. `menu.order` shifts all of them together.
@@ -130,5 +147,5 @@ export default defineClientPlugin<{ routes?: OrganizationRouteOptions }>({
 
 1. Start the application with each configuration it supports. Open the menu entries and, when kept, the System settings entries. Confirm the settings category keeps its place when present and is gone when no organization page is left there.
 2. Open a department deep link such as `/hr/members?department=<id>`, refresh, and use back and forward. The same department stays selected.
-3. In an empty organization, follow **Go to organization management** from Members, and **View members** from Departments. Each opens the page in the same entry, or in the other entry when the page is mounted only there. With a page mounted nowhere, its link is gone.
+3. In an empty organization, follow **Go to organization management** from Members to Departments and create a department; then select it and follow **View members** from Departments. Each opens the page in the same entry, or in the other entry when the page is mounted only there. With a page mounted nowhere, or only in System settings while `client.systemSettings.enabled` is `false`, its link is gone.
 4. Repeat steps 1 and 3 with the three accounts from Permissions, and call `GET /api/organization/departments` and a write with each.

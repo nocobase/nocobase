@@ -219,8 +219,18 @@ function: Organization departments and members
   },
   {
     "key": "organization.entry-links",
-    "title": "A manager moves between Departments and Members in each entry",
-    "expected": "View members on a department and Go to organization management on an empty organization open the other page in the same entry, the business menu or System settings, with the same department selected, and it stays selected after a refresh and the browser's back and forward."
+    "title": "A manager views a department's members from Departments in each entry",
+    "expected": "View members on the selected department opens Members in the same entry, the business menu or System settings, with that department selected, and it stays selected after a refresh and the browser's back and forward."
+  },
+  {
+    "key": "organization.entry-setup-link",
+    "title": "A manager starts building an empty organization from Members in each entry",
+    "expected": "With no department yet, Go to organization management on the Members setup note opens Departments in the same entry, the business menu or System settings, where the manager can create the first department."
+  },
+  {
+    "key": "organization.settings-disabled-links",
+    "title": "A manager uses an application with System settings turned off and only Members in the business menu",
+    "expected": "The Members setup note shows no Go to organization management link, and once departments exist Departments offers no View members link to a settings page that cannot open; with only the settings entry hidden, both links still open the System settings pages."
   },
   {
     "key": "organization.partial-pages",

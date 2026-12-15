@@ -6,6 +6,7 @@ import {
 import { ORGANIZATION_NAMESPACE } from '../shared/access.js';
 import locales from './locales/index.js';
 import { organizationRoutes, type OrganizationRouteOptions } from './routes.js';
+import serviceProviders from './service-provider.js';
 
 export interface OrganizationClientOptions {
   /**
@@ -25,6 +26,7 @@ const organization: AppClientPluginFactory<OrganizationClientOptions> =
   defineClientPlugin<OrganizationClientOptions>({
     packageName: ORGANIZATION_NAMESPACE,
     locales,
+    serviceProviders,
     routes: (options) => organizationRoutes(options?.routes),
   });
 

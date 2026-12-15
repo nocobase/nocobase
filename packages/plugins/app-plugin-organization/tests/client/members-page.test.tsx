@@ -978,6 +978,39 @@ describe('Members page', () => {
     expect(await link()).toBe('/settings/organization/departments');
   });
 
+  it('leads to Departments in System settings only while the application mounts System settings', async () => {
+    const empty = () => {
+      const fake = new FakeOrganization();
+      fake.departments = [];
+      fake.memberships = [];
+      return fake;
+    };
+    const notice = () =>
+      screen.findByRole('region', { name: 'Organization setup' });
+    const routes = { menu: { path: '/hr', pages: ['members'] } };
+    // System settings hidden from the navigation still opens by address.
+    const hidden = renderOrganizationPage(
+      '/hr/members',
+      <OrganizationMembersPage />,
+      { fake: empty(), routes, systemSettings: { entry: 'none' } },
+    );
+    expect(
+      (
+        await within(await notice()).findByRole('link', {
+          name: 'Go to organization management',
+        })
+      ).getAttribute('href'),
+    ).toBe('/settings/organization/departments');
+    (await hidden.rendered).unmount();
+    renderOrganizationPage('/hr/members', <OrganizationMembersPage />, {
+      fake: empty(),
+      routes,
+      systemSettings: { enabled: false },
+    });
+    await row('Ada');
+    expect(within(await notice()).queryByRole('link')).toBeNull();
+  });
+
   it('shows no link to Departments when the application mounts it nowhere', async () => {
     const fake = new FakeOrganization();
     fake.departments = [];
