@@ -1,7 +1,7 @@
 /**
  * Codex adapter, built on `codex app-server` (JSON-RPC over stdio).
  *
- * - One app-server process per run, in its own process group. The run is a
+ * - One app-server process per attempt, in its own process group. The run is a
  *   thread (`thread/start`, or `thread/resume` with `resumeSessionId`) and
  *   the prompt its first turn. The brief is passed as developer
  *   instructions, so the repository's AGENTS.md still applies.
@@ -53,7 +53,12 @@ import type {
   TurnError,
   UserTextInput,
 } from './codex/protocol.ts';
-import { RpcConnection, RpcError, spawnCodexProcess } from './codex/rpc.ts';
+import {
+  RpcConnection,
+  RpcError,
+  RpcTimeoutError,
+  spawnCodexProcess,
+} from './codex/rpc.ts';
 import type { CodexExit, CodexProcess, SpawnCodex } from './codex/rpc.ts';
 import {
   Channel,
@@ -82,6 +87,8 @@ import type {
 export const DEFAULT_MIN_CODEX_VERSION = '0.158.0';
 
 const EFFORTS = new Set(TOOL_EFFORTS.codex);
+const HANDSHAKE_TIMEOUT_MS = 30_000;
+const HANDSHAKE_RETRIES = 1;
 /** How long a stop waits for the interrupted turn before ending the process. */
 const INTERRUPT_GRACE_MS = 1500;
 /** Shutdown steps: stdin closed, then SIGTERM, then SIGKILL. */
@@ -123,6 +130,8 @@ export interface CodexAdapterOptions {
   exec?: ExecFn;
   /** Starts the app-server; replaceable in tests. */
   spawn?: SpawnCodex;
+  /** Deadline for each startup RPC response, including the first turn/start. */
+  handshakeTimeoutMs?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -188,6 +197,7 @@ export class CodexAdapter implements AgentAdapter {
       minVersion: options.minVersion ?? DEFAULT_MIN_CODEX_VERSION,
       exec: options.exec ?? detectExec(options.env),
       spawn: options.spawn ?? spawnCodexProcess,
+      handshakeTimeoutMs: options.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS,
       searchPath: options.searchPath ?? env.PATH ?? '',
       env,
     };
@@ -341,6 +351,7 @@ export class CodexAdapter implements AgentAdapter {
       session,
       () => this.detect(),
       this.options.spawn,
+      this.options.handshakeTimeoutMs,
     ).handle();
   }
 }
@@ -358,6 +369,7 @@ class CodexRun {
   private readonly session: AdapterSession;
   private readonly detect: () => Promise<ToolDetection>;
   private readonly spawn: SpawnCodex;
+  private readonly handshakeTimeoutMs: number;
   private proc?: CodexProcess;
   private rpc?: RpcConnection;
   private exitInfo?: CodexExit;
@@ -386,6 +398,7 @@ class CodexRun {
   private context?: { used: number; size: number };
 
   private stopping = false;
+  private interruptTimer?: NodeJS.Timeout;
   private finished = false;
   /** Set once the run is ending; no input is accepted after it. */
   private ending = false;
@@ -399,10 +412,12 @@ class CodexRun {
     session: AdapterSession,
     detect: () => Promise<ToolDetection>,
     spawn: SpawnCodex,
+    handshakeTimeoutMs: number,
   ) {
     this.session = session;
     this.detect = detect;
     this.spawn = spawn;
+    this.handshakeTimeoutMs = handshakeTimeoutMs;
     if (session.abort.aborted) this.stopping = true;
     session.abort.addEventListener('abort', () => void this.stop(), {
       once: true,
@@ -524,15 +539,19 @@ class CodexRun {
     this.turnSummary = undefined;
     const effort = session.effort || undefined;
     const sandboxPolicy: SandboxPolicy = { type: 'dangerFullAccess' };
-    const response = await this.rpc!.request<{ turn: Turn }>('turn/start', {
-      threadId: this.threadId,
-      input: inputs.map((steer) => textInput(steer.text)),
-      clientUserMessageId: first.clientId,
-      approvalPolicy: 'never',
-      sandboxPolicy,
-      ...(this.session.outputBlocks ? { summary: 'auto' as const } : {}),
-      ...(effort && EFFORTS.has(effort) ? { effort } : {}),
-    });
+    const response = await this.rpc!.request<{ turn: Turn }>(
+      'turn/start',
+      {
+        threadId: this.threadId,
+        input: inputs.map((steer) => textInput(steer.text)),
+        clientUserMessageId: first.clientId,
+        approvalPolicy: 'never',
+        sandboxPolicy,
+        ...(this.session.outputBlocks ? { summary: 'auto' as const } : {}),
+        ...(effort && EFFORTS.has(effort) ? { effort } : {}),
+      },
+      first.prompt ? this.handshakeTimeoutMs : undefined,
+    );
     if (effort && EFFORTS.has(effort))
       this.emit({
         type: 'status',
@@ -563,7 +582,10 @@ class CodexRun {
           .catch(() => {
             // The process may be gone already.
           });
-        setTimeout(() => this.endRun(), INTERRUPT_GRACE_MS).unref();
+        this.interruptTimer = setTimeout(
+          () => this.endRun(),
+          INTERRUPT_GRACE_MS,
+        ).unref();
       } else {
         this.endRun();
       }
@@ -571,17 +593,33 @@ class CodexRun {
     await this.done;
   }
 
-  private async shutdown(): Promise<void> {
+  private async shutdown(force: boolean): Promise<void> {
     const proc = this.proc;
-    if (!proc || !this.exited) return;
-    const wait = (ms: number) =>
-      Promise.race([
-        this.exited!.then(() => true),
-        new Promise<false>((resolve) =>
-          setTimeout(() => resolve(false), ms).unref(),
-        ),
-      ]);
+    const exited = this.exited;
+    if (!proc || !exited) return;
+    // Detach before signaling: this process exiting must not end a retry.
+    this.proc = undefined;
+    this.rpc?.close(new Error('Codex app-server stopped'));
+    this.rpc = undefined;
+    const wait = async (ms: number) => {
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        return await Promise.race([
+          exited.then(() => true),
+          new Promise<false>((resolve) => {
+            timer = setTimeout(() => resolve(false), ms).unref();
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    };
     proc.end();
+    if (force) {
+      proc.kill('SIGKILL');
+      await wait(EXIT_WAIT_MS);
+      return;
+    }
     if (!(await wait(EXIT_WAIT_MS))) {
       proc.kill('SIGTERM');
       if (!(await wait(TERM_WAIT_MS))) {
@@ -1026,21 +1064,44 @@ class CodexRun {
             : 'Codex is not installed (codex executable not found)',
         );
       }
-      // A stop or a dead process ends the run even while still connecting.
-      const connecting = this.connect(detection.path ?? 'codex');
-      connecting.catch(() => {
-        // Reported through the race below, or superseded by the stop.
-      });
-      await Promise.race([connecting, this.ended]);
+      for (let attempt = 0; !this.stopping; attempt++) {
+        try {
+          await Promise.race([
+            this.connect(detection.path ?? 'codex'),
+            this.ended,
+          ]);
+          break;
+        } catch (error) {
+          // Once the prompt was sent, a missing reply cannot rule out side effects.
+          if (
+            !(error instanceof RpcTimeoutError) ||
+            this.threadId ||
+            attempt >= HANDSHAKE_RETRIES
+          )
+            throw error;
+          await this.shutdown(true);
+          if (this.stopping) break;
+          this.stderrLines.length = 0;
+          this.emit({
+            type: 'status',
+            tool: 'codex',
+            content: 'retrying',
+            meta: { message: error.message },
+          });
+        }
+      }
       await this.ended;
     } catch (error) {
       thrown = error;
     } finally {
       this.finished = true;
+      clearTimeout(this.interruptTimer);
       if (this.exitInfo && !this.stopping && !this.lastTurnEnded())
         processFailed = true;
-      this.rpc?.close(new Error('run finished'));
-      await this.shutdown();
+      await this.shutdown(
+        thrown instanceof RpcTimeoutError ||
+          (this.stopping && !this.activeTurnId && !this.lastTurn),
+      );
     }
     const result =
       sessionUnavailable(thrown) ?? this.outcome(thrown, processFailed);
@@ -1069,13 +1130,18 @@ class CodexRun {
     skillsDir: string,
   ): Promise<void> {
     try {
-      await rpc.request('skills/extraRoots/set', { extraRoots: [skillsDir] });
+      await rpc.request(
+        'skills/extraRoots/set',
+        { extraRoots: [skillsDir] },
+        this.handshakeTimeoutMs,
+      );
     } catch (error) {
+      if (!(error instanceof RpcError)) throw error;
       this.emit({
         type: 'status',
         content: 'skillsNotRegistered',
         meta: {
-          reason: error instanceof Error ? error.message : String(error),
+          reason: error.message,
         },
       });
     }
@@ -1100,6 +1166,7 @@ class CodexRun {
     this.proc = proc;
     this.exited = new Promise((resolve) => proc.onExit(resolve));
     proc.onStderr((line) => {
+      if (this.proc !== proc) return;
       this.stderrLines.push(line);
       this.stderrLines.splice(
         0,
@@ -1107,6 +1174,7 @@ class CodexRun {
       );
     });
     void this.exited.then((exit) => {
+      if (this.proc !== proc) return;
       this.exitInfo = exit;
       this.rpc?.close(this.exitError(exit));
       this.endRun();
@@ -1117,20 +1185,24 @@ class CodexRun {
     });
     this.rpc = rpc;
 
-    await rpc.request<InitializeResponse>('initialize', {
-      clientInfo: CLIENT_INFO,
-      capabilities: {
-        experimentalApi: false,
-        requestAttestation: false,
-        optOutNotificationMethods: session.outputBlocks
-          ? OPTED_OUT_NOTIFICATIONS
-          : [
-              ...OPTED_OUT_NOTIFICATIONS,
-              'item/agentMessage/delta',
-              'item/reasoning/summaryTextDelta',
-            ],
+    await rpc.request<InitializeResponse>(
+      'initialize',
+      {
+        clientInfo: CLIENT_INFO,
+        capabilities: {
+          experimentalApi: false,
+          requestAttestation: false,
+          optOutNotificationMethods: session.outputBlocks
+            ? OPTED_OUT_NOTIFICATIONS
+            : [
+                ...OPTED_OUT_NOTIFICATIONS,
+                'item/agentMessage/delta',
+                'item/reasoning/summaryTextDelta',
+              ],
+        },
       },
-    });
+      this.handshakeTimeoutMs,
+    );
     rpc.notify('initialized');
     if (session.skills) await this.registerSkills(rpc, session.skills.dir);
     const threadParams = {
@@ -1145,11 +1217,15 @@ class CodexRun {
     if (this.stopping) return;
     if (session.resumeSessionId) {
       try {
-        thread = await rpc.request<ThreadResponse>('thread/resume', {
-          threadId: session.resumeSessionId,
-          ...threadParams,
-          excludeTurns: true,
-        });
+        thread = await rpc.request<ThreadResponse>(
+          'thread/resume',
+          {
+            threadId: session.resumeSessionId,
+            ...threadParams,
+            excludeTurns: true,
+          },
+          this.handshakeTimeoutMs,
+        );
       } catch (error) {
         if (
           !(error instanceof RpcError) ||
@@ -1163,10 +1239,14 @@ class CodexRun {
       }
     }
     if (this.stopping) return;
-    thread ??= await rpc.request<ThreadResponse>('thread/start', {
-      ...threadParams,
-      serviceName: 'nocobase-runner',
-    });
+    thread ??= await rpc.request<ThreadResponse>(
+      'thread/start',
+      {
+        ...threadParams,
+        serviceName: 'nocobase-runner',
+      },
+      this.handshakeTimeoutMs,
+    );
     this.threadId = thread.thread.id;
     this.model = thread.model;
     this.emit({
@@ -1221,6 +1301,12 @@ class CodexRun {
         error: { reason: 'cancelled', message: 'Stopped by the runner' },
       };
     }
+    if (thrown instanceof RpcTimeoutError)
+      return {
+        ...base,
+        exit: 'error',
+        error: { reason: 'toolProcess', message: thrown.message },
+      };
     const turn = this.lastTurn;
     if (
       thrown === undefined &&
