@@ -1,7 +1,7 @@
 {
   "Add branch": "분기 추가",
   "All succeeded": "모두 성공",
-  "Always continue after all branches end, regardless of success or failure.": "Always continue after all branches end, regardless of success or failure.",
+  "Always continue after all branches end, regardless of success or failure.": "성공 또는 실패에 관계없이 모든 분기가 종료된 후 항상 계속합니다.",
   "Any succeeded": "하나라도 성공",
   "Any succeeded or failed": "하나라도 성공 또는 실패",
   "Continue after all branches succeeded": "모든 분기 성공 후 계속",
@@ -9,6 +9,6 @@
   "Continue after any branch succeeded, or exit after any branch failed.": "하나라도 분기 성공 시 계속, 하나라도 실패 시 종료",
   "Mode": "모드",
   "Parallel branch": "병렬 분기",
-  "Run all branches (ignore failures)": "Run all branches (ignore failures)",
+  "Run all branches (ignore failures)": "모든 분기 실행 (실패 무시)",
   "Run multiple branch processes in parallel.": "여러 분기 프로세스를 병렬로 실행합니다."
 }

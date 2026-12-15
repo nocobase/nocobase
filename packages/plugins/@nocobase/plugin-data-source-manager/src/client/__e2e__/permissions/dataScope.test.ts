@@ -20,13 +20,11 @@ test.describe('data scope in action permission', () => {
       .getByTestId('drawer-Action.Drawer-dataSources-Configure permissions')
       .getByText('Action permissions', { exact: true })
       .click();
+    await page.getByPlaceholder('Search by name or display name').fill('users');
     await page.getByLabel('action-Action.Link-Configure-dataSourcesCollections-users', { exact: true }).click();
-    await page.getByLabel('Individual').check();
-    await page
-      .getByTestId('drawer-Action.Drawer-dataSourcesCollections-Configure permission')
-      .locator('.ant-table-row', { hasText: 'View' })
-      .locator('.ant-select-selector')
-      .click();
+    const drawer = page.getByTestId('drawer-Action.Drawer-dataSourcesCollections-Configure permission');
+    await drawer.getByLabel('Individual').check();
+    await drawer.locator('.ant-table-row', { hasText: 'View' }).locator('.ant-select-selector').click();
     await page
       .getByLabel(
         'action-Action.Link-Edit-update-dataSources/main/rolesResourcesScopes-table-selector-{{t("Own records")}}',

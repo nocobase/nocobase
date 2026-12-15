@@ -9,9 +9,11 @@
 
 import { ISchema } from '@formily/react';
 import { uid } from '@formily/shared';
+import { RoleCollectionsTable } from '../RoleCollectionsTable';
 import { useRoleResourceValues } from './useRoleResourceValues';
 import { useSaveRoleResourceAction } from './useSaveRoleResourceAction';
 import { PermissionResourceActionProvider } from '../PermissionResourceActionProvider';
+
 const collection = {
   name: 'dataSourcesCollections',
   targetKey: 'name',
@@ -104,39 +106,10 @@ export const roleCollectionsSchema: ISchema = {
         },
       },
       properties: {
-        [uid()]: {
-          type: 'void',
-          'x-component': 'ActionBar',
-          'x-component-props': {
-            style: {
-              marginBottom: 16,
-            },
-          },
-          properties: {
-            filter: {
-              type: 'void',
-              title: '{{ t("Filter") }}',
-              default: {
-                $and: [{ title: { $includes: '' } }, { name: { $includes: '' } }],
-              },
-              'x-action': 'filter',
-              'x-component': 'Filter.Action',
-              'x-use-component-props': 'cm.useFilterActionProps',
-              'x-component-props': {
-                icon: 'FilterOutlined',
-              },
-              'x-align': 'left',
-            },
-          },
-        },
         table1: {
           type: 'void',
           'x-uid': 'input',
-          'x-component': 'Table.Void',
-          'x-component-props': {
-            rowKey: 'name',
-            useDataSource: '{{ cm.useDataSourceFromRAC }}',
-          },
+          'x-component': RoleCollectionsTable,
           properties: {
             column0: {
               type: 'void',

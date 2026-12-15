@@ -7,11 +7,13 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { createServer, RequestListener, Server } from 'node:http';
-import { AddressInfo } from 'node:net';
+import { createServer, type RequestListener, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { Context } from '@nocobase/actions';
 import Database, { Repository } from '@nocobase/database';
 import { createMockServer, MockServer } from '@nocobase/test';
+import axios from 'axios';
+import { vi } from 'vitest';
 
 describe('actions', () => {
   let app: MockServer;
@@ -31,6 +33,7 @@ describe('actions', () => {
         'users',
         'auth',
         'acl',
+        'error-handler',
         'action-custom-request',
         'data-source-manager',
         'ui-schema-storage',
@@ -261,16 +264,16 @@ describe('actions', () => {
     });
   });
 
-  describe('outbound credentials', () => {
-    const servers: Server[] = [];
-    let origin: string;
+  describe('outbound authorization', () => {
+    const server = createServer();
+    const externalServer = createServer();
     let external: string;
     let externalCalls = 0;
     let localCalls = 0;
+    let origin: string;
+    let sameOrigin: typeof resource;
 
-    async function listen(handle: RequestListener) {
-      const server = createServer(handle);
-      servers.push(server);
+    async function listen(server: Server) {
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
       return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     }
@@ -282,13 +285,12 @@ describe('actions', () => {
         res.setHeader('Content-Type', 'application/json');
         res.end(
           JSON.stringify({
-            userAuth: auth?.startsWith('Bearer ') && auth !== 'Bearer service-token',
-            serviceAuth: auth === 'Bearer service-token',
-            serviceKey: req.headers['x-api-key'] === 'service-key',
+            usesServiceAuth: auth === 'Bearer service-token',
+            usesServiceKey: req.headers['x-api-key'] === 'service-key',
             orderId: req.headers['x-order-id'],
             pageToken: req.headers['x-page-token'],
             orderSignature: req.headers['x-order-signature'],
-            hasAuth: Boolean(req.headers.authorization),
+            hasAuthorization: Boolean(req.headers.authorization),
             hasCookie: Boolean(req.headers.cookie),
             hasVendorCredential: Boolean(req.headers['x-partner-id']),
             forwardedCallerHeader: 'x-partner-credential' in req.headers,
@@ -298,16 +300,31 @@ describe('actions', () => {
           }),
         );
       };
-      external = await listen((req, res) => {
+      externalServer.on('request', (req, res) => {
         externalCalls++;
         receive(req, res);
       });
-      origin = await listen((req, res) => {
+      external = await listen(externalServer);
+      const handle = app.callback();
+      server.on('request', (req, res) => {
+        if (req.url?.startsWith('/api/customRequests:send/') || req.url === '/api/roles:list') {
+          return handle(req, res);
+        }
+        if (req.url === '/api/forbidden') {
+          res.writeHead(403, { 'Content-Type': 'application/json' }).end(JSON.stringify({ message: 'Forbidden' }));
+          return;
+        }
         localCalls++;
-        if (req.url === '/api/redirect' || req.url?.startsWith('/api/query-redirect?')) {
+        if (req.url === '/api/redirect') {
+          res.writeHead(307, { Location: '/api/receive' }).end();
+        } else if (req.url === '/api/leave') {
+          res.writeHead(307, { Location: '/public' }).end();
+        } else if (req.url === '/api/absolute') {
+          res.writeHead(307, { Location: origin + '/api/receive' }).end();
+        } else if (req.url === '/api/external-redirect' || req.url?.startsWith('/api/query-redirect?')) {
           res.writeHead(307, { Location: external + '/api/receive' }).end();
         } else if (req.url === '/api/start-download') {
-          res.writeHead(302, { Location: '/api/redirect' }).end();
+          res.writeHead(302, { Location: '/api/external-redirect' }).end();
         } else if (req.url === '/api/export') {
           res.writeHead(302, { Location: external + '/file?X-Amz-Signature=download-only' }).end();
         } else if (req.url === '/api/export-start') {
@@ -316,60 +333,162 @@ describe('actions', () => {
           res.writeHead(302, { Location: external + '/file?access_token=test-only' }).end();
         } else if (req.url === '/api/see-other') {
           res.writeHead(303, { Location: external + '/api/receive' }).end();
-        } else if (req.url === '/api/redirect-outside-path') {
-          res.writeHead(307, { Location: '/api-other' }).end();
-        } else if (req.url === '/api/redirect-local') {
-          res.writeHead(307, { Location: '/api/receive' }).end();
         } else {
           receive(req, res);
         }
       });
+      origin = await listen(server);
+      const localAgent = app.agent(server);
+      await localAgent.login(user.id);
+      sameOrigin = localAgent.resource('customRequests');
+      app.resourcer.getResource('customRequests').addAction('redirect', (ctx: Context) => {
+        ctx.redirect(origin + '/api/receive');
+      });
     });
 
-    beforeEach(() => {
-      vi.stubEnv('APP_PUBLIC_ORIGIN', origin);
+    afterEach(() => {
+      vi.unstubAllEnvs();
     });
 
-    afterEach(() => vi.unstubAllEnvs());
     afterAll(async () => {
-      await Promise.all(servers.map((server) => new Promise<void>((resolve) => server.close(() => resolve()))));
+      await Promise.all(
+        [server, externalServer].map((srv) => new Promise<void>((resolve) => srv.close(() => resolve()))),
+      );
     });
 
-    async function sendTo(url: string, headers: { name: string; value: string }[] = []) {
-      const config = await repo.create({ values: { options: { url, method: 'GET', headers } } });
-      return resource.send({ filterByTk: config.get('key') });
+    async function sendTo(url: string, options: Record<string, unknown> = {}, caller = sameOrigin) {
+      const config = await repo.create({ values: { options: { url, method: 'GET', ...options } } });
+      const res = await caller.send({ filterByTk: config.get('key') });
+      expect(res.status).toBe(200);
+      return res.body;
     }
 
-    it('authenticates relative and absolute app API requests', async () => {
-      for (const url of ['/api/receive', origin + '/api/receive', '/api/redirect-local']) {
-        const res = await sendTo(url);
-        expect(res.status).toBe(200);
-        expect(res.body.userAuth).toBe(true);
+    it('keeps automatic authorization for relative API requests and relative API redirects', async () => {
+      for (const url of ['/api/receive', 'api/receive', '/api/redirect']) {
+        expect((await sendTo(url)).hasAuthorization).toBe(true);
       }
     });
 
-    it('omits the user token outside the API, including token templates and a different port', async () => {
+    it.each(['app.example.test:8443', 'app.example.test:443'])(
+      'preserves the original base URL and proxy settings for relative API calls through %s',
+      async (host) => {
+        const proxied = app.agent(server);
+        await proxied.login(user.id);
+        const config = await repo.create({ values: { options: { url: '/api/receive', method: 'GET' } } });
+        const originalProxy = app.proxy;
+        const request = vi.spyOn(axios, 'request').mockResolvedValueOnce({ data: { ok: true }, headers: {} });
+        try {
+          app.proxy = true;
+          const res = await proxied
+            .post(`/api/customRequests:send/${config.get('key')}`)
+            .set({ Host: host, 'X-Forwarded-Proto': 'https' })
+            .send({});
+          expect(res.status).toBe(200);
+          const [outgoing] = request.mock.calls[0];
+          expect(outgoing.baseURL).toBe('https://' + host);
+          expect(outgoing.url).toBe('/api/receive');
+          expect(outgoing.proxy).toBeUndefined();
+          expect(Boolean(outgoing.headers?.Authorization)).toBe(true);
+        } finally {
+          request.mockRestore();
+          app.proxy = originalProxy;
+        }
+      },
+    );
+
+    it('omits automatic authorization for absolute URLs, even on the same origin', async () => {
+      const url = origin + '/api/receive';
+      expect((await sendTo(url, {}, resource)).hasAuthorization).toBe(false);
+      expect((await sendTo(url)).hasAuthorization).toBe(false);
+      expect((await sendTo('/api/absolute')).hasAuthorization).toBe(false);
+      expect((await sendTo('/api/receive', { baseURL: origin })).hasAuthorization).toBe(false);
+      expect((await sendTo('/api/receive', { proxy: false })).hasAuthorization).toBe(false);
+    });
+
+    it.each(['json', 'stream'])('isolates target authentication failures for %s requests', async (responseType) => {
+      const config = await repo.create({
+        values: { options: { url: origin + '/api/roles:list', method: 'GET', responseType } },
+      });
+      const res = await sameOrigin.send({ filterByTk: config.get('key') });
+      expect(res.status).toBe(502);
+      expect(res.body).toEqual({
+        errors: [
+          {
+            code: 'CUSTOM_REQUEST_TARGET_UNAUTHORIZED',
+            message: 'Authentication failed for the target service. Check the custom request settings.',
+            targetStatus: 401,
+          },
+        ],
+      });
+      await sendTo('/api/roles:list');
+    });
+
+    it('keeps the application authentication error for an unauthenticated caller', async () => {
+      const config = await repo.create({ values: { options: { url: '/api/receive', method: 'GET' } } });
+      const res = await app
+        .agent()
+        .resource('customRequests')
+        .send({ filterByTk: config.get('key') });
+      expect(res.status).toBe(401);
+      expect(res.body.errors[0].code).toBe('EMPTY_TOKEN');
+    });
+
+    it('preserves the target status and body for permission errors', async () => {
+      const config = await repo.create({ values: { options: { url: '/api/forbidden', method: 'GET' } } });
+      const res = await sameOrigin.send({ filterByTk: config.get('key') });
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ message: 'Forbidden' });
+    });
+
+    it('checks relative and absolute API URLs after rendering a saved environment variable', async () => {
+      const config = await repo.create({ values: { options: { url: '{{$env.APP_ROUTE}}', method: 'GET' } } });
+      try {
+        for (const route of ['/api/receive', origin + '/api/receive']) {
+          app.environment.setVariable('APP_ROUTE', route);
+          const res = await sameOrigin.send({ filterByTk: config.get('key') });
+          expect(res.status).toBe(200);
+          expect(res.body.hasAuthorization).toBe(route === '/api/receive');
+        }
+      } finally {
+        app.environment.removeVariable('APP_ROUTE');
+      }
+    });
+
+    it('does not automatically authenticate requests routed to another application', async () => {
+      const headers = [{ name: 'X-App', value: 'other' }];
+      expect((await sendTo('/api/receive', { headers })).hasAuthorization).toBe(false);
+      expect((await sendTo('/api/__app/other/receive')).hasAuthorization).toBe(false);
+      expect((await sendTo('/api/receive?__appName=other')).hasAuthorization).toBe(false);
+      const params = [{ name: '__appName', value: 'other' }];
+      expect((await sendTo('/api/receive', { params })).hasAuthorization).toBe(false);
+    });
+
+    it('omits automatic authorization outside the API and on redirects leaving it', async () => {
+      for (const url of ['/api-other', '/public', '/api/leave']) {
+        expect((await sendTo(url)).hasAuthorization).toBe(false);
+      }
+      expect((await sendTo('/api/customRequests:redirect', {}, resource)).hasAuthorization).toBe(false);
+    });
+
+    it('keeps the configured API key without adding session authorization to an external request', async () => {
+      const headers = [{ name: 'X-Api-Key', value: 'service-key' }];
+      const body = await sendTo(origin + '/api/receive', { headers }, resource);
+      expect(body).toMatchObject({ hasAuthorization: false, usesServiceKey: true });
+    });
+
+    it('preserves explicitly configured authorization for both relative and absolute URLs', async () => {
+      const headers = [{ name: 'authorization', value: 'Bearer service-token' }];
+      for (const url of ['/api/receive', origin + '/api/receive']) {
+        expect((await sendTo(url, { headers })).usesServiceAuth).toBe(true);
+      }
+    });
+
+    it('limits the saved user token template to the application API', async () => {
+      const headers = [{ name: 'X-Token', value: '{{$nToken}}' }];
+      expect((await sendTo('/api/receive', { headers })).templateHasToken).toBe(true);
       for (const url of [origin + '/api-other', external + '/api/receive']) {
-        const res = await sendTo(url, [{ name: 'X-Token', value: '{{$nToken}}' }]);
-        expect(res.status).toBe(200);
-        expect(res.body.userAuth).toBeFalsy();
-        expect(res.body.templateHasToken).toBe(false);
+        expect(await sendTo(url, { headers })).toMatchObject({ hasAuthorization: false, templateHasToken: false });
       }
-    });
-
-    it('preserves explicit third-party authentication', async () => {
-      const res = await sendTo(external + '/api/receive', [
-        { name: 'authorization', value: 'Bearer service-token' },
-        { name: 'X-Api-Key', value: 'service-key' },
-      ]);
-      expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ serviceAuth: true, serviceKey: true, userAuth: false });
-    });
-
-    it('removes the automatic credential before following a redirect out of the API', async () => {
-      const res = await sendTo('/api/redirect-outside-path');
-      expect(res.status).toBe(200);
-      expect(res.body.userAuth).toBeFalsy();
     });
 
     it('keeps the saved destination and credentials when different users run the same request', async () => {
@@ -405,14 +524,14 @@ describe('actions', () => {
         expect(first.body).toMatchObject({
           path: '/orders/A/B',
           method: 'POST',
-          serviceKey: true,
+          usesServiceKey: true,
           forwardedCallerHeader: false,
         });
-        expect(first.body.userAuth).toBeFalsy();
+        expect(first.body.hasAuthorization).toBe(false);
         expect(env.getVariables()).toMatchObject({ TICKET_SERVICE: external, TICKET_KEY: 'service-key' });
         const second = await resource.send({ filterByTk, values: { vars: { 'ctx.order.id': 'B' } } });
         expect(second.status).toBe(200);
-        expect(second.body).toMatchObject({ path: '/orders/B', serviceKey: true });
+        expect(second.body).toMatchObject({ path: '/orders/B', usesServiceKey: true });
       } finally {
         env.removeVariable('TICKET_SERVICE');
         env.removeVariable('TICKET_KEY');
@@ -458,7 +577,7 @@ describe('actions', () => {
 
     async function sendSaved(options: Record<string, unknown>, values: Record<string, unknown> = {}) {
       const config = await repo.create({ values: { options } });
-      return resource.send({ filterByTk: config.get('key'), values });
+      return sameOrigin.send({ filterByTk: config.get('key'), values });
     }
 
     it('keeps legacy path separators and existing escapes in V1 and V2 values', async () => {
@@ -517,7 +636,7 @@ describe('actions', () => {
       ];
       const res = await sendSaved({ url: external + '/orders', headers }, values);
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ pageToken: 'next-23', orderSignature: 'approved', serviceAuth: true });
+      expect(res.body).toMatchObject({ pageToken: 'next-23', orderSignature: 'approved', usesServiceAuth: true });
       const before = externalCalls;
       for (const name of ['X-Api-Key', 'X-Auth-Token', 'Cookie', 'Host']) {
         const blocked = await sendSaved({ url: external, headers: [{ name, value: '{{ctx.page}}' }] }, values);
@@ -545,7 +664,7 @@ describe('actions', () => {
           path: '/partner/v2/orders',
           method: 'PATCH',
           orderId: 'order-23',
-          serviceAuth: true,
+          usesServiceAuth: true,
         });
       }
     });
@@ -591,7 +710,7 @@ describe('actions', () => {
 
     it('honors a saved maxRedirects of zero', async () => {
       const before = externalCalls;
-      expect((await sendSaved({ url: '/api/redirect', maxRedirects: 0 })).status).toBe(307);
+      expect((await sendSaved({ url: '/api/external-redirect', maxRedirects: 0 })).status).toBe(307);
       expect(externalCalls).toBe(before);
     });
 
@@ -603,7 +722,7 @@ describe('actions', () => {
       expect(externalCalls).toBe(before);
       const download = await sendSaved({ url: '/api/export' });
       expect(download.status).toBe(200);
-      expect(download.body).toMatchObject({ path: '/file?X-Amz-Signature=download-only', hasAuth: false });
+      expect(download.body).toMatchObject({ path: '/file?X-Amz-Signature=download-only', hasAuthorization: false });
     });
 
     it('follows a cross-origin download without forwarding credentials or custom headers', async () => {
@@ -619,10 +738,10 @@ describe('actions', () => {
       });
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({
-        hasAuth: false,
+        hasAuthorization: false,
         hasCookie: false,
         hasVendorCredential: false,
-        serviceKey: false,
+        usesServiceKey: false,
       });
     });
 
@@ -630,17 +749,21 @@ describe('actions', () => {
       const options = { method: 'POST', data: { ticket: 'order-23' } };
       const res = await sendSaved({ ...options, url: '/api/see-other' });
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ method: 'GET', hasAuth: false });
+      expect(res.body).toMatchObject({ method: 'GET', hasAuthorization: false });
       const before = externalCalls;
-      const blocked = await sendSaved({ ...options, url: '/api/redirect' });
+      const blocked = await sendSaved({ ...options, url: '/api/external-redirect' });
       expect(blocked.status).toBeGreaterThanOrEqual(400);
       expect(externalCalls).toBe(before);
     });
 
     it('does not replay an explicitly templated user credential across origins', async () => {
-      const res = await sendTo('/api/redirect', [{ name: 'X-Token', value: '{{$nToken}}' }]);
+      const res = await sendSaved({
+        url: '/api/external-redirect',
+        method: 'GET',
+        headers: [{ name: 'X-Token', value: '{{$nToken}}' }],
+      });
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ hasAuth: false, templateHasToken: false });
+      expect(res.body).toMatchObject({ hasAuthorization: false, templateHasToken: false });
     });
   });
 

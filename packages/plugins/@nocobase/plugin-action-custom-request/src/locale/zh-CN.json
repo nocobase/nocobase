@@ -10,6 +10,7 @@
   "Access control": "权限控制",
   "Add parameter": "添加参数",
   "Add request header": "添加请求头",
+  "Authentication failed for the target service. Check the custom request settings.": "目标服务认证失败，请检查自定义请求的认证配置。",
   "Body": "请求体",
   "Custom Request": "自定义请求",
   "Custom request": "自定义请求",

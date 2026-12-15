@@ -259,9 +259,13 @@ export function checkUrlAgainstWhitelist(url?: string): void {
  * forwarding to axios. Every redirect destination is validated before the
  * next request is sent. Use this instead of calling axios directly for all
  * server-initiated outbound HTTP requests.
+ * Callers that supply automatic authorization can further restrict which
+ * redirects may retain it. A stripped header is never restored.
+ * The optional redirect hook can reject the next hop or strip other credentials.
  */
 export async function serverRequest<T = any>(
   config: AxiosRequestConfig,
+  keepAuthorizationOnRedirect?: (target: URL, location: string) => boolean,
   onRedirect?: (target: URL, headers: Record<string, unknown>, request: { method?: string; auth?: string }) => void,
 ): Promise<AxiosResponse<T>> {
   // Check config.url (before any baseURL combination) so that relative paths
@@ -273,12 +277,19 @@ export async function serverRequest<T = any>(
     // Axios request interceptors do not run again for redirects. In Node.js,
     // beforeRedirect runs after Location is resolved and before the next hop
     // is sent, so every redirect destination must be checked here.
-    beforeRedirect: (options) => {
+    beforeRedirect: (options, response) => {
       if (typeof options.href !== 'string') {
         throw new Error('Unable to validate redirect destination.');
       }
       checkUrlAgainstWhitelist(options.href);
-      onRedirect?.(new URL(options.href), options.headers, options);
+      if (!keepAuthorizationOnRedirect && !onRedirect) return;
+      const target = new URL(options.href);
+      if (keepAuthorizationOnRedirect && !keepAuthorizationOnRedirect(target, response.headers.location)) {
+        for (const name of Object.keys(options.headers)) {
+          if (name.toLowerCase() === 'authorization') delete options.headers[name];
+        }
+      }
+      onRedirect?.(target, options.headers, options);
     },
   });
 }

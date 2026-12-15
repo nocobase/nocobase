@@ -13,7 +13,8 @@ import { parse, serverRequest } from '@nocobase/utils';
 import Application from '@nocobase/server';
 import axios from 'axios';
 import { renderRequestTemplate, resolveRequestTarget, templateResolver } from '../request-template';
-import { TLSSocket } from 'node:tls';
+import { Readable } from 'node:stream';
+import { URL } from 'node:url';
 import CustomRequestPlugin from '../plugin';
 
 function toJSON(value) {
@@ -25,12 +26,6 @@ function toJSON(value) {
     }
   }
   return value;
-}
-
-function removeHeader(headers: Record<string, unknown>, lowerCaseName: string) {
-  for (const name of Object.keys(headers)) {
-    if (name.toLowerCase() === lowerCaseName) delete headers[name];
-  }
 }
 
 const arrayToObject = (arr: { name: string; value: string }[]) => {
@@ -76,17 +71,19 @@ export const getParsedValue = (value: unknown, variables: Record<string, unknown
   renderRequestTemplate(value, templateResolver(variables));
 
 const getRequestBaseURL = (ctx: Context) => {
-  if (process.env.APP_PUBLIC_ORIGIN) {
-    return new URL(process.env.APP_PUBLIC_ORIGIN).origin;
+  if (ctx.protocol && ctx.host) {
+    return `${ctx.protocol}://${ctx.host}`;
   }
 
-  // Resolve local API calls against our listener without trusting incoming Host or forwarded headers.
-  const socket = ctx.req.socket;
-  if (socket.localPort && socket.localAddress) {
-    const host = socket.localAddress.includes(':') ? `[${socket.localAddress}]` : socket.localAddress;
-    return new URL(`${socket instanceof TLSSocket ? 'https' : 'http'}://${host}:${socket.localPort}`).origin;
+  if (ctx.href) {
+    return new URL(ctx.href).origin;
   }
+
+  return undefined;
 };
+
+const isRelativePath = (url?: string) =>
+  typeof url === 'string' && !!url && !URL.canParse(url) && !url.trim().startsWith('//') && !url.includes('\\');
 
 export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) {
   const resourceName = ctx.action.resourceName;
@@ -225,7 +222,9 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     $nForm,
     $nSelectedRecord,
   };
-  const origin = getRequestBaseURL(ctx);
+  const requestBaseURL = getRequestBaseURL(ctx);
+  // Normalize default ports for origin comparisons only. Keep the incoming URL for routing.
+  const origin = requestBaseURL && URL.canParse(requestBaseURL) ? new URL(requestBaseURL).origin : undefined;
   let destination: ReturnType<typeof resolveRequestTarget>;
   try {
     destination = resolveRequestTarget(
@@ -239,11 +238,13 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   } catch {
     return ctx.throw(400, ctx.t('Invalid configured request target', { ns: 'action-custom-request' }));
   }
-  const apiPath = (ctx.app.resourceManager.options.prefix || process.env.API_BASE_PATH || '/api').replace(/\/+$/, '');
+  const apiPath = ctx.app.resourceManager.options.prefix || process.env.API_BASE_PATH || '/api';
+  const prefix = apiPath.trim().replace(/^\/?/, '/').replace(/\/+$/, '');
   const isAppApi = (target: URL) =>
-    (target.protocol === 'http:' || target.protocol === 'https:') &&
     target.origin === origin &&
-    (target.pathname === apiPath || target.pathname.startsWith(`${apiPath}/`));
+    target.pathname.startsWith(`${prefix}/`) &&
+    !target.pathname.startsWith(`${prefix}/__app/`) &&
+    !target.searchParams.has('__appName');
 
   const { target } = destination;
   const localApi = isAppApi(target);
@@ -269,15 +270,19 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     );
     if (headerValue != null) configuredHeaders[headerName] = String(headerValue);
   }
-  // Let the HTTP client derive Host from the verified URL for requests carrying the user's credentials.
-  if (token) removeHeader(configuredHeaders, 'host');
-  const hasAuthorization = Object.keys(configuredHeaders).some((name) => name.toLowerCase() === 'authorization');
+  const hasCustomRoutingOrAuth =
+    baseURL !== undefined ||
+    'proxy' in savedOptions ||
+    savedOptions.auth ||
+    Object.entries(configuredHeaders).some(([name, value]) => {
+      const key = name.toLowerCase();
+      return key === 'authorization' || key === 'host' || (key === 'x-app' && value !== ctx.app.name);
+    });
   const axiosRequestConfig = {
     ...savedOptions,
     url: destination.url,
-    baseURL: origin,
+    baseURL: requestBaseURL,
     headers: {
-      ...(token && !hasAuthorization && { Authorization: 'Bearer ' + token }),
       ...(localApi && ctx.state.currentRole && { 'X-Role': ctx.state.currentRole }),
       ...(localApi && ctx.auth.authenticator?.name && { 'X-Authenticator': ctx.auth.authenticator.name }),
       ...(localApi && ctx.get('X-App') && { 'X-App': ctx.app.name }),
@@ -286,6 +291,19 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     params: renderRequestTemplate(arrayToObject(params), resolveBusiness),
     data: renderRequestTemplate(bodyTemplate, resolveBusiness),
   };
+
+  // Check the final query as well as the URL. An explicit app selector disables session authentication.
+  const automaticAuth =
+    token &&
+    !hasCustomRoutingOrAuth &&
+    isRelativePath(destination.url) &&
+    isAppApi(new URL(axios.getUri(axiosRequestConfig)));
+  if (automaticAuth) {
+    axiosRequestConfig.headers.Authorization = 'Bearer ' + token;
+  }
+  const keepAuthorizationOnRedirect = automaticAuth
+    ? (target: URL, location: string) => isRelativePath(location) && isAppApi(target)
+    : undefined;
 
   // A redirect can replay the body as well as the headers. Keep requests with explicit token templates inside the API.
   const usesTokenTemplate = token && templateKeys.includes('$nToken');
@@ -296,41 +314,45 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     params.some(({ value }) => /{{\s*\$(?:env\.|nToken\s*})/.test(String(value)));
   this.logger.info(`custom-request:send:${filterByTk} request`);
   try {
-    const res = await serverRequest(axiosRequestConfig, (nextUrl, nextHeaders, nextRequest) => {
-      if (nextUrl.origin !== target.origin) {
-        // Headers may contain arbitrary vendor credentials. Carry none of them to a different origin.
-        // A 307/308 can also replay a body, even for GET. A POST rewritten to GET has already dropped its body.
-        const body = axiosRequestConfig.data;
-        const hasBody = body != null && body !== '' && (typeof body !== 'object' || Object.keys(body).length > 0);
-        const droppedBody =
-          nextRequest.method === 'GET' && !['GET', 'HEAD'].includes((savedOptions.method || 'GET').toUpperCase());
-        // A service can issue a signed download URL. Block explicit login credentials on each new destination.
-        const nextHasCredentials = Array.from(nextUrl.searchParams.keys()).some(isLoginCredential);
-        if (
-          (hasBody && !droppedBody) ||
-          credentialQuery ||
-          nextHasCredentials ||
-          nextUrl.username ||
-          nextUrl.password
-        ) {
+    const res = await serverRequest(
+      axiosRequestConfig,
+      keepAuthorizationOnRedirect,
+      (nextUrl, nextHeaders, nextRequest) => {
+        if (nextUrl.origin !== target.origin) {
+          // Headers may contain arbitrary vendor credentials. Carry none of them to a different origin.
+          // A 307/308 can also replay a body, even for GET. A POST rewritten to GET has already dropped its body.
+          const body = axiosRequestConfig.data;
+          const hasBody = body != null && body !== '' && (typeof body !== 'object' || Object.keys(body).length > 0);
+          const droppedBody =
+            nextRequest.method === 'GET' && !['GET', 'HEAD'].includes((savedOptions.method || 'GET').toUpperCase());
+          // A service can issue a signed download URL. Block explicit login credentials on each new destination.
+          const nextHasCredentials = Array.from(nextUrl.searchParams.keys()).some(isLoginCredential);
+          if (
+            (hasBody && !droppedBody) ||
+            credentialQuery ||
+            nextHasCredentials ||
+            nextUrl.username ||
+            nextUrl.password
+          ) {
+            throw new Error(
+              ctx.t('Cannot forward custom request credentials or body to another origin', {
+                ns: 'action-custom-request',
+              }),
+            );
+          }
+          for (const name of Object.keys(nextHeaders)) delete nextHeaders[name];
+          delete nextRequest.auth;
+          return;
+        }
+        if (usesTokenTemplate && !isAppApi(nextUrl)) {
           throw new Error(
-            ctx.t('Cannot forward custom request credentials or body to another origin', {
+            ctx.t('Cannot redirect a request containing the user token outside the API', {
               ns: 'action-custom-request',
             }),
           );
         }
-        for (const name of Object.keys(nextHeaders)) delete nextHeaders[name];
-        delete nextRequest.auth;
-        return;
-      }
-      if (!token || isAppApi(nextUrl)) return;
-      if (usesTokenTemplate) {
-        throw new Error(
-          ctx.t('Cannot redirect a request containing the user token outside the API', { ns: 'action-custom-request' }),
-        );
-      }
-      if (!hasAuthorization) removeHeader(nextHeaders, 'authorization');
-    });
+      },
+    );
     this.logger.info(`custom-request:send:${filterByTk} success`);
     ctx.body = res.data;
     if (res.headers['content-disposition']) {
@@ -338,8 +360,27 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     }
   } catch (err) {
     if (axios.isAxiosError(err)) {
-      ctx.status = err.response?.status || 500;
-      ctx.body = err.response?.data || { message: err.message };
+      if (err.response?.status === 401) {
+        // A target's authentication error must not trigger the client's session-expired handler.
+        if (err.response.data instanceof Readable) {
+          err.response.data.destroy();
+        }
+        ctx.status = 502;
+        ctx.body = {
+          errors: [
+            {
+              code: 'CUSTOM_REQUEST_TARGET_UNAUTHORIZED',
+              message: ctx.t('Authentication failed for the target service. Check the custom request settings.', {
+                ns: 'action-custom-request',
+              }),
+              targetStatus: err.response.status,
+            },
+          ],
+        };
+      } else {
+        ctx.status = err.response?.status || 500;
+        ctx.body = err.response?.data || { message: err.message };
+      }
       this.logger.error(
         `custom-request:send:${filterByTk} error. status: ${ctx.status}, body: ${
           typeof ctx.body === 'string' ? ctx.body : JSON.stringify(ctx.body)

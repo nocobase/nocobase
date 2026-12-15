@@ -35,7 +35,7 @@ export const useEditActionProps = () => {
       await form.submit();
       const values = form.values;
       await resource.update({
-        values,
+        values: { title: values.title, description: values.description },
         filterByTk: values[collection.filterTargetKey],
       });
       refresh();

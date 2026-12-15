@@ -1,0 +1,20 @@
+{
+  "Add email address": "Adicionar endereço de email",
+  "BCC": "BCC",
+  "CC": "CC",
+  "Content": "Conteúdo",
+  "Content type": "Tipo de conteúdo",
+  "From": "De",
+  "Ignore failed sending and continue workflow": "Ignorar falha de envio e continuar fluxo de trabalho",
+  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "Na maioria dos casos, se usar a porta 465, defina como verdadeiro; caso contrário, defina como falso.",
+  "Mailer": "Correio",
+  "Password": "Palavra-passe",
+  "Plain text": "Texto simples",
+  "Port": "Porta",
+  "SMTP host": "Anfitrião do serviço",
+  "Secure": "Seguro",
+  "Send email. You can use the variables in the upstream nodes as receivers, subject and content of the email.": "Enviar email chamando o serviço SMTP. Pode usar as variáveis nos nós a montante como recetores, assunto e conteúdo do email.",
+  "Subject": "Assunto",
+  "To": "Para",
+  "User": "Utilizador"
+}

@@ -17,8 +17,23 @@ import type { RecordCommentsBlockModel } from '../RecordCommentsBlockModel';
 import { RecordCommentActions } from '../components/RecordCommentActions';
 
 vi.mock('@nocobase/flow-engine', () => ({
-  AddSubModelButton: ({ children, model }: { children: React.ReactNode; model: { uid: string } }) => (
-    <button data-testid="settings-target" type="button">
+  AddSubModelButton: ({
+    children,
+    model,
+    subModelKey,
+    subModelBaseClasses,
+  }: {
+    children: React.ReactNode;
+    model: { uid: string };
+    subModelKey: string;
+    subModelBaseClasses: string[];
+  }) => (
+    <button
+      data-testid="settings-target"
+      data-key={subModelKey}
+      data-groups={subModelBaseClasses.join(',')}
+      type="button"
+    >
       {model.uid}
       {children}
     </button>
@@ -152,6 +167,34 @@ describe('RecordCommentActions', () => {
       />,
     );
 
-    expect(screen.getByTestId('settings-target')).toHaveTextContent('template-item');
+    const settings = screen.getByTestId('settings-target');
+    expect(settings).toHaveTextContent('template-item');
+    expect(settings).toHaveTextContent('Actions');
+    expect(settings).toHaveAttribute('data-key', 'actions');
+    expect(settings).toHaveAttribute('data-groups', 'RecordCommentActionGroupModel');
+  });
+
+  it('binds the current comment and editing callback to the action fork', () => {
+    const action = new DeleteRecordCommentActionModel('delete action');
+    const createFork = vi.spyOn(action, 'createFork');
+    const record = { id: 'comment/1', content: 'Hello' };
+    const setEditing = vi.fn();
+    render(
+      <RecordCommentActions
+        blockModel={blockModel}
+        record={record}
+        itemModel={createItemModel([action])}
+        forkKeyPrefix="comment item"
+        setEditing={setEditing}
+      />,
+    );
+    expect(createFork).toHaveBeenCalledWith({}, 'comment_item_comment_1_delete_action_0');
+    const { context } = createFork.mock.results[0].value;
+    expect(context.record).toBe(record);
+    expect(context.resource).toBe(blockModel.resource);
+    expect(context.collection).toBe(blockModel.collection);
+    expect(context.blockModel).toBe(blockModel);
+    expect(context.setEditing).toBe(setEditing);
+    expect(screen.queryByTestId('settings-target')).not.toBeInTheDocument();
   });
 });
