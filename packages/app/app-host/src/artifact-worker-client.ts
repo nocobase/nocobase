@@ -26,22 +26,38 @@ function runArtifactWorker(
         : './artifact-worker.js',
       import.meta.url,
     );
+    // Give tar and its compressor the worker's own process group so even a
+    // blocked worker cannot leave either writing into a discarded staging dir.
+    const grouped = mode === 'extract' && process.platform !== 'win32';
     const child = fork(
       worker,
       [mode, archive, ...(destination ? [destination] : [])],
       {
         stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
         execArgv: [],
+        detached: grouped,
       },
     );
     let result: string | undefined;
     let failure: Error | undefined;
     let killTimer: ReturnType<typeof setTimeout> | undefined;
+    const stop = (signal: NodeJS.Signals): void => {
+      if (!grouped || !child.pid) {
+        child.kill(signal);
+        return;
+      }
+      try {
+        process.kill(-child.pid, signal);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH')
+          child.kill(signal);
+      }
+    };
     const terminate = (error: Error): void => {
       if (killTimer) return;
       failure = error;
-      child.kill('SIGTERM');
-      killTimer = setTimeout(() => child.kill('SIGKILL'), KILL_GRACE_MS);
+      stop('SIGTERM');
+      killTimer = setTimeout(() => stop('SIGKILL'), KILL_GRACE_MS);
     };
     const abort = (): void => terminate(signal!.reason as Error);
     const timer = setTimeout(
@@ -66,6 +82,8 @@ function runArtifactWorker(
       clearTimeout(timer);
       clearTimeout(killTimer);
       signal?.removeEventListener('abort', abort);
+      // The worker can exit before a descendant that ignored SIGTERM.
+      if (grouped && child.pid && (failure || code !== 0)) stop('SIGKILL');
       if (failure) reject(failure);
       else if (code !== 0 || result === undefined)
         reject(
