@@ -1,7 +1,10 @@
 // @vitest-environment node
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createUserAdministrationService } from '../../user-administration.js';
+import {
+  createUserAdministrationService,
+  type UserRemovalHook,
+} from '../../user-administration.js';
 import { createAuthFixture } from './support.js';
 
 describe('user administration', () => {
@@ -10,12 +13,14 @@ describe('user administration', () => {
     const fixture = await createAuthFixture({}, naming);
     fixtures.push(fixture);
     const disconnectUser = vi.fn();
+    const beforeRemove = new Set<UserRemovalHook>();
     const users = createUserAdministrationService({
+      beforeRemove,
       auth: fixture.auth,
       connection: fixture.connection,
       realtime: { disconnectUser } as never,
     });
-    return { ...fixture, users, disconnectUser };
+    return { ...fixture, users, disconnectUser, beforeRemove };
   };
   const setupList = async (naming?: { readonly underscored: boolean }) => {
     const fixture = await setup(naming);
@@ -217,6 +222,74 @@ describe('user administration', () => {
       }),
     });
     expect(response.status).toBe(200);
+  });
+
+  it('runs removal hooks once for each live target and repeats only cleanup', async () => {
+    const { users, beforeRemove, connection, disconnectUser } =
+      await setupList();
+    const seen: string[] = [];
+    beforeRemove.add(async ({ connection: tx, user, actorId, locale }) => {
+      expect(tx).not.toBe(connection);
+      expect(actorId).toBe('operator');
+      expect(locale).toBe('fr');
+      expect(await users.withConnection(tx).get(user.id)).toMatchObject(user);
+      seen.push(user.id);
+    });
+    await users.removeMany(
+      ['plain', 'plain', 'inactive', 'absent'],
+      'operator',
+      'fr',
+    );
+    await users.remove('plain', 'operator');
+    expect(seen.sort()).toEqual(['inactive', 'plain']);
+    expect(disconnectUser).toHaveBeenCalledWith('plain');
+    expect(await users.get('plain')).toBeUndefined();
+    expect(await users.get('inactive')).toBeUndefined();
+  });
+
+  it('rolls back the entire batch and hook writes if a later hook rejects', async () => {
+    const { users, beforeRemove, disconnectUser } = await setupList();
+    beforeRemove.add(async ({ connection, user }) => {
+      await connection.query
+        .updateTable('user')
+        .set({ name: 'Changed' })
+        .where('id', '=', 'literal')
+        .execute();
+      if (user.id === 'plain') throw new Error('refused');
+    });
+    await expect(
+      users.removeMany(['inactive', 'plain'], 'operator'),
+    ).rejects.toThrow('refused');
+    expect((await users.get('literal'))?.name).toBe('abc report');
+    expect((await users.list()).total).toBe(5);
+    expect(disconnectUser).not.toHaveBeenCalled();
+  });
+
+  it('defers session effects and hook writes to the caller’s outer commit', async () => {
+    const { users, connection, signUp, router, disconnectUser, beforeRemove } =
+      await setup();
+    const { cookie } = await signUp();
+    const [alice] = (await users.list()).items;
+    const committed = vi.fn();
+    beforeRemove.add(async ({ connection: tx }) => {
+      tx.afterCommit(committed);
+    });
+    await expect(
+      connection.transaction(async (tx) => {
+        const bound = users.withConnection(tx);
+        await bound.remove(alice!.id, 'operator');
+        expect(await bound.get(alice!.id)).toBeUndefined();
+        throw new Error('cancel');
+      }),
+    ).rejects.toThrow('cancel');
+    expect(disconnectUser).not.toHaveBeenCalled();
+    expect(committed).not.toHaveBeenCalled();
+    expect(
+      (await router.request('/private', { headers: { cookie } })).status,
+    ).toBe(200);
+    expect(
+      await connection.query.selectFrom('account').select('id').execute(),
+    ).toHaveLength(1);
   });
 
   it('soft deletes another user and removes login records', async () => {
