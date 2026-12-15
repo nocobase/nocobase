@@ -1,5 +1,5 @@
 /**
- * Route `/settings/organization/departments` (`@nocobase/app-plugin-organization:departments`). The page composes the
+ * Route `/settings/organization/departments` (`@nocobase/app-plugin-organization:departments`), and the same page in the business menu (`menuDepartments`) when the application mounts it there. The page composes the
  * header and `DepartmentsView`, which loads the tree and carries every change; an application that ejects this file
  * keeps that behavior and rearranges the frame.
  */

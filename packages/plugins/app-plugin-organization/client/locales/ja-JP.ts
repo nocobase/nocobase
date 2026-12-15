@@ -63,6 +63,8 @@ const jaJP: OrganizationClientResource = {
     title: '部署の詳細',
     memberCount: 'この部署 {{direct}} 人 · 下位部署を含め {{total}} 人',
     separator: '、',
+    viewMembers: 'メンバーを表示',
+    viewMembersOf: '{{name}}のメンバーを表示',
   },
   fields: {
     name: '名前',

@@ -1,7 +1,24 @@
 // The plugin's public client surface. The default export is the registration factory an application lists in its
 // client/plugins.ts.
-export { default } from './plugin.js';
-export { ORGANIZATION_PATHS, ORGANIZATION_ROUTES } from './routes.js';
+export { default, type OrganizationClientOptions } from './plugin.js';
+export {
+  defineOrganizationPageRoutes,
+  ORGANIZATION_MENU_ROUTES,
+  ORGANIZATION_PATHS,
+  ORGANIZATION_ROUTES,
+  ORGANIZATION_SETTINGS_CATEGORY,
+  organizationMenuRouteName,
+  type OrganizationMenuOptions,
+  type OrganizationPage,
+  type OrganizationPageDefinition,
+  type OrganizationRouteOptions,
+  type OrganizationSettingsOptions,
+} from './routes.js';
+export {
+  resolveOrganizationPageRoute,
+  useOrganizationPageLink,
+  type OrganizationPageLinkOptions,
+} from './lib/page-links.js';
 export {
   createOrganizationApi,
   useLoad,

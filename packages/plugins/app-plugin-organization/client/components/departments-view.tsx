@@ -1,13 +1,14 @@
 /**
- * The body of the Departments page (`/settings/organization/departments`): the department tree
- * with a name search on the left, the selected department's details on the right. With
- * `organization:manage`, departments are created, renamed, dragged to a new parent and deleted; without it the
- * page only reads. `?department=<id>` selects a department. Positions never appear here.
+ * The body of the Departments page (`/settings/organization/departments`, or wherever the application mounted it): the
+ * department tree with a name search on the left, the selected department's details on the right, with a link to its
+ * members when the Members page is mounted and the viewer may open it. With `organization:manage`, departments are
+ * created, renamed, dragged to a new parent and deleted; without it the page only reads. `?department=<id>` selects a
+ * department. Positions never appear here.
  */
 import { useToaster } from '@nocobase/app-client';
 import { Building2Icon, PlusIcon, SearchIcon } from 'lucide-react';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { DepartmentTree } from './department-tree.js';
 import { ConfirmDialog, ErrorAlert, NameDialog } from './dialogs.js';
@@ -34,6 +35,7 @@ import {
   type DepartmentView,
 } from '../lib/api.js';
 import { useErrorMessage, useOrganizationTranslation } from '../lib/i18n.js';
+import { useOrganizationPageLink } from '../lib/page-links.js';
 import {
   buildTree,
   deleteBlock,
@@ -301,6 +303,9 @@ function DepartmentDetails({
       }),
     subtreeKey(tree, department.id),
   );
+  const members = useOrganizationPageLink('members', {
+    search: { department: department.id },
+  });
   const block = deleteBlock(tree, department.id);
   const parentPath =
     department.parentId === null
@@ -353,13 +358,26 @@ function DepartmentDetails({
         <dt className='text-muted-foreground'>{t('fields.head')}</dt>
         <dd>{department.head?.nickname ?? '—'}</dd>
         <dt className='text-muted-foreground'>{t('fields.members')}</dt>
-        <dd>
-          {t('details.memberCount', {
-            direct: department.memberCount,
-            total:
-              total.data?.meta.total ??
-              (total.error ? '—' : department.memberCount),
-          })}
+        <dd className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+          <span>
+            {t('details.memberCount', {
+              direct: department.memberCount,
+              total:
+                total.data?.meta.total ??
+                (total.error ? '—' : department.memberCount),
+            })}
+          </span>
+          {members ? (
+            <Link
+              to={members}
+              className='text-primary underline-offset-4 hover:underline focus-visible:underline'
+              aria-label={t('details.viewMembersOf', {
+                name: department.name,
+              })}
+            >
+              {t('details.viewMembers')}
+            </Link>
+          ) : null}
         </dd>
         <dt className='text-muted-foreground'>{t('fields.children')}</dt>
         <dd className='break-words'>

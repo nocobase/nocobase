@@ -65,6 +65,8 @@ const esES: OrganizationClientResource = {
     memberCount:
       '{{direct}} en este departamento · {{total}} incluidos los subdepartamentos',
     separator: ', ',
+    viewMembers: 'Ver miembros',
+    viewMembersOf: 'Ver miembros de {{name}}',
   },
   fields: {
     name: 'Nombre',
