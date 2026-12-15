@@ -179,7 +179,6 @@ import {
   FLOW_SURFACE_FORMAL_KEY_TO_SERVICE_KEY,
 } from './support-matrix';
 import {
-  buildCatalogCollectionCycleKey,
   buildFilterFieldMeta,
   dedupeVisibleFieldCandidates,
   formatChartBuilderSupportedRelationSubfields,
@@ -284,7 +283,10 @@ import {
   pickFlowSurfaceDefaultActionPopupFieldPaths,
   resolveFlowSurfaceDefaultActionPopupTabTitle,
 } from './default-action-popup';
-import { isRelationBackingForeignKeyField } from './relation-backing-foreign-key';
+import {
+  collectRelationBackingForeignKeyNames,
+  isRelationBackingForeignKeyField,
+} from './relation-backing-foreign-key';
 import type {
   FlowSurfaceDefaultActionPopupConfig,
   FlowSurfaceDefaultActionPopupFieldCandidate,
@@ -783,6 +785,8 @@ const AUTO_TITLE_FIELD_BINDING_WRAPPER_USES = new Set([
   'ApplyTaskCardDetailsItemModel',
   'ApprovalTaskCardDetailsItemModel',
 ]);
+// Match AssociationFieldGroupModel in client-v2. Two to-one hops can precede a scalar field.
+const MAX_FIELD_MENU_ASSOCIATION_DEPTH = 2;
 const UI_FIELD_MENU_TABLE_OWNER_USES = new Set(['TableBlockModel']);
 const UI_FIELD_MENU_DETAILS_OWNER_USES = new Set([
   'DetailsBlockModel',
@@ -10414,6 +10418,7 @@ export class FlowSurfacesService {
     values: Record<string, any>,
     options: {
       transaction?: any;
+      t?: TemplateTranslate;
       enabledPackages?: ReadonlySet<string>;
       popupTemplateAliasSession?: FlowSurfacePopupTemplateAliasSession;
       popupTemplateTreeCache?: FlowSurfacePopupTemplateTreeCache;
@@ -10530,6 +10535,15 @@ export class FlowSurfacesService {
       throwBadRequest('flowSurfaces addField cannot infer collection context');
     }
 
+    const menuMode = this.getFieldMenuCatalogMode(container.ownerUse);
+    const requestedPath = normalizeFieldPath(values.fieldPath, values.associationPathName);
+    if (
+      menuMode &&
+      (requestedPath.split('.').length > MAX_FIELD_MENU_ASSOCIATION_DEPTH + 1 ||
+        String(values.associationPathName || '').split('.').length > MAX_FIELD_MENU_ASSOCIATION_DEPTH)
+    ) {
+      this.throwInvalidFieldAssociationPath(requestedPath, options.t);
+    }
     const resolvedField = await this.resolveFieldDefinition({
       dataSourceKey: isFilterFormItem
         ? resourceContext.resourceInit.dataSourceKey
@@ -10554,15 +10568,25 @@ export class FlowSurfacesService {
           this.getApplyBlueprintDefaultFieldGroups(values, resolvedField.collectionName, resolvedField.dataSourceKey),
           resolvedField.fieldPath,
         );
-    const fieldMenuCandidate = isFilterFormItem
-      ? null
-      : this.findFieldMenuCandidate({
-          ownerUse: container.ownerUse,
-          resourceInit: resourceContext.resourceInit,
-          fieldPath: resolvedField.fieldPath,
-          associationPathName: resolvedField.associationPathName,
-          enabledPackages,
-        });
+    // A display path such as skills.label binds the to-many field itself with label as its title field.
+    const normalizedFieldBinding = this.normalizeDisplayFieldBinding({
+      wrapperUse: container.wrapperUse,
+      dataSourceKey: resolvedField.dataSourceKey,
+      collectionName: resolvedField.collectionName,
+      fieldPath: resolvedField.fieldPath,
+      associationPathName: resolvedField.associationPathName,
+    });
+    const fieldMenuCandidate =
+      menuMode && normalizedFieldBinding.fieldPath.includes('.')
+        ? this.resolveFieldMenuAssociationBinding({
+            mode: menuMode,
+            collection: this.getCollection(resolvedField.dataSourceKey, resolvedField.collectionName),
+            dataSourceKey: resolvedField.dataSourceKey,
+            fieldPath: normalizedFieldBinding.fieldPath,
+            enabledPackages,
+            t: options.t,
+          })
+        : undefined;
     if (values.renderer === 'js' && fieldMenuCandidate && !fieldMenuCandidate.supportsJs) {
       throwBadRequest(
         `flowSurfaces addField renderer 'js' is not available for '${normalizeFieldPath(
@@ -10572,13 +10596,6 @@ export class FlowSurfacesService {
       );
     }
     const effectiveWrapperUse = fieldMenuCandidate?.explicitWrapperUse || container.wrapperUse;
-    const normalizedFieldBinding = this.normalizeDisplayFieldBinding({
-      wrapperUse: effectiveWrapperUse,
-      dataSourceKey: resolvedField.dataSourceKey,
-      collectionName: resolvedField.collectionName,
-      fieldPath: resolvedField.fieldPath,
-      associationPathName: resolvedField.associationPathName,
-    });
     const titleFieldSyncDecision = await this.resolveTitleFieldSyncDecision({
       wrapperUse: effectiveWrapperUse,
       dataSourceKey: resolvedField.dataSourceKey,
@@ -25427,8 +25444,9 @@ export class FlowSurfacesService {
     return !!normalizedFieldName && normalizedFieldName === titleFieldName;
   }
 
-  private resolveAssociationLeafDisplaySemantics(
-    field: any,
+  private resolveAssociationLeafDisplayBinding(
+    mode: 'table' | 'details' | 'form',
+    field: unknown,
     dataSourceKey: string,
     enabledPackages?: ReadonlySet<string>,
   ) {
@@ -25439,31 +25457,24 @@ export class FlowSurfacesService {
       enabledPackages,
       useStrictOnly: true,
     });
-    if (registeredBinding?.modelClassName) {
-      return {
-        fieldUse: registeredBinding.modelClassName,
-        defaultTitleField: undefined,
-      };
-    }
-
-    if (isAssociationField(field)) {
-      const defaultTitleField = this.tryGetAssociationDefaultTitleFieldName(field, dataSourceKey);
-      if (!defaultTitleField) {
-        return null;
+    let fieldUse = registeredBinding?.modelClassName;
+    let defaultTitleField: string | undefined;
+    if (!fieldUse && isAssociationField(field)) {
+      defaultTitleField = this.tryGetAssociationDefaultTitleFieldName(field, dataSourceKey);
+      if (defaultTitleField) {
+        fieldUse = 'DisplayTextFieldModel';
       }
-      return {
-        fieldUse: 'DisplayTextFieldModel',
-        defaultTitleField,
-      };
+    } else if (!fieldUse) {
+      fieldUse = inferAssociationLeafDisplayFieldUse(getFieldInterface(field));
     }
-
-    const fieldUse = inferAssociationLeafDisplayFieldUse(getFieldInterface(field));
     if (!fieldUse) {
       return null;
     }
     return {
-      fieldUse,
-      defaultTitleField: undefined,
+      supportsJs: mode !== 'form',
+      explicitWrapperUse: mode === 'form' ? 'FormAssociationItemModel' : undefined,
+      explicitFieldUse: fieldUse,
+      defaultTitleField,
     };
   }
 
@@ -25539,105 +25550,101 @@ export class FlowSurfacesService {
     });
   }
 
+  private getFieldMenuAssociationTarget(field: unknown, dataSourceKey: string) {
+    if (!getFieldInterface(field) || !['belongsTo', 'hasOne'].includes(getFieldType(field))) {
+      return null;
+    }
+    return resolveFieldTargetCollection(field, dataSourceKey, (key, name) => this.getCollection(key, name));
+  }
+
+  private throwInvalidFieldAssociationPath(fieldPath: string, t?: TemplateTranslate): never {
+    const message = 'Field paths can follow at most two to-one associations.';
+    throwBadRequest(t?.(message) || message, 'FLOW_SURFACE_INVALID_FIELD_ASSOCIATION_PATH', {
+      path: '$.fieldPath',
+      details: { fieldPath, maxDepth: MAX_FIELD_MENU_ASSOCIATION_DEPTH },
+    });
+  }
+
+  private resolveFieldMenuAssociationBinding(input: {
+    mode: 'table' | 'details' | 'form';
+    collection: unknown;
+    dataSourceKey: string;
+    fieldPath: string;
+    enabledPackages?: ReadonlySet<string>;
+    t?: TemplateTranslate;
+  }) {
+    const path = input.fieldPath.split('.');
+    const name = path.pop();
+    let collection = input.collection;
+    for (const segment of path) {
+      const association = resolveFieldFromCollection(collection, segment);
+      collection = this.getFieldMenuAssociationTarget(association, input.dataSourceKey);
+      if (!collection) {
+        this.throwInvalidFieldAssociationPath(input.fieldPath, input.t);
+      }
+    }
+    const field = resolveFieldFromCollection(collection, name);
+    if (path.length >= MAX_FIELD_MENU_ASSOCIATION_DEPTH && isAssociationField(field)) {
+      this.throwInvalidFieldAssociationPath(input.fieldPath, input.t);
+    }
+    if (isRelationBackingForeignKeyField(collection, field) && !this.isCollectionTitleField(collection, name)) {
+      return null;
+    }
+    return this.resolveAssociationLeafDisplayBinding(input.mode, field, input.dataSourceKey, input.enabledPackages);
+  }
+
   private collectFieldMenuAssociationLeafCandidates(input: {
     mode: 'table' | 'details' | 'form';
-    ownerUse: string;
-    collection: any;
+    collection: unknown;
     dataSourceKey: string;
-    pathPrefix?: string;
-    titlePrefix?: string[];
-    visitedCollectionKeys?: string[];
     enabledPackages?: ReadonlySet<string>;
   }): FlowSurfaceFieldMenuCandidate[] {
-    const collection = input.collection;
-    if (!collection) {
-      return [];
-    }
-
-    const visitedCollectionKeys = _.castArray(input.visitedCollectionKeys || []);
-    const nextCandidates: FlowSurfaceFieldMenuCandidate[] = [];
-
-    for (const field of getCollectionFields(collection)) {
-      if (!getFieldInterface(field) || !isAssociationField(field)) {
-        continue;
-      }
-
-      const fieldInterface = String(getFieldInterface(field) || '').trim();
-      if (MULTI_VALUE_ASSOCIATION_INTERFACES.has(fieldInterface)) {
-        continue;
-      }
-
-      const associationFieldName = getFieldName(field);
-      const associationFieldTitle = getFieldTitle(field);
-      if (!associationFieldName) {
-        continue;
-      }
-
-      const targetCollection = resolveFieldTargetCollection(
-        field,
-        input.dataSourceKey,
-        (dataSourceKey, collectionName) => this.getCollection(dataSourceKey, collectionName),
-      );
-      if (!targetCollection) {
-        continue;
-      }
-
-      const associationPathName = input.pathPrefix
-        ? `${input.pathPrefix}.${associationFieldName}`
-        : associationFieldName;
-      const titlePrefix = [..._.castArray(input.titlePrefix || []), associationFieldTitle];
-
-      for (const targetField of getCollectionFields(targetCollection)) {
-        if (!getFieldInterface(targetField)) {
+    const candidates: FlowSurfaceFieldMenuCandidate[] = [];
+    const visit = (collection: unknown, path: string[], titles: string[]) => {
+      for (const field of getCollectionFields(collection)) {
+        const name = getFieldName(field);
+        const target = this.getFieldMenuAssociationTarget(field, input.dataSourceKey);
+        if (!name || !target) {
           continue;
         }
-        const displaySemantics = this.resolveAssociationLeafDisplaySemantics(
-          targetField,
-          input.dataSourceKey,
-          input.enabledPackages,
-        );
-        if (!displaySemantics) {
-          continue;
-        }
-        const targetFieldName = getFieldName(targetField);
-        if (!targetFieldName) {
-          continue;
-        }
-        if (
-          isRelationBackingForeignKeyField(targetCollection, targetField) &&
-          !this.isCollectionTitleField(targetCollection, targetFieldName)
-        ) {
-          continue;
-        }
-        nextCandidates.push({
-          field: targetField,
-          fieldPath: `${associationPathName}.${targetFieldName}`,
-          associationPathName,
-          label: [...titlePrefix, getFieldTitle(targetField)].join(' / '),
-          supportsJs: input.mode !== 'form',
-          explicitWrapperUse: input.mode === 'form' ? 'FormAssociationItemModel' : undefined,
-          explicitFieldUse: displaySemantics.fieldUse,
-          defaultTitleField: displaySemantics.defaultTitleField,
-        });
-      }
 
-      const cycleKey = buildCatalogCollectionCycleKey(targetCollection, input.dataSourceKey);
-      if (cycleKey && visitedCollectionKeys.includes(cycleKey)) {
-        continue;
-      }
-      nextCandidates.push(
-        ...this.collectFieldMenuAssociationLeafCandidates({
-          ...input,
-          collection: targetCollection,
-          pathPrefix: associationPathName,
-          titlePrefix,
-          visitedCollectionKeys: cycleKey ? [...visitedCollectionKeys, cycleKey] : visitedCollectionKeys,
-          enabledPackages: input.enabledPackages,
-        }),
-      );
-    }
+        const nextPath = [...path, name];
+        const nextTitles = [...titles, getFieldTitle(field)];
+        const associationPathName = nextPath.join('.');
+        const atLimit = nextPath.length >= MAX_FIELD_MENU_ASSOCIATION_DEPTH;
+        const foreignKeys = collectRelationBackingForeignKeyNames(target);
+        for (const leaf of getCollectionFields(target)) {
+          const leafName = getFieldName(leaf);
+          if (!leafName || !getFieldInterface(leaf) || (atLimit && isAssociationField(leaf))) {
+            continue;
+          }
+          if (foreignKeys.has(leafName) && !this.isCollectionTitleField(target, leafName)) {
+            continue;
+          }
+          const binding = this.resolveAssociationLeafDisplayBinding(
+            input.mode,
+            leaf,
+            input.dataSourceKey,
+            input.enabledPackages,
+          );
+          if (binding) {
+            candidates.push({
+              field: leaf,
+              fieldPath: `${associationPathName}.${leafName}`,
+              associationPathName,
+              label: [...nextTitles, getFieldTitle(leaf)].join(' / '),
+              ...binding,
+            });
+          }
+        }
 
-    return nextCandidates;
+        if (!atLimit) {
+          visit(target, nextPath, nextTitles);
+        }
+      }
+    };
+    visit(input.collection, [], []);
+    return candidates;
   }
 
   private buildFieldMenuCandidates(input: {
@@ -25655,7 +25662,6 @@ export class FlowSurfacesService {
       return [];
     }
 
-    const rootCycleKey = buildCatalogCollectionCycleKey(collection, input.resourceInit.dataSourceKey);
     return dedupeVisibleFieldCandidates([
       ...this.buildFieldMenuDirectCandidates({
         mode,
@@ -25665,33 +25671,11 @@ export class FlowSurfacesService {
       }),
       ...this.collectFieldMenuAssociationLeafCandidates({
         mode,
-        ownerUse: input.ownerUse,
         collection,
         dataSourceKey: input.resourceInit.dataSourceKey,
-        visitedCollectionKeys: rootCycleKey ? [rootCycleKey] : [],
         enabledPackages: input.enabledPackages,
       }),
     ]);
-  }
-
-  private findFieldMenuCandidate(input: {
-    ownerUse: string;
-    resourceInit: Record<string, any>;
-    fieldPath: string;
-    associationPathName?: string;
-    enabledPackages?: ReadonlySet<string>;
-  }) {
-    const candidates = this.buildFieldMenuCandidates({
-      ownerUse: input.ownerUse,
-      resourceInit: input.resourceInit,
-      enabledPackages: input.enabledPackages,
-    });
-    const normalizedFieldPath = normalizeFieldPath(input.fieldPath, input.associationPathName);
-    return (
-      candidates.find(
-        (candidate) => normalizeFieldPath(candidate.fieldPath, candidate.associationPathName) === normalizedFieldPath,
-      ) || null
-    );
   }
 
   private buildCatalogItemOptionalFields(

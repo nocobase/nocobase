@@ -31,7 +31,12 @@ const FLOW_SURFACE_LOCALE_FALLBACK_NAMESPACES = [
   'client',
 ];
 const FLOW_SURFACE_LOCAL_TRANSLATIONS: Record<string, Record<string, string>> = {
+  'en-US': {
+    'Field paths can follow at most two to-one associations.':
+      'Field paths can follow at most two to-one associations.',
+  },
   'zh-CN': {
+    'Field paths can follow at most two to-one associations.': '字段路径只能沿对一关系展开，最多支持两层关联。',
     'Popup for Add New': '新增弹窗',
     'Popup for Edit': '编辑弹窗',
     'Popup for Details': '详情弹窗',

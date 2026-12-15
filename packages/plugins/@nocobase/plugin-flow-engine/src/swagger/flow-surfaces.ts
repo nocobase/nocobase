@@ -147,6 +147,8 @@ const RELATION_FIELD_TYPE_ENUM = [
   'subTable',
   'popupSubTable',
 ];
+const FIELD_MENU_PATH_DESCRIPTION =
+  'In tables, details and forms, a field path can follow up to two to-one associations, such as manager.department.title. The third segment must be a non-association field.';
 const RELATION_FIELD_TYPE_SCHEMA = {
   type: 'string',
   enum: RELATION_FIELD_TYPE_ENUM,
@@ -2544,6 +2546,7 @@ const schemas = {
           },
           fieldPath: {
             type: 'string',
+            description: FIELD_MENU_PATH_DESCRIPTION,
           },
           fieldType: RELATION_FIELD_TYPE_SCHEMA,
           fields: RELATION_TARGET_FIELDS_SCHEMA,
@@ -5298,7 +5301,7 @@ const schemas = {
       template: ref('FlowSurfaceTemplateRef'),
       fieldPath: {
         type: 'string',
-        description: 'Required for bound fields. Omit when using synthetic standalone types such as jsColumn/jsItem.',
+        description: `Required for bound fields. Omit when using synthetic standalone types such as jsColumn/jsItem. ${FIELD_MENU_PATH_DESCRIPTION}`,
       },
       renderer: {
         type: 'string',
@@ -5541,6 +5544,7 @@ const schemas = {
       template: ref('FlowSurfaceTemplateRef'),
       fieldPath: {
         type: 'string',
+        description: FIELD_MENU_PATH_DESCRIPTION,
       },
       renderer: {
         type: 'string',
