@@ -239,6 +239,7 @@ const frFR: OrganizationClientResource = {
     collapseAll: 'Tout réduire',
     includeDescendants: 'Inclure les sous-services',
     clear: 'Effacer',
+    clearSelection: 'Effacer la sélection',
     selectedCount: 'Sélectionnés : {{n}}',
     loading: 'Chargement des services…',
     empty: 'Aucun service disponible',

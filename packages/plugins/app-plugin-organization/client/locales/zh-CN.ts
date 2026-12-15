@@ -213,6 +213,7 @@ const zhCN: OrganizationClientResource = {
     collapseAll: '全部收起',
     includeDescendants: '包含下级部门',
     clear: '清空',
+    clearSelection: '清除选择',
     selectedCount: '已选：{{n}}',
     loading: '正在加载部门…',
     empty: '没有可用的部门',

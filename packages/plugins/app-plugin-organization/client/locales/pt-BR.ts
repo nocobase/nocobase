@@ -239,6 +239,7 @@ const ptBR: OrganizationClientResource = {
     collapseAll: 'Recolher tudo',
     includeDescendants: 'Incluir subdepartamentos',
     clear: 'Limpar',
+    clearSelection: 'Limpar seleção',
     selectedCount: 'Selecionados: {{n}}',
     loading: 'Carregando departamentos…',
     empty: 'Nenhum departamento disponível',

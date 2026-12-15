@@ -244,6 +244,7 @@ const deDE: OrganizationClientResource = {
     collapseAll: 'Alle zuklappen',
     includeDescendants: 'Unterabteilungen einbeziehen',
     clear: 'Zurücksetzen',
+    clearSelection: 'Auswahl zurücksetzen',
     selectedCount: 'Ausgewählt: {{n}}',
     loading: 'Abteilungen werden geladen…',
     empty: 'Keine Abteilungen verfügbar',

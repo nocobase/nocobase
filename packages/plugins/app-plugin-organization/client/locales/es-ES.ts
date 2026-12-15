@@ -241,6 +241,7 @@ const esES: OrganizationClientResource = {
     collapseAll: 'Contraer todo',
     includeDescendants: 'Incluir subdepartamentos',
     clear: 'Borrar',
+    clearSelection: 'Borrar selección',
     selectedCount: 'Seleccionados: {{n}}',
     loading: 'Cargando departamentos…',
     empty: 'No hay departamentos disponibles',

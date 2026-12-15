@@ -1,0 +1,551 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState, type ReactElement } from 'react';
+import { describe, expect, it } from 'vitest';
+
+import {
+  DepartmentFilterTree,
+  DepartmentLabel,
+  DepartmentSelect,
+  useDepartmentFilter,
+  useDepartmentNames,
+  useMyDepartments,
+  type DepartmentSelection,
+} from '../../client/business/index.js';
+import {
+  D,
+  FakeDepartmentSources,
+  renderBusiness,
+  type FakeSource,
+  uuid,
+} from '../helpers/business.js';
+
+function fakeWith(sources: Record<string, FakeSource>): FakeDepartmentSources {
+  const fake = new FakeDepartmentSources();
+  for (const [name, source] of Object.entries(sources))
+    fake.sources.set(name, source);
+  return fake;
+}
+
+/** A list filter that shows what it would send to the business route. */
+function ContractFilter({
+  multiple = false,
+}: {
+  multiple?: boolean;
+}): ReactElement {
+  const filter = useDepartmentFilter();
+  return (
+    <>
+      <DepartmentFilterTree
+        source='contracts.list'
+        multiple={multiple}
+        value={filter.value}
+        onChange={filter.setValue}
+        counts={{ [D.sales]: 7 }}
+        allCount={12}
+      />
+      <output aria-label='selection'>
+        {JSON.stringify(filter.selection ?? null)}
+      </output>
+    </>
+  );
+}
+
+const selection = () =>
+  JSON.parse(
+    screen.getByLabelText('selection').textContent!,
+  ) as DepartmentSelection | null;
+
+describe('DepartmentFilterTree', () => {
+  it('filters by one department, its sub-departments or several, and clears back to all', async () => {
+    const fake = fakeWith({
+      'contracts.list': {
+        ids: new Set([D.company, D.sales, D.east, D.west, D.support]),
+      },
+    });
+    await renderBusiness(<ContractFilter multiple />, fake);
+    const tree = await screen.findByRole('tree', { name: 'Departments' });
+    expect(
+      within(tree).getByRole('treeitem', { name: 'Sales' }).textContent,
+    ).toContain('7');
+    expect(
+      screen.getByRole('button', { name: /All departments/ }).textContent,
+    ).toContain('12');
+
+    await userEvent.click(
+      within(tree).getByRole('treeitem', { name: 'Sales' }),
+    );
+    expect(selection()).toEqual({
+      departmentIds: [D.sales],
+      includeDescendants: false,
+    });
+    await userEvent.click(screen.getByRole('switch'));
+    expect(selection()).toEqual({
+      departmentIds: [D.sales],
+      includeDescendants: true,
+    });
+    await userEvent.click(
+      within(tree).getByRole('treeitem', { name: 'Support' }),
+    );
+    expect(selection()?.departmentIds).toEqual([D.sales, D.support]);
+    expect(screen.getByText('Selected: 2')).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    // Clearing omits the selection; an empty list would match no records.
+    expect(selection()).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Expand Sales' }));
+    await userEvent.click(within(tree).getByRole('treeitem', { name: 'East' }));
+    expect(selection()).toEqual({
+      departmentIds: [D.east],
+      includeDescendants: true,
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: /All departments/ }),
+    );
+    expect(selection()).toBeNull();
+  });
+
+  it('loads a tree larger than one page from one revision and shows a hidden parent’s child as a root', async () => {
+    const fake = new FakeDepartmentSources();
+    const teams = fake.addDepartments(230, D.east);
+    // East is visible, its parents are not: the user may filter East and below only.
+    fake.sources.set('contracts.list', { ids: new Set([D.east, ...teams]) });
+    let bumped = false;
+    fake.before = (call) => {
+      // The organization changes after the first page of the first attempt.
+      if (!bumped && call.query?.page === '2') {
+        bumped = true;
+        fake.revision = 'r2';
+      }
+    };
+    await renderBusiness(<ContractFilter />, fake);
+    const tree = await screen.findByRole('tree');
+    const east = within(tree).getByRole('treeitem', { name: 'East' });
+    expect(east.getAttribute('aria-level')).toBe('1');
+    expect(within(tree).queryByRole('treeitem', { name: 'Sales' })).toBeNull();
+    expect(
+      within(tree).queryByRole('treeitem', { name: 'Company' }),
+    ).toBeNull();
+    // 231 options take three pages; the mixed first attempt is discarded and restarted from page one.
+    const pages = fake
+      .requests('contracts.list', 'options')
+      .map((call) => call.query?.page);
+    expect(pages.filter((page) => page === '1')).toHaveLength(2);
+    expect(pages).toHaveLength(6);
+    expect(
+      fake
+        .requests('contracts.list', 'options')
+        .every((call) => call.query?.pageSize === '100'),
+    ).toBe(true);
+    expect(within(tree).getAllByRole('treeitem')).toHaveLength(231);
+  });
+
+  it('searches the loaded tree and keeps the path to each match', async () => {
+    const fake = fakeWith({
+      'contracts.list': {
+        ids: new Set([D.company, D.sales, D.east, D.west, D.support]),
+      },
+    });
+    await renderBusiness(<ContractFilter />, fake);
+    await screen.findByRole('tree');
+    await userEvent.type(screen.getByRole('searchbox'), 'wes');
+    const tree = screen.getByRole('tree');
+    expect(
+      within(tree)
+        .getAllByRole('treeitem')
+        .map((item) => item.getAttribute('aria-label')),
+    ).toEqual(['Company', 'Sales', 'West']);
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await userEvent.type(screen.getByRole('searchbox'), 'nothing');
+    expect(screen.getByText('No matching departments')).toBeTruthy();
+    // Searching the tree sends no request.
+    expect(fake.requests('contracts.list', 'options')).toHaveLength(1);
+  });
+
+  it('works with the keyboard: arrows move and fold, Enter selects', async () => {
+    const fake = fakeWith({
+      'contracts.list': {
+        ids: new Set([D.company, D.sales, D.east, D.west, D.support]),
+      },
+    });
+    await renderBusiness(<ContractFilter />, fake);
+    const tree = await screen.findByRole('tree');
+    const item = (name: string) => within(tree).getByRole('treeitem', { name });
+    // Sales starts folded below the first level.
+    expect(item('Sales').getAttribute('aria-expanded')).toBe('false');
+    item('Company').focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(item('Sales'));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(item('Sales').getAttribute('aria-expanded')).toBe('true');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(item('East'));
+    await userEvent.keyboard('{Enter}');
+    expect(selection()?.departmentIds).toEqual([D.east]);
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(item('Sales'));
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(item('Sales').getAttribute('aria-expanded')).toBe('false');
+    await userEvent.keyboard('{End}');
+    expect(document.activeElement).toBe(item('Support'));
+  });
+
+  it('offers a retry while the organization is busy, and none when access is refused', async () => {
+    const fake = fakeWith({
+      'contracts.list': {
+        ids: new Set([D.sales]),
+        status: 409,
+        reason: 'ORGANIZATION_BUSY',
+      },
+      'contracts.other': { ids: new Set([D.sales]), status: 403 },
+    });
+    await renderBusiness(
+      <>
+        <ContractFilter />
+        <DepartmentFilterTree source='contracts.other' label='Other' />
+      </>,
+      fake,
+    );
+    await screen.findByText('The organization is changing. Try again.');
+    await screen.findByText('You do not have access to these departments.');
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(
+      1,
+    );
+    fake.sources.set('contracts.list', { ids: new Set([D.sales]) });
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByRole('treeitem', { name: 'Sales' });
+  });
+
+  it('shows an empty state when the source offers nothing', async () => {
+    const fake = fakeWith({ 'contracts.list': { ids: new Set() } });
+    await renderBusiness(<ContractFilter />, fake);
+    await screen.findByText('No departments available');
+  });
+});
+
+describe('DepartmentSelect', () => {
+  it('searches the server once typing pauses and keeps only the current term’s answer', async () => {
+    const fake = new FakeDepartmentSources();
+    fake.addDepartments(45, D.company, 'Region');
+    fake.sources.set('contracts.admin', {
+      ids: new Set(
+        fake.departments.filter((d) => d.status === 'active').map((d) => d.id),
+      ),
+    });
+    const changes: (string | null)[] = [];
+    await renderBusiness(
+      <DepartmentSelect
+        source='contracts.admin'
+        aria-label='Department'
+        onChange={(id) => changes.push(id)}
+      />,
+      fake,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Department' }));
+    await screen.findByRole('option', { name: 'Company' });
+    // 50 departments, 20 per page.
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Load more (20 of 50)' }),
+    );
+    await screen.findByRole('button', { name: 'Load more (40 of 50)' });
+
+    fake.hold = (call) => call.query?.q === 'reg';
+    await userEvent.type(screen.getByRole('combobox'), 'reg');
+    await waitFor(() =>
+      expect(
+        fake
+          .requests('contracts.admin', 'options')
+          .some((c) => c.query?.q === 'reg'),
+      ).toBe(true),
+    );
+    fake.hold = undefined;
+    await userEvent.type(screen.getByRole('combobox'), 'ion 04');
+    await screen.findByRole('option', { name: /Region 040/ });
+    fake.release();
+    await waitFor(() =>
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Region 040Company',
+        'Region 041Company',
+        'Region 042Company',
+        'Region 043Company',
+        'Region 044Company',
+        'Region 045Company',
+      ]),
+    );
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(changes).toEqual([uuid(1045)]);
+  });
+
+  it('defaults a new contract to the primary assignment and offers no sub-department switch', async () => {
+    const fake = fakeWith({
+      'contracts.create': {
+        ids: new Set([D.sales, D.support]),
+        memberships: new Map([
+          [D.sales, false],
+          [D.support, true],
+        ]),
+      },
+    });
+    function Form(): ReactElement {
+      const [value, setValue] = useState<string | null>(null);
+      return (
+        <form>
+          <DepartmentSelect
+            source='contracts.create'
+            aria-label='Department'
+            name='departmentId'
+            defaultToMain
+            value={value}
+            onChange={setValue}
+          />
+          <output aria-label='value'>{value ?? 'none'}</output>
+        </form>
+      );
+    }
+    const { container } = await renderBusiness(<Form />, fake);
+    await waitFor(() =>
+      expect(screen.getByLabelText('value').textContent).toBe(D.support),
+    );
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(
+      container.querySelector<HTMLInputElement>('input[name=departmentId]')
+        ?.value,
+    ).toBe(D.support);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Department' }));
+    const primary = await screen.findByRole('option', { name: /Support/ });
+    expect(primary.textContent).toContain('Primary');
+    // Clearing is respected: the primary is not chosen again.
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Clear selection' }),
+    );
+    expect(screen.getByLabelText('value').textContent).toBe('none');
+  });
+
+  it('chooses several departments for a list filter with the sub-department switch', async () => {
+    const fake = fakeWith({
+      'contracts.list': { ids: new Set([D.sales, D.east, D.support]) },
+    });
+    function Filter(): ReactElement {
+      const filter = useDepartmentFilter();
+      return (
+        <>
+          <DepartmentSelect
+            multiple
+            source='contracts.list'
+            aria-label='Departments'
+            value={filter.departmentIds}
+            onChange={filter.setDepartmentIds}
+            includeDescendants={filter.includeDescendants}
+            onIncludeDescendantsChange={filter.setIncludeDescendants}
+          />
+          <output aria-label='selection'>
+            {JSON.stringify(filter.selection ?? null)}
+          </output>
+        </>
+      );
+    }
+    await renderBusiness(<Filter />, fake);
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Departments' }),
+    );
+    await userEvent.click(await screen.findByRole('option', { name: 'Sales' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Support/ }),
+    );
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('switch'));
+    expect(selection()).toEqual({
+      departmentIds: [D.sales, D.support],
+      includeDescendants: true,
+    });
+  });
+
+  it('names a saved value the list has not loaded, and marks one the user cannot see', async () => {
+    const fake = fakeWith({
+      'contracts.transfer': { ids: new Set([D.support]) },
+    });
+    await renderBusiness(
+      <>
+        <DepartmentSelect
+          source='contracts.transfer'
+          recordId='c-1'
+          aria-label='Target'
+          value={D.support}
+        />
+        <DepartmentSelect
+          multiple
+          source='contracts.transfer'
+          recordId='c-1'
+          aria-label='Others'
+          value={[D.east]}
+        />
+      </>,
+      fake,
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('combobox', { name: 'Target' }) as HTMLInputElement)
+          .value,
+      ).toBe('Support'),
+    );
+    await screen.findByText('Unavailable department');
+    const names = fake.requests('contracts.transfer', 'resolveNames');
+    expect(names).toHaveLength(1);
+    expect(names[0]!.json).toEqual({
+      ids: [D.support, D.east],
+      recordId: 'c-1',
+    });
+    // Options are not loaded until the list opens.
+    expect(fake.requests('contracts.transfer', 'options')).toHaveLength(0);
+  });
+});
+
+describe('DepartmentLabel and useDepartmentNames', () => {
+  it('requests the labels of a page once, deduplicated, and degrades missing and hidden departments alike', async () => {
+    const fake = fakeWith({
+      'contracts.listLabels': {
+        ids: new Set(),
+        labelIds: new Set([D.sales, D.east, D.legacy]),
+      },
+    });
+    const rows = [
+      D.east,
+      D.sales,
+      D.east,
+      D.legacy,
+      D.support,
+      uuid(999),
+      'not-a-uuid',
+      null,
+    ];
+    await renderBusiness(
+      <ul>
+        {rows.map((id, index) => (
+          <li key={index} data-testid={`row-${index}`}>
+            <DepartmentLabel
+              source='contracts.listLabels'
+              id={id}
+              format={index === 0 ? 'path' : index === 1 ? 'parent' : 'name'}
+            />
+          </li>
+        ))}
+      </ul>,
+      fake,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('row-0').textContent).toBe('Sales / East'),
+    );
+    expect(screen.getByTestId('row-1').textContent).toBe('Sales');
+    expect(screen.getByTestId('row-2').textContent).toBe('East');
+    expect(screen.getByTestId('row-3').textContent).toBe('LegacyRevoked');
+    for (const index of [4, 5, 6, 7])
+      expect(screen.getByTestId(`row-${index}`).textContent).toBe('—');
+    const calls = fake.requests('contracts.listLabels', 'resolveNames');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.json).toEqual({
+      ids: [D.east, D.sales, D.legacy, D.support, uuid(999)],
+    });
+  });
+
+  it('splits more than 500 IDs into batches', async () => {
+    const fake = new FakeDepartmentSources();
+    const ids = fake.addDepartments(620, D.company);
+    fake.sources.set('contracts.listLabels', {
+      ids: new Set(),
+      labelIds: new Set(ids),
+    });
+    function Names(): ReactElement {
+      const names = useDepartmentNames('contracts.listLabels', ids);
+      return (
+        <output aria-label='status'>{`${names.status} ${names.labels.size}`}</output>
+      );
+    }
+    await renderBusiness(<Names />, fake);
+    await waitFor(() =>
+      expect(screen.getByLabelText('status').textContent).toBe('success 620'),
+    );
+    expect(
+      fake
+        .requests('contracts.listLabels', 'resolveNames')
+        .map((c) => (c.json as { ids: string[] }).ids.length),
+    ).toEqual([500, 120]);
+  });
+
+  it('drops the previous user’s names and options when the identity or permissions change', async () => {
+    const fake = fakeWith({
+      'contracts.create': {
+        ids: new Set([D.sales]),
+        memberships: new Map([[D.sales, true]]),
+      },
+      'contracts.listLabels': { ids: new Set(), labelIds: new Set([D.sales]) },
+    });
+    function Mine(): ReactElement {
+      const mine = useMyDepartments('contracts.create');
+      const names = useDepartmentNames('contracts.listLabels', [D.sales]);
+      return (
+        <output aria-label='state'>
+          {`${mine.main?.name ?? mine.status} | ${names.get(D.sales)?.name ?? String(names.get(D.sales))}`}
+        </output>
+      );
+    }
+    const { switchIdentity } = await renderBusiness(<Mine />, fake);
+    await waitFor(() =>
+      expect(screen.getByLabelText('state').textContent).toBe('Sales | Sales'),
+    );
+    // The next user has no assignment and may not see Sales, at the same organization revision.
+    fake.sources.set('contracts.create', {
+      ids: new Set(),
+      memberships: new Map(),
+    });
+    fake.sources.set('contracts.listLabels', {
+      ids: new Set(),
+      labelIds: new Set(),
+    });
+    fake.hold = () => true;
+    act(() => switchIdentity());
+    // Nothing from the previous user is shown while the new answers load.
+    expect(screen.getByLabelText('state').textContent).toBe(
+      'loading | undefined',
+    );
+    fake.hold = undefined;
+    fake.release();
+    await waitFor(() =>
+      expect(screen.getByLabelText('state').textContent).toBe('success | null'),
+    );
+  });
+
+  it('discards labels and lists of a scope when the organization revision changes', async () => {
+    const fake = fakeWith({
+      'contracts.list': { ids: new Set([D.sales, D.east]) },
+    });
+    function Screen(): ReactElement {
+      const [open, setOpen] = useState(false);
+      const names = useDepartmentNames('contracts.list', [D.east]);
+      return (
+        <>
+          <output aria-label='east'>
+            {names.get(D.east)?.path.join('/') ?? '…'}
+          </output>
+          <button type='button' onClick={() => setOpen(true)}>
+            Filter
+          </button>
+          {open ? <DepartmentFilterTree source='contracts.list' /> : null}
+        </>
+      );
+    }
+    await renderBusiness(<Screen />, fake);
+    await waitFor(() =>
+      expect(screen.getByLabelText('east').textContent).toBe('Sales/East'),
+    );
+    // East moves to the top; the filter opened afterwards sees a new revision.
+    fake.departments.find((d) => d.id === D.east)!.parentId = null;
+    fake.revision = 'r2';
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    await screen.findByRole('treeitem', { name: 'East' });
+    await waitFor(() =>
+      expect(screen.getByLabelText('east').textContent).toBe('East'),
+    );
+    expect(fake.requests('contracts.list', 'resolveNames')).toHaveLength(2);
+  });
+});

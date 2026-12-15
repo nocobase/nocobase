@@ -212,6 +212,7 @@ const zhTW: OrganizationClientResource = {
     collapseAll: '全部收合',
     includeDescendants: '包含下級部門',
     clear: '清除',
+    clearSelection: '清除選擇',
     selectedCount: '已選：{{n}}',
     loading: '正在載入部門…',
     empty: '沒有可用的部門',

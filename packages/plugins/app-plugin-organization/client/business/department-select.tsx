@@ -350,6 +350,7 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
         id={id}
         className='w-full min-w-0'
         showClear={selected.length > 0 && !disabled}
+        clearLabel={t('business.clearSelection')}
         disabled={disabled}
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}

@@ -241,6 +241,7 @@ const idID: OrganizationClientResource = {
     collapseAll: 'Ciutkan semua',
     includeDescendants: 'Sertakan subdepartemen',
     clear: 'Hapus',
+    clearSelection: 'Hapus pilihan',
     selectedCount: 'Dipilih: {{n}}',
     loading: 'Memuat departemen…',
     empty: 'Tidak ada departemen yang tersedia',

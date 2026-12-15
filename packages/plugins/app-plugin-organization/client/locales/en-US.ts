@@ -236,6 +236,7 @@ const messages = {
     collapseAll: 'Collapse all',
     includeDescendants: 'Include sub-departments',
     clear: 'Clear',
+    clearSelection: 'Clear selection',
     selectedCount: 'Selected: {{n}}',
     loading: 'Loading departments…',
     empty: 'No departments available',

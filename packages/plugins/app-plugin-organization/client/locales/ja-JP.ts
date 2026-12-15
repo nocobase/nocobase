@@ -229,6 +229,7 @@ const jaJP: OrganizationClientResource = {
     collapseAll: 'すべて折りたたむ',
     includeDescendants: '下位部署を含める',
     clear: 'クリア',
+    clearSelection: '選択をクリア',
     selectedCount: '選択中：{{n}}',
     loading: '部署を読み込み中…',
     empty: '利用できる部署がありません',

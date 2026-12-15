@@ -234,6 +234,7 @@ const viVN: OrganizationClientResource = {
     collapseAll: 'Thu gọn tất cả',
     includeDescendants: 'Bao gồm phòng ban cấp dưới',
     clear: 'Xóa',
+    clearSelection: 'Bỏ chọn',
     selectedCount: 'Đã chọn: {{n}}',
     loading: 'Đang tải phòng ban…',
     empty: 'Không có phòng ban khả dụng',
