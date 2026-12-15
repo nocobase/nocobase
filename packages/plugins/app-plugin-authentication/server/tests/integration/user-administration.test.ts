@@ -101,6 +101,35 @@ describe('user administration', () => {
     ).rejects.toMatchObject({ code: 'USER_NOT_FOUND' });
   });
 
+  it('refuses a username that breaks the username rules on create and update', async () => {
+    const { users, connection } = await setup();
+    for (const username of ['zhang-san', '张三', 'ab', 'a'.repeat(31)])
+      await expect(
+        users.create({
+          name: 'Zhang San',
+          username,
+          email: 'zhang@example.com',
+          password: 'strong-password',
+        }),
+      ).rejects.toMatchObject({ code: 'INVALID_USERNAME' });
+    expect(
+      await connection.query.selectFrom('user').select('id').execute(),
+    ).toHaveLength(0);
+    const user = await users.create({
+      name: 'Zhang San',
+      username: 'Zhang_San.1',
+      email: 'zhang@example.com',
+      password: 'strong-password',
+    });
+    expect(user.username).toBe('zhang_san.1');
+    await expect(
+      users.update(user.id, { username: 'zhang-san' }),
+    ).rejects.toMatchObject({ code: 'INVALID_USERNAME' });
+    await expect(users.update(user.id, { username: null })).resolves.toEqual(
+      expect.not.objectContaining({ username: expect.anything() }),
+    );
+  });
+
   it('disables a user, revokes sessions, disconnects realtime, and permits login after enabling', async () => {
     const { users, signUp, connection, router, disconnectUser } = await setup();
     const { cookie } = await signUp();

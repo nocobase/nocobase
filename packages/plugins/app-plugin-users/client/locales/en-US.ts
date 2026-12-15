@@ -105,6 +105,11 @@ const messages = {
       selfDelete: 'You cannot delete your own account.',
       serviceAccountPassword:
         'A service account has no password; it signs in only with API keys.',
+      invalidUsername:
+        'This username does not meet the rules: 3–30 characters, using only English letters, digits, underscores (_) and periods (.).',
+      usernameCharacters:
+        'A username can contain only English letters, digits, underscores (_) and periods (.), with no spaces, hyphens or other characters.',
+      usernameLength: 'A username must be 3 to 30 characters long.',
       usernameConflict: 'This username is already used by another account.',
     },
     actions: 'Actions',
@@ -178,7 +183,14 @@ const messages = {
       revokeSessions: 'Revoked active sessions for "{{name}}"',
     },
     userSearch: 'Search names, usernames or emails',
+    outcomeUnresolved:
+      'An earlier save from this form has an unknown result, and what was entered is no longer here. Check the Users list for it first. If it is not there, choose Not saved to fill in the form again.',
+    outcomeNotSaved: 'Not saved, continue',
     username: 'Username',
+    usernameHint:
+      '3–30 characters: English letters, digits, underscores (_) and periods (.) only.',
+    outcomeUnknown:
+      'The result of the last save is unknown, and your input has been kept. Retry to send the same content again, or check the Users list to see whether it was saved.',
     users: 'Users',
     usersDescription: 'Manage accounts, access and active sessions.',
   },
@@ -324,7 +336,10 @@ const messages = {
     email: 'Email',
     name: 'Name',
     username: 'Username (optional)',
-    usernameHint: 'You can use this username to sign in.',
+    outcomeUnknown:
+      'We could not confirm whether your account was created. Your input has been kept. Retry to send the same details again; this never creates a second account.',
+    usernameHint:
+      'You can use this username to sign in. 3–30 characters: English letters, digits, underscores (_) and periods (.) only.',
     password: 'Password',
     nameRequired: 'Enter your name.',
     passwordTooShort: 'The password needs at least {{min}} characters.',
@@ -339,6 +354,7 @@ const messages = {
       'This address already has an account. Sign in with it to continue.',
     alreadyHaveAccount: 'Already have an account? Sign in',
     goToLogin: 'Go to sign in',
+    accountCreated: 'Your account has been created. Sign in to continue.',
     errors: {
       notFound: 'This invitation link is not valid.',
       expired: 'This invitation has expired. Ask for a new one.',

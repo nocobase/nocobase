@@ -96,6 +96,11 @@ const zhCN: UsersResource = {
       protectedRole: '此角色受保护，不能在这里分配或移除。',
       selfDelete: '不能删除自己的账号。',
       serviceAccountPassword: '服务账号没有密码，只能通过 API 密钥访问。',
+      invalidUsername:
+        '用户名不符合规则：3～30 个字符，仅支持英文字母、数字、下划线和英文句点。',
+      usernameCharacters:
+        '用户名只能包含英文字母、数字、下划线和英文句点，不支持中文、空格和短横线。',
+      usernameLength: '用户名长度需为 3～30 个字符。',
       usernameConflict: '此用户名已被其他账号使用。',
     },
     actions: '操作',
@@ -164,7 +169,13 @@ const zhCN: UsersResource = {
       revokeSessions: '已撤销“{{name}}”的登录会话',
     },
     userSearch: '搜索姓名、用户名或邮箱',
+    outcomeUnresolved:
+      '此表单上一次提交的结果未知，且原填写内容已不在此处。请先在用户列表中确认是否已保存；如果没有，点击“未保存，继续”重新填写。',
+    outcomeNotSaved: '未保存，继续',
     username: '用户名',
+    usernameHint: '3～30 个字符，仅支持英文字母、数字、下划线和英文句点',
+    outcomeUnknown:
+      '上次提交结果未知，已保留您的输入。请点击“重试”按原内容重新提交，或到用户列表中确认是否已保存。',
     users: '用户管理',
     usersDescription: '管理用户账户、角色及登录会话。',
   },
@@ -299,7 +310,10 @@ const zhCN: UsersResource = {
     email: '邮箱',
     name: '姓名',
     username: '用户名（可选）',
-    usernameHint: '填写后可用此用户名登录。',
+    outcomeUnknown:
+      '无法确认账号是否已创建，已保留您的输入。请点击“重试”按原内容重新提交，不会重复创建账号。',
+    usernameHint:
+      '填写后可用此用户名登录。3～30 个字符，仅支持英文字母、数字、下划线和英文句点。',
     password: '密码',
     nameRequired: '请填写姓名。',
     passwordTooShort: '密码至少需要 {{min}} 个字符。',
@@ -312,6 +326,7 @@ const zhCN: UsersResource = {
     existingAccount: '这个邮箱已有账号，请用它登录后继续。',
     alreadyHaveAccount: '已有账号？去登录',
     goToLogin: '去登录',
+    accountCreated: '账号已创建，请登录后继续。',
     errors: {
       notFound: '邀请链接无效。',
       expired: '邀请已过期，请联系邀请人重新发送。',

@@ -116,6 +116,7 @@ export class UserAdministrationError extends Error {
       | 'USER_EMAIL_CONFLICT'
       | 'USER_USERNAME_CONFLICT'
       | 'USER_IDENTITY_CONFLICT'
+      | 'INVALID_USERNAME'
       | 'PASSWORD_TOO_SHORT'
       | 'PASSWORD_TOO_LONG'
       | 'SERVICE_ACCOUNT_NO_PASSWORD',
@@ -255,6 +256,8 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     const context = await this.options.auth.administrationContext();
     validatePassword(input.password, context.password.config);
     const username = optionalUsername(input.username);
+    if (username !== undefined)
+      await validateUsername(username, context.options);
     const email = normalizedEmail(input.email);
     await this.assertIdentityAvailable({ email, username });
     const user = await context.internalAdapter
@@ -332,6 +335,7 @@ class DefaultUserAdministrationService implements UserAdministrationService {
       requestedUsername === currentUser.username
         ? undefined
         : requestedUsername;
+    if (username) await validateUsername(username, context.options);
     const email =
       input.email === undefined ? undefined : normalizedEmail(input.email);
     await this.assertIdentityAvailable(
@@ -565,6 +569,48 @@ function optionalText(value: string | null | undefined): string | null {
 function optionalUsername(value: string | undefined): string | undefined {
   const normalized = value?.trim().toLowerCase();
   return normalized || undefined;
+}
+
+/**
+ * Checks a username against the rules of the application's Better Auth `username()` plugin: its length limits (3 to 30
+ * characters by default) and its validator (letters, digits, underscores and dots by default). The plugin's own
+ * database hooks check the same, but throw an error the API cannot tell from a defect; checking here first answers
+ * `INVALID_USERNAME` instead.
+ */
+async function validateUsername(
+  username: string,
+  options: { readonly plugins?: readonly unknown[] },
+): Promise<void> {
+  const plugin = options.plugins?.find(
+    (candidate) =>
+      candidate !== null &&
+      typeof candidate === 'object' &&
+      Reflect.get(candidate, 'id') === 'username',
+  );
+  if (!plugin || typeof plugin !== 'object') return;
+  const configured: unknown = Reflect.get(plugin, 'options');
+  const config = (
+    configured && typeof configured === 'object' ? configured : {}
+  ) as {
+    minUsernameLength?: number;
+    maxUsernameLength?: number;
+    usernameValidator?: (username: string) => boolean | Promise<boolean>;
+  };
+  const min = config.minUsernameLength || 3;
+  const max = config.maxUsernameLength || 30;
+  if (username.length < min || username.length > max)
+    throw new UserAdministrationError(
+      'INVALID_USERNAME',
+      `Username must be ${min} to ${max} characters long`,
+    );
+  const valid = config.usernameValidator
+    ? await config.usernameValidator(username)
+    : /^[a-zA-Z0-9_.]+$/u.test(username);
+  if (!valid)
+    throw new UserAdministrationError(
+      'INVALID_USERNAME',
+      'Username may contain only letters, digits, underscores and dots',
+    );
 }
 
 function normalizedEmail(value: string): string {

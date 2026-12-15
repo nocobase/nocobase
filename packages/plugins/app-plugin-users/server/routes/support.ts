@@ -75,6 +75,13 @@ export function toUsersApiError(error: unknown): ApiError | undefined {
       reason: error.code,
       domain: 'authentication',
       message: error.message,
+      ...(error.code === 'INVALID_USERNAME'
+        ? {
+            fieldViolations: [
+              { field: 'username', description: error.message },
+            ],
+          }
+        : {}),
       cause: error,
     });
   return undefined;

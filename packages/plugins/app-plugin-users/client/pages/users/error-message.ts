@@ -14,6 +14,7 @@ const REASON_MESSAGES: Readonly<Record<string, string>> = {
   INVALID_INVITATION: 'management.errors.invalidInvitation',
   USER_EMAIL_CONFLICT: 'management.errors.emailConflict',
   USER_USERNAME_CONFLICT: 'management.errors.usernameConflict',
+  INVALID_USERNAME: 'management.errors.invalidUsername',
   USER_IDENTITY_CONFLICT: 'management.identityConflict',
   PASSWORD_TOO_SHORT: 'management.passwordPolicy',
   PASSWORD_TOO_LONG: 'management.passwordPolicy',

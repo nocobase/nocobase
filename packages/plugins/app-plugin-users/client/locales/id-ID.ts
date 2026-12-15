@@ -108,6 +108,11 @@ const idID: LocaleResource<typeof enUS> = {
       selfDelete: 'Anda tidak dapat menghapus akun Anda sendiri.',
       serviceAccountPassword:
         'Akun layanan tidak memiliki kata sandi; akun ini hanya masuk dengan kunci API.',
+      invalidUsername:
+        'Nama pengguna ini tidak memenuhi aturan: 3–30 karakter, hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
+      usernameCharacters:
+        'Nama pengguna hanya boleh berisi huruf Latin, angka, garis bawah (_), dan titik (.), tanpa spasi, tanda hubung, atau karakter lain.',
+      usernameLength: 'Nama pengguna harus terdiri dari 3 hingga 30 karakter.',
       usernameConflict: 'Nama pengguna ini sudah digunakan akun lain.',
     },
     actions: 'Tindakan',
@@ -182,7 +187,14 @@ const idID: LocaleResource<typeof enUS> = {
       revokeSessions: 'Sesi aktif "{{name}}" dicabut',
     },
     userSearch: 'Cari nama, nama pengguna, atau email',
+    outcomeUnresolved:
+      'Hasil penyimpanan sebelumnya dari formulir ini tidak diketahui, dan isian sebelumnya sudah tidak ada. Periksa dulu daftar pengguna apakah sudah tersimpan. Jika tidak ada, pilih “Tidak tersimpan, lanjutkan” untuk mengisi formulir lagi.',
+    outcomeNotSaved: 'Tidak tersimpan, lanjutkan',
     username: 'Nama pengguna',
+    usernameHint:
+      '3–30 karakter: hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
+    outcomeUnknown:
+      'Hasil penyimpanan terakhir tidak diketahui; masukan Anda tetap disimpan di formulir. Coba lagi untuk mengirim isi yang sama, atau periksa daftar pengguna untuk melihat apakah sudah tersimpan.',
     users: 'Pengguna',
     usersDescription: 'Kelola akun, akses, dan sesi aktif.',
   },
@@ -330,7 +342,10 @@ const idID: LocaleResource<typeof enUS> = {
     email: 'Email',
     name: 'Nama',
     username: 'Nama pengguna (opsional)',
-    usernameHint: 'Anda dapat menggunakan nama pengguna ini untuk masuk.',
+    outcomeUnknown:
+      'Kami tidak dapat memastikan apakah akun Anda sudah dibuat. Masukan Anda tetap disimpan. Coba lagi untuk mengirim data yang sama; ini tidak akan pernah membuat akun kedua.',
+    usernameHint:
+      'Anda dapat menggunakan nama pengguna ini untuk masuk. 3–30 karakter: hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
     password: 'Kata sandi',
     nameRequired: 'Masukkan nama Anda.',
     passwordTooShort: 'Kata sandi memerlukan setidaknya karakter {{min}}.',
@@ -345,6 +360,7 @@ const idID: LocaleResource<typeof enUS> = {
       'Alamat ini sudah memiliki akun. Masuklah untuk melanjutkan.',
     alreadyHaveAccount: 'Sudah punya akun? Masuk',
     goToLogin: 'Pergi untuk masuk',
+    accountCreated: 'Akun Anda telah dibuat. Masuk untuk melanjutkan.',
     errors: {
       notFound: 'Tautan undangan ini tidak valid.',
       expired: 'Undangan ini telah kedaluwarsa. Minta yang baru.',

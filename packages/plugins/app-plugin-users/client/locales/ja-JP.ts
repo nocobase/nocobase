@@ -108,6 +108,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       selfDelete: '自分のアカウントは削除できません。',
       serviceAccountPassword:
         'サービスアカウントにはパスワードがなく、API キーでのみアクセスします。',
+      invalidUsername:
+        'このユーザー名は規則を満たしていません：3～30 文字、半角英字・数字・アンダースコア（_）・ピリオド（.）のみ。',
+      usernameCharacters:
+        'ユーザー名には半角英字、数字、アンダースコア（_）、ピリオド（.）のみ使用できます。スペースやハイフンなどは使用できません。',
+      usernameLength: 'ユーザー名は 3～30 文字で入力してください。',
       usernameConflict: 'このユーザー名は別のアカウントで使用されています。',
     },
     actions: '操作',
@@ -183,7 +188,14 @@ const jaJP: LocaleResource<typeof enUS> = {
       revokeSessions: '「{{name}}」のアクティブなセッションを取り消しました',
     },
     userSearch: '氏名、ユーザー名、メールアドレスで検索',
+    outcomeUnresolved:
+      'このフォームの前回の保存結果が不明で、入力内容は残っていません。まずユーザー一覧で保存されたか確認してください。見つからない場合は「保存されていない、続行」を選んで入力し直してください。',
+    outcomeNotSaved: '保存されていない、続行',
     username: 'ユーザー名',
+    usernameHint:
+      '3～30 文字。半角英字、数字、アンダースコア（_）、ピリオド（.）のみ使用できます。',
+    outcomeUnknown:
+      '前回の保存結果が不明です。入力内容は保持されています。「再試行」で同じ内容を再送信するか、ユーザー一覧で保存されたか確認してください。',
     users: 'ユーザー管理',
     usersDescription:
       'アカウント、アクセス権、アクティブなセッションを管理します。',
@@ -331,7 +343,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     email: 'メール',
     name: '名前',
     username: 'ユーザー名（任意）',
-    usernameHint: 'このユーザー名でログインできます。',
+    outcomeUnknown:
+      'アカウントが作成されたか確認できませんでした。入力内容は保持されています。「再試行」で同じ内容を再送信してください。アカウントが重複して作成されることはありません。',
+    usernameHint:
+      'このユーザー名でログインできます。3～30 文字、半角英字・数字・アンダースコア（_）・ピリオド（.）のみ。',
     password: 'パスワード',
     nameRequired: 'あなたの名前を入力してください。',
     passwordTooShort: 'パスワードには少なくとも {{min}} 文字が必要です。',
@@ -346,6 +361,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       'このアドレスにはすでにアカウントがあります。続行するには、サインインしてください。',
     alreadyHaveAccount: 'すでにアカウントをお持ちですか？ログイン',
     goToLogin: 'サインインに移動',
+    accountCreated:
+      'アカウントが作成されました。サインインして続行してください。',
     errors: {
       notFound: 'この招待リンクは無効です。',
       expired:

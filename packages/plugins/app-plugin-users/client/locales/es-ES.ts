@@ -109,6 +109,12 @@ const esES: LocaleResource<typeof enUS> = {
       selfDelete: 'No puedes eliminar tu propia cuenta.',
       serviceAccountPassword:
         'Una cuenta de servicio no tiene contraseña; solo accede con claves de API.',
+      invalidUsername:
+        'Este nombre de usuario no cumple las reglas: 3–30 caracteres, solo letras inglesas, dígitos, guiones bajos (_) y puntos (.).',
+      usernameCharacters:
+        'Un nombre de usuario solo puede contener letras inglesas, dígitos, guiones bajos (_) y puntos (.), sin espacios, guiones ni otros caracteres.',
+      usernameLength:
+        'Un nombre de usuario debe tener entre 3 y 30 caracteres.',
       usernameConflict: 'Este nombre de usuario ya lo usa otra cuenta.',
     },
     actions: 'Acciones',
@@ -184,7 +190,14 @@ const esES: LocaleResource<typeof enUS> = {
       revokeSessions: 'Sesiones activas de "{{name}}" revocadas',
     },
     userSearch: 'Buscar por nombre, usuario o correo electrónico',
+    outcomeUnresolved:
+      'Se desconoce el resultado de un guardado anterior de este formulario y lo que se escribió ya no está aquí. Comprueba primero en la lista de usuarios si se guardó. Si no está, elige «No se guardó, continuar» para rellenar el formulario de nuevo.',
+    outcomeNotSaved: 'No se guardó, continuar',
     username: 'Nombre de usuario',
+    usernameHint:
+      '3–30 caracteres: solo letras inglesas, dígitos, guiones bajos (_) y puntos (.).',
+    outcomeUnknown:
+      'Se desconoce el resultado del último guardado; se ha conservado lo que escribiste. Reintenta para enviar el mismo contenido de nuevo o revisa la lista de usuarios para comprobar si se guardó.',
     users: 'Usuarios',
     usersDescription: 'Gestiona cuentas, accesos y sesiones activas.',
     total_many: '{{count}} de usuarios',
@@ -334,7 +347,10 @@ const esES: LocaleResource<typeof enUS> = {
     email: 'Correo electrónico',
     name: 'Nombre',
     username: 'Nombre de usuario (opcional)',
-    usernameHint: 'Puedes usar este nombre de usuario para iniciar sesión.',
+    outcomeUnknown:
+      'No pudimos confirmar si se creó tu cuenta. Se ha conservado lo que escribiste. Reintenta para enviar los mismos datos; nunca se creará una segunda cuenta.',
+    usernameHint:
+      'Puedes usar este nombre de usuario para iniciar sesión. 3–30 caracteres: solo letras inglesas, dígitos, guiones bajos (_) y puntos (.).',
     password: 'Contraseña',
     nameRequired: 'Ingrese su nombre.',
     passwordTooShort: 'La contraseña necesita al menos caracteres {{min}}.',
@@ -349,6 +365,7 @@ const esES: LocaleResource<typeof enUS> = {
       'Esta dirección ya tiene una cuenta. Inicia sesión con él para continuar.',
     alreadyHaveAccount: '¿Ya tienes una cuenta? Inicia sesión',
     goToLogin: 'Ir a iniciar sesión',
+    accountCreated: 'Tu cuenta se ha creado. Inicia sesión para continuar.',
     errors: {
       notFound: 'Este enlace de invitación no es válido.',
       expired: 'Esta invitación ha caducado. Pide uno nuevo.',
