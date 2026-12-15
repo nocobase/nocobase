@@ -1893,6 +1893,12 @@ export const useChatAgents: typeof Chat.useChatAgents = () =>
 export const useChatAgentsAvailable: typeof Chat.useChatAgentsAvailable = () =>
   configuredAgents().some((agent) => agent.mode === 'online');
 
+// The demo's runners report no runtimes to switch to and the person keeps every agent's default effort.
+export const useConversationRunners: typeof Chat.useConversationRunners = () =>
+  query([]);
+
+export const usePreferredEffort: typeof Chat.usePreferredEffort = () => null;
+
 export const useChatModels: typeof Chat.useChatModels = () =>
   query(
     configuredAgents().some((agent) => agent.mode === 'online')
