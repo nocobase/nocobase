@@ -67,20 +67,16 @@ export const departmentNamesBody: z.ZodObject<
 const label = {
   id,
   name: z.string().meta({ description: 'Department name.' }),
-  path: z
-    .array(z.string())
-    .meta({
-      description:
-        'Visible path including this name, starting after the last hidden ancestor.',
-    }),
+  path: z.array(z.string()).meta({
+    description:
+      'Visible path including this name, starting after the last hidden ancestor.',
+  }),
 };
 export const departmentLabelSchema: z.ZodType<DepartmentLabelData> = z.object({
   ...label,
-  status: z
-    .enum(['active', 'revoked'])
-    .meta({
-      description: 'Revoked departments are for historical display only.',
-    }),
+  status: z.enum(['active', 'revoked']).meta({
+    description: 'Revoked departments are for historical display only.',
+  }),
 });
 export const departmentOptionSchema: z.ZodType<DepartmentOption> = z.object({
   ...label,
@@ -91,11 +87,9 @@ export const departmentOptionSchema: z.ZodType<DepartmentOption> = z.object({
   isMember: z
     .boolean()
     .meta({ description: 'The current user has an active assignment here.' }),
-  isMain: z
-    .boolean()
-    .meta({
-      description: 'The current user has their primary assignment here.',
-    }),
+  isMain: z.boolean().meta({
+    description: 'The current user has their primary assignment here.',
+  }),
 });
 const meta = {
   revision: z
