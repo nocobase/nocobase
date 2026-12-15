@@ -34,6 +34,10 @@
     "./client/page-kit": {
       "types": "./client/page-kit.ts",
       "import": "./client/page-kit.ts"
+    },
+    "./server/business": {
+      "types": "./server/business.ts",
+      "import": "./server/business.ts"
     }
   },
   "files": [
@@ -73,6 +77,10 @@
       "./client/page-kit": {
         "types": "./dist/client/page-kit.d.ts",
         "import": "./client/page-kit.ts"
+      },
+      "./server/business": {
+        "types": "./dist/server/business.d.ts",
+        "import": "./dist/server/business.js"
       }
     },
     "imports": {
@@ -156,7 +164,9 @@
         "organizationListUserDepartments": "server/routes/user-departments.ts",
         "organizationListAllMembers": "server/routes/list-all-members.ts",
         "organizationUpdateUserDepartments": "server/routes/update-user-departments.ts",
-        "organizationTransferMembers": "server/routes/transfer-members.ts"
+        "organizationTransferMembers": "server/routes/transfer-members.ts",
+        "organizationListDepartmentOptions": "server/routes/department-options.ts",
+        "organizationResolveDepartmentNames": "server/routes/department-names.ts"
       }
     }
   },
