@@ -162,7 +162,6 @@ function EditionBadge({
   readonly title?: string;
 }): ReactElement {
   return (
-    // ui-component-exception: names the NocoBase product edition (CE / Pro / EE), not a status
     <Badge
       variant='outline'
       data-edition={edition}
