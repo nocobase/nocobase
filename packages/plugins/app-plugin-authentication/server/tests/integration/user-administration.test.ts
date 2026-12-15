@@ -224,6 +224,83 @@ describe('user administration', () => {
     expect(response.status).toBe(200);
   });
 
+  it('projects only the requested people and limits historical records to names', async () => {
+    const { users } = await setupList();
+    const robot = await users.createServiceAccount({ name: 'Service' });
+    await users.remove('plain', 'operator');
+    const ids = [
+      'inactive',
+      'absent',
+      robot.id,
+      'plain',
+      'inactive',
+      'percent',
+    ];
+    expect(await users.findPeopleByIds(ids)).toEqual([
+      { id: 'inactive', name: 'Alice Retired', email: 'retired@example.com' },
+      { id: 'percent', name: '100% Coverage', email: 'percent@example.com' },
+    ]);
+    expect(await users.historicalPersonNames(ids)).toEqual([
+      { id: 'inactive', name: 'Alice Retired' },
+      { id: 'plain', name: 'Alice Smith' },
+      { id: 'percent', name: '100% Coverage' },
+    ]);
+    expect(await users.findPeopleByIds([])).toEqual([]);
+    expect(await users.historicalPersonNames([])).toEqual([]);
+    expect(
+      (await users.listPeople({ pageSize: 500 })).items.map(({ id }) => id),
+    ).not.toContain('plain');
+    expect(await users.countPeople()).toBe(4);
+    expect((await users.list({ pageSize: 500 })).pageSize).toBe(100);
+  });
+
+  it.each([undefined, { underscored: false }] as const)(
+    'filters before paging and counts the same people under naming %s',
+    async (naming) => {
+      const { users, connection } = await setupList(naming);
+      await connection.query
+        .updateTable('user')
+        .set({ name: 'Alice Smith', username: 'second_alice' })
+        .where('id', '=', 'inactive')
+        .execute();
+      const omitted = Array.from({ length: 20000 }, (_, i) => 'missing-' + i);
+      const filters = {
+        excludeUserIds: [
+          'percent',
+          ...omitted,
+          'percent',
+          'literal',
+          'underscore',
+        ],
+      };
+      const first = await users.listPeople({ ...filters, pageSize: 1 });
+      expect(first).toMatchObject({
+        total: 2,
+        items: [{ id: 'inactive', username: 'second_alice' }],
+      });
+      expect(
+        await users.listPeople({ ...filters, pageSize: 1, page: 2 }),
+      ).toMatchObject({ total: 2, items: [{ id: 'plain' }] });
+      expect(
+        await users.listPeople({ ...filters, pageSize: 1, page: 3 }),
+      ).toMatchObject({ total: 2, items: [] });
+      expect(await users.countPeople(filters)).toBe(2);
+      expect(await users.countPeople({ ...filters, search: 'SECOND_' })).toBe(
+        1,
+      );
+      expect(await users.countPeople({ search: 'A_C' })).toBe(1);
+      expect(
+        await users.countPeople({ search: '%', excludeUserIds: ['percent'] }),
+      ).toBe(0);
+      expect(await users.countPeople({ search: 'RETIRED@' })).toBe(1);
+      const ids = ['plain', ...omitted.slice(0, 901), 'plain', 'inactive'];
+      expect((await users.findPeopleByIds(ids)).map(({ id }) => id)).toEqual([
+        'plain',
+        'inactive',
+      ]);
+    },
+  );
+
   it('runs removal hooks once for each live target and repeats only cleanup', async () => {
     const { users, beforeRemove, connection, disconnectUser } =
       await setupList();

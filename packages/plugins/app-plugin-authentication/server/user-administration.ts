@@ -11,6 +11,18 @@ import { randomUUID } from 'node:crypto';
 
 import type { Auth, UserKind } from './auth.js';
 
+import {
+  type DirectoryPerson,
+  type PersonName,
+  type PersonFilter,
+  type PersonPage,
+  type ListPeopleInput,
+  countPeople,
+  listPeople,
+  readPeople,
+  positiveInteger,
+} from './person-directory.js';
+
 export interface AdministratedUser {
   readonly id: string;
   readonly name: string;
@@ -84,6 +96,16 @@ export type UserRemovalHook = (removal: UserRemoval) => Promise<void>;
 
 export interface UserAdministrationService {
   withConnection(connection: DatabaseConnection): UserAdministrationService;
+  /** Trusted server reads. Callers must authorize the directory or history operation. */
+  findPeopleByIds(
+    userIds: readonly string[],
+  ): Promise<readonly DirectoryPerson[]>;
+  /** Includes deleted people. Never use this for selection or membership validation. */
+  historicalPersonNames(
+    userIds: readonly string[],
+  ): Promise<readonly PersonName[]>;
+  listPeople(input?: ListPeopleInput): Promise<PersonPage>;
+  countPeople(input?: PersonFilter): Promise<number>;
   /** People by default; `kind` lists service accounts instead, or both. */
   list(
     input?: ListAdministratedUsersInput,
@@ -167,6 +189,26 @@ class DefaultUserAdministrationService implements UserAdministrationService {
       connection,
       auth: this.options.auth.forConnection(connection),
     });
+  }
+
+  findPeopleByIds(
+    userIds: readonly string[],
+  ): Promise<readonly DirectoryPerson[]> {
+    return readPeople(this.options.connection, userIds, 'current');
+  }
+
+  historicalPersonNames(
+    userIds: readonly string[],
+  ): Promise<readonly PersonName[]> {
+    return readPeople(this.options.connection, userIds, 'history');
+  }
+
+  listPeople(input: ListPeopleInput = {}): Promise<PersonPage> {
+    return listPeople(this.options.connection, input);
+  }
+
+  countPeople(input: PersonFilter = {}): Promise<number> {
+    return countPeople(this.options.connection, input);
   }
 
   async list(
@@ -598,10 +640,6 @@ function dateValue(value: unknown, label: string): Date {
   if (!date) throw new Error(`Invalid ${label}`);
   if (Number.isNaN(date.getTime())) throw new Error(`Invalid ${label}`);
   return date;
-}
-
-function positiveInteger(value: number | undefined, fallback: number): number {
-  return Number.isInteger(value) && (value ?? 0) > 0 ? value! : fallback;
 }
 
 function requiredText(value: string, label: string): string {
