@@ -16,7 +16,7 @@
   "Delete record": "레코드 삭제",
   "Deleted successfully!": "성공적으로 삭제되었습니다!",
   "Description": "설명",
-  "Edit": "Edit",
+  "Edit": "편집",
   "Fail": "실패",
   "Failed reason": "실패 사유",
   "Failure": "실패",
@@ -29,7 +29,6 @@
   "Notification Management": "알림 관리",
   "Notification manager": "알림 관리자",
   "Notification type": "알림 유형",
-  "Notification type {{type}} is not registered.": "알림 유형 {{type}}이(가) 등록되지 않았습니다.",
   "Query users": "사용자 조회",
   "Randomly generated and can not be modified. Support letters, numbers and underscores, must start with a letter.": "무작위로 생성되며 수정할 수 없습니다. 영문자, 숫자, 밑줄을 지원하며, 반드시 영문자로 시작해야 합니다.",
   "Reason": "사유",
@@ -43,5 +42,6 @@
   "Templates": "템플릿",
   "Title": "제목",
   "Trigger From": "트리거 출처",
-  "Trigger from": "트리거 출처"
+  "Trigger from": "트리거 출처",
+  "Notification type {{type}} is not registered.": "알림 유형 {{type}}이(가) 등록되지 않았습니다."
 }

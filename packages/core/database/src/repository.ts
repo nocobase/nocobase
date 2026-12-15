@@ -33,7 +33,7 @@ import { Collection } from './collection';
 import { SmartCursorBuilder } from './cursor-builder';
 import { Database } from './database';
 import mustHaveFilter from './decorators/must-have-filter-decorator';
-import injectTargetCollection from './decorators/target-collection-decorator';
+import injectTargetCollection, { resolveTargetCollection } from './decorators/target-collection-decorator';
 import { transactionWrapperBuilder } from './decorators/transaction-decorator';
 import { EagerLoadingTree } from './eager-loading/eager-loading-tree';
 import { ArrayFieldRepository } from './field-repository/array-field-repository';
@@ -540,8 +540,9 @@ export class Repository<TModelAttributes extends {} = any, TCreationAttributes e
    * @param options
    */
   async find(options: FindOptions = {}) {
-    if (options?.targetCollection && options?.targetCollection !== this.collection.name) {
-      return await this.database.getCollection(options.targetCollection).repository.find(options);
+    const target = resolveTargetCollection(this.collection, options?.targetCollection);
+    if (target !== this.collection) {
+      return target.repository.find(options);
     }
 
     const model = this.collection.model;
@@ -837,6 +838,16 @@ export class Repository<TModelAttributes extends {} = any, TCreationAttributes e
     const transaction = await this.getTransaction(options);
     const { records } = options;
     const instances = [];
+
+    // Check every selector before the first row can trigger update hooks.
+    if (options.targetCollection !== undefined) {
+      resolveTargetCollection(this.collection, options.targetCollection);
+    }
+    for (const row of records) {
+      if (row?.__collection !== undefined) {
+        resolveTargetCollection(this.collection, options.targetCollection, row.__collection);
+      }
+    }
 
     for (const values of records) {
       const filterByTk = values[this.model.primaryKeyAttribute];

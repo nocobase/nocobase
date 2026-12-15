@@ -1,0 +1,14 @@
+{
+  "Add block": "Adicionar bloco",
+  "Allow linking to multiple records": "Permitir ligação a múltiplos registos",
+  "Detail": "Detalhe",
+  "Please select": "Por favor, selecione",
+  "Snapshot": "Instantâneo",
+  "Snapshot data": "Dados do instantâneo",
+  "Snapshot the snapshot's association fields": "Tirar instantâneo dos campos de associação do instantâneo",
+  "The association field to snapshot": "O campo de associação para tirar instantâneo",
+  "View record": "Ver registo",
+  "When a record is created, association data is backed up in a snapshot": "Quando um registo é criado, os dados de associação são copiados num instantâneo",
+  "When adding a new record, create a snapshot for its relational record and save in the current record. The snapshot is not updated when the record is subsequently updated.": "Ao adicionar um novo registo, crie um instantâneo para o seu registo relacional e guarde no registo atual. O instantâneo não é atualizado quando o registo é subsequentemente atualizado.",
+  "When adding a new record, create a snapshot for its relational record and save in the new record. The snapshot will not be updated when the relational record is updated.": "Ao adicionar um novo registo, crie um instantâneo para o seu registo relacional e guarde no novo registo. O instantâneo não será atualizado quando o registo relacional for atualizado."
+}

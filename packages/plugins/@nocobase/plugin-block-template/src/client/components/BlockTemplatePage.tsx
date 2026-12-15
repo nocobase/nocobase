@@ -7,19 +7,29 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { useRequest, RemoteSchemaComponent, AllDataBlocksProvider } from '@nocobase/client';
+import {
+  useUIConfigurationPermissions,
+  useRequest,
+  RemoteSchemaComponent,
+  AllDataBlocksProvider,
+} from '@nocobase/client';
 import React from 'react';
 import { useT } from '../locale';
 import { useParams } from 'react-router';
 import { Link } from 'react-router-dom';
-import { Breadcrumb, Spin, theme } from 'antd';
-import { BlockTemplateInfoContext } from './BlockTemplateInfoContext';
+import { Result, Breadcrumb, Spin, theme } from 'antd';
+import { BlockTemplateInfoContext, BlockTemplateInfo } from './BlockTemplateInfoContext';
 
 export const BlockTemplatePage = () => {
+  const { allowConfigUI } = useUIConfigurationPermissions();
+  return allowConfigUI ? <TemplateEditor /> : <Result status="403" title="403" />;
+};
+
+const TemplateEditor = () => {
   const params = useParams();
   const { token } = theme.useToken();
   const t = useT();
-  const { data, loading } = useRequest<any>({
+  const { data, loading } = useRequest<{ data: BlockTemplateInfo }>({
     url: `blockTemplates:get/${params.key}`,
   });
   const { title } = data?.data || {};
@@ -34,9 +44,6 @@ export const BlockTemplatePage = () => {
     <AllDataBlocksProvider>
       <div
         style={{
-          marginTop: -token.marginXXL,
-          marginLeft: -token.marginLG,
-          marginRight: -token.marginLG,
           padding: token.paddingLG,
           paddingTop: token.paddingMD,
           paddingBottom: token.paddingMD,

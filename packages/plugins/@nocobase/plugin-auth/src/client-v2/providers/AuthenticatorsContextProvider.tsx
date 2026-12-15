@@ -11,12 +11,14 @@ import { Alert, Spin } from 'antd';
 import React, { FC, useEffect, useState } from 'react';
 import { useApp } from '@nocobase/client-v2';
 import { AuthenticatorsContext, type Authenticator } from '../authenticator';
+import { useAuthTranslation } from '../locale';
 
 const AuthenticatorsContextProvider: FC<React.PropsWithChildren> = ({ children }) => {
   const app = useApp();
+  const { t } = useAuthTranslation();
   const [state, setState] = useState<{
     authenticators: Authenticator[];
-    error: any;
+    error: Error | null;
     loading: boolean;
   }>({
     authenticators: [],
@@ -65,7 +67,7 @@ const AuthenticatorsContextProvider: FC<React.PropsWithChildren> = ({ children }
   }
 
   if (state.error) {
-    return <Alert type="error" showIcon message={state.error?.message || 'Failed to load authenticators'} />;
+    return <Alert type="error" showIcon message={state.error.message || t('Failed to load authenticators')} />;
   }
 
   return <AuthenticatorsContext.Provider value={state.authenticators}>{children}</AuthenticatorsContext.Provider>;

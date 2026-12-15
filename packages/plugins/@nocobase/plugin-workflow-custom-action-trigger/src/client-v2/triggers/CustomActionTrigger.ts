@@ -24,6 +24,7 @@ type CustomActionTriggerConfig = {
   type?: number | null;
   collection?: string;
   appends?: string[];
+  triggerRoles?: string[];
   global?: boolean;
 };
 

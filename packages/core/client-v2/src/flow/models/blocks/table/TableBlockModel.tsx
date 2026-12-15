@@ -45,7 +45,7 @@ import {
   getRowKey,
   useBlockHeight,
 } from './utils';
-import { resolveTableSorterField } from './sortUtils';
+import { getTableSorterOrder } from './sortUtils';
 import { commonConditionHandler, ConditionBuilder } from '../../../components/ConditionBuilder';
 import { BulkDeleteActionModel } from '../../actions/BulkDeleteActionModel';
 import {
@@ -1038,15 +1038,9 @@ const HighPerformanceTable = React.memo(
     const mergedColumns = leftAuxiliaryColumn ? [leftAuxiliaryColumn, ...columns] : columns;
 
     const handleChange = useCallback(
-      async (pagination, filters, sorter) => {
-        const globalSort = model.props.globalSort;
-        const resourceSort = model.resource.getSort();
-        const currentSort = resourceSort?.length ? resourceSort : globalSort;
-        const sorterField = resolveTableSorterField(sorter);
-        const sort =
-          sorter.order && sorterField ? (sorter.order === `ascend` ? [sorterField] : [`-${sorterField}`]) : currentSort;
-        if (sorter) {
-          model.resource.setSort(sort);
+      async (pagination, filters, sorter, extra) => {
+        if (extra?.action === 'sort') {
+          model.resource.setSort(getTableSorterOrder(sorter, model.getDragSortFieldName(), model.props.globalSort));
         }
         if (model.resource.getPageSize() !== pagination.pageSize) {
           model.resource.setPage(1);
@@ -1095,7 +1089,7 @@ const HighPerformanceTable = React.memo(
       [highlightedRowKey, model],
     );
 
-    const [rowKeys, setExpandedRowKeys] = useState(expandedRowKeys || []);
+    const [rowKeys, setExpandedRowKeys] = useState<readonly React.Key[] | undefined>(expandedRowKeys);
 
     useEffect(() => {
       setExpandedRowKeys(expandedRowKeys);
@@ -1104,24 +1098,20 @@ const HighPerformanceTable = React.memo(
     const expandable = useMemo(() => {
       return {
         expandedRowKeys: rowKeys,
-        onExpand: (expanded, record) => {
-          setExpandedRowKeys((prev) => {
-            if (expanded) {
-              // 展开
-              return [...(prev || []), record.id];
-            } else {
-              // 收起
-              return prev?.filter((key) => key !== record.id);
-            }
-          });
-        },
+        onExpandedRowsChange: setExpandedRowKeys,
       };
     }, [rowKeys]);
 
     const dragSortFieldName = model.getDragSortFieldName();
 
     // 拖拽相关的 Body Wrapper 组件
-    const BodyWrapperComponent = useDragSortBodyWrapper(model, dataSourceRef, getRowKeyFunc, dragSortFieldName);
+    const BodyWrapperComponent = useDragSortBodyWrapper(
+      model,
+      dataSourceRef,
+      getRowKeyFunc,
+      dragSortFieldName,
+      rowKeys,
+    );
 
     // 行组件
     const RowComponent = useDragSortRowComponent(!!dragSortFieldName);

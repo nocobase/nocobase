@@ -54,8 +54,8 @@ ReadPretty.Input = (props: InputReadPrettyProps) => {
       return props.value.join(',');
     }
 
-    return props.value && typeof props.value === 'object' ? JSON.stringify(props.value) : compile(props.value);
-  }, [compile, props.value]);
+    return props.value && typeof props.value === 'object' ? JSON.stringify(props.value) : props.value;
+  }, [props.value]);
 
   const flexStyle = props.ellipsis ? { display: 'flex', alignItems: 'center' } : {};
 
@@ -99,13 +99,11 @@ const html = (value: string) => <div style={lineHeight} dangerouslySetInnerHTML=
 ReadPretty.TextArea = (props) => {
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const prefixCls = usePrefixCls('description-textarea', props);
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const compile = useCompile();
   const { autop: atop = true, ellipsis, text } = props;
 
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const content = useMemo(() => {
-    const value = compile(props.value ?? '');
+    const value = props.value ?? '';
 
     return ellipsis ? (
       <EllipsisWithTooltip ellipsis={ellipsis} popoverContent={atop ? html(value) : value}>
@@ -116,7 +114,7 @@ ReadPretty.TextArea = (props) => {
     ) : (
       value
     );
-  }, [atop, compile, ellipsis, props.value, text]);
+  }, [atop, ellipsis, props.value, text]);
 
   return (
     <div

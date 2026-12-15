@@ -10,7 +10,7 @@
 import { DragEndEvent } from '@dnd-kit/core';
 import { SortableContext } from '@dnd-kit/sortable';
 import { DndProvider } from '@nocobase/flow-engine';
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import type { TableBlockModel } from '../TableBlockModel';
 import { getRowKey } from '../utils';
 import { SortableRow } from './dragSortComponents';
@@ -20,8 +20,11 @@ export function useDragSortBodyWrapper(
   dataSourceRef: React.MutableRefObject<any>,
   getRowKeyFunc: (record: any) => string | number,
   dragSortFieldName?: string,
+  expandedRowKeys?: readonly React.Key[],
 ) {
-  const expandedRowKeys = model.props.expandedRowKeys;
+  // Keep the body wrapper mounted when the user expands or collapses a row.
+  const expandedRowKeysRef = useRef(expandedRowKeys);
+  expandedRowKeysRef.current = expandedRowKeys;
   const defaultExpandAllRows = model.props.defaultExpandAllRows;
   const resource = model.resource;
   const filterTargetKey = model.collection.filterTargetKey;
@@ -34,8 +37,9 @@ export function useDragSortBodyWrapper(
 
     const flattenTreeData = (data: any[]) => {
       const result: any[] = [];
-      const expandedKeys = new Set((expandedRowKeys || []).map((key) => (key == null ? key : String(key))));
-      const includeAll = !!defaultExpandAllRows;
+      const rowKeys = expandedRowKeysRef.current;
+      const expandedKeys = new Set(rowKeys?.map(String));
+      const includeAll = rowKeys == null && defaultExpandAllRows;
 
       const walk = (nodes: any[]) => {
         if (!nodes?.length) return;
@@ -110,16 +114,7 @@ export function useDragSortBodyWrapper(
         </DndProvider>
       );
     };
-  }, [
-    dataSourceRef,
-    defaultExpandAllRows,
-    dragSortFieldName,
-    expandedRowKeys,
-    filterTargetKey,
-    getRowKeyFunc,
-    message,
-    resource,
-  ]);
+  }, [dataSourceRef, defaultExpandAllRows, dragSortFieldName, filterTargetKey, getRowKeyFunc, message, resource]);
 }
 
 export function useDragSortRowComponent(dragSort: boolean) {

@@ -9,7 +9,8 @@
 
 import { Plugin } from '@nocobase/client-v2';
 import { Registry } from '@nocobase/utils/client';
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode } from 'react';
+import { MobileWorkflowTasksBadge } from './components/MobileWorkflowTasksBadge';
 import { NAMESPACE } from './locale';
 import {
   WORKFLOW_CANVAS_ROUTE_NAME,
@@ -357,6 +358,10 @@ export class PluginWorkflowClientV2 extends Plugin {
   }
 
   private registerTaskCenterRoutes() {
+    this.app.addComponents({
+      MobileWorkflowTasks: lazy(() => import('./pages/WorkflowTasksPage')),
+      MobileWorkflowTasksBadge,
+    });
     this.app.router.add(WORKFLOW_TASKS_ROUTE_NAME, {
       path: WORKFLOW_TASKS_ROUTE_PATH,
       componentLoader: () => import('./pages/WorkflowTasksPage'),

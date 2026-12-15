@@ -516,7 +516,7 @@ describe('workflow > instructions > manual', () => {
         const res1 = await userAgents[0].resource('workflowManualTasks').submit({
           filterByTk: pendingJobs[0].get('id'),
           values: {
-            result: { f1: { status: 1 }, _: 'resolve' },
+            result: { f1: { status: 1, createdById: users[1].id, updatedById: users[1].id }, _: 'resolve' },
           },
         });
         expect(res1.status).toBe(202);
@@ -531,7 +531,7 @@ describe('workflow > instructions > manual', () => {
 
         const comments = await CommentRepo.find();
         expect(comments.length).toBe(1);
-        expect(comments[0]).toMatchObject({ status: 1 });
+        expect(comments[0]).toMatchObject({ status: 1, createdById: users[0].id, updatedById: users[0].id });
       });
 
       it('save first and then commit', async () => {
@@ -618,7 +618,7 @@ describe('workflow > instructions > manual', () => {
           },
         });
 
-        const post = await PostRepo.create({ values: { title: 't1' } });
+        await PostRepo.create({ values: { title: 't1', createdBy: users[1].id } });
 
         await sleep(500);
 
@@ -631,7 +631,7 @@ describe('workflow > instructions > manual', () => {
         const res1 = await userAgents[0].resource('workflowManualTasks').submit({
           filterByTk: pendingJobs[0].get('id'),
           values: {
-            result: { f1: { title: 't2' }, _: 'resolve' },
+            result: { f1: { title: 't2', createdBy: users[0].id, updatedBy: users[1].id }, _: 'resolve' },
           },
         });
         expect(res1.status).toBe(202);
@@ -646,7 +646,7 @@ describe('workflow > instructions > manual', () => {
 
         const postsAfter = await PostRepo.find();
         expect(postsAfter.length).toBe(1);
-        expect(postsAfter[0]).toMatchObject({ title: 't2' });
+        expect(postsAfter[0]).toMatchObject({ title: 't2', createdById: users[1].id, updatedById: users[0].id });
       });
     });
   });

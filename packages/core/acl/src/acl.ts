@@ -8,7 +8,7 @@
  */
 
 import { Action } from '@nocobase/resourcer';
-import { assign, parseFilter, Toposort, ToposortOptions } from '@nocobase/utils';
+import { assign, flatten, getDateVars, parseFilter, Toposort, ToposortOptions } from '@nocobase/utils';
 import EventEmitter from 'events';
 import compose from 'koa-compose';
 import lodash from 'lodash';
@@ -20,7 +20,7 @@ import { NoPermissionError } from './errors/no-permission-error';
 import FixedParamsManager, { Merger, GeneralMerger } from './fixed-params-manager';
 import SnippetManager, { SnippetOptions } from './snippet-manager';
 import { mergeAclActionParams, removeEmptyParams } from './utils';
-import Database from '@nocobase/database';
+import Database, { Collection } from '@nocobase/database';
 
 export interface CanResult {
   role: string;
@@ -58,6 +58,7 @@ type Listener = (ctx: ListenerContext) => void;
 export type UserProvider = (args: { fields: string[] }) => Promise<any>;
 
 export interface ParseJsonTemplateOptions {
+  collection?: Collection;
   timezone?: string;
   state?: any;
   userProvider?: UserProvider;
@@ -164,6 +165,10 @@ export class ACL extends EventEmitter {
     return this.strategyResources ? [...this.strategyResources] : null;
   }
 
+  isStrategyResource(resource: string) {
+    return this.strategyResources === null || this.strategyResources.has(resource);
+  }
+
   appendStrategyResource(resource: string) {
     if (!this.strategyResources) {
       this.strategyResources = new Set();
@@ -250,6 +255,7 @@ export class ACL extends EventEmitter {
 
   private getCanByRoles(options: CanArgs) {
     let canResult: CanResult | null = null;
+    const action = this.resolveActionAlias(options.action);
 
     for (const role of options.roles) {
       const result = this.getCanByRole({
@@ -258,9 +264,9 @@ export class ACL extends EventEmitter {
       });
       if (!canResult) {
         canResult = result;
-        canResult && removeEmptyParams(canResult.params);
+        canResult && removeEmptyParams(canResult.params, action);
       } else if (canResult && result) {
-        canResult.params = mergeAclActionParams(canResult.params, result.params);
+        canResult.params = mergeAclActionParams(canResult.params, result.params, action);
       }
     }
 
@@ -328,7 +334,7 @@ export class ACL extends EventEmitter {
 
     let roleStrategyParams;
 
-    if (this.strategyResources === null || this.strategyResources.has(resource)) {
+    if (this.isStrategyResource(resource)) {
       roleStrategyParams = roleStrategy?.allow(resource, this.resolveActionAlias(action));
     }
 
@@ -559,6 +565,7 @@ export class ACL extends EventEmitter {
     const collection = db?.getCollection?.(resourceName);
     checkFilterParams(collection, params?.filter);
     const parsedFilter = await parseJsonTemplate(params.filter, {
+      collection,
       state: ctx.state,
       timezone: getTimezone(ctx),
       userProvider: createUserProvider({
@@ -567,7 +574,7 @@ export class ACL extends EventEmitter {
       }),
     });
     const parsedParams = params.filter ? { ...params, filter: parsedFilter ?? params.filter } : params;
-    const mergedParams = mergeActionParams(rawParams, parsedParams);
+    const mergedParams = mergeActionParams(rawParams, parsedParams, this.resolveActionAlias(actionName));
 
     return {
       actionName,
@@ -627,7 +634,7 @@ function resolveResourceRepository(ctx: any, resourceName: string, useCurrentRep
   }
 }
 
-function mergeActionParams(rawParams: any, parsedParams: any) {
+function mergeActionParams(rawParams: any, parsedParams: any, actionName: string) {
   const mergedParams = lodash.cloneDeep(rawParams || {});
 
   if (parsedParams.appends && mergedParams.fields) {
@@ -664,6 +671,10 @@ function mergeActionParams(rawParams: any, parsedParams: any) {
 
   if (isEmptyFields) {
     mergedParams.fields = [];
+  }
+  // The default intersection treats an empty list as unrestricted. An empty Create grant allows no writable fields.
+  if (actionName === 'create' && Array.isArray(parsedParams.whitelist) && parsedParams.whitelist.length === 0) {
+    mergedParams.whitelist = [];
   }
 
   return mergedParams;
@@ -744,15 +755,29 @@ export async function parseJsonTemplate(filter: any, options: ParseJsonTemplateO
 
   const timezone = options?.timezone;
   const state = JSON.parse(JSON.stringify(options?.state || {}));
+  const dateVars = getDateVars();
+  const flatFilter = flatten(filter, {
+    breakOn: ({ key }) => key.startsWith('$') && key !== '$and' && key !== '$or',
+  });
   const parsedFilter = await parseFilter(filter, {
     timezone,
-    now: new Date().toISOString(),
+    now: dateVars.now,
     vars: {
-      ctx: {
-        state,
-      },
+      ctx: { state },
       $user: options?.userProvider || (async () => undefined),
       $nRole: () => state.currentRole,
+      $date: dateVars,
+      $nDate: dateVars,
+    },
+    getField: (path: string) => {
+      const value = flatFilter[path];
+      // Field-aware parsing is limited to date variables so existing literal filters keep their behavior.
+      if (typeof value !== 'string' || !/^\s*\{\{\s*\$(?:date|nDate)\.[\s\S]*\}\}\s*$/.test(value)) {
+        return;
+      }
+      const collection = options?.collection;
+      const parts = path.split('.').filter((part) => !part.startsWith('$') && !/^\d+$/.test(part));
+      return collection?.db?.getFieldByPath([collection.name, ...parts].join('.'));
     },
   });
   return parsedFilter;

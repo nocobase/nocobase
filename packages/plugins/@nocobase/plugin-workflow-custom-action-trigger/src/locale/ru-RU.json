@@ -25,5 +25,8 @@
   "Custom context": "Пользовательский контекст",
   "Only support custom action workflow with context type set to \"Custom context\".": "Поддерживается только пользовательский рабочий процесс с типом контекста, установленным как \"Пользовательский контекст\".",
   "Context data": "Данные контекста",
-  "Input JSON as context data passed into the workflow. Frontend variables are supported.": "Введите JSON как данные контекста, передаваемые в рабочий процесс. Поддерживаются переменные интерфейса."
+  "Input JSON as context data passed into the workflow. Frontend variables are supported.": "Введите JSON как данные контекста, передаваемые в рабочий процесс. Поддерживаются переменные интерфейса.",
+  "Could be used on non-record related action buttons. You can provide custom JSON as trigger data.": "Может использоваться для кнопок действий, не связанных с записями. Можно указать пользовательский JSON в качестве данных триггера.",
+  "Custom trigger data": "Пользовательские данные триггера",
+  "Use JSON as trigger data for custom data context, or choose a record in single record context.": "Используйте JSON в качестве данных триггера для пользовательского контекста данных или выберите запись в контексте одной записи."
 }

@@ -51,6 +51,7 @@ export default class PluginUsersServer extends Plugin {
           type: 'context',
           dataType: 'bigInt',
           dataIndex: 'state.currentUser.id',
+          preserveServerValue: true,
           createOnly: true,
           visible: true,
           index: true,
@@ -62,6 +63,7 @@ export default class PluginUsersServer extends Plugin {
           type: 'context',
           dataType: 'bigInt',
           dataIndex: 'state.currentUser.id',
+          preserveServerValue: true,
           visible: true,
           index: true,
         });
@@ -194,14 +196,20 @@ export default class PluginUsersServer extends Plugin {
   async load() {
     this.app.resourceManager.use(async function deleteRolesCache(ctx, next) {
       await next();
-      const { associatedName, resourceName, actionName, values } = ctx.action.params;
-      if (
-        associatedName === 'roles' &&
-        resourceName === 'users' &&
-        ['add', 'remove', 'set'].includes(actionName) &&
-        values?.length
-      ) {
-        // Delete cache when the members of a role changed
+      const { associatedName, resourceName, actionName, filterByTk, filterByTks, values } = ctx.action.params;
+      if (associatedName !== 'roles' || resourceName !== 'users') {
+        return;
+      }
+
+      if (actionName === 'remove') {
+        const repository = ctx.db.getRepository('roles.users', ctx.action.sourceId);
+        const userIds = repository.convertTks(filterByTk || filterByTks || values || []);
+        await Promise.all(
+          userIds.map((userId: string | number) =>
+            ctx.app.emitAsync('cache:del:roles', { userId, clearDefaultRole: true }),
+          ),
+        );
+      } else if (['add', 'set'].includes(actionName) && values?.length) {
         await Promise.all(values.map((userId: number) => ctx.app.emitAsync('cache:del:roles', { userId })));
       }
     });

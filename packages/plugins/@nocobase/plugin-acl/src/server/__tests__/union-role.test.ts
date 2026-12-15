@@ -10,6 +10,7 @@
 import Database from '@nocobase/database';
 import { ExtendedAgent, MockServer } from '@nocobase/test';
 import { prepareApp } from './prepare';
+import { RoleResourceActionModel } from '../model/RoleResourceActionModel';
 import { UNION_ROLE_KEY } from '../constants';
 import { SystemRoleMode } from '../enum';
 
@@ -59,6 +60,71 @@ describe('union role: full permissions', async () => {
     agent = await app.agent().login(user, UNION_ROLE_KEY);
   });
 
+  it.each(['rolesResourcesActions', 'dataSourcesRolesResourcesActions'])(
+    'reloads Create permissions after clearing and reselecting fields in %s',
+    async (name) => {
+      const resource = await db.getRepository(name.replace(/Actions$/, '')).create({
+        values: { name: 'notices', roleName: role1.name, usingActionsConfig: true },
+      });
+      const repo = db.getRepository(name);
+      const action = await repo.create({
+        values: { name: 'create', rolesResourceId: resource.get('id'), fields: ['title', 'body'] },
+      });
+      const filterByTk = action.get('id');
+      const role = app.acl.getRole(role1.name);
+      const loadParams = async () => {
+        const saved = (await repo.findOne({ filterByTk })) as RoleResourceActionModel;
+        await saved.writeToACL({ acl: app.acl, role, resourceName: 'notices' });
+        return role.getActionParams('notices:create');
+      };
+      expect(await loadParams()).toEqual({ whitelist: ['body', 'title'] });
+      await repo.update({ filterByTk, values: { fields: [] } });
+      expect(await loadParams()).toEqual({ whitelist: [] });
+      await repo.update({ filterByTk, values: { fields: ['title'] } });
+      expect(await loadParams()).toEqual({ whitelist: ['title'] });
+    },
+  );
+
+  it('should only allow the fields granted by the other role when one Create selection is empty', async () => {
+    const collection = app.collection({
+      name: 'notices',
+      fields: [
+        { type: 'string', name: 'title' },
+        { type: 'string', name: 'body' },
+      ],
+    });
+    await db.sync();
+    const rootAgent = await app.agent().login(rootUser);
+    for (const [role, fields] of [
+      [role1, []],
+      [role2, ['title']],
+    ] as const) {
+      const response = await rootAgent.resource('roles.dataSourceResources', role.name).create({
+        values: {
+          name: 'notices',
+          dataSourceKey: 'main',
+          usingActionsConfig: true,
+          actions: [{ name: 'create', fields }],
+        },
+      });
+      expect(response.status).toBe(200);
+    }
+    const single = await app.agent().login(user, role1.name);
+    const singleAcl = await single.resource('roles').check();
+    expect(singleAcl.body.data.actions['notices:create']).toEqual({ whitelist: [] });
+    const empty = await single.resource('notices').create({ values: { title: 'Hello', body: 'Draft' } });
+    expect(empty.status).toBe(200);
+    const blank = await collection.repository.findOne({ filterByTk: empty.body.data.id });
+    expect(blank.get('title')).toBeNull();
+    expect(blank.get('body')).toBeNull();
+
+    const { body, status } = await agent.resource('notices').create({ values: { title: 'Hello', body: 'Draft' } });
+    expect(status).toBe(200);
+    const saved = await collection.repository.findOne({ filterByTk: body.data.id });
+    expect(saved.get('title')).toBe('Hello');
+    expect(saved.get('body')).toBeNull();
+  });
+
   it('should roles check successful when login role is union', async () => {
     const rolesResponse = await agent.resource('roles').check();
     expect(rolesResponse.statusCode).toBe(200);
@@ -66,6 +132,41 @@ describe('union role: full permissions', async () => {
     expect(data.roles.length).toBe(2);
     expect(data.roles).include(role1.name);
     expect(data.roles).include(role2.name);
+  });
+
+  it('should create records with only the fields granted by either role', async () => {
+    const collection = app.collection({
+      name: 'notices',
+      fields: [
+        { type: 'string', name: 'title' },
+        { type: 'string', name: 'body' },
+        { type: 'string', name: 'notes' },
+      ],
+    });
+    await db.sync();
+    const rootAgent = await app.agent().login(rootUser);
+    for (const [role, fields] of [
+      [role1, ['body']],
+      [role2, ['title']],
+    ] as const) {
+      const response = await rootAgent.resource('roles.dataSourceResources', role.name).create({
+        values: {
+          name: 'notices',
+          dataSourceKey: 'main',
+          usingActionsConfig: true,
+          actions: [{ name: 'create', fields }],
+        },
+      });
+      expect(response.status).toBe(200);
+    }
+    const { body, status } = await agent.resource('notices').create({
+      values: { title: 'Hello', body: 'Draft', notes: 'Private' },
+    });
+    expect(status).toBe(200);
+    const saved = await collection.repository.findOne({ filterByTk: body.data.id });
+    expect(saved.get('title')).toBe('Hello');
+    expect(saved.get('body')).toBe('Draft');
+    expect(saved.get('notes')).toBeNull();
   });
 
   it('System -> Allows to configure interface: update snippets ui.*, expect: include ui.*', async () => {
@@ -528,7 +629,9 @@ describe('union role: full permissions', async () => {
     agent = await app.agent().login(user, UNION_ROLE_KEY);
     const createRoleResponse = await agent.resource('roles').check();
     expect(createRoleResponse.statusCode).toBe(200);
-    expect(createRoleResponse.body.data.role).not.toBe(UNION_ROLE_KEY);
+    expect([role1.name, role2.name]).toContain(createRoleResponse.body.data.role);
+    const unassigned = await (await app.agent().login(user, 'unassigned-role')).resource('roles').check();
+    expect(unassigned.status).toBe(401);
   });
 
   it('should general action permissions override specific resource permissions when using union role #1924', async () => {
@@ -675,5 +778,37 @@ describe('union role: full permissions', async () => {
     expect(rolesResponse.body.data.actions['users:create']).toHaveProperty('filter');
     expect(rolesResponse.body.data.actions['users:create']).toHaveProperty('whitelist');
     expect(rolesResponse.body.data.actions['users:update']).toStrictEqual({});
+
+    // A collection override on the role supplying the general grant must only affect that collection.
+    const override = await rootAgent.resource('roles.dataSourceResources', role1.name).create({
+      values: {
+        name: 'roles',
+        dataSourceKey: 'main',
+        usingActionsConfig: true,
+        actions: [{ name: 'view', fields: ['name'] }],
+      },
+    });
+    expect(override.status).toBe(200);
+    const afterOverride = await agent.resource('roles').check();
+    expect(afterOverride.status).toBe(200);
+    const actions = afterOverride.body.data.actions;
+    expect(actions['users:update']).toEqual({});
+    expect(actions['roles:update']).toBeUndefined();
+
+    const ownUpdate = await rootAgent
+      .post('/dataSources/main/roles:update')
+      .query({ filterByTk: role1.name })
+      .send({
+        roleName: role1.name,
+        dataSourceKey: 'main',
+        strategy: { actions: ['update:own'] },
+      });
+    expect(ownUpdate.status).toBe(200);
+    const scoped = await agent.resource('roles').check();
+    expect(scoped.status).toBe(200);
+    expect(scoped.body.data.actions['users:update']).toEqual({
+      filter: { createdById: '{{ ctx.state.currentUser.id }}' },
+    });
+    expect(scoped.body.data.actions['roles:update']).toBeUndefined();
   });
 });

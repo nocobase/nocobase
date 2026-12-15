@@ -1,0 +1,13 @@
+{
+  "Change key": "Alterar chave",
+  "Copied": "Copiado",
+  "Copy": "Copiar",
+  "Enter license key": "Inserir chave de licença",
+  "Failed to copy, please open ./storage/.license/instance-id and copy it": "Falha ao copiar, por favor abra ./storage/.license/instance-id e copie",
+  "Instance ID": "ID da Instância",
+  "Invalid license key": "Chave de licença inválida",
+  "License key": "Chave de licença",
+  "License key has been set": "Chave de licença foi definida",
+  "License key saved successfully, please re-run the plugin installation.": "Chave de licença guardada com sucesso, por favor execute novamente a instalação do plugin.",
+  "License settings": "Definições de licença"
+}

@@ -10,6 +10,7 @@
 import lodash from 'lodash';
 import { DataTypes } from 'sequelize';
 import { Model } from '../model';
+import { isClientInput } from '../update-guard';
 import { BaseColumnFieldOptions, Field } from './field';
 
 export class ContextField extends Field {
@@ -22,11 +23,22 @@ export class ContextField extends Field {
     instances = Array.isArray(instances) ? instances : [instances];
     const { name, dataIndex, applyIfUndefined } = this.options;
     const { context } = options;
+    const value = lodash.get(context, dataIndex);
+    const preserveServerValue = this.options.preserveServerValue && !isClientInput(context);
     for (const instance of instances) {
+      if (
+        preserveServerValue &&
+        (value === undefined ||
+          instance.changed(name) ||
+          options.assignedContextFields?.includes(name) ||
+          options.inputValues?.[name] !== undefined)
+      ) {
+        continue;
+      }
       if (applyIfUndefined && instance.get(name) !== undefined) {
         continue;
       }
-      instance.set(name, lodash.get(context, dataIndex));
+      instance.set(name, value);
       instance.changed(name, true);
     }
   };
@@ -63,4 +75,6 @@ export interface ContextFieldOptions extends BaseColumnFieldOptions {
    * only if the field value is `undefined`.
    */
   applyIfUndefined?: boolean;
+  /** On server writes, apply the context only when the caller omitted the field. */
+  preserveServerValue?: boolean;
 }

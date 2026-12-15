@@ -1,0 +1,8 @@
+{
+  "Add response message, will be send to client when process of request ends.": "Adicionar mensagem de resposta, que será enviada ao cliente quando o processo do pedido terminar.",
+  "If the workflow ends normally, the response message will return a success status by default.": "Se o fluxo de trabalho terminar normalmente, a mensagem de resposta retornará um estado de sucesso por padrão.",
+  "If you want to return a failure status, please add an \"End Process\" node downstream to terminate the workflow.": "Se quiser retornar um estado de falha, adicione um nó \"Terminar Processo\" a jusante para terminar o fluxo de trabalho.",
+  "Message content": "Conteúdo da mensagem",
+  "Response message": "Mensagem de resposta",
+  "Supports variables in template.": "Suporta variáveis no modelo."
+}

@@ -495,8 +495,11 @@ export class PluginACLServer extends Plugin {
       });
     });
 
-    this.app.on('cache:del:roles', ({ userId }) => {
-      this.app.cache.del(`roles:${userId}`);
+    this.app.on('cache:del:roles', ({ userId, clearDefaultRole }) => {
+      const clearRoles = this.app.cache.del(`roles:${userId}`);
+      if (clearDefaultRole) {
+        return Promise.all([clearRoles, this.app.cache.del(`roles:${userId}:defaultRole`)]);
+      }
     });
     this.app.resourceManager.use(setCurrentRole, { tag: 'setCurrentRole', before: 'acl', after: 'auth' });
 

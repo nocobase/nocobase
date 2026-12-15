@@ -102,10 +102,9 @@ export class PluginBlockTemplateClient extends Plugin {
       sort: 101,
     });
 
-    this.app.pluginSettingsManager.add(`ui-templates/inherited-v1/:key`, {
-      title: false,
-      pluginKey: 'ui-templates',
-      isTopLevel: false,
+    // The editor uses interface configuration permission independently of the settings menu.
+    this.app.router.add('admin.inherited-template-editor', {
+      path: '/admin/settings/ui-templates/inherited-v1/:key',
       Component: BlockTemplatePage,
     });
 

@@ -1,0 +1,9 @@
+{
+  "Calculation engine": "Motor de cálculo",
+  "Compute a value based on the other fields": "Calcular um valor com base nos outros campos",
+  "Configure and store the results of calculations between multiple field values in the same record, supporting both Math.js and Excel formula functions.": "Configurar e armazenar os resultados de cálculos entre múltiplos valores de campo no mesmo registo, suportando funções de fórmula Math.js e Excel.",
+  "Expression": "Expressão",
+  "Expression syntax error": "Erro de sintaxe na expressão",
+  "Formula": "Fórmula",
+  "Syntax references": "Referências de sintaxe"
+}

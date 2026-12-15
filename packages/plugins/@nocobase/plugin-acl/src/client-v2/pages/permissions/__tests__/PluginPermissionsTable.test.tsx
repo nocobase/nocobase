@@ -215,6 +215,43 @@ describe('PluginPermissionsTable', () => {
       });
     });
   });
+  it('prompts for a role before configuring system permissions', () => {
+    render(
+      <SystemPermissionsTab activeKey="general" activeRole={null} currentUserRole={null} onRoleChange={vi.fn()} />,
+    );
+    expect(screen.getByText('Select a role to configure permissions')).toBeInTheDocument();
+    expect(state.setSystemSnippet).not.toHaveBeenCalled();
+  });
+
+  it('shows and hides plugin settings as the server grants and revokes plugin configuration', async () => {
+    state.settings = [{ key: 'logger', title: 'Logger', aclSnippet: 'pm.logger' }];
+    state.roleSnippets = ['ui.*', '!pm.*'];
+    const role = { name: 'member', title: 'Member', snippets: [...state.roleSnippets] };
+    const onRoleChange = vi.fn();
+    render(
+      <SystemPermissionsTab activeKey="general" activeRole={role} currentUserRole={null} onRoleChange={onRoleChange} />,
+    );
+
+    const permission = screen.getByRole('checkbox', { name: 'Allows to configure plugins' });
+    expect(screen.queryByTestId('plugin-permissions-table')).not.toBeInTheDocument();
+    fireEvent.click(permission);
+    expect(await screen.findByTestId('row-logger')).toBeInTheDocument();
+    expect(state.setSystemSnippet).toHaveBeenCalledWith({
+      filterByTk: 'member',
+      values: { snippet: 'pm.*', enabled: true },
+    });
+    expect(onRoleChange).toHaveBeenLastCalledWith({ ...role, snippets: ['ui.*', 'pm.*'] });
+    expect(state.success).toHaveBeenCalledWith('Saved successfully');
+
+    fireEvent.click(permission);
+    await waitFor(() => expect(screen.queryByTestId('plugin-permissions-table')).not.toBeInTheDocument());
+    expect(state.setSystemSnippet).toHaveBeenLastCalledWith({
+      filterByTk: 'member',
+      values: { snippet: 'pm.*', enabled: false },
+    });
+    expect(onRoleChange).toHaveBeenLastCalledWith({ ...role, snippets: ['ui.*', '!pm.*'] });
+  });
+
   it('keeps newly granted plugin access when subsequently saving a system permission', async () => {
     state.settings = [{ key: 'logger', title: 'Logger', aclSnippet: 'pm.logger' }];
     state.roleSnippets = ['ui.*', 'pm', 'pm.*', '!app', '!pm.logger', '!pm.v1-only'];

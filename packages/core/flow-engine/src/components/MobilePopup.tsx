@@ -12,6 +12,7 @@ import React, { FC, ReactNode, useCallback, useMemo } from 'react';
 import { useMobileActionDrawerStyle } from './MobilePopup.style';
 import { useTranslation } from 'react-i18next';
 import { lazy } from '../lazy-helper';
+import { useFlowViewContext } from '../FlowContextProvider';
 
 const { Popup } = lazy(() => import('antd-mobile'), 'Popup');
 const { CloseOutline } = lazy(() => import('antd-mobile-icons'), 'CloseOutline');
@@ -40,7 +41,11 @@ export const MobilePopup: FC<MobilePopupProps> = (props) => {
   const { componentCls, hashId } = useMobileActionDrawerStyle();
 
   const bodyStyles = (props as MobilePopupProps & { styles?: { body?: React.CSSProperties } }).styles?.body;
-  const defaultMaxHeight = getMobilePopupMaxHeight();
+  const viewContext = useFlowViewContext<{ layoutContentElement?: HTMLElement }>();
+  const container = viewContext?.layoutContentElement?.closest<HTMLElement>('[data-nb-mobile-popup-container]');
+  const defaultMaxHeight = container
+    ? 'calc(100% - var(--nb-mobile-page-header-height, 46px))'
+    : getMobilePopupMaxHeight();
   const popupStyle = useMemo(() => {
     return {
       minHeight: bodyStyles?.minHeight ?? minHeight,
@@ -52,12 +57,13 @@ export const MobilePopup: FC<MobilePopupProps> = (props) => {
   const bodyStyle = useMemo<React.CSSProperties>(() => {
     return {
       padding: 0,
+      minHeight,
       maxHeight: defaultMaxHeight,
       overflowY: 'auto',
       overflowX: 'hidden',
       ...bodyStyles,
     };
-  }, [bodyStyles, defaultMaxHeight]);
+  }, [bodyStyles, defaultMaxHeight, minHeight]);
 
   const handleCloseKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLSpanElement>) => {
@@ -87,12 +93,14 @@ export const MobilePopup: FC<MobilePopupProps> = (props) => {
     <ConfigProvider theme={theme}>
       <Popup
         className={`${componentCls} ${hashId} ${className || ''}`}
+        getContainer={container ? () => container : undefined}
         visible={visible}
         onClose={closePopup}
         onMaskClick={closePopup}
         bodyClassName="nb-mobile-action-drawer-body"
         bodyStyle={bodyStyle}
-        style={popupStyle}
+        // Both the mask and the bottom sheet are fixed-position descendants of the popup.
+        style={container ? { position: 'absolute', inset: 0, contain: 'layout paint' } : popupStyle}
         destroyOnClose
       >
         <div className="nb-mobile-action-drawer-header">

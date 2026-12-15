@@ -29,6 +29,7 @@ import {
   resolveAdminLayoutMenuDragMoveOptionsFromEvent,
 } from './AdminLayoutMenuModels';
 import type { AdminLayoutModel } from './AdminLayoutModel';
+import { observeAdminMenuRoutes } from './observeAdminMenuRoutes';
 import { AdminLayoutContent } from './AdminLayoutSlotModels';
 import { ADMIN_LAYOUT_MODEL_UID } from './constants';
 import { ResetThemeTokenAndKeepAlgorithm } from './ResetThemeTokenAndKeepAlgorithm';
@@ -120,7 +121,7 @@ const resetStyle = css`
   }
 
   .ant-menu-item:has([data-nb-hidden-menu-item='true']),
-  .ant-menu-submenu:has([data-nb-hidden-menu-item='true']) {
+  .ant-menu-submenu:has(> .ant-menu-submenu-title [data-nb-hidden-menu-item='true']) {
     display: none !important;
   }
 `;
@@ -135,6 +136,8 @@ const popoverStyle = css`
     overflow: hidden;
   }
 `;
+
+const siderToggleZIndex = 200;
 
 const CollapsedButton: FC<{ collapsed: boolean }> = (props) => {
   const { token } = antdTheme.useToken();
@@ -162,7 +165,7 @@ const CollapsedButton: FC<{ collapsed: boolean }> = (props) => {
                 .ant-pro-sider-collapsed-button {
                   top: 64px;
                   left: ${props.collapsed ? 52 : (customToken.siderWidth || 200) - 12}px;
-                  z-index: 200;
+                  z-index: ${siderToggleZIndex};
                   transition: left 0.2s;
                 }
               `}
@@ -552,15 +555,12 @@ export const AdminLayoutComponent = observer((props: any) => {
 
   useLayoutEffect(() => {
     adminLayoutModel?.syncMenuRoutes(allAccessRoutes);
-    const nextRoute = adminLayoutModel?.toProLayoutRoute({
+    return observeAdminMenuRoutes(
+      () =>
+        adminLayoutModel?.toProLayoutRoute({ designable, isMobile: isMobileSider, t }) || { path: '/', children: [] },
+      setRoute,
       designable,
-      isMobile: isMobileSider,
-      t,
-    }) || {
-      path: '/',
-      children: [],
-    };
-    setRoute(nextRoute);
+    );
   }, [adminLayoutModel, allAccessRoutes, designable, isMobileSider, menuRouteRefreshVersion, t]);
 
   useEffect(() => {
@@ -659,6 +659,11 @@ export const AdminLayoutComponent = observer((props: any) => {
       .ant-layout-header.ant-pro-layout-header,
       .ant-pro-top-nav-header {
         z-index: 101 !important;
+      }
+
+      /* The switcher popup is mounted inside the header, while the sider toggle is portaled outside it. */
+      .ant-layout-header.ant-pro-layout-header:has(.ant-pro-layout-apps-icon-active) {
+        z-index: ${siderToggleZIndex + 1} !important;
       }
 
       .ant-pro-layout-apps-popover {

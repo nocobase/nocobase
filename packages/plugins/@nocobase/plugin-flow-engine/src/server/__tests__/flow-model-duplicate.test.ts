@@ -8,6 +8,7 @@
  */
 
 import { MockServer } from '@nocobase/test';
+import { vi } from 'vitest';
 import FlowModelRepository from '../repository';
 import { createFlowEngineMockServer } from './test-utils';
 
@@ -74,6 +75,83 @@ describe('flow-model duplicate', () => {
     expect(newAction.stepParams?.refRoot).toBe(newRootUid);
   });
 
+  it('batches closure paths for a large copy and preserves group order, async descendants and creation hooks', async () => {
+    const items = Array.from({ length: 200 }, (_, index) => ({
+      uid: `item-${index}`,
+      use: 'Item',
+      stepParams: { index },
+      subModels: { detail: { uid: `detail-${index}`, use: 'Detail', async: true } },
+    }));
+    await repository.insertModel({
+      uid: 'source',
+      use: 'Root',
+      subModels: { items, toolbar: [{ uid: 'tool', use: 'Tool' }] },
+    });
+
+    const created = vi.fn();
+    app.db.on('flowModels.afterSaveWithAssociations', created);
+    const query = vi.spyOn(app.db.sequelize, 'query');
+    const pathTable = app.db.getModel('flowModelTreePath').tableName.toLowerCase();
+    const copy = await repository.duplicate('source');
+    const pathSql = query.mock.calls
+      .map(([sql]) => (typeof sql === 'string' ? sql : sql.query).toLowerCase())
+      .filter((sql) => sql.includes(pathTable));
+    query.mockRestore();
+    expect(created).toHaveBeenCalledTimes(402);
+    // 1,003 closure rows: one root batch, one batch for direct children and two for grandchildren.
+    expect(pathSql.map((sql) => sql.trimStart().split(/\s+/)[0])).toEqual([
+      'select',
+      'insert',
+      'insert',
+      'insert',
+      'insert',
+      'select',
+    ]);
+    expect(copy.subModels.items.map((item: { stepParams: { index: number } }) => item.stepParams.index)).toEqual(
+      items.map((item) => item.stepParams.index),
+    );
+    expect(copy.subModels.items[0].subModels?.detail).toBeUndefined();
+    const full = await repository.findModelById(copy.uid, { includeAsyncNode: true });
+    const last = full.subModels.items[199];
+    const detail = last.subModels.detail;
+    expect(detail.parentId).toBe(last.uid);
+    const paths = app.db.getModel('flowModelTreePath');
+    expect(await paths.count({ where: { ancestor: copy.uid } })).toBe(402);
+    expect(await paths.findOne({ where: { ancestor: copy.uid, descendant: detail.uid }, raw: true })).toMatchObject({
+      depth: 2,
+      sort: null,
+    });
+    expect(await paths.findOne({ where: { ancestor: copy.uid, descendant: last.uid }, raw: true })).toMatchObject({
+      depth: 1,
+      sort: 200,
+    });
+    expect(
+      await paths.findOne({ where: { ancestor: copy.uid, descendant: copy.subModels.toolbar[0].uid }, raw: true }),
+    ).toMatchObject({
+      depth: 1,
+      sort: 1,
+    });
+  });
+
+  it('exposes all ancestor paths to a child creation hook', async () => {
+    await repository.insertModel({
+      uid: 'root',
+      use: 'Root',
+      subModels: { item: { uid: 'parent', use: 'Parent', subModels: { detail: { uid: 'child', use: 'Child' } } } },
+    });
+    const observed: number[] = [];
+    app.db.on('flowModels.beforeCreate', async (model, { transaction }) => {
+      const { parentId } = FlowModelRepository.optionsToJson(model.get('options'));
+      if (parentId) {
+        observed.push(
+          await app.db.getModel('flowModelTreePath').count({ where: { descendant: parentId }, transaction }),
+        );
+      }
+    });
+    await repository.duplicate('root');
+    expect(observed).toEqual([1, 2]);
+  });
+
   it('should duplicate when a node has multiple parents in tree path', async () => {
     const tree = {
       uid: 'tree-parent',
@@ -111,6 +189,12 @@ describe('flow-model duplicate', () => {
       },
     });
 
+    // A stale direct edge gives shared-child the same stored depth as its chosen parent, p-in.
+    await treePath.update({
+      filter: { ancestor: 'tree-root', descendant: 'shared-child' },
+      values: { depth: 1 },
+    });
+
     const duplicated = await repository.duplicate('tree-root');
     expect(duplicated).toBeTruthy();
     expect(duplicated.uid).not.toBe('tree-root');
@@ -123,6 +207,25 @@ describe('flow-model duplicate', () => {
     expect(newChild).toBeTruthy();
     expect(newChild.uid).not.toBe('shared-child');
     expect(newChild.parentId).toBe(newInner.uid);
+  });
+
+  it('keeps nodes with cyclic legacy parent edges reachable in the copy', async () => {
+    await repository.insertModel({
+      uid: 'cycle-root',
+      use: 'Root',
+      subModels: { outer: { uid: 'outer', use: 'Outer', subModels: { inner: { uid: 'inner', use: 'Inner' } } } },
+    });
+    await app.db.getRepository('flowModelTreePath').create({
+      values: { ancestor: 'inner', descendant: 'outer', depth: 1 },
+    });
+
+    const copy = await repository.duplicate('cycle-root');
+    const rows = await repository.findNodesById(copy.uid, { includeAsyncNode: true });
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => Number(row['depth'])).sort()).toEqual([0, 1, 2]);
+    for (const row of rows.filter((row) => row['depth'] > 0)) {
+      expect(FlowModelRepository.optionsToJson(row['options']).parentId).toBe(row['parent']);
+    }
   });
 
   it('should duplicate async subtrees (async nodes are not returned by default)', async () => {

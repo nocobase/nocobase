@@ -1,12 +1,12 @@
 {
   "name": "@nocobase/plugin-collection-fdw",
-  "version": "2.2.40",
+  "version": "2.2.60",
   "main": "./dist/server/index.js",
   "keywords": [
     "Collections"
   ],
-  "displayName": "Collection: Connect to foreign data (FDW)",
-  "displayName.zh-CN": "数据表：连接外部数据（FDW）",
+  "displayName": "Collection: Connect to foreign data (FDW) (deprecated)",
+  "displayName.zh-CN": "数据表：连接外部数据（FDW）（已弃用）",
   "description": "Database-based foreign data wrapper (FDW) implementation for connecting to remote data tables, currently supports MySQL and PostgreSQL databases.",
   "description.zh-CN": "基于数据库的 foreign data wrapper（FDW） 实现的连接远程数据表，目前支持 MySQL 和 PostgreSQL 数据库。",
   "homepage": "https://docs.nocobase.com/handbook/collection-fdw",
@@ -38,8 +38,8 @@
     "@nocobase/test": "2.x"
   },
   "volta": {
-    "node": "18.18.2",
-    "yarn": "1.22.21"
+    "node": "22.23.5",
+    "yarn": "1.22.22"
   },
   "gitHead": "080fc78c1a744d47e010b3bbe5840446775800e4",
   "license": "Apache-2.0"

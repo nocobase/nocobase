@@ -7,9 +7,21 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { css } from '@emotion/css';
 import { useFlowView } from '@nocobase/flow-engine';
 import { Button, Space } from 'antd';
 import React, { useCallback } from 'react';
+
+const drawerFormClassName = css`
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+
+  .nb-mobile-action-drawer-body & {
+    padding: 12px var(--nb-mobile-page-tabs-content-padding, 12px) 0;
+  }
+`;
 
 export interface DrawerFormLayoutProps {
   /** Header title rendered next to antd Drawer's native close (X) icon. */
@@ -64,7 +76,7 @@ export function DrawerFormLayout(props: DrawerFormLayoutProps) {
   }, [props, view]);
 
   return (
-    <div style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+    <div className={drawerFormClassName}>
       {view.Header ? <view.Header title={props.title} /> : null}
       {props.children}
       {view.Footer ? (

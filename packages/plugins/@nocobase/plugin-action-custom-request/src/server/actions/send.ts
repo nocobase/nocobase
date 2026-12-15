@@ -12,8 +12,10 @@ import { parse, serverRequest } from '@nocobase/utils';
 
 import { appendArrayColumn } from '@nocobase/evaluators';
 import Application from '@nocobase/server';
-import axios from 'axios';
+import axios, { type AxiosRequestConfig } from 'axios';
 import set from 'lodash/set';
+import { Readable } from 'node:stream';
+import { URL } from 'node:url';
 import CustomRequestPlugin from '../plugin';
 
 const UnsafePathSegments = new Set(['__proto__', 'prototype', 'constructor']);
@@ -126,6 +128,37 @@ const getRequestBaseURL = (ctx: Context) => {
   return undefined;
 };
 
+const isRelativePath = (url?: string) =>
+  typeof url === 'string' && !!url && !URL.canParse(url) && !url.trim().startsWith('//') && !url.includes('\\');
+
+function getSessionAuthPolicy(ctx: Context, config: AxiosRequestConfig, options: Record<string, unknown>) {
+  if (!isRelativePath(config.url) || config.auth || getForbiddenRuntimeTargetOptionKeys(options).length) {
+    return;
+  }
+  for (const [name, value] of Object.entries(config.headers ?? {})) {
+    const key = name.trim().toLowerCase();
+    if (key === 'authorization' || key === 'host' || (key === 'x-app' && value !== ctx.app.name)) {
+      return;
+    }
+  }
+
+  // Evaluate the resolved URL without changing how the request is routed.
+  if (!config.baseURL || !URL.canParse(config.baseURL)) return;
+  const { origin } = new URL(config.baseURL);
+  const apiPath = ctx.app.resourceManager.options.prefix || process.env.API_BASE_PATH || '/api';
+  const prefix = apiPath.trim().replace(/^\/?/, '/').replace(/\/+$/, '');
+  const isLocalApi = (target: URL) =>
+    target.origin === origin &&
+    target.pathname.startsWith(`${prefix}/`) &&
+    !target.pathname.startsWith(`${prefix}/__app/`) &&
+    !target.searchParams.has('__appName');
+
+  if (!isLocalApi(new URL(axios.getUri(config)))) return;
+  return {
+    keepAuthorizationOnRedirect: (target: URL, location: string) => isRelativePath(location) && isLocalApi(target),
+  };
+}
+
 export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) {
   const resourceName = ctx.action.resourceName;
   const { filterByTk, values = {} } = ctx.action.params;
@@ -228,6 +261,7 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
       )?.toJSON() || {};
   }
 
+  const token = ctx.getBearerToken();
   const variables = {
     currentRecord: {
       ...currentRecordValues,
@@ -235,7 +269,7 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     },
     currentUser,
     currentTime: new Date().toISOString(),
-    $nToken: ctx.getBearerToken(),
+    $nToken: token,
     $nForm,
     $env: ctx.app.environment.getVariables(),
     $nSelectedRecord,
@@ -252,13 +286,17 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     ...options,
     url: getParsedValue(url, urlVariables),
     headers: {
-      Authorization: 'Bearer ' + ctx.getBearerToken(),
       ...getHeaders(ctx.headers),
       ...omitNullAndUndefined(getParsedValue(arrayToObject(headers), variables)),
     },
     params: getParsedValue(arrayToObject(params), variables),
     data: getParsedValue(toJSON(data), variables),
   };
+
+  const sessionAuth = token ? getSessionAuthPolicy(ctx, axiosRequestConfig, options) : undefined;
+  if (sessionAuth) {
+    axiosRequestConfig.headers.Authorization = 'Bearer ' + token;
+  }
 
   const requestUrl = axios.getUri(axiosRequestConfig);
   this.logger.info(`custom-request:send:${filterByTk} request url ${requestUrl}`);
@@ -273,7 +311,7 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   );
 
   try {
-    const res = await serverRequest(axiosRequestConfig);
+    const res = await serverRequest(axiosRequestConfig, sessionAuth?.keepAuthorizationOnRedirect);
     this.logger.info(`custom-request:send:${filterByTk} success`);
     ctx.body = res.data;
     if (res.headers['content-disposition']) {
@@ -281,8 +319,27 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     }
   } catch (err) {
     if (axios.isAxiosError(err)) {
-      ctx.status = err.response?.status || 500;
-      ctx.body = err.response?.data || { message: err.message };
+      if (err.response?.status === 401) {
+        // A target's authentication error must not trigger the client's session-expired handler.
+        if (err.response.data instanceof Readable) {
+          err.response.data.destroy();
+        }
+        ctx.status = 502;
+        ctx.body = {
+          errors: [
+            {
+              code: 'CUSTOM_REQUEST_TARGET_UNAUTHORIZED',
+              message: ctx.t('Authentication failed for the target service. Check the custom request settings.', {
+                ns: 'action-custom-request',
+              }),
+              targetStatus: err.response.status,
+            },
+          ],
+        };
+      } else {
+        ctx.status = err.response?.status || 500;
+        ctx.body = err.response?.data || { message: err.message };
+      }
       this.logger.error(
         `custom-request:send:${filterByTk} error. status: ${ctx.status}, body: ${
           typeof ctx.body === 'string' ? ctx.body : JSON.stringify(ctx.body)

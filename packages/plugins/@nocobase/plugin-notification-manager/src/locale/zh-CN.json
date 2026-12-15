@@ -11,13 +11,13 @@
   "Channels": "渠道",
   "Configure": "编辑",
   "Content": "内容",
-  "Created At": "Created At",
+  "Created At": "创建时间",
   "Created at": "发送时间",
   "Delete record": "删除记录",
   "Deleted successfully!": "删除成功！",
   "Description": "描述",
   "Edit": "编辑",
-  "Fail": "Fail",
+  "Fail": "失败",
   "Failed reason": "失败原因",
   "Failure": "失败",
   "Log detail": "日志详情",
@@ -44,6 +44,6 @@
   "Success": "成功",
   "Templates": "模板",
   "Title": "标题",
-  "Trigger From": "Trigger From",
+  "Trigger From": "触发来源",
   "Trigger from": "触发来源"
 }
