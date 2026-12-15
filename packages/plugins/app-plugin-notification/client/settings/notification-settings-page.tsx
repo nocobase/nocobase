@@ -7,7 +7,6 @@ import {
   ChannelsTab,
   DeliveriesTab,
   FailureBanner,
-  NotificationConfigLink,
   NotificationKinds,
   NOTIFICATION_SETTINGS_TABS,
   useNotificationSettings,
@@ -48,9 +47,6 @@ export function NotificationSettingsPage(): ReactElement {
         description={t('settings.description')}
         actions={
           <>
-            <NotificationConfigLink section='notification'>
-              {t('configForms.links.configure')}
-            </NotificationConfigLink>
             <Button variant='outline' onClick={refresh}>
               <RefreshCwIcon aria-hidden />
               {t('settings.refresh')}

@@ -685,10 +685,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       description:
         '新增 Gmail 或 Microsoft 365 服務商前，先把這個網址登記到 Google Cloud Console 或 Microsoft Entra ID。',
     },
-    links: {
-      configure: '設定服務商',
-      addProvider: '新增服務商',
-    },
     variants: {
       gmail: {
         title: 'Gmail',

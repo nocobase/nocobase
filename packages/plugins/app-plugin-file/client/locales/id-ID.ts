@@ -274,9 +274,6 @@ const idID: LocaleResource<typeof enUS> = {
         'Disk tempat file disimpan, dan disk default untuk unggahan baru',
       disks: 'Disk penyimpanan',
     },
-    links: {
-      configure: 'Atur disk',
-    },
     setDefault: 'Jadikan default',
     check: {
       run: 'Uji koneksi',

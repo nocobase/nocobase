@@ -430,9 +430,6 @@ const deDE: LocaleResource<typeof enUS> = {
         'Die Kanäle, über die Benachrichtigungen versendet werden; der In-App-Posteingang ist eingebaut',
       channels: 'Benachrichtigungskanäle',
     },
-    links: {
-      configure: 'Kanäle konfigurieren',
-    },
     builtIn: {
       title: 'Eingebaute Kanäle',
       description:

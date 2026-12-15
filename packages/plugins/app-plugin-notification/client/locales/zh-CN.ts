@@ -391,9 +391,6 @@ const zhCN: NotificationResource = {
       description: '通知发出的渠道；站内信为内置渠道',
       channels: '通知渠道',
     },
-    links: {
-      configure: '配置渠道',
-    },
     builtIn: {
       title: '内置渠道',
       description: '始终可用，不能在这里修改或删除。',

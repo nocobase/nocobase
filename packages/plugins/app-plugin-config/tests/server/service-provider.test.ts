@@ -15,9 +15,10 @@ import { defineTestRuntime, start } from '../helpers/app.js';
 const entryPath = qualitySeed.entities.configEntries[0].id;
 const secret = 'test-fixture-value';
 
-it('keeps the store off by default', async () => {
+it('keeps the store off when an operator turns it off', async () => {
   const env = {
     SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'none',
   };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
@@ -54,10 +55,8 @@ it('keeps the store off by default', async () => {
 });
 
 it('persists a revisioned batch and seals secrets across application restarts', async () => {
-  const env = {
-    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
-    APP_CONFIG_STORE: 'database',
-  };
+  // The database store is the default.
+  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;

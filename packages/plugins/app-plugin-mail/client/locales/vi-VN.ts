@@ -741,10 +741,6 @@ const viVN: LocaleResource<typeof enUS> = {
       description:
         'Đăng ký URL này trong Google Cloud Console hoặc Microsoft Entra ID trước khi thêm nhà cung cấp Gmail hoặc Microsoft 365.',
     },
-    links: {
-      configure: 'Cấu hình nhà cung cấp',
-      addProvider: 'Thêm nhà cung cấp',
-    },
     variants: {
       gmail: {
         title: 'Gmail',

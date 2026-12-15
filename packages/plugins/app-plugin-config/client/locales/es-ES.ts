@@ -12,7 +12,7 @@ const esES: ConfigClientResource = {
     entryDiscard:
       'Lo que has introducido en este formulario no se ha guardado y se perderá.',
     summary:
-      'Gestiona los ajustes de ejecución, consulta el origen de cada valor y mantén las instancias sincronizadas.',
+      'Consulte los ajustes en uso, de dónde procede cada valor y si las instancias están sincronizadas.',
     help: 'Cómo se combinan los valores',
     toggle: 'Mostrar u ocultar la lista de secciones',
     title: 'Secciones',
@@ -29,15 +29,8 @@ const esES: ConfigClientResource = {
     copyFailed: 'No se pudo copiar el comando',
     inherited: 'Sin definir · usa {{value}}',
     notSet: 'Sin definir',
-    changesOpen: 'Ver cambios',
-    changesTitle: 'Cambios sin guardar',
-    jump: 'Ir al ajuste',
-    undo: 'Deshacer este cambio',
     leaveTitle: '¿Descartar los cambios sin guardar?',
-    leaveDescription:
-      'Se perderán los cambios de ajustes que aún no se han guardado.',
     stay: 'Seguir editando',
-    discard: 'Descartar y salir',
     entriesNote:
       'Las entradas se comprueban y guardan en su propio diálogo, aparte de la barra de guardado.',
     sync: 'Sincronización',
@@ -53,8 +46,6 @@ const esES: ConfigClientResource = {
   },
   nav: {
     title: 'Configuración de la aplicación',
-    description:
-      'Ajustes en tiempo de ejecución, el origen de cada valor y la sincronización de instancias',
   },
   page: {
     title: 'Configuración de la aplicación',
@@ -79,18 +70,16 @@ const esES: ConfigClientResource = {
       all: ' (incluidos ajustes que requieren reiniciar todas las instancias)',
       paths: 'Pendientes: {{paths}}',
       showOnly: 'Mostrar solo estos',
-      restart: 'Reiniciar para aplicar',
     },
     noStore: {
       title:
         'Solo lectura: el almacén de configuración en tiempo de ejecución está desactivado',
       description:
-        'Para cambiar los ajustes aquí y mantener las instancias sincronizadas, establezca config.store.type: database en config.yml, o APP_CONFIG_STORE=database.',
+        'Cambie config.yml o las variables de entorno y reinicie. Para permitir cambios con la aplicación en ejecución, establezca config.store.type: database.',
     },
     readOnly: {
       title: 'Puede ver la configuración, pero no cambiarla',
-      description:
-        'Para cambiar ajustes y reiniciar instancias se necesita el permiso “Configuración de la aplicación · Modificar”.',
+      description: 'Use nocobase config set, o edite config.yml y reinicie.',
     },
     storeErrors: 'Algunos valores almacenados no se pudieron usar: {{paths}}',
   },
@@ -174,89 +163,17 @@ const esES: ConfigClientResource = {
     },
   },
   draft: {
-    count_one: '{{count}} cambio sin guardar',
-    count_other: '{{count}} cambios sin guardar',
-    count_many: '{{count}} cambios sin guardar',
-    note: 'Los cambios se comprueban con una simulación antes de guardarse juntos.',
-    stale:
-      'Deshaz los cambios en ajustes que ya no se ofrecen como antes: {{paths}}',
     discard: 'Descartar',
-    discardStale: 'Deshacer cambios no válidos',
-    review: 'Comprobar y guardar ({{count}})',
     checking: 'Comprobando…',
   },
   save: {
-    title: 'Revisar los cambios',
-    description:
-      'Basado en la revisión #{{revision}} del almacén; se guardarán {{count}} cambio(s).',
-    effect: {
-      now: 'Todo se aplica de inmediato; no es necesario reiniciar.',
-      restart: 'Algunos cambios se aplican tras reiniciar las instancias.',
-      restartAll:
-        'Algunos cambios solo se aplican tras reiniciar todas las instancias.',
-      shadowed:
-        'Una variable de entorno anula algunos cambios, por lo que el valor en ejecución se mantiene.',
-    },
-    verdict: {
-      now: 'De inmediato',
-      restart: 'Tras reiniciar',
-      restartAll: 'Tras reiniciar todas las instancias',
-      shadowed: 'Anulado por el entorno',
-    },
-    set: 'Cambiar',
-    unset: 'Restablecer',
-    secretChanged: 'nuevo secreto',
-    audit:
-      'El registro de auditoría guarda las rutas, la revisión y quién las guardó, nunca los valores secretos.',
-    stale:
-      'Los cambios o la revisión del almacén cambiaron después de la comprobación. Vuelve a comprobar antes de guardar.',
-    blocked:
-      'Algunos cambios ya no se pueden guardar tal como están. Vuelva y deshaga primero los cambios no válidos.',
-    recheck: 'Volver a comprobar',
-    back: 'Volver a editar',
-    confirm: 'Guardar',
     saving: 'Guardando…',
-    savedNow: 'Revisión #{{revision}} guardada; los cambios están en vigor.',
-    savedRestart:
-      'Revisión #{{revision}} guardada; algunos cambios se aplicarán tras un reinicio.',
-    savedShadowed:
-      'Revisión #{{revision}} guardada; una variable de entorno mantiene el valor en ejecución.',
-    unchanged: 'No ha cambiado nada.',
-    conflict:
-      'Otra persona guardó la configuración antes (ahora en la revisión #{{revision}}). Actualice para ver sus cambios; sus cambios sin guardar se conservan.',
-    conflictRefresh: 'Actualizar',
     invalid: 'Los cambios fueron rechazados:',
     failed: 'No se pudieron guardar los cambios.',
   },
   restart: {
-    title: 'Reiniciar instancias para aplicar los ajustes pendientes',
-    description:
-      'Solicita al despliegue que reinicie las instancias de la aplicación.',
     remote: 'Su valor tras el reinicio solo lo conocen las otras instancias.',
-    allWarning:
-      'Este reinicio aplica un ajuste que requiere reiniciar todas las instancias, así que se reiniciarán todas.',
-    nothing: 'Ningún ajuste está pendiente de reinicio.',
-    scope: 'Qué instancias',
-    scopes: {
-      auto: 'Automático (recomendado)',
-      autoDescription:
-        'Todas las instancias a la vez cuando un ajuste lo requiere; si no, una a una.',
-      rolling: 'Una a una (escalonado)',
-      rollingDescription:
-        'Reinicia las instancias una tras otra para mantener la aplicación disponible.',
-      all: 'Todas a la vez',
-      allDescription:
-        'Reinicia todas las instancias juntas, para ajustes que todas deben compartir.',
-    },
     cancel: 'Cancelar',
-    confirm: 'Reiniciar',
-    restarting: 'Solicitando…',
-    requested: 'Reinicio solicitado ({{scope}}).',
-    unavailable: 'Este despliegue no puede reiniciar instancias desde aquí.',
-    unavailableHint:
-      'Reinicie manualmente cada instancia de la aplicación, por ejemplo mediante su gestor de procesos.',
-    notNeeded: 'Ningún ajuste está pendiente de reinicio.',
-    failed: 'No se pudo solicitar el reinicio.',
   },
   nodes: {
     online: 'Instancias en línea',
@@ -266,7 +183,6 @@ const esES: ConfigClientResource = {
     shared: 'compartido',
     local: 'solo este proceso',
     unknown: 'desconocido',
-    restart: 'Reiniciar instancias pendientes',
     unavailableTitle:
       'No hay estado de sincronización de instancias en este modo',
     unavailable:
@@ -624,13 +540,12 @@ const esES: ConfigClientResource = {
       },
       noPermission: {
         title: 'Solo lectura',
-        description:
-          'Cambiar entradas requiere el permiso «Configuración de la aplicación · Cambiar».',
+        description: 'Use nocobase config set, o edite config.yml y reinicie.',
       },
       storeDisabled: {
         title: 'El almacén de configuración está desactivado',
         description:
-          'Active el almacén con config.store.type: database para cambiar entradas en línea.',
+          'Cambie config.yml o las variables de entorno y reinicie. Para permitir cambios con la aplicación en ejecución, establezca config.store.type: database.',
       },
     },
     conflict:

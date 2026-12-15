@@ -114,13 +114,13 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.permissions",
     "permission": true,
-    "title": "Only people granted Application configuration can read or change it",
-    "expected": "A user with View reads the configuration but every item shows noPermission and a change is refused with 403; a user without the grant gets 403 and a signed-out request gets 401."
+    "title": "Only people granted Application configuration can read it over the API",
+    "expected": "A user with View reads the configuration; a user without the grant gets 403 and a signed-out request gets 401. `PATCH /api/config` and `POST /api/config/restart` answer 404 for everyone."
   },
   {
     "key": "configuration-api.change-live",
-    "title": "An administrator changes the log level of a running application through the API after a dry run",
-    "expected": "The dry run changes nothing; the change reports takesEffect now, the instance logs at the new level and the item shows customized with its default."
+    "title": "An operator changes the log level of a running application after a dry run",
+    "expected": "`config set logging.level=debug --target store --dry-run` changes nothing; without `--dry-run` it reports takesEffect now, the instance logs at the new level and `GET /api/config` shows the item customized with its default."
   },
   {
     "key": "configuration-api.shadowed-by-env",
@@ -134,13 +134,13 @@ function: Runtime configuration API and store commands
   },
   {
     "key": "configuration-api.conflict",
-    "title": "Two administrators change the configuration from the same revision",
-    "expected": "The later change is refused with 409 and the current revision, and the first change stays stored."
+    "title": "Two operators change the configuration from the same revision",
+    "expected": "With `--if-revision`, the later change is refused as a conflict, and the first change stays stored."
   },
   {
     "key": "configuration-api.restart",
-    "title": "An administrator asks to restart instances after changing a setting that needs a restart",
-    "expected": "`GET /api/config` shows the value still in use with the value after the restart beside it; without a restart orchestrator the request answers that the instances must be restarted by hand, and `/api/config/status` lists the instances waiting for the restart."
+    "title": "An administrator checks which settings wait for a restart",
+    "expected": "`GET /api/config` shows the value still in use with the value after the restart beside it, and `/api/config/status` lists the instances waiting for the restart; after each instance restarts, nothing waits any more."
   },
   {
     "key": "configuration-api.cluster-sync",
@@ -200,12 +200,12 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.validation-details",
     "title": "An administrator corrects an invalid runtime setting",
-    "expected": "The CLI and API identify the rejected path, explain why its value is invalid, and include the validator’s repair guidance when available."
+    "expected": "The CLI identifies the rejected path, explains why its value is invalid, and includes the validator’s repair guidance when available."
   },
   {
     "key": "configuration-api.external-store-unavailable",
     "title": "An operator diagnoses a connection failure for a custom configuration store",
-    "expected": "The CLI and API name the selected store and show how to edit config.yml offline."
+    "expected": "The CLI names the selected store and shows how to edit config.yml offline."
   }
 ]
 ```

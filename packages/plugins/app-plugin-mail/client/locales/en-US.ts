@@ -741,10 +741,6 @@ const ownEnUS = {
       description:
         'Register this URL with Google Cloud Console or Microsoft Entra ID before you add a Gmail or Microsoft 365 Provider.',
     },
-    links: {
-      configure: 'Configure Providers',
-      addProvider: 'Add a Provider',
-    },
     variants: {
       gmail: {
         title: 'Gmail',

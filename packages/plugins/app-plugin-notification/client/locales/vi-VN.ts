@@ -419,9 +419,6 @@ const viVN: LocaleResource<typeof enUS> = {
       description: 'Các kênh gửi thông báo; hộp thư trong ứng dụng có sẵn',
       channels: 'Kênh thông báo',
     },
-    links: {
-      configure: 'Cấu hình kênh',
-    },
     builtIn: {
       title: 'Kênh có sẵn',
       description: 'Luôn sẵn dùng. Không thể sửa hay xóa ở đây.',

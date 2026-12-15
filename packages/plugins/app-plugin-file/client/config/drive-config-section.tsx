@@ -1,5 +1,5 @@
 /**
- * The `drive` section's panel on System settings › Application configuration: the page's disks card, whose rows can
+ * The `drive` section's panel on the Application configuration page: the page's disks card, whose rows can
  * become the default disk (an unsaved draft, saved from the page's save bar) and run the storage check of the running
  * disk, then the remaining Drive settings. A disk waiting for a restart is not running yet, so it cannot be checked.
  * Loaded only when the section is opened.

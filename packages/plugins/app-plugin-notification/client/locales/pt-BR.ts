@@ -425,9 +425,6 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Os canais por onde as notificações saem; a caixa de entrada do app é integrada',
       channels: 'Canais de notificação',
     },
-    links: {
-      configure: 'Configurar canais',
-    },
     builtIn: {
       title: 'Canais integrados',
       description:

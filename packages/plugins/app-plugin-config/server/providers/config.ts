@@ -3,7 +3,6 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import {
   configNotifierToken,
   configStoreRegistryToken,
-  restartOrchestratorToken,
   type AppConfigStoreSettings,
 } from '@nocobase/app-server/config';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -52,10 +51,6 @@ export class ConfigProvider extends ServiceProvider<AppPluginApplication> {
               >[0]['config'],
               connection,
               notifier: () => container.resolve(configNotifierToken),
-              orchestrator: () =>
-                container.has(restartOrchestratorToken)
-                  ? container.resolve(restartOrchestratorToken)
-                  : undefined,
               nodeId: settings.node?.id,
               pollIntervalMs: settings.sync?.pollIntervalMs ?? 30_000,
               logger,

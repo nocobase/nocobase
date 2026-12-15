@@ -272,9 +272,6 @@ export default {
         'Disks files are stored on, and the default disk for new uploads',
       disks: 'Storage disks',
     },
-    links: {
-      configure: 'Configure disks',
-    },
     setDefault: 'Set as default',
     check: {
       run: 'Test connection',

@@ -31,12 +31,14 @@ import { databaseManagerToken } from '@nocobase/db';
 import type { AppRestartOrchestrator } from '@nocobase/app-server/runtime';
 import {
   ApiError,
+  apiErrorHandler,
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
   generateApiDocument,
 } from '@nocobase/app-server/router';
 import { ServiceContainer, ServiceProvider } from '@nocobase/service-provider';
 import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
+import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { configAccess } from '../../shared/access.js';
@@ -292,7 +294,10 @@ async function routerFor(
     url: string,
     body?: unknown,
   ): Promise<{ status: number; body: any }> => {
-    const response = await router.request(url, {
+    const routes = url.startsWith('/settings')
+      ? settingsRoutes(fixture.application)
+      : router;
+    const response = await routes.request(url, {
       method,
       ...(body === undefined
         ? {}
@@ -303,7 +308,29 @@ async function routerFor(
     });
     return { status: response.status, body: await response.json() };
   };
-  return { router, required, call, container };
+  return { router, required, call };
+}
+
+/** Routes a plugin would serve for its own settings, built on nothing but `app.config`. */
+function settingsRoutes({ config }: TestApp['application']): Hono {
+  return new Hono()
+    .onError(async (error, context) =>
+      apiErrorHandler((await config.toApiError!(error)) ?? error, context),
+    )
+    .patch('/settings', async (context) => {
+      const { changes, ...options } = await context.req.json();
+      const result = await config.update!(changes, {
+        ...options,
+        actor: 'admin-1',
+      });
+      return context.json({ data: result });
+    })
+    .post('/settings/restart', async (context) =>
+      context.json(
+        { data: await config.requestRestart!(await context.req.json()) },
+        202,
+      ),
+    );
 }
 
 describe('configuration API', () => {
@@ -324,7 +351,7 @@ describe('configuration API', () => {
       changes: unknown[],
       dryRun = false,
     ) => {
-      const response = await call('PATCH', '/config', {
+      const response = await call('PATCH', '/settings', {
         expectedRevision,
         changes,
         dryRun,
@@ -370,7 +397,7 @@ describe('configuration API', () => {
             },
           },
         ])
-      ).body.data.changedPaths,
+      ).body.data.changed,
     ).toEqual([root + '.port']);
     expect(await rows()).toContainEqual(password);
     expect(
@@ -420,7 +447,7 @@ describe('configuration API', () => {
     expect((await call('GET', '/config')).body.meta.status.store.sealed).toBe(
       false,
     );
-    const response = await call('PATCH', '/config', {
+    const response = await call('PATCH', '/settings', {
       expectedRevision: '0',
       dryRun: true,
       changes: [
@@ -448,7 +475,7 @@ describe('configuration API', () => {
     });
     const { call, required } = await routerFor(fixture, () => identity);
 
-    const write = await call('PATCH', '/config', {
+    const write = await call('PATCH', '/settings', {
       expectedRevision: '0',
       changes: [
         { op: 'set', path: 'feature.label', value: 'stored' },
@@ -461,8 +488,7 @@ describe('configuration API', () => {
       body: {
         data: {
           revision: '1',
-          changed: true,
-          changedPaths: ['feature.label', 'feature.key', 'feature.level'],
+          changed: ['feature.label', 'feature.key', 'feature.level'],
           takesEffect: 'shadowed',
           shadowed: [{ path: 'feature.level', variable: 'APP_FEATURE_LEVEL' }],
           hint: expect.stringContaining('APP_FEATURE_LEVEL'),
@@ -555,14 +581,6 @@ describe('configuration API', () => {
         readonlyReason: 'noPermission',
         actions: [],
       });
-    expect(
-      (
-        await call('PATCH', '/config', {
-          expectedRevision: '1',
-          changes: [{ op: 'unset', path: 'feature.label' }],
-        })
-      ).status,
-    ).toBe(403);
     identity = 'none';
     expect((await call('GET', '/config')).status).toBe(403);
     identity = 'anonymous';
@@ -577,7 +595,7 @@ describe('configuration API', () => {
     const audit = vi.fn();
     fixture.application.config.setRuntimeHooks!({ audit });
 
-    const preview = await call('PATCH', '/config', {
+    const preview = await call('PATCH', '/settings', {
       expectedRevision: '0',
       dryRun: true,
       changes: [{ op: 'set', path: 'feature.level', value: 'debug' }],
@@ -586,13 +604,12 @@ describe('configuration API', () => {
       dryRun: true,
       revision: '0',
       takesEffect: 'now',
-      changed: true,
-      changedPaths: ['feature.level'],
+      changed: ['feature.level'],
     });
     expect(fixture.application.config.get('feature.level')).toBe('info');
     expect(audit).not.toHaveBeenCalled();
 
-    const live = await call('PATCH', '/config', {
+    const live = await call('PATCH', '/settings', {
       expectedRevision: '0',
       changes: [
         { op: 'set', path: 'feature.level', value: 'debug' },
@@ -617,7 +634,7 @@ describe('configuration API', () => {
     expect(JSON.stringify(audit.mock.calls)).not.toContain(secret);
 
     // The second write based on the same revision loses.
-    const stale = await call('PATCH', '/config', {
+    const stale = await call('PATCH', '/settings', {
       expectedRevision: '0',
       changes: [{ op: 'set', path: 'feature.level', value: 'warn' }],
     });
@@ -631,7 +648,7 @@ describe('configuration API', () => {
         },
       },
     });
-    const unchanged = await call('PATCH', '/config', {
+    const unchanged = await call('PATCH', '/settings', {
       expectedRevision: '1',
       changes: [
         { op: 'set', path: 'feature.key', value: '[redacted]' },
@@ -639,12 +656,11 @@ describe('configuration API', () => {
       ],
     });
     expect(unchanged.body.data).toMatchObject({
-      changed: false,
-      changedPaths: [],
+      changed: [],
       revision: '1',
     });
     expect(audit).toHaveBeenCalledTimes(1);
-    const refused = await call('PATCH', '/config', {
+    const refused = await call('PATCH', '/settings', {
       expectedRevision: '1',
       changes: [{ op: 'set', path: 'secrets.keys', value: 'x' }],
     });
@@ -657,7 +673,7 @@ describe('configuration API', () => {
         },
       },
     });
-    const invalid = await call('PATCH', '/config', {
+    const invalid = await call('PATCH', '/settings', {
       expectedRevision: '1',
       changes: [{ op: 'set', path: 'feature.level', value: 'loud' }],
     });
@@ -680,7 +696,7 @@ describe('configuration API', () => {
       },
     });
     expect(audit).toHaveBeenCalledTimes(1);
-    const mismatch = await call('PATCH', '/config', {
+    const mismatch = await call('PATCH', '/settings', {
       expectedRevision: '1',
       changes: [{ op: 'set', path: 'feature.level', value: 3 }],
     });
@@ -688,14 +704,6 @@ describe('configuration API', () => {
       status: 400,
       body: { error: { reason: 'CONFIG_TYPE_MISMATCH' } },
     });
-    expect(
-      (
-        await call('PATCH', '/config', {
-          expectedRevision: '1',
-          changes: [],
-        })
-      ).status,
-    ).toBe(400);
   });
 
   it('reports each masked path refusal once in the response and hint', async () => {
@@ -711,7 +719,7 @@ describe('configuration API', () => {
         { path: 'feature.apiKeys.private-fixture-two', reason: 'locked' },
       ]),
     );
-    const failed = await call('PATCH', '/config', {
+    const failed = await call('PATCH', '/settings', {
       expectedRevision: 'c-0',
       changes: [{ op: 'set', path: 'feature.level', value: 'debug' }],
     });
@@ -737,7 +745,7 @@ describe('configuration API', () => {
     expect(serialized.match(/feature\.apiKeys/gu)).toHaveLength(2);
   });
 
-  it('reports the selected external store when a PATCH cannot reach it', async () => {
+  it('reports the selected external store when a write cannot reach it', async () => {
     const fixture = await application({
       env: { APP_CONFIG_STORE: 'custom' },
       providers: [CustomStoreProvider],
@@ -747,7 +755,7 @@ describe('configuration API', () => {
     vi.spyOn(store, 'read').mockRejectedValueOnce(
       new ConfigStoreUnavailableError('private backend diagnostic'),
     );
-    const failed = await call('PATCH', '/config', {
+    const failed = await call('PATCH', '/settings', {
       expectedRevision: 'c-0',
       changes: [{ op: 'set', path: 'feature.level', value: 'debug' }],
     });
@@ -771,7 +779,7 @@ describe('configuration API', () => {
     const fixture = await application();
     const { call } = await routerFor(fixture, () => 'update');
     expect(
-      await call('POST', '/config/restart', { scope: 'auto' }),
+      await call('POST', '/settings/restart', { scope: 'auto' }),
     ).toMatchObject({
       status: 400,
       body: { error: { reason: 'CONFIG_RESTART_UNAVAILABLE' } },
@@ -782,12 +790,12 @@ describe('configuration API', () => {
       orchestrator,
     );
     expect(
-      await call('POST', '/config/restart', { scope: 'auto' }),
+      await call('POST', '/settings/restart', { scope: 'auto' }),
     ).toMatchObject({
       status: 409,
       body: { error: { reason: 'CONFIG_RESTART_NOT_NEEDED' } },
     });
-    await call('PATCH', '/config', {
+    await call('PATCH', '/settings', {
       expectedRevision: '0',
       changes: [{ op: 'set', path: 'feature.label', value: 'next' }],
     });
@@ -797,7 +805,7 @@ describe('configuration API', () => {
       nodes: { total: 1, online: 1, applied: 1, pendingRestart: 1 },
       items: [{ pendingRestart: ['feature.label'] }],
     });
-    const restart = await call('POST', '/config/restart', { scope: 'auto' });
+    const restart = await call('POST', '/settings/restart', { scope: 'auto' });
     expect(restart).toMatchObject({
       status: 202,
       body: { data: { scope: 'rolling', paths: ['feature.label'] } },
@@ -807,17 +815,17 @@ describe('configuration API', () => {
     );
   });
 
-  it('wires scope.restartOrchestrator from the Host into POST /api/config/restart', async () => {
+  it('wires scope.restartOrchestrator from the Host into app.config.requestRestart()', async () => {
     const restart = vi.fn(async () => ({ accepted: true as const }));
     const fixture = await application({
       restartOrchestrator: { restart },
     });
     const { call } = await routerFor(fixture, () => 'update');
-    await call('PATCH', '/config', {
+    await call('PATCH', '/settings', {
       expectedRevision: '0',
       changes: [{ op: 'set', path: 'feature.label', value: 'hosted-next' }],
     });
-    const response = await call('POST', '/config/restart', { scope: 'auto' });
+    const response = await call('POST', '/settings/restart', { scope: 'auto' });
     expect(response).toMatchObject({
       status: 202,
       body: { data: { scope: 'rolling', paths: ['feature.label'] } },
@@ -844,7 +852,7 @@ describe('configuration API', () => {
           });
       if (database)
         expect(fixture.application.container.has(configSyncToken)).toBe(false);
-      const { call, container } = await routerFor(fixture, () => 'update', {
+      const { call } = await routerFor(fixture, () => 'update', {
         sync,
       });
       const list = await call('GET', '/config');
@@ -854,20 +862,23 @@ describe('configuration API', () => {
         body: { error: { reason: 'CONFIG_NODE_STATUS_UNAVAILABLE' } },
       });
       const orchestrator: RestartOrchestrator = { restart: vi.fn() };
-      container.instance(restartOrchestratorToken, orchestrator);
+      fixture.application.container.instance(
+        restartOrchestratorToken,
+        orchestrator,
+      );
       expect(
-        await call('POST', '/config/restart', { scope: 'auto', force: true }),
+        await call('POST', '/settings/restart', { scope: 'auto', force: true }),
       ).toMatchObject({ status: 202, body: { data: { scope: 'rolling' } } });
       if (store !== 'custom') return;
       // A conflict reports the custom store's own revision, not the database's.
       const revision = list.body.meta.revision.store as string;
-      const write = await call('PATCH', '/config', {
+      const write = await call('PATCH', '/settings', {
         expectedRevision: revision,
         changes: [{ op: 'set', path: 'feature.label', value: 'next' }],
       });
       expect(write.status).toBe(200);
       expect(
-        await call('PATCH', '/config', {
+        await call('PATCH', '/settings', {
           expectedRevision: revision,
           changes: [{ op: 'set', path: 'feature.label', value: 'again' }],
         }),
@@ -892,7 +903,7 @@ describe('configuration API', () => {
       shared: true,
       sealed: true,
     });
-    const write = await call('PATCH', '/config', {
+    const write = await call('PATCH', '/settings', {
       expectedRevision: 'r-0',
       changes: [{ op: 'set', path: 'feature.label', value: 'remote-next' }],
     });
@@ -916,7 +927,7 @@ describe('configuration API', () => {
     });
   });
 
-  it('ignores offline nodes during POST /config/restart and isolates custom backends even if store.name is database', async () => {
+  it('ignores offline nodes when restarting and isolates custom backends even if store.name is database', async () => {
     const staleAt = new Date(Date.now() - 10 * 60_000).toISOString();
     const freshAt = new Date().toISOString();
     const nodes: ConfigNodeStatus[] = [
@@ -982,7 +993,7 @@ describe('configuration API', () => {
       providers: [SpoofedNameStoreProvider],
     });
     expect(fixture.application.container.has(configSyncToken)).toBe(false);
-    const { call, container } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'update');
     const status = await call('GET', '/config/status');
     expect(status).toMatchObject({
       status: 200,
@@ -998,11 +1009,14 @@ describe('configuration API', () => {
       },
     });
     const orchestrator: RestartOrchestrator = { restart: vi.fn() };
-    container.instance(restartOrchestratorToken, orchestrator);
-    // POST /config/restart only needs online nodes' pending restart sets, not storeRevision().
+    fixture.application.container.instance(
+      restartOrchestratorToken,
+      orchestrator,
+    );
+    // A restart only needs online nodes' pending restart sets, not storeRevision().
     failStoreRevision = true;
     // An offline node's pendingRestartAll must not escalate auto restart to scope: 'all'.
-    const restart = await call('POST', '/config/restart', {
+    const restart = await call('POST', '/settings/restart', {
       scope: 'auto',
       force: true,
     });
@@ -1015,7 +1029,7 @@ describe('configuration API', () => {
     );
     // Once an online node waits for restartAll, auto restart escalates to scope: 'all'.
     nodes[1] = { ...nodes[1]!, pendingRestartAll: ['feature.label'] };
-    const allRestart = await call('POST', '/config/restart', {
+    const allRestart = await call('POST', '/settings/restart', {
       scope: 'auto',
     });
     expect(allRestart).toMatchObject({
@@ -1024,7 +1038,7 @@ describe('configuration API', () => {
     });
   });
 
-  it('declares every route in the API document', async () => {
+  it('declares every route in the API document and serves no write', async () => {
     const fixture = await application();
     const { router } = await routerFor(fixture, () => 'update');
     expect(findUndeclaredApiRoutes(router)).toEqual([]);
@@ -1051,7 +1065,7 @@ describe('configuration API', () => {
             ]?.operationId ?? [],
         ),
       ),
-    ).toEqual(['configGet', 'configUpdate', 'configStatus', 'configRestart']);
+    ).toEqual(['configGet', 'configStatus']);
   });
 });
 
@@ -1301,7 +1315,7 @@ describe('configuration synchronization', () => {
     const { call } = await routerFor(first, () => 'update');
     for (const dryRun of [true, false])
       expect(
-        await call('PATCH', '/config', {
+        await call('PATCH', '/settings', {
           expectedRevision: '0',
           dryRun,
           changes: [{ op: 'set', path: 'feature.level', value: 'warn' }],

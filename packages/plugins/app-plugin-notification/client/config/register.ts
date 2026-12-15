@@ -1,5 +1,5 @@
 /**
- * The `notification` section of System settings › Application configuration, registered through
+ * The `notification` section of the Application configuration page, registered through
  * `configFormRegistryToken` when the application configuration plugin is installed: its category, titles, the channel
  * types with their guidance and row summaries, and a panel that sets the built-in channels apart from those added
  * online. The panel is loaded only when the section is opened.

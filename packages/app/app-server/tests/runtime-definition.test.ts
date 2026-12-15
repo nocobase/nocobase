@@ -7,9 +7,16 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AppConfig, defineAppConfig } from '../src/config/index.js';
+import {
+  AppConfig,
+  defineAppConfig,
+  resolveConfigStoreType,
+} from '../src/config/index.js';
 import { resolveStandaloneAppRuntime } from '../src/node/index.js';
-import { defineServerPlugins } from '../src/plugins/index.js';
+import {
+  defineServerPlugin,
+  defineServerPlugins,
+} from '../src/plugins/index.js';
 import { defineApiRoutes } from '../src/router/index.js';
 import {
   createAppFromRuntime,
@@ -74,6 +81,61 @@ describe('application runtime definition', () => {
       (await resolveAppRuntime(createDefinition(), scope)).apiRouteOverrides,
     ).toBeUndefined();
   });
+
+  it.each([
+    { plugin: true, database: 'main', env: {}, type: 'database' },
+    { plugin: false, database: 'main', env: {}, type: 'none' },
+    { plugin: true, database: 'none', env: {}, type: 'none' },
+    {
+      plugin: false,
+      database: 'none',
+      env: { APP_CONFIG_STORE: 'custom' },
+      type: 'custom',
+    },
+    { plugin: false, database: 'none', env: {}, code: 'vault', type: 'vault' },
+    {
+      plugin: true,
+      database: 'main',
+      env: { APP_CONFIG_STORE: 'none' },
+      type: 'none',
+    },
+  ])(
+    'selects the $type configuration store (plugin: $plugin, database: $database, env: $env, code: $code)',
+    async ({ plugin, database, env, code, type }) => {
+      const pluginRoot = createAppRoot();
+      writeFileSync(
+        path.join(pluginRoot, 'package.json'),
+        JSON.stringify({
+          name: '@nocobase/app-plugin-config',
+          version: '0.0.0',
+        }),
+      );
+      const runtime = await resolveAppRuntime(
+        {
+          ...createDefinition(),
+          plugins: defineServerPlugins(
+            plugin
+              ? [
+                  defineServerPlugin({
+                    packageName: '@nocobase/app-plugin-config',
+                    baseDir: pluginRoot,
+                  }),
+                ]
+              : [],
+          ),
+          defaultConfigs: defaultAppConfigs({
+            database: defineAppConfig(() => ({ default: database })),
+            ...(code
+              ? { config: defineAppConfig(() => ({ store: { type: code } })) }
+              : {}),
+          }),
+        },
+        { ...createScope(createAppRoot()), env },
+        { prepareDatabaseDrivers: false },
+      );
+      expect(resolveConfigStoreType(runtime.config)).toBe(type);
+    },
+  );
 
   it('assembles configuration before application creation and preserves it on reload', async () => {
     let deploymentLabel: string | undefined = 'deployment';

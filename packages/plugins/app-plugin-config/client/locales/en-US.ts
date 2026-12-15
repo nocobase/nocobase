@@ -13,7 +13,7 @@ const enUS = {
     entryDiscard:
       'What you entered in this form has not been saved and will be lost.',
     summary:
-      'Manage runtime settings, see where each value comes from and keep instances in step.',
+      'See the settings in use, where each value comes from and whether instances are in step.',
     help: 'How values combine',
     toggle: 'Show or hide the section list',
     title: 'Sections',
@@ -30,15 +30,8 @@ const enUS = {
     copyFailed: 'Could not copy the command',
     inherited: 'Not set · uses {{value}}',
     notSet: 'Not set',
-    changesOpen: 'View changes',
-    changesTitle: 'Unsaved changes',
-    jump: 'Go to setting',
-    undo: 'Undo this change',
     leaveTitle: 'Discard unsaved changes?',
-    leaveDescription:
-      'Changes to settings that are not saved yet will be lost.',
     stay: 'Keep editing',
-    discard: 'Discard and leave',
     entriesNote:
       'Entries are checked and saved in their own dialog, apart from the save bar.',
     sync: 'Sync',
@@ -54,8 +47,6 @@ const enUS = {
   },
   nav: {
     title: 'Application configuration',
-    description:
-      'Runtime settings, where each value comes from, and instance sync',
   },
   page: {
     title: 'Application configuration',
@@ -77,17 +68,15 @@ const enUS = {
       all: ' (including settings that need every instance restarted)',
       paths: 'Waiting: {{paths}}',
       showOnly: 'Show only these',
-      restart: 'Restart to apply',
     },
     noStore: {
       title: 'Read-only: the runtime configuration store is off',
       description:
-        'To change settings here and keep instances in step, set config.store.type: database in config.yml, or APP_CONFIG_STORE=database.',
+        'Change config.yml or environment variables and restart. To allow changes while the application runs, set config.store.type: database.',
     },
     readOnly: {
       title: 'You can view the configuration but not change it',
-      description:
-        'Changing settings and restarting instances needs the “Application configuration · Change” permission.',
+      description: 'Use nocobase config set, or edit config.yml and restart.',
     },
     storeErrors: 'Some stored values could not be used: {{paths}}',
   },
@@ -171,87 +160,17 @@ const enUS = {
     },
   },
   draft: {
-    count_one: '{{count}} unsaved change',
-    count_other: '{{count}} unsaved changes',
-    note: 'Changes are checked with a dry run before they are saved together.',
-    stale:
-      'Undo the changes to settings that are no longer offered as they were: {{paths}}',
     discard: 'Discard',
-    discardStale: 'Undo invalid changes',
-    review: 'Check and save ({{count}})',
     checking: 'Checking…',
   },
   save: {
-    title: 'Review the changes',
-    description:
-      'Based on store revision #{{revision}}; {{count}} change(s) will be saved.',
-    effect: {
-      now: 'Everything takes effect immediately; no restart needed.',
-      restart: 'Some changes take effect after the instances restart.',
-      restartAll:
-        'Some changes take effect only after every instance restarts.',
-      shadowed:
-        'An environment variable overrides some changes, so the running value stays.',
-    },
-    verdict: {
-      now: 'Immediately',
-      restart: 'After restart',
-      restartAll: 'After every instance restarts',
-      shadowed: 'Overridden by environment',
-    },
-    set: 'Change',
-    unset: 'Reset',
-    secretChanged: 'new secret',
-    audit:
-      'The audit log records the paths, revision and who saved them, never secret values.',
-    stale:
-      'The changes or the store revision changed after the check. Check again before saving.',
-    blocked:
-      'Some changes can no longer be saved as they are. Go back and undo the invalid changes first.',
-    recheck: 'Check again',
-    back: 'Back to editing',
-    confirm: 'Save',
     saving: 'Saving…',
-    savedNow: 'Saved revision #{{revision}}; the changes are in effect.',
-    savedRestart:
-      'Saved revision #{{revision}}; some changes take effect after a restart.',
-    savedShadowed:
-      'Saved revision #{{revision}}; an environment variable keeps the running value.',
-    unchanged: 'Nothing changed.',
-    conflict:
-      'Someone else saved the configuration first (now revision #{{revision}}). Refresh to see their changes; your unsaved changes are kept.',
-    conflictRefresh: 'Refresh',
     invalid: 'The changes were refused:',
     failed: 'The changes could not be saved.',
   },
   restart: {
-    title: 'Restart instances to apply waiting settings',
-    description: 'Ask the deployment to restart the application instances.',
     remote: 'Its value after the restart is known only to the other instances.',
-    allWarning:
-      'This restart applies a setting that needs every instance restarted, so all instances restart.',
-    nothing: 'No setting is waiting for a restart.',
-    scope: 'Which instances',
-    scopes: {
-      auto: 'Automatic (recommended)',
-      autoDescription:
-        'Every instance at once when a setting needs it, otherwise one at a time.',
-      rolling: 'One at a time (rolling)',
-      rollingDescription:
-        'Restarts the instances one after another to keep the application available.',
-      all: 'All at once',
-      allDescription:
-        'Restarts every instance together, for settings all instances must share.',
-    },
     cancel: 'Cancel',
-    confirm: 'Restart',
-    restarting: 'Requesting…',
-    requested: 'Restart requested ({{scope}}).',
-    unavailable: 'This deployment cannot restart instances from here.',
-    unavailableHint:
-      'Restart every application instance by hand, for example through your process manager.',
-    notNeeded: 'No setting is waiting for a restart.',
-    failed: 'The restart could not be requested.',
   },
   nodes: {
     online: 'Online instances',
@@ -261,7 +180,6 @@ const enUS = {
     shared: 'shared',
     local: 'this process only',
     unknown: 'unknown',
-    restart: 'Restart waiting instances',
     unavailableTitle: 'No instance sync status in this mode',
     unavailable:
       'Instance status needs a configuration store that tracks instances, such as APP_CONFIG_STORE=database. Each setting here is resolved from this instance’s config.yml and environment.',
@@ -600,13 +518,12 @@ const enUS = {
       },
       noPermission: {
         title: 'View only',
-        description:
-          'Changing entries needs the “Application configuration · Change” permission.',
+        description: 'Use nocobase config set, or edit config.yml and restart.',
       },
       storeDisabled: {
         title: 'The configuration store is off',
         description:
-          'Turn the store on with config.store.type: database to change entries online.',
+          'Change config.yml or environment variables and restart. To allow changes while the application runs, set config.store.type: database.',
       },
     },
     conflict:

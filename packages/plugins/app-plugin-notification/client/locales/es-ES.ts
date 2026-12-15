@@ -424,9 +424,6 @@ const esES: LocaleResource<typeof enUS> = {
         'Los canales por los que salen las notificaciones; la bandeja de la aplicación viene incluida',
       channels: 'Canales de notificación',
     },
-    links: {
-      configure: 'Configurar canales',
-    },
     builtIn: {
       title: 'Canales incluidos',
       description: 'Siempre disponibles. No se pueden cambiar ni quitar aquí.',

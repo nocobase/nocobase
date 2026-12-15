@@ -753,10 +753,6 @@ const frFR: LocaleResource<typeof enUS> = {
       description:
         'Enregistrez cette URL dans Google Cloud Console ou Microsoft Entra ID avant d’ajouter un fournisseur Gmail ou Microsoft 365.',
     },
-    links: {
-      configure: 'Configurer les fournisseurs',
-      addProvider: 'Ajouter un fournisseur',
-    },
     variants: {
       gmail: {
         title: 'Gmail',

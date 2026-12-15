@@ -12,7 +12,7 @@ const ptBR: ConfigClientResource = {
     entryDiscard:
       'O que você inseriu neste formulário não foi salvo e será perdido.',
     summary:
-      'Gerencie as configurações de execução, veja a origem de cada valor e mantenha as instâncias sincronizadas.',
+      'Veja as configurações em uso, a origem de cada valor e se as instâncias estão sincronizadas.',
     help: 'Como os valores se combinam',
     toggle: 'Mostrar ou ocultar a lista de seções',
     title: 'Seções',
@@ -30,15 +30,8 @@ const ptBR: ConfigClientResource = {
     copyFailed: 'Não foi possível copiar o comando',
     inherited: 'Não definido · usa {{value}}',
     notSet: 'Não definido',
-    changesOpen: 'Ver alterações',
-    changesTitle: 'Alterações não salvas',
-    jump: 'Ir para a configuração',
-    undo: 'Desfazer esta alteração',
     leaveTitle: 'Descartar alterações não salvas?',
-    leaveDescription:
-      'As alterações de configurações ainda não salvas serão perdidas.',
     stay: 'Continuar editando',
-    discard: 'Descartar e sair',
     entriesNote:
       'As entradas são verificadas e salvas em seu próprio diálogo, separadas da barra de salvamento.',
     sync: 'Sincronização',
@@ -54,8 +47,6 @@ const ptBR: ConfigClientResource = {
   },
   nav: {
     title: 'Configuração do aplicativo',
-    description:
-      'Configurações em tempo de execução, a origem de cada valor e a sincronização de instâncias',
   },
   page: {
     title: 'Configuração do aplicativo',
@@ -80,18 +71,16 @@ const ptBR: ConfigClientResource = {
       all: ' (incluindo configurações que exigem reiniciar todas as instâncias)',
       paths: 'Aguardando: {{paths}}',
       showOnly: 'Mostrar somente estas',
-      restart: 'Reiniciar para aplicar',
     },
     noStore: {
       title:
         'Somente leitura: o armazenamento de configuração em tempo de execução está desativado',
       description:
-        'Para alterar configurações aqui e manter as instâncias sincronizadas, defina config.store.type: database no config.yml ou APP_CONFIG_STORE=database.',
+        'Altere config.yml ou as variáveis de ambiente e reinicie. Para permitir alterações com o aplicativo em execução, defina config.store.type: database.',
     },
     readOnly: {
       title: 'Você pode visualizar a configuração, mas não alterá-la',
-      description:
-        'Alterar configurações e reiniciar instâncias exige a permissão “Configuração do aplicativo · Alterar”.',
+      description: 'Use nocobase config set, ou edite config.yml e reinicie.',
     },
     storeErrors: 'Alguns valores armazenados não puderam ser usados: {{paths}}',
   },
@@ -175,92 +164,18 @@ const ptBR: ConfigClientResource = {
     },
   },
   draft: {
-    count_one: '{{count}} alteração não salva',
-    count_other: '{{count}} alterações não salvas',
-    count_many: '{{count}} alterações não salvas',
-    note: 'As alterações são verificadas com uma simulação antes de serem salvas juntas.',
-    stale:
-      'Desfaça as alterações em configurações que não são mais oferecidas como antes: {{paths}}',
     discard: 'Descartar',
-    discardStale: 'Desfazer alterações inválidas',
-    review: 'Verificar e salvar ({{count}})',
     checking: 'Verificando…',
   },
   save: {
-    title: 'Revisar as alterações',
-    description:
-      'Com base na revisão #{{revision}} do armazenamento; {{count}} alteração(ões) será(ão) salva(s).',
-    effect: {
-      now: 'Tudo entra em vigor imediatamente; não é preciso reiniciar.',
-      restart:
-        'Algumas alterações entram em vigor após as instâncias reiniciarem.',
-      restartAll:
-        'Algumas alterações só entram em vigor após todas as instâncias reiniciarem.',
-      shadowed:
-        'Uma variável de ambiente substitui algumas alterações, então o valor em execução permanece.',
-    },
-    verdict: {
-      now: 'Imediatamente',
-      restart: 'Após reiniciar',
-      restartAll: 'Após todas as instâncias reiniciarem',
-      shadowed: 'Substituído pelo ambiente',
-    },
-    set: 'Alterar',
-    unset: 'Restaurar',
-    secretChanged: 'novo segredo',
-    audit:
-      'O log de auditoria registra os caminhos, a revisão e quem salvou, nunca os valores secretos.',
-    stale:
-      'As alterações ou a revisão do armazenamento mudaram após a verificação. Verifique novamente antes de salvar.',
-    blocked:
-      'Algumas alterações não podem mais ser salvas como estão. Volte e desfaça primeiro as alterações inválidas.',
-    recheck: 'Verificar novamente',
-    back: 'Voltar à edição',
-    confirm: 'Salvar',
     saving: 'Salvando…',
-    savedNow: 'Revisão #{{revision}} salva; as alterações estão em vigor.',
-    savedRestart:
-      'Revisão #{{revision}} salva; algumas alterações entram em vigor após uma reinicialização.',
-    savedShadowed:
-      'Revisão #{{revision}} salva; uma variável de ambiente mantém o valor em execução.',
-    unchanged: 'Nada foi alterado.',
-    conflict:
-      'Outra pessoa salvou a configuração primeiro (agora na revisão #{{revision}}). Atualize para ver as alterações dela; suas alterações não salvas são mantidas.',
-    conflictRefresh: 'Atualizar',
     invalid: 'As alterações foram recusadas:',
     failed: 'Não foi possível salvar as alterações.',
   },
   restart: {
-    title: 'Reiniciar instâncias para aplicar as configurações pendentes',
-    description:
-      'Solicita à implantação que reinicie as instâncias do aplicativo.',
     remote:
       'O valor após a reinicialização é conhecido apenas pelas outras instâncias.',
-    allWarning:
-      'Esta reinicialização aplica uma configuração que exige reiniciar todas as instâncias, então todas serão reiniciadas.',
-    nothing: 'Nenhuma configuração está aguardando reinicialização.',
-    scope: 'Quais instâncias',
-    scopes: {
-      auto: 'Automático (recomendado)',
-      autoDescription:
-        'Todas as instâncias de uma vez quando uma configuração exige; caso contrário, uma por vez.',
-      rolling: 'Uma por vez (gradual)',
-      rollingDescription:
-        'Reinicia as instâncias uma após a outra para manter o aplicativo disponível.',
-      all: 'Todas de uma vez',
-      allDescription:
-        'Reinicia todas as instâncias juntas, para configurações que todas devem compartilhar.',
-    },
     cancel: 'Cancelar',
-    confirm: 'Reiniciar',
-    restarting: 'Solicitando…',
-    requested: 'Reinicialização solicitada ({{scope}}).',
-    unavailable:
-      'Esta implantação não pode reiniciar instâncias a partir daqui.',
-    unavailableHint:
-      'Reinicie manualmente cada instância do aplicativo, por exemplo pelo seu gerenciador de processos.',
-    notNeeded: 'Nenhuma configuração está aguardando reinicialização.',
-    failed: 'Não foi possível solicitar a reinicialização.',
   },
   nodes: {
     online: 'Instâncias online',
@@ -270,7 +185,6 @@ const ptBR: ConfigClientResource = {
     shared: 'compartilhado',
     local: 'somente este processo',
     unknown: 'desconhecido',
-    restart: 'Reiniciar instâncias pendentes',
     unavailableTitle: 'Sem status de sincronização de instâncias neste modo',
     unavailable:
       'O status das instâncias requer um armazenamento de configuração que rastreie instâncias, como APP_CONFIG_STORE=database. Cada configuração aqui é resolvida a partir do config.yml e do ambiente desta instância.',
@@ -617,13 +531,12 @@ const ptBR: ConfigClientResource = {
       },
       noPermission: {
         title: 'Somente visualização',
-        description:
-          'Alterar entradas requer a permissão “Configuração do aplicativo · Alterar”.',
+        description: 'Use nocobase config set, ou edite config.yml e reinicie.',
       },
       storeDisabled: {
         title: 'O armazenamento de configuração está desligado',
         description:
-          'Ative o armazenamento com config.store.type: database para alterar entradas online.',
+          'Altere config.yml ou as variáveis de ambiente e reinicie. Para permitir alterações com o aplicativo em execução, defina config.store.type: database.',
       },
     },
     conflict:

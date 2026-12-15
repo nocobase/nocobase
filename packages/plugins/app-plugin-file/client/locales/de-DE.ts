@@ -283,9 +283,6 @@ const deDE: LocaleResource<typeof enUS> = {
         'Datenträger, auf denen Dateien liegen, und der Standarddatenträger für neue Uploads',
       disks: 'Speicherdatenträger',
     },
-    links: {
-      configure: 'Datenträger konfigurieren',
-    },
     setDefault: 'Als Standard festlegen',
     check: {
       run: 'Verbindung testen',
