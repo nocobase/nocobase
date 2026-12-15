@@ -49,6 +49,8 @@ Deployment metadata:
 const { generateDatabaseManifests } =
   await import('@nocobase/dev-config/build/database-manifests');
 const { default: spawn } = await import('cross-spawn');
+const { supportsPostgresSchemaBackup } =
+  await import('./utils/server-deps.mjs');
 const { resolveTypeScript } = await import('./utils/typescript.mjs');
 const {
   assertCliPluginRegistrationsCurrent,
@@ -220,6 +222,7 @@ const recordDeploymentMetadata = () => {
   const nocobase = { ...distPackage.nocobase, relocatable: true, builtAt };
   // An archive from an earlier build recorded the path it was built for; this one has none.
   delete nocobase.basePath;
+  if (supportsPostgresSchemaBackup(distDir)) nocobase.postgresSchemaBackup = 1;
   distPackage.nocobase = nocobase;
   fs.writeFileSync(
     distPackagePath,
@@ -374,7 +377,6 @@ run('Generate server package', 'node', [
     new URL('./utils/build-server-dist-package.mjs', import.meta.url),
   ),
 ]);
-recordDeploymentMetadata();
 // Installed with pnpm, matching the rest of this project, and run with `dist` as the working directory rather than
 // through `--dir`. pnpm resolves `allowBuilds` from the directory it runs in, and `utils/build-server-dist-package.mjs`
 // wrote a `pnpm-workspace.yaml` there carrying it. `--dir` leaves the process in the application root, where pnpm
@@ -418,6 +420,7 @@ run('Prune deployment artifacts', 'node', [
 run('Verify server dependencies', 'node', [
   fileURLToPath(new URL('./utils/verify-server-deps.mjs', import.meta.url)),
 ]);
+recordDeploymentMetadata();
 // Last, with the deployment tree complete and installed. A hook here sees what a deployment will see, and runs
 // before `--tar` so whatever it produces is packed with everything else.
 runHookStage(buildHooks, 'afterBuild', run);

@@ -328,6 +328,7 @@ exec ${shell(client)} "$@"`,
         throw new Error('Expected PostgreSQL');
       const tenant = { ...connection, schema: 'lab_*' };
       target.connections = [tenant];
+      target.keyFingerprints = [{ version: '1', fingerprint: 'a'.repeat(64) }];
       await query(
         `CREATE SCHEMA "lab_*";
       CREATE SCHEMA lab_b;
@@ -358,13 +359,58 @@ exec ${shell(client)} "$@"`,
       UPDATE lab_b.private_rows SET value = 'live'`,
         name,
       );
+      const sibling = {
+        ...target,
+        connections: [{ ...tenant, schema: 'lab_b' }],
+        keyFingerprints: [{ version: '1', fingerprint: 'b'.repeat(64) }],
+      };
+      const mismatch = {
+        code: 'RESTORE_SERVER_MISMATCH',
+        message: expect.stringContaining('PostgreSQL backup schema'),
+      };
+      expect(
+        await verifyBackup(archive, { target: sibling, tmpDir: root }),
+      ).toMatchObject({
+        ok: false,
+        problems: [mismatch],
+      });
+      await expect(
+        restoreBackup(archive, sibling, { tmpDir: root }),
+      ).rejects.toMatchObject(mismatch);
+      // A manifest naming the target must not turn a dump with no matching
+      // objects into a successful, destructive empty restore.
+      const mislabeled = join(root, 'mislabeled.tgz');
+      const manifest = structuredClone(saved.manifest);
+      const entry = manifest.connections[0]!;
+      if (entry.mode !== 'dump') throw new Error('Expected dump');
+      entry.server.schema = 'lab_b';
+      await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
+      execFileSync('tar', ['-xzf', archive, '-C', root, 'index.jsonl']);
+      execFileSync('tar', [
+        '-czf',
+        mislabeled,
+        '-C',
+        root,
+        'manifest.json',
+        'index.jsonl',
+        dump.path,
+      ]);
       await expect(
         restoreBackup(
-          archive,
-          { ...target, connections: [{ ...tenant, schema: 'lab_b' }] },
+          mislabeled,
+          { ...sibling, keyFingerprints: target.keyFingerprints },
           { tmpDir: root },
         ),
-      ).rejects.toMatchObject({ code: 'RESTORE_SERVER_MISMATCH' });
+      ).rejects.toMatchObject({
+        code: 'BACKUP_DATABASE_INTEGRITY',
+        message: expect.stringContaining('declared backup schema'),
+      });
+      expect(await query('SELECT content FROM "lab_*".uploads', name)).toEqual([
+        { content: 'after' },
+      ]);
+      expect(await query('SELECT * FROM lab_b.private_rows', name)).toEqual([
+        { value: 'live' },
+      ]);
       const other = new pg.Client({
         host,
         port,

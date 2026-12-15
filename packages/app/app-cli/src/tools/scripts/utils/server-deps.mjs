@@ -4,6 +4,7 @@
 // The rest classify native modules, which is what `retarget-native.mjs` acts on and `verify-server-deps.mjs`
 // reports against.
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 /** Install scripts that mean the package compiles or downloads a binary at install time. */
@@ -11,6 +12,31 @@ const NATIVE_INSTALL_SIGNAL =
   /prebuild-install|node-gyp|node-pre-gyp|prebuildify|cmake-js/;
 
 export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+// The production install can resolve different versions from the build workspace.
+// Follow nested overrides too, but never fall back to packages outside the archive.
+export function supportsPostgresSchemaBackup(distDir) {
+  const installed = (owner, name) => {
+    const paths = createRequire(owner).resolve.paths(name);
+    for (const directory of paths) {
+      if (!directory.startsWith(distDir + path.sep)) continue;
+      const file = path.join(directory, name, 'package.json');
+      if (!fs.existsSync(file)) continue;
+      const pkg = readJson(file);
+      return pkg.name === name && pkg.nocobase?.postgresSchemaBackup === 1
+        ? file
+        : undefined;
+    }
+  };
+  const app = path.join(distDir, 'package.json');
+  const cli = installed(app, '@nocobase/app-cli');
+  const server = cli && installed(cli, '@nocobase/app-server');
+  return Boolean(
+    server &&
+    installed(cli, '@nocobase/backup') &&
+    installed(server, '@nocobase/backup'),
+  );
+}
 
 export const sizeOf = (file) => {
   try {

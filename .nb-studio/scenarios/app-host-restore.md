@@ -7,7 +7,13 @@ function: App Host deployment set recovery
   {
     "key": "app-host-restore.tenant-schema",
     "title": "An operator restores a PostgreSQL tenant while another tenant uses the same database",
-    "expected": "The tenant has its original records again. The second tenant stays online with its latest records, and restoring the archive to a different schema is refused.",
+    "expected": "The tenant has its original records again. The second tenant stays online with its latest records.",
+    "requires": ["docker"]
+  },
+  {
+    "key": "app-host-restore.wrong-schema",
+    "title": "An operator tries to restore another tenant's PostgreSQL backup",
+    "expected": "The error identifies the schema mismatch even when the tenants have different encryption keys. Both tenants keep their current records.",
     "requires": ["docker"]
   },
   {

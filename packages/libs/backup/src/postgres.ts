@@ -241,10 +241,35 @@ export const postgresEngine: DatabaseEngine<PostgresBackupConnection> = {
       };
     });
   },
-  async verify(file, _server, context) {
-    await runClient(context.tools.pgRestore ?? 'pg_restore', ['--list', file], {
-      signal: context.signal,
-    });
+  async verify(file, server, context) {
+    // Without strict matching a mislabeled dump produces an empty restore script,
+    // which would still commit the statements clearing the target schema.
+    const scope = server.schema;
+    try {
+      await runClient(
+        context.tools.pgRestore ?? 'pg_restore',
+        [
+          '--list',
+          ...(scope === undefined
+            ? []
+            : ['--strict-names', '--schema=' + scope]),
+          file,
+        ],
+        { signal: context.signal },
+      );
+    } catch (error) {
+      if (
+        scope === undefined ||
+        !(error instanceof BackupError) ||
+        error.code !== 'BACKUP_CLIENT_FAILED'
+      )
+        throw error;
+      throw new BackupError(
+        'BACKUP_DATABASE_INTEGRITY',
+        'Cannot verify the PostgreSQL dump. It must contain objects in the declared backup schema.',
+        error.details,
+      );
+    }
   },
   async probe(connection) {
     return withClient(connection, async (client) => ({

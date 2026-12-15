@@ -13,6 +13,8 @@ Preinstalled plugins belong in devDependencies and provide Skills. Run `pnpm noc
 
 When hosting PostgreSQL tenants in a shared database, use child builds that declare `nocobase.postgresSchemaBackup: 1` in `dist/package.json`. With `NOCOBASE_TENANT_ID` set, the backup CLI scopes the main PostgreSQL connection to its configured schema (default `public`). Keep that environment and configuration for verification and restore. Pre-create one schema per tenant, grant its role USAGE and CREATE there and restrict access to other schemas. Keep tables, partitions, views and their dependencies within the same schema. A whole-database backup cannot be restored to a tenant schema.
 
+The build checks the installed production copies of `@nocobase/app-cli`, `@nocobase/app-server` and `@nocobase/backup` for schema support. If the flag is missing, check dependency overrides and update the packages together. Never add the flag by hand. A scoped dump must contain restorable objects in its declared schema. If verification reports a schema mismatch, select the backup of the intended tenant and keep the tenant's configuration and keys intact.
+
 ## Stop and identify the deployment
 
 Before building or changing a server, record:

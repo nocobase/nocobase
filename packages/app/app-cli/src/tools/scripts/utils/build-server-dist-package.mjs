@@ -487,7 +487,6 @@ const distPackage = {
   type: 'module',
   nocobase: {
     ...rootPackage.nocobase,
-    postgresSchemaBackup: 1,
     developmentPlugins,
   },
   main: './server/embedded.js',
@@ -508,6 +507,8 @@ const distPackage = {
   dependencies,
 };
 
+// A source manifest must not opt an unverified deployment into shared databases.
+delete distPackage.nocobase.postgresSchemaBackup;
 writeJson(distPackagePath, distPackage);
 writeDistWorkspace();
 writeDistNpmrc();
