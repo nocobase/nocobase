@@ -33,9 +33,11 @@ export default class BackupVerify extends AppCommand {
     const result = await runBackupCommand(async (signal) => {
       const verified = flags['archive-only']
         ? await verifyBackup(args.file, { sha256: flags.sha256, signal })
-        : await this.withApp(async ({ app }) =>
+        : await this.withApp(async ({ app, env }) =>
             verifyBackup(args.file, {
-              target: await resolveAppBackupTarget(app),
+              target: await resolveAppBackupTarget(app, {
+                tenant: Boolean(env.NOCOBASE_TENANT_ID),
+              }),
               sha256: flags.sha256,
               signal,
             }),

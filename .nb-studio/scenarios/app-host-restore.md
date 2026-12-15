@@ -5,6 +5,12 @@ function: App Host deployment set recovery
 ```json
 [
   {
+    "key": "app-host-restore.tenant-schema",
+    "title": "An operator restores a PostgreSQL tenant while another tenant uses the same database",
+    "expected": "The tenant has its original records again. The second tenant stays online with its latest records, and restoring the archive to a different schema is refused.",
+    "requires": ["docker"]
+  },
+  {
     "key": "app-host-restore.partial",
     "title": "A control plane recovers valid deployments from a mixed deployment set",
     "expected": "Valid deployments recover and the App Host response identifies each rejected deployment by position and error code."

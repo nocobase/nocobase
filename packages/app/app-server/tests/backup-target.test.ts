@@ -472,6 +472,7 @@ it('keeps explicit backup TLS and executable overrides for a database', async ()
         main: {
           dialect: 'postgres',
           database: 'example',
+          schema: 'tenant_a',
           username: 'exporter',
           ssl: { rejectUnauthorized: false },
         },
@@ -481,6 +482,9 @@ it('keeps explicit backup TLS and executable overrides for a database', async ()
   });
   const inferred = await resolveAppBackupTarget(app);
   expect(inferred.connections[0]).toMatchObject({ tls: { mode: 'require' } });
+  expect(inferred.connections[0]).not.toHaveProperty('schema');
+  const hosted = await resolveAppBackupTarget(app, { tenant: true });
+  expect(hosted.connections[0]).toMatchObject({ schema: 'tenant_a' });
   expect(inferred.tools).toEqual({
     pgDump: join(paths.deploymentRootDir, 'tools/pg_dump'),
     psql: 'psql',

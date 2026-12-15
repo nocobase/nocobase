@@ -11,6 +11,8 @@ Do not treat a process being healthy as proof that the application is usable. A 
 
 Preinstalled plugins belong in devDependencies and provide Skills. Run `pnpm nocobase plugin register <name>` to enable one. Run `plugin unregister <name>` to retain it for development or `plugin remove <name>` to uninstall it together with its synchronized Skills.
 
+When hosting PostgreSQL tenants in a shared database, use child builds that declare `nocobase.postgresSchemaBackup: 1` in `dist/package.json`. With `NOCOBASE_TENANT_ID` set, the backup CLI scopes the main PostgreSQL connection to its configured schema (default `public`). Keep that environment and configuration for verification and restore. Pre-create one schema per tenant, grant its role USAGE and CREATE there and restrict access to other schemas. Keep tables, partitions, views and their dependencies within the same schema. A whole-database backup cannot be restored to a tenant schema.
+
 ## Stop and identify the deployment
 
 Before building or changing a server, record:

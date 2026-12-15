@@ -60,6 +60,8 @@ interface ServerConnection extends ConnectionBase {
 
 export interface PostgresBackupConnection extends ServerConnection {
   dialect: 'postgres';
+  /** Limit all snapshot reads and restores to this existing schema. Omit for a dedicated database. */
+  schema?: string;
   tls?: { mode: 'require' | 'verify-full'; caFile?: string };
 }
 
@@ -152,6 +154,8 @@ export interface ServerInfo {
   majorVersion: number;
   charset: string;
   lowerCaseTableNames?: number;
+  /** Present only for a schema-scoped PostgreSQL dump. */
+  schema?: string;
 }
 
 export interface SnapshotInfo {

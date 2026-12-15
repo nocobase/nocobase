@@ -153,6 +153,7 @@ describe('server package generation', () => {
     const dist = readJson(path.join(root, 'dist/package.json'));
     expect(dist.nocobase).toEqual({
       templateKind: 'app',
+      postgresSchemaBackup: 1,
       developmentPlugins: {
         [portal]: {
           version: '1.0.0',
