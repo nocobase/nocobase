@@ -12,7 +12,7 @@ import { DrawerFormLayout, Table } from '@nocobase/client-v2';
 import type { Collection } from '@nocobase/flow-engine';
 import { useFlowContext, useFlowEngine } from '@nocobase/flow-engine';
 import { useMemoizedFn, useRequest } from 'ahooks';
-import { Alert, App, Empty, Form, Radio, Tabs, Tag, Typography, theme } from 'antd';
+import { Alert, App, Button, Empty, Form, Radio, Spin, Tabs, Tag, Typography, theme } from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { compileLegacyTemplate, compileLegacyTemplateText } from '../../utils/compileLegacyTemplate';
@@ -205,17 +205,6 @@ function ResourcePermissionForm(props: ResourcePermissionFormProps) {
 
   const request = useRequest(
     async () => {
-      if (!props.activeRole?.name) {
-        return undefined;
-      }
-      if (!props.collection.exists) {
-        const initialValues = {
-          usingActionsConfig: false,
-          actions: [],
-        };
-        form.setFieldsValue(initialValues);
-        return initialValues;
-      }
       const response = await resource.get({
         filter: {
           dataSourceKey: props.dataSource.key,
@@ -223,18 +212,40 @@ function ResourcePermissionForm(props: ResourcePermissionFormProps) {
         },
         appends: ['actions', 'actions.scope'],
       });
-      const values = getResponseData<Record<string, unknown>>(response) || {
-        usingActionsConfig: props.collection.usingConfig === 'resourceAction',
-        actions: [],
-      };
-      form.setFieldsValue(values);
+      const values = getResponseData<Record<string, unknown>>(response);
+      if (
+        typeof values?.usingActionsConfig !== 'boolean' ||
+        (values.usingActionsConfig && !Array.isArray(values.actions))
+      ) {
+        return undefined;
+      }
       return values;
     },
     {
       refreshDeps: [props.activeRole?.name, props.collection.name, props.dataSource.key],
-      ready: Boolean(props.activeRole?.name),
+      ready: Boolean(props.activeRole?.name && props.collection.exists),
     },
   );
+
+  const initialValues = props.collection.exists ? request.data : { usingActionsConfig: false, actions: [] };
+  if (request.loading || request.error || !initialValues) {
+    return (
+      <DrawerFormLayout title={props.t('Configure permission')} footer={<></>}>
+        {request.loading ? (
+          <div role="status" aria-label={props.t('Loading')}>
+            <Spin />
+          </div>
+        ) : (
+          <Alert
+            type="error"
+            showIcon
+            message={props.t('Data loading failed')}
+            action={<Button onClick={request.refresh}>{props.t('Try again')}</Button>}
+          />
+        )}
+      </DrawerFormLayout>
+    );
+  }
 
   async function handleSubmit() {
     if (!props.activeRole?.name) {
@@ -251,18 +262,10 @@ function ResourcePermissionForm(props: ResourcePermissionFormProps) {
     <DrawerFormLayout
       title={props.t('Configure permission')}
       onSubmit={handleSubmit}
-      submitting={request.loading}
       submitText={props.t('Submit')}
       cancelText={props.t('Cancel')}
     >
-      <Form
-        form={form}
-        layout="vertical"
-        initialValues={{
-          usingActionsConfig: false,
-          actions: [],
-        }}
-      >
+      <Form form={form} layout="vertical" initialValues={initialValues}>
         <Form.Item name="usingActionsConfig" label={props.t('Permission policy')}>
           <Radio.Group
             options={[
