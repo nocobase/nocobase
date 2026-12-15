@@ -1,5 +1,17 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- Updated dependencies [39a7f6e]
+- Updated dependencies [8f206ff]
+- Updated dependencies [36ce613]
+  - @nocobase/app-plugin-config@0.1.0-beta.3
+  - @nocobase/app-cli@1.0.0-beta.50
+  - @nocobase/app-plugin-notification@2.0.0-beta.19
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.25
+
 ## 3.0.0-beta.2
 
 ### Minor Changes

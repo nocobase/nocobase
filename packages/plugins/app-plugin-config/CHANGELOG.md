@@ -1,5 +1,11 @@
 # @nocobase/app-plugin-config
 
+## 0.1.0-beta.3
+
+### Minor Changes
+
+- 39a7f6e: Rebuild System settings › Application configuration around a collapsible section sidebar that folds to icons, keep the search, state filter and open section in the address, list unsaved changes for review before saving, ask before leaving with unsaved changes, and use shadcn components throughout.
+
 ## 0.1.0-beta.2
 
 ### Minor Changes

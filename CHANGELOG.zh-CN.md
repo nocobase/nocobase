@@ -2,6 +2,17 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-15.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.1)
+
+### 🚀 优化
+
+- **[配置]** 应用配置页改为可折叠的配置段侧栏，可收起为图标栏；选择配置段时保留搜索与筛选，保存前可查看改动清单，未保存离开时会先确认。 ([#12122](https://github.com/nocobase/nocobase/pull/12122))
+
+### 🐛 修复
+
+- **[通知]** 变量名带点的通知类型（如 `{{document.title}}`）又可以保存默认文案了。 ([#12099](https://github.com/nocobase/nocobase/pull/12099))
+- **[命令行]** 后端首次启动失败或端口冲突时，`nocobase dev` 会停止运行并避免把请求转发给其他应用，热更新时的代码错误修复后可继续使用原地址。 ([#12121](https://github.com/nocobase/nocobase/pull/12121))
+
 ## [nocobase-v3-beta/2026-12-14.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-14.1)
 
 ### 🎉 新特性

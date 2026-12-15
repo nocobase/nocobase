@@ -1,5 +1,11 @@
 # @nocobase/app-cli
 
+## 1.0.0-beta.50
+
+### Patch Changes
+
+- 8f206ff: Stop the development server on initial backend startup failure or a port conflict, prevent requests from reaching another application, and keep watching for fixes after a failed reload.
+
 ## 1.0.0-beta.49
 
 ### Minor Changes
