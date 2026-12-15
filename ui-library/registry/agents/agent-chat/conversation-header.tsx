@@ -5,7 +5,6 @@ import {
   FullscreenIcon,
   HistoryIcon,
   SquarePenIcon,
-  ListIcon,
   MoreHorizontalIcon,
   PanelRightIcon,
   XIcon,
@@ -45,11 +44,6 @@ export interface ConversationHeaderProps {
   readonly onOpenInPanel?: (() => void) | undefined;
   /** The conversation is loading: a placeholder stands in for its title. */
   readonly loading?: boolean;
-  /**
-   * Receives the element the conversation's choices (agent, model, thinking level) render into: given, the controls
-   * share the first row with them and the title moves to a row of its own, as in the panel.
-   */
-  readonly choiceSlot?: ((element: HTMLElement | null) => void) | undefined;
   readonly metadata?: ReactNode;
   readonly summary?: ReactNode;
   /** Low-frequency native commands such as archive and delete. */
@@ -75,7 +69,6 @@ export function ConversationHeader({
   openPageBlocked = false,
   onOpenInPanel,
   loading = false,
-  choiceSlot,
   metadata,
   summary,
   menuItems,
@@ -92,13 +85,6 @@ export function ConversationHeader({
       data-testid='conversation-header'
     >
       <div className='flex min-w-0 items-center gap-1'>
-        {choiceSlot ? (
-          <div
-            ref={choiceSlot}
-            className='flex min-w-0 flex-1 items-center gap-1'
-            data-testid='chat-header-choice'
-          />
-        ) : null}
         {onBack && (
           <Button
             variant='ghost'
@@ -106,13 +92,12 @@ export function ConversationHeader({
             className={cn('shrink-0', backClassName)}
             data-testid='chat-history-button'
             aria-label={t('chat.backToList')}
-            title={choiceSlot ? t('chat.backToList') : undefined}
             onClick={onBack}
           >
-            {choiceSlot ? <ListIcon /> : <ArrowLeftIcon />}
+            <ArrowLeftIcon />
           </Button>
         )}
-        {choiceSlot ? null : loading ? (
+        {loading ? (
           <TitlePlaceholder />
         ) : (
           <ConversationHeading title={title} onRename={onRename} />
@@ -218,15 +203,6 @@ export function ConversationHeader({
           </Button>
         )}
       </div>
-      {choiceSlot ? (
-        <div className='flex min-w-0 items-center'>
-          {loading ? (
-            <TitlePlaceholder />
-          ) : (
-            <ConversationHeading title={title} onRename={onRename} />
-          )}
-        </div>
-      ) : null}
       {metadata && (
         <div className='flex min-w-0 flex-nowrap items-center gap-1.5'>
           {metadata}

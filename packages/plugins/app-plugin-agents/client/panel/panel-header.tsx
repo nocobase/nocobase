@@ -1,4 +1,3 @@
-import { cn } from 'cn';
 import { useContext, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import { ShareConversation } from './share-conversation.js';
@@ -26,37 +25,24 @@ import {
   ConversationHeader,
   ConversationHeading,
 } from './conversation-header.js';
-import { ConversationMetadata } from './conversation-metadata.js';
 import { DeleteConversationDialog } from './delete-conversation.js';
 import { useMediaQuery } from './use-media-query.js';
-import { useChatMode } from './chat-mode.js';
 import { useChatTranslation } from './chat-i18n.js';
 import { replaceable } from '../ui-slots.js';
 
-export interface PanelHeaderProps {
-  /**
-   * Receives the element the conversation renders its choices into (the agent, the model and its thinking level);
-   * a replacement that leaves it out shows them in the composer's toolbar instead.
-   */
-  readonly choiceSlot?: ((element: HTMLElement | null) => void) | undefined;
-}
-
 /**
- * The panel's header over a conversation: its choices, the conversation list, a new conversation, the full-page view,
- * the panel's size, the conversation's menu and close, then its title; replaceable as `PanelHeader`.
+ * The panel's header over a conversation, on one row: its title, then the conversation list, a new conversation, the
+ * full-page view, the panel's size, the conversation's menu and close; replaceable as `PanelHeader`. The
+ * conversation's agent, model and thinking choices stay in the composer's toolbar, as on the full-page view.
  */
+export type PanelHeaderProps = Record<string, never>;
+
 function subscribeNothing(): () => void {
   return () => {};
 }
 
-/**
- * The panel's default header. With `choiceSlot` (the panel passes one), the conversation's agent, model and thinking
- * choices sit in its first row, beside its controls, and the title moves to a row of its own; without it they stay in
- * the composer's toolbar.
- */
-export function DefaultPanelHeader({
-  choiceSlot,
-}: PanelHeaderProps = {}): ReactElement {
+/** The panel's default header. */
+export function DefaultPanelHeader(): ReactElement {
   const panel = useChatPanel();
   const conversation = useConversation(panel.conversationId, {
     passive: true,
@@ -67,7 +53,6 @@ export function DefaultPanelHeader({
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const store = useContext(PageDraftStoreContext);
-  const chatMode = useChatMode();
   const { chatPath } = useContext(AgentsOptionsContext);
   // The draft opens the conversation list, which the application may have left out.
   const { list: hasChatList } = useChatPages(chatPath);
@@ -93,7 +78,6 @@ export function DefaultPanelHeader({
       const key = store.save({
         id: panel.conversationId,
         agent: panel.newAgentId,
-        agentMode: panel.agentMode ?? null,
         model: null,
         thinking: undefined,
         search: false,
@@ -124,7 +108,6 @@ export function DefaultPanelHeader({
   return (
     <>
       <ConversationHeader
-        choiceSlot={choiceSlot}
         title={conversation?.title?.trim() || t('chat.newConversation')}
         onRename={
           conversation && !conversation.snapshot
@@ -153,13 +136,6 @@ export function DefaultPanelHeader({
         }
         expanded={panel.mode === 'expanded'}
         onClose={panel.closeChat}
-        metadata={
-          conversation && !conversation.snapshot ? (
-            <ConversationMetadata conversation={conversation} />
-          ) : !conversation && chatMode.switchable ? (
-            <ModeSwitch />
-          ) : null
-        }
         menuItems={
           conversation && !conversation.snapshot ? (
             <>
@@ -238,7 +214,6 @@ export function PanelHistoryHeader(): ReactElement {
       <h2 className='min-w-0 flex-1 truncate text-sm font-semibold'>
         {t('chat.list.label')}
       </h2>
-      <ModeSwitch />
       <NewConversationButton />
       {!(!phone && panel.mode === 'expanded' && panel.view !== 'history') && (
         <Button
@@ -253,60 +228,6 @@ export function PanelHistoryHeader(): ReactElement {
     </header>
   );
 }
-/**
- * The switch between Chat Agents and Coding Agents, each with its own conversations: shown only when both are
- * configured. Choosing the other one opens its new conversation, or its history when the history is shown.
- */
-export function ModeSwitch(): ReactElement | null {
-  const chat = useChatMode();
-  const { t } = useChatTranslation();
-  if (!chat.switchable || !chat.mode) return null;
-  return (
-    <div
-      role='group'
-      aria-label={t('chat.modes.label')}
-      data-testid='chat-mode-switch'
-      data-mode={chat.mode}
-      className='inline-flex shrink-0 items-center gap-1'
-    >
-      {chat.modes.map((mode) => {
-        const current = mode === chat.mode;
-        const label = t(
-          mode === 'online' ? 'chat.modes.online' : 'chat.modes.runner',
-        );
-        return (
-          <button
-            key={mode}
-            type='button'
-            aria-pressed={current}
-            title={
-              current
-                ? label
-                : t(
-                    mode === 'online'
-                      ? 'chat.modes.switchToOnline'
-                      : 'chat.modes.switchToRunner',
-                  )
-            }
-            data-testid={`chat-mode-${mode}`}
-            onClick={() => {
-              if (!current) chat.switchTo(mode);
-            }}
-            className={cn(
-              'h-7 rounded-full border px-2.5 text-xs whitespace-nowrap',
-              current
-                ? 'border-transparent bg-accent font-medium text-accent-foreground'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** Compatibility for page titles; all editing UI lives in ConversationHeading. */
 export function ConversationTitle({
   conversation,
@@ -336,7 +257,7 @@ export function ConversationTitle({
 
 /** Public list action retained for applications that compose their own list heading. */
 export function NewConversationButton(): ReactElement {
-  const mode = useChatMode();
+  const panel = useChatPanel();
   const { t } = useChatTranslation();
   return (
     <Button
@@ -344,7 +265,10 @@ export function NewConversationButton(): ReactElement {
       variant='ghost'
       size='icon-sm'
       aria-label={t('chat.newConversation')}
-      onClick={mode.startNew}
+      onClick={() => {
+        panel.selectConversation(null);
+        panel.focusComposer();
+      }}
     >
       <SquarePenIcon />
     </Button>

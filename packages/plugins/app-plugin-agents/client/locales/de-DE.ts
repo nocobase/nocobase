@@ -1637,8 +1637,6 @@ const deDE: LocaleResource<typeof enUS> = {
       modelLoadFailed:
         'Das Modell der Unterhaltung konnte nicht geladen werden',
       modelChangeFailed: 'Die Modelländerung konnte nicht bestätigt werden',
-      modelSearch: 'Modelle suchen',
-      noMatchingModels: 'Keine passenden Modelle',
       modelHint: 'Wählen Sie ein Online-Modell zum Chatten.',
       mixedHint:
         'Wählen Sie zum Chatten ein Online-Modell oder einen Agenten in einer Laufzeitumgebung.',
@@ -1830,13 +1828,6 @@ const deDE: LocaleResource<typeof enUS> = {
       remove: 'Kontext entfernen: {{label}}',
       inspect: 'Kontext anzeigen: {{label}}',
       preview: 'Kontext: {{label}}',
-    },
-    modes: {
-      label: 'Agent-Typ',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Zu Chat Agent wechseln',
-      switchToRunner: 'Zu Coding Agent wechseln',
     },
     history: {
       title: 'Gespräche',

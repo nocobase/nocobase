@@ -411,13 +411,6 @@ export interface AgentChatLocale {
       readonly inspect: string;
       readonly preview: string;
     };
-    readonly modes: {
-      readonly label: string;
-      readonly online: string;
-      readonly runner: string;
-      readonly switchToOnline: string;
-      readonly switchToRunner: string;
-    };
     readonly agents: {
       readonly models: string;
       readonly defaultModel: string;
@@ -427,8 +420,6 @@ export interface AgentChatLocale {
       readonly modelOnlySwitch: string;
       readonly modelLoadFailed: string;
       readonly modelChangeFailed: string;
-      readonly modelSearch: string;
-      readonly noMatchingModels: string;
       readonly modelHint: string;
       readonly mixedHint: string;
       readonly search: string;
@@ -1015,13 +1006,6 @@ const agentChatEnUS: AgentChatLocale = {
       inspect: 'Show context: {{label}}',
       preview: 'Context: {{label}}',
     },
-    modes: {
-      label: 'Agent type',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Switch to Chat Agent',
-      switchToRunner: 'Switch to Coding Agent',
-    },
     agents: {
       models: 'Models',
       defaultModel: 'Default model',
@@ -1031,8 +1015,6 @@ const agentChatEnUS: AgentChatLocale = {
       modelOnlySwitch: 'Model: {{name}} · {{service}}; choose a model',
       modelLoadFailed: 'Could not load the conversation model',
       modelChangeFailed: 'Could not confirm the model change',
-      modelSearch: 'Search models',
-      noMatchingModels: 'No matching models',
       modelHint: 'Choose an online model to chat with.',
       mixedHint:
         'Choose an online model or an Agent on a runtime to chat with.',

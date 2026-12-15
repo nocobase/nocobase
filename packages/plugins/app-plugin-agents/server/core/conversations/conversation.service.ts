@@ -2367,6 +2367,11 @@ export function createConversationService(
           : null;
       if (linked && linked.length === 0)
         return { items: [], nextCursor: null } satisfies ConversationPage;
+      const filtered =
+        query.agentId && query.agentId !== 'online'
+          ? await findAgent(conn, query.agentId)
+          : null;
+      const chatModel = filtered?.source === 'service' ? filtered.chat : null;
       const rows = await conversationsRepo(conn).findMany({
         filter: (f) =>
           f.and([
@@ -2384,7 +2389,14 @@ export function createConversationService(
               ? [
                   query.agentId === 'online'
                     ? f.string('agentId').eq('0')
-                    : f.string('agentId').eq(query.agentId),
+                    : chatModel
+                      ? // A Chat Agent's conversations carry no agent id: they name its model service and model.
+                        f.and([
+                          f.string('agentId').eq('0'),
+                          f.string('modelService').eq(chatModel.modelService),
+                          f.string('model').eq(chatModel.model),
+                        ])
+                      : f.string('agentId').eq(query.agentId),
                 ]
               : []),
             ...(query.mode

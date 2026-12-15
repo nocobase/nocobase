@@ -46,7 +46,6 @@ import { Link } from 'react-router';
 import { ClientApplicationContext } from '@nocobase/app-client';
 import { pageAccess } from '@nocobase/app-client/plugins';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { createPortal } from 'react-dom';
 import {
   useCallback,
   useContext,
@@ -75,9 +74,9 @@ import { cn } from 'cn';
 import { NewChatChoice, ConversationModelChoice } from './agent-choice.js';
 import { AgentNotice } from './agent-status.js';
 import { errorStatus, useChatTranslation } from './chat-i18n.js';
-import { useChatMode } from './chat-mode.js';
 import { LoadError } from './chat-ui.js';
 import { Composer } from './composer.js';
+import { ConversationMetadata } from './conversation-metadata.js';
 import { LiveSteps, TurnAnnouncer } from './live-steps.js';
 import { MessageItem, PendingItem } from './message-item.js';
 import { MessageActions, MessageEditor } from './message-actions.js';
@@ -88,7 +87,6 @@ import {
   ResendAction,
   type ReplyStatus,
 } from './run-failure-card.js';
-import { useHeaderChoiceSlot } from './header-slot.js';
 import { AgentSlotOutlet } from '../ui-slots.js';
 
 const NO_ITEMS: readonly ChatTimelineItem[] = [];
@@ -106,11 +104,17 @@ export function ConversationView({
   conversationId,
   className,
   variant = 'panel',
+  identity = false,
 }: {
   readonly conversationId: string | null;
   readonly className?: string;
   /** `page`: the full-page view, its messages and composer centred at a readable width. */
   readonly variant?: ConversationVariant;
+  /**
+   * For a host whose header does not name the agent, such as the simple panel: a conversation's agent and runner in
+   * its composer's toolbar when it has no model to choose.
+   */
+  readonly identity?: boolean;
 }): ReactElement {
   const { t } = useChatTranslation();
   const panel = useChatPanel();
@@ -201,6 +205,7 @@ export function ConversationView({
       conversationId={conversationId}
       conversation={detail.data ?? null}
       onCreated={(id) => setCreated(id)}
+      identity={identity}
       className={className}
       variant={variant}
     />
@@ -222,11 +227,13 @@ function ConversationBody({
   onCreated,
   className,
   variant,
+  identity,
 }: {
   readonly conversationId: string | null;
   readonly conversation: ConversationDetail | null;
   readonly onCreated: (conversationId: string) => void;
   readonly className?: string;
+  readonly identity: boolean;
   readonly variant: ConversationVariant;
 }): ReactElement {
   const { t } = useChatTranslation();
@@ -337,21 +344,24 @@ function ConversationBody({
     conversationId ?? '',
     revision,
   );
-  const chatMode = useChatMode();
-  // The history mode sets the initial target; the draft picker offers both sources.
-  const offered = agents.data ? chatMode.agents : undefined;
+  // A new conversation goes to the agent asked for, the last used or a default, else the first Chat Agent; the
+  // picker offers every agent, and the one chosen decides what the conversation can do. A model picked without its
+  // Chat Agent (`ONLINE_AGENT_ID`) goes to a Chat Agent, with that model.
+  const firstChatAgent =
+    chatAgentsAvailable === false
+      ? undefined
+      : agents.data?.find((agent) => agent.mode === 'online');
   const target = conversation
     ? null
-    : (newConversationAgent(
-        offered,
-        panel.newAgentId,
-        panel.lastAgentId ?? null,
-      ) ??
-      // A Chat Agent chat, or a kind the person switched to, starts with its first agent.
-      (chatMode.mode === 'online' ||
-      (chatMode.mode !== null && panel.agentMode === chatMode.mode)
-        ? (offered?.[0] ?? null)
-        : null));
+    : panel.newAgentId === ONLINE_AGENT_ID
+      ? (firstChatAgent ?? null)
+      : (newConversationAgent(
+          agents.data,
+          panel.newAgentId,
+          panel.lastAgentId ?? null,
+        ) ??
+        firstChatAgent ??
+        null);
   // A new chat with a Chat Agent goes to the model it stands for.
   const chatTarget = target?.mode === 'online';
 
@@ -930,8 +940,6 @@ function ConversationBody({
     subject: scoped?.subject ?? null,
     insertText,
   };
-  // In the panel the agent, model and thinking choices sit in its header.
-  const headerSlot = useHeaderChoiceSlot();
 
   // Files dropped anywhere on the conversation go to the composer, which uploads them.
   const addFilesRef = useRef<((files: readonly File[]) => void) | null>(null);
@@ -981,6 +989,11 @@ function ConversationBody({
           selectModel.mutate(selected);
         }}
       />
+    ) : identity ? (
+      // The panel's header keeps one row: a conversation without a model to choose names its agent and runner here.
+      <div className='flex min-w-0 items-center gap-1'>
+        <ConversationMetadata conversation={conversation} />
+      </div>
     ) : null
   ) : (
     // Before the first message: who the conversation goes to.
@@ -1008,6 +1021,8 @@ function ConversationBody({
       onAgentChange={(agentId) => {
         setChosenSearch(false);
         setChosenThinking(undefined);
+        // A model chosen for a Chat Agent does not follow to another agent.
+        setChosenModel(null);
         selectConversation(null, agentId, {
           preserveComposer: true,
         });
@@ -1241,7 +1256,7 @@ function ConversationBody({
           conversationId={conversationId}
           agentId={conversation ? conversation.agent.id : (target?.id ?? null)}
           toolbar={
-            <div className='flex min-w-0 flex-wrap items-center gap-1'>
+            <div className='flex min-w-0 items-center gap-1'>
               {nativeConversation || chatTarget ? (
                 <Button
                   type='button'
@@ -1281,7 +1296,7 @@ function ConversationBody({
                   <GlobeIcon aria-hidden='true' />
                 </Button>
               ) : null}
-              {headerSlot ? null : choice}
+              {choice}
             </div>
           }
           notice={
@@ -1291,7 +1306,7 @@ function ConversationBody({
                 chatAgentGone={chatAgentGone}
               />
             ) : target === null && agents.isSuccess ? (
-              (offered?.length ?? 0) > 0 ? (
+              (agents.data?.length ?? 0) > 0 ? (
                 <p
                   className='text-xs text-muted-foreground'
                   data-testid='chat-choose-agent'
@@ -1305,7 +1320,6 @@ function ConversationBody({
           }
         />
       </div>
-      {headerSlot && choice ? createPortal(choice, headerSlot) : null}
     </section>
   );
 }

@@ -1568,8 +1568,6 @@ const koKR: LocaleResource<typeof enUS> = {
       modelOnlySwitch: '모델: {{name}} · {{service}}. 모델 선택',
       modelLoadFailed: '대화 모델을 불러올 수 없습니다',
       modelChangeFailed: '모델 변경을 확인할 수 없습니다',
-      modelSearch: '모델 검색',
-      noMatchingModels: '일치하는 모델 없음',
       modelHint: '대화할 온라인 모델을 선택하세요.',
       mixedHint: '대화할 온라인 모델 또는 실행 환경의 에이전트를 선택하세요.',
       search: '모델 또는 Agent 검색',
@@ -1755,13 +1753,6 @@ const koKR: LocaleResource<typeof enUS> = {
       remove: '컨텍스트 제거: {{label}}',
       inspect: '컨텍스트 표시: {{label}}',
       preview: '컨텍스트: {{label}}',
-    },
-    modes: {
-      label: 'Agent 유형',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Chat Agent로 전환',
-      switchToRunner: 'Coding Agent로 전환',
     },
     history: {
       title: '대화',

@@ -1651,8 +1651,6 @@ const esES: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Modelo: {{name}} · {{service}}; elige un modelo',
       modelLoadFailed: 'No se pudo cargar el modelo de la conversación',
       modelChangeFailed: 'No se pudo confirmar el cambio de modelo',
-      modelSearch: 'Buscar modelos',
-      noMatchingModels: 'No hay modelos que coincidan',
       modelHint: 'Elige un modelo en línea con el que chatear.',
       mixedHint:
         'Elige un modelo en línea o un agente de un entorno de ejecución para chatear.',
@@ -1842,13 +1840,6 @@ const esES: LocaleResource<typeof enUS> = {
       remove: 'Quitar contexto: {{label}}',
       inspect: 'Mostrar contexto: {{label}}',
       preview: 'Contexto: {{label}}',
-    },
-    modes: {
-      label: 'Tipo de Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Cambiar a Chat Agent',
-      switchToRunner: 'Cambiar a Coding Agent',
     },
     history: {
       title: 'Conversaciones',

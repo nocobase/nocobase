@@ -1600,8 +1600,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'モデル：{{name}} · {{service}}。モデルを選ぶ',
       modelLoadFailed: '会話のモデルを読み込めませんでした',
       modelChangeFailed: 'モデルの変更を確認できませんでした',
-      modelSearch: 'モデルを検索',
-      noMatchingModels: '一致するモデルはありません',
       modelHint: 'チャットするオンラインのモデルを選んでください。',
       mixedHint:
         'チャットするオンラインモデルか実行環境のエージェントを選択してください。',
@@ -1788,13 +1786,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       remove: 'コンテキストを削除：{{label}}',
       inspect: 'コンテキストを表示：{{label}}',
       preview: 'コンテキスト：{{label}}',
-    },
-    modes: {
-      label: 'Agent の種類',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Chat Agent に切り替え',
-      switchToRunner: 'Coding Agent に切り替え',
     },
     history: {
       title: '会話',

@@ -626,6 +626,34 @@ describe('Chat Agents', () => {
     ).toBe('minimal');
   });
 
+  it('finds a person’s chats by the Chat Agent that answers them', async () => {
+    await setUp();
+    await add({
+      modelService: 'acme-ai',
+      agents: [{ model: 'fast' }, { model: 'deep' }],
+    });
+    const create = async (model: string) =>
+      (
+        await h.request('POST', '/agents/conversations', {
+          user: 'alice',
+          body: { selectedModel: { modelService: 'acme-ai', model } },
+        })
+      ).body.data.id as string;
+    const fast = await create('fast');
+    const deep = await create('deep');
+    const listed = async (agentId: string) =>
+      (
+        await h.request(
+          'GET',
+          `/agents/conversations?agentId=${encodeURIComponent(agentId)}`,
+          { user: 'alice' },
+        )
+      ).body.data.map((item: { id: string }) => item.id);
+    expect(await listed(chatAgentId('acme-ai', 'fast'))).toEqual([fast]);
+    expect(await listed(chatAgentId('acme-ai', 'deep'))).toEqual([deep]);
+    expect(new Set(await listed('online'))).toEqual(new Set([fast, deep]));
+  });
+
   it('lets a scope that gives a panel chat its models create it, without a Chat Agent for them', async () => {
     await setUp();
     await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] });

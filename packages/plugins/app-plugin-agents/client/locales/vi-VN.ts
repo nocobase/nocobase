@@ -1590,8 +1590,6 @@ const viVN: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Mô hình: {{name}} · {{service}}; chọn mô hình',
       modelLoadFailed: 'Không thể tải mô hình của cuộc trò chuyện',
       modelChangeFailed: 'Không thể xác nhận việc đổi mô hình',
-      modelSearch: 'Tìm mô hình',
-      noMatchingModels: 'Không có mô hình phù hợp',
       modelHint: 'Chọn một mô hình trực tuyến để trò chuyện.',
       mixedHint:
         'Chọn mô hình trực tuyến hoặc tác tử trên môi trường thực thi để trò chuyện.',
@@ -1775,13 +1773,6 @@ const viVN: LocaleResource<typeof enUS> = {
       remove: 'Xóa ngữ cảnh: {{label}}',
       inspect: 'Hiện ngữ cảnh: {{label}}',
       preview: 'Ngữ cảnh: {{label}}',
-    },
-    modes: {
-      label: 'Loại Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Chuyển sang Chat Agent',
-      switchToRunner: 'Chuyển sang Coding Agent',
     },
     history: {
       title: 'Cuộc trò chuyện',

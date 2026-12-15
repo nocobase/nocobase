@@ -1596,8 +1596,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       modelOnlySwitch: '模型：{{name}} · {{service}}；選擇模型',
       modelLoadFailed: '無法載入會話模型',
       modelChangeFailed: '無法確認模型切換結果',
-      modelSearch: '搜尋模型',
-      noMatchingModels: '沒有符合的模型',
       modelHint: '選擇與線上大模型對話。',
       mixedHint: '選擇與線上大模型或執行環境中的 Agent 對話。',
       search: '搜尋模型或 Agent',
@@ -1771,13 +1769,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       remove: '移除上下文：{{label}}',
       inspect: '檢視上下文：{{label}}',
       preview: '上下文：{{label}}',
-    },
-    modes: {
-      label: 'Agent 類型',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: '切換到 Chat Agent',
-      switchToRunner: '切換到 Coding Agent',
     },
     history: {
       title: '對話歷史',

@@ -1647,8 +1647,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Модель: {{name}} · {{service}}; выберите модель',
       modelLoadFailed: 'Не удалось загрузить модель разговора',
       modelChangeFailed: 'Не удалось подтвердить смену модели',
-      modelSearch: 'Поиск моделей',
-      noMatchingModels: 'Нет подходящих моделей',
       modelHint: 'Выберите онлайн-модель для общения.',
       mixedHint:
         'Выберите для беседы онлайн-модель или агента в среде выполнения.',
@@ -1833,13 +1831,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       remove: 'Удалить контекст: {{label}}',
       inspect: 'Показать контекст: {{label}}',
       preview: 'Контекст: {{label}}',
-    },
-    modes: {
-      label: 'Тип Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Переключиться на Chat Agent',
-      switchToRunner: 'Переключиться на Coding Agent',
     },
     history: {
       title: 'Беседы',

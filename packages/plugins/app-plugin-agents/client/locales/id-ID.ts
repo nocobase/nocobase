@@ -1592,8 +1592,6 @@ const idID: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Model: {{name}} · {{service}}; pilih model',
       modelLoadFailed: 'Tidak dapat memuat model percakapan',
       modelChangeFailed: 'Tidak dapat mengonfirmasi perubahan model',
-      modelSearch: 'Cari model',
-      noMatchingModels: 'Tidak ada model yang cocok',
       modelHint: 'Pilih model online untuk diajak mengobrol.',
       mixedHint:
         'Pilih model daring atau agen di lingkungan eksekusi untuk memulai obrolan.',
@@ -1778,13 +1776,6 @@ const idID: LocaleResource<typeof enUS> = {
       remove: 'Hapus konteks: {{label}}',
       inspect: 'Tampilkan konteks: {{label}}',
       preview: 'Konteks: {{label}}',
-    },
-    modes: {
-      label: 'Jenis Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Beralih ke Chat Agent',
-      switchToRunner: 'Beralih ke Coding Agent',
     },
     history: {
       title: 'Percakapan',

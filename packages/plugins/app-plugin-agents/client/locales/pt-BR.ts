@@ -1644,8 +1644,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       modelOnlySwitch: 'Modelo: {{name}} · {{service}}; escolher um modelo',
       modelLoadFailed: 'Não foi possível carregar o modelo da conversa',
       modelChangeFailed: 'Não foi possível confirmar a troca de modelo',
-      modelSearch: 'Pesquisar modelos',
-      noMatchingModels: 'Nenhum modelo correspondente',
       modelHint: 'Escolha um modelo online para conversar.',
       mixedHint:
         'Escolha um modelo online ou um agente em um ambiente de execução para conversar.',
@@ -1835,13 +1833,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       remove: 'Remover contexto: {{label}}',
       inspect: 'Mostrar contexto: {{label}}',
       preview: 'Contexto: {{label}}',
-    },
-    modes: {
-      label: 'Tipo de Agent',
-      online: 'Chat Agent',
-      runner: 'Coding Agent',
-      switchToOnline: 'Alternar para Chat Agent',
-      switchToRunner: 'Alternar para Coding Agent',
     },
     history: {
       title: 'Conversas',
