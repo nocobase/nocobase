@@ -1682,6 +1682,7 @@
     "Access control": "Access control",
     "Add parameter": "Add parameter",
     "Add request header": "Add request header",
+    "Authentication failed for the target service. Check the custom request settings.": "Authentication failed for the target service. Check the custom request settings.",
     "Body": "Body",
     "Custom Request": "Custom Request",
     "Enter description info": "Enter description info",
