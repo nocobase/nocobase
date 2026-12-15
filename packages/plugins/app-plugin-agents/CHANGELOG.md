@@ -1,5 +1,35 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.31
+
+### Patch Changes
+
+- 8250d00: Show the agent picker in the composer's toolbar in the chat side panel as on the full-page view, keep the panel's header on one row with a conversation's agent and runner in the composer's toolbar, and list agents in one plain list without search, headings or gaps in both new and existing conversations, keeping an agent that cannot answer visible but disabled with the reason, even when it is the current one, and truncating a long name so the reason and the check stay visible. Remove the Chat Agent / Coding Agent switch from the side panel, its conversation list and the conversations page: the lists show every conversation and filter by any agent, a Chat Agent included, and a new conversation offers every agent, starting with the last used or default one, so the agent picked decides what it can do.
+- e63ec2e: Check alternative business actions when listing CLI commands and handling direct agent requests and show invalid fields in terminal errors and in the optional JSON error.details.fieldViolations array.
+- 6961ba4: Runtime configuration is now a capability plugins build on. `app.config.toApiError()` and `app.config.requestRestart()` join `app.config.update()`, so a plugin changes its own settings from its own routes.
+
+  BREAKING: `PATCH /api/config` and `POST /api/config/restart` are removed, with the `config update` and `config restart` commands of an application's own CLI. Use `nocobase config set --target store`, or an application route that calls `app.config.update()`. `GET /api/config` and `GET /api/config/status` stay. The Application configuration page at `/settings/config` is read-only and no menu or settings page links to it.
+
+  The runtime configuration store is on by default (`config.store.type: database`) when `@nocobase/app-plugin-config` is registered and the application has a default database connection. Set `config.store.type: none` or `APP_CONFIG_STORE=none` to keep it off. With the store on, `nocobase config set` and `config unset` without `--target` change the store for every setting it can hold; add `--target file` where a script prepares `config.yml`. The installer keeps writing `--set` values to `config.yml`.
+
+  `FileStorageConfigLink` and `NotificationConfigLink` are removed from the page kits of the file and notification plugins; an ejected copy of their settings pages drops the import and the element.
+
+- a76c53f: Show a Chat Agent turn that reaches its step limit as paused with a Continue button instead of a failed reply, and let the virtual shell write to `/dev/null` so `2>/dev/null` and `> /dev/null` no longer stop the whole command.
+- Updated dependencies [5339f7b]
+- Updated dependencies [e63ec2e]
+- Updated dependencies [6961ba4]
+- Updated dependencies [85624f7]
+- Updated dependencies [f42755f]
+- Updated dependencies [55ceadd]
+- Updated dependencies [0eecfbe]
+  - @nocobase/app-client@4.0.0-beta.21
+  - @nocobase/app-plugin-authentication@2.0.0-beta.33
+  - @nocobase/app-cli-client@0.1.0-beta.33
+  - @nocobase/app-server@5.0.0-beta.20
+  - @nocobase/app-cli@1.0.0-beta.51
+  - @nocobase/app-plugin-file@1.0.0-beta.41
+  - @nocobase/app-plugin-authorization@1.0.0-beta.48
+
 ## 2.0.0-beta.30
 
 ### Minor Changes

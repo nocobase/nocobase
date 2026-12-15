@@ -1,5 +1,12 @@
 # @nocobase/agent-runner
 
+## 0.1.0-beta.44
+
+### Patch Changes
+
+- Updated dependencies [e63ec2e]
+  - @nocobase/app-cli-client@0.1.0-beta.33
+
 ## 0.1.0-beta.43
 
 ### Patch Changes
