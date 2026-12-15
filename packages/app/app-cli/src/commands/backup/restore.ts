@@ -39,14 +39,20 @@ export default class BackupRestore extends AppCommand {
   public async run(): Promise<RestoreBackupResult> {
     const { args, flags } = await this.parse(BackupRestore);
     const result = await runBackupCommand((signal) =>
-      this.withApp(async ({ app }) =>
-        restoreBackup(args.file, await resolveAppBackupTarget(app), {
-          sha256: flags.sha256,
-          connections: flags.connection,
-          allowPartial: flags['allow-partial'],
-          filesOnly: flags['files-only'],
-          signal,
-        }),
+      this.withApp(async ({ app, env }) =>
+        restoreBackup(
+          args.file,
+          await resolveAppBackupTarget(app, {
+            tenant: Boolean(env.NOCOBASE_TENANT_ID),
+          }),
+          {
+            sha256: flags.sha256,
+            connections: flags.connection,
+            allowPartial: flags['allow-partial'],
+            filesOnly: flags['files-only'],
+            signal,
+          },
+        ),
       ),
     );
     for (const entry of result.connections)

@@ -45,16 +45,21 @@ export default class BackupCreate extends AppCommand {
   public async run(): Promise<CreateBackupResult> {
     const { flags } = await this.parse(BackupCreate);
     const result = await runBackupCommand((signal) =>
-      this.withApp(async ({ app }) =>
-        createBackup(await resolveAppBackupTarget(app), {
-          output: flags.output,
-          online: !flags.offline,
-          signal,
-          includeConnections: flags['include-connection'],
-          excludeConnections: flags['exclude-connection'],
-          includeDisks: flags['include-disk'],
-          excludeDisks: flags['exclude-disk'],
-        }),
+      this.withApp(async ({ app, env }) =>
+        createBackup(
+          await resolveAppBackupTarget(app, {
+            tenant: Boolean(env.NOCOBASE_TENANT_ID),
+          }),
+          {
+            output: flags.output,
+            online: !flags.offline,
+            signal,
+            includeConnections: flags['include-connection'],
+            excludeConnections: flags['exclude-connection'],
+            includeDisks: flags['include-disk'],
+            excludeDisks: flags['exclude-disk'],
+          },
+        ),
       ),
     );
     this.log(

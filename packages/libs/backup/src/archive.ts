@@ -41,6 +41,7 @@ const includedConnection = {
     version: name,
     majorVersion: z.number().int().positive(),
     charset: name,
+    schema: name.optional(),
     lowerCaseTableNames: z.number().int().min(0).max(2).optional(),
   }),
   snapshot: z.strictObject({
