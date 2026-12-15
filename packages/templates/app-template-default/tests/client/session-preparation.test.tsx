@@ -233,7 +233,15 @@ it('clears mounted private list memory when the signed-in identity changes', asy
 // The probe page's modal dialog hides the rest of the page from the accessibility tree.
 const hidden = { hidden: true } as const;
 
+function networkInset(): string {
+  const boundary = document.querySelector<HTMLElement>(
+    '[style*="--network-status-inset"]',
+  );
+  return boundary?.style.getPropertyValue('--network-status-inset') ?? '';
+}
+
 it('shows a lasting connection problem without blocking the page, retries, and hides once connected', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(72);
   const probe = await setup();
   await probe.connection('open');
   await screen.findByText('Protected dialog');
@@ -246,6 +254,8 @@ it('shows a lasting connection problem without blocking the page, retries, and h
     'The network connection is unstable',
   );
   expect(screen.getByText('Protected dialog')).toBeVisible();
+  // The layouts reserve the height the notice covers, so it never hides a page's last item.
+  expect(networkInset()).toBe('72px');
   fireEvent.click(screen.getByRole('button', { name: 'Retry now', ...hidden }));
   expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
   // Retrying keeps the notice until the connection actually opens.
@@ -253,6 +263,7 @@ it('shows a lasting connection problem without blocking the page, retries, and h
   expect(screen.getByRole('status', hidden)).toBeInTheDocument();
   await probe.connection('open');
   expect(screen.queryByRole('status', hidden)).toBeNull();
+  expect(networkInset()).toBe('0px');
   // A brief drop that recovers within the delay never shows.
   await probe.connection('reconnecting');
   await act(async () => vi.advanceTimersByTime(2000));

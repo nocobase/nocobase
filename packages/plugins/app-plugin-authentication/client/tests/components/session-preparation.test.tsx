@@ -94,6 +94,17 @@ it('reconnects on logout, a new session of the same user and an account switch',
   expect(probe.auth().preparation).toBe('ready');
 });
 
+it('reconnects exactly once when the same user directly gets a new session', async () => {
+  const probe = await setup();
+  expect(probe.realtime.reconnect).toHaveBeenCalledOnce();
+  // No sign-out in between: only the session ID tells the old connection's identity apart.
+  await probe.change({ user: { id: 'alice' }, session: { id: 'session-2' } });
+  expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
+  await act(async () => probe.auth().refresh());
+  expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
+  expect(probe.auth().preparation).toBe('ready');
+});
+
 it('reconnects at once when asked to retry', async () => {
   const probe = await setup();
   act(() => probe.auth().retryPreparation());

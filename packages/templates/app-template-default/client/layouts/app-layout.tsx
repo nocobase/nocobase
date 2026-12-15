@@ -215,10 +215,12 @@ export function AppLayout({
               beside an `inset` sidebar it is a rounded card raised over the sidebar's ground, clipping the sticky
               header and the asides to its corners; beside the other variants it is the plain column. The card takes
               the theme's card color and gives it to everything inside as the background, so the header and the page
-              are as light as the card while the ground around it (AppSidebarProvider) takes the page background. */}
+              are as light as the card while the ground around it (AppSidebarProvider) takes the page background. The bottom
+              padding is the height of the network notice while it shows (`SessionPreparation`), so the page's scrolling
+              area and its sticky action bars end above the notice. */}
             <div
               data-slot='sidebar-inset'
-              className='relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:bg-card md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border md:peer-data-[variant=inset]:[--background:var(--card)] md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2'
+              className='relative flex min-h-0 min-w-0 flex-1 flex-col bg-background pb-(--network-status-inset) md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:bg-card md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border md:peer-data-[variant=inset]:[--background:var(--card)] md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2'
             >
               <LayoutHeader className='sticky top-0 z-40 justify-between'>
                 <div className='flex min-w-0 items-center gap-3'>

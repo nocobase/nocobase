@@ -119,6 +119,17 @@ function: Application shell and plugin inventory
     "key": "application.offline-notice",
     "title": "A user whose device goes offline is told to check the network",
     "expected": "A few seconds after the device goes offline, a notice says the user is offline and should check the network connection, with no retry button; it disappears as soon as the device is back online."
+  },
+  {
+    "key": "application.permission-revoked-while-disconnected",
+    "title": "A member keeps a page open while an administrator revokes access during a connection outage",
+    "expected": "While the member's WebSocket connection is down, an administrator removes the member's access to the open page; once the connection recovers, the same page shows \"Access denied\" without a manual reload, while an administrator keeps seeing the page.",
+    "permission": true
+  },
+  {
+    "key": "application.network-notice-phone",
+    "title": "A phone user reaches the last item of a long page while the network notice shows",
+    "expected": "On a 390px-wide phone with the connection notice showing, the user scrolls a long page such as System settings › System › Plugins to the end; the last item and its button sit fully above the notice and respond to a tap, and Retry now still works."
   }
 ]
 ```
