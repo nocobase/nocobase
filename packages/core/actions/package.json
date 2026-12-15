@@ -1,14 +1,14 @@
 {
   "name": "@nocobase/actions",
-  "version": "2.2.59",
+  "version": "2.2.60",
   "description": "",
   "license": "Apache-2.0",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "dependencies": {
-    "@nocobase/cache": "2.2.59",
-    "@nocobase/database": "2.2.59",
-    "@nocobase/resourcer": "2.2.59"
+    "@nocobase/cache": "2.2.60",
+    "@nocobase/database": "2.2.60",
+    "@nocobase/resourcer": "2.2.60"
   },
   "repository": {
     "type": "git",
