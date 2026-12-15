@@ -1,18 +1,21 @@
 /**
  * The note pages show while the organization has no department, above what they can still show, such as the
- * Members page's "All people". "Go to organization management" opens this application's Departments page and shows
- * only to viewers who may open that page; the page decides there what the viewer may create.
+ * Members page's "All people". "Go to organization management" opens this application's Departments page, in the
+ * entry the viewer is in when it is mounted there, and shows only when the page is mounted and the viewer may open it;
+ * the page decides there what the viewer may create.
  */
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { Building2Icon, ChevronRightIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { buttonVariants } from './ui/button.js';
 import { useOrganizationTranslation } from '../lib/i18n.js';
-import { ORGANIZATION_PAGES } from '../../shared/access.js';
+import { useOrganizationPageLink } from '../lib/page-links.js';
 
-/** The Departments page's absolute path, where the organization is built. */
+/**
+ * The Departments page's path in System settings, where the organization is built by default.
+ * @deprecated Use `useOrganizationPageLink('departments')`, which follows where the application mounted the page.
+ */
 export const ORGANIZATION_MANAGEMENT_PATH =
   '/settings/organization/departments';
 
@@ -24,7 +27,7 @@ export function OrganizationSetupNotice({
 }): ReactElement {
   const { t } = useOrganizationTranslation();
   // Someone given the Members page alone keeps the note, without a link to a page they cannot open.
-  const canOpenDepartments = useCan(ORGANIZATION_PAGES.departments).can;
+  const departments = useOrganizationPageLink('departments');
   return (
     <section
       aria-label={t('setup.label')}
@@ -35,9 +38,9 @@ export function OrganizationSetupNotice({
         className='size-4 shrink-0 text-muted-foreground'
       />
       <p className='min-w-0 flex-1 basis-56'>{message ?? t('setup.members')}</p>
-      {canOpenDepartments ? (
+      {departments ? (
         <Link
-          to={ORGANIZATION_MANAGEMENT_PATH}
+          to={departments}
           className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
           {t('setup.action')}

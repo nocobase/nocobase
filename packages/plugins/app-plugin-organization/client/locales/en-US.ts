@@ -63,6 +63,8 @@ const messages = {
     memberCount:
       '{{direct}} in this department · {{total}} including sub-departments',
     separator: ', ',
+    viewMembers: 'View members',
+    viewMembersOf: 'View members of {{name}}',
   },
   fields: {
     name: 'Name',

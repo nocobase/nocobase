@@ -64,6 +64,8 @@ const viVN: OrganizationClientResource = {
     memberCount:
       '{{direct}} trong phòng ban này · {{total}} tính cả phòng ban con',
     separator: ', ',
+    viewMembers: 'Xem thành viên',
+    viewMembersOf: 'Xem thành viên của {{name}}',
   },
   fields: {
     name: 'Tên',

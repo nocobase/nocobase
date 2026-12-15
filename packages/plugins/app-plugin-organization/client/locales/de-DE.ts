@@ -66,6 +66,8 @@ const deDE: OrganizationClientResource = {
     memberCount:
       '{{direct}} in dieser Abteilung · {{total}} einschließlich Unterabteilungen',
     separator: ', ',
+    viewMembers: 'Mitglieder anzeigen',
+    viewMembersOf: 'Mitglieder von {{name}} anzeigen',
   },
   fields: {
     name: 'Name',

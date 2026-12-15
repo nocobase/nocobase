@@ -17,6 +17,7 @@ import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
 
 import organization from '../../client/plugin.js';
+import type { OrganizationRouteOptions } from '../../client/routes.js';
 import type {
   DepartmentView,
   MemberView,
@@ -413,6 +414,9 @@ export function renderOrganizationPage(
     fake = new FakeOrganization(),
     query = '',
     answer,
+    routes,
+    basePath,
+    systemSettings,
   }: {
     readonly actions?: readonly string[];
     /** The settings pages the viewer may open. */
@@ -420,6 +424,15 @@ export function renderOrganizationPage(
     readonly fake?: FakeOrganization;
     readonly query?: string;
     readonly answer?: (call: ApiCall) => unknown;
+    /** Where the application mounts the pages, as `organization({ routes })` takes it. */
+    readonly routes?: OrganizationRouteOptions;
+    /** The application's base path, such as `/main`. */
+    readonly basePath?: string;
+    /** The Default template's `client.systemSettings`, such as `{ enabled: false }`. */
+    readonly systemSettings?: {
+      readonly enabled?: boolean;
+      readonly entry?: string;
+    };
   } = {},
 ) {
   const rendered = renderWithApp(
@@ -427,7 +440,11 @@ export function renderOrganizationPage(
       <Route path={path} element={page} />
     </Routes>,
     {
-      plugins: [organization()],
+      plugins: [organization({ routes })],
+      config: {
+        ...(basePath ? { app: { basePath } } : {}),
+        ...(systemSettings ? { systemSettings } : {}),
+      },
       namespace: '@nocobase/app-plugin-organization',
       route: `${path}${query}`,
       services,

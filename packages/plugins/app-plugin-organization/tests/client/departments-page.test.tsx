@@ -50,6 +50,56 @@ describe('Departments page', () => {
     expect(screen.queryByText(/position/i)).toBeNull();
   });
 
+  it('links to the selected department’s members in the same entry, and not to a Members page the viewer cannot open', async () => {
+    const view = renderOrganizationPage(
+      '/hr/departments',
+      <OrganizationDepartmentsPage />,
+      {
+        query: `?department=${IDS.sales}`,
+        basePath: '/main',
+        routes: { menu: { path: '/hr' } },
+      },
+    );
+    const link = await within(await details()).findByRole('link', {
+      name: 'View members of Sales',
+    });
+    expect(link.getAttribute('href')).toBe(
+      `/main/hr/members?department=${IDS.sales}`,
+    );
+    (await view.rendered).unmount();
+    render({ query: `?department=${IDS.sales}`, pages: ['departments'] });
+    const panel = await details();
+    await within(panel).findByText('Ada');
+    expect(within(panel).queryByRole('link')).toBeNull();
+  });
+
+  it('links to members in System settings only while the application mounts System settings', async () => {
+    const options = {
+      query: `?department=${IDS.sales}`,
+      routes: { menu: { path: '/hr', pages: ['departments'] } },
+    };
+    const mounted = renderOrganizationPage(
+      '/hr/departments',
+      <OrganizationDepartmentsPage />,
+      options,
+    );
+    expect(
+      (
+        await within(await details()).findByRole('link', {
+          name: 'View members of Sales',
+        })
+      ).getAttribute('href'),
+    ).toBe(`/settings/organization/members?department=${IDS.sales}`);
+    (await mounted.rendered).unmount();
+    renderOrganizationPage('/hr/departments', <OrganizationDepartmentsPage />, {
+      ...options,
+      systemSettings: { enabled: false },
+    });
+    const panel = await details();
+    await within(panel).findByText('Ada');
+    expect(within(panel).queryByRole('link')).toBeNull();
+  });
+
   it('offers only a new root department while the tree is empty', async () => {
     const fake = new FakeOrganization();
     fake.departments = [];

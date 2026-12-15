@@ -59,6 +59,8 @@ const zhCN: OrganizationClientResource = {
     title: '部门详情',
     memberCount: '本部门 {{direct}} 人 · 含下级部门共 {{total}} 人',
     separator: '、',
+    viewMembers: '查看成员',
+    viewMembersOf: '查看{{name}}的成员',
   },
   fields: {
     name: '名称',

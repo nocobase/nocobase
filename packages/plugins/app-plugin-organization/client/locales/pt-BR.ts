@@ -64,6 +64,8 @@ const ptBR: OrganizationClientResource = {
     memberCount:
       '{{direct}} neste departamento · {{total}} incluindo subdepartamentos',
     separator: ', ',
+    viewMembers: 'Ver membros',
+    viewMembersOf: 'Ver membros de {{name}}',
   },
   fields: {
     name: 'Nome',

@@ -947,6 +947,80 @@ describe('Members page', () => {
       screen.queryByRole('button', { name: /^Change departments/ }),
     ).toBeNull();
   });
+  it('leads to Departments in the entry the viewer is in, below the base path, or to the other entry when only that one has it', async () => {
+    const empty = () => {
+      const fake = new FakeOrganization();
+      fake.departments = [];
+      fake.memberships = [];
+      return fake;
+    };
+    const link = async () =>
+      (
+        await within(
+          await screen.findByRole('region', { name: 'Organization setup' }),
+        ).findByRole('link', { name: 'Go to organization management' })
+      ).getAttribute('href');
+    const both = renderOrganizationPage(
+      '/hr/members',
+      <OrganizationMembersPage />,
+      { fake: empty(), basePath: '/main', routes: { menu: { path: '/hr' } } },
+    );
+    expect(await link()).toBe('/main/hr/departments');
+    (await both.rendered).unmount();
+    // Departments is kept in System settings only.
+    renderOrganizationPage('/hr/members', <OrganizationMembersPage />, {
+      fake: empty(),
+      routes: {
+        settings: { pages: ['departments'] },
+        menu: { path: '/hr', pages: ['members'] },
+      },
+    });
+    expect(await link()).toBe('/settings/organization/departments');
+  });
+
+  it('leads to Departments in System settings only while the application mounts System settings', async () => {
+    const empty = () => {
+      const fake = new FakeOrganization();
+      fake.departments = [];
+      fake.memberships = [];
+      return fake;
+    };
+    const notice = () =>
+      screen.findByRole('region', { name: 'Organization setup' });
+    const routes = { menu: { path: '/hr', pages: ['members'] } };
+    // System settings hidden from the navigation still opens by address.
+    const hidden = renderOrganizationPage(
+      '/hr/members',
+      <OrganizationMembersPage />,
+      { fake: empty(), routes, systemSettings: { entry: 'none' } },
+    );
+    expect(
+      (
+        await within(await notice()).findByRole('link', {
+          name: 'Go to organization management',
+        })
+      ).getAttribute('href'),
+    ).toBe('/settings/organization/departments');
+    (await hidden.rendered).unmount();
+    renderOrganizationPage('/hr/members', <OrganizationMembersPage />, {
+      fake: empty(),
+      routes,
+      systemSettings: { enabled: false },
+    });
+    await row('Ada');
+    expect(within(await notice()).queryByRole('link')).toBeNull();
+  });
+
+  it('shows no link to Departments when the application mounts it nowhere', async () => {
+    const fake = new FakeOrganization();
+    fake.departments = [];
+    fake.memberships = [];
+    render({ fake, routes: { settings: { pages: ['members'] } } });
+    await row('Ada');
+    const notice = screen.getByRole('region', { name: 'Organization setup' });
+    expect(within(notice).queryByRole('link')).toBeNull();
+  });
+
   it('keeps the setup note and everyone listed without a link for a viewer who may not open Departments', async () => {
     const fake = new FakeOrganization();
     fake.departments = [];
