@@ -1445,6 +1445,48 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'Afficher plus', less: 'Afficher moins' },
+    options: {
+      title: 'Options de la conversation',
+      summary: 'Options de la conversation : {{summary}}',
+      effort: 'Effort de raisonnement',
+      effortValue: 'Effort de raisonnement : {{level}}',
+      providerDefault: 'Par défaut du fournisseur',
+      agentDefault: 'Par défaut',
+      defaultEffort: 'Par défaut',
+      runner: "Environnement d'exécution",
+      runnerValue: "Environnement d'exécution : {{name}}",
+      chooseRunner: "Choisir un environnement d'exécution",
+      online: '{{n}} en ligne',
+      auto: 'Automatique',
+      autoHint: 'Selon votre préférence',
+      team: 'Équipe',
+      personal: 'Personnel',
+      noOtherRunner: "Aucun autre environnement d'exécution disponible",
+      switchTitle: "Passer l'environnement d'exécution à {{name}} ?",
+      switchDescription:
+        "Rien ne s'arrête maintenant. Votre prochain message lie cette conversation à {{name}} et y démarre un nouveau contexte d'outils, sans l'état local de {{current}}.",
+      switchConfirm: 'Changer',
+      cancel: 'Annuler',
+      pending:
+        "Votre prochain message passe à l'environnement d'exécution {{name}} (nouveau contexte)",
+      pendingShort: 'Le prochain message passe à {{name}}',
+      pendingUnavailable:
+        "{{name}} n'est plus disponible. Annulez le changement ou choisissez un autre environnement d'exécution.",
+      runnerUnavailable:
+        "{{name}} n'est pas disponible pour le moment. Choisissez un autre environnement d'exécution ou utilisez Automatique.",
+      useAuto: 'Utiliser Automatique',
+      undo: 'Annuler le changement',
+      efforts: {
+        off: 'Désactivé',
+        minimal: 'Minimal',
+        low: 'Faible',
+        medium: 'Moyen',
+        high: 'Élevé',
+        xhigh: 'Très élevé',
+        max: 'Maximal',
+        ultra: 'Ultra',
+      },
+    },
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'fr-FR'),

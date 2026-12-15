@@ -16,7 +16,7 @@ import {
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-const { tags, noConversation } = chatRoutes;
+const { tags, noConversation, ConversationRunnerChoiceSchema } = chatRoutes;
 
 /** GET /api/agents/conversations/:conversationId/runners. */
 const agentsConversationRunners: AppApiRouteContribution<AppPluginApplication> =
@@ -36,15 +36,7 @@ const agentsConversationRunners: AppApiRouteContribution<AppPluginApplication> =
         description:
           'Owner only. Online runtimes allowed to run this conversation’s current Agent and project.',
         responses: {
-          200: dataResponse(
-            z.array(
-              z.object({
-                id: z.string(),
-                name: z.string().nullable(),
-                status: z.enum(['online', 'offline', 'revoked', 'missing']),
-              }),
-            ),
-          ),
+          200: dataResponse(z.array(ConversationRunnerChoiceSchema)),
           404: noConversation,
           ...apiErrorResponses,
         },

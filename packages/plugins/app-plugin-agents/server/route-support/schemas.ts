@@ -96,6 +96,7 @@ import {
   type ChatSettings,
   type ConversationAttentionCounts,
   type ConversationUsage,
+  type ConversationRunner,
   type ConversationDetail,
   type ConversationLink,
   type ConversationMessage,
@@ -2563,12 +2564,31 @@ export const SendMessageResultSchema: z.ZodType<SendMessageResult> = z
   })
   .meta({ ref: 'AgentsSendMessageResult' });
 
+/** A runtime a person may choose for a conversation (`runnerId`). */
+export const ConversationRunnerChoiceSchema: z.ZodType<ConversationRunner> = z
+  .object({
+    id: z.string(),
+    name: z.string().nullable(),
+    status: z.enum(['online', 'offline', 'revoked', 'missing']),
+    trust: z.enum(['team', 'personal']).optional().meta({
+      description:
+        "`team`: shared with the team; `personal`: the caller's own runtime.",
+    }),
+  })
+  .meta({ ref: 'AgentsConversationRunnerChoice' });
+
 export const ChatAgentSchema: z.ZodType<ChatAgent> = z.object({
   efforts: z.array(z.string()).optional(),
   effort: z.string().nullable().optional(),
   runnerNames: z
     .array(z.string())
     .describe('Eligible runtime display names visible to this caller.'),
+  runners: z
+    .array(ConversationRunnerChoiceSchema)
+    .optional()
+    .describe(
+      "A Coding Agent's online runtimes the caller may start a conversation on; the first message binds to one with `runnerId`.",
+    ),
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),

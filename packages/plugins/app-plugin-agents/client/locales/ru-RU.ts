@@ -1443,6 +1443,48 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'Показать больше', less: 'Свернуть' },
+    options: {
+      title: 'Параметры беседы',
+      summary: 'Параметры беседы: {{summary}}',
+      effort: 'Глубина рассуждений',
+      effortValue: 'Глубина рассуждений: {{level}}',
+      providerDefault: 'По умолчанию у провайдера',
+      agentDefault: 'По умолчанию',
+      defaultEffort: 'По умолчанию',
+      runner: 'Среда выполнения',
+      runnerValue: 'Среда выполнения: {{name}}',
+      chooseRunner: 'Выберите среду выполнения',
+      online: 'В сети: {{n}}',
+      auto: 'Авто',
+      autoHint: 'По вашим настройкам',
+      team: 'Команда',
+      personal: 'Личная',
+      noOtherRunner: 'Других доступных сред выполнения нет',
+      switchTitle: 'Переключить среду выполнения на {{name}}?',
+      switchDescription:
+        'Сейчас ничего не остановится. Следующее сообщение привяжет беседу к {{name}} и начнёт там новый контекст инструментов без локального состояния {{current}}.',
+      switchConfirm: 'Переключить',
+      cancel: 'Отмена',
+      pending:
+        'Следующее сообщение переключит среду выполнения на {{name}} (новый контекст)',
+      pendingShort: 'Следующее сообщение — на {{name}}',
+      pendingUnavailable:
+        '{{name}} больше недоступна. Отмените переключение или выберите другую среду выполнения.',
+      runnerUnavailable:
+        '{{name}} сейчас недоступна. Выберите другую среду выполнения или используйте «Авто».',
+      useAuto: 'Использовать «Авто»',
+      undo: 'Отменить',
+      efforts: {
+        off: 'Выкл.',
+        minimal: 'Минимальная',
+        low: 'Низкая',
+        medium: 'Средняя',
+        high: 'Высокая',
+        xhigh: 'Очень высокая',
+        max: 'Максимальная',
+        ultra: 'Ультра',
+      },
+    },
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'ru-RU'),

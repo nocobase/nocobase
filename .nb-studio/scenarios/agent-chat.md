@@ -183,8 +183,8 @@ function: Agent conversations
   },
   {
     "key": "agent-chat.switch-runtime",
-    "title": "A user chooses another Runner for a conversation",
-    "expected": "The next run targets the selected eligible Runner.",
+    "title": "A user switches an idle Coding Agent conversation to another runtime",
+    "expected": "Choosing another online runtime asks for confirmation and marks the switch pending; after the next message the conversation shows the new runtime and its run happens there, and the choice is unavailable while the agent works or the conversation is archived.",
     "permission": true,
     "requires": ["runner"]
   },

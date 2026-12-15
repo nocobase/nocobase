@@ -1389,6 +1389,48 @@ const idID: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'Tampilkan lebih banyak', less: 'Tampilkan lebih sedikit' },
+    options: {
+      title: 'Opsi percakapan',
+      summary: 'Opsi percakapan: {{summary}}',
+      effort: 'Upaya penalaran',
+      effortValue: 'Upaya penalaran: {{level}}',
+      providerDefault: 'Bawaan penyedia',
+      agentDefault: 'Bawaan',
+      defaultEffort: 'Bawaan',
+      runner: 'Runtime',
+      runnerValue: 'Runtime: {{name}}',
+      chooseRunner: 'Pilih runtime',
+      online: '{{n}} online',
+      auto: 'Otomatis',
+      autoHint: 'Sesuai preferensi Anda',
+      team: 'Tim',
+      personal: 'Pribadi',
+      noOtherRunner: 'Tidak ada runtime lain yang tersedia',
+      switchTitle: 'Ganti runtime ke {{name}}?',
+      switchDescription:
+        'Tidak ada yang berhenti sekarang. Pesan Anda berikutnya mengikat percakapan ini ke {{name}} dan memulai konteks alat baru di sana, tanpa status lokal {{current}}.',
+      switchConfirm: 'Ganti',
+      cancel: 'Batal',
+      pending:
+        'Pesan Anda berikutnya beralih ke runtime {{name}} (konteks baru)',
+      pendingShort: 'Pesan berikutnya beralih ke {{name}}',
+      pendingUnavailable:
+        '{{name}} tidak lagi tersedia. Urungkan peralihan atau pilih runtime lain.',
+      runnerUnavailable:
+        '{{name}} sedang tidak tersedia. Pilih runtime lain atau gunakan Otomatis.',
+      useAuto: 'Gunakan Otomatis',
+      undo: 'Urungkan',
+      efforts: {
+        off: 'Mati',
+        minimal: 'Minimal',
+        low: 'Rendah',
+        medium: 'Sedang',
+        high: 'Tinggi',
+        xhigh: 'Sangat tinggi',
+        max: 'Maksimum',
+        ultra: 'Ultra',
+      },
+    },
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'id-ID'),

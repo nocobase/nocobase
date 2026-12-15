@@ -295,6 +295,8 @@ export interface ConversationRunner {
    * switches runner); `missing` is a deleted runner, which only a switch gets past.
    */
   readonly status: 'online' | 'offline' | 'revoked' | 'missing';
+  /** In the lists a person chooses a runner from: `team`, shared with the team; `personal`, the person's own. */
+  readonly trust?: 'team' | 'personal';
 }
 
 /** Why a conversation waits for its owner. */
@@ -841,6 +843,11 @@ export interface ChatAgent {
   readonly quota?: readonly QuotaLocation[];
   /** Viewer-visible eligible runtimes, for partial quota availability. */
   readonly runnerNames: readonly string[];
+  /**
+   * A Coding Agent's online runners the viewer may start a conversation on, each with its `trust`; a new
+   * conversation's first message binds to one with `runnerId`. Absent for Chat Agents and from older servers.
+   */
+  readonly runners?: readonly ConversationRunner[];
   readonly id: string;
   readonly name: string;
   readonly description: string | null;

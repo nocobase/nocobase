@@ -665,7 +665,7 @@ export type { AdminEnv } from './admin.js';
 export { personOrRunSecurity } from './openapi.js';
 export { tags } from './openapi.js';
 export { OnlineAgentResendSchema } from './schemas.js';
-export { ChatAgentSchema } from './schemas.js';
+export { ChatAgentSchema, ConversationRunnerChoiceSchema } from './schemas.js';
 export { ChatSettingsSchema } from './schemas.js';
 export { ChatAttachmentContentQuery } from './schemas.js';
 export { ChatAttachmentParams } from './schemas.js';

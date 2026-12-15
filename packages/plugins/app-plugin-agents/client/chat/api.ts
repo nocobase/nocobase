@@ -33,6 +33,7 @@ import {
   type CreateConversationRequest,
   type MessageAttachment,
   type MessageListQuery,
+  type ConversationRunner,
   type ConversationUsage,
   type PageContext,
 } from '../../shared/conversations.js';
@@ -236,6 +237,14 @@ export class ChatApi {
 
   public conversation(id: string): Promise<ConversationDetail> {
     return this.get(chatPath('conversation', id));
+  }
+
+  /** The online runtimes the conversation may switch to with its next message (`runnerId`). */
+  public conversationRunners(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<ConversationRunner[]> {
+    return this.get(chatPath('runners', id), undefined, signal);
   }
 
   public updateConversation(

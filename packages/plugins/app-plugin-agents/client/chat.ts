@@ -110,6 +110,8 @@ export {
   useConversationActions,
   useConversationList,
   useConversationMessages,
+  useConversationRunners,
+  usePreferredEffort,
   useChatAttachments,
   useSendMessage,
   type ChatAttachments,

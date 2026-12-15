@@ -616,13 +616,13 @@ describe('ChatPanel modes and layout', () => {
     const panel = await screen.findByTestId('chat-panel');
     const newButton = await within(panel).findByTestId('chat-new-conversation');
     const header = newButton.closest('header')!;
-    // One row and nothing under it: the agent and its runner are named in the composer.
+    // One row and nothing under it: the agent and its runner are named in the composer, the runner as its menu.
     expect(header.childElementCount).toBe(1);
     expect(within(header).queryByTestId('chat-agent')).toBeNull();
     expect(within(header).queryByTestId('conversation-runner')).toBeNull();
     expect(
       within(within(panel).getByTestId('chat-composer')).getByTestId(
-        'conversation-runner',
+        'chat-runner-menu',
       ),
     ).toHaveTextContent('Dev machine');
     const headerButtons = within(header).getAllByRole('button');
@@ -1083,12 +1083,11 @@ it.each([
       expect(chip).toHaveAttribute('data-status', 'online');
     } else
       expect(within(header).queryByTestId('conversation-runner')).toBeNull();
-    // The workspace's header names them: the composer does not again.
-    expect(
-      within(within(panel).getByTestId('chat-composer')).queryByTestId(
-        'chat-agent',
-      ),
-    ).toBeNull();
+    // A Runner conversation's composer names its agent too, fixed; the runtime has its own control there.
+    const composer = within(panel).getByTestId('chat-composer');
+    if (runner)
+      expect(within(composer).getByTestId('chat-agent')).toBeVisible();
+    expect(within(composer).queryByTestId('conversation-runner')).toBeNull();
     fireEvent.click(
       within(panel).getByRole('button', { name: 'Show details' }),
     );

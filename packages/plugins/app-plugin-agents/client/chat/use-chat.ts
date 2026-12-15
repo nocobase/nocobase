@@ -47,6 +47,8 @@ import {
   type ConversationDetail,
   type ConversationListQuery,
   type ConversationPage,
+  type ChatPreferences,
+  type ConversationRunner,
   type ConversationSource,
   type MessageAttachment,
   type PageContext,
@@ -131,6 +133,42 @@ export function useChatAgents(enabled = true): UseQueryResult<ChatAgent[]> {
   const query = useChatAgentCatalog(enabled, catalogAgents);
   useQuotaExpiry(query.data ?? []);
   return query;
+}
+
+/** The online runners a Coding Agent conversation may switch to with its next message; read while `enabled`. */
+export function useConversationRunners(
+  id: string | null,
+  enabled = true,
+): UseQueryResult<ConversationRunner[]> {
+  const api = useChatApi();
+  return useQuery(
+    {
+      queryKey: chatKeys.runners(id ?? ''),
+      queryFn: ({ signal }) => api.conversationRunners(id!, signal),
+      enabled: enabled && id !== null,
+      staleTime: 15_000,
+      retry: notRetriedOnClientErrors,
+    },
+    agentsQueryClient(),
+  );
+}
+
+/**
+ * The reasoning effort the person's new Coding Agent conversations start with when they choose none
+ * (`ChatPreferences.effort`): null for each agent's default, undefined while unknown.
+ */
+export function usePreferredEffort(enabled = true): string | null | undefined {
+  const api = useChatApi();
+  return useQuery(
+    {
+      queryKey: chatKeys.preferences,
+      queryFn: () => api.preferences(),
+      enabled,
+      retry: notRetriedOnClientErrors,
+      select: (preferences: ChatPreferences) => preferences.effort,
+    },
+    agentsQueryClient(),
+  ).data;
 }
 
 /** Whether the viewer can start a Chat Agent conversation now (`meta.chatAgentsAvailable`); undefined while loading. */
@@ -258,6 +296,8 @@ export function useChatRealtime(enabled: boolean): void {
     enabled ? RUNNERS_TOPIC : null,
     () => {
       controller.invalidateQuery(chatKeys.agents);
+      // A runtime coming online or going away changes the runtimes an open conversation may switch to.
+      controller.invalidateQuery(['agents', 'chat', 'runners']);
     },
     true,
   );
@@ -482,6 +522,8 @@ export function useSendMessage({
   selectedModel,
   webSearch,
   thinking,
+  effort,
+  runnerId,
   editorRevision = 0,
   dispatch,
   onCreated,
@@ -494,6 +536,14 @@ export function useSendMessage({
   readonly webSearch?: boolean;
   /** The thinking level a new, explicitly native conversation starts with; absent leaves the Agent's default. */
   readonly thinking?: ReasoningLevel;
+  /**
+   * A Coding Agent's reasoning effort sent with the message: a level, null for the Agent's default. A new conversation
+   * is created with it too; absent, it is created with the person's preferred effort and its first message carries
+   * the effort the server gave it.
+   */
+  readonly effort?: string | null;
+  /** A Coding Agent's runner the message binds the conversation to, switching from the one it had. */
+  readonly runnerId?: string;
   /** A fresh blank editor must not share pending/unknown creation admission with its predecessor. */
   readonly editorRevision?: number;
   readonly dispatch: Dispatch<MessagesAction>;
@@ -560,11 +610,16 @@ export function useSendMessage({
         content: input.content,
         context: input.context,
         attachments: input.attachments ?? [],
+        ...(effort === undefined ? {} : { effort }),
+        ...(runnerId ? { runnerId } : {}),
         conversationId,
         editorKey,
         create: {
           ...(agentId ? { agentId } : {}),
           source,
+          ...(!conversationId && agentId !== 'online' && effort !== undefined
+            ? { effort }
+            : {}),
           ...(!conversationId && agentId === 'online' && selectedModel
             ? {
                 selectedModel,
@@ -607,6 +662,8 @@ export function useSendMessage({
       selectedModel,
       webSearch,
       thinking,
+      effort,
+      runnerId,
       editorKey,
       dispatch,
       onCreated,

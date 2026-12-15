@@ -1387,6 +1387,48 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'Xem thêm', less: 'Thu gọn' },
+    options: {
+      title: 'Tùy chọn cuộc trò chuyện',
+      summary: 'Tùy chọn cuộc trò chuyện: {{summary}}',
+      effort: 'Mức suy luận',
+      effortValue: 'Mức suy luận: {{level}}',
+      providerDefault: 'Mặc định của nhà cung cấp',
+      agentDefault: 'Mặc định',
+      defaultEffort: 'Mặc định',
+      runner: 'Môi trường chạy',
+      runnerValue: 'Môi trường chạy: {{name}}',
+      chooseRunner: 'Chọn môi trường chạy',
+      online: '{{n}} trực tuyến',
+      auto: 'Tự động',
+      autoHint: 'Theo tùy chọn của bạn',
+      team: 'Nhóm',
+      personal: 'Cá nhân',
+      noOtherRunner: 'Không có môi trường chạy khác',
+      switchTitle: 'Chuyển môi trường chạy sang {{name}}?',
+      switchDescription:
+        'Không có gì dừng lại lúc này. Tin nhắn tiếp theo sẽ gắn cuộc trò chuyện với {{name}} và bắt đầu ngữ cảnh công cụ mới ở đó, không dùng trạng thái cục bộ của {{current}}.',
+      switchConfirm: 'Chuyển',
+      cancel: 'Hủy',
+      pending:
+        'Tin nhắn tiếp theo sẽ chuyển sang môi trường chạy {{name}} (ngữ cảnh mới)',
+      pendingShort: 'Tin nhắn tiếp theo chuyển sang {{name}}',
+      pendingUnavailable:
+        '{{name}} không còn khả dụng. Hãy hoàn tác việc chuyển hoặc chọn môi trường chạy khác.',
+      runnerUnavailable:
+        '{{name}} hiện không khả dụng. Hãy chọn môi trường chạy khác hoặc dùng Tự động.',
+      useAuto: 'Dùng Tự động',
+      undo: 'Hoàn tác',
+      efforts: {
+        off: 'Tắt',
+        minimal: 'Tối thiểu',
+        low: 'Thấp',
+        medium: 'Trung bình',
+        high: 'Cao',
+        xhigh: 'Rất cao',
+        max: 'Tối đa',
+        ultra: 'Siêu cao',
+      },
+    },
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'vi-VN'),

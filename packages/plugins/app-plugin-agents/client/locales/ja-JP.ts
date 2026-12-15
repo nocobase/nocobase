@@ -1396,6 +1396,48 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'もっと見る', less: '折りたたむ' },
+    options: {
+      title: '会話オプション',
+      summary: '会話オプション：{{summary}}',
+      effort: '推論レベル',
+      effortValue: '推論レベル：{{level}}',
+      providerDefault: 'プロバイダーの既定',
+      agentDefault: '既定',
+      defaultEffort: '既定',
+      runner: '実行環境',
+      runnerValue: '実行環境：{{name}}',
+      chooseRunner: '実行環境を選択',
+      online: '{{n}} 台オンライン',
+      auto: '自動',
+      autoHint: '個人設定に従う',
+      team: 'チーム',
+      personal: '個人',
+      noOtherRunner: 'ほかに利用できる実行環境はありません',
+      switchTitle: '実行環境を {{name}} に切り替えますか？',
+      switchDescription:
+        '今は何も停止しません。次のメッセージでこの会話を {{name}} に紐付け、そこで新しいツールコンテキストを開始します（{{current}} のローカル状態は引き継ぎません）。',
+      switchConfirm: '切り替える',
+      cancel: 'キャンセル',
+      pending:
+        '次のメッセージで実行環境 {{name}} に切り替わります（新しいコンテキスト）',
+      pendingShort: '次のメッセージで {{name}} に切替',
+      pendingUnavailable:
+        '{{name}} は利用できなくなりました。切り替えを取り消すか、別の実行環境を選択してください。',
+      runnerUnavailable:
+        '{{name}} は現在利用できません。別の実行環境を選択するか、自動を使用してください。',
+      useAuto: '自動を使用',
+      undo: '元に戻す',
+      efforts: {
+        off: 'オフ',
+        minimal: '最小',
+        low: '低',
+        medium: '中',
+        high: '高',
+        xhigh: '最高',
+        max: '最大',
+        ultra: 'ウルトラ',
+      },
+    },
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'ja-JP'),
