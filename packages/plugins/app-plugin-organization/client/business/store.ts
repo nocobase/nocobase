@@ -183,6 +183,19 @@ export class Query<T> extends Entry {
 
   public fetch(): void {
     this.controller?.abort();
+    // A refusal outlives this entry: a list opened again after its cache entry was dropped stays refused.
+    const refused = this.store.listRefusal(this.scope);
+    if (refused) {
+      this.controller = undefined;
+      this.stale = false;
+      this.set({
+        status: 'error',
+        data: undefined,
+        error: refused,
+        fetching: false,
+      });
+      return;
+    }
     const controller = new AbortController();
     this.controller = controller;
     this.stale = false;
@@ -211,7 +224,7 @@ export class Query<T> extends Entry {
         // A refused read must not leave earlier results on screen.
         const data = error.kind === 'forbidden' ? undefined : this.current.data;
         this.set({ status: 'error', data, error, fetching: false });
-        if (isDenied(error)) this.store.deny(this.scope, error, this);
+        if (isDenied(error)) this.store.deny(this.scope, error, 'list', this);
       },
     );
   }
@@ -367,7 +380,7 @@ export class OptionsQuery extends Query<OptionPages> {
             error,
             fetching: false,
           });
-          this.store.deny(this.scope, error, this);
+          this.store.deny(this.scope, error, 'list', this);
         } else this.set({ ...this.snapshot() });
       },
     );
@@ -426,7 +439,9 @@ export class NameScope extends Entry {
   private fetchedAt = 0;
   private currentVersion = 0;
   private revision: string | undefined;
-  private denied: DepartmentQueryError | null = null;
+  /** The latest request of each ID; an answer to an earlier one is ignored, whatever order they arrive in. */
+  private readonly latest = new Map<string, number>();
+  private ticket = 0;
 
   public constructor(
     store: DepartmentStore,
@@ -440,6 +455,11 @@ export class NameScope extends Entry {
   }
 
   public version = (): number => this.currentVersion;
+
+  /** Kept by the store per scope, so it survives this entry being dropped while unwatched. */
+  private get denied(): DepartmentQueryError | null {
+    return this.store.nameRefusal(this.scope) ?? null;
+  }
 
   public get(id: string): NameState | undefined {
     return this.resolved.get(id);
@@ -490,7 +510,9 @@ export class NameScope extends Entry {
     let added = false;
     let changed = false;
     for (const id of ids) {
-      if (this.inFlight.has(id) || this.pending.has(id)) continue;
+      if (this.pending.has(id)) continue;
+      // A refresh asks again even while an earlier request is in flight; that earlier answer is then ignored.
+      if (this.inFlight.has(id) && !refresh.has(id)) continue;
       if (this.denied) {
         if (!this.resolved.has(id)) {
           this.resolved.set(id, { label: null, error: this.denied });
@@ -519,22 +541,36 @@ export class NameScope extends Entry {
     const generation = this.generation;
     for (let start = 0; start < ids.length; start += NAMES_BATCH_SIZE) {
       const batch = ids.slice(start, start + NAMES_BATCH_SIZE);
-      for (const id of batch) this.inFlight.add(id);
+      const ticket = ++this.ticket;
+      for (const id of batch) {
+        this.inFlight.add(id);
+        this.latest.set(id, ticket);
+      }
       const controller = new AbortController();
       this.controllers.add(controller);
+      // Only the IDs this request is still the latest for.
+      const current = () => {
+        const ids = batch.filter((id) => this.latest.get(id) === ticket);
+        for (const id of ids) {
+          this.inFlight.delete(id);
+          this.latest.delete(id);
+        }
+        return ids;
+      };
       this.send(batch, controller.signal).then(
         (result) => {
           this.controllers.delete(controller);
           if (generation !== this.generation) return;
-          for (const id of batch) this.inFlight.delete(id);
-          this.accept(batch, result);
+          const ids = current();
+          if (ids.length) this.accept(ids, result);
         },
         (cause: unknown) => {
           this.controllers.delete(controller);
           if (generation !== this.generation) return;
-          for (const id of batch) this.inFlight.delete(id);
+          const ids = current();
           if (isAbort(cause, controller.signal)) return;
-          this.fail(batch, toDepartmentError(cause));
+          const error = toDepartmentError(cause);
+          if (isDenied(error) || ids.length) this.fail(ids, error);
         },
       );
     }
@@ -546,6 +582,7 @@ export class NameScope extends Entry {
     for (const controller of this.controllers) controller.abort();
     this.controllers.clear();
     this.inFlight.clear();
+    this.latest.clear();
     this.pending.clear();
   }
 
@@ -572,11 +609,12 @@ export class NameScope extends Entry {
 
   private fail(batch: readonly string[], error: DepartmentQueryError): void {
     if (isDenied(error)) {
+      this.store.deny(this.scope, error, 'names', this);
       this.deny(error);
       return;
     }
     for (const id of batch) {
-      // A failed refresh keeps the label it would have replaced.
+      // A failed refresh keeps the label it would have replaced; a failure is never taken for a refusal.
       if (this.resolved.get(id)?.label) continue;
       this.resolved.set(id, { label: null, error });
     }
@@ -585,7 +623,6 @@ export class NameScope extends Entry {
 
   /** Every name of the scope goes, not just one batch's, and nothing is asked again automatically. */
   public deny(error: DepartmentQueryError): void {
-    this.denied = error;
     this.cancel();
     for (const id of new Set([
       ...this.resolved.keys(),
@@ -608,8 +645,8 @@ export class NameScope extends Entry {
     this.bump();
   }
 
+  /** The store has lifted the scope's refusal before calling this. */
   public reload(): void {
-    this.denied = null;
     this.invalidate();
   }
 
@@ -690,6 +727,12 @@ async function mapLimit<T, R>(
 export class DepartmentStore {
   private readonly entries = new Map<string, Entry>();
   private readonly revisions = new Map<string, string>();
+  /**
+   * Refusals per scope. They belong to this store, that is to one session and permission revision, and are lifted
+   * only by `reload()`; dropping an unwatched entry does not forget them.
+   */
+  private readonly refusedLists = new Map<string, DepartmentQueryError>();
+  private readonly refusedNames = new Map<string, DepartmentQueryError>();
   private disposed = false;
 
   public constructor(private readonly api: ApiClient) {}
@@ -817,16 +860,41 @@ export class DepartmentStore {
       if (entry.scope === scope && entry !== from) entry.invalidate();
   }
 
-  /** A list of the scope was refused: its other lists and its names are refused too, until a reload. */
-  public deny(scope: string, error: DepartmentQueryError, from: Entry): void {
+  public listRefusal(scope: string): DepartmentQueryError | undefined {
+    return this.refusedLists.get(scope);
+  }
+
+  public nameRefusal(scope: string): DepartmentQueryError | undefined {
+    return this.refusedNames.get(scope);
+  }
+
+  /**
+   * Records a refusal. A refused list refuses the scope's other lists and its names too; a refused name lookup refuses
+   * only the names, since a source may grant names separately from its choices.
+   */
+  public deny(
+    scope: string,
+    error: DepartmentQueryError,
+    kind: 'list' | 'names',
+    from: Entry,
+  ): void {
+    if (kind === 'list') this.refusedLists.set(scope, error);
+    this.refusedNames.set(scope, error);
     for (const entry of this.entries.values())
-      if (entry.scope === scope && entry !== from) entry.deny(error);
+      if (
+        entry.scope === scope &&
+        entry !== from &&
+        (kind === 'list' || entry instanceof NameScope)
+      )
+        entry.deny(error);
   }
 
   /** Reloads every list and name of a source and record, lifting a refusal. */
   public reload(source: string, recordId: string | undefined): void {
     const scope = scopeKey(source, recordId);
     this.revisions.delete(scope);
+    this.refusedLists.delete(scope);
+    this.refusedNames.delete(scope);
     for (const entry of this.entries.values())
       if (entry.scope === scope) entry.reload();
   }

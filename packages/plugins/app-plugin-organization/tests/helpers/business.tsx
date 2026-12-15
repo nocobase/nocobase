@@ -51,6 +51,8 @@ export interface FakeSource {
   reason?: string;
   /** Refuses only name requests, such as a source whose names need another action. */
   namesStatus?: number;
+  /** Refuses only option requests. */
+  optionsStatus?: number;
 }
 
 export class FakeDepartmentSources {
@@ -140,7 +142,9 @@ export class FakeDepartmentSources {
     const source = this.sources.get(decodeURIComponent(match[1]!));
     const status =
       source?.status ??
-      (match[2] === 'resolveNames' ? source?.namesStatus : undefined);
+      (match[2] === 'resolveNames'
+        ? source?.namesStatus
+        : source?.optionsStatus);
     if (!source || status)
       return Response.json(
         {

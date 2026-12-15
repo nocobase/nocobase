@@ -1,7 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { ApiClientError, type ApiClient } from '@nocobase/app-client';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   DepartmentFilterTree,
@@ -12,6 +13,7 @@ import {
   useMyDepartments,
   type DepartmentSelection,
 } from '../../client/business/index.js';
+import { DepartmentStore } from '../../client/business/store.js';
 import {
   D,
   FakeDepartmentSources,
@@ -506,6 +508,179 @@ describe('DepartmentSelect', () => {
     await waitFor(() => expect(unavailable).toEqual([[D.west], [D.east]]));
   });
 
+  describe('a chosen transfer target', () => {
+    /** A transfer form as the Skill shows it: a target the source no longer offers is cleared, or only reported. */
+    function TransferForm({
+      clear = true,
+      reports,
+    }: {
+      clear?: boolean;
+      reports: string[][];
+    }): ReactElement {
+      const [target, setTarget] = useState<string | null>(null);
+      return (
+        <>
+          <DepartmentSelect
+            source='contracts.transfer'
+            recordId='c-1'
+            aria-label='Target'
+            pageSize={1}
+            value={target}
+            onChange={setTarget}
+            onUnavailable={(ids) => {
+              reports.push(ids);
+              if (clear) setTarget(null);
+            }}
+          />
+          <button type='button' disabled={!target}>
+            Transfer
+          </button>
+        </>
+      );
+    }
+    const field = () =>
+      screen.getByRole('combobox', { name: 'Target' }) as HTMLInputElement;
+    const submit = () =>
+      screen.getByRole('button', { name: 'Transfer' }) as HTMLButtonElement;
+    /** Chooses West from the second page, one option per page, and closes the list. */
+    async function chooseWestFromPageTwo(): Promise<void> {
+      await userEvent.click(field());
+      await screen.findByRole('option', { name: /East/ });
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Load more (1 of 2)' }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: /West/ }),
+      );
+      expect(field().value).toBe('West');
+    }
+    /** Opens the list again and waits for its first page. */
+    async function reopen(fake: FakeDepartmentSources): Promise<void> {
+      const before = fake.requests('contracts.transfer', 'options').length;
+      await userEvent.click(field());
+      await waitFor(() =>
+        expect(
+          fake.requests('contracts.transfer', 'options').length,
+        ).toBeGreaterThan(before),
+      );
+    }
+
+    it('keeps a target only on another page, and clears it once the complete list leaves it out, even with its name still granted', async () => {
+      const fake = fakeWith({
+        'contracts.transfer': { ids: new Set([D.east, D.west]) },
+      });
+      const reports: string[][] = [];
+      await renderBusiness(<TransferForm reports={reports} />, fake);
+      await chooseWestFromPageTwo();
+      await reopen(fake);
+      await screen.findByRole('button', { name: 'Load more (1 of 2)' });
+      await userEvent.keyboard('{Escape}');
+      expect(field().value).toBe('West');
+      expect(submit().disabled).toBe(false);
+      expect(reports).toEqual([]);
+
+      // West is no longer a destination; the source still names it for display.
+      fake.sources.set('contracts.transfer', {
+        ids: new Set([D.east]),
+        labelIds: new Set([D.west]),
+      });
+      await reopen(fake);
+      await waitFor(() => expect(reports).toEqual([[D.west]]));
+      await userEvent.keyboard('{Escape}');
+      expect(field().value).toBe('');
+      expect(submit().disabled).toBe(true);
+    });
+
+    it('rules a target out when the list is refused, even if its name can still be read', async () => {
+      const fake = fakeWith({
+        'contracts.transfer': { ids: new Set([D.east, D.west]) },
+      });
+      const reports: string[][] = [];
+      await renderBusiness(
+        <TransferForm clear={false} reports={reports} />,
+        fake,
+      );
+      await chooseWestFromPageTwo();
+      fake.sources.set('contracts.transfer', {
+        ids: new Set([D.east, D.west]),
+        optionsStatus: 403,
+      });
+      await reopen(fake);
+      await screen.findByText('You do not have access to these departments.');
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(reports).toEqual([[D.west]]));
+      expect(field().value).toBe('Unavailable department');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(field().value).toBe('Unavailable department');
+    });
+
+    it('does not let a late answer to an earlier lookup bring a ruled-out target back', async () => {
+      const fake = fakeWith({
+        'contracts.transfer': { ids: new Set([D.east, D.west]) },
+      });
+      const reports: string[][] = [];
+      await renderBusiness(
+        <TransferForm clear={false} reports={reports} />,
+        fake,
+      );
+      await chooseWestFromPageTwo();
+      await userEvent.keyboard('{Escape}');
+      // The lookup of West's name, sent while West was still offered, answers late.
+      fake.freeze = (call) =>
+        (call.json as { ids?: string[] } | undefined)?.ids?.includes(D.west) ??
+        false;
+      await reopen(fake);
+      await waitFor(() =>
+        expect(
+          fake.requests('contracts.transfer', 'resolveNames').length,
+        ).toBeGreaterThan(0),
+      );
+      await userEvent.keyboard('{Escape}');
+      fake.freeze = undefined;
+      fake.sources.set('contracts.transfer', { ids: new Set([D.east]) });
+      await reopen(fake);
+      await waitFor(() => expect(reports).toEqual([[D.west]]));
+      await userEvent.keyboard('{Escape}');
+      await act(async () => {
+        fake.release();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(field().value).toBe('Unavailable department');
+      expect(reports).toEqual([[D.west]]);
+    });
+
+    it('keeps a target whose lookup failed for now, and names it once a lookup succeeds', async () => {
+      const fake = fakeWith({
+        'contracts.transfer': { ids: new Set([D.east, D.west]) },
+      });
+      const reports: string[][] = [];
+      await renderBusiness(<TransferForm reports={reports} />, fake);
+      await chooseWestFromPageTwo();
+      await userEvent.keyboard('{Escape}');
+      fake.sources.set('contracts.transfer', {
+        ids: new Set([D.east, D.west]),
+        namesStatus: 500,
+      });
+      await reopen(fake);
+      await waitFor(() =>
+        expect(
+          fake.requests('contracts.transfer', 'resolveNames').length,
+        ).toBeGreaterThan(0),
+      );
+      await userEvent.keyboard('{Escape}');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(field().value).toBe('…');
+      expect(submit().disabled).toBe(false);
+      fake.sources.set('contracts.transfer', {
+        ids: new Set([D.east, D.west]),
+      });
+      await reopen(fake);
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(field().value).toBe('West'));
+      expect(reports).toEqual([]);
+    });
+  });
+
   it('names a saved value the list has not loaded, and marks one the user cannot see', async () => {
     const fake = fakeWith({
       'contracts.transfer': { ids: new Set([D.support]) },
@@ -851,5 +1026,39 @@ describe('DepartmentLabel and useDepartmentNames', () => {
       expect(screen.getByLabelText('east').textContent).toBe('East'),
     );
     expect(fake.requests('contracts.list', 'resolveNames')).toHaveLength(2);
+  });
+});
+
+describe('DepartmentStore', () => {
+  it('keeps a refused name lookup refused after its unwatched cache entry is dropped, until a reload', async () => {
+    const request = vi.fn(() =>
+      Promise.reject(
+        new ApiClientError('denied', {
+          status: 403,
+          method: 'POST',
+          url: 'resolveNames',
+        }),
+      ),
+    );
+    const store = new DepartmentStore({ request } as unknown as ApiClient);
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
+    let names = store.names('contracts.list', undefined);
+    const stop = names.subscribe([D.east], () => {});
+    await tick();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(names.get(D.east)?.error?.kind).toBe('forbidden');
+    stop();
+    // What happens once nobody has watched the entry for KEEP_UNWATCHED_MS.
+    store.drop(names);
+    names = store.names('contracts.list', undefined);
+    names.subscribe([D.east], () => {});
+    await tick();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(names.get(D.east)?.error?.kind).toBe('forbidden');
+    // An explicit reload asks again.
+    store.reload('contracts.list', undefined);
+    await tick();
+    expect(request).toHaveBeenCalledTimes(2);
+    store.dispose();
   });
 });

@@ -32,9 +32,14 @@ import {
 } from './hooks.js';
 import { useBusinessTranslation } from './i18n.js';
 import { DepartmentNotice } from './notice.js';
-import type { DepartmentSourceOptions } from './types.js';
+import type { DepartmentQueryError, DepartmentSourceOptions } from './types.js';
 
 const SEARCH_DELAY_MS = 250;
+
+/** A refused or signed-out read, as opposed to one that is slow or failed for now. */
+function isRefusal(error: DepartmentQueryError | null): boolean {
+  return error?.kind === 'forbidden' || error?.kind === 'unauthenticated';
+}
 const NO_OPTIONS: readonly DepartmentOption[] = [];
 
 interface Choice {
@@ -194,7 +199,38 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     // Only a new answer starts a check.
   }, [settled]);
 
-  const unavailable = unnamed.filter((value) => names.get(value) === null);
+  // Which selected values the source no longer offers. A name found proves nothing: a source may grant names it does
+  // not offer as choices. Only clear evidence rules a value out: the source refused its list, an unfiltered and
+  // complete answer leaves the value out, or a successful name lookup finds no such department. A value that is only on a page
+  // not loaded, outside the search, still being looked up or whose lookup failed for now stays selected. The ruling is
+  // kept for this session, source and record, so a late answer to an earlier request cannot bring the value back;
+  // only a settled answer that offers the value again does.
+  const ruled = useRef<{
+    readonly store: DepartmentStore;
+    readonly scope: string;
+    readonly ids: Set<string>;
+  }>(undefined);
+  if (ruled.current?.store !== store || ruled.current.scope !== scope)
+    ruled.current = { store, scope, ids: new Set() };
+  const out = ruled.current.ids;
+  if (store.listRefusal(scope) || (open && isRefusal(options.error)))
+    for (const value of ids) out.add(value);
+  else if (open && settled) {
+    const complete = term === '' && !options.hasMore;
+    for (const value of ids)
+      if (listed.has(value)) out.delete(value);
+      else if (complete) out.add(value);
+  }
+  // Names cover every choice, so a successful lookup without the value rules it out. A refused name lookup does
+  // not: a source may need more for names than for choices.
+  if (enabled && unnamed.length) {
+    const lookups = store.names(source, recordId);
+    for (const value of unnamed) {
+      const state = lookups.get(value);
+      if (state && state.label === null && state.error === null) out.add(value);
+    }
+  }
+  const unavailable = ids.filter((value) => out.has(value));
   const unavailableKey = unavailable.join(',');
   const { onUnavailable } = props;
   useEffect(() => {
@@ -237,17 +273,20 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   });
 
   const choice = (value: string): Choice => {
+    if (out.has(value))
+      return {
+        id: value,
+        name: t('business.unavailable'),
+        path: [],
+        unavailable: true,
+      };
     const option = listed.get(value);
     if (option)
       return { id: value, name: option.name, path: option.path, option };
     const label = names.get(value);
     if (label) return { id: value, name: label.name, path: label.path };
-    return {
-      id: value,
-      name: label === null ? t('business.unavailable') : '…',
-      path: [],
-      unavailable: label === null,
-    };
+    // Still being looked up, or the lookup failed for now: kept, and looked up again on the next answer.
+    return { id: value, name: '…', path: [] };
   };
   const selected = ids.map(choice);
   // Offer only what the current search term answered, never the previous term's options.
