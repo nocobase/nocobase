@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/plugin-data-source-manager",
-  "version": "2.0.36",
+  "version": "2.4.0-alpha.25",
   "main": "dist/server/index.js",
   "displayName": "Data source manager",
   "displayName.ru-RU": "Менеджер управления источниками данных",
@@ -8,11 +8,16 @@
   "description": "Manage data sources, including the built-in Master database, external databases, APIs, etc.",
   "description.ru-RU": "Управление источниками данных: встроенная основная база данных, внешние базы данных, API и другие источники.",
   "description.zh-CN": "管理数据源，包括内置的 Master 数据库，外部的数据库、API。",
-  "homepage": "https://docs.nocobase.com/handbook/data-source-manager",
+  "homepage": "https://nocode.docs.nocobase.com/handbook/data-source-manager",
   "homepage.ru-RU": "https://docs-ru.nocobase.com/handbook/data-source-manager",
   "homepage.zh-CN": "https://docs-cn.nocobase.com/handbook/data-source-manager",
+  "dependencies": {
+    "json5": "^2.2.3"
+  },
   "peerDependencies": {
     "@nocobase/client": "2.x",
+    "@nocobase/client-v2": "2.x",
+    "@nocobase/flow-engine": "2.x",
     "@nocobase/plugin-acl": "2.x",
     "@nocobase/server": "2.x",
     "@nocobase/test": "2.x"

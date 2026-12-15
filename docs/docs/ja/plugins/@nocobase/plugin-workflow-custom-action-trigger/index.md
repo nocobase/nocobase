@@ -1,4 +1,6 @@
 ---
+title: "Workflow: Custom action event"
+keywords: "Workflow"
 displayName: "Workflow: Custom action event"
 packageName: '@nocobase/plugin-workflow-custom-action-trigger'
 supportedVersions:
@@ -8,7 +10,7 @@ description: |
   Triggers after click a custom action button.
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
 editionLevel: 0
 ---
 

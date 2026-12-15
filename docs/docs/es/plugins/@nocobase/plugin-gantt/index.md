@@ -1,11 +1,13 @@
 ---
+title: "Block: Gantt"
+keywords: "Blocks"
 displayName: "Block: Gantt"
 packageName: '@nocobase/plugin-gantt'
 description: |
   Provides Gantt block.
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
 editionLevel: 0
 ---
 

@@ -1,7 +1,3 @@
-:::tip Aviso de tradução por IA
-Esta documentação foi traduzida automaticamente por IA.
-:::
-
 # Autenticação
 
 ## Visão Geral
@@ -11,7 +7,7 @@ Esta documentação foi traduzida automaticamente por IA.
 ```ts
 interface IAuth {
   user: Model;
-  // Verifica o status da autenticação e retorna o usuário atual.
+  // Verifica o estado da autenticação e retorna o usuário atual.
   check(): Promise<Model>;
   signIn(): Promise<any>;
   signUp(): Promise<any>;

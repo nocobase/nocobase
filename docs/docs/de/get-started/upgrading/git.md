@@ -1,13 +1,10 @@
-:::tip KI-Übersetzungshinweis
-Diese Dokumentation wurde automatisch von KI übersetzt.
-:::
-
 # Aktualisierung einer NocoBase-Installation aus dem Git-Quellcode
 
 :::warning Vorbereitungen vor der Aktualisierung
 
 - Sichern Sie unbedingt zuerst Ihre Datenbank.
 - Stoppen Sie die laufende NocoBase-Instanz (`Ctrl + C`).
+- Wenn die Passwortwiederherstellung per E-Mail aktiviert ist, prüfen Sie die Domain jeder Unteranwendung und setzen Sie [APP_PUBLIC_ORIGIN](../installation/env.md#app_public_origin) für die Hauptanwendung und für Unteranwendungen ohne eigene Domain.
 
 :::
 

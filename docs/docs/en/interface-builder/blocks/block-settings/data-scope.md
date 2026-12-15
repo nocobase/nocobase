@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Setting a data scope means defining default filter conditions for a block. Users can flexibly adjust the data scope according to business needs, but regardless of any filtering operations performed, the system will automatically apply this default filter condition, ensuring the data always remains within the specified scope's limits.
+A block’s data scope sets the default filters for its records. Users can apply additional filters within that scope. Clearing those filters leaves the data scope in effect.
 
 ## User Guide
 
@@ -10,7 +10,7 @@ Setting a data scope means defining default filter conditions for a block. Users
 ![20251027110053](https://static-docs.nocobase.com/20251027110053.png)
 
 
-The filter field supports selecting fields from the current collection and associated collections.
+You can filter by fields in the current collection or in associated collections.
 
 
 ![20251027110140](https://static-docs.nocobase.com/20251027110140.png)
@@ -18,7 +18,7 @@ The filter field supports selecting fields from the current collection and assoc
 
 ### Operators
 
-Different types of fields support different operators. For example, text fields support operators like equals, not equals, and contains; number fields support operators like greater than and less than; while date fields support operators like is within and is before a specific date.
+The available operators depend on the field type. For example, you can check whether text contains a phrase, a number exceeds a threshold, or a date falls within a range.
 
 
 ![20251027111124](https://static-docs.nocobase.com/20251027111124.png)

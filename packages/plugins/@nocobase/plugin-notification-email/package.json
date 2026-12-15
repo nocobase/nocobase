@@ -1,23 +1,27 @@
 {
   "name": "@nocobase/plugin-notification-email",
-  "version": "2.0.36",
+  "version": "2.4.0-alpha.25",
   "displayName": "Notification: Email",
   "displayName.ru-RU": "Уведомления: Электронная почта (Email)",
   "displayName.zh-CN": "通知：电子邮件",
   "description": "Used for sending email notifications with built-in SMTP transport.",
   "description.ru-RU": "Используется для отправки уведомлений по электронной почте с помощью встроенного SMTP транспорта.",
   "description.zh-CN": "通过电子邮件渠道发送通知，目前只支持 SMTP 传输方式。",
-  "homepage": "https://docs.nocobase.com/handbook/notification-email",
+  "homepage": "https://nocode.docs.nocobase.com/handbook/notification-email",
   "homepage.ru-RU": "https://docs-ru.nocobase.com/handbook/notification-email",
   "homepage.zh-CN": "https://docs-cn.nocobase.com/handbook/notification-email",
   "main": "dist/server/index.js",
   "devDependencies": {
+    "@dnd-kit/core": "^6.0.0",
+    "@dnd-kit/sortable": "^7.0.0",
     "@types/nodemailer": "^6.x",
-    "nodemailer": "^6.x"
+    "nodemailer": "~10.0.9"
   },
   "peerDependencies": {
     "@nocobase/client": "2.x",
+    "@nocobase/client-v2": "2.x",
     "@nocobase/plugin-notification-manager": "2.x",
+    "@nocobase/plugin-workflow": "2.x",
     "@nocobase/server": "2.x",
     "@nocobase/test": "2.x"
   },

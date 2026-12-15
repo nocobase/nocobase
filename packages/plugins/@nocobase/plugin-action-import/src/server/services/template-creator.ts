@@ -8,7 +8,8 @@
  */
 
 import { ICollection } from '@nocobase/data-source-manager';
-import { ImportColumn } from './xlsx-importer';
+import { getTemplateExplanationLines } from '../../common/template-layout';
+import type { ImportColumn } from './xlsx-importer';
 import { WorkbookConverter } from '../utils/workbook-converter';
 import * as XLSX from 'xlsx';
 import { Workbook as ExcelJSWorkbook } from 'exceljs';
@@ -39,27 +40,10 @@ export class TemplateCreator {
     const worksheet = workbook.addWorksheet('Sheet 1');
 
     const headers = this.renderHeaders();
-    let currentRow = 1;
+    const lines = getTemplateExplanationLines(this.options);
+    const currentRow = lines.length + 1;
 
-    let explainText = '';
-
-    if (this.options.explain && this.options.explain?.trim() !== '') {
-      explainText = this.options.explain;
-    }
-
-    const fieldDescriptions = this.options.columns
-      .filter((col) => col.description)
-      .map((col) => `${col.title || col.defaultTitle}：${col.description}`);
-
-    if (fieldDescriptions.length > 0) {
-      if (explainText) {
-        explainText += '\n\n';
-      }
-      explainText += fieldDescriptions.join('\n');
-    }
-
-    if (explainText.trim() !== '') {
-      const lines = explainText.split('\n');
+    if (lines.length) {
       const EXPLAIN_MERGE_COLUMNS = 5; // Default merge 5 columns
 
       // Pre-set the required number of columns and their widths
@@ -85,8 +69,6 @@ export class TemplateCreator {
           wrapText: true,
         };
       });
-
-      currentRow = lines.length + 1;
     }
 
     // Write headers and set styles

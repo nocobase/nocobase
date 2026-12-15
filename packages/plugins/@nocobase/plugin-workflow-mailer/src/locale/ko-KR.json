@@ -6,7 +6,7 @@
   "Content type": "내용 유형",
   "From": "보낸 사람",
   "Ignore failed sending and continue workflow": "전송 실패 시 무시하고 워크플로 계속",
-  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "In most cases, if using port 465, set it to true; otherwise, set it to false.",
+  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "대부분의 경우 포트 465를 사용하는 경우 true로 설정하고, 그렇지 않으면 false로 설정합니다.",
   "Mailer": "메일러",
   "Password": "비밀번호",
   "Plain text": "일반 텍스트",
@@ -16,5 +16,9 @@
   "Send email. You can use the variables in the upstream nodes as receivers, subject and content of the email.": "SMTP 서비스를 호출하여 이메일을 보냅니다. 상위 노드의 변수를 수신자, 제목, 내용으로 사용할 수 있습니다.",
   "Subject": "제목",
   "To": "받는 사람",
-  "User": "사용자"
+  "User": "사용자",
+  "Add attachment": "첨부 파일 추가",
+  "Attachments": "첨부 파일",
+  "File record": "파일 레코드",
+  "Only variables that resolve to file collection records are supported.": "파일 컬렉션 레코드로 해석되는 변수만 지원됩니다."
 }

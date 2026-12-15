@@ -1,4 +1,6 @@
 ---
+title: "Action: Batch update"
+keywords: "Actions"
 displayName: "Action: Batch update"
 packageName: '@nocobase/plugin-action-bulk-update'
 supportedVersions:
@@ -8,7 +10,7 @@ description: |
   Batch update all records or selected records.
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
 editionLevel: 0
 ---
 

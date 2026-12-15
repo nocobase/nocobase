@@ -1,10 +1,6 @@
 ---
 pkg: '@nocobase/plugin-auth-dingtalk'
 ---
-:::tip KI-Übersetzungshinweis
-Diese Dokumentation wurde automatisch von KI übersetzt.
-:::
-
 
 # Authentifizierung: DingTalk
 
@@ -14,7 +10,7 @@ Das Authentifizierung: DingTalk Plugin ermöglicht Benutzern, sich mit ihren Din
 
 ## Plugin aktivieren
 
-![](https://static-docs.nocobase.com/202406120929356.png)
+![](https://static-docs.nocobase.com/20260513231045.png)
 
 ## API-Berechtigungen im DingTalk Developer Console beantragen
 
@@ -42,11 +38,18 @@ Hinzufügen - DingTalk
 
 ### Konfiguration
 
-![](https://static-docs.nocobase.com/202406120016896.png)
+![](https://static-docs.nocobase.com/20260513231225.png)
 
-- Automatisch registrieren, wenn der Benutzer nicht existiert – Ob automatisch ein neuer Benutzer erstellt werden soll, wenn keine Übereinstimmung mit einem bestehenden Benutzer anhand der Telefonnummer gefunden wird.
+- Automatisch registrieren, wenn der Benutzer nicht existiert – Erstellt ein Konto, wenn weder die Kontoverknüpfung noch der Benutzername oder die Telefonnummer zu einem vorhandenen Konto passen.
 - Client ID und Client Secret – Tragen Sie die im vorherigen Schritt kopierten Informationen ein.
 - Redirect URL – Callback-URL, kopieren Sie diese und fahren Sie mit dem nächsten Schritt fort.
+
+### Automatische Anmeldung
+
+Aktivieren Sie im DingTalk-Authentifikator die automatische Anmeldung, wählen Sie den Modus und speichern Sie die Einstellungen. Damit wird die automatische Anmeldung bei allen anderen DingTalk-Authentifikatoren deaktiviert. Beim Öffnen eines Anwendungslinks in DingTalk versucht NocoBase, den Benutzer automatisch anzumelden. Im normalen Browser wählen Benutzer auf der Anmeldeseite DingTalk aus.
+
+- **OAuth** — Wählen Sie die OAuth-Weiterleitung und konfigurieren Sie im nächsten Schritt die Callback-URL. Nach der Autorisierung öffnet sich wieder die ursprüngliche Seite. Eine Startseite für die Mikro-App ist nicht erforderlich.
+- **DingTalk-Mikro-App** — Geben Sie die `Corp ID` Ihrer Organisation ein und legen Sie eine über DingTalk erreichbare NocoBase-URL als Startseite der Mikro-App fest. Beim Öffnen ruft NocoBase über die DingTalk-JSAPI einen `authCode` für die Anmeldung ab.
 
 ## Callback-URL im DingTalk Developer Console konfigurieren
 

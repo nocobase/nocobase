@@ -6,21 +6,23 @@
   "description": "Could be used in workflow parallel branch for waiting other branches.",
   "description.ru-RU": "Может использоваться в параллельных ветках рабочего процесса для ожидания завершения других веток.",
   "description.zh-CN": "可用于工作流并行分支中等待其他分支执行完成。",
-  "version": "2.0.36",
+  "version": "2.4.0-alpha.25",
   "license": "Apache-2.0",
   "main": "./dist/server/index.js",
-  "homepage": "https://docs.nocobase.com/handbook/workflow-delay",
+  "homepage": "https://nocode.docs.nocobase.com/handbook/workflow-delay",
   "homepage.ru-RU": "https://docs-ru.nocobase.com/handbook/workflow-delay",
   "homepage.zh-CN": "https://docs-cn.nocobase.com/handbook/workflow-delay",
   "devDependencies": {
     "antd": "5.x",
+    "joi": "^17.13.6",
     "react": "18.x",
     "react-i18next": "^11.15.1"
   },
   "peerDependencies": {
     "@nocobase/client": "2.x",
+    "@nocobase/client-v2": "2.x",
     "@nocobase/database": "2.x",
-    "@nocobase/plugin-workflow": ">=0.17.0-alpha.3",
+    "@nocobase/plugin-workflow": "2.x",
     "@nocobase/server": "2.x",
     "@nocobase/test": "2.x"
   },

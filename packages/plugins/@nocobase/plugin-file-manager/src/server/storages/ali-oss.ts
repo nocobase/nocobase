@@ -11,11 +11,12 @@ import { promisify } from 'util';
 import Path from 'path';
 import crypto from 'crypto';
 
-import { AttachmentModel, StorageType } from '.';
+import { AttachmentModel, getDownloadContentDisposition, GetFileURLOptions, StorageType } from '.';
 import { STORAGE_TYPE_ALI_OSS } from '../../constants';
 import { cloudFilenameGetter, getFileKey } from '../utils';
 
 const ERROR_NO_CLIENT = new Error('oss client undefined');
+const MAX_V4_URL_EXPIRES = 7 * 24 * 60 * 60;
 
 // keep same signature as multer native
 function getRandomFilename(req, file, cb) {
@@ -76,14 +77,16 @@ class AliYunOssStorage {
       .catch(cb);
   }
 
-  _removeFile(req, file, cb) {
+  async _removeFile(req, file, cb) {
     if (!this.client) {
       return cb(ERROR_NO_CLIENT);
     }
-    this.client
-      .delete(file.filename)
-      .then((result) => cb(null, result))
-      .catch(cb);
+    try {
+      const result = await this.client.delete(file.filename);
+      cb(null, result);
+    } catch (error) {
+      cb(error);
+    }
   }
 }
 
@@ -104,11 +107,52 @@ export default class extends StorageType {
   }
 
   make() {
+    const options = { ...this.storage.options };
+    // Older configurations may include the internal endpoint suffix in the region. V4 signs the region alone.
+    if (options.region?.endsWith('-internal')) {
+      options.region = options.region.replace(/-internal$/, '');
+      options.internal = true;
+    }
     return new AliYunOssStorage({
-      config: { timeout: 600_000, ...this.storage.options },
+      config: { timeout: 600_000, ...options, authorizationV4: true },
       filename: cloudFilenameGetter(this.storage),
     });
   }
+
+  async getFileURL(file: AttachmentModel, preview = false, options: GetFileURLOptions = {}) {
+    if (!options.download) {
+      return super.getFileURL(file, preview, options);
+    }
+    const { client } = this.make();
+    const expires = Math.floor(Number(this.storage.options.signedUrlExpires));
+    return client.signatureUrlV4(
+      'GET',
+      expires > 0 ? Math.min(expires, MAX_V4_URL_EXPIRES) : 900,
+      {
+        queries: { 'response-content-disposition': getDownloadContentDisposition(file.filename) },
+      },
+      getFileKey(file),
+    );
+  }
+
+  async exists(record: AttachmentModel): Promise<boolean> {
+    const { client } = this.make();
+    try {
+      await client.head(getFileKey(record));
+      return true;
+    } catch (error) {
+      if (['NoSuchKey', 'NotFoundError'].includes((error as Error).name)) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  async copy(source: AttachmentModel, target: AttachmentModel): Promise<void> {
+    const { client } = this.make();
+    await client.copy(getFileKey(target), getFileKey(source));
+  }
+
   async delete(records: AttachmentModel[]): Promise<[number, AttachmentModel[]]> {
     const { client } = this.make();
     const { deleted } = await client.deleteMulti(records.map(getFileKey));

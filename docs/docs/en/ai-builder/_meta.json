@@ -1,0 +1,99 @@
+[
+  {
+    "type": "custom-link",
+    "label": "Quick Start",
+    "link": "/ai-builder/"
+  },
+  {
+    "type": "custom-link",
+    "label": "AI Portal Building",
+    "items": [
+      {
+        "type": "custom-link",
+        "label": "Quick Start",
+        "link": "/ai-builder/ai-portal/"
+      },
+      {
+        "type": "custom-link",
+        "label": "Model Selection",
+        "link": "/ai-builder/ai-portal/model-selection"
+      },
+      {
+        "type": "custom-link",
+        "label": "Building with an AI Agent",
+        "link": "/ai-builder/ai-portal/agent-workflow"
+      },
+      {
+        "type": "custom-link",
+        "label": "Project Structure and Tech Stack",
+        "link": "/ai-builder/ai-portal/project-structure"
+      },
+      {
+        "type": "custom-link",
+        "label": "Standard Components and Extensions",
+        "link": "/ai-builder/ai-portal/components"
+      },
+      {
+        "type": "custom-link",
+        "label": "Deployment and Source Management",
+        "link": "/ai-builder/ai-portal/deploy"
+      }
+    ]
+  },
+  {
+    "type": "custom-link",
+    "label": "No-code Portal Building",
+    "items": [
+      {
+        "type": "custom-link",
+        "label": "UI Configuration",
+        "link": "/ai-builder/ui-builder"
+      },
+      {
+        "type": "custom-link",
+        "label": "Solutions",
+        "link": "/ai-builder/dsl-reconciler"
+      },
+      {
+        "type": "custom-link",
+        "label": "Version Control",
+        "link": "/ai-builder/version-control"
+      }
+    ]
+  },
+  {
+    "type": "file",
+    "name": "security",
+    "label": "Security & Audit"
+  },
+  {
+    "type": "file",
+    "name": "env-bootstrap",
+    "label": "Environment Management"
+  },
+  {
+    "type": "file",
+    "name": "data-modeling",
+    "label": "Data Modeling"
+  },
+  {
+    "type": "file",
+    "name": "workflow",
+    "label": "Workflow Management"
+  },
+  {
+    "type": "file",
+    "name": "acl",
+    "label": "ACL Configuration"
+  },
+  {
+    "type": "file",
+    "name": "plugin-manage",
+    "label": "Plugin Management"
+  },
+  {
+    "type": "file",
+    "name": "publish",
+    "label": "Release Management"
+  }
+]

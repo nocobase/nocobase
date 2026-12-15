@@ -1,10 +1,6 @@
 ---
 pkg: '@nocobase/plugin-auth-dingtalk'
 ---
-:::tip
-このドキュメントはAIによって翻訳されました。不正確な情報については、[英語版](/en)をご参照ください
-:::
-
 
 # 認証：DingTalk
 
@@ -14,7 +10,7 @@ pkg: '@nocobase/plugin-auth-dingtalk'
 
 ## プラグインを有効にする
 
-![](https://static-docs.nocobase.com/202406120929356.png)
+![](https://static-docs.nocobase.com/20260513231045.png)
 
 ## DingTalk開発者コンソールでAPI権限を申請する
 
@@ -42,11 +38,18 @@ Client ID と Client Secret をコピーします。
 
 ### 設定
 
-![](https://static-docs.nocobase.com/202406120016896.png)
+![](https://static-docs.nocobase.com/20260513231225.png)
 
-- ユーザーが存在しない場合に自動でサインアップする - 携帯電話番号で既存のユーザーが見つからない場合、新しいユーザーを自動的に作成するかどうか。
+- ユーザーが存在しない場合に自動でサインアップする - 連携済みのアカウント、ユーザー名、電話番号のいずれでも既存のユーザーが見つからない場合にユーザーを作成します。
 - Client ID と Client Secret - 前のステップでコピーした情報を入力します。
 - Redirect URL - コールバックURLです。コピーして次のステップに進んでください。
+
+### 自動ログイン
+
+DingTalk 認証器で「自動ログイン」を有効にし、モードを選んで保存します。他の DingTalk 認証器の自動ログインは無効になります。DingTalk 内でアプリのリンクを開くと、NocoBase が自動ログインを試みます。通常のブラウザーではログイン画面で DingTalk を選択します。
+
+- **OAuth** — OAuth リダイレクトを選び、次の手順でコールバック URL を設定します。認可後に元のページに戻ります。ミニアプリのホームページは不要です。
+- **DingTalk ミニアプリ** — 組織の `Corp ID` を入力し、DingTalk からアクセスできる NocoBase の URL をミニアプリのホームページに設定します。起動時に NocoBase が DingTalk JSAPI で `authCode` を取得してログインします。
 
 ## DingTalk開発者コンソールでコールバックURLを設定する
 

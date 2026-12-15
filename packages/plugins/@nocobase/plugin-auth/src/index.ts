@@ -7,4 +7,17 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-export { AuthModel, BasicAuth, default, presetAuthType } from './server';
+export {
+  AuthModel,
+  appendAuthRedirectQuery,
+  BasicAuth,
+  buildRedirectPath,
+  defaultTokenPolicyConfig,
+  default,
+  getModernClientPrefix,
+  presetAuthType,
+  resolveAuthRedirect,
+  resolveSigninPrefix,
+  resolveSubAppSegment,
+} from './server';
+export type { BuildRedirectPathOptions, AuthRedirectOriginContext, ResolveSigninPrefixOptions } from './server';

@@ -1,7 +1,3 @@
-:::tip
-このドキュメントはAIによって翻訳されました。不正確な情報については、[英語版](/en)をご参照ください
-:::
-
 # ロガー
 
 ## ロガーの作成
@@ -47,7 +43,7 @@ interface LoggerOptions
 
 ```ts
 export interface SystemLoggerOptions extends LoggerOptions {
-  seperateError?: boolean; // print error seperately, default true
+  seperateError?: boolean; // error レベルのログを個別に出力します。
 }
 ```
 

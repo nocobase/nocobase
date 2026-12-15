@@ -1,7 +1,3 @@
-:::tip Avis de traduction IA
-Cette documentation a été traduite automatiquement par IA.
-:::
-
 # Auth
 
 ## Vue d'ensemble
@@ -11,7 +7,7 @@ Cette documentation a été traduite automatiquement par IA.
 ```ts
 interface IAuth {
   user: Model;
-  // Vérifie l'état de l'authentification et renvoie l'utilisateur actuel.
+  // Vérifie l’état de l’authentification et renvoie l’utilisateur actuel.
   check(): Promise<Model>;
   signIn(): Promise<any>;
   signUp(): Promise<any>;

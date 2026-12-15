@@ -1,4 +1,6 @@
 ---
+title: "Action: Import records"
+keywords: "Actions"
 displayName: "Action: Import records"
 packageName: '@nocobase/plugin-action-import'
 supportedVersions:
@@ -8,7 +10,7 @@ description: |
   Import records using excel templates. You can configure which fields to import and templates will be generated automatically.
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
 editionLevel: 0
 ---
 

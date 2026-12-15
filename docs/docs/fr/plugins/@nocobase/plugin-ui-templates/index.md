@@ -1,4 +1,6 @@
 ---
+title: "UI templates"
+keywords: "nocobase,plugin,ui,templates,block,popup"
 displayName: "UI templates"
 packageName: '@nocobase/plugin-ui-templates'
 supportedVersions:
@@ -7,7 +9,7 @@ description: |
   Provides block templates and popup templates for UI reuse.
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
 editionLevel: 0
 ---
 

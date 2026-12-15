@@ -2,7 +2,7 @@
   {
     "type": "custom-link",
     "label": "Overview",
-    "link": "/notification-manager"
+    "link": "/notification-manager/"
   },
   {
     "type": "custom-link",
@@ -11,22 +11,27 @@
       {
         "type": "custom-link",
         "label": "In-app message",
-        "link": "/notification-manager/notification-in-app-message"
+        "link": "/notification-manager/notification-in-app-message/"
       },
       {
         "type": "custom-link",
         "label": "Email",
-        "link": "/notification-manager/notification-email"
+        "link": "/notification-manager/notification-email/"
       },
       {
         "type": "custom-link",
-        "label": "WeChat Work",
-        "link": "/notification-manager/wecom"
+        "label": "WeCom",
+        "link": "/notification-manager/wecom/"
+      },
+      {
+        "type": "custom-link",
+        "label": "Feishu / Lark",
+        "link": "/notification-manager/feishu/"
       },
       {
         "type": "custom-link",
         "label": "DingTalk",
-        "link": "/notification-manager/dingtalk"
+        "link": "/notification-manager/dingtalk/"
       }
     ]
   },

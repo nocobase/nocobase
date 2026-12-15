@@ -7,14 +7,14 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { FlowNodeModel, Instruction, JOB_STATUS, Processor } from '@nocobase/plugin-workflow';
+import { FlowNodeModel, Instruction, JOB_STATUS, Processor, isWorkflowTimeoutError } from '@nocobase/plugin-workflow';
 import PluginAIServer from '../../../plugin';
-import { LLMProvider } from '../../../llm-providers/provider';
+import { LLMProvider, LLMProviderRequestContext } from '../../../llm-providers/provider';
 import _ from 'lodash';
 import { parseMessages } from './parse-messages';
 
 export class LLMInstruction extends Instruction {
-  async getLLMProvider(llmService: string, modelOptions: any) {
+  async getLLMProvider(llmService: string, modelOptions: any, requestContext?: LLMProviderRequestContext) {
     const service = await this.workflow.db.getRepository('llmServices').findOne({
       filter: {
         name: llmService,
@@ -29,16 +29,26 @@ export class LLMInstruction extends Instruction {
       throw new Error('invalid llm provider');
     }
     const Provider = providerOptions.provider;
-    const provider = new Provider({ app: this.workflow.app, serviceOptions: service.options, modelOptions });
+    const provider = new Provider({
+      app: this.workflow.app,
+      serviceOptions: service.options,
+      modelOptions,
+      requestContext,
+    });
     return provider;
   }
 
   async run(node: FlowNodeModel, input: any, processor: Processor) {
     const { llmService, ...chatOptions } = processor.getParsedValue(node.config, node.id);
     const { messages, structuredOutput, ...modelOptions } = chatOptions;
+    if (modelOptions && structuredOutput) {
+      modelOptions.structuredOutput = structuredOutput;
+    }
     let provider: LLMProvider;
     try {
-      provider = await this.getLLMProvider(llmService, modelOptions);
+      provider = await this.getLLMProvider(llmService, modelOptions, {
+        sessionId: `workflow-${processor.execution.id}-${node.id}`,
+      });
     } catch (e) {
       return {
         status: JOB_STATUS.ERROR,
@@ -54,20 +64,32 @@ export class LLMInstruction extends Instruction {
     });
 
     const parsedMessages = await parseMessages(messages);
+    const abortHandle = processor.createBackgroundAbortHandle();
 
     // eslint-disable-next-line promise/catch-or-return
     provider
-      .invoke({
-        messages: parsedMessages,
-        structuredOutput,
-      })
-      .then((aiMsg) => {
+      .invoke(
+        {
+          messages: parsedMessages,
+          structuredOutput,
+        },
+        {
+          signal: abortHandle.signal,
+        },
+      )
+      .then(async (aiMsg) => {
+        abortHandle.throwIfAborted();
         let raw = aiMsg;
         if (aiMsg.raw) {
           raw = aiMsg.raw;
         }
 
-        job.set({
+        const pendingJob = await processor.findPendingJob(job.id);
+        if (!pendingJob) {
+          return;
+        }
+
+        pendingJob.set({
           status: JOB_STATUS.RESOLVED,
           result: {
             id: raw.id,
@@ -78,22 +100,33 @@ export class LLMInstruction extends Instruction {
             structuredContent: aiMsg.parsed,
           },
         });
+        setImmediate(() => {
+          this.workflow.resume(pendingJob);
+        });
       })
-      .catch((e) => {
+      .catch(async (e) => {
+        if (isWorkflowTimeoutError(e) || abortHandle.signal.aborted) {
+          return;
+        }
         processor.logger.error(`llm invoke failed, ${e.message}`, {
           node: node.id,
           stack: e.stack,
           chatOptions: _.omit(chatOptions, 'messages'),
         });
-        job.set({
+        const pendingJob = await processor.findPendingJob(job.id);
+        if (!pendingJob) {
+          return;
+        }
+        pendingJob.set({
           status: JOB_STATUS.ERROR,
           result: e.message,
         });
+        setImmediate(() => {
+          this.workflow.resume(pendingJob);
+        });
       })
       .finally(() => {
-        setImmediate(() => {
-          this.workflow.resume(job);
-        });
+        abortHandle.dispose();
       });
 
     processor.logger.trace(`llm invoke, waiting for response...`, {

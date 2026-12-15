@@ -7,44 +7,48 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import path from 'node:path';
 import { AIMessageChunk } from '@langchain/core/messages';
-import { Context } from '@nocobase/actions';
 import { Model } from '@nocobase/database';
 import _ from 'lodash';
-import PluginAIServer from '../../plugin';
-import { LLMProvider } from '../provider';
+import { LLMProvider, ReasoningOptions, ResolvedReasoningOptions } from '../provider';
 import { LLMProviderMeta, SupportedModel } from '../../manager/ai-manager';
 import { CachedDocumentLoader } from '../../document-loader';
 import { KimiDocumentLoader } from './document-loader';
 import { ReasoningChatOpenAI } from '../common/reasoning';
+import { AttachmentModel } from '@nocobase/plugin-file-manager';
+
+const KIMI_THINKING_SWITCH_MODELS = new Set(['kimi-k2.5', 'kimi-k2.6']);
 
 export class KimiProvider extends LLMProvider {
   declare chatModel: ReasoningChatOpenAI;
-  private _documentLoader: CachedDocumentLoader;
+  private _documentLoader: CachedDocumentLoader | undefined;
 
   get baseURL() {
     return 'https://api.moonshot.cn/v1';
   }
 
   createModel() {
-    const { baseURL, apiKey } = this.serviceOptions || {};
+    const { apiKey } = this.serviceOptions || {};
     const { responseFormat, structuredOutput } = this.modelOptions || {};
-    const { schema } = structuredOutput || {};
-    const responseFormatOptions = {
+    const { name, schema } = structuredOutput || {};
+    const reasoningOptions = this.resolveReasoningOptions(this.modelReasoningOptions);
+    const responseFormatOptions: Record<string, any> = {
       type: responseFormat ?? 'text',
     };
     if (responseFormat === 'json_schema' && schema) {
-      responseFormatOptions['json_schema'] = schema;
+      responseFormatOptions['json_schema'] = { schema, name: name ?? 'schema' };
     }
     return new ReasoningChatOpenAI({
       apiKey,
       ...this.modelOptions,
       modelKwargs: {
         response_format: responseFormatOptions,
+        ...(reasoningOptions.modelKwargs || {}),
       },
+      ...(reasoningOptions.modelRequestParams || {}),
       configuration: {
-        baseURL: baseURL || this.baseURL,
+        baseURL: this.getResolvedBaseURL(),
+        defaultHeaders: this.getDefaultHeaders(),
       },
     });
   }
@@ -77,39 +81,31 @@ export class KimiProvider extends LLMProvider {
     return null;
   }
 
-  async parseAttachment(ctx: Context, attachment: any): Promise<any> {
-    if (!attachment?.mimetype || attachment.mimetype.startsWith('image/')) {
-      return super.parseAttachment(ctx, attachment);
+  protected resolveReasoningOptions(reasoning?: ReasoningOptions): ResolvedReasoningOptions {
+    if (!reasoning || reasoning.mode === 'default') {
+      return {};
     }
-    const parsed = await this.documentLoader.load(attachment);
-    const safeFilename = attachment.filename ? path.basename(attachment.filename) : 'document';
-    if (!parsed.supported) {
-      return {
-        placement: 'system',
-        content: `File ${safeFilename} is not a supported document type for text parsing.`,
-      };
-    }
-    if (parsed.text.length === 0) {
-      return {
-        placement: 'system',
-        content: `The file provided by the user is an empty file, file name is "${safeFilename}"`,
-      };
+    if (!KIMI_THINKING_SWITCH_MODELS.has(this.modelOptions?.model)) {
+      return {};
     }
     return {
-      placement: 'system',
-      content: `<parsed_document filename="${safeFilename}">\n${parsed.text}\n</parsed_document>`,
+      modelKwargs: {
+        thinking: {
+          type: reasoning.mode === 'off' ? 'disabled' : 'enabled',
+        },
+      },
     };
   }
 
-  private get aiPlugin(): PluginAIServer {
-    return this.app.pm.get('ai');
+  protected isApiSupportedAttachment(attachment: AttachmentModel): boolean {
+    return attachment.mimetype?.startsWith('image/') ?? false;
   }
 
-  private get documentLoader() {
+  protected get documentLoader(): CachedDocumentLoader {
     if (!this._documentLoader) {
       const loader = new KimiDocumentLoader(this.aiPlugin.fileManager, {
         apiKey: this.serviceOptions?.apiKey,
-        baseURL: this.serviceOptions?.baseURL || this.baseURL,
+        baseURL: this.getResolvedBaseURL(),
       });
       this._documentLoader = new CachedDocumentLoader(this.aiPlugin, {
         loader,
@@ -128,7 +124,7 @@ export const kimiProviderOptions: LLMProviderMeta = {
   title: 'Kimi',
   supportedModel: [SupportedModel.LLM],
   models: {
-    [SupportedModel.LLM]: ['kimi-k2.5', 'kimi-k2-0905-Preview', 'kimi-k2-turbo-preview'],
+    [SupportedModel.LLM]: ['kimi-k2.7-code', 'kimi-k2.7-code-highspeed', 'kimi-k2.6', 'kimi-k2.5'],
   },
   provider: KimiProvider,
 };

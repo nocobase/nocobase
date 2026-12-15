@@ -103,6 +103,7 @@ export interface IDatabaseOptions extends Options {
   migrator?: any;
   usingBigIntForId?: boolean;
   underscored?: boolean;
+  rawTimezone?: string;
   logger?: LoggerOptions | Logger;
   customHooks?: any;
   instanceId?: string;
@@ -309,6 +310,12 @@ export class Database extends EventEmitter implements AsyncEmitter {
 
     this.sequelize.beforeDefine((model, opts) => {
       if (this.options.tablePrefix) {
+        // Preserve explicit physical table names only for database-synced
+        // collections. Collections created from UI definitions should still
+        // follow the normal auto-prefix behavior.
+        if (opts.tableName && opts['from'] === 'dbsync') {
+          return;
+        }
         if (opts.tableName && opts.tableName.startsWith(this.options.tablePrefix)) {
           return;
         }
@@ -318,6 +325,7 @@ export class Database extends EventEmitter implements AsyncEmitter {
 
     this.collection({
       name: 'migrations',
+      dataCategory: 'system',
       autoGenId: false,
       timestamps: false,
       dumpRules: 'required',
@@ -466,7 +474,7 @@ export class Database extends EventEmitter implements AsyncEmitter {
             if (index.fields) {
               index.fields = index.fields.map((field) => {
                 if (field.name) {
-                  return { name: snakeCase(field.name), ...field };
+                  return { ...field, name: snakeCase(field.name) };
                 }
                 return snakeCase(field);
               });
@@ -1038,7 +1046,10 @@ export class Database extends EventEmitter implements AsyncEmitter {
 
       async onDump(dumper, collection: Collection) {
         try {
-          const viewDef = await collection.db.queryInterface.viewDef(collection.getTableNameWithSchemaAsString());
+          const viewDef = await collection.db.queryInterface.viewDef({
+            viewName: collection.model.tableName,
+            schema: collection.db.inDialect('postgres') ? collection.collectionSchema() : undefined,
+          });
 
           dumper.writeSQLContent(`view-${collection.name}`, {
             sql: [

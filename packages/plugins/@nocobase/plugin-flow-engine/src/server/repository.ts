@@ -24,6 +24,14 @@ export interface GetPropertiesOptions {
   transaction?: Transaction;
 }
 
+export interface FlowModelNodeSnapshot {
+  uid: string;
+  options: Record<string, unknown>;
+  parentId: string | null;
+  subKey: string | null;
+  async: boolean;
+}
+
 export type FlowModelAttachPosition = 'first' | 'last' | TargetPosition;
 
 export interface FlowModelAttachOptions {
@@ -31,6 +39,34 @@ export interface FlowModelAttachOptions {
   subKey: string;
   subType: 'array' | 'object';
   position?: FlowModelAttachPosition;
+}
+
+type FlowModelMovePosition = 'before' | 'after';
+
+interface FlowModelMoveOptions {
+  sourceId: string;
+  targetId: string;
+  position?: FlowModelMovePosition;
+}
+
+interface DuplicateModelNode {
+  uid: string;
+  parent: string | null;
+  type: string | null;
+  depth: number;
+  sort: number | null;
+  async: boolean;
+  options: Record<string, unknown> | string;
+}
+
+interface SiblingInfo {
+  parentUid: string;
+  type: string;
+}
+
+interface SiblingSortRow {
+  uid: string;
+  sort: number | string | null;
 }
 
 type BreakRemoveOnType = {
@@ -45,6 +81,8 @@ export interface removeParentOptions extends Transactionable {
 interface InsertAdjacentOptions extends removeParentOptions {
   wrap?: any;
 }
+
+const duplicatePathBatchSize = 500;
 
 const nodeKeys = ['properties', 'definitions', 'patternProperties', 'additionalProperties', 'items'];
 
@@ -240,6 +278,34 @@ export class FlowModelRepository extends Repository {
     return lodash.isPlainObject(options) ? options : JSON.parse(options);
   }
 
+  private static getSortNumber(value: unknown) {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+    if (typeof value === 'string' && value.trim()) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+    return null;
+  }
+
+  private static compareBySortAndUid(a: { sort?: unknown; uid?: unknown }, b: { sort?: unknown; uid?: unknown }) {
+    const aSort = FlowModelRepository.getSortNumber(a.sort);
+    const bSort = FlowModelRepository.getSortNumber(b.sort);
+    if (aSort !== null && bSort !== null && aSort !== bSort) {
+      return aSort - bSort;
+    }
+    if (aSort !== null && bSort === null) {
+      return -1;
+    }
+    if (aSort === null && bSort !== null) {
+      return 1;
+    }
+    return String(a.uid || '').localeCompare(String(b.uid || ''));
+  }
+
   nodesToSchema(nodes, rootUid) {
     const nodeAttributeSanitize = (node) => {
       const schema = {
@@ -249,8 +315,9 @@ export class FlowModelRepository extends Repository {
         ['x-async']: !!node.async,
       };
 
-      if (lodash.isNumber(node.sort)) {
-        schema['x-index'] = node.sort;
+      const sort = FlowModelRepository.getSortNumber(node.sort);
+      if (sort !== null) {
+        schema['x-index'] = sort;
       }
 
       return schema;
@@ -268,7 +335,12 @@ export class FlowModelRepository extends Repository {
         for (const childType of Object.keys(childrenGroupByType)) {
           const properties = childrenGroupByType[childType]
             .map((child) => buildTree(child))
-            .sort((a, b) => a['x-index'] - b['x-index']) as any;
+            .sort((a, b) =>
+              FlowModelRepository.compareBySortAndUid(
+                { sort: a['x-index'], uid: a.uid },
+                { sort: b['x-index'], uid: b.uid },
+              ),
+            ) as any;
 
           rootNode[childType] =
             childType == 'items'
@@ -343,7 +415,10 @@ export class FlowModelRepository extends Repository {
     await this.clearXUidPathCache(rootUid, transaction);
     if (!newSchema['properties']) {
       const s = await this.model.findByPk(rootUid, { transaction });
-      s.set('options', { ...s.toJSON(), ...newSchema });
+      s.set('options', {
+        ...lodash.omit(FlowModelRepository.optionsToJson(s.get('options') || {}), ['uid']),
+        ...lodash.omit(newSchema, ['uid', 'name', 'options']),
+      });
       await s.save({ transaction, hooks: false });
       await this.emitAfterSaveEvent(s, options);
       if (newSchema['x-server-hooks']) {
@@ -456,6 +531,29 @@ export class FlowModelRepository extends Repository {
       return;
     }
 
+    const descendants = (await this.database.sequelize.query(
+      this.sqlAdapter(`SELECT descendant FROM ${this.flowModelTreePathTableName} WHERE ancestor = :uid`),
+      {
+        type: 'SELECT',
+        replacements: {
+          uid,
+        },
+        transaction,
+      },
+    )) as Array<{ descendant?: string }>;
+    const uids = descendants.map((row) => row.descendant).filter(Boolean) as string[];
+
+    if (uids.length) {
+      await this.database.emitAsync(
+        `${this.collection.name}.beforeRemoveTree`,
+        {
+          rootUid: uid,
+          uids,
+        },
+        options,
+      );
+    }
+
     await this.database.sequelize.query(
       this.sqlAdapter(`DELETE FROM ${this.flowModelsTableName} WHERE "uid" IN (
             SELECT descendant FROM ${this.flowModelTreePathTableName} WHERE ancestor = :uid
@@ -540,69 +638,121 @@ export class FlowModelRepository extends Repository {
 
   @transaction()
   async duplicate(modelUid: string, options?: Transactionable) {
-    let nodes = await this.findNodesById(modelUid, { ...options, includeAsyncNode: true });
+    const nodes = (await this.findNodesById(modelUid, { ...options, includeAsyncNode: true })) as DuplicateModelNode[];
     if (!nodes?.length) {
       return null;
     }
 
-    nodes = this.dedupeNodesForDuplicate(nodes, modelUid);
+    const uniqueNodes = this.dedupeNodesForDuplicate(nodes, modelUid);
 
     // 1) 生成 old -> new uid 映射
-    const uidMap: Record<string, string> = {};
-    for (const n of nodes) {
-      uidMap[n['uid']] = uid();
+    const uidMap: Record<string, string> = Object.create(null);
+    for (const n of uniqueNodes) {
+      uidMap[n.uid] = uid();
     }
-    // 2) 父先于子，同时在同一父/同一分组内按原 sort 顺序插入
-    const sorted: any[] = [...nodes].sort((a: any, b: any) => {
-      if (a.depth !== b.depth) return a.depth - b.depth;
-      const ap = a.parent || '';
-      const bp = b.parent || '';
-      if (ap !== bp) return ap < bp ? -1 : 1;
-      const at = a.type || '';
-      const bt = b.type || '';
-      if (at !== bt) return at < bt ? -1 : 1;
-      const as = a.sort ?? 0;
-      const bs = b.sort ?? 0;
-      return as - bs;
-    });
+    // A legacy closure row can report a different depth from the chain of selected direct parents.
+    const byUid = new Map(uniqueNodes.map((node) => [node.uid, node]));
+    const depths = new Map([[modelUid, 0]]);
+    for (const node of uniqueNodes) {
+      const chain = new Set<DuplicateModelNode>();
+      let current = node;
+      while (!depths.has(current.uid)) {
+        const parent = byUid.get(current.parent);
+        if (!parent || chain.has(current)) {
+          // The source query establishes membership in this subtree even if the parent chain is broken or cyclic.
+          current.parent = modelUid;
+          depths.set(current.uid, 1);
+          break;
+        }
+        chain.add(current);
+        current = parent;
+      }
+      for (const child of Array.from(chain).reverse()) {
+        if (child !== current) depths.set(child.uid, depths.get(child.parent) + 1);
+      }
+    }
+    const sorted = _.orderBy(uniqueNodes, [(node) => depths.get(node.uid), 'parent', 'type', (node) => node.sort ?? 0]);
 
+    const treePath = this.database.getModel('flowModelTreePath');
+    const transaction = options?.transaction;
+    const parents = new Map<string, string | null>();
+    const siblingCounts = new Map<string, Map<string | null, number>>();
+    const paths: Array<{
+      ancestor: string;
+      descendant: string;
+      depth: number;
+      type?: string | null;
+      async?: boolean;
+      sort?: number | null;
+    }> = [];
+
+    let previousDepth = 0;
     for (const n of sorted) {
-      const oldUid = n['uid'];
-      const newUid = uidMap[oldUid];
-      const oldParentUid = n['parent'];
-      const newParentUid = uidMap[oldParentUid] ?? null;
+      const depth = depths.get(n.uid);
+      if (depth !== previousDepth && paths.length) {
+        // A child's creation hooks can query the paths of its parent and ancestors in this transaction.
+        await treePath.bulkCreate(paths.splice(0), { transaction, hooks: false, returning: false });
+      }
+      previousDepth = depth;
+      const newUid = uidMap[n.uid];
+      const newParentUid = n.uid !== modelUid && n.parent ? uidMap[n.parent] ?? null : null;
 
       const optionsObj = this.replaceStepParamsModelUids(
-        lodash.isPlainObject(n.options) ? n.options : JSON.parse(n.options),
+        lodash.cloneDeep(FlowModelRepository.optionsToJson(n.options)),
         uidMap,
       );
+      delete optionsObj.uid;
+      delete optionsObj.name;
+      delete optionsObj.childOptions;
+      delete optionsObj['x-async'];
       if (newParentUid) {
         optionsObj.parent = newParentUid;
         optionsObj.parentId = newParentUid;
+      } else {
+        delete optionsObj.parent;
+        delete optionsObj.parentId;
       }
 
-      const schemaNode: SchemaNode = {
-        uid: newUid,
-        ['x-async']: !!n.async,
-        ...optionsObj,
-      };
-
+      // Keep model creation hooks, including template usage tracking. All path endpoints belong to this new tree.
+      await this.insertSchemaRecord(newUid, newUid, optionsObj, transaction, n.uid);
+      paths.push({
+        ancestor: newUid,
+        descendant: newUid,
+        depth: 0,
+        type: newParentUid ? n.type : null,
+        async: !!n.async,
+      });
       if (newParentUid) {
-        schemaNode.childOptions = {
-          parentUid: newParentUid,
-          type: n.type,
-          position: 'last',
-        };
+        const counts = siblingCounts.get(newParentUid) ?? new Map<string | null, number>();
+        const sort = (counts.get(n.type) ?? 0) + 1;
+        counts.set(n.type, sort);
+        siblingCounts.set(newParentUid, counts);
+        let ancestor: string | null = newParentUid;
+        let depth = 1;
+        while (ancestor) {
+          paths.push({ ancestor, descendant: newUid, depth, sort: depth === 1 ? sort : null });
+          ancestor = parents.get(ancestor) ?? null;
+          depth++;
+        }
       }
-
-      await this.insertSingleNode(schemaNode, { transaction: (options as any)?.transaction });
+      parents.set(newUid, newParentUid);
+      while (paths.length >= duplicatePathBatchSize) {
+        await treePath.bulkCreate(paths.splice(0, duplicatePathBatchSize), {
+          transaction,
+          hooks: false,
+          returning: false,
+        });
+      }
+    }
+    if (paths.length) {
+      await treePath.bulkCreate(paths, { transaction, hooks: false, returning: false });
     }
 
     // 3) 返回新根节点的完整模型
     return this.findModelById(uidMap[modelUid], { ...options });
   }
 
-  private dedupeNodesForDuplicate(nodes: any[], rootUid: string) {
+  private dedupeNodesForDuplicate(nodes: DuplicateModelNode[], rootUid: string) {
     if (!Array.isArray(nodes) || nodes.length <= 1) {
       return nodes;
     }
@@ -621,7 +771,7 @@ export class FlowModelRepository extends Repository {
       rootDepthByUid.set(uid, depths.length ? Math.min(...depths) : 0);
     }
 
-    const pickRowForUid = (uid: string, rows: any[]) => {
+    const pickRowForUid = (uid: string, rows: DuplicateModelNode[]) => {
       if (!rows?.length) return null;
       if (rows.length === 1) return rows[0];
       if (uid === rootUid) return rows[0];
@@ -1038,7 +1188,7 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     await nodeModel.update(
       {
         options: {
-          ...(nodeModel.get('options') as any),
+          ...lodash.omit(FlowModelRepository.optionsToJson(nodeModel.get('options') || {}), ['uid']),
           ...lodash.omit(schema, ['x-async', 'name', 'uid', 'properties']),
         },
       },
@@ -1087,6 +1237,134 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     });
 
     return parent ? (parent.get('ancestor') as string) : null;
+  }
+
+  private async findSiblingInfo(uid: string, transaction?: Transaction): Promise<SiblingInfo | null> {
+    const rows = (await this.database.sequelize.query(
+      this.sqlAdapter(`SELECT ParentPath.ancestor as parent, NodeInfo.type as type
+        FROM ${this.flowModelTreePathTableName} as ParentPath
+        LEFT JOIN ${this.flowModelTreePathTableName} as NodeInfo
+          ON NodeInfo.ancestor = ParentPath.descendant
+          AND NodeInfo.descendant = ParentPath.descendant
+          AND NodeInfo.depth = 0
+        WHERE ParentPath.descendant = :uid AND ParentPath.depth = 1`),
+      {
+        type: 'SELECT',
+        replacements: { uid },
+        transaction,
+      },
+    )) as Array<{ parent?: string; type?: string }>;
+
+    const row = rows[0];
+    if (!row?.parent || !row?.type) {
+      return null;
+    }
+    return {
+      parentUid: row.parent,
+      type: row.type,
+    };
+  }
+
+  private async findSiblingSortRows(
+    parentUid: string,
+    type: string,
+    transaction?: Transaction,
+  ): Promise<SiblingSortRow[]> {
+    const treeTable = this.flowModelTreePathTableName;
+    const rows = (await this.database.sequelize.query(
+      this.sqlAdapter(`SELECT ChildPath.descendant as uid, ChildPath.sort as sort
+        FROM ${treeTable} as ChildPath
+        LEFT JOIN ${treeTable} as NodeInfo
+          ON NodeInfo.ancestor = ChildPath.descendant
+          AND NodeInfo.descendant = ChildPath.descendant
+          AND NodeInfo.depth = 0
+        WHERE ChildPath.ancestor = :parentUid
+          AND ChildPath.depth = 1
+          AND NodeInfo.type = :type`),
+      {
+        type: 'SELECT',
+        replacements: { parentUid, type },
+        transaction,
+      },
+    )) as SiblingSortRow[];
+
+    return rows.sort((a, b) => FlowModelRepository.compareBySortAndUid(a, b));
+  }
+
+  private async writeSiblingSorts(parentUid: string, orderedUids: string[], transaction?: Transaction) {
+    const treeTable = this.flowModelTreePathTableName;
+    for (const [index, uid] of orderedUids.entries()) {
+      await this.database.sequelize.query(
+        this.sqlAdapter(
+          `UPDATE ${treeTable} SET sort = :sort WHERE ancestor = :parentUid AND descendant = :uid AND depth = 1`,
+        ),
+        {
+          type: 'UPDATE',
+          replacements: {
+            parentUid,
+            uid,
+            sort: index + 1,
+          },
+          transaction,
+        },
+      );
+    }
+
+    await this.clearXUidPathCache(parentUid, transaction);
+  }
+
+  private async normalizeSiblingSorts(info: SiblingInfo | null | undefined, transaction?: Transaction) {
+    if (!info) {
+      return;
+    }
+    const siblingRows = await this.findSiblingSortRows(info.parentUid, info.type, transaction);
+    await this.writeSiblingSorts(
+      info.parentUid,
+      siblingRows.map((row) => row.uid),
+      transaction,
+    );
+  }
+
+  private async isAncestorOf(ancestorUid: string, descendantUid: string, transaction?: Transaction) {
+    const rows = (await this.database.sequelize.query(
+      this.sqlAdapter(`SELECT 1 as v
+        FROM ${this.flowModelTreePathTableName}
+        WHERE ancestor = :ancestorUid
+          AND descendant = :descendantUid
+          AND depth > 0
+        LIMIT 1`),
+      {
+        type: 'SELECT',
+        replacements: { ancestorUid, descendantUid },
+        transaction,
+      },
+    )) as Array<{ v?: number }>;
+    return rows.length > 0;
+  }
+
+  private async updateModelParentOptions(
+    uid: string,
+    parentId: string,
+    subKey: string,
+    subType: 'array' | 'object',
+    transaction?: Transaction,
+  ) {
+    const modelInstance = await this.model.findByPk(uid, { transaction });
+    if (!modelInstance) {
+      throw new Error(`flowModels:move sourceId '${uid}' not found`);
+    }
+    await modelInstance.update(
+      {
+        options: {
+          ...lodash.omit(FlowModelRepository.optionsToJson(modelInstance.get('options') || {}), ['uid']),
+          parentId,
+          parent: parentId,
+          subKey,
+          subType,
+        },
+      },
+      { transaction, hooks: false },
+    );
   }
 
   protected async findNodeSchemaWithParent(uid, transaction) {
@@ -1346,7 +1624,7 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     });
   }
 
-  private async insertSchemaRecord(name, uid, schema, transaction) {
+  private async insertSchemaRecord(name, uid, schema, transaction, duplicatedFrom?: string) {
     const node = await this.create({
       values: {
         name,
@@ -1356,6 +1634,7 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
       transaction,
       context: {
         disableInsertHook: true,
+        duplicatedFrom,
       },
     });
 
@@ -1442,8 +1721,8 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
       if (!subKey) continue;
       // 递归处理子节点
       const model = FlowModelRepository.nodesToModel(nodes, child['uid']) || {
-        uid: child['uid'],
         ...this.optionsToJson(child.options),
+        uid: child['uid'],
         sortIndex: child.sort,
       };
       // 保证 sortIndex
@@ -1459,7 +1738,17 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     // 5. 对数组类型的 subModels 排序
     for (const key in subModels) {
       if (Array.isArray(subModels[key])) {
-        subModels[key].sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
+        subModels[key] = subModels[key]
+          .sort((a, b) =>
+            FlowModelRepository.compareBySortAndUid(
+              { sort: a.sortIndex, uid: a.uid },
+              { sort: b.sortIndex, uid: b.uid },
+            ),
+          )
+          .map((item, index) => {
+            item.sortIndex = index + 1;
+            return item;
+          });
       }
     }
 
@@ -1474,11 +1763,19 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     }
 
     // 7. 返回最终 model
-    return {
-      uid: rootNode['uid'],
+    const model = {
       ...this.optionsToJson(rootNode.options),
+      uid: rootNode['uid'],
       ...(Object.keys(filteredSubModels).length > 0 ? { subModels: filteredSubModels } : {}),
     };
+    if (rootNode.parent) {
+      model.parent = rootNode.parent;
+      model.parentId = rootNode.parent;
+    } else {
+      delete model.parent;
+      delete model.parentId;
+    }
+    return model;
   }
 
   @transaction()
@@ -1499,8 +1796,14 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
       await instance.update(
         {
           options: {
-            ...(instance.get('options') as any),
+            ...lodash.omit(instance.get('options') as any, ['uid']),
             ...lodash.omit(node, ['x-async', 'name', 'uid', 'childOptions']),
+            ...(node.childOptions?.parentUid
+              ? {
+                  parent: node.childOptions.parentUid,
+                  parentId: node.childOptions.parentUid,
+                }
+              : {}),
           },
         },
         {
@@ -1511,6 +1814,25 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
       return true;
     }
     return false;
+  }
+
+  @transaction()
+  async ensureRouteContent(
+    {
+      uid: preferredUid,
+      parentId,
+      subKey,
+      use,
+    }: { uid?: string; parentId: string; subKey: 'page' | 'grid'; use: string },
+    options?: Transactionable,
+  ) {
+    // Serialize first edits of the same route or tab before checking its object slot.
+    const parent = await this.model.findByPk(parentId, { transaction: options?.transaction, lock: true });
+    if (!parent) throw new Error('Route content parent does not exist');
+    const existing = await this.findModelUidByParentId(parentId, { ...options, subKey });
+    if (existing) return existing;
+    const availableUid = preferredUid && !(await this.model.findByPk(preferredUid, options)) ? preferredUid : undefined;
+    return this.upsertModel({ uid: availableUid, parentId, subKey, use, subType: 'object', async: true }, options);
   }
 
   @transaction()
@@ -1540,7 +1862,39 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     return FlowModelRepository.nodesToModel(nodes, uid);
   }
 
-  async findModelByParentId(parentUid: string, options?: GetJsonSchemaOptions & { subKey?: string }) {
+  async findModelNodeSnapshotById(uid: string, options?: Transactionable): Promise<FlowModelNodeSnapshot | null> {
+    const transaction = options?.transaction;
+    const model = await this.model.findByPk(uid, { transaction });
+    if (!model) {
+      return null;
+    }
+
+    const paths = await this.database.getRepository('flowModelTreePath').find({
+      filter: {
+        descendant: uid,
+        depth: { $in: [0, 1] },
+      },
+      transaction,
+    });
+    const nodePath = paths.find((path) => path.get('depth') === 0);
+    if (!nodePath) {
+      return null;
+    }
+    const parentPath = paths.find((path) => path.get('depth') === 1);
+    const nodeOptions: Record<string, unknown> = lodash.cloneDeep(
+      lodash.omit(FlowModelRepository.optionsToJson(model.get('options') || {}), 'subModels'),
+    );
+
+    return {
+      uid,
+      options: nodeOptions,
+      parentId: parentPath ? (parentPath.get('ancestor') as string) : null,
+      subKey: (nodePath.get('type') as string | null) || null,
+      async: !!nodePath.get('async'),
+    };
+  }
+
+  private async findModelUidByParentId(parentUid: string, options?: Transactionable & { subKey?: string }) {
     const r = this.database.getRepository('flowModelTreePath');
     const treePaths = await r.model.findAll({
       where: {
@@ -1562,10 +1916,22 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
       transaction: options?.transaction,
     });
     if (treePath?.['descendant']) {
-      // if parentUid is a leaf node, return the first child
-      return this.findModelById(treePath['descendant'], options);
+      return treePath['descendant'] as string;
     }
     return null;
+  }
+
+  async findModelNodeSnapshotByParentId(
+    parentUid: string,
+    options?: Transactionable & { subKey?: string },
+  ): Promise<FlowModelNodeSnapshot | null> {
+    const uid = await this.findModelUidByParentId(parentUid, options);
+    return uid ? this.findModelNodeSnapshotById(uid, options) : null;
+  }
+
+  async findModelByParentId(parentUid: string, options?: GetJsonSchemaOptions & { subKey?: string }) {
+    const uid = await this.findModelUidByParentId(parentUid, options);
+    return uid ? this.findModelById(uid, options) : null;
   }
 
   @transaction()
@@ -1698,7 +2064,7 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     await modelInstance.update(
       {
         options: {
-          ...(modelInstance.get('options') as any),
+          ...lodash.omit(modelInstance.get('options') as any, ['uid']),
           parentId,
           parent: parentId,
           subKey,
@@ -1725,11 +2091,84 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     return await this.findModelById(modelUid, { transaction, includeAsyncNode: true });
   }
 
-  async move(options) {
+  @transaction()
+  async move(options: FlowModelMoveOptions, transactionOptions?: Transactionable) {
     const { sourceId, targetId, position } = options;
-    return await this.insertAdjacent(position === 'after' ? 'afterEnd' : 'beforeBegin', targetId, {
-      ['uid']: sourceId,
-    });
+    const sourceUid = String(sourceId || '').trim();
+    const targetUid = String(targetId || '').trim();
+    if (!sourceUid || !targetUid) {
+      throw new Error('flowModels:move missing required params');
+    }
+    if (position !== 'before' && position !== 'after') {
+      throw new Error('flowModels:move invalid position');
+    }
+
+    const transaction = transactionOptions?.transaction;
+    const sourceInstance = await this.model.findByPk(sourceUid, { transaction });
+    if (!sourceInstance) {
+      throw new Error(`flowModels:move sourceId '${sourceUid}' not found`);
+    }
+
+    if (sourceUid === targetUid) {
+      await this.normalizeSiblingSorts(await this.findSiblingInfo(sourceUid, transaction), transaction);
+      return null;
+    }
+
+    const sourceInfo = await this.findSiblingInfo(sourceUid, transaction);
+    const targetInfo = await this.findSiblingInfo(targetUid, transaction);
+    if (!targetInfo) {
+      throw new Error('flowModels:move target is not attached to a parent');
+    }
+    const targetInstance = await this.model.findByPk(targetUid, { transaction });
+    const targetOptions = FlowModelRepository.optionsToJson(targetInstance?.get('options') || {});
+    const targetSubType = targetOptions.subType === 'object' ? 'object' : 'array';
+    if (targetInfo.parentUid === sourceUid || (await this.isAncestorOf(sourceUid, targetInfo.parentUid, transaction))) {
+      throw new Error('flowModels:move cycle detected');
+    }
+
+    if (sourceInfo?.parentUid === targetInfo.parentUid && sourceInfo.type === targetInfo.type) {
+      const siblingRows = await this.findSiblingSortRows(sourceInfo.parentUid, sourceInfo.type, transaction);
+      const sourceRow = siblingRows.find((row) => row.uid === sourceUid);
+      const targetIndex = siblingRows.findIndex((row) => row.uid === targetUid);
+      if (!sourceRow || targetIndex === -1) {
+        throw new Error('flowModels:move source and target must be sibling nodes under the same parent/subKey');
+      }
+
+      const rowsWithoutSource = siblingRows.filter((row) => row.uid !== sourceUid);
+      const insertIndex = rowsWithoutSource.findIndex((row) => row.uid === targetUid);
+      rowsWithoutSource.splice(position === 'after' ? insertIndex + 1 : insertIndex, 0, sourceRow);
+      await this.writeSiblingSorts(
+        sourceInfo.parentUid,
+        rowsWithoutSource.map((row) => row.uid),
+        transaction,
+      );
+      return await this.findModelById(sourceUid, { transaction });
+    }
+
+    await this.normalizeSiblingSorts(sourceInfo, transaction);
+    await this.normalizeSiblingSorts(targetInfo, transaction);
+    await this.updateModelParentOptions(sourceUid, targetInfo.parentUid, targetInfo.type, targetSubType, transaction);
+
+    await this.insertSingleNode(
+      {
+        uid: sourceUid,
+        name: sourceUid,
+        childOptions: {
+          parentUid: targetInfo.parentUid,
+          type: targetInfo.type,
+          position: {
+            type: position,
+            target: targetUid,
+          },
+        },
+      } as SchemaNode,
+      { transaction, removeParentsIfNoChildren: false },
+    );
+
+    await this.normalizeSiblingSorts(sourceInfo, transaction);
+    await this.normalizeSiblingSorts(await this.findSiblingInfo(sourceUid, transaction), transaction);
+
+    return await this.findModelById(sourceUid, { transaction });
   }
 }
 

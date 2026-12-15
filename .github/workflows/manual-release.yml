@@ -10,6 +10,13 @@ on:
       is_feat:
         description: 'is feat'
         type: boolean
+      version:
+        description: 'specific a version'
+        type: 'string'
+      skip_install_build:
+        description: 'skip yarn install and build'
+        type: boolean
+        default: false
 
 jobs:
   get-plugins:
@@ -94,10 +101,10 @@ jobs:
           do
           git clone -b main https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/nocobase/$repo.git packages/pro-plugins/@nocobase/$repo
           done
-      - name: Set Node.js 20
+      - name: Set Node.js 22
         uses: actions/setup-node@v3
         with:
-          node-version: 20
+          node-version: 22
       - name: Checkout
         shell: bash
         run: |
@@ -113,21 +120,29 @@ jobs:
           git config --global user.name '${{ steps.app-token.outputs.app-slug }}[bot]'
           git config --global user.email '${{ steps.get-user-id.outputs.user-id }}+${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com>'
           echo "packages/pro-plugins" >> .git/info/exclude
+      - name: Install Lerna
+        run: |
+          npm install -g lerna@4
+      - name: Apply version with release.sh
+        shell: bash
+        run: |
+          bash release.sh --lerna-version-only $VERSION $IS_FEAT
+        env:
+          VERSION: ${{ inputs.version && format('--version {0}', inputs.version) || '' }}
+          IS_FEAT: ${{ inputs.is_feat && '--is-feat' || '' }}
       - name: yarn install and build
+        if: ${{ !inputs.skip_install_build }}
         run: |
           yarn config set registry https://registry.npmjs.org/
           yarn install
           yarn build
-      - name: Install Lerna
-        run: npm install -g lerna@4
       - name: Run release.sh
         shell: bash
         run: |
-          bash release.sh $IS_FEAT
+          bash release.sh --commit-tag-only
         env:
           PRO_PLUGIN_REPOS: ${{ needs.get-plugins.outputs.rc-plugins }}
           CUSTOM_PRO_PLUGIN_REPOS: ${{ needs.get-plugins.outputs.custom-plugins }}
-          IS_FEAT: ${{ inputs.is_feat && '--is-feat' || '' }}
       - name: Push and merge into next
         run: |
           for repo in ${{ join(fromJSON(needs.get-plugins.outputs.rc-plugins), ' ') }} ${{ join(fromJSON(needs.get-plugins.outputs.custom-plugins), ' ') }}
@@ -149,3 +164,26 @@ jobs:
           git checkout next
           git merge -X ours main --no-edit
           git push origin next --tags --atomic
+  feishu-notify:
+    runs-on: ubuntu-latest
+    if: failure()
+    needs:
+      - get-plugins
+      - pre-merge-main-into-next
+      - update-version
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+        with:
+          ref: main
+      - name: Set current date
+        run: echo "CURRENT_DATE=$(TZ='Asia/Shanghai' date +'%Y-%m-%d %H:%M:%S')" >> $GITHUB_ENV
+      - name: Send Feishu notification
+        shell: bash
+        env:
+          WEBHOOK_URL: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
+          TITLE: "NocoBase ${{ github.workflow }} 失败通知"
+          STATUS: failure
+          CONTENT: "**触发者：**${{ github.actor }}\n**时间：**${{ env.CURRENT_DATE }}\n**状态：**❌ 构建失败"
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/feishu-notify.sh

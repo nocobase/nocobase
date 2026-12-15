@@ -1,4 +1,6 @@
 ---
+title: "Block: Multi-step form"
+keywords: "Blocks"
 displayName: "Block: Multi-step form"
 packageName: '@nocobase/plugin-block-multi-step-form'
 supportedVersions:
@@ -7,8 +9,11 @@ description: |
   Break the form with many fields into multiple steps to ease the burden on users.
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
+deprecated: true
 editionLevel: 0
 ---
 
 # Block: Multi-step form
+
+> Note: This plugin is deprecated.

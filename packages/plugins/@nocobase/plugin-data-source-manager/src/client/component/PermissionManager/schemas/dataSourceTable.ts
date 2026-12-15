@@ -8,6 +8,7 @@
  */
 
 import { ISchema } from '@formily/react';
+import { useDataSourceDisplayNameProps } from '../../../hooks/useDataSourceDisplayNameProps';
 import { roleCollectionsSchema } from './roleCollections';
 
 const collection = {
@@ -23,6 +24,7 @@ const collection = {
         title: '{{t("Display name")}}',
         type: 'number',
         'x-component': 'Input',
+        'x-use-component-props': useDataSourceDisplayNameProps,
         required: true,
       } as ISchema,
     },

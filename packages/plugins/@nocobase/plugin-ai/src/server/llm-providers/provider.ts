@@ -9,56 +9,149 @@
 
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { Model } from '@nocobase/database';
-import { PluginFileManagerServer } from '@nocobase/plugin-file-manager';
+import { type AttachmentModel, PluginFileManagerServer } from '@nocobase/plugin-file-manager';
 import { Application } from '@nocobase/server';
-import axios from 'axios';
-import { AIChatContext } from '../types/ai-chat-conversation.type';
-import { encodeFile, parseResponseMessage, stripToolCallTags } from '../utils';
+import { checkUrlAgainstWhitelist, serverRequest } from '@nocobase/utils';
+import { AIChatContext, AIMessageInput } from '../types/ai-chat-conversation.type';
+import { buildTool, encodeReadableStream, parseResponseMessage, stripToolCallTags } from '../utils';
 import { EmbeddingsInterface } from '@langchain/core/embeddings';
-import { AIMessageChunk } from '@langchain/core/messages';
+import { AIMessage, AIMessageChunk } from '@langchain/core/messages';
 import { Context } from '@nocobase/actions';
-import { tool } from 'langchain';
 import '@langchain/core/utils/stream';
-import { ToolsEntry } from '@nocobase/ai';
 import { LLMResult } from '@langchain/core/outputs';
 import { ContentBlock } from '@langchain/core/messages';
+import { CachedDocumentLoader, SUPPORTED_DOCUMENT_EXTNAMES } from '../document-loader';
+import path from 'node:path';
+import PluginAIServer from '../plugin';
+import { MODEL_KWARGS_KEY } from './common/reasoning';
 
 export type ParsedAttachmentResult = {
   placement: string;
   content: any;
 };
 
+export type LLMProviderInvokeOptions = {
+  modelKwargs?: Record<string, any>;
+  modelRequestParams?: Record<string, any>;
+  [key: string]: any;
+};
+
+export type ReasoningMode = 'default' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+
+export type ReasoningOptions = {
+  mode: ReasoningMode;
+};
+
+export type ResolvedReasoningOptions = Pick<LLMProviderInvokeOptions, 'modelKwargs' | 'modelRequestParams'>;
+
+export type LLMModelRequestBuilderResult = {
+  context: AIChatContext;
+  options?: LLMProviderInvokeOptions;
+};
+
+export type LLMModelRequestBuilder = (input: {
+  context: AIChatContext;
+  options?: LLMProviderInvokeOptions;
+}) => LLMModelRequestBuilderResult;
+
+export type LLMProviderRequestContext = {
+  sessionId?: string;
+};
+
 export interface LLMProviderOptions {
   app: Application;
   serviceOptions?: Record<string, any>;
   modelOptions?: Record<string, any>;
+  requestContext?: LLMProviderRequestContext;
+}
+
+// OpenCode Zen / Go require a custom User-Agent and a stable per-conversation `x-opencode-session` header
+// https://opencode.ai/docs/go/#where-can-i-use-it
+function isOpenCodeBaseURL(baseURL: string): boolean {
+  try {
+    const { hostname } = new URL(baseURL);
+    return hostname === 'opencode.ai' || hostname.endsWith('.opencode.ai');
+  } catch {
+    return false;
+  }
+}
+
+function assertBaseURLString(baseURL: unknown): asserts baseURL is string {
+  if (typeof baseURL !== 'string') {
+    throw new Error('baseURL must be a string');
+  }
+}
+
+function normalizeBaseURL(baseURL: unknown): string {
+  assertBaseURLString(baseURL);
+  const trimmedBaseURL = baseURL.trim();
+  checkUrlAgainstWhitelist(trimmedBaseURL);
+  return new URL(trimmedBaseURL).toString().replace(/\/$/, '');
+}
+
+function isBlankBaseURL(baseURL: string): boolean {
+  return baseURL.trim() === '';
+}
+
+function getServiceBaseURL(serviceOptions?: Record<string, any>): unknown {
+  const baseURL = serviceOptions?.baseURL;
+  if (typeof baseURL === 'string' && isBlankBaseURL(baseURL)) {
+    return null;
+  }
+  return baseURL;
+}
+
+function resolveServiceOptions(serviceOptions: Record<string, any> | undefined, app: Application) {
+  const rendered = app.environment.renderJsonTemplate(serviceOptions ?? {});
+  if (rendered?.baseURL != null) {
+    assertBaseURLString(rendered.baseURL);
+    if (isBlankBaseURL(rendered.baseURL)) {
+      delete rendered.baseURL;
+      return rendered;
+    }
+    rendered.baseURL = normalizeBaseURL(rendered.baseURL);
+  }
+  return rendered;
 }
 
 export abstract class LLMProvider {
   app: Application;
   serviceOptions: Record<string, any>;
-  modelOptions: Record<string, any>;
+  modelOptions: Record<string, any> | undefined;
   chatModel: any;
+  protected modelReasoningOptions: ReasoningOptions | undefined;
+  protected requestContext: LLMProviderRequestContext;
 
   abstract createModel(): BaseChatModel | any;
 
-  get baseURL() {
+  get baseURL(): string | null {
     return null;
   }
 
   constructor(opts: LLMProviderOptions) {
-    const { app, serviceOptions, modelOptions } = opts;
+    const { app, serviceOptions, modelOptions, requestContext } = opts;
     this.app = app;
-    this.serviceOptions = app.environment.renderJsonTemplate(serviceOptions);
+    this.serviceOptions = resolveServiceOptions(serviceOptions, app);
+    this.requestContext = requestContext ?? {};
     if (modelOptions) {
-      this.modelOptions = modelOptions;
+      const { _reasoning, ...restModelOptions } = modelOptions;
+      this.modelReasoningOptions = _reasoning;
+      this.modelOptions = restModelOptions;
       this.chatModel = this.createModel();
     }
   }
 
+  protected getModelRequestBuilder(_model?: string): LLMModelRequestBuilder | null {
+    return null;
+  }
+
+  protected resolveReasoningOptions(_reasoning?: ReasoningOptions): ResolvedReasoningOptions {
+    return {};
+  }
+
   prepareChain(context: AIChatContext) {
     let chain = this.chatModel;
-    const toolDefinitions = context.tools?.map(ToolDefinition.from('ToolsEntry'));
+    const toolDefinitions = context.tools?.map(buildTool);
 
     if (this.builtInTools()?.length) {
       const tools = [...this.builtInTools()];
@@ -79,9 +172,31 @@ export abstract class LLMProvider {
     return chain;
   }
 
-  async invoke(context: AIChatContext, options?: any) {
-    const chain = this.prepareChain(context);
-    return chain.invoke(context.messages, options);
+  async invoke(context: AIChatContext, options?: LLMProviderInvokeOptions) {
+    const builder = this.getModelRequestBuilder(this.modelOptions?.model);
+    const request = builder?.({ context, options }) || { context, options };
+    const chain = this.prepareChain(request.context);
+    const requestInvokeOptions = options?.signal
+      ? {
+          ...(request.options || {}),
+          signal: request.options?.signal ?? options.signal,
+        }
+      : request.options;
+    const { modelKwargs, modelRequestParams, options: requestOptions, ...restOptions } = requestInvokeOptions || {};
+    const invokeOptions = modelKwargs
+      ? {
+          ...restOptions,
+          [MODEL_KWARGS_KEY]: modelKwargs,
+          options: {
+            ...(requestOptions || {}),
+            [MODEL_KWARGS_KEY]: modelKwargs,
+          },
+        }
+      : {
+          ...restOptions,
+          ...(requestOptions ? { options: requestOptions } : {}),
+        };
+    return chain.invoke(request.context.messages, invokeOptions);
   }
 
   async stream(context: AIChatContext, options?: any) {
@@ -96,19 +211,21 @@ export abstract class LLMProvider {
   }> {
     const options = this.serviceOptions || {};
     const apiKey = options.apiKey;
-    let baseURL = options.baseURL || this.baseURL;
-    if (!baseURL) {
-      return { code: 400, errMsg: 'baseURL is required' };
+    let url: string;
+    try {
+      url = this.buildRequestURL('models');
+    } catch (e) {
+      return { code: 400, errMsg: e instanceof Error ? e.message : String(e) };
     }
     if (!apiKey) {
       return { code: 400, errMsg: 'API Key required' };
     }
-    if (baseURL && baseURL.endsWith('/')) {
-      baseURL = baseURL.slice(0, -1);
-    }
     try {
-      const res = await axios.get(`${baseURL}/models`, {
+      const res = await serverRequest({
+        method: 'GET',
+        url,
         headers: {
+          ...this.getDefaultHeaders(),
           Authorization: `Bearer ${apiKey}`,
         },
       });
@@ -135,10 +252,61 @@ export abstract class LLMProvider {
     return stripToolCallTags(chunk);
   }
 
-  async parseAttachment(ctx: Context, attachment: any): Promise<ParsedAttachmentResult> {
+  async parseAttachment(ctx: Context, attachment: AttachmentModel): Promise<ParsedAttachmentResult> {
+    const dataSourceKey = attachment?.source?.dataSourceKey;
+    const isExternalAttachment = Boolean(dataSourceKey && dataSourceKey !== 'main');
+    if ((!attachment?.storageId && !isExternalAttachment) || !attachment?.filename) {
+      return {
+        placement: 'system',
+        content:
+          'The user provided an attachment, but it is unavailable or invalid and cannot be parsed. Do not use this attachment as evidence; tell the user the attachment is unavailable.',
+      };
+    }
+    if (this.isApiSupportedAttachment(attachment)) {
+      return await this.convertToContent(ctx, attachment);
+    } else if (this.isDocumentLoaderSupportedAttachment(attachment)) {
+      return await this.loadDocument(ctx, attachment);
+    } else {
+      const safeFilename = attachment.filename ? path.basename(attachment.filename) : 'document';
+      return {
+        placement: 'system',
+        content: `The user has uploaded a ${attachment.mimetype} file (filename: ${safeFilename}). Please inform the user directly that you do not support parsing ${attachment.mimetype} content.`,
+      };
+    }
+  }
+
+  protected isApiSupportedAttachment(attachment: AttachmentModel): boolean {
+    const media = ['image/'];
+    const pdf = ['application/pdf'];
+    const supportedMedia = media.some((it) => attachment?.mimetype?.startsWith(it));
+    const supportedPdf = pdf.some((it) => attachment?.mimetype?.includes(it));
+    return supportedMedia || supportedPdf;
+  }
+
+  protected isDocumentLoaderSupportedAttachment(attachment: AttachmentModel): boolean {
+    const ext = path.extname(attachment?.filename ?? '').toLocaleLowerCase();
+    return SUPPORTED_DOCUMENT_EXTNAMES.includes(ext);
+  }
+
+  protected async encodeAttachment(ctx: Context, attachment: AttachmentModel) {
     const fileManager = this.app.pm.get('file-manager') as PluginFileManagerServer;
-    const url = await fileManager.getFileURL(attachment);
-    const data = await encodeFile(ctx, decodeURIComponent(url));
+    if (typeof ctx.get !== 'function') {
+      const { stream } = await fileManager.getFileStream(attachment);
+      return await encodeReadableStream(stream);
+    }
+    const { stream } = await fileManager.getFileStream(attachment, {
+      requestOptions: {
+        headers: {
+          Referer: ctx.get('referer') || '',
+          'User-Agent': ctx.get('user-agent') || '',
+        },
+      },
+    });
+    return await encodeReadableStream(stream);
+  }
+
+  protected async convertToContent(ctx: Context, attachment: AttachmentModel): Promise<ParsedAttachmentResult> {
+    const data = await this.encodeAttachment(ctx, attachment);
     if (attachment.mimetype.startsWith('image/')) {
       return {
         placement: 'contentBlocks',
@@ -164,23 +332,58 @@ export abstract class LLMProvider {
     }
   }
 
+  protected async loadDocument(ctx: Context, attachment: any): Promise<any> {
+    const safeFilename = attachment.filename ? path.basename(attachment.filename) : 'document';
+
+    const loaderOptions =
+      typeof ctx.get === 'function'
+        ? {
+            requestOptions: {
+              headers: {
+                Referer: ctx.get('referer') || '',
+                'User-Agent': ctx.get('user-agent') || '',
+              },
+            },
+          }
+        : undefined;
+
+    const parsed = await this.documentLoader.load(attachment, loaderOptions);
+    if (!parsed.supported) {
+      return {
+        placement: 'system',
+        content: `File ${safeFilename} is not a supported document type for text parsing.`,
+      };
+    }
+    if (parsed.text.length === 0) {
+      return {
+        placement: 'system',
+        content: `The file provided by the user is an empty file, file name is "${safeFilename}"`,
+      };
+    }
+    return {
+      placement: 'system',
+      content: `<parsed_document filename="${safeFilename}">\n${parsed.text}\n</parsed_document>`,
+    };
+  }
+
   getStructuredOutputOptions(structuredOutput: AIChatContext['structuredOutput']): any {
     const { responseFormat } = this.modelOptions || {};
     const { schema, name, description, strict } = structuredOutput || {};
     if (!schema) {
       return;
     }
-    const methods = {
+    const methods: Record<string, string> = {
       json_object: 'jsonMode',
       json_schema: 'jsonSchema',
     };
-    const options = {
+    const options: Record<string, any> = {
       includeRaw: true,
       name,
       method: methods[responseFormat],
     };
     if (strict) {
       options['strict'] = strict;
+      options['method'] = 'jsonSchema';
     }
     return {
       schema: {
@@ -228,7 +431,7 @@ export abstract class LLMProvider {
     return [];
   }
 
-  parseReasoningContent(chunk: AIMessageChunk): { status: string; content: string } {
+  parseReasoningContent(chunk: AIMessageChunk): { status: string; content: string } | null {
     return null;
   }
 
@@ -238,6 +441,58 @@ export abstract class LLMProvider {
 
   parseResponseError(err) {
     return err?.message ?? 'Unexpected LLM service error';
+  }
+
+  prepareStoredAssistantAdditionalKwargs(
+    additionalKwargs?: Record<string, unknown>,
+  ): Record<string, unknown> | undefined {
+    return additionalKwargs;
+  }
+
+  reshapeAIMessage(_options: { aiMessage: AIMessage; values: AIMessageInput }) {}
+  protected get documentLoader(): CachedDocumentLoader {
+    return this.aiPlugin.documentLoaders.cached;
+  }
+
+  protected getResolvedBaseURL(): string {
+    const baseURL = getServiceBaseURL(this.serviceOptions) ?? this.baseURL;
+    if (!baseURL) {
+      throw new Error('baseURL is required');
+    }
+    return normalizeBaseURL(baseURL);
+  }
+
+  /**
+   * Headers every provider must merge into its model client. Decided by the resolved baseURL; returns an empty object
+   * when the target service needs no extra headers.
+   */
+  protected getDefaultHeaders(): Record<string, string> {
+    let baseURL: string;
+    try {
+      baseURL = this.getResolvedBaseURL();
+    } catch {
+      return {};
+    }
+    if (!isOpenCodeBaseURL(baseURL)) {
+      return {};
+    }
+    const headers: Record<string, string> = {
+      'User-Agent': `NocoBase/${this.app.getVersion()}`,
+    };
+    if (this.requestContext.sessionId) {
+      headers['x-opencode-session'] = this.requestContext.sessionId;
+    }
+    return headers;
+  }
+
+  protected buildRequestURL(pathname: string): string {
+    const url = new URL(pathname.replace(/^\/+/, ''), `${this.getResolvedBaseURL()}/`).toString();
+    checkUrlAgainstWhitelist(url);
+    return url;
+  }
+
+  protected get aiPlugin(): PluginAIServer {
+    return this.app.pm.get('ai');
   }
 }
 
@@ -254,7 +509,7 @@ export abstract class EmbeddingProvider {
   constructor(protected opts: EmbeddingProviderOptions) {
     const { app, serviceOptions, modelOptions } = this.opts;
     this.app = app;
-    this.serviceOptions = app.environment.renderJsonTemplate(serviceOptions ?? {});
+    this.serviceOptions = resolveServiceOptions(serviceOptions, app);
     this.modelOptions = modelOptions;
   }
   abstract createEmbedding(): EmbeddingsInterface;
@@ -269,11 +524,11 @@ export abstract class EmbeddingProvider {
   }
 
   protected get baseURL() {
-    const baseURL = this.serviceOptions?.baseURL ?? this.getDefaultUrl();
+    const baseURL = getServiceBaseURL(this.serviceOptions) ?? this.getDefaultUrl();
     if (!baseURL) {
       throw new Error('baseURL is required');
     }
-    return baseURL;
+    return normalizeBaseURL(baseURL);
   }
 
   protected get model() {
@@ -282,39 +537,5 @@ export abstract class EmbeddingProvider {
       throw new Error('Embedding model is required');
     }
     return model;
-  }
-}
-
-type FromType = 'ToolsEntry';
-
-export class ToolDefinition<T> {
-  constructor(
-    private from: FromType,
-    private _tool: T,
-  ) {}
-
-  static from(from: FromType) {
-    return (tool: any) => new ToolDefinition(from, tool).tool;
-  }
-
-  get tool() {
-    if (this.from === 'ToolsEntry') {
-      return this.convertToolOptions();
-    } else {
-      throw new Error('not supported tool definitions');
-    }
-  }
-
-  private convertToolOptions() {
-    const {
-      invoke,
-      definition: { name, description, schema },
-    } = this._tool as ToolsEntry;
-    return tool((input, { toolCall, context }) => invoke(context.ctx, input, toolCall.id), {
-      name,
-      description,
-      schema,
-      returnDirect: false,
-    });
   }
 }

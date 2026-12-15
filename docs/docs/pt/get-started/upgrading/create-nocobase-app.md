@@ -1,13 +1,10 @@
-:::tip Aviso de tradução por IA
-Esta documentação foi traduzida automaticamente por IA.
-:::
-
 # Atualizando uma instalação do create-nocobase-app
 
 :::warning Preparação antes de atualizar
 
 - Certifique-se de fazer backup do banco de dados antes de prosseguir.
 - Pare a instância do NocoBase em execução.
+- Se a recuperação de senha por e-mail estiver ativada, confira o domínio de cada subaplicação e configure [APP_PUBLIC_ORIGIN](../installation/env.md#app_public_origin) para a aplicação principal e as subaplicações sem domínio próprio.
 
 :::
 

@@ -1,15 +1,19 @@
 ---
-displayName: "Charts (deprecated)"
+title: "Charts (deprecated)"
+keywords: "Charts (deprecated),Plugin,NocoBase"
+displayName: "Диаграммы (устарело)"
 packageName: '@nocobase/plugin-charts'
+supportedVersions:
+  - 1.x
 description: |
-  The plugin has been deprecated, please use the data visualization plugin instead.
+  Плагин устарел; используйте плагин «Визуализация данных».
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
 deprecated: true
 editionLevel: 0
 ---
 
-# Charts (deprecated)
+# Диаграммы (устарело)
 
-> Note: This plugin is deprecated.
+> Примечание: этот плагин устарел.

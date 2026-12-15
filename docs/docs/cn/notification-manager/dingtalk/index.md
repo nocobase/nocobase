@@ -1,40 +1,35 @@
 ---
 pkg: '@nocobase/plugin-auth-dingtalk'
+title: "通知：钉钉"
+description: "在 NocoBase 中，你可以通过钉钉工作通知向用户发送消息，比如在订单通过审批时通知申请人。"
+keywords: "钉钉,工作通知,通知渠道,工作流,DingTalk,NocoBase,ActionCard,Markdown"
 ---
 
 # 通知：钉钉
 
-## 介绍
+在 NocoBase 中，你可以通过钉钉工作通知向用户发送消息，比如在订单通过审批时通知申请人。
 
-**钉钉**插件支持通过钉钉开放平台向已绑定钉钉账号的系统用户发送**工作通知**。
+## 配置通知渠道
 
-## 前置条件
+1. 启用「钉钉」和「通知管理」插件。按照[认证：钉钉](../../auth-verification/auth-dingtalk/index.md)配置并启用认证器，填写同一钉钉应用的 Client ID、Client Secret 和应用 AgentId
+2. 进入「通知管理」，添加「钉钉」渠道，选择刚才配置的认证器并保存
 
-1. 已安装并启用 `@nocobase/plugin-auth-dingtalk`、**通知管理**相关插件。
-2. 在 NocoBase 中配置钉钉认证器（Client ID、Client Secret），并在认证器中填写 **Agent ID**（应用 AgentId，用于调用工作通知接口）。
-3. 用户需使用钉钉登录完成绑定，系统才能根据 `usersAuthenticators` 中的标识解析钉钉用户。当前认证器可配置的唯一标识为 `openId`、`unionId` 或 `mobile`；发送前服务端会按当前标识尝试解析为钉钉接口所需的 **userid**。
+NocoBase 优先使用收件人与该认证器绑定的钉钉账号。对于尚未绑定的用户，系统会尝试根据认证器配置的唯一标识字段和用户名查找钉钉用户。如果选择了 `mobile`，还会尝试使用用户的手机号。只要能匹配到钉钉 `userid`，收件人就无需先登录钉钉完成绑定。
 
-## 添加钉钉通知渠道
+## 在工作流中发送通知
 
-在「通知管理」中新增渠道，通知类型选择 **钉钉（dingtalk）**。
+在工作流的「通知」节点中选择钉钉渠道，添加收件人，再根据消息内容选择模板。
 
-## 配置渠道
+- **文本** — 发送纯文本，建议控制在 500 字以内
+- **Markdown** — 填写标题和 Markdown 正文，可以添加图片和链接
+- **ActionCard** — 填写卡片标题和正文，选择整张卡片跳转到同一页面，或为每个按钮分别设置跳转链接
+- **Form (OA)** — 用键值对展示订单号、金额等信息，可以分别设置移动端和电脑端的详情链接
 
-![](https://static-docs.nocobase.com/20260513232350.png)
+![在工作流中发送通知 — 文本](https://static-docs.nocobase.com/20260513232435.png)
 
-- **认证器**：选择用于发送消息的钉钉认证器（需包含可用的 Client ID、Client Secret 与 AgentId）。
+![在工作流中发送通知 — Markdown](https://static-docs.nocobase.com/20260513232350.png)
 
-## 消息模板（类型）
+## 相关链接
 
-![](https://static-docs.nocobase.com/20260513232435.png)
-
-- **Text 模板**：对应钉钉工作通知 `msgtype: text`，适合发送纯文本通知，配置 `text.content`。
-- **Markdown 模板**：对应钉钉工作通知 `msgtype: markdown`，适合纯展示类通知（文本、图片、链接等以钉钉客户端能力为准）。
-- **ActionCard 模板**：对应 `action_card`。  
-  - **整体跳转**：单按钮，整张卡片指向同一链接。  
-  - **独立跳转**：填写 `btn_json_list` JSON 数组，多个按钮各自 `action_url`（与钉钉 ActionCard 多按钮一致）。
-- **Form 模板（OA）**：对应 `msgtype: oa`，适合订单等结构化展示；可配置头部、正文标题与摘要、可选 `form` 键值行 JSON，以及点击消息跳转的 `message_url` / `pc_message_url`。
-
-## 工作流与自动化
-
-在通知节点中选择已配置的钉钉渠道，按表单填写收件人与消息内容即可。
+- [认证：钉钉](../../auth-verification/auth-dingtalk/index.md)
+- [从钉钉同步用户数据](../../users-permissions/sync/sources/dingtalk.md)

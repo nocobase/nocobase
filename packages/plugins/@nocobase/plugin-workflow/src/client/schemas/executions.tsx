@@ -16,7 +16,7 @@ import { message } from 'antd';
 import { useActionContext, useResourceActionContext, useResourceContext } from '@nocobase/client';
 import executionCollection from '../../common/collections/executions';
 
-import { ExecutionStatusOptions, EXECUTION_STATUS } from '../constants';
+import { ExecutionReasonOptionsMap, ExecutionStatusOptions, EXECUTION_STATUS } from '../constants';
 import { NAMESPACE } from '../locale';
 import { getWorkflowDetailPath } from '../utils';
 
@@ -83,10 +83,9 @@ export const executionSchema = {
           resource: 'executions',
           action: 'list',
           params: {
-            appends: ['workflow.id', 'workflow.title'],
             pageSize: 20,
-            sort: ['-createdAt'],
-            except: ['context', 'output'],
+            sort: ['-id'],
+            except: ['context', 'output', 'stack'],
             filter: {},
           },
         },

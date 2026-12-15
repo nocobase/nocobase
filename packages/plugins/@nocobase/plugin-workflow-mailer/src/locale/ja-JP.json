@@ -6,7 +6,7 @@
   "Content type": "内容の形式",
   "From": "送信元",
   "Ignore failed sending and continue workflow": "送信失敗を無視してワークフローを継続",
-  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "In most cases, if using port 465, set it to true; otherwise, set it to false.",
+  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "通常、ポート465を使用する場合はtrueに設定し、そうでなければfalseに設定してください。",
   "Mailer": "メール送信",
   "Password": "パスワード",
   "Plain text": "プレーンテキスト",
@@ -16,5 +16,9 @@
   "Send email. You can use the variables in the upstream nodes as receivers, subject and content of the email.": "メールを送信します。上流ノードの変数を受信者、件名、内容として使用可能です。",
   "Subject": "件名",
   "To": "宛先",
-  "User": "ユーザー"
+  "User": "ユーザー",
+  "Add attachment": "添付ファイルを追加",
+  "Attachments": "添付ファイル",
+  "File record": "ファイルレコード",
+  "Only variables that resolve to file collection records are supported.": "ファイルコレクションのレコードに解決される変数のみサポートされています。"
 }

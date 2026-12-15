@@ -7,11 +7,48 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import actions, { Context } from '@nocobase/actions';
+import actions, { Context, Next } from '@nocobase/actions';
 import { Op } from '@nocobase/database';
-import { EXECUTION_STATUS, JOB_STATUS } from '../constants';
+import { col, fn } from 'sequelize';
+import { jobListFields } from './executionJobs';
+import type { ExecutionModel } from '../types';
+import PluginWorkflowServer from '../Plugin';
+import { EXECUTION_REASON, EXECUTION_STATUS } from '../constants';
+import { abortExecution, getExecutionLockKey, isLockAcquireError } from '../utils';
 
-export async function destroy(context: Context, next) {
+export async function get(context: Context, next: Next) {
+  const { filterByTk, filter } = context.action.params;
+  // The detail endpoint owns its projection: callers cannot append the full jobs association or large job fields.
+  const execution = (await context.db.getRepository('executions').findOne({
+    filterByTk,
+    filter,
+    appends: ['workflow', 'workflow.nodes', 'workflow.versionStats', 'workflow.stats'],
+    except: ['workflow.options'],
+    context,
+  })) as ExecutionModel | null;
+  context.body = execution;
+  context.status = 200;
+  if (execution) {
+    const Job = context.db.getModel('jobs');
+    const ids = await Job.findAll({
+      attributes: ['nodeId', [fn('MAX', col('id')), 'id']],
+      where: { executionId: execution.id },
+      group: ['nodeId'],
+      raw: true,
+    });
+    const jobs = ids.length
+      ? await Job.findAll({
+          attributes: jobListFields,
+          where: { executionId: execution.id, id: ids.map((job) => job.id) },
+          order: [['id', 'ASC']],
+        })
+      : [];
+    execution.setDataValue('jobs', jobs);
+  }
+  await next();
+}
+
+export async function destroy(context: Context, next: Next) {
   context.action.mergeParams({
     filter: {
       status: {
@@ -23,10 +60,10 @@ export async function destroy(context: Context, next) {
   await actions.destroy(context, next);
 }
 
-export async function cancel(context: Context, next) {
+export async function cancel(context: Context, next: Next) {
   const { filterByTk } = context.action.params;
+  const workflowPlugin = context.app.pm.get(PluginWorkflowServer) as PluginWorkflowServer;
   const ExecutionRepo = context.db.getRepository('executions');
-  const JobRepo = context.db.getRepository('jobs');
   const execution = await ExecutionRepo.findOne({
     filterByTk,
     appends: ['jobs'],
@@ -38,27 +75,43 @@ export async function cancel(context: Context, next) {
     return context.throw(400);
   }
 
-  await context.db.sequelize.transaction(async (transaction) => {
-    await execution.update(
-      {
-        status: EXECUTION_STATUS.ABORTED,
-      },
-      { transaction },
-    );
+  try {
+    const lock = await context.app.lockManager.tryAcquire(getExecutionLockKey(execution.id));
+    await lock.runExclusive(async () => {
+      await abortExecution(workflowPlugin, execution, { reason: EXECUTION_REASON.MANUAL_CANCEL });
+    }, 60_000);
+  } catch (error) {
+    if (isLockAcquireError(error)) {
+      return context.throw(409, 'Execution is being processed');
+    }
+    throw error;
+  }
 
-    const pendingJobs = execution.jobs.filter((job) => job.status === JOB_STATUS.PENDING);
-    await JobRepo.update({
-      values: {
-        status: JOB_STATUS.ABORTED,
-      },
-      filter: {
-        id: pendingJobs.map((job) => job.id),
-      },
-      individualHooks: false,
-      transaction,
-    });
+  context.body = execution;
+  await next();
+}
+
+export async function rerun(context: Context, next: Next) {
+  const workflowPlugin = context.app.pm.get(PluginWorkflowServer) as PluginWorkflowServer;
+  const { filterByTk, values = {} } = context.action.params;
+  const { nodeId, overwrite } = values;
+  const ExecutionRepo = context.db.getRepository('executions');
+  const execution = await ExecutionRepo.findOne({
+    filterByTk,
+  });
+  if (!execution) {
+    return context.throw(404);
+  }
+  if (execution.status !== EXECUTION_STATUS.STARTED) {
+    return context.throw(400, 'Only started executions can be rerun');
+  }
+
+  await workflowPlugin.rerun(execution, {
+    nodeId,
+    overwrite: overwrite === true,
   });
 
   context.body = execution;
+  context.status = 202;
   await next();
 }

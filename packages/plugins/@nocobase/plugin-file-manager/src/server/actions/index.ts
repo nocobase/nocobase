@@ -9,12 +9,30 @@
 
 import actions from '@nocobase/actions';
 import { createMiddleware } from './attachments';
+import { projectStorageAssociations } from './project-storage-associations';
+import { registerGetFileAccess } from './get-file';
+import { validateStorageMiddleware } from './storage-validation';
 import * as storageActions from './storages';
+import { registerTemporaryFileAccess } from '../temporary-access';
 
-export default function ({ app }) {
+export default function (plugin) {
+  const { app } = plugin;
+
+  app.dataSourceManager.use(projectStorageAssociations);
+  app.dataSourceManager.afterAddDataSource((dataSource) => {
+    registerGetFileAccess(dataSource);
+    registerTemporaryFileAccess(dataSource);
+  });
+
   app.resourcer.define({
     name: 'storages',
     actions: storageActions,
+    middlewares: [
+      {
+        only: ['create', 'update'],
+        handler: validateStorageMiddleware,
+      },
+    ],
   });
   app.resourcer.use(createMiddleware, { tag: 'createMiddleware', after: 'auth' });
   app.resourcer.registerActionHandler('upload', actions.create);

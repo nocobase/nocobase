@@ -1,4 +1,6 @@
 ---
+title: "DingTalk"
+keywords: "Authentication,Notification,Users & permissions"
 displayName: "DingTalk"
 packageName: '@nocobase/plugin-auth-dingtalk'
 supportedVersions:

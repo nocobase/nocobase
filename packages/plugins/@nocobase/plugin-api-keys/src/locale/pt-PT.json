@@ -1,0 +1,21 @@
+{
+  "1 Day": "1 Dia",
+  "30 Days": "30 Dias",
+  "7 Days": "7 Dias",
+  "90 Days": "90 Dias",
+  "API key created successfully": "Chave de API criada com sucesso",
+  "API keys": "Chaves de API",
+  "Add API key": "Adicionar chave de API",
+  "Allow only your own roles to be selected": "Permitir que apenas as suas próprias funções sejam selecionadas",
+  "Created at": "Criado em",
+  "Custom": "Personalizado",
+  "Delete API key": "Eliminar chave de API",
+  "Expiration": "Expiração",
+  "Key name": "Nome da chave",
+  "Keys manager": "Gestor de chaves",
+  "Make sure to copy your personal access key now as you will not be able to see this again.": "Certifique-se de que copia a sua chave de acesso pessoal agora, pois não poderá vê-la novamente.",
+  "Never": "Nunca",
+  "Never expires": "Nunca expira",
+  "Role": "Função",
+  "Role not found": "Função não encontrada"
+}

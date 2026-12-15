@@ -1,4 +1,6 @@
 {
+  "Invalid SQL column or table reference": "Invalid SQL column or table reference",
+  "Invalid SQL syntax": "Invalid SQL syntax",
   "unique violation": "{{field}} must be unique",
   "notNull violation": "notNull violation",
   "Validation error": "{{field}} validation error",

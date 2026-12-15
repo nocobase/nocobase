@@ -1,4 +1,6 @@
 ---
+title: "Workflow: date calculation node"
+keywords: "Workflow"
 displayName: "Workflow: date calculation node"
 packageName: '@nocobase/plugin-workflow-date-calculation'
 supportedVersions:
@@ -8,7 +10,7 @@ description: |
   Used to do date calculation in workflows, such as manipulating, comparing and formatting, etc.
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
 editionLevel: 0
 ---
 

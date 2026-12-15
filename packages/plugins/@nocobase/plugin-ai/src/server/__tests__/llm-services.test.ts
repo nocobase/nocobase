@@ -7,8 +7,38 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { describe, it, expect } from 'vitest';
-import { getRecommendedModels } from '../../common/recommended-models';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getRecommendedModels, recommendedModels } from '../../common/recommended-models';
+
+const testRecommendedModels: Record<string, { label: string; value: string }[]> = {
+  'google-genai': [
+    { label: 'Gemini 3 Pro Preview', value: 'models/gemini-3-pro-preview' },
+    { label: 'Gemini 3 Flash Preview', value: 'models/gemini-3-flash-preview' },
+  ],
+  openai: [
+    { label: 'GPT-5.3-Codex', value: 'gpt-5.3-codex' },
+    { label: 'GPT-5.2', value: 'gpt-5.2' },
+  ],
+  anthropic: [
+    { label: 'Claude Opus 4.6', value: 'claude-opus-4-6' },
+    { label: 'Claude Sonnet 4.5', value: 'claude-sonnet-4-5' },
+  ],
+  dashscope: [{ label: 'Qwen3 Max', value: 'qwen3-max-2026-01-23' }],
+  deepseek: [
+    { label: 'DeepSeek Chat', value: 'deepseek-chat' },
+    { label: 'DeepSeek Reasoner', value: 'deepseek-reasoner' },
+  ],
+  kimi: [
+    { label: 'Kimi K2.5', value: 'kimi-k2.5' },
+    { label: 'Kimi K2', value: 'kimi-k2-0905-Preview' },
+    { label: 'Kimi K2 Turbo', value: 'kimi-k2-turbo-preview' },
+  ],
+  ollama: [],
+};
+
+const originalRecommendedModels = Object.fromEntries(
+  Object.entries(recommendedModels).map(([provider, models]) => [provider, [...models]]),
+);
 
 /**
  * LLM Services API Logic Tests
@@ -69,7 +99,31 @@ const filterModelsBySearch = (models: { id: string }[], searchTerm: string) => {
   return models.filter((m) => m.id.toLowerCase().includes(searchTerm.toLowerCase()));
 };
 
+type TransformServiceResult = NonNullable<ReturnType<typeof transformService>>;
+
+const expectTransformResult = (result: ReturnType<typeof transformService>): TransformServiceResult => {
+  expect(result).not.toBeNull();
+  if (!result) {
+    throw new Error('Expected transformService to return a result');
+  }
+  return result;
+};
+
+const isTransformServiceResult = (result: ReturnType<typeof transformService>): result is TransformServiceResult => {
+  return Boolean(result);
+};
+
 describe('LLM Services API Logic', () => {
+  beforeAll(() => {
+    Object.keys(recommendedModels).forEach((provider) => delete recommendedModels[provider]);
+    Object.assign(recommendedModels, testRecommendedModels);
+  });
+
+  afterAll(() => {
+    Object.keys(recommendedModels).forEach((provider) => delete recommendedModels[provider]);
+    Object.assign(recommendedModels, originalRecommendedModels);
+  });
+
   describe('P0: New format - recommended mode', () => {
     it('should use recommended models for recommended mode', () => {
       const result = transformService({
@@ -79,10 +133,10 @@ describe('LLM Services API Logic', () => {
         enabledModels: { mode: 'recommended', models: [] },
       });
 
-      expect(result).not.toBeNull();
-      expect(result!.enabledModels.length).toBeGreaterThan(0);
-      expect(result!.enabledModels[0]).toHaveProperty('label');
-      expect(result!.enabledModels[0]).toHaveProperty('value');
+      const service = expectTransformResult(result);
+      expect(service.enabledModels.length).toBeGreaterThan(0);
+      expect(service.enabledModels[0]).toHaveProperty('label');
+      expect(service.enabledModels[0]).toHaveProperty('value');
     });
   });
 
@@ -101,8 +155,8 @@ describe('LLM Services API Logic', () => {
         },
       });
 
-      expect(result).not.toBeNull();
-      expect(result!.enabledModels).toEqual([
+      const service = expectTransformResult(result);
+      expect(service.enabledModels).toEqual([
         { label: 'GPT-4o', value: 'gpt-4o' },
         { label: 'GPT-4o-Mini', value: 'gpt-4o-mini' },
       ]);
@@ -121,8 +175,8 @@ describe('LLM Services API Logic', () => {
         },
       });
 
-      expect(result).not.toBeNull();
-      expect(result!.enabledModels).toEqual([{ label: 'My Custom Model', value: 'custom-model-v1' }]);
+      const service = expectTransformResult(result);
+      expect(service.enabledModels).toEqual([{ label: 'My Custom Model', value: 'custom-model-v1' }]);
     });
 
     it('should filter out models with empty value', () => {
@@ -139,9 +193,9 @@ describe('LLM Services API Logic', () => {
         },
       });
 
-      expect(result).not.toBeNull();
-      expect(result!.enabledModels).toHaveLength(1);
-      expect(result!.enabledModels[0].value).toBe('valid-model');
+      const service = expectTransformResult(result);
+      expect(service.enabledModels).toHaveLength(1);
+      expect(service.enabledModels[0].value).toBe('valid-model');
     });
   });
 
@@ -154,8 +208,8 @@ describe('LLM Services API Logic', () => {
         enabledModels: [],
       });
 
-      expect(result).not.toBeNull();
-      expect(result!.enabledModels.length).toBeGreaterThan(0);
+      const service = expectTransformResult(result);
+      expect(service.enabledModels.length).toBeGreaterThan(0);
     });
 
     it('should handle old string array with model ids', () => {
@@ -166,8 +220,8 @@ describe('LLM Services API Logic', () => {
         enabledModels: ['gpt-4o', 'gpt-4o-mini'],
       });
 
-      expect(result).not.toBeNull();
-      expect(result!.enabledModels).toEqual([
+      const service = expectTransformResult(result);
+      expect(service.enabledModels).toEqual([
         { label: 'gpt-4o', value: 'gpt-4o' },
         { label: 'gpt-4o-mini', value: 'gpt-4o-mini' },
       ]);
@@ -181,8 +235,8 @@ describe('LLM Services API Logic', () => {
         enabledModels: null,
       });
 
-      expect(result).not.toBeNull();
-      expect(result!.enabledModels.length).toBeGreaterThan(0);
+      const service = expectTransformResult(result);
+      expect(service.enabledModels.length).toBeGreaterThan(0);
     });
   });
 
@@ -295,20 +349,20 @@ describe('LLM Services API Logic', () => {
         },
       ];
 
-      const results = services.map(transformService).filter(Boolean);
+      const results = services.map(transformService).filter(isTransformServiceResult);
 
       expect(results).toHaveLength(3);
-      expect(results[0]!.enabledModels[0].value).toBe('gpt-4o');
-      expect(results[1]!.enabledModels[0].value).toBe('claude-sonnet-4');
+      expect(results[0].enabledModels[0].value).toBe('gpt-4o');
+      expect(results[1].enabledModels[0].value).toBe('claude-sonnet-4');
       // deepseek recommended mode returns recommended models with label+value structure
-      expect(results[2]!.enabledModels[0]).toHaveProperty('label');
-      expect(results[2]!.enabledModels[0]).toHaveProperty('value');
+      expect(results[2].enabledModels[0]).toHaveProperty('label');
+      expect(results[2].enabledModels[0]).toHaveProperty('value');
     });
   });
 
   describe('P1: Provider validation', () => {
     it('should identify valid providers', () => {
-      const validProviders = ['openai', 'anthropic', 'google-genai', 'deepseek', 'dashscope', 'ollama'];
+      const validProviders = ['openai', 'anthropic', 'google-genai', 'deepseek', 'dashscope', 'mistral', 'ollama'];
 
       const isValidProvider = (provider: string) => validProviders.includes(provider);
 

@@ -1,9 +1,10 @@
 {
   "name": "@nocobase/plugin-environment-variables",
-  "version": "2.0.36",
+  "version": "2.4.0-alpha.25",
   "main": "dist/server/index.js",
   "peerDependencies": {
     "@nocobase/client": "2.x",
+    "@nocobase/client-v2": "2.x",
     "@nocobase/server": "2.x",
     "@nocobase/test": "2.x"
   },
@@ -14,7 +15,7 @@
   "description": "Centralized management of environment variables and secrets, used for sensitive data storage, configuration data reuse, multi-environment isolation, and more.",
   "description.zh-CN": "集中管理环境变量和密钥，用于敏感数据存储、配置数据重用、多环境隔离等。",
   "homepage.ru-RU": "https://docs-ru.nocobase.com/handbook/environment-variables",
-  "homepage": "https://docs.nocobase.com/handbook/environment-variables",
+  "homepage": "https://nocode.docs.nocobase.com/handbook/environment-variables",
   "homepage.zh-CN": "https://docs-cn.nocobase.com/handbook/environment-variables",
   "keywords": [
     "System management"

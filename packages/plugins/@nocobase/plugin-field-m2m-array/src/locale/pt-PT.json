@@ -1,0 +1,4 @@
+{
+  "Many to many (array)": "Muitos para muitos (matriz)",
+  "Many to many (array) description": "Permite criar relações muitos-para-muitos entre dois modelos armazenando uma matriz de chaves únicas do modelo de destino."
+}

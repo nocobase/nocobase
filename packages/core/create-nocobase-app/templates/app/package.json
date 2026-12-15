@@ -8,17 +8,17 @@
     "node": ">=18"
   },
   "scripts": {
-    "nocobase": "nocobase",
-    "pm": "nocobase pm",
-    "pm2": "nocobase pm2",
-    "dev": "nocobase dev",
-    "start": "nocobase start",
-    "clean": "nocobase clean",
-    "build": "nocobase build",
-    "test": "nocobase test",
-    "e2e": "nocobase e2e",
-    "tar": "nocobase tar",
-    "postinstall": "nocobase postinstall",
+    "nocobase": "nocobase-v1",
+    "pm": "nocobase-v1 pm",
+    "pm2": "nocobase-v1 pm2",
+    "dev": "nocobase-v1 app-dev",
+    "start": "nocobase-v1 start",
+    "clean": "nocobase-v1 clean",
+    "build": "nocobase-v1 build",
+    "test": "nocobase-v1 test",
+    "e2e": "nocobase-v1 e2e",
+    "tar": "nocobase-v1 tar",
+    "postinstall": "nocobase-v1 postinstall",
     "lint": "eslint ."
   },
   "resolutions": {
@@ -30,10 +30,12 @@
     "antd": "5.24.2",
     "async": "^3.2.6",
     "rollup": "4.24.0",
-    "semver": "^7.7.1"
+    "semver": "^7.7.1",
+    "**/pm2/js-yaml": "4.3.2",
+    "**/uuid": "11.1.1"
   },
   "dependencies": {
-    "pm2": "^6.0.5",
+    "pm2": "^7.0.0",
     "mysql2": "^3.14.0",
     "mariadb": "^2.5.6",
     "pg": "^8.14.1",

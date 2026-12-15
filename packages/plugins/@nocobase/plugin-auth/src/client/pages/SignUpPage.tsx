@@ -12,6 +12,7 @@ import React, { useContext, createContext, FunctionComponent, createElement } fr
 import { Navigate, useSearchParams } from 'react-router-dom';
 import AuthPlugin, { AuthOptions } from '..';
 import { useAuthenticator } from '../authenticator';
+import { useAuthTranslation } from '../locale';
 
 export const SignupPageContext = createContext<{
   [authType: string]: {
@@ -51,7 +52,8 @@ export const useSignUpForms = (): {
 
 export const SignUpPage = () => {
   useViewport();
-  useCurrentDocumentTitle('Signup');
+  const { t } = useAuthTranslation();
+  useCurrentDocumentTitle(t('Sign up'));
   const signUpForms = useSignUpForms();
   const [searchParams] = useSearchParams();
   const name = searchParams.get('name');

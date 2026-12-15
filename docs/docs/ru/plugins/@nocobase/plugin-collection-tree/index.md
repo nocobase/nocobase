@@ -1,12 +1,14 @@
 ---
-displayName: "Collection: Tree"
+title: "Collection: Tree"
+keywords: "Collections"
+displayName: "Коллекция: Древовидная коллекция"
 packageName: '@nocobase/plugin-collection-tree'
 description: |
   Provides tree collection template
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
 editionLevel: 0
 ---
 
-# Collection: Tree
+# Коллекция: Древовидная коллекция

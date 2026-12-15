@@ -1,7 +1,3 @@
-:::tip Avis de traduction IA
-Cette documentation a été traduite automatiquement par IA.
-:::
-
 # Logger
 
 ## Créer un Logger
@@ -47,7 +43,7 @@ Crée les logs d'exécution système selon une méthode spécifiée. Référez-v
 
 ```ts
 export interface SystemLoggerOptions extends LoggerOptions {
-  seperateError?: boolean; // imprime les erreurs séparément, par défaut à true
+  seperateError?: boolean; // Journaliser séparément les messages de niveau error.
 }
 ```
 

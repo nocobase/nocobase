@@ -30,12 +30,21 @@ export interface StorageModel {
 }
 
 export interface AttachmentModel {
+  id?: number;
   title: string;
   filename: string;
+  extname?: string;
   mimetype?: string;
   path: string;
   url?: string;
-  storageId: number;
+  storageId?: number | null;
+  source?: {
+    dataSourceKey?: string;
+    collectionName?: string;
+    field?: string;
+    documentCache?: boolean;
+    trustworthy?: boolean;
+  };
 }
 
 export abstract class StorageType {
@@ -46,6 +55,14 @@ export abstract class StorageType {
   constructor(public storage: StorageModel) {}
   abstract make(): StorageEngine;
   abstract delete(records: AttachmentModel[]): [number, AttachmentModel[]] | Promise<[number, AttachmentModel[]]>;
+
+  async exists(record: AttachmentModel): Promise<boolean> {
+    throw new Error(`Storage type "${this.storage.type}" does not support object existence checks`);
+  }
+
+  async copy(source: AttachmentModel, target: AttachmentModel): Promise<void> {
+    throw new Error(`Storage type "${this.storage.type}" does not support object copy`);
+  }
 
   getFileKey(record: AttachmentModel) {
     return getFileKey(record);
@@ -73,13 +90,13 @@ export abstract class StorageType {
     return data;
   }
 
-  getFileURL(file: AttachmentModel, preview?: boolean): string | Promise<string> {
+  getFileURL(file: AttachmentModel, preview?: boolean, options: GetFileURLOptions = {}): string | Promise<string> {
     // 兼容历史数据
     if (file.url && isURL(file.url)) {
       if (preview && this.storage.options.thumbnailRule) {
         return encodeURL(file.url) + this.storage.options.thumbnailRule;
       }
-      return encodeURL(file.url);
+      return options.download ? appendDownloadResponse(file.url, file.filename) : encodeURL(file.url);
     }
     const keys = [
       this.storage.baseUrl,
@@ -87,14 +104,19 @@ export abstract class StorageType {
       ensureUrlEncoded(file.filename),
       preview && this.storage.options.thumbnailRule,
     ].filter(Boolean);
-    return urlJoin(keys);
+    const url = urlJoin(keys);
+    return options.download ? appendDownloadResponse(url, file.filename) : url;
   }
 
-  async getFileStream(file: AttachmentModel): Promise<{ stream: Readable; contentType?: string }> {
+  async getFileStream(
+    file: AttachmentModel,
+    options?: GetFileStreamOptions,
+  ): Promise<{ stream: Readable; contentType?: string }> {
     try {
       const fileURL = await this.getFileURL(file);
       const requestOptions: AxiosRequestConfig = {
         ...this.storage.settings?.requestOptions,
+        ...(options?.requestOptions ?? {}),
         responseType: 'stream',
         validateStatus: (status) => status === 200,
         timeout: 30000, // 30 seconds timeout
@@ -104,7 +126,7 @@ export abstract class StorageType {
 
       return {
         stream: response.data,
-        contentType: response.headers['content-type'],
+        contentType: response.headers['content-type'] as string | undefined,
       };
     } catch (err) {
       throw new Error(`fetch file failed: ${err}`);
@@ -113,3 +135,31 @@ export abstract class StorageType {
 }
 
 export type StorageClassType = { new (storage: StorageModel): StorageType } & typeof StorageType;
+
+export type GetFileStreamOptions = {
+  requestOptions?: any;
+};
+
+export type GetFileURLOptions = {
+  download?: boolean;
+};
+
+export function getDownloadContentDisposition(filename: string) {
+  const name = Path.basename(filename || 'file');
+  const fallback = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_') || 'file';
+  const encoded = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
+export function appendDownloadResponse(url: string, filename: string) {
+  try {
+    const target = new URL(url);
+    target.searchParams.set('response-content-disposition', getDownloadContentDisposition(filename));
+    return target.toString();
+  } catch (error) {
+    return url;
+  }
+}

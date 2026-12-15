@@ -1,13 +1,10 @@
-:::tip Aviso de traducción por IA
-Esta documentación ha sido traducida automáticamente por IA.
-:::
-
 # Actualización de una instalación desde código fuente (Git)
 
 :::warning Preparación antes de actualizar
 
 - Es fundamental que primero haga una copia de seguridad de su base de datos.
 - Detenga la instancia de NocoBase que esté en ejecución (`Ctrl + C`).
+- Si está habilitada la recuperación de contraseña por correo, comprueba el dominio de cada subaplicación y configura [APP_PUBLIC_ORIGIN](../installation/env.md#app_public_origin) para la aplicación principal y las subaplicaciones sin dominio propio.
 
 :::
 

@@ -15,11 +15,14 @@ export async function checkAssociationOperate(ctx: Context, next: Next) {
   if (!(resourceName.includes('.') && ['add', 'set', 'remove', 'toggle'].includes(actionName))) {
     return next();
   }
+  if (ctx.permission?.skip) {
+    return next();
+  }
   const acl: ACL = ctx.acl;
   const roles = ctx.state.currentRoles;
   for (const role of roles) {
     const aclRole = acl.getRole(role);
-    if (aclRole.snippetAllowed(`${resourceName}:${actionName}`)) {
+    if (aclRole?.snippetAllowed(`${resourceName}:${actionName}`)) {
       return next();
     }
   }
@@ -43,6 +46,7 @@ export async function checkAssociationOperate(ctx: Context, next: Next) {
       const collection = ctx.database?.getCollection?.(resource);
       checkFilterParams(collection, params.filter);
       const parsedFilter = await parseJsonTemplate(params.filter, {
+        collection,
         state: ctx.state,
         timezone: timezone as string,
         userProvider: createUserProvider({

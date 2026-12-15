@@ -25,12 +25,13 @@ import {
   useCollectionParentRecordData,
   useDesignable,
   useFormBlockContext,
-  useLazy,
+  lazy,
   usePopupUtils,
   useProps,
   withDynamicSchemaProps,
   withSkeletonComponent,
   useAPIClient,
+  useLazy,
 } from '@nocobase/client';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
@@ -50,9 +51,7 @@ import { formatDate } from './utils';
 import updateLocale from 'dayjs/plugin/updateLocale';
 import { dateFnsLocalizer } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay } from 'date-fns';
-import enUS from 'date-fns/locale/en-US';
-import zhCN from 'date-fns/locale/zh-CN';
-import ru from 'date-fns/locale/ru';
+import { calendarLocales, resolveCalendarCulture } from '../../shared/calendarLocale';
 
 interface Event {
   id: string;
@@ -79,8 +78,9 @@ function Toolbar(props: ToolbarProps) {
         }
         return buf;
       }, null),
-    [],
+    [fieldSchema],
   );
+
   return (
     <CalendarToolbarContext.Provider value={props}>
       <NocoBaseRecursionField name={toolBarSchema.name} schema={toolBarSchema} />
@@ -100,6 +100,7 @@ const useEvents = (
   date: Date,
   view: (typeof Weeks)[number] | any = 'month',
 ) => {
+  // 这里的 useLazy 暂时不迁移，因为是在 hooks 里的同步依赖
   const parseExpression = useLazy<typeof import('cron-parser').parseExpression>(
     () => import('cron-parser'),
     'parseExpression',
@@ -218,6 +219,8 @@ const useEvents = (
   }, [
     labelUiSchema,
     dataSource,
+    fields,
+    plugin,
     fieldNames.colorFieldName,
     fieldNames.start,
     fieldNames.end,
@@ -258,18 +261,8 @@ export const Calendar: any = withDynamicSchemaProps(
       const { openPopup } = usePopupUtils({
         setVisible,
       });
-      const reactBigCalendar = useLazy(
-        () => import('react-big-calendar'),
-        (module) => ({
-          BigCalendar: module.Calendar,
-          dayjsLocalizer: module.dayjsLocalizer,
-        }),
-      );
+      const { Calendar: BigCalendar } = lazy(() => import('react-big-calendar'), 'Calendar');
 
-      const eq = useLazy<typeof import('react-big-calendar/lib/utils/dates').eq>(
-        () => import('react-big-calendar/lib/utils/dates'),
-        'eq',
-      );
       // 新版 UISchema（1.0 之后）中已经废弃了 useProps，这里之所以继续保留是为了兼容旧版的 UISchema
       const { dataSource, fieldNames, showLunar, getFontColor, getBackgroundColor, enableQuickCreateEvent } =
         useProps(props);
@@ -282,6 +275,7 @@ export const Calendar: any = withDynamicSchemaProps(
       const parentRecordData = useCollectionParentRecordData();
       const fieldSchema = useFieldSchema();
       const field = useField();
+      const hasSchemaRuntime = fieldSchema?.properties;
       //nint deal with slot select to show create popup
       const { parseAction } = useACLRoleContext();
       const collection = useCollection();
@@ -293,12 +287,7 @@ export const Calendar: any = withDynamicSchemaProps(
       const [visibleAddNewer, setVisibleAddNewer] = useState(false);
       const [currentSelectDate, setCurrentSelectDate] = useState(undefined);
       const apiClient = useAPIClient();
-      const locales = {
-        'zh-CN': zhCN,
-        'en-US': enUS,
-        'ru-RU': ru,
-      };
-      const locale = apiClient.auth.locale || 'en-US';
+      const locale = resolveCalendarCulture(apiClient.auth.locale);
       const formats = useMemo(() => {
         return {
           monthHeaderFormat: (date, culture, local) =>
@@ -351,14 +340,15 @@ export const Calendar: any = withDynamicSchemaProps(
             return local.format(date, 'EEE', culture);
           },
         };
-      }, [locale, view]);
+      }, []);
       const localizer = useMemo(() => {
         return dateFnsLocalizer({
           format,
           parse,
-          startOfWeek: (date) => startOfWeek(date, { locale: locales[locale], weekStartsOn: props.weekStart ?? 1 }),
+          startOfWeek: (date) =>
+            startOfWeek(date, { locale: calendarLocales[locale], weekStartsOn: props.weekStart ?? 1 }),
           getDay,
-          locales,
+          locales: calendarLocales,
         });
       }, [locale, props.weekStart]);
       useEffect(() => {
@@ -377,7 +367,7 @@ export const Calendar: any = withDynamicSchemaProps(
             dateHeader: (props) => <Header {...props} showLunar={showLunar}></Header>,
           },
         };
-      }, [showLunar]);
+      }, [locale, localizer, showLunar]);
 
       const messages: any = {
         allDay: '',
@@ -423,8 +413,6 @@ export const Calendar: any = withDynamicSchemaProps(
       // 快速创建行程
       const useCreateFormBlockProps = () => {
         const ctx = useFormBlockContext();
-        let startDateValue = currentSelectDate.start;
-        let endDataValue = currentSelectDate.end;
         const startCollectionField = collection.getField(startFieldName);
         const endCollectionField = collection.getField(endFieldName);
 
@@ -443,7 +431,7 @@ export const Calendar: any = withDynamicSchemaProps(
               ...ctx.form?.query(endFieldName).take()?.componentProps,
             };
 
-            startDateValue = handleDateChangeOnForm(
+            const startDateValue = handleDateChangeOnForm(
               currentSelectDate.start,
               startFieldProps.dateOnly,
               startFieldProps.utc,
@@ -451,7 +439,7 @@ export const Calendar: any = withDynamicSchemaProps(
               startFieldProps.showTime,
               startFieldProps.gtm,
             );
-            endDataValue = handleDateChangeOnForm(
+            const endDataValue = handleDateChangeOnForm(
               currentSelectDate.end,
               endFieldProps.dateOnly,
               endFieldProps.utc,
@@ -466,12 +454,17 @@ export const Calendar: any = withDynamicSchemaProps(
               form.setInitialValuesIn([endFieldName], endDataValue);
             }
           }
-        }, [ctx.form, ctx.service?.data?.data, ctx.service?.loading]);
+        }, [
+          ctx.form,
+          ctx.service?.data?.data,
+          ctx.service?.loading,
+          endCollectionField?.uiSchema,
+          startCollectionField?.uiSchema,
+        ]);
         return {
           form: ctx.form,
         };
       };
-      const BigCalendar = reactBigCalendar?.BigCalendar;
       return wrapSSR(
         <div className={`${hashId} ${containerClassName}`} style={{ height: height || 700 }}>
           <PopupContextProvider visible={visible} setVisible={setVisible}>
@@ -494,7 +487,8 @@ export const Calendar: any = withDynamicSchemaProps(
               onView={setView}
               onSelectSlot={(slotInfo) => {
                 setCurrentSelectDate(slotInfo);
-                if (canCreate && enableQuickCreateEvent) {
+                props.onSelectSlot?.(slotInfo);
+                if (hasSchemaRuntime && canCreate && enableQuickCreateEvent) {
                   insertAddNewer(addNew);
                   setVisibleAddNewer(true);
                 }
@@ -507,6 +501,10 @@ export const Calendar: any = withDynamicSchemaProps(
                 if (!record) {
                   return;
                 }
+                props.onSelectEvent?.({ event, record });
+                if (!hasSchemaRuntime) {
+                  return;
+                }
                 record.__event = {
                   ...omit(event, 'title'),
                   start: formatDate(dayjs(event.start)),
@@ -516,7 +514,7 @@ export const Calendar: any = withDynamicSchemaProps(
                 setRecord(record);
                 openPopup({
                   recordData: record,
-                  customActionSchema: findEventSchema(fieldSchema),
+                  customActionSchema: fieldSchema ? findEventSchema(fieldSchema) : undefined,
                 });
               }}
               formats={formats}
@@ -535,31 +533,35 @@ export const Calendar: any = withDynamicSchemaProps(
               culture={locale}
               localizer={localizer}
               tooltipAccessor={(val) => {
+                // @ts-expect-error 这里没有改之前的运行时代码，只是从 useLazy 改成了动态 import 导入。
+                // 之前使用 useLazy 引入的 Calendar 的类型是 any，所以没报错。这里有实际类型了，但是类型有点问题，先不处理
                 return val.rawTitle ? val.rawTitle : '';
               }}
             />
           </PopupContextProvider>
-          <ActionContextProvider
-            value={{
-              ...ctx,
-              visible: visibleAddNewer,
-              setVisible: setVisibleAddNewer,
-              openMode: findEventSchema(fieldSchema)?.['x-component-props']?.['openMode'],
-            }}
-          >
-            <CollectionProvider name={collection.name}>
-              <SchemaComponentOptions scope={{ useCreateFormBlockProps }}>
-                <NocoBaseRecursionField
-                  onlyRenderProperties
-                  basePath={field?.address}
-                  schema={fieldSchema}
-                  filterProperties={(s) => {
-                    return s['x-component'] === 'AssociationField.AddNewer';
-                  }}
-                />
-              </SchemaComponentOptions>
-            </CollectionProvider>
-          </ActionContextProvider>
+          {hasSchemaRuntime && collection ? (
+            <ActionContextProvider
+              value={{
+                ...ctx,
+                visible: visibleAddNewer,
+                setVisible: setVisibleAddNewer,
+                openMode: findEventSchema(fieldSchema)?.['x-component-props']?.['openMode'],
+              }}
+            >
+              <CollectionProvider name={collection.name}>
+                <SchemaComponentOptions scope={{ useCreateFormBlockProps }}>
+                  <NocoBaseRecursionField
+                    onlyRenderProperties
+                    basePath={field?.address}
+                    schema={fieldSchema}
+                    filterProperties={(s) => {
+                      return s['x-component'] === 'AssociationField.AddNewer';
+                    }}
+                  />
+                </SchemaComponentOptions>
+              </CollectionProvider>
+            </ActionContextProvider>
+          ) : null}
         </div>,
       );
     },

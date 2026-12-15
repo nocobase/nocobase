@@ -1,24 +1,58 @@
 ---
-pkg: "@nocobase/plugin-data-source-main"
 title: "主数据库"
-description: "NocoBase 主数据库：存储业务数据与元数据，支持 MySQL/PostgreSQL/MariaDB，从数据库同步已有表、创建普通表/树表/SQL 表等。"
-keywords: "主数据库,MySQL,PostgreSQL,MariaDB,数据表同步,元数据存储,NocoBase"
+description: "NocoBase 主数据库：存储系统表数据与业务数据，支持 MySQL/PostgreSQL/MariaDB/KingbaseES/OceanBase，从数据库同步表结构、创建普通表/树表/SQL 表等"
+keywords: "主数据库,MySQL、PostgreSQL、MariaDB、KingbaseES、OceanBase,数据表同步"
 ---
 # 主数据库
 
 ## 介绍
 
-NocoBase 的主数据库既可以用于存储业务数据，又用于存储应用的元数据，包括系统表数据、自定义表数据等。主数据库支持 MySQL、PostgreSQL 等关系型数据库。在安装 NocoBase 应用的时候，主数据库就要同步安装，且不可删除。
+[部署 NocoBase](/ai/install-nocobase-app) 配置的数据库，用于存储 NocoBase 的系统表数据，也支持存储用户业务表数据。
 
-## 安装
+主数据库支持的数据库版本和商业版本如下：
 
-内置插件，无需单独安装。
+| 数据库 | 支持版本 | 社区版 | 标准版 | 专业版 | 企业版 |
+| --- | --- | --- | --- | --- | --- |
+| MySQL | >= 8.0.17 | ✅ | ✅ | ✅ | ✅ |
+| PostgreSQL | >= 10 | ✅ | ✅ | ✅ | ✅ |
+| MariaDB | >= 10.9 | ✅ | ✅ | ✅ | ✅ |
+| KingbaseES | >=V9 | ❌ | ❌ | ✅ | ✅ |
+| OceanBase | >=4.3 | ❌ | ❌ | ❌ | ✅ |
 
-## 数据表管理
+:::tip 提示
 
-主数据源提供了完整的数据表管理功能，既可以通过 NocoBase 创建新表，也可以同步数据库中已有的表结构。
+KingbaseES 只支持 PostgreSQL 兼容模式，OceanBase 只支持 MySQL 兼容模式。
 
-![20240322230134](https://static-docs.nocobase.com/20240322230134.png)
+:::
+
+## 插件安装
+
+| 数据库 | 对应插件 | 安装方式 |
+| --- | --- | --- |
+| MySQL | 无 | 内置插件，无需单独安装。 |
+| PostgreSQL | 无 | 内置插件，无需单独安装。 |
+| MariaDB | 无 | 内置插件，无需单独安装。 |
+| KingbaseES | `@nocobase/plugin-data-source-kingbase` | 需要商业授权，安装后默认启用插件。 |
+| OceanBase | `@nocobase/plugin-data-source-oceanbase` | 需要商业授权，安装后默认启用插件。 |
+
+## 访问主数据源
+
+1. 点击系统功能中的数据源菜单，访问数据源主页。
+2. 选择数据源列表中的 **Main** 数据源，点击**配置**操作，访问主数据库，进行管理。
+
+![configure_main_datasource](https://static-docs.nocobase.com/configure_main_datasource.png)
+
+## 主数据源管理
+
+主数据库提供数据表管理功能，可以检索、创建、变更、删除数据表，也可以同步数据库中已有数据表的字段；提供数据表字段创建、变更、删除。
+- **筛选**：检索 NocoBase 主数据库管理的数据表
+- **创建数据表**：新增业务数据表
+- **编辑**：变更业务数据表
+- **删除**：删除业务数据表
+- **从数据库同步**：同步数据库中已有数据表的结构
+- **配置字段**：数据表字段创建、变更、删除
+-  **+** ：tab页的 **+** 对数据表分类管理，创建、变更、删除分类
+![main_datasource_management](https://static-docs.nocobase.com/main_datasource_management.png)
 
 ### 从数据库同步已有表
 
@@ -26,11 +60,11 @@ NocoBase 的主数据库既可以用于存储业务数据，又用于存储应�
 
 主数据源的一个重要特性是可以将数据库中已经存在的表同步到 NocoBase 中进行管理。这意味着：
 
-- **保护现有投资**：如果您的数据库中已经有大量的业务表，无需重新创建，可以直接同步使用
+- **保护现有投资**：如果你的数据库中已经有大量的业务表，无需重新创建，可以直接同步使用
 - **灵活集成**：可以将通过其他工具（如 SQL 脚本、数据库管理工具等）创建的表纳入 NocoBase 管理
 - **渐进式迁移**：支持逐步将现有系统迁移到 NocoBase，而不是一次性重构
 
-通过"从数据库加载"功能，您可以：
+通过「从数据库加载」功能，你可以：
 1. 浏览数据库中所有的表
 2. 选择需要同步的表
 3. 自动识别表结构和字段类型
@@ -46,10 +80,8 @@ NocoBase 支持创建和管理多种类型的数据表：
 - **树表**：树结构表，目前只支持邻接表设计；
 - **日历表**：用于创建日历相关的事件表；
 - **文件表**：用于文件存储的管理；
-- **表达式表**：用于工作流的动态表达式场景；
 - **SQL 表**：并不是实际的数据库表，而是快速的将 SQL 查询，结构化的展示出来；
 - **视图表**：连接已有的数据库视图；
-- **外部表**：允许数据库系统直接访问和查询外部数据源中的数据，基于 FDW 技术；
 
 ### 支持数据表的分类管理
 
@@ -99,4 +131,4 @@ NocoBase 不仅可以同步整个表，还支持字段级别的精细化同步�
 
 这种灵活的同步机制让 NocoBase 可以很好地融入现有的技术架构，不需要改变原有的数据库管理方式，同时又能享受 NocoBase 带来的低代码开发便利。
 
-更多内容查看 「[数据表字段 / 概述](/data-sources/data-modeling/collection-fields)」 章节
+更多内容查看「[数据表字段 / 概述](../data-modeling/collection-fields/index.md)」章节。

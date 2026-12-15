@@ -9,7 +9,7 @@
   "Email": "Email",
   "From": "От",
   "Host": "Хост",
-  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "In most cases, if using port 465, set it to true; otherwise, set it to false.",
+  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "В большинстве случаев при использовании порта 465 установите значение true, иначе — false.",
   "Password": "Пароль",
   "Plain text": "Простой текст",
   "Port": "Порт",

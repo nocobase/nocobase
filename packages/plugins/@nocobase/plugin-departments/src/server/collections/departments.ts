@@ -46,9 +46,23 @@ export const ownersField = {
   },
 };
 
+export const parentIdField = {
+  type: 'bigInt',
+  name: 'parentId',
+  interface: 'integer',
+  isForeignKey: true,
+  uiSchema: {
+    type: 'number',
+    title: 'parentId',
+    'x-component': 'InputNumber',
+    'x-read-pretty': true,
+  },
+};
+
 export default defineCollection({
   name: 'departments',
-  migrationRules: ['overwrite'],
+  dataCategory: 'business',
+  migrationRules: ['overwrite', 'schema-only'],
   title: '{{t("Departments")}}',
   dumpRules: 'required',
   tree: 'adjacency-list',
@@ -82,6 +96,7 @@ export default defineCollection({
         'x-component': 'Input',
       },
     },
+    parentIdField,
     {
       type: 'boolean',
       name: 'isLeaf',

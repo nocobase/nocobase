@@ -1,0 +1,9 @@
+{
+  "API request and response logs": "Registos de pedido e resposta da API",
+  "Application, database, plugins and other system logs, the error level logs will be sent to": "Registos da aplicação, base de dados, plugins e outros sistemas do sistema; os registos de nível de erro serão enviados para",
+  "Download": "Transferir",
+  "Download logs": "Transferir registos",
+  "Logger": "Registos (Logs)",
+  "SQL execution logs, printed by Sequelize when the db logging is enabled": "Registos de execução SQL, impressos pelo Sequelize quando o registo da base de dados está ativado",
+  "Search": "Pesquisar"
+}

@@ -198,6 +198,56 @@ NocoBase 的用户密码使用 scrypt 算法加密后存储，可以有效对抗
 
 ![](https://static-docs.nocobase.com/202501031623549.png)
 
+对于本地存储或其他可通过应用同源 URL 直接访问的存储，还需要额外注意“主动内容文件”带来的风险。比如 `html`、`xhtml`、`svg` 等文件可能在浏览器中被直接解析和执行。如果攻击者能够上传此类文件，并诱导用户打开文件链接，就可能借助应用的可信域名承载恶意页面或脚本。
+
+NocoBase 的上传校验不会信任请求中的 `Content-Type`，而是优先使用服务端检测到的 MIME type 进行判断。文件扩展名只表示文件名，不应被视为文件内容的权威类型。因此，处理 public 上传文件时，还需要确保文件访问链路本身具备安全响应头。
+
+如果使用 Docker 部署，或使用 NocoBase 官方生成的 nginx 配置，历史 `/storage/uploads/` 地址仅允许已登录用户访问，并且所有上传文件会返回 `X-Content-Type-Options: nosniff`；`html`、`xhtml`、`svg`、`svgz`、`pdf` 等主动内容文件会通过 `Content-Disposition: attachment` 作为下载内容返回。新的 `/files/` 地址仍会执行文件记录级权限检查。
+
+如果已有系统仍依赖历史地址的匿名访问，可以设置 `LEGACY_LOCAL_STORAGE_PUBLIC_ACCESS=true` 并重启应用，以恢复 `/storage/uploads/` 的公开访问。该兼容开关默认关闭，仅影响历史地址，不会改变 `/files/` 的文件记录级权限。公开访问可能暴露已上传文件，启用前应确认其中不包含敏感内容。
+
+如果你使用自定义 proxy、CDN、对象存储，或直接暴露本地上传目录，需要确认这些规则没有被绕过。可以参考下面的 nginx 配置：
+
+```nginx
+location = /_nocobase_legacy_file_auth {
+    internal;
+    proxy_pass http://127.0.0.1:13000/api/auth:checkLegacyFileAccess;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header Cookie $http_cookie;
+    proxy_set_header Authorization $http_authorization;
+}
+
+location ~* ^/storage/uploads/(.*\.(?:htm|html|svg|svgz|xhtml|pdf))$ {
+    alias /path/to/nocobase/storage/uploads/$1;
+    auth_request /_nocobase_legacy_file_auth;
+    add_header Cache-Control "private, no-store" always;
+    add_header Content-Disposition "attachment" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    autoindex off;
+}
+
+location /storage/uploads/ {
+    alias /path/to/nocobase/storage/uploads/;
+    auth_request /_nocobase_legacy_file_auth;
+    add_header Cache-Control "private, no-store" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    autoindex off;
+}
+```
+
+如果你的 NocoBase 配置了 `APP_PUBLIC_PATH`，需要把上面的 `/storage/uploads/` 替换成实际的访问前缀，比如 `/nocobase/storage/uploads/`。
+
+通常情况下，我们建议管理员：
+
+- 优先使用私有存储、签名 URL，或独立文件域名，避免用户上传文件与应用主站同源直接访问。
+- 对上传文件启用严格的 MIME type 白名单，仅允许业务实际需要的文件类型。
+- 谨慎允许 `text/html`、`application/xhtml+xml`、`image/svg+xml` 等主动内容类型上传。即使系统会对这类文件尽量采用下载方式返回，也不应将其视为可替代上传限制和访问隔离的完整防护。
+- 对外部反向代理、CDN、对象存储等静态文件分发层进行一致的安全配置，避免绕过应用层策略直接以内联方式返回危险文件。
+- 不要把本地/public 存储用于托管不受信任的网页内容；如确有此类需求，应使用隔离域名，并单独评估 CSP、下载策略和访问控制。
+
+如果管理员显式放开危险文件类型上传，应自行评估由此带来的钓鱼、同源脚本执行、敏感信息泄露等风险，并确保部署链路中的 Web Server、网关、CDN 和存储服务采取一致的限制策略。
+
 ### 应用备份
 
 为了确保应用数据安全，避免数据丢失，我们建议你定期备份数据库。

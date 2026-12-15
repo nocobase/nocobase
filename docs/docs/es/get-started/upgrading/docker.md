@@ -1,11 +1,9 @@
-:::tip Aviso de traducción por IA
-Esta documentación ha sido traducida automáticamente por IA.
-:::
-
 # Actualización de una instalación de Docker
 
 :::warning Antes de actualizar
 - Asegúrese de hacer una copia de seguridad de su base de datos
+- Si está habilitada la recuperación de contraseña por correo, comprueba el dominio de cada subaplicación y configura [APP_PUBLIC_ORIGIN](../installation/env.md#app_public_origin) para la aplicación principal y las subaplicaciones sin dominio propio.
+
 :::
 
 ## 1. Navegue al directorio donde se encuentra docker-compose.yml
@@ -75,4 +73,4 @@ Confirme que ha modificado `image` al nuevo número de versión y que ha ejecuta
 
 **P: Fallo en la descarga o actualización de un plugin comercial**
 
-Para los plugins comerciales, por favor, verifique la clave de licencia en el sistema y luego reinicie el contenedor de Docker. Para más detalles, consulte la [Guía de activación de licencias comerciales de NocoBase](https://www.nocobase.com/blog/nocobase-commercial-license-activation-guide).
+Para los plugins comerciales, por favor, verifique la clave de licencia en el sistema y luego reinicie el contenedor de Docker. Para más detalles, consulte la [Guía de activación de licencias comerciales de NocoBase](https://www.nocobase.com/es/blog/nocobase-commercial-license-activation-guide).

@@ -7,11 +7,12 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import type { Context } from '@nocobase/actions';
 import { Cache } from '@nocobase/cache';
 import { Model } from '@nocobase/database';
 import { InstallOptions, Plugin } from '@nocobase/server';
 import { tval } from '@nocobase/utils';
-import { tokenPolicyCollectionName, tokenPolicyRecordKey } from '../constants';
+import { defaultTokenPolicyConfig, tokenPolicyCollectionName, tokenPolicyRecordKey } from '../constants';
 import { namespace, presetAuthType, presetAuthenticator } from '../preset';
 import authActions from './actions/auth';
 import authenticatorsActions from './actions/authenticators';
@@ -20,9 +21,11 @@ import { AuthModel } from './model/authenticator';
 import { Storer } from './storer';
 import { TokenBlacklistService } from './token-blacklist';
 import { TokenController } from './token-controller';
+import { getPasswordResetDestination } from './utils/passwordResetUrl';
 
 export class PluginAuthServer extends Plugin {
   cache: Cache;
+  storer: Storer;
 
   afterAdd() {
     this.app.on('afterLoad', async () => {
@@ -65,6 +68,7 @@ export class PluginAuthServer extends Plugin {
       cache: this.cache,
       authManager: this.app.authManager,
     });
+    this.storer = storer;
     this.app.authManager.setStorer(storer);
 
     if (!this.app.authManager.jwt.blacklist) {
@@ -109,6 +113,33 @@ export class PluginAuthServer extends Plugin {
         };
       },
     });
+    this.db.on('authenticators.beforeSave', async (model: AuthModel, { context }: { context?: Context }) => {
+      if (!context || model.authType !== presetAuthType || !model.options?.public?.enableResetPassword) {
+        return;
+      }
+      const enablingRecovery = model.isNewRecord || !model.previous('options')?.public?.enableResetPassword;
+      const enablingAuthenticator = model.changed('enabled') && model.get('enabled');
+      if (enablingRecovery || enablingAuthenticator) {
+        const destination = await getPasswordResetDestination(this.app.name);
+        if ('error' in destination) {
+          context.throw(400, context.t(destination.error, { ns: namespace }));
+        }
+      }
+    });
+
+    this.app.on('afterUpgrade', async () => {
+      const authenticators = await this.db.getRepository('authenticators').find({
+        filter: { authType: presetAuthType, enabled: true },
+        fields: ['options'],
+      });
+      if (authenticators.some((auth) => auth.options?.public?.enableResetPassword)) {
+        const destination = await getPasswordResetDestination(this.app.name);
+        if ('error' in destination) {
+          this.app.logger.warn(destination.error);
+        }
+      }
+    });
+
     // Register actions
     Object.entries(authActions).forEach(
       ([action, handler]) => this.app.resourceManager.getResource('auth')?.addAction(action, handler),
@@ -118,7 +149,14 @@ export class PluginAuthServer extends Plugin {
     );
     // Set up ACL
     ['signIn', 'signUp'].forEach((action) => this.app.acl.allow('auth', action));
-    ['check', 'signOut', 'changePassword'].forEach((action) => this.app.acl.allow('auth', action, 'loggedIn'));
+    ['check', 'signOut', 'syncCookies', 'changePassword'].forEach((action) =>
+      this.app.acl.allow('auth', action, 'loggedIn'),
+    );
+    this.app.acl.allow(
+      'auth',
+      'checkLegacyFileAccess',
+      (ctx) => ctx.state.currentUser || ctx.state.legacyLocalStoragePublicAccess === true,
+    );
     ['lostPassword', 'resetPassword', 'checkResetToken'].forEach((action) =>
       this.app.acl.allow('auth', action, 'public'),
     );
@@ -150,18 +188,39 @@ export class PluginAuthServer extends Plugin {
         return;
       }
 
-      const auth = await this.app.authManager.get(payload.authenticator || 'basic', {
-        getBearerToken: () => payload.token,
-        app: this.app,
-        db: this.app.db,
-        cache: this.app.cache,
-        logger: this.app.logger,
-        log: this.app.log,
-        throw: (...args) => {
-          throw new Error(...args);
-        },
-        t: this.app.i18n.t,
-      } as any);
+      // `app.emit` is Node's sync EventEmitter, so any rejection thrown
+      // inside this async listener becomes an unhandled promise rejection —
+      // under Node 22's default policy that crashes the entire process.
+      // Resolving the authenticator can fail for legitimate runtime reasons
+      // (the auth-type plugin is disabled or still loading during boot, the
+      // authenticator row was deleted, etc.); none of those should take the
+      // server down. Wrap the lookup, log, drop the connection's userId tag
+      // so the client is treated as unauthenticated, and return.
+      let auth;
+      try {
+        auth = await this.app.authManager.get(payload.authenticator || 'basic', {
+          getBearerToken: () => payload.token,
+          app: this.app,
+          db: this.app.db,
+          cache: this.app.cache,
+          logger: this.app.logger,
+          log: this.app.log,
+          throw: (...args) => {
+            throw new Error(...args);
+          },
+          t: this.app.i18n.t,
+        } as any);
+      } catch (error) {
+        this.app.logger.warn('ws:message:auth:token authenticator resolve failed', {
+          authenticator: payload.authenticator,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        this.app.emit(`ws:removeTag`, {
+          clientId,
+          tagKey: 'userId',
+        });
+        return;
+      }
 
       let user: Model;
       try {
@@ -192,26 +251,19 @@ export class PluginAuthServer extends Plugin {
     this.app.auditManager.registerActions([
       {
         name: 'auth:signIn',
-        getMetaData: async (ctx: any) => {
-          let body = {};
-          if (ctx.status === 200) {
-            body = {
-              data: {
-                ...ctx.body.data,
-                token: undefined,
-              },
-            };
-          } else {
-            body = ctx.body;
-          }
-          return {
-            request: {
-              body: {
-                ...ctx.request?.body,
-                password: undefined,
-              },
+        getMetaData: async (ctx: Context) => {
+          const request = {
+            body: {
+              ...(ctx.request?.body as Record<string, unknown>),
+              password: undefined,
             },
           };
+          if (ctx.body?.data?.token === undefined) {
+            return { request };
+          }
+          const data = { ...ctx.body.data };
+          delete data.token;
+          return { request, response: { body: { ...ctx.body, data } } };
         },
         getUserInfo: async (ctx: any) => {
           if (!ctx.body?.data?.user) {
@@ -304,15 +356,10 @@ export class PluginAuthServer extends Plugin {
     if (res) {
       return;
     }
-    const config = {
-      tokenExpirationTime: '1d',
-      sessionExpirationTime: '7d',
-      expiredTokenRenewLimit: '1d',
-    };
     await tokenPolicyRepo.create({
       values: {
         key: tokenPolicyRecordKey,
-        config,
+        config: defaultTokenPolicyConfig,
       },
     });
   }

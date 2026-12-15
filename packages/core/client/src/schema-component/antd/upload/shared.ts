@@ -15,12 +15,13 @@ import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAPIClient } from '../../../api-client';
 import { UNKNOWN_FILE_ICON, UPLOAD_PLACEHOLDER } from './placeholder';
-import type { IUploadProps, UploadProps } from './type';
+import type { FileCollectionReference, IUploadProps, UploadProps } from './type';
 
 export const FILE_SIZE_LIMIT_DEFAULT = 1024 * 1024 * 20;
 
 export interface FileModel {
   id: number;
+  storageId?: string | number;
   filename: string;
   path: string;
   title: string;
@@ -33,6 +34,7 @@ export interface FileModel {
 export interface PreviewerProps {
   index: number;
   list: FileModel[];
+  fileCollection?: FileCollectionReference;
   onSwitchIndex(index): void;
 }
 
@@ -42,6 +44,50 @@ export interface AttachmentFileType {
   ThumbnailPreviewer?: React.ComponentType<{ file: FileModel }>;
   Previewer?: React.ComponentType<PreviewerProps>;
 }
+
+const stripQueryAndHash = (value?: string) => value?.split('?')[0].split('#')[0] || '';
+
+const safeDecodeURIComponent = (value: string) => {
+  try {
+    return decodeURIComponent(value);
+  } catch (error) {
+    return value;
+  }
+};
+
+export const getNameFromUrl = (url?: string) => {
+  if (!url) {
+    return '';
+  }
+  const clean = stripQueryAndHash(url);
+  const index = clean.lastIndexOf('/');
+  return safeDecodeURIComponent(index === -1 ? clean : clean.slice(index + 1));
+};
+
+export const getExtname = (value?: string) => {
+  if (!value) {
+    return '';
+  }
+  const name = stripQueryAndHash(value);
+  const index = name.lastIndexOf('.');
+  return index === -1 ? '' : name.slice(index);
+};
+
+export const getTitleFromName = (value?: string) => {
+  if (!value) {
+    return '';
+  }
+  const extname = getExtname(value);
+  return extname ? value.slice(0, -extname.length) : value;
+};
+
+export const getFileDownloadName = (file: Partial<FileModel> & Record<string, any>) => {
+  const filename = file?.filename || getNameFromUrl(file?.url);
+  const extname = file?.extname || getExtname(filename || file?.name);
+  const title = file?.title || getTitleFromName(filename || file?.name);
+
+  return filename || `${title || 'file'}${extname}`;
+};
 
 export class AttachmentFileTypes {
   types: AttachmentFileType[] = [];
@@ -64,16 +110,142 @@ export function matchMimetype(file: FileModel | UploadFile<any>, type: string) {
     return false;
   }
   if ((<UploadFile>file).originFileObj) {
-    return match((<UploadFile>file).type, type);
+    return match((<UploadFile>file).type || (<UploadFile>file).originFileObj?.type || '', type);
   }
-  if ((<FileModel>file).mimetype) {
-    return match((<FileModel>file).mimetype, type);
+  const mimetype = (<FileModel>file).mimetype || (<UploadFile>file).type;
+  if (mimetype) {
+    return match(mimetype, type);
   }
-  if (file.url) {
-    const [fileUrl] = file.url.split('?');
+  const fileUrlValue =
+    (<FileModel & { preview?: string; thumbUrl?: string }>file).thumbUrl ||
+    (<FileModel & { preview?: string; thumbUrl?: string }>file).preview ||
+    file.url;
+  if (fileUrlValue) {
+    const [fileUrl] = fileUrlValue.split('?');
     return match(mime.getType(fileUrl) || '', type);
   }
   return false;
+}
+
+const localPreviewUrlByFile = new WeakMap<object, string>();
+const localPreviewUrlByRecordKey = new Map<string, string>();
+
+const getOriginFileObject = (file: any) => {
+  if (file?.originFileObj) {
+    return file.originFileObj;
+  }
+  if (typeof Blob !== 'undefined' && file instanceof Blob) {
+    return file;
+  }
+  return null;
+};
+
+const getUrlRecordKeys = (type: string, value?: string) => {
+  if (!value) {
+    return [];
+  }
+  const keys = [`${type}:${value}`];
+  if (typeof location !== 'undefined') {
+    try {
+      const url = new URL(value, location.origin);
+      keys.push(`${type}:${url.toString()}`);
+      if (url.origin === location.origin) {
+        keys.push(`${type}:${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch (error) {
+      // Keep the original key for non-standard URL values.
+    }
+  }
+  return [...new Set(keys)];
+};
+
+const getLocalPreviewRecordKeys = (file: any) => {
+  if (!file || typeof file !== 'object') {
+    return [];
+  }
+
+  return [
+    ...getUrlRecordKeys('url', file.url),
+    ...getUrlRecordKeys('preview', file.preview),
+    file.id != null ? `id:${String(file.id)}` : '',
+  ].filter(Boolean);
+};
+
+export function getLocalPreviewUrl(file: any) {
+  if (!file || !matchMimetype(file, 'image/*') || typeof URL === 'undefined') {
+    return '';
+  }
+
+  const originFileObj = getOriginFileObject(file);
+  if (originFileObj) {
+    const cachedUrl = localPreviewUrlByFile.get(originFileObj);
+    if (cachedUrl) {
+      return cachedUrl;
+    }
+    if (typeof URL.createObjectURL === 'function') {
+      const url = URL.createObjectURL(originFileObj as Blob);
+      localPreviewUrlByFile.set(originFileObj, url);
+      return url;
+    }
+  }
+
+  for (const key of getLocalPreviewRecordKeys(file)) {
+    const url = localPreviewUrlByRecordKey.get(key);
+    if (url) {
+      return url;
+    }
+  }
+
+  return '';
+}
+
+export function rememberLocalPreviewUrl(file: any, sourceFile: any) {
+  const url = getLocalPreviewUrl(sourceFile);
+  if (!url) {
+    return;
+  }
+
+  getLocalPreviewRecordKeys(file).forEach((key) => {
+    localPreviewUrlByRecordKey.set(key, url);
+  });
+}
+
+export function revokeLocalPreviewUrl(file: any) {
+  const urls = new Set<string>();
+  const originFileObj = getOriginFileObject(file);
+  if (originFileObj) {
+    const url = localPreviewUrlByFile.get(originFileObj);
+    if (url) {
+      urls.add(url);
+      localPreviewUrlByFile.delete(originFileObj);
+    }
+  }
+
+  getLocalPreviewRecordKeys(file).forEach((key) => {
+    const url = localPreviewUrlByRecordKey.get(key);
+    if (url) {
+      urls.add(url);
+      localPreviewUrlByRecordKey.delete(key);
+    }
+  });
+
+  if (!urls.size) {
+    return;
+  }
+
+  for (const [key, value] of localPreviewUrlByRecordKey.entries()) {
+    if (urls.has(value)) {
+      localPreviewUrlByRecordKey.delete(key);
+    }
+  }
+
+  if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    urls.forEach((url) => URL.revokeObjectURL(url));
+  }
+}
+
+export function revokeLocalPreviewUrls(files: any[] = []) {
+  files.forEach((file) => revokeLocalPreviewUrl(file));
 }
 
 const toArr = (value) => {
@@ -158,7 +330,7 @@ export function useUploadProps<T extends IUploadProps = UploadProps>(props: T) {
     // in customRequest method can't modify form's status(e.g: form.disabled=true )
     // that will be trigger Upload component（actual Underlying is AjaxUploader component ）'s  componentWillUnmount method
     // which will cause multiple files upload fail
-    customRequest({ action, data, file, filename, headers, onError, onProgress, onSuccess, withCredentials }) {
+    customRequest({ action, data, file, filename, headers, onError, onProgress, onSuccess }) {
       const formData = new FormData();
       if (data) {
         Object.keys(data).forEach((key) => {
@@ -169,7 +341,6 @@ export function useUploadProps<T extends IUploadProps = UploadProps>(props: T) {
       // eslint-disable-next-line promise/catch-or-return
       api.axios
         .post(action, formData, {
-          withCredentials,
           headers,
           onUploadProgress: ({ total, loaded }) => {
             onProgress({ percent: Math.round((loaded / total) * 100).toFixed(2) }, file);
@@ -197,7 +368,7 @@ export function toValueItem(data) {
 
 export const toItem = (file) => {
   if (typeof file === 'string') {
-    return {
+    file = {
       url: file,
     };
   }
@@ -210,7 +381,9 @@ export const toItem = (file) => {
   const result = {
     ...file,
     id: file.id || file.uid,
-    title: file.title || file.name,
+    title: file.title || getTitleFromName(file.filename || file.name || getNameFromUrl(file.url)),
+    filename: file.filename || file.name || getNameFromUrl(file.url),
+    extname: file.extname || getExtname(file.filename || file.name || getNameFromUrl(file.url)),
   };
   if (file.url) {
     result.url =
@@ -289,6 +462,6 @@ export function useBeforeUpload(rules) {
       }
       return error ? false : Promise.resolve(proxiedFile);
     },
-    [rules],
+    [rules, t],
   );
 }

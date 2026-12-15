@@ -7,13 +7,20 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import urlJoin from 'url-join';
 import { isURL } from '@nocobase/utils';
 import crypto from 'crypto';
 import { Transform, TransformCallback } from 'stream';
-import { AttachmentModel, StorageModel, StorageType } from '.';
+import { AttachmentModel, getDownloadContentDisposition, GetFileURLOptions, StorageModel, StorageType } from '.';
 import { STORAGE_TYPE_S3 } from '../../constants';
 import { cloudFilenameGetter, ensureUrlEncoded } from '../utils';
 
@@ -67,6 +74,20 @@ export default class extends StorageType {
     this.client = new S3Client(params);
     this.client.middlewareStack.remove('flexibleChecksumsMiddleware');
     this.client.middlewareStack.remove('flexibleChecksumsInputMiddleware');
+  }
+
+  async getFileURL(file: AttachmentModel, preview = false, options: GetFileURLOptions = {}) {
+    if (!options.download) {
+      return super.getFileURL(file, preview, options);
+    }
+    const command = new GetObjectCommand({
+      Bucket: this.storage.options.bucket,
+      Key: this.getFileKey(file),
+      ResponseContentDisposition: getDownloadContentDisposition(file.filename),
+    });
+    return getSignedUrl(this.client, command, {
+      expiresIn: this.storage.options.signedUrlExpires || 900,
+    });
   }
 
   make() {
@@ -164,6 +185,37 @@ export default class extends StorageType {
     return {
       Deleted,
     };
+  }
+
+  async exists(record: AttachmentModel): Promise<boolean> {
+    try {
+      await this.client.send(
+        new HeadObjectCommand({
+          Bucket: this.storage.options.bucket,
+          Key: this.getFileKey(record),
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (['NotFound', 'NoSuchKey', 'NoSuchBucket'].includes((error as Error).name)) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  async copy(source: AttachmentModel, target: AttachmentModel): Promise<void> {
+    const sourceKey = this.getFileKey(source);
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.storage.options.bucket,
+        Key: this.getFileKey(target),
+        CopySource: `${this.storage.options.bucket}/${sourceKey
+          .split('/')
+          .map((segment) => encodeURIComponent(segment))
+          .join('/')}`,
+      }),
+    );
   }
 
   async delete(records: AttachmentModel[]): Promise<[number, AttachmentModel[]]> {

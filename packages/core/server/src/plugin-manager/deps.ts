@@ -24,10 +24,10 @@ const deps: Record<string, string> = {
   mathjs: '15.x',
   winston: '3.x',
   'winston-daily-rotate-file': '4.x',
-  koa: '2.x',
+  koa: '3.x',
   '@koa/cors': '5.x',
   '@koa/router': '13.x',
-  multer: '1.x',
+  multer: '2.x',
   '@koa/multer': '3.x',
   'koa-bodyparser': '4.x',
   'koa-static': '5.x',
@@ -50,13 +50,14 @@ const deps: Record<string, string> = {
   'pg-hstore': '2.x',
   sqlite3: '5.x',
   supertest: '6.x',
-  axios: '1.7.x',
+  axios: '1.20.x',
   '@emotion/css': '11.x',
   ahooks: '3.x',
   lodash: '4.x',
   'china-division': '2.x',
   cronstrue: '2.x',
   '@nocobase/license-kit': '0.3.x',
+  joi: '17.x',
 };
 
 export default deps;

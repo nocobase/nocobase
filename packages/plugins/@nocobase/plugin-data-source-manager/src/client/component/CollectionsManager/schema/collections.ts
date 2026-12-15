@@ -44,7 +44,7 @@ export const collection: CollectionOptions = {
         type: 'string',
         'x-component': 'CollectionName',
         description:
-          '{{t("Randomly generated and can be modified. Support letters, numbers and underscores, must start with an letter.")}}',
+          '{{t("Randomly generated and can be modified. Support letters, numbers and underscores, must start with a letter.")}}',
       },
     },
     // {
@@ -104,12 +104,13 @@ export const getCollectionSchema = (dataSourceKey) => {
           collection: collection,
           dragSort: false,
           request: {
-            url: `dataSources/${dataSourceKey}/collections:list`,
+            resource: `dataSources/${dataSourceKey}/collections`,
+            action: 'list',
             params: {
               pageSize: 50,
               sort: 'sort',
               filter: {
-                'hidden.$isFalsy': true,
+                hidden: { $isFalsy: true },
               },
               appends: ['category'],
             },

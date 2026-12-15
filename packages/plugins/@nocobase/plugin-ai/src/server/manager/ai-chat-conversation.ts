@@ -20,6 +20,7 @@ import {
 import { Context } from '@nocobase/actions';
 import PluginAIServer from '../plugin';
 import { Filter, Transaction } from '@nocobase/database';
+import { recordAIUsageEventsForMessages } from './ai-usage-events';
 export const createAIChatConversation = (ctx: Context, sessionId: string): AIChatConversation => {
   return new AIChatConversationImpl(ctx, sessionId);
 };
@@ -47,6 +48,16 @@ class AIChatConversationImpl implements AIChatConversation {
     return this.sessionId;
   }
 
+  async getCreatedAt(): Promise<Date | undefined> {
+    const conversation = await this.ctx.db.getRepository('aiConversations').findOne({
+      filterByTk: this.sessionId,
+      fields: ['createdAt'],
+      transaction: this.transaction,
+    });
+    const createdAt = conversation?.get('createdAt');
+    return createdAt ? new Date(createdAt) : undefined;
+  }
+
   async addMessages(messages: AIMessageInput): Promise<AIMessage>;
   async addMessages(messages: AIMessageInput[]): Promise<AIMessage[]>;
   async addMessages(messages: AIMessageInput | AIMessageInput[]): Promise<AIMessage | AIMessage[]> {
@@ -68,6 +79,7 @@ class AIChatConversationImpl implements AIChatConversation {
       ),
       transaction: this.transaction,
     });
+    await recordAIUsageEventsForMessages(this.ctx, this.sessionId, instances, this.transaction);
     return isArray ? instances : instances[0];
   }
   async removeMessages({ messageId }: AIMessageRemoveOptions): Promise<void> {
@@ -125,8 +137,15 @@ class AIChatConversationImpl implements AIChatConversation {
       getSystemPrompt,
       formatMessages,
     } = options ?? {};
-    const messages = userMessages ? (await formatMessages?.(userMessages)) ?? [] : undefined;
-    const systemPrompt = (await getSystemPrompt?.(userMessages)) ?? '';
+    let messages = userMessages ? (await formatMessages?.(userMessages)) ?? [] : undefined;
+    const additionSystemPrompt = messages
+      ?.filter((it) => it.role === 'system')
+      .map((it) => it.content)
+      .filter(Boolean)
+      .join('\n');
+    messages = messages?.filter((it) => it.role !== 'system');
+    const baseSystemPrompt = await getSystemPrompt?.(userMessages ?? []);
+    const systemPrompt = [baseSystemPrompt, additionSystemPrompt].filter(Boolean).join('\n\n') || undefined;
     const chatContext: AIChatContext = {
       systemPrompt,
       messages,

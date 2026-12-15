@@ -62,7 +62,13 @@ const InboxPopup: FC<{ title: string; visible: boolean; onClose: () => void }> =
           onClose={() => setSelectedChannel(null)}
           minHeight={'60vh'}
         >
-          <MobileMessagePage displayPageHeader={false} />
+          {selectedChannel && (
+            <MobileMessagePage
+              key={selectedChannel.name}
+              channelName={selectedChannel.name}
+              displayPageHeader={false}
+            />
+          )}
         </MobilePopup>
       </>
     );
@@ -93,6 +99,10 @@ const InnerInbox = (props) => {
   const currUserId = ctx.data?.data?.id;
 
   const onMessageCreated = useCallback(({ detail }: CustomEvent) => {
+    messageMapObs.value[detail.id] = detail;
+    fetchChannels({ filter: { name: detail.channelName, status: 'all' } });
+    updateUnreadMsgsCount();
+
     notification.info({
       message: (
         <div
@@ -113,7 +123,6 @@ const InnerInbox = (props) => {
       },
       duration: detail.options.duration,
     });
-    unreadMsgsCountObs.value = (unreadMsgsCountObs.value ?? 0) + 1;
   }, []);
 
   const onMessageUpdated = useCallback(({ detail }: CustomEvent) => {
@@ -131,7 +140,6 @@ const InnerInbox = (props) => {
   }, [currUserId]);
   const onIconClick = useCallback(() => {
     inboxVisible.value = true;
-    fetchChannels({});
   }, []);
 
   useEffect(() => {
@@ -142,7 +150,7 @@ const InnerInbox = (props) => {
       app.eventBus.removeEventListener('ws:message:in-app-message:created', onMessageCreated);
       app.eventBus.removeEventListener('ws:message:in-app-message:updated', onMessageUpdated);
     };
-  }, [app.eventBus, onMessageUpdated]);
+  }, [app.eventBus, onMessageCreated, onMessageUpdated]);
 
   return (
     <ConfigProvider

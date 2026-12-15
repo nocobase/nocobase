@@ -1,14 +1,21 @@
 {
   "name": "@nocobase/plugin-notifications",
-  "version": "2.0.36",
+  "version": "2.4.0-alpha.25",
   "description": "",
   "displayName.ru-RU": "Уведомления",
   "description.ru-RU": "Пакет плагинов для отправки и тестирования уведомлений.",
   "license": "Apache-2.0",
   "main": "./dist/server/index.js",
+  "nocobase": {
+    "deprecated": true,
+    "supportedVersions": [
+      "1.x"
+    ],
+    "editionLevel": 0
+  },
   "devDependencies": {
     "@types/nodemailer": "6.4.4",
-    "nodemailer": "^6.6.1",
+    "nodemailer": "~10.0.9",
     "nodemailer-mock": "^1.5.11"
   },
   "peerDependencies": {

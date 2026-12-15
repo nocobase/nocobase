@@ -1,30 +1,35 @@
 ---
 pkg: '@nocobase/plugin-auth-dingtalk'
+title: "DingTalk notifications"
+description: "Use DingTalk work notifications to send messages from NocoBase, such as notifying a requester when an order is approved."
+keywords: "DingTalk,DingTalk notifications,NocoBase,ActionCard,Markdown"
 ---
 
-# Notification: DingTalk
+# DingTalk notifications
 
-## Overview
+Use DingTalk work notifications to send messages from NocoBase, such as notifying a requester when an order is approved.
 
-The **DingTalk** plugin registers a notification channel type `dingtalk` that sends **work notifications** via DingTalk Open Platform.
+## Configure the channel
 
-## Prerequisites
+1. Enable the **DingTalk** and **Notification Manager** plugins. Follow [DingTalk authentication](../../auth-verification/auth-dingtalk/index.md) to configure and enable an authenticator. Enter the Client ID, Client Secret, and Agent ID of the same DingTalk application.
+2. In **Notification Manager**, add a **DingTalk** channel, select the authenticator, and save.
 
-1. Install and enable `@nocobase/plugin-auth-dingtalk` and the **notification manager** plugin.
-2. Configure a DingTalk authenticator (Client ID / Secret) and set **Agent ID** on the authenticator (required for `asyncsend_v2`).
-3. End users must sign in with DingTalk so `usersAuthenticators` contains a binding. The authenticator currently supports `openId`, `unionId`, or `mobile` as the unique identifier; before sending, the server will try to resolve the selected identifier to the **userid** required by DingTalk APIs.
+NocoBase first checks for a DingTalk account linked to the selected authenticator. For unlinked users, it tries the configured identifier field and the username. If you selected `mobile`, it also checks the user's phone number. Recipients can receive notifications without signing in through DingTalk first if NocoBase can resolve their DingTalk `userid`.
 
-## Channel configuration
+## Send a workflow notification
 
-![](https://static-docs.nocobase.com/20260513232350.png)
+In the workflow's **Notification** node, select the DingTalk channel, add recipients, and choose a message template.
 
-Create a channel in Notification manager, type **DingTalk**, and select the authenticator to use.
+- **Text** — Send a plain text message of up to 500 characters.
+- **Markdown** — Enter a title and Markdown body with optional images and links.
+- **ActionCard** — Link the whole card to one page or assign a separate URL to each button.
+- **Form (OA)** — Display key-value pairs such as an order number and amount. You can set separate links for mobile and desktop.
 
-## Message templates
+![Send a workflow notification — Text](https://static-docs.nocobase.com/20260513232435.png)
 
-![](https://static-docs.nocobase.com/20260513232435.png)
+![Send a workflow notification — Markdown](https://static-docs.nocobase.com/20260513232350.png)
 
-- **Text template** — `text` work notification for plain text messages, configured with `text.content`.
-- **Markdown template** — `markdown` work notification (text / images / links per DingTalk client).
-- **ActionCard template** — `action_card` with **whole-card jump** (single URL) or **independent buttons** (`btn_json_list` JSON array).
-- **Form template (OA)** — `oa` for structured summaries (e.g. orders), optional `form` key-value JSON rows, plus `message_url` / `pc_message_url`.
+## Related links
+
+- [DingTalk authentication](../../auth-verification/auth-dingtalk/index.md)
+- [Synchronize user data from DingTalk](../../users-permissions/sync/sources/dingtalk.md)

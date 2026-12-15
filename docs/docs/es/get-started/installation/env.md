@@ -1,7 +1,3 @@
-:::tip Aviso de traducción por IA
-Esta documentación ha sido traducida automáticamente por IA.
-:::
-
 # Variables de Entorno
 
 ## ¿Cómo configurar las variables de entorno?
@@ -80,6 +76,14 @@ Puerto de la aplicación. El valor predeterminado es `13000`.
 APP_PORT=13000
 ```
 
+### APP_PUBLIC_ORIGIN
+
+Si la subaplicación tiene un dominio propio registrado en `cname`, el enlace del correo abre ese dominio por HTTPS. Introduce un nombre de host como `billing.example.com`. El enlace conserva la ruta de `APP_PUBLIC_PATH`.
+
+Para la aplicación principal y las subaplicaciones sin dominio propio, define, por ejemplo, `APP_PUBLIC_ORIGIN=https://accounts.example.com` antes de actualizar. Puedes incluir el puerto. En un dominio compartido, el enlace incluye la ruta de la subaplicación. Vuelve a crear el contenedor de Compose o modifica `.env` y reinicia la aplicación. Sin una dirección válida se suspende el envío de correos de recuperación. Tras la actualización, comprueba el enlace de cada punto de acceso.
+
+Si NocoBase es tu proveedor de OpenID Connect, al configurar `APP_PUBLIC_ORIGIN` comprueba que la URL del emisor coincide con la registrada en los clientes. Una subaplicación con dominio propio no necesita cambiar esta variable para recuperar contraseñas.
+
 ### API_BASE_PATH
 
 Prefijo de la dirección de la API de NocoBase. El valor predeterminado es `/api/`.
@@ -89,6 +93,51 @@ API_BASE_PATH=/api/
 ```
 
 ### API_BASE_URL
+
+URL base que el frontend utiliza para acceder a la API de NocoBase. Está vacía por defecto, lo que significa que se usa `${APP_PUBLIC_PATH}api/` en el mismo origen.
+
+```bash
+API_BASE_URL=
+```
+
+Solo configúrela con la dirección completa de la API cuando las páginas y el servicio de API estén en orígenes distintos (protocolo, dominio o puerto diferentes):
+
+```bash
+API_BASE_URL=https://api.example.com/api/
+```
+
+:::warning{title="Despliegues entre orígenes"}
+NocoBase utiliza cookies para mantener el estado de inicio de sesión y autorizar el acceso a las [URL estables de archivos](../../file-manager/stable-url.md). Cuando `API_BASE_URL` apunta a un origen distinto del de las páginas:
+
+- Debe añadirse el origen de la página a [`CORS_ORIGIN_WHITELIST`](#cors_origin_whitelist). De lo contrario, el navegador ignorará `Set-Cookie` en las respuestas de la API, la cookie de inicio de sesión no se almacenará y las funciones que dependen de cookies, como la vista previa y la descarga de archivos, fallarán con `403`.
+- Las cookies se almacenan por `hostname`. Si las páginas y la API usan dominios completamente distintos, las solicitudes a URL estables bajo `/files/` desde el dominio de la página no enviarán la cookie de inicio de sesión guardada bajo el dominio de la API, por lo que el acceso al archivo seguirá fallando.
+
+Se recomienda servir las páginas y la API desde el mismo origen mediante un proxy inverso y dejar `API_BASE_URL` vacío.
+:::
+
+### LEGACY_LOCAL_STORAGE_PUBLIC_ACCESS
+
+Controla si las URL de archivos locales heredadas bajo `/storage/uploads/` permiten acceso anónimo. El valor predeterminado es `false`, por lo que solo pueden acceder usuarios autenticados.
+
+Si una integración existente depende del acceso público mediante estas URL, active explícitamente el modo de compatibilidad:
+
+```bash
+LEGACY_LOCAL_STORAGE_PUBLIC_ACCESS=true
+```
+
+Reinicie la aplicación después del cambio. Esta variable solo afecta a las URL heredadas `/storage/uploads/` y no modifica los permisos de registro para `/files/`. El acceso público puede exponer archivos subidos; actívelo solo tras confirmar que pueden publicarse.
+
+### CORS_ORIGIN_WHITELIST
+
+Lista blanca de orígenes autorizados a acceder a la API entre orígenes con credenciales (cookies). Separe varios orígenes con comas. Está vacía por defecto.
+
+```bash
+CORS_ORIGIN_WHITELIST=https://www.example.com,https://admin.example.com
+```
+
+- Cuando no está configurada, solo las solicitudes del mismo origen se consideran de confianza; las solicitudes entre orígenes aún pueden llamar a la API de forma anónima, pero el navegador no puede leer ni escribir cookies para ellas.
+- Cuando está configurada, los orígenes incluidos reciben un `Access-Control-Allow-Origin` que refleja exactamente el origen y `Access-Control-Allow-Credentials: true`, lo que permite al navegador enviar y almacenar cookies de inicio de sesión en solicitudes entre orígenes.
+- La API de inicio de sesión valida el `Origin` y el `Referer` de la solicitud; las solicitudes de inicio de sesión entre orígenes procedentes de orígenes fuera de la lista blanca se rechazan con `403`.
 
 ### CLUSTER_MODE
 
@@ -117,7 +166,7 @@ Por ejemplo, si desea añadir el **plugin** `hello` al proyecto `my-nocobase-app
 `PLUGIN_PACKAGE_PREFIX` se puede configurar de la siguiente manera:
 
 ```bash
-PLUGIN_PACKAGE_PREFIX=@nocobase/plugin-,@nocobase-preset-,@my-nocobase-app/plugin-
+PLUGIN_PACKAGE_PREFIX=@nocobase/plugin-,@nocobase/preset-,@my-nocobase-app/plugin-
 ```
 
 La correspondencia entre el nombre del **plugin** y el nombre del paquete es la siguiente:
@@ -306,7 +355,7 @@ Formato de impresión de los registros. El valor predeterminado es `console` en 
 LOGGER_FORMAT=json
 ```
 
-Referencia: [Formato de Registros](/log-and-monitor/logger/index.md#日志格式)
+Referencia: [Formato de Registros](/log-and-monitor/logger/index.md#formatos-de-registro)
 
 ### CACHE_DEFAULT_STORE
 
@@ -359,6 +408,37 @@ Procesadores de datos de rastreo habilitados. El valor predeterminado es `consol
 TELEMETRY_TRACE_PROCESSOR=console
 ```
 
+### SERVER_REQUEST_WHITELIST
+
+Lista blanca de destinos permitidos para solicitudes HTTP salientes iniciadas por el servidor de NocoBase. Acepta una lista separada por comas de IPs exactas, rangos CIDR, nombres de host exactos y subdominios con comodín de un solo nivel.
+
+```bash
+SERVER_REQUEST_WHITELIST=api.example.com,*.trusted.com,10.0.0.0/8,127.0.0.1
+```
+
+**Aplica a**: Nodos de "Solicitud HTTP" en flujos de trabajo, botones de acción de solicitud personalizada, servicios AI y otras solicitudes del lado del servidor. Las solicitudes con ruta relativa (llamadas a la propia API de NocoBase) no se ven afectadas.
+
+**Sin configurar**: Todas las solicitudes salientes `http` / `https` siguen permitidas para conservar el comportamiento existente. Sin embargo, si el destino es una dirección loopback, privada, link-local o metadata, o si un dominio resuelve a una de esas direcciones, el servidor escribe un warning en los logs.
+
+**Configurado**: La solicitud inicial y cada destino de redirección deben coincidir con la lista blanca. Si no coinciden, NocoBase genera un error antes de enviar la siguiente solicitud. Versiones futuras pueden endurecer gradualmente el comportamiento predeterminado. Si tu despliegue necesita acceder a servicios internos, configura una lista blanca explícita con antelación.
+
+Formatos admitidos:
+
+| Formato | Ejemplo | Coincide con |
+| --- | --- | --- |
+| IPv4 exacta | `1.2.3.4` | Solo esa IP |
+| IPv4 CIDR | `10.0.0.0/8` | Todas las IPs de la subred |
+| IPv6 exacta | `::1` | Solo esa IP |
+| IPv6 CIDR | `fc00::/7` | Todas las IPs de la subred |
+| Nombre de host exacto | `api.example.com` | Solo ese nombre de host |
+| Subdominio comodín | `*.example.com` | Un nivel de subdominio, p. ej. `foo.example.com`; **no** coincide con `example.com` ni `a.b.example.com` |
+
+:::warning Note
+
+Si se configura un dominio en la lista blanca, la comprobación usa el host de la URL de la solicitud. En otras palabras, después de configurar `internal.example.com`, se trata como un destino permitido explícitamente aunque el dominio resuelva a `127.0.0.1` o a una dirección privada.
+
+:::
+
 ## Variables de Entorno Experimentales
 
 ### APPEND_PRESET_LOCAL_PLUGINS
@@ -369,7 +449,8 @@ Se utiliza para añadir **plugins** locales preestablecidos no activados. El val
 
 1.  Asegúrese de que el **plugin** esté descargado localmente y pueda encontrarse en el directorio `node_modules`. Para más detalles, consulte [Estructura del proyecto de **plugins**](/plugin-development/project-structure).
 2.  Después de añadir la variable de entorno, el **plugin** solo aparecerá en la página del gestor de **plugins** tras una instalación inicial (`nocobase install`) o una actualización (`nocobase upgrade`).
-    :::
+
+:::
 
 ```bash
 APPEND_PRESET_LOCAL_PLUGINS=@my-project/plugin-foo,@my-project/plugin-bar
@@ -383,7 +464,8 @@ Se utiliza para añadir **plugins** integrados que se instalan por defecto. El v
 
 1.  Asegúrese de que el **plugin** esté descargado localmente y pueda encontrarse en el directorio `node_modules`. Para más detalles, consulte [Estructura del proyecto de **plugins**](/plugin-development/project-structure).
 2.  Después de añadir la variable de entorno, el **plugin** se instalará o actualizará automáticamente durante la instalación inicial (`nocobase install`) o la actualización (`nocobase upgrade`).
-    :::
+
+:::
 
 ```bash
 APPEND_PRESET_BUILT_IN_PLUGINS=@my-project/plugin-foo,@my-project/plugin-bar
@@ -460,25 +542,3 @@ yarn cross-env \
   INIT_ROOT_NICKNAME="Super Admin" \
   nocobase install
 ```
-## Variables de entorno de otros plugins
-
-### SERVER_REQUEST_WHITELIST
-
-Lista blanca de destinos permitidos para solicitudes HTTP salientes iniciadas desde el servidor, utilizada para prevenir ataques SSRF (Server-Side Request Forgery). Acepta una lista separada por comas de IPs exactas, rangos CIDR, nombres de host exactos y subdominios con comodín de un solo nivel.
-
-```bash
-SERVER_REQUEST_WHITELIST=1.2.3.4,10.0.0.0/8,api.example.com,*.trusted.com
-```
-
-**Aplica a**: Nodos de "Solicitud HTTP" en flujos de trabajo y botones de acción de solicitud personalizada. Las solicitudes con ruta relativa (llamadas a la propia API de NocoBase) no se ven afectadas.
-
-**Sin configurar**: Se permiten todas las solicitudes `http`/`https` salientes (comportamiento existente). **Configurado**: Solo se permiten solicitudes cuyo host coincida con una entrada de la lista blanca; las solicitudes que no coincidan generarán un error.
-
-Formatos admitidos:
-
-| Formato | Ejemplo | Coincide con |
-| --- | --- | --- |
-| IPv4 exacta | `1.2.3.4` | Solo esa IP |
-| IPv4 CIDR | `10.0.0.0/8` | Todas las IPs de la subred |
-| Nombre de host exacto | `api.example.com` | Solo ese nombre de host |
-| Subdominio comodín | `*.example.com` | Un nivel de subdominio, p. ej. `foo.example.com`; **no** coincide con `example.com` ni `a.b.example.com` |

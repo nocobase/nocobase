@@ -16,7 +16,7 @@ interface CheckOptions {
   actionName: string;
   fields?: string[];
   recordPkValue?: string | number;
-  allowedActions: any[];
+  allowedActions?: Record<string, Array<string | number>>;
 }
 
 export class ACL {
@@ -138,15 +138,58 @@ export class ACL {
   parseField(options: CheckOptions) {
     const { fields } = options;
     const params = this.parseAction(options);
-    const whitelist = []
-      .concat(params?.whitelist || [])
-      .concat(params?.fields || [])
-      .concat(params?.appends || []);
-    if (params && !Object.keys(params).length) {
+    if (!params) {
+      return false;
+    }
+    const keys = Object.keys(params);
+    if (!keys.length) {
       return true;
     }
-    const allowed = whitelist.includes(fields[0]);
-    return allowed;
+    // An inherited own-record scope limits rows without restricting form fields.
+    const action = this.getActionAlias(options.actionName);
+    if ((action === 'view' || action === 'update') && keys.every((key) => key === 'filter' || key === 'own')) {
+      return true;
+    }
+    const whitelist = []
+      .concat(params.whitelist || [])
+      .concat(params.fields || [])
+      .concat(params.appends || []);
+    return whitelist.includes(fields[0]);
+  }
+
+  can(options: CheckOptions): boolean {
+    const { allowAll } = this.data;
+    if (allowAll) {
+      return true;
+    }
+
+    const { actionName, allowedActions, recordPkValue } = options;
+    const hasRecordPkValue = recordPkValue !== undefined && recordPkValue !== null;
+    const recordPermission =
+      hasRecordPkValue && allowedActions ? this.verifyScope(actionName, recordPkValue, allowedActions) : null;
+    if (hasRecordPkValue && allowedActions && recordPermission !== true) {
+      return false;
+    }
+
+    const params = this.parseAction(options);
+    if (!params) {
+      return false;
+    }
+    if (!_.isEmpty(params.filter) && recordPermission !== true) {
+      return false;
+    }
+    if (!options.fields?.length) {
+      return true;
+    }
+
+    const allowedFields: string[] = []
+      .concat(params.whitelist || [])
+      .concat(params.fields || [])
+      .concat(params.appends || []);
+    if (!allowedFields.length) {
+      return this.getActionAlias(actionName) !== 'create' || !Array.isArray(params.whitelist);
+    }
+    return options.fields.every((field) => allowedFields.includes(field));
   }
 
   async aclCheck(options: CheckOptions): Promise<boolean> {

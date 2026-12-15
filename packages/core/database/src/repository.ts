@@ -33,7 +33,7 @@ import { Collection } from './collection';
 import { SmartCursorBuilder } from './cursor-builder';
 import { Database } from './database';
 import mustHaveFilter from './decorators/must-have-filter-decorator';
-import injectTargetCollection from './decorators/target-collection-decorator';
+import injectTargetCollection, { resolveTargetCollection } from './decorators/target-collection-decorator';
 import { transactionWrapperBuilder } from './decorators/transaction-decorator';
 import { EagerLoadingTree } from './eager-loading/eager-loading-tree';
 import { ArrayFieldRepository } from './field-repository/array-field-repository';
@@ -42,6 +42,8 @@ import FilterParser from './filter-parser';
 import { Model } from './model';
 import operators from './operators';
 import { OptionsParser } from './options-parser';
+import { buildQuery, normalizeQueryResult } from './query/builder';
+import type { QueryOptions } from './query/types';
 import { BelongsToManyRepository } from './relation-repository/belongs-to-many-repository';
 import { BelongsToRepository } from './relation-repository/belongs-to-repository';
 import { HasManyRepository } from './relation-repository/hasmany-repository';
@@ -239,6 +241,7 @@ export interface AggregateOptions {
   filter?: Filter;
   distinct?: boolean;
 }
+export interface QueryOptionsWithTransaction extends QueryOptions, Transactionable {}
 
 export interface FirstOrCreateOptions extends Transactionable {
   filterKeys: string[];
@@ -289,13 +292,15 @@ export class Repository<TModelAttributes extends {} = any, TCreationAttributes e
       };
     }
 
+    const hasInclude = Array.isArray(options['include']) && options['include'].length > 0;
     const queryOptions: any = {
       ...options,
-      distinct: Boolean(this.collection.model.primaryKeyAttribute) && !this.collection.isMultiFilterTargetKey(),
     };
 
-    if (Array.isArray(queryOptions.include) && queryOptions.include.length > 0) {
+    if (hasInclude) {
       queryOptions.include = processIncludes(queryOptions.include, this.collection.model);
+      queryOptions.distinct =
+        Boolean(this.collection.model.primaryKeyAttribute) && !this.collection.isMultiFilterTargetKey();
     } else {
       delete queryOptions.include;
     }
@@ -386,6 +391,24 @@ export class Repository<TModelAttributes extends {} = any, TCreationAttributes e
       type: QueryTypes.SELECT,
     });
     return result?.['USER'] ?? '';
+  }
+
+  async query(options: QueryOptionsWithTransaction = {}): Promise<any[]> {
+    const transaction = await this.getTransaction(options);
+    const { queryOptions, fieldMap } = buildQuery(this.database, this.collection, options);
+    const finalQueryOptions: SequelizeFindOptions = {
+      ...queryOptions,
+      transaction,
+    };
+
+    if (Array.isArray(finalQueryOptions.include) && finalQueryOptions.include.length > 0) {
+      finalQueryOptions.include = processIncludes(finalQueryOptions.include, this.collection.model);
+    } else {
+      delete finalQueryOptions.include;
+    }
+
+    const data = await this.model.findAll(finalQueryOptions);
+    return normalizeQueryResult(data, fieldMap);
   }
 
   async aggregate(options: AggregateOptions & { optionsTransformer?: (options: any) => any }): Promise<any> {
@@ -517,8 +540,9 @@ export class Repository<TModelAttributes extends {} = any, TCreationAttributes e
    * @param options
    */
   async find(options: FindOptions = {}) {
-    if (options?.targetCollection && options?.targetCollection !== this.collection.name) {
-      return await this.database.getCollection(options.targetCollection).repository.find(options);
+    const target = resolveTargetCollection(this.collection, options?.targetCollection);
+    if (target !== this.collection) {
+      return target.repository.find(options);
     }
 
     const model = this.collection.model;
@@ -814,6 +838,16 @@ export class Repository<TModelAttributes extends {} = any, TCreationAttributes e
     const transaction = await this.getTransaction(options);
     const { records } = options;
     const instances = [];
+
+    // Check every selector before the first row can trigger update hooks.
+    if (options.targetCollection !== undefined) {
+      resolveTargetCollection(this.collection, options.targetCollection);
+    }
+    for (const row of records) {
+      if (row?.__collection !== undefined) {
+        resolveTargetCollection(this.collection, options.targetCollection, row.__collection);
+      }
+    }
 
     for (const values of records) {
       const filterByTk = values[this.model.primaryKeyAttribute];

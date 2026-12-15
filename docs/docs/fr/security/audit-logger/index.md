@@ -1,10 +1,6 @@
 ---
 pkg: '@nocobase/plugin-audit-logger'
 ---
-:::tip Avis de traduction IA
-Cette documentation a été traduite automatiquement par IA.
-:::
-
 
 # Journal d'audit
 
@@ -44,7 +40,7 @@ Actuellement, les opérations sur les ressources suivantes sont enregistrées da
 
 | Opération        | Description                      |
 | ---------------- | -------------------------------- |
-| `app:resart`     | Redémarrage de l'application     |
+| `app:restart`    | Redémarrage de l'application     |
 | `app:clearCache` | Effacement du cache de l'application |
 
 ### Gestionnaire de plugins

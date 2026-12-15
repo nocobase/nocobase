@@ -1,10 +1,6 @@
 ---
 pkg: '@nocobase/plugin-audit-logger'
 ---
-:::tip Aviso de tradução por IA
-Esta documentação foi traduzida automaticamente por IA.
-:::
-
 
 # Registro de Auditoria
 
@@ -44,7 +40,7 @@ Atualmente, as seguintes operações de recursos serão registradas no log de au
 
 | Operação         | Descrição                  |
 | :--------------- | :------------------------- |
-| `app:restart`    | Reiniciar aplicativo       |
+| `app:restart`    | Reiniciar o aplicativo     |
 | `app:clearCache` | Limpar cache do aplicativo |
 
 ### Gerenciador de Plugins

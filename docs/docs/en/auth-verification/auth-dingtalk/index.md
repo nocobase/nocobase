@@ -13,6 +13,7 @@ The Authentication: DingTalk plugin allows users to log in to NocoBase using the
 
 ![](https://static-docs.nocobase.com/20260513231045.png)
 
+
 ## Apply for API Permissions in DingTalk Developer Console
 
 Refer to <a href="https://open.dingtalk.com/document/orgapp/tutorial-obtaining-user-personal-information" target="_blank">DingTalk Open Platform - Implement Login to Third-Party Websites</a> to create an application.
@@ -51,32 +52,16 @@ Add - DingTalk
 ![](https://static-docs.nocobase.com/20260513231225.png)
 
 
-- Sign up automatically when the user does not exist - Whether to automatically create a new user when no existing user is matched by phone number.
+- Sign up automatically when the user does not exist - Create a user if no account matches the existing binding, username, or phone number.
 - Client ID and Client Secret - Fill in the information copied in the previous step.
 - Redirect URL - Callback URL, copy it and proceed to the next step.
-- Automatic login - When enabled, opening application links inside DingTalk will automatically check the current login status and try to sign in. If multiple DingTalk authenticators exist, only one of them can enable this option at a time.
-- Automatic login mode - Choose how automatic login works:
-  - OAuth redirect automatic login: automatically redirects through DingTalk OAuth. This mode does not require a DingTalk micro-app homepage to be configured, and is recommended if you do not want to maintain a separate micro-app entry.
-  - DingTalk micro-app automatic login: silently signs in by requesting an `authCode` through DingTalk JSAPI. This mode requires `Corp ID`, and the NocoBase URL must be configured as the DingTalk micro-app homepage.
-- Corp ID - Required only for the micro-app automatic login mode.
 
-## Automatic login
+### Automatic login
 
-Automatic login only works when the application is opened **inside the DingTalk client**. If users access NocoBase from a normal browser, the regular third-party login flow is still used.
+Enable **Automatic login** on the DingTalk authenticator, choose a mode, and save. Saving turns off automatic login on all other DingTalk authenticators. NocoBase attempts to sign users in when they open an application link inside DingTalk. In a regular browser, users still select DingTalk on the sign-in page.
 
-### OAuth redirect automatic login
-
-Use this mode when you want users to open a link inside DingTalk and be redirected into NocoBase automatically, but **do not want to depend on a micro-app homepage configuration**. After enabling it, NocoBase redirects users through DingTalk OAuth and returns them to the original page.
-
-### DingTalk micro-app automatic login
-
-Use this mode when you already have a DingTalk micro-app. The frontend requests an `authCode` from DingTalk JSAPI and then calls the NocoBase sign-in API to complete silent login.
-
-Things to note for this mode:
-
-1. `Corp ID` must be configured in the authenticator.
-2. The NocoBase page URL must be configured as the DingTalk micro-app homepage.
-3. Local development addresses such as `http://127.0.0.1:13000` cannot normally be used directly as a DingTalk micro-app domain. In practice, you usually need a public HTTPS domain or a tunnel URL.
+- **OAuth** — Select **OAuth redirect automatic login** and configure the callback URL in the next step. DingTalk returns users to the original page after authorization. No micro-app homepage is required.
+- **DingTalk micro-app** — Enter your organization's `Corp ID` and set the micro-app homepage to a NocoBase URL accessible from DingTalk. When users open the micro-app, NocoBase obtains an `authCode` through the DingTalk JSAPI to sign them in.
 
 ## Configure Callback URL in DingTalk Developer Console
 

@@ -1,7 +1,3 @@
-:::tip KI-Übersetzungshinweis
-Diese Dokumentation wurde automatisch von KI übersetzt.
-:::
-
 # Logger
 
 ## Logger erstellen
@@ -47,7 +43,7 @@ Erstellt Logs für den Systembetrieb, die auf eine bestimmte Weise ausgegeben we
 
 ```ts
 export interface SystemLoggerOptions extends LoggerOptions {
-  seperateError?: boolean; // Fehler separat ausgeben, Standardwert ist true
+  seperateError?: boolean; // Meldungen der Stufe error separat protokollieren.
 }
 ```
 

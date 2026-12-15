@@ -90,13 +90,18 @@
           },
           {
             "type": "custom-link",
-            "label": "WeChat Work",
+            "label": "WeCom",
             "link": "/auth-verification/auth-wecom/"
           },
           {
             "type": "custom-link",
             "label": "DingTalk",
             "link": "/auth-verification/auth-dingtalk/"
+          },
+          {
+            "type": "custom-link",
+            "label": "Feishu / Lark",
+            "link": "/auth-verification/auth-feishu/"
           },
           {
             "type": "custom-link",
@@ -113,7 +118,7 @@
           {
             "type": "custom-link",
             "label": "Extentd authentication type",
-            "link": "/auth-verification/auth/dev"
+            "link": "/auth-verification/auth/dev/"
           },
           {
             "type": "custom-link",

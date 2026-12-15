@@ -13,6 +13,7 @@ export default {
   },
   migrationRules: ['schema-only'],
   name: 'jobs',
+  dataCategory: 'business',
   shared: true,
   autoGenId: false,
   fields: [
@@ -21,6 +22,10 @@ export default {
       name: 'id',
       primaryKey: true,
       autoIncrement: false,
+    },
+    {
+      type: 'integer',
+      name: 'status',
     },
     {
       type: 'belongsTo',
@@ -41,10 +46,6 @@ export default {
       target: 'jobs',
     },
     {
-      type: 'integer',
-      name: 'status',
-    },
-    {
       type: 'json',
       name: 'meta',
     },
@@ -53,8 +54,16 @@ export default {
       name: 'result',
     },
     {
-      type: 'json',
-      name: 'meta',
+      type: 'datetime',
+      name: 'startedAt',
+    },
+    /**
+     * @experimental
+     */
+    {
+      type: 'text',
+      name: 'log',
     },
   ],
+  indexes: [{ fields: ['status', 'id'] }, { fields: ['executionId', 'nodeId', 'id'] }],
 };

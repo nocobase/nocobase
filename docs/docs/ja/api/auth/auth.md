@@ -1,7 +1,3 @@
-:::tip
-このドキュメントはAIによって翻訳されました。不正確な情報については、[英語版](/en)をご参照ください
-:::
-
 # Auth
 
 ## 概要
@@ -11,7 +7,7 @@
 ```ts
 interface IAuth {
   user: Model;
-  // Check the authenticaiton status and return the current user.
+  // 認証状態を確認し、現在のユーザーを返します。
   check(): Promise<Model>;
   signIn(): Promise<any>;
   signUp(): Promise<any>;

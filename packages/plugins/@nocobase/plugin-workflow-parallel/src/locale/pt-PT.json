@@ -1,0 +1,14 @@
+{
+  "Add branch": "Adicionar ramo",
+  "All succeeded": "Todos bem-sucedidos",
+  "Always continue after all branches end, regardless of success or failure.": "Continuar sempre após o fim de todos os ramos, independentemente de sucesso ou falha.",
+  "Any succeeded": "Qualquer um bem-sucedido",
+  "Any succeeded or failed": "Qualquer um bem-sucedido ou falhou",
+  "Continue after all branches succeeded": "Continuar após todos os ramos terem sucesso",
+  "Continue after any branch succeeded": "Continuar após qualquer ramo ter sucesso",
+  "Continue after any branch succeeded, or exit after any branch failed.": "Continuar após qualquer ramo ter sucesso, ou sair após qualquer ramo falhar.",
+  "Mode": "Modo",
+  "Parallel branch": "Ramo paralelo",
+  "Run all branches (ignore failures)": "Executar todos os ramos (ignorar falhas)",
+  "Run multiple branch processes in parallel.": "Executar múltiplos processos de ramo em paralelo."
+}

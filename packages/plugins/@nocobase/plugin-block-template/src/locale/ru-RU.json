@@ -6,7 +6,7 @@
   "Associate record": "Связать запись",
   "Block template": "Шаблон блока",
   "Block templates": "Шаблоны блоков",
-  "Block templates (deprecated)": "Block templates (deprecated)",
+  "Block templates (deprecated)": "Шаблоны блоков (устарело)",
   "Cancel": "Отменить",
   "Configure": "Настроить",
   "Convert to normal block": "Преобразовать в обычный блок",
@@ -39,5 +39,7 @@
   "This block is using some reference templates, please convert to duplicate template first.": "Этот блок использует некоторые ссылочные шаблоны, пожалуйста, сначала преобразуйте в дублированный шаблон.",
   "This is part of a template, deletion is not allowed": "Это часть шаблона, удаление не разрешено",
   "Title": "Заголовок",
-  "Type": "Тип"
+  "Type": "Тип",
+  "Inherited template (v1)": "Наследуемый шаблон (v1)",
+  "Reference template (v1)": "Справочный шаблон (v1)"
 }

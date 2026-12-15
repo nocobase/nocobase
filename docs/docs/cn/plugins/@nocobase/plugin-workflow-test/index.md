@@ -1,13 +1,13 @@
 ---
-displayName: "工作流：测试工具包"
-packageName: '@nocobase/plugin-workflow-test'
 title: "工作流：测试工具包"
 keywords: "工作流：测试工具包,插件,NocoBase"
+displayName: "工作流：测试工具包"
+packageName: '@nocobase/plugin-workflow-test'
 description: |
   
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
 editionLevel: 0
 ---
 

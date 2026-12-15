@@ -1,127 +1,99 @@
-# Filter form
+# Filter Form
 
 ## Introduction
 
-The filter form allows users to filter data by filling in form fields. It can be used to filter table blocks, chart blocks, list blocks, and more.
+Use a filter form to narrow the records shown in blocks such as tables, charts, and lists.
 
-## How to use
+## How to Use
 
-Let's start with a simple example to quickly understand how to use the filter form. Suppose we have a table block containing user information, and we want to filter the data using a filter form, like this:
-
+In this example, a filter form lets you search a table of users by nickname.
 
 ![20251031163036_rec_](https://static-docs.nocobase.com/20251031163036_rec_.gif)
 
+Set up both blocks on the same page.
 
-Configuration steps:
-
-1. Enable Edit mode and add a "Filter form" block and a "Table" block to the page.
-
+1. Enable **Edit Mode** and add a "Filter form" block and a "Table" block.
 ![20251031163525_rec_](https://static-docs.nocobase.com/20251031163525_rec_.gif)
-
 2. Add the "Nickname" field to both the table block and the filter form block.
-
 ![20251031163932_rec_](https://static-docs.nocobase.com/20251031163932_rec_.gif)
-
-3. Now you can start using it.
-
+3. Enter a nickname in the filter form and apply the filter to the table.
 ![20251031163036_rec_](https://static-docs.nocobase.com/20251031163036_rec_.gif)
 
+## Advanced Usage
 
-## Advanced usage
+You can connect a filter to several blocks or add custom fields to the form.
 
-The filter form block supports more advanced configurations. Here are some common use cases.
+### Connecting Multiple Blocks
 
-### Connecting multiple blocks
+To filter a list and a table by the same nickname, connect the existing filter field to the list as well.
 
-A single form field can filter data across multiple blocks simultaneously. Here's how:
-
-1. Click on the "Connect fields" configuration option for the field.
-
+1. Open "Connect fields" for the "Nickname" field in the filter form.
 ![20251031170300](https://static-docs.nocobase.com/20251031170300.png)
-
-2. Add the target blocks you want to connect. In this example, we'll select the list block on the page.
-
+2. Add the list block on the page as a target.
 ![20251031170718](https://static-docs.nocobase.com/20251031170718.png)
-
-3. Select one or more fields from the list block to connect. Here we select the "Nickname" field.
-
+3. Select the "Nickname" field in the list block. You can select more than one field.
 ![20251031171039](https://static-docs.nocobase.com/20251031171039.png)
-
-4. Click the save button to complete the configuration. The result looks like this:
-
+4. Save the configuration and try filtering both blocks.
 ![20251031171209_rec_](https://static-docs.nocobase.com/20251031171209_rec_.gif)
 
+### Connecting Chart Blocks
 
-### Connecting chart blocks
+Reference: [Page Filters and Linkage](../../../data-visualization/guide/filters-and-linkage.md)
 
-Reference: [Page filters and linkage](../../../data-visualization/guide/filters-and-linkage.md)
+### Custom Fields
 
-### Custom fields
+Use "Custom fields" to create a filter with your own options. This example uses a single select field.
 
-In addition to selecting fields from collections, you can also create form fields using "Custom fields". For example, you can create a dropdown select field with custom options. Here's how:
-
-1. Click the "Custom fields" option to open the configuration panel.
-
+1. Click the "Custom fields" option to open the configuration interface.
 ![20251031173833](https://static-docs.nocobase.com/20251031173833.png)
-
-2. Fill in the field title, select "Select" in "Field type", and configure the options.
-
+2. Fill in the field title, select "Single select" in "Field type", and configure the options.
 ![20251031174857_rec_](https://static-docs.nocobase.com/20251031174857_rec_.gif)
-
-3. Newly added custom fields need to be manually connected to fields in target blocks. Here's how:
-
+3. Manually connect the custom field to the fields you want to filter in the target blocks.
 ![20251031181957_rec_](https://static-docs.nocobase.com/20251031181957_rec_.gif)
-
-4. Configuration complete. The result looks like this:
-
+4. Select an option in the filter form to test the filter.
 ![20251031182235_rec_](https://static-docs.nocobase.com/20251031182235_rec_.gif)
 
+Currently supported field types include:
 
-Currently supported field types:
-
-- Input
+- Single Line Text
 - Number
 - Date
-- Select
-- Radio group
+- Single select
+- Radio Group
 - Checkbox group
-- Record select
+- Association
 
-#### Record select (custom relationship field)
+#### Association (Custom Relationship Field)
 
-`Record select` is suitable for scenarios where you filter by related records. For example, filtering orders by customer, or filtering tasks by assignee.
+Use "Association" to filter by related records. For example, filter orders by "Customer" or tasks by "Assignee".
 
 Configuration options:
 
-- **Target collection**: Specifies which collection to load selectable records from.
-- **Title field**: Used as display text in the dropdown options and selected tags (such as name or title).
-- **Value field**: Used as the actual submitted filter value, usually a primary key field (such as `id`).
-- **Allow multiple**: When enabled, users can select multiple records at once.
+- **Target Collection**: Specifies which collection to load selectable records from.
+- **Title Field**: Used as display text in the dropdown options and selected tags (such as name or title).
+- **Value Field**: Used as the actual submitted filter value, usually a primary key field (such as `id`).
+- **Allow Multiple**: When enabled, multiple records can be selected at once.
 - **Operator**: Defines how filter conditions are matched (see "Operator" below).
 
-Recommended setup:
+Recommended configuration:
 
-1. Choose a readable field for `Title field` (such as "Name"), instead of raw IDs.
-2. Prefer a primary key field for `Value field` to ensure stable and unique filtering.
-3. In single-select scenarios, usually disable `Allow multiple`. In multi-select scenarios, enable `Allow multiple` and use an appropriate `Operator`.
+1. Choose a highly readable field for **Title Field** (e.g., "Name") to avoid affecting usability with raw IDs.
+2. Prioritize the primary key field for **Value Field** to ensure stable and unique filtering.
+3. Usually disable **Allow Multiple** for single-select scenarios, and enable it with an appropriate **Operator** for multi-select scenarios.
 
 #### Operator
 
-`Operator` defines the matching relationship between the filter form field value and the target block field value.
+**Operator** determines how the filter form compares the value you enter with the value in the target block’s field.
 
 ### Collapse
 
 Add a collapse button to fold and expand the filter form content, saving page space.
 
-
 ![20251031182743](https://static-docs.nocobase.com/20251031182743.png)
-
 
 Supported configurations:
 
-
 ![20251031182849](https://static-docs.nocobase.com/20251031182849.png)
 
-
-- **Collapsed rows**: Sets how many rows of form fields are displayed in the collapsed state.
-- **Default collapsed**: When enabled, the filter form is displayed in collapsed state by default.
+- **Rows to show when collapsed**: Sets the number of form field rows displayed in the collapsed state.
+- **Default collapsed**: When enabled, the filter form is displayed in the collapsed state by default.

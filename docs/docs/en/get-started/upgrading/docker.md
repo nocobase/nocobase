@@ -3,6 +3,7 @@
 :::warning Before you upgrade
 
 - Be sure to back up your database
+- If email password recovery is enabled, check the sub-application’s registered domain or set [APP_PUBLIC_ORIGIN](../installation/env.md#app_public_origin) for the main application and sub-applications without a domain.
 
 :::
 
@@ -21,10 +22,10 @@ cd C:\your\path\my-project
 
 :::tip About Version Numbers
 
-- Alias versions, like `latest`, `latest-full`, `beta`, `beta-full`, `alpha`, `alpha-full`, usually don't need to be changed.
-- Numeric version numbers, like `1.7.14`, `1.7.14-full`, need to be changed to the target version number.
-- Only upgrades are supported; downgrades are not!!!
-- It is recommended to pin to a specific numeric version in a production environment to avoid unintentional automatic upgrades. [View all versions](https://hub.docker.com/r/nocobase/nocobase/tags)
+- If you use a rolling tag such as `latest`, `latest-full`, `beta`, `beta-full`, `alpha`, or `alpha-full`, you can usually keep the same tag.
+- If you use a version tag such as `1.7.14` or `1.7.14-full`, change it to the tag for your target version.
+- You cannot downgrade NocoBase by selecting an earlier image version.
+- In production, pin the image to a specific version to avoid unexpected upgrades. [View all versions](https://hub.docker.com/r/nocobase/nocobase/tags)
 
 :::
 
@@ -59,7 +60,7 @@ Refer to [Install and Upgrade Plugins](../install-upgrade-plugins.mdx)
 
 ## 5. Rollback instructions
 
-NocoBase does not support downgrading. If you need to roll back, please restore the database backup from before the upgrade and change the image version back to the original version.
+To roll back, restore the database backup you made before the upgrade and switch back to the original image version.
 
 ## 6. Frequently Asked Questions (FAQ)
 
@@ -73,4 +74,4 @@ Confirm that you have changed `image` to the new version number and successfully
 
 **Q: Commercial plugin download or update failed**
 
-For commercial plugins, please verify the license key in the system, and then restart the Docker container. For details, see [NocoBase Commercial License Activation Guide](https://www.nocobase.com/blog/nocobase-commercial-license-activation-guide).
+For commercial plugins, please verify the license key in the system, and then restart the Docker container. For details, see [NocoBase Commercial License Activation Guide](https://www.nocobase.com/en/blog/nocobase-commercial-license-activation-guide).

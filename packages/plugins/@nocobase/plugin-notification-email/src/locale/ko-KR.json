@@ -9,7 +9,7 @@
   "Email": "이메일",
   "From": "보낸 사람",
   "Host": "호스트",
-  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "In most cases, if using port 465, set it to true; otherwise, set it to false.",
+  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "대부분의 경우 포트 465를 사용하는 경우 true로 설정하고, 그렇지 않으면 false로 설정합니다.",
   "Password": "비밀번호",
   "Plain text": "일반 텍스트",
   "Port": "포트",

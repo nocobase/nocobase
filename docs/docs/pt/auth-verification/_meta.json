@@ -100,6 +100,11 @@
           },
           {
             "type": "custom-link",
+            "label": "Feishu / Lark",
+            "link": "/auth-verification/auth-feishu/"
+          },
+          {
+            "type": "custom-link",
             "label": "Chave de API",
             "link": "/auth-verification/api-keys/"
           }
@@ -113,7 +118,7 @@
           {
             "type": "custom-link",
             "label": "Estender Tipos de Autenticação",
-            "link": "/auth-verification/auth/dev"
+            "link": "/auth-verification/auth/dev/"
           },
           {
             "type": "custom-link",

@@ -8,15 +8,36 @@
  */
 
 import { promises as fs } from 'fs';
+import os from 'os';
 import path from 'path';
 import querystring from 'querystring';
+import { APIClient } from '@nocobase/sdk';
 import { getApp } from '.';
 import { FILE_FIELD_NAME, FILE_SIZE_LIMIT_DEFAULT, STORAGE_TYPE_LOCAL } from '../../constants';
 import PluginFileManagerServer from '../server';
+import { getDocumentRoot, normalizeLocalStoragePath } from '../storages/local';
 
-const { LOCAL_STORAGE_BASE_URL, LOCAL_STORAGE_DEST = 'storage/uploads', APP_PORT = '13000' } = process.env;
+const { LOCAL_STORAGE_BASE_URL, LOCAL_STORAGE_DEST = 'storage/uploads' } = process.env;
 
 const DEFAULT_LOCAL_BASE_URL = LOCAL_STORAGE_BASE_URL || `/storage/uploads`;
+
+function getStorageDestPath(storage) {
+  return path.join(getDocumentRoot(storage), storage.path || '');
+}
+
+describe('local storage path validation', () => {
+  it('should normalize windows path separators', () => {
+    expect(normalizeLocalStoragePath('windows\\path')).toBe('windows/path');
+  });
+
+  it('should reject null byte path', () => {
+    expect(() => normalizeLocalStoragePath('safe\0path')).toThrow('Invalid local storage path');
+  });
+
+  it('should reject non-string path', () => {
+    expect(() => normalizeLocalStoragePath(1)).toThrow('Invalid local storage path');
+  });
+});
 
 describe('action', () => {
   let app;
@@ -26,6 +47,7 @@ describe('action', () => {
   let AttachmentRepo;
   let local1;
   let defaultStorage;
+  let plugin: PluginFileManagerServer;
 
   beforeEach(async () => {
     app = await getApp();
@@ -34,6 +56,7 @@ describe('action', () => {
 
     AttachmentRepo = db.getCollection('attachments').repository;
     StorageRepo = db.getCollection('storages').repository;
+    plugin = app.pm.get(PluginFileManagerServer) as PluginFileManagerServer;
     defaultStorage = await StorageRepo.findOne();
     local1 = await StorageRepo.create({
       values: {
@@ -155,7 +178,9 @@ describe('action', () => {
         // 文件上传和解析是否正常
         expect(body.data).toMatchObject(matcher);
         // 文件的 url 是否正常生成
-        expect(body.data.url).toBe(`${DEFAULT_LOCAL_BASE_URL}${body.data.path}/${body.data.filename}`);
+        expect(body.data.url).toBe(`/files/main/main/attachments/${body.data.id}${body.data.extname}`);
+        const storageUrl = await plugin.getFileURL(body.data);
+        expect(storageUrl).toBe(`${DEFAULT_LOCAL_BASE_URL}/${body.data.filename}`);
 
         const Attachment = db.getModel('attachments');
         const attachment = await Attachment.findOne({
@@ -169,26 +194,35 @@ describe('action', () => {
         const storage = await attachment.getStorage();
         expect(storage.get()).toMatchObject({
           type: STORAGE_TYPE_LOCAL,
-          options: { documentRoot: LOCAL_STORAGE_DEST },
           rules: { size: FILE_SIZE_LIMIT_DEFAULT },
           path: '',
           baseUrl: DEFAULT_LOCAL_BASE_URL,
           default: true,
         });
 
-        const { documentRoot = 'storage/uploads' } = storage.options || {};
-        const destPath = path.resolve(
-          path.isAbsolute(documentRoot) ? documentRoot : path.join(process.cwd(), documentRoot),
-          storage.path || '',
-        );
+        const destPath = getStorageDestPath(storage);
         const file = await fs.readFile(`${destPath}/${attachment.filename}`);
         // 文件是否保存到指定路径
         expect(file.toString().includes('Hello world!')).toBeTruthy();
 
-        // 通过 url 是否能正确访问
-        const url = attachment.url.replace(`http://localhost:${APP_PORT}`, '');
-        const content = await agent.get(url);
-        expect(content.text.includes('Hello world!')).toBeTruthy();
+        // 默认 local storage 的静态访问需要至少一个端到端校验，确保静态文件中间件仍可通过最终 URL 访问
+        const res = await agent.get(storageUrl);
+        expect(res.text).toContain('Hello world!');
+      });
+
+      it('should force uploaded XML files to download when served locally', async () => {
+        const { body, status } = await agent.resource('attachments').create({
+          [FILE_FIELD_NAME]: path.resolve(__dirname, './files/svg-as-xml.xml'),
+        });
+
+        expect(status).toBe(200);
+        expect(body.data.extname).toBe('.xml');
+
+        const storageUrl = await plugin.getFileURL(body.data);
+        const res = await agent.get(storageUrl);
+        expect(res.headers['content-disposition']).toBe('attachment');
+        expect(res.headers['content-security-policy']).toBe('sandbox');
+        expect(res.headers['x-content-type-options']).toBe('nosniff');
       });
 
       it('filename with special character (URL)', async () => {
@@ -210,8 +244,9 @@ describe('action', () => {
         // 文件上传和解析是否正常
         expect(body.data).toMatchObject(matcher);
         // 文件的 url 是否正常生成
+        expect(body.data.url).toBe(`/files/main/main/attachments/${body.data.id}${body.data.extname}`);
         const encodedFilename = querystring.escape(rawText);
-        expect(body.data.url).toContain(`${DEFAULT_LOCAL_BASE_URL}${body.data.path}/${encodedFilename}`);
+        expect(await plugin.getFileURL(body.data)).toContain(`${DEFAULT_LOCAL_BASE_URL}/${encodedFilename}`);
 
         // 文件的 url 是否正常访问
         // TODO: mock-server is not start within gateway, static url can not be accessed
@@ -248,6 +283,96 @@ describe('action', () => {
     });
 
     describe('specific storage', () => {
+      it('preserves the field storage when the SDK creates a direct-upload record in a sub-application', async () => {
+        await app.destroy();
+        app = await getApp({ name: 'sub-app' });
+        agent = app.agent();
+        db = app.db;
+        const storage = await db.getRepository('storages').create({
+          values: { name: 'sub-app-files', type: STORAGE_TYPE_LOCAL, rules: {} },
+        });
+        db.collection({
+          name: 'customers',
+          fields: [{ name: 'file', type: 'belongsTo', target: 'attachments', storage: storage.name }],
+        });
+        await db.sync();
+
+        const baseURL = 'https://localhost/apps/sub-app/api';
+        const api: APIClient = new APIClient({
+          appName: 'sub-app',
+          baseURL,
+          adapter: async (config) => {
+            // Exercise the SDK serializer even when the installed Axios predates the version in yarn.lock.
+            const paramsSerializer =
+              typeof config.paramsSerializer === 'function'
+                ? { serialize: config.paramsSerializer }
+                : config.paramsSerializer;
+            const url = new URL(api.axios.getUri({ ...config, paramsSerializer }));
+            expect(url.pathname).toBe('/apps/sub-app/api/attachments:create');
+            const values: Record<string, unknown> = JSON.parse(config.data);
+            const response = await agent.post(`/attachments:create${url.search}`).send(values);
+            return {
+              config,
+              data: response.body,
+              headers: response.headers,
+              status: response.status,
+              statusText: 'OK',
+            };
+          },
+        });
+
+        const response = await api.request<{ data: { storageId: number } }>({
+          url: 'attachments:create',
+          method: 'post',
+          params: new URLSearchParams({ attachmentField: 'customers.file' }),
+          data: { filename: 'direct-upload.txt', storageId: storage.id },
+        });
+
+        expect(response.status).toBe(200);
+        expect(response.data.data.storageId).toBe(storage.id);
+      });
+
+      it.each(['multipart', 'direct'])(
+        'uses the attachment field storage for custom file collections (%s)',
+        async (mode) => {
+          db.collection({
+            name: 'files',
+            template: 'file',
+            fields: [
+              { type: 'string', name: 'title' },
+              { type: 'string', name: 'filename' },
+              { type: 'string', name: 'extname' },
+              { type: 'integer', name: 'size' },
+              { type: 'string', name: 'mimetype' },
+              { type: 'string', name: 'path' },
+              { type: 'string', name: 'url' },
+              { type: 'belongsTo', name: 'storage', target: 'storages' },
+              { type: 'jsonb', name: 'meta', defaultValue: {} },
+            ],
+          });
+          db.collection({
+            name: 'customers',
+            fields: [{ name: 'file', type: 'belongsTo', target: 'files', storage: local1.name }],
+          });
+          await db.sync();
+
+          const check = await agent
+            .resource('storages')
+            .check({ fileCollectionName: 'files', storageName: local1.name });
+          expect(check.body.data.storage.id).toBe(local1.id);
+
+          const response = await agent.resource('files').create({
+            attachmentField: 'customers.file',
+            ...(mode === 'multipart'
+              ? { file: path.resolve(__dirname, './files/text.txt') }
+              : { values: { filename: 'direct-upload.txt', storageId: local1.id } }),
+          });
+
+          expect(response.status).toBe(200);
+          expect(response.body.data.storageId).toBe(local1.id);
+        },
+      );
+
       it('fail as 400 because file size greater than rules', async () => {
         db.collection({
           name: 'customers',
@@ -336,13 +461,91 @@ describe('action', () => {
         expect(body.data.size).toBe(255);
 
         const attachment = await AttachmentRepo.findById(body.data.id);
-        const { documentRoot = 'storage/uploads' } = imageStorage.options || {};
-        const destPath = path.resolve(
-          path.isAbsolute(documentRoot) ? documentRoot : path.join(process.cwd(), documentRoot),
-          imageStorage.path || '',
-        );
+        const destPath = getStorageDestPath(imageStorage);
         const stats = await fs.stat(path.join(destPath, attachment.filename));
         expect(stats.size).toBe(255);
+      });
+
+      it('rejects a forged image upload whose active content filename is not allowed', async () => {
+        const imageStorage = await StorageRepo.create({
+          values: {
+            name: 'imageOnlyStorage',
+            type: STORAGE_TYPE_LOCAL,
+            baseUrl: DEFAULT_LOCAL_BASE_URL,
+            rules: {
+              mimetype: ['image/*'],
+            },
+          },
+        });
+
+        db.collection({
+          name: 'customers',
+          fields: [
+            {
+              name: 'avatar',
+              type: 'belongsTo',
+              target: 'attachments',
+              storage: imageStorage.name,
+            },
+          ],
+        });
+
+        const forgedHtml = Buffer.concat([
+          Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+          Buffer.from('ddddddddddddddddddd<img src=axxxx onerror="onerror=alert(1)" s>'),
+        ]);
+        for (const filename of ['custom_name.html', 'custom_name.xml']) {
+          const response = await agent
+            .post(`/attachments:create?${querystring.stringify({ attachmentField: 'customers.avatar' })}`)
+            .attach(FILE_FIELD_NAME, forgedHtml, {
+              filename,
+              contentType: 'image/jpeg',
+            });
+
+          expect(response.status).toBe(400);
+        }
+      });
+
+      it('allows a forged image upload when its active content filename is explicitly allowed', async () => {
+        const imageStorage = await StorageRepo.create({
+          values: {
+            name: 'imageAndHtmlStorage',
+            type: STORAGE_TYPE_LOCAL,
+            baseUrl: DEFAULT_LOCAL_BASE_URL,
+            rules: {
+              mimetype: ['image/*', 'text/html'],
+            },
+          },
+        });
+
+        db.collection({
+          name: 'customers',
+          fields: [
+            {
+              name: 'avatar',
+              type: 'belongsTo',
+              target: 'attachments',
+              storage: imageStorage.name,
+            },
+          ],
+        });
+
+        const forgedHtml = Buffer.concat([
+          Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+          Buffer.from('ddddddddddddddddddd<img src=axxxx onerror="onerror=alert(1)" s>'),
+        ]);
+        const response = await agent
+          .post(`/attachments:create?${querystring.stringify({ attachmentField: 'customers.avatar' })}`)
+          .attach(FILE_FIELD_NAME, forgedHtml, {
+            filename: 'custom_name.html',
+            contentType: 'image/jpeg',
+          });
+
+        expect(response.status).toBe(200);
+        expect(response.body.data).toMatchObject({
+          extname: '.html',
+          mimetype: 'image/jpeg',
+        });
       });
 
       it('upload to storage which is not default', async () => {
@@ -383,10 +586,11 @@ describe('action', () => {
         });
 
         // 文件的 url 是否正常生成
-        expect(body.data.url).toBe(`${BASE_URL}/${urlPath}/${body.data.filename}`);
-        const url = body.data.url.replace(`http://localhost:${APP_PORT}`, '');
-        const content = await agent.get(url);
-        expect(content.text.includes('Hello world!')).toBe(true);
+        expect(body.data.url).toBe(`/files/main/main/attachments/${body.data.id}${body.data.extname}`);
+        expect(await plugin.getFileURL(body.data)).toBe(`${BASE_URL}/${urlPath}/${body.data.filename}`);
+        const destPath = getStorageDestPath(storage);
+        const content = await fs.readFile(path.join(destPath, body.data.filename), 'utf8');
+        expect(content.includes('Hello world!')).toBe(true);
       });
 
       it('path with heading or tailing slash', async () => {
@@ -427,10 +631,11 @@ describe('action', () => {
         });
 
         // 文件的 url 是否正常生成
-        expect(body.data.url).toBe(`${BASE_URL}/${urlPath}/${body.data.filename}`);
-        const url = body.data.url.replace(`http://localhost:${APP_PORT}`, '');
-        const content = await agent.get(url);
-        expect(content.text.includes('Hello world!')).toBe(true);
+        expect(body.data.url).toBe(`/files/main/main/attachments/${body.data.id}${body.data.extname}`);
+        expect(await plugin.getFileURL(body.data)).toBe(`${BASE_URL}/${urlPath}/${body.data.filename}`);
+        const destPath = getStorageDestPath(storage);
+        const content = await fs.readFile(path.join(destPath, body.data.filename), 'utf8');
+        expect(content.includes('Hello world!')).toBe(true);
       });
 
       it('path longer than 255', async () => {
@@ -472,10 +677,26 @@ describe('action', () => {
         });
 
         // 文件的 url 是否正常生成
-        expect(body.data.url).toBe(`${BASE_URL}/${urlPath}/${body.data.filename}`);
-        const url = body.data.url.replace(`http://localhost:${APP_PORT}`, '');
-        const content = await agent.get(url);
-        expect(content.text.includes('Hello world!')).toBe(true);
+        expect(body.data.url).toBe(`/files/main/main/attachments/${body.data.id}${body.data.extname}`);
+        expect(await plugin.getFileURL(body.data)).toBe(`${BASE_URL}/${urlPath}/${body.data.filename}`);
+        const destPath = getStorageDestPath(storage);
+        const content = await fs.readFile(path.join(destPath, body.data.filename), 'utf8');
+        expect(content.includes('Hello world!')).toBe(true);
+      });
+
+      it('upload should reject unsafe local storage path at write destination', async () => {
+        const Plugin = app.pm.get(PluginFileManagerServer) as PluginFileManagerServer;
+        const storage = Plugin.storagesCache.get(defaultStorage.id);
+        if (!storage) {
+          throw new Error('Default storage not found');
+        }
+        storage.path = '../outside';
+
+        await expect(
+          Plugin.uploadFile({
+            filePath: path.resolve(__dirname, './files/text.txt'),
+          }),
+        ).rejects.toThrow('Access denied');
       });
     });
   });
@@ -543,11 +764,7 @@ describe('action', () => {
       // 关联的存储引擎是否正确
       const storage = await StorageRepo.findById(attachment.storageId);
 
-      const { documentRoot = 'storage/uploads' } = storage.options || {};
-      const destPath = path.resolve(
-        path.isAbsolute(documentRoot) ? documentRoot : path.join(process.cwd(), documentRoot),
-        storage.path || '',
-      );
+      const destPath = getStorageDestPath(storage);
       const file = await fs.stat(path.join(destPath, attachment.filename));
       expect(file).toBeTruthy();
 
@@ -569,11 +786,7 @@ describe('action', () => {
 
       const storage = await StorageRepo.findById(attachment.storageId);
 
-      const { documentRoot = path.join('storage', 'uploads') } = storage.options || {};
-      const destPath = path.resolve(
-        path.isAbsolute(documentRoot) ? documentRoot : path.join(process.cwd(), documentRoot),
-        storage.path || '',
-      );
+      const destPath = getStorageDestPath(storage);
       const file = await fs.stat(path.join(destPath, attachment.filename));
       expect(file).toBeTruthy();
 
@@ -601,11 +814,7 @@ describe('action', () => {
         },
       });
 
-      const { documentRoot = path.join('storage', 'uploads') } = storage.options || {};
-      const destPath = path.resolve(
-        path.isAbsolute(documentRoot) ? documentRoot : path.join(process.cwd(), documentRoot),
-        storage.path || '',
-      );
+      const destPath = getStorageDestPath(storage);
       const file1 = await fs.stat(path.join(destPath, f1.data.filename));
       expect(file1).toBeTruthy();
 
@@ -630,11 +839,7 @@ describe('action', () => {
 
       const storage = await StorageRepo.findById(attachment.storageId);
 
-      const { documentRoot = path.join('storage', 'uploads') } = storage.options || {};
-      const destPath = path.resolve(
-        path.isAbsolute(documentRoot) ? documentRoot : path.join(process.cwd(), documentRoot),
-        storage.path || '',
-      );
+      const destPath = getStorageDestPath(storage);
       const filePath = path.join(destPath, attachment.filename);
       const file = await fs.stat(filePath);
       expect(file).toBeTruthy();
@@ -655,11 +860,7 @@ describe('action', () => {
       const { data: attachment } = body;
 
       const storage = await StorageRepo.findById(attachment.storageId);
-      const { documentRoot = path.join('storage', 'uploads') } = storage.options || {};
-      const destPath = path.resolve(
-        path.isAbsolute(documentRoot) ? documentRoot : path.join(process.cwd(), documentRoot),
-        storage.path || '',
-      );
+      const destPath = getStorageDestPath(storage);
 
       const outsideDir = path.resolve(destPath, '..');
       await fs.mkdir(outsideDir, { recursive: true });
@@ -706,6 +907,105 @@ describe('action', () => {
   });
 
   describe('storage actions', () => {
+    it('should reject unsafe local storage documentRoot on create', async () => {
+      const { status } = await agent.resource('storages').create({
+        values: {
+          name: 'unsafe_create',
+          type: STORAGE_TYPE_LOCAL,
+          baseUrl: DEFAULT_LOCAL_BASE_URL,
+          options: {
+            documentRoot: path.resolve(process.cwd(), '..', 'unsafe-local-storage'),
+          },
+        },
+      });
+
+      expect(status).toBe(400);
+    });
+
+    it('should reject unsafe local storage documentRoot on update', async () => {
+      const { status } = await agent.resource('storages').update({
+        filterByTk: defaultStorage.id,
+        values: {
+          options: {
+            documentRoot: '..',
+          },
+        },
+      });
+
+      expect(status).toBe(400);
+
+      const storage = await StorageRepo.findById(defaultStorage.id);
+      expect(storage.options.documentRoot).toBe(LOCAL_STORAGE_DEST);
+    });
+
+    it('should keep trusted existing absolute local storage documentRoot usable', async () => {
+      const documentRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'nocobase-local-storage-'));
+
+      try {
+        const storage = await StorageRepo.create({
+          values: {
+            name: 'external_local',
+            type: STORAGE_TYPE_LOCAL,
+            rules: {
+              mimetype: ['text/*'],
+            },
+            path: 'trusted/path',
+            baseUrl: '/external-local',
+            options: {
+              documentRoot,
+            },
+          },
+        });
+
+        db.collection({
+          name: 'externalFiles',
+          fields: [
+            {
+              name: 'file',
+              type: 'belongsTo',
+              target: 'attachments',
+              storage: storage.name,
+            },
+          ],
+        });
+
+        const { body, status } = await agent.resource('attachments').create({
+          attachmentField: 'externalFiles.file',
+          [FILE_FIELD_NAME]: path.resolve(__dirname, './files/text.txt'),
+        });
+
+        expect(status).toBe(200);
+        const content = await fs.readFile(path.join(documentRoot, 'trusted/path', body.data.filename), 'utf8');
+        expect(content.includes('Hello world!')).toBe(true);
+      } finally {
+        await fs.rm(documentRoot, { recursive: true, force: true });
+      }
+    });
+
+    it('should reject unsafe local storage path on create', async () => {
+      const { status } = await agent.resource('storages').create({
+        values: {
+          name: 'unsafe_path_create',
+          type: STORAGE_TYPE_LOCAL,
+          baseUrl: DEFAULT_LOCAL_BASE_URL,
+          path: '../outside',
+        },
+      });
+
+      expect(status).toBe(400);
+    });
+
+    it('should reject unsafe local storage path on update', async () => {
+      const { status } = await agent.resource('storages').update({
+        filterByTk: defaultStorage.id,
+        values: {
+          path: '../outside',
+        },
+      });
+
+      expect(status).toBe(400);
+    });
+
     describe('getBasicInfo', () => {
       it('get default storage', async () => {
         const { body, status } = await agent.resource('storages').getBasicInfo();

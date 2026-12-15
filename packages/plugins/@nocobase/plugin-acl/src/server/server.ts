@@ -14,6 +14,13 @@ import { Plugin } from '@nocobase/server';
 import lodash from 'lodash';
 import { resolve } from 'path';
 import { availableActionResource } from './actions/available-actions';
+import { applyDataPermissions } from './actions/apply-data-permissions';
+import {
+  guardRolesDataSourceResourcesCreate,
+  guardRolesDataSourceResourcesGet,
+  guardRolesDataSourceResourcesUpdate,
+  guardRolesDataSourcesCollectionsList,
+} from './actions/data-source-compat';
 import { checkAction } from './actions/role-check';
 import { roleCollectionsResource } from './actions/role-collections';
 import { setDefaultRole } from './actions/user-setDefaultRole';
@@ -23,6 +30,7 @@ import { RoleModel } from './model/RoleModel';
 import { RoleResourceActionModel } from './model/RoleResourceActionModel';
 import { RoleResourceModel } from './model/RoleResourceModel';
 import { setSystemRoleMode } from './actions/union-role';
+import { setSystemSnippet } from './actions/set-system-snippet';
 import { checkAssociationOperate } from './middlewares/check-association-operate';
 import {
   SanitizeAssociationValuesOptions,
@@ -30,6 +38,7 @@ import {
   sanitizeAssociationValues,
 } from './middlewares/check-change-with-association';
 import type { ACL } from '@nocobase/acl';
+import { checkQueryPermission } from './middlewares/check-query-permission';
 
 export class PluginACLServer extends Plugin {
   get acl() {
@@ -180,9 +189,23 @@ export class PluginACLServer extends Plugin {
     this.app.resourcer.define(roleCollectionsResource);
 
     this.app.resourcer.registerActionHandler('roles:setSystemRoleMode', setSystemRoleMode);
+    this.app.resourcer.registerActionHandler('roles:setSystemSnippet', setSystemSnippet);
+    this.app.resourcer.registerActionHandler('roles:applyDataPermissions', applyDataPermissions);
 
     this.app.resourcer.registerActionHandler('roles:check', checkAction);
-
+    this.app.resourcer.registerPreActionHandler(
+      'roles.dataSourcesCollections:list',
+      guardRolesDataSourcesCollectionsList,
+    );
+    this.app.resourcer.registerPreActionHandler(
+      'roles.dataSourceResources:create',
+      guardRolesDataSourceResourcesCreate,
+    );
+    this.app.resourcer.registerPreActionHandler('roles.dataSourceResources:get', guardRolesDataSourceResourcesGet);
+    this.app.resourcer.registerPreActionHandler(
+      'roles.dataSourceResources:update',
+      guardRolesDataSourceResourcesUpdate,
+    );
     this.app.resourcer.registerActionHandler(`users:setDefaultRole`, setDefaultRole);
 
     this.db.on('users.afterCreateWithAssociations', async (model, options) => {
@@ -472,10 +495,13 @@ export class PluginACLServer extends Plugin {
       });
     });
 
-    this.app.on('cache:del:roles', ({ userId }) => {
-      this.app.cache.del(`roles:${userId}`);
+    this.app.on('cache:del:roles', ({ userId, clearDefaultRole }) => {
+      const clearRoles = this.app.cache.del(`roles:${userId}`);
+      if (clearDefaultRole) {
+        return Promise.all([clearRoles, this.app.cache.del(`roles:${userId}:defaultRole`)]);
+      }
     });
-    this.app.resourcer.use(setCurrentRole, { tag: 'setCurrentRole', before: 'acl', after: 'auth' });
+    this.app.resourceManager.use(setCurrentRole, { tag: 'setCurrentRole', before: 'acl', after: 'auth' });
 
     this.app.acl.allow('users', 'setDefaultRole', 'loggedIn');
     this.app.acl.allow('roles', 'check', 'loggedIn');
@@ -656,6 +682,7 @@ export class PluginACLServer extends Plugin {
         before: 'core',
       });
       if (dataSource.options.acl !== false && dataSource.options.useACL !== false) {
+        dataSource.resourceManager.registerPreActionHandler('query', checkQueryPermission);
         dataSource.resourceManager.registerPreActionHandler('create', checkChangesWithAssociation);
         dataSource.resourceManager.registerPreActionHandler('firstOrCreate', checkChangesWithAssociation);
         dataSource.resourceManager.registerPreActionHandler('updateOrCreate', checkChangesWithAssociation);

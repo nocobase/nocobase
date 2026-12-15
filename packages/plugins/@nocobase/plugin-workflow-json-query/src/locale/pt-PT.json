@@ -1,0 +1,13 @@
+{
+  "Add property": "Adicionar propriedade",
+  "Alias": "Alias",
+  "Data source": "Fonte de dados",
+  "Display label": "Etiqueta de exibição",
+  "If the type of query result is object or array of object, could map the properties which to be accessed in subsequent nodes.": "Se o tipo do resultado da consulta for objeto ou matriz de objetos, pode mapear as propriedades a serem acedidas em nós subsequentes.",
+  "JSON calculation": "Cálculo JSON",
+  "Properties mapping": "Mapeamento de propriedades",
+  "Property key": "Chave da propriedade",
+  "Query engine": "Motor de consulta",
+  "Query expression": "Expressão de consulta",
+  "Transforming or calculating values from complex JSON data.": "Transformar ou calcular valores a partir de dados JSON complexos."
+}

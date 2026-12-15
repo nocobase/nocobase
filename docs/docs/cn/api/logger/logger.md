@@ -49,7 +49,7 @@ interface LoggerOptions
 
 ```ts
 export interface SystemLoggerOptions extends LoggerOptions {
-  seperateError?: boolean; // print error seperately, default true
+  seperateError?: boolean; // 单独输出 error 级别的日志。
 }
 ```
 
@@ -168,4 +168,4 @@ const transport = Transports.console({
 ## 相关文档
 
 - [开发指南 - 日志](/plugin-development/server/logger)
-- [日志](/log-and-monitor/logger/)
+- [日志](/log-and-monitor/logger/index.md)

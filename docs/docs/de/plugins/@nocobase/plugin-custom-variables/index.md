@@ -1,4 +1,6 @@
 ---
+title: "Custom variables"
+keywords: "Custom variables"
 displayName: "Custom variables"
 packageName: '@nocobase/plugin-custom-variables'
 supportedVersions:
@@ -7,7 +9,7 @@ description: |
   Support for adding and using custom variables
 isFree: true
 builtIn: true
-defaultEnabled: false
+defaultEnabled: true
 editionLevel: 0
 ---
 

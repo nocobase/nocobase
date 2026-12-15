@@ -7,20 +7,96 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { assign, QueryObject, transformFilter } from '@nocobase/utils';
-import { AIContextDatasource } from '../../collections/ai-context-datasource';
+import { assign, QueryObject } from '@nocobase/utils';
 import PluginAIServer from '../plugin';
 import { WorkContext, WorkContextResolveStrategy } from '../types';
 import { Context } from '@nocobase/actions';
-import { checkFilterParams, parseJsonTemplate } from '@nocobase/acl';
+import { checkFilterParams, createUserProvider, parseJsonTemplate } from '@nocobase/acl';
+import type { FieldOptions, ICollection, IRelationField } from '@nocobase/data-source-manager';
+
+function serializeQueryFieldValue(value: unknown): unknown {
+  if (value === null || value === undefined) {
+    return value;
+  }
+
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => serializeQueryFieldValue(item));
+  }
+
+  if (typeof value === 'object') {
+    if (typeof (value as any).toISOString === 'function') {
+      try {
+        return (value as any).toISOString();
+      } catch (error) {
+        // Fall through to the next serializer strategy.
+      }
+    }
+
+    if (typeof (value as any).toJSON === 'function') {
+      try {
+        const jsonValue = (value as any).toJSON();
+        if (jsonValue !== value) {
+          return serializeQueryFieldValue(jsonValue);
+        }
+      } catch (error) {
+        // Fall through to the original value.
+      }
+    }
+  }
+
+  return value;
+}
+
+function getRecordFieldValue(record: unknown, field: string): unknown {
+  return field.split('.').reduce((current, key) => {
+    if (current === null || current === undefined) {
+      return current;
+    }
+
+    if (typeof (current as { get?: unknown }).get === 'function') {
+      return (current as { get: (key: string) => unknown }).get(key);
+    }
+
+    return (current as Record<string, unknown>)[key];
+  }, record);
+}
+
+function getQueryFieldOptions(collection: ICollection, field: string): FieldOptions | undefined {
+  const parts = field.split('.');
+  let currentCollection: ICollection | undefined = collection;
+
+  for (const [index, part] of parts.entries()) {
+    const currentField = currentCollection?.getField(part);
+    if (!currentField) {
+      return;
+    }
+
+    if (index === parts.length - 1) {
+      return currentField.options;
+    }
+
+    if (!currentField.isRelationField()) {
+      return;
+    }
+
+    currentCollection = (currentField as IRelationField).targetCollection();
+  }
+}
+
+function getTimezone(ctx: Context): string | undefined {
+  const timezone =
+    ctx?.request?.get?.('x-timezone') ?? ctx?.request?.header?.['x-timezone'] ?? ctx?.req?.headers?.['x-timezone'];
+  return Array.isArray(timezone) ? timezone[0] : timezone || undefined;
+}
 
 export class AIContextDatasourceManager {
   constructor(protected plugin: PluginAIServer) {}
-  async preview(ctx: Context, options: PreviewOptions): Promise<QueryResult | null> {
-    return await this.innerQuery(ctx, { ...options, filter: options.filter ? transformFilter(options.filter) : null });
-  }
 
-  async query(ctx: Context, options: InnerQueryOptions): Promise<QueryResult | null> {
+  async query(ctx: Context, options: DatasourceQueryOptions): Promise<QueryResult | null> {
     return await this.innerQuery(ctx, { ...options, filter: options.filter });
   }
 
@@ -78,7 +154,13 @@ export class AIContextDatasourceManager {
       }
 
       checkFilterParams(collection, can.params?.filter);
-      const parsedParams = can.params ? await parseJsonTemplate(can.params, ctx) : {};
+      const parsedParams = can.params
+        ? await parseJsonTemplate(can.params, {
+            state: ctx.state,
+            timezone: getTimezone(ctx),
+            userProvider: createUserProvider({ db: ctx.db, currentUser: ctx.state?.currentUser }),
+          })
+        : {};
 
       if (parsedParams.appends && options.fields) {
         for (const queryField of options.fields) {
@@ -113,17 +195,17 @@ export class AIContextDatasourceManager {
       });
     }
 
-    const { fields, filter, sort, offset, limit } = options;
-    const result = await collection.repository.find({ fields, filter, sort, offset: offset ?? 0, limit });
+    const { fields, appends, filter, sort, offset, limit } = options;
+    const result = await collection.repository.find({ fields, appends, filter, sort, offset: offset ?? 0, limit });
     const total = await collection.repository.count({ fields, filter });
 
     const records = result.map((x) =>
       fields.map((field) => {
-        const { name, type } = collection.getField(field)?.options || {};
-        const value = x[field];
+        const { name, type } = getQueryFieldOptions(collection, field) || {};
+        const value = serializeQueryFieldValue(getRecordFieldValue(x, field));
         return {
-          name,
-          type,
+          name: field.includes('.') ? field : name || field,
+          type: type || 'unknown',
           value,
         };
       }),
@@ -137,17 +219,19 @@ export class AIContextDatasourceManager {
   }
 }
 
-export type PreviewOptions = Pick<
-  AIContextDatasource,
-  'datasource' | 'collectionName' | 'fields' | 'appends' | 'filter' | 'sort' | 'limit'
-> & { offset?: number };
-
-export type QueryOptions = {
-  id: string;
+export type DatasourceQueryOptions = {
+  datasource: string;
+  collectionName: string;
+  fields?: string[];
+  appends?: string[];
+  filter?: QueryObject | null;
+  sort?: string[];
+  limit: number;
+  offset?: number;
 };
 
 export type QueryResult = {
-  options: InnerQueryOptions;
+  options: DatasourceQueryOptions;
   total: number;
   records: {
     name: string;
@@ -156,6 +240,4 @@ export type QueryResult = {
   }[][];
 };
 
-type InnerQueryOptions = Omit<PreviewOptions, 'filter'> & {
-  filter: QueryObject;
-};
+type InnerQueryOptions = DatasourceQueryOptions;

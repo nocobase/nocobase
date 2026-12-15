@@ -1,0 +1,16 @@
+{
+  "Add variable": "Adicionar variável",
+  "Bulk import": "Importação em massa",
+  "Delete variable": "Eliminar variável",
+  "Encrypted": "Encriptado",
+  "Environment": "Ambiente",
+  "Name": "Nome",
+  "Plain text": "Texto simples",
+  "Restart now": "Reiniciar agora",
+  "Secrets": "Segredos",
+  "Type": "Tipo",
+  "Value": "Valor",
+  "Variables": "Variáveis",
+  "Variables and secrets": "Variáveis e segredos",
+  "Variables and secrets have been updated. A restart is required for the changes to take effect.": "As variáveis e segredos foram atualizados. É necessário reiniciar para que as alterações tenham efeito."
+}

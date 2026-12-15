@@ -43,7 +43,7 @@ keywords: "审计日志,操作审计,Resource Action,操作追踪,合规审计,�
 
 | 操作             | 说明         |
 | ---------------- | ------------ |
-| `app:resart`     | 应用重启     |
+| `app:restart`    | 应用重启     |
 | `app:clearCache` | 清除应用缓存 |
 
 ### 插件管理器
