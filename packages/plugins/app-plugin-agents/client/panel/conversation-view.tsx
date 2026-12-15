@@ -287,9 +287,16 @@ function ConversationBody({
   );
   // The runtime an existing Coding Agent conversation's next message switches to (`runnerId`). Cleared once the
   // conversation runs there, so a refused message is sent again with it.
-  const [pendingRunner, setPendingRunner] = useState<ConversationRunner | null>(
-    restored && restored.id === conversationId
-      ? (restored.pendingRunner ?? null)
+  const [runnerSwitch, setRunnerSwitch] = useState<{
+    readonly runner: ConversationRunner;
+    /** The runtime the conversation was on when the switch was chosen: the switch holds only while it still is. */
+    readonly from: string | null;
+  } | null>(() =>
+    restored?.pendingRunner && restored.id === conversationId
+      ? {
+          runner: restored.pendingRunner,
+          from: conversation?.runner?.id ?? null,
+        }
       : null,
   );
   const runnerConversation =
@@ -408,6 +415,15 @@ function ConversationBody({
       ? target
       : null;
   const efforts = codingAgent?.efforts ?? [];
+  // The runtime the next message switches the conversation to: once the conversation runs elsewhere (the switch took
+  // effect), the switch is over.
+  const boundRunnerId = runnerConversation?.runner?.id ?? null;
+  const pendingRunner =
+    runnerSwitch && runnerSwitch.from === boundRunnerId
+      ? runnerSwitch.runner
+      : null;
+  const setPendingRunner = (runner: ConversationRunner | null) =>
+    setRunnerSwitch(runner ? { runner, from: boundRunnerId } : null);
   const preferredEffort = usePreferredEffort(
     panel.open && !conversation && codingAgent !== null,
   );
@@ -452,12 +468,6 @@ function ConversationBody({
     !conversationRunners.data.some((runner) => runner.id === pendingRunner.id);
   const runnerGone = chosenRunnerGone || pendingRunnerGone;
   const sentRunnerId = conversation ? pendingRunner?.id : chosenRunner?.id;
-  // The switch took effect: the conversation now runs where its message sent it.
-  const boundRunnerId = runnerConversation?.runner?.id ?? null;
-  useEffect(() => {
-    if (pendingRunner && boundRunnerId === pendingRunner.id)
-      setPendingRunner(null);
-  }, [boundRunnerId, pendingRunner]);
 
   useEffect(() => {
     if (!store) return;
@@ -558,7 +568,10 @@ function ConversationBody({
       // The first message binds the new conversation to the runtime chosen for it; until it does, the choice is the
       // conversation's pending switch, so a refused message is sent again with it.
       if (chosenRunner) {
-        setPendingRunner(chosenRunner);
+        setRunnerSwitch({
+          runner: chosenRunner,
+          from: detail.runner?.id ?? null,
+        });
         setChosenRunner(null);
       }
       selectConversation(detail.id, undefined, { preserveComposer: true });
@@ -1184,7 +1197,7 @@ function ConversationBody({
     if (conversation || !codingAgent) return undefined;
     // A chosen runtime no longer offered stays listed, offline, until the person chooses again.
     const runners = chosenRunnerGone
-      ? [...newRunners, { ...chosenRunner!, status: 'offline' as const }]
+      ? [...newRunners, { ...chosenRunner, status: 'offline' as const }]
       : newRunners;
     if (!runners.length) return undefined;
     return {
@@ -1209,7 +1222,7 @@ function ConversationBody({
       />
     ) : chosenRunnerGone && !registryBlocked ? (
       <PendingRunnerNotice
-        runner={chosenRunner!}
+        runner={chosenRunner}
         unavailable
         auto
         onUndo={() => setChosenRunner(null)}

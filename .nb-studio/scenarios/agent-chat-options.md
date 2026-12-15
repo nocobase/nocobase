@@ -18,19 +18,32 @@ function: Agent conversation options
   {
     "key": "agent-chat-options.new-runtime",
     "title": "A user starts a Coding Agent conversation on a runtime they choose",
-    "expected": "With two or more online runtimes the composer offers Auto and each runtime marked Team or Personal; the conversation started on a chosen runtime shows that runtime, and one started on Auto runs where the user's preference sends it.",
+    "expected": "With two or more online runtimes the composer offers Auto and each runtime marked Team or Personal, listing the user's own personal runtimes and the team runtimes they may use but never another user's personal runtime; the conversation started on a chosen runtime shows that runtime, and one started on Auto runs where the user's preference sends it.",
+    "permission": true,
     "requires": ["runner"]
   },
   {
-    "key": "agent-chat-options.switch-runtime",
-    "title": "A user switches an idle Coding Agent conversation to another runtime",
-    "expected": "Choosing another online runtime asks for confirmation and then shows a notice that the next message switches, which Undo removes; after the next message the conversation shows the new runtime, and the choice is unavailable while the agent works or the conversation is archived.",
+    "key": "agent-chat-options.runtime-offline",
+    "title": "A user sends a message after the runtime they chose went offline",
+    "expected": "The composer says the chosen runtime is no longer available and holds the message until the user chooses another runtime, uses Auto or undoes the switch; the message never runs on a runtime the user did not choose.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat-options.undo-switch",
+    "title": "A user undoes a pending runtime switch",
+    "expected": "After Undo the pending notice disappears and the next message runs on the conversation's original runtime.",
     "requires": ["runner"]
   },
   {
     "key": "agent-chat-options.narrow-composer",
     "title": "A user adjusts conversation options in the side panel or on a phone",
-    "expected": "The composer keeps the attachment button, the agent and one Conversation options button; its popover holds web search, the reasoning effort and the runtimes the agent offers, and the button is marked when a choice differs from the default, in amber while a runtime switch waits for the next message."
+    "expected": "The composer keeps the attachment button, the agent and one Conversation options button; its popover holds web search and the reasoning effort the agent offers, and the button is marked when a choice differs from the default."
+  },
+  {
+    "key": "agent-chat-options.narrow-runtime",
+    "title": "A user switches a conversation's runtime from a phone",
+    "expected": "The Conversation options popover lists the online runtimes, scrolling when they are many; after confirming another one the options button shows an amber dot and the notice above the composer names the runtime the next message switches to.",
+    "requires": ["runner"]
   }
 ]
 ```

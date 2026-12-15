@@ -53,6 +53,7 @@ const agentChatZhCN: AgentChatLocale = {
       defaultEffort: '默认',
       runner: '执行机',
       runnerValue: '执行机：{{name}}',
+      chooseRunner: '选择执行机',
       online: '{{n}} 台在线',
       auto: '自动',
       autoHint: '按个人偏好',
@@ -66,6 +67,9 @@ const agentChatZhCN: AgentChatLocale = {
       cancel: '取消',
       pending: '下一条消息将切换至执行机 {{name}}（开启新上下文）',
       pendingShort: '下条消息将切至 {{name}}',
+      pendingUnavailable: '{{name}} 已不可用，请撤销切换或选择其他执行机。',
+      runnerUnavailable: '{{name}} 当前不可用，请选择其他执行机或改用自动。',
+      useAuto: '改用自动',
       undo: '撤销',
       efforts: {
         off: '关',
