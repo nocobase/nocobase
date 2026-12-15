@@ -325,22 +325,44 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
   private installedRunnerNpm():
     { readonly package: string; readonly version: string } | undefined {
     const manifestPath = this.app.paths.root('package.json');
-    if (!existsSync(manifestPath)) return undefined;
-    try {
-      const req = createRequire(manifestPath);
-      const pkg = JSON.parse(
-        readFileSync(
-          req.resolve('@nocobase/agent-runner/package.json'),
-          'utf8',
-        ),
-      ) as { version?: unknown };
-      if (
-        typeof pkg.version === 'string' &&
-        EXACT_VERSION_PATTERN.test(pkg.version)
-      )
-        return { package: '@nocobase/agent-runner', version: pkg.version };
-    } catch {
-      // Optional dependency: an app that does not install @nocobase/agent-runner serves no default npm runner.
+    if (existsSync(manifestPath)) {
+      try {
+        const req = createRequire(manifestPath);
+        const pkg = JSON.parse(
+          readFileSync(
+            req.resolve('@nocobase/agent-runner/package.json'),
+            'utf8',
+          ),
+        ) as { version?: unknown };
+        if (
+          typeof pkg.version === 'string' &&
+          EXACT_VERSION_PATTERN.test(pkg.version)
+        )
+          return { package: '@nocobase/agent-runner', version: pkg.version };
+      } catch {
+        // Not installed in runtime node_modules; fall back to build-time metadata written by `agents build-cli`.
+      }
+    }
+    for (const candidate of [
+      this.app.paths.root('runners/runner-npm.json'),
+      this.app.paths.root('dist/runners/runner-npm.json'),
+    ]) {
+      if (!existsSync(candidate)) continue;
+      try {
+        const meta = JSON.parse(readFileSync(candidate, 'utf8')) as {
+          package?: unknown;
+          version?: unknown;
+        };
+        if (
+          typeof meta.package === 'string' &&
+          meta.package.trim() !== '' &&
+          typeof meta.version === 'string' &&
+          EXACT_VERSION_PATTERN.test(meta.version)
+        )
+          return { package: meta.package.trim(), version: meta.version };
+      } catch {
+        // Ignore unreadable metadata and keep checking.
+      }
     }
     return undefined;
   }

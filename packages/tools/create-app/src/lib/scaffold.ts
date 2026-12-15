@@ -292,6 +292,46 @@ export async function scaffoldFromTemplate(
   }
 }
 
+const RESERVED_CLI_BINS = new Set(['nocobase', 'nocobase-runner', 'node']);
+const DEFAULT_TEMPLATE_CLI_BIN = 'nocobase-app';
+const DEFAULT_TEMPLATE_CLI_ENV_PREFIX = 'NOCOBASE_APP';
+
+export interface DerivedCliBrand {
+  readonly bin: string;
+  readonly displayName: string;
+  readonly stateDir: string;
+  readonly homeEnv: string;
+  readonly envPrefix: string;
+  readonly auth: { readonly clientId: string };
+}
+
+/**
+ * Derives a valid, conflict-free `nocobase.cli` brand from the application name so multiple generated NocoBase
+ * applications can be installed on the same workstation without colliding on `~/.local/bin` or skill directories.
+ */
+export function deriveCliBrand(appName: string): DerivedCliBrand {
+  let slug = appName
+    .toLowerCase()
+    .replaceAll(/[._]+/gu, '-')
+    .replaceAll(/-+/gu, '-')
+    .replaceAll(/^-+|-+$/gu, '');
+  if (!slug) slug = DEFAULT_TEMPLATE_CLI_BIN;
+  if (!/^[a-z]/u.test(slug) || RESERVED_CLI_BINS.has(slug)) {
+    slug = `app-${slug}`;
+  }
+  const bin =
+    slug.slice(0, 64).replaceAll(/-+$/gu, '') || DEFAULT_TEMPLATE_CLI_BIN;
+  const envPrefix = bin.toUpperCase().replaceAll('-', '_');
+  return {
+    bin,
+    displayName: appName,
+    stateDir: `.${bin}`,
+    homeEnv: `${envPrefix}_HOME`,
+    envPrefix,
+    auth: { clientId: bin },
+  };
+}
+
 /** Rewrites package identity, never persisted business, migration or permission identifiers. */
 async function rewriteManifest(directory: string, name: string): Promise<void> {
   const manifestPath = path.join(directory, 'package.json');
@@ -301,12 +341,44 @@ async function rewriteManifest(directory: string, name: string): Promise<void> {
   >;
   const templateName = typeof manifest.name === 'string' ? manifest.name : '';
   manifest.name = name;
+  let brandedCli: {
+    readonly previousBin: string;
+    readonly previousEnvPrefix: string;
+    readonly brand: DerivedCliBrand;
+  } | null = null;
   if (templateName !== '') {
     const nocobase =
       typeof manifest.nocobase === 'object' && manifest.nocobase !== null
         ? (manifest.nocobase as Record<string, unknown>)
         : {};
     nocobase.templatePackage = templateName;
+    if (typeof nocobase.cli === 'object' && nocobase.cli !== null) {
+      const existingCli = nocobase.cli as Record<string, unknown>;
+      const previousBin =
+        typeof existingCli.bin === 'string' && existingCli.bin.trim()
+          ? existingCli.bin.trim()
+          : DEFAULT_TEMPLATE_CLI_BIN;
+      const previousEnvPrefix =
+        typeof existingCli.envPrefix === 'string' &&
+        existingCli.envPrefix.trim()
+          ? existingCli.envPrefix.trim()
+          : DEFAULT_TEMPLATE_CLI_ENV_PREFIX;
+      const brand = deriveCliBrand(name);
+      const nextCli: Record<string, unknown> = {
+        ...existingCli,
+        ...brand,
+      };
+      if (Array.isArray(existingCli.skills)) {
+        const defaultSkillDir = `ai/skills/${previousBin}-cli`;
+        const nextSkillDir = `ai/skills/${brand.bin}-cli`;
+        nextCli.skills = (existingCli.skills as readonly unknown[]).map(
+          (entry): unknown =>
+            entry === defaultSkillDir ? nextSkillDir : entry,
+        );
+      }
+      nocobase.cli = nextCli;
+      brandedCli = { previousBin, previousEnvPrefix, brand };
+    }
     manifest.nocobase = nocobase;
   }
   manifest.displayName = name;
@@ -320,6 +392,40 @@ async function rewriteManifest(directory: string, name: string): Promise<void> {
     'utf8',
   );
   await rewritePackageName(directory, templateName, name);
+  if (brandedCli) {
+    await rewriteBundledCliSkill(
+      directory,
+      brandedCli.previousBin,
+      brandedCli.previousEnvPrefix,
+      brandedCli.brand,
+    );
+  }
+}
+
+async function rewriteBundledCliSkill(
+  directory: string,
+  previousBin: string,
+  previousEnvPrefix: string,
+  brand: DerivedCliBrand,
+): Promise<void> {
+  const sourceDir = path.join(directory, 'ai', 'skills', `${previousBin}-cli`);
+  const targetDir = path.join(directory, 'ai', 'skills', `${brand.bin}-cli`);
+  const sourceSkill = path.join(sourceDir, 'SKILL.md');
+  let contents: string;
+  try {
+    contents = await readFile(sourceSkill, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+  const updated = contents
+    .replaceAll(`${previousBin}-cli`, `${brand.bin}-cli`)
+    .replaceAll(previousBin, brand.bin)
+    .replaceAll(previousEnvPrefix, brand.envPrefix);
+  await writeFile(sourceSkill, updated, 'utf8');
+  if (sourceDir !== targetDir) {
+    await rename(sourceDir, targetDir);
+  }
 }
 
 export async function removeDirectory(directory: string): Promise<void> {
