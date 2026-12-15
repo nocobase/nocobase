@@ -619,6 +619,7 @@ exports.initEnv = function initEnv() {
 
   const env = {
     APP_ENV: 'development',
+    APP_KEY: 'test-jwt-secret',
     APP_PORT: 13000,
     API_BASE_PATH: '/api/',
     API_CLIENT_STORAGE_PREFIX: 'NOCOBASE_',
