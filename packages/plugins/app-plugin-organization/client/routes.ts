@@ -143,25 +143,45 @@ export function organizationMenuRouteName(key: string): string {
 }
 
 /**
- * Refuses a registered page of `packageName` that ended up under a server prefix, such as `/api/...`, because its
- * menu group declares a path of its own there. `menu.path` is checked when the routes are declared; this checks the
- * final path once the application resolved the route tree.
+ * The business menu pages `defineOrganizationPageRoutes()` mounted, by route name, each with the path it declared
+ * (`<menu.path>/<page path>`). The application prepends its menu group's own path, if any, when it resolves the tree.
+ */
+const MOUNTED_MENU_PAGES = new Map<string, Set<string>>();
+
+function rememberMenuPage(name: string, path: string): void {
+  let paths = MOUNTED_MENU_PAGES.get(name);
+  if (!paths) MOUNTED_MENU_PAGES.set(name, (paths = new Set()));
+  paths.add(path);
+}
+
+/** Whether `route` is a business menu page some `defineOrganizationPageRoutes()` call mounted, in any package. */
+function isMountedMenuPage(route: AppClientRegisteredRoute): boolean {
+  if (!route.componentLoader || route.surface !== undefined) return false;
+  const paths = MOUNTED_MENU_PAGES.get(route.name);
+  if (!paths) return false;
+  for (const path of paths)
+    if (route.path === path || route.path.endsWith(path)) return true;
+  return false;
+}
+
+/**
+ * Refuses an organization page, of this plugin or of an extension mounted with `defineOrganizationPageRoutes()`, that
+ * ended up under a server prefix such as `/api/...` because its menu group declares a path of its own there.
+ * `menu.path` is checked when the routes are declared; this checks the final path once the application resolved the
+ * route tree. Routes of other plugins are left alone. The Organization plugin runs it when the application starts.
  */
 export function assertOrganizationPagePaths(
   routes: readonly AppClientRegisteredRoute[],
-  packageName: string,
 ): void {
   for (const route of routes) {
-    const server =
-      route.packageName === packageName && route.componentLoader
-        ? organizationServerPrefixOf(route.path)
-        : undefined;
+    const server = isMountedMenuPage(route)
+      ? organizationServerPrefixOf(route.path)
+      : undefined;
     if (server)
       throw new Error(
         `Organization page "${route.id}" opens at "${route.path}", under "${server}", which the server answers itself; give its menu group another path.`,
       );
-    if (route.children)
-      assertOrganizationPagePaths(route.children, packageName);
+    if (route.children) assertOrganizationPagePaths(route.children);
   }
 }
 
@@ -294,6 +314,13 @@ export function defineOrganizationPageRoutes(
       ...(page.children ? { children: menuChildren(page.children) } : {}),
     }) satisfies AppClientRouteDefinition;
 
+  if (prefix)
+    for (const page of pages)
+      if (inMenu.has(page.key))
+        rememberMenuPage(
+          organizationMenuRouteName(page.key),
+          `${prefix}/${segment(page.path)}`,
+        );
   return pages.flatMap((page) => [
     defineSystemSettingsRoutes([settingsRoute(page)], {
       disabled: !inSettings.has(page.key),

@@ -85,7 +85,7 @@ export function resolveOrganizationPageRoute(
 
 /**
  * `path` with its parameters filled from `params`, each encoded as one segment, or `undefined` when a required one is
- * missing or empty, so a placeholder such as `:planId` never ends up in a link. An optional parameter (`:tab?`) that
+ * missing, empty, `.` or `..`, so a placeholder such as `:planId` never ends up in a link. An optional parameter (`:tab?`) that
  * is missing is dropped with its segment.
  */
 export function fillOrganizationPagePath(
@@ -101,15 +101,23 @@ export function fillOrganizationPagePath(
       continue;
     }
     const value = params[name];
-    if (value === undefined || value === '') {
+    // `.` and `..` would be resolved away by the router, so they cannot name a record.
+    if (
+      value === undefined ||
+      value === '' ||
+      value === '.' ||
+      value === '..'
+    ) {
       if (match?.[2]) continue;
       return undefined;
     }
-    segments.push(
-      name === '*'
-        ? value.split('/').map(encodeURIComponent).join('/')
-        : encodeURIComponent(value),
-    );
+    if (name !== '*') {
+      segments.push(encodeURIComponent(value));
+      continue;
+    }
+    const parts = value.split('/');
+    if (parts.some((part) => part === '.' || part === '..')) return undefined;
+    segments.push(parts.map(encodeURIComponent).join('/'));
   }
   return segments.join('/') || '/';
 }

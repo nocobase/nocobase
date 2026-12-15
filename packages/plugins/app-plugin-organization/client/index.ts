@@ -15,9 +15,11 @@ export {
   type OrganizationSettingsOptions,
 } from './routes.js';
 export {
+  fillOrganizationPagePath,
   resolveOrganizationPageRoute,
   useOrganizationPageLink,
   type OrganizationPageLinkOptions,
+  type ResolveOrganizationPageRouteOptions,
 } from './lib/page-links.js';
 export {
   createOrganizationApi,

@@ -4,18 +4,22 @@ import {
   type AppClientRegisteredRoute,
   type AppClientRouteContribution,
 } from '@nocobase/app-client';
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
+import { renderWithApp } from '@nocobase/app-testing/client';
+import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
   fillOrganizationPagePath,
   resolveOrganizationPageRoute,
-} from '../../client/lib/page-links.js';
+} from '../../client/index.js';
+import organization from '../../client/plugin.js';
 import {
-  assertOrganizationPagePaths,
   defineOrganizationPageRoutes,
   ORGANIZATION_MENU_ROUTES,
   ORGANIZATION_ROUTES,
   organizationRoutes,
+  type OrganizationPageDefinition,
   type OrganizationRouteOptions,
 } from '../../client/routes.js';
 
@@ -328,6 +332,17 @@ describe('organization routes', () => {
       '/hr/files/a%20b/c',
     );
     expect(fillOrganizationPagePath('/hr/files/*')).toBeUndefined();
+    expect(
+      fillOrganizationPagePath('/hr/plans/:planId', { planId: '42' }),
+    ).toBe('/hr/plans/42');
+    // The router would resolve these segments away, so they name no record.
+    for (const planId of ['.', '..'])
+      expect(
+        fillOrganizationPagePath('/hr/plans/:planId', { planId }),
+      ).toBeUndefined();
+    expect(
+      fillOrganizationPagePath('/hr/files/*', { '*': 'a/../b' }),
+    ).toBeUndefined();
   });
 
   it('mounts an extension’s pages and their child routes where the same options say', () => {
@@ -429,41 +444,78 @@ describe('organization routes', () => {
     );
   });
 
-  it('refuses a menu group whose own path puts a page under a server prefix', () => {
-    const group = (path: string) =>
-      resolveAppClientContributions([
-        {
-          packageName: APP,
-          source: 'application',
-          routes: defineAppRoutes([
-            {
-              name: 'hr',
-              path,
-              navigation: { title: 'navigation.hr' },
-              children: [],
-            },
-          ]),
-        },
-        {
-          packageName: ORGANIZATION,
-          routes: [
-            ...organizationRoutes({
-              menu: { path: '/hr', parent: `${APP}:hr` },
-            }),
-          ],
-        },
-      ]).routes;
-    const api = group('/api');
-    expect(
-      flatten(api).find(
-        (route) => route.id === ORGANIZATION_MENU_ROUTES.members,
-      )?.path,
-    ).toBe('/api/hr/members');
-    expect(() => assertOrganizationPagePaths(api, ORGANIZATION)).toThrow(
-      /opens at "\/api\/hr\/departments", under "\/api"/,
-    );
-    expect(() =>
-      assertOrganizationPagePaths(group('/people'), ORGANIZATION),
-    ).not.toThrow();
+  it('refuses to start when the menu group’s own path puts any mounted organization page under a server prefix', async () => {
+    const extensionPages: OrganizationPageDefinition[] = [
+      {
+        key: 'chart',
+        path: '/chart',
+        authz: pageAccess('settings.organization.chart') as never,
+        navigation: { title: 'navigation.chart' },
+        componentLoader: page,
+      },
+      {
+        key: 'types',
+        path: '/types',
+        authz: pageAccess('settings.organization.types') as never,
+        breadcrumb: { title: 'navigation.types' },
+        componentLoader: page,
+      },
+    ];
+    const start = (groupPath: string, pages: readonly string[]) => {
+      const options: OrganizationRouteOptions = {
+        settings: false,
+        menu: { path: '/hr', parent: '@nocobase/app-testing:hr', pages },
+      };
+      return renderWithApp(createElement('div'), {
+        strictTranslations: false,
+        routes: defineAppRoutes([
+          {
+            name: 'hr',
+            path: groupPath,
+            navigation: { title: 'navigation.hr' },
+            children: [],
+          },
+          // Another plugin's page under /api is not the organization's concern.
+          {
+            name: 'apiExplorer',
+            path: '/api/explorer',
+            authz: 'skip',
+            componentLoader: page,
+          },
+        ]),
+        plugins: [
+          organization({ routes: options }),
+          defineClientPlugin({
+            packageName: '@example/organization-extension',
+            routes: () => defineOrganizationPageRoutes(options, extensionPages),
+          })(),
+        ],
+      });
+    };
+    for (const pages of [
+      ['chart', 'types'],
+      ['members', 'types'],
+    ])
+      for (const prefix of ['/api', '/assets', '/runtime-modules'])
+        await expect(start(prefix, pages)).rejects.toThrow(
+          new RegExp(
+            `opens at "${prefix}/hr/(${pages.join('|')})", under "${prefix}"`,
+          ),
+        );
+    for (const pages of [
+      ['chart', 'types'],
+      ['members', 'types'],
+    ]) {
+      const { app } = await start('/people', pages);
+      expect(
+        flatten(app.runtime.routes)
+          .filter((route) => route.componentLoader && !route.surface)
+          .map((route) => route.path),
+      ).toEqual(
+        expect.arrayContaining(
+          pages.map((key) => `/people/hr/${key}`).concat('/api/explorer'),
+        ),
+      );
+    }
   });
 });

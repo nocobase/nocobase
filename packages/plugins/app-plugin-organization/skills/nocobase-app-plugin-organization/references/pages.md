@@ -71,18 +71,56 @@ const members = useOrganizationPageLink('members', {
 return members ? <Link to={members}>View members</Link> : null;
 ```
 
-A link to a route with path parameters, such as an extension's child route `plans/:planId`, passes their values in `params`; each value is encoded as one segment, and the hook returns `undefined` while a required one is missing or empty, so a placeholder never ends up in a link:
+A link to a route with path parameters, such as an extension's child route `plans/:planId`, passes their values in `params`; each value is encoded as one segment, and the hook returns `undefined` while a required one is missing, empty, `.` or `..`, so a placeholder never ends up in a link:
 
 ```tsx
-const plan = useOrganizationPageLink('planDetails', {
-  packageName: '@example/app-plugin-organization-plans',
-  params: { planId: plan.id },
-  search: { department: departmentId },
-});
-// '/hr/plans/42?department=7' in the menu, '/settings/organization/plans/42?department=7' in System settings
+import { useOrganizationPageLink } from '@nocobase/app-plugin-organization/client';
+import { Link } from 'react-router';
+
+// `plan` is the record the page already shows, such as a row of its list.
+function PlanLink({
+  plan,
+  departmentId,
+}: {
+  plan: { id: string; name: string };
+  departmentId: string;
+}) {
+  const planLink = useOrganizationPageLink('planDetails', {
+    packageName: '@example/app-plugin-organization-plans',
+    params: { planId: plan.id },
+    search: { department: departmentId },
+  });
+  // '/hr/plans/42?department=7' in the menu, '/settings/organization/plans/42?department=7' in System settings
+  return planLink ? (
+    <Link to={planLink}>{plan.name}</Link>
+  ) : (
+    <span>{plan.name}</span>
+  );
+}
 ```
 
-`resolveOrganizationPageRoute(routes, key, pathname, { packageName, systemSettings })` is the same choice without React, for a test or a helper, and `fillOrganizationPagePath(route.path, params)` fills the parameters the same way, returning `undefined` for a missing one.
+Without React, such as in a helper or a test, `resolveOrganizationPageRoute()` makes the same choice of entry and `fillOrganizationPagePath()` fills the parameters the same way. Both come from the same public entry as the hook. The route's own permission is not checked here; check it before showing the link.
+
+```ts
+import {
+  fillOrganizationPagePath,
+  resolveOrganizationPageRoute,
+} from '@nocobase/app-plugin-organization/client';
+
+const route = resolveOrganizationPageRoute(
+  app.runtime.routes,
+  'planDetails',
+  location.pathname,
+  {
+    packageName: '@example/app-plugin-organization-plans',
+    systemSettings: app.config.get('systemSettings.enabled') !== false,
+  },
+);
+const path = route && fillOrganizationPagePath(route.path, { planId: '42' }); // '/hr/plans/42'
+fillOrganizationPagePath('/hr/plans/:planId', { planId: 'p 1/2' }); // '/hr/plans/p%201%2F2'
+fillOrganizationPagePath('/hr/plans/:planId', {}); // undefined: show no link
+fillOrganizationPagePath('/hr/plans/:planId', { planId: '' }); // undefined
+```
 
 ## Replace a page
 
@@ -135,7 +173,7 @@ export default defineClientPlugin<{ routes?: OrganizationRouteOptions }>({
 });
 ```
 
-- The page opens at `/settings/organization/chart` in the Organization category and at `<menu.path>/chart` in the menu. A `menu.path` under a server prefix is refused for the extension's pages too. Its settings route is named after the key (`chart`), its menu route `menuChart`, and its children are copied into both entries, the menu copies renamed the same way (`menuChartPositions`). Tabs that belong to the page are child routes whose paths are relative to the page, so the current tab comes from the address in both entries.
+- The page opens at `/settings/organization/chart` in the Organization category and at `<menu.path>/chart` in the menu. A `menu.path` under a server prefix, or a menu group whose own path puts the page under one, is refused for the extension's pages too, as long as Organization is registered; pages of other plugins are left alone. Its settings route is named after the key (`chart`), its menu route `menuChart`, and its children are copied into both entries, the menu copies renamed the same way (`menuChartPositions`). Tabs that belong to the page are child routes whose paths are relative to the page, so the current tab comes from the address in both entries.
 - A tab that is a page of its own beside Departments, with its own grant and its own address such as `/settings/organization/types` and `<menu.path>/types`, is another page without `navigation`. It opens by its address in both entries and adds no menu entry; give it a `breadcrumb` and its own `authz`, and link to it with `useOrganizationPageLink('types', { packageName })` from the tab bar it shares with the other pages. Making it a child of Departments instead would move it to `/departments/types`.
 - `pages` in either entry lists keys of every package that uses the options, so `pages: ['members', 'chart']` mounts this plugin's Members and the extension's chart. A key that is left out is still declared but disabled, so its path stays free and overrides naming it are dropped.
 - `authz` is the same in both entries. Declare the page access once, list it in the server resource's `usedOn`, and never give a menu entry its own page id.
