@@ -192,6 +192,34 @@ function: Organization departments and members
     "title": "An administrator deletes an account where the application allows account deletion",
     "expected": "The deleted person leaves every department and no longer heads one, the pickers stop offering them, earlier history still shows their name, and when the deletion fails nothing about their departments changes.",
     "permission": true
+  },
+  {
+    "key": "organization.menu-entry",
+    "title": "An administrator opens Departments and Members from the application's business menu",
+    "expected": "With the pages mounted under an HR menu group at /hr, the business menu lists Departments and Members, each page opens at /hr/departments or /hr/members with the business navigation still shown, and System settings no longer shows the Organization category when the application removed the settings entries.",
+    "permission": true
+  },
+  {
+    "key": "organization.entry-links",
+    "title": "A manager moves between Departments and Members in each entry",
+    "expected": "View members on a department and Go to organization management on an empty organization open the other page in the same entry, the business menu or System settings, with the same department selected, and it stays selected after a refresh and the browser's back and forward."
+  },
+  {
+    "key": "organization.partial-pages",
+    "title": "An administrator uses an application that mounts only some organization pages",
+    "expected": "A page left out of the business menu has no menu entry, links to it open its System settings entry when it is kept there, and a page mounted nowhere shows no link at all while its old address opens the home page instead of a broken page."
+  },
+  {
+    "key": "organization.entry-permissions",
+    "title": "People without access, with view access and with manage access open the organization pages",
+    "expected": "From the business menu, System settings and a direct link alike, a person without the page grants sees Access denied and no menu entry, a person with view access sees the pages read-only, and a person with manage access can change departments, and the API answers each of them the same way.",
+    "permission": true
+  },
+  {
+    "key": "organization.menu-role-editor",
+    "title": "An administrator grants the organization pages after removing them from System settings",
+    "expected": "The role editor lists Departments and Members under the business menu group, the Organization permissions stay grantable, and granting or removing Manage departments and members changes what that role's members can do on the next request.",
+    "permission": true
   }
 ]
 ```

@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-organization
-description: Connect business records to NocoBase 3 Organization, assign roles to departments, choose the department on create, transfer records and query live memberships or managers.
+description: Connect business records to NocoBase 3 Organization, assign roles to departments, choose the department on create, transfer records, query live memberships or managers, and mount the Departments and Members pages in the business menu.
 ---
 
 # Connect business records to Organization
@@ -10,6 +10,10 @@ Use the installed Organization plugin as the source of departments and membershi
 Applications created from the Default template include Organization and enable it. Check `package.json`, `server/plugins.ts` and `client/plugins.ts`. An application created before that adds the package and registers it once on each side with `pnpm nocobase plugin register @nocobase/app-plugin-organization`, after Users on both sides. Existing accounts start unassigned and existing role assignments are kept.
 
 Run `pnpm nocobase db apply` after registration and after adding the business migration. By default, `pnpm dev` also applies pending migrations at startup. Run `pnpm nocobase skills sync` after upgrades. Follow the installed `nocobase-app-plugin-authorization` Skill for route middleware, the role editor and seeds. A consuming plugin declares shared runtime packages as peers.
+
+## Put the pages in the business menu
+
+Departments and Members are System settings pages by default. To show them in the application's business menu, under a path such as `/hr`, keep or remove the settings entries, or mount only some pages, pass `routes` to `organization()` in `client/plugins.ts`. Never copy the pages or redirect to `/settings`. Read [where the organization pages open](references/pages.md) for the options, permissions, links, examples and the convention extension pages follow.
 
 ## Give each contract a department
 
