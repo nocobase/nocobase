@@ -9,7 +9,15 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { CodexAdapter } from '../../src/agent/adapters/codex.ts';
 import { classifyCodexFailure } from '../../src/agent/adapters/codex/classify.ts';
@@ -52,10 +60,14 @@ function execFor(version: string, loggedIn = true) {
       : { code: loggedIn ? 0 : 1, stdout: '' };
 }
 
-function adapterWith(script: (fake: FakeCodex) => void | Promise<void>) {
+function adapterWith(
+  script: (fake: FakeCodex) => void | Promise<void>,
+  handshakeTimeoutMs?: number,
+) {
   const spawn = fakeSpawn(script);
   const adapter = new CodexAdapter({
     spawn,
+    handshakeTimeoutMs,
     searchPath: binDir,
     exec: execFor('0.158.0'),
   });
@@ -429,13 +441,173 @@ describe('detect', () => {
   });
 });
 
-describe('skills', () => {
-  const skills = {
-    root: '/work/.nocobase-runner/plugin',
-    dir: '/work/.nocobase-runner/plugin/skills',
-    slugs: ['pr-etiquette'],
-  };
+const skills = {
+  root: '/work/.nocobase-runner/plugin',
+  dir: '/work/.nocobase-runner/plugin/skills',
+  slugs: ['pr-etiquette'],
+};
 
+describe('startup handshake', () => {
+  const timeoutMs = 500;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function start(overrides: Partial<AdapterSession> = {}) {
+    const { adapter, spawn } = adapterWith(() => {}, timeoutMs);
+    await adapter.detect();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const handle = adapter.start(session(overrides));
+    await vi.advanceTimersByTimeAsync(0);
+    return { handle, processes: spawn.processes, first: spawn.processes[0]! };
+  }
+
+  it.each([
+    'initialize',
+    'skills/extraRoots/set',
+    'thread/start',
+    'thread/resume',
+  ])(
+    'replaces a process stuck on %s and finishes on the new connection',
+    async (method) => {
+      const registering = method === 'skills/extraRoots/set';
+      const resuming = method === 'thread/resume';
+      const { handle, processes, first } = await start({
+        ...(registering ? { skills } : {}),
+        ...(resuming
+          ? { resumeSessionId: 'thread-1', strictSession: true }
+          : {}),
+      });
+      first.exitOnEnd = false;
+      first.exitOnTerm = false;
+      if (method !== 'initialize')
+        first.respond(await first.nextRequest('initialize'), {});
+      const stalled = await first.nextRequest(method);
+      await handle.steer('early', 'input-1');
+      await vi.advanceTimersByTimeAsync(timeoutMs);
+      expect(first.exited).toBe(true);
+      expect(first.signals).toContain('SIGKILL');
+      expect(first.received.at(-1)).toEqual(stalled);
+      expect(processes).toHaveLength(2);
+      const second = processes[1]!;
+      // Buffered lines from the dead server cannot complete the replacement's run.
+      completeTurn(first);
+      second.respond(await second.nextRequest('initialize'), {});
+      if (registering)
+        second.respond(await second.nextRequest('skills/extraRoots/set'), {});
+      const thread = await second.nextRequest(
+        resuming ? 'thread/resume' : 'thread/start',
+      );
+      if (resuming)
+        expect(thread.params).toMatchObject({ threadId: 'thread-1' });
+      second.respond(thread, { thread: { id: 'thread-1' }, model: 'gpt-test' });
+      const turn = await second.nextRequest('turn/start');
+      expect(turn.params).toMatchObject({
+        input: [{ text: 'do it' }, { text: 'early' }],
+      });
+      second.respond(turn, { turn: { id: 'turn-1' } });
+      await vi.advanceTimersByTimeAsync(timeoutMs * 2);
+      expect(second.exited).toBe(false);
+      completeTurn(second);
+      expect((await handle.result).exit).toBe('completed');
+      const events = await drain(handle);
+      expect(
+        events.find((e) => e.content === 'retrying')?.meta?.message,
+      ).toContain(method);
+      expect(events.some((e) => e.content === 'skillsNotRegistered')).toBe(
+        false,
+      );
+      expect(events.filter((e) => e.content === 'turnCompleted')).toHaveLength(
+        1,
+      );
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
+  it('reports the stalled method and deadline after one retry and cleans up both groups', async () => {
+    const { handle, processes } = await start();
+    for (let i = 0; i < 2; i++) {
+      const fake = processes[i]!;
+      fake.respond(await fake.nextRequest('initialize'), {});
+      await fake.nextRequest('thread/start');
+      fake.stderr('network error');
+      await vi.advanceTimersByTimeAsync(timeoutMs);
+      expect(fake.exited).toBe(true);
+      expect(fake.signals).toContain('SIGKILL');
+    }
+    expect(processes).toHaveLength(2);
+    expect(await handle.result).toMatchObject({
+      exit: 'error',
+      error: {
+        reason: 'toolProcess',
+        message: expect.stringContaining(
+          `thread/start timed out after ${timeoutMs} ms`,
+        ),
+      },
+    });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('bounds the first turn/start reply without replaying the submitted prompt', async () => {
+    const { handle, first, processes } = await start();
+    first.respond(await first.nextRequest('initialize'), {});
+    first.respond(await first.nextRequest('thread/start'), {
+      thread: { id: 'thread-1' },
+    });
+    await first.nextRequest('turn/start');
+    await vi.advanceTimersByTimeAsync(timeoutMs);
+    expect(first.exited).toBe(true);
+    expect(processes).toHaveLength(1);
+    expect(await handle.result).toMatchObject({
+      exit: 'error',
+      error: {
+        reason: 'toolProcess',
+        message: expect.stringContaining('turn/start'),
+      },
+    });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not restart if aborted during timeout cleanup', async () => {
+    const controller = new AbortController();
+    const { handle, first, processes } = await start({
+      abort: controller.signal,
+    });
+    first.onExit(() => controller.abort());
+    await vi.advanceTimersByTimeAsync(timeoutMs);
+    expect(processes).toHaveLength(1);
+    expect((await handle.result).exit).toBe('aborted');
+    expect((await drain(handle)).some((e) => e.content === 'retrying')).toBe(
+      false,
+    );
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['stop', 'abort'])(
+    'cancels a stuck handshake immediately on %s',
+    async (action) => {
+      const controller = new AbortController();
+      const { handle, first, processes } = await start({
+        abort: controller.signal,
+      });
+      first.exitOnEnd = false;
+      first.exitOnTerm = false;
+      await first.nextRequest('initialize');
+      if (action === 'stop') await handle.stop();
+      else controller.abort();
+      expect(await handle.result).toMatchObject({
+        exit: 'aborted',
+        error: { reason: 'cancelled' },
+      });
+      expect(first.exited).toBe(true);
+      expect(processes).toHaveLength(1);
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+});
+
+describe('skills', () => {
   it("adds the run's skills folder as an extra skills root before the thread starts", async () => {
     let roots: unknown;
     const { adapter } = adapterWith(async (fake) => {
