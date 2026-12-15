@@ -74,20 +74,21 @@ const records = await db.repository('projects').findMany({ filter });
 
 ## 按字段类型选操作符
 
-| Builder 入口         | 方法                                                           | AST operator                                                                                      |
-| -------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `string()`／`text()` | `eq / ne`                                                      | `$eq / $ne`                                                                                       |
-| `string()`／`text()` | `includes / notIncludes / startsWith / endsWith`               | `$includes / $notIncludes / $startsWith / $endsWith`                                              |
-| `number()`           | `eq / ne / gt / gte / lt / lte`                                | `$eq / $ne / $gt / $gte / $lt / $lte`                                                             |
-| `date()`             | `on / notOn / before / after / notBefore / notAfter / between` | `$dateOn / $dateNotOn / $dateBefore / $dateAfter / $dateNotBefore / $dateNotAfter / $dateBetween` |
-| `time()`             | `eq / ne`                                                      | `$eq / $ne`                                                                                       |
-| `boolean()`          | `isTrue / isFalse`                                             | `$isTruly / $isFalsy`                                                                             |
-| 上述全部入口         | `empty / notEmpty`                                             | `$empty / $notEmpty`                                                                              |
-| `json()`             | 结构、路径、数组及 NULL                                        | 见 [JSON Filter](./filter.md#json-字段条件)                                                       |
+| Builder 入口           | 方法                                                           | AST operator                                                                                      |
+| ---------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `string()`／`text()`   | `eq / ne`                                                      | `$eq / $ne`                                                                                       |
+| `string()`／`text()`   | `includes / notIncludes / startsWith / endsWith`               | `$includes / $notIncludes / $startsWith / $endsWith`                                              |
+| `string()`／`number()` | `in`（见上方支持的字段类型）                                   | `$in`                                                                                             |
+| `number()`             | `eq / ne / gt / gte / lt / lte`                                | `$eq / $ne / $gt / $gte / $lt / $lte`                                                             |
+| `date()`               | `on / notOn / before / after / notBefore / notAfter / between` | `$dateOn / $dateNotOn / $dateBefore / $dateAfter / $dateNotBefore / $dateNotAfter / $dateBetween` |
+| `time()`               | `eq / ne`                                                      | `$eq / $ne`                                                                                       |
+| `boolean()`            | `isTrue / isFalse`                                             | `$isTruly / $isFalsy`                                                                             |
+| 上述全部入口           | `empty / notEmpty`                                             | `$empty / $notEmpty`                                                                              |
+| `json()`               | 结构、路径、数组及 NULL                                        | 见 [JSON Filter](./filter.md#json-字段条件)                                                       |
 
 字段组不是任意强制转换：uuid 用 `string()`，text 用 `text()`，integer／bigInt／decimal 等数值字段用 `number()`，date／datetime 用 `date()`。类型不匹配报 `FIELD_CAPABILITY_NOT_SUPPORTED`。
 
-数值 Filter 的字面量目前要求有限 `number`，不是原子更新所支持的 decimal string／bigint 输入。比较超出 JavaScript 安全精度的数值时，不要通过 `Number()` 强行转换绕过此限制。
+integer 和 increments 的筛选值必须是安全整数。bigInt 还接受十进制整数字符串，超出 JavaScript 安全整数范围的 ID 应按字符串传入，以免丢失精度。
 
 ### 空值与日期
 

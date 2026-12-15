@@ -18,6 +18,8 @@ authz.recordAccess.define(
 );
 ```
 
+For a rule that also grants personally owned records, use `anyScope([condition('ownerId', '$eq', principal.id), condition('departmentId', '$in', ids)])` from the same server entry point. An empty set grants only personally owned rows in this union. A NULL department never matches the set. Keep the entire array in one condition so the driver can bind it efficiently.
+
 Resolve memberships from trusted data and test the empty set. Mark person-dependent resolvers `.personal()`. A personless system key gains no rows from personal positive selections. Restrictions still apply. Add the key to the resource's `recordAccess` list when it has one.
 
 ## Discover optional plugins
