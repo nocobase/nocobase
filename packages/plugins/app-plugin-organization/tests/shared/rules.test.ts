@@ -528,11 +528,16 @@ describe('organization rules', () => {
         model.assignments
           .filter((row) => row.status === 'active' && row.isPrimary)
           .map((row) => model.positions.find((p) => p.id === row.positionId)!);
-      const r33 = structuredClone(model);
-      setUserDepartments(r33, 'sam', [row(sales.id, true, true)], defaults);
-      const r34 = structuredClone(model);
-      transferMembers(r34, ['sam'], sales.id, 'end', defaults);
-      for (const result of [r33, r34]) {
+      const singleChange = structuredClone(model);
+      setUserDepartments(
+        singleChange,
+        'sam',
+        [row(sales.id, true, true)],
+        defaults,
+      );
+      const bulkMove = structuredClone(model);
+      transferMembers(bulkMove, ['sam'], sales.id, 'end', defaults);
+      for (const result of [singleChange, bulkMove]) {
         model.assignments = result.assignments;
         expect(primary()).toEqual([
           expect.objectContaining({ departmentId: sales.id, isHead: true }),

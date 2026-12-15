@@ -155,13 +155,19 @@ function: Organization departments and members
   {
     "key": "organization.manage-only",
     "title": "A person with organization manage access but no read access looks for the Members page",
-    "expected": "The Members and Departments pages are not offered and opening their address is refused, while a person with both read and manage access, and no access to users, changes departments and adds members on them.",
+    "expected": "Without page access the Members and Departments pages are not offered and opening their address is refused, and with page access but no read access the pages show a permission error instead of departments or people; a person with page access, read and manage access, and no access to users, changes departments and adds members on them.",
     "permission": true
   },
   {
     "key": "organization.read-only-pages",
     "title": "A person with read-only organization access opens the Departments and Members pages",
-    "expected": "Both pages show the tree, department details and every person, with no checkboxes, Change departments, Add members or buttons to create, rename, move or delete departments.",
+    "expected": "With access to both pages and read access, both pages show the tree, department details and every person, with no checkboxes, Change departments, Add members or buttons to create, rename, move or delete departments.",
+    "permission": true
+  },
+  {
+    "key": "organization.members-page-only",
+    "title": "A person allowed to open only the Members page views members before any department exists",
+    "expected": "System settings offers Members but not Departments, and the Members page shows the setup note and every person with search but no Go to organization management link, while a person who may also open Departments sees the link and it opens the Departments page.",
     "permission": true
   },
   {

@@ -159,14 +159,22 @@ export async function seedOrganization(
 async function qualityAccounts(app: TestApp, password: string) {
   const authz = app.application.container.resolve(authorizationToken);
   await authz.permissionSets.create({ key: 'member', grants: [] });
-  const accounts = [
-    { key: 'manager', actions: ['read', 'manage'] },
-    { key: 'reader', actions: ['read'] },
-    { key: 'outsider', actions: [] },
-    { key: 'spare', actions: [] },
+  // Page access opens a settings page; the organization resource's actions read and change its data.
+  const both = ['departments', 'members'] as const;
+  const accounts: {
+    key: string;
+    pages: readonly ('departments' | 'members')[];
+    actions: string[];
+  }[] = [
+    { key: 'manager', pages: both, actions: ['read', 'manage'] },
+    { key: 'reader', pages: both, actions: ['read'] },
+    { key: 'outsider', pages: [], actions: [] },
+    { key: 'spare', pages: [], actions: [] },
+    // Opens the Members page only, so the Departments page and its link stay out of reach.
+    { key: 'members-reader', pages: ['members'], actions: ['read'] },
   ];
   const identities = [];
-  for (const { key, actions } of accounts) {
+  for (const { key, pages, actions } of accounts) {
     const email = `organization-${key}@example.com`;
     const response = await app.request('/auth/sign-up/email', {
       method: 'POST',
@@ -181,9 +189,20 @@ async function qualityAccounts(app: TestApp, password: string) {
         `Fixture account creation failed for ${key} (${response.status}): ${await response.text()}`,
       );
     const { user } = (await response.json()) as { user: { id: string } };
-    const grants = actions.length
-      ? [authz.settings.grant('organization', actions)]
-      : [];
+    const grants = [
+      ...pages.map((page) => ({
+        resource: { type: 'page', id: `settings.organization.${page}` },
+        actions: [{ action: 'access' }],
+      })),
+      ...(actions.length
+        ? [
+            {
+              resource: { type: 'resource', id: 'organization' },
+              actions: actions.map((action) => ({ action })),
+            },
+          ]
+        : []),
+    ];
     if (grants.length) {
       await authz.permissionSets.create({ key, grants });
       await authz.permissionSets.assign({
@@ -316,7 +335,7 @@ async function main(): Promise<void> {
               entity: 'departments',
               id: teamId,
               markers: ['Quality Engineering'],
-              read: ['manager', 'reader'],
+              read: ['manager', 'reader', 'members-reader'],
               write: ['manager'],
               readBack: '/api/organization/departments',
               boundary: 'container',
@@ -325,7 +344,7 @@ async function main(): Promise<void> {
               entity: 'positions',
               id: id(10002),
               markers: ['Quality Engineering'],
-              read: ['manager', 'reader'],
+              read: ['manager', 'reader', 'members-reader'],
               write: ['manager'],
               readBack: '/api/organization/departments',
               boundary: 'container',
@@ -334,7 +353,7 @@ async function main(): Promise<void> {
               entity: 'assignments',
               id: id(30000),
               markers: ['Organization reader'],
-              read: ['manager', 'reader'],
+              read: ['manager', 'reader', 'members-reader'],
               write: ['manager'],
               readBack: `/api/organization/departments/${teamId}/members`,
               boundary: 'container',
@@ -382,17 +401,17 @@ async function main(): Promise<void> {
               },
             },
           },
-          // Both pages open with `organization:read`. Changing departments and adding members need `organization:manage`
-          // on top of it, and never the Users plugin's read permission: the picker lists people through
-          // `/organization/members`.
+          // Each page opens with its own page access and shows data with `organization:read`. Changing departments and
+          // adding members need `organization:manage` on top of it, and never the Users plugin's read permission: the
+          // picker lists people through `/organization/members`.
           declarations: [
             {
               resource: '/settings/organization/departments',
-              action: 'settings:organization/read',
+              action: 'page:settings.organization.departments/access',
             },
             {
               resource: '/settings/organization/members',
-              action: 'settings:organization/read',
+              action: 'page:settings.organization.members/access',
             },
           ],
         },

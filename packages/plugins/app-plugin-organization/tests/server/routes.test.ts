@@ -452,6 +452,7 @@ test('limits new assignments to current person accounts and ends assignments whe
   expect(commits).toHaveLength(before + 1);
   expect(commits.at(-1)).toMatchObject({
     actorId: manager.user.id,
+    locale: 'zh-CN',
     summary: '删除账号 FormerEmployee，移出所有部门',
   });
   expect(await read(await manager.fetch(search))).toMatchObject({
@@ -467,6 +468,20 @@ test('limits new assignments to current person accounts and ends assignments whe
   expect(history.filter(({ status }) => status === 'active')).toEqual([]);
   expect(history.every(({ endDate }) => endDate != null)).toBe(true);
   await expectIneligible(employee.user.id);
+  // Earlier history keeps the deleted person's name for a caller that authorizes the history read, while current reads
+  // drop the account: an organization reader finds nothing of it, and a person without organization access is refused.
+  expect(
+    await auth.historicalPersonNames([employee.user.id, manager.user.id]),
+  ).toEqual([
+    { id: employee.user.id, name: 'FormerEmployee' },
+    { id: manager.user.id, name: 'AccountManager' },
+  ]);
+  expect(await auth.findPeopleByIds([employee.user.id])).toEqual([]);
+  expect((await legacy.fetch(search)).status).toBe(403);
+  expect(
+    (await legacy.fetch(`${live}/users/${employee.user.id}/departments`))
+      .status,
+  ).toBe(403);
 
   // Restore the soft-deleted record without creating any new assignments.
   await testApp.connection.query
@@ -920,6 +935,32 @@ test('isolates draft changes, rejects new errors, and rolls back when a commit h
     (await addDepartment(manager, 'Live', null));
   expect((await manager.fetch(`${draft}/departments`)).status).toBe(403);
   expect((await planner.fetch(`${live}/departments`)).status).toBe(403);
+  // Neither manager writes to the other's organization, and a refused write changes nothing on either side.
+  const commitsBeforeRefusals = commits.length;
+  expect(
+    (
+      await manager.fetch(
+        `${draft}/departments`,
+        json('POST', { name: 'Live into plan', parentId: null }),
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await planner.fetch(
+        `${live}/departments`,
+        json('POST', { name: 'Plan into live', parentId: root.id }),
+      )
+    ).status,
+  ).toBe(403);
+  expect(commits).toHaveLength(commitsBeforeRefusals);
+  expect(
+    (
+      await read<{ data: Department[] }>(
+        await manager.fetch(`${live}/departments`),
+      )
+    ).data.map(({ name }) => name),
+  ).not.toContain('Plan into live');
   const before = commits.length;
   const queries = testApp.application.container.resolve(
     organizationQueryServiceToken,
@@ -948,13 +989,13 @@ test('isolates draft changes, rejects new errors, and rolls back when a commit h
       json('POST', { userIds: [planner.user.id] }),
     ),
   );
-  const roster = vi.spyOn(
+  const peopleCount = vi.spyOn(
     Object.getPrototypeOf(
       testApp.application.container
         .resolve(userAdministrationServiceToken)
         .withConnection(testApp.connection),
-    ) as { list: (input?: { userIds?: string[] }) => unknown },
-    'list',
+    ) as { countPeople: () => Promise<number> },
+    'countPeople',
   );
   try {
     const planned = await read<{ meta: Record<string, unknown> }>(
@@ -964,9 +1005,17 @@ test('isolates draft changes, rejects new errors, and rolls back when a commit h
     );
     expect(planned.meta).toMatchObject({ total: 1 });
     expect(planned.meta).not.toHaveProperty('peopleTotal');
-    expect(roster.mock.calls.filter(([input]) => !input?.userIds)).toEqual([]);
+    expect(peopleCount).not.toHaveBeenCalled();
+    // The same request on the live organization does count the roster.
+    const current = await read<{ meta: Record<string, unknown> }>(
+      await manager.fetch(
+        `${live}/departments/${root.id}/members?includePeopleTotal=true`,
+      ),
+    );
+    expect(current.meta).toHaveProperty('peopleTotal');
+    expect(peopleCount).toHaveBeenCalledOnce();
   } finally {
-    roster.mockRestore();
+    peopleCount.mockRestore();
   }
   expect(
     (

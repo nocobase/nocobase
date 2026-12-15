@@ -17,7 +17,7 @@ function flatten(
 }
 
 // An extension replaces both pages by these ids, so their ids, paths and permission are a public contract.
-it('declares both pages in an Organization category behind organization:read', () => {
+it('declares both pages in an Organization category, each behind its own page access', () => {
   const { routes } = resolveAppClientContributions([
     {
       packageName: '@example/app',

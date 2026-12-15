@@ -80,7 +80,7 @@ export async function removeUserFromOrganization(
   if (user.kind !== 'person') return;
   await organization.mutateDuringUserRemoval(
     connection,
-    { actorId, summary: summariesFor(locale).removeUser(user.name) },
+    { actorId, locale, summary: summariesFor(locale).removeUser(user.name) },
     (model, { now }) =>
       endUserAssignments(model, user.id, serverBusinessDate(now)),
   );

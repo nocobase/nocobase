@@ -21,7 +21,7 @@ The client adds an Organization category to System settings with two pages. Depa
 
 ## Deleted accounts
 
-Organization joins the authentication plugin's account removal: when an account is deleted, its active memberships end and the departments it managed are left without a manager, in the same transaction, and the change is recorded with the deleting person as the actor and in their language. If any later step of the deletion fails, the organization keeps its memberships. Deleted and service accounts never appear in the pages, the pickers or the counts. Memberships a deleted account kept from before the hook ran can still be removed on the Members page, and the manager role cleared from them.
+Organization joins the authentication plugin's account removal: when an account is deleted, its active memberships end and the departments it managed are left without a manager, in the same transaction, and the change is recorded with the deleting person as the actor and in their language. If any later step of the deletion fails, the organization keeps its memberships. Deleted and service accounts never appear in the pages, the pickers or the counts. Memberships a deleted account kept from before the hook ran stay out of the pages too; with the account's id, remove them with `DELETE /api/organization/departments/{departmentId}/members/{userId}` and clear the manager role with `PATCH` on the same path and `{ "isHead": false }`.
 
 Default does not configure user deletion, so the Users page offers no Delete until an application registers a role scope that both vets (`assertCanDelete`) and cleans up (`onDelete`) a deleted account; see the Users plugin.
 

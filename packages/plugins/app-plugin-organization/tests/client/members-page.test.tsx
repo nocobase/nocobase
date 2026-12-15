@@ -945,4 +945,21 @@ describe('Members page', () => {
       screen.queryByRole('button', { name: /^Change departments/ }),
     ).toBeNull();
   });
+  it('keeps the setup note and everyone listed without a link for a viewer who may not open Departments', async () => {
+    const fake = new FakeOrganization();
+    fake.departments = [];
+    fake.memberships = [];
+    render({ fake, actions: ['read'], pages: ['members'] });
+    await row('Ada');
+    const notice = screen.getByRole('region', { name: 'Organization setup' });
+    within(notice).getByText(
+      'The organization is not set up yet. Create departments to arrange members.',
+    );
+    expect(
+      within(notice).queryByRole('link', {
+        name: 'Go to organization management',
+      }),
+    ).toBeNull();
+    expect(screen.getByRole('searchbox')).toBeTruthy();
+  });
 });

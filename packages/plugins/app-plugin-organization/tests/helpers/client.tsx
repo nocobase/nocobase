@@ -409,11 +409,14 @@ export function renderOrganizationPage(
   page: ReactElement,
   {
     actions = ['read', 'manage'],
+    pages = ['departments', 'members'],
     fake = new FakeOrganization(),
     query = '',
     answer,
   }: {
     readonly actions?: readonly string[];
+    /** The settings pages the viewer may open. */
+    readonly pages?: readonly ('departments' | 'members')[];
     readonly fake?: FakeOrganization;
     readonly query?: string;
     readonly answer?: (call: ApiCall) => unknown;
@@ -438,6 +441,13 @@ export function renderOrganizationPage(
                   resource: { type: 'resource', id: 'organization' },
                   actions,
                 },
+                ...pages.map((page) => ({
+                  resource: {
+                    type: 'page',
+                    id: `settings.organization.${page}`,
+                  },
+                  actions: ['access'],
+                })),
               ],
             },
           };
