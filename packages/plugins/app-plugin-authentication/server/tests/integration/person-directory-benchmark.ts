@@ -70,24 +70,31 @@ try {
     async () => (await users.historicalPersonNames(ids)).length,
     ids.length,
   );
+  const sample = [ids[0]!, ids[ids.length / 2]!, ids.at(-1)!];
+  await measure(
+    'three names',
+    async () => (await users.historicalPersonNames(sample)).length,
+    sample.length,
+  );
   await measure(
     'first page',
     async () => (await users.listPeople()).items.length,
     20,
   );
-  for (const [label, excludeUserIds] of [
-    ['none', ids],
-    ['first', ids.slice(1)],
-    ['last', ids.slice(0, -1)],
+  for (const [label, unassignedId] of [
+    ['none', undefined],
+    ['first', sample[0]],
+    ['middle', sample[1]],
+    ['last', sample[2]],
   ] as const) {
-    const expected = ids.length - excludeUserIds.length;
+    const excludeUserIds = ids.filter((id) => id !== unassignedId);
+    const expected = unassignedId === undefined ? 0 : 1;
     await measure(
       'unassigned ' + label,
       async () => {
         const { items, total } = await users.listPeople({ excludeUserIds });
         assert.equal(total, expected);
-        if (expected)
-          assert.equal(items[0]?.id, label === 'first' ? ids[0] : ids.at(-1));
+        assert.equal(items[0]?.id, unassignedId);
         return items.length;
       },
       expected,

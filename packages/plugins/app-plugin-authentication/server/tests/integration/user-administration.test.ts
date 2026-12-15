@@ -342,6 +342,34 @@ describe('user administration', () => {
     expect(disconnectUser).not.toHaveBeenCalled();
   });
 
+  it('rolls back a completed hook when the account update is declined', async () => {
+    const fixture = await createAuthFixture({
+      databaseHooks: { user: { update: { before: async () => false } } },
+    });
+    fixtures.push(fixture);
+    const { cookie } = await fixture.signUp();
+    const cleanup: UserRemovalHook = async ({ connection, user }) => {
+      await connection.query
+        .updateTable('user')
+        .set({ name: 'Changed' })
+        .where('id', '=', user.id)
+        .execute();
+    };
+    const users = createUserAdministrationService({
+      ...fixture,
+      beforeRemove: new Set([cleanup]),
+    });
+    const [alice] = (await users.list()).items;
+    await expect(users.remove(alice!.id, 'operator')).rejects.toThrow(
+      'User deletion was declined.',
+    );
+    expect((await users.get(alice!.id))?.name).toBe('Alice');
+    expect(
+      (await fixture.router.request('/private', { headers: { cookie } }))
+        .status,
+    ).toBe(200);
+  });
+
   it('defers session effects and hook writes to the caller’s outer commit', async () => {
     const { users, connection, signUp, router, disconnectUser, beforeRemove } =
       await setup();
