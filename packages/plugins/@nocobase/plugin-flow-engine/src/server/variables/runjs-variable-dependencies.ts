@@ -151,13 +151,30 @@ function readDataProperty(value: unknown, key: string): unknown {
   return value && typeof value === 'object' ? Object.getOwnPropertyDescriptor(value, key)?.value : undefined;
 }
 
+function getRegisteredStepUse(registry: unknown, flow: string, step: string) {
+  const steps = readDataProperty(readDataProperty(registry, flow), 'steps');
+  return readDataProperty(readDataProperty(steps, step), 'use');
+}
+
+function isCustomRequestVariablePath(model: unknown, path: readonly string[]) {
+  if (path[path.length - 2] !== 'variablePaths') return false;
+  const [root, flow, step] = path;
+  const registry = readDataProperty(model, 'flowRegistry');
+  if (root === 'flowRegistry' && path.length === 7 && step === 'steps' && path[4] === 'defaultParams') {
+    return getRegisteredStepUse(registry, flow, path[3]) === 'customRequest';
+  }
+  if (root !== 'stepParams' || path.length !== 5) return false;
+  if (readDataProperty(model, 'use') === 'CustomRequestActionModel') {
+    if (flow === 'customRequestClickSettings' && step === 'sendRequest') return true;
+    if (flow === 'customRequestSettings' && step === 'requestConfig') return true;
+  }
+  return getRegisteredStepUse(registry, flow, step) === 'customRequest';
+}
+
 function isPersistedRunJsPath(pathTail: readonly string[], flowRegistry?: unknown) {
   const tail = pathTail.slice(-3);
   if (RUNJS_PATH_SUFFIXES.has(tail.join('.'))) return true;
-  if (tail[0] === 'stepParams') {
-    const steps = readDataProperty(readDataProperty(flowRegistry, tail[1]), 'steps');
-    if (readDataProperty(readDataProperty(steps, tail[2]), 'use') === 'runjs') return true;
-  }
+  if (tail[0] === 'stepParams' && getRegisteredStepUse(flowRegistry, tail[1], tail[2]) === 'runjs') return true;
   const path = pathTail.join('.');
   return (
     /(?:^|\.)linkageRules\.value\.\d+\.actions\.\d+\.params\.value\.\d+\.value$/.test(path) ||
@@ -642,7 +659,10 @@ export function prepareFlowModelVariableSource(
         }
         let prepared = input;
         if (typeof input === 'string' && !options.isRunJsValuePath) {
-          if (pathTail.join('.') === 'stepParams.markdownBlockSettings.editMarkdown.content') {
+          if (Array.isArray(parent) && input.startsWith('ctx.') && isCustomRequestVariablePath(value, pathTail)) {
+            // Custom requests persist bare paths but send templates to variables:resolve.
+            prepared = `{{${input}}}`;
+          } else if (pathTail.join('.') === 'stepParams.markdownBlockSettings.editMarkdown.content') {
             prepared = prepareMarkdownVariableSource(input);
           } else if (isPersistedRunJsStringPath(pathTail)) {
             prepared = prepareRunJsCode(input, undefined, true);
