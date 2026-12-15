@@ -104,6 +104,37 @@ function: Application shell and plugin inventory
     "key": "examples-ui.full-width-page",
     "title": "A user works on a full-width page and its child page on a wide screen",
     "expected": "On a screen wider than 1440px plus the sidebar, a page declared full width and the covering child page it opens both span the whole content column beside the sidebar."
+  },
+  {
+    "key": "application.enter-without-websocket",
+    "title": "A signed-in user opens the application while WebSocket connections are blocked",
+    "expected": "With /ws unreachable, the user goes straight to the home page and permitted pages load their data without a long wait or a full-screen connection error; after a few seconds a warning notice below the top bar says the network connection is unstable and pages can't update automatically, and the page stays usable."
+  },
+  {
+    "key": "application.network-notice-retry",
+    "title": "A user retries after the connection drops and sees the notice clear when it recovers",
+    "expected": "When the connection stays down for a few seconds a notice with Retry now appears without blocking the page; once the server is reachable again, after Retry now or on its own, the notice disappears and the page shows current data and permissions."
+  },
+  {
+    "key": "application.offline-notice",
+    "title": "A user whose device goes offline is told to check the network",
+    "expected": "A few seconds after the device goes offline, a notice says the user is offline and should check the network connection, with no retry button; it disappears as soon as the device is back online."
+  },
+  {
+    "key": "application.permission-revoked-while-disconnected",
+    "title": "A member keeps a page open while an administrator revokes access during a connection outage",
+    "expected": "While the member's WebSocket connection is down, an administrator removes the member's access to the open page; once the connection recovers, the same page shows \"Access denied\" without a manual reload, while an administrator keeps seeing the page.",
+    "permission": true
+  },
+  {
+    "key": "application.network-notice-phone",
+    "title": "A phone user uses the navigation and reaches the last item of a long page while the network notice shows",
+    "expected": "On a 390px-wide phone with the connection notice showing as a one-line warning strip below the top bar, the top bar's buttons still respond, and on a long page such as System settings › System › Plugins the last item and its button are fully visible at the end of the scroll and respond to a tap; Retry now still works."
+  },
+  {
+    "key": "application.network-notice-expand",
+    "title": "A phone user reads the full network notice and folds it again",
+    "expected": "On a 390px-wide phone the network notice shows on one line ending in an ellipsis with Retry now beside it; tapping the expand toggle or the message shows the whole message, and tapping again folds it back to one line. On a 1440px-wide desktop the full message shows on one line with no expand toggle."
   }
 ]
 ```

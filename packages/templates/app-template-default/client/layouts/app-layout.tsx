@@ -11,6 +11,7 @@ import { Outlet, useLocation } from 'react-router';
 
 import { BrandWatermark } from '#components/brand-watermark';
 import { Breadcrumbs } from '#components/breadcrumbs';
+import { NetworkStatusBar } from '#components/network-status-bar';
 
 import { PersonalSettingsDialog } from '../routing/personal-settings-dialog.js';
 import { ThemeAccountSync } from '../theme/theme-account.js';
@@ -234,6 +235,9 @@ export function AppLayout({
                   }
                 />
               </LayoutHeader>
+              {/* A lasting network problem, in the column's flow below the header: the content row below gives up its
+                height, so the notice never covers the navigation, the page or its sticky action bars. */}
+              <NetworkStatusBar />
               {/* The content row: the page, and beside it the asides plugins register (such as the Agent panel),
             which take the width they need while the page narrows. */}
               <div className='relative flex min-h-0 flex-1'>

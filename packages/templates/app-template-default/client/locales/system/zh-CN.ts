@@ -66,10 +66,11 @@ const systemZhCN: SystemResource = {
     edgeHelp: '按 Enter 或空格键选择转移。',
   },
   settings,
-  'auth.preparingSession': '正在准备登录会话…',
-  'auth.connectionFailed': '连接失败',
-  'auth.connectionFailedDescription':
-    '实时连接暂时无法准备就绪。请重试后进入应用，或退出登录。',
+  'network.offline': '网络已断开，请检查网络连接。',
+  'network.unstable': '网络连接不稳定，页面暂时无法自动刷新，正在重连…',
+  'network.retry': '立即重试',
+  'network.showMore': '展开完整提示',
+  'network.showLess': '收起',
 
   'auth.passwordResetSuccess': '密码已重置，请用新密码登录。',
   'auth.requestNewResetLink': '重新申请重置链接',

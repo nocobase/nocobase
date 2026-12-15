@@ -23,12 +23,15 @@ export interface AuthenticationContextValue {
   readonly session: AuthClient['$Infer']['Session'] | null;
   readonly isPending: boolean;
   readonly refresh: () => Promise<void>;
-  /** First realtime identity preparation; independent of the session query. */
+  /**
+   * @deprecated Always `'ready'`: signed-in pages no longer wait for the realtime connection, which reconnects as the
+   * current identity in the background. Kept so existing consumers still compile.
+   */
   readonly preparation: 'preparing' | 'ready' | 'failed';
+  /** Reconnects the realtime connection now instead of waiting for its next automatic attempt. */
   readonly retryPreparation: () => void;
 }
 
-const PREPARATION_TIMEOUT_MS = 10_000;
 const AuthenticationContext = createContext<
   AuthenticationContextValue | undefined
 >(undefined);
@@ -62,81 +65,24 @@ export function AuthenticationProvider({
     session?.session.id ?? null,
   ]);
   const signedIn = session !== null;
-  const [retry, setRetry] = useState(0);
-  const retryPreparation = useCallback(
-    (): void => setRetry((value) => value + 1),
-    [],
-  );
-  const [prepared, setPrepared] = useState<{
-    sessionKey: string;
-    retry: number;
-    status: AuthenticationContextValue['preparation'];
-  }>();
-  const previousSessionRef = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (isPending) return;
+  // Only an already-created connection with subscriptions is reconnected; otherwise nothing would use it.
+  const reconnect = useCallback((): void => {
     const realtime = services.has(realtimeClientToken)
       ? services.resolveIfCreated(realtimeClientToken)
       : undefined;
+    if (realtime?.active) realtime.reconnect();
+  }, [services]);
+  const previousSessionRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (isPending) return;
     const changed = previousSessionRef.current !== sessionKey;
     const hadSession = previousSessionRef.current !== undefined;
     previousSessionRef.current = sessionKey;
-    if (!signedIn) {
-      // Sign-out must also remove the identity from an existing connection.
-      if (changed && hadSession) realtime?.reconnect();
-      return;
-    }
-    if (
-      !changed &&
-      prepared?.sessionKey === sessionKey &&
-      prepared.retry === retry &&
-      prepared.status === 'ready'
-    )
-      return;
-    const publish = (
-      status: AuthenticationContextValue['preparation'],
-    ): void => {
-      // Preparation is an external connection lifecycle, independent of rendering.
-
-      setPrepared({ sessionKey, retry, status });
-    };
-    if (!realtime?.active) {
-      publish('ready');
-      return;
-    }
-    let cancelled = false;
-    publish('preparing');
-    const unsubscribe = realtime.onOpen(() => {
-      // Let connection callbacks finish before rendering signed-in providers.
-      // Permission snapshots wait for their own topic acknowledgements.
-      queueMicrotask(() => {
-        if (cancelled) return;
-        cancelled = true;
-        clearTimeout(timer);
-        unsubscribe();
-        publish('ready');
-      });
-    });
-    const timer = setTimeout(() => {
-      cancelled = true;
-      unsubscribe();
-      publish('failed');
-    }, PREPARATION_TIMEOUT_MS);
-    // Even cookie startup reconnects: connected alone does not prove identity.
-    realtime.reconnect();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      unsubscribe();
-    };
-  }, [isPending, sessionKey, signedIn, services, retry]);
-  const preparation = !signedIn
-    ? 'ready'
-    : !isPending &&
-        prepared?.sessionKey === sessionKey &&
-        prepared.retry === retry
-      ? prepared.status
-      : 'preparing';
+    // Reconnect as the current identity on sign-in, sign-out, account switches and cookie startup, since an open
+    // connection alone does not prove whose it is. Nothing waits for it: HTTP carries the session and its
+    // permissions, and the connection catches up in the background, its acknowledgements invalidating what was read.
+    if (changed && (signedIn || hadSession)) reconnect();
+  }, [isPending, sessionKey, signedIn, reconnect]);
   return (
     <AuthenticationContext.Provider
       value={{
@@ -144,8 +90,8 @@ export function AuthenticationProvider({
         session,
         isPending,
         refresh,
-        preparation,
-        retryPreparation,
+        preparation: 'ready',
+        retryPreparation: reconnect,
       }}
     >
       {children}
