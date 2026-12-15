@@ -68,6 +68,27 @@ describe('role deletion', () => {
     expect(app.acl.getRole(roleName).getResource('orders')).toBeUndefined();
   });
 
+  it('keeps only the replacement permissions when a role UID is reused in the same transaction', async () => {
+    const roles = app.db.getRepository('roles');
+    await app.db.sequelize.transaction(async (transaction) => {
+      await roles.destroy({ filterByTk: roleName, transaction });
+      await roles.create({
+        values: {
+          name: roleName,
+          snippets: ['newRole'],
+          resources: [{ name: 'invoices', usingActionsConfig: true, actions: [{ name: 'view', fields: ['id'] }] }],
+        },
+        transaction,
+      });
+    });
+
+    const role = app.acl.getRole(roleName);
+    expect(role).toBeDefined();
+    expect(role.snippets.has('newRole')).toBe(true);
+    expect(role.getResource('orders')).toBeUndefined();
+    expect(role.getResource('invoices').getAction('view')).toMatchObject({ fields: ['id'] });
+  });
+
   it('keeps stored and loaded permissions when deletion rolls back', async () => {
     const { db } = app;
     await expect(

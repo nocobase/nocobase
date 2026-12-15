@@ -96,7 +96,7 @@ export class PluginACLServer extends Plugin {
         withOutResources: true,
       });
 
-      // The UID may have been reused before the deletion message arrived.
+      // The UID may have been reused in the same transaction or before another node received the deletion.
       if (type === 'removeRole') {
         const strategies = await this.db.getRepository('dataSourcesRoles').find({ filter: { roleName } });
         for (const strategy of strategies) {
@@ -327,9 +327,9 @@ export class PluginACLServer extends Plugin {
 
     this.app.db.on('roles.afterDestroy', (model, { transaction }) => {
       const roleName = model.get('name');
-      const invalidate = () => {
-        this.removeRoleFromACLs(roleName);
-        return this.sendSyncMessage({ type: 'removeRole', roleName });
+      const invalidate = async () => {
+        const message = { type: 'removeRole', roleName };
+        await Promise.all([this.handleSyncMessage(message), this.sendSyncMessage(message)]);
       };
       if (transaction) {
         transaction.afterCommit(invalidate);
