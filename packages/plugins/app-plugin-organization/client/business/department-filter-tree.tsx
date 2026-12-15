@@ -215,7 +215,12 @@ export function DepartmentFilterTree({
         break;
       case 'ArrowRight':
         if (node.children.length && !row.open) setOpen(node, true);
-        else if (row.open) move(node.children[0]?.department.id);
+        else if (row.open) {
+          // The first child still shown: a search can hide the earlier ones.
+          const next = rows[index + 1];
+          if (next?.parentId === node.department.id)
+            move(next.node.department.id);
+        }
         break;
       case 'ArrowLeft':
         if (node.children.length && row.open && !shown) setOpen(node, false);

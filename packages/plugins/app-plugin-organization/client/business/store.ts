@@ -27,6 +27,11 @@ const REVALIDATE_AFTER_MS = 5000;
 /** A result nobody watches is dropped after this delay; reopening within it shows it while revalidating. */
 const KEEP_UNWATCHED_MS = 60000;
 
+/** A refused or signed-out read is not requested again until the session, permissions or a reload change it. */
+function isDenied(error: DepartmentQueryError | null | undefined): boolean {
+  return error?.kind === 'forbidden' || error?.kind === 'unauthenticated';
+}
+
 export function toDepartmentError(error: unknown): DepartmentQueryError {
   if (error instanceof ApiClientError) {
     const { status, reason } = error;
@@ -73,6 +78,9 @@ type Listener = () => void;
 export abstract class Entry {
   protected readonly listeners: Set<Listener> = new Set();
   private dropTimer: ReturnType<typeof setTimeout> | undefined;
+  private releaseTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Nobody watched it for at least one task, such as a closed select or a page left and opened again. */
+  private released = false;
 
   public constructor(
     protected readonly store: DepartmentStore,
@@ -91,15 +99,27 @@ export abstract class Entry {
   protected watch(listener: Listener): () => void {
     this.listeners.add(listener);
     clearTimeout(this.dropTimer);
+    clearTimeout(this.releaseTimer);
     return () => {
       this.listeners.delete(listener);
       if (this.listeners.size) return;
       this.unwatched();
+      // A component resubscribing within the same render does not count as reopening.
+      this.releaseTimer = setTimeout(() => {
+        this.released = true;
+      }, 0);
       this.dropTimer = setTimeout(
         () => this.store.drop(this),
         KEEP_UNWATCHED_MS,
       );
     };
+  }
+
+  /** Whether it is watched again after a pause; reading it resets the flag. */
+  protected reopened(): boolean {
+    const released = this.released;
+    this.released = false;
+    return released;
   }
 
   /** Nobody watches any more: cancel what is in flight. */
@@ -135,8 +155,15 @@ export class Query<T> extends Entry {
   public snapshot = (): QuerySnapshot<T> => this.current;
 
   public subscribe = (listener: Listener): (() => void) => {
+    const reopened = this.reopened();
     const stop = this.watch(listener);
-    if (this.stale && !this.controller) this.fetch();
+    // Opening again refreshes a kept result once for everyone watching it: records or business permissions can
+    // change without a new organization revision. The kept result stays on screen until the answer replaces it.
+    if (
+      !this.controller &&
+      (this.stale || (reopened && !isDenied(this.current.error)))
+    )
+      this.fetch();
     return stop;
   };
 
@@ -202,7 +229,8 @@ export class Query<T> extends Entry {
   }
 
   public revalidate(): void {
-    if (!this.watched || this.controller) return;
+    if (!this.watched || this.controller || isDenied(this.current.error))
+      return;
     if (Date.now() - this.fetchedAt < REVALIDATE_AFTER_MS) return;
     this.fetch();
   }
@@ -347,17 +375,28 @@ export interface NameState {
   readonly error: DepartmentQueryError | null;
 }
 
-/** Names of one scope: requests within a tick are deduplicated and sent in batches of up to 500 IDs. */
+/**
+ * Names of one scope: requests within a tick are deduplicated and sent in batches of up to 500 IDs. Every label shown
+ * comes from one organization revision: a batch reporting another one drops the other labels, cancels the requests
+ * in flight and asks again for every ID still shown. A refused batch makes every ID of the scope unavailable and stops
+ * further requests until the scope is reloaded or the session or permissions change.
+ */
 export class NameScope extends Entry {
   private readonly resolved = new Map<string, NameState>();
   private readonly pending = new Set<string>();
   private readonly inFlight = new Set<string>();
   private readonly watchers = new Map<string, number>();
   private readonly controllers = new Set<AbortController>();
+  /** IDs nobody showed for at least one task; showing them again refreshes them once. */
+  private readonly releasedIds = new Set<string>();
+  private readonly releasing = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private namesReleaseTimer: ReturnType<typeof setTimeout> | undefined;
   private generation = 0;
   private fetchedAt = 0;
   private currentVersion = 0;
+  private revision: string | undefined;
+  private denied: DepartmentQueryError | null = null;
 
   public constructor(
     store: DepartmentStore,
@@ -382,15 +421,28 @@ export class NameScope extends Entry {
 
   public subscribe(ids: readonly string[], listener: Listener): () => void {
     const stop = this.watch(listener);
-    for (const id of ids)
+    const refresh = new Set<string>();
+    for (const id of ids) {
       this.watchers.set(id, (this.watchers.get(id) ?? 0) + 1);
-    this.request(ids);
+      this.releasing.delete(id);
+      if (this.releasedIds.delete(id) && this.resolved.has(id)) refresh.add(id);
+    }
+    this.request(ids, refresh);
     return () => {
       for (const id of ids) {
         const count = (this.watchers.get(id) ?? 1) - 1;
         if (count) this.watchers.set(id, count);
-        else this.watchers.delete(id);
+        else {
+          this.watchers.delete(id);
+          this.releasing.add(id);
+        }
       }
+      if (this.releasing.size && this.namesReleaseTimer === undefined)
+        this.namesReleaseTimer = setTimeout(() => {
+          this.namesReleaseTimer = undefined;
+          for (const id of this.releasing) this.releasedIds.add(id);
+          this.releasing.clear();
+        }, 0);
       stop();
     };
   }
@@ -400,18 +452,27 @@ export class NameScope extends Entry {
     this.emit();
   }
 
-  private request(ids: readonly string[]): void {
+  /** Queues IDs without a label, and those in `refresh` even with one, which stays shown until the answer. */
+  private request(
+    ids: readonly string[],
+    refresh: ReadonlySet<string> = new Set(),
+  ): void {
     let added = false;
+    let changed = false;
     for (const id of ids) {
-      if (
-        this.resolved.has(id) ||
-        this.inFlight.has(id) ||
-        this.pending.has(id)
-      )
+      if (this.inFlight.has(id) || this.pending.has(id)) continue;
+      if (this.denied) {
+        if (!this.resolved.has(id)) {
+          this.resolved.set(id, { label: null, error: this.denied });
+          changed = true;
+        }
         continue;
+      }
+      if (this.resolved.has(id) && !refresh.has(id)) continue;
       this.pending.add(id);
       added = true;
     }
+    if (changed) this.bump();
     // Wait for the rest of the render to ask too, so a table's labels go out together.
     if (added && this.timer === undefined)
       this.timer = setTimeout(() => this.flush(), 0);
@@ -421,6 +482,10 @@ export class NameScope extends Entry {
     this.timer = undefined;
     const ids = [...this.pending];
     this.pending.clear();
+    this.lookup(ids);
+  }
+
+  private lookup(ids: readonly string[]): void {
     const generation = this.generation;
     for (let start = 0; start < ids.length; start += NAMES_BATCH_SIZE) {
       const batch = ids.slice(start, start + NAMES_BATCH_SIZE);
@@ -431,49 +496,87 @@ export class NameScope extends Entry {
         (result) => {
           this.controllers.delete(controller);
           if (generation !== this.generation) return;
-          const found = new Map(result.data.map((label) => [label.id, label]));
-          for (const id of batch) {
-            this.inFlight.delete(id);
-            this.resolved.set(id, {
-              label: found.get(id) ?? null,
-              error: null,
-            });
-          }
-          this.fetchedAt = Date.now();
-          this.bump();
-          this.store.noteRevision(this.scope, result.meta.revision, this);
+          for (const id of batch) this.inFlight.delete(id);
+          this.accept(batch, result);
         },
         (cause: unknown) => {
           this.controllers.delete(controller);
           if (generation !== this.generation) return;
           for (const id of batch) this.inFlight.delete(id);
           if (isAbort(cause, controller.signal)) return;
-          const error = toDepartmentError(cause);
-          // A refused lookup clears every name of the scope, not just this batch.
-          if (error.kind === 'forbidden') this.resolved.clear();
-          for (const id of batch) this.resolved.set(id, { label: null, error });
-          this.bump();
+          this.fail(batch, toDepartmentError(cause));
         },
       );
     }
   }
 
-  protected unwatched(): void {}
-
-  /** Reloads the watched IDs, dropping every earlier label and failure. */
-  public invalidate(): void {
+  /** Cancels every request in flight or queued; their answers are ignored. */
+  private cancel(): void {
     this.generation += 1;
     for (const controller of this.controllers) controller.abort();
     this.controllers.clear();
     this.inFlight.clear();
     this.pending.clear();
+  }
+
+  private accept(
+    batch: readonly string[],
+    result: DepartmentNamesResult,
+  ): void {
+    const { revision } = result.meta;
+    const changed = this.revision !== undefined && this.revision !== revision;
+    if (changed) {
+      // Labels of another revision must not stay beside these ones.
+      this.cancel();
+      this.resolved.clear();
+    }
+    this.revision = revision;
+    const found = new Map(result.data.map((label) => [label.id, label]));
+    for (const id of batch)
+      this.resolved.set(id, { label: found.get(id) ?? null, error: null });
+    this.fetchedAt = Date.now();
+    if (changed) this.request([...this.watchers.keys()]);
+    this.bump();
+    this.store.noteRevision(this.scope, revision, this);
+  }
+
+  private fail(batch: readonly string[], error: DepartmentQueryError): void {
+    if (isDenied(error)) {
+      // Every name of the scope goes, not just this batch's, and nothing is asked again automatically.
+      this.denied = error;
+      this.cancel();
+      for (const id of new Set([
+        ...this.resolved.keys(),
+        ...this.watchers.keys(),
+      ]))
+        this.resolved.set(id, { label: null, error });
+      this.bump();
+      return;
+    }
+    for (const id of batch) {
+      // A failed refresh keeps the label it would have replaced.
+      if (this.resolved.get(id)?.label) continue;
+      this.resolved.set(id, { label: null, error });
+    }
+    this.bump();
+  }
+
+  protected unwatched(): void {}
+
+  /** Reloads the watched IDs, dropping every earlier label, failure and refusal. */
+  public invalidate(): void {
+    this.cancel();
     this.resolved.clear();
+    this.releasedIds.clear();
+    this.revision = undefined;
+    this.denied = null;
     this.request([...this.watchers.keys()]);
     this.bump();
   }
 
   /** Reloads only the IDs whose lookup failed. */
   public retry(): void {
+    if (this.denied) return;
     const failed = [...this.resolved]
       .filter(([, state]) => state.error)
       .map(([id]) => id);
@@ -483,47 +586,23 @@ export class NameScope extends Entry {
   }
 
   public revalidate(): void {
-    if (!this.watchers.size || this.inFlight.size) return;
+    if (
+      !this.watchers.size ||
+      this.inFlight.size ||
+      this.pending.size ||
+      this.denied
+    )
+      return;
     if (Date.now() - this.fetchedAt < REVALIDATE_AFTER_MS) return;
     // Keep showing the current labels until the new answer replaces them.
-    const ids = [...this.watchers.keys()];
-    const generation = this.generation;
-    for (let start = 0; start < ids.length; start += NAMES_BATCH_SIZE) {
-      const batch = ids.slice(start, start + NAMES_BATCH_SIZE);
-      const controller = new AbortController();
-      this.controllers.add(controller);
-      this.fetchedAt = Date.now();
-      this.send(batch, controller.signal).then(
-        (result) => {
-          this.controllers.delete(controller);
-          if (generation !== this.generation) return;
-          const found = new Map(result.data.map((label) => [label.id, label]));
-          for (const id of batch)
-            this.resolved.set(id, {
-              label: found.get(id) ?? null,
-              error: null,
-            });
-          this.bump();
-          this.store.noteRevision(this.scope, result.meta.revision, this);
-        },
-        (cause: unknown) => {
-          this.controllers.delete(controller);
-          if (
-            generation !== this.generation ||
-            isAbort(cause, controller.signal)
-          )
-            return;
-          if (toDepartmentError(cause).kind === 'forbidden') this.invalidate();
-        },
-      );
-    }
+    this.fetchedAt = Date.now();
+    this.lookup([...this.watchers.keys()]);
   }
 
   public dispose(): void {
     clearTimeout(this.timer);
-    this.generation += 1;
-    for (const controller of this.controllers) controller.abort();
-    this.controllers.clear();
+    clearTimeout(this.namesReleaseTimer);
+    this.cancel();
   }
 }
 

@@ -27,16 +27,19 @@ The types `DepartmentOption`, `DepartmentLabelData`, `DepartmentSelection`, `Dep
 
 Every component and hook sharing a source, record and query shares one request and one cached result in the application. A name request carries up to 500 deduplicated IDs; a tree loads pages of 100 and restarts from page one when two pages report different revisions. A search term nobody shows any more is cancelled, and a late answer for an earlier term never replaces the current list.
 
-The cache belongs to one session and permission revision. Signing in or out, switching accounts and any permission change the server announces start from an empty cache, even when the organization revision is unchanged. Results are revalidated when the window regains focus or a component opens again. A response with a different revision discards the scope's other pages and labels. Call `reload()` from any hook after the application changes the organization or a write is refused.
+The cache belongs to one session and permission revision. Signing in or out, switching accounts and any permission change the server announces start from an empty cache, even when the organization revision is unchanged. A selected value is named only from what the current session, source, record and organization revision offer, so a narrowed permission shows “Unavailable department” rather than the old name or path. Results are revalidated when the window regains focus or a component opens again; the earlier result stays on screen until the answer replaces it. A response with a different revision discards the scope's other pages and labels and asks again for the labels still shown. Call `reload()` from any hook after the application changes the organization or a write is refused.
 
-`status` is `idle` (disabled), `loading`, `success` or `error`. `error.kind` is `forbidden` (403: results cleared, no retry), `unauthenticated` (401), `invalid` (400: fix the caller), `busy` (409 `ORGANIZATION_BUSY`) or `failed`; the components offer a retry only for the last two. An empty `success` is not a failure.
+`status` is `idle` (disabled), `loading`, `success` or `error`. `error.kind` is `forbidden` (403: results cleared, no retry), `unauthenticated` (401), `invalid` (400: fix the caller), `busy` (409 `ORGANIZATION_BUSY`) or `failed`; the components offer a retry only for the last two. A refused name request makes every label of that source and record unavailable, and none is requested again, not even on focus or reopening, until `reload()` or a session or permission change. An empty `success` is not a failure.
+
+The application's own list follows the same rule: key the screen by `useAuthorizationRevision()` from `@nocobase/app-plugin-authorization/client`, so a permission change drops its rows, counts and open dialogs, and clear the rows when the list request fails.
 
 ## Contract list, form and transfer
 
 This page uses the sources `contracts.list`, `contracts.listLabels`, `contracts.create`, `contracts.transfer` and, behind the separate administer action, `contracts.admin`. The application's own routes apply the selection and recheck writes as [Department choices](department-choices.md) describes.
 
 ```tsx
-import { useApiClient } from '@nocobase/app-client';
+import { ApiClientError, useApiClient } from '@nocobase/app-client';
+import { useAuthorizationRevision } from '@nocobase/app-plugin-authorization/client';
 import {
   DepartmentFilterTree,
   DepartmentLabel,
@@ -56,15 +59,20 @@ interface ContractPage {
   meta: { total: number; counts: Record<string, number> };
 }
 
-function useContracts(
+/** One page of the application's list route; the selection is omitted when cleared. */
+export function useContracts(
   selection: DepartmentSelection | undefined,
-  version: number,
+  version = 0,
 ) {
   const api = useApiClient();
-  const [page, setPage] = useState<ContractPage>();
+  const [state, setState] = useState<{
+    page?: ContractPage;
+    refused?: boolean;
+  }>({});
   useEffect(() => {
-    let active = true;
-    void api
+    // A late answer for an earlier filter is cancelled and never shown.
+    const controller = new AbortController();
+    api
       .request<ContractPage>({
         path: 'sales/contracts',
         query: selection
@@ -73,20 +81,34 @@ function useContracts(
               includeDescendants: String(selection.includeDescendants ?? false),
             }
           : {},
+        signal: controller.signal,
       })
-      .then((result) => active && setPage(result));
-    return () => {
-      active = false;
-    };
+      .then(
+        (page) => setState({ page }),
+        (error: unknown) => {
+          if (controller.signal.aborted) return;
+          // Never leave earlier rows on screen after a failure.
+          setState({
+            refused: error instanceof ApiClientError && error.status === 403,
+          });
+        },
+      );
+    return () => controller.abort();
   }, [api, selection, version]);
-  return page;
+  return state;
 }
 
 export function ContractsPage() {
+  // A sign-in, account switch or permission change starts the screen afresh: no rows, counts or dialog remain.
+  const revision = useAuthorizationRevision();
+  return <ContractsScreen key={revision} />;
+}
+
+function ContractsScreen() {
   const api = useApiClient();
   const filter = useDepartmentFilter();
   const [version, setVersion] = useState(0);
-  const contracts = useContracts(filter.selection, version);
+  const { page: contracts, refused } = useContracts(filter.selection, version);
   const [departmentId, setDepartmentId] = useState<string | null>(null);
   const [moving, setMoving] = useState<Contract>();
   const [target, setTarget] = useState<string | null>(null);
@@ -113,6 +135,7 @@ export function ContractsPage() {
           includeDescendants={filter.includeDescendants}
           onIncludeDescendantsChange={filter.setIncludeDescendants}
         />
+        {refused ? <p role='alert'>You cannot view contracts.</p> : null}
         <table>
           <tbody>
             {contracts?.data.map((row) => (
@@ -126,7 +149,15 @@ export function ContractsPage() {
                   />
                 </td>
                 <td>
-                  <button onClick={() => setMoving(row)}>Transfer</button>
+                  <button
+                    onClick={() => {
+                      // A target chosen for another contract is not carried over.
+                      setTarget(null);
+                      setMoving(row);
+                    }}
+                  >
+                    Transfer
+                  </button>
                 </td>
               </tr>
             ))}
@@ -175,6 +206,7 @@ export function ContractsPage() {
                   })
                   .then(() => {
                     setMoving(undefined);
+                    setTarget(null);
                     reload();
                   })
               }
@@ -196,7 +228,10 @@ export function ContractsPage() {
 
 ## The same screen with hooks only
 
+The list comes from the same `useContracts` as above, so the selection reaches the list route and clearing omits it.
+
 ```tsx
+import { useAuthorizationRevision } from '@nocobase/app-plugin-authorization/client';
 import {
   useDepartmentFilter,
   useDepartmentNames,
@@ -232,23 +267,49 @@ function Branch({
   );
 }
 
-export function ContractsWithHooks({
-  rows,
-}: {
-  rows: { id: string; title: string; departmentId: string }[];
-}) {
+export function ContractsWithHooks() {
+  const revision = useAuthorizationRevision();
+  return <HooksScreen key={revision} />;
+}
+
+function HooksScreen() {
   const tree = useDepartmentTree('contracts.list');
   const filter = useDepartmentFilter();
+  const { page, refused } = useContracts(filter.selection);
+  const rows = page?.data ?? [];
   const mine = useMyDepartments('contracts.create');
   const names = useDepartmentNames(
     'contracts.listLabels',
     rows.map((row) => row.departmentId),
   );
-  if (tree.error) return <button onClick={tree.reload}>Retry</button>;
+  if (tree.error)
+    return (
+      <p role='alert'>
+        {tree.error.kind === 'forbidden'
+          ? 'You do not have access to these departments.'
+          : 'Departments could not be loaded.'}
+        {/* Retry only what can succeed unchanged, as the components do. */}
+        {tree.error.kind === 'busy' || tree.error.kind === 'failed' ? (
+          <button onClick={tree.reload}>Try again</button>
+        ) : null}
+      </p>
+    );
   return (
     <>
       <p>Primary department: {mine.main?.name ?? '—'}</p>
       <Branch nodes={tree.roots} filter={filter} />
+      <label>
+        <input
+          type='checkbox'
+          checked={filter.includeDescendants}
+          onChange={(event) =>
+            filter.setIncludeDescendants(event.target.checked)
+          }
+        />
+        Include sub-departments
+      </label>
+      <button onClick={filter.clear}>Clear</button>
+      {refused ? <p role='alert'>You cannot view contracts.</p> : null}
       <ul>
         {rows.map((row) => {
           const label = names.get(row.departmentId);
@@ -269,7 +330,7 @@ export function ContractsWithHooks({
 }
 ```
 
-Send `filter.selection` to the list route exactly as the component page does. A department whose parent is hidden from the user is a root with `depth` 0; never fill in a hidden parent's name.
+A department whose parent is hidden from the user is a root with `depth` 0; never fill in a hidden parent's name.
 
 ## Verify
 

@@ -47,10 +47,9 @@ export function DepartmentNotice({
         )}
       >
         <span>{errorText(error)}</span>
-        {/* A refused or signed-out read is not retried until the user or session changes. */}
-        {onRetry &&
-        error.kind !== 'forbidden' &&
-        error.kind !== 'unauthenticated' ? (
+        {/* Only a busy organization or a failed request can succeed again unchanged. A refused or signed-out read
+            waits for the user or session to change, and an invalid one for the caller to be fixed. */}
+        {onRetry && (error.kind === 'busy' || error.kind === 'failed') ? (
           <Button type='button' size='sm' variant='outline' onClick={onRetry}>
             {t('business.retry')}
           </Button>

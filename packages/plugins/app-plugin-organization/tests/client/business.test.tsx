@@ -188,6 +188,14 @@ describe('DepartmentFilterTree', () => {
     expect(item('Sales').getAttribute('aria-expanded')).toBe('false');
     await userEvent.keyboard('{End}');
     expect(document.activeElement).toBe(item('Support'));
+
+    // A search hides East: the right arrow goes to the first child still shown.
+    await userEvent.type(screen.getByRole('searchbox'), 'West');
+    item('Sales').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(item('West'));
+    await userEvent.keyboard('{Enter}');
+    expect(selection()?.departmentIds).toEqual([D.west]);
   });
 
   it('offers a retry while the organization is busy, and none when access is refused', async () => {
@@ -198,22 +206,31 @@ describe('DepartmentFilterTree', () => {
         reason: 'ORGANIZATION_BUSY',
       },
       'contracts.other': { ids: new Set([D.sales]), status: 403 },
+      'contracts.bad': { ids: new Set([D.sales]), status: 400 },
     });
     await renderBusiness(
       <>
         <ContractFilter />
         <DepartmentFilterTree source='contracts.other' label='Other' />
+        <DepartmentFilterTree source='contracts.bad' label='Bad' />
       </>,
       fake,
     );
     await screen.findByText('The organization is changing. Try again.');
     await screen.findByText('You do not have access to these departments.');
+    await screen.findByText('Departments could not be loaded.');
+    // Neither a refusal nor an invalid request can succeed by trying again.
     expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(
       1,
     );
     fake.sources.set('contracts.list', { ids: new Set([D.sales]) });
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByRole('treeitem', { name: 'Sales' });
+    // Regaining focus does not ask again for what was refused.
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(fake.requests('contracts.other', 'options')).toHaveLength(1);
   });
 
   it('shows an empty state when the source offers nothing', async () => {
@@ -359,6 +376,74 @@ describe('DepartmentSelect', () => {
       departmentIds: [D.sales, D.support],
       includeDescendants: true,
     });
+  });
+
+  it('stops naming a chosen department once the permission no longer offers it', async () => {
+    const fake = fakeWith({
+      'contracts.list': { ids: new Set([D.sales, D.east, D.west]) },
+    });
+    const reported: (string | undefined)[][] = [];
+    function Filter(): ReactElement {
+      const [ids, setIds] = useState<string[]>([]);
+      return (
+        <DepartmentSelect
+          multiple
+          source='contracts.list'
+          aria-label='Departments'
+          value={ids}
+          onChange={(next, departments) => {
+            setIds(next);
+            reported.push(departments.map((d) => d?.name));
+          }}
+        />
+      );
+    }
+    const { switchIdentity } = await renderBusiness(<Filter />, fake);
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Departments' }),
+    );
+    await userEvent.click(await screen.findByRole('option', { name: /East/ }));
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByTitle('Sales / East').textContent).toBe('East');
+
+    // The same session loses East and West at the same organization revision.
+    fake.sources.set('contracts.list', { ids: new Set([D.sales]) });
+    act(() => switchIdentity());
+    await screen.findByText('Unavailable department');
+    expect(screen.queryByTitle('Sales / East')).toBeNull();
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Departments' }),
+    );
+    await screen.findByRole('option', { name: 'Sales' });
+    expect(screen.queryByRole('option', { name: /East/ })).toBeNull();
+    await userEvent.click(screen.getByRole('option', { name: 'Sales' }));
+    // The callback reports no stale department object for East.
+    expect(reported.at(-1)).toEqual([undefined, 'Sales']);
+  });
+
+  it('refreshes its options once when opened again, keeping the earlier list until then', async () => {
+    const fake = fakeWith({
+      'contracts.transfer': { ids: new Set([D.east, D.west]) },
+    });
+    await renderBusiness(
+      <>
+        <DepartmentSelect source='contracts.transfer' aria-label='Target' />
+        <DepartmentSelect source='contracts.transfer' aria-label='Other' />
+      </>,
+      fake,
+    );
+    const target = screen.getByRole('combobox', { name: 'Target' });
+    await userEvent.click(target);
+    await screen.findByRole('option', { name: /West/ });
+    await userEvent.keyboard('{Escape}');
+    // The rule now allows East only, at the same organization revision.
+    fake.sources.set('contracts.transfer', { ids: new Set([D.east]) });
+    await userEvent.click(target);
+    await waitFor(() =>
+      expect(screen.queryByRole('option', { name: /West/ })).toBeNull(),
+    );
+    screen.getByRole('option', { name: /East/ });
+    expect(fake.requests('contracts.transfer', 'options')).toHaveLength(2);
   });
 
   it('names a saved value the list has not loaded, and marks one the user cannot see', async () => {
@@ -512,6 +597,116 @@ describe('DepartmentLabel and useDepartmentNames', () => {
     fake.release();
     await waitFor(() =>
       expect(screen.getByLabelText('state').textContent).toBe('success | null'),
+    );
+  });
+
+  it('never shows labels from two revisions, whatever order the batches answer in', async () => {
+    const fake = fakeWith({
+      'contracts.listLabels': {
+        ids: new Set(),
+        labelIds: new Set([D.sales, D.east, D.west, D.support]),
+      },
+    });
+    function Rows(): ReactElement {
+      const [ids, setIds] = useState<string[]>([D.east]);
+      return (
+        <>
+          {ids.map((id) => (
+            <p key={id} data-testid={id}>
+              <DepartmentLabel source='contracts.listLabels' id={id} />
+            </p>
+          ))}
+          <button type='button' onClick={() => setIds((v) => [...v, D.west])}>
+            Add West
+          </button>
+          <button
+            type='button'
+            onClick={() => setIds((v) => [...v, D.support])}
+          >
+            Add Support
+          </button>
+        </>
+      );
+    }
+    await renderBusiness(<Rows />, fake);
+    await waitFor(() =>
+      expect(screen.getByTestId(D.east).textContent).toBe('East'),
+    );
+
+    // East is renamed; a row added afterwards is answered at the new revision.
+    fake.departments.find((d) => d.id === D.east)!.name = 'East Coast';
+    fake.revision = 'r2';
+    await userEvent.click(screen.getByRole('button', { name: 'Add West' }));
+    await waitFor(() =>
+      expect(screen.getByTestId(D.east).textContent).toBe('East Coast'),
+    );
+    expect(screen.getByTestId(D.west).textContent).toBe('West');
+
+    // A batch sent before the next change answers after a later batch reported it.
+    fake.hold = (call) =>
+      (call.json as { ids?: string[] } | undefined)?.ids?.includes(D.support) ??
+      false;
+    await userEvent.click(screen.getByRole('button', { name: 'Add Support' }));
+    await waitFor(() =>
+      expect(
+        fake.requests('contracts.listLabels', 'resolveNames').at(-1)?.json,
+      ).toEqual({ ids: [D.support] }),
+    );
+    fake.hold = undefined;
+    fake.departments.find((d) => d.id === D.west)!.name = 'West Coast';
+    fake.revision = 'r3';
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    fake.release();
+    await waitFor(() =>
+      expect(
+        [D.east, D.west, D.support].map(
+          (id) => screen.getByTestId(id).textContent,
+        ),
+      ).toEqual(['East Coast', 'West Coast', 'Support']),
+    );
+  });
+
+  it('makes every label unavailable once a name request is refused, and stops asking', async () => {
+    const fake = fakeWith({
+      'contracts.listLabels': {
+        ids: new Set(),
+        labelIds: new Set([D.east, D.west]),
+      },
+    });
+    function Rows(): ReactElement {
+      const [ids, setIds] = useState<string[]>([D.east]);
+      return (
+        <>
+          {ids.map((id) => (
+            <p key={id} data-testid={id}>
+              <DepartmentLabel source='contracts.listLabels' id={id} />
+            </p>
+          ))}
+          <button type='button' onClick={() => setIds((v) => [...v, D.west])}>
+            Add West
+          </button>
+        </>
+      );
+    }
+    await renderBusiness(<Rows />, fake);
+    await waitFor(() =>
+      expect(screen.getByTestId(D.east).textContent).toBe('East'),
+    );
+    fake.sources.set('contracts.listLabels', { ids: new Set(), status: 403 });
+    await userEvent.click(screen.getByRole('button', { name: 'Add West' }));
+    await waitFor(() =>
+      expect(screen.getByTestId(D.west).textContent).toBe('—'),
+    );
+    expect(screen.getByTestId(D.east).textContent).toBe('—');
+    const asked = fake.requests('contracts.listLabels', 'resolveNames').length;
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    expect(fake.requests('contracts.listLabels', 'resolveNames')).toHaveLength(
+      asked,
     );
   });
 

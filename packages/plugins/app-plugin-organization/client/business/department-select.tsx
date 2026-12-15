@@ -23,6 +23,8 @@ import {
 } from '../components/ui/combobox.js';
 import { Switch } from '../components/ui/switch.js';
 import type { DepartmentOption } from '../../shared/business.js';
+import { useDepartmentStore } from './context.js';
+import type { DepartmentStore } from './store.js';
 import {
   useDepartmentNames,
   useDepartmentOptions,
@@ -97,6 +99,13 @@ export interface DepartmentSelectMultipleProps extends CommonProps {
 export type DepartmentSelectProps =
   DepartmentSelectSingleProps | DepartmentSelectMultipleProps;
 
+interface Known {
+  readonly store: DepartmentStore;
+  readonly scope: string;
+  revision: string | undefined;
+  options: Map<string, DepartmentOption>;
+}
+
 function toIds(value: string | null | readonly string[] | undefined): string[] {
   if (value === undefined || value === null) return [];
   return typeof value === 'string' ? [value] : [...value];
@@ -131,7 +140,15 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [term, setTerm] = useState('');
-  const known = useRef(new Map<string, DepartmentOption>());
+  // Options this field has listed, to name its value without another request. They belong to one session and
+  // permission revision (the store), one source and record, and one organization revision: anything else names the
+  // value again through the source, so a narrowed permission never keeps showing a department's name or path.
+  const store = useDepartmentStore();
+  const scope = JSON.stringify([source, recordId ?? null]);
+  const cache = useRef<Known>(undefined);
+  if (cache.current?.store !== store || cache.current.scope !== scope)
+    cache.current = { store, scope, revision: undefined, options: new Map() };
+  const known = cache.current;
 
   useEffect(() => {
     const timer = setTimeout(() => setTerm(input.trim()), SEARCH_DELAY_MS);
@@ -144,10 +161,14 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     pageSize,
     enabled: enabled && open,
   });
-  for (const option of options.options) known.current.set(option.id, option);
+  if (options.revision !== undefined && options.revision !== known.revision) {
+    if (known.revision !== undefined) known.options = new Map();
+    known.revision = options.revision;
+  }
+  for (const option of options.options) known.options.set(option.id, option);
 
   // Names for selected IDs this component has not listed, such as a saved record's department.
-  const unnamed = ids.filter((value) => !known.current.has(value));
+  const unnamed = ids.filter((value) => !known.options.has(value));
   const names = useDepartmentNames(source, unnamed, {
     recordId,
     enabled: enabled && unnamed.length > 0,
@@ -163,12 +184,12 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     if (props.multiple === true)
       props.onChange?.(
         next,
-        next.map((value) => known.current.get(value)),
+        next.map((value) => known.options.get(value)),
       );
     else
       props.onChange?.(
         next[0] ?? null,
-        next[0] ? (known.current.get(next[0]) ?? null) : null,
+        next[0] ? (known.options.get(next[0]) ?? null) : null,
       );
   };
 
@@ -183,13 +204,13 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     if (mine.status !== 'success') return;
     defaulted.current = true;
     if (mine.main) {
-      known.current.set(mine.main.id, mine.main);
+      known.options.set(mine.main.id, mine.main);
       emit([mine.main.id]);
     }
   });
 
   const choice = (value: string): Choice => {
-    const option = known.current.get(value);
+    const option = known.options.get(value);
     if (option)
       return { id: value, name: option.name, path: option.path, option };
     const label = names.get(value);
