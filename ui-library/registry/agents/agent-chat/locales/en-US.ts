@@ -268,6 +268,9 @@ export interface AgentChatLocale {
       readonly stepLimit: string;
       readonly unknown: string;
       readonly cancelled: string;
+      /** The card title of a turn stopped by its step limit, and its action to go on. */
+      readonly paused: string;
+      readonly continue: string;
       /** What a reply that did not finish means when there is no reason to give. */
       readonly check: string;
       readonly disconnected: string;
@@ -837,10 +840,12 @@ const agentChatEnUS: AgentChatLocale = {
     },
     failure: {
       stepLimit:
-        'This turn reached its limit of {{limit}} steps. Send a new message to continue using the existing tool results.',
+        'This turn paused at its limit of {{limit}} steps. The conversation and tool results are kept.',
       failed: 'Reply failed',
       unknown: 'Result not confirmed',
       cancelled: 'Cancelled',
+      paused: 'Paused',
+      continue: 'Continue',
       check:
         'Some actions may have completed. Check them before sending again.',
       disconnected:

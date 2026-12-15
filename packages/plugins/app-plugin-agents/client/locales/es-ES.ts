@@ -1461,7 +1461,7 @@ const esES: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'es-ES'),
     failure: {
       stepLimit:
-        'Este turno alcanzó el límite de {{limit}} pasos. Envía un nuevo mensaje para continuar con los resultados de las herramientas.',
+        'Este turno se pausó al alcanzar el límite de {{limit}} pasos. La conversación y los resultados de las herramientas se conservan.',
       detailsUnavailable:
         'No se pudieron leer los detalles del error del modelo.',
       detailsLoading: 'Cargando detalles…',
@@ -1483,6 +1483,8 @@ const esES: LocaleResource<typeof enUS> = {
       failed: 'La respuesta falló',
       unknown: 'Resultado sin confirmar',
       cancelled: 'Cancelada',
+      paused: 'En pausa',
+      continue: 'Continuar',
       check:
         'Es posible que algunas acciones ya se hayan completado. Revísalas antes de volver a enviar.',
       disconnected:

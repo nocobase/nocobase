@@ -235,7 +235,7 @@ export interface MessageItemProps {
     readonly sendAgain?: boolean;
   };
   /**
-   * What the person can do next when this reply ended without finishing (it failed or was cancelled); given only to
+   * What the person can do next when this reply ended without finishing (it failed, was cancelled or paused); given only to
    * the conversation's latest turn, so earlier cards keep their words without buttons.
    */
   readonly statusActions?: (
@@ -443,12 +443,18 @@ export function DefaultMessageItem({
       (part.data.type === 'failed' || part.data.type === 'cancelled')
     ) {
       // How the reply ended, once, in its own place: the reason when it has one, else what to check first.
-      const status: ReplyStatus =
-        unconfirmed === undefined ? part.data.type : 'unknown';
       const atStepLimit = part.data.params?.stepLimit !== undefined;
+      // A turn stopped by its step limit kept every tool result; it is paused, not failed, and can go on.
+      const status: ReplyStatus =
+        unconfirmed !== undefined
+          ? 'unknown'
+          : part.data.type === 'failed' && atStepLimit
+            ? 'paused'
+            : part.data.type;
       const reason =
-        status === 'failed' &&
-        (part.data.params?.fileInputReason !== undefined || atStepLimit)
+        (status === 'failed' &&
+          part.data.params?.fileInputReason !== undefined) ||
+        status === 'paused'
           ? noticeText(
               t,
               { ...part.data, code: 'news' },
@@ -472,7 +478,7 @@ export function DefaultMessageItem({
             unconfirmed ??
             (modelReason ? (
               t(`chat.failure.model.${modelReason}`)
-            ) : atStepLimit ? (
+            ) : status === 'paused' ? (
               reason
             ) : (
               <>

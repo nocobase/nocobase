@@ -85,6 +85,7 @@ import { LiveSteps, TurnAnnouncer } from './live-steps.js';
 import { MessageItem, PendingItem } from './message-item.js';
 import { MessageActions, MessageEditor } from './message-actions.js';
 import {
+  ContinueAction,
   RefreshHistoryAction,
   ReplyStatusCard,
   ResendAction,
@@ -586,8 +587,45 @@ function ConversationBody({
   // sending the person's message again where the conversation can.
   const canResend =
     nativeMessages && conversationId !== null && !conversation?.archivedAt;
+  // A turn paused at its step limit goes on with a new message that reuses the tool results it kept. Like any follow-up,
+  // it carries the last message's page references for the server to authorize again, not its stale page parameters.
+  const continueTurn = (): void => {
+    const context = messages.items
+      .filter((message) => message.role === 'user')
+      .at(-1)?.metadata?.context;
+    send({
+      content: t('chat.failure.continue'),
+      context: context
+        ? {
+            route: context.route,
+            items: context.items.map(({ kind, id }) => ({ kind, id })),
+          }
+        : undefined,
+    });
+  };
+  // Whether the composer takes a message now. "Continue" sends one too, so a conversation that can only be read (its
+  // Chat Agent gone, offline, or without an execution) offers it as disabled rather than one the server refuses.
+  const sendBlocked =
+    resend.isPending ||
+    modelChangeBlocked ||
+    (!conversation && chatTarget && !nativeReady) ||
+    running ||
+    Boolean(conversation && !conversation.availability.online) ||
+    chatController.submissions.blocked(
+      conversationId,
+      `registry:${source}:${conversationId ?? 'new'}`,
+    ) ||
+    Boolean(conversation && !conversation.execution) ||
+    chatAgentGone;
   const statusActions = (status: ReplyStatus, allowResend = true): ReactNode =>
-    status === 'unknown' ? (
+    status === 'paused' ? (
+      canResend ? (
+        <ContinueAction
+          disabled={resendDisabled || sendBlocked}
+          onClick={continueTurn}
+        />
+      ) : null
+    ) : status === 'unknown' ? (
       <>
         <RefreshHistoryAction onClick={refreshHistory} />
         {canResend && allowResend ? (
@@ -1184,19 +1222,7 @@ function ConversationBody({
         ) : null}
         <Composer
           variant={variant}
-          disabled={
-            resend.isPending ||
-            modelChangeBlocked ||
-            (!conversation && chatTarget && !nativeReady) ||
-            running ||
-            Boolean(conversation && !conversation.availability.online) ||
-            chatController.submissions.blocked(
-              conversationId,
-              `registry:${source}:${conversationId ?? 'new'}`,
-            ) ||
-            Boolean(conversation && !conversation.execution) ||
-            chatAgentGone
-          }
+          disabled={sendBlocked}
           running={running}
           stopping={stopping}
           onStop={() => {

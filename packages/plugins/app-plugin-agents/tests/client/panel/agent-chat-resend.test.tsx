@@ -3,6 +3,7 @@ import { ChatProvider, useChatPanel } from '../../../client/chat.js';
 import type {
   OnlineAgentResendOptions,
   ResendResult,
+  SendInput,
 } from '../../../client/chat.js';
 import {
   createTestI18nRuntime,
@@ -34,8 +35,11 @@ const control = vi.hoisted(() => ({
   /** The reply saved a failed outcome while its started actions still need checking. */
   effectReview: false,
   stepLimit: false,
+  /** The conversation can only be read: it takes no new message (`availability.online` false). */
+  readOnly: false,
   streamError: false,
   resend: vi.fn<(options: OnlineAgentResendOptions) => void>(),
+  send: vi.fn<(input: SendInput) => void>(),
 }));
 vi.mock('../../../client/chat.js', async () => {
   const demo = await import('./fixtures/chat-client.js');
@@ -43,6 +47,13 @@ vi.mock('../../../client/chat.js', async () => {
     ...demo,
     noticeText: (await import('../../../client/chat/message-model.js'))
       .noticeText,
+    useSendMessage: (options: Parameters<typeof demo.useSendMessage>[0]) => {
+      const send = demo.useSendMessage(options);
+      return (input: SendInput) => {
+        control.send(input);
+        return send(input);
+      };
+    },
     useResendMessage: (id: string | null) => {
       const original = demo.useResendMessage(id);
       return {
@@ -161,6 +172,17 @@ vi.mock('../../../client/chat.js', async () => {
             },
           },
         };
+      if (control.readOnly && original.data)
+        return {
+          ...original,
+          data: {
+            ...original.data,
+            availability: {
+              ...original.data.availability,
+              online: false,
+            },
+          },
+        };
       return control.archived && original.data
         ? {
             ...original,
@@ -179,8 +201,10 @@ afterEach(() => {
   control.noAnswerText = false;
   control.effectReview = false;
   control.stepLimit = false;
+  control.readOnly = false;
   control.streamError = false;
   control.resend.mockClear();
+  control.send.mockClear();
   resetChatDemo();
 });
 const runtime = await createTestI18nRuntime({
@@ -495,19 +519,51 @@ function replyCards() {
 }
 
 it.each([false, true])(
-  'keeps the composer and hides resend after reaching the step limit (unconfirmed=%s)',
+  'pauses at the step limit with Continue instead of Resend, and keeps the composer (unconfirmed=%s)',
   async (unconfirmed) => {
     control.stepLimit = true;
     control.effectReview = unconfirmed;
     panel();
     await waitFor(() => expect(replyCards()).toHaveLength(1));
     const [card] = replyCards();
-    expect(card.buttons).toEqual(unconfirmed ? ['Refresh history'] : []);
-    if (!unconfirmed)
-      expect(card.text).toContain('Send a new message to continue');
+    expect(card).toMatchObject(
+      unconfirmed
+        ? { status: 'unknown', buttons: ['Refresh history'] }
+        : { status: 'paused', buttons: ['Continue'] },
+    );
     expect(screen.getByLabelText('Message to the agent')).toBeEnabled();
+    if (unconfirmed) return;
+    expect(card.text).toContain('Paused');
+    expect(card.text).toContain('The conversation and tool results are kept');
+    expect(card.text).not.toContain('Continue to');
+    expect(card.text).not.toContain('Reply failed');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    // The last message's page references go along to be authorized again; its titles and parameters do not.
+    expect(control.send).toHaveBeenCalledExactlyOnceWith({
+      content: 'Continue',
+      context: {
+        route: '/projects/onboarding',
+        items: [{ kind: 'project', id: 'p1' }],
+      },
+    });
+    expect(control.resend).not.toHaveBeenCalled();
   },
 );
+
+it('offers no working Continue on a paused turn of a conversation that can only be read', async () => {
+  control.stepLimit = true;
+  control.readOnly = true;
+  panel();
+  await waitFor(() => expect(replyCards()).toHaveLength(1));
+  expect(replyCards()[0]).toMatchObject({
+    status: 'paused',
+    buttons: ['Continue'],
+  });
+  const action = screen.getByRole('button', { name: 'Continue' });
+  expect(action).toBeDisabled();
+  fireEvent.click(action);
+  expect(control.send).not.toHaveBeenCalled();
+});
 
 it('says a failed reply whose actions still need checking is not confirmed, in the reply, with Refresh history first', async () => {
   control.effectReview = true;
