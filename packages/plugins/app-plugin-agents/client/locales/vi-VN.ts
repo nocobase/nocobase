@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import shellEnUS from './shell.en-US.js';
 import panelEnUS from './panel.en-US.js';
 import { withPluralForms } from './plural-forms.js';
 
@@ -2364,6 +2365,19 @@ const viVN: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'CLI ứng dụng',
+        description:
+          'Cài đặt và sử dụng CLI của ứng dụng từ các agent lập trình bên ngoài.',
+        actions: {
+          use: {
+            title: 'Sử dụng trong agent bên ngoài',
+            description:
+              'Tải CLI của ứng dụng và đăng nhập từ các agent lập trình bên ngoài.',
+            all: 'Sử dụng CLI ứng dụng',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2381,6 +2395,8 @@ const viVN: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Quản lý dịch vụ mô hình sẽ ghi khóa của nhà cung cấp; chỉ người mới được làm.',
+      cliUse:
+        'Việc cài đặt CLI ứng dụng yêu cầu người dùng đã đăng nhập; khóa API không thể tạo mã tải xuống.',
     },
     keyScopes: {
       agents: {
@@ -2529,6 +2545,7 @@ const viVN: LocaleResource<typeof enUS> = {
       },
     },
   },
+  cli: shellEnUS.cli,
 };
 
 export default viVN;

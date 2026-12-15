@@ -15,7 +15,7 @@ export type InstallSystem = (typeof INSTALL_SYSTEMS)[number];
 /** Where this plugin serves the install script (`GET`), relative to the address. */
 export const INSTALL_SCRIPT_PATH = '/api/agents/dist/installScript';
 
-function quote(value: string): string {
+export function shellQuote(value: string): string {
   return /^[\w@%+=:,./-]+$/u.test(value)
     ? value
     : `'${value.replaceAll("'", `'"'"'`)}'`;
@@ -28,7 +28,7 @@ export function installCommand(
   token: string,
 ): string {
   const base = server.replace(/\/+$/u, '');
-  return `curl -fsSL ${quote(`${base}${INSTALL_SCRIPT_PATH}`)} | sh -s -- --runner --server ${quote(base)} --token ${quote(token)}`;
+  return `curl -fsSL ${shellQuote(`${base}${INSTALL_SCRIPT_PATH}`)} | sh -s -- --runner --server ${shellQuote(base)} --token ${shellQuote(token)}`;
 }
 
 /**
@@ -37,13 +37,13 @@ export function installCommand(
  */
 export function cliInstallCommand(server: string, token: string): string {
   const base = server.replace(/\/+$/u, '');
-  return `curl -fsSL ${quote(`${base}${INSTALL_SCRIPT_PATH}`)} | sh -s -- --token ${quote(token)}`;
+  return `curl -fsSL ${shellQuote(`${base}${INSTALL_SCRIPT_PATH}`)} | sh -s -- --token ${shellQuote(token)}`;
 }
 
 /** For a host that already has `nocobase-runner`: register it and install the login service. */
 export function registerCommand(server: string, token: string): string {
   const base = server.replace(/\/+$/u, '');
-  return `${RUNNER_PRODUCT} register --server ${quote(base)} --token ${quote(token)} && ${RUNNER_PRODUCT} service install`;
+  return `${RUNNER_PRODUCT} register --server ${shellQuote(base)} --token ${shellQuote(token)} && ${RUNNER_PRODUCT} service install`;
 }
 
 /**

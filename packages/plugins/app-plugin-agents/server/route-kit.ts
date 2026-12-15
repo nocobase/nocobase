@@ -21,9 +21,12 @@ export * as chatRolesRoutes from './route-support/chat-roles.js';
 export * as adminRoutes from './route-support/admin.js';
 export {
   agentsGuards,
+  canUseAppCli,
   runnerAdminOptions,
   modelRoutesOptions,
   chatRoles,
+  requireCliUse,
+  requireDistributionSession,
   requireRunnerAdmin,
 } from './route-support/guards.js';
 export {

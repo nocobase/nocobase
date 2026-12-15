@@ -14,9 +14,13 @@
     "cli": {
       "bin": "nocobase-app",
       "displayName": "NocoBase",
+      "envPrefix": "NOCOBASE_APP",
       "auth": {
         "clientId": "nocobase-cli"
-      }
+      },
+      "skills": [
+        "ai/skills/nocobase-app-cli"
+      ]
     }
   },
   "devDependencies": {
@@ -107,6 +111,7 @@
     ".mcp.json",
     ".cursor/mcp.json",
     ".vscode/mcp.json",
+    "ai",
     "cli",
     "client",
     "server",

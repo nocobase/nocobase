@@ -45,6 +45,7 @@ export type SettingsAction = 'read' | 'manage';
  */
 export const BUSINESS_ACTIONS = {
   'agents.workspace': ['edit'],
+  'agents.cli': ['use'],
 } as const;
 
 export type Business = keyof typeof BUSINESS_ACTIONS;
@@ -91,6 +92,7 @@ export type Relation = 'own';
 /** Each business action's relation; null where the action has no records to relate, so it is held or not. */
 export const RELATIONS: Readonly<Record<BusinessKey, Relation | null>> = {
   'agents.workspace/edit': 'own',
+  'agents.cli/use': null,
 };
 
 /** The authorization resource type the businesses are registered under; every business id starts with it. */
@@ -180,6 +182,16 @@ export const HUMAN_ONLY_SETTINGS: Readonly<
   'agents.runners': { manage: accessText('settings.agents.runners') },
   'agents.prices': { manage: accessText('settings.agents.prices') },
   'agents.services': { manage: accessText('humanOnly.servicesManage') },
+};
+
+/** Business actions no API key may hold, with the reason shown in the permission editor. */
+export const HUMAN_ONLY_BUSINESSES: Readonly<
+  Record<
+    string,
+    Readonly<Record<string, { readonly key: string; readonly ns: string }>>
+  >
+> = {
+  'agents.cli': { use: accessText('humanOnly.cliUse') },
 };
 
 /**

@@ -6,8 +6,11 @@ import { apiClientToken, type ClientApplication } from './application.js';
 import { ClientApplicationContext } from './application-context.js';
 import type { AppClientRegisteredHeaderAction } from './header-actions.js';
 import type { AppClientRegisteredRoute } from './plugins.js';
+import type { AppClientRegisteredUserMenuItem } from './user-menu-items.js';
 
 const NO_HEADER_ACTIONS: readonly AppClientRegisteredHeaderAction[] =
+  Object.freeze([]);
+const NO_USER_MENU_ITEMS: readonly AppClientRegisteredUserMenuItem[] =
   Object.freeze([]);
 
 /**
@@ -33,6 +36,14 @@ export function useHeaderActions({
             action.auth === 'optional' ? [Object.freeze(action)] : [],
           ),
     [actions, signedIn],
+  );
+}
+
+/** The account menu items the application and its plugins registered, in order with overrides applied. */
+export function useUserMenuItems(): readonly AppClientRegisteredUserMenuItem[] {
+  return (
+    useContext(ClientApplicationContext)?.runtime.userMenuItems ??
+    NO_USER_MENU_ITEMS
   );
 }
 

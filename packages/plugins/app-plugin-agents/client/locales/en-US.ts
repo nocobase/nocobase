@@ -696,6 +696,7 @@ const withShell: typeof enUS & typeof shellEnUS = {
   agents: mergeLocale(enUS.agents, shellEnUS.agents),
   usage: mergeLocale(enUS.usage, shellEnUS.usage),
   me: shellEnUS.me,
+  cli: shellEnUS.cli,
 };
 
 export default withShell;

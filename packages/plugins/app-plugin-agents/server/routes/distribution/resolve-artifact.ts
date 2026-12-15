@@ -10,6 +10,7 @@ import {
   errorHandler,
   distributionOpenapi,
   requireDistributionAccess,
+  requireDistributionSession,
   DIST_ACCEPT_NPM,
   DIST_TARGET_PATTERN,
   distAccepts,
@@ -19,15 +20,14 @@ import {
   resolutionEnv,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-import { authenticationToken } from '@nocobase/app-plugin-authentication';
 
 /** GET /api/agents/dist/products/:product/targets/:target. */
 const agentsResolveDistArtifact: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const services = app.container.resolve(agentsToken);
-    const fallback = app.container
-      .resolve(authenticationToken)
-      .required({ scopedKeys: true }) as MiddlewareHandler;
+    const fallback = requireDistributionSession(
+      app.container,
+    ) as unknown as MiddlewareHandler;
     return new Hono()
       .onError(errorHandler)
       .get(

@@ -167,6 +167,14 @@ import {
 
 import { createSandboxProvider } from './online/sandbox/provider.js';
 import type { OnlineAgentSandboxOptions } from './online/sandbox/types.js';
+/** Display and onboarding metadata for the application's branded CLI (`package.json -> nocobase.cli`). */
+export interface AppCliBrandInfo {
+  readonly bin: string;
+  readonly displayName: string;
+  readonly envPrefix?: string;
+  readonly hasSkills: boolean;
+}
+
 export interface AgentsDeps {
   readonly modelServices?: boolean;
   readonly uiRecovery?: OnlineAgentRecoveryConfig;
@@ -192,6 +200,8 @@ export interface AgentsDeps {
   readonly manifestUrl?: string;
   /** The application CLI a run exposes to its agent (`agents.cli`); named after `app` when left out (`resolveAgentCli`). */
   readonly cli?: Partial<AgentCli>;
+  /** Brand metadata for the "Use <App> in agent" onboarding flow, read from `package.json -> nocobase.cli`. */
+  readonly cliBrand?: Partial<AppCliBrandInfo>;
   readonly clock?: Clock;
   /** How a runner's claim waits its turn for a run (`claimPace`); real timers when left out. */
   readonly claimPause?: (ms: number, signal?: AbortSignal) => Promise<void>;
@@ -245,6 +255,8 @@ export interface Agents {
   readonly app: RunApp;
   /** The application's CLI (`agents.cli`, resolved): what runs talk to it with and what the install script installs. */
   readonly cli: AgentCli;
+  /** Brand metadata for the "Use <App> in agent" onboarding UI. */
+  readonly cliBrand: AppCliBrandInfo;
   /** The runners people connect (each a runtime): registration, keys, heartbeats, what people change about one. */
   readonly runners: RunnerService;
   readonly diagnostics: RunnerDiagnostics;
@@ -748,6 +760,14 @@ export function createAgents(deps: AgentsDeps): Agents {
     eligibility,
     app,
     cli,
+    cliBrand: {
+      bin: deps.cliBrand?.bin ?? cli.name,
+      displayName: deps.cliBrand?.displayName ?? app.name,
+      ...(deps.cliBrand?.envPrefix
+        ? { envPrefix: deps.cliBrand.envPrefix }
+        : {}),
+      hasSkills: deps.cliBrand?.hasSkills ?? false,
+    },
     runners,
     runnerView: createRunnerView({
       agents,

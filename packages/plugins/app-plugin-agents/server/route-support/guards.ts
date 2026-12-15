@@ -99,6 +99,14 @@ export function agentsGuards(container: Container): {
         })()),
       // A host may supply additional relations for the related level.
       scope: async (key) => {
+        if (key === 'agents.cli/use') {
+          if (await authz.can(actionAccess('agents.cli', 'use'))) return 'all';
+          if (container.has(agentsAccessToken))
+            return container
+              .resolve(agentsAccessToken)
+              .scopeOf(authz.identity, key);
+          return 'none';
+        }
         if (container.has(agentsAccessToken))
           return container
             .resolve(agentsAccessToken)
@@ -244,6 +252,57 @@ export async function chatRoles(
 
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AdminEnv as RunnerAdminEnv } from './runner-admin.js';
+
+/** Whether the signed-in person may download and connect the application CLI. */
+export async function canUseAppCli(
+  caller: AdminEnv['Variables']['caller'],
+): Promise<boolean> {
+  return (await caller.scope('agents.cli/use')) !== 'none';
+}
+
+/**
+ * Signed-in person with `agents.cli/use`, refusing any API key or issued credential.
+ */
+export function requireCliUse(
+  container: Container,
+): MiddlewareHandler<AdminEnv> {
+  const { person } = agentsGuards(container);
+  return every(person, async (context: Context<AdminEnv>, next) => {
+    const who = context.get('caller');
+    if (
+      who.keyScope ||
+      (context as unknown as Context<AuthEnv>).get('auth')?.credential
+    )
+      throw forbidden('Sign in to download the application CLI.');
+    if (!(await canUseAppCli(who)))
+      throw forbidden('This needs agents.cli use permission.');
+    await next();
+  });
+}
+
+/**
+ * Session fallback for artifact distribution routes (`manifest`, `resolve`, `file`): allows signed-in humans with
+ * `agents.cli/use` or `agents.runners/manage` while rejecting unprivileged sessions and scoped API keys.
+ */
+export function requireDistributionSession(
+  container: Container,
+): MiddlewareHandler<AdminEnv> {
+  const { person } = agentsGuards(container);
+  return every(person, async (context: Context<AdminEnv>, next) => {
+    const who = context.get('caller');
+    if (
+      who.keyScope ||
+      (context as unknown as Context<AuthEnv>).get('auth')?.credential
+    )
+      throw forbidden('Sign in to download distribution artifacts.');
+    if (
+      !(await canUseAppCli(who)) &&
+      !(await who.can('agents.runners', 'manage'))
+    )
+      throw forbidden('This needs agents.cli use permission.');
+    await next();
+  });
+}
 
 /** Older ejected routes check runner rights after sign-in. New routes specify their boundary here. */
 export function requireRunnerAdmin(

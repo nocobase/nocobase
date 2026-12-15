@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import shellEnUS from './shell.en-US.js';
 import panelEnUS from './panel.en-US.js';
 import { withPluralForms } from './plural-forms.js';
 
@@ -2437,6 +2438,19 @@ const deDE: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'Anwendungs-CLI',
+        description:
+          'Anwendungs-CLI aus externen Coding-Agents installieren und verwenden.',
+        actions: {
+          use: {
+            title: 'In externen Agents verwenden',
+            description:
+              'Anwendungs-CLI herunterladen und in externen Coding-Agents anmelden.',
+            all: 'Anwendungs-CLI verwenden',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2454,6 +2468,8 @@ const deDE: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Das Verwalten von Modelldiensten schreibt Anbieterschlüssel; nur eine Person darf das tun.',
+      cliUse:
+        'Das Installieren der Anwendungs-CLI erfordert eine angemeldete Person; API-Schlüssel können keine Download-Tokens ausstellen.',
     },
     keyScopes: {
       agents: {
@@ -2604,6 +2620,7 @@ const deDE: LocaleResource<typeof enUS> = {
       },
     },
   },
+  cli: shellEnUS.cli,
 };
 
 export default deDE;

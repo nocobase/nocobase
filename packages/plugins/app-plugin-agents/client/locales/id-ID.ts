@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import shellEnUS from './shell.en-US.js';
 import panelEnUS from './panel.en-US.js';
 import { withPluralForms } from './plural-forms.js';
 
@@ -2370,6 +2371,19 @@ const idID: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'CLI Aplikasi',
+        description:
+          'Pasang dan gunakan CLI aplikasi dari agen pemrograman eksternal.',
+        actions: {
+          use: {
+            title: 'Gunakan di agen eksternal',
+            description:
+              'Unduh CLI aplikasi dan masuk dari agen pemrograman eksternal.',
+            all: 'Gunakan CLI aplikasi',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2387,6 +2401,8 @@ const idID: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Mengelola layanan model menulis kunci penyedia; hanya orang yang boleh melakukannya.',
+      cliUse:
+        'Memasang CLI aplikasi memerlukan pengguna yang masuk; kunci API tidak dapat membuat token unduhan.',
     },
     keyScopes: {
       agents: {
@@ -2533,6 +2549,7 @@ const idID: LocaleResource<typeof enUS> = {
       },
     },
   },
+  cli: shellEnUS.cli,
 };
 
 export default idID;

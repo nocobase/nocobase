@@ -445,6 +445,56 @@ const shellEnUS = {
       loadFailed: 'Could not load your usage',
     },
   },
+  cli: {
+    menuLabel: 'Use {{appName}} in agent',
+    dialogTitle: 'Use {{appName}} in agent',
+    dialogDescription:
+      'Install the {{bin}} CLI to let your local coding agent (Claude Code, Codex, T3 Code, etc.) access {{appName}} with your permissions.',
+    unavailableDescription:
+      'No distributable {{bin}} CLI package is available on this instance yet.',
+    unavailableTitle: 'Application CLI package not built yet',
+    unavailableHint:
+      'Run the build command below to generate the universal {{bin}} CLI tarball in storage/runners/dist (or link it locally during development). Production builds run this automatically.',
+    buildUniversalLabel: 'Generate a local distributable CLI package',
+    linkLocalLabel: 'Or link the CLI locally for development',
+    prerequisites:
+      'Requires Node.js 24+. Temporary download token is valid for 30 minutes (up to {{maxDownloads}} downloads).',
+    regenerateToken: 'Regenerate token',
+    mintingToken: 'Generating temporary download token…',
+    tokenError: 'Could not generate a CLI download token.',
+    tabs: {
+      agent: 'Prompt for agent',
+      manual: 'Manual setup',
+    },
+    agentTabHint:
+      'Paste this prompt into Claude Code, Codex, or T3 Code to install, link skills, and sign in:',
+    promptIntro:
+      'Set up the {{appName}} CLI (`{{bin}}`) on this machine so you can work with {{appName}} at {{serverUrl}}.',
+    promptSteps: {
+      checkNode:
+        'Check that Node.js 24 or newer is installed (on Windows, run inside WSL).',
+      install:
+        'Install the CLI with this short-lived download token (treat the token as a secret and do not repeat it in your reply):\n{{installCommand}}',
+      skills: 'Install the bundled CLI skills with `{{bin}} skills install`.',
+      login:
+        'Run `{{loginCommand}}` and give me the verification link and code to approve in my browser.',
+      verify:
+        'Finish with `{{bin}} whoami` and `{{bin}} --help` to confirm the connection.',
+    },
+    platforms: {
+      unix: 'macOS / Linux',
+      windows: 'Windows (WSL)',
+    },
+    wslNote: 'Run these commands inside WSL Ubuntu on Windows.',
+    steps: {
+      install: 'Install the CLI',
+      login: 'Sign in through your browser',
+      apiKeyHint:
+        'Or authenticate in headless / CI environments with an API key ({{prefix}}_API_KEY):',
+      skills: 'Install bundled agent skills',
+      verify: 'Verify your session and list commands',
+    },
+  },
 };
 
 export default shellEnUS;

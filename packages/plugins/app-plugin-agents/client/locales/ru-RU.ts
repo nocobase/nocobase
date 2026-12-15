@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import shellEnUS from './shell.en-US.js';
 import panelEnUS from './panel.en-US.js';
 import { withPluralForms } from './plural-forms.js';
 
@@ -2435,6 +2436,19 @@ const ruRU: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'CLI приложения',
+        description:
+          'Установка и использование CLI приложения во внешних coding-агентах.',
+        actions: {
+          use: {
+            title: 'Использовать во внешних агентах',
+            description:
+              'Скачать CLI приложения и войти из внешних coding-агентов.',
+            all: 'Использовать CLI приложения',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2452,6 +2466,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Управление сервисами моделей записывает ключи поставщиков; это может сделать только человек.',
+      cliUse:
+        'Для установки CLI приложения требуется вошедший пользователь; API-ключи не могут выдавать токены загрузки.',
     },
     keyScopes: {
       agents: {
@@ -2598,6 +2614,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       },
     },
   },
+  cli: shellEnUS.cli,
 };
 
 export default ruRU;

@@ -546,6 +546,7 @@ describe('agents API document', () => {
       ['POST', '/api/agents/runners/claim'],
       ['POST', '/api/agents/runners/runs/{runId}/complete'],
       ['POST', '/api/agents/runners/jobs/{jobId}/lease'],
+      ['GET', '/api/agents/cli/info'],
       ['GET', '/api/agents/dist/manifest'],
       ['GET', '/api/agents/dist/installScript'],
       ['POST', '/api/agents/dist/downloadTokens'],

@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import shellEnUS from './shell.en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   openAgentSettings: '前往 Agent 設定',
@@ -2330,6 +2331,17 @@ const zhTW: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: '應用 CLI',
+        description: '透過目前應用 CLI 連線並使用外部 Coding Agent。',
+        actions: {
+          use: {
+            title: '在外部 Agent 中使用',
+            description: '下載目前應用 CLI 並在外部 Coding Agent 中登入使用。',
+            all: '使用應用 CLI',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2346,6 +2358,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     humanOnly: {
       servicesManage: '管理模型服務會寫入服務商金鑰，只能由人操作。',
+      cliUse: '安裝應用 CLI 需要登入使用者本人操作，API 金鑰無法簽發下載憑證。',
     },
     keyScopes: {
       agents: {
@@ -2485,6 +2498,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
     },
   },
+  cli: shellEnUS.cli,
 };
 
 export default zhTW;

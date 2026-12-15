@@ -6,6 +6,8 @@ export interface AgentsClientOptions {
   readonly chatRoutes?: boolean;
   /** The ✦ button in the header, which opens the panel; `false` leaves it out. Defaults to `true`. */
   readonly headerAction?: boolean;
+  /** The "Use <App> in agent" entry in the account menu; `false` leaves it out. Defaults to `true`. */
+  readonly cliEntry?: boolean;
   /**
    * The panel beside the content. `width` is its docked width in pixels (420 by default; on a phone it fills the
    * screen), `defaultOpen` opens it the first time someone signs in on a wide screen. `false` leaves the plugin's panel
@@ -20,6 +22,7 @@ export interface AgentsClientOptions {
 
 export interface ResolvedAgentsOptions {
   readonly headerAction: boolean;
+  readonly cliEntry: boolean;
   readonly panel:
     false | { readonly width: number; readonly defaultOpen: boolean };
   readonly chatPath: string;
@@ -36,6 +39,7 @@ export function resolveAgentsOptions(
   const panel = options.panel;
   return {
     headerAction: options.headerAction !== false,
+    cliEntry: options.cliEntry !== false,
     panel:
       panel === false
         ? false

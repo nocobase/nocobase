@@ -25,6 +25,15 @@ describe('the businesses on the authorization plugin', () => {
           'edit.all': { description: expect.anything() },
         },
       });
+      expect(authz.resources.get('agents.cli')).toMatchObject({
+        surface: 'app',
+        actions: {
+          use: {
+            description: expect.anything(),
+            humanOnly: expect.anything(),
+          },
+        },
+      });
       for (const item of [
         'agents',
         'prices',

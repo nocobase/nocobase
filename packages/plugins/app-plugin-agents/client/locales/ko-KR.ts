@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import shellEnUS from './shell.en-US.js';
 import panelEnUS from './panel.en-US.js';
 import { withPluralForms } from './plural-forms.js';
 
@@ -2337,6 +2338,19 @@ const koKR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: '애플리케이션 CLI',
+        description:
+          '외부 코딩 에이전트에서 애플리케이션 CLI를 설치하고 사용합니다.',
+        actions: {
+          use: {
+            title: '외부 에이전트에서 사용',
+            description:
+              '애플리케이션 CLI를 다운로드하고 외부 코딩 에이전트에서 로그인합니다.',
+            all: '애플리케이션 CLI 사용',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2354,6 +2368,8 @@ const koKR: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         '모델 서비스 관리는 공급자 키를 기록합니다. 사람만 할 수 있습니다.',
+      cliUse:
+        '애플리케이션 CLI 설치는 로그인한 사용자 본인이 필요하며 API 키로는 다운로드 토큰을 발급할 수 없습니다.',
     },
     keyScopes: {
       agents: {
@@ -2497,6 +2513,7 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
   },
+  cli: shellEnUS.cli,
 };
 
 export default koKR;

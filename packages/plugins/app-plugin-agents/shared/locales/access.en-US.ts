@@ -31,9 +31,23 @@ export interface AccessLocale {
           };
         };
       };
+      readonly cli: {
+        readonly title: string;
+        readonly description: string;
+        readonly actions: {
+          readonly use: {
+            readonly title: string;
+            readonly description: string;
+            readonly all: string;
+          };
+        };
+      };
     };
     /** Why an action is a person's only, as the permission editor shows it for an API key. */
-    readonly humanOnly: { readonly servicesManage: string };
+    readonly humanOnly: {
+      readonly servicesManage: string;
+      readonly cliUse: string;
+    };
     readonly keyScopes: {
       readonly [K in 'agents' | 'runners' | 'prices' | 'services']: {
         readonly title: string;
@@ -64,6 +78,19 @@ const accessEnUS: AccessLocale = {
           },
         },
       },
+      cli: {
+        title: 'Application CLI',
+        description:
+          'Install and use the application CLI from external coding agents.',
+        actions: {
+          use: {
+            title: 'Use in external agents',
+            description:
+              'Download the application CLI and sign in from external coding agents.',
+            all: 'Use application CLI',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -78,6 +105,8 @@ const accessEnUS: AccessLocale = {
     humanOnly: {
       servicesManage:
         'Managing model services writes provider keys; only a person may do it.',
+      cliUse:
+        'Installing the application CLI requires a signed-in person; API keys cannot mint download tokens.',
     },
     keyScopes: {
       agents: {

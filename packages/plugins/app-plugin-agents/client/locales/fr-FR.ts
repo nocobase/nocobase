@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import shellEnUS from './shell.en-US.js';
 import panelEnUS from './panel.en-US.js';
 import { withPluralForms } from './plural-forms.js';
 
@@ -2464,6 +2465,19 @@ const frFR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'CLI de l’application',
+        description:
+          'Installer et utiliser la CLI de l’application depuis des agents de codage externes.',
+        actions: {
+          use: {
+            title: 'Utiliser dans des agents externes',
+            description:
+              'Télécharger la CLI de l’application et se connecter depuis des agents de codage externes.',
+            all: 'Utiliser la CLI de l’application',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2481,6 +2495,8 @@ const frFR: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Gérer les services de modèles écrit des clés de fournisseurs ; seule une personne peut le faire.',
+      cliUse:
+        'L’installation de la CLI de l’application nécessite une personne connectée ; les clés API ne peuvent pas émettre de jetons de téléchargement.',
     },
     keyScopes: {
       agents: {
@@ -2634,6 +2650,7 @@ const frFR: LocaleResource<typeof enUS> = {
       },
     },
   },
+  cli: shellEnUS.cli,
 };
 
 export default frFR;
