@@ -59,7 +59,6 @@ export async function readPeople(
   for (let start = 0; start < ids.length; start += batchSize) {
     const query = connection.query
       .selectFrom('user')
-      .where('kind', '=', 'person')
       .where('id', 'in', ids.slice(start, start + batchSize));
     if (mode === 'history') {
       const rows = await query.select(['id', 'name']).execute<PersonName>();
@@ -67,6 +66,7 @@ export async function readPeople(
     } else {
       const rows = await query
         .select(personColumns)
+        .where('kind', '=', 'person')
         .where('deletedAt', 'is', null)
         .execute<PersonRow>();
       for (const row of rows) found.set(row.id, person(row));

@@ -100,7 +100,7 @@ export interface UserAdministrationService {
   findPeopleByIds(
     userIds: readonly string[],
   ): Promise<readonly DirectoryPerson[]>;
-  /** Includes deleted people. Never use this for selection or membership validation. */
+  /** History only: IDs and names of people and service accounts, including soft-deleted actors. */
   historicalPersonNames(
     userIds: readonly string[],
   ): Promise<readonly PersonName[]>;
@@ -492,8 +492,10 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     // effects wait for the outer commit, including when a later target fails.
     await this.options.connection.transaction((connection) =>
       this.options.auth.withTransaction(connection, async (auth) => {
+        // Take all account locks before a hook can acquire a shared resource
+        // that a concurrent single-account removal also needs.
+        for (const id of ids) await auth.lockUser(id);
         for (const id of ids) {
-          await auth.lockUser(id);
           const row = await connection.query
             .selectFrom('user')
             .select(['id', 'name', 'kind', 'deletedAt'])

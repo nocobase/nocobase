@@ -224,7 +224,7 @@ describe('user administration', () => {
     expect(response.status).toBe(200);
   });
 
-  it('projects only the requested people and limits historical records to names', async () => {
+  it('keeps service actors out of current people but retains their names in history', async () => {
     const { users } = await setupList();
     const robot = await users.createServiceAccount({ name: 'Service' });
     await users.remove('plain', 'operator');
@@ -242,16 +242,25 @@ describe('user administration', () => {
     ]);
     expect(await users.historicalPersonNames(ids)).toEqual([
       { id: 'inactive', name: 'Alice Retired' },
+      { id: robot.id, name: 'Service' },
       { id: 'plain', name: 'Alice Smith' },
       { id: 'percent', name: '100% Coverage' },
     ]);
     expect(await users.findPeopleByIds([])).toEqual([]);
     expect(await users.historicalPersonNames([])).toEqual([]);
-    expect(
-      (await users.listPeople({ pageSize: 500 })).items.map(({ id }) => id),
-    ).not.toContain('plain');
+    const page = await users.listPeople({ pageSize: 500 });
+    const listed = page.items.map(({ id }) => id);
+    expect(listed).not.toContain('plain');
+    expect(listed).not.toContain(robot.id);
     expect(await users.countPeople()).toBe(4);
-    expect((await users.list({ pageSize: 500 })).pageSize).toBe(100);
+    expect(await users.list({ pageSize: 500 })).toMatchObject({
+      total: 4,
+      pageSize: 100,
+    });
+    await users.remove(robot.id, 'operator');
+    expect(await users.historicalPersonNames([robot.id])).toEqual([
+      { id: robot.id, name: 'Service' },
+    ]);
   });
 
   it.each([undefined, { underscored: false }] as const)(
@@ -318,7 +327,7 @@ describe('user administration', () => {
       'fr',
     );
     await users.remove('plain', 'operator');
-    expect(seen.sort()).toEqual(['inactive', 'plain']);
+    expect(seen).toEqual(['inactive', 'plain']);
     expect(disconnectUser).toHaveBeenCalledWith('plain');
     expect(await users.get('plain')).toBeUndefined();
     expect(await users.get('inactive')).toBeUndefined();

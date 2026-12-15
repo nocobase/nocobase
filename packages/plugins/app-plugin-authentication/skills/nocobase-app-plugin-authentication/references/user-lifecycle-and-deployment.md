@@ -51,7 +51,7 @@ A user's `kind` is `person` or `service`. A service account (an application may 
 Resolve `userAdministrationServiceToken` in trusted server code. Authorize the caller for the specific directory, membership or history operation first. For a scoped Users page continue to pass its repository policy to `list` or `get`. The following service methods neither apply that policy nor grant browser access. They have no HTTP routes.
 
 - `findPeopleByIds(ids)` returns `{ id, name, username?, email }` for current people in first-requested order. Disabled people remain visible. Missing IDs, duplicate occurrences, deleted people and service accounts are omitted. Empty input performs no query.
-- `historicalPersonNames(ids)` returns only `{ id, name }`, including soft-deleted people. Use IDs from a history record the caller may read. The name is the one retained on the account, without reconstructing earlier renames. Never use this method for a picker or to validate a membership.
+- `historicalPersonNames(ids)` returns only `{ id, name }` for people and service accounts, including soft-deleted accounts. This lets history identify actors that used a system key. Use IDs from a history record the caller may read. The name is the one retained on the account, without reconstructing earlier renames. Never use this method for a picker or to validate a membership.
 - `listPeople({ excludeUserIds, search, page, pageSize })` returns `{ items, total, page, pageSize }` for current people with the same fields as `findPeopleByIds`. It excludes the supplied IDs, matches literal text in name, username or email case-insensitively, and orders by name then ID ascending before paging. The first page is 1, the default size is 20 and the maximum is 100. The total covers every match even on an empty page.
 - `countPeople({ excludeUserIds, search })` returns the matching count without fetching profiles. All filters are optional. The service makes no assumption about what constitutes an assignment.
 
@@ -71,7 +71,7 @@ ID reads use at most 900 IDs per query and skip counts. Large exclusions use one
 
 ## Joining account removal
 
-`remove(userId, actorId, locale?)` and `removeMany(userIds, actorId, locale?)` are trusted soft-delete operations. Authorize all targets before calling them. Keep the Users management service for interactive deletion so its role, target and permission checks run. A batch locks distinct IDs in sorted order and refuses self-deletion. Missing accounts are ignored. An already deleted account can have credentials and sessions cleaned up again without running hooks again.
+`remove(userId, actorId, locale?)` and `removeMany(userIds, actorId, locale?)` are trusted soft-delete operations. Authorize all targets before calling them. Keep the Users management service for interactive deletion so its role, target and permission checks run. A batch refuses self-deletion and locks all distinct target accounts in ID order before running the first hook. Missing accounts are ignored. An already deleted account can have credentials and sessions cleaned up again without running hooks again.
 
 Register a handler once during the consuming provider's boot. In this example the consumer supplies `memberships.endAll` and writes its changes through the supplied transaction connection.
 
