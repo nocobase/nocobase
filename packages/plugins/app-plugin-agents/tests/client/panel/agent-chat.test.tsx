@@ -531,6 +531,21 @@ describe('ChatPanel modes and layout', () => {
     expect(
       within(history).getByText('Plan the onboarding release'),
     ).toBeVisible();
+    // A Chat Agent finds its own conversations, kept by their model rather than an agent id.
+    await userEvent.click(
+      within(history).getByRole('combobox', { name: 'Agent' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Fast model' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(history).queryByText('Fix the flaky sign-in test'),
+      ).toBeNull(),
+    );
+    expect(
+      within(history).getByText('Plan the onboarding release'),
+    ).toBeVisible();
     fireEvent.click(
       within(panel).getByRole('button', { name: 'New conversation' }),
     );

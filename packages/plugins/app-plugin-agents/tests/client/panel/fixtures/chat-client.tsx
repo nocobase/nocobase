@@ -1898,6 +1898,27 @@ export const useConversation: typeof Chat.useConversation = (
   );
 };
 
+/**
+ * The server's `agentId` filter, over what it stores rather than the summary it returns: a Chat Agent's chat is kept
+ * with agent id `0` and its Chat Agent's model service and model, so a Chat Agent finds its chats by that model.
+ */
+function matchesAgentFilter(item: ConversationDetail, agentId: string) {
+  const online = item.mode === 'online';
+  const storedModel = online
+    ? CHAT_AGENTS.find((agent) => agent.id === item.agent.id)?.chatModel
+    : undefined;
+  if (agentId === 'online') return online;
+  const chatModel = CHAT_AGENTS.find(
+    (agent) => agent.id === agentId,
+  )?.chatModel;
+  if (!chatModel) return !online && item.agent.id === agentId;
+  return (
+    online &&
+    storedModel?.modelService === chatModel.modelService &&
+    storedModel.model === chatModel.model
+  );
+}
+
 export const useConversationList: typeof Chat.useConversationList = (
   filter,
 ) => {
@@ -1908,7 +1929,7 @@ export const useConversationList: typeof Chat.useConversationList = (
       (item) =>
         (filter.archived === 'all' ||
           Boolean(item.archivedAt) === Boolean(filter.archived)) &&
-        (!filter.agentId || item.agent.id === filter.agentId) &&
+        (!filter.agentId || matchesAgentFilter(item, filter.agentId)) &&
         (!filter.mode ||
           (item.mode === 'online') === (filter.mode === 'online')) &&
         (!filter.source || item.source === filter.source) &&

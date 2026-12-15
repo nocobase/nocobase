@@ -42,11 +42,6 @@ function: Agent conversations
     "expected": "With both kinds configured, the side panel, its conversation list and the My conversations page show no Chat Agent / Coding Agent switch; a new conversation starts with the last used or default agent, its picker lists every Chat Agent and Coding Agent, the web search button appears only while a Chat Agent is chosen, and the chosen agent answers the first message."
   },
   {
-    "key": "agent-chat.history-all-kinds",
-    "title": "A user finds a Chat Agent and a Coding Agent conversation in the same history",
-    "expected": "The side panel's conversation list and the My conversations page list Chat Agent and Coding Agent conversations together, and searching or filtering by agent narrows that one list."
-  },
-  {
     "key": "agent-chat.default-agent",
     "title": "A user chooses their default chat agent",
     "expected": "The My default chat agent menu lists the system default and, by name, only the Chat Agents and Coding Agents the user may chat with; a default saved before Chat Agents existed shows as the first Chat Agent, and a new conversation starts with the chosen agent."
@@ -259,8 +254,8 @@ function: Agent conversations
   },
   {
     "key": "agent-chat.find",
-    "title": "A user finds a conversation in My conversations",
-    "expected": "Search matches titles and message text, the agent and source filters narrow the list, each row names its agent, and Archived at the foot of the list switches to archived conversations and back."
+    "title": "A user finds a conversation in My conversations or the side panel's history",
+    "expected": "Both lists show Chat Agent and Coding Agent conversations together; search matches titles and message text, filtering by any agent, a Chat Agent included, leaves only that agent's conversations, the source filter narrows the list, each row names its agent, and Archived at the foot of the list switches to archived conversations and back."
   },
   {
     "key": "agent-chat.dock-from-page",

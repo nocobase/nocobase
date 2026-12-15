@@ -110,9 +110,8 @@ export function ConversationView({
   /** `page`: the full-page view, its messages and composer centred at a readable width. */
   readonly variant?: ConversationVariant;
   /**
-   * For a host whose header names neither the agent nor the mode, such as the simple panel: the switch between Chat
-   * Agents and Coding Agents above a new conversation's composer, and a conversation's agent and runner in its toolbar
-   * when it has no model to choose.
+   * For a host whose header does not name the agent, such as the simple panel: a conversation's agent and runner in
+   * its composer's toolbar when it has no model to choose.
    */
   readonly identity?: boolean;
 }): ReactElement {
@@ -984,6 +983,8 @@ function ConversationBody({
       onAgentChange={(agentId) => {
         setChosenSearch(false);
         setChosenThinking(undefined);
+        // A model chosen for a Chat Agent does not follow to another agent.
+        setChosenModel(null);
         selectConversation(null, agentId, {
           preserveComposer: true,
         });
@@ -1278,22 +1279,18 @@ function ConversationBody({
                 conversation={conversation}
                 chatAgentGone={chatAgentGone}
               />
-            ) : (
-              <>
-                {target === null && agents.isSuccess ? (
-                  (agents.data?.length ?? 0) > 0 ? (
-                    <p
-                      className='text-xs text-muted-foreground'
-                      data-testid='chat-choose-agent'
-                    >
-                      {t('chat.chooseAgent')}
-                    </p>
-                  ) : (
-                    <NoAgentNotice />
-                  )
-                ) : null}
-              </>
-            )
+            ) : target === null && agents.isSuccess ? (
+              (agents.data?.length ?? 0) > 0 ? (
+                <p
+                  className='text-xs text-muted-foreground'
+                  data-testid='chat-choose-agent'
+                >
+                  {t('chat.chooseAgent')}
+                </p>
+              ) : (
+                <NoAgentNotice />
+              )
+            ) : null
           }
         />
       </div>
