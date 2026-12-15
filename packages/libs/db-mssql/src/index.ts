@@ -111,6 +111,16 @@ export const mssqlDriver: DatabaseDriverDefinition<
         client.raw('cast(?? as varbinary(max))', [field]),
       compileFilterCondition: ({ query, node, field, name, boolean }) => {
         const method = boolean === 'or' ? 'orWhereRaw' : 'whereRaw';
+        if (node.operator === '$in') {
+          // One parameter per set, even when several scopes share a paginated statement.
+          // OPENJSON's value column is nvarchar(max), so long identifiers are never truncated.
+          const comparison =
+            field?.type === 'enum'
+              ? 'cast(?? as varbinary(max)) in (select cast([value] as varbinary(max)) from openjson(?))'
+              : '?? in (select [value] from openjson(?))';
+          query[method](comparison, [name, JSON.stringify(node.value)]);
+          return { handled: true };
+        }
         if (
           field?.type === 'enum' &&
           typeof node.value === 'string' &&

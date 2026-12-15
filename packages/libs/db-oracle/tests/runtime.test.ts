@@ -30,6 +30,25 @@ function createRuntime() {
 }
 
 describe('oracle runtime strategy', () => {
+  it('keeps large membership lists grouped within the Oracle expression limit', () => {
+    const { client, runtime } = createRuntime();
+    const query = client('records').where('status', 'open');
+    const values = Array.from({ length: 2001 }, (_, i) => `id-${i}`);
+    runtime.repository!.compileFilterCondition!({
+      query,
+      client,
+      collection: { name: 'records' },
+      name: 'id',
+      boolean: 'and',
+      field: { name: 'id', type: 'string' },
+      node: { kind: 'condition', path: ['id'], operator: '$in', value: values },
+    });
+    const { sql, bindings } = query.toSQL();
+    expect(sql.match(/ in \(/gi)).toHaveLength(3);
+    expect(sql).toMatch(/ and \(.* or .* or .*\)$/i);
+    expect(bindings).toEqual(['open', ...values]);
+  });
+
   it('initializes Oracle session formats before invoking the pool callback', async () => {
     const configuredAfterCreate = vi.fn();
     const pool = oracle.driver.configurePool?.(

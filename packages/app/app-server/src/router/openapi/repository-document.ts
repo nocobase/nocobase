@@ -139,6 +139,7 @@ function filterDescription(): string {
     '',
     operatorTable(),
     '',
+    'Membership: `$in` takes an array of non-null values of the field type. Duplicates have no effect, an empty array matches nothing and a NULL field never matches.',
     'Empty values and dates: `$empty` on a string, uuid or text field matches NULL or an empty string, on any other scalar only NULL; `$eq` with `null` matches NULL and `$ne` with `null` matches anything not NULL; `$ne` and `$notIncludes` follow SQL NULL semantics and do not match NULL rows. Date values are `YYYY-MM-DD` for `date`, zone-free ISO date-times for `datetime` and ISO date-times with an offset or `Z` for `datetimeTz`. `$dateOn` and `$dateNotOn` apply to `date` only; `$dateBetween` takes `[start, end]` and is the half-open interval `[start, end)`; `$dateNotBefore` is `>=` and `$dateNotAfter` is `<=`. A string condition may set `"mode": "insensitive"` for case-insensitive matching.',
     '',
     'Relation conditions: `{ "kind": "relation", "path": ["tasks"], "quantifier": "some", "filter": { "kind": "group", ... } }`. `some` matches when at least one related record matches the nested group, `none` when none does (also when there are none); `exists` / `notEmpty` and `notExists` / `empty` test whether related records exist and take no nested filter. A to-many relation is only reachable through a quantifier.',

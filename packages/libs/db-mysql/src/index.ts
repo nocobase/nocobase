@@ -62,6 +62,23 @@ export const mysqlDriver: DatabaseDriverDefinition<
       enumGroupKey: ({ client, field }) => client.raw('binary ??', [field]),
       compileFilterCondition: ({ query, node, field, name, boolean }) => {
         if (
+          node.operator === '$in' &&
+          (field?.type === 'enum' || field?.type === 'bigInt')
+        ) {
+          // Avoid floating-point comparison between BIGINT and string parameters.
+          const exactInteger = field.type === 'bigInt';
+          const column = exactInteger ? '??' : 'binary ??';
+          const operand = exactInteger
+            ? 'cast(? as decimal(65,0))'
+            : 'binary ?';
+          const values = node.value as (string | number)[];
+          query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](
+            `${column} in (${values.map(() => operand).join(', ')})`,
+            [name, ...values],
+          );
+          return { handled: true };
+        }
+        if (
           field?.type === 'enum' &&
           typeof node.value === 'string' &&
           (node.operator === '$eq' || node.operator === '$ne')
