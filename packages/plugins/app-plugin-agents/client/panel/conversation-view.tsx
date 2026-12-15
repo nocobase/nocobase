@@ -1088,6 +1088,12 @@ function ConversationBody({
     conversationId,
     `registry:${source}:${conversationId ?? 'new'}`,
   );
+  // A message on its way, or not yet known to have arrived, owns the runtime and effort it went with. One the server
+  // refused does not: the person may undo or change them before sending it again.
+  const submissionInFlight = chatController.submissions.inFlight(
+    conversationId,
+    `registry:${source}:${conversationId ?? 'new'}`,
+  );
   // What a Chat Agent's options wait for: the turn, a model change and the catalog.
   const chatOptionsBlocked =
     running ||
@@ -1114,7 +1120,7 @@ function ConversationBody({
     stopping ||
     resend.isPending ||
     Boolean(conversation?.archivedAt) ||
-    registryBlocked;
+    submissionInFlight;
   const effortText = (level: string) =>
     t(`chat.options.efforts.${level}`, { defaultValue: level });
   const effortChoice = ((): ComposerEffortChoice | undefined => {
@@ -1183,7 +1189,7 @@ function ConversationBody({
         auto: false,
         current: runnerConversation.runner ?? null,
         // While its message is on its way, the switch is that message's.
-        pending: registryBlocked ? null : pendingRunner,
+        pending: submissionInFlight ? null : pendingRunner,
         disabled: runnerOptionsBlocked || !conversationRunners.isSuccess,
         onOpen: () => void conversationRunners.refetch(),
         onChange: (id) =>
@@ -1204,7 +1210,7 @@ function ConversationBody({
       runners,
       value: chosenRunner?.id ?? null,
       auto: true,
-      disabled: registryBlocked,
+      disabled: submissionInFlight,
       onChange: (id) =>
         setChosenRunner(
           id === null
@@ -1214,13 +1220,13 @@ function ConversationBody({
     };
   })();
   const runnerNotice =
-    runnerConversation && pendingRunner && !registryBlocked ? (
+    runnerConversation && pendingRunner && !submissionInFlight ? (
       <PendingRunnerNotice
         runner={pendingRunner}
         unavailable={pendingRunnerGone}
         onUndo={() => setPendingRunner(null)}
       />
-    ) : chosenRunnerGone && !registryBlocked ? (
+    ) : chosenRunnerGone && !submissionInFlight ? (
       <PendingRunnerNotice
         runner={chosenRunner}
         unavailable
@@ -1460,7 +1466,9 @@ function ConversationBody({
                         clientId: message.clientId,
                       })
                     }
-                    onRetry={() =>
+                    onRetry={() => {
+                      // A runtime no longer offered is chosen again (or undone) first, as for a new message.
+                      if (runnerGone) return;
                       void send({
                         content: message.content,
                         context: message.context,
@@ -1468,8 +1476,8 @@ function ConversationBody({
                           ? { attachments: message.attachments }
                           : {}),
                         clientId: message.clientId,
-                      })
-                    }
+                      });
+                    }}
                   />
                 ))}
                 {run && !conversation?.execution ? (

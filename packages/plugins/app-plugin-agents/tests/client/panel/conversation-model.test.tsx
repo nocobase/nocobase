@@ -584,6 +584,61 @@ it('keeps a runtime switch the server refused, so sending again still switches',
     expect(input.json).toMatchObject({ runnerId: 'r2', effort: 'high' });
 });
 
+it('lets the person undo or rechoose a refused switch before sending again, never on a runtime gone meanwhile', async () => {
+  runnerScene();
+  host.stream.mockRejectedValueOnce(
+    Object.assign(new Error('refused'), {
+      domain: 'agents',
+      reason: 'INVALID_REQUEST',
+      status: 400,
+    }),
+  );
+  host.stream.mockImplementation(() => new Promise(() => {}));
+  mount();
+  const user = userEvent.setup();
+  const runner = await screen.findByTestId('chat-runner-menu');
+  await waitFor(() => expect(runner).toBeEnabled());
+  await user.click(runner);
+  await user.click(
+    await screen.findByRole('menuitemradio', { name: /linux-dev-02/ }),
+  );
+  await user.click(
+    within(await screen.findByTestId('chat-runner-switch')).getByRole(
+      'button',
+      { name: 'Switch' },
+    ),
+  );
+  await user.type(screen.getByRole('textbox'), 'Continue there{Enter}');
+  const again = await screen.findByRole('button', { name: 'Send again' });
+  // Refused, the switch still waits and the choices stay open.
+  expect(screen.getByTestId('chat-pending-runner')).toHaveTextContent(
+    'linux-dev-02',
+  );
+  expect(runner).toBeEnabled();
+  expect(screen.getByTestId('chat-effort-menu')).toBeEnabled();
+  // linux-dev-02 goes offline meanwhile: sending again waits for another choice.
+  runnerScene({
+    runners: [
+      { id: 'r1', name: 'mac-mini-01', status: 'online', trust: 'personal' },
+    ],
+  });
+  await act(() =>
+    agentsQueryClient().invalidateQueries({ queryKey: chatKeys.runners('c') }),
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId('chat-pending-runner')).toHaveAttribute(
+      'data-unavailable',
+    ),
+  );
+  await user.click(again);
+  expect(host.stream).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByTestId('chat-pending-runner-undo'));
+  expect(screen.queryByTestId('chat-pending-runner')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Send again' }));
+  await waitFor(() => expect(host.stream).toHaveBeenCalledTimes(2));
+  expect(host.stream.mock.calls[1]![0].json).not.toHaveProperty('runnerId');
+});
+
 it('sends a Runner conversation’s saved effort while the agent catalog is still loading', async () => {
   runnerScene({ catalog: false });
   host.stream.mockImplementation(() => new Promise(() => {}));

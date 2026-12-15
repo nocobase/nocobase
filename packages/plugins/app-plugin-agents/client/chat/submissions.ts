@@ -119,6 +119,19 @@ export class ChatSubmissions {
         !['confirmed', 'rejected'].includes(record.status),
     );
   }
+  /**
+   * Whether a message of the conversation (or of the new conversation's editor) is on its way or its fate is not yet
+   * known. A message the server refused (`notSubmitted`) is not: it waits for the person, who may change what goes
+   * with it, such as the runtime, before sending it again.
+   */
+  public inFlight(id: string | null, key: string): boolean {
+    return this.records.some(
+      (record) =>
+        (id ? record.conversationId === id : record.editorKey === key) &&
+        !record.released &&
+        !['confirmed', 'rejected', 'notSubmitted'].includes(record.status),
+    );
+  }
   public submit(input: SubmissionInput): boolean {
     if (
       (!input.content.trim() && !input.attachments.length) ||

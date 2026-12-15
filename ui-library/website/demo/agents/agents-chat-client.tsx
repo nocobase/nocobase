@@ -2344,6 +2344,7 @@ export const useChatController: typeof Chat.useChatController = () =>
     isStopping: () => false,
     submissions: {
       blocked: () => false,
+      inFlight: () => false,
       snapshot: () => [],
       releaseUnknown: () => false,
     },
