@@ -13,13 +13,16 @@ import { toPath } from 'lodash';
 import axios from 'axios';
 
 // Resolve only expressions in the stored template. Rendered user input remains a literal value.
-type Resolve = (key: string, fallback?: string) => unknown;
+type Resolve = (key: string) => unknown;
 
 function renderString(template: string, resolve: Resolve): unknown {
   // Use the shared template grammar and defaults, but substitute each original match only once.
   const read = (match: string) => {
-    const [parameter] = parse(match).parameters;
-    return parameter ? resolve(parameter.key, parameter.defaultValue) : match;
+    const expression = parse(match);
+    const [parameter] = expression.parameters;
+    if (!parameter) return match;
+    const { key } = parameter;
+    return expression({ [key]: resolve(key) });
   };
   if (/^{{[^{}]+}}$/.test(template)) return read(template);
   return template.replace(/{{[^{}]+}}/g, (match) => {
@@ -50,34 +53,33 @@ function readPath(value: unknown, path: string[]): unknown {
   if (Array.isArray(value) && !/^\d+$/.test(key) && key !== 'length') {
     return value.map((item) => readPath(item, path)).flat();
   }
-  if (!Object.prototype.hasOwnProperty.call(value, key)) return undefined;
-  return readPath(Reflect.get(Object(value), key), rest);
+  const source = Object(value);
+  if (!Object.hasOwn(source, key)) return undefined;
+  return readPath(Reflect.get(source, key), rest);
 }
 
 export function templateResolver(variables: Record<string, unknown>, vars?: Record<string, unknown>): Resolve {
-  return (key, fallback) => {
+  return (key) => {
     const path = toPath(key);
-    if (!path.length || path.some((p) => ['__proto__', 'prototype', 'constructor'].includes(p))) return fallback;
-    // v2 sends one flat entry for each ctx expression. Only a lookup from a saved template can consume it.
-    let value: unknown;
-    if (path[0] === 'ctx' && path[1] === 'currentUser') {
-      value = readPath(variables.currentUser, path.slice(2));
-    } else if (path[0] === 'ctx' && key.startsWith('ctx.') && vars && Object.prototype.hasOwnProperty.call(vars, key)) {
-      value = vars[key];
-    } else {
-      value = readPath(variables, path);
-    }
-    return value === undefined ? fallback : value;
+    if (!path.length || path.some((p) => ['__proto__', 'prototype', 'constructor'].includes(p))) return;
+    if (path[0] !== 'ctx') return readPath(variables, path);
+    if (path[1] === 'currentUser' || path[1] === 'currentTime') return readPath(variables, path.slice(1));
+    if (path[1] === '$env' || path[1] === '$nToken') return;
+    // Only look up the exact business inputs referenced by the stored V2 template.
+    if (key.startsWith('ctx.') && vars && Object.hasOwn(vars, key)) return vars[key];
   };
 }
 
-// Preserve existing escapes and path separators. Delimiters such as ? and & remain data.
-function encodeUrlValue(value: unknown) {
-  if (!['string', 'number', 'boolean'].includes(typeof value)) throw new TypeError('Invalid URL parameter');
-  const text = String(value);
-  if (/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(text)) throw new TypeError('Invalid path segment');
-  return encodeURIComponent(text)
-    .replace(/%2F/g, '/')
+// Keep the legacy comma-separated representation of selected IDs and existing path escapes.
+function encodeUrlValue(value: unknown, inQuery: boolean) {
+  const items = Array.isArray(value) ? value : [value];
+  if (items.some((item) => item != null && !['string', 'number', 'boolean'].includes(typeof item))) {
+    throw new TypeError('Invalid URL parameter');
+  }
+  const text = items.join(',');
+  if (!inQuery && /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(text)) throw new TypeError('Invalid path segment');
+  return encodeURI(text)
+    .replace(/[?#&=]/g, encodeURIComponent)
     .replace(/%25([\da-f]{2})/gi, '%$1');
 }
 
@@ -90,46 +92,50 @@ export function resolveRequestTarget(
   savedBaseURL?: string,
   allowAbsoluteUrls?: boolean,
 ) {
-  const fromEnvironment = templateResolver({ $env: env });
-  const leadingExpression = /^{{[^{}]+}}/.exec(url.trimStart())?.[0];
-  const leadingKey = leadingExpression && parse(leadingExpression).parameters[0]?.key;
-  if (leadingExpression && !leadingKey?.startsWith('$env.') && !savedBaseURL) {
-    throw new TypeError('Missing fixed request destination');
-  }
-  const interpolate = (marker?: string) =>
-    String(
-      renderString(url, (key, fallback) => {
-        if (key.startsWith('$env.')) {
-          const value = fromEnvironment(key, fallback);
-          if (typeof value !== 'string' || !value.trim()) throw new TypeError('Unknown URL environment variable');
-          return value;
-        }
-        if (marker) return marker;
-        const value = resolve(key, fallback) ?? '';
-        if (key === leadingKey) {
-          const path = String(value).trim();
-          if (!path || /^(?:[a-z][a-z0-9+.-]*:|[/\\]{2})/i.test(path)) throw new TypeError('Expected a relative path');
-        }
-        return encodeUrlValue(value);
-      }),
-    );
   if (savedBaseURL !== undefined && (!savedBaseURL || !/^https?:\/\//i.test(savedBaseURL))) {
     throw new TypeError('Invalid saved base URL');
   }
+  const fromEnvironment = templateResolver({ $env: env });
+  const parts = url.split(/({{[^{}]+}})/g);
+  let rendered = parts[0];
+  // Keep the fixed pieces between business inputs to check the configured origin independently.
+  const fixed = [rendered];
+  for (let i = 1; i < parts.length; i += 2) {
+    const expression = parse(parts[i]);
+    const [parameter] = expression.parameters;
+    if (!parameter) throw new TypeError('Invalid URL template');
+    const { key } = parameter;
+    const isEnv = key.startsWith('$env.');
+    const value = expression({ [key]: isEnv ? fromEnvironment(key) : resolve(key) });
+    const suffix = parts[i + 1];
+    if (isEnv) {
+      if (typeof value !== 'string' || !value.trim()) throw new TypeError('Unknown URL environment variable');
+      fixed[fixed.length - 1] += value + suffix;
+      rendered += value + suffix;
+      continue;
+    }
+    if (!rendered.trim()) {
+      const path = String(value ?? '').trim();
+      if (!savedBaseURL || !path || /^(?:[a-z][a-z0-9+.-]*:|[/\\]{2})/i.test(path)) {
+        throw new TypeError('Expected a relative path under a saved base URL');
+      }
+    }
+    fixed.push(suffix);
+    rendered += encodeUrlValue(value, rendered.includes('?')) + suffix;
+  }
+  if (!rendered.trim() || /{{[^{}]*}}/.test(rendered)) throw new TypeError('Unresolved request URL');
   const baseURL = savedBaseURL ?? origin;
   // Axios joins relative URLs to the entire base path, including for a leading slash.
   const destination = (url: string) => new URL(axios.getUri({ url, baseURL, allowAbsoluteUrls }), baseURL);
   // A second marker distinguishes a dynamic hostname from a literal host containing the first marker.
-  const reference = destination(interpolate('nocobase-variable-slot'));
-  const rendered = interpolate();
-  if (!rendered.trim() || /{{[^{}]*}}/.test(rendered)) throw new TypeError('Unresolved request URL');
+  const reference = destination(fixed.join('nocobase-variable-slot'));
   const target = destination(rendered);
   if (
     !['http:', 'https:'].includes(target.protocol) ||
     target.username ||
     target.password ||
     (reference.origin.includes('nocobase-variable-slot') &&
-      reference.origin !== destination(interpolate('nocobase-slot-check')).origin) ||
+      reference.origin !== destination(fixed.join('nocobase-slot-check')).origin) ||
     target.origin !== reference.origin
   ) {
     throw new TypeError('Invalid request origin');

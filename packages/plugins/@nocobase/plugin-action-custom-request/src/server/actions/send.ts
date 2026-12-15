@@ -12,10 +12,10 @@ import { parse, serverRequest } from '@nocobase/utils';
 
 import Application from '@nocobase/server';
 import axios from 'axios';
-import { renderRequestTemplate, resolveRequestTarget, templateResolver } from '../request-template';
 import { Readable } from 'node:stream';
 import { URL } from 'node:url';
 import CustomRequestPlugin from '../plugin';
+import { renderRequestTemplate, resolveRequestTarget, templateResolver } from '../request-template';
 
 function toJSON(value) {
   if (typeof value === 'string') {
@@ -141,7 +141,6 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   const {
     dataSourceKey,
     collectionName,
-    appends,
     url,
     headers = [],
     params = [],
@@ -163,35 +162,14 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   const templateKeys: string[] = parse([url, headers, params, bodyTemplate]).parameters.map(({ key }) => key);
   let currentRecordValues = {};
   if (collectionName && typeof currentRecord.id !== 'undefined') {
-    // Older clients supplied association paths separately. Only load associations referenced by a saved template.
-    const recordPaths = templateKeys
-      .filter((key) => key.startsWith('currentRecord.'))
-      .map((key) => key.slice('currentRecord.'.length));
-    const associations = appends ?? currentRecord.appends ?? [];
-    if (
-      (!dataSourceKey && currentRecord.dataSourceKey && currentRecord.dataSourceKey !== 'main') ||
-      (!appends &&
-        (!Array.isArray(associations) ||
-          associations.some(
-            (name: string) =>
-              typeof name !== 'string' || !recordPaths.some((path) => path === name || path.startsWith(name + '.')),
-          )))
-    ) {
-      return ctx.throw(
-        400,
-        ctx.t('Configure the record data source and associations on the saved request', {
-          ns: 'action-custom-request',
-        }),
-      );
-    }
     const app = ctx.app as Application;
-    const dataSource = app.dataSourceManager.get(dataSourceKey || 'main');
+    const dataSource = app.dataSourceManager.get(dataSourceKey || currentRecord.dataSourceKey || 'main');
     const recordRepo = dataSource.collectionManager.getRepository(collectionName);
     currentRecordValues =
       (
         await recordRepo.findOne({
           filterByTk: currentRecord.id,
-          appends: associations,
+          appends: currentRecord.appends,
         })
       )?.toJSON() || {};
   }
@@ -253,14 +231,14 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   const resolveHeader = templateResolver({ ...serverVariables, $nToken: token });
   const configuredHeaders = Object.create(null) as Record<string, string>;
   // The header name belongs to the saved configuration. Business input can fill its value only.
-  const resolveServerValue = (key: string, fallback?: string) => {
+  const resolveServerValue = (key: string) => {
     if (
       !['$env', '$nToken', 'currentUser', 'currentTime'].includes(key.split('.')[0]) &&
       !key.startsWith('ctx.currentUser.')
     ) {
       ctx.throw(400, ctx.t('Request headers must use server-side values', { ns: 'action-custom-request' }));
     }
-    return resolveHeader(key, fallback);
+    return resolveHeader(key);
   };
   for (const { name, value } of headers) {
     const headerName = String(renderRequestTemplate(name, resolveServerValue)).trim();
@@ -270,34 +248,45 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     );
     if (headerValue != null) configuredHeaders[headerName] = String(headerValue);
   }
-  const hasCustomRoutingOrAuth =
-    baseURL !== undefined ||
-    'proxy' in savedOptions ||
-    savedOptions.auth ||
-    Object.entries(configuredHeaders).some(([name, value]) => {
-      const key = name.toLowerCase();
-      return key === 'authorization' || key === 'host' || (key === 'x-app' && value !== ctx.app.name);
-    });
+  const headerNames = new Set(Object.keys(configuredHeaders).map((name) => name.toLowerCase()));
+  const customRoute =
+    headerNames.has('host') ||
+    Object.entries(configuredHeaders).some(([name, value]) => name.toLowerCase() === 'x-app' && value !== ctx.app.name);
+  const requestHeaders: Record<string, string> = {
+    ...(localApi && ctx.state.currentRole && { 'X-Role': ctx.state.currentRole }),
+    ...(localApi && ctx.auth.authenticator?.name && { 'X-Authenticator': ctx.auth.authenticator.name }),
+    ...(localApi && ctx.get('X-App') && { 'X-App': ctx.app.name }),
+    ...configuredHeaders,
+  };
   const axiosRequestConfig = {
     ...savedOptions,
     url: destination.url,
     baseURL: requestBaseURL,
-    headers: {
-      ...(localApi && ctx.state.currentRole && { 'X-Role': ctx.state.currentRole }),
-      ...(localApi && ctx.auth.authenticator?.name && { 'X-Authenticator': ctx.auth.authenticator.name }),
-      ...(localApi && ctx.get('X-App') && { 'X-App': ctx.app.name }),
-      ...configuredHeaders,
-    },
+    headers: requestHeaders,
     params: renderRequestTemplate(arrayToObject(params), resolveBusiness),
     data: renderRequestTemplate(bodyTemplate, resolveBusiness),
   };
 
   // Check the final query as well as the URL. An explicit app selector disables session authentication.
+  const currentApi = localApi && !customRoute && isAppApi(new URL(axios.getUri(axiosRequestConfig)));
+  const inheritedHeaders: string[] = [];
+  if (currentApi) {
+    for (const name of ['X-Locale', 'X-Timezone']) {
+      const value = ctx.get(name);
+      if (value && !headerNames.has(name.toLowerCase())) {
+        requestHeaders[name] = value;
+        inheritedHeaders.push(name);
+      }
+    }
+  }
   const automaticAuth =
+    currentApi &&
     token &&
-    !hasCustomRoutingOrAuth &&
     isRelativePath(destination.url) &&
-    isAppApi(new URL(axios.getUri(axiosRequestConfig)));
+    baseURL === undefined &&
+    !('proxy' in savedOptions) &&
+    !savedOptions.auth &&
+    !headerNames.has('authorization');
   if (automaticAuth) {
     axiosRequestConfig.headers.Authorization = 'Bearer ' + token;
   }
@@ -344,7 +333,9 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
           delete nextRequest.auth;
           return;
         }
-        if (usesTokenTemplate && !isAppApi(nextUrl)) {
+        if (isAppApi(nextUrl)) return;
+        for (const name of inheritedHeaders) delete nextHeaders[name];
+        if (usesTokenTemplate) {
           throw new Error(
             ctx.t('Cannot redirect a request containing the user token outside the API', {
               ns: 'action-custom-request',

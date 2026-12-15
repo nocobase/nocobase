@@ -11,11 +11,13 @@
 
 ## Custom request configuration
 
-Save the destination, authentication and HTTP options on the request. A button can fill business placeholders in the path, query, body and configured headers such as `X-Order-ID` and `X-Page-Token`. Header names and authentication and routing headers use server-side values.
+Save the destination, method, authentication and HTTP options on the request. When executing a request, omit `options` or leave it empty. The server rejects runtime overrides with HTTP 400.
 
-For an older button that supplies the entire URL, save a fixed address or a server environment variable such as `{{$env.EXPORT_URL}}`. With a saved `baseURL`, a button can supply a relative path such as `2026/A%20B.pdf`. Slashes and existing URL escapes are preserved. Ambiguous destinations, unsupported transports and ambiguous record data sources return an error before sending.
+Use record, form, selection or V2 `ctx.*` placeholders in the path, query, body and configured business headers such as `X-Order-ID`. For example, `{{$nSelectedRecord.id}}` can produce `11,12` in a URL and an array in a JSON body. Header names, authentication and routing headers use server-side values.
 
-Cross-origin downloads can follow signed links without the original headers or HTTP Basic credentials. The request stops before replaying a nonempty body or sending recognized login credentials to another origin.
+For an older button that supplies the entire URL, save a fixed address or a non-secret server environment variable such as `{{$env.EXPORT_URL}}`. With a saved `baseURL`, a button can supply a relative path such as `2026/A%20B.pdf`. Slashes and existing URL escapes are preserved.
+
+Relative requests to the current app's API can use the current session. The API also inherits `X-Locale` and `X-Timezone` unless the saved request sets them. Cross-origin downloads can follow signed links without the original headers or HTTP Basic credentials. The request stops before replaying a nonempty body or sending recognized login credentials to another origin.
 
 ## What is NocoBase
 

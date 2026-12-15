@@ -1,6 +1,5 @@
 {
   "Cannot forward custom request credentials or body to another origin": "Cannot forward custom request credentials or body to another origin",
-  "Configure the record data source and associations on the saved request": "Configure the record data source and associations on the saved request",
   "Unsupported saved custom request transport": "Unsupported saved custom request transport",
   "Request headers must use server-side values": "Header names and the values of authentication and routing headers require server-side variables.",
   "Invalid configured request target": "Invalid request URL. Save a fixed destination, use a server environment variable, or provide a relative path under a saved base URL.",

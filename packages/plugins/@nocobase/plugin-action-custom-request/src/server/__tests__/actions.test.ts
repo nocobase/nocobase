@@ -157,7 +157,7 @@ describe('actions', () => {
       expect(res.body.data.id).toBe(userId);
     });
 
-    it('retains record associations declared in an older saved template and rejects ambiguous data sources', async () => {
+    it('keeps the legacy record data source and association lookup', async () => {
       const config = await repo.create({
         values: {
           options: {
@@ -168,17 +168,26 @@ describe('actions', () => {
           },
         },
       });
-      const sendRecord = (dataSourceKey: string, appends: string[]) =>
-        resource.send({
+      const main = app.dataSourceManager.get('main');
+      const originalGet = app.dataSourceManager.get.bind(app.dataSourceManager);
+      const getSource = vi.spyOn(app.dataSourceManager, 'get');
+      const lookup = vi.spyOn(main.collectionManager.getRepository('users'), 'findOne');
+      try {
+        getSource.mockImplementation((key) => (key === 'legacy' ? main : originalGet(key)));
+        const res = await resource.send({
           filterByTk: config.get('key'),
           values: {
-            currentRecord: { id: user.id, dataSourceKey, appends },
+            currentRecord: { id: user.id, dataSourceKey: 'legacy', appends: ['roles', 'roles.users'] },
           },
         });
-      expect((await sendRecord('main', ['roles'])).status).toBe(200);
-      expect(params.roles).toContain('admin');
-      expect((await sendRecord('other', ['roles'])).status).toBe(400);
-      expect((await sendRecord('main', ['unknown'])).status).toBe(400);
+        expect(res.status).toBe(200);
+        expect(getSource).toHaveBeenCalledWith('legacy');
+        expect(lookup).toHaveBeenCalledWith(expect.objectContaining({ appends: ['roles', 'roles.users'] }));
+        expect(params.roles).toContain('admin');
+      } finally {
+        lookup.mockRestore();
+        getSource.mockRestore();
+      }
     });
 
     test('currentUser with association data', async () => {
@@ -241,6 +250,54 @@ describe('actions', () => {
       });
     });
 
+    it('uses server values for system variables and allows declared business inputs', async () => {
+      const config = await repo.create({
+        values: {
+          options: {
+            method: 'POST',
+            url: '/api/customRequests:test',
+            data: {
+              userId: '{{currentUser.id}}',
+              actor: '{{ctx.currentUser.id}}',
+              now: '{{currentTime}}',
+              serverTime: '{{ctx.currentTime}}',
+              record: '{{currentRecord.name}}',
+              form: '{{$nForm.name}}',
+              ids: '{{$nSelectedRecord.id}}',
+              order: '{{ctx.order.id}}',
+            },
+          },
+        },
+      });
+      const res = await resource.send({
+        filterByTk: config.get('key'),
+        values: {
+          options: {},
+          currentRecord: { data: { name: 'record' } },
+          $nForm: { name: 'form' },
+          $nSelectedRecord: [{ id: 11 }, { id: 12 }],
+          vars: {
+            'currentUser.id': -1,
+            'ctx.currentUser.id': -1,
+            currentTime: 'client time',
+            'ctx.currentTime': 'client time',
+            'ctx.order.id': 23,
+          },
+        },
+      });
+      expect(res.status).toBe(200);
+      expect(params).toEqual({
+        userId: user.id,
+        actor: user.id,
+        now: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        serverTime: params.now,
+        record: 'record',
+        form: 'form',
+        ids: [11, 12],
+        order: 23,
+      });
+    });
+
     test('runtime options cannot override request target', async () => {
       params = undefined;
 
@@ -290,6 +347,8 @@ describe('actions', () => {
             orderId: req.headers['x-order-id'],
             pageToken: req.headers['x-page-token'],
             orderSignature: req.headers['x-order-signature'],
+            locale: req.headers['x-locale'],
+            timezone: req.headers['x-timezone'],
             hasAuthorization: Boolean(req.headers.authorization),
             hasCookie: Boolean(req.headers.cookie),
             hasVendorCredential: Boolean(req.headers['x-partner-id']),
@@ -366,6 +425,30 @@ describe('actions', () => {
     it('keeps automatic authorization for relative API requests and relative API redirects', async () => {
       for (const url of ['/api/receive', 'api/receive', '/api/redirect']) {
         expect((await sendTo(url)).hasAuthorization).toBe(true);
+      }
+    });
+
+    it('only forwards locale and time zone to the current application API and respects saved headers', async () => {
+      const client = app.agent(server);
+      await client.login(user.id);
+      const request = async (url: string, headers = []) => {
+        const config = await repo.create({ values: { options: { url, method: 'GET', headers } } });
+        const res = await client
+          .post('/api/customRequests:send/' + config.get('key'))
+          .set({ 'X-Locale': 'zh-CN', 'X-Timezone': '+08:00' })
+          .send({});
+        expect(res.status).toBe(200);
+        return res.body;
+      };
+      for (const url of ['/api/receive', '/api/redirect']) {
+        expect(await request(url)).toMatchObject({ locale: 'zh-CN', timezone: '+08:00' });
+      }
+      const custom = await request('/api/receive', [{ name: 'x-locale', value: 'en-US' }]);
+      expect(custom).toMatchObject({ locale: 'en-US', timezone: '+08:00' });
+      for (const url of ['/public', '/api/leave', '/api/external-redirect', external + '/api/receive']) {
+        const body = await request(url);
+        expect(body.locale).toBeUndefined();
+        expect(body.timezone).toBeUndefined();
       }
     });
 
@@ -542,6 +625,7 @@ describe('actions', () => {
       const config = await repo.create({ values: { options: { url: external + '/orders', method: 'GET' } } });
       const before = externalCalls;
       for (const options of [
+        { timeout: 2000 },
         { allowAbsoluteUrls: true },
         { method: 'POST' },
         { headers: [] },
@@ -579,6 +663,35 @@ describe('actions', () => {
       const config = await repo.create({ values: { options } });
       return sameOrigin.send({ filterByTk: config.get('key'), values });
     }
+
+    it('keeps comma-separated ID lists in V1 and V2 URL placeholders', async () => {
+      const items = [{ id: 11 }, { id: 12 }];
+      const res = await sendSaved(
+        { url: '/api/export/{{$nSelectedRecord.id}}?ids={{currentRecord.items.id}}&selected={{ctx.selected}}' },
+        { $nSelectedRecord: items, currentRecord: { data: { items } }, vars: { 'ctx.selected': [11, 12] } },
+      );
+      expect(res.status).toBe(200);
+      expect(res.body.path).toBe('/api/export/11,12?ids=11,12&selected=11,12');
+      expect(res.body.hasAuthorization).toBe(true);
+    });
+
+    it('keeps query punctuation and existing escapes without treating query values as path segments', async () => {
+      const res = await sendSaved(
+        { url: external + '/orders?q={{ctx.label}}&page={{ctx.page:..}}&path={{ctx.path}}&key={{ctx.key}}' },
+        { vars: { 'ctx.label': '.', 'ctx.path': 'A+B', 'ctx.key': 'A%20B&c' } },
+      );
+      expect(res.status).toBe(200);
+      expect(res.body.path).toBe('/orders?q=.&page=..&path=A+B&key=A%20B%26c');
+    });
+
+    it('rejects objects in URL lists and keeps path segment checks separate from the query', async () => {
+      const before = externalCalls;
+      for (const id of [[{ id: 11 }], '..', '%2e%2e']) {
+        const res = await sendSaved({ url: external + '/orders/{{ctx.id}}?q=.' }, { vars: { 'ctx.id': id } });
+        expect(res.status).toBe(400);
+      }
+      expect(externalCalls).toBe(before);
+    });
 
     it('keeps legacy path separators and existing escapes in V1 and V2 values', async () => {
       const res = await sendSaved(
