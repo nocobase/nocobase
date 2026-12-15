@@ -103,7 +103,9 @@ describe('application shell', () => {
     expect(
       screen.queryByRole('link', { name: 'Settings' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText('Build reliable business systems')).toBeVisible();
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
     expect(screen.getByRole('link', { name: 'NocoBase' })).toHaveAttribute(
       'href',
       'https://www.nocobase.com',
@@ -111,9 +113,11 @@ describe('application shell', () => {
     expect(
       screen.getByText('NocoBase', { selector: 'a' }).parentElement,
     ).toHaveTextContent('AI + NocoBase');
-    expect(
-      screen.getByText('Based on the Enterprise template v1.2.3'),
-    ).toBeVisible();
+    expect(within(footer).getByText('EE')).toBeVisible();
+    expect(within(footer).getByText('v1.2.3')).toHaveAttribute(
+      'title',
+      'Based on the Enterprise template v1.2.3',
+    );
     // shadcn's edge rail, with a translated label in place of its built-in one.
     expect(
       screen.getByRole('button', { name: 'Expand or collapse navigation' }),
@@ -243,9 +247,9 @@ describe('application shell', () => {
     expect(
       await screen.findByRole('button', { name: 'Expand navigation' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    // The footer keeps only its shield; focusing it shows the slogan and version.
+    // The footer keeps only its shield; focusing it shows the brand with edition, slogan and version.
     const footerIcon = screen.getByRole('img', {
-      name: 'AI + NocoBase Build reliable business systems Based on the Enterprise template v1.2.3',
+      name: 'AI + NocoBase · EE Build reliable business systems Based on the Enterprise template v1.2.3',
     });
     act(() => footerIcon.focus());
     expect(
@@ -255,7 +259,7 @@ describe('application shell', () => {
     ).toBeVisible();
 
     expect(
-      screen.getByText('AI + NocoBase', {
+      screen.getByText('AI + NocoBase · EE', {
         selector: '[data-slot="tooltip-content"] span',
       }),
     ).toBeVisible();
@@ -300,9 +304,11 @@ describe('application shell', () => {
       name: 'Application navigation',
     });
     expect(drawer).toBeVisible();
-    expect(
-      within(drawer).getByText('Based on the Enterprise template v1.2.3'),
-    ).toBeVisible();
+    expect(within(drawer).getByText('EE')).toBeVisible();
+    expect(within(drawer).getByText('v1.2.3')).toHaveAttribute(
+      'title',
+      'Based on the Enterprise template v1.2.3',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
     await waitFor(() =>
       expect(

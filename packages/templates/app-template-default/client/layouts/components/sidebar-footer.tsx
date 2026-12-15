@@ -1,11 +1,17 @@
 import { Trans } from 'react-i18next';
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { ShieldCheck } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import manifest from '../../../package.json' with { type: 'json' };
-import { useShellConfig } from '#lib/shell-config';
+import {
+  resolveSidebarEdition,
+  useShellConfig,
+  type ProductEdition,
+} from '#lib/shell-config';
 import type { SidebarFooterText } from '../../config/shell.js';
+import { Badge } from '#components/ui/badge';
 import { SidebarFooter, useSidebar } from '#components/ui/sidebar';
 import {
   Tooltip,
@@ -13,9 +19,23 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+const EDITION_BADGE_LABELS: Readonly<Record<ProductEdition, string>> = {
+  ce: 'CE',
+  pro: 'Pro',
+  ee: 'EE',
+};
+
+const EDITION_BADGE_CLASSES: Readonly<Record<ProductEdition, string>> = {
+  ce: 'border-sidebar-border bg-muted/60 text-muted-foreground',
+  pro: 'border-primary/30 text-primary',
+  ee: 'border-primary/25 bg-primary/10 text-primary',
+};
+
 // create-app records the original package before renaming the generated application.
-const metadata: typeof manifest.nocobase & { templatePackage?: string } =
-  manifest.nocobase;
+const metadata: typeof manifest.nocobase & {
+  templatePackage?: string;
+  edition?: string;
+} = manifest.nocobase;
 const templatePrefix = '@nocobase/app-template-';
 const isTemplatePackage = manifest.name.startsWith(templatePrefix);
 const sourcePackage =
@@ -29,22 +49,21 @@ const templateName = shortName
 const templateVersion =
   metadata.defaultTemplateVersion ??
   (isTemplatePackage ? manifest.version : undefined);
+const edition = resolveSidebarEdition(metadata.edition, sourcePackage);
+const editionLabel = edition ? EDITION_BADGE_LABELS[edition] : undefined;
 
 /**
- * The application's sidebar footer, as `client.layout.sidebarFooter` sets it: the NocoBase slogan's two lines, then its
- * source template and version (`default`); the slogan and the version on one line (`compact`, and what `default`
- * becomes on settings pages, which need the height for their menu); the application's own title and subtitle; or
- * nothing (`false`). In icon mode only the shield remains, and a tooltip carries the same text.
+ * The application's sidebar footer, as `client.layout.sidebarFooter` sets it: the brand, product edition badge
+ * (`CE` / `Pro` / `EE`) and template version across two compact lines (`default`), a single line with the brand and
+ * edition badge (`compact`), the application's own title and subtitle, or nothing (`false`). Every page, settings
+ * included, renders the same footer so moving between areas never shifts the sidebar. In icon mode only the shield
+ * remains, and a tooltip carries the full brand, slogan and version.
  */
-export function AppSidebarFooter({
-  inSettings = false,
-}: {
-  /** On a system or personal settings page. */
-  readonly inSettings?: boolean;
-}): ReactElement | null {
+export function AppSidebarFooter(): ReactElement | null {
   const { t } = useTranslation();
   const { sidebarFooter } = useShellConfig();
   if (sidebarFooter === false) return null;
+  const shortVersion = `v${templateVersion ?? manifest.version}`;
   const versionLabel =
     templateName && templateVersion
       ? t('shell.basedOnTemplate', {
@@ -52,13 +71,16 @@ export function AppSidebarFooter({
           name: templateName,
           version: templateVersion,
         })
-      : `v${templateVersion ?? manifest.version}`;
+      : shortVersion;
   if (typeof sidebarFooter === 'object')
     return <CustomFooter text={sidebarFooter} />;
   // The tooltip and the icon's accessible name have no link, so the brand's markup is dropped there.
   const brandPartnership = t('shell.brandPartnership', {
     defaultValue: 'AI + <brand>NocoBase</brand>',
   }).replace(/<\/?brand>/g, '');
+  const brandWithEdition = editionLabel
+    ? `${brandPartnership} · ${editionLabel}`
+    : brandPartnership;
   const buildReliableSystems = t('shell.buildReliableSystems', {
     defaultValue: 'Build reliable business systems',
   });
@@ -73,14 +95,14 @@ export function AppSidebarFooter({
     </Trans>
   );
 
-  if (sidebarFooter === 'compact' || inSettings)
+  if (sidebarFooter === 'compact')
     return (
       <FooterFrame
         compact
-        label={`${brandPartnership} ${versionLabel}`}
+        label={`${brandWithEdition} ${versionLabel}`}
         tooltip={
           <>
-            <span className='font-medium'>{brandPartnership}</span>
+            <span className='font-medium'>{brandWithEdition}</span>
             <span className='opacity-70'>{versionLabel}</span>
           </>
         }
@@ -89,42 +111,69 @@ export function AppSidebarFooter({
           <p className='truncate font-medium text-sidebar-foreground'>
             {partnership}
           </p>
-          <p
-            className='shrink-0 text-muted-foreground tabular-nums'
-            title={versionLabel}
-          >
-            v{templateVersion ?? manifest.version}
-          </p>
+          {edition ? (
+            <EditionBadge edition={edition} title={versionLabel} />
+          ) : (
+            <p
+              className='shrink-0 text-muted-foreground tabular-nums'
+              title={versionLabel}
+            >
+              {shortVersion}
+            </p>
+          )}
         </div>
       </FooterFrame>
     );
 
   return (
     <FooterFrame
-      label={`${brandPartnership} ${buildReliableSystems} ${versionLabel}`}
+      label={`${brandWithEdition} ${buildReliableSystems} ${versionLabel}`}
       tooltip={
         <>
-          <span className='font-medium'>{brandPartnership}</span>
+          <span className='font-medium'>{brandWithEdition}</span>
           <span>{buildReliableSystems}</span>
           <span className='mt-1 opacity-70'>{versionLabel}</span>
         </>
       }
     >
       <div className='min-w-0 flex-1 group-data-[collapsible=icon]:hidden'>
-        <p className='font-medium text-balance text-sidebar-foreground'>
-          {partnership}
-        </p>
-        <p className='text-balance text-muted-foreground'>
-          {buildReliableSystems}
-        </p>
+        <div className='flex min-w-0 items-center justify-between gap-2'>
+          <p className='truncate font-medium text-sidebar-foreground'>
+            {partnership}
+          </p>
+          {edition ? <EditionBadge edition={edition} /> : null}
+        </div>
         <p
-          className='mt-1 break-words text-muted-foreground'
+          className='mt-0.5 truncate leading-4 text-muted-foreground tabular-nums'
           title={versionLabel}
         >
-          {versionLabel}
+          {shortVersion}
         </p>
       </div>
     </FooterFrame>
+  );
+}
+
+function EditionBadge({
+  edition,
+  title,
+}: {
+  readonly edition: ProductEdition;
+  readonly title?: string;
+}): ReactElement {
+  return (
+    // ui-component-exception: names the NocoBase product edition (CE / Pro / EE), not a status
+    <Badge
+      variant='outline'
+      data-edition={edition}
+      title={title}
+      className={cn(
+        'shrink-0 font-semibold tracking-wide',
+        EDITION_BADGE_CLASSES[edition],
+      )}
+    >
+      {EDITION_BADGE_LABELS[edition]}
+    </Badge>
   );
 }
 

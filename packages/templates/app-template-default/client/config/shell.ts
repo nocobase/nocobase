@@ -17,8 +17,9 @@ export interface SidebarFooterText {
 }
 
 /**
- * The sidebar's footer: the full NocoBase slogan with the template version (`default`), one line (`compact`), none
- * (`false`), or the application's own text. System settings pages show `default` as `compact`.
+ * The sidebar's footer: two compact lines with the NocoBase brand, edition badge (`CE` / `Pro` / `EE`) and template
+ * version (`default`), one line with the brand and edition badge (`compact`), none (`false`), or the application's own
+ * text. Every page, settings included, renders the configured footer without changing shape.
  */
 export type SidebarFooterConfig =
   'default' | 'compact' | false | SidebarFooterText;

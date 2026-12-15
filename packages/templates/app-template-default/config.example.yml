@@ -98,8 +98,8 @@ client:
     entry: sidebar
     # enabled: true
   layout:
-    # The sidebar's footer: default (the NocoBase slogan and template version, built-in default when omitted),
-    # compact (one line), false (none), or your own text. Settings pages show default as compact.
+    # The sidebar's footer: default (two compact lines with brand, CE/Pro/EE edition badge and version, built-in
+    # default when omitted), compact (one line with brand and edition badge), false (none), or your own text.
     # Leave unset (or use the object form below) to change custom footer text at runtime with `config set`.
     # sidebarFooter: default
     # sidebarFooter:

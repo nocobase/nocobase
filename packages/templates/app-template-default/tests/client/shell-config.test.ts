@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LOGO,
   readShellConfig,
+  resolveSidebarEdition,
 } from '../../client/lib/shell-config.js';
 
 const read = (rawConfig: Record<string, unknown>) =>
@@ -152,5 +153,34 @@ describe('shell configuration', () => {
     expect(read({ layout: { sidebarFooter: 'compact' } }).sidebarFooter).toBe(
       'compact',
     );
+  });
+
+  it('maps product editions from explicit metadata or official template packages', () => {
+    expect(
+      resolveSidebarEdition(undefined, '@nocobase/app-template-default'),
+    ).toBe('ce');
+    expect(resolveSidebarEdition(undefined, '@nocobase/app-template-pro')).toBe(
+      'pro',
+    );
+    expect(
+      resolveSidebarEdition(undefined, '@nocobase/app-template-enterprise'),
+    ).toBe('ee');
+    expect(
+      resolveSidebarEdition(undefined, '@nocobase/app-template-multi-portal'),
+    ).toBe('ee');
+    expect(resolveSidebarEdition('pro', '@nocobase/app-template-default')).toBe(
+      'pro',
+    );
+    expect(resolveSidebarEdition('enterprise', undefined)).toBe('ee');
+    expect(resolveSidebarEdition('community', undefined)).toBe('ce');
+    expect(
+      resolveSidebarEdition(undefined, '@acme/app-template-custom'),
+    ).toBeUndefined();
+    expect(resolveSidebarEdition('toString', undefined)).toBeUndefined();
+    expect(resolveSidebarEdition('constructor', undefined)).toBeUndefined();
+    expect(resolveSidebarEdition('__proto__', undefined)).toBeUndefined();
+    expect(
+      resolveSidebarEdition(undefined, '@nocobase/app-template-toString'),
+    ).toBeUndefined();
   });
 });
