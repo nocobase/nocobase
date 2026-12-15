@@ -1365,6 +1365,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: '더 보기', less: '접기' },
+    options: panelEnUS.chat.options,
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'ko-KR'),

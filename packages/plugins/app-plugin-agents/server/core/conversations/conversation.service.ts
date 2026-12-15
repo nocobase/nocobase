@@ -421,6 +421,14 @@ function runnerOf(id: string, runner: Runner | undefined): ConversationRunner {
   };
 }
 
+/** A runner a person may choose for a conversation, with whose it is. */
+function runnerChoiceOf(runner: Runner): ConversationRunner {
+  return {
+    ...runnerOf(runner.id, runner),
+    trust: runner.trust === 'team' ? 'team' : 'personal',
+  };
+}
+
 export function createConversationService(
   deps: ConversationServiceDeps,
 ): ConversationService {
@@ -2934,7 +2942,7 @@ export function createConversationService(
         ? await workspace?.prepare(userId)
         : undefined;
       return (await selectableRunners(tx.read(), record, prepared)).map(
-        (runner) => runnerOf(runner.id, runner),
+        runnerChoiceOf,
       );
     },
 
@@ -3385,6 +3393,8 @@ export function createConversationService(
                 )
                 .slice(0, 3)
                 .map((runner) => runner.name),
+              // The same runners a conversation's first message may bind to (`runnerId`).
+              runners: eligible.map(runnerChoiceOf),
               personalOnly:
                 fitting.length > 0 &&
                 fitting.every((runner) => runner.trust !== 'team'),

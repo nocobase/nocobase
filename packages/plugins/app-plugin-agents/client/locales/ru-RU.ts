@@ -1442,6 +1442,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'Показать больше', less: 'Свернуть' },
+    options: panelEnUS.chat.options,
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'ru-RU'),

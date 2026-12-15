@@ -1388,6 +1388,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'Tampilkan lebih banyak', less: 'Tampilkan lebih sedikit' },
+    options: panelEnUS.chat.options,
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'id-ID'),

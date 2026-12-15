@@ -1436,6 +1436,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   chat: {
     clamp: { more: 'Mostrar mais', less: 'Mostrar menos' },
+    options: panelEnUS.chat.options,
     // Not translated yet: the English wording.
     process: {
       ...withPluralForms(panelEnUS.chat.process, 'pt-BR'),
