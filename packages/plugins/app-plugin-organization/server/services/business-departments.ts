@@ -97,14 +97,16 @@ export function createBusinessDepartments(
         if (definition.scenario === 'admin') {
           access = { ids: [...index.departments.keys()] };
         } else if (
-          definition.scenario === 'create' ||
-          definition.scope === 'memberships'
+          definition.scope === 'memberships' ||
+          definition.scope === undefined
         ) {
+          if (!definition.scope && definition.scenario !== 'create') deny();
           access = { ids: membershipIds };
         } else if (definition.scope === 'membershipsAndBelow') {
           access = { ids: [...expand(index, membershipIds)] };
         } else {
           access = await definition.scope({
+            authorization: context,
             userId,
             membershipIds,
             connection,
@@ -114,7 +116,9 @@ export function createBusinessDepartments(
         }
         const ids = new Set(
           access.ids.filter(
-            (id) => index.departments.get(id)?.status === 'active',
+            (id) =>
+              index.departments.get(id)?.status === 'active' &&
+              (definition.scenario !== 'create' || memberships.has(id)),
           ),
         );
         return { index, revision, memberships, ids, labelIds: access.labelIds };

@@ -15,6 +15,8 @@ import type {
 export * from './routes/business-schemas.js';
 
 export interface DepartmentScopeRequest {
+  /** Use this request's policy for read-side lookups. Resolve permissions before opening a write transaction. */
+  authorization: AuthorizationContext;
   userId: string;
   membershipIds: readonly string[];
   /** Untrusted row ID. Check the source row under the application's policy. */
@@ -40,7 +42,7 @@ export type DepartmentSource = { action: AccessCheck<'resource'> } & (
       scenario: 'filter';
       scope: 'memberships' | 'membershipsAndBelow' | DepartmentAccessResolver;
     }
-  | { scenario: 'create' }
+  | { scenario: 'create'; scope?: DepartmentAccessResolver }
   | { scenario: 'transfer'; scope: DepartmentAccessResolver }
   | { scenario: 'admin' }
 );

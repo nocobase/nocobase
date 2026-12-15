@@ -258,6 +258,18 @@ test('rechecks targets in the write transaction and refreshes choices on organiz
   expect((await transfer.options()).data.map((d) => d.id)).toEqual([
     marketing.id,
   ]);
+  business.register('contracts.restrictedCreate', {
+    scenario: 'create',
+    action: actionAccess('contracts', 'create'),
+    scope: () => ({ ids: [support.id, marketing.id] }),
+  });
+  const restricted = await authorize('restrictedCreate');
+  expect((await restricted.options()).data.map((row) => row.id)).toEqual([
+    support.id,
+  ]);
+  await expect(
+    restricted.requireSelection(connection, undefined),
+  ).rejects.toMatchObject({ reason: 'DEPARTMENT_ACCESS_DENIED' });
   const check = (id?: string) =>
     connection.transaction((tx) => create.requireSelection(tx, id));
   expect(await check()).toBe(sales.id);
@@ -365,12 +377,10 @@ test('intersects stored contract departments with row access and other filters b
   expect(await rows.count({ filter: { id: '9' } })).toBe(0);
   await database.transaction(async (tx) => {
     const target = await transfer.requireSelection(tx, marketing.id, '8');
-    await tx
-      .repository('contracts')
-      .updateOne({
-        filter: { id: '8', departmentId: sales.id },
-        values: { departmentId: target },
-      });
+    await tx.repository('contracts').updateOne({
+      filter: { id: '8', departmentId: sales.id },
+      values: { departmentId: target },
+    });
   });
   expect(await rows.findOne({ filter: { id: '8' } })).toMatchObject({
     departmentId: marketing.id,
