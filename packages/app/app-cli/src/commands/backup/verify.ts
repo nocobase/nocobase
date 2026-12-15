@@ -18,9 +18,15 @@ export default class BackupVerify extends AppCommand {
   static override flags: {
     sha256: Interfaces.OptionFlag<string | undefined>;
     'archive-only': Interfaces.BooleanFlag<boolean>;
+    'files-only': Interfaces.BooleanFlag<boolean>;
   } = {
     sha256: Flags.string({
       description: 'Expected SHA-256 of the complete archive.',
+    }),
+    'files-only': Flags.boolean({
+      description:
+        'Verify a files-only backup against the application without accessing databases.',
+      exclusive: ['archive-only'],
     }),
     'archive-only': Flags.boolean({
       description:
@@ -35,7 +41,9 @@ export default class BackupVerify extends AppCommand {
         ? await verifyBackup(args.file, { sha256: flags.sha256, signal })
         : await this.withApp(async ({ app }) =>
             verifyBackup(args.file, {
-              target: await resolveAppBackupTarget(app),
+              target: await resolveAppBackupTarget(app, {
+                filesOnly: flags['files-only'],
+              }),
               sha256: flags.sha256,
               signal,
             }),

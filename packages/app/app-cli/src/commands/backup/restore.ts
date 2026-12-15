@@ -40,13 +40,17 @@ export default class BackupRestore extends AppCommand {
     const { args, flags } = await this.parse(BackupRestore);
     const result = await runBackupCommand((signal) =>
       this.withApp(async ({ app }) =>
-        restoreBackup(args.file, await resolveAppBackupTarget(app), {
-          sha256: flags.sha256,
-          connections: flags.connection,
-          allowPartial: flags['allow-partial'],
-          filesOnly: flags['files-only'],
-          signal,
-        }),
+        restoreBackup(
+          args.file,
+          await resolveAppBackupTarget(app, { filesOnly: flags['files-only'] }),
+          {
+            sha256: flags.sha256,
+            connections: flags.connection,
+            allowPartial: flags['allow-partial'],
+            filesOnly: flags['files-only'],
+            signal,
+          },
+        ),
       ),
     );
     for (const entry of result.connections)
