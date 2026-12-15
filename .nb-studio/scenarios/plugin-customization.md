@@ -40,6 +40,11 @@ function: Customize plugin pages and API operations
     "title": "An application developer customizes the Mail provider list",
     "expected": "A permitted request to the original provider list URL returns the application's change from the ejected endpoint.",
     "permission": true
+  },
+  {
+    "key": "plugin-customization.list-and-status",
+    "title": "An application developer keeps ejected copies in step with a plugin upgrade",
+    "expected": "plugin eject --list shows the plugin's ejectable pages and endpoints and where each copy lives; after an upgrade, --status names the copies that differ, --check fails with one line per problem until they agree, and --remove restores the plugin's own page."
   }
 ]
 ```

@@ -128,6 +128,23 @@ function: Authentication settings
     "title": "A member sees and ends only their own sessions",
     "expected": "Account and security lists only the signed-in member's own sessions and devices. Ending one of them signs that session out on its next request, while sessions of other members stay signed in; no other member's sessions are listed or can be ended from this page.",
     "permission": true
+  },
+  {
+    "key": "authentication-settings.sign-out-everywhere",
+    "title": "A user signs out of every session, including the current one",
+    "expected": "After the user ends all of their sessions, this browser returns to the sign-in page, and their other signed-in browsers are asked to sign in again on their next request."
+  },
+  {
+    "key": "authentication-settings.ldap-sign-in",
+    "title": "A user signs in with a directory account",
+    "expected": "With LDAP enabled, the sign-in page's LDAP tab asks for the directory user name and password; a valid directory account reaches the home page and, on its first sign-in, becomes a new user with the permission sets its directory groups map to, while a wrong password is refused without signing in.",
+    "requires": ["docker"]
+  },
+  {
+    "key": "authentication-settings.ldap-settings",
+    "title": "An administrator reviews LDAP settings and tests the connection",
+    "expected": "System settings › Authentication › LDAP / Active Directory shows the connection, user and group mapping settings read-only without revealing secrets, and Test reports the result of each stage and the tested user's groups with the permission sets they give.",
+    "requires": ["docker"]
   }
 ]
 ```

@@ -109,6 +109,36 @@ function: Agent runtime administration
     "title": "Two administrators set different tools' pause thresholds at once",
     "expected": "Each Apply shows a banner naming the tool and its threshold, and after a reload both tools keep the thresholds that were saved; a save that raced another is refused with a message instead of overwriting it.",
     "permission": true
+  },
+  {
+    "key": "agent-runtimes.accept-jobs",
+    "title": "An operator lets a Runner take build jobs",
+    "expected": "Turning on Accept jobs for a Runner shows the switch on after a reload, and the Runner starts receiving queued build jobs; turned off, it receives no new jobs.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.personal-clear-quota",
+    "title": "A member clears a quota wait on their personal runtime",
+    "expected": "The quota wait shown on the member's own runtime disappears after clearing it, and waiting work resumes; another member's runtime offers no such action.",
+    "permission": true,
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.personal-variable",
+    "title": "A member sets a variable for their own runtime",
+    "expected": "The variable appears in the member's own variable list with a secret value masked, and remains after a reload; other members do not see it.",
+    "permission": true
+  },
+  {
+    "key": "agent-runtimes.personal-variable-remove",
+    "title": "A member removes one of their personal variables",
+    "expected": "The removed variable disappears from the member's own variable list after a reload, and their other variables stay unchanged."
+  },
+  {
+    "key": "agent-runtimes.personal-variable-reveal",
+    "title": "A member reveals one of their personal secret variables",
+    "expected": "Revealing shows the member the saved value of their own secret variable, and another member cannot reveal it.",
+    "permission": true
   }
 ]
 ```

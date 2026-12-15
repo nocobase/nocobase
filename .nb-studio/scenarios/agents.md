@@ -252,6 +252,37 @@ function: Agent configuration and runs
     "key": "agents.open-row",
     "title": "An administrator opens an agent by clicking its row",
     "expected": "Clicking anywhere on a row opens its settings sheet; the row menu still opens on its own. Closing the sheet with unsaved changes asks Discard changes? first, and saving with an empty name shows Enter a name instead of saving."
+  },
+  {
+    "key": "agents.check-model",
+    "title": "An administrator checks that one model of a service answers",
+    "expected": "Checking a single model of a configured model service reports whether that model answered, with the reason when it did not, without adding an agent.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agents.variables",
+    "title": "An administrator removes a variable from an agent or runtime",
+    "expected": "The removed variable no longer appears in the agent's or runtime's variable list after the page is reloaded, and other variables stay unchanged."
+  },
+  {
+    "key": "agents.reveal-variable",
+    "title": "An administrator reveals a secret variable to check its value",
+    "expected": "A secret variable shows masked by default; revealing it shows its saved value to a variable manager, while a viewer without manage access is refused and never sees the value.",
+    "permission": true
+  },
+  {
+    "key": "agents.personal-retry-run",
+    "title": "A member retries their own failed run from personal usage",
+    "expected": "Retrying a failed run the member started creates a new attempt that appears in their personal runs list, and runs started by others cannot be retried there.",
+    "permission": true,
+    "requires": ["runner"]
+  },
+  {
+    "key": "agents.personal-reset-workspace",
+    "title": "A member resets the workspace of their own conversation",
+    "expected": "After the member confirms the reset, the workspace of their own conversation is shown as reset and the next run starts from a fresh workspace; another member's workspace cannot be reset.",
+    "permission": true,
+    "requires": ["runner"]
   }
 ]
 ```

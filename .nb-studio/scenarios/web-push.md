@@ -93,6 +93,12 @@ function: Browser push notifications
     "title": "A user with unread inbox messages looks at the installed app's icon",
     "expected": "The icon shows the unread count and updates when messages are read.",
     "requires": ["device"]
+  },
+  {
+    "key": "web-push.pause-resume",
+    "title": "A user pauses push on one browser and resumes it",
+    "expected": "A paused browser shows as paused in the push device list and receives no push notifications; after resuming, it shows as active and receives them again.",
+    "requires": ["device"]
   }
 ]
 ```

@@ -50,6 +50,11 @@ function: User scopes (choosing people)
     "title": "Only people who may edit a user can preview a scope as that user",
     "expected": "A member with Users · View can preview a scope for themselves. For another person, the preview shows matching people if the member can edit that account. A visible account outside the edit scope returns 403. Hidden and missing accounts both return 404 with USER_NOT_FOUND.",
     "permission": true
+  },
+  {
+    "key": "user-scopes.reorder",
+    "title": "An administrator reorders scope conditions",
+    "expected": "Dragging a condition by its handle, or moving it with the keyboard, changes its place in the list, and Preview then lists people in the new condition order, each person once."
   }
 ]
 ```

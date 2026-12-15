@@ -82,6 +82,30 @@ function: Connected mail accounts
     "expected": "With workspace access, the member sees only their own messages, drafts and delivery logs. Another member’s messages are unavailable by ID. The Mail page alone grants no access to messages.",
     "permission": true,
     "requires": ["mail"]
+  },
+  {
+    "key": "mail-accounts.retry-sync",
+    "title": "A user retries a failed sync of their own account",
+    "expected": "After retrying, the failed sync of the user's own account runs again and the account shows the new sync status and any newly received messages.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-accounts.cancel-sync",
+    "title": "A user cancels a pending sync of their own account",
+    "expected": "The pending sync shows as cancelled and no messages are fetched by it.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-accounts.suspend-resume",
+    "title": "A user pauses a mail account's synchronization and later resumes it",
+    "expected": "A paused account shows as paused and receives no new mail; after resuming it shows as active and new mail arrives again.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-accounts.reauthorize",
+    "title": "A user reconnects a mail account that needs re-authorization",
+    "expected": "The account's re-authorization notice disappears after the user authorizes it again, the account shows as active and mail syncs again.",
+    "requires": ["mail"]
   }
 ]
 ```

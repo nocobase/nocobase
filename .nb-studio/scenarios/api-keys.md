@@ -81,6 +81,12 @@ function: Personal and system API keys
     "title": "An administrator limits a key to business actions",
     "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access or people-only actions and lists both under a folded Hidden note below the table. A request that explicitly grants page access is rejected, including for a page the administrator can open.",
     "permission": true
+  },
+  {
+    "key": "api-keys.auth-endpoint-keys",
+    "title": "A signed-in script manages a personal key through the sign-in service's key endpoints",
+    "expected": "A key created, renamed or deleted through the sign-in service's API key endpoints shows the same result on the personal API keys page, and the same limits apply: the key cannot hold actions its owner lacks.",
+    "permission": true
   }
 ]
 ```

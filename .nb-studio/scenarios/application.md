@@ -104,6 +104,11 @@ function: Application shell and plugin inventory
     "key": "examples-ui.full-width-page",
     "title": "A user works on a full-width page and its child page on a wide screen",
     "expected": "On a screen wider than 1440px plus the sidebar, a page declared full width and the covering child page it opens both span the whole content column beside the sidebar."
+  },
+  {
+    "key": "application.home-capability-links",
+    "title": "A user opens a capability from the home page",
+    "expected": "Each capability card on the home page opens that capability's own page, its System settings page for an administrator or the matching Personal settings page for a member; a card appears only when the viewer may open its page."
   }
 ]
 ```
