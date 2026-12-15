@@ -62,6 +62,18 @@ export class AnthropicProvider extends LLMProvider {
       }
     }
 
+    // Claude Opus and Sonnet 5.5 reject LangChain's disabled thinking default and sampling parameters.
+    const claude55 = /^(?:anthropic\/)?claude-(opus|sonnet)-5[.-]5$/.exec(model);
+    if (claude55) {
+      const thinkingType = sanitizedModelOptions.thinking?.type;
+      if (thinkingType !== 'adaptive' && !(claude55[1] === 'sonnet' && thinkingType === 'between_tools')) {
+        sanitizedModelOptions.thinking = { type: 'adaptive' };
+      }
+      delete sanitizedModelOptions.temperature;
+      delete sanitizedModelOptions.topP;
+      delete sanitizedModelOptions.top_p;
+    }
+
     this.setMaxTokens(sanitizedModelOptions);
 
     return new ChatAnthropic({
