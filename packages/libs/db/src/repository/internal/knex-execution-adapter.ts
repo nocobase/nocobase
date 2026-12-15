@@ -4801,6 +4801,14 @@ function applyCondition(
   );
   const field =
     foundField && isScalarField(foundField) ? foundField : undefined;
+  if (
+    node.operator === '$in' &&
+    Array.isArray(node.value) &&
+    !node.value.length
+  ) {
+    query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw']('1 = 0');
+    return;
+  }
   const compiled = client
     ? getDatabaseDriverRuntime(client)?.repository?.compileFilterCondition?.({
         query,
@@ -4920,6 +4928,12 @@ function applyCondition(
     return;
   }
   switch (node.operator) {
+    case '$in':
+      query[boolean === 'or' ? 'orWhereIn' : 'whereIn'](
+        name,
+        node.value as (string | number)[],
+      );
+      return;
     case '$eq':
       if (node.value === null) {
         query[boolean === 'or' ? 'orWhereNull' : 'whereNull'](name);

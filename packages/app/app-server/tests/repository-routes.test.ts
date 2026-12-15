@@ -347,7 +347,7 @@ describe('Repository API routes', () => {
       await orders.exists({ filter: (f) => f.string('id').eq('built') }),
     ).toBe(true);
     const options = buildFindManyOptions<Order>({
-      filter: (f) => f.string('status').eq('paid'),
+      filter: (f) => f.string('id').in(['built', 'other']),
       select: (s) => s.fields('id'),
       sort: (s) => s.field('id').asc(),
     });

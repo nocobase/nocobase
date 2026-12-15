@@ -29,6 +29,12 @@ function: Application data operations
     "permission": true
   },
   {
+    "key": "data-operations.membership",
+    "title": "A user filters accessible records by a set of identifiers",
+    "expected": "The page and total include only accessible matching records, each once. An empty set returns no records, and filtering on a restricted field is denied.",
+    "permission": true
+  },
+  {
     "key": "data-operations.association",
     "title": "A user links a record to a related record",
     "expected": "The reopened record displays the selected relationship.",

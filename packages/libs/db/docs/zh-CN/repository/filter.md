@@ -68,6 +68,10 @@ const records = await db.repository('projects').findMany({ filter });
 
 `root` 必须是 group。`collection` 可省略，提供时必须与当前 Repository 匹配。`path` 是逻辑字段路径数组，不是数据库列名；嵌套分组放入 `items`。Builder 会构造相同语义的节点，不需要调用 `.build()`。
 
+## 集合筛选
+
+`filter: (f) => f.string('ownerId').in(ids)` 等价于 AST 条件 `{ kind: 'condition', path: ['ownerId'], operator: '$in', value: ids }`。字符串入口支持 string、uuid、char、enum，数字入口支持 increments、integer、bigInt。集合成员按字段等值规则校验，bigInt 可用整数字符串。变量可以提供整个数组或单个成员。空数组不匹配任何行，重复值只算一次，字段为 NULL 时不匹配。数组不能包含 null、嵌套数组或类型不符的成员。
+
 ## 按字段类型选操作符
 
 | Builder 入口         | 方法                                                           | AST operator                                                                                      |

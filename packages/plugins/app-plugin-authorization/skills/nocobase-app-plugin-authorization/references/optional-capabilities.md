@@ -1,6 +1,6 @@
 # Record access and optional rules
 
-Start with action grants and per-role selections. Built-in record access includes `allRecords`, `recordsIOwn` (`ownerId`), `recordsICreated` (`createdById`) and `customFilter`. Inspect the actual fields. Declare reusable strategies in provider boot with `defineRecordAccess` from `@nocobase/authorization/core` and `anyScope` and `condition` from `@nocobase/app-plugin-authorization/server`.
+Start with action grants and per-role selections. Built-in record access includes `allRecords`, `recordsIOwn` (`ownerId`), `recordsICreated` (`createdById`) and `customFilter`. Inspect the actual fields. Declare reusable strategies in provider boot with `defineRecordAccess` from `@nocobase/authorization/core` and `condition` from `@nocobase/app-plugin-authorization/server`.
 
 ```ts
 authz.recordAccess.define(
@@ -12,9 +12,7 @@ authz.recordAccess.define(
       .resolver(async ({ principal }) => {
         if (principal.type !== 'user') return false;
         const ids = await departmentsFor(principal.id);
-        return ids.length
-          ? anyScope(ids.map((id) => condition('departmentId', '$eq', id)))
-          : false;
+        return ids.length ? condition('departmentId', '$in', ids) : false;
       }),
   ),
 );

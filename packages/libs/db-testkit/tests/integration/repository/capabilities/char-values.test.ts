@@ -35,6 +35,9 @@ describeIntegrationDatabases('CHAR field contract', (context) => {
       'first',
       'second',
     ]);
+    expect(
+      await repo.count({ filter: (f) => f.string('code').in(['A', 'C']) }),
+    ).toBe(1);
     const updated = await repo.upsertOne({
       filter: { code: 'A' },
       create: { code: 'A', label: 'unused' },

@@ -67,6 +67,14 @@ export const postgresDriver: DatabaseDriverDefinition<
       // The driver parses json and jsonb before the row reaches us.
       jsonResults: 'parsed',
       enumGroupKey: ({ client, field }) => client.raw('??', [field]),
+      compileFilterCondition: ({ query, node, name, boolean }) => {
+        if (node.operator !== '$in') return { handled: false };
+        query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw']('?? = any(?)', [
+          name,
+          (node.value as (string | number)[]).map(String),
+        ]);
+        return { handled: true };
+      },
       compileJsonCondition: ({ client, column, node }) =>
         compilePostgresJsonCondition(client, column, node),
       temporalBinding: ({ value }) => String(value),
