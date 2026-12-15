@@ -48,6 +48,12 @@ Both options require at least one active membership, even for the user's own rec
 
 **The server must set the department on creation.** Record scopes do not validate new rows. Default to the creator's primary department and reject any selection outside their memberships. Authorize cross-department transfers separately. Follow the [Organization Skill](skills/nocobase-app-plugin-organization/SKILL.md) for setup and tests, and the [contract example](skills/nocobase-app-plugin-organization/references/contracts.md) for the migration, role editor and server checks.
 
+## Department choices in business applications
+
+Applications can register department sources with `businessDepartmentsToken` from `@nocobase/app-plugin-organization/server/business`. The application binds each source to a business action and decides which departments it allows. No source is available until registered. Ordinary users need no Organization settings access.
+
+Use `GET /api/organization/departmentSources/{source}/options` for a searchable tree and the caller's assignment markers. Use `POST /api/organization/departmentSources/{source}/resolveNames` for a batch of labels, including explicitly permitted historical names. Both return the live organization revision. The [business integration guide](skills/nocobase-app-plugin-organization/references/department-choices.md) covers registration, request types, refresh, errors, server-side filters and write checks.
+
 ## Read the live organization from another server plugin
 
 Import the original token from `@nocobase/app-plugin-organization/server/tokens`. Declare the organization plugin as a peer dependency. A missing registration means the feature is unavailable. Hide it or report the missing plugin to the operator. An empty manager list means the plugin is present and found no manager.

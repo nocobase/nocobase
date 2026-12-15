@@ -66,6 +66,7 @@ async function readRevision(
 }
 
 interface Snapshot extends QuerySnapshot {
+  revision: string;
   model: Readonly<OrganizationModel>;
 }
 
@@ -169,6 +170,7 @@ export class OrganizationSnapshots {
     if ((await readRevision(connection)) !== revision) return undefined;
     const index = new OrganizationIndex(model);
     const snapshot = {
+      revision,
       model,
       index,
       next: (this.factory ?? defaultManagementLine)(model, index),

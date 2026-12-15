@@ -1384,7 +1384,7 @@ test('documents the protected live and draft routes and their added input field'
         (route) => typeof route === 'object' && route && 'operationId' in route,
       ),
     ),
-  ).toHaveLength(25);
+  ).toHaveLength(27);
   expect(
     entries.find(([path]) => path.endsWith('/plans/{planId}/departments'))?.[1]
       ?.post,

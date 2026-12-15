@@ -934,11 +934,13 @@ describe('Members page', () => {
     within(notice).getByText(
       'The organization is not set up yet. Create departments to arrange members.',
     );
-    expect(
-      within(notice)
-        .getByRole('link', { name: 'Go to organization management' })
-        .getAttribute('href'),
-    ).toMatch(/\/settings\/organization\/departments$/);
+    // Page access resolves independently of the member list.
+    const link = await within(notice).findByRole('link', {
+      name: 'Go to organization management',
+    });
+    expect(link.getAttribute('href')).toMatch(
+      /\/settings\/organization\/departments$/,
+    );
     expect(screen.getByRole('searchbox')).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(
