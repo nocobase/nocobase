@@ -344,7 +344,12 @@ it('retains both drafts on failed unified save and keeps one discard guard', asy
   await user.type(name, ' draft');
   await selectSales(user);
   await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
-  expect(await screen.findByText(enUS.management.failed)).toBeVisible();
+  // A 500 leaves the result unknown: the form says so and offers the same save again.
+  expect(await screen.findByText(enUS.management.outcomeUnknown)).toBeVisible();
+  expect(screen.queryByText(enUS.management.failed)).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Retry', exact: true }),
+  ).toBeVisible();
   expect(name).toHaveValue('Alice draft');
   expect(
     screen.getByRole('combobox', { name: 'Application', exact: true }),
@@ -588,11 +593,177 @@ it('marks only the creation-required role as required and puts a username confli
   await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
   await waitFor(() => expect(username).toHaveFocus());
   expect(username).toHaveAccessibleDescription(
-    enUS.management.errors.usernameConflict,
+    `${enUS.management.errors.usernameConflict} ${enUS.management.usernameHint}`,
   );
   expect(screen.getByRole('textbox', { name: 'Email *' })).not.toHaveAttribute(
     'aria-invalid',
     'true',
+  );
+});
+
+async function fillNewUser(
+  user: ReturnType<typeof userEvent.setup>,
+  username: string,
+) {
+  await user.type(
+    await screen.findByRole('textbox', { name: 'Name *' }),
+    '张三',
+  );
+  await user.type(screen.getByRole('textbox', { name: 'Username' }), username);
+  await user.type(
+    screen.getByRole('textbox', { name: 'Email *' }),
+    'zhang@example.test',
+  );
+  await user.type(
+    screen.getByLabelText(`${enUS.management.password} *`),
+    'long-enough-password',
+  );
+}
+
+it('states the username rule and refuses a username that breaks it before sending', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers('/users', '/create');
+  await fillNewUser(user, 'zhang-san');
+  const username = screen.getByRole('textbox', { name: 'Username' });
+  expect(username).toHaveAccessibleDescription(enUS.management.usernameHint);
+  for (const [value, message] of [
+    ['zhang-san', enUS.management.errors.usernameCharacters],
+    ['张三', enUS.management.errors.usernameCharacters],
+    ['ab', enUS.management.errors.usernameLength],
+  ] as const) {
+    await user.clear(username);
+    await user.type(username, value);
+    await user.click(
+      screen.getByRole('button', { name: 'Create', exact: true }),
+    );
+    await waitFor(() => expect(username).toHaveFocus());
+    expect(username).toHaveAttribute('aria-invalid', 'true');
+    expect(username).toHaveAccessibleDescription(
+      `${message} ${enUS.management.usernameHint}`,
+    );
+  }
+  expect(
+    view.calls.mock.calls.filter(([call]) => call.method === 'POST'),
+  ).toHaveLength(0);
+  await user.clear(username);
+  await user.type(username, 'zhangsan');
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  await waitFor(() =>
+    expect(view.calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: 'users',
+        json: expect.objectContaining({ username: 'zhangsan' }),
+      }),
+    ),
+  );
+});
+
+it('shows the server refusing a username under Username and sends the corrected one', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers('/users', '/create');
+  const answer = view.calls.getMockImplementation()!;
+  view.calls.mockImplementation((call) =>
+    call.method === 'POST' &&
+    (call.json as { username?: string }).username === 'zhang_san'
+      ? Response.json(
+          {
+            error: {
+              code: 400,
+              status: 'INVALID_ARGUMENT',
+              reason: 'INVALID_USERNAME',
+              domain: 'authentication',
+              message: 'internal details',
+              fieldViolations: [{ field: 'username' }],
+            },
+          },
+          { status: 400 },
+        )
+      : answer(call),
+  );
+  // An application may configure stricter rules than the form knows: the server's refusal names the field.
+  await fillNewUser(user, 'zhang_san');
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  const username = screen.getByRole('textbox', { name: 'Username' });
+  await waitFor(() => expect(username).toHaveFocus());
+  expect(username).toHaveAccessibleDescription(
+    `${enUS.management.errors.invalidUsername} ${enUS.management.usernameHint}`,
+  );
+  expect(screen.queryByText(enUS.management.failed)).not.toBeInTheDocument();
+  await user.clear(username);
+  await user.type(username, 'zhangsan');
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  await waitFor(() =>
+    expect(
+      view.calls.mock.calls.filter(([call]) => call.method === 'POST'),
+    ).toHaveLength(2),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+});
+
+it('explains an unknown save result and retries exactly the original input', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers('/users', '/create');
+  const answer = view.calls.getMockImplementation()!;
+  let fail = true;
+  view.calls.mockImplementation((call) =>
+    call.method === 'POST' && fail
+      ? Response.json(
+          { error: { code: 500, status: 'INTERNAL', message: 'Unavailable' } },
+          { status: 500 },
+        )
+      : answer(call),
+  );
+  await fillNewUser(user, 'zhangsan');
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  expect(await screen.findByText(enUS.management.outcomeUnknown)).toBeVisible();
+  expect(screen.queryByText(enUS.management.failed)).not.toBeInTheDocument();
+  // Changing the input does not start a second save behind the first one's back: nothing is sent, and the form says why.
+  const username = screen.getByRole('textbox', { name: 'Username' });
+  await user.clear(username);
+  await user.type(username, 'zhangsan2');
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  expect(await screen.findByText(enUS.management.outcomeUnknown)).toBeVisible();
+  const posts = () =>
+    view.calls.mock.calls.filter(([call]) => call.method === 'POST');
+  expect(posts()).toHaveLength(1);
+  fail = false;
+  await user.click(screen.getByRole('button', { name: 'Retry', exact: true }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  expect(posts()).toHaveLength(2);
+  expect(posts()[1][0].json).toEqual(posts()[0][0].json);
+  expect(posts()[1][0].json).toMatchObject({ username: 'zhangsan' });
+});
+
+it('checks a changed username in the Edit user form but keeps an existing one', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers('/users', '/alice/edit');
+  const username = await screen.findByRole('textbox', { name: 'Username' });
+  await waitFor(() => expect(username).toHaveValue('alice'));
+  await user.clear(username);
+  await user.type(username, 'zhang-san');
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
+  await waitFor(() => expect(username).toHaveFocus());
+  expect(username).toHaveAccessibleDescription(
+    `${enUS.management.errors.usernameCharacters} ${enUS.management.usernameHint}`,
+  );
+  expect(
+    view.calls.mock.calls.filter(([call]) => call.method === 'PATCH'),
+  ).toHaveLength(0);
+  await user.clear(username);
+  await user.type(username, 'zhang.san');
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
+  await waitFor(() =>
+    expect(view.calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'PATCH',
+        json: expect.objectContaining({ username: 'zhang.san' }),
+      }),
+    ),
   );
 });
 

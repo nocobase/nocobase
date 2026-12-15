@@ -109,6 +109,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       selfDelete: 'Você não pode excluir a própria conta.',
       serviceAccountPassword:
         'Uma conta de serviço não tem senha; ela acessa apenas com chaves de API.',
+      invalidUsername:
+        'Este nome de usuário não atende às regras: 3–30 caracteres, apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
+      usernameCharacters:
+        'Um nome de usuário só pode conter letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.), sem espaços, hífens ou outros caracteres.',
+      usernameLength: 'Um nome de usuário deve ter de 3 a 30 caracteres.',
       usernameConflict: 'Este nome de usuário já é usado por outra conta.',
     },
     actions: 'Ações',
@@ -183,6 +188,10 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     userSearch: 'Buscar nomes, nomes de usuário ou e-mails',
     username: 'Nome de usuário',
+    usernameHint:
+      '3–30 caracteres: apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
+    outcomeUnknown:
+      'O resultado do último salvamento é desconhecido; o que você digitou foi mantido. Tente novamente para enviar o mesmo conteúdo ou atualize a página para verificar se foi salvo.',
     users: 'Usuários',
     usersDescription: 'Gerencie contas, acessos e sessões ativas.',
     total_many: '{{count}} de usuários',
@@ -333,7 +342,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     email: 'E-mail',
     name: 'Nome',
     username: 'Nome de usuário (opcional)',
-    usernameHint: 'Você pode usar este nome de usuário para entrar.',
+    usernameHint:
+      'Você pode usar este nome de usuário para entrar. 3–30 caracteres: apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
     password: 'Senha',
     nameRequired: 'Digite seu nome.',
     passwordTooShort: 'A senha precisa de pelo menos caracteres {{min}}.',

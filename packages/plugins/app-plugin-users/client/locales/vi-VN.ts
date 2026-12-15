@@ -107,6 +107,11 @@ const viVN: LocaleResource<typeof enUS> = {
       selfDelete: 'Bạn không thể xóa tài khoản của chính mình.',
       serviceAccountPassword:
         'Tài khoản dịch vụ không có mật khẩu; nó chỉ truy cập bằng khóa API.',
+      invalidUsername:
+        'Tên đăng nhập này không đúng quy tắc: 3–30 ký tự, chỉ chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
+      usernameCharacters:
+        'Tên đăng nhập chỉ được chứa chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.), không có khoảng trắng, dấu gạch ngang hay ký tự khác.',
+      usernameLength: 'Tên đăng nhập phải dài từ 3 đến 30 ký tự.',
       usernameConflict:
         'Tên người dùng này đã được một tài khoản khác sử dụng.',
     },
@@ -183,6 +188,10 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     userSearch: 'Tìm theo tên, tên đăng nhập hoặc email',
     username: 'Tên đăng nhập',
+    usernameHint:
+      '3–30 ký tự: chỉ chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
+    outcomeUnknown:
+      'Không rõ kết quả của lần lưu gần nhất; dữ liệu bạn nhập vẫn được giữ lại. Thử lại để gửi lại đúng nội dung đó, hoặc tải lại trang để kiểm tra xem đã lưu chưa.',
     users: 'Người dùng',
     usersDescription:
       'Quản lý tài khoản, quyền truy cập và các phiên đang hoạt động.',
@@ -329,7 +338,8 @@ const viVN: LocaleResource<typeof enUS> = {
     email: 'Email',
     name: 'Tên',
     username: 'Tên người dùng (không bắt buộc)',
-    usernameHint: 'Bạn có thể dùng tên người dùng này để đăng nhập.',
+    usernameHint:
+      'Bạn có thể dùng tên người dùng này để đăng nhập. 3–30 ký tự: chỉ chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
     password: 'Mật khẩu',
     nameRequired: 'Nhập tên của bạn.',
     passwordTooShort: 'Mật khẩu cần ít nhất ký tự {{min}}.',

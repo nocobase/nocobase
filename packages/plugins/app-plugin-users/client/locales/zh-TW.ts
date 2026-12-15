@@ -98,6 +98,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       protectedRole: '此角色受保護，不能在這裡指派或移除。',
       selfDelete: '不能刪除自己的帳號。',
       serviceAccountPassword: '服務帳號沒有密碼，只能透過 API 金鑰存取。',
+      invalidUsername:
+        '使用者名稱不符合規則：3～30 個字元，僅支援英文字母、數字、底線和英文句點。',
+      usernameCharacters:
+        '使用者名稱只能包含英文字母、數字、底線和英文句點，不支援中文、空格和連字號。',
+      usernameLength: '使用者名稱長度需為 3～30 個字元。',
       usernameConflict: '此使用者名稱已被其他帳號使用。',
     },
     actions: '操作',
@@ -167,6 +172,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     userSearch: '搜尋姓名、使用者名稱或電子郵件',
     username: '使用者名稱',
+    usernameHint: '3～30 個字元，僅支援英文字母、數字、底線和英文句點',
+    outcomeUnknown:
+      '上次提交結果未知，已保留您的輸入。請點擊「重試」依原內容重新提交，或重新整理後確認是否已儲存。',
     users: '使用者管理',
     usersDescription: '管理使用者帳號、角色及登入工作階段。',
   },
@@ -301,7 +309,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     email: '電子郵件',
     name: '名稱',
     username: '使用者名稱（選填）',
-    usernameHint: '填寫後可使用此名稱登入。',
+    usernameHint:
+      '填寫後可使用此名稱登入。3～30 個字元，僅支援英文字母、數字、底線和英文句點。',
     password: '密碼',
     nameRequired: '輸入您的姓名。',
     passwordTooShort: '密碼至少需要{{min}}個字元。',

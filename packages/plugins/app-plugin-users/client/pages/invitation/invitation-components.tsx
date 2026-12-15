@@ -18,6 +18,10 @@ import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
 import { Label } from '../../components/ui/label.js';
 import { Spinner } from '../../components/ui/spinner.js';
+import {
+  USERNAME_MESSAGES,
+  usernameProblem as brokenUsernameRule,
+} from '../../lib/username.js';
 import { USERS_NAMESPACE } from '../../namespace.js';
 import type { PublicUserInvitation } from '../../user-client.js';
 import {
@@ -186,6 +190,16 @@ export function InvitationAcceptForm({
     event.preventDefault();
     if (!invitedSession && !name.trim())
       return setProblem(t('accept.nameRequired'));
+    const usernameRule =
+      !invitedSession && username.trim()
+        ? brokenUsernameRule(username.trim())
+        : undefined;
+    if (usernameRule) {
+      setProblem(undefined);
+      setUsernameProblem(t(USERNAME_MESSAGES[usernameRule]));
+      document.getElementById('invite-username')?.focus();
+      return;
+    }
     if (!invitedSession && password.length < MIN_PASSWORD)
       return setProblem(t('accept.passwordTooShort', { min: MIN_PASSWORD }));
     setProblem(undefined);
@@ -230,7 +244,14 @@ export function InvitationAcceptForm({
             error.reason === 'USER_IDENTITY_CONFLICT'
           )
             setUsernameProblem(t('accept.errors.usernameConflict'));
-          else setProblem(t(`accept.errors.${errorKey(error)}`));
+          else if (
+            !invitedSession &&
+            error instanceof ApiClientError &&
+            error.reason === 'INVALID_USERNAME'
+          ) {
+            setUsernameProblem(t(USERNAME_MESSAGES.invalid));
+            document.getElementById('invite-username')?.focus();
+          } else setProblem(t(`accept.errors.${errorKey(error)}`));
         });
       }}
     >

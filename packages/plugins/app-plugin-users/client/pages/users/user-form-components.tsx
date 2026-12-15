@@ -357,7 +357,25 @@ export function UserFormFrame<
             aria-busy={frame.busy}
             submitting={frame.busy}
             error={frame.error}
-            errorContent={<SettingsError error={frame.error} inline />}
+            errorContent={
+              frame.outcomeUnknown ? (
+                <>
+                  {t('management.outcomeUnknown')}
+                  {frame.retry ? (
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={frame.retry}
+                    >
+                      {t('management.retry')}
+                    </Button>
+                  ) : null}
+                </>
+              ) : (
+                <SettingsError error={frame.error} inline />
+              )
+            }
             id={formId}
             ref={frame.formRef}
             onSubmit={(event) => {

@@ -108,6 +108,11 @@ const idID: LocaleResource<typeof enUS> = {
       selfDelete: 'Anda tidak dapat menghapus akun Anda sendiri.',
       serviceAccountPassword:
         'Akun layanan tidak memiliki kata sandi; akun ini hanya masuk dengan kunci API.',
+      invalidUsername:
+        'Nama pengguna ini tidak memenuhi aturan: 3–30 karakter, hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
+      usernameCharacters:
+        'Nama pengguna hanya boleh berisi huruf Latin, angka, garis bawah (_), dan titik (.), tanpa spasi, tanda hubung, atau karakter lain.',
+      usernameLength: 'Nama pengguna harus terdiri dari 3 hingga 30 karakter.',
       usernameConflict: 'Nama pengguna ini sudah digunakan akun lain.',
     },
     actions: 'Tindakan',
@@ -183,6 +188,10 @@ const idID: LocaleResource<typeof enUS> = {
     },
     userSearch: 'Cari nama, nama pengguna, atau email',
     username: 'Nama pengguna',
+    usernameHint:
+      '3–30 karakter: hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
+    outcomeUnknown:
+      'Hasil penyimpanan terakhir tidak diketahui; masukan Anda tetap disimpan di formulir. Coba lagi untuk mengirim isi yang sama, atau muat ulang halaman untuk memeriksa apakah sudah tersimpan.',
     users: 'Pengguna',
     usersDescription: 'Kelola akun, akses, dan sesi aktif.',
   },
@@ -330,7 +339,8 @@ const idID: LocaleResource<typeof enUS> = {
     email: 'Email',
     name: 'Nama',
     username: 'Nama pengguna (opsional)',
-    usernameHint: 'Anda dapat menggunakan nama pengguna ini untuk masuk.',
+    usernameHint:
+      'Anda dapat menggunakan nama pengguna ini untuk masuk. 3–30 karakter: hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
     password: 'Kata sandi',
     nameRequired: 'Masukkan nama Anda.',
     passwordTooShort: 'Kata sandi memerlukan setidaknya karakter {{min}}.',

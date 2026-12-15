@@ -33,6 +33,16 @@ function: User management
     "permission": true
   },
   {
+    "key": "users.username-rules",
+    "title": "An administrator gives a new or edited user a username that breaks the username rules",
+    "expected": "The Username field always shows the rule (3 to 30 characters, only English letters, digits, underscores and periods). Entering zhang-san, 张三 or ab in New user or Edit user shows the specific reason under Username and sends nothing; a request sent directly is refused with 400 naming the username field. Changing it to zhangsan in the same open form saves the account, and leaving it empty also saves."
+  },
+  {
+    "key": "users.save-outcome-unknown",
+    "title": "An administrator retries a new user whose save result is unknown",
+    "expected": "After a server error or lost connection, the form stays open with the input kept and says the last save's result is unknown, with a Retry action; editing the form and saving again sends nothing. Retry sends the original content again and the account appears in Users exactly once."
+  },
+  {
     "key": "users.edit",
     "title": "An administrator edits a user",
     "expected": "The updated name persists after refresh. A visible account outside the edit scope shows an access denial. Hidden accounts look the same as missing accounts. A denied edit leaves the profile and roles unchanged, including in an application that took over the user update route before upgrading.",
@@ -94,7 +104,7 @@ function: User management
   {
     "key": "users.accept-invite",
     "title": "An invited user accepts an invitation",
-    "expected": "The new account can sign in with the role stated in the invitation.",
+    "expected": "The new account can sign in with the role stated in the invitation. A username that breaks the username rules, such as zhang-san, is explained under the Username field without consuming the invitation, and a corrected one is accepted.",
     "permission": true
   },
   {

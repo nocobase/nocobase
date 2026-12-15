@@ -112,6 +112,12 @@ const frFR: LocaleResource<typeof enUS> = {
       selfDelete: 'Vous ne pouvez pas supprimer votre propre compte.',
       serviceAccountPassword:
         'Un compte de service n’a pas de mot de passe ; il se connecte uniquement avec des clés API.',
+      invalidUsername:
+        'Ce nom d’utilisateur ne respecte pas les règles : 3 à 30 caractères, uniquement des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.).',
+      usernameCharacters:
+        'Un nom d’utilisateur ne peut contenir que des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.), sans espaces, tirets ni autres caractères.',
+      usernameLength:
+        'Un nom d’utilisateur doit comporter entre 3 et 30 caractères.',
       usernameConflict:
         'Ce nom d’utilisateur est déjà utilisé par un autre compte.',
     },
@@ -189,6 +195,10 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     userSearch: 'Rechercher par nom, nom d’utilisateur ou e-mail',
     username: 'Nom d’utilisateur',
+    usernameHint:
+      '3 à 30 caractères : uniquement des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.).',
+    outcomeUnknown:
+      'Le résultat du dernier enregistrement est inconnu ; votre saisie a été conservée. Réessayez pour renvoyer le même contenu, ou actualisez la page pour vérifier s’il a été enregistré.',
     users: 'Utilisateurs',
     usersDescription: 'Gérez les comptes, les accès et les sessions actives.',
     total_many: '{{count}} d’utilisateurs',
@@ -339,7 +349,7 @@ const frFR: LocaleResource<typeof enUS> = {
     name: 'Nom',
     username: 'Nom d’utilisateur (facultatif)',
     usernameHint:
-      'Vous pouvez utiliser ce nom d’utilisateur pour vous connecter.',
+      'Vous pouvez utiliser ce nom d’utilisateur pour vous connecter. 3 à 30 caractères : uniquement des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.).',
     password: 'Mot de passe',
     nameRequired: 'Entrez votre nom.',
     passwordTooShort:

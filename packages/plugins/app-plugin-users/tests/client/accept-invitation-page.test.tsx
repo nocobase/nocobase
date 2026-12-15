@@ -466,6 +466,64 @@ it('shows identity conflicts under username and keeps every value for retry', as
   );
 });
 
+it('checks the username rule before sending and shows the server refusing a username under it', async () => {
+  const { ApiClientError } = await import('@nocobase/app-client');
+  const invalid = Object.assign(
+    new ApiClientError('Invalid', {
+      status: 400,
+      method: 'POST',
+      url: '/api/users/invitations/accept',
+      reason: 'INVALID_USERNAME',
+    }),
+    { reason: 'INVALID_USERNAME' },
+  );
+  mocks.request.mockImplementation(({ path }: { path: string }) =>
+    path.endsWith('/lookup')
+      ? Promise.resolve({
+          data: {
+            email: 'nia@example.com',
+            inviterName: 'Ann',
+            summary: [],
+            expiresAt: '2099-01-01T00:00:00Z',
+          },
+        })
+      : Promise.reject(invalid),
+  );
+  render(
+    <MemoryRouter initialEntries={['/invite/token-1']}>
+      <Routes>
+        <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.change(await screen.findByLabelText('accept.name'), {
+    target: { value: 'Nia' },
+  });
+  const username = screen.getByLabelText('accept.username');
+  expect(username.getAttribute('aria-describedby')).toBe(
+    'invite-username-hint',
+  );
+  fireEvent.change(username, { target: { value: 'zhang-san' } });
+  fireEvent.change(screen.getByLabelText('accept.password'), {
+    target: { value: 'secret-password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+  const error = await screen.findByRole('alert');
+  expect(error.textContent).toBe('management.errors.usernameCharacters');
+  expect(username.getAttribute('aria-describedby')).toContain(error.id);
+  expect(mocks.request).toHaveBeenCalledTimes(1);
+  // A username the form accepts but the server's rules refuse is marked on the same field.
+  fireEvent.change(username, { target: { value: 'zhang_san' } });
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+  await vi.waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toBe(
+      'management.errors.invalidUsername',
+    ),
+  );
+  expect(mocks.request).toHaveBeenCalledTimes(2);
+  expect((username as HTMLInputElement).value).toBe('zhang_san');
+});
+
 it('hides account fields for the signed-in invited account', async () => {
   mocks.session.set({ user: { name: 'Nia', email: 'nia@example.com' } });
   mocks.request.mockResolvedValue({

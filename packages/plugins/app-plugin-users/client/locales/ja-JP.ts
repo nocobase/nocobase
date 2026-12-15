@@ -108,6 +108,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       selfDelete: '自分のアカウントは削除できません。',
       serviceAccountPassword:
         'サービスアカウントにはパスワードがなく、API キーでのみアクセスします。',
+      invalidUsername:
+        'このユーザー名は規則を満たしていません：3～30 文字、半角英字・数字・アンダースコア（_）・ピリオド（.）のみ。',
+      usernameCharacters:
+        'ユーザー名には半角英字、数字、アンダースコア（_）、ピリオド（.）のみ使用できます。スペースやハイフンなどは使用できません。',
+      usernameLength: 'ユーザー名は 3～30 文字で入力してください。',
       usernameConflict: 'このユーザー名は別のアカウントで使用されています。',
     },
     actions: '操作',
@@ -184,6 +189,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     userSearch: '氏名、ユーザー名、メールアドレスで検索',
     username: 'ユーザー名',
+    usernameHint:
+      '3～30 文字。半角英字、数字、アンダースコア（_）、ピリオド（.）のみ使用できます。',
+    outcomeUnknown:
+      '前回の保存結果が不明です。入力内容は保持されています。「再試行」で同じ内容を再送信するか、ページを更新して保存されたか確認してください。',
     users: 'ユーザー管理',
     usersDescription:
       'アカウント、アクセス権、アクティブなセッションを管理します。',
@@ -331,7 +340,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     email: 'メール',
     name: '名前',
     username: 'ユーザー名（任意）',
-    usernameHint: 'このユーザー名でログインできます。',
+    usernameHint:
+      'このユーザー名でログインできます。3～30 文字、半角英字・数字・アンダースコア（_）・ピリオド（.）のみ。',
     password: 'パスワード',
     nameRequired: 'あなたの名前を入力してください。',
     passwordTooShort: 'パスワードには少なくとも {{min}} 文字が必要です。',

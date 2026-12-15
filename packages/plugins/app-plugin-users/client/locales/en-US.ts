@@ -105,6 +105,11 @@ const messages = {
       selfDelete: 'You cannot delete your own account.',
       serviceAccountPassword:
         'A service account has no password; it signs in only with API keys.',
+      invalidUsername:
+        'This username does not meet the rules: 3–30 characters, using only English letters, digits, underscores (_) and periods (.).',
+      usernameCharacters:
+        'A username can contain only English letters, digits, underscores (_) and periods (.), with no spaces, hyphens or other characters.',
+      usernameLength: 'A username must be 3 to 30 characters long.',
       usernameConflict: 'This username is already used by another account.',
     },
     actions: 'Actions',
@@ -179,6 +184,10 @@ const messages = {
     },
     userSearch: 'Search names, usernames or emails',
     username: 'Username',
+    usernameHint:
+      '3–30 characters: English letters, digits, underscores (_) and periods (.) only.',
+    outcomeUnknown:
+      'The result of the last save is unknown, and your input has been kept. Retry to send the same content again, or refresh the page to check whether it was saved.',
     users: 'Users',
     usersDescription: 'Manage accounts, access and active sessions.',
   },
@@ -324,7 +333,8 @@ const messages = {
     email: 'Email',
     name: 'Name',
     username: 'Username (optional)',
-    usernameHint: 'You can use this username to sign in.',
+    usernameHint:
+      'You can use this username to sign in. 3–30 characters: English letters, digits, underscores (_) and periods (.) only.',
     password: 'Password',
     nameRequired: 'Enter your name.',
     passwordTooShort: 'The password needs at least {{min}} characters.',

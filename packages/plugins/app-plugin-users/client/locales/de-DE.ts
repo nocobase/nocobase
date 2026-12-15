@@ -112,6 +112,11 @@ const deDE: LocaleResource<typeof enUS> = {
       selfDelete: 'Sie können Ihr eigenes Konto nicht löschen.',
       serviceAccountPassword:
         'Ein Dienstkonto hat kein Passwort; es meldet sich nur mit API-Schlüsseln an.',
+      invalidUsername:
+        'Dieser Benutzername erfüllt die Regeln nicht: 3–30 Zeichen, nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
+      usernameCharacters:
+        'Ein Benutzername darf nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.) enthalten, ohne Leerzeichen, Bindestriche oder andere Zeichen.',
+      usernameLength: 'Ein Benutzername muss 3 bis 30 Zeichen lang sein.',
       usernameConflict:
         'Dieser Benutzername wird bereits von einem anderen Konto verwendet.',
     },
@@ -191,6 +196,10 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     userSearch: 'Namen, Benutzernamen oder E-Mail-Adressen suchen',
     username: 'Benutzername',
+    usernameHint:
+      '3–30 Zeichen: nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
+    outcomeUnknown:
+      'Das Ergebnis des letzten Speicherns ist unbekannt; deine Eingaben bleiben erhalten. Versuche es erneut, um denselben Inhalt noch einmal zu senden, oder lade die Seite neu, um zu prüfen, ob gespeichert wurde.',
     users: 'Benutzer',
     usersDescription: 'Konten, Zugriffe und aktive Sitzungen verwalten.',
   },
@@ -339,7 +348,8 @@ const deDE: LocaleResource<typeof enUS> = {
     email: 'E-Mail',
     name: 'Name',
     username: 'Benutzername (optional)',
-    usernameHint: 'Du kannst dich mit diesem Benutzernamen anmelden.',
+    usernameHint:
+      'Du kannst dich mit diesem Benutzernamen anmelden. 3–30 Zeichen: nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
     password: 'Passwort',
     nameRequired: 'Geben Sie Ihren Namen ein.',
     passwordTooShort: 'Das Passwort benötigt mindestens {{min}} Zeichen.',

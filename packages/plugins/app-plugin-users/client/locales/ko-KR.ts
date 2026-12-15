@@ -106,6 +106,11 @@ const koKR: LocaleResource<typeof enUS> = {
       selfDelete: '자신의 계정은 삭제할 수 없습니다.',
       serviceAccountPassword:
         '서비스 계정에는 비밀번호가 없으며 API 키로만 접근합니다.',
+      invalidUsername:
+        '이 사용자 이름은 규칙에 맞지 않습니다: 3~30자, 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.',
+      usernameCharacters:
+        '사용자 이름에는 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있으며 공백이나 하이픈 등은 사용할 수 없습니다.',
+      usernameLength: '사용자 이름은 3~30자여야 합니다.',
       usernameConflict: '이 사용자 이름은 다른 계정에서 사용 중입니다.',
     },
     actions: '작업',
@@ -178,6 +183,10 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     userSearch: '이름, 사용자 이름 또는 이메일 검색',
     username: '사용자 이름',
+    usernameHint:
+      '3~30자, 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.',
+    outcomeUnknown:
+      '마지막 저장 결과를 알 수 없습니다. 입력 내용은 유지되었습니다. “다시 시도”를 눌러 같은 내용을 다시 보내거나, 페이지를 새로 고쳐 저장되었는지 확인하세요.',
     users: '사용자 관리',
     usersDescription: '계정, 접근 권한 및 활성 세션을 관리합니다.',
   },
@@ -321,7 +330,8 @@ const koKR: LocaleResource<typeof enUS> = {
     email: '이메일',
     name: '이름',
     username: '사용자 이름(선택)',
-    usernameHint: '이 사용자 이름으로 로그인할 수 있습니다.',
+    usernameHint:
+      '이 사용자 이름으로 로그인할 수 있습니다. 3~30자, 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.',
     password: '비밀번호',
     nameRequired: '이름을 입력하세요.',
     passwordTooShort: '비밀번호는 {{min}}자 이상이어야 합니다.',
