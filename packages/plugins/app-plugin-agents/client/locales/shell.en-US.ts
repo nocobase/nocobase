@@ -468,22 +468,31 @@ const shellEnUS = {
     },
     agentTabHint:
       'Paste this prompt into Claude Code, Codex, or T3 Code to install, link skills, and sign in:',
-    promptSkillStep:
-      '3. Install the bundled CLI skills with `{{bin}} skills install`.\n',
-    agentPrompt:
-      'Set up the {{appName}} CLI (`{{bin}}`) on this machine so you can work with {{appName}} at {{serverUrl}}.\n\n1. Check that Node.js 24 or newer is installed (on Windows, run inside WSL).\n2. Install the CLI with this short-lived download token (treat the token as a secret and do not repeat it in your reply):\n{{installCommand}}\n{{skillStep}}4. Run `{{bin}} login --server {{serverUrl}}` and give me the verification link and code to approve in my browser.\n5. Finish with `{{bin}} whoami` and `{{bin}} --help` to confirm the connection.',
+    promptIntro:
+      'Set up the {{appName}} CLI (`{{bin}}`) on this machine so you can work with {{appName}} at {{serverUrl}}.',
+    promptSteps: {
+      checkNode:
+        'Check that Node.js 24 or newer is installed (on Windows, run inside WSL).',
+      install:
+        'Install the CLI with this short-lived download token (treat the token as a secret and do not repeat it in your reply):\n{{installCommand}}',
+      skills: 'Install the bundled CLI skills with `{{bin}} skills install`.',
+      login:
+        'Run `{{loginCommand}}` and give me the verification link and code to approve in my browser.',
+      verify:
+        'Finish with `{{bin}} whoami` and `{{bin}} --help` to confirm the connection.',
+    },
     platforms: {
       unix: 'macOS / Linux',
       windows: 'Windows (WSL)',
     },
     wslNote: 'Run these commands inside WSL Ubuntu on Windows.',
     steps: {
-      install: '1. Install the CLI',
-      login: '2. Sign in through your browser',
+      install: 'Install the CLI',
+      login: 'Sign in through your browser',
       apiKeyHint:
         'Or authenticate in headless / CI environments with an API key ({{prefix}}_API_KEY):',
-      skills: '3. Install bundled agent skills',
-      verify: '4. Verify your session and list commands',
+      skills: 'Install bundled agent skills',
+      verify: 'Verify your session and list commands',
     },
   },
 };

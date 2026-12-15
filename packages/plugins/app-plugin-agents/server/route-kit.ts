@@ -26,6 +26,7 @@ export {
   modelRoutesOptions,
   chatRoles,
   requireCliUse,
+  requireDistributionSession,
   requireRunnerAdmin,
 } from './route-support/guards.js';
 export {

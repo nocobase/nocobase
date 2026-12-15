@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import path from 'node:path';
 import type { OnlineAgentRecoveryConfig } from '../online/agent/types.js';
 import { mayAccessRun, subjectVisibleForRun } from '../core/runs/access.js';
 /**
@@ -203,6 +203,15 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     );
     this.app.container.singleton(agentsToken, (resolver) => {
       const config = this.app.config.get<AgentsConfig>('agents');
+      const cliBrand = this.resolveCliBrand(config);
+      const resolvedCli = config?.cli
+        ? {
+            ...(cliBrand.bin ? { name: cliBrand.bin } : {}),
+            ...config.cli,
+          }
+        : cliBrand.bin
+          ? { name: cliBrand.bin, package: { kind: 'served' as const } }
+          : undefined;
       return createAgents({
         modelServices: config?.modelServices,
         limitForDisk: resolver.has(driveManagerToken)
@@ -221,8 +230,17 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         resolver,
         sandbox: {
           bin: () => {
-            const config = this.app.config.get<AgentsConfig>('agents');
-            return resolveAgentCli(config?.cli, this.runApp(config)).name;
+            const current = this.app.config.get<AgentsConfig>('agents');
+            const brand = this.resolveCliBrand(current);
+            const cliConfig = current?.cli
+              ? {
+                  ...(brand.bin ? { name: brand.bin } : {}),
+                  ...current.cli,
+                }
+              : brand.bin
+                ? { name: brand.bin, package: { kind: 'served' as const } }
+                : undefined;
+            return resolveAgentCli(cliConfig, this.runApp(current)).name;
           },
           cli: () => ({
             auth: resolver.resolve(authenticationToken),
@@ -242,8 +260,8 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         ...(resolver.has(secretsServiceToken)
           ? { secrets: resolver.resolve(secretsServiceToken) }
           : {}),
-        ...(config?.cli ? { cli: config.cli } : {}),
-        cliBrand: this.resolveCliBrand(config),
+        ...(resolvedCli ? { cli: resolvedCli } : {}),
+        cliBrand,
         uiRecovery: config?.uiRecovery,
         fileInputs: config?.fileInputs,
         manifestUrl: `${this.app.publicBasePath}/api/cli/manifest`,
@@ -324,24 +342,33 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
 
   private installedRunnerNpm():
     { readonly package: string; readonly version: string } | undefined {
-    const manifestPath = this.app.paths.root('package.json');
-    if (existsSync(manifestPath)) {
-      try {
-        const req = createRequire(manifestPath);
-        const pkg = JSON.parse(
-          readFileSync(
-            req.resolve('@nocobase/agent-runner/package.json'),
-            'utf8',
-          ),
-        ) as { version?: unknown };
-        if (
-          typeof pkg.version === 'string' &&
-          EXACT_VERSION_PATTERN.test(pkg.version)
-        )
-          return { package: '@nocobase/agent-runner', version: pkg.version };
-      } catch {
-        // Not installed in runtime node_modules; fall back to build-time metadata written by `agents build-cli`.
+    let current = path.resolve(this.app.paths.root());
+    for (;;) {
+      const candidate = path.join(
+        current,
+        'node_modules',
+        '@nocobase',
+        'agent-runner',
+        'package.json',
+      );
+      if (existsSync(candidate)) {
+        try {
+          const pkg = JSON.parse(readFileSync(candidate, 'utf8')) as {
+            version?: unknown;
+          };
+          if (
+            typeof pkg.version === 'string' &&
+            EXACT_VERSION_PATTERN.test(pkg.version)
+          )
+            return { package: '@nocobase/agent-runner', version: pkg.version };
+        } catch {
+          // Ignore unreadable manifest and fall through to build metadata.
+        }
+        break;
       }
+      const parent = path.dirname(current);
+      if (parent === current) break;
+      current = parent;
     }
     for (const candidate of [
       this.app.paths.root('runners/runner-npm.json'),

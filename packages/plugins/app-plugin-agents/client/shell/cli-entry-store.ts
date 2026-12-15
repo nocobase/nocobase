@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 
@@ -59,11 +60,15 @@ export function useCliDialogOpen(): boolean {
 export function useCliInfo(): {
   readonly info: AgentsCliInfo | undefined;
   readonly isLoading: boolean;
+  readonly userId: string | null;
 } {
   const api = useApiClient();
+  const { session } = useAuthentication();
+  const userId = session?.user?.id ?? null;
   const query = useQuery(
     {
-      queryKey: CLI_INFO_KEY,
+      queryKey: [...CLI_INFO_KEY, userId] as const,
+      enabled: Boolean(userId),
       queryFn: async () => {
         const response = await api.request<{ readonly data: AgentsCliInfo }>({
           path: 'agents/cli/info',
@@ -75,5 +80,9 @@ export function useCliInfo(): {
     },
     agentsQueryClient(),
   );
-  return { info: query.data, isLoading: query.isLoading };
+  return {
+    info: userId ? query.data : undefined,
+    isLoading: Boolean(userId) && query.isLoading,
+    userId,
+  };
 }

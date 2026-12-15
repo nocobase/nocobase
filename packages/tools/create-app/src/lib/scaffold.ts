@@ -402,6 +402,23 @@ async function rewriteManifest(directory: string, name: string): Promise<void> {
   }
 }
 
+function escapeRegExp(value: string): string {
+  return value.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
+function replaceIdentifier(
+  contents: string,
+  previous: string,
+  next: string,
+): string {
+  if (!previous || previous === next) return contents;
+  const pattern = new RegExp(
+    `(?<![A-Za-z0-9_-])${escapeRegExp(previous)}(?![A-Za-z0-9_-])`,
+    'gu',
+  );
+  return contents.replaceAll(pattern, next);
+}
+
 async function rewriteBundledCliSkill(
   directory: string,
   previousBin: string,
@@ -420,9 +437,13 @@ async function rewriteBundledCliSkill(
   }
   const updated = contents
     .replaceAll(`${previousBin}-cli`, `${brand.bin}-cli`)
-    .replaceAll(previousBin, brand.bin)
-    .replaceAll(previousEnvPrefix, brand.envPrefix);
-  await writeFile(sourceSkill, updated, 'utf8');
+    .replaceAll(`${previousEnvPrefix}_`, `${brand.envPrefix}_`);
+  const finalContents = replaceIdentifier(
+    replaceIdentifier(updated, previousBin, brand.bin),
+    previousEnvPrefix,
+    brand.envPrefix,
+  );
+  await writeFile(sourceSkill, finalContents, 'utf8');
   if (sourceDir !== targetDir) {
     await rename(sourceDir, targetDir);
   }

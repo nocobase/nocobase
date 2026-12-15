@@ -10,6 +10,26 @@ import type { Interfaces } from '@oclif/core';
 const EXACT_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const RUNNER_NPM_METADATA_FILE = 'runner-npm.json';
 
+function findInstalledPackageManifest(
+  startDir: string,
+  packageName: string,
+): string | undefined {
+  let current = path.resolve(startDir);
+  const parts = packageName.split('/');
+  for (;;) {
+    const candidate = path.join(
+      current,
+      'node_modules',
+      ...parts,
+      'package.json',
+    );
+    if (existsSync(candidate)) return candidate;
+    const parent = path.dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
+  }
+}
+
 export interface BuildCliResult {
   readonly built: boolean;
   readonly skippedReason?: string;
@@ -22,17 +42,21 @@ export interface BuildCliResult {
  * (whose `dist/node_modules` omit `devDependencies`) still pin the matching npm runner automatically unless
  * overridden by `agents.dist.npm` or a runner tarball.
  */
-function recordInstalledRunnerNpm(
+export function recordInstalledRunnerNpm(
   rootDir: string,
   outDir: string,
 ): string | undefined {
   const manifestPath = path.join(rootDir, 'package.json');
   if (!existsSync(manifestPath)) return undefined;
+  const runnerManifest = findInstalledPackageManifest(
+    rootDir,
+    '@nocobase/agent-runner',
+  );
+  if (!runnerManifest) return undefined;
   try {
-    const req = createRequire(manifestPath);
-    const pkg = JSON.parse(
-      readFileSync(req.resolve('@nocobase/agent-runner/package.json'), 'utf8'),
-    ) as { version?: unknown };
+    const pkg = JSON.parse(readFileSync(runnerManifest, 'utf8')) as {
+      version?: unknown;
+    };
     if (
       typeof pkg.version !== 'string' ||
       !EXACT_VERSION_PATTERN.test(pkg.version)
@@ -119,8 +143,9 @@ export default class BuildCli extends AppCommand {
       };
     }
 
+    const isWindows = process.platform === 'win32';
     const result = spawnSync(
-      'pnpm',
+      isWindows ? 'pnpm.cmd' : 'pnpm',
       [
         'exec',
         'nocobase',
@@ -135,6 +160,7 @@ export default class BuildCli extends AppCommand {
         cwd: this.rootDir,
         env: process.env,
         stdio: 'inherit',
+        ...(isWindows ? { shell: true } : {}),
       },
     );
     if (result.error) throw result.error;

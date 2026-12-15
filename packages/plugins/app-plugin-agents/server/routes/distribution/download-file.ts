@@ -10,10 +10,10 @@ import {
   errorHandler,
   distributionOpenapi,
   requireDistributionAccess,
+  requireDistributionSession,
   DistFileParams,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-import { authenticationToken } from '@nocobase/app-plugin-authentication';
 
 import { Readable } from 'node:stream';
 
@@ -21,9 +21,9 @@ import { Readable } from 'node:stream';
 const agentsDownloadDistFile: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const services = app.container.resolve(agentsToken);
-    const fallback = app.container
-      .resolve(authenticationToken)
-      .required({ scopedKeys: true }) as MiddlewareHandler;
+    const fallback = requireDistributionSession(
+      app.container,
+    ) as unknown as MiddlewareHandler;
     return new Hono()
       .onError(errorHandler)
       .get(

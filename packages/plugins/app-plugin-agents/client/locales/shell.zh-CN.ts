@@ -439,21 +439,31 @@ const shellZhCN: typeof shellEnUS = {
     },
     agentTabHint:
       '将以下提示词直接发送给 Claude Code、Codex 或 T3 Code，由它自动完成安装、导入 Skill 与登录引导：',
-    promptSkillStep: '3. 执行 `{{bin}} skills install` 安装内置 CLI Skill。\n',
-    agentPrompt:
-      '请在这台机器上安装并配置 {{appName}} 的 CLI（`{{bin}}`），以连接 {{serverUrl}}。\n\n1. 先确认已安装 Node.js 24 及以上版本（Windows 请在 WSL 中执行）。\n2. 使用以下临时下载凭证安装 CLI（请将 token 视为机密，不要在回复中回显）：\n{{installCommand}}\n{{skillStep}}4. 运行 `{{bin}} login --server {{serverUrl}}`，把浏览器授权链接和验证码发给我确认登录。\n5. 完成后运行 `{{bin}} whoami` 和 `{{bin}} --help` 验证连接和可用命令。',
+    promptIntro:
+      '请在这台机器上安装并配置 {{appName}} 的 CLI（`{{bin}}`），以连接 {{serverUrl}}。',
+    promptSteps: {
+      checkNode:
+        '先确认已安装 Node.js 24 及以上版本（Windows 请在 WSL 中执行）。',
+      install:
+        '使用以下临时下载凭证安装 CLI（请将 token 视为机密，不要在回复中回显）：\n{{installCommand}}',
+      skills: '执行 `{{bin}} skills install` 安装内置 CLI Skill。',
+      login:
+        '运行 `{{loginCommand}}`，把浏览器授权链接和验证码发给我确认登录。',
+      verify:
+        '完成后运行 `{{bin}} whoami` 和 `{{bin}} --help` 验证连接和可用命令。',
+    },
     platforms: {
       unix: 'macOS / Linux',
       windows: 'Windows (WSL)',
     },
     wslNote: 'Windows 环境请在 WSL Ubuntu 终端中执行以下命令。',
     steps: {
-      install: '1. 安装 CLI',
-      login: '2. 浏览器设备码授权登录',
+      install: '安装 CLI',
+      login: '浏览器设备码授权登录',
       apiKeyHint:
         '无头服务器或自动化脚本也可改用 API Key 环境变量（{{prefix}}_API_KEY）：',
-      skills: '3. 安装内置 Agent Skill',
-      verify: '4. 验证登录并查看可用命令',
+      skills: '安装内置 Agent Skill',
+      verify: '验证登录并查看可用命令',
     },
   },
 };

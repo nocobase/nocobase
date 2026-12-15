@@ -1,6 +1,13 @@
 /** The runner and CLI tarballs the application serves: who may download, checksums, platforms, updates, CLI source. */
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -207,7 +214,27 @@ describe('distribution routes', () => {
     expect(
       (await get(url, { [HEADERS.registrationToken]: token.token })).status,
     ).toBe(200);
-    expect((await get(url, { 'x-test-user': 'someone' })).status).toBe(200);
+    // Signed-in sessions without agents.cli/use or agents.runners/manage are denied direct distribution access.
+    expect((await get(url, { 'x-test-user': 'someone' })).status).toBe(403);
+    expect(
+      (await get('/agents/dist/manifest', { 'x-test-user': 'someone' })).status,
+    ).toBe(403);
+    expect(
+      (
+        await get(url, {
+          'x-test-user': 'someone',
+          'x-test-can': 'agents.cli/use',
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await get(url, {
+          'x-test-user': 'someone',
+          'x-test-can': 'agents.runners/manage',
+        })
+      ).status,
+    ).toBe(200);
 
     // A used token downloads nothing more; the runner it registered uses its key.
     const runner = await harness.registerRunner();
@@ -251,6 +278,15 @@ describe('distribution routes', () => {
         })
       ).status,
     ).toBe(403);
+    // Managing agents alone does not bypass agents.cli/use.
+    expect(
+      (
+        await harness.request('POST', '/agents/dist/downloadTokens', {
+          user: 'someone',
+          can: ['agents.agents/manage'],
+        })
+      ).status,
+    ).toBe(403);
     const cliInfoDenied = await harness.request('GET', '/agents/cli/info', {
       user: 'someone',
     });
@@ -268,9 +304,10 @@ describe('distribution routes', () => {
         canManage: false,
       },
     });
+    // Direct permission grants (authz.can) succeed even when a host binds agentsAccessToken without agents.cli/use.
     const cliInfoAllowed = await harness.request('GET', '/agents/cli/info', {
       user: 'someone',
-      scope: ['agents.cli/use=all'],
+      can: ['agents.cli/use'],
     });
     expect(cliInfoAllowed.status).toBe(200);
     expect(cliInfoAllowed.body).toEqual({
@@ -360,7 +397,7 @@ describe('distribution routes', () => {
   });
 
   it('resolves a platform as JSON or shell lines, and names the platforms there are', async () => {
-    const auth = { 'x-test-user': 'someone' };
+    const auth = { 'x-test-user': 'someone', 'x-test-can': 'agents.cli/use' };
     const { data: json } = await (
       await get('/agents/dist/products/acme/targets/linux-x64', auth)
     ).json();
@@ -435,7 +472,7 @@ describe('distribution routes', () => {
   });
 
   it('answers a tarball built for the platform as before, without universal', async () => {
-    const auth = { 'x-test-user': 'someone' };
+    const auth = { 'x-test-user': 'someone', 'x-test-can': 'agents.cli/use' };
     const env = await (
       await get('/agents/dist/products/acme/targets/linux-x64?format=env', auth)
     ).text();
@@ -454,7 +491,7 @@ describe('distribution routes', () => {
   });
 
   it('serves a listed file with its checksum, and nothing else', async () => {
-    const auth = { 'x-test-user': 'someone' };
+    const auth = { 'x-test-user': 'someone', 'x-test-can': 'agents.cli/use' };
     const response = await get(
       '/agents/dist/products/acme/versions/0.5.0/files/acme-v0.5.0-darwin-arm64.tar.gz',
       auth,
@@ -606,7 +643,7 @@ describe('npm distribution routes', () => {
   });
   afterEach(() => harness.close());
 
-  const auth = { 'x-test-user': 'someone' };
+  const auth = { 'x-test-user': 'someone', 'x-test-can': 'agents.cli/use' };
   const get = (url: string) => harness.app.request(url, { headers: auth });
 
   it('answers npm only to a caller that opted in, and the old answer to everyone else', async () => {
@@ -724,5 +761,48 @@ describe('npm distribution routes', () => {
     });
     expect(carried.body.data.npmUpgrade).toBeUndefined();
     expect(carried.body.data.upgrade).toMatchObject({ latestVersion: '0.5.0' });
+  });
+
+  it('records installed @nocobase/agent-runner version into runner-npm.json during build-cli', async () => {
+    const { recordInstalledRunnerNpm } = await import('../../cli/build-cli.js');
+    const appDir = path.join(root, 'build-cli-runner-meta');
+    const outDir = 'dist/runners';
+    mkdirSync(path.join(appDir, 'node_modules', '@nocobase', 'agent-runner'), {
+      recursive: true,
+    });
+    writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({ name: 'demo-app', version: '1.0.0' }),
+    );
+    writeFileSync(
+      path.join(
+        appDir,
+        'node_modules',
+        '@nocobase',
+        'agent-runner',
+        'package.json',
+      ),
+      JSON.stringify({
+        name: '@nocobase/agent-runner',
+        version: '0.9.1-beta.2',
+      }),
+    );
+
+    const version = recordInstalledRunnerNpm(appDir, outDir);
+    expect(version).toBe('0.9.1-beta.2');
+    const metaPath = path.join(appDir, outDir, 'runner-npm.json');
+    expect(existsSync(metaPath)).toBe(true);
+    expect(JSON.parse(readFileSync(metaPath, 'utf8'))).toEqual({
+      package: '@nocobase/agent-runner',
+      version: '0.9.1-beta.2',
+    });
+
+    const emptyAppDir = path.join(root, 'build-cli-no-runner');
+    mkdirSync(emptyAppDir, { recursive: true });
+    writeFileSync(
+      path.join(emptyAppDir, 'package.json'),
+      JSON.stringify({ name: 'no-runner-app', version: '1.0.0' }),
+    );
+    expect(recordInstalledRunnerNpm(emptyAppDir, outDir)).toBeUndefined();
   });
 });

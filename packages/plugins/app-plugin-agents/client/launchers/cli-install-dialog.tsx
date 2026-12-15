@@ -1,8 +1,8 @@
 import { useApiClient, useClientApplication } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { RefreshCwIcon, TerminalIcon } from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import { ACCESS_NAMESPACE } from '../../shared/access.js';
 import { CommandLine } from '../components/command-line.js';
@@ -23,7 +23,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '../components/ui/tabs.js';
-import { cliInstallCommand, guessSystem } from '../lib/install.js';
+import { cliInstallCommand, guessSystem, shellQuote } from '../lib/install.js';
 import { agentsQueryClient } from '../query.js';
 import {
   setCliDialogOpen,
@@ -40,8 +40,6 @@ interface DownloadTokenPayload {
 
 type ManualPlatform = 'unix' | 'windows';
 
-const CLI_TOKEN_KEY = ['agents', 'cli', 'downloadToken'] as const;
-
 function resolveServerUrl(basename: string): string {
   const origin =
     typeof window !== 'undefined' && window.location?.origin
@@ -57,22 +55,28 @@ function buildAgentPrompt(
   info: AgentsCliInfo,
   serverUrl: string,
   installLine: string,
+  loginLine: string,
 ): string {
-  const skillStep = info.hasSkills
-    ? t('cli.promptSkillStep', { bin: info.bin })
-    : '';
-  return t('cli.agentPrompt', {
+  const steps: string[] = [
+    t('cli.promptSteps.checkNode'),
+    t('cli.promptSteps.install', { installCommand: installLine }),
+    ...(info.hasSkills ? [t('cli.promptSteps.skills', { bin: info.bin })] : []),
+    t('cli.promptSteps.login', { loginCommand: loginLine }),
+    t('cli.promptSteps.verify', { bin: info.bin }),
+  ];
+  const numbered = steps
+    .map((step, index) => `${index + 1}. ${step}`)
+    .join('\n');
+  return `${t('cli.promptIntro', {
     appName: info.displayName,
     bin: info.bin,
     serverUrl,
-    installCommand: installLine,
-    skillStep,
-  });
+  })}\n\n${numbered}`;
 }
 
 export default function CliInstallDialog(): ReactElement | null {
   const open = useCliDialogOpen();
-  const { info } = useCliInfo();
+  const { info, userId } = useCliInfo();
   const api = useApiClient();
   const { runtime } = useClientApplication();
   const { t } = useTranslation(ACCESS_NAMESPACE);
@@ -89,15 +93,18 @@ export default function CliInstallDialog(): ReactElement | null {
     [runtime.basename],
   );
 
-  const canMint = open && Boolean(info?.allowed && info.available);
-  const tokenQuery = useQuery(
+  const canMint =
+    open && Boolean(userId) && Boolean(info?.allowed && info.available);
+
+  const {
+    data: tokenData,
+    error: rawError,
+    isPending: minting,
+    mutate: mintToken,
+    reset: resetToken,
+  } = useMutation(
     {
-      queryKey: CLI_TOKEN_KEY,
-      enabled: canMint,
-      staleTime: 25 * 60_000,
-      gcTime: 25 * 60_000,
-      retry: false,
-      queryFn: async () => {
+      mutationFn: async () => {
         const response = await api.request<{
           readonly data: DownloadTokenPayload;
         }>({
@@ -110,32 +117,42 @@ export default function CliInstallDialog(): ReactElement | null {
     agentsQueryClient(),
   );
 
-  if (!info || (!info.allowed && !info.canManage)) return null;
+  useEffect(() => {
+    if (!canMint) {
+      resetToken();
+      return;
+    }
+    mintToken();
+  }, [canMint, userId, mintToken, resetToken]);
 
-  const tokenData = tokenQuery.data ?? null;
-  const minting = tokenQuery.isFetching;
-  const mintError = tokenQuery.error
-    ? tokenQuery.error instanceof Error
-      ? tokenQuery.error.message
+  if (!info || !info.allowed || (!info.available && !info.canManage)) {
+    return null;
+  }
+
+  const mintError = rawError
+    ? rawError instanceof Error
+      ? rawError.message
       : t('cli.tokenError')
     : null;
 
+  const quotedServer = shellQuote(serverUrl);
   const installLine = tokenData
     ? cliInstallCommand(serverUrl, tokenData.token)
     : '';
-  const loginLine = `${info.bin} login --server ${serverUrl}`;
+  const loginLine = `${info.bin} login --server ${quotedServer}`;
   const skillsLine = `${info.bin} skills install`;
   const verifyLine = `${info.bin} whoami && ${info.bin} --help`;
   const envPrefix =
     info.envPrefix ?? info.bin.toUpperCase().replaceAll('-', '_');
   const apiKeyLines = [
-    `export ${envPrefix}_SERVER=${serverUrl}`,
+    `export ${envPrefix}_SERVER=${quotedServer}`,
     `export ${envPrefix}_API_KEY=<your-api-key>`,
     `${info.bin} whoami`,
   ].join('\n');
   const agentPrompt = tokenData
-    ? buildAgentPrompt(t, info, serverUrl, installLine)
+    ? buildAgentPrompt(t, info, serverUrl, installLine, loginLine)
     : '';
+  const verifyStepNumber = info.hasSkills ? 4 : 3;
 
   return (
     <Dialog open={open} onOpenChange={setCliDialogOpen}>
@@ -198,7 +215,7 @@ export default function CliInstallDialog(): ReactElement | null {
                 variant='outline'
                 size='sm'
                 disabled={minting}
-                onClick={() => void tokenQuery.refetch()}
+                onClick={() => mintToken()}
               >
                 <RefreshCwIcon
                   className={minting ? 'size-3.5 animate-spin' : 'size-3.5'}
@@ -258,14 +275,14 @@ export default function CliInstallDialog(): ReactElement | null {
 
                   <div className='space-y-1.5'>
                     <p className='text-xs font-medium'>
-                      {t('cli.steps.install')}
+                      {`1. ${t('cli.steps.install')}`}
                     </p>
                     <CommandLine command={installLine} />
                   </div>
 
                   <div className='space-y-1.5'>
                     <p className='text-xs font-medium'>
-                      {t('cli.steps.login')}
+                      {`2. ${t('cli.steps.login')}`}
                     </p>
                     <CommandLine command={loginLine} />
                     <p className='text-xs text-muted-foreground'>
@@ -277,7 +294,7 @@ export default function CliInstallDialog(): ReactElement | null {
                   {info.hasSkills ? (
                     <div className='space-y-1.5'>
                       <p className='text-xs font-medium'>
-                        {t('cli.steps.skills')}
+                        {`3. ${t('cli.steps.skills')}`}
                       </p>
                       <CommandLine command={skillsLine} />
                     </div>
@@ -285,7 +302,7 @@ export default function CliInstallDialog(): ReactElement | null {
 
                   <div className='space-y-1.5'>
                     <p className='text-xs font-medium'>
-                      {t('cli.steps.verify')}
+                      {`${verifyStepNumber}. ${t('cli.steps.verify')}`}
                     </p>
                     <CommandLine command={verifyLine} />
                   </div>

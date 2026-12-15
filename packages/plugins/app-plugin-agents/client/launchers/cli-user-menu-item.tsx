@@ -1,9 +1,11 @@
 import type { AppClientUserMenuItemProps } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { TerminalIcon } from 'lucide-react';
 import { lazy, Suspense, type ReactElement } from 'react';
 
 import { ACCESS_NAMESPACE } from '../../shared/access.js';
+import { DropdownMenuItem } from '../components/ui/dropdown-menu.js';
 import {
   openCliDialog,
   useCliDialogOpen,
@@ -13,8 +15,9 @@ import {
 const LazyCliInstallDialog = lazy(() => import('./cli-install-dialog.js'));
 
 /**
- * Signed-in account menu entry ("Use <App> in agent"). Stays tiny on the first screen; clicking it opens the lazily
- * loaded onboarding dialog mounted by `CliUserMenuOverlay`.
+ * Signed-in account menu entry ("Use <App> in agent"). Uses Base UI `DropdownMenuItem` so it participates in the
+ * account dropdown's roving keyboard navigation; clicking it opens the lazily loaded onboarding dialog mounted by
+ * `CliUserMenuOverlay`.
  */
 export function CliUserMenuItem({
   closeMenu,
@@ -27,11 +30,9 @@ export function CliUserMenuItem({
   }
 
   return (
-    <button
-      type='button'
-      role='menuitem'
+    <DropdownMenuItem
       data-testid='agents-use-in-agent-menu-item'
-      className='flex w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground'
+      className='cursor-pointer gap-2'
       onClick={() => {
         closeMenu();
         openCliDialog();
@@ -41,14 +42,15 @@ export function CliUserMenuItem({
       <span className='truncate'>
         {t('cli.menuLabel', { appName: info.displayName })}
       </span>
-    </button>
+    </DropdownMenuItem>
   );
 }
 
 /** Mounted outside the account dropdown so the onboarding dialog stays open after the dropdown closes. */
 export function CliUserMenuOverlay(): ReactElement | null {
   const open = useCliDialogOpen();
-  if (!open) return null;
+  const { session } = useAuthentication();
+  if (!open || !session?.user?.id) return null;
   return (
     <Suspense fallback={null}>
       <LazyCliInstallDialog />
