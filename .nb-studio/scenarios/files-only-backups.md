@@ -15,6 +15,11 @@ function: Files-only application backups
     "expected": "The restored uploads match the backup and the current database and remote objects remain unchanged."
   },
   {
+    "key": "files-only-backups.recover-from-full",
+    "title": "An operator recovers local files from a compatible full archive with the CLI",
+    "expected": "The restored files match the archive and records added since the backup remain in the database."
+  },
+  {
     "key": "files-only-backups.full-restore",
     "title": "A control plane requests a full restore using a files-only backup",
     "expected": "The Host reports BACKUP_INCOMPLETE and the running application stays available with its current data."
