@@ -146,8 +146,11 @@ export function resolveBuildWorkspace(rootDir) {
       );
       if (readJson(path.join(directory, 'package.json')).name !== name)
         throw new Error(`Expected linked package ${name} at ${directory}`);
-      if (packages.get(name) !== directory) linkedNonMembers.add(name);
-      packages.set(name, directory);
+      const member = packages.get(name);
+      if (!member || fs.realpathSync(member) !== directory) {
+        linkedNonMembers.add(name);
+        packages.set(name, directory);
+      }
     }
   }
   return { root, packages, linkedNonMembers, isLocalApp: Boolean(local) };

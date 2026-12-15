@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -157,6 +158,14 @@ it('selects linked plugins and their workspace dependencies, separating nonmembe
   write('local/private', 'private', { shared: 'workspace:^' });
   const workspace = resolveBuildWorkspace(app);
   expect(workspace.linkedNonMembers).toEqual(new Set(['private']));
+  const aliasParent = mkdtempSync(path.join(os.tmpdir(), 'build-workspace-'));
+  directories.push(aliasParent);
+  const aliasRoot = path.join(aliasParent, 'repo');
+  symlinkSync(root, aliasRoot, 'dir');
+  expect(
+    resolveBuildWorkspace(path.join(aliasRoot, 'local/default'))
+      .linkedNonMembers,
+  ).toEqual(new Set(['private']));
   expect(resolveBuildWorkspacePackages(app)).toEqual([
     'core',
     'example',
