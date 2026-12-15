@@ -64,6 +64,8 @@ const frFR: OrganizationClientResource = {
     memberCount:
       '{{direct}} dans ce service · {{total}} en comptant les sous-services',
     separator: ', ',
+    viewMembers: 'Voir les membres',
+    viewMembersOf: 'Voir les membres de {{name}}',
   },
   fields: {
     name: 'Nom',

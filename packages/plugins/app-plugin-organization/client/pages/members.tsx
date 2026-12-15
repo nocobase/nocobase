@@ -1,5 +1,5 @@
 /**
- * Route `/settings/organization/members` (`@nocobase/app-plugin-organization:members`). The page composes the header
+ * Route `/settings/organization/members` (`@nocobase/app-plugin-organization:members`), and the same page in the business menu (`menuMembers`) when the application mounts it there. The page composes the header
  * and `MembersView`, which loads the tree and the member list and carries every change; an application that ejects
  * this file keeps that behavior and rearranges the frame.
  */

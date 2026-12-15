@@ -59,6 +59,8 @@ const zhTW: OrganizationClientResource = {
     title: '部門詳細資料',
     memberCount: '本部門 {{direct}} 人 · 含下層部門共 {{total}} 人',
     separator: '、',
+    viewMembers: '查看成員',
+    viewMembersOf: '查看{{name}}的成員',
   },
   fields: {
     name: '名稱',

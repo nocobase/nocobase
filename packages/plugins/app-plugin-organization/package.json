@@ -157,7 +157,9 @@
     "ejectable": {
       "client": {
         "departments": "client/pages/departments.tsx",
-        "members": "client/pages/members.tsx"
+        "members": "client/pages/members.tsx",
+        "menuDepartments": "client/pages/departments.tsx",
+        "menuMembers": "client/pages/members.tsx"
       },
       "server": {
         "organizationListDepartments": "server/routes/list-departments.ts",

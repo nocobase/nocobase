@@ -65,6 +65,8 @@ const idID: OrganizationClientResource = {
     memberCount:
       '{{direct}} di departemen ini · {{total}} termasuk subdepartemen',
     separator: ', ',
+    viewMembers: 'Lihat anggota',
+    viewMembersOf: 'Lihat anggota {{name}}',
   },
   fields: {
     name: 'Nama',
