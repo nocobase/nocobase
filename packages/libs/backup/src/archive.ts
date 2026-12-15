@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import { create, list } from 'tar';
+import { create, entries as readTarEntries } from 'tar';
 import { z } from 'zod';
 import { asBackupError, BackupError, checkAbort } from './errors.js';
 import { assertArchivePath, assertName, isMissing } from './paths.js';
@@ -216,17 +216,22 @@ async function unpack(
   const paths = new Set<string>();
   const directories = new Set<string>();
   const hash = createHash('sha256');
-  const abort = new AbortController();
-  const extractionSignal = signal
-    ? AbortSignal.any([signal, abort.signal])
-    : abort.signal;
-  const writes = new Set<Promise<void>>();
-  let writeError: Error | undefined;
-  const parser = list({
-    strict: true,
-    noResume: true,
-    onReadEntry(entry) {
-      const write = (async () => {
+  await pipeline(
+    createReadStream(file),
+    new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        hash.update(chunk);
+        callback(null, chunk);
+      },
+    }),
+    createGunzip(),
+    async (source) => {
+      // Keep ownership of the gzip stream so tar EOF cannot skip the gzip trailer or the final checksum bytes.
+      const input = source[Symbol.asyncIterator]();
+      const archive = {
+        [Symbol.asyncIterator]: () => ({ next: () => input.next() }),
+      };
+      for await (const entry of readTarEntries(archive, { strict: true })) {
         const path = entry.path;
         const components = path.split('/');
         const allowed =
@@ -255,42 +260,17 @@ async function unpack(
         const destination = join(directory, path);
         await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
         await pipeline(
-          entry,
+          entry.body,
           createWriteStream(destination, { flags: 'wx', mode: 0o600 }),
-          { signal: extractionSignal },
+          { signal },
         );
-      })()
-        .catch((error: Error) => {
-          writeError ??= error;
-          entry.resume();
-          abort.abort();
-        })
-        .finally(() => {
-          writes.delete(write);
-        });
-      writes.add(write);
+      }
+      while (!(await input.next()).done) {
+        // Drain through the gzip trailer, including any tar padding.
+      }
     },
-  });
-  try {
-    await pipeline(
-      createReadStream(file),
-      new Transform({
-        transform(chunk: Buffer, _encoding, callback) {
-          hash.update(chunk);
-          callback(null, chunk);
-        },
-      }),
-      createGunzip(),
-      parser,
-      { signal: extractionSignal },
-    );
-  } catch (error) {
-    abort.abort();
-    throw writeError ?? error;
-  } finally {
-    await Promise.all(writes);
-  }
-  if (writeError) throw writeError;
+    { signal },
+  );
   return { paths, sha256: hash.digest('hex') };
 }
 

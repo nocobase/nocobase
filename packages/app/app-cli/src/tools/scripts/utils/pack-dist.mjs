@@ -80,18 +80,13 @@ const temporaryDirectory = fs.mkdtempSync(
 );
 const temporaryArchive = path.join(temporaryDirectory, 'dist.tar.gz');
 
-// `sync` rather than the promise this returns without it. On a tree this size that promise never settles: the
-// archive is written, the event loop drains with it still pending, and Node exits on the unsettled await — leaving a
-// plausible-looking file that `tar -tzf` cannot read to the end. A truncated archive that reports success is the
-// worst outcome available here, and the synchronous path costs about eight seconds.
 try {
-  create(
+  await create(
     {
       cwd: rootDir,
       file: temporaryArchive,
       filter: includeEntry,
       gzip: true,
-      sync: true,
       strict: true,
     },
     [

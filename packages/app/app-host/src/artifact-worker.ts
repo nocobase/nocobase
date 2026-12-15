@@ -29,7 +29,6 @@ async function main(): Promise<void> {
     await extractTar({
       cwd: destination,
       file: archive,
-      gzip: true,
       preservePaths: false,
       strict: true,
       filter(entryPath) {

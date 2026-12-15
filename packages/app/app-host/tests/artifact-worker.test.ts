@@ -1,6 +1,13 @@
 import { fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -51,6 +58,25 @@ it('hashes and extracts in a child and waits for its completed output', async ()
     await readFile(path.join(fixture.destination, 'file.txt'), 'utf8'),
   ).toBe('test');
 });
+it.skipIf(process.platform === 'win32').each([false, true])(
+  'applies the process umask to directory permissions (gzip: %s)',
+  async (gzip) => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'artifact-mode-'));
+    directories.push(directory);
+    const mode = 0o775;
+    const header = new Header({ path: 'assets/', type: 'Directory', mode });
+    header.encode();
+    const bytes = Buffer.concat([header.block!, Buffer.alloc(1024)]);
+    const file = path.join(directory, 'assets.tar');
+    await writeFile(file, gzip ? gzipSync(bytes) : bytes);
+
+    await artifactWorker('extract', file, directory);
+
+    const assets = await stat(path.join(directory, 'assets'));
+    expect(assets.isDirectory()).toBe(true);
+    expect(assets.mode & 0o777).toBe(mode & ~process.umask());
+  },
+);
 it.each(['../escape', '/absolute', '.nocobase-artifact.json'])(
   'rejects unsafe or reserved path %s without an uncaught stream error',
   async (name) => {

@@ -145,12 +145,11 @@ export async function buildApp(options: {
         'APP_INVALID',
         'npm pack returned no application tarball.',
       );
-    extract({
+    await extract({
       file: path.join(temporary, filename),
       cwd: temporary,
       strip: 1,
       strict: true,
-      sync: true,
     });
     const manifest = JSON.parse(
       await readFile(path.join(temporary, 'package.json'), 'utf8'),
