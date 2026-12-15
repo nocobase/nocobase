@@ -421,6 +421,16 @@ export function useUserForm<
   const [submitted, setSubmitted] = useState(false);
   // The last save sent, which "Retry" sends again while its result is unknown.
   const [lastAttempt, setLastAttempt] = useState<SaveAttempt<Values>>();
+  // `acknowledgeOutcome` does not notify the controller's subscribers, so the form renders again itself to read the
+  // released state.
+  const [, setAcknowledged] = useState(0);
+  // "Retry" submits the form like Create or Save, so the form's own feedback starts a new attempt, then sends the
+  // retained request instead of the fields.
+  const retryRequested = useRef(false);
+  const acknowledgeNotCommitted = () => {
+    submission.acknowledgeOutcome('not-committed');
+    setAcknowledged((count) => count + 1);
+  };
   const formId = creating ? 'new-user' : 'edit-user';
   const allowed = creating ? canCreate && canAssign : canUpdate || canAssign;
 
@@ -453,6 +463,16 @@ export function useUserForm<
   };
   const save = async (form: HTMLFormElement, confirmed = false) => {
     if (busy || !allowed) return;
+    if (retryRequested.current) {
+      retryRequested.current = false;
+      if (submission.pending && lastAttempt) {
+        // Show what is being sent again, in case the viewer edited the form since.
+        setDraftFields(lastAttempt.fields);
+        setRoleDraft(lastAttempt.roleDraft);
+        await send(form, lastAttempt);
+        return;
+      }
+    }
     setSubmitted(true);
     const invalid = clientErrors(fields);
     if (Object.keys(invalid).length) {
@@ -582,7 +602,7 @@ export function useUserForm<
       // The original save is known not to have been made, so the form is free again: the viewer corrects the input and
       // saves it as a new operation.
       if (recovering && refusedOnItsMerits(next)) {
-        submission.acknowledgeOutcome('not-committed');
+        acknowledgeNotCommitted();
         setLastAttempt(undefined);
       }
       // A refusal that names one field marks that field; `USER_IDENTITY_CONFLICT` cannot tell the email from the
@@ -666,7 +686,7 @@ export function useUserForm<
           ? {
               id: `${formId}-unresolved`,
               resolve: () => {
-                submission.acknowledgeOutcome('not-committed');
+                acknowledgeNotCommitted();
                 setError(undefined);
               },
             }
@@ -675,10 +695,8 @@ export function useUserForm<
         submission.pending && lastAttempt
           ? () => {
               if (!formRef.current || busy) return;
-              // Show what is being sent again, in case the viewer edited the form since.
-              setDraftFields(lastAttempt.fields);
-              setRoleDraft(lastAttempt.roleDraft);
-              void send(formRef.current, lastAttempt);
+              retryRequested.current = true;
+              formRef.current.requestSubmit();
             }
           : undefined,
       allowed,

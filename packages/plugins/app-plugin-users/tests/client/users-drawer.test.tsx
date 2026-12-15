@@ -781,6 +781,10 @@ it.each([
     expect(
       screen.queryByText(enUS.management.outcomeUnknown),
     ).not.toBeInTheDocument();
+    // The form's own message about the lost save is gone too: only the field explains what to change.
+    expect(
+      screen.queryByText(enUS.formFeedback.failed),
+    ).not.toBeInTheDocument();
     await user.clear(username);
     await user.type(username, 'zhangsan');
     await user.click(
