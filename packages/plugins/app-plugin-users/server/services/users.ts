@@ -420,7 +420,11 @@ class DefaultUserManagementService implements UserManagementService {
       );
   }
 
-  async remove(userId: string, actorId: string): Promise<void> {
+  async remove(
+    userId: string,
+    actorId: string,
+    locale?: string,
+  ): Promise<void> {
     if (!this.deletionEnabled())
       throw new UserManagementError(
         'USER_DELETION_NOT_CONFIGURED',
@@ -454,7 +458,7 @@ class DefaultUserManagementService implements UserManagementService {
         );
       for (const scope of this.services.roleScopes.list())
         await scope.onDelete?.(userId, connection);
-      await users.remove(userId, actorId);
+      await users.remove(userId, actorId, locale);
       this.afterRoleScopesCommit(connection, userId);
       this.afterAccountCommit(connection, 'deleted', userId, actorId);
     });
