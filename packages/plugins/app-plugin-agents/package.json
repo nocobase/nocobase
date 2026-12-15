@@ -20,6 +20,7 @@
     },
     "ejectable": {
       "server": {
+        "agentsGetCliInfo": "server/routes/distribution/cli-info.ts",
         "agentsGetRunnerInstallScript": "server/routes/distribution/install-script.ts",
         "agentsCreateDistDownloadToken": "server/routes/distribution/create-download-token.ts",
         "agentsGetDistManifest": "server/routes/distribution/manifest.ts",

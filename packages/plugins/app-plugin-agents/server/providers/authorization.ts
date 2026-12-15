@@ -11,6 +11,7 @@ import {
   SETTINGS_PAGES,
   BUSINESS_ACTIONS,
   BUSINESS_KEYS,
+  HUMAN_ONLY_BUSINESSES,
   HUMAN_ONLY_SETTINGS,
   SETTINGS_ACTIONS,
   accessText,
@@ -46,10 +47,14 @@ export function registerBusinesses(authz: AppAuthorization): void {
   for (const business of Object.keys(BUSINESS_ACTIONS) as Business[]) {
     authz.resources.define({
       id: business,
-      usedOn: ['settings.skills'],
+      ...(business === 'agents.workspace'
+        ? {
+            usedOn: ['settings.skills'],
+            legacyAliases: [{ type: 'agents', id: 'agents.agents' }],
+          }
+        : {}),
       title: businessText(business, 'title'),
       description: businessText(business, 'description'),
-      legacyAliases: [{ type: 'agents', id: 'agents.agents' }],
       actions: Object.fromEntries(
         BUSINESS_KEYS.filter((entry) => entry.business === business).flatMap(
           ({ key }) =>
@@ -58,6 +63,9 @@ export function registerBusinesses(authz: AppAuthorization): void {
               {
                 title: actionText(key, level),
                 description: actionText(key, 'description'),
+                ...(HUMAN_ONLY_BUSINESSES[business]?.[name]
+                  ? { humanOnly: HUMAN_ONLY_BUSINESSES[business][name] }
+                  : {}),
               },
             ]),
         ),

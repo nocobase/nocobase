@@ -2436,6 +2436,19 @@ const ptBR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'CLI da aplicação',
+        description:
+          'Instalar e usar a CLI da aplicação em agentes de programação externos.',
+        actions: {
+          use: {
+            title: 'Usar em agentes externos',
+            description:
+              'Baixar a CLI da aplicação e entrar a partir de agentes de programação externos.',
+            all: 'Usar a CLI da aplicação',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2453,6 +2466,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Gerenciar serviços de modelos grava chaves de provedores; só uma pessoa pode fazer isso.',
+      cliUse:
+        'A instalação da CLI da aplicação requer uma pessoa autenticada; chaves de API não podem emitir tokens de download.',
     },
     keyScopes: {
       agents: {

@@ -35,6 +35,7 @@ import agentsChatListAgents from './chat/agents-get.js';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 
+import agentsGetCliInfo from './distribution/cli-info.js';
 import agentsGetRunnerInstallScript from './distribution/install-script.js';
 import agentsCreateDistDownloadToken from './distribution/create-download-token.js';
 import agentsGetDistManifest from './distribution/manifest.js';
@@ -183,6 +184,7 @@ import agentsPreviewAgentBrief from './previewBrief/get.js';
 
 /** Endpoints in mounting order, with fixed segments before parameter siblings. */
 const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
+  agentsGetCliInfo,
   agentsGetRunnerInstallScript,
   agentsCreateDistDownloadToken,
   agentsGetDistManifest,

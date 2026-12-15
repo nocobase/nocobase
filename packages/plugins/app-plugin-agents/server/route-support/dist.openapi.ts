@@ -22,10 +22,46 @@ const downloadErrors = {
   ),
   500: apiErrorResponse(500),
 };
+export interface CliInfo {
+  readonly allowed: boolean;
+  readonly available: boolean;
+  readonly source: 'tarball' | 'npm' | null;
+  readonly bin: string;
+  readonly displayName: string;
+  readonly envPrefix: string | null;
+  readonly version: string | null;
+  readonly hasSkills: boolean;
+  readonly canManage: boolean;
+}
+
+const CliInfoSchema = z.object({
+  allowed: z.boolean(),
+  available: z.boolean(),
+  source: z.enum(['tarball', 'npm']).nullable(),
+  bin: z.string(),
+  displayName: z.string(),
+  envPrefix: z.string().nullable(),
+  version: z.string().nullable(),
+  hasSkills: z.boolean(),
+  canManage: z.boolean(),
+});
+
 export const distributionOpenapi: Record<
-  'mint' | 'manifest' | 'resolve' | 'file',
+  'cliInfo' | 'mint' | 'manifest' | 'resolve' | 'file',
   DescribeRouteOptions
 > = {
+  cliInfo: {
+    tags,
+    summary: 'Get application CLI availability and onboarding metadata',
+    operationId: 'agentsGetCliInfo',
+    ...cliRoute(false),
+    description:
+      'Reports whether the signed-in person may install and use the application CLI (`agents.cli/use`), whether a distributable artifact or npm source is available, and the brand metadata used by the "Use <App> in agent" dialog.',
+    responses: {
+      200: dataResponse(CliInfoSchema),
+      ...apiErrorResponses,
+    },
+  },
   mint: {
     tags,
     summary: 'Create a CLI download token',
@@ -33,7 +69,7 @@ export const distributionOpenapi: Record<
     // Minted by the page that shows the install prompt; a signed-in CLI has no use for one.
     ...cliRoute(false),
     description:
-      'A short-lived token the install script downloads the application CLI with (`curl -fsSL <server>/api/agents/dist/installScript | sh -s -- --token <token>`) on a machine where nobody is signed in yet; it is shown only in this answer. It downloads only the CLI, for the platform of its first request, a few times within 30 minutes, and registers no runner. Any signed-in person may create one: it reaches nothing they could not download themselves. Scoped API keys are refused (`SCOPED_KEY_FORBIDDEN`).',
+      'A short-lived token the install script downloads the application CLI with (`curl -fsSL <server>/api/agents/dist/installScript | sh -s -- --token <token>`) on a machine where nobody is signed in yet; it is shown only in this answer. It downloads only the CLI, for the platform of its first request, a few times within 30 minutes, and registers no runner. Requires `agents.cli/use` (or `agents.agents/manage`). Scoped API keys are refused (`SCOPED_KEY_FORBIDDEN`).',
     responses: {
       201: dataResponse(DownloadTokenSchema, 'Created.'),
       ...apiErrorResponses,

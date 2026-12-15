@@ -7,7 +7,7 @@ import {
 } from '@nocobase/app-server/router';
 import {
   errorHandler,
-  requireRunnerAdmin,
+  requireCliUse,
   distributionOpenapi,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
@@ -20,7 +20,7 @@ const agentsCreateDistDownloadToken: AppApiRouteContribution<AppPluginApplicatio
       .onError(errorHandler)
       .post(
         '/agents/dist/downloadTokens',
-        requireRunnerAdmin(app.container, 'own'),
+        requireCliUse(app.container),
         describeRoute(distributionOpenapi.mint),
         async (context) =>
           context.json(

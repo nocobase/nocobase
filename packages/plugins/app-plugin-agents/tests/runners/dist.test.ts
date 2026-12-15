@@ -244,11 +244,54 @@ describe('distribution routes', () => {
     expect(
       (await harness.request('POST', '/agents/dist/downloadTokens')).status,
     ).toBe(401);
+    expect(
+      (
+        await harness.request('POST', '/agents/dist/downloadTokens', {
+          user: 'someone',
+        })
+      ).status,
+    ).toBe(403);
+    const cliInfoDenied = await harness.request('GET', '/agents/cli/info', {
+      user: 'someone',
+    });
+    expect(cliInfoDenied.status).toBe(200);
+    expect(cliInfoDenied.body).toEqual({
+      data: {
+        allowed: false,
+        available: false,
+        source: null,
+        bin: 'acme',
+        displayName: 'Acme',
+        envPrefix: null,
+        version: null,
+        hasSkills: false,
+        canManage: false,
+      },
+    });
+    const cliInfoAllowed = await harness.request('GET', '/agents/cli/info', {
+      user: 'someone',
+      scope: ['agents.cli/use=all'],
+    });
+    expect(cliInfoAllowed.status).toBe(200);
+    expect(cliInfoAllowed.body).toEqual({
+      data: {
+        allowed: true,
+        available: true,
+        source: 'tarball',
+        bin: 'acme',
+        displayName: 'Acme',
+        envPrefix: null,
+        version: '0.5.0',
+        hasSkills: false,
+        canManage: false,
+      },
+    });
     const minted = await harness.request(
       'POST',
       '/agents/dist/downloadTokens',
       {
         user: 'someone',
+        scope: ['agents.cli/use=all'],
       },
     );
     expect(minted.status).toBe(201);

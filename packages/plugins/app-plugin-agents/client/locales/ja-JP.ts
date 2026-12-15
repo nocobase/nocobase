@@ -2379,6 +2379,19 @@ const jaJP: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'アプリ CLI',
+        description:
+          '外部のコーディングエージェントからアプリ CLI をインストールして使用します。',
+        actions: {
+          use: {
+            title: '外部エージェントで使用',
+            description:
+              'アプリ CLI をダウンロードし、外部のコーディングエージェントからサインインします。',
+            all: 'アプリ CLI を使用',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2396,6 +2409,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'モデルサービスの管理ではプロバイダーのキーを書き込みます。人のみが実行できます。',
+      cliUse:
+        'アプリ CLI のインストールにはサインインした本人が必要です。API キーではダウンロードトークンを発行できません。',
     },
     keyScopes: {
       agents: {

@@ -20,6 +20,17 @@ const accessZhCN: AccessLocale = {
           },
         },
       },
+      cli: {
+        title: '应用 CLI',
+        description: '通过当前应用 CLI 连接和使用外部 Coding Agent。',
+        actions: {
+          use: {
+            title: '在外部 Agent 中使用',
+            description: '下载当前应用 CLI 并在外部 Coding Agent 中登录使用。',
+            all: '使用应用 CLI',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -33,6 +44,7 @@ const accessZhCN: AccessLocale = {
     actions: { read: '查看', manage: '管理' },
     humanOnly: {
       servicesManage: '管理模型服务会写入服务商密钥，只能由人操作。',
+      cliUse: '安装应用 CLI 需要登录用户本人操作，API 密钥无法签发下载凭证。',
     },
     keyScopes: {
       agents: {

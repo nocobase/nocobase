@@ -103,6 +103,10 @@ export function agentsGuards(container: Container): {
           return container
             .resolve(agentsAccessToken)
             .scopeOf(authz.identity, key);
+        if (key === 'agents.cli/use')
+          return (await authz.can(actionAccess('agents.cli', 'use')))
+            ? 'all'
+            : 'none';
         if (await authz.can(actionAccess('agents.workspace', 'edit.all')))
           return 'all';
         return (await authz.can(
@@ -244,6 +248,34 @@ export async function chatRoles(
 
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AdminEnv as RunnerAdminEnv } from './runner-admin.js';
+
+/** Whether the signed-in person may download and connect the application CLI. */
+export async function canUseAppCli(
+  caller: AdminEnv['Variables']['caller'],
+): Promise<boolean> {
+  if (await caller.can('agents.agents', 'manage')) return true;
+  return (await caller.scope('agents.cli/use')) !== 'none';
+}
+
+/**
+ * Signed-in person with `agents.cli/use` (or `agents.agents/manage`), refusing any API key or issued credential.
+ */
+export function requireCliUse(
+  container: Container,
+): MiddlewareHandler<AdminEnv> {
+  const { person } = agentsGuards(container);
+  return every(person, async (context: Context<AdminEnv>, next) => {
+    const who = context.get('caller');
+    if (
+      who.keyScope ||
+      (context as unknown as Context<AuthEnv>).get('auth')?.credential
+    )
+      throw forbidden('Sign in to download the application CLI.');
+    if (!(await canUseAppCli(who)))
+      throw forbidden('This needs agents.cli use permission.');
+    await next();
+  });
+}
 
 /** Older ejected routes check runner rights after sign-in. New routes specify their boundary here. */
 export function requireRunnerAdmin(

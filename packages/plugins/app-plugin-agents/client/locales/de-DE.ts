@@ -2437,6 +2437,19 @@ const deDE: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'Anwendungs-CLI',
+        description:
+          'Anwendungs-CLI aus externen Coding-Agents installieren und verwenden.',
+        actions: {
+          use: {
+            title: 'In externen Agents verwenden',
+            description:
+              'Anwendungs-CLI herunterladen und in externen Coding-Agents anmelden.',
+            all: 'Anwendungs-CLI verwenden',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2454,6 +2467,8 @@ const deDE: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Das Verwalten von Modelldiensten schreibt Anbieterschlüssel; nur eine Person darf das tun.',
+      cliUse:
+        'Das Installieren der Anwendungs-CLI erfordert eine angemeldete Person; API-Schlüssel können keine Download-Tokens ausstellen.',
     },
     keyScopes: {
       agents: {

@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import type { OnlineAgentRecoveryConfig } from '../online/agent/types.js';
 import { mayAccessRun, subjectVisibleForRun } from '../core/runs/access.js';
 /**
@@ -5,7 +7,12 @@ import { mayAccessRun, subjectVisibleForRun } from '../core/runs/access.js';
  * conversations. The runners' side (their announcements, the sweeper and the wake-ups of
  * work sent back with a back-off) is `runners.ts`.
  */
-import { HEADERS, type RunApp } from '@nocobase/agent-protocol';
+import {
+  EXACT_VERSION_PATTERN,
+  HEADERS,
+  RUNNER_PRODUCT,
+  type RunApp,
+} from '@nocobase/agent-protocol';
 import {
   archivedRetentionDays,
   runRetentionDays,
@@ -35,7 +42,11 @@ import {
 } from '../../shared/conversations.js';
 import { runTopic, type RunChanged } from '../../shared/realtime.js';
 
-import { createAgents, type Agents } from '../composition.js';
+import {
+  createAgents,
+  type Agents,
+  type AppCliBrandInfo,
+} from '../composition.js';
 import { createChatFileStorage } from '../core/conversations/index.js';
 import { directoryDisk } from '../core/skills/index.js';
 import { createAgentsSecretsStores } from '../secrets-stores.js';
@@ -227,16 +238,12 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         database: resolver.resolve(databaseManagerToken),
         idGenerator: resolver.resolve(idGeneratorToken),
         app: this.runApp(config),
-        dist: {
-          ...config?.dist,
-          dir: config?.dist?.dir
-            ? this.app.paths.root(config.dist.dir)
-            : this.app.paths.storage('runners/dist'),
-        },
+        dist: this.resolveDistConfig(config),
         ...(resolver.has(secretsServiceToken)
           ? { secrets: resolver.resolve(secretsServiceToken) }
           : {}),
         ...(config?.cli ? { cli: config.cli } : {}),
+        cliBrand: this.resolveCliBrand(config),
         uiRecovery: config?.uiRecovery,
         fileInputs: config?.fileInputs,
         manifestUrl: `${this.app.publicBasePath}/api/cli/manifest`,
@@ -279,6 +286,110 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     if (config?.app) return config.app;
     const id = config?.cli?.name ?? this.app.appName;
     return { id, name: id };
+  }
+
+  /**
+   * Resolves distribution directories and default npm runner pin:
+   * - An explicit `agents.dist.dir` stays single-directory for full backwards compatibility.
+   * - Otherwise `storage/runners/dist` wins and falls back to build-time `runners` / `dist/runners`.
+   * - When `agents.dist.npm['nocobase-runner']` is omitted, pins the installed `@nocobase/agent-runner` version if
+   *   resolvable (a tarball in any dist directory always takes precedence over npm).
+   */
+  private resolveDistConfig(config: AgentsConfig | undefined): DistConfig {
+    const dir = config?.dist?.dir
+      ? this.app.paths.root(config.dist.dir)
+      : this.app.paths.storage('runners/dist');
+    const fallbackDirs = config?.dist?.dir
+      ? undefined
+      : [
+          ...new Set([
+            this.app.paths.root('runners'),
+            this.app.paths.root('dist/runners'),
+          ]),
+        ];
+    const defaultRunnerNpm =
+      config?.dist?.npm?.[RUNNER_PRODUCT] === undefined
+        ? this.installedRunnerNpm()
+        : undefined;
+    const npm = defaultRunnerNpm
+      ? { [RUNNER_PRODUCT]: defaultRunnerNpm, ...config?.dist?.npm }
+      : config?.dist?.npm;
+    return {
+      ...config?.dist,
+      dir,
+      ...(fallbackDirs ? { fallbackDirs } : {}),
+      ...(npm ? { npm } : {}),
+    };
+  }
+
+  private installedRunnerNpm():
+    { readonly package: string; readonly version: string } | undefined {
+    const manifestPath = this.app.paths.root('package.json');
+    if (!existsSync(manifestPath)) return undefined;
+    try {
+      const req = createRequire(manifestPath);
+      const pkg = JSON.parse(
+        readFileSync(
+          req.resolve('@nocobase/agent-runner/package.json'),
+          'utf8',
+        ),
+      ) as { version?: unknown };
+      if (
+        typeof pkg.version === 'string' &&
+        EXACT_VERSION_PATTERN.test(pkg.version)
+      )
+        return { package: '@nocobase/agent-runner', version: pkg.version };
+    } catch {
+      // Optional dependency: an app that does not install @nocobase/agent-runner serves no default npm runner.
+    }
+    return undefined;
+  }
+
+  /** Reads `package.json -> nocobase.cli` (present in both source checkouts and built `dist/package.json`). */
+  private resolveCliBrand(
+    config: AgentsConfig | undefined,
+  ): Partial<AppCliBrandInfo> {
+    const manifestPath = this.app.paths.root('package.json');
+    let manifest: {
+      displayName?: unknown;
+      nocobase?: {
+        cli?: {
+          bin?: unknown;
+          displayName?: unknown;
+          envPrefix?: unknown;
+          skills?: unknown;
+        };
+      };
+    } = {};
+    if (existsSync(manifestPath)) {
+      try {
+        manifest = JSON.parse(
+          readFileSync(manifestPath, 'utf8'),
+        ) as typeof manifest;
+      } catch {
+        // Unreadable manifest falls back to runtime defaults.
+      }
+    }
+    const cli = manifest.nocobase?.cli;
+    const bin =
+      (typeof cli?.bin === 'string' && cli.bin.trim()) || config?.cli?.name;
+    const displayName =
+      (typeof cli?.displayName === 'string' && cli.displayName.trim()) ||
+      (typeof manifest.displayName === 'string' &&
+        manifest.displayName.trim()) ||
+      config?.app?.name ||
+      bin;
+    const envPrefix =
+      typeof cli?.envPrefix === 'string' && cli.envPrefix.trim()
+        ? cli.envPrefix.trim()
+        : undefined;
+    const hasSkills = Array.isArray(cli?.skills) && cli.skills.length > 0;
+    return {
+      ...(bin ? { bin } : {}),
+      ...(displayName ? { displayName } : {}),
+      ...(envPrefix ? { envPrefix } : {}),
+      hasSkills,
+    };
   }
 
   /** Where the plugin keeps sealed values, for `nocobase secrets status` and `secrets rotate`. */
