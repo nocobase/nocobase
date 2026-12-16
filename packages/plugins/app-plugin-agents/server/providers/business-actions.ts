@@ -78,15 +78,20 @@ export function businessActions(
 export function businessActionGate(authz: AppAuthorization): ActionGate {
   return {
     async allowed(identity: CallerIdentity) {
-      const enforceAgent =
-        identity.kind === 'run' || identity.agent !== undefined;
-      const wanted = enforceAgent
-        ? new Set(identity.agent?.actions ?? [])
-        : undefined;
-      const candidates = businessActions(authz).filter(
-        ({ option }) =>
-          !wanted || (option.grantable !== false && wanted.has(option.key)),
-      );
+      const agent = identity.agent;
+      const enforceAgent = identity.kind === 'run' || agent !== undefined;
+      const followCallerBusiness =
+        enforceAgent && agent?.actionScope === 'caller_business';
+      const wanted =
+        enforceAgent && !followCallerBusiness
+          ? new Set(agent?.actions ?? [])
+          : undefined;
+      const candidates = businessActions(authz).filter(({ option }) => {
+        if (!enforceAgent) return true;
+        if (option.grantable === false) return false;
+        if (followCallerBusiness) return option.surface !== 'settings';
+        return wanted!.has(option.key);
+      });
       if (!candidates.length) return new Set<string>();
       const principal = { type: 'user', id: identity.userId };
       const context = authz.for({
@@ -113,8 +118,9 @@ export function businessActionGate(authz: AppAuthorization): ActionGate {
 
 /**
  * A run or OnlineAgent can call a route directly, without asking for a manifest. Limit it to its saved, grantable
- * actions here (and always block human-only actions). Never return true: authentication still checks the route's
- * credential schemes and the route checks the waking user's current permissions and record scope.
+ * actions here (or non-settings business actions when `actionScope` is `caller_business`, always blocking human-only
+ * actions). Never return true: authentication still checks the route's credential schemes and the route checks the
+ * waking user's current permissions and record scope.
  */
 export function runActionPolicy(
   authz: AppAuthorization,
@@ -147,11 +153,15 @@ export function runActionPolicy(
       if ((resource?.humanOnly ?? registered.humanOnly) !== undefined)
         return false;
       if (isRun) {
-        if (!agent?.actions?.includes(key)) return false;
+        if (!agent) return false;
         if (runData?.run.run.parentRunId && !isReadingAction(key)) return false;
-        return true;
+        if (agent.actionScope === 'caller_business')
+          return (resource?.surface ?? 'app') !== 'settings';
+        return agent.actions?.includes(key) ?? false;
       }
       if (!agent) return true;
+      if (agent.actionScope === 'caller_business')
+        return (resource?.surface ?? 'app') !== 'settings';
       return agent.actions?.includes(key) ?? false;
     };
     if (

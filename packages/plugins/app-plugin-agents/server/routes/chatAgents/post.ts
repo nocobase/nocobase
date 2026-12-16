@@ -52,8 +52,19 @@ const agentsCreateChatAgents: AppApiRouteContribution<AppPluginApplication> =
       }),
       apiValidator('json', ChatAgentCreateSchema),
       async (context) => {
+        const input = context.req.valid('json');
+        const requestedActions = input.agents.flatMap(
+          (item) => item.actions ?? [],
+        );
+        if (requestedActions.length) {
+          const keys = new Set(services.actions.keys());
+          if (requestedActions.some((key) => !keys.has(key)))
+            throw adminRoutes.forbidden(
+              'This action cannot be granted to an agent.',
+            );
+        }
         const data = await services.agents.createChatAgents(
-          context.req.valid('json'),
+          input,
           caller(context).userId,
         );
         context.status(201);

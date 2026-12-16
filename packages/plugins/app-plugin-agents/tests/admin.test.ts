@@ -269,6 +269,20 @@ describe('admin API', () => {
       expect((await patch([key])).status).toBe(403);
     expect((await h.services.agents.get(id)).actions).toEqual(['logs/read']);
     expect((await patch([])).body.data.actions).toEqual([]);
+
+    const scopeRes = await h.request('PATCH', '/agents/' + id, {
+      user: 'admin',
+      can: ADMIN,
+      body: {
+        actionScope: 'caller_business',
+        expectedRevision: (await h.services.agents.get(id)).revision,
+      },
+    });
+    expect(scopeRes.status).toBe(200);
+    expect(scopeRes.body.data.actionScope).toBe('caller_business');
+    expect((await h.services.agents.get(id)).actionScope).toBe(
+      'caller_business',
+    );
   });
 
   it('shows every agent the default business actions, and what one would do for a chosen person', async () => {

@@ -11,6 +11,7 @@ import {
   effortsFor,
   normalizeChatRoles,
   type Agent,
+  type AgentActionScope,
   type AgentName,
   type AgentSource,
   type AgentStatus,
@@ -37,6 +38,7 @@ export interface AgentRecord {
   readonly modelEntries: readonly unknown[];
   readonly instructions: string | null;
   readonly runnerIds: readonly unknown[];
+  readonly actionScope: string | null;
   readonly actions: readonly unknown[];
   readonly access: string;
   readonly ownerUserId: string;
@@ -173,6 +175,8 @@ export function toAgent(record: AgentRecord): Agent {
       : (AGENT_STATUSES as readonly string[]).includes(record.status)
         ? (record.status as AgentStatus)
         : 'disabled';
+  const actionScope: AgentActionScope =
+    record.actionScope === 'caller_business' ? 'caller_business' : 'custom';
   return {
     id: record.id,
     name: record.name,
@@ -187,6 +191,7 @@ export function toAgent(record: AgentRecord): Agent {
     model: record.model,
     modelEntries: runnerModelEntries(record),
     instructions: record.instructions,
+    actionScope,
     actions: stringArray(record.actions),
     maxConcurrentRuns: Number(record.maxConcurrentRuns),
     maxAttempts: Number(record.maxAttempts),
@@ -281,12 +286,18 @@ export async function insertAgent(
   conn: DatabaseConnection,
   values: Omit<
     AgentRecord,
-    'lastClaimAt' | 'archivedAt' | 'deletedAt' | 'revision' | 'chatRoles'
-  >,
+    | 'lastClaimAt'
+    | 'archivedAt'
+    | 'deletedAt'
+    | 'revision'
+    | 'chatRoles'
+    | 'actionScope'
+  > & { readonly actionScope?: string | null },
 ): Promise<void> {
   await agentsRepo(conn).createOne({
     values: {
       ...values,
+      actionScope: values.actionScope ?? 'custom',
       lastClaimAt: null,
       archivedAt: null,
       deletedAt: null,

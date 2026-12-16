@@ -627,3 +627,54 @@ describeMigration('202612130003_agent_access', {
     ]);
   },
 });
+
+describeMigration('202612150001_ag_agent_action_scope', {
+  sources: [
+    {
+      packageName: '@nocobase/app-plugin-agents',
+      directory: path.resolve(import.meta.dirname, '../../database/migrations'),
+    },
+  ],
+  before: async ({ connection }) => {
+    await connection.repository('agAgents').createOne({
+      values: {
+        id: 'legacy-agent',
+        name: 'Legacy',
+        type: 'runner',
+        source: 'runner',
+        ownerUserId: 'owner',
+        actions: ['crm.deals/view'],
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    });
+  },
+  up: async ({ connection }) => {
+    const legacy = await connection
+      .repository('agAgents')
+      .findOne({ filter: { id: 'legacy-agent' } });
+    expect(legacy).toBeTruthy();
+    expect(legacy?.actionScope ?? null).toBeNull();
+    await connection.repository('agAgents').updateMany({
+      filter: { id: 'legacy-agent' },
+      values: { actionScope: 'caller_business' },
+    });
+    const updated = await connection
+      .repository('agAgents')
+      .findOne({ filter: { id: 'legacy-agent' } });
+    expect(updated?.actionScope).toBe('caller_business');
+    await connection.repository('agAgents').updateMany({
+      filter: { id: 'legacy-agent' },
+      values: { actionScope: null },
+    });
+  },
+  down: async ({ connection }) => {
+    const legacy = await connection
+      .repository('agAgents')
+      .findOne({ filter: { id: 'legacy-agent' } });
+    expect(legacy).toBeTruthy();
+    expect(
+      Object.hasOwn(legacy as Record<string, unknown>, 'actionScope'),
+    ).toBe(false);
+  },
+});

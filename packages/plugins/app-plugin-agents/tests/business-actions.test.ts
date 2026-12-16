@@ -238,6 +238,91 @@ describe('business actions from the authorization plugin', () => {
     expect((await app.request('/person-only')).status).toBe(204);
   });
 
+  it('follows the waking user’s non-settings, non-human-only business actions when actionScope is caller_business', async () => {
+    const gate = createCallerGate();
+    gate.fallback(businessActionGate(authorization()));
+    const agent = { actionScope: 'caller_business' as const, actions: [] };
+
+    // Bob holds crm.deals/view, crm.deals/export, crm.deals/delete (humanOnly),
+    // reports.sales/read (settings), and secrets/read (settings + humanOnly).
+    // Only non-settings, non-human-only business actions are allowed.
+    expect(
+      await gate.allowed({
+        kind: 'run',
+        userId: 'bob',
+        displayName: 'Assistant',
+        agent: agent as never,
+      }),
+    ).toEqual(
+      new Set([
+        AGENTS_VIEW_ACTION,
+        RUN_SELF_ACTION,
+        'crm.deals/view',
+        'crm.deals/export',
+      ]),
+    );
+
+    expect(
+      await gate.allowed({
+        kind: 'user',
+        userId: 'bob',
+        displayName: 'Bob',
+        agent: agent as never,
+      }),
+    ).toEqual(
+      new Set([AGENTS_VIEW_ACTION, 'crm.deals/view', 'crm.deals/export']),
+    );
+
+    const policy = runActionPolicy(authorization(), {
+      actions: createAgentActionCatalog(),
+      gate: createCallerGate(),
+    });
+    const check = async (
+      credentialType: 'run' | typeof ONLINE_AGENT_CREDENTIAL,
+      action: string,
+      child = false,
+    ) => {
+      const app = new Hono().post(
+        '/op',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: credentialType,
+            id: 'cred',
+            userId: 'bob',
+            scheme: 'runToken',
+            data:
+              credentialType === 'run'
+                ? {
+                    run: { run: child ? { parentRunId: 'parent' } : {} },
+                    agent,
+                  }
+                : { agent },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action }) }),
+        (context) => context.body(null, 204),
+      );
+      return (await app.request('/op', { method: 'POST' })).status;
+    };
+
+    expect(await check('run', 'crm.deals/view')).toBe(204);
+    expect(await check('run', 'crm.deals/export')).toBe(204);
+    expect(await check('run', 'crm.deals/export', true)).toBe(403);
+    expect(await check('run', 'crm.deals/view', true)).toBe(204);
+    expect(await check('run', 'reports.sales/read')).toBe(403);
+    expect(await check('run', 'crm.deals/delete')).toBe(403);
+    expect(await check('run', 'secrets/read')).toBe(403);
+
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'crm.deals/export')).toBe(204);
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'reports.sales/read')).toBe(
+      403,
+    );
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'crm.deals/delete')).toBe(403);
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'secrets/read')).toBe(403);
+  });
+
   const view = 'crm.deals/view';
   const edit = 'crm.deals/edit';
   const exportDeals = 'crm.deals/export';
