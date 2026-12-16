@@ -14,10 +14,10 @@ import {
   ChevronDownIcon,
   InfoIcon,
   LayoutGridIcon,
-  LockIcon,
   SlidersHorizontalIcon,
   SearchIcon,
   TriangleAlertIcon,
+  UserRoundIcon,
   XIcon,
 } from 'lucide-react';
 import {
@@ -1494,7 +1494,7 @@ function IdCode({ code }: { readonly code: string }): ReactElement {
 /** What the open tab lists: everything, what is on, what is risky, or what needs attention. */
 type PermissionFilter = 'all' | 'enabled' | 'risky' | 'warnings';
 
-/** The lock of an action only a person may take: an inline SVG, so it shows on every platform. */
+/** The icon of an action only a person may take, with a tooltip showing the label and reason. */
 function HumanOnlyTag({
   title,
   label,
@@ -1503,17 +1503,7 @@ function HumanOnlyTag({
   readonly label: string;
 }): ReactElement {
   const [open, setOpen] = useState(false);
-  if (!title) {
-    return (
-      <span
-        data-slot='permission-human-only'
-        className='inline-flex items-center gap-1 rounded bg-muted px-1.5 text-xs leading-5 text-muted-foreground'
-      >
-        <LockIcon aria-hidden className='size-3' />
-        {label}
-      </span>
-    );
-  }
+  const hasDetail = Boolean(title) && title !== label;
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger
@@ -1521,15 +1511,20 @@ function HumanOnlyTag({
           <button
             type='button'
             data-slot='permission-human-only'
+            aria-label={label}
             onClick={() => setOpen((shown) => !shown)}
-            className='inline-flex cursor-help items-center gap-1 rounded bg-muted px-1.5 text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            className='-ml-0.5 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded text-muted-foreground/80 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
           />
         }
       >
-        <LockIcon aria-hidden className='size-3' />
-        {label}
+        <UserRoundIcon aria-hidden className='size-3.5' />
       </TooltipTrigger>
-      <TooltipContent>{title}</TooltipContent>
+      <TooltipContent
+        className={hasDetail ? 'flex-col items-start gap-0.5' : undefined}
+      >
+        <span className={hasDetail ? 'font-medium' : undefined}>{label}</span>
+        {hasDetail && <span className='opacity-90'>{title}</span>}
+      </TooltipContent>
     </Tooltip>
   );
 }

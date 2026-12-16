@@ -83,14 +83,19 @@ describe('the permission table of a credential', () => {
     ).toHaveAttribute('aria-selected', 'true');
     const user = userEvent.setup();
     const humanOnly = screen.getByRole('button', { name: 'People only' });
-    // A lock drawn as SVG, so it shows on every platform, with a tooltip showing why.
+    // Icon-only inline trigger (no repeated text), with a tooltip showing the label and reason.
     expect(humanOnly.querySelector('svg')).not.toBeNull();
+    expect(humanOnly.textContent).toBe('');
     await user.click(humanOnly);
-    expect(
-      await screen.findByText('Configuring an App is a person’s only', {
-        selector: '[data-slot="tooltip-content"]',
-      }),
-    ).toBeVisible();
+    const tooltip = await screen.findByText(
+      'Configuring an App is a person’s only',
+      { selector: '[data-slot="tooltip-content"] *' },
+    );
+    const tooltipContent = tooltip.closest(
+      '[data-slot="tooltip-content"]',
+    ) as HTMLElement;
+    expect(tooltipContent).toBeVisible();
+    expect(within(tooltipContent).getByText('People only')).toBeVisible();
     const configure = screen.getByRole('checkbox', { name: 'Configure' });
     expect(configure).toHaveAttribute('aria-disabled', 'true');
     expect(configure).not.toBeChecked();

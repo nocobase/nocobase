@@ -2202,12 +2202,12 @@ describe('the Agent page', () => {
     const humanOnlyTag = matrix.getByRole('button', {
       name: 'settings.permissionEditor.humanOnly',
     });
+    expect(humanOnlyTag.textContent).toBe('');
     await userEvent.click(humanOnlyTag);
-    expect(
-      await screen.findByText('Only people manage the system', {
-        selector: '[data-slot="tooltip-content"]',
-      }),
-    ).toBeVisible();
+    const tooltip = await screen.findByText('Only people manage the system', {
+      selector: '[data-slot="tooltip-content"] *',
+    });
+    expect(tooltip.closest('[data-slot="tooltip-content"]')).toBeVisible();
     await userEvent.click(manageBoxes[0]!);
     // Apply opsReadOnly preset from KeyQuickBar template menu.
     await userEvent.click(
