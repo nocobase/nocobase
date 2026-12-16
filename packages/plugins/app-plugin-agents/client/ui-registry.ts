@@ -9,6 +9,7 @@
  */
 import { useSyncExternalStore, type ComponentType } from 'react';
 
+import type { ConversationAssociationSlot } from './chat/associations.js';
 import type { AppUIMessage } from '../shared/online-agent.js';
 import type { AIToolRendererProps } from './chat/tool-renderer.js';
 
@@ -442,7 +443,33 @@ export function usePreferenceSections(): readonly AgentPreferenceSectionRegistra
 
 // --- The public surface -----------------------------------------------------------------------------------------
 
+export interface AgentAssociations {
+  registerKind(kind: string, options: ConversationAssociationSlot): () => void;
+}
+
+const associationStore = new Store<ConversationAssociationSlot>();
+
+export function useAssociationKinds(): (
+  kind: string,
+) => ConversationAssociationSlot | undefined {
+  useSyncExternalStore(
+    associationStore.subscribe,
+    associationStore.version,
+    associationStore.version,
+  );
+  return (kind) => associationStore.get(kind);
+}
+
+const associations: AgentAssociations = {
+  registerKind(kind, options) {
+    return associationStore.set(nonEmpty('An association kind', kind), {
+      ...options,
+    });
+  },
+};
+
 export interface AgentsUi {
+  readonly associations: AgentAssociations;
   readonly toolRenderers: AgentToolRenderers;
   readonly slots: AgentSlots;
   readonly components: AgentComponents;
@@ -450,6 +477,7 @@ export interface AgentsUi {
 }
 
 export const agentsUi: AgentsUi = Object.freeze({
+  associations,
   toolRenderers,
   slots,
   components,

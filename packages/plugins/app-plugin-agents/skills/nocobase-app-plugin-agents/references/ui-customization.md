@@ -81,6 +81,52 @@ A tool card gets `AIToolRendererProps` (`toolName`, `part`, `message`, `context`
 
 On the server: `actions.provide` (business actions), `conversations.contextKinds.register` (page context kinds) and `models.providers.register` (a model service provider; the Model services reference has an example).
 
+### Conversation details
+
+The server returns a registered kind's optional `title` on each link. Use an i18n key and namespace or a locale map. Resolve the requested IDs in one batch and return a map containing only the records the owner may read.
+
+```ts
+conversations.links.registerKind({
+  key: 'devices',
+  title: { 'en-US': 'Devices', 'zh-CN': '设备' },
+  autoLinkFromContext: true,
+  resolve: (conn, userId, ids) => readableDeviceViews(conn, userId, ids),
+});
+```
+
+On the client, register a kind once at startup. The returned function removes that registration. A local provider can override individual settings for one chat tree.
+
+```tsx
+import agents from '@nocobase/app-plugin-agents/client';
+import { ConversationAssociationsProvider } from '@nocobase/app-plugin-agents/client/chat';
+import { Monitor } from 'lucide-react';
+
+const unregister = agents.associations.registerKind('devices', {
+  icon: <Monitor />,
+  label: { key: 'devices', ns: 'inventory' },
+  onOpen(link) {
+    if (!canOpenDrawer(link)) return false;
+    openDeviceDrawer(link.targetId);
+  },
+});
+
+function InventoryChat() {
+  return (
+    <ConversationAssociationsProvider
+      slots={{ devices: { label: (t) => t('myDevices') } }}
+    >
+      <MyConversationPage />
+    </ConversationAssociationsProvider>
+  );
+}
+```
+
+A label accepts a string, a translation function or `{ key, ns? }`. A local label wins over a registered label, then the panel tries the server title in the active language and finally the kind key. Set `hidden` to hide the section or supply `render({ conversationId, links, onOpen })` for custom rows. The default rows call `onOpen` on a plain left click. Returning `false` or omitting the handler opens relative paths through React Router. External links, modified clicks and middle clicks keep their native browser behavior.
+
+### Use the panel's default agent outside the panel
+
+Import `useDefaultChatAgent` from `@nocobase/app-plugin-agents/client/chat`. Under the same `ChatProvider`, call `const { agent, agents, loading, remember } = useDefaultChatAgent(picked)` in your launcher. The hook checks the explicit ID, the last choice for a new conversation, the person's default, the system default and the first available Chat Agent in order. Wait for an agent before submitting. Once the conversation is accepted, call `remember(agent.id)` to share the choice with the panel. Opening an existing conversation should leave this preference alone.
+
 ## 4. Replace a part or a page
 
 ```tsx

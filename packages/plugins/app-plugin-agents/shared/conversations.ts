@@ -360,8 +360,12 @@ export const CONVERSATION_LINK_ORIGINS = [
 
 export type ConversationLinkOrigin = (typeof CONVERSATION_LINK_ORIGINS)[number];
 
+export type ConversationLinkTitle = I18nText | Readonly<Record<string, string>>;
+
 /** Something a conversation is tied to: a record of a kind the application registered. */
 export interface ConversationLink {
+  /** Localized group heading supplied by the registered link kind. */
+  readonly title?: ConversationLinkTitle;
   readonly id: string;
   readonly conversationId: string;
   readonly kind: string;
@@ -720,7 +724,7 @@ export interface CreateConversationRequest {
     webSearch?: boolean;
   };
   readonly selectedModel?: { modelService: string; model: string };
-  /** Selects the native `online` executor or a callable Runner agent for a new conversation. */
+  /** Selects a Chat Agent by ID, the native `online` executor or a callable Runner agent for a new conversation. */
   readonly agentId?: string;
   /** An explicit title (`user`); otherwise the first message gives one. */
   readonly title?: string;

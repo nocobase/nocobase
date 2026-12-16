@@ -6,7 +6,10 @@ import type { ServiceResolver } from '@nocobase/service-provider';
 import type { ZodObject } from 'zod';
 import type { ModelRef, ReasoningLevel } from '../../../shared/models.js';
 import type { ModelFailureDetails } from '../../../shared/model-failure.js';
-import type { ResolvedPageContext } from '../../../shared/conversations.js';
+import type {
+  PageContextRef,
+  ResolvedPageContext,
+} from '../../../shared/conversations.js';
 import type {
   AppUIMessage,
   AppUIToolApprovalInput,
@@ -137,6 +140,8 @@ export type OnlineAgentSendOptions = {
   attachmentIds?: string[][];
   clientId?: string;
   messageId?: string;
+  /** Unresolved references only for link visibility checks. Never part of model or stored message context. */
+  linkItems?: readonly PageContextRef[];
   workContext?: ResolvedPageContext;
   overrides?: OnlineAgentOptions;
   selectedModel?: ModelRef;
