@@ -8,7 +8,8 @@
  */
 
 import { GroupOption, Order, ProjectionAlias, WhereOptions } from 'sequelize';
-import { SQLModel } from './sql-model';
+import type { SQLModel } from './sql-model';
+import { validatedSQL } from './query-validation';
 import { lodash } from '@nocobase/utils';
 import { Collection } from '@nocobase/database';
 
@@ -22,11 +23,12 @@ export function selectQuery(
     limit?: number;
     offset?: number;
   },
-  model: SQLModel,
+  model: typeof SQLModel,
 ) {
+  const sql = validatedSQL(model);
   options = options || {};
   if (lodash.isEmpty(options)) {
-    return `${model.sql};`;
+    return `${sql};`;
   }
   const queryItems = [];
   let attributes = options.attributes && options.attributes.slice();
@@ -70,7 +72,7 @@ export function selectQuery(
     queryItems.push(limitOrder);
   }
 
-  const query = `SELECT ${attributes.join(', ')} FROM (${model.sql}) ${this.getAliasToken()} ${this.quoteIdentifier(
+  const query = `SELECT ${attributes.join(', ')} FROM (${sql}) ${this.getAliasToken()} ${this.quoteIdentifier(
     model.name,
   )}${queryItems.join('')}`;
 

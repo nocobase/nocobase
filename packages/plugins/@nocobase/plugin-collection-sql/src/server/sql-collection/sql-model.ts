@@ -8,50 +8,30 @@
  */
 
 import { Model, sqlParser, SQLParserTypes } from '@nocobase/database';
-import type { QueryInterface, QueryOptions, Sequelize, Transaction } from 'sequelize';
-import { UnsafeSQLError } from '../utils';
 import { selectQuery } from './query-generator';
 
 export class SQLModel extends Model {
   static sql: string;
 
-  static get queryInterface(): QueryInterface {
-    const sequelize = this.sequelize;
-    const dialect = sequelize.getDialect();
-    const base = sequelize.getQueryInterface();
-    const scoped: QueryInterface = Object.create(base);
-    const generator: { selectQuery: typeof selectQuery; startTransactionQuery?: () => string } = Object.create(
-      base.queryGenerator as object,
-    );
-    generator.selectQuery = selectQuery.bind(base.queryGenerator);
-    scoped.queryGenerator = generator;
-
-    const isPostgres = dialect === 'postgres' || dialect === 'kingbase';
-    if (!isPostgres && !['mysql', 'mariadb', 'oceanbase'].includes(dialect)) {
-      return scoped;
-    }
-
-    // Sequelize 6 uses readOnly for pool selection. Change BEGIN on the SQL model's private
-    // query generator so Sequelize still manages isolation, commit, rollback and connection cleanup.
-    const reader: Sequelize = Object.create(sequelize);
-    reader.getQueryInterface = () => scoped;
-    generator.startTransactionQuery = () => 'START TRANSACTION READ ONLY;';
-
-    const read = <T>(options: QueryOptions, run: (transaction: Transaction) => Promise<T>) => {
-      // Transaction access modes do not cover server-side file transfers.
-      if (isPostgres && /\blo_(?:import|export)\b"?\s*(?:\(|\/\*|--)/i.test(this.sql)) {
-        throw new UnsafeSQLError();
-      }
-      // A savepoint inherits its parent's access mode. Use a separate connection without changing
-      // the caller's transaction or redirecting primary reads to a replica.
-      const transactionOptions = { transaction: null, readOnly: !options?.transaction && !options?.useMaster };
-      return reader.transaction(transactionOptions, run);
-    };
-    scoped.select = (model, table, options) =>
-      read(options, (transaction) => base.select.call(scoped, model, table, { ...options, transaction }));
-    scoped.rawSelect = (table, options, attribute, model) =>
-      read(options, (transaction) => base.rawSelect.call(scoped, table, { ...options, transaction }, attribute, model));
-    return scoped;
+  static get queryInterface() {
+    const queryInterface = this.sequelize.getQueryInterface();
+    const queryGenerator = queryInterface.queryGenerator as any;
+    const sqlGenerator = new Proxy(queryGenerator, {
+      get(target, prop) {
+        if (prop === 'selectQuery') {
+          return selectQuery.bind(target);
+        }
+        return Reflect.get(target, prop);
+      },
+    });
+    return new Proxy(queryInterface, {
+      get(target, prop) {
+        if (prop === 'queryGenerator') {
+          return sqlGenerator;
+        }
+        return Reflect.get(target, prop);
+      },
+    });
   }
 
   static async sync(): Promise<any> {}
