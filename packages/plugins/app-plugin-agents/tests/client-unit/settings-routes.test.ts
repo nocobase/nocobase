@@ -24,7 +24,7 @@ const pages = (
   ]);
 
 describe('what registering the plugin brings', () => {
-  it('mounts the five pages under System settings › AI, each behind reading its settings item', () => {
+  it('mounts the six pages under System settings › AI, each behind reading its settings item', () => {
     const routes = resolve(agents());
     const ai = routes.find((route) => route.name === 'systemSettings.ai');
     expect(ai).toBeDefined();
@@ -44,6 +44,7 @@ describe('what registering the plugin brings', () => {
         ['/settings/runtimes', 'runtimes.title', 'settings.runtimes'],
         ['/settings/skills', 'skills.title', 'settings.skills'],
         ['/settings/usage', 'usage.title', 'settings.usage'],
+        ['/settings/mcp', 'mcp.title', 'settings.mcp'],
       ].map(([path, title, id]) => [
         path,
         title,
