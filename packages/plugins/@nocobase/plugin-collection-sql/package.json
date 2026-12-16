@@ -12,6 +12,9 @@
   "homepage.zh-CN": "https://docs-cn.nocobase.com/handbook/collection-sql",
   "main": "dist/server/index.js",
   "license": "Apache-2.0",
+  "devDependencies": {
+    "pgsql-ast-parser": "12.0.2"
+  },
   "peerDependencies": {
     "@nocobase/client": "2.x",
     "@nocobase/client-v2": "2.x",

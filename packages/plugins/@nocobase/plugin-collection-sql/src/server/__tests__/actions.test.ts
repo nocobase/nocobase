@@ -122,7 +122,9 @@ describe('sql collection', () => {
     () => {
       const name = 'reportRows';
       const sql = 'select 7 as total';
-      const invalid = 'select custom_report(7) as total';
+      const postgres = ['postgres', 'kingbase'].includes(process.env.DB_DIALECT);
+      const blocked = postgres ? 'query_to_xml' : 'get_lock';
+      const invalid = `select ${blocked}() as total`;
       const fields = [{ name: 'total', type: 'integer', interface: 'integer' }];
 
       it('checks function calls before running preview SQL and allows the same text in a literal', async () => {
@@ -131,19 +133,67 @@ describe('sql collection', () => {
         try {
           const rejected = await resource.execute({ values: { sql: invalid } });
           expect(rejected.status).toBe(400);
-          expect(query.mock.calls.some(([statement]) => String(statement).includes('custom_report('))).toBe(false);
+          expect(query.mock.calls.some(([statement]) => String(statement).includes(invalid))).toBe(false);
         } finally {
           query.mockRestore();
         }
 
         const preview = await resource.execute({
-          values: { sql: "select 'custom_report(7)' as label, abs(-7) as total" },
+          values: { sql: `select '${blocked}()' as label, abs(-7) as total` },
         });
         expect(preview.status).toBe(200);
-        expect(preview.body.data.data).toEqual([{ label: 'custom_report(7)', total: 7 }]);
+        expect(preview.body.data.data).toEqual([{ label: `${blocked}()`, total: 7 }]);
       });
 
-      it('rejects unsupported functions before creating a collection or any row in a batch', async () => {
+      const expressions = postgres
+        ? [
+            'PERCENT_RANK() OVER (ORDER BY amount)',
+            'CUME_DIST() OVER (ORDER BY amount)',
+            "POSITION('x' IN title)",
+            "STRING_AGG(title, ',' ORDER BY title)",
+          ]
+        : [
+            'VARIANCE(amount)',
+            'TIMESTAMPDIFF(DAY, created_at, paid_at)',
+            'TIMESTAMPDIFF(MINUTE, created_at, paid_at)',
+            'TIMESTAMPADD(DAY, 1, created_at)',
+          ];
+      it.each(expressions)('previews, saves and queries the original SQL for %s', async (expression) => {
+        const source = postgres
+          ? "select 7 as amount, 'example' as title"
+          : "select 7 as amount, '2026-01-01 10:00:00' as created_at, '2026-01-02 10:30:00' as paid_at";
+        const statement = `select ${expression} as result from (${source}) as orders`;
+        const query = vi.spyOn(db.sequelize, 'query');
+        const ranOriginalSQL = () => query.mock.calls.some(([text]) => String(text).includes(`(${statement})`));
+        try {
+          const preview = await agent.resource('sqlCollection').execute({ values: { sql: statement } });
+          expect(preview.status).toBe(200);
+          expect(preview.body.data.data).toEqual([{ result: expect.anything() }]);
+          expect(ranOriginalSQL()).toBe(true);
+
+          const created = await agent.resource('collections').create({
+            values: {
+              name,
+              template: 'sql',
+              sql: statement,
+              fields: [{ name: 'result', type: 'string', interface: 'input' }],
+            },
+          });
+          expect(created.status).toBe(200);
+          const stored = await db.getRepository('collections').findOne({ filterByTk: name });
+          expect(stored.get('sql')).toBe(statement);
+
+          query.mockClear();
+          const rows = await agent.resource(name).list();
+          expect(rows.status).toBe(200);
+          expect(rows.body.data).toEqual(preview.body.data.data);
+          expect(ranOriginalSQL()).toBe(true);
+        } finally {
+          query.mockRestore();
+        }
+      });
+
+      it('rejects blocked functions before creating a collection or any row in a batch', async () => {
         const collections = agent.resource('collections');
         const values = { name, template: 'sql', sql: invalid };
         expect((await collections.create({ values })).status).toBe(400);
