@@ -143,12 +143,18 @@ async function createSandbox(
             )
           : undefined;
       const agentId = explicitAgentId ?? derivedAgentId;
+      if (explicitAgentId && !deps.findAgent)
+        throw new Error(
+          `Cannot resolve OnlineAgent "${explicitAgentId}" without findAgent.`,
+        );
       const agent =
         agentId && deps.findAgent
           ? ((await deps.findAgent(agentId)) ?? undefined)
           : undefined;
       if (explicitAgentId && !agent)
         throw new Error(`OnlineAgent "${explicitAgentId}" was not found.`);
+      if (agent?.status === 'disabled')
+        throw new Error(`OnlineAgent "${agent.id}" is disabled.`);
       const executionId = input.executionId ?? randomUUID();
       const credentialData: OnlineAgentCredentialData | undefined = agent
         ? { agentId: agent.id, agent, strictAgent: true }

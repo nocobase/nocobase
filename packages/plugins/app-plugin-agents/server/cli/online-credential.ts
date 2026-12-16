@@ -79,6 +79,7 @@ export class OnlineAgentCredentials {
           const { agent: _stale, ...rest } = data;
           return { ...entry, data: rest };
         }
+        if (latest.status === 'disabled') throw refused();
         return {
           ...entry,
           data: { ...data, agent: latest },
@@ -86,6 +87,7 @@ export class OnlineAgentCredentials {
       });
     }
     if (data?.strictAgent && !data.agent) throw refused();
+    if (data?.agent?.status === 'disabled') throw refused();
     return Promise.resolve({ ...entry });
   };
 }

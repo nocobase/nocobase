@@ -106,11 +106,11 @@ describe('OnlineAgent credential cleanup', () => {
     });
     const headers = new Headers({ [HEADERS.runToken]: lease.token });
 
-    // Admin disables the agent and revokes its actions mid-execution.
+    // Admin revokes actions mid-execution: resolve immediately sees the updated agent permissions.
     current = {
       id: 'chat-live',
       name: 'Live Chat',
-      status: 'disabled',
+      status: 'enabled',
       actionScope: 'custom',
       actions: [],
     };
@@ -121,7 +121,19 @@ describe('OnlineAgent credential cleanup', () => {
         session: { id: 'exec-live' },
         credential: refreshed,
       } as never)?.agent,
-    ).toMatchObject({ status: 'disabled', actions: [] });
+    ).toMatchObject({ status: 'enabled', actions: [] });
+
+    // Admin disables or soft-deletes the agent mid-execution: resolve refuses the credential immediately.
+    current = {
+      id: 'chat-live',
+      name: 'Live Chat',
+      status: 'disabled',
+      actionScope: 'custom',
+      actions: [],
+    };
+    await expect(credentials.resolve(headers)).rejects.toThrow(
+      /invalid or expired/i,
+    );
 
     // If the bound agent disappears, a strict credential fails closed rather than falling back to unbound access.
     current = null;
