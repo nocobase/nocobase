@@ -63,7 +63,7 @@ describe('the permission table of a credential', () => {
       'No business objects to configure',
     );
   });
-  it('shows only the tabs asked for, an action only a person may take greyed out with its reason, and lapsed ones', () => {
+  it('shows only the tabs asked for, an action only a person may take greyed out with its reason, and lapsed ones', async () => {
     const props = {
       menus: [],
       objects: [releases],
@@ -81,13 +81,16 @@ describe('the permission table of a credential', () => {
     expect(
       screen.getByRole('tab', { name: 'Business operations' }),
     ).toHaveAttribute('aria-selected', 'true');
-    const humanOnly = screen.getByText('People only');
-    // A lock drawn as SVG, so it shows on every platform.
+    const user = userEvent.setup();
+    const humanOnly = screen.getByRole('button', { name: 'People only' });
+    // A lock drawn as SVG, so it shows on every platform, with a tooltip showing why.
     expect(humanOnly.querySelector('svg')).not.toBeNull();
-    expect(humanOnly).toHaveAttribute(
-      'title',
-      'Configuring an App is a person’s only',
-    );
+    await user.click(humanOnly);
+    expect(
+      await screen.findByText('Configuring an App is a person’s only', {
+        selector: '[data-slot="tooltip-content"]',
+      }),
+    ).toBeVisible();
     const configure = screen.getByRole('checkbox', { name: 'Configure' });
     expect(configure).toHaveAttribute('aria-disabled', 'true');
     expect(configure).not.toBeChecked();
@@ -189,7 +192,7 @@ describe('the permission table of an API key', () => {
     ).toBeNull();
   });
 
-  it('leaves out what only a person may do and lists it, by object, with every page', () => {
+  it('keeps human-only actions disabled in place with their reasons instead of hiding them', () => {
     const binding = (id: string, action: string) => ({
       resource: { type: 'resource', id },
       action,
@@ -237,17 +240,24 @@ describe('the permission table of an API key', () => {
       text: (value) => (typeof value === 'string' ? value : value.key),
       missing: (actions) => `You don't have: ${actions.join(', ')}`,
     });
-    expect(limited.objects[0]?.actions.map((action) => action.id)).toEqual([
-      'orders/view',
+    expect(limited.objects[0]?.actions).toEqual([
+      expect.objectContaining({ id: 'orders/view' }),
+      expect.objectContaining({
+        id: 'orders/edit',
+        managed: true,
+        humanOnly: 'Only a person edits orders',
+      }),
     ]);
     expect(limited.objects[0]?.footnote).toBe("You don't have: Delete");
-    expect(
-      limited.settings[0]?.objects[0]?.actions.map((action) => action.id),
-    ).toEqual(['users/view']);
-    expect(limited.hidden).toEqual([
-      { label: 'Orders', actions: ['Edit'] },
-      { label: 'Users', actions: ['Create users'] },
+    expect(limited.settings[0]?.objects[0]?.actions).toEqual([
+      expect.objectContaining({ id: 'users/view' }),
+      expect.objectContaining({
+        id: 'users/create',
+        managed: true,
+        humanOnly: 'Only a person manages accounts',
+      }),
     ]);
+    expect(limited.hidden).toEqual([]);
   });
 
   it('sets a draft read only, to everything or to nothing, never turning on what is risky or sensitive', () => {

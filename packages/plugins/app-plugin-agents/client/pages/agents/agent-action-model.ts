@@ -4,7 +4,6 @@ import type {
   PermissionSettingsPage,
   PermissionValue,
 } from '@nocobase/app-plugin-authorization/client/permission-editor';
-import type { KeyHiddenObject } from '@nocobase/app-plugin-authorization/client/settings';
 
 import type { AgentActionOption } from '../../../shared/agents.js';
 import type { I18nText } from '../../../shared/i18n.js';
@@ -20,8 +19,6 @@ export interface AgentPermissionModel {
   readonly objects: readonly PermissionObject[];
   readonly settings: readonly PermissionSettingsPage[];
   readonly portals: readonly PortalSurfaceGroup[];
-  readonly hidden: readonly KeyHiddenObject[];
-  readonly hiddenCount: number;
   readonly grantableKeys: ReadonlySet<string>;
 }
 
@@ -42,12 +39,26 @@ function isReadActionKey(key: string): boolean {
 function toPermissionAction(
   item: AgentActionOption,
   translate: TranslateText,
+  defaultHumanOnlyReason: string,
 ): PermissionAction {
   const fallbackName = item.key.split('/').pop() || item.key;
   const label = translate(item.title, item.title?.key || fallbackName);
   const description = item.description
     ? translate(item.description, item.description.key)
     : undefined;
+  if (item.grantable === false) {
+    const reason = item.reason
+      ? translate(item.reason, item.reason.key || defaultHumanOnlyReason)
+      : defaultHumanOnlyReason;
+    return {
+      id: item.key,
+      label,
+      ...(description ? { description } : {}),
+      ...(isReadActionKey(item.key) ? { view: true } : {}),
+      managed: true,
+      humanOnly: reason,
+    };
+  }
   return {
     id: item.key,
     label,
@@ -57,9 +68,23 @@ function toPermissionAction(
   };
 }
 
+function partitionConfigurable<T>(
+  items: readonly T[],
+  configurable: (item: T) => boolean,
+): T[] {
+  const active: T[] = [];
+  const locked: T[] = [];
+  for (const item of items) {
+    if (configurable(item)) active.push(item);
+    else locked.push(item);
+  }
+  return [...active, ...locked];
+}
+
 function groupIntoObjects(
   items: readonly AgentActionOption[],
   translate: TranslateText,
+  defaultHumanOnlyReason: string,
 ): PermissionObject[] {
   const groups = new Map<
     string,
@@ -74,47 +99,34 @@ function groupIntoObjects(
       label: groupLabel,
       actions: [],
     };
-    existing.actions.push(toPermissionAction(item, translate));
+    existing.actions.push(
+      toPermissionAction(item, translate, defaultHumanOnlyReason),
+    );
     groups.set(item.group, existing);
   }
-  return [...groups.entries()].map(([id, group]) => ({
-    id,
-    label: group.label,
-    actions: group.actions,
-  }));
+  return partitionConfigurable(
+    [...groups.entries()].map(([id, group]) => ({
+      id,
+      label: group.label,
+      actions: group.actions,
+    })),
+    (object) => object.actions.some((action) => !action.managed),
+  );
 }
 
 /** Projects the plugin's `AgentActionOption[]` catalog into the shape `PermissionEditor` expects. */
 export function buildAgentPermissionModel(
   options: readonly AgentActionOption[],
   translate: TranslateText,
+  defaultHumanOnlyReason = '',
 ): AgentPermissionModel {
   const appItems: AgentActionOption[] = [];
   const settingsItems: AgentActionOption[] = [];
   const portalMap = new Map<string, AgentActionOption[]>();
-  const hiddenGroups = new Map<string, string[]>();
   const grantableKeys = new Set<string>();
-  let hiddenCount = 0;
 
   for (const item of options) {
-    if (item.grantable === false) {
-      hiddenCount += 1;
-      const groupLabel = translate(
-        item.groupTitle,
-        item.groupTitle?.key || item.group,
-      );
-      const fallbackName = item.key.split('/').pop() || item.key;
-      const actionLabel = translate(
-        item.title,
-        item.title?.key || fallbackName,
-      );
-      hiddenGroups.set(groupLabel, [
-        ...(hiddenGroups.get(groupLabel) ?? []),
-        actionLabel,
-      ]);
-      continue;
-    }
-    grantableKeys.add(item.key);
+    if (item.grantable !== false) grantableKeys.add(item.key);
     const kind = surfaceOf(item);
     if (kind === 'app') {
       appItems.push(item);
@@ -128,8 +140,12 @@ export function buildAgentPermissionModel(
     }
   }
 
-  const objects = groupIntoObjects(appItems, translate);
-  const settingsObjects = groupIntoObjects(settingsItems, translate);
+  const objects = groupIntoObjects(appItems, translate, defaultHumanOnlyReason);
+  const settingsObjects = groupIntoObjects(
+    settingsItems,
+    translate,
+    defaultHumanOnlyReason,
+  );
   const settings: PermissionSettingsPage[] = settingsObjects.map((object) => ({
     id: object.id,
     label: object.label,
@@ -138,19 +154,14 @@ export function buildAgentPermissionModel(
   const portals: PortalSurfaceGroup[] = [...portalMap.entries()].map(
     ([surface, items]) => ({
       surface,
-      objects: groupIntoObjects(items, translate),
+      objects: groupIntoObjects(items, translate, defaultHumanOnlyReason),
     }),
-  );
-  const hidden: KeyHiddenObject[] = [...hiddenGroups.entries()].map(
-    ([label, actions]) => ({ label, actions }),
   );
 
   return {
     objects,
     settings,
     portals,
-    hidden,
-    hiddenCount,
     grantableKeys,
   };
 }

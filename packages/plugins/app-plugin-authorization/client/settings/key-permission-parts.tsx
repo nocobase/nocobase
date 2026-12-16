@@ -127,6 +127,17 @@ export function KeyHiddenPermissions({
   const [open, setOpen] = useState(false);
   const id = useId();
   if (!includePages && hidden.length === 0) return null;
+  if (hidden.length === 0) {
+    return (
+      <p
+        data-slot='key-hidden-permissions'
+        className='flex min-w-0 items-center gap-1.5 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground'
+      >
+        <LockIcon aria-hidden className='size-3 shrink-0' />
+        <span>{summary ?? t('settings.keyPermissions.hiddenPagesOnly')}</span>
+      </p>
+    );
+  }
   return (
     <section
       data-slot='key-hidden-permissions'

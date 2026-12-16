@@ -53,7 +53,7 @@ const SharedActionMatrix = lazy(async () => {
     loadKeyPermissionParts(),
     loadPermissionEditorLabels(),
   ]);
-  const { KeyHiddenPermissions, KeyQuickBar } = parts;
+  const { KeyQuickBar } = parts;
   const { usePermissionEditorLabels } = labelsModule;
 
   return {
@@ -70,8 +70,8 @@ const SharedActionMatrix = lazy(async () => {
       const [activePortal, setActivePortal] = useState<string>('');
 
       const model = useMemo(
-        () => buildAgentPermissionModel(options, text),
-        [options, text],
+        () => buildAgentPermissionModel(options, text, labels.humanOnly),
+        [options, text, labels.humanOnly],
       );
 
       const portalActionKeys = useMemo(
@@ -252,15 +252,6 @@ const SharedActionMatrix = lazy(async () => {
             header={quickBar}
             labels={labels}
           />
-          {disabled ? null : (
-            <KeyHiddenPermissions
-              hidden={model.hidden}
-              includePages={false}
-              summary={t('actionEditor.hiddenSummary', {
-                count: model.hiddenCount,
-              })}
-            />
-          )}
         </div>
       );
     },

@@ -2155,18 +2155,19 @@ describe('the Agent page', () => {
     expect(select).toBeDisabled();
   });
 
-  it('keeps portal grants while replacing operations with safe reads and excludes human-only actions', async () => {
+  it('keeps portal grants while replacing operations with safe reads and shows human-only actions disabled in place', async () => {
     api.routes['agents/actions'] = () => [
       { key: 'deals/view', group: 'deals', surface: 'app' },
       { key: 'site/view', group: 'site', surface: 'portal.site' },
-      { key: 'logs/read', group: 'logs', surface: 'settings' },
-      { key: 'logs/manage', group: 'logs', surface: 'settings' },
       {
         key: 'system/manage',
         group: 'system',
         surface: 'settings',
         grantable: false,
+        reason: { key: 'Only people manage the system' },
       },
+      { key: 'logs/read', group: 'logs', surface: 'settings' },
+      { key: 'logs/manage', group: 'logs', surface: 'settings' },
     ];
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
@@ -2188,9 +2189,26 @@ describe('the Agent page', () => {
         name: 'settings.permissionEditor.settingsTab',
       }),
     );
+    // Configurable rows come before all-human-only rows.
+    const settingHeadings = matrix
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(settingHeadings).toEqual(['logs', 'system']);
     expect(matrix.getByRole('checkbox', { name: 'read' })).not.toBeChecked();
-    expect(matrix.getAllByRole('checkbox', { name: 'manage' })).toHaveLength(1);
-    await userEvent.click(matrix.getByRole('checkbox', { name: 'manage' }));
+    const manageBoxes = matrix.getAllByRole('checkbox', { name: 'manage' });
+    expect(manageBoxes).toHaveLength(2);
+    expect(manageBoxes[0]).not.toHaveAttribute('aria-disabled', 'true');
+    expect(manageBoxes[1]).toHaveAttribute('aria-disabled', 'true');
+    const humanOnlyTag = matrix.getByRole('button', {
+      name: 'settings.permissionEditor.humanOnly',
+    });
+    await userEvent.click(humanOnlyTag);
+    expect(
+      await screen.findByText('Only people manage the system', {
+        selector: '[data-slot="tooltip-content"]',
+      }),
+    ).toBeVisible();
+    await userEvent.click(manageBoxes[0]!);
     // Apply opsReadOnly preset from KeyQuickBar template menu.
     await userEvent.click(
       matrix.getByRole('combobox', {
@@ -2202,11 +2220,9 @@ describe('the Agent page', () => {
         name: 'actionEditor.templates.opsReadOnly',
       }),
     );
-    expect(matrix.getByRole('checkbox', { name: 'manage' })).not.toBeChecked();
+    expect(manageBoxes[0]).not.toBeChecked();
+    expect(manageBoxes[1]).not.toBeChecked();
     expect(matrix.getByRole('checkbox', { name: 'read' })).toBeChecked();
-    expect(
-      matrix.getByText('actionEditor.hiddenSummary(count=1)'),
-    ).toBeVisible();
     await userEvent.click(form.getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
