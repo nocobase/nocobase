@@ -1,4 +1,4 @@
-// A stand-in for an application's `dist/cli/index.js`: the four `backup` commands with their `--json` documents,
+// A stand-in for an application's `dist/cli/index.js`: the `backup` commands with their `--json` documents,
 // backing up `data.txt` of the App's storage. It records each command in `$BACKUP_CLI_LOG` with the first line of
 // its configuration file, writes its process ID to `$BACKUP_CLI_PID` and, with `$BACKUP_CLI_HOLD`, waits until that
 // file disappears before it writes anything. `$BACKUP_CLI_FAIL_RESTORE` makes `restore` fail after it checked the
@@ -71,6 +71,21 @@ const manifest = {
   ...JSON.parse(process.env.BACKUP_CLI_MANIFEST ?? '{}'),
 };
 switch (command) {
+  case 'capabilities': {
+    if (!rest.includes('--json')) fail('INVALID_USAGE', 'Expected --json');
+    const file = process.env.BACKUP_CLI_CAPABILITIES;
+    const mode = file ? readFileSync(file, 'utf8') : 'supported';
+    if (mode === 'missing')
+      fail('INVALID_USAGE', 'command backup:capabilities not found');
+    if (mode === 'failed') fail('COMMAND_FAILED', 'Private command diagnostic');
+    succeed({
+      postgres: {
+        schemaBackup: mode !== 'no-backup',
+        schemaRestore: mode === 'invalid' ? 'true' : mode !== 'no-restore',
+      },
+    });
+    break;
+  }
   case 'create': {
     const output = flag('--output');
     if (existsSync(output))

@@ -487,7 +487,6 @@ const distPackage = {
   type: 'module',
   nocobase: {
     ...rootPackage.nocobase,
-    postgresSchemaBackup: 1,
     developmentPlugins,
   },
   main: './server/embedded.js',

@@ -43,6 +43,7 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
+import { usesPostgres, postgresBackupRunner } from './backups.ts';
 import { readHostRuntime } from './runtime.ts';
 import { HostManagementError } from './scopes.ts';
 import {
@@ -246,8 +247,11 @@ export class ManagedReconciler {
   }
 
   /** Expands a dormant App's release again, at the same content-addressed path its definition names. */
-  private async materialize(definition: AppDefinition): Promise<void> {
-    const spec = this.specs.get(definition.id);
+  private async materialize(
+    definition: AppDefinition,
+    spec = this.specs.get(definition.id),
+    content?: string,
+  ): Promise<void> {
     if (!spec)
       throw new Error(`App "${definition.id}" has no deployment to prepare`);
     const artifact = await this.artifactResolver.resolve(spec.artifact);
@@ -259,6 +263,12 @@ export class ManagedReconciler {
       throw new Error(
         `App "${definition.id}" was prepared from a release that does not match its definition`,
       );
+    }
+    try {
+      await this.checkActivation(definition, content);
+    } catch (error) {
+      await artifact.rollback();
+      throw error;
     }
     await artifact.commit();
     await this.writeLifecycleState(definition.id, {
@@ -466,7 +476,6 @@ export class ManagedReconciler {
       this.assertDeploymentIdentity(running);
       const revision = this.nextRevision();
       if (this.registry.has(deployment.appId)) {
-        this.specs.set(deployment.appId, running);
         this.markPending(revision, running);
         const previousDefinition = this.registry.definition(deployment.appId);
         const previousConfigPath = previousDefinition?.configPath;
@@ -474,17 +483,18 @@ export class ManagedReconciler {
         let definitionUpdated = false;
         let app;
         try {
-          const prepared = await this.prepareConfig(
-            running,
-            previousConfigPath,
-          );
-          const configPath = prepared.path;
-          // Only a file this start wrote is removed on failure; a published file it kept stays.
-          if (prepared.written) candidateConfigPath = configPath;
           const env =
             running.backend === 'in-process'
               ? running.env
               : managedServiceEnv(running);
+          const prepared = await this.prepareConfig(
+            running,
+            previousConfigPath,
+            previousDefinition && { ...previousDefinition, env },
+          );
+          const configPath = prepared.path;
+          // Only a file this start wrote is removed on failure; a published file it kept stays.
+          if (prepared.written) candidateConfigPath = configPath;
           const envChanged = !sameEnv(previousDefinition?.env, env);
           if (
             previousDefinition &&
@@ -499,6 +509,7 @@ export class ManagedReconciler {
           }
           app = await this.registry.ensureActive(deployment.appId);
           await this.settlePublished(deployment.appId, configPath);
+          this.specs.set(deployment.appId, running);
           if (previousConfigPath && previousConfigPath !== configPath) {
             await this.volumes
               .removeConfig(deployment.appId, previousConfigPath)
@@ -576,17 +587,61 @@ export class ManagedReconciler {
   private async prepareConfig(
     spec: HostDeploymentSpec,
     previousConfigPath?: string,
+    activating?: AppDefinition,
   ): Promise<{ readonly path: string | undefined; readonly written: boolean }> {
-    if (spec.config?.content !== undefined)
-      return await this.writeSpecConfig(spec);
-    return {
-      path: spec.config
-        ? (spec.config.path ??
-          previousConfigPath ??
-          this.volumes.configPath(spec.appId))
-        : undefined,
-      written: false,
-    };
+    const revision = spec.config?.revision ?? spec.id;
+    const configPath =
+      spec.config?.content !== undefined
+        ? this.volumes.managedConfigPath(spec.appId, revision)
+        : spec.config
+          ? (spec.config.path ??
+            previousConfigPath ??
+            this.volumes.configPath(spec.appId))
+          : undefined;
+    const content =
+      spec.config?.content !== undefined &&
+      (await this.shouldWriteConfig(spec.appId, revision, configPath!))
+        ? spec.config.content
+        : undefined;
+    if (activating) {
+      const candidate = { ...activating, configPath };
+      let checked = false;
+      // Only the in-process CLI needs its release expanded first. A request may
+      // have prepared it already by the time we acquire the registry lock.
+      if (
+        candidate.backend === 'in-process' &&
+        this.registry.isDormant(spec.appId)
+      ) {
+        await this.registry.prepare(spec.appId, async () => {
+          await this.materialize(candidate, spec, content);
+          checked = true;
+        });
+      }
+      if (!checked) await this.checkActivation(candidate, content);
+    }
+    if (content !== undefined)
+      await this.volumes.writeConfig(spec.appId, revision, content);
+    return { path: configPath, written: content !== undefined };
+  }
+
+  /** Check before replacing even a configuration file with the same revision as the running App's. */
+  private async checkActivation(
+    definition: AppDefinition,
+    content?: string,
+  ): Promise<void> {
+    if (!(await usesPostgres(definition, content))) return;
+    const isolated =
+      content !== undefined
+        ? await this.volumes.writeIsolatedConfig(definition.id, content)
+        : undefined;
+    try {
+      await postgresBackupRunner(
+        { registry: this.registry, volumesDir: this.volumes.volumesDir },
+        isolated ? { ...definition, configPath: isolated } : definition,
+      );
+    } finally {
+      if (isolated) await this.volumes.releaseIsolatedConfig(isolated);
+    }
   }
 
   stopDeployment(appId: string): Promise<HostStatus> {
@@ -1417,26 +1472,24 @@ export class ManagedReconciler {
   }
 
   /**
-   * The configuration file a spec's inline content goes to. A file published since the same deployment is kept rather
-   * than written over, while it still holds what was published: a restarted Host given its deployments again keeps
-   * what was published last.
+   * Keep a file published since the same deployment while it still holds what was published.
    */
-  private async writeSpecConfig(
-    spec: HostDeploymentSpec,
-  ): Promise<{ readonly path: string; readonly written: boolean }> {
-    const revision = spec.config!.revision ?? spec.id;
-    const target = this.volumes.managedConfigPath(spec.appId, revision);
-    const record = await readPublishedRecord(this.deploymentsDir, spec.appId);
+  private async shouldWriteConfig(
+    appId: string,
+    revision: string,
+    target: string,
+  ): Promise<boolean> {
+    const record = await readPublishedRecord(this.deploymentsDir, appId);
     if (record) {
       if (
         record.baseSpecRevision === revision &&
-        (await currentPublishedRecord(this.deploymentsDir, spec.appId, target))
+        (await currentPublishedRecord(this.deploymentsDir, appId, target))
       ) {
         this.diagnostic.info(
           'Keeping the configuration published since the deployment',
-          { appId: spec.appId, revision: record.revision },
+          { appId, revision: record.revision },
         );
-        return { path: target, written: false };
+        return false;
       }
       if (
         record.revision !== undefined &&
@@ -1445,20 +1498,13 @@ export class ManagedReconciler {
         this.diagnostic.warn(
           'CONFIG_REVISION_REGRESSION: the deployment configuration is older than the one published; using the deployment',
           {
-            appId: spec.appId,
+            appId,
             deploymentRevision: revision,
             publishedRevision: record.revision,
           },
         );
     }
-    return {
-      path: await this.volumes.writeConfig(
-        spec.appId,
-        revision,
-        spec.config!.content!,
-      ),
-      written: true,
-    };
+    return true;
   }
 
   /** After a deployment switched: forgets a publish whose file the App no longer runs with as published. */
@@ -1731,34 +1777,34 @@ export class ManagedReconciler {
           'Preparing application configuration and persistent storage',
           { cacheHit: artifact.cacheHit },
         );
-        let configPath: string | undefined;
-        if (spec.config?.content !== undefined) {
-          const prepared = await this.writeSpecConfig(spec);
-          configPath = prepared.path;
-          if (prepared.written) candidateConfigPath = prepared.path;
-        } else if (spec.config)
-          configPath = spec.config.path ?? this.volumes.configPath(spec.appId);
         const dataDir = await this.volumes.prepareStorageDir(spec.appId);
+        const definition: AppDefinition = {
+          ...artifact.definition,
+          deploymentId: spec.operationId,
+          managedConfig: true,
+          logging: spec.logging,
+          id: spec.appId,
+          appName: spec.appId,
+          basePath: spec.basePath ?? artifact.definition.basePath,
+          backend: spec.backend,
+          isolation: spec.backend,
+          dataDir,
+          env: spec.env ? { ...spec.env } : undefined,
+          resourcePolicy: this.lifecyclePolicy(artifact.definition, spec),
+        };
+        const prepared = await this.prepareConfig(
+          spec,
+          undefined,
+          restoredDormant ? undefined : definition,
+        );
+        const configPath = prepared.path;
+        if (prepared.written) candidateConfigPath = configPath;
         beginDeploymentSwitch();
         deploymentLog('switching', 'Switching application');
         deploymentLog('starting', 'Activating application');
         const wasRegistered = this.registry.has(spec.appId);
         result = await this.registry.replaceDefinition(
-          {
-            ...artifact.definition,
-            deploymentId: spec.operationId,
-            managedConfig: true,
-            logging: spec.logging,
-            id: spec.appId,
-            appName: spec.appId,
-            basePath: spec.basePath ?? artifact.definition.basePath,
-            backend: spec.backend,
-            isolation: spec.backend,
-            dataDir,
-            configPath,
-            env: spec.env ? { ...spec.env } : undefined,
-            resourcePolicy: this.lifecyclePolicy(artifact.definition, spec),
-          },
+          { ...definition, configPath },
           {
             activate:
               !restoredDormant && (spec.activation ?? 'lazy') === 'eager',
@@ -1967,11 +2013,12 @@ export class ManagedReconciler {
         );
       deploymentCheckpoint();
       deploymentLog('preparing', 'Preparing application configuration');
-      const prepared = await this.prepareConfig(spec);
+      const service = this.serviceDefinition(spec);
+      const prepared = await this.prepareConfig(spec, undefined, service);
       const configPath = prepared.path;
       // Only a file this deployment wrote is removed on failure; a published file it kept stays.
       if (prepared.written) candidateConfigPath = configPath;
-      const definition = this.serviceDefinition(spec, configPath);
+      const definition = { ...service, configPath };
       const found = restoring ? await backend.inspect(definition) : null;
       if (deploying && backend.beforeDeploy) {
         deploymentLog('preparing', 'Running pre-deployment tasks');

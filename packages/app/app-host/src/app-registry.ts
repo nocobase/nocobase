@@ -1675,13 +1675,16 @@ export class AppRuntimeRegistry {
     };
   }
 
-  /** Brings a dormant App's files back without starting it, for static assets served from them. */
-  async prepare(id: string): Promise<void> {
+  /** Brings a dormant App's files back under its lock. An explicit start can check a candidate configuration. */
+  async prepare(
+    id: string,
+    materialize?: AppDormancyHooks['materialize'],
+  ): Promise<void> {
     if (!this.dormantApps.has(id)) return;
     await this.withAppLock(id, async () => {
       const definition = this.definitions.get(id);
       if (definition && this.dormantApps.has(id))
-        await this.materializeUnlocked(definition);
+        await this.materializeUnlocked(definition, materialize);
     });
   }
 
@@ -1741,12 +1744,15 @@ export class AppRuntimeRegistry {
     return last !== null && now - last >= after;
   }
 
-  private async materializeUnlocked(definition: AppDefinition): Promise<void> {
+  private async materializeUnlocked(
+    definition: AppDefinition,
+    prepareRelease?: AppDormancyHooks['materialize'],
+  ): Promise<void> {
     const backend = this.backendOf(definition);
     const materialize = backend?.hibernate
       ? (backend.materialize?.bind(backend) ?? (() => Promise.resolve()))
       : this.dormancy
-        ? this.dormancy.materialize.bind(this.dormancy)
+        ? (prepareRelease ?? this.dormancy.materialize.bind(this.dormancy))
         : null;
     if (!materialize)
       throw new Error(
