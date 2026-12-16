@@ -1,4 +1,5 @@
 import type { ServiceContainer } from '@nocobase/service-provider';
+import type { NotificationTemplateContent } from '../shared/templates.js';
 import type { NotificationTarget } from '../shared/target.js';
 import type {
   NotificationI18nText,
@@ -14,6 +15,9 @@ export interface ChannelConfig {
 
 export interface ChannelContext {
   readonly channelName: string;
+  /** Configured application address for channels that link to internal routes. */
+  readonly publicOrigin?: string;
+  readonly publicBasePath?: string;
   readonly container: ServiceContainer;
 }
 
@@ -45,14 +49,11 @@ export type ChannelCapabilities = NotificationProviderCapabilities;
  * What `notify()` asks a channel to deliver: one notification of a kind, already rendered, before the channel turns it
  * into its own message with `compose()`.
  */
-export interface NotificationContent {
+export interface NotificationContent extends NotificationTemplateContent {
   /** The notification kind, such as `approval.requested`. */
   readonly kind: string;
   /** The kind's category key, such as `approval`; absent for a channel test send. */
   readonly category?: string;
-  readonly title: string;
-  readonly body: string;
-  readonly html?: string;
   /** Where opening the notification leads. */
   readonly target?: NotificationTarget;
   /** The record the notification is about. */

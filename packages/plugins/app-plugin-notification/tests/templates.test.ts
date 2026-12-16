@@ -19,6 +19,8 @@ import {
 import { Hono } from 'hono';
 import listKinds from '../server/routes/settings/kinds/list.js';
 import getKind from '../server/routes/settings/kinds/get.js';
+import { taskReminder } from './fixtures/task-reminder.js';
+import updateTemplate from '../server/routes/settings/kinds/update-template.js';
 import previewKind from '../server/routes/settings/kinds/preview.js';
 import {
   notificationRuntimeToken,
@@ -300,7 +302,7 @@ async function fixture(authenticated = true, allowed = true) {
     },
   } as unknown as NotificationRuntime);
   const auth = {
-    required: () => async (_context, next) => {
+    required: () => async (context, next) => {
       if (!authenticated)
         throw new ApiError({
           status: 'UNAUTHENTICATED',
@@ -308,6 +310,7 @@ async function fixture(authenticated = true, allowed = true) {
           reason: 'AUTHENTICATION_REQUIRED',
           message: 'Authentication required.',
         });
+      context.set('auth', { user: { id: 'editor' } });
       await next();
     },
   } as unknown as Auth;
@@ -320,7 +323,7 @@ async function fixture(authenticated = true, allowed = true) {
   container.instance(authenticationToken, auth);
   container.instance(authorizationToken, authorization);
   const router = new Hono();
-  for (const route of [listKinds, getKind, previewKind])
+  for (const route of [listKinds, getKind, previewKind, updateTemplate])
     router.route('/', await route.createRouter({ container } as never));
   return {
     router,
@@ -335,6 +338,7 @@ describe('kind routes own their permission boundary', () => {
     ['GET', '/notifications/kinds'],
     ['GET', '/notifications/kinds/missing'],
     ['POST', '/notifications/kinds/missing/preview'],
+    ['PUT', '/notifications/kinds/missing/template'],
   ])(
     '%s %s checks identity and permission before existence or input',
     async (method, path) => {
@@ -349,10 +353,84 @@ describe('kind routes own their permission boundary', () => {
       expect(denied.render).not.toHaveBeenCalled();
       expect(denied.require).toHaveBeenCalledWith({
         resource: { type: 'resource', id: 'notification' },
-        action: 'read',
+        action: method === 'PUT' ? 'manage' : 'read',
       });
     },
   );
+
+  it('isolates template drafts, revisions, delivery and restoration by channel and locale', async () => {
+    const { router, registry } = await fixture();
+    const reminder = taskReminder();
+    registry.register(reminder);
+    const path = '/notifications/kinds/example.reminder';
+    const request = (action: 'preview' | 'template', input: object) =>
+      router.request(path + '/' + action, {
+        method: action === 'preview' ? 'POST' : 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ locale: 'en-US', ...input }),
+      });
+    const preview = async (channelType?: string, locale = 'en-US') =>
+      (await (await request('preview', { channelType, locale })).json()).data;
+    const save = (
+      channelType: string,
+      revision: number,
+      overrides: object,
+      locale = 'en-US',
+    ) => request('template', { channelType, revision, overrides, locale });
+    expect(
+      await (await router.request(path + '?channelType=email')).json(),
+    ).toMatchObject({
+      data: { templateByChannel: true, policies: [{ type: 'email' }] },
+    });
+    for (const channelType of ['sms', 'constructor', '', ' email']) {
+      expect(
+        (
+          await router.request(
+            path + '?channelType=' + encodeURIComponent(channelType),
+          )
+        ).status,
+      ).toBe(400);
+      expect((await request('preview', { channelType })).status).toBe(400);
+      expect((await save(channelType, 0, {})).status).toBe(400);
+    }
+    expect(await preview()).toMatchObject({
+      channelType: 'in-app',
+      edition: { revision: 0 },
+      content: { body: 'Quarterly report is due soon.' },
+    });
+    const draft = { body: 'Read {{title}}' };
+    const sample = await request('preview', { channelType: 'email', draft });
+    expect(await sample.json()).toMatchObject({
+      data: {
+        channelType: 'email',
+        content: { body: 'Read Quarterly report' },
+        edition: { revision: 0, overrides: {} },
+      },
+    });
+    expect((await save('email', 0, draft)).status).toBe(200);
+    expect((await save('email', 0, {})).status).toBe(409);
+    expect((await save('in-app', 0, { body: 'Due soon' })).status).toBe(200);
+    expect((await save('email', 0, { title: '提醒' }, 'zh-CN')).status).toBe(
+      200,
+    );
+    expect(
+      await registry
+        .kind(reminder.id)!
+        .render('en-US', { title: 'Budget' }, { channelType: 'email' }),
+    ).toMatchObject({ body: 'Read Budget' });
+    expect((await save('email', 1, {})).status).toBe(200);
+    expect(await preview('email')).toMatchObject({
+      edition: { revision: 2 },
+      content: { body: 'Please review Quarterly report by Friday.' },
+    });
+    expect(await preview('email', 'zh-CN')).toMatchObject({
+      edition: { revision: 1, overrides: { title: '提醒' } },
+    });
+    expect(await preview('in-app')).toMatchObject({
+      edition: { revision: 1 },
+      content: { body: 'Due soon' },
+    });
+  });
 
   it('supports filters, detail, missing/empty results and strict synthetic-only preview', async () => {
     const { router, render, registry } = await fixture();

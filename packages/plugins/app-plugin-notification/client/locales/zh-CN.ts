@@ -58,6 +58,7 @@ const zhCN: NotificationResource = {
     customized: '已使用自定义文案',
     discard: '放弃修改',
     discardOnClose: '关闭后，这次对文案的修改会丢失。',
+    discardOnChannel: '切换渠道会丢失尚未保存的更改。',
     discardOnLanguage: '切换语言后，当前语言未保存的修改会丢失。',
     discardTitle: '放弃未保存的修改？',
     editForbidden: '需要管理权限才能修改文案。',

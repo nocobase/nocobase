@@ -11,7 +11,10 @@ import {
   DELIVERY_OUTCOMES,
   type NotificationDeliveryOutcome,
 } from '../routes/settings-schemas.js';
-import { templateSchema } from '../routes/template-schemas.js';
+import {
+  kindChannelQuery,
+  templateSchema,
+} from '../routes/template-schemas.js';
 /** Reusable SettingsEnv for this plugin's API routes. */
 export type SettingsEnv = {
   Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
@@ -27,6 +30,8 @@ export const readAccess =
 /** Reusable manageAccess for this plugin's API routes. */
 export const manageAccess =
   'Requires the `manage` action of the `notification` settings item.';
+
+export { kindChannelQuery };
 
 /** Reusable kindParams for this plugin's API routes. */
 export const kindParams: z.ZodObject<{ kindId: z.ZodString }> = z.object({
@@ -87,12 +92,14 @@ export const deliveryListQuery: z.ZodObject<{
 /** The body of `PUT /notifications/kinds/:kindId/template`; text is trimmed, and blank text is refused. */
 export const templateUpdateInput: z.ZodObject<{
   locale: z.ZodString;
+  channelType: z.ZodOptional<z.ZodString>;
   revision: z.ZodNumber;
   overrides: z.ZodObject<{
     title: z.ZodOptional<z.ZodString>;
     body: z.ZodOptional<z.ZodString>;
   }>;
 }> = z.strictObject({
+  ...kindChannelQuery.shape,
   locale: z.string().trim().min(1).max(50),
   revision: z.number().int().nonnegative(),
   overrides: z.strictObject({

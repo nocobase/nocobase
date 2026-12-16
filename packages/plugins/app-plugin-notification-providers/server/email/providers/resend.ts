@@ -98,7 +98,7 @@ export class ResendChannel extends MailSenderChannel {
         provider: 'resend',
       }),
       RESEND_CAPABILITIES,
-      context.container,
+      context,
     );
     if (context.container.has(loggingToken))
       context.container

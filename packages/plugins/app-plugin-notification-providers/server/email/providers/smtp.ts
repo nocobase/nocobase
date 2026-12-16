@@ -95,7 +95,7 @@ export class SmtpChannel extends MailSenderChannel {
         provider: 'smtp',
       }),
       undefined,
-      context.container,
+      context,
     );
     if (context.container.has(loggingToken))
       context.container

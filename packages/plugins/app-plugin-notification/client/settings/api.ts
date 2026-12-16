@@ -142,18 +142,20 @@ export interface NotificationSettingsApi {
     name: string,
   ): Promise<{ readonly notificationId: string; readonly status: string }>;
   kinds(): Promise<readonly NotificationKindListItem[]>;
-  kind(id: string): Promise<NotificationTemplateView>;
+  kind(id: string, channelType?: string): Promise<NotificationTemplateView>;
   /** `draft` previews unsaved application defaults instead of the saved ones. */
   previewKind(
     id: string,
     locale: string,
     draft?: { readonly title?: string; readonly body?: string },
+    channelType?: string,
   ): Promise<NotificationTemplatePreview>;
   /** Saves application defaults; empty `overrides` restores the built-in text. */
   saveKindTemplate(
     id: string,
     input: {
       readonly locale: string;
+      readonly channelType?: string;
       readonly revision: number;
       readonly overrides: { readonly title?: string; readonly body?: string };
     },
@@ -194,12 +196,16 @@ export function notificationSettingsApi(
         method: 'POST',
       }),
     kinds: () => data({ path: 'notifications/kinds' }),
-    kind: (id) => data({ path: `notifications/kinds/${segment(id)}` }),
-    previewKind: (id, locale, draft) =>
+    kind: (id, channelType) =>
+      data({
+        ...(channelType !== undefined && { query: { channelType } }),
+        path: `notifications/kinds/${segment(id)}`,
+      }),
+    previewKind: (id, locale, draft, channelType) =>
       data({
         path: `notifications/kinds/${segment(id)}/preview`,
         method: 'POST',
-        json: draft ? { locale, draft } : { locale },
+        json: { locale, draft, channelType },
       }),
     async saveKindTemplate(id, input) {
       await api.request({

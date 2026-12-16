@@ -454,6 +454,8 @@ export interface NotificationManagerOptions<
   readonly config: NotificationConfigInput;
   readonly registry?: NotificationRegistry;
   readonly container?: ServiceContainer;
+  readonly publicOrigin?: string;
+  readonly publicBasePath?: string;
   readonly store?: NotificationStore;
   /** The notification kinds `notify()` sends; without it `notify()` knows no kind. */
   readonly kinds?: NotificationTemplateRegistry;

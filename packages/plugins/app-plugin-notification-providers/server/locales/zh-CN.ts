@@ -31,6 +31,8 @@ const zhCN: NotificationProvidersResource = {
     region: '地域',
   },
   issues: {
+    emailOrigin:
+      '请设置 app.publicOrigin 或 APP_PUBLIC_ORIGIN，以便在邮件中附上指向本应用的链接。',
     dingtalkSecret:
       '未设置加签密钥。钉钉机器人开启「加签」后，没有 secret 的消息都会被拒绝：请把 secret 设为机器人的加签密钥，或改用关键词、IP 白名单保护机器人。',
     smsNoPhoneDirectory:

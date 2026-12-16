@@ -63,6 +63,8 @@ const deDE: LocaleResource<typeof enUS> = {
     customized: 'Eigener Text',
     discard: 'Änderungen verwerfen',
     discardOnClose: 'Beim Schließen gehen Ihre Textänderungen verloren.',
+    discardOnChannel:
+      'Beim Wechsel des Kanals gehen nicht gespeicherte Änderungen verloren.',
     discardOnLanguage:
       'Beim Wechseln gehen ungespeicherte Änderungen der aktuellen Sprache verloren.',
     discardTitle: 'Ungespeicherte Änderungen verwerfen?',

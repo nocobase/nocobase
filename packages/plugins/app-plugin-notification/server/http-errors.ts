@@ -11,6 +11,7 @@ import {
 } from '@nocobase/i18n/server';
 import type { Context, ErrorHandler } from 'hono';
 
+import { NotificationTemplateChannelError } from './templates.js';
 import enUS from './locales/en-US.js';
 import { NOTIFICATION_NAMESPACE } from './types.js';
 
@@ -56,7 +57,20 @@ export function notificationApiError(
   });
 }
 
-export const notificationErrorHandler: ErrorHandler = apiErrorHandler;
+export const notificationErrorHandler: ErrorHandler = (error, context) =>
+  apiErrorHandler(
+    error instanceof NotificationTemplateChannelError
+      ? notificationApiError(context, {
+          status: 'INVALID_ARGUMENT',
+          reason: 'INVALID_TEMPLATE_CHANNEL',
+          key: 'errors.preferenceUnknown',
+          fieldViolations: [
+            { field: 'channelType', description: error.message },
+          ],
+        })
+      : error,
+    context,
+  );
 
 function localize(
   context: Context,

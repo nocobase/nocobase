@@ -61,6 +61,7 @@ const esES: LocaleResource<typeof enUS> = {
     customized: 'Usando texto personalizado',
     discard: 'Descartar cambios',
     discardOnClose: 'Si cierras, se perderán los cambios en el texto.',
+    discardOnChannel: 'Si cambias de canal, perderás los cambios sin guardar.',
     discardOnLanguage:
       'Al cambiar de idioma se perderán los cambios no guardados.',
     discardTitle: '¿Descartar los cambios no guardados?',

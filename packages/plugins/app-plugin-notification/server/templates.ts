@@ -29,21 +29,28 @@ export type NotificationKindData = Readonly<Record<string, unknown>>;
 
 export interface NotificationTemplateDefinition extends Omit<
   NotificationTemplateView,
-  'channels' | 'localeMode' | 'categoryKey' | 'policies'
+  'channels' | 'localeMode' | 'categoryKey' | 'policies' | 'templateByChannel'
 > {
   /** Opt-in application defaults. The contributor owns persistence, validation and use at delivery time. */
   readonly applicationTemplate?: {
-    read(locale: string): Promise<NotificationTemplateEdition>;
+    /** Keep a separate edition per declared channel type and locale. Defaults to the first declared type. */
+    readonly byChannel?: boolean;
+    read(
+      locale: string,
+      channelType?: string,
+    ): Promise<NotificationTemplateEdition>;
     /** `actor` names who saved, for the contributor to record with the change. */
     save(
       locale: string,
       overrides: NotificationTemplateEdition['overrides'],
       revision: number,
       actor?: NotificationTemplateActor,
+      channelType?: string,
     ): Promise<'saved' | 'invalid' | 'conflict'>;
     sample(
       locale: string,
       source: NotificationTemplateContent,
+      channelType?: string,
     ): NotificationTemplateContent;
   };
   readonly channelSelection?: 'recipient';
@@ -65,12 +72,15 @@ export interface NotificationTemplateDefinition extends Omit<
     | (() => NotificationTemplateView['channels']);
   /**
    * The message of one send, for `notify()`: required with channel policies. Pure: no I/O or business record lookup,
-   * everything it needs comes in `data`. `locale` is the application's default language when the kind declares it,
+   * use the supplied data and rendering context. `locale` is the application's default language when the kind declares it,
    * otherwise the kind's first locale.
    */
   readonly content?: (input: {
     readonly locale: string;
     readonly data: NotificationKindData;
+    readonly channelType?: string;
+    /** Validated public destination, when available. Include it explicitly in text or HTML where appropriate. */
+    readonly targetUrl?: string;
   }) => NotificationTemplateContent | Promise<NotificationTemplateContent>;
   /**
    * Synthetic data for the preview, rendered with `content`. The definition view then renders `content` with each
@@ -81,6 +91,7 @@ export interface NotificationTemplateDefinition extends Omit<
   readonly render?: (
     locale: string,
     example: 'definition' | 'sample',
+    channelType?: string,
   ) => NotificationTemplateContent | Promise<NotificationTemplateContent>;
 }
 
@@ -101,6 +112,7 @@ export interface NotificationKindRuntime {
   render(
     locale: string,
     data: NotificationKindData,
+    options?: { readonly channelType?: string; readonly targetUrl?: string },
   ): Promise<NotificationTemplateContent>;
 }
 
@@ -164,9 +176,13 @@ export class NotificationTemplateRegistry {
     );
   }
 
-  public get(id: string): NotificationTemplateView | undefined {
+  public get(
+    id: string,
+    channelType?: string,
+  ): NotificationTemplateView | undefined {
     const definition = this.definitions.get(id);
-    return definition ? this.view(definition) : undefined;
+    if (!definition) return undefined;
+    return this.view(definition, channelType);
   }
 
   /** The kind `notify()` sends, or `undefined` when no kind with channel policies has this id. */
@@ -179,13 +195,15 @@ export class NotificationTemplateRegistry {
       view,
       channelSelection: definition.channelSelection ?? 'recipient',
       policies: view.policies ?? [],
-      render: async (locale, data) =>
+      render: async (locale, data, { channelType, targetUrl } = {}) =>
         projectContent(
           await definition.content!({
             locale: definition.locales.includes(locale)
               ? locale
               : definition.locales[0],
             data,
+            ...(channelType !== undefined && { channelType }),
+            ...(targetUrl !== undefined && { targetUrl }),
           }),
         ),
     };
@@ -200,15 +218,23 @@ export class NotificationTemplateRegistry {
     id: string,
     locale: string,
     draft?: NotificationTemplateEdition['overrides'],
+    channelType?: string,
   ): Promise<NotificationTemplatePreview | undefined> {
     const definition = this.definitions.get(id);
     if (!definition) return undefined;
+    const selected = templateChannel(definition, channelType);
+    // Preserve the original argument lists for legacy contributors.
+    const channelArgs: [] | [string] = selected === undefined ? [] : [selected];
+    const channel = selected === undefined ? {} : { channelType: selected };
     const effectiveLocale = definition.locales.includes(locale)
       ? locale
       : definition.locales[0];
     if (definition.applicationTemplate) {
       const { revision, defaults, overrides } =
-        await definition.applicationTemplate.read(effectiveLocale);
+        await definition.applicationTemplate.read(
+          effectiveLocale,
+          ...channelArgs,
+        );
       const edition = {
         revision,
         defaults: { title: defaults.title, body: defaults.body },
@@ -226,7 +252,11 @@ export class NotificationTemplateRegistry {
         : { ...edition.defaults, ...edition.overrides };
       let sample: NotificationTemplateContent;
       try {
-        sample = definition.applicationTemplate.sample(effectiveLocale, source);
+        sample = definition.applicationTemplate.sample(
+          effectiveLocale,
+          source,
+          ...channelArgs,
+        );
       } catch (error) {
         if (!draft) throw error;
         throw new NotificationTemplateInvalidError({ cause: error });
@@ -235,24 +265,27 @@ export class NotificationTemplateRegistry {
         synthetic: true,
         requestedLocale: locale,
         effectiveLocale,
+        ...channel,
         edition,
         definition: source,
         content: projectContent(sample),
       };
     }
     const content = await (definition.render
-      ? definition.render(effectiveLocale, 'sample')
+      ? definition.render(effectiveLocale, 'sample', ...channelArgs)
       : definition.content!({
           locale: effectiveLocale,
           data: definition.sample!,
+          ...channel,
         }));
     const source = definition.render
-      ? await definition.render(effectiveLocale, 'definition')
-      : await definitionContent(definition, effectiveLocale, content);
+      ? await definition.render(effectiveLocale, 'definition', ...channelArgs)
+      : await definitionContent(definition, effectiveLocale, content, selected);
     return {
       synthetic: true,
       requestedLocale: locale,
       effectiveLocale,
+      ...channel,
       content: projectContent(content),
       definition: projectContent(source),
     };
@@ -264,10 +297,21 @@ export class NotificationTemplateRegistry {
     overrides: NotificationTemplateEdition['overrides'],
     revision: number,
     actor?: NotificationTemplateActor,
+    channelType?: string,
   ): Promise<'saved' | 'invalid' | 'conflict' | 'unavailable'> {
     const definition = this.definitions.get(id);
-    if (!definition?.applicationTemplate) return 'unavailable';
+    if (!definition) return 'unavailable';
+    const selected = templateChannel(definition, channelType);
+    if (!definition.applicationTemplate) return 'unavailable';
     if (!definition.locales.includes(locale)) return 'invalid';
+    if (selected !== undefined)
+      return definition.applicationTemplate.save(
+        locale,
+        overrides,
+        revision,
+        actor,
+        selected,
+      );
     return actor
       ? definition.applicationTemplate.save(locale, overrides, revision, actor)
       : definition.applicationTemplate.save(locale, overrides, revision);
@@ -275,6 +319,7 @@ export class NotificationTemplateRegistry {
 
   private view(
     definition: NotificationKindDefinition,
+    channelType?: string,
   ): NotificationTemplateView {
     const policies: readonly NotificationKindChannelPolicy[] | undefined =
       definition.channelSelection === 'sender'
@@ -291,11 +336,22 @@ export class NotificationTemplateRegistry {
                 : declared;
               return { type, policy, adjustable: policy !== 'required' };
             });
+    const selectedPolicies =
+      channelType === undefined
+        ? policies
+        : policies?.filter(({ type }) => type === channelType);
     const channels =
       typeof definition.channels === 'function'
-        ? definition.channels()
-        : (this.options.channelsOfTypes?.(policies!.map(({ type }) => type)) ??
-          []);
+        ? definition
+            .channels()
+            .filter(
+              ({ type }) => channelType === undefined || type === channelType,
+            )
+        : (this.options.channelsOfTypes?.(
+            selectedPolicies!.map(({ type }) => type),
+          ) ?? []);
+    if (channelType !== undefined && !(selectedPolicies ?? channels).length)
+      throw new NotificationTemplateChannelError();
     return {
       id: definition.id,
       contributor: definition.contributor,
@@ -323,7 +379,10 @@ export class NotificationTemplateRegistry {
           enabled,
         }),
       ),
-      ...(policies ? { policies } : {}),
+      ...(selectedPolicies ? { policies: selectedPolicies } : {}),
+      ...(definition.applicationTemplate?.byChannel && {
+        templateByChannel: true,
+      }),
     };
   }
 }
@@ -337,6 +396,7 @@ async function definitionContent(
   definition: NotificationKindDefinition,
   locale: string,
   sampleContent: NotificationTemplateContent,
+  channelType?: string,
 ): Promise<NotificationTemplateContent> {
   const sample = definition.sample ?? {};
   const placeholders = Object.fromEntries(
@@ -355,11 +415,43 @@ async function definitionContent(
   );
   for (const data of [placeholders, typed])
     try {
-      return await definition.content!({ locale, data });
+      return await definition.content!({
+        locale,
+        data,
+        ...(channelType !== undefined && { channelType }),
+      });
     } catch {
       // Try with fewer placeholders, then fall back to the sample message.
     }
   return sampleContent;
+}
+
+export class NotificationTemplateChannelError extends Error {
+  constructor() {
+    super('The notification kind does not declare this channel type.');
+    this.name = 'NotificationTemplateChannelError';
+  }
+}
+
+/** Validate against the kind, never the enabled transports. Legacy application templates share one edition. */
+function templateChannel(
+  definition: NotificationKindDefinition,
+  requested?: string,
+): string | undefined {
+  if (requested === undefined && !definition.applicationTemplate?.byChannel)
+    return undefined;
+  const types =
+    definition.channelSelection === 'sender'
+      ? definition.channels
+      : typeof definition.channels === 'function'
+        ? definition.channels().map(({ type }) => type)
+        : Object.keys(definition.channels);
+  if (requested !== undefined && !types.includes(requested))
+    throw new NotificationTemplateChannelError();
+  if (!definition.applicationTemplate) return requested;
+  return definition.applicationTemplate.byChannel
+    ? (requested ?? types[0])
+    : undefined;
 }
 
 /** A draft of application defaults that does not render, such as one naming a variable the kind does not have. */
@@ -418,6 +510,10 @@ function validateKindShape(definition: NotificationKindDefinition): void {
         `Notification kind "${id}" has an unknown channel selection mode.`,
       );
     if (typeof channels === 'function') {
+      if (definition.applicationTemplate?.byChannel)
+        throw new Error(
+          'Channel-specific application templates require declared channel policies or a sender allowlist.',
+        );
       if (!definition.render)
         throw new Error(`Notification template "${id}" requires render().`);
       return;

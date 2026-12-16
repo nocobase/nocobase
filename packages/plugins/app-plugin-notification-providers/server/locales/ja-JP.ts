@@ -33,6 +33,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     region: 'リージョン',
   },
   issues: {
+    emailOrigin:
+      'メールにこのアプリへのリンクを含めるには、app.publicOrigin または APP_PUBLIC_ORIGIN を設定してください。',
     dingtalkSecret:
       '署名シークレットが未設定です。署名を有効にした DingTalk ロボットは secret のないメッセージをすべて拒否します。secret にロボットの署名シークレットを設定するか、キーワードや IP 許可リストで保護してください。',
     smsNoPhoneDirectory:

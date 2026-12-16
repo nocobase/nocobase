@@ -25,6 +25,7 @@ import type {
   NotificationPreferencesView,
 } from '../shared/preferences.js';
 import { NotificationLogs } from './logs.js';
+import { resolveNotificationTargetUrl } from './target-url.js';
 import type { NotificationKindRuntime } from './templates.js';
 import type {
   NotificationTemplateContent,
@@ -741,7 +742,10 @@ export class NotificationManager<
           `${record.userId}\u0000${record.channelType}`,
           record.enabled,
         );
-    const content: Omit<NotificationContent, 'title' | 'body' | 'html'> = {
+    const content: Omit<
+      NotificationContent,
+      keyof NotificationTemplateContent
+    > = {
       kind: kindId,
       category: kind.view.categoryKey,
       ...(input.target === undefined ? {} : { target: input.target }),
@@ -749,12 +753,20 @@ export class NotificationManager<
       key: idempotencyKey,
     };
     const localeOf = await this.recipientLocales(kind, userIds);
+    const targetUrl = resolveNotificationTargetUrl(input.target, this.options);
     const renderings = new Map<string, Promise<NotificationTemplateContent>>();
-    const render = (locale: string): Promise<NotificationTemplateContent> => {
-      let rendering = renderings.get(locale);
+    const render = (
+      channelType: string,
+      locale: string,
+    ): Promise<NotificationTemplateContent> => {
+      const key = JSON.stringify([channelType, locale]);
+      let rendering = renderings.get(key);
       if (!rendering) {
-        rendering = kind.render(locale, input.data ?? {});
-        renderings.set(locale, rendering);
+        rendering = kind.render(locale, input.data ?? {}, {
+          channelType,
+          targetUrl,
+        });
+        renderings.set(key, rendering);
       }
       return rendering;
     };
@@ -793,7 +805,7 @@ export class NotificationManager<
       }
       for (const [locale, addressed] of byLocale) {
         const composed = channel.audience.compose(
-          { ...content, ...(await render(locale)) },
+          { ...content, ...(await render(type, locale)) },
           addressed,
         );
         const expanded = await this.expandMessage(channel.name, composed);
@@ -1598,7 +1610,12 @@ export class NotificationManager<
     const registered = this.registry.channelType(type);
     if (registered) {
       const runtime = await registered.create(
-        { channelName: name, container: this.container },
+        {
+          channelName: name,
+          container: this.container,
+          publicOrigin: this.options.publicOrigin,
+          publicBasePath: this.options.publicBasePath,
+        },
         config,
       );
       this.channelManager.register(name, runtime);

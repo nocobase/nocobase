@@ -22,6 +22,7 @@ export function renderTaskNotification(
     readonly status: string;
   },
   event: 'assigned' | 'updated',
+  taskUrl?: string,
 ): { title: string; body: string } {
   return {
     title:
@@ -32,6 +33,7 @@ export function renderTaskNotification(
       `Task: ${task.title}`,
       `Description: ${task.description}`,
       `Status: ${task.status}`,
+      ...(taskUrl ? [`Open task: ${taskUrl}`] : []),
     ].join('\n'),
   };
 }
@@ -97,7 +99,7 @@ export class TaskTemplateProvider extends ServiceProvider<AppPluginApplication> 
           ],
           // Sent with `notify()`: always in the inbox, on a person's devices unless they turn push off, never by email unless they turn it on.
           channels: { 'in-app': 'required', 'web-push': 'on', email: 'off' },
-          content: ({ data }) =>
+          content: ({ data, channelType, targetUrl }) =>
             renderTaskNotification(
               {
                 title: String(data.title),
@@ -105,6 +107,7 @@ export class TaskTemplateProvider extends ServiceProvider<AppPluginApplication> 
                 status: String(data.status),
               },
               event,
+              channelType === 'email' ? targetUrl : undefined,
             ),
           sample: {
             title: 'Review the sample proposal',

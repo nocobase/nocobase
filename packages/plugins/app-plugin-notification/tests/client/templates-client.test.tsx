@@ -100,11 +100,13 @@ async function renderPage({
   locale,
   initial,
   saved = {},
+  byChannel = false,
 }: {
   list?: unknown;
   locale?: string;
   initial?: string;
   saved?: { title?: string; body?: string };
+  byChannel?: boolean;
 } = {}) {
   const calls: string[] = [];
   const bodies: unknown[] = [];
@@ -147,16 +149,25 @@ async function renderPage({
       if (path === 'authorization/permissions')
         return { data: { unrestricted: true, permissions: [] } };
       if (path === 'notifications/kinds') return list;
+      if (byChannel && path === 'notifications/kinds/approval.requested')
+        return { data: { ...editable, templateByChannel: true } };
       if (path === 'notifications/kinds/approval.requested/template')
         return { data: true };
       if (path === 'notifications/kinds/approval.requested/preview') {
-        const draft = (json as { draft?: { body?: string } }).draft;
+        const { draft, channelType } = json as {
+          draft?: { body?: string };
+          channelType?: string;
+        };
         return {
           data: {
             synthetic: true,
             requestedLocale: (json as { locale: string }).locale,
             effectiveLocale: (json as { locale: string }).locale,
-            edition: edition(saved),
+            channelType,
+            edition:
+              channelType === 'email'
+                ? { ...edition({ title: 'Email title' }), revision: 5 }
+                : edition(saved),
             definition: { title: 'Review {{title}}', body: 'Please review' },
             content: {
               title: 'Review Budget',
@@ -255,6 +266,40 @@ describe('notification template directory', () => {
       locale: 'en-US',
       draft: { title: '', body: 'Check {{title}}' },
     });
+  });
+
+  it('guards unsaved text when switching channels and saves only the selected edition', async () => {
+    const calls = await renderPage({ initial: editable.id, byChannel: true });
+    const drawer = within(await screen.findByRole('dialog'));
+    const body = await drawer.findByRole('textbox', { name: 'Body' });
+    const channel = drawer.getByRole('combobox', { name: 'Channel' });
+    expect(channel).toHaveTextContent('In-app messages');
+    fireEvent.change(body, { target: { value: 'Inbox draft' } });
+    fireEvent.click(channel);
+    const option = await screen.findByRole('option', { name: 'Email' });
+    fireEvent.pointerDown(option, { pointerType: 'mouse' });
+    fireEvent.click(option);
+    const confirm = within(await screen.findByRole('alertdialog'));
+    fireEvent.click(confirm.getByRole('button', { name: 'Discard changes' }));
+    expect(await drawer.findByDisplayValue('Email title')).toBeVisible();
+    const email = drawer.getByRole('textbox', { name: 'Body' });
+    expect(email).toHaveValue('');
+    fireEvent.change(email, { target: { value: 'Read {{title}}' } });
+    expect(await drawer.findByText('Read Budget')).toBeVisible();
+    expect(calls.bodies).toContainEqual({
+      locale: 'en-US',
+      channelType: 'email',
+      draft: { title: 'Email title', body: 'Read {{title}}' },
+    });
+    fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls.bodies).toContainEqual({
+        locale: 'en-US',
+        channelType: 'email',
+        revision: 5,
+        overrides: { title: 'Email title', body: 'Read {{title}}' },
+      }),
+    );
   });
 
   it('restores the built-in text after confirming', async () => {

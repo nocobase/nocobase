@@ -49,7 +49,7 @@ await notification.send({
 
 ## Notifying people: kinds and `notify()`
 
-Business code that tells a person something registers a **notification kind** and calls `notify()`; the notification service resolves the configured channels and recipients. Kinds can optionally expose editable per-language application defaults through `applicationTemplate`. The settings editor uses its read, save and sample callbacks; the contributor applies the defaults when preparing the real message. A kind is registered with `notificationTemplateRegistryToken` in a server provider's `boot()`: its id, contributor, category, name, trigger, recipients, locales, variables, `content({ locale, data })` returning `{ title, body, html? }`, a synthetic `sample`, and, by default, `channels` with a policy per channel type: `required` (always sent, the person cannot turn it off), `on` (sent unless they turn it off) or `off` (sent only when they turn it on).
+Business code that tells a person something registers a **notification kind** and calls `notify()`; the notification service resolves the configured channels and recipients. Kinds can optionally expose editable per-language application defaults through `applicationTemplate`. The settings editor uses its read, save and sample callbacks; the contributor applies the defaults when preparing the real message. A kind is registered with `notificationTemplateRegistryToken` in a server provider's `boot()`: its id, contributor, category, name, trigger, recipients, locales, variables, `content({ locale, data, channelType, targetUrl })` returning `{ title, body, html? }`, a synthetic `sample`, and, by default, `channels` with a policy per channel type: `required` (always sent, the person cannot turn it off), `on` (sent unless they turn it off) or `off` (sent only when they turn it on).
 
 ```ts
 const release = kinds.register({
@@ -64,9 +64,12 @@ const release = kinds.register({
   languagePolicy: 'English',
   variables: [{ name: 'title', description: 'The request title' }],
   channels: { 'in-app': 'required', 'web-push': 'on', email: 'off' },
-  content: ({ data }) => ({
+  content: ({ data, channelType, targetUrl }) => ({
     title: `Approve ${String(data.title)}`,
-    body: 'A request waits for you.',
+    body:
+      channelType === 'email' && targetUrl
+        ? `Review the request at ${targetUrl} today.`
+        : 'A request waits for you.',
   }),
   sample: { title: 'Purchase of 3 laptops' },
 });
@@ -80,9 +83,11 @@ await notification.notify('approval.requested', {
 });
 ```
 
+Set [`applicationTemplate.byChannel`](skills/nocobase-app-plugin-notification/references/template-directory.md#channel-specific-defaults) to `true` to edit and version each channel type and language separately. The contributor stores each edition and applies it during delivery. Existing templates share one edition per language. For email, include the [public target URL](skills/nocobase-app-plugin-notification/references/sending-notifications.md) in the text or HTML only when the template calls for a link. Email channels send the rendered content unchanged. The inbox and Web Push use the original target for navigation.
+
 To choose channels per event, register the kind with `channelSelection: 'sender'` and an allowlist such as `channels: ['in-app', 'email']`. Every call must pass `channelTypes`: for example, `notify(id, { to, channelTypes: ['email'] })` selects email, and `[]` selects no delivery. These kinds do not appear in personal preferences. For recipient-managed kinds (the default), declare a channel policy map and omit `channelTypes` so required channels and personal choices apply.
 
-For recipient-managed kinds, `notify()` reads every recipient's choices for the kind in one query, asks each enabled channel type how to reach the people left (`resolveUsers(userIds)`: in-app by user id, email by the account address, web-push by the person's enabled devices), and renders the kind once per language: each person's own language when the kind offers it (the users plugin provides it through `notificationUserLocalesToken`), otherwise the application's default. It then makes one send with a message per channel and language, so delivery, idempotency, retries and the delivery log are the same as for a direct send. A repeat under the same `idempotencyKey` returns the first send when it is the same request (kind, people, selected channel types, data, target and source), even if preferences changed since; any other request under that key, including a direct `send()`, fails with `IDEMPOTENCY_KEY_CONFLICT`. Its result is `{ send, skipped }`, where `skipped` lists each person and channel type left out with the reason (`preference`, `no_channel` or `no_recipient`). For each channel type it uses the first enabled channel of that type in `notification.channels`. Keep `send()` and `sendTransient()` for recipients that are not users, such as an operations group, an external mailbox or a one-time code.
+For recipient-managed kinds, `notify()` reads every recipient's choices for the kind in one query, asks each enabled channel type how to reach the people left (`resolveUsers(userIds)`: in-app by user id, email by the account address, web-push by the person's enabled devices), and renders the kind once per channel type and language: each person's own language when the kind offers it (the users plugin provides it through `notificationUserLocalesToken`), otherwise the application's default. It then makes one send with a message per channel and language, so delivery, idempotency, retries and the delivery log are the same as for a direct send. A repeat under the same `idempotencyKey` returns the first send when it is the same request (kind, people, selected channel types, data, target and source), even if preferences changed since; any other request under that key, including a direct `send()`, fails with `IDEMPOTENCY_KEY_CONFLICT`. Its result is `{ send, skipped }`, where `skipped` lists each person and channel type left out with the reason (`preference`, `no_channel` or `no_recipient`). For each channel type it uses the first enabled channel of that type in `notification.channels`. Keep `send()` and `sendTransient()` for recipients that are not users, such as an operations group, an external mailbox or a one-time code.
 
 A channel type reaches users by implementing `resolveUsers(userIds)` and `compose(content, recipients)` beside `validateMessage`; a type without them is never chosen by `notify()`. An optional `recipientKey(recipient)` names what the delivery log files a recipient under and administrators filter by, such as web-push's device id. Its static `summarize(config)` returns the safe `{ label, value, status? }` lines the settings page shows in a channel's configuration dialog: mask every secret and give it `status: 'set' | 'unset'`, which the page shows instead of the value. An optional instance `diagnose()` returns the problems an administrator should fix, such as a missing signing secret, each a `{ message, blocksTest? }`; one with `blocksTest` turns the channel's test off with the message as the reason. A `label` or a message may be a `NotificationI18nText` from the type's own server locales: the settings routes resolve it in the request's language. `contributor` names its package.
 
