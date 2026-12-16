@@ -8,9 +8,15 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 import { ApiError } from '@nocobase/app-server/router';
+import type { Agent } from '../../shared/agents.js';
 import { createCredential, hashCredential } from '../kernel/crypto.js';
 
 export const ONLINE_AGENT_CREDENTIAL = 'online-agent';
+
+/** What an OnlineAgent credential keeps when backed by a configured Chat Agent. */
+export interface OnlineAgentCredentialData {
+  readonly agent?: Agent;
+}
 const PREFIX = 'fgo_';
 const refused = () =>
   new ApiError({
@@ -28,6 +34,7 @@ export class OnlineAgentCredentials {
   issue(
     userId: string,
     executionId: string,
+    data?: OnlineAgentCredentialData,
   ): { token: string; release(): void } {
     const now = Date.now();
     for (const [key, credential] of this.entries) {
@@ -45,6 +52,7 @@ export class OnlineAgentCredentials {
       userId,
       scheme: 'runToken',
       expiresAt: new Date(now + this.ttlMs),
+      ...(data ? { data } : {}),
     });
     return { token, release };
   }

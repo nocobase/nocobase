@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { HEADERS } from '@nocobase/agent-protocol';
 import type { OnlineAgentCredentials } from '../../cli/online-credential.js';
 import { callerIdentityOf } from '../../cli/run-credential.js';
+import { chatAgentId } from '../../core/agents/agent.service.js';
 import {
   Bash,
   getCommandNames,
@@ -129,10 +130,24 @@ async function createSandbox(
     const application = deps.cli?.();
     let surface: CommandSurface | undefined;
     if (application) {
-      lease = application.credentials.issue(
-        input.context.user.id,
-        input.executionId ?? randomUUID(),
-      );
+      const agentId =
+        input.agentId ??
+        (input.context.selectedModel
+          ? chatAgentId(
+              input.context.selectedModel.modelService,
+              input.context.selectedModel.model,
+            )
+          : undefined);
+      const agent =
+        agentId && deps.findAgent
+          ? ((await deps.findAgent(agentId)) ?? undefined)
+          : undefined;
+      const executionId = input.executionId ?? randomUUID();
+      lease = agent
+        ? application.credentials.issue(input.context.user.id, executionId, {
+            agent,
+          })
+        : application.credentials.issue(input.context.user.id, executionId);
       surface = await loadCommandSurface(application, lease.token);
     }
     return new SandboxExecution(preparation, input, filesystem, surface, lease);

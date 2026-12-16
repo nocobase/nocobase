@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEADERS } from '@nocobase/agent-protocol';
-import { OnlineAgentCredentials } from '../server/cli/online-credential.js';
+import {
+  ONLINE_AGENT_CREDENTIAL,
+  OnlineAgentCredentials,
+} from '../server/cli/online-credential.js';
+import { callerIdentityOf } from '../server/cli/run-credential.js';
 import { hashCredential } from '../server/kernel/crypto.js';
 
 afterEach(() => {
@@ -54,5 +58,32 @@ describe('OnlineAgent credential cleanup', () => {
     lease.release();
     expect(credentials['entries'].size).toBe(0);
     expect(() => credentials.resolve(headers)).toThrow();
+  });
+
+  it('carries the configured Chat Agent onto CallerIdentity while keeping user kind', async () => {
+    const credentials = new OnlineAgentCredentials();
+    const agent = {
+      id: 'chat:openai/gpt-5',
+      name: 'GPT-5',
+      actions: ['crm.deals/view'],
+    } as never;
+    const lease = credentials.issue('alice', 'exec-1', { agent });
+    const resolved = await credentials.resolve(
+      new Headers({ [HEADERS.runToken]: lease.token }),
+    );
+    expect(resolved?.type).toBe(ONLINE_AGENT_CREDENTIAL);
+    expect(
+      callerIdentityOf({
+        user: { id: 'alice', name: 'Alice', email: 'alice@example.com' },
+        session: { id: 'exec-1' },
+        credential: resolved,
+      } as never),
+    ).toEqual({
+      kind: 'user',
+      userId: 'alice',
+      displayName: 'Alice',
+      agent,
+    });
+    lease.release();
   });
 });

@@ -267,6 +267,10 @@ export class NativeOnlineAgent {
         {
           sessionId: id,
           executionId,
+          agentId:
+            config.agentId && config.agentId !== 'online'
+              ? config.agentId
+              : chatAgentId(selected.modelService, selected.model),
           context: entryContext,
           skill: config.skill ?? [],
         },

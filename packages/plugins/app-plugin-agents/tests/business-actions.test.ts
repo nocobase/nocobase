@@ -8,6 +8,7 @@ import { Hono } from 'hono';
 import { type ResourceRef } from '@nocobase/authorization/core';
 import { describe, expect, it } from 'vitest';
 
+import { ONLINE_AGENT_CREDENTIAL } from '../server/cli/online-credential.js';
 import { createAgentActionCatalog } from '../server/core/agents/actions.js';
 import {
   AGENTS_VIEW_ACTION,
@@ -145,6 +146,96 @@ describe('business actions from the authorization plugin', () => {
     expect(await gate.allowed({ ...identity, agent: undefined })).toEqual(
       new Set([AGENTS_VIEW_ACTION, RUN_SELF_ACTION]),
     );
+  });
+
+  it('enforces Chat Agent action permissions and blocks human-only actions on OnlineAgent callers', async () => {
+    const gate = createCallerGate();
+    gate.fallback(businessActionGate(authorization()));
+    // OnlineAgent keeps kind 'user' so person-only routes still accept it, while carrying its Chat Agent.
+    expect(
+      await gate.allowed({
+        kind: 'user',
+        userId: 'bob',
+        displayName: 'Bob',
+        agent: {
+          actions: ['crm.deals/view', 'crm.deals/delete', 'secrets/read'],
+        } as never,
+      }),
+    ).toEqual(new Set([AGENTS_VIEW_ACTION, 'crm.deals/view']));
+
+    const policy = runActionPolicy(authorization(), {
+      actions: createAgentActionCatalog(),
+      gate: createCallerGate(),
+    });
+    const app = new Hono()
+      .get(
+        '/deals',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: ['crm.deals/view'] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action: 'crm.deals/view' }) }),
+        (context) => context.body(null, 204),
+      )
+      .post(
+        '/export',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: ['crm.deals/view'] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action: 'crm.deals/export' }) }),
+        (context) => context.body(null, 204),
+      )
+      .get(
+        '/secrets',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: ['secrets/read'] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action: 'secrets/read' }) }),
+        (context) => context.body(null, 204),
+      )
+      .get(
+        '/person-only',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: [] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ identities: ['person'] }) }),
+        (context) => context.body(null, 204),
+      );
+    expect((await app.request('/deals')).status).toBe(204);
+    expect((await app.request('/export', { method: 'POST' })).status).toBe(403);
+    expect((await app.request('/secrets')).status).toBe(403);
+    expect((await app.request('/person-only')).status).toBe(204);
   });
 
   const view = 'crm.deals/view';

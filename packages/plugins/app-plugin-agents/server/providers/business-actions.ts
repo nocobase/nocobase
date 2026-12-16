@@ -10,6 +10,10 @@ import type { AgentActionOption } from '../../shared/agents.js';
 import type { I18nText } from '../../shared/i18n.js';
 import type { AgentActionCatalog } from '../core/agents/actions.js';
 import {
+  ONLINE_AGENT_CREDENTIAL,
+  type OnlineAgentCredentialData,
+} from '../cli/online-credential.js';
+import {
   RUN_CREDENTIAL,
   type RunCredentialData,
 } from '../cli/run-credential.js';
@@ -74,10 +78,11 @@ export function businessActions(
 export function businessActionGate(authz: AppAuthorization): ActionGate {
   return {
     async allowed(identity: CallerIdentity) {
-      const wanted =
-        identity.kind === 'run'
-          ? new Set(identity.agent?.actions ?? [])
-          : undefined;
+      const enforceAgent =
+        identity.kind === 'run' || identity.agent !== undefined;
+      const wanted = enforceAgent
+        ? new Set(identity.agent?.actions ?? [])
+        : undefined;
       const candidates = businessActions(authz).filter(
         ({ option }) =>
           !wanted || (option.grantable !== false && wanted.has(option.key)),
@@ -107,29 +112,47 @@ export function businessActionGate(authz: AppAuthorization): ActionGate {
 }
 
 /**
- * A run can call a route directly, without asking for a manifest. Limit it to its saved, grantable
- * actions here. Never return true: authentication still checks the route's credential schemes and
- * the route checks the waking user's current permissions and record scope.
+ * A run or OnlineAgent can call a route directly, without asking for a manifest. Limit it to its saved, grantable
+ * actions here (and always block human-only actions). Never return true: authentication still checks the route's
+ * credential schemes and the route checks the waking user's current permissions and record scope.
  */
 export function runActionPolicy(
   authz: AppAuthorization,
   services: { readonly actions: AgentActionCatalog; readonly gate: CallerGate },
 ): CredentialRoutePolicy {
   return (context, credential) => {
-    if (credential.type !== RUN_CREDENTIAL || services.gate.custom()) return;
+    if (services.gate.custom()) return;
+    const isRun = credential.type === RUN_CREDENTIAL;
+    const isOnlineAgent = credential.type === ONLINE_AGENT_CREDENTIAL;
+    if (!isRun && !isOnlineAgent) return;
     const { action, requiresAny } = declaredRouteActionsOf(context);
-    const data = credential.data as RunCredentialData | undefined;
+    const runData = isRun
+      ? (credential.data as RunCredentialData | undefined)
+      : undefined;
+    const onlineData = isOnlineAgent
+      ? (credential.data as OnlineAgentCredentialData | undefined)
+      : undefined;
+    const agent = isRun ? runData?.agent : onlineData?.agent;
     const allowed = (key: string): boolean => {
-      if (services.actions.provided() || !data?.agent?.actions?.includes(key))
-        return false;
-      if (data.run.run.parentRunId && !isReadingAction(key)) return false;
+      if (services.actions.provided()) return false;
       const separator = key.lastIndexOf('/');
       if (separator < 1) return false;
-      const registered = authz.resources.getAction(
-        key.slice(0, separator),
-        key.slice(separator + 1),
-      );
-      return registered !== undefined && registered.humanOnly === undefined;
+      const resourceId = key.slice(0, separator);
+      const actionName = key.slice(separator + 1);
+      const resource = authz.resources
+        .list()
+        .find((item) => item.id === resourceId);
+      const registered = authz.resources.getAction(resourceId, actionName);
+      if (!registered) return false;
+      if ((resource?.humanOnly ?? registered.humanOnly) !== undefined)
+        return false;
+      if (isRun) {
+        if (!agent?.actions?.includes(key)) return false;
+        if (runData?.run.run.parentRunId && !isReadingAction(key)) return false;
+        return true;
+      }
+      if (!agent) return true;
+      return agent.actions?.includes(key) ?? false;
     };
     if (
       action &&
