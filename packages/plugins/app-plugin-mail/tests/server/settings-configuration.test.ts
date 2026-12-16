@@ -37,6 +37,7 @@ import {
 import { gmailMailProviderDefinition } from '../../server/adapters/gmail/definition.js';
 import { imapSmtpMailProviderDefinition } from '../../server/adapters/imap-smtp/definition.js';
 import { createMailProviderRegistry } from '../../server/registry.js';
+import { createMailSettingsProvider } from '../../server/settings-configuration.js';
 import { MailProvidersService } from '../../server/services/providers.js';
 import {
   mailProviderRegistryToken,
@@ -205,14 +206,12 @@ async function settings({
         count,
       })),
   } as Partial<MailService> as MailService);
-  const router = new Hono().route(
-    '/',
-    await mailApiRoutes.createRouter({
-      config,
-      container,
-      publicBasePath: '/main',
-    } as unknown as AppPluginApplication),
-  );
+  const app = {
+    config,
+    container,
+    publicBasePath: '/main',
+  } as unknown as AppPluginApplication;
+  const router = new Hono().route('/', await mailApiRoutes.createRouter(app));
   const call = async (method: string, path: string, body?: unknown) => {
     const response = await router.request(`/mail/settings/${path}`, {
       method,
@@ -238,7 +237,7 @@ async function settings({
       revision: (await overview()).configuration!.revision,
       ...body,
     });
-  return { call, patch, overview, mail, config };
+  return { app, call, patch, overview, mail, config };
 }
 
 describe('Mail settings saved at runtime', () => {
@@ -316,6 +315,38 @@ describe('Mail settings saved at runtime', () => {
     expect(mail().providers.google.clientId).toBe('client-1');
   });
 
+  it('checks the revision and the configuration store even when nothing is to be saved', async () => {
+    const { call, patch, overview, config } = await settings();
+    const audited: unknown[] = [];
+    config.setRuntimeHooks({ audit: (event) => void audited.push(event) });
+    const requests = [
+      ['providers/deployed', { sentFolder: 'Sent' }, 'now'],
+      ['runtime', { syncBatchSize: 150 }, 'now'],
+      ['runtime', { syncBatchSize: null }, 'shadowed'],
+    ] as const;
+    for (const [path, body, takesEffect] of requests) {
+      expect(await patch(path, body)).toMatchObject({
+        status: 200,
+        body: { data: { takesEffect } },
+      });
+      expect(
+        await call('PATCH', path, { ...body, revision: '9' }),
+      ).toMatchObject({
+        status: 409,
+        body: { error: { reason: 'CONFIG_REVISION_CONFLICT' } },
+      });
+    }
+    expect((await overview()).configuration!.revision).toBe('0');
+    expect(audited).toEqual([]);
+
+    const storeless = await settings({ store: false });
+    for (const [path, body] of requests)
+      expect(await storeless.patch(path, body)).toMatchObject({
+        status: 400,
+        body: { error: { reason: 'CONFIG_STORE_DISABLED' } },
+      });
+  });
+
   it('saves changes to a Provider from config.yml over it, and never deletes it', async () => {
     const { call, patch: change, overview, mail, config } = await settings();
     const patch = (body: object) => change('providers/deployed', body);
@@ -380,6 +411,40 @@ describe('Mail settings saved at runtime', () => {
       gmail: { title: '销售邮箱', clientId: gmail.clientId },
       deployed: { title: 'Intranet' },
     });
+  });
+
+  it('tells Providers without a title apart by the name people see instead', async () => {
+    const { app, call, patch } = await settings();
+    await patch('providers/deployed', { title: 'Gmail' });
+    expect(
+      await call('POST', 'providers', { ...gmail, name: 'gmail' }),
+    ).toMatchObject({
+      status: 409,
+      body: { error: { reason: 'MAIL_PROVIDER_NAME_TAKEN' } },
+    });
+    const { name: _name, type: _type, ...fields } = gmail;
+    const create = (given: { name: string; title?: string }) =>
+      createMailSettingsProvider(
+        app,
+        { ...fields, type: 'gmail', ...given },
+        'admin',
+      );
+    await expect(create({ name: 'GMAIL' })).rejects.toMatchObject({
+      field: 'name',
+    });
+    await expect(
+      create({ name: 'google', title: 'gmail' }),
+    ).rejects.toMatchObject({ field: 'title' });
+
+    // Nobody chose a generated name, so it makes way instead of being refused.
+    expect(
+      await call('POST', 'providers', { ...fields, type: 'gmail' }),
+    ).toMatchObject({ status: 201, body: { data: { name: 'gmail-2' } } });
+    // With a title of its own, the name is not what people see.
+    expect(
+      (await call('POST', 'providers', { ...gmail, name: 'gmail', title: 'B' }))
+        .status,
+    ).toBe(201);
   });
 
   it('keeps Providers in use in place', async () => {
@@ -635,6 +700,42 @@ describe('Mail settings saved at runtime', () => {
     await patch('runtime', { syncBatchSize: null });
     expect(config.isStored('mail.syncBatchSize')).toBe(false);
     expect((await call('DELETE', 'providers/google')).status).toBe(400);
+  });
+
+  it('replaces a different saved value when the given one is what the environment sets', async () => {
+    const { patch, config } = await settings();
+    const saved = () => config.layers({ redacted: false }).store;
+    await patch('runtime', { syncBatchSize: 20 });
+    // An edit of something else leaves it alone.
+    await patch('runtime', { logRetentionDays: 7 });
+    expect(saved()).toMatchObject({ mail: { syncBatchSize: 20 } });
+    expect(
+      (await patch('runtime', { syncBatchSize: 150 })).body.data,
+    ).toMatchObject({
+      takesEffect: 'shadowed',
+      syncBatchSize: { value: 150, source: 'environment' },
+    });
+    expect(saved()).toMatchObject({ mail: { syncBatchSize: 150 } });
+  });
+
+  it('accepts a saved value sent back unchanged after the deployment locked it', async () => {
+    const locked: string[] = [];
+    const { patch, config } = await settings({ locked });
+    const imap = { ...server, port: 1993 };
+    await patch('providers/deployed', { imap });
+    locked.push('mail.providers.deployed.imap.port');
+    await config.reload();
+    const saved = await patch('providers/deployed', {
+      imap: { ...imap, host: 'imap.new.example.com' },
+    });
+    expect(saved).toMatchObject({
+      status: 200,
+      body: {
+        data: {
+          settings: { imap: { host: 'imap.new.example.com', port: 1993 } },
+        },
+      },
+    });
   });
 
   it('keeps a secret from config.yml when it is sent back masked or unchanged', async () => {
