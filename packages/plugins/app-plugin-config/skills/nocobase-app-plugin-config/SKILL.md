@@ -7,7 +7,7 @@ description: Let a plugin change its own settings at runtime through app.config,
 
 `@nocobase/app-plugin-config` provides the `database` store, node synchronization and migration helpers. It is a capability, not a settings product: a plugin whose settings should change at runtime serves its own routes and page, and calls `app.config.update()` from them. Follow [settings routes](references/settings-routes.md).
 
-The plugin itself only reads: `GET /api/config` lists every setting with its source, `GET /api/config/status` reports every instance, and the read-only page at `/settings/config` shows both. No menu links to that page, so do not link to it from another page. Both routes require `config.application` `read` and reject the built-in Agent's run credential.
+The plugin itself only reads: `GET /api/config` lists every setting with its source, `GET /api/config/status` reports every instance, and the read-only page at `/settings/config` shows both. No menu links to that page, so do not link to it from another page. The page and both routes are open to every signed-in person, with no permission to grant, and the routes reject scoped API keys, service-account keys and the built-in Agent's run credential. Declare a field that must not be shown to them as `secret`.
 
 Never read or write `configEntries`, `configMeta` or `configNodes` directly. Leave bootstrap settings and changes that require redeployment to the deployment owner. For `defineAppConfig` declarations and the general `pnpm nocobase config` workflow, see `references/configuration.md` in `nocobase-app-plugin-development` and `references/cli.md` in `nocobase-app-development`.
 

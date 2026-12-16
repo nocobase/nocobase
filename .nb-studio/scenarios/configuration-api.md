@@ -114,8 +114,8 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.permissions",
     "permission": true,
-    "title": "Only people granted Application configuration can read it over the API",
-    "expected": "A user with View reads the configuration; a user without the grant gets 403 and a signed-out request gets 401. `PATCH /api/config` and `POST /api/config/restart` answer 404 for everyone."
+    "title": "Every signed-in person can read the configuration over the API",
+    "expected": "Any signed-in user reads the configuration with secrets redacted; a scoped API key or a service account's key gets 403 and a signed-out request gets 401. `PATCH /api/config` and `POST /api/config/restart` answer 404 for everyone."
   },
   {
     "key": "configuration-api.change-live",

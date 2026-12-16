@@ -1,11 +1,6 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const jaJP: ConfigClientResource = {
-  access: {
-    section: 'システム',
-    settings: { application: 'アプリケーション設定' },
-    actions: { read: '表示', update: '変更' },
-  },
   common: { close: '閉じる', loading: '読み込み中' },
   workspace: {
     toolbar: '設定の検索と絞り込み',

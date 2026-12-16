@@ -1,12 +1,6 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
-  // Titles the server registers with the authorization catalog, which resolve in this plugin's namespace.
-  access: {
-    section: 'System',
-    settings: { application: 'Application configuration' },
-    actions: { read: 'View', update: 'Change' },
-  },
   common: { close: 'Close', loading: 'Loading' },
   workspace: {
     toolbar: 'Search and filter settings',

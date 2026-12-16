@@ -1,11 +1,6 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const ptBR: ConfigClientResource = {
-  access: {
-    section: 'Sistema',
-    settings: { application: 'Configuração do aplicativo' },
-    actions: { read: 'Visualizar', update: 'Alterar' },
-  },
   common: { close: 'Fechar', loading: 'Carregando' },
   workspace: {
     toolbar: 'Pesquisar e filtrar configurações',

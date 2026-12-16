@@ -11,24 +11,15 @@ import type {
 } from '@nocobase/app-server/config';
 import { z } from 'zod';
 
-/** A configuration item as the API returns it: the item, minus the store-only flags, with what the caller may do. */
-export type ConfigItemView = Omit<
-  AppConfigItem,
-  'storeWritable' | 'stored' | 'readonlyReason'
-> & {
-  readonly readonlyReason?: AppConfigItem['readonlyReason'] | 'noPermission';
+/** A configuration item as the API returns it: the item, minus the store-only flags, with what the store accepts. */
+export type ConfigItemView = Omit<AppConfigItem, 'storeWritable' | 'stored'> & {
   readonly actions: readonly ('set' | 'reset')[];
 };
 
 export type ConfigSectionMetaView = ConfigSectionMeta;
 export type ConfigNamedEntryFieldView = ConfigNamedEntryField;
 export type ConfigNamedEntryVariantView = ConfigNamedEntryVariant;
-export type ConfigNamedEntryGroupView = Omit<
-  ConfigNamedEntryGroup,
-  'readonlyReason'
-> & {
-  readonly readonlyReason?: ConfigItemView['readonlyReason'];
-};
+export type ConfigNamedEntryGroupView = ConfigNamedEntryGroup;
 
 /** `meta` of `GET /api/config`: the list is bounded, so it is not paged. */
 export interface ConfigListMeta {
@@ -68,7 +59,6 @@ const readonlyReasons = [
   'unknownPath',
   'storeDisabled',
   'shadowedByEnv',
-  'noPermission',
 ] as const;
 
 export const ConfigListQuery: z.ZodObject<{

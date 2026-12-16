@@ -1,11 +1,6 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const viVN: ConfigClientResource = {
-  access: {
-    section: 'Hệ thống',
-    settings: { application: 'Cấu hình ứng dụng' },
-    actions: { read: 'Xem', update: 'Thay đổi' },
-  },
   common: { close: 'Đóng', loading: 'Đang tải' },
   workspace: {
     toolbar: 'Tìm kiếm và lọc cài đặt',

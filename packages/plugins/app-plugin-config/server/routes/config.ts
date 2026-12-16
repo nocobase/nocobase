@@ -1,9 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
-  authorizationToken,
-  type AuthorizationEnv,
-} from '@nocobase/app-plugin-authorization';
-import {
   configItemActions,
   configNodeStatusReaderToken,
   configNotifierToken,
@@ -25,13 +21,8 @@ import {
   listResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 
-import {
-  CONFIG_NAMESPACE,
-  configAccess,
-  type ConfigAccessAction,
-} from '../../shared/access.js';
 import { configSyncToken } from '../tokens.js';
 import {
   ConfigItemSchema,
@@ -42,9 +33,11 @@ import {
   type ConfigListMeta,
 } from './schemas.js';
 
+/** The first path segment of every route this plugin serves under `/api`, and the `domain` of its errors. */
+const CONFIG_NAMESPACE = 'config';
 const tags = ['Config'];
 const agentOptOut =
-  'Application configuration includes deployment details; the built-in Agent does not read it unless an administrator grants it through an API key.';
+  'Application configuration includes deployment details; the built-in Agent does not read it.';
 
 type Config = AppConfigAccessor &
   Required<Pick<AppConfigAccessor, 'items' | 'revisions' | 'status'>>;
@@ -66,40 +59,21 @@ function nodeStatusUnavailable(store: string): ApiError {
   });
 }
 
-const allow =
-  (action: ConfigAccessAction) =>
-  async <E extends AuthorizationEnv>(
-    context: Context<E>,
-    next: () => Promise<void>,
-  ): Promise<void> => {
-    await authzOf(context).require(configAccess(action));
-    await next();
-  };
-
-function authzOf<E extends AuthorizationEnv>(
-  context: Context<E>,
-): AuthorizationEnv['Variables']['authz'] {
-  return (context.var as AuthorizationEnv['Variables']).authz;
-}
-
 function asList(value: string | string[] | undefined): readonly string[] {
   return value === undefined ? [] : Array.isArray(value) ? value : [value];
 }
 
 /**
  * `GET /api/config` and `GET /api/config/status`. They only read: a plugin changes its own settings through its own
- * routes with `app.config.update()`.
+ * routes with `app.config.update()`. Every signed-in person may read them, as no permission covers them; a key limited
+ * to a scope and a service account's key are refused, because neither can be given this access.
  */
 const route: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes<AppPluginApplication>((app) => {
     const { container } = app;
-    const router = new Hono<AuthorizationEnv>();
-    // The routes serve every store type, including none; only authentication and authorization are required.
-    if (
-      !container.has(authenticationToken) ||
-      !container.has(authorizationToken)
-    )
-      return new Hono();
+    const router = new Hono();
+    // The routes serve every store type, including none; only authentication is required.
+    if (!container.has(authenticationToken)) return new Hono();
     const config = app.config as Config;
     /** The database node-sync service, registered only when this plugin's database store registration was selected. */
     const sync = () =>
@@ -107,7 +81,6 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         ? container.resolve(configSyncToken)
         : undefined;
     const authentication = container.resolve(authenticationToken);
-    const authorization = container.resolve(authorizationToken);
 
     router
       .onError(async (error, context) =>
@@ -115,9 +88,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       )
       .get(
         '/config',
-        authentication.required({ scopedKeys: true }),
-        authorization.middleware(),
-        allow('read'),
+        authentication.required(),
         describeRoute({
           tags,
           summary: 'List the application configuration',
@@ -125,11 +96,10 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           'x-agent-read-opt-out': agentOptOut,
           ...cliRoute({
             command: 'config items',
-            action: 'config.application/read',
             columns: ['path', 'value', 'source', 'status'],
           }),
           description:
-            'Lists every configuration leaf with the value the application resolves, where it comes from, its value without the store (`baseValue`), its `status` and the store operations it accepts (`actions`). This API only reads: a setting changes through the routes of the plugin that owns it, or with `nocobase config set`. Secrets and connection credentials are `[redacted]`. `meta.sections` and `meta.namedEntries` describe all registered sections and entry groups, even when empty or filtered out. The list is bounded and not paged; `meta.total` counts the filtered items, `meta.revision.store` is the store revision. Requires `resource:config.application` `read`; without `manage`, every item is read-only with `readonlyReason: noPermission`.',
+            'Lists every configuration leaf with the value the application resolves, where it comes from, its value without the store (`baseValue`), its `status` and the store operations it accepts (`actions`). This API only reads: a setting changes through the routes of the plugin that owns it, or with `nocobase config set`. Secrets and connection credentials are `[redacted]`. `meta.sections` and `meta.namedEntries` describe all registered sections and entry groups, even when empty or filtered out. The list is bounded and not paged; `meta.total` counts the filtered items, `meta.revision.store` is the store revision. Open to every signed-in person; scoped API keys and service-account keys are refused.',
           responses: {
             200: listResponse(ConfigItemSchema, ConfigListMetaSchema),
             ...apiErrorResponses,
@@ -140,31 +110,12 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           const query = context.req.valid('query');
           const sections = asList(query.section);
           const paths = asList(query.path);
-          const canUpdate = await context
-            .get('authz')
-            .can(configAccess('manage'));
           const items = config
             .items()
-            .map(
-              ({
-                storeWritable,
-                stored,
-                readonlyReason,
-                ...item
-              }): ConfigItemView => {
-                // Without manage permission nothing is writable for this caller, whatever else would also stop it.
-                const reason = canUpdate ? readonlyReason : 'noPermission';
-                return {
-                  ...item,
-                  editable: item.editable && canUpdate,
-                  ...(reason ? { readonlyReason: reason } : {}),
-                  actions: configItemActions(
-                    { storeWritable, stored },
-                    canUpdate,
-                  ),
-                };
-              },
-            )
+            .map(({ storeWritable, stored, ...item }): ConfigItemView => ({
+              ...item,
+              actions: configItemActions({ storeWritable, stored }, true),
+            }))
             .filter(
               (item) =>
                 (sections.length === 0 ||
@@ -185,15 +136,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
               total: items.length,
               revision: config.revisions(),
               sections: config.sectionMetadata?.() ?? [],
-              namedEntries: (config.namedEntries?.() ?? []).map((group) =>
-                canUpdate
-                  ? group
-                  : {
-                      ...group,
-                      writable: false,
-                      readonlyReason: 'noPermission' as const,
-                    },
-              ),
+              namedEntries: config.namedEntries?.() ?? [],
               status: {
                 store: {
                   ...status.store,
@@ -216,9 +159,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       )
       .get(
         '/config/status',
-        authentication.required({ scopedKeys: true }),
-        authorization.middleware(),
-        allow('read'),
+        authentication.required(),
         describeRoute({
           tags,
           summary: 'Report the configuration state of every instance',
@@ -226,10 +167,9 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           'x-agent-read-opt-out': agentOptOut,
           ...cliRoute({
             command: 'config nodes',
-            action: 'config.application/read',
           }),
           description:
-            'Summarizes the node status of every instance: how many instances are online, run the latest store revision, wait for a restart or report errors, whether their deployment or environment layers differ, and a warning when several instances run with a notifier that reaches only its own process. Requires an active store that provides node status (such as `database`) and `resource:config.application` `read`.',
+            'Summarizes the node status of every instance: how many instances are online, run the latest store revision, wait for a restart or report errors, whether their deployment or environment layers differ, and a warning when several instances run with a notifier that reaches only its own process. Requires an active store that provides node status (such as `database`). Open to every signed-in person; scoped API keys and service-account keys are refused.',
           responses: {
             200: dataResponse(ConfigStatusSchema),
             ...apiErrorResponses,

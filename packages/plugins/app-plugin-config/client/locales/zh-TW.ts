@@ -1,11 +1,6 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const zhTW: ConfigClientResource = {
-  access: {
-    section: '系統',
-    settings: { application: '應用程式設定' },
-    actions: { read: '檢視', update: '修改' },
-  },
   common: { close: '關閉', loading: '載入中' },
   workspace: {
     toolbar: '搜尋與篩選設定項',

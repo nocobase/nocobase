@@ -1,11 +1,6 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const deDE: ConfigClientResource = {
-  access: {
-    section: 'System',
-    settings: { application: 'Anwendungskonfiguration' },
-    actions: { read: 'Anzeigen', update: 'Ändern' },
-  },
   common: { close: 'Schließen', loading: 'Wird geladen' },
   workspace: {
     toolbar: 'Einstellungen suchen und filtern',

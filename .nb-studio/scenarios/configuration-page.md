@@ -22,8 +22,8 @@ function: Application configuration settings page
   {
     "key": "configuration-page.permissions",
     "permission": true,
-    "title": "An operator reviews application configuration",
-    "expected": "Page access and Read show the values. Without page access the direct address is unavailable. An API key with Read can retrieve configuration."
+    "title": "Someone with no granted permission opens /settings/config directly",
+    "expected": "The page shows the settings with secrets masked to any signed-in person; a signed-out visitor is asked to sign in. Roles and permissions, and the permissions of an API key, list no Application configuration page or operation, and a role that held it before the upgrade shows no lapsed grant for it and still saves."
   },
   {
     "key": "configuration-page.no-store",

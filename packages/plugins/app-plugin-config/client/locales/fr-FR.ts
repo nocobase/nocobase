@@ -1,11 +1,6 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const frFR: ConfigClientResource = {
-  access: {
-    section: 'Système',
-    settings: { application: "Configuration de l'application" },
-    actions: { read: 'Consulter', update: 'Modifier' },
-  },
   common: { close: 'Fermer', loading: 'Chargement' },
   workspace: {
     toolbar: 'Rechercher et filtrer les paramètres',

@@ -262,8 +262,7 @@ function restrictBootstrap(
 
 /**
  * A group of a startup section, whose variant registrations keep only their titles and descriptions. Decided by the
- * section's `bootstrap` flag, not the group's `readonlyReason`: the server reports `noPermission` there to a user who
- * cannot update, while the section is still a startup one.
+ * section's `bootstrap` flag, not the group's `readonlyReason`.
  */
 export const isBootstrapGroup = (
   meta: Pick<ConfigListMeta, 'sections'>,

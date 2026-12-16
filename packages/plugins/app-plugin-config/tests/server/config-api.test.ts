@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
   configNodeStatusReaderToken,
   configNotifierRegistryToken,
@@ -30,7 +29,6 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
 import type { AppRestartOrchestrator } from '@nocobase/app-server/runtime';
 import {
-  ApiError,
   apiErrorHandler,
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
@@ -41,12 +39,11 @@ import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { configAccess } from '../../shared/access.js';
 import { configSyncToken } from '../../server/tokens.js';
 import configRoutes from '../../server/routes/config.js';
 import { start } from '../helpers/app.js';
 
-type Identity = 'anonymous' | 'none' | 'read' | 'update';
+type Identity = 'anonymous' | 'person';
 
 const secret = 'test-fixture-value';
 const secretsKeys = `1:${randomBytes(32).toString('hex')}`;
@@ -210,7 +207,7 @@ async function withoutDatabase(env: Record<string, string>) {
 }
 
 /**
- * The configuration routes of `fixture`, behind stand-ins for authentication and authorization, with the node status
+ * The configuration routes of `fixture`, behind a stand-in for authentication, with the node status
  * service the application registered. Without `sync` that service is left out.
  */
 async function routerFor(
@@ -218,11 +215,9 @@ async function routerFor(
   identity: () => Identity,
   { sync = true }: { readonly sync?: boolean } = {},
 ) {
-  const required = vi.fn();
   const container = new ServiceContainer();
-  container.singleton(authenticationToken, () => ({
-    required:
-      () =>
+  const required = vi.fn(
+    (_options?: { readonly scopedKeys?: boolean }) =>
       async (
         context: { json: (body: unknown, status: number) => unknown },
         next: () => Promise<void>,
@@ -232,35 +227,8 @@ async function routerFor(
         await next();
         return undefined;
       },
-  }));
-  const allowed = (access: { action: string }) =>
-    identity() === 'update' ||
-    (identity() === 'read' && access.action === 'read');
-  container.singleton(authorizationToken, () => ({
-    middleware:
-      () =>
-      async (
-        context: { set: (key: string, value: unknown) => void },
-        next: () => Promise<void>,
-      ) => {
-        context.set('authz', {
-          identity: { principal: { type: 'user', id: 'admin-1' } },
-          can: (access: { action: string }) => Promise.resolve(allowed(access)),
-          require: (access: { action: string }) => {
-            required(access);
-            if (!allowed(access))
-              throw new ApiError({
-                status: 'PERMISSION_DENIED',
-                reason: 'AUTHORIZATION_DENIED',
-                domain: 'authorization',
-                message: 'Denied.',
-              });
-            return Promise.resolve();
-          },
-        });
-        await next();
-      },
-  }));
+  );
+  container.singleton(authenticationToken, () => ({ required }));
   if (fixture.application.container.has(secretsServiceToken))
     container.instance(
       secretsServiceToken,
@@ -336,7 +304,7 @@ function settingsRoutes({ config }: TestApp['application']): Hono {
 describe('configuration API', () => {
   it('seals named entries by leaf, preserves masked secrets and cascades a variant replacement and reset', async () => {
     const fixture = await application();
-    const { call } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'person');
     const audit = vi.fn();
     fixture.application.config.setRuntimeHooks!({ audit });
     const root = 'mailers.system';
@@ -443,7 +411,7 @@ describe('configuration API', () => {
 
   it('refuses even a preview of a credential without sealing keys', async () => {
     const fixture = await application({ env: { SECRETS_KEYS: '' } });
-    const { call } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'person');
     expect((await call('GET', '/config')).body.meta.status.store.sealed).toBe(
       false,
     );
@@ -468,8 +436,8 @@ describe('configuration API', () => {
     expect(JSON.stringify(response.body)).not.toContain(secret);
   });
 
-  it('lists items with sources, defaults and permissions, and refuses callers without a grant', async () => {
-    let identity: Identity = 'update';
+  it('lists items with sources and defaults to any signed-in person, and refuses a signed-out caller', async () => {
+    let identity: Identity = 'person';
     const fixture = await application({
       env: { APP_FEATURE_LEVEL: 'warn' },
     });
@@ -564,25 +532,11 @@ describe('configuration API', () => {
       '/config?path=feature.level&path=feature.key&status=lockedByEnv',
     );
     expect(filtered.body.meta.total).toBe(1);
-    expect(required).toHaveBeenCalledWith(configAccess('read'));
+    // No permission limits a scoped key here, so neither route accepts one.
+    expect(required).toHaveBeenCalledTimes(2);
+    for (const [options] of required.mock.calls)
+      expect(options?.scopedKeys).not.toBe(true);
 
-    identity = 'read';
-    // Without update permission the permission is the reason for every item, whatever else would also stop a write.
-    const readOnly = await call('GET', '/config?section=feature');
-    expect(readOnly.body.data).toHaveLength(3);
-    for (const group of readOnly.body.meta.namedEntries)
-      expect(group).toMatchObject({
-        writable: false,
-        readonlyReason: 'noPermission',
-      });
-    for (const item of readOnly.body.data)
-      expect(item).toMatchObject({
-        editable: false,
-        readonlyReason: 'noPermission',
-        actions: [],
-      });
-    identity = 'none';
-    expect((await call('GET', '/config')).status).toBe(403);
     identity = 'anonymous';
     expect((await call('GET', '/config')).status).toBe(401);
   });
@@ -591,7 +545,7 @@ describe('configuration API', () => {
     const fixture = await application({
       env: { APP_CONFIG_STORE: 'database' },
     });
-    const { call } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'person');
     const audit = vi.fn();
     fixture.application.config.setRuntimeHooks!({ audit });
 
@@ -711,7 +665,7 @@ describe('configuration API', () => {
       env: { APP_CONFIG_STORE: 'custom' },
       providers: [CustomStoreProvider],
     });
-    const { call } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'person');
     const store = fixture.application.container.resolve(configStoreToken);
     vi.spyOn(store, 'read').mockRejectedValueOnce(
       new ConfigStoreError('CONFIG_PATH_NOT_WRITABLE', 'Write refused.', [
@@ -750,7 +704,7 @@ describe('configuration API', () => {
       env: { APP_CONFIG_STORE: 'custom' },
       providers: [CustomStoreProvider],
     });
-    const { call } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'person');
     const store = fixture.application.container.resolve(configStoreToken);
     vi.spyOn(store, 'read').mockRejectedValueOnce(
       new ConfigStoreUnavailableError('private backend diagnostic'),
@@ -777,7 +731,7 @@ describe('configuration API', () => {
 
   it('restarts through a registered orchestrator only when something waits', async () => {
     const fixture = await application();
-    const { call } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'person');
     expect(
       await call('POST', '/settings/restart', { scope: 'auto' }),
     ).toMatchObject({
@@ -820,7 +774,7 @@ describe('configuration API', () => {
     const fixture = await application({
       restartOrchestrator: { restart },
     });
-    const { call } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'person');
     await call('PATCH', '/settings', {
       expectedRevision: '0',
       changes: [{ op: 'set', path: 'feature.label', value: 'hosted-next' }],
@@ -852,7 +806,7 @@ describe('configuration API', () => {
           });
       if (database)
         expect(fixture.application.container.has(configSyncToken)).toBe(false);
-      const { call } = await routerFor(fixture, () => 'update', {
+      const { call } = await routerFor(fixture, () => 'person', {
         sync,
       });
       const list = await call('GET', '/config');
@@ -895,7 +849,7 @@ describe('configuration API', () => {
       env: { APP_CONFIG_STORE: 'customWithNodes' },
       providers: [CustomStoreWithNodesProvider],
     });
-    const { call } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'person');
     const list = await call('GET', '/config');
     expect(list.status).toBe(200);
     expect(list.body.meta.status.store).toEqual({
@@ -993,7 +947,7 @@ describe('configuration API', () => {
       providers: [SpoofedNameStoreProvider],
     });
     expect(fixture.application.container.has(configSyncToken)).toBe(false);
-    const { call } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'person');
     const status = await call('GET', '/config/status');
     expect(status).toMatchObject({
       status: 200,
@@ -1040,7 +994,7 @@ describe('configuration API', () => {
 
   it('declares every route in the API document and serves no write', async () => {
     const fixture = await application();
-    const { router } = await routerFor(fixture, () => 'update');
+    const { router } = await routerFor(fixture, () => 'person');
     expect(findUndeclaredApiRoutes(router)).toEqual([]);
     const document = await generateApiDocument(router, {
       info: { title: 'Test', version: '1.0.0' },
@@ -1312,7 +1266,7 @@ describe('configuration synchronization', () => {
     );
     // Polling is off and the notifier reaches only its own process, so the first instance still runs revision 0.
     expect(first.application.config.status!().revision).toBe('0');
-    const { call } = await routerFor(first, () => 'update');
+    const { call } = await routerFor(first, () => 'person');
     for (const dryRun of [true, false])
       expect(
         await call('PATCH', '/settings', {
@@ -1347,7 +1301,7 @@ describe('configuration redaction', () => {
       },
     });
     cleanups.push(() => fixture.close());
-    const { call } = await routerFor(fixture, () => 'update');
+    const { call } = await routerFor(fixture, () => 'person');
     const list = await call('GET', '/config?section=feature');
     expect(list.status).toBe(200);
     expect(JSON.stringify(list.body)).not.toMatch(/marker/u);
