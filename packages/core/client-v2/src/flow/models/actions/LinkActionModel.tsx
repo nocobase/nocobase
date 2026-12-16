@@ -7,32 +7,15 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { type MetaTreeNode, tExpr } from '@nocobase/flow-engine';
+import { tExpr } from '@nocobase/flow-engine';
 import { isURL } from '@nocobase/utils/client';
 import { css } from '@emotion/css';
 import type { ButtonProps } from 'antd/es/button';
-import { once } from 'lodash';
 import { TextAreaWithContextSelector } from '../../components/TextAreaWithContextSelector';
 import { ActionModel, ActionSceneEnum } from '../base';
 import { joinUrlSearch } from './joinUrlSearch';
 import { handleLinkNavigation, shouldDestroyViewAfterLinkNavigation } from './LinkActionUtils';
 export { joinUrlSearch } from './joinUrlSearch';
-
-function getLinkVariableNode(node: MetaTreeNode): MetaTreeNode {
-  if (node.name !== '$env') return node;
-
-  // The selector caches loaded children on the node. Keep this filter local to the link editor.
-  const { children } = node;
-  const isPlainText = (variable: MetaTreeNode) => variable.type === 'default';
-  return {
-    ...node,
-    selectable: false,
-    children:
-      typeof children === 'function'
-        ? async () => (await children()).filter(isPlainText)
-        : children?.filter(isPlainText),
-  };
-}
 
 export class LinkActionModel extends ActionModel {
   static scene = ActionSceneEnum.all;
@@ -98,14 +81,13 @@ LinkActionModel.registerFlow({
       title: tExpr('Edit link'),
       uiSchema(ctx) {
         const t = ctx.t;
-        const metaTree = once(() => ctx.getPropertyMetaTree().map(getLinkVariableNode));
         return {
           url: {
             title: tExpr('URL'),
             type: 'string',
             'x-decorator': 'FormItem',
             'x-component': TextAreaWithContextSelector,
-            'x-component-props': { metaTree },
+            'x-component-props': { plainTextEnvOnly: true },
             description: t('Do not concatenate search params in the URL'),
             'x-reactions': {
               dependencies: ['mode'],
@@ -163,7 +145,7 @@ LinkActionModel.registerFlow({
                       'x-decorator': 'FormItem',
                       'x-component': TextAreaWithContextSelector,
                       'x-component-props': {
-                        metaTree,
+                        plainTextEnvOnly: true,
                         rows: 1,
                       },
                     },

@@ -30,6 +30,8 @@ export interface TextAreaWithContextSelectorProps {
   maxRows?: number;
   style?: React.CSSProperties;
   disabled?: boolean;
+  /** Limit the $env group to plain-text variables for fields such as URLs. */
+  plainTextEnvOnly?: boolean;
   /**
    * Custom meta tree for the variable picker. Accepts an array, a sync getter,
    * or an async getter — same shape as `FlowContextSelector`'s `metaTree`. If
@@ -45,6 +47,25 @@ export interface TextAreaWithContextSelectorProps {
   formatPathToValue?: (meta: MetaTreeNode) => string;
 }
 
+function withPlainTextEnv(node: MetaTreeNode): MetaTreeNode {
+  if (node.name !== '$env') return node;
+
+  // registerEnvProperty maps encrypted entries to "string". Only "default" identifies plain text.
+  const isPlainText = (variable: MetaTreeNode) => variable.type === 'default';
+  const loadChildren = async () => {
+    // Cache the full list as FlowContextSelector does. Only the picker-local copy gets filtered children.
+    if (typeof node.children === 'function') {
+      node.children = await node.children();
+    }
+    return node.children?.filter(isPlainText) ?? [];
+  };
+  return {
+    ...node,
+    selectable: false,
+    children: typeof node.children === 'function' ? loadChildren : node.children?.filter(isPlainText),
+  };
+}
+
 /**
  * TextArea 与变量选择器的组合，紧凑排版，边框无缝拼接。
  */
@@ -56,6 +77,7 @@ export const TextAreaWithContextSelector: React.FC<TextAreaWithContextSelectorPr
   maxRows = 24,
   style,
   disabled,
+  plainTextEnvOnly,
   metaTree,
   formatPathToValue,
 }) => {
@@ -113,7 +135,14 @@ export const TextAreaWithContextSelector: React.FC<TextAreaWithContextSelectorPr
   );
 
   // 使用函数形式提供变量树，保证与运行时上下文一致；当外部传入则尊重外部值。
-  const resolvedMetaTree = useMemo(() => metaTree ?? (() => flowCtx.getPropertyMetaTree?.()), [flowCtx, metaTree]);
+  const resolvedMetaTree = useMemo(() => {
+    const tree = metaTree ?? (() => flowCtx.getPropertyMetaTree?.());
+    if (!plainTextEnvOnly) return tree;
+    return async () => {
+      const nodes = typeof tree === 'function' ? await tree() : tree;
+      return nodes?.map(withPlainTextEnv) ?? [];
+    };
+  }, [flowCtx, metaTree, plainTextEnvOnly]);
 
   return (
     <div style={{ position: 'relative', width: '100%', ...style }}>
