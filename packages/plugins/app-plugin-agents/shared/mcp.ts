@@ -45,6 +45,8 @@ export interface McpSettingsChange {
 
 /** `GET /api/agents/mcp/info`: what the account menu's "Use in MCP client" shows. */
 export interface McpInfo {
+  /** The application's name, for the dialog's title. */
+  readonly appName: string;
   readonly enabled: boolean;
   readonly readOnly: boolean;
   readonly endpoint: string;

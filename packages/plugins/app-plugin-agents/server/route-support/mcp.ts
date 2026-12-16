@@ -127,6 +127,7 @@ export const McpSettingsUpdateSchema: z.ZodType<McpSettingsUpdate> = z
 
 export const McpInfoSchema: z.ZodType<McpInfo> = z
   .object({
+    appName: z.string(),
     enabled: z.boolean(),
     readOnly: z.boolean(),
     endpoint: z.string(),
@@ -223,11 +224,13 @@ export function mcpChangesOf(
 export function mcpInfoOf(
   mcp: McpService,
   basePath: string,
+  appName: string,
   canUse: boolean,
   canManage: boolean,
 ): McpInfo {
   const { enabled, readOnly } = mcp.settings();
   return {
+    appName,
     enabled,
     readOnly,
     endpoint: mcpEndpointOf(basePath),

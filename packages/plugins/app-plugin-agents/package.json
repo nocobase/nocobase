@@ -213,6 +213,7 @@
         "skillsNew": "client/pages/skills/new.tsx",
         "skillsDetail": "client/pages/skills/detail/index.tsx",
         "usage": "client/pages/usage/index.tsx",
+        "mcp": "client/pages/mcp/index.tsx",
         "models": "client/pages/models/index.tsx",
         "agentChat": "client/pages/chat/index.tsx",
         "agentConversations": "client/pages/chat/sessions.tsx",
@@ -386,6 +387,10 @@
     "./client/page-kit/usage": {
       "types": "./client/pages/usage-kit.ts",
       "import": "./client/pages/usage-kit.ts"
+    },
+    "./client/page-kit/mcp": {
+      "types": "./client/pages/mcp-kit.ts",
+      "import": "./client/pages/mcp-kit.ts"
     },
     "./client/page-kit/agentChat": {
       "types": "./client/pages/agentChat-kit.ts",
@@ -580,6 +585,10 @@
       "./client/page-kit/usage": {
         "types": "./dist/client/pages/usage-kit.d.ts",
         "import": "./client/pages/usage-kit.ts"
+      },
+      "./client/page-kit/mcp": {
+        "types": "./dist/client/pages/mcp-kit.d.ts",
+        "import": "./client/pages/mcp-kit.ts"
       },
       "./client/page-kit/agentChat": {
         "types": "./dist/client/pages/agentChat-kit.d.ts",

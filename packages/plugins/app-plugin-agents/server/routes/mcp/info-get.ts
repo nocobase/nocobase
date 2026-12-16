@@ -14,7 +14,10 @@ import {
   errorHandler,
   mcpRoutes,
 } from '@nocobase/app-plugin-agents/server/route-kit';
-import { mcpServiceToken } from '@nocobase/app-plugin-agents/server/tokens';
+import {
+  agentsToken,
+  mcpServiceToken,
+} from '@nocobase/app-plugin-agents/server/tokens';
 const { MCP_USE, McpInfoSchema, mcpInfoOf, tags } = mcpRoutes;
 
 /** GET /api/agents/mcp/info. */
@@ -22,6 +25,7 @@ const agentsGetMcpInfo: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
     const mcp = container.resolve(mcpServiceToken);
+    const services = container.resolve(agentsToken);
 
     return new Hono().onError(errorHandler).get(
       '/agents/mcp/info',
@@ -49,6 +53,7 @@ const agentsGetMcpInfo: AppApiRouteContribution<AppPluginApplication> =
           data: mcpInfoOf(
             mcp,
             app.publicBasePath,
+            services.cliBrand.displayName,
             await caller.can('agents.mcp', MCP_USE),
             storeEnabled && (await caller.can('agents.mcp', 'manage')),
           ),

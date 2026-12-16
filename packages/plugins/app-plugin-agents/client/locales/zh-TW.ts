@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import mcpEnUS from './mcp.en-US.js';
 import shellEnUS from './shell.en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
@@ -2571,6 +2572,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
   },
   cli: shellEnUS.cli,
+  mcp: mcpEnUS.mcp,
 };
 
 export default zhTW;
