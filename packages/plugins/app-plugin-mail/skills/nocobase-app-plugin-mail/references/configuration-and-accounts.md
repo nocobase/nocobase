@@ -170,7 +170,33 @@ A failed append records `IMAP_SENT_COPY_FAILED` while retaining the accepted sub
 
 The default `mailCredentialVaultToken` implementation persists plain JSON. For encryption, register a compatible replacement before Mail Core and verify save, load, token rotation, and removal through account operations. Preserve ownership checks and API redaction; encryption does not replace either.
 
-Third-party provider definitions register through `mailProviderRegistryToken`, resolved in a server provider's `register()`. Declare `settings` (fields of type `text`, `secret`, `number`, `boolean` or `select`) to offer the type under Add Provider: Mail builds the form, validates, seals secrets and stores the values under `mail.providers.<name>`. See "Add a Provider type" in the package README. For a requested extension, inspect the installed `MailProviderDefinition` and `MailProviderAdapter` types and the package's shipped provider documentation. Implement the capabilities actually advertised, including resumable page and cursor contracts where synchronization is supported. Built-in provider configuration alone needs no extension.
+### Add a provider type
+
+Another plugin adds a type by registering a definition in its server provider's `register()`. List that plugin after Mail in `server/plugins.ts`: registering later, in `boot()`, works but leaves saved Providers unknown while the application starts.
+
+```ts
+import { mailProviderRegistryToken } from '@nocobase/app-plugin-mail/server';
+
+public override register(): void {
+  this.app.container.resolve(mailProviderRegistryToken).register({
+    type: 'crm-gateway',
+    label: 'CRM gateway',
+    capabilities: { receive: true, send: true },
+    settings: [
+      { name: 'endpoint', label: 'Endpoint', required: true },
+      { name: 'accessKey', label: 'Access key', type: 'secret' },
+    ],
+    connection, // or `authorization` for OAuth
+    createAdapter,
+  });
+}
+```
+
+- `settings` offers the type under Add Provider. Mail builds the form, validates, seals secrets and stores the values under `mail.providers.<name>`; write no form, route or configuration rule for it. Use `[]` when there is nothing to fill in. Without `settings` the type can only be configured in `config.yml`.
+- Field types are `text` (default), `secret`, `number`, `boolean` and `select` with `options`. A dotted name such as `server.host` is stored nested. A label is text or `{ key, ns }` from the plugin's client locales.
+- `connection` or `authorization` connects a member's account and `createAdapter` reads and sends its mail, both with the saved settings as their configuration. Check combinations of settings in `validateConfig`.
+
+For a requested extension, inspect the installed `MailProviderDefinition` and `MailProviderAdapter` types and the package's shipped provider documentation. Implement the capabilities actually advertised, including resumable page and cursor contracts where synchronization is supported. Built-in provider configuration alone needs no extension.
 
 ## Verify this path
 

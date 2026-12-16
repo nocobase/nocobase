@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-mail
-description: Use when integrating the NocoBase 3 Mail plugin into an application: configure Gmail, Microsoft 365, or IMAP/SMTP accounts, embed mail UI, send from business code, or diagnose synchronization and delivery.
+description: Use when integrating the NocoBase 3 Mail plugin into an application: configure Gmail, Microsoft 365, or IMAP/SMTP accounts, add a provider type from another plugin, embed mail UI, send from business code, or diagnose synchronization and delivery.
 argument-hint: "[action: inspect|configure|integrate|send|diagnose] [target]"
 allowed-tools: Read, Grep, Glob, Bash
 owner: mail-plugin-team
@@ -62,12 +62,12 @@ When the user says “you decide”, use `provider=auto`, `scope=local`, and `va
 
 # Reference Loading Map
 
-| Task                                                                                                                                                | Read                                                                             |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Register Mail, configure provider quotas, connect an account, configure OAuth/push, or replace credential storage                                   | [Configuration and accounts](references/configuration-and-accounts.md)           |
-| Use or extend the plugin's pages, connect business records, customize reading/composition, or replace a page                                        | [Client integration](references/client-integration.md)                           |
-| Send from business code, manage drafts or attachments, schedule or bulk-send, or handle uncertain delivery                                          | [Sending and drafts](references/sending-and-drafts.md)                           |
-| Upgrade the participant index, set an initial sync boundary, handle Gmail quota errors, recover synchronization, or diagnose stalled tasks and logs | [Synchronization and diagnostics](references/synchronization-and-diagnostics.md) |
+| Task                                                                                                                                                       | Read                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Register Mail, configure provider quotas, connect an account, configure OAuth/push, add a provider type from another plugin, or replace credential storage | [Configuration and accounts](references/configuration-and-accounts.md)           |
+| Use or extend the plugin's pages, connect business records, customize reading/composition, or replace a page                                               | [Client integration](references/client-integration.md)                           |
+| Send from business code, manage drafts or attachments, schedule or bulk-send, or handle uncertain delivery                                                 | [Sending and drafts](references/sending-and-drafts.md)                           |
+| Upgrade the participant index, set an initial sync boundary, handle Gmail quota errors, recover synchronization, or diagnose stalled tasks and logs        | [Synchronization and diagnostics](references/synchronization-and-diagnostics.md) |
 
 # Safety Gate
 
