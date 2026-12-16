@@ -147,6 +147,25 @@ export default {
       return actions.list(ctx, next);
     },
 
+    async get(ctx: Context, next: Next) {
+      const userId = ctx.auth.user.id;
+      const { filterByTk, filter } = ctx.action.params;
+      const sessionId = filterByTk ?? filter?.sessionId;
+
+      // Workflow conversations have no owner. Assignees need their specific session to check the LLM state.
+      const task =
+        typeof sessionId === 'string' && sessionId
+          ? await ctx.db.getRepository('aiWorkflowTasks').findOne({
+              filter: { sessionId, 'users.id': userId },
+              fields: ['sessionId'],
+            })
+          : null;
+      ctx.action.mergeParams({
+        filter: task ? { category: 'task', sessionId: task.sessionId } : { userId },
+      });
+      return actions.get(ctx, next);
+    },
+
     async unreadCount(ctx: Context, next: Next) {
       const userId = ctx.auth?.user.id;
       const portalName = getPortalName(ctx);
