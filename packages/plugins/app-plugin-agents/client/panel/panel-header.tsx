@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { DropdownMenuItem } from '../components/ui/dropdown-menu.js';
 import { Button } from '../components/ui/button.js';
-import { SquarePenIcon, XIcon } from 'lucide-react';
+import { FullscreenIcon, SquarePenIcon, XIcon } from 'lucide-react';
 import {
   ConversationHeader,
   ConversationHeading,
@@ -202,19 +202,44 @@ export const PanelHeader: ComponentType<PanelHeaderProps> = replaceable(
   DefaultPanelHeader,
 );
 
-export function PanelHistoryHeader(): ReactElement {
+/**
+ * The panel's header over the conversation list: its label, a new conversation, the full-page list when the
+ * application has one, and close; replaceable as `PanelHistoryHeader`.
+ */
+export type PanelHistoryHeaderProps = Record<string, never>;
+
+/** The panel's default header over the conversation list. */
+export function DefaultPanelHistoryHeader(): ReactElement {
   const panel = useChatPanel();
   const { t } = useChatTranslation();
   const phone = useMediaQuery(CHAT_MOBILE_QUERY);
+  const { chatPath } = useContext(AgentsOptionsContext);
+  const { list: hasChatList } = useChatPages(chatPath);
+  const navigate = useNavigate();
   return (
     <header
       data-testid='chat-history-header'
-      className='flex items-center gap-2 border-b px-4 py-2'
+      className='flex items-center gap-1 border-b px-4 py-2'
     >
       <h2 className='min-w-0 flex-1 truncate text-sm font-semibold'>
         {t('chat.list.label')}
       </h2>
       <NewConversationButton />
+      {hasChatList && (
+        <Button
+          data-testid='chat-history-open-page'
+          variant='ghost'
+          size='icon-sm'
+          aria-label={t('chat.openPage')}
+          title={t('chat.openPage')}
+          onClick={() => {
+            void navigate(chatPath);
+            panel.closeChat();
+          }}
+        >
+          <FullscreenIcon />
+        </Button>
+      )}
       {!(!phone && panel.mode === 'expanded' && panel.view !== 'history') && (
         <Button
           variant='ghost'
@@ -228,6 +253,10 @@ export function PanelHistoryHeader(): ReactElement {
     </header>
   );
 }
+// eslint-disable-next-line react-refresh/only-export-components -- wrapped once at load, so replacements follow it
+export const PanelHistoryHeader: ComponentType<PanelHistoryHeaderProps> =
+  replaceable('PanelHistoryHeader', DefaultPanelHistoryHeader);
+
 /** Compatibility for page titles; all editing UI lives in ConversationHeading. */
 export function ConversationTitle({
   conversation,

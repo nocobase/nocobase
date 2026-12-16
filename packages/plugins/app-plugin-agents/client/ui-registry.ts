@@ -70,6 +70,32 @@ function component(what: string, value: unknown): void {
 
 // --- Tool renderers ---------------------------------------------------------------------------------------------
 
+/**
+ * A tool's name as a person reads it: fixed text, a function called on every render (so it follows the language), or
+ * a translation key, optionally with its namespace, translated in the current language.
+ */
+export type AgentToolLabel =
+  string | (() => string) | { readonly key: string; readonly ns?: string };
+
+/** The text of `label` in the current language (`t` from `useTranslation`); null when it gives none. */
+export function resolveToolLabel(
+  label: AgentToolLabel | undefined,
+  t: (key: string, options?: { readonly ns?: string }) => string,
+): string | null {
+  let value: unknown;
+  try {
+    value =
+      typeof label === 'function'
+        ? label()
+        : typeof label === 'object' && label
+          ? t(label.key, label.ns ? { ns: label.ns } : undefined)
+          : label;
+  } catch {
+    return null;
+  }
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
 export interface AgentToolRendererRegistration {
   /** The SDK tool name the card renders (`tool-<name>` parts and dynamic tools of that name). */
   readonly name: string;
@@ -78,8 +104,11 @@ export interface AgentToolRendererRegistration {
    * are steps of the process group, named by `label` and `summary`.
    */
   readonly component?: ComponentType<AIToolRendererProps>;
-  /** The tool's name as a person reads it ("Query orders"), wherever the panel names the tool. */
-  readonly label?: string;
+  /**
+   * The tool's name as a person reads it ("Query orders"), wherever the panel names the tool: text, a function, or
+   * `{ key, ns }` to translate, both following the current language.
+   */
+  readonly label?: AgentToolLabel;
   /**
    * One line about a call, from its input and (once it returned) its output: "ACME · this month". Without it the
    * step shows the tool's name, and opens to its input and output as formatted JSON.
@@ -90,7 +119,7 @@ export interface AgentToolRendererRegistration {
 /** What is registered for a tool: its card, or how its calls read as steps. */
 export interface AgentToolRegistration {
   readonly component?: ComponentType<AIToolRendererProps>;
-  readonly label?: string;
+  readonly label?: AgentToolLabel;
   readonly summary?: (input: unknown, output: unknown) => string | null;
 }
 
@@ -108,14 +137,23 @@ const toolRenderers: AgentToolRenderers = {
   add({ name, component: renderer, label, summary }) {
     const key = nonEmpty('A tool renderer name', name);
     if (renderer !== undefined) component(`Tool renderer "${key}"`, renderer);
-    if (label !== undefined) nonEmpty(`The label of tool "${key}"`, label);
+    if (typeof label === 'string')
+      nonEmpty(`The label of tool "${key}"`, label);
+    else if (typeof label === 'object' && label !== null)
+      nonEmpty(`The label key of tool "${key}"`, label.key);
+    else if (label !== undefined && typeof label !== 'function')
+      throw new Error(
+        `The label of tool "${key}" must be text, a function or { key, ns }.`,
+      );
     if (summary !== undefined && typeof summary !== 'function')
       throw new Error(`The summary of tool "${key}" must be a function.`);
     if (renderer === undefined && label === undefined && summary === undefined)
       throw new Error(`Tool "${key}" needs a component, a label or a summary.`);
     return toolRendererStore.set(key, {
       ...(renderer ? { component: renderer } : {}),
-      ...(label ? { label: label.trim() } : {}),
+      ...(label
+        ? { label: typeof label === 'string' ? label.trim() : label }
+        : {}),
       ...(summary ? { summary } : {}),
     });
   },
@@ -294,6 +332,7 @@ export type AgentComponentName =
   | 'Composer'
   | 'ConversationListItem'
   | 'PanelHeader'
+  | 'PanelHistoryHeader'
   | 'ToolCard'
   | 'ConfirmationCard';
 
@@ -302,6 +341,7 @@ export const AGENT_COMPONENT_NAMES: readonly AgentComponentName[] = [
   'Composer',
   'ConversationListItem',
   'PanelHeader',
+  'PanelHistoryHeader',
   'ToolCard',
   'ConfirmationCard',
 ];

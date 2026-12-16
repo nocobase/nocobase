@@ -319,7 +319,12 @@ export function ChatProvider({
   const navigate = useNavigate();
   // The chat controller, which `ChatClientProvider` below hands up.
   const controllerRef = useRef<ChatController | null>(null);
-  const [state, setState] = useState<ChatPanelState>(() => readPanelState());
+  const base = useHref('/');
+  const memoryKey = memoryScope ? `${base}:${memoryScope}` : base;
+  // The stored state is someone else's when it was written under another `memoryKey`.
+  const [state, setState] = useState<ChatPanelState>(() =>
+    readPanelState(undefined, memoryKey),
+  );
   const stateRef = useRef(state);
   useLayoutEffect(() => {
     stateRef.current = state;
@@ -352,10 +357,10 @@ export function ChatProvider({
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const draftNonceRef = useRef(0);
 
-  useEffect(() => writePanelState(state), [state]);
-
-  const base = useHref('/');
-  const memoryKey = memoryScope ? `${base}:${memoryScope}` : base;
+  useEffect(
+    () => writePanelState(state, undefined, memoryKey),
+    [state, memoryKey],
+  );
   const [lastAgent, setLastAgent] = useState(() => ({
     key: memoryKey,
     id: readLastAgent(memoryKey),

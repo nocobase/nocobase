@@ -25,6 +25,7 @@ agents({
   headerAction: false, // no ✦; the panel still opens from AskAgentButton, ⌘J / Ctrl+J and ?chat= links
   panel: { width: 480, defaultOpen: true },
   chatPath: '/assistant', // the conversation page at /assistant/:conversationId
+  icon: SparklesIcon, // from lucide-react: on the header and floating buttons and an empty or missing conversation
 });
 ```
 
@@ -60,7 +61,7 @@ import agents from '@nocobase/app-plugin-agents/client';
 agents.toolRenderers.add({ name: 'orders.update', component: OrderChangeCard });
 agents.toolRenderers.add({
   name: 'orders.query',
-  label: 'Query orders',
+  label: { key: 'Query orders', ns: 'my-plugin' }, // or 'Query orders', or () => t('Query orders')
   summary: (input, output) => `${input.customer} · ${input.period}`,
 }); // a step of the process, no card
 agents.slots.composerActions.add({ key: 'quote', component: InsertQuote }); // gets { conversationId, agentId, insertText }
@@ -76,7 +77,7 @@ agents.preferenceSections.add({ key: 'my-computer', component: MyComputer }); //
 
 A page that talks about its business with the online agent calls `useChatPanel().openScopedChat({ scope, subject, uiSources, draft, hideEmptyIntro })` from `@nocobase/app-plugin-agents/client/chat` rather than creating a conversation and calling `openChat`. It keeps the panel's conversation when that conversation is in the same scope and has no message yet, or is about the same `subject` (such as the record's id), otherwise it creates one with `config.scope: [scope]`. Its pinned item, UI sources and draft replace what an earlier open left (an entry without `subject` or `draft` clears them), unlike `openChat`, which adds to them. A message still being sent counts as one. When creating fails the panel stays as it was and the promise rejects; tell the person rather than falling back to `openChat`. Calls wait for a creation in progress, so repeated clicks add at most one conversation. An `emptyState` registration with that `scope` replaces the introduction on the empty conversation, even when `hideEmptyIntro` hides it, and shows nowhere else; registrations without a scope keep showing under the introduction of every empty conversation.
 
-A tool card gets `AIToolRendererProps` (`toolName`, `part`, `message`, `context` with `approval.respond(approved)` for a call waiting for confirmation) and stands in its own place in the reply. Without a `component`, a registration's `label` (the tool's display name) and `summary(input, output)` (one line about a call; `output` is undefined until it returns) name the tool's calls among the reply's process steps, which fold with its reasoning into one line per group; a tool registered with neither shows its name and opens to its input and output as JSON. `add` needs at least one of `component`, `label` and `summary`. `AIToolRendererProvider` still works and wins over a registered card. Each `add` returns the function that removes it.
+A tool card gets `AIToolRendererProps` (`toolName`, `part`, `message`, `context` with `approval.respond(approved)` for a call waiting for confirmation) and stands in its own place in the reply. Without a `component`, a registration's `label` (the tool's display name) and `summary(input, output)` (one line about a call; `output` is undefined until it returns) name the tool's calls among the reply's process steps, which fold with its reasoning into one line per group; a tool registered with neither shows its name and opens to its input and output as JSON. A `label` is text, a function called on every render, or `{ key, ns }` translated in the current language; the last two follow a language switch. A tool with a `label` and no `summary` (or one that returns nothing) shows the label alone, never its raw name. A tool registered with a `component` always stands as its own card and never folds into the "Used N tools" group; to have its calls fold into the group once the reply finishes, register only `label` and `summary`. `add` needs at least one of `component`, `label` and `summary`. `AIToolRendererProvider` still works and wins over a registered card. Each `add` returns the function that removes it.
 
 On the server: `actions.provide` (business actions), `conversations.contextKinds.register` (page context kinds) and `models.providers.register` (a model service provider; the Model services reference has an example).
 
@@ -95,7 +96,7 @@ agents.components.replace(
 );
 ```
 
-Replaceable parts: `MessageItem`, `Composer`, `ConversationListItem`, `PanelHeader`, `ToolCard`, `ConfirmationCard`. A whole page, in the App's runtime definition:
+Replaceable parts: `MessageItem`, `Composer`, `ConversationListItem`, `PanelHeader`, `PanelHistoryHeader` (the panel's header over the conversation list), `ToolCard`, `ConfirmationCard`. A whole page, in the App's runtime definition:
 
 ```ts
 routeComponentOverrides: defineClientRouteComponentOverrides([
