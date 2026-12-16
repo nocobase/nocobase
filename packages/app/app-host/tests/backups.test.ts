@@ -347,7 +347,9 @@ describe('backups on a managed Host', () => {
       operationId: 'whole-r',
       filesOnly: true,
     });
-    expect(result.restore).toMatchObject({ connections: [] });
+    expect(result.restore).toMatchObject({
+      connections: [{ name: 'main', status: 'skipped' }],
+    });
     expect(await data()).toBe('original');
     expect(await commands()).toEqual([
       'backup verify demo: true',
