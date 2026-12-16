@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { OnlineAgentRecoveryConfig } from '../online/agent/types.js';
+import type { McpConfig } from '../mcp/config.js';
 import { mayAccessRun, subjectVisibleForRun } from '../core/runs/access.js';
 /**
  * Binds the plugin's services, and at boot connects them to the platform: realtime announcements of runs and
@@ -57,6 +58,7 @@ import { runCredentialResolver } from '../cli/run-credential.js';
 import { bindCliSurface, type CliSurface } from '../cli/surface.js';
 import { agentsSecurityFragment } from '../route-support/openapi.js';
 import { agentsToken } from '../tokens.js';
+import { createMcpService, mcpServiceToken } from '../mcp/index.js';
 import {
   installBusinessActionFallbacks,
   runActionPolicy,
@@ -89,6 +91,11 @@ export interface AgentsConfig {
   readonly conversations?: { readonly archivedRetentionDays?: number };
   /** How often the runners sweep runs (`sweepIntervalMs`): every 30 seconds by default. */
   readonly runners?: { readonly sweepIntervalMs?: number };
+  /**
+   * The MCP Server external AI clients call (`/api/mcp`): off by default; System settings › AI › MCP Server changes it
+   * while the application runs.
+   */
+  readonly mcp?: McpConfig;
   /**
    * The CLI agents talk to the application with, and where runners get it: `name` (the application's id from `app` when
    * left out), and `package`, the tarball this application serves (`{ kind: 'served' }`, from `dist` below) by default,
@@ -206,6 +213,34 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
             ? findAgent(resolver.resolve(databaseManagerToken).connection(), id)
             : Promise.resolve(null),
         ),
+    );
+    this.app.container.singleton(mcpServiceToken, (resolver) =>
+      createMcpService({
+        config: () => this.app.config.get<AgentsConfig>('agents')?.mcp,
+        document: () => resolver.resolve(apiDocsToken).getDocument(),
+        commandsOf: (document) =>
+          resolver.resolve(cliToken).commandsOf(document),
+        offeredTo: (document, caller) =>
+          resolver.resolve(cliToken).manifestFor(document, caller).commands,
+        callerOf: async (identity) => this.surface?.callerOf(identity),
+        humanOnly: (action) => {
+          if (!resolver.has(authorizationToken)) return false;
+          const { resources } = resolver.resolve(authorizationToken);
+          const separator = action.lastIndexOf('/');
+          if (separator < 1) return false;
+          const id = action.slice(0, separator);
+          const registered = resources.getAction(
+            id,
+            action.slice(separator + 1),
+          );
+          return (
+            (resources.get(id)?.humanOnly ?? registered?.humanOnly) !==
+            undefined
+          );
+        },
+        dispatch: (request) => Promise.resolve(this.app.router.fetch(request)),
+        basePath: this.app.publicBasePath,
+      }),
     );
     this.app.container.singleton(agentsToken, (resolver) => {
       const config = this.app.config.get<AgentsConfig>('agents');

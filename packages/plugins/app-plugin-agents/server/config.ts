@@ -10,6 +10,7 @@ import {
 import { retryBaseDelayMs } from './core/runs/policy.js';
 import type { AgentsConfig } from './providers/agents.js';
 import { sweepIntervalMs } from './providers/runners.js';
+import { MCP_CONFIG_PATHS, mcpConfigProblems } from './mcp/config.js';
 
 /** Use the same defaults and checks as the consumers, including zero to retain data indefinitely. */
 export function defineAgentsConfig(
@@ -41,14 +42,26 @@ export function defineAgentsConfig(
       'runs.retryBaseDelayMs',
       'conversations.archivedRetentionDays',
       'runners.sweepIntervalMs',
+      ...Object.values(MCP_CONFIG_PATHS).map((path) =>
+        path.slice('agents.'.length),
+      ),
     ],
     apply: {
       '*': 'restart',
       'runs.retentionDays': 'live',
       'conversations.archivedRetentionDays': 'live',
+      // Read on every MCP request.
+      ...Object.fromEntries(
+        Object.values(MCP_CONFIG_PATHS).map((path) => [
+          path.slice('agents.'.length),
+          'live' as const,
+        ]),
+      ),
     },
     liveMode: 'read-on-use',
     validate(value, context) {
+      for (const problem of mcpConfigProblems(value.mcp))
+        context.error(problem.path.slice('agents.'.length), problem.message);
       for (const [path, option, resolve] of [
         ['runs.retentionDays', value.runs?.retentionDays, runRetentionDays],
         [

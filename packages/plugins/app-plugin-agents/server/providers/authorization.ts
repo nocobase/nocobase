@@ -14,6 +14,7 @@ import {
   HUMAN_ONLY_BUSINESSES,
   HUMAN_ONLY_SETTINGS,
   SETTINGS_ACTIONS,
+  SETTINGS_EXTRA_ACTIONS,
   accessText,
   actionText,
   businessText,
@@ -30,15 +31,18 @@ export function registerSettings(authz: AppAuthorization): void {
       usedOn: [SETTINGS_PAGES[id]],
       title: accessText('settings.' + id),
       legacyAliases: [{ type: 'settings', id }],
-      actions: Object.fromEntries(
-        actions.map((name) => [
-          name,
-          {
-            title: accessText('actions.' + name),
-            humanOnly: HUMAN_ONLY_SETTINGS[id]?.[name],
-          },
-        ]),
-      ),
+      actions: {
+        ...Object.fromEntries(
+          actions.map((name) => [
+            name,
+            {
+              title: accessText('actions.' + name),
+              humanOnly: HUMAN_ONLY_SETTINGS[id]?.[name],
+            },
+          ]),
+        ),
+        ...SETTINGS_EXTRA_ACTIONS[id],
+      },
     });
   }
 }

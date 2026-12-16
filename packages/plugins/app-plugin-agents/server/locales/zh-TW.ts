@@ -41,7 +41,13 @@ const zhTW: LocaleResource<typeof enUS> = {
         prices: '型號價格',
         services: '模特兒服務',
         skills: '技能',
+        mcp: 'MCP Server',
       },
+    },
+    mcpUse: {
+      title: '使用',
+      description:
+        '透過 MCP Server 將外部 AI 用戶端接入目前應用，可用範圍不超過呼叫者本人的權限。',
     },
     actions: {
       read: '檢視',
@@ -50,6 +56,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage: '管理模型服務會寫入服務商金鑰，只能由人操作。',
       cliUse: '安裝應用 CLI 需要登入使用者本人操作，API 金鑰無法簽發下載憑證。',
+      mcpManage:
+        '修改 MCP Server 的開放範圍需要登入使用者本人操作，API 金鑰無法執行。',
     },
     keyScopes: {
       agents: {

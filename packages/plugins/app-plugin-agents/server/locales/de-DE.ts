@@ -47,7 +47,13 @@ const deDE: LocaleResource<typeof enUS> = {
         prices: 'Modellpreise',
         services: 'Musterdienste',
         skills: 'Fähigkeiten',
+        mcp: 'MCP-Server',
       },
+    },
+    mcpUse: {
+      title: 'Verwenden',
+      description:
+        'Externe KI-Clients über den MCP-Server mit der Anwendung verbinden, beschränkt auf das, was der Aufrufer darf.',
     },
     actions: {
       read: 'Anzeigen',
@@ -58,6 +64,8 @@ const deDE: LocaleResource<typeof enUS> = {
         'Das Verwalten von Modelldiensten schreibt Anbieterschlüssel; nur eine Person darf das tun.',
       cliUse:
         'Das Installieren der Anwendungs-CLI erfordert eine angemeldete Person; API-Schlüssel können keine Download-Tokens ausstellen.',
+      mcpManage:
+        'Um festzulegen, was der MCP-Server freigibt, muss eine angemeldete Person handeln; API-Schlüssel können das nicht.',
     },
     keyScopes: {
       agents: {

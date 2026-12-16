@@ -2460,7 +2460,13 @@ const idID: LocaleResource<typeof enUS> = {
         prices: 'Harga model',
         services: 'Layanan model',
         skills: 'Keterampilan',
+        mcp: 'Server MCP',
       },
+    },
+    mcpUse: {
+      title: 'Gunakan',
+      description:
+        'Hubungkan klien AI eksternal ke aplikasi melalui Server MCP, terbatas pada apa yang boleh dilakukan pemanggil.',
     },
     actions: {
       read: 'Lihat',
@@ -2471,6 +2477,8 @@ const idID: LocaleResource<typeof enUS> = {
         'Mengelola layanan model menulis kunci penyedia; hanya orang yang boleh melakukannya.',
       cliUse:
         'Memasang CLI aplikasi memerlukan pengguna yang masuk; kunci API tidak dapat membuat token unduhan.',
+      mcpManage:
+        'Mengubah apa yang dibuka Server MCP memerlukan orang yang masuk; kunci API tidak dapat melakukannya.',
     },
     keyScopes: {
       agents: {

@@ -12,8 +12,11 @@ export interface AccessLocale {
         readonly runners: string;
         readonly skills: string;
         readonly prices: string;
+        readonly mcp: string;
       };
     };
+    /** The MCP Server settings item's `use` action. */
+    readonly mcpUse: { readonly title: string; readonly description: string };
     readonly actions: { readonly read: string; readonly manage: string };
     readonly businessSection: string;
     readonly businesses: {
@@ -47,6 +50,7 @@ export interface AccessLocale {
     readonly humanOnly: {
       readonly servicesManage: string;
       readonly cliUse: string;
+      readonly mcpManage: string;
     };
     readonly keyScopes: {
       readonly [K in 'agents' | 'runners' | 'prices' | 'services']: {
@@ -99,7 +103,13 @@ const accessEnUS: AccessLocale = {
         runners: 'Runtimes',
         skills: 'Skills',
         prices: 'Usage',
+        mcp: 'MCP Server',
       },
+    },
+    mcpUse: {
+      title: 'Use',
+      description:
+        'Connect external AI clients to the application through its MCP Server, limited to what the caller may do.',
     },
     actions: { read: 'View', manage: 'Manage' },
     humanOnly: {
@@ -107,6 +117,8 @@ const accessEnUS: AccessLocale = {
         'Managing model services writes provider keys; only a person may do it.',
       cliUse:
         'Installing the application CLI requires a signed-in person; API keys cannot mint download tokens.',
+      mcpManage:
+        'Changing what the MCP Server exposes requires a signed-in person; API keys cannot do it.',
     },
     keyScopes: {
       agents: {

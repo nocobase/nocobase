@@ -43,7 +43,13 @@ const jaJP: LocaleResource<typeof enUS> = {
         prices: 'モデルの価格',
         services: 'モデルサービス',
         skills: 'スキル',
+        mcp: 'MCP サーバー',
       },
+    },
+    mcpUse: {
+      title: '使用',
+      description:
+        'MCP サーバーを通じて外部の AI クライアントをアプリケーションに接続します。呼び出し元に許可された範囲に限られます。',
     },
     actions: {
       read: '表示',
@@ -54,6 +60,8 @@ const jaJP: LocaleResource<typeof enUS> = {
         'モデルサービスの管理ではプロバイダーのキーを書き込みます。人のみが実行できます。',
       cliUse:
         'アプリ CLI のインストールにはサインインした本人が必要です。API キーではダウンロードトークンを発行できません。',
+      mcpManage:
+        'MCP サーバーの公開範囲の変更はサインインしたユーザー本人が行う必要があり、API キーでは行えません。',
     },
     keyScopes: {
       agents: {
