@@ -1467,7 +1467,7 @@ describe('configuration store commands', () => {
     argv: readonly string[],
   ) => runAppCommand(bindAppCommand(command, context), [...argv, '--json']);
 
-  it('probes dynamic groups and new names, preserving scoped redaction and deployment locks', async () => {
+  async function variantApplication() {
     const fixture = await storeApplication(
       {},
       'config: {store: {type: memory}, locked: [delivery.providers.fixed]}\ndelivery: {providers: {work: {type: alpha, token: public-label, pin: v7}}}\n',
@@ -1482,7 +1482,7 @@ describe('configuration store commands', () => {
         },
       },
     );
-    const context = {
+    return {
       ...fixture,
       loadRuntime: async () => {
         const runtime = await fixture.loadRuntime();
@@ -1496,10 +1496,87 @@ describe('configuration store commands', () => {
               pin: { secret: true, writable: true },
             },
           }),
+          defineConfigVariant({
+            section: 'delivery',
+            group: 'providers.*',
+            variant: 'beta',
+            fields: {
+              token: { secret: true, writable: true },
+              pin: { secret: false, writable: true },
+            },
+          }),
         ]);
         return runtime;
       },
     };
+  }
+
+  it.each(['scalar', 'json'])(
+    'protects newly sensitive settings on a %s type switch',
+    async (format) => {
+      const context = await variantApplication();
+      const root = 'delivery.providers.work';
+      const args = (token: string) =>
+        format === 'scalar'
+          ? [root + '.token=' + token, root + '.type=beta']
+          : [root, '--json-value', JSON.stringify({ type: 'beta', token })];
+      const preview = await run(AppConfigSet, context, [
+        ...args('private-marker'),
+        '--target',
+        'file',
+        '--dry-run',
+      ]);
+      expect(preview.json()).toMatchObject({
+        ok: true,
+        warnings: expect.arrayContaining([
+          expect.stringMatching(/shell history.*--from-env/u),
+        ]),
+      });
+      expect(preview.stdout + preview.stderr).not.toContain('private-marker');
+      vi.stubEnv('DELIVERY_VALUE', 'fixture-value');
+      for (const target of ['file', 'store', 'auto']) {
+        const refused = await run(AppConfigSet, context, [
+          ...args('DELIVERY_VALUE'),
+          '--target',
+          target,
+        ]);
+        expect(refused.json()).toMatchObject({
+          error: {
+            code: 'INVALID_ASSIGNMENT',
+            message: expect.stringContaining('--from-env'),
+          },
+        });
+      }
+    },
+  );
+
+  it('checks batched entries against the new type without a shell history warning', async () => {
+    const context = await variantApplication();
+    const file = path.join(context.rootDir, 'changes.json');
+    const args = ['--from-file', file, '--target', 'file', '--dry-run'];
+    vi.stubEnv('DELIVERY_VALUE', 'fixture-value');
+    const batch = (field: string) =>
+      writeFile(
+        file,
+        JSON.stringify({
+          'delivery.providers.work': {
+            type: 'beta',
+            [field]: 'DELIVERY_VALUE',
+          },
+        }),
+      );
+    await batch('token');
+    expect((await run(AppConfigSet, context, args)).json()).toMatchObject({
+      error: { code: 'INVALID_ASSIGNMENT' },
+    });
+    await batch('pin');
+    const allowed = await run(AppConfigSet, context, args);
+    expect(allowed.json()).toMatchObject({ ok: true });
+    expect(allowed.stdout + allowed.stderr).not.toContain('shell history');
+  });
+
+  it('probes dynamic groups and new names, preserving scoped redaction and deployment locks', async () => {
+    const context = await variantApplication();
     const output = await run(AppConfigGet, context, [
       'delivery.providers',
       'delivery.providers.new-name',
@@ -1511,7 +1588,7 @@ describe('configuration store commands', () => {
       result: {
         data: {
           missing: [],
-          revisions: { store: fixture.snapshot().revision },
+          revisions: { store: context.snapshot().revision },
           items: expect.arrayContaining([
             expect.objectContaining({
               path: 'delivery.providers.work.token',
@@ -1529,7 +1606,7 @@ describe('configuration store commands', () => {
               recommendedTarget: 'store',
               keyPattern: '^[a-z-]+$',
               discriminator: 'type',
-              variants: ['alpha'],
+              variants: ['alpha', 'beta'],
               locked: false,
             },
             {

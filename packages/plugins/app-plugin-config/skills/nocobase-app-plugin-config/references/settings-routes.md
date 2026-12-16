@@ -120,6 +120,8 @@ const result = await commitNamedEntryChanges(
 
 Use `inspect()` to list entry policies, including locked optional fields, pending restarts and whether deletion is allowed. A create-only route should reject an existing name with its own domain error before calling `planCreate()`. For deletion, map a failed `planDelete(name)` to a domain error using its `reason`. Pass a successful plan to `providers.commit(plan, { expectedRevision: revision, actor })`.
 
+To change the discriminator (such as `type`) of an existing entry, submit a complete replacement with `{ op: 'set', path: entryPath, value: fullEntry }`. A leaf-by-leaf `planPatch()` cannot change the discriminator and rejects fields unique to the new variant. The store recalculates which fields need sealing for the new variant and updates their sealed state.
+
 Patches skip unchanged values and masked secrets. Send `null` to remove an override. Returning to the deployment value also removes the stored copy. Never save an empty string as a reset marker. Commit even an empty plan to check the revision and store availability. Return the resulting revision, `takesEffect`, `hint` and permitted shadowing details. Keep the raw deployment layer, patches and plans server-side.
 
 By default, set `'x-agent-read-opt-out'` on configuration reads with a reason explaining the administrative data they expose. Require an authenticated interactive session with `requireSignInSession()` from `@nocobase/app-plugin-api-keys/server` for writes. Check the plugin's action permission before validating input. Use `describeAudit(false)` from `@nocobase/audit` on configuration mutations because the configuration service already records a value-free audit event.

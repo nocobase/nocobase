@@ -399,11 +399,11 @@ export function sensitivePath(
 }
 
 export function variableFor(
-  config: ConfigSnapshot | undefined,
+  config: Partial<Pick<ConfigSnapshot, 'variables'>> | undefined,
   key: string,
   includeDescendants = false,
 ): string | undefined {
-  if (!config) return undefined;
+  if (!config?.variables) return undefined;
   for (const [mapped, variable] of config.variables) {
     if (
       mapped === key ||
