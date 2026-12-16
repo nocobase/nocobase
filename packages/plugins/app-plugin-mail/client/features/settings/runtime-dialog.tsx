@@ -19,9 +19,12 @@ import { useMailDiscardConfirm } from '../../hooks/use-mail-discard-confirm.js';
 import {
   mailErrorMessage,
   type MailSettingsChange,
+  type MailSettingsOverview,
 } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useSavedToast } from './hooks.js';
+
+type SavedRuntime = MailSettingsOverview['runtime'] & MailSettingsChange;
 
 /**
  * The frame of a runtime settings form: the title, Save and Cancel, the failure above the fields and the question
@@ -31,7 +34,9 @@ export function RuntimeDialog({
   id,
   title,
   dirty,
+  pending = false,
   save,
+  isReverted,
   onClose,
   onSaved,
   children,
@@ -39,7 +44,11 @@ export function RuntimeDialog({
   readonly id: string;
   readonly title: string;
   readonly dirty: boolean;
-  readonly save: () => false | Promise<MailSettingsChange>;
+  /** Whether Save has something to send although nobody typed it, such as a generated secret. */
+  readonly pending?: boolean;
+  readonly save: () => false | Promise<SavedRuntime>;
+  /** Whether an emptied field still has a value, which the deployment gives. */
+  readonly isReverted?: (saved: SavedRuntime) => boolean;
   readonly onClose: () => void;
   readonly onSaved: () => void;
   readonly children: ReactNode;
@@ -57,7 +66,7 @@ export function RuntimeDialog({
     event.stopPropagation();
     if (saving) return;
     setError(undefined);
-    if (!dirty) {
+    if (!dirty && !pending) {
       onClose();
       return;
     }
@@ -65,10 +74,11 @@ export function RuntimeDialog({
     if (!request) return;
     setSaving(true);
     try {
-      const change = await request;
+      const saved = await request;
       showSaved(
         t('pages.settings.runtime.saved', { defaultValue: 'Settings saved' }),
-        change,
+        saved,
+        isReverted?.(saved),
       );
       onSaved();
     } catch (cause) {

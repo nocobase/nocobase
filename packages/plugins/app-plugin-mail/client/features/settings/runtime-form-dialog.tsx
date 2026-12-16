@@ -139,7 +139,9 @@ function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
     enabled: canSwitch ? isPushOn(runtime) : runtime.pushEnabled.value,
     address:
       runtime.pushWebhookUrl.value ??
-      suggestedWebhookAddress(runtime.oauthCallbackUrl.value),
+      (runtime.pushWebhookUrl.editable
+        ? suggestedWebhookAddress(runtime.oauthCallbackUrl.value)
+        : ''),
   };
   const [enabled, setEnabled] = useState(initial.enabled);
   const [address, setAddress] = useState(initial.address);
@@ -151,20 +153,21 @@ function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
   const [submitted, setSubmitted] = useState(false);
   // An address nobody touched stays as it is written, whoever set it.
   const keepsAddress =
-    runtime.pushWebhookUrl.value !== null && address === initial.address;
+    !runtime.pushWebhookUrl.editable ||
+    (runtime.pushWebhookUrl.value !== null && address === initial.address);
   const url = address.trim().replace(/\/+$/u, '');
   const invalidAddress = !keepsAddress && !isWebhookAddress(url);
   const gmail = overview.providers.filter(
     (provider) => provider.type === 'gmail' && provider.source === 'config',
   );
-  const newSecret = secret !== '' && (saved || enabled);
   return (
     <RuntimeDialog
       {...dialog}
       dirty={
         enabled !== initial.enabled ||
-        (enabled && (address !== initial.address || newSecret))
+        (enabled && (address !== initial.address || (saved && secret !== '')))
       }
+      pending={enabled && (!keepsAddress || secret !== '')}
       id={id}
       save={() => {
         setSubmitted(true);
@@ -280,6 +283,7 @@ function AuthorizationForm({
     <RuntimeDialog
       {...dialog}
       dirty={value !== current}
+      isReverted={(saved) => !value && saved.oauthReturnUrl.source === 'config'}
       id={id}
       save={() => {
         setSubmitted(true);

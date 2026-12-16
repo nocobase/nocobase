@@ -605,6 +605,71 @@ describe('[UI] Mail settings page', () => {
     );
   });
 
+  it.each([
+    // The address the form suggests is saved without being typed.
+    [true, { pushWebhookUrl: 'https://app.example.com/mail/webhooks' }],
+    // One the deployment locks is never sent.
+    [false, {}],
+  ])(
+    'completes push the environment keeps on, with its address editable: %j',
+    async (editable, sent) => {
+      const user = userEvent.setup();
+      manage();
+      const data = await mail.getSettingsOverview();
+      mail.getSettingsOverview.mockResolvedValue({
+        ...data,
+        runtime: {
+          ...data.runtime,
+          pushEnabled: { value: true, source: 'environment' },
+          pushWebhookUrl: { ...setting(null), editable },
+          pushWebhookSecretConfigured: { ...setting(false), editable: true },
+        },
+      });
+      mail.updateRuntimeSettings.mockResolvedValue({
+        ...overview.runtime,
+        ...applied,
+      });
+      await render('/?tab=runtime');
+      // Nothing was typed, so Cancel asks nothing.
+      await editGroup(user, 'Instant new mail');
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+      await editGroup(user, 'Instant new mail');
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+          revision: '7',
+          pushWebhookSecret: expect.stringMatching(/^[0-9a-f]{48}$/u),
+          ...sent,
+        }),
+      );
+    },
+  );
+
+  it('says when the emptied page after connecting returns to config.yml', async () => {
+    const user = userEvent.setup();
+    manage();
+    mail.updateRuntimeSettings.mockResolvedValue({
+      ...overview.runtime,
+      oauthReturnUrl: { value: '/main/from-file', source: 'config' },
+      ...applied,
+    });
+    const { toasts } = await render('/?tab=runtime');
+    await editGroup(user, 'Connecting Gmail and Microsoft 365');
+    const dialog = await screen.findByRole('dialog');
+    await user.clear(within(dialog).getByRole('textbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(toasts()).toMatchObject([
+        {
+          type: 'info',
+          description: 'Emptied fields use the value set by the deployment.',
+        },
+      ]),
+    );
+  });
+
   it('edits the runtime settings the environment does not set', async () => {
     const user = userEvent.setup();
     manage();
