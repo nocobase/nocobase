@@ -37,17 +37,18 @@ export function routeAcceptsScheme(context: Context, scheme: string): boolean {
   return security.some((requirement) => scheme in requirement);
 }
 
-/** Read both action requirements from the same matched route, including routes without a primary action. */
+/** Read all action requirements from the same matched route, including routes without a primary action. */
 export function declaredRouteActionsOf(
   context: Context,
-): Pick<CliRouteOptions, 'action' | 'requiresAny'> {
+): Pick<CliRouteOptions, 'action' | 'requiresAll' | 'requiresAny'> {
   const declared: Readonly<Record<string, unknown>> | undefined =
     declaredRouteOf(context);
   const cli = declared?.['x-cli'];
   if (!cli || typeof cli !== 'object') return {};
-  const { action, requiresAny } = cli as CliRouteOptions;
+  const { action, requiresAll, requiresAny } = cli as CliRouteOptions;
   return {
     ...(typeof action === 'string' ? { action } : {}),
+    ...(requiresAll !== undefined ? { requiresAll } : {}),
     ...(requiresAny !== undefined ? { requiresAny } : {}),
   };
 }

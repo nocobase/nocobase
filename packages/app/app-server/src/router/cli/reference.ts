@@ -71,6 +71,8 @@ export function renderCliReference(
     for (const command of commands) {
       const requirements = [
         command.action && `action \`${command.action}\``,
+        command.requiresAll?.length &&
+          `all of ${command.requiresAll.map((key) => `\`${key}\``).join(', ')}`,
         command.requiresAny?.length &&
           `one of ${command.requiresAny.map((key) => `\`${key}\``).join(', ')}`,
       ]
