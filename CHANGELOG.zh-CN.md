@@ -2,6 +2,24 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-16.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.3)
+
+### 🎉 新特性
+
+- **[邮箱]** 在「系统设置 › 邮箱」中即可添加、编辑和停用邮件服务商，并修改同步和推送设置，无需修改 config.yml 或重启；原「邮件」相关页面统一更名为「邮箱」。 ([#12177](https://github.com/nocobase/nocobase/pull/12177))
+- **[通知]** 支持按渠道和语言分别编辑适用的通知模板，邮件仅包含模板中写入的链接。 ([#12189](https://github.com/nocobase/nocobase/pull/12189))
+
+### 🚀 优化
+
+- **[权限]** 统一权限编辑器中「业务操作」与「系统设置」的四列网格对齐方式，提升跨模块浏览一致性。 ([#12176](https://github.com/nocobase/nocobase/pull/12176))
+- **[应用模板]** 移除左侧边栏底部页脚中重复的上下内边距，缩小底部留白并保持图标对齐。 ([#12180](https://github.com/nocobase/nocobase/pull/12180))
+
+### 🐛 修复
+
+- **[备份]** 应用版本无法确认支持按 Schema 备份和还原时，App Host 会拒绝 PostgreSQL 部署、备份或还原操作，已运行的应用保持在线。 ([#12155](https://github.com/nocobase/nocobase/pull/12155))
+- **[应用模板]** 浏览器标签页图标与 NocoBase 官网保持一致，并修正图标比例。 ([#12172](https://github.com/nocobase/nocobase/pull/12172))
+- **[邮箱]** 保存邮箱设置时，即使内容没有变化也会提示设置已过期或无法保存；被环境变量覆盖的旧保存值会被正确替换；新增的邮箱服务商不能与已有服务商的显示名称重复。 ([#12188](https://github.com/nocobase/nocobase/pull/12188))
+
 ## [nocobase-v3-beta/2026-12-16.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.2)
 
 ### 🚀 优化

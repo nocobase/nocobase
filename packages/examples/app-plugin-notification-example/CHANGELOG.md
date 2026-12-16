@@ -1,5 +1,13 @@
 # @nocobase/app-plugin-notification-example
 
+## 1.0.0-beta.24
+
+### Patch Changes
+
+- a8b2720: Customize notification templates by channel and language. Notification templates receive a validated public URL and decide whether to include it in email. The task example links to the task in email and keeps the inbox and Web Push summaries concise. The Channels tab explains how to enable links when the public origin is missing or invalid.
+- Updated dependencies [a8b2720]
+  - @nocobase/app-plugin-notification@2.0.0-beta.21
+
 ## 1.0.0-beta.23
 
 ### Patch Changes

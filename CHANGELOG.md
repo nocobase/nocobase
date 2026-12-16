@@ -2,6 +2,24 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-16.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.3)
+
+### 🎉 New Features
+
+- **[Mailboxes]** Add, edit and disable mail providers and change synchronization and push settings in System settings › Mailboxes without editing config.yml or restarting; the Mail pages are now called Mailboxes. ([#12177](https://github.com/nocobase/nocobase/pull/12177))
+- **[Notifications]** Customize supported notification templates by channel and language, with email links included only when the template provides them. ([#12189](https://github.com/nocobase/nocobase/pull/12189))
+
+### 🚀 Improvements
+
+- **[Permissions]** Align Business operations in the permission editor using the same four-column grid as System settings. ([#12176](https://github.com/nocobase/nocobase/pull/12176))
+- **[App templates]** Remove duplicate vertical padding in the sidebar footer for tighter spacing while preserving icon alignment. ([#12180](https://github.com/nocobase/nocobase/pull/12180))
+
+### 🐛 Bug Fixes
+
+- **[Backup]** App Host now rejects PostgreSQL deployments, backups and restores when the release cannot confirm schema isolation, before interrupting a running application. ([#12155](https://github.com/nocobase/nocobase/pull/12155))
+- **[App templates]** Use the same browser tab icon as the NocoBase website, with the correct proportions. ([#12172](https://github.com/nocobase/nocobase/pull/12172))
+- **[Mailboxes]** Report outdated or unsavable mail settings even when nothing changed, replace saved values hidden by environment variables, and refuse a mail provider whose name is already shown for another one. ([#12188](https://github.com/nocobase/nocobase/pull/12188))
+
 ## [nocobase-v3-beta/2026-12-16.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.2)
 
 ### 🚀 Improvements
