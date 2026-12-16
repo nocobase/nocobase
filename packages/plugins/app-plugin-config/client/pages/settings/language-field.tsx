@@ -9,8 +9,8 @@ import {
 } from '#components/ui/select';
 
 import type { Translate } from '../../lib/format.js';
-import { fieldsOf, type SettingsFormProps } from '../config/fields.js';
-import { LockNote, ResetButton, Unsaved } from '../config/setting-field.js';
+import { fieldsOf, type SettingsFormProps } from './fields.js';
+import { LockNote, ResetButton, Unsaved } from './setting-field.js';
 import type { SettingsView } from './api.js';
 
 /** The language people who chose none of their own see; nothing where the application declares no such setting. */

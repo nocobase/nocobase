@@ -1,16 +1,16 @@
-/** One setting as a control edits it, through the drafts of the page that shows it. */
-import type {
-  ConfigDraft,
-  ConfigItemView,
-  ConfigSectionComponentProps,
-} from '@nocobase/app-client/config';
-
 import { currentValue } from '../../lib/format.js';
+import type { ConfigItemView } from './api.js';
 
-export type SettingsFormProps = Pick<
-  ConfigSectionComponentProps,
-  'section' | 'items' | 'drafts' | 'onDraft' | 'canEdit'
->;
+export type ConfigDraft =
+  { readonly op: 'set'; readonly value: unknown } | { readonly op: 'unset' };
+
+export interface SettingsFormProps {
+  readonly section: 'client' | 'i18n';
+  readonly items: readonly ConfigItemView[];
+  readonly drafts: Readonly<Record<string, ConfigDraft>>;
+  readonly onDraft: (path: string, change: ConfigDraft | undefined) => void;
+  readonly canEdit: boolean;
+}
 
 export interface Field {
   readonly path: string;

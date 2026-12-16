@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { useConfigTranslation } from '../../lib/format.js';
-import { AppearanceForm } from '../config/client-section.js';
+import { AppearanceForm } from './appearance-form.js';
 import { LanguageField } from './language-field.js';
 import { SettingsPage } from './settings-page.js';
 import { appearanceTitleKey } from './titles.js';

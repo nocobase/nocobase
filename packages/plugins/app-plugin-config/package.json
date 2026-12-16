@@ -71,8 +71,7 @@
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
     "lucide-react": "catalog:",
-    "react": "^19.0.0",
-    "react-router": "catalog:"
+    "react": "^19.0.0"
   },
   "devDependencies": {
     "@base-ui/react": "catalog:",
@@ -120,12 +119,7 @@
       "en-US": "Persist application runtime configuration in the default database, let plugins change their settings at runtime and keep instances in step.",
       "zh-CN": "将应用的运行时配置保存到默认数据库，让各插件在运行时修改自己的配置，并让各实例保持一致。"
     },
-    "pluginPolicy": "preinstall-and-enable",
-    "ejectable": {
-      "client": {
-        "config": "client/pages/config/index.tsx"
-      }
-    }
+    "pluginPolicy": "preinstall-and-enable"
   },
   "imports": {
     "#components/*": "./client/components/*.js"
