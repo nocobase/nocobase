@@ -660,6 +660,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     onWarning: (message) => onError(message, new Error(message)),
   });
   const onlineAgent = new OnlineAgentService({
+    linkFirstMessage: conversations.links.linkFirstMessage,
     nativeEnabled: modelServicesEnabled,
     configurator,
     sandboxProvider: createSandboxProvider({

@@ -168,7 +168,10 @@ import {
   type HistoryLine,
 } from './prompt.js';
 import { autoTitle, cleanTitle } from './titles.js';
-import { createConversationLinks } from './links.js';
+import {
+  createConversationLinks,
+  type ConversationLinksInternal,
+} from './links.js';
 import type { AppUIMessage, AppUIJson } from '../../../shared/online-agent.js';
 
 /** Events read per page while turning a run's events into messages. */
@@ -431,7 +434,7 @@ function runnerChoiceOf(runner: Runner): ConversationRunner {
 
 export function createConversationService(
   deps: ConversationServiceDeps,
-): ConversationService {
+): ConversationService & { readonly links: ConversationLinksInternal } {
   const { tx, ids, clock } = deps;
   const now = () => clock.now().toISOString();
   /** A message as the API answers it, its files' URLs under the application's base path. */
@@ -1983,8 +1986,8 @@ export function createConversationService(
       throw invalid(
         `content must be 1 to ${MESSAGE_CONTENT_MAX} characters, or empty with files.`,
       );
-    const links = deps.attachments;
-    if (attachmentIds.length > 0 && !links)
+    const attachments = deps.attachments;
+    if (attachmentIds.length > 0 && !attachments)
       throw invalid('This application takes no files in chat.', {
         field: 'attachmentIds',
       });
@@ -2186,8 +2189,8 @@ export function createConversationService(
           ...(realtime?.queue ? { queued: true } : {}),
         },
       });
-      if (links && attachmentIds.length > 0) {
-        const files = await links.attach(
+      if (attachments && attachmentIds.length > 0) {
+        const files = await attachments.attach(
           unit.conn,
           userId,
           { conversationId: id, messageId: message.id },
@@ -2234,6 +2237,12 @@ export function createConversationService(
         }))!,
       };
     });
+    const items =
+      realtime?.linkItems ??
+      request.context?.items ??
+      realtime?.workContext?.items;
+    if (items?.length)
+      links.linkFirstMessage(userId, id, Number(sent.message.seq), items);
     // A Runner-bound caller only needs the committed receipt. No fallible read follows admission.
     if (realtime) return { seq: sent.message.seq, run: sent.run };
     return {
@@ -2243,7 +2252,9 @@ export function createConversationService(
     } satisfies SendMessageResult;
   }
 
-  const service: ConversationService = {
+  const service: ConversationService & {
+    readonly links: ConversationLinksInternal;
+  } = {
     binding,
     shares,
     async modelFailureDetails(userId, id, messageId) {

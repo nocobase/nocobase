@@ -37,6 +37,7 @@ import type {
   SendMessageResult,
   StartConversationRequest,
   ResolvedPageContext,
+  PageContextRef,
 } from '../../../shared/conversations.js';
 import type { Run } from '../../../shared/runs.js';
 import type { Tx } from '../../kernel/tx.js';
@@ -108,6 +109,8 @@ export interface ConversationLinkKind {
   /** `CONVERSATION_LINK_KIND_PATTERN`; a key is registered once. */
   readonly key: string;
   readonly title?: ConversationLinkTitle;
+  /** Opt in to tying visible records on the first user message. Requires resolve. */
+  readonly autoLinkFromContext?: boolean;
   /**
    * How each of `targetIds` looks to `userId`, leaving out the ones they may not see. Database reads on `conn` only: it
    * is also read in the claim's transaction, for the "Linked work" section of each turn. Without it the owner may tie
@@ -261,6 +264,7 @@ export interface ConversationService {
       config: OnlineAgentConfig;
       expectedConfig: OnlineAgentConfig;
       workContext?: ResolvedPageContext;
+      linkItems?: readonly PageContextRef[];
       business?: OnlineAgentJson;
       /** Join the run already answering: the runner steers it into the turn or takes it as the next one. */
       queue?: boolean;

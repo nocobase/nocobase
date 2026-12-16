@@ -1,3 +1,4 @@
+import type { ConversationLinksInternal } from '../../core/conversations/links.js';
 import type { OnlineTurnRecorder } from '../../core/runs/online-turns.js';
 import {
   registerWebSearchTool,
@@ -40,6 +41,7 @@ export class OnlineAgentService {
   constructor(
     private deps: {
       sessions: OnlineAgentSessionManager;
+      linkFirstMessage?: ConversationLinksInternal['linkFirstMessage'];
       runner?: OnlineAgentBackend;
       nativeEnabled?: boolean;
       configurator?: OnlineAgentConfigurator;
