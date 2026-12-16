@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type {
   DepartmentLabelData,
+  DepartmentNameData,
   DepartmentOption,
   DepartmentNamesResult,
   DepartmentOptionsResult,
@@ -76,6 +77,16 @@ export const departmentLabelSchema: z.ZodType<DepartmentLabelData> = z.object({
   ...label,
   status: z.enum(['active', 'revoked']).meta({
     description: 'Revoked departments are for historical display only.',
+  }),
+});
+export const departmentNameSchema: z.ZodType<DepartmentNameData> = z.object({
+  ...label,
+  status: z.enum(['active', 'revoked']).meta({
+    description: 'Revoked departments are for historical display only.',
+  }),
+  selectable: z.boolean().meta({
+    description:
+      'Whether this source offers the department as a choice; false for a name granted for display only.',
   }),
 });
 export const departmentOptionSchema: z.ZodType<DepartmentOption> = z.object({

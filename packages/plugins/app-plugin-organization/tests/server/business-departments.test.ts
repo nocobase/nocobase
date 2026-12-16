@@ -235,12 +235,14 @@ test('resolves a page of distinct historical labels in one authorized batch with
     east,
     marketing,
     retired,
+    support,
     login,
     principal,
   } = fixture;
+  // Support is active but granted for display only, like a former transfer target.
   const scope = vi.fn(({ userId }: { userId: string }) => ({
     ids: [sales.id, east.id, retired.id],
-    labelIds: userId === principal.id ? [retired.id] : [],
+    labelIds: userId === principal.id ? [retired.id, support.id] : [],
   }));
   business.register('contracts.labels', {
     scenario: 'filter',
@@ -253,6 +255,7 @@ test('resolves a page of distinct historical labels in one authorized batch with
     retired.id,
     marketing.id,
     randomUUID(),
+    support.id,
     sales.id,
   ];
   const path = base + 'labels/resolveNames';
@@ -268,14 +271,29 @@ test('resolves a page of distinct historical labels in one authorized batch with
       name: east.name,
       path: [sales.name, east.name],
       status: 'active',
+      selectable: true,
     },
     {
       id: retired.id,
       name: retired.name,
       path: [retired.name],
       status: 'revoked',
+      selectable: false,
     },
-    { id: sales.id, name: sales.name, path: [sales.name], status: 'active' },
+    {
+      id: support.id,
+      name: support.name,
+      path: [support.name],
+      status: 'active',
+      selectable: false,
+    },
+    {
+      id: sales.id,
+      name: sales.name,
+      path: [sales.name],
+      status: 'active',
+      selectable: true,
+    },
   ]);
   const other = await login('reader');
   expect(

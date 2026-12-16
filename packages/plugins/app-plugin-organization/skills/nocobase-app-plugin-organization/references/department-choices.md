@@ -93,6 +93,8 @@ Only grant `labelIds` the user may see, including any ancestors whose names may 
 
 ## Call from the application
 
+In React, prefer the [department components and hooks](business-components.md), which follow every rule below. Call the endpoints directly only from other clients.
+
 Use the application API client under its configured API base. Import the request and response types from `@nocobase/app-plugin-organization/shared` with `import type`. URL-encode the source. Keep membership, user ID, permission, scope and expanded department lists out of the request.
 
 | Request under `/api/organization/departmentSources/{source}` | Input                                                                                                                                                        | Response                                                                              |
@@ -102,7 +104,7 @@ Use the application API client under its configured API base. Import the request
 
 Options contain `id`, `name`, `path`, `status: 'active'`, `parentId`, `isMember` and `isMain`. Assemble a forest by ID across pages in response order. A hidden parent gives a null parent ID. Search returns matching rows with paths even when their parents do not match. Use the create source without search for the user's assignments. No response contains people, manager names or counts of members.
 
-Names contain `id`, `name`, `path` and `status` (`active` or `revoked`), once per visible ID in first-request order. The array of names in `path` ends with the department itself and stops at the first hidden ancestor when walking up. For a short label use `name`, for parent and name use `path.slice(-2)`, and for the full authorized path join all segments. Deduplicate a page before batching, index by ID, and use the same neutral placeholder for absent and hidden IDs. Do not fall back to an administrative lookup.
+Names contain `id`, `name`, `path`, `status` (`active` or `revoked`) and `selectable`, once per visible ID in first-request order. `selectable` is `true` when the source offers the ID through `ids`, the same check its filter and write routes apply, and `false` for a name granted only through `labelIds`; it is typed optional so earlier response shapes still compile. Use it to mark a chosen value unavailable without loading every page of options. Treat a missing `selectable` as unknown, never as a grant: the write route checks the selection itself. The array of names in `path` ends with the department itself and stops at the first hidden ancestor when walking up. For a short label use `name`, for parent and name use `path.slice(-2)`, and for the full authorized path join all segments. Deduplicate a page before batching, index by ID, and use the same neutral placeholder for absent and hidden IDs. Do not fall back to an administrative lookup.
 
 **Refresh and errors.** Send one request per batch. Share in-flight reads only within the same application, session, credential and permission context, source, record and query. Cancel or ignore outdated responses when inputs change. Discard results on sign-out, account or permission changes, including role changes without a new login. Revalidate on focus, reopen, manual refresh and after relevant changes. Compare `meta.revision` only for equality. On change discard earlier pages and labels and restart from page one. Permissions and application data can change at the same revision. Never reuse a previous user's cached labels while refreshing.
 

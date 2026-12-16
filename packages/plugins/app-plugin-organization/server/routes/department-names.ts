@@ -11,7 +11,7 @@ import {
   type AuthorizedDepartments,
   departmentSourceParams,
   departmentNamesBody,
-  departmentLabelSchema,
+  departmentNameSchema,
   departmentNamesMeta,
 } from '@nocobase/app-plugin-organization/server/business';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -60,7 +60,7 @@ const contribution: AppApiRouteContribution<AppPluginApplication> =
           ...cliRoute(false),
 
           responses: {
-            200: listResponse(departmentLabelSchema, departmentNamesMeta),
+            200: listResponse(departmentNameSchema, departmentNamesMeta),
             ...apiErrorResponses,
             409: apiErrorResponse(
               409,

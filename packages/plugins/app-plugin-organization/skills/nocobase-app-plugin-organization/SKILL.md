@@ -27,7 +27,7 @@ Register Users before Organization. For imports, plan application and rollback, 
 
 ## Offer department choices without settings access
 
-Follow [Department choices for contracts](references/department-choices.md) to register one source per business action with `businessDepartmentsToken` from `@nocobase/app-plugin-organization/server/business`. Use its options and batch names endpoints for business screens. Give ordinary readers only the contracts page and View. Declare additional actions for creation, transfer or unrestricted department selection only where needed. Use the request's authorization context and keep results separate across credentials and permission changes.
+Follow [Department choices for contracts](references/department-choices.md) to register one source per business action with `businessDepartmentsToken` from `@nocobase/app-plugin-organization/server/business`. On business screens, use the [department components and hooks](references/business-components.md) from `@nocobase/app-plugin-organization/client/business`, which call those endpoints for you; never the settings pages' components. Give ordinary readers only the contracts page and View. Declare additional actions for creation, transfer or unrestricted department selection only where needed. Use the request's authorization context and keep results separate across credentials and permission changes.
 
 Apply `filter` to the business query before counting, aggregating, paging or exporting it. Omit the selection when clearing the filter. Check `requireSelection` inside the write transaction. Keep the application’s row policies in force throughout.
 
