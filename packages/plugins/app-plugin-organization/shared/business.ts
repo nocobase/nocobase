@@ -21,6 +21,15 @@ export interface DepartmentLabelData {
   status: 'active' | 'revoked';
 }
 
+/** A label from `resolveNames`. */
+export interface DepartmentNameData extends DepartmentLabelData {
+  /**
+   * Whether the source offers this department as a choice, the same check its write and filter routes apply.
+   * `false` for a name it grants for display only, such as a revoked department or a former transfer target.
+   */
+  selectable?: boolean;
+}
+
 export interface DepartmentOption extends DepartmentLabelData {
   status: 'active';
   parentId: string | null;
@@ -34,7 +43,7 @@ export interface DepartmentOptionsResult {
 }
 
 export interface DepartmentNamesResult {
-  data: DepartmentLabelData[];
+  data: DepartmentNameData[];
   meta: { revision: string; total: number };
 }
 

@@ -1,11 +1,12 @@
 import type {
-  DepartmentLabelData,
+  DepartmentNameData,
   DepartmentOption,
   DepartmentSelection,
 } from '../../shared/business.js';
 
 export type {
   DepartmentLabelData,
+  DepartmentNameData,
   DepartmentOption,
   DepartmentSelection,
 } from '../../shared/business.js';
@@ -65,7 +66,10 @@ export interface UseDepartmentTreeResult {
   readonly departments: readonly DepartmentOption[];
   readonly revision: string | undefined;
   readonly error: DepartmentQueryError | null;
-  /** A background revalidation is running while the previous result is shown. */
+  /**
+   * The previous result is shown while a new answer is on its way, such as a background revalidation or a list
+   * opened again. Do not take it for what the source offers now until this is `false`.
+   */
   readonly isRefreshing: boolean;
   /** Reloads every list and name of this source and record. */
   readonly reload: () => void;
@@ -97,13 +101,13 @@ export interface UseMyDepartmentsResult {
 
 export interface UseDepartmentNamesResult {
   readonly status: DepartmentQueryStatus;
-  /** Labels found so far, by ID. */
-  readonly labels: ReadonlyMap<string, DepartmentLabelData>;
+  /** Labels found so far, by ID. `selectable` tells a choice the source offers from a name granted for display only. */
+  readonly labels: ReadonlyMap<string, DepartmentNameData>;
   /**
    * `undefined` while the ID is loading, `null` when it is missing, hidden or failed to load (the same neutral
    * placeholder for each), otherwise its label.
    */
-  readonly get: (id: string) => DepartmentLabelData | null | undefined;
+  readonly get: (id: string) => DepartmentNameData | null | undefined;
   readonly error: DepartmentQueryError | null;
   readonly reload: () => void;
 }

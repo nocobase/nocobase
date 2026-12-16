@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 
 import type {
-  DepartmentLabelData,
+  DepartmentNameData,
   DepartmentOption,
   DepartmentSelection,
 } from '../../shared/business.js';
@@ -42,6 +42,11 @@ function statusOf(
   return snapshot?.status ?? 'idle';
 }
 
+/** Earlier data is on screen and a new answer is coming, or will be requested as soon as the result is watched. */
+function isRefreshing(snapshot: QuerySnapshot<unknown> | undefined): boolean {
+  return Boolean(snapshot?.data && (snapshot.fetching || snapshot.outdated));
+}
+
 function useReload(source: string, recordId: string | undefined): () => void {
   const store = useDepartmentStore();
   return useCallback(
@@ -75,7 +80,7 @@ export function useDepartmentTree(
     departments,
     revision: snapshot?.data?.revision,
     error: snapshot?.error ?? null,
-    isRefreshing: Boolean(snapshot?.fetching && snapshot.data),
+    isRefreshing: isRefreshing(snapshot),
     reload,
   };
 }
@@ -120,7 +125,7 @@ export function useDepartmentOptions(
     loadMore,
     revision: data?.revision,
     error: snapshot?.error ?? more.error,
-    isRefreshing: Boolean(snapshot?.fetching && data),
+    isRefreshing: isRefreshing(snapshot),
     reload,
   };
 }
@@ -184,7 +189,7 @@ export function useDepartmentNames(
   const reload = useReload(source, recordId);
 
   return useMemo(() => {
-    const labels = new Map<string, DepartmentLabelData>();
+    const labels = new Map<string, DepartmentNameData>();
     let loading = false;
     let error: DepartmentQueryError | null = null;
     for (const id of valid) {
@@ -193,7 +198,7 @@ export function useDepartmentNames(
       else if (state.label) labels.set(id, state.label);
       else if (state.error && !error) error = state.error;
     }
-    const get = (id: string): DepartmentLabelData | null | undefined => {
+    const get = (id: string): DepartmentNameData | null | undefined => {
       if (!scope) return undefined;
       if (!UUID.test(id)) return null;
       const state = scope.get(id);
@@ -210,8 +215,11 @@ export function useDepartmentNames(
       labels,
       get,
       error,
+      // A refused or signed-out lookup is lifted only by reloading the scope; other failures retry just their IDs.
       reload:
-        error && error.kind !== 'forbidden' ? () => scope?.retry() : reload,
+        error && error.kind !== 'forbidden' && error.kind !== 'unauthenticated'
+          ? () => scope?.retry()
+          : reload,
     };
     // `version` changes whenever the scope's names do.
   }, [scope, version, valid, reload]);

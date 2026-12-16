@@ -33,6 +33,7 @@ export type {
   DepartmentErrorKind,
   DepartmentFilterValue,
   DepartmentLabelData,
+  DepartmentNameData,
   DepartmentOption,
   DepartmentQueryError,
   DepartmentQueryStatus,

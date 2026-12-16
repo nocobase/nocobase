@@ -513,9 +513,13 @@ describe('DepartmentSelect', () => {
     function TransferForm({
       clear = true,
       reports,
+      pageSize = 1,
+      label = 'Target',
     }: {
       clear?: boolean;
       reports: string[][];
+      pageSize?: number;
+      label?: string;
     }): ReactElement {
       const [target, setTarget] = useState<string | null>(null);
       return (
@@ -523,8 +527,8 @@ describe('DepartmentSelect', () => {
           <DepartmentSelect
             source='contracts.transfer'
             recordId='c-1'
-            aria-label='Target'
-            pageSize={1}
+            aria-label={label}
+            pageSize={pageSize}
             value={target}
             onChange={setTarget}
             onUnavailable={(ids) => {
@@ -533,15 +537,17 @@ describe('DepartmentSelect', () => {
             }}
           />
           <button type='button' disabled={!target}>
-            Transfer
+            {label === 'Target' ? 'Transfer' : `Transfer to ${label}`}
           </button>
         </>
       );
     }
-    const field = () =>
-      screen.getByRole('combobox', { name: 'Target' }) as HTMLInputElement;
-    const submit = () =>
-      screen.getByRole('button', { name: 'Transfer' }) as HTMLButtonElement;
+    const field = (label = 'Target') =>
+      screen.getByRole('combobox', { name: label }) as HTMLInputElement;
+    const submit = (label = 'Target') =>
+      screen.getByRole('button', {
+        name: label === 'Target' ? 'Transfer' : `Transfer to ${label}`,
+      }) as HTMLButtonElement;
     /** Chooses West from the second page, one option per page, and closes the list. */
     async function chooseWestFromPageTwo(): Promise<void> {
       await userEvent.click(field());
@@ -647,6 +653,144 @@ describe('DepartmentSelect', () => {
       });
       expect(field().value).toBe('Unavailable department');
       expect(reports).toEqual([[D.west]]);
+    });
+
+    it('does not rule out a target chosen from a search while the full list kept from before is refreshed', async () => {
+      const fake = fakeWith({
+        'contracts.transfer': { ids: new Set([D.east]) },
+      });
+      const reports: string[][] = [];
+      await renderBusiness(
+        <TransferForm reports={reports} pageSize={20} />,
+        fake,
+      );
+      // The complete list, East only, stays cached once the user searches instead.
+      await userEvent.click(field());
+      await screen.findByRole('option', { name: /East/ });
+      // West becomes a destination at the same revision and is chosen through a search.
+      fake.sources.set('contracts.transfer', {
+        ids: new Set([D.east, D.west]),
+      });
+      await userEvent.keyboard('Wes');
+      await waitFor(() =>
+        expect(
+          fake
+            .requests('contracts.transfer', 'options')
+            .some((call) => call.query?.q === 'Wes'),
+        ).toBe(true),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: /West/ }),
+      );
+      expect(field().value).toBe('West');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+
+      // Opened again, the new full list answers late; the kept one must not rule West out meanwhile.
+      fake.hold = (call) =>
+        call.path.endsWith('/options') && call.query?.q === undefined;
+      await reopen(fake);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(reports).toEqual([]);
+      // The open list hides the rest of the page from the accessibility tree.
+      expect((screen.getByText('Transfer') as HTMLButtonElement).disabled).toBe(
+        false,
+      );
+      await act(async () => {
+        fake.hold = undefined;
+        fake.release();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      await screen.findByRole('option', { name: /West/ });
+      await userEvent.keyboard('{Escape}');
+      expect(field().value).toBe('West');
+      expect(submit().disabled).toBe(false);
+      expect(reports).toEqual([]);
+    });
+
+    it('rules out a target named for display only on the first page, keeping a valid target on a later page', async () => {
+      const fake = fakeWith({});
+      const teams = fake.addDepartments(24, D.sales);
+      fake.sources.set('contracts.transfer', {
+        ids: new Set([D.west, ...teams]),
+      });
+      const west: string[][] = [];
+      const team: string[][] = [];
+      await renderBusiness(
+        <>
+          <TransferForm reports={west} pageSize={20} label='West target' />
+          <TransferForm reports={team} pageSize={20} label='Team target' />
+        </>,
+        fake,
+      );
+      const westField = field('West target');
+      await userEvent.click(westField);
+      await userEvent.click(
+        await screen.findByRole('option', { name: /West/ }),
+      );
+      const teamField = field('Team target');
+      await userEvent.click(teamField);
+      await userEvent.type(teamField, 'Team 022');
+      await userEvent.click(
+        await screen.findByRole('option', { name: /Team 022/ }),
+      );
+      expect([westField.value, teamField.value]).toEqual(['West', 'Team 022']);
+
+      // West is no longer a destination; the source still names it for display. 24 targets remain, 20 per page.
+      fake.sources.set('contracts.transfer', {
+        ids: new Set(teams),
+        labelIds: new Set([D.west]),
+      });
+      for (const label of ['West target', 'Team target']) {
+        await userEvent.click(field(label));
+        await screen.findByRole('button', { name: 'Load more (20 of 24)' });
+        await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+        await userEvent.keyboard('{Escape}');
+      }
+      await waitFor(() => expect(west).toEqual([[D.west]]));
+      expect(westField.value).toBe('');
+      expect(submit('West target').disabled).toBe(true);
+      expect(team).toEqual([]);
+      expect(teamField.value).toBe('Team 022');
+      expect(submit('Team target').disabled).toBe(false);
+      // Decided from the first page and the names, without loading the second page.
+      expect(
+        fake
+          .requests('contracts.transfer', 'options')
+          .filter((call) => Number(call.query?.page) > 1),
+      ).toEqual([]);
+    });
+
+    it('takes a name without selectable, as earlier servers send, as no evidence either way', async () => {
+      const fake = fakeWith({
+        'contracts.transfer': { ids: new Set([D.east, D.west]) },
+      });
+      const reports: string[][] = [];
+      await renderBusiness(<TransferForm reports={reports} />, fake);
+      await chooseWestFromPageTwo();
+      fake.sources.set('contracts.transfer', {
+        ids: new Set([D.east, D.support]),
+        labelIds: new Set([D.west]),
+        legacyNames: true,
+      });
+      await reopen(fake);
+      await screen.findByRole('button', { name: 'Load more (1 of 2)' });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      await userEvent.keyboard('{Escape}');
+      // The name alone neither keeps nor clears West for good; the write route still checks it.
+      expect(field().value).toBe('West');
+      expect(reports).toEqual([]);
+
+      // Clear evidence still applies: the complete list leaves West out.
+      fake.sources.set('contracts.transfer', {
+        ids: new Set([D.east]),
+        labelIds: new Set([D.west]),
+        legacyNames: true,
+      });
+      await reopen(fake);
+      await waitFor(() => expect(reports).toEqual([[D.west]]));
+      await userEvent.keyboard('{Escape}');
+      expect(field().value).toBe('');
+      expect(submit().disabled).toBe(true);
     });
 
     it('keeps a target whose lookup failed for now, and names it once a lookup succeeds', async () => {

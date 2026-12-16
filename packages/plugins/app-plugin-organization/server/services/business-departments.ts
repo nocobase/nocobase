@@ -161,10 +161,12 @@ export function createBusinessDepartments(
             query.recordId,
             requested,
           );
-          for (const id of labelIds ?? []) ids.add(id);
+          const named = new Set([...ids, ...(labelIds ?? [])]);
           const data = requested.flatMap((id) => {
-            const row = ids.has(id) && index.departments.get(id);
-            return row ? [label(index, ids, row)] : [];
+            const row = named.has(id) && index.departments.get(id);
+            return row
+              ? [{ ...label(index, named, row), selectable: ids.has(id) }]
+              : [];
           });
           return { data, meta: { revision, total: data.length } };
         },

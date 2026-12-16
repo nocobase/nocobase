@@ -11,7 +11,7 @@
 import { ApiClientError, type ApiClient } from '@nocobase/app-client';
 
 import type {
-  DepartmentLabelData,
+  DepartmentNameData,
   DepartmentNamesResult,
   DepartmentOption,
   DepartmentOptionsResult,
@@ -68,6 +68,11 @@ export interface QuerySnapshot<T> {
   readonly data: T | undefined;
   readonly error: DepartmentQueryError | null;
   readonly fetching: boolean;
+  /**
+   * The result was kept while nobody watched it. Watching it again refreshes it, so until that answer arrives it
+   * only stands in for the current one and proves nothing about what the source offers now.
+   */
+  readonly outdated?: true;
 }
 
 interface Loaded<T> {
@@ -109,6 +114,7 @@ export abstract class Entry {
       // A component resubscribing within the same render does not count as reopening.
       this.releaseTimer = setTimeout(() => {
         this.released = true;
+        this.release();
       }, 0);
       this.dropTimer = setTimeout(
         () => this.store.drop(this),
@@ -126,6 +132,8 @@ export abstract class Entry {
 
   /** Nobody watches any more: cancel what is in flight. */
   protected abstract unwatched(): void;
+  /** Nobody watched it for at least one task; watching it again will refresh it. */
+  protected release(): void {}
   /**
    * Forget the result and reload it if watched, because the scope reported another organization revision. A refused
    * result stays refused: only `reload()`, the session or the permissions lift a refusal.
@@ -235,6 +243,13 @@ export class Query<T> extends Entry {
     this.controller = undefined;
     this.stale = true;
     this.set({ ...this.current, fetching: false });
+  }
+
+  // Subscribing again fetches, but only after the first render has read the snapshot: mark the kept result now so
+  // that render already treats it as being refreshed. A refused result has no data and is not fetched again.
+  protected override release(): void {
+    if (this.current.data !== undefined && !isDenied(this.current.error))
+      this.current = { ...this.current, outdated: true };
   }
 
   public invalidate(): void {
@@ -414,7 +429,7 @@ export class OptionsQuery extends Query<OptionPages> {
 }
 
 export interface NameState {
-  readonly label: DepartmentLabelData | null;
+  readonly label: DepartmentNameData | null;
   readonly error: DepartmentQueryError | null;
 }
 
@@ -701,7 +716,8 @@ export interface TreeData {
 
 export type TreeQuery = Query<TreeData>;
 
-function scopeKey(source: string, recordId: string | undefined): string {
+/** The cache scope of a source and record. */
+export function scopeKey(source: string, recordId: string | undefined): string {
   return JSON.stringify([source, recordId ?? null]);
 }
 

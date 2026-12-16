@@ -24,7 +24,7 @@ import {
 import { Switch } from '../components/ui/switch.js';
 import type { DepartmentOption } from '../../shared/business.js';
 import { useDepartmentStore } from './context.js';
-import type { DepartmentStore } from './store.js';
+import { scopeKey, type DepartmentStore } from './store.js';
 import {
   useDepartmentNames,
   useDepartmentOptions,
@@ -163,7 +163,7 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   // session, permissions and revision; a value the source no longer offers then shows as unavailable.
   // While closed, the last answer of this session, source and record still names the value; opening again refreshes
   // it, and a refused answer leaves nothing.
-  const scope = JSON.stringify([source, recordId ?? null]);
+  const scope = scopeKey(source, recordId);
   const last = useRef<{
     readonly store: DepartmentStore;
     readonly scope: string;
@@ -199,10 +199,11 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     // Only a new answer starts a check.
   }, [settled]);
 
-  // Which selected values the source no longer offers. A name found proves nothing: a source may grant names it does
-  // not offer as choices. Only clear evidence rules a value out: the source refused its list, an unfiltered and
-  // complete answer leaves the value out, or a successful name lookup finds no such department. A value that is only on a page
-  // not loaded, outside the search, still being looked up or whose lookup failed for now stays selected. The ruling is
+  // Which selected values the source no longer offers. Only clear evidence rules a value out: the source refused its
+  // list, an unfiltered and complete answer leaves the value out, or a successful name lookup finds no such
+  // department or names it for display only. A list kept from before it was opened again proves nothing until its new
+  // answer arrives. A value that is only on a page not loaded, outside the search, still being looked up or whose
+  // lookup failed for now stays selected. The ruling is
   // kept for this session, source and record, so a late answer to an earlier request cannot bring the value back;
   // only a settled answer that offers the value again does.
   const ruled = useRef<{
@@ -221,13 +222,19 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
       if (listed.has(value)) out.delete(value);
       else if (complete) out.add(value);
   }
-  // Names cover every choice, so a successful lookup without the value rules it out. A refused name lookup does
-  // not: a source may need more for names than for choices.
+  // Names cover every choice and say whether each is one, so a successful lookup rules the value out when it lacks
+  // the value or names it for display only, without loading every page. A refused name lookup does not: a source may
+  // need more for names than for choices.
   if (enabled && unnamed.length) {
     const lookups = store.names(source, recordId);
     for (const value of unnamed) {
       const state = lookups.get(value);
-      if (state && state.label === null && state.error === null) out.add(value);
+      if (
+        state &&
+        state.error === null &&
+        (state.label === null || state.label.selectable === false)
+      )
+        out.add(value);
     }
   }
   const unavailable = ids.filter((value) => out.has(value));

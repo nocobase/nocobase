@@ -18,6 +18,7 @@ import type { ReactElement } from 'react';
 import organization from '../../client/plugin.js';
 import type {
   DepartmentLabelData,
+  DepartmentNamesResult,
   DepartmentOption,
 } from '../../shared/business.js';
 
@@ -53,6 +54,8 @@ export interface FakeSource {
   namesStatus?: number;
   /** Refuses only option requests. */
   optionsStatus?: number;
+  /** Answers names in the shape servers sent before `selectable`, built from the original label type. */
+  legacyNames?: boolean;
 }
 
 export class FakeDepartmentSources {
@@ -184,11 +187,23 @@ export class FakeDepartmentSources {
     }
     const ids = (call.json as { ids: string[] }).ids;
     const allowed = new Set([...visible, ...(source.labelIds ?? [])]);
-    const data = [...new Set(ids)].flatMap((id) => {
+    const rows = [...new Set(ids)].flatMap((id) => {
       const row = allowed.has(id) && this.departments.find((d) => d.id === id);
-      return row ? [this.label(row, allowed)] : [];
+      return row ? [row] : [];
     });
-    return { data, meta: { revision: this.revision, total: data.length } };
+    const meta = { revision: this.revision, total: rows.length };
+    if (source.legacyNames) {
+      // Code written against the original public types still compiles and is still read.
+      const data: DepartmentLabelData[] = rows.map((row) =>
+        this.label(row, allowed),
+      );
+      return { data, meta } satisfies DepartmentNamesResult;
+    }
+    const data = rows.map((row) => ({
+      ...this.label(row, allowed),
+      selectable: visible.has(row.id),
+    }));
+    return { data, meta } satisfies DepartmentNamesResult;
   }
 }
 
