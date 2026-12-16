@@ -16,7 +16,7 @@ import {
   type AppHost,
   type HostScope,
 } from '@nocobase/app-host';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createDockerBackend } from '../src/backend.js';
 import type { DockerSettings } from '../src/config.js';
@@ -381,25 +381,83 @@ describe('the Docker backend', () => {
     ).toHaveLength(2);
   });
 
-  it('refuses a release without an image for its platform before anything runs', async () => {
+  it.each(['sqlite', 'postgres'])(
+    'reports a missing platform image before starting a %s release',
+    async (dialect) => {
+      const { host } = await startHost();
+      const refused = await host.management.applyDeployment(
+        specFor('shop', v2, {
+          scope: scope(),
+          config: `database: { connections: { main: { dialect: ${dialect} } } }`,
+          images: [
+            {
+              ref: 'registry.test/team/shop',
+              digest: v2.digest,
+              platform: 'linux/amd64',
+            },
+          ],
+        }),
+      );
+      expect(refused.deployments[0]).toMatchObject({
+        observedState: 'failed',
+        error: expect.stringMatching(/no image for linux\/arm64/),
+      });
+      expect(appContainers('shop')).toHaveLength(0);
+    },
+  );
+
+  it('keeps the registry pull error when preparing a PostgreSQL image', async () => {
     const { host } = await startHost();
-    const refused = await host.management.applyDeployment(
-      specFor('shop', v2, {
-        scope: scope(),
-        images: [
-          {
-            ref: 'registry.test/team/shop',
-            digest: v2.digest,
-            platform: 'linux/amd64',
-          },
-        ],
-      }),
+    vi.spyOn(docker, 'pullImage').mockRejectedValueOnce(
+      Object.assign(new Error('Registry access denied'), { code: 'EACCES' }),
     );
-    expect(refused.deployments[0]).toMatchObject({
-      observedState: 'failed',
-      error: expect.stringMatching(/no image for linux\/arm64/),
+    const status = await host.management.applyDeployment({
+      ...specFor('shop', v1, { scope: scope() }),
+      env: { DB_DIALECT: 'postgres' },
     });
+    expect(status.deployments[0]).toMatchObject({
+      observedState: 'failed',
+      errorCode: 'EACCES',
+      error: 'Registry access denied',
+    });
+    expect(docker.containers.size).toBe(0);
+  });
+
+  it('checks a dormant PostgreSQL start before replacing configuration or creating the app container', async () => {
+    const { host } = await startHost();
+    const spec = specFor('shop', v1, {
+      scope: scope(),
+      idleStopMs: 1,
+      dormantAfterMs: 1_000,
+    });
+    await host.management.applyDeployment(spec);
+    await host.registry.sweep(Date.now() + 2_000);
+    expect(host.registry.isDormant('shop')).toBe(true);
+    const original = host.registry.definition('shop')!;
+    const commands: FakeContainer[] = [];
+    docker.onStart = (container) => commands.push(container);
+    await expect(
+      host.management.startDeployment({
+        ...spec,
+        operationId: 'rejected',
+        config: {
+          ...spec.config!,
+          content: 'database: { connections: { main: { dialect: postgres } } }',
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'POSTGRES_SCHEMA_BACKUP_REQUIRED' });
+    expect(commands.map((item) => item.body.Cmd?.slice(2))).toEqual([
+      ['backup', 'capabilities', '--json'],
+    ]);
+    expect(host.registry.isDormant('shop')).toBe(true);
     expect(appContainers('shop')).toHaveLength(0);
+    expect(await readFile(original.configPath!, 'utf8')).toBe(
+      spec.config!.content,
+    );
+    expect((await host.management.getStatus()).deployments[0]).toMatchObject({
+      operationId: spec.operationId,
+      errorCode: 'POSTGRES_SCHEMA_BACKUP_REQUIRED',
+    });
   });
 
   it('stops an idle App and starts it on the next request, makes it dormant and creates it again', async () => {
@@ -685,7 +743,7 @@ describe('the Docker backend', () => {
     const { host, url } = await startHost();
     const commands: FakeContainer[] = [];
     docker.onStart = (container) => {
-      if (container.body.Labels?.[LABEL.role] !== 'command') return;
+      if (container.body.Cmd?.[3] !== 'capabilities') return;
       commands.push(container);
       container.logs.push({
         stream: 'stdout',
@@ -708,6 +766,15 @@ describe('the Docker backend', () => {
     );
     expect(first.deployments[0]).toMatchObject({ observedState: 'running' });
     const before = await json(`${url}/shop/`);
+    // Another operation is still using a command container on the current release.
+    const app = appContainers('shop')[0]!;
+    const backup = await docker.createContainer('online-backup', {
+      Image: app.body.Image,
+      Labels: { ...app.body.Labels, [LABEL.role]: 'command' },
+      Cmd: ['node', 'dist/cli/index.js', 'backup', 'create'],
+    });
+    await docker.startContainer(backup);
+
     const next = await host.management.applyDeployment(
       specFor('shop', v2, options),
     );
@@ -726,6 +793,8 @@ describe('the Docker backend', () => {
       'capabilities',
       '--json',
     ]);
+    expect(docker.containers.get(backup)?.status).toBe('running');
+    expect(docker.containers.has(commands[1]!.id)).toBe(false);
     expect(await json(`${url}/shop/`)).toMatchObject({
       container: before.container,
       version: v1.version,

@@ -27,6 +27,29 @@ function: App Host deployment set recovery
     "expected": "The deployment asks the operator to rebuild with schema backup and restore support. The older release never starts and any previous release keeps serving with its original configuration."
   },
   {
+    "key": "app-host-restore.dormant-start",
+    "title": "An operator starts a dormant application with a PostgreSQL configuration its release cannot support",
+    "expected": "The start reports the missing schema backup or restore capability. The application stays dormant with its original deployment and configuration, even when the two configurations share a revision."
+  },
+  {
+    "key": "app-host-restore.dormant-docker-start",
+    "title": "An operator starts a dormant Docker application that cannot confirm PostgreSQL schema isolation",
+    "expected": "The operator sees a request to rebuild the release. The application stays dormant with its original configuration and no application container starts.",
+    "requires": ["docker"]
+  },
+  {
+    "key": "app-host-restore.image-unavailable",
+    "title": "An operator deploys a PostgreSQL application with an unavailable Docker image",
+    "expected": "The deployment reports the missing platform image or the registry pull error, and the current release keeps serving.",
+    "requires": ["docker"]
+  },
+  {
+    "key": "app-host-restore.concurrent-backup",
+    "title": "An operator deploys an incompatible Docker release during an online PostgreSQL backup",
+    "expected": "The deployment reports missing schema support. The backup continues on the current release and its archive remains available.",
+    "requires": ["docker"]
+  },
+  {
     "key": "app-host-restore.unsupported-backup",
     "title": "An operator backs up a PostgreSQL application whose release cannot confirm schema isolation",
     "expected": "The backup reports the missing capability. The application stays online and existing archives remain available."

@@ -609,8 +609,9 @@ export async function postgresBackupRunner(
   options: RunnerOptions,
   definition: AppDefinition,
 ): Promise<AppCommandRunner> {
+  // Backend and image preparation failures have their own diagnostics.
+  const runner = await runnerFor(options, definition);
   try {
-    const runner = await runnerFor(options, definition);
     const { exitCode, stdout } = await runner.run([
       'backup',
       'capabilities',

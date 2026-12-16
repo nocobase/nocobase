@@ -261,6 +261,21 @@ async function serviceHost(
 }
 
 describe('scopes', () => {
+  it('reports an unsupported backup backend when preparing a PostgreSQL deployment', async () => {
+    const { backend } = fakeService();
+    const host = await serviceHost(backend);
+    const status = await host.management.applyDeployment(
+      spec('a', {
+        scope: serviceScope('staging'),
+        env: { DB_DIALECT: 'postgres' },
+      }),
+    );
+    expect(status.deployments[0]).toMatchObject({
+      observedState: 'failed',
+      errorCode: 'BACKUP_UNSUPPORTED',
+    });
+  });
+
   it('rejects backup retention on an unsupported backend before changing the App or its files', async () => {
     const { backend, state } = fakeService();
     const directory = await tempDir();

@@ -247,8 +247,11 @@ export class ManagedReconciler {
   }
 
   /** Expands a dormant App's release again, at the same content-addressed path its definition names. */
-  private async materialize(definition: AppDefinition): Promise<void> {
-    const spec = this.specs.get(definition.id);
+  private async materialize(
+    definition: AppDefinition,
+    spec = this.specs.get(definition.id),
+    content?: string,
+  ): Promise<void> {
     if (!spec)
       throw new Error(`App "${definition.id}" has no deployment to prepare`);
     const artifact = await this.artifactResolver.resolve(spec.artifact);
@@ -262,7 +265,7 @@ export class ManagedReconciler {
       );
     }
     try {
-      await this.checkActivation(definition);
+      await this.checkActivation(definition, content);
     } catch (error) {
       await artifact.rollback();
       throw error;
@@ -487,14 +490,11 @@ export class ManagedReconciler {
           const prepared = await this.prepareConfig(
             running,
             previousConfigPath,
-            previousDefinition && !this.registry.isDormant(deployment.appId)
-              ? { ...previousDefinition, env }
-              : undefined,
+            previousDefinition && { ...previousDefinition, env },
           );
           const configPath = prepared.path;
           // Only a file this start wrote is removed on failure; a published file it kept stays.
           if (prepared.written) candidateConfigPath = configPath;
-          this.specs.set(deployment.appId, running);
           const envChanged = !sameEnv(previousDefinition?.env, env);
           if (
             previousDefinition &&
@@ -509,6 +509,7 @@ export class ManagedReconciler {
           }
           app = await this.registry.ensureActive(deployment.appId);
           await this.settlePublished(deployment.appId, configPath);
+          this.specs.set(deployment.appId, running);
           if (previousConfigPath && previousConfigPath !== configPath) {
             await this.volumes
               .removeConfig(deployment.appId, previousConfigPath)
@@ -602,8 +603,22 @@ export class ManagedReconciler {
       (await this.shouldWriteConfig(spec.appId, revision, configPath!))
         ? spec.config.content
         : undefined;
-    if (activating)
-      await this.checkActivation({ ...activating, configPath }, content);
+    if (activating) {
+      const candidate = { ...activating, configPath };
+      let checked = false;
+      // Only the in-process CLI needs its release expanded first. A request may
+      // have prepared it already by the time we acquire the registry lock.
+      if (
+        candidate.backend === 'in-process' &&
+        this.registry.isDormant(spec.appId)
+      ) {
+        await this.registry.prepare(spec.appId, async () => {
+          await this.materialize(candidate, spec, content);
+          checked = true;
+        });
+      }
+      if (!checked) await this.checkActivation(candidate, content);
+    }
     if (content !== undefined)
       await this.volumes.writeConfig(spec.appId, revision, content);
     return { path: configPath, written: content !== undefined };

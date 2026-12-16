@@ -461,12 +461,18 @@ export class DockerBackend implements ServiceBackend {
       NODE_ENV: 'production',
       ...(service.configFile ? { APP_CONFIG_FILE: config.configPath } : {}),
     };
-    const run = async (cmd: readonly string[]): Promise<AppCommandOutput> => {
-      // A command a previous Host process left running would race this one on the same archive.
-      for (const container of await docker.listContainers(
-        names.selector('command', definition.id),
-      ))
-        await docker.removeContainer(container.Id);
+    const run = async (
+      cmd: readonly string[],
+      probe = false,
+    ): Promise<AppCommandOutput> => {
+      // Archive operations clean up commands a previous Host left running. A deployment
+      // probe can overlap a live backup and never touches its archive.
+      if (!probe) {
+        for (const container of await docker.listContainers(
+          names.selector('command', definition.id),
+        ))
+          await docker.removeContainer(container.Id);
+      }
       const id = await docker.createContainer(
         names.commandContainer(definition.id, randomUUID().slice(0, 8)),
         {
@@ -522,7 +528,8 @@ export class DockerBackend implements ServiceBackend {
         platform: selected.platform,
       },
       run: async (args) => {
-        const output = await run(['node', 'dist/cli/index.js', ...args]);
+        const probe = args[0] === 'backup' && args[1] === 'capabilities';
+        const output = await run(['node', 'dist/cli/index.js', ...args], probe);
         if (
           output.exitCode !== 0 &&
           /Cannot find module '[^']*dist\/cli\/index\.js'/.test(output.stderr)
