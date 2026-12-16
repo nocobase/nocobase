@@ -107,12 +107,6 @@ it.each([
           content.body + '\n\n' + publicOrigin + prefix + route.path,
         );
         expect(message.html).toBe('<p>Hi</p>');
-        expect(
-          channel.compose(
-            { ...content, target: route, targetLinkMode: 'manual' },
-            recipients,
-          ).text,
-        ).toBe(content.body);
       }
     } finally {
       await Promise.all(channels.map((channel) => channel.close()));

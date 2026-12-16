@@ -20,15 +20,10 @@ export const templateQuery: z.ZodObject<{
 export const kindChannelQuery: z.ZodObject<{
   channelType: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  channelType: z
-    .string()
-    .min(1)
-    .max(64)
-    .optional()
-    .meta({
-      description:
-        'A channel type declared by this kind, such as email. Channel-specific editions default to the first declared type.',
-    }),
+  channelType: z.string().min(1).max(64).optional().meta({
+    description:
+      'A channel type declared by this kind, such as email. Channel-specific editions default to the first declared type.',
+  }),
 });
 export const previewInput: z.ZodObject<
   {
@@ -90,13 +85,10 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
     recipients: templateTextSchema,
     businessRule: templateTextSchema,
     locales: z.array(z.string()),
-    templateByChannel: z
-      .boolean()
-      .optional()
-      .meta({
-        description:
-          'Each declared channel type has its own application defaults and revision per locale.',
-      }),
+    templateByChannel: z.boolean().optional().meta({
+      description:
+        'Each declared channel type has its own application defaults and revision per locale.',
+    }),
     localeMode: z.enum(['separate', 'combined']),
     languagePolicy: templateTextSchema,
     variables: z.array(

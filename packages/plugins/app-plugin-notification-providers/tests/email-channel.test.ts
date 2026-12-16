@@ -13,6 +13,7 @@ import {
   MailSenderFactory,
   mailSenderFactoryToken,
 } from '@nocobase/app-server/mailers';
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import { createTestDatabase } from '@nocobase/app-testing/server';
 import { createLogger } from '@nocobase/logging';
 import { ServiceContainer } from '@nocobase/service-provider';
@@ -176,6 +177,7 @@ async function notificationManager(
   channels: Record<string, NotificationChannelConfigInput>,
   container = new ServiceContainer(),
   register?: (registry: ReturnType<typeof createNotificationRegistry>) => void,
+  kinds = new NotificationTemplateRegistry(),
 ) {
   const db = await createTestDatabase({
     migrations: [
@@ -202,7 +204,9 @@ async function notificationManager(
     executor: new InlineJobExecutor(),
     logger: createLogger({ level: 'silent' }),
     registry,
-    kinds: new NotificationTemplateRegistry(),
+    kinds,
+    publicOrigin: 'https://tasks.example.test',
+    publicBasePath: '/main',
     container,
     defaultLocale: () => 'en-US',
     config: { channels },
@@ -211,6 +215,72 @@ async function notificationManager(
 
   return manager;
 }
+
+it('sends a route link through SMTP only when the email template leaves placement automatic', async () => {
+  const smtp = await smtpServer();
+  const container = new ServiceContainer();
+  container.instance(userAdministrationServiceToken, {
+    list: async () => ({
+      items: [{ id: 'alice', email: 'alice@example.test' }],
+    }),
+  } as never);
+  const kinds = new NotificationTemplateRegistry();
+  kinds.register({
+    id: 'tasks.reminder',
+    contributor: 'tasks',
+    category: 'Tasks',
+    name: 'Reminder',
+    trigger: 'Task due',
+    recipients: 'The assignee',
+    businessRule: 'Once',
+    locales: ['en-US'],
+    languagePolicy: 'English',
+    variables: [],
+    sample: {},
+    channels: { email: 'required' },
+    content: ({ channelType, data }) => ({
+      title: 'Reminder',
+      body: 'Task due.',
+      ...(channelType === 'email' &&
+        data.manual === true && { targetLinkMode: 'manual' as const }),
+    }),
+  });
+  const manager = await notificationManager(
+    {
+      mail: {
+        type: 'smtp',
+        host: '127.0.0.1',
+        port: smtp.port,
+        secure: false,
+        from: 'tasks@example.test',
+      } as never,
+    },
+    container,
+    undefined,
+    kinds,
+  );
+  for (const manual of [false, true]) {
+    const { send } = await manager.notify('tasks.reminder', {
+      to: ['alice'],
+      data: { manual },
+      target: { type: 'route', path: '/tasks/42' },
+    });
+    await vi.waitFor(async () =>
+      expect(
+        (await manager.getNotification(send!.notificationId))!.deliveries[0]
+          .status,
+      ).toBe('accepted'),
+    );
+  }
+  expect(
+    smtp.messages.map(({ data }) =>
+      data.split('\r\n\r\n').slice(1).join('\r\n\r\n').trim(),
+    ),
+  ).toEqual([
+    'Task due.\r\n\r\nhttps://tasks.example.test/main/tasks/42',
+    'Task due.',
+  ]);
+});
 
 const NAMED_RECIPIENTS = [
   'Alice Smith <alice@example.test>',
