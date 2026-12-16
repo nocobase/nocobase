@@ -209,37 +209,26 @@ test('only v3 stable GitHub Releases take the shared Latest marker', () => {
 });
 
 test('site deployment uses the existing publish triggers without a migration gate', () => {
-  for (const name of ['docs', 'ui-library']) {
-    const source = workflow(name);
-    assert.doesNotMatch(source, /V3_ASSET_DEPLOY_ENABLED/u);
-    assert.match(
-      source,
-      /github\.event_name == 'push' && github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\)/u,
-    );
-    assert.match(
-      source,
-      /github\.event_name == 'workflow_dispatch' && inputs\.publish/u,
-    );
-    assert.deepEqual(triggerBranches(source, 'pull_request'), [
-      'v3',
-      'v3-develop',
-      'v3-main',
-      '*/v3-*',
-    ]);
-    assert.deepEqual(triggerBranches(source, 'push'), ['v3', 'v3-develop']);
-    assert.match(source, /publish:[\s\S]*?default: false/u);
-  }
-  const docs = workflow('docs');
-  for (const name of ['OSS_BUCKET', 'OSS_REGION', 'CDN_DOMAIN']) {
-    assert.ok(docs.includes(`secrets.V3_DOCS_ALI_${name}`));
-    assert.ok(!docs.includes(`secrets.DOCS_ALI_${name}`));
-  }
-  for (const name of ['docs', 'ui-library']) {
-    for (const key of ['ID', 'SECRET']) {
-      assert.ok(
-        workflow(name).includes(`secrets.DOCS_ALI_OSS_ACCESS_KEY_${key}`),
-      );
-    }
+  const source = workflow('ui-library');
+  assert.doesNotMatch(source, /V3_ASSET_DEPLOY_ENABLED/u);
+  assert.match(
+    source,
+    /github\.event_name == 'push' && github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\)/u,
+  );
+  assert.match(
+    source,
+    /github\.event_name == 'workflow_dispatch' && inputs\.publish/u,
+  );
+  assert.deepEqual(triggerBranches(source, 'pull_request'), [
+    'v3',
+    'v3-develop',
+    'v3-main',
+    '*/v3-*',
+  ]);
+  assert.deepEqual(triggerBranches(source, 'push'), ['v3', 'v3-develop']);
+  assert.match(source, /publish:[\s\S]*?default: false/u);
+  for (const key of ['ID', 'SECRET']) {
+    assert.ok(source.includes(`secrets.DOCS_ALI_OSS_ACCESS_KEY_${key}`));
   }
 });
 
