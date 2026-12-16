@@ -447,6 +447,38 @@ function addUsage(
     total.reasoningTokens = (total.reasoningTokens ?? 0) + delta.thoughtTokens;
 }
 
+// Use error fields only. RPC data can also contain the original prompt or unrelated provider metadata.
+const rpcDetail = z.object({
+  code: z.union([z.string(), z.number()]).optional(),
+  status: z.union([z.string(), z.number()]).optional(),
+  reason: z.string().optional(),
+  message: z.string().optional(),
+});
+function classifyRequest(error: unknown) {
+  const rpc = error instanceof RequestError ? error : undefined;
+  const data = rpc?.data;
+  const detail = rpcDetail.safeParse(
+    data && typeof data === 'object' && 'error' in data ? data.error : data,
+  );
+  const fields = detail.success ? detail.data : {};
+  const status =
+    typeof fields.status === 'number'
+      ? fields.status
+      : typeof fields.code === 'number'
+        ? fields.code
+        : rpc?.code;
+  return classifyAcpFailure(
+    [
+      errorMessage(error),
+      fields.message,
+      fields.status,
+      fields.reason,
+      fields.code,
+    ].join(' '),
+    status,
+  );
+}
+
 async function readAntigravityUsage(
   command: string,
   session: AdapterSession,
@@ -609,7 +641,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
         if (
           spec.id === 'antigravity' &&
           rejectPrompt &&
-          /(?:^|\n)\s*⚠️?\s*Individual quota reached\.\s*Please upgrade your subscription to increase your limits\.\s*Resets in \d+[dhms]/u.test(
+          /(?:^|\n)\s*⚠\uFE0F?\s*Individual quota reached\.\s*Please upgrade your subscription to increase your limits\.\s*Resets in \d+[dhms]/u.test(
             summary.slice(-512),
           )
         ) {
@@ -845,7 +877,10 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
         }),
       ]);
       rejectPrompt = undefined;
-      if (response.usage) addUsage((usage[0] = newUsage()), response.usage);
+      if (response.usage) {
+        usage[0] = newUsage();
+        addUsage(usage[0], response.usage);
+      }
       if (session.outputBlocks) flushStreamChunk();
       else flushLegacyChunk();
       if (usage.length) emit({ type: 'usage', meta: { usage } });
@@ -873,14 +908,9 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       const providerError =
         error instanceof ModelSelectionError ? (error.cause ?? error) : error;
       rejectPrompt = undefined;
-      const rpc =
-        providerError instanceof RequestError ? providerError : undefined;
       const reason = isAuthRequired(error)
         ? 'toolAuth'
-        : (classifyAcpFailure(
-            [errorMessage(providerError), JSON.stringify(rpc?.data)].join(' '),
-            rpc?.code,
-          ) ??
+        : (classifyRequest(providerError) ??
           (error instanceof ModelSelectionError
             ? 'modelUnavailable'
             : 'toolProcess'));

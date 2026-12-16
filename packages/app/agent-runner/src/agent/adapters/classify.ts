@@ -205,7 +205,11 @@ export function classifyAcpFailure(
   message: string,
   status?: number,
 ): FailureReason | undefined {
-  if (usageExhausted(message)) return 'toolQuota';
+  if (
+    usageExhausted(message) ||
+    /\b(?:quota_exhausted|insufficient_quota)\b/i.test(message)
+  )
+    return 'toolQuota';
   const availability = classifyProviderAvailability(message, status);
   if (availability) return availability;
   if (
@@ -216,7 +220,7 @@ export function classifyAcpFailure(
     return 'toolNetwork';
   if (
     status === 401 ||
-    /\b401\b|not logged in|invalid api key|authentication (?:failed|required)|unauthori[sz]ed|unauthenticated|expired (?:access )?token/i.test(
+    /\b401\b|not logged in|invalid api key|authentication (?:failed|required)|sign[ -]in required|unauthori[sz]ed|unauthenticated|expired (?:access )?token/i.test(
       message,
     )
   )
@@ -228,7 +232,7 @@ export function classifyAcpFailure(
   )
     return 'toolRateLimit';
   if (
-    /resource[ _-]?exhausted|insufficient_quota|quota[ _-](?:reached|exceeded|exhausted|depleted)|(?:exceeded|exhausted|reached) (?:your |the )?(?:[\w-]+ ){0,4}quota|out of (?:quota|credits)|credit balance|usage[ _-]limit/i.test(
+    /resource[ _-]?exhausted|quota(?: has been| is)?[ _-](?:reached|exceeded|exhausted|depleted)|(?:exceeded|exhausted|reached) (?:your |the )?(?:[\w-]+ ){0,4}quota|no (?:remaining )?quota|out of (?:quota|credits)|credit balance|usage[ _-]limit/i.test(
       message,
     )
   )

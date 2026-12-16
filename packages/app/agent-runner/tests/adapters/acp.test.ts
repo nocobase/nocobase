@@ -1131,6 +1131,7 @@ it.each(['max_tokens', 'refusal', 'cancelled', 'crash'])(
 
 it.each([
   [429, 'Quota exceeded', 'toolQuota'],
+  [-32603, 'Your quota has been exhausted', 'toolQuota'],
   [429, 'Usage limit reached', 'toolQuota'],
   [-32603, 'insufficient credit balance', 'toolQuota'],
   [429, 'Rate limit exceeded. Try again later.', 'toolRateLimit'],
@@ -1161,6 +1162,26 @@ it.each([
   );
 });
 
+it('classifies structured service errors without looking for quota terms in request data', async () => {
+  const f = await fixture(
+    '',
+    {},
+    {
+      ACP_FIXTURE_ERROR: JSON.stringify({
+        code: -32603,
+        message: 'Service error',
+        data: {
+          error: { code: 429, status: 'RESOURCE_EXHAUSTED' },
+          prompt: 'HTTP 503',
+        },
+      }),
+    },
+  );
+  expect((await f.adapter.start(f.session).result).error?.reason).toBe(
+    'toolQuota',
+  );
+});
+
 const steps = JSON.stringify([
   {
     inputTokens: 9187,
@@ -1183,6 +1204,8 @@ const steps = JSON.stringify([
 it.each([
   ['quota', 'error', 'ok'],
   ['usageWarning', 'error', 'ok'],
+  ['notice', 'error', 'ok'],
+  ['explanation', 'completed', 'ok'],
   ['quota', 'error', 'timeout'],
   ['quota', 'error', 'invalid'],
   ['usage', 'completed', 'timeout'],
@@ -1197,38 +1220,34 @@ it.each([
       { id: 'antigravity' },
       { ACP_FIXTURE_TURNS: steps },
     );
-    const execute = vi.fn<detection.DetectExecFn>(
-      async (_file, _args, options) => {
-        expect(options?.signal).toBeDefined();
-        if (query === 'timeout')
-          throw new DOMException('Timed out', 'TimeoutError');
-        return {
-          code: 0,
-          stdout:
-            query === 'invalid'
-              ? '{'
-              : JSON.stringify({
-                  command: {
-                    data: {
-                      groups: [
-                        {
-                          name: 'Gemini Models',
-                          buckets: [
-                            {
-                              window: '5h',
-                              remaining_fraction:
-                                exit === 'completed' ? 0.5 : 0,
-                              reset_time: '2030-12-21T06:18:27Z',
-                            },
-                          ],
-                        },
-                      ],
-                    },
+    const execute = vi.fn<detection.DetectExecFn>(async () => {
+      if (query === 'timeout')
+        throw new DOMException('Timed out', 'TimeoutError');
+      return {
+        code: 0,
+        stdout:
+          query === 'invalid'
+            ? '{'
+            : JSON.stringify({
+                command: {
+                  data: {
+                    groups: [
+                      {
+                        name: 'Gemini Models',
+                        buckets: [
+                          {
+                            window: '5h',
+                            remaining_fraction: exit === 'completed' ? 0.5 : 0,
+                            reset_time: '2030-12-21T06:18:27Z',
+                          },
+                        ],
+                      },
+                    ],
                   },
-                }),
-        };
-      },
-    );
+                },
+              }),
+      };
+    });
     using probe = vi.spyOn(detection, 'detectExec').mockReturnValue(execute);
     const control = new AbortController();
     const handle = f.adapter.start({
@@ -1271,6 +1290,7 @@ it.each([
     if (query === 'skip') return;
     expect(probe).toHaveBeenCalledWith(f.env);
     expect(execute.mock.calls[0][1]).toEqual(['usage', '--json']);
+    expect(execute.mock.calls[0][2]?.signal).toBeDefined();
     if (exit === 'error') expect(result.error?.reason).toBe('toolQuota');
     const reports = events
       .filter((e) => e.content === 'quota')

@@ -231,6 +231,26 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     if (process.env.ACP_FIXTURE_ERROR)
       return send({ id, error: JSON.parse(process.env.ACP_FIXTURE_ERROR) });
     if (variant === 'quota') return error(429, 'RESOURCE_EXHAUSTED');
+    if (variant === 'notice') {
+      send({
+        method: 'session/update',
+        params: {
+          sessionId: 'fixture-session',
+          update: {
+            sessionUpdate: 'notice',
+            severity: 'error',
+            title: 'QUOTA_EXHAUSTED',
+          },
+        },
+      });
+      return;
+    }
+    if (variant === 'explanation') {
+      update(
+        'Example: RESOURCE_EXHAUSTED means quota reached, not a network error.',
+      );
+      return result({ stopReason: 'end_turn' });
+    }
     if (variant === 'usageWarning') {
       update('⚠ Individual quota reached. Please upgrade your subscription ');
       update('to increase your limits. Resets in 4h33m33s.');
