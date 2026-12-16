@@ -2,6 +2,16 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-16.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.2)
+
+### 🚀 优化
+
+- **[Agent]** 为 Chat Agent 补齐操作权限校验，新增「跟随当前用户（仅业务操作）」权限范围，在 API 密钥与 Agent 权限表中将仅限人工操作改为原位小人图标与提示展示，并将 Agent 编辑升级为复用了角色权限组件的双 Tab 子页面。 ([#12163](https://github.com/nocobase/nocobase/pull/12163))
+
+### 🐛 修复
+
+- **[验证码]** 修复在全新 PostgreSQL 数据库上安装验证码插件时应用启动失败的问题。 ([#12168](https://github.com/nocobase/nocobase/pull/12168))
+
 ## [nocobase-v3-beta/2026-12-16.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.1)
 
 ### 🎉 新特性

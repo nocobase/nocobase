@@ -2,6 +2,16 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-16.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.2)
+
+### 🚀 Improvements
+
+- **[Agents]** Enforce action permissions on Chat Agents, add a "Follow current user (business operations only)" permission scope, show human-only actions inline with a person icon tooltip across API keys and Agents, and upgrade Agent configuration to a full two-tab page sharing the Roles & permissions editor. ([#12163](https://github.com/nocobase/nocobase/pull/12163))
+
+### 🐛 Bug Fixes
+
+- **[Verification]** Fix a startup failure when installing Verification on a new PostgreSQL database. ([#12168](https://github.com/nocobase/nocobase/pull/12168))
+
 ## [nocobase-v3-beta/2026-12-16.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.1)
 
 ### 🎉 New Features

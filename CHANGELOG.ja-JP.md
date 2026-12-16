@@ -2,6 +2,16 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-16.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.2)
+
+### 🚀 改善
+
+- **[Agent]** Chat Agent での操作権限チェックを有効化し、「現在のユーザーに従う（業務操作のみ）」権限範囲を追加するとともに、API キーと Agent で人手専用操作をアイコンとツールチップでインライン表示し、Agent 編集をロール権限エディタ共通の 2 タブ子ページに刷新しました。 ([#12163](https://github.com/nocobase/nocobase/pull/12163))
+
+### 🐛 不具合修正
+
+- **[認証コード]** 新しい PostgreSQL データベースに認証コードプラグインをインストールするとアプリが起動できない問題を修正しました。 ([#12168](https://github.com/nocobase/nocobase/pull/12168))
+
 ## [nocobase-v3-beta/2026-12-16.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.1)
 
 ### 🎉 新機能
