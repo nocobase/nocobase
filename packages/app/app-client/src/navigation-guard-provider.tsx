@@ -25,6 +25,8 @@ import {
   type NavigationGuard,
 } from './navigation-guard.js';
 
+import { OverlayBackContext, OverlayBackStack } from './overlay-back-stack.js';
+
 function historyIndex(navigator: Navigator): number | undefined {
   if (
     'index' in navigator &&
@@ -83,6 +85,17 @@ export function NavigationGuardProvider({
       generationRef.current += 1;
     };
   }, [incoming]);
+  const overlays = useMemo(
+    () =>
+      new OverlayBackStack(
+        navigator,
+        acceptedLocationRef,
+        navigation.basename,
+        pendingRef,
+      ),
+    [navigator, navigation.basename],
+  );
+  useLayoutEffect(() => overlays.listen(), [overlays]);
   const allows = useCallback(
     (attempt: NavigationAttempt): boolean | Promise<boolean> => {
       if (restoringRef.current) return false;
@@ -141,6 +154,7 @@ export function NavigationGuardProvider({
       push: (...args) => {
         const destination = target(args[0]);
         const proceed = (): void => {
+          if (!overlayEntry(destination, args[1])) overlays.reset();
           approvedRef.current = { index: historyIndex(navigator), delta: 1 };
           navigator.push(...args);
         };
@@ -150,6 +164,7 @@ export function NavigationGuardProvider({
       replace: (...args) => {
         const destination = target(args[0]);
         const proceed = (): void => {
+          if (!overlayEntry(destination, args[1])) overlays.reset();
           approvedRef.current = { index: historyIndex(navigator), delta: 0 };
           navigator.replace(...args);
         };
@@ -157,7 +172,7 @@ export function NavigationGuardProvider({
         else requestNavigation({ action: 'replace', destination }, proceed);
       },
     }),
-    [requestNavigation, navigator, target, overlayEntry],
+    [requestNavigation, navigator, target, overlayEntry, overlays],
   );
   const scopedNavigation = useMemo(
     () => ({ ...navigation, navigator: guardedNavigator }),
@@ -186,6 +201,7 @@ export function NavigationGuardProvider({
         if (!tracked && !contiguous) historyEntries.clear();
         historyEntries.set(incoming.location.key, index);
         restoringRef.current = false;
+        overlays.accept(accepted.context.location, incoming.location);
         setAccepted({ context: incoming, index });
       };
       if (
@@ -250,6 +266,7 @@ export function NavigationGuardProvider({
     allows,
     navigator,
     navigation.basename,
+    overlays,
     historyEntries,
   ]);
 
@@ -258,7 +275,9 @@ export function NavigationGuardProvider({
     <NavigationGuardContext.Provider value={guards}>
       <UNSAFE_NavigationContext.Provider value={scopedNavigation}>
         <UNSAFE_LocationContext.Provider value={accepted.context}>
-          {children}
+          <OverlayBackContext.Provider value={overlays}>
+            {children}
+          </OverlayBackContext.Provider>
         </UNSAFE_LocationContext.Provider>
       </UNSAFE_NavigationContext.Provider>
     </NavigationGuardContext.Provider>

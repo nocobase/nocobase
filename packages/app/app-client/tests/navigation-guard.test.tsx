@@ -21,8 +21,9 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useOverlayBackDismiss } from '../src/overlay-back-stack.js';
 import { NavigationGuardProvider } from '../src/navigation-guard-provider.js';
 import {
   isOverlayEntryChange,
@@ -632,4 +633,127 @@ describe('host navigation guards', () => {
     await screen.findByRole('textbox', { name: 'Draft' });
     expect(decide).toHaveBeenCalledOnce();
   });
+});
+
+describe('mobile overlay back stack', () => {
+  function mount(active = true, width = 390) {
+    vi.stubGlobal('innerWidth', width);
+    vi.stubGlobal('navigator', { userActivation: { isActive: active } });
+    const guard = vi.fn(() => true);
+    const go = vi.fn();
+    function Layers(): ReactElement {
+      const [count, setCount] = useState(0);
+      const [locked, setLocked] = useState(false);
+      const location = useLocation();
+      const navigate = useNavigate();
+      useNavigationGuard(guard);
+      useOverlayBackDismiss({ open: count > 0, onDismiss: () => setCount(0) });
+      useOverlayBackDismiss({
+        open: count > 1,
+        backDismiss: !locked,
+        onDismiss: () => setCount(1),
+      });
+      return (
+        <>
+          <output>
+            {location.pathname}:{overlayEntryDepth(location.state)}:{count}
+          </output>
+          <button onClick={() => setCount(count + 1)}>Open</button>
+          <button onClick={() => setCount(0)}>Close</button>
+          <button onClick={() => setLocked(true)}>Lock</button>
+          <button onClick={() => navigate(-1)}>Back</button>
+          <button
+            onClick={() => {
+              setCount(0);
+              void navigate('/next');
+            }}
+          >
+            Leave
+          </button>
+        </>
+      );
+    }
+    function Host(): ReactElement {
+      const { navigator } = useContext(UNSAFE_NavigationContext);
+      useLayoutEffect(() => {
+        const original = navigator.go;
+        const spy = vi.spyOn(navigator, 'go').mockImplementation((delta) => {
+          go(delta);
+          original(delta);
+        });
+        return () => {
+          spy.mockRestore();
+        };
+      }, [navigator]);
+      return (
+        <NavigationGuardProvider>
+          <Layers />
+        </NavigationGuardProvider>
+      );
+    }
+    render(
+      <MemoryRouter
+        basename='/main'
+        initialEntries={['/main/list', '/main/edit?x=1#draft']}
+      >
+        <Host />
+      </MemoryRouter>,
+    );
+    return { go, guard };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+  const click = (text: string) => fireEvent.click(screen.getByText(text));
+  async function openTwo() {
+    click('Open');
+    await screen.findByText('/edit:1:1');
+    click('Open');
+    await screen.findByText('/edit:2:2');
+  }
+  it('dismisses only the top layer without consulting the editor', async () => {
+    const { guard } = mount();
+    await openTwo();
+    click('Back');
+    await screen.findByText('/edit:1:1');
+    click('Back');
+    await screen.findByText('/edit:0:0');
+    expect(guard).not.toHaveBeenCalled();
+    click('Back');
+    await screen.findByText('/list:0:0');
+    expect(guard).toHaveBeenCalledOnce();
+  });
+  it('consumes a locked entry without bouncing forward', async () => {
+    const { go } = mount();
+    await openTwo();
+    click('Lock');
+    click('Back');
+    await screen.findByText('/edit:1:2');
+    expect(go).not.toHaveBeenCalled();
+  });
+  it('combines manual closes into one traversal', async () => {
+    const { go } = mount();
+    await openTwo();
+    click('Close');
+    await screen.findByText('/edit:0:0');
+    expect(go).toHaveBeenCalledExactlyOnceWith(-2);
+  });
+  it('cancels cleanup when leaving', async () => {
+    const { go } = mount();
+    await openTwo();
+    click('Leave');
+    await screen.findByText('/next:0:0');
+    expect(go).not.toHaveBeenCalled();
+  });
+  it.each([
+    [false, 390],
+    [true, 768],
+  ] as const)(
+    'skips inactive or desktop openings (%s, %s)',
+    async (active, width) => {
+      mount(active, width);
+      await act(async () => {
+        click('Open');
+      });
+      expect(screen.getByText('/edit:0:1')).toBeInTheDocument();
+    },
+  );
 });
