@@ -11,7 +11,10 @@ const deDE: LocaleResource<typeof enUS> = {
       todo: 'Ausstehend',
     },
     categories: 'Kategorien',
+    notificationCategories: 'Benachrichtigungskategorien',
     readAll: 'Alle als gelesen markieren',
+    readAllFailed:
+      'Nicht alles konnte als gelesen markiert werden. Versuchen Sie es später erneut.',
     open: 'Öffnen',
     actions: {
       read: 'Als gelesen markieren',

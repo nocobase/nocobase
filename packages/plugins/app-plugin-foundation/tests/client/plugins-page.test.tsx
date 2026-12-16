@@ -1,7 +1,7 @@
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import plugin from '../../client/plugin.js';
 import PluginsPage from '../../client/pages/plugins-page.js';
@@ -24,9 +24,11 @@ function view(
     skillsOnly: false,
     registrationUnknown: false,
     issues: [],
+    unregisteredEntries: [],
     requires: [],
     optionalRequires: [],
     missingRequires: [],
+    referencedBy: [],
     ...overrides,
   };
 }
@@ -44,6 +46,7 @@ const PLUGINS: FoundationPluginView[] = [
     title: { 'en-US': 'Database' },
     state: 'inconsistent',
     issues: ['PARTIALLY_REGISTERED'],
+    unregisteredEntries: ['server'],
   }),
   view('agents', {
     title: 'Agents',
@@ -69,6 +72,11 @@ async function renderPage(
     readonly plugins?: readonly FoundationPluginView[];
     readonly deployed?: boolean;
     readonly locale?: string;
+    readonly packageManager?: 'pnpm' | 'npm' | 'yarn';
+    /** Answers the request with this response instead of the list, from the call it numbers (1 is the first). */
+    readonly respond?: (
+      call: number,
+    ) => Response | readonly FoundationPluginView[] | undefined;
   } = {},
 ) {
   const calls: { path: string; query?: unknown }[] = [];
@@ -82,19 +90,54 @@ async function renderPage(
       locale: options.locale,
       fetch: answerApi((call) => {
         calls.push(call);
+        const answer = options.respond?.(calls.length);
+        if (answer instanceof Response) return answer;
         return {
-          data: options.plugins ?? PLUGINS,
-          meta: { deployed: options.deployed ?? false },
+          data: answer ?? options.plugins ?? PLUGINS,
+          meta: {
+            deployed: options.deployed ?? false,
+            packageManager: options.packageManager ?? 'pnpm',
+          },
         };
       }),
     },
   );
   await screen.findByRole('heading', { level: 1 });
+  await waitFor(() => expect(calls.length).toBeGreaterThan(0));
   await waitFor(() =>
-    expect(screen.queryByText(/Loading plugins|正在读取插件/)).toBeNull(),
+    expect(screen.queryByRole('button', { name: /Retrying/ })).toBeNull(),
   );
   return { ...rendered, calls };
 }
+
+async function openCommands(title: string): Promise<HTMLElement> {
+  fireEvent.click(
+    await within(await findRow(title)).findByRole('button', {
+      name: `Commands for ${title}`,
+    }),
+  );
+  return screen.findByRole('dialog');
+}
+
+async function findRow(title: string): Promise<HTMLElement> {
+  return (await screen.findByText(title, { selector: 'div' })).closest('li')!;
+}
+
+/** Stands in for the browser clipboard; each call's promise settles when the test says. */
+function mockClipboard() {
+  const writeText = vi.fn<(text: string) => Promise<void>>(() =>
+    Promise.resolve(),
+  );
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
+  return writeText;
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'clipboard');
+});
 
 function group(name: RegExp): HTMLElement {
   return screen.getByRole('region', { name });
@@ -120,7 +163,7 @@ describe('plugins page', () => {
     ]);
     expect(enabled[0]).toHaveTextContent('Enabled · Needs attention');
     expect(enabled[0]).toHaveTextContent(
-      'Only partly enabled: its pages open, but their data does not load.',
+      'Only partly enabled: its data and API are not registered, so nothing it serves loads.',
     );
     expect(enabled[0].textContent).not.toMatch(/server|client/i);
     expect(enabled[1]).toHaveTextContent('Team mail');
@@ -133,7 +176,11 @@ describe('plugins page', () => {
     ]);
     // Without a title, the short name.
     expect(disabled[2]).toHaveTextContent('template-print');
-    expect(within(disabled[2]).getByText('Not enabled')).toBeVisible();
+    // A development dependency is told apart from a plugin that is only declared.
+    expect(
+      within(disabled[2]).getByText('Not enabled · Preinstalled'),
+    ).toBeVisible();
+    expect(within(disabled[0]).getByText('Not enabled')).toBeVisible();
     expect(disabled[1]).toHaveTextContent(
       'Enable first: Agents (the enable command includes it)',
     );
@@ -147,25 +194,27 @@ describe('plugins page', () => {
   it('filters and searches by name or package', async () => {
     await renderPage();
 
+    const packages = () =>
+      screen.getAllByRole('listitem').map((item) => item.dataset.package);
     fireEvent.click(screen.getByRole('button', { name: 'Needs attention 1' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    await waitFor(() => expect(packages()).toHaveLength(1));
 
     fireEvent.click(screen.getByRole('button', { name: 'Not enabled 3' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    await waitFor(() => expect(packages()).toHaveLength(3));
 
     fireEvent.click(screen.getByRole('button', { name: 'All 6' }));
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'app-plugin-mai' },
     });
-    expect(
-      screen.getAllByRole('listitem').map((item) => item.dataset.package),
-    ).toEqual(['@nocobase/app-plugin-mail']);
+    await waitFor(() =>
+      expect(packages()).toEqual(['@nocobase/app-plugin-mail']),
+    );
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'knowl' },
     });
-    expect(
-      screen.getAllByRole('listitem').map((item) => item.dataset.package),
-    ).toEqual(['@nocobase/app-plugin-knowledge']);
+    await waitFor(() =>
+      expect(packages()).toEqual(['@nocobase/app-plugin-knowledge']),
+    );
   });
 
   it('gives the enable command with the plugins it needs first', async () => {
@@ -185,11 +234,47 @@ describe('plugins page', () => {
       ),
     ).toBeInTheDocument();
     expect(dialog).toHaveTextContent(
-      'Knowledge depends on Agents, which is not enabled yet either',
+      'Knowledge needs Agents, which is not enabled yet either; the command enables it first.',
     );
     expect(
-      within(dialog).getByRole('button', { name: 'Copy command' }),
+      within(dialog).getByRole('button', {
+        name: 'Copy pnpm nocobase plugin register agents knowledge',
+      }),
     ).toBeInTheDocument();
+  });
+
+  it('keeps optional plugins out of the enable command and lists them apart', async () => {
+    await renderPage({
+      plugins: [
+        view('agents', {
+          title: 'Agents',
+          enabled: false,
+          state: 'unregistered',
+        }),
+        view('knowledge', {
+          title: 'Knowledge',
+          enabled: false,
+          state: 'unregistered',
+          requires: ['@nocobase/app-plugin-agents'],
+          optionalRequires: ['@nocobase/app-plugin-agents'],
+        }),
+      ],
+    });
+
+    fireEvent.click(
+      within(rowOf('Knowledge')).getByRole('button', {
+        name: 'How to enable Knowledge',
+      }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('pnpm nocobase plugin register knowledge'),
+    ).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(
+      'Agents is optional: Knowledge works without it and uses it for more features once it is enabled.',
+    );
+    expect(dialog).not.toHaveTextContent('not enabled yet either');
   });
 
   it('gives update and disable commands with the enabled plugins that depend on one', async () => {
@@ -205,14 +290,147 @@ describe('plugins page', () => {
     expect(
       within(dialog).getByText('pnpm nocobase plugin update authentication'),
     ).toBeInTheDocument();
+    // Mail cannot start without it, so the dialog gives the order instead of a command that would be refused.
+    expect(within(dialog).queryByText(/plugin unregister/)).toBeNull();
+    expect(dialog).toHaveTextContent(
+      'It can’t be disabled on its own: Mail depends on it. Disable them in this order: Mail and Sign-in.',
+    );
+  });
+
+  it('lists every plugin that depends on one through another, in the order to disable them', async () => {
+    await renderPage({
+      plugins: [
+        view('agents', { title: 'Agents' }),
+        view('knowledge', {
+          title: 'Knowledge',
+          requires: ['@nocobase/app-plugin-agents'],
+        }),
+        view('knowledge-search', {
+          title: 'Search',
+          requires: ['@nocobase/app-plugin-knowledge'],
+        }),
+      ],
+    });
+
+    const dialog = await openCommands('Agents');
+    expect(dialog).toHaveTextContent(
+      'Search and Knowledge depend on it. Disable them in this order: Search, Knowledge, and Agents.',
+    );
+    expect(within(dialog).queryByText(/plugin unregister/)).toBeNull();
+  });
+
+  it('gives no disable command for a plugin the application’s own code imports', async () => {
+    await renderPage({
+      plugins: [
+        view('i18n', {
+          title: 'Languages',
+          referencedBy: ['client/pages/me/appearance.tsx'],
+        }),
+      ],
+    });
+
+    const dialog = await openCommands('Languages');
+    expect(dialog).toHaveTextContent(
+      'the application’s own code imports it in client/pages/me/appearance.tsx. Remove that import first.',
+    );
+    expect(within(dialog).queryByText(/plugin unregister/)).toBeNull();
+  });
+
+  it('asks to restore a missing dependency declaration before disabling', async () => {
+    await renderPage({
+      plugins: [
+        view('mail', {
+          title: 'Mail',
+          state: 'inconsistent',
+          dependencyField: undefined,
+          issues: ['DEPENDENCY_MISSING'],
+        }),
+      ],
+    });
+
+    expect(rowOf('Mail')).toHaveTextContent(
+      'the application’s package.json does not declare it',
+    );
+    const dialog = await openCommands('Mail');
     expect(
-      within(dialog).getByText(
-        'pnpm nocobase plugin unregister authentication',
-      ),
+      within(dialog).getByText('pnpm nocobase plugin register mail'),
     ).toBeInTheDocument();
     expect(dialog).toHaveTextContent(
-      'Enabled plugins that depend on it: Mail. Disable them together with it.',
+      'Its declaration is missing from the application’s package.json.',
     );
+    expect(within(dialog).queryByText(/plugin unregister/)).toBeNull();
+  });
+
+  it('copies each command on its own, never together with the disable command', async () => {
+    const writeText = mockClipboard();
+    await renderPage();
+
+    const dialog = await openCommands('Database');
+    const update = 'pnpm nocobase plugin update database-explorer';
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: `Copy ${update}` }),
+    );
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText).toHaveBeenCalledWith(update);
+    expect(
+      await within(dialog).findByRole('button', { name: `Copied ${update}` }),
+    ).toHaveTextContent('Copied');
+    // Announced politely to screen readers.
+    expect(dialog.querySelector('[aria-live="polite"]')).toHaveTextContent(
+      `Copied ${update}`,
+    );
+
+    const repair = 'pnpm nocobase plugin register database-explorer';
+    const unregister = 'pnpm nocobase plugin unregister database-explorer';
+    for (const line of [repair, unregister]) {
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: `Copy ${line}` }),
+      );
+      await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(line));
+    }
+    for (const [text] of writeText.mock.calls)
+      expect(text.split('\n')).toHaveLength(1);
+    expect(
+      within(dialog).getByRole('region', { name: 'Disable' }),
+    ).toHaveTextContent(unregister);
+  });
+
+  it('does not show a copy that finished after its dialog closed as copied in the next one', async () => {
+    let finish: () => void = () => undefined;
+    const writeText = mockClipboard();
+    writeText.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await renderPage();
+
+    let dialog = await openCommands('Database');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Copy pnpm nocobase plugin update database-explorer',
+      }),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Got it' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    finish();
+
+    dialog = await openCommands('Database');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(within(dialog).queryByText('Copied')).toBeNull();
+  });
+
+  it('starts commands with the application’s package manager', async () => {
+    await renderPage({ packageManager: 'npm' });
+
+    const dialog = await openCommands('Sign-in');
+    expect(
+      within(dialog).getByText(
+        'npm run nocobase -- plugin update authentication',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('separates the plugins that only use one optionally from those that need it', async () => {
@@ -239,12 +457,12 @@ describe('plugins page', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(
-      'Enabled plugins that depend on it: Sessions. Disable them together with it.',
+      'It can’t be disabled on its own: Sessions depends on it.',
     );
     expect(dialog).toHaveTextContent(
-      'Enabled plugins that use it optionally: Knowledge. They keep working without it but lose the features that need it.',
+      'Knowledge uses it optionally. It keeps working without it but loses the features that need it.',
     );
-    expect(dialog).not.toHaveTextContent(/depend on it: [^.]*Knowledge/);
+    expect(dialog).not.toHaveTextContent(/Knowledge depends/);
   });
 
   it('does not ask to disable a plugin that only uses one optionally', async () => {
@@ -266,12 +484,10 @@ describe('plugins page', () => {
     );
 
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(
-      'No enabled plugin depends on it, so it can be disabled on its own.',
-    );
-    expect(dialog).toHaveTextContent(
-      'Enabled plugins that use it optionally: Knowledge.',
-    );
+    expect(
+      within(dialog).getByText('pnpm nocobase plugin unregister agents'),
+    ).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('Knowledge uses it optionally.');
   });
 
   it.each([
@@ -419,14 +635,42 @@ describe('plugins page', () => {
         'pnpm nocobase plugin register database-explorer',
       ),
     ).toBeInTheDocument();
-    expect(dialog).toHaveTextContent(
-      'No enabled plugin depends on it, so it can be disabled on its own.',
-    );
+    expect(
+      within(dialog).getByText(
+        'pnpm nocobase plugin unregister database-explorer',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('explains every situation that needs attention without naming sides', async () => {
     await renderPage({
       plugins: [
+        view('users', {
+          title: 'Users',
+          state: 'inconsistent',
+          issues: ['PARTIALLY_REGISTERED'],
+          unregisteredEntries: ['client'],
+        }),
+        // Only its commands are registered; it has no server entry at all.
+        view('tools', {
+          title: 'Tools',
+          state: 'inconsistent',
+          issues: ['PARTIALLY_REGISTERED'],
+          unregisteredEntries: ['client'],
+        }),
+        // Registered for its commands only, out of all three entries.
+        view('scheduler', {
+          title: 'Scheduler',
+          state: 'inconsistent',
+          issues: ['PARTIALLY_REGISTERED'],
+          unregisteredEntries: ['client', 'server'],
+        }),
+        view('reports', {
+          title: 'Reports',
+          state: 'inconsistent',
+          issues: ['PARTIALLY_REGISTERED'],
+          unregisteredEntries: ['cli'],
+        }),
         view('notification-web-push', {
           title: 'Web push',
           state: 'inconsistent',
@@ -452,6 +696,20 @@ describe('plugins page', () => {
     expect(rowOf('Knowledge')).toHaveTextContent(
       '“Knowledge” needs Agents, which is not enabled.',
     );
+    const pages = 'its pages are not registered, so they do not appear.';
+    const data =
+      'its data and API are not registered, so nothing it serves loads.';
+    expect(rowOf('Users')).toHaveTextContent(pages);
+    expect(rowOf('Users')).not.toHaveTextContent(data);
+    // Missing pages say nothing about data the plugin does not have.
+    expect(rowOf('Tools')).toHaveTextContent(pages);
+    expect(rowOf('Tools')).not.toHaveTextContent(/data/);
+    expect(rowOf('Scheduler')).toHaveTextContent(pages);
+    expect(rowOf('Scheduler')).toHaveTextContent(data);
+    expect(rowOf('Scheduler')).not.toHaveTextContent('Not set up completely');
+    expect(rowOf('Reports')).toHaveTextContent(
+      'its pnpm nocobase commands are missing.',
+    );
     for (const item of screen.getAllByRole('listitem'))
       expect(item.textContent).not.toMatch(/server|client/i);
   });
@@ -463,14 +721,92 @@ describe('plugins page', () => {
       screen.getByText(/register it in the source project/),
     ).toBeInTheDocument();
     expect(
-      within(rowOf('template-print')).getByText('Not enabled'),
+      within(rowOf('template-print')).getByText('Not enabled · Preinstalled'),
     ).toBeInTheDocument();
+  });
+
+  it('shows the edition a commercial plugin needs and a deprecated plugin', async () => {
+    await renderPage({
+      plugins: [
+        view('audit', { title: 'Audit', edition: 'enterprise' }),
+        view('legacy', { title: 'Legacy', pluginPolicy: 'deprecated' }),
+      ],
+    });
+
+    expect(within(rowOf('Audit')).getByText('Enterprise')).toBeVisible();
+    expect(within(rowOf('Legacy')).getByText('Deprecated')).toBeVisible();
+  });
+
+  it('keeps the attention filter selectable once nothing needs attention, and clears it from the empty list', async () => {
+    const { calls } = await renderPage({
+      respond: (call) =>
+        call > 1
+          ? PLUGINS.map((item) => ({
+              ...item,
+              state: 'registered' as const,
+              issues: [],
+            }))
+          : undefined,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Needs attention 1' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('listitem')).toHaveLength(1),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+
+    expect(
+      await screen.findByRole('button', { name: 'Needs attention 0' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('No plugins match.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('listitem')).toHaveLength(6),
+    );
+    expect(
+      screen.queryByRole('button', { name: /Needs attention/ }),
+    ).toBeNull();
+  });
+
+  it('keeps the list when a refresh fails', async () => {
+    await renderPage({
+      respond: (call) =>
+        call > 1
+          ? Response.json({ error: { message: 'down' } }, { status: 500 })
+          : undefined,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(
+      await screen.findByText(
+        'Refresh failed; showing the plugins loaded earlier',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+  });
+
+  it.each([
+    [401, 'Your session has expired; sign in again'],
+    [403, 'You do not have permission to view plugins'],
+    [500, 'The plugins could not be loaded'],
+  ])('tells a %i apart when nothing was loaded', async (status, message) => {
+    await renderPage({
+      respond: () => Response.json({ error: { message: 'no' } }, { status }),
+    });
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryAllByRole('listitem')).toEqual([]);
   });
 
   it('shows the names and descriptions in the current language', async () => {
     await renderPage({ locale: 'zh-CN' });
 
-    expect(within(rowOf('template-print')).getByText('未启用')).toBeVisible();
+    expect(
+      within(rowOf('template-print')).getByText('未启用 · 已预装'),
+    ).toBeVisible();
+    expect(within(rowOf('Agents')).getByText('未启用')).toBeVisible();
     expect(rowOf('邮件')).toHaveTextContent('团队邮件');
     expect(rowOf('知识库')).toHaveTextContent('需要先启用：Agents');
     // A plugin without Chinese text falls back to English.

@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { PlusIcon, XIcon } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
@@ -47,7 +48,7 @@ export function RuleSubjects({
   readonly error?: string | undefined;
   readonly onChange: (value: readonly RuleSubject[]) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const text = useText();
   const [adding, setAdding] = useState(false);
   const typeTitle = (type: string): string => {
@@ -139,7 +140,7 @@ function AddSubjects({
   readonly onAdd: (subject: RuleSubject) => void;
   readonly onClose: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const text = useText();
   const authz = useAuthorizationClient();
   const types = catalog.subjectTypes;
@@ -150,6 +151,7 @@ function AddSubjects({
     readonly items: readonly SubjectOption[];
   }>();
   const [error, setError] = useState<unknown>();
+  const [attempt, setAttempt] = useState(0);
   const option = types.find((item) => item.type === type);
   const fixed =
     option?.selection.type === 'fixed' ? option.selection : undefined;
@@ -170,7 +172,6 @@ function AddSubjects({
         .then(
           (page) => {
             if (!active) return;
-            setError(undefined);
             setResult({ key, items: page.items });
           },
           (next: unknown) => {
@@ -182,7 +183,7 @@ function AddSubjects({
       active = false;
       clearTimeout(timer);
     };
-  }, [authz, fixed, key, path, search, type]);
+  }, [authz, fixed, key, path, search, type, attempt]);
 
   const row = (subject: RuleSubject, title: string, description?: string) => {
     const added = chosen.has(subjectKey(subject));
@@ -245,7 +246,10 @@ function AddSubjects({
                   size='sm'
                   variant={item.type === type ? 'secondary' : 'ghost'}
                   aria-pressed={item.type === type}
-                  onClick={() => setType(item.type)}
+                  onClick={() => {
+                    setError(undefined);
+                    setType(item.type);
+                  }}
                 >
                   {text(item.title)}
                 </Button>
@@ -264,9 +268,18 @@ function AddSubjects({
                 value={query}
                 placeholder={t('settings.ruleSubjects.searchSubjects')}
                 aria-label={t('settings.ruleSubjects.searchSubjects')}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setError(undefined);
+                  setQuery(event.target.value);
+                }}
               />
-              <SettingsError error={error} />
+              <SettingsError
+                error={error}
+                retry={() => {
+                  setError(undefined);
+                  setAttempt((n) => n + 1);
+                }}
+              />
               {!result || result.key !== key ? (
                 error ? null : (
                   <SettingsLoading />

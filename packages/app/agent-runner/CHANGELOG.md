@@ -1,5 +1,53 @@
 # @nocobase/agent-runner
 
+## 0.1.0-beta.45
+
+### Patch Changes
+
+- f149ec8: Retry stalled Codex startup once before submitting the prompt and report the unresponsive step promptly if startup fails.
+
+## 0.1.0-beta.44
+
+### Patch Changes
+
+- Updated dependencies [e63ec2e]
+  - @nocobase/app-cli-client@0.1.0-beta.33
+
+## 0.1.0-beta.43
+
+### Patch Changes
+
+- 3a05191: Report exhausted usage allowances as quota failures even when a provider returns HTTP 429.
+
+## 0.1.0-beta.42
+
+### Minor Changes
+
+- 9a9f07d: Support Command Code over ACP in Runner tools and personal sessions.
+- 0cbafeb: Add TRAE CLI as an optional coding tool for Runners and personal ACP sessions. Runner detection reports the installed version and sign-in instructions when TRAE CLI requires login.
+
+### Patch Changes
+
+- 477e321: Preserve ACP tool categories, titles, and file locations in runner events and update the same tool step in live and reloaded conversations when details arrive after it starts.
+- Updated dependencies [f54df1b]
+- Updated dependencies [9a9f07d]
+- Updated dependencies [0cbafeb]
+  - @nocobase/logging@0.1.0-beta.9
+  - @nocobase/acp-bridge@1.0.0-beta.10
+  - @nocobase/agent-protocol@0.1.0-beta.28
+  - @nocobase/app-cli-client@0.1.0-beta.32
+
+## 0.1.0-beta.41
+
+### Patch Changes
+
+- b2eb716: Keep reporting events for long tool titles, and stop the agent with a visible failure reason if the server rejects an event batch.
+- 882cd21: Retry temporary upstream model service failures without marking the model unavailable on the runner.
+- Updated dependencies [049ce37]
+- Updated dependencies [b2eb716]
+  - @nocobase/agent-protocol@0.1.0-beta.27
+  - @nocobase/app-cli-client@0.1.0-beta.31
+
 ## 0.1.0-beta.40
 
 ### Patch Changes

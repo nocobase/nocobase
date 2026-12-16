@@ -1,3 +1,15 @@
+/** Operations implemented by this copy of the backup engines, independent of an App or database. */
+export interface BackupCapabilities {
+  readonly postgres: {
+    readonly schemaBackup: boolean;
+    readonly schemaRestore: boolean;
+  };
+}
+
+export function getBackupCapabilities(): BackupCapabilities {
+  return { postgres: { schemaBackup: true, schemaRestore: true } };
+}
+
 export { BackupError } from './errors.js';
 export {
   createBackup,

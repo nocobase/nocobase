@@ -8,15 +8,10 @@ import {
 import {
   AUTHORIZATION_SETTINGS_SECTION,
   type DatabaseAuthorizationApi,
-  type SettingsAuthorizationApi,
   type UiAuthorizationApi,
 } from '@nocobase/app-plugin-authorization/server';
 import { DatabaseConnectionHandle } from '@nocobase/app-plugin-authorization/server/extension';
-import {
-  createSharingRulesHandler,
-  SHARING_RULES_PATH,
-  SHARING_RULES_SETTINGS,
-} from './handler.js';
+import { SHARING_RULES_SETTINGS } from './route-kit.js';
 import { DatabaseSharingRuleStore } from './stores/sharing-rules.js';
 
 const NAMESPACE = '@nocobase/app-plugin-authz-sharing-rules';
@@ -32,7 +27,7 @@ export function sharingRules(
 ): AuthorizationPlugin<
   SharingRulesAuthorizationApi<DatabaseConnection>,
   DatabaseConnection,
-  SettingsAuthorizationApi & DatabaseAuthorizationApi & UiAuthorizationApi
+  DatabaseAuthorizationApi & UiAuthorizationApi
 > {
   const connection = new DatabaseConnectionHandle('Sharing Rules');
   const plugin = sharingRulesPlugin<DatabaseConnection>({
@@ -40,25 +35,45 @@ export function sharingRules(
   });
   return {
     ...plugin,
-    dependencies: ['settings', 'database', 'ui'],
+    dependencies: ['database', 'ui'],
     setup(authz) {
       connection.set(authz.connection);
       plugin.setup?.(authz);
-      authz.settings.add({
+      authz.resources.define({
         id: SHARING_RULES_SETTINGS,
         title: { key: 'resourceTitle', ns: NAMESPACE },
-        actions: ['read', 'create', 'update', 'delete'].map((name) => ({
-          name,
-          title: { key: `options.actions.${name}`, ns: APP_NAMESPACE },
+        surface: 'settings',
+        usedOn: ['settings.sharingRules'],
+        humanOnly: { key: 'settings.ruleSessionOnly', ns: APP_NAMESPACE },
+        // Ejected routes still use settings guards with the installed plugin's current ID.
+        legacyAliases: [
+          'authorization.sharing-rules',
+          SHARING_RULES_SETTINGS,
+        ].map((id) => ({
+          type: 'settings',
+          id,
+          actions: {
+            read: 'view',
+            update: 'edit',
+            create: 'create',
+            delete: 'delete',
+          },
         })),
+        actions: Object.fromEntries(
+          Object.entries({
+            view: 'read',
+            create: 'create',
+            edit: 'update',
+            delete: 'delete',
+          }).map(([name, label]) => [
+            name,
+            { title: { key: `options.actions.${label}`, ns: APP_NAMESPACE } },
+          ]),
+        ),
       });
       authz.ui.place(
-        { type: 'settings', id: SHARING_RULES_SETTINGS },
+        { type: 'resource', id: SHARING_RULES_SETTINGS },
         { section: AUTHORIZATION_SETTINGS_SECTION, order: 20 },
-      );
-      authz.routes.add(
-        SHARING_RULES_PATH,
-        createSharingRulesHandler(authz, plugin.authorizationApi!.sharingRules),
       );
     },
   };

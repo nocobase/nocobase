@@ -289,6 +289,7 @@ describe('final variables and ordered prompt rendering', () => {
       { tool: [] },
       { model: [] },
       { skill: [] },
+      { maxSteps: 1000 },
       { systemPromptTemplate: 'forged' },
       { context: { systemPrompt: 'forged' } },
     ])

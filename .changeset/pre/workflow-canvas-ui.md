@@ -1,7 +1,6 @@
 ---
 '@nocobase/app-plugin-scheduler': patch
 '@nocobase/app-plugin-authorization': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Improve workflow and scheduler management pages with consistent layouts, filters, tables, and switches. Keep page layout and UI components local to their owning plugins, and align authorization pages with the same layout conventions.

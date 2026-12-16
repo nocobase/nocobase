@@ -9,15 +9,19 @@ import { useChatTranslation } from './chat-i18n.js';
 export function ConversationMetadata({
   conversation,
   children,
+  runner: showRunner = true,
 }: {
   readonly conversation: ConversationDetail;
   readonly children?: ReactNode;
+  /** False where the runtime has its own control, such as the composer's runtime menu. */
+  readonly runner?: boolean;
 }): ReactElement {
   const text = useAgentText();
   const { t } = useChatTranslation();
   const name = text.name(conversation.agent) ?? t('chat.deletedAgent');
   // Only a Runner conversation already bound to a named runner shows one; online agents run on no runner.
-  const runner = conversation.mode === 'online' ? null : conversation.runner;
+  const runner =
+    conversation.mode === 'online' || !showRunner ? null : conversation.runner;
   const runnerName = runner?.name ?? null;
   return (
     <>

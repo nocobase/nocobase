@@ -2,7 +2,6 @@
 '@nocobase/app-cli': patch
 '@nocobase/app-skills': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Follow `ai.llmServices` becoming a map keyed by service name, with `${NAME}` no longer expanded

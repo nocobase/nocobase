@@ -23,6 +23,17 @@ function: Agent model services
     "permission": true
   },
   {
+    "key": "model-services.add-agents",
+    "title": "An operator adds agents for the chat models newly checked in a model service",
+    "expected": "The saved message says how many agents were added and names their models, and each newly checked chat model without an agent appears as an enabled Chat Agent in the agent list.",
+    "permission": true
+  },
+  {
+    "key": "model-services.add-agents-retry",
+    "title": "An operator retries the agents a model service save could not add",
+    "expected": "The service stays saved, the message names each model whose agent could not be added and why, and Retry adds only those agents."
+  },
+  {
     "key": "model-services.discover",
     "title": "An operator refreshes the models from a configured provider",
     "expected": "The returned model choices include models offered by that provider.",
@@ -39,6 +50,16 @@ function: Agent model services
     "title": "An operator removes a configured model service",
     "expected": "The removed service is no longer available as a model source.",
     "permission": true
+  },
+  {
+    "key": "model-services.find",
+    "title": "An administrator finds a model service in a long list",
+    "expected": "Searching by name, host or provider and filtering by provider and status narrow the table, shown 20 per page with Previous and Next; when nothing matches, the page says so and Clear filters brings every service back."
+  },
+  {
+    "key": "model-services.validate",
+    "title": "An administrator corrects invalid service settings",
+    "expected": "An invalid or missing Base URL is marked in red with its reason and holds back Test connection, Fetch models and each model's test; a vector size outside 1 to 8192 stays as typed with a red hint and Save stays disabled until it is fixed. Changing the provider, Base URL or API key clears the fetched models and test results."
   }
 ]
 ```

@@ -227,10 +227,14 @@ const messages = {
     scope: 'Permissions',
     custom: 'Custom (recommended)',
     customHint:
-      'Pick from what you can do today. Everything you can do is selected; narrow it with a template, quick settings or one by one. Permissions cannot change once the key is made.',
+      'Choose from your current permissions. Select View users manually to include the user directory. You cannot change permissions after creating the key.',
     sameAsMe: 'Same as me',
     sameAsMeHint:
-      'Exactly what you can do, including permissions you get later and account endpoints.',
+      'Follows the actions your roles allow, including future grants. Never includes page access, the user directory or people-only actions.',
+    sameAsMeKeeps:
+      'Keeps in step with the actions your roles allow, except people-only actions and reading the user directory, under all four layers of data rules, exactly as for you.',
+    sameAsMeNever:
+      'Never includes page access or people-only actions such as managing accounts, roles, data rules, API keys or model service keys. To read the user directory, create a Custom key and select View users.',
     sameAsMeOff:
       'Turned off by your administrator: a key must say what it may do.',
     sameAsMeWarning:
@@ -304,7 +308,7 @@ const messages = {
     description: 'Description',
     what: 'What it can do',
     sameAsMe:
-      'This key can do everything you can do, including what you are given later.',
+      'This key can take the actions your roles allow, including what you are given later, under the same data rules as you. It never holds page access or people-only actions, and it cannot read the user directory: that needs a Custom key with View users selected.',
     lapsed_one:
       '{{count}} permission no longer works: you no longer have it, so the key lost it too. It comes back when you get it again.',
     lapsed_other:

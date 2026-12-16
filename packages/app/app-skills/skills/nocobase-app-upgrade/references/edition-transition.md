@@ -1,6 +1,6 @@
 # Switching editions in an existing application
 
-Use this workflow when the user explicitly chooses a higher edition. Community here means `@nocobase/app-template-default`. Professional and Enterprise use `@nocobase/app-template-pro` and `@nocobase/app-template-enterprise`. The supported transitions are Default → Pro, Default → Enterprise directly, and Pro → Enterprise. An ordinary upgrade stays on the recorded package. Examples, Hub, Multi App and other specialized templates have their own source and data contracts.
+Use this workflow when the user explicitly chooses a higher edition. Community here means `@nocobase/app-template-default`. Professional and Enterprise use `@nocobase/app-template-pro` and `@nocobase/app-template-enterprise`. The supported transitions are Default → Pro, Default → Enterprise directly, and Pro → Enterprise. An ordinary upgrade stays on the recorded package. Hub, Multi App and other specialized templates have their own source and data contracts.
 
 ## Select compatible artifacts
 

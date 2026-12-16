@@ -21,8 +21,13 @@ import {
 import type { AppHostMode } from '../host-mode.ts';
 import { ManagedReconciler } from './managed-reconciler.ts';
 import type { OperationLog } from './operation-log.ts';
-import { ManagedScopes, UNSCOPED } from './scopes.ts';
+import { HostManagementError, ManagedScopes, UNSCOPED } from './scopes.ts';
 import { readHostRuntime } from './runtime.ts';
+import {
+  isHostCapacityPolicy,
+  readCapacityPolicy,
+  writeCapacityPolicy,
+} from './capacity-policy.ts';
 import type {
   ApplyDeploymentSetResult,
   HostBackup,
@@ -31,8 +36,13 @@ import type {
   HostRestoreResult,
   HostDeploymentSpec,
   HostDeploymentSet,
+  HostCapacityPolicy,
   HostDescription,
   HostOperation,
+  AppConfigHostStatus,
+  HostRestartAppOptions,
+  PublishAppConfigOptions,
+  PublishAppConfigResult,
   HostCancelResult,
   HostDeploymentProgress,
   HostScope,
@@ -58,6 +68,7 @@ export interface HostManagementService {
     /** Gate incoming requests even while responses are active, then drain for this many milliseconds. */
     drainTimeoutMs?: number;
     resume?: boolean;
+    clearPause?: boolean;
   }): Promise<boolean>;
   cancelDeployment(
     operationId: string,
@@ -74,10 +85,17 @@ export interface HostManagementService {
     deploymentSet: HostDeploymentSet,
   ): Promise<ApplyDeploymentSetResult>;
   reloadAppConfig(appId: string): Promise<AppConfigReloadResult | null>;
+  /**
+   * Publishes a running App's configuration file after the App checked it, with the previous file kept as a backup
+   * and put back when the reload fails (managed mode). A refusal is a result, not an error, and changes nothing.
+   */
   publishAppConfig(
     appId: string,
     content: string,
-  ): Promise<AppConfigReloadResult | null>;
+    options?: PublishAppConfigOptions,
+  ): Promise<PublishAppConfigResult>;
+  /** Where a running App's configuration stands, without values; null when the App does not run (managed mode). */
+  getAppConfigStatus(appId: string): Promise<AppConfigHostStatus | null>;
   applyDeploymentSet(
     deploymentSet: HostDeploymentSet,
   ): Promise<ApplyDeploymentSetResult>;
@@ -99,7 +117,10 @@ export interface HostManagementService {
   ): Promise<HostStatus>;
   /** The Host's status, or one scope's or some Apps' part of it. */
   getStatus(query?: HostStatusQuery): Promise<HostStatus>;
-  restartApp(appId: string): Promise<HostStatus>;
+  restartApp(
+    appId: string,
+    options?: HostRestartAppOptions,
+  ): Promise<HostStatus>;
   /**
    * How a deployment with this operation ID ended, from the operation log that outlives the Host process; null when
    * the Host never recorded it. Pass the deployment's scope.
@@ -110,6 +131,8 @@ export interface HostManagementService {
   ): Promise<HostOperation | null>;
   /** The Host's identity and the backends its Apps can run on. */
   describeHost(): Promise<HostDescription>;
+  /** Replace the policy for this managed Host and persist it before returning. */
+  setCapacityPolicy?(policy: HostCapacityPolicy): Promise<HostCapacityPolicy>;
   /** Whether a scope's backend settings and credentials work, without changing the scope. */
   checkScope(scope: HostScope): Promise<HostScopeCheck>;
   /** An App's runtime log. */
@@ -148,6 +171,7 @@ export interface HostManagerOptions {
   artifactResolver: ArtifactResolver;
   /** Where a managed Host records deployment outcomes; in memory when omitted. */
   operations?: OperationLog;
+  controlDir?: string;
 }
 
 type HostModeState =
@@ -159,6 +183,8 @@ type HostModeState =
     };
 
 export class HostManager implements HostManagementService {
+  private readonly controlDir?: string;
+  private capacityPolicyWrite?: Promise<HostCapacityPolicy>;
   private readonly admissions = new Map<
     string,
     {
@@ -213,11 +239,17 @@ export class HostManager implements HostManagementService {
   publishAppConfig(
     appId: string,
     content: string,
-  ): Promise<AppConfigReloadResult | null> {
+    options?: PublishAppConfigOptions,
+  ): Promise<PublishAppConfigResult> {
     if (this.state.mode !== 'managed')
       throw new Error('Configuration publishing requires managed host mode');
     this.state.scopes.assertAccepting();
-    return this.state.reconciler.publishAppConfig(appId, content);
+    return this.state.reconciler.publishAppConfig(appId, content, options);
+  }
+  getAppConfigStatus(appId: string): Promise<AppConfigHostStatus | null> {
+    if (this.state.mode !== 'managed')
+      throw new Error('Configuration status requires managed host mode');
+    return this.state.reconciler.getAppConfigStatus(appId);
   }
   restoreDeploymentSet(
     deploymentSet: HostDeploymentSet,
@@ -229,7 +261,11 @@ export class HostManager implements HostManagementService {
       deploymentSet?.scope ||
       (deploymentSet?.partial === true && deploymentSet.scope !== undefined)
     )
-      return scopes.applySet(deploymentSet, true);
+      return deploymentSet.partial && deploymentSet.rotationRecovery === true
+        ? this.registry.withoutCapacityEviction(() =>
+            scopes.applySet(deploymentSet, true),
+          )
+        : scopes.applySet(deploymentSet, true);
     scopes.assertAccepting();
     return reconciler.restoreDeploymentSet(deploymentSet, (spec) =>
       scopes.ownershipIssue(UNSCOPED, spec.appId),
@@ -248,6 +284,7 @@ export class HostManager implements HostManagementService {
   constructor(options: HostManagerOptions) {
     this.registry = options.registry;
     this.closeRequests = options.closeRequests;
+    this.controlDir = options.controlDir;
     if (options.mode === 'standalone')
       this.state = {
         mode: 'standalone',
@@ -275,12 +312,20 @@ export class HostManager implements HostManagementService {
         }),
       };
     }
+    // An in-process App restarts itself through this Host (`AppScope.restartOrchestrator`).
+    this.registry.setRestartHandler((appId, reason, runtimeVersion) =>
+      this.restartApp(appId, { reason, runtimeVersion }),
+    );
   }
 
-  initialize(): Promise<StandaloneReconcileResult | null> {
-    return this.state.mode === 'standalone'
-      ? this.state.reconciler.reconcile()
-      : Promise.resolve(null);
+  async initialize(): Promise<StandaloneReconcileResult | null> {
+    if (this.state.mode === 'standalone')
+      return this.state.reconciler.reconcile();
+    if (this.controlDir) {
+      const policy = await readCapacityPolicy(this.controlDir);
+      if (policy) this.registry.setCapacityEviction(policy.evictIdleOnCapacity);
+    }
+    return null;
   }
 
   rescan(): Promise<StandaloneReconcileResult> {
@@ -395,7 +440,48 @@ export class HostManager implements HostManagementService {
   describeHost(): Promise<HostDescription> {
     if (this.state.mode !== 'managed')
       throw new Error('Host description requires managed host mode');
-    return Promise.resolve(this.state.scopes.describe('managed'));
+    return Promise.resolve({
+      ...this.state.scopes.describe('managed'),
+      ...(this.controlDir
+        ? {
+            capacityPolicy: {
+              evictIdleOnCapacity: this.registry.getCapacityEviction(),
+            },
+          }
+        : {}),
+    });
+  }
+
+  async setCapacityPolicy(
+    policy: HostCapacityPolicy,
+  ): Promise<HostCapacityPolicy> {
+    if (this.state.mode !== 'managed' || !this.controlDir)
+      throw new HostManagementError(
+        'Host capacity policy cannot be changed on this Host',
+        'HOST_CAPACITY_POLICY_UNSUPPORTED',
+      );
+    this.state.scopes.assertAccepting();
+    if (!isHostCapacityPolicy(policy))
+      throw new HostManagementError(
+        'Invalid Host capacity policy',
+        'HOST_CAPACITY_POLICY_INVALID',
+      );
+    const value = { evictIdleOnCapacity: policy.evictIdleOnCapacity };
+    const directory = this.controlDir;
+    const write = Promise.resolve(this.capacityPolicyWrite)
+      .catch(() => undefined)
+      .then(async () => {
+        await writeCapacityPolicy(directory, value);
+        this.registry.setCapacityEviction(value.evictIdleOnCapacity);
+        return value;
+      });
+    this.capacityPolicyWrite = write;
+    try {
+      return await write;
+    } finally {
+      if (this.capacityPolicyWrite === write)
+        this.capacityPolicyWrite = undefined;
+    }
   }
 
   checkScope(scope: HostScope): Promise<HostScopeCheck> {
@@ -441,6 +527,7 @@ export class HostManager implements HostManagementService {
     /** Gate incoming requests even while responses are active, then drain for this many milliseconds. */
     drainTimeoutMs?: number;
     resume?: boolean;
+    clearPause?: boolean;
   }): Promise<boolean> {
     if (
       options.drainTimeoutMs !== undefined &&
@@ -450,7 +537,7 @@ export class HostManager implements HostManagementService {
     )
       throw new Error('Invalid Host request drain timeout');
     if (options.resume) {
-      this.registry.resumeAfterRotationFailure();
+      this.registry.resumeAfterRotationFailure(options.clearPause);
       return false;
     }
     if (options.pauseOnly) {
@@ -459,6 +546,7 @@ export class HostManager implements HostManagementService {
     }
     if (
       this.admissions.size ||
+      this.capacityPolicyWrite ||
       (this.state.mode === 'managed' &&
         (this.state.reconciler.isBusy() || this.state.scopes.isBusy()))
     )
@@ -470,11 +558,10 @@ export class HostManager implements HostManagementService {
       )
     )
       return false;
-    if (
-      options.drainTimeoutMs !== undefined &&
-      !(await this.registry.drainIngress(options.drainTimeoutMs))
-    )
-      this.closeRequests?.();
+    if (options.drainTimeoutMs !== undefined) {
+      const drained = await this.registry.drainIngress(options.drainTimeoutMs);
+      if (!drained || options.ignoreConnections) this.closeRequests?.();
+    }
     return true;
   }
 
@@ -484,7 +571,7 @@ export class HostManager implements HostManagementService {
    */
   async drain(timeoutMs: number): Promise<void> {
     if (this.state.mode === 'managed') {
-      await this.state.scopes.drain(timeoutMs);
+      await this.state.scopes.drain(timeoutMs, this.capacityPolicyWrite);
       await this.state.scopes.close();
     }
   }
@@ -510,15 +597,25 @@ export class HostManager implements HostManagementService {
     };
   }
 
-  async restartApp(appId: string): Promise<HostStatus> {
+  async restartApp(
+    appId: string,
+    options: HostRestartAppOptions = {},
+  ): Promise<HostStatus> {
     if (this.state.mode === 'managed') {
       this.state.scopes.assertAccepting();
-      return this.state.reconciler.restartApp(appId);
+      return this.state.reconciler.restartApp(appId, options);
     }
     if (!this.registry.isActive(appId)) {
       throw new Error(`App "${appId}" is not running`);
     }
-    await this.registry.reload(appId, { reason: 'host app restart' });
+    await this.registry.reload(appId, {
+      reason: options.reason
+        ? `host app restart: ${options.reason}`
+        : 'host app restart',
+      ...(options.runtimeVersion !== undefined
+        ? { runtimeVersion: options.runtimeVersion }
+        : {}),
+    });
     return this.getStatus();
   }
 }

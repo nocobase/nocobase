@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { listWorkspacePackages } from './workspace-packages.mjs';
+import { resolveBuildWorkspace } from './workspace-packages.mjs';
 
 /** Build the application's packages, without following its dependencies' test fixtures. */
-export function resolveBuildWorkspacePackages(rootDir) {
-  const packages = listWorkspacePackages(rootDir);
+export function resolveBuildWorkspacePackages(
+  rootDir,
+  workspace = resolveBuildWorkspace(rootDir),
+) {
+  const { packages } = workspace;
   const visited = new Set([path.resolve(rootDir)]);
   const selected = [];
   const visit = (directory, application = false) => {
@@ -19,7 +22,9 @@ export function resolveBuildWorkspacePackages(rootDir) {
       ...manifest.optionalDependencies,
     };
     for (const [name, version] of Object.entries(dependencies)) {
-      if (!version.startsWith('workspace:')) continue;
+      const linked =
+        application && workspace.isLocalApp && version.startsWith('link:');
+      if (!version.startsWith('workspace:') && !linked) continue;
       const dependency = packages.get(name);
       if (!dependency || visited.has(dependency)) continue;
       visited.add(dependency);

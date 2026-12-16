@@ -9,10 +9,16 @@ import {
   effortsFor,
   type Agent,
   type AgentUnusableReason,
+  type ChatServiceProblem,
   type AgentView,
   type AvailableAgent,
 } from '../../../shared/agents.js';
+import {
+  REASONING_LEVELS,
+  type ModelServiceView,
+} from '../../../shared/models.js';
 import type { AgentService } from './agent.service.js';
+import { modelProviderOf } from '../../online/provider-registry.js';
 import type { AgentAvailability, Availability } from '../runs/availability.js';
 
 /** Whether a runner reported the agent's tool and model recently enough; an application's own agent always counts. */
@@ -22,6 +28,45 @@ export function isReported(agent: Agent, now: Date): boolean {
     agent.lastReportedAt !== null &&
     now.getTime() - Date.parse(agent.lastReportedAt) < AGENT_UNREPORTED_AFTER_MS
   );
+}
+
+/** Why a Chat Agent's model service cannot answer: deleted, turned off or without an API key; null when it can. */
+export function chatServiceProblem(
+  agent: Agent,
+  services: readonly ModelServiceView[],
+): ChatServiceProblem | null {
+  const chat = agent.chat;
+  if (!chat) return null;
+  const service = services.find((item) => item.name === chat.modelService);
+  if (!service) return 'gone';
+  if (!service.enabled) return 'off';
+  if (
+    !service.apiKeySet &&
+    (modelProviderOf(service.provider)?.keyRequired ?? true)
+  )
+    return 'noKey';
+  return null;
+}
+
+/**
+ * Why a Chat Agent cannot answer now: its model service is gone, off or has no API key (`serviceUnavailable`, which
+ * `chatServiceProblem` tells apart), or no longer offers its model as a chat model (`modelUnavailable`); null when it
+ * can.
+ */
+export function chatUnusableReason(
+  agent: Agent,
+  services: readonly ModelServiceView[],
+): AgentUnusableReason | null {
+  if (agent.status === 'disabled') return 'disabled';
+  const chat = agent.chat;
+  if (!chat) return 'notConfigured';
+  if (chatServiceProblem(agent, services)) return 'serviceUnavailable';
+  const service = services.find((item) => item.name === chat.modelService)!;
+  return service.models.some(
+    (model) => model.value === chat.model && model.kind === 'chat',
+  )
+    ? null
+    : 'modelUnavailable';
 }
 
 /** Why the agent cannot take the work of the person `availability` was worked out for; null when it can. */
@@ -53,12 +98,39 @@ export async function agentViews(
     readonly now: Date;
     /** The business actions an agent has, when the application does not keep them on each agent. */
     readonly actionsOf?: (agent: Agent) => readonly string[];
+    /** The model services, for whether each Chat Agent can answer. */
+    readonly modelServices?: readonly ModelServiceView[];
   },
 ): Promise<AgentView[]> {
-  const availability = await options.availability(conn, agents, options.userId);
+  const availability = await options.availability(
+    conn,
+    agents.filter((agent) => agent.source !== 'service'),
+    options.userId,
+  );
   return agents.map((agent): AgentView => {
     const entry = agent.modelEntries[0];
     const load = availability.get(agent.id);
+    if (agent.source === 'service')
+      return {
+        ...agent,
+        actions: options.actionsOf?.(agent) ?? agent.actions,
+        effort: agent.chat?.effort ?? null,
+        efforts: [...REASONING_LEVELS],
+        reported: true,
+        runners: { team: 0, personal: 0, mine: 0, names: [] },
+        quota: [],
+        personalOnly: false,
+        unusable: chatUnusableReason(agent, options.modelServices ?? []),
+        serviceProblem: chatServiceProblem(agent, options.modelServices ?? []),
+        busy: 0,
+        suggestion: null,
+        canEdit: options.canEdit,
+        canDelete: options.canEdit,
+        serviceTitle:
+          options.modelServices?.find(
+            (service) => service.name === agent.chat?.modelService,
+          )?.title ?? null,
+      };
     return {
       ...agent,
       actions: options.actionsOf?.(agent) ?? agent.actions,
@@ -75,6 +147,7 @@ export async function agentViews(
           ? options.suggestion(agent.tool, agent.model)
           : null,
       canEdit: options.canEdit && agent.source === 'runner',
+      canDelete: false,
     };
   });
 }

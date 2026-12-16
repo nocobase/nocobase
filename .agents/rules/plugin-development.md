@@ -15,6 +15,14 @@ pnpm nocobase plugin register audit-log --workspace-root . --app app-template-de
 
 Select the intended App explicitly; `app-template-default` is only the default. Review actual exports, existing composition entries and Client options. Use `--no-install` only when installation is coordinated separately. Skills synchronization does not prove runtime behavior.
 
+## Ejectable units
+
+Follow the shared [ejectable units guide](../../packages/app/app-skills/skills/nocobase-app-plugin-development/references/ejectable-units.md) for plugins under `packages/plugins/`. Use `packages/plugins/app-plugin-users` as the reference. List each plugin-owned API operation by `operationId` and each plugin-owned route page by route name in `nocobase.ejectable`. A plugin that contributes panels or controls without a route page only lists the units it owns. Framework-generated routes and protocol dispatchers keep their existing registration and access rules.
+
+Keep one API operation per file and its authentication and authorization in that file. Test every listed route in isolation, including the expected anonymous response for operations that intentionally allow access before sign-in. Verify the manifest with `validateEjectableManifest()` and use `nocobase plugin eject` in a Default application to check that a copied endpoint and, when the plugin owns a page, a copied page take over at their original URLs.
+
+Publish the listed units and their required `client/` and `server/` source. Published client imports resolve to TypeScript with declarations in `dist/`, and server runtime imports resolve to compiled output. Omit compiled client JavaScript and the root `database/` directory. Build the plugin, then run `PACK_CHECK_PREBUILT=1 PACK_CHECK_PACKAGES=@nocobase/app-plugin-users pnpm pack:check` from the repository root with its own package name (several as a comma-separated list): it packs only those packages and reuses their `dist`.
+
 ## Dependencies, UI and validation
 
 Use `workspace:` for internal packages and `catalog:` for catalog dependencies, following `.agents/rules/package-dependencies.md`. Follow repository publishing and changeset rules for packages under `packages/`; independent App-local plugins can remain private.

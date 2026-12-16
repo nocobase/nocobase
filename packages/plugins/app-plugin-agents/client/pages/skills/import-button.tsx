@@ -30,7 +30,7 @@ export function ImportSkillButton({
   readonly onImported: (skill: SkillView) => void;
   readonly variant?: 'outline' | 'default';
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();

@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Download,
   Forward,
+  Inbox,
   Mail,
   MailOpen,
   MoreHorizontal,
@@ -20,7 +21,7 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 
@@ -63,6 +64,8 @@ export interface MailConversationViewLabels {
   readonly loadMore: string;
   readonly noSubject: string;
   readonly selectMessage: string;
+  /** A second line under `selectMessage`, such as how to start. */
+  readonly selectMessageHint?: string;
   readonly unknownSender: string;
   readonly labels: string;
   readonly addLabel?: string;
@@ -87,6 +90,8 @@ export interface MailConversationViewProps {
   readonly nextCursor?: string;
   readonly onLoadMore: () => void;
   readonly subject?: string;
+  /** Offered under the empty state, such as a Compose button. */
+  readonly emptyAction?: ReactNode;
   readonly availableLabels?: readonly MailLabel[];
   readonly actions?: {
     readonly archive?: (message: MailMessage) => void;
@@ -141,6 +146,7 @@ export function MailConversationView({
   actions,
   actionLabels,
   availableLabels = [],
+  emptyAction,
 }: MailConversationViewProps): ReactElement {
   const { t, i18n } = useTranslation(MAIL_PLUGIN_NS);
   const noteTriggerRef = useRef<HTMLButtonElement>(null);
@@ -167,30 +173,36 @@ export function MailConversationView({
     messages[0]?.accountId,
     messages[0]?.conversationId,
   ]);
+  // Conversation pages are ordered oldest first; older pages are prepended. Only the newest message that is not a
+  // draft opens at first, whatever has been read; the others show a one-line preview until expanded.
+  const expandedFirstId = (
+    [...messages].reverse().find((message) => !message.draft) ?? messages.at(-1)
+  )?.id;
   const [collapseState, setCollapseState] = useState<{
     readonly conversationKey: string;
     readonly messages: ReadonlyMap<string, boolean>;
   }>(() => ({
     conversationKey,
-    messages: new Map(messages.map((message) => [message.id, message.read])),
+    messages: new Map(
+      messages.map((message) => [message.id, message.id !== expandedFirstId]),
+    ),
   }));
   let messageCollapseStates = collapseState.messages;
   if (
     collapseState.conversationKey !== conversationKey ||
     messages.some((message) => !collapseState.messages.has(message.id))
   ) {
-    // Capture read state once so automatic read updates do not close an open message.
+    // Keep what the reader opened or closed; a message seen for the first time follows the rule above.
     messageCollapseStates = new Map(
       messages.map((message) => [
         message.id,
-        collapseState.conversationKey === conversationKey
-          ? (collapseState.messages.get(message.id) ?? message.read)
-          : message.read,
+        (collapseState.conversationKey === conversationKey
+          ? collapseState.messages.get(message.id)
+          : undefined) ?? message.id !== expandedFirstId,
       ]),
     );
     setCollapseState({ conversationKey, messages: messageCollapseStates });
   }
-  // Conversation pages are ordered oldest first; older pages are prepended.
   const latestMessage = [...messages]
     .reverse()
     .find((message) => !message.draft);
@@ -204,9 +216,62 @@ export function MailConversationView({
   );
 
   if (messages.length === 0) {
+    if (loading)
+      return (
+        <section
+          aria-busy='true'
+          className='h-full min-h-0 flex-1 overflow-hidden p-5'
+          data-slot='mail-conversation-skeleton'
+          role='status'
+        >
+          <span className='sr-only'>
+            {t('workspace.loadingConversation', {
+              defaultValue: 'Loading the conversation…',
+            })}
+          </span>
+          <div
+            aria-hidden='true'
+            className='space-y-5 motion-safe:animate-pulse'
+          >
+            <div className='h-6 w-2/3 rounded bg-muted' />
+            <div className='flex items-center gap-3'>
+              <span className='size-9 shrink-0 rounded-full bg-muted' />
+              <span className='grid flex-1 gap-2'>
+                <span className='h-3.5 w-1/3 rounded bg-muted' />
+                <span className='h-3 w-1/2 rounded bg-muted' />
+              </span>
+            </div>
+            <div className='space-y-2.5'>
+              <div className='h-3 w-full rounded bg-muted' />
+              <div className='h-3 w-11/12 rounded bg-muted' />
+              <div className='h-3 w-4/5 rounded bg-muted' />
+              <div className='h-3 w-2/3 rounded bg-muted' />
+            </div>
+          </div>
+        </section>
+      );
     return (
-      <section className='grid h-full min-h-0 flex-1 place-items-center overflow-y-auto p-8 text-sm text-muted-foreground'>
-        {loading ? null : labels.selectMessage}
+      <section
+        className='grid h-full min-h-0 flex-1 place-items-center overflow-y-auto p-8'
+        data-slot='mail-conversation-empty'
+      >
+        <div className='max-w-xs space-y-3 text-center'>
+          <span className='mx-auto grid size-12 place-items-center rounded-2xl bg-muted'>
+            <Inbox
+              aria-hidden='true'
+              className='size-5 text-muted-foreground'
+            />
+          </span>
+          <p className='text-sm font-medium text-foreground'>
+            {labels.selectMessage}
+          </p>
+          {labels.selectMessageHint ? (
+            <p className='text-sm text-muted-foreground'>
+              {labels.selectMessageHint}
+            </p>
+          ) : null}
+          {emptyAction ? <div className='pt-1'>{emptyAction}</div> : null}
+        </div>
       </section>
     );
   }
@@ -349,9 +414,10 @@ export function MailConversationView({
                           {message.draft &&
                           actions.editDraft &&
                           (!message.scheduledSend ||
-                            ['pending', 'failed'].includes(
-                              message.scheduledSend.status,
-                            )) ? (
+                            (actions.cancelScheduled &&
+                              ['pending', 'failed'].includes(
+                                message.scheduledSend.status,
+                              ))) ? (
                             <MessageActionButton
                               aria-label={
                                 message.scheduledSend

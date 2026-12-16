@@ -9,7 +9,7 @@ Declare the route with a lazy `componentLoader`:
 ```ts
 // client/routes.ts
 import {
-  defineAppRoutes,
+  defineAppRoutes, pageAccess,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -18,7 +18,7 @@ const routes: AppClientRouteContribution = defineAppRoutes([
     name: 'orders',
     path: '/orders',
     auth: 'required',
-    authz: { resource: { type: 'page', id: 'orders' }, action: 'access' },
+    authz: pageAccess('orders'),
     componentLoader: () => import('./pages/orders.js'),
   },
 ]);
@@ -58,7 +58,7 @@ Descendants inherit their entry route’s auth mode and cannot switch it.
 
 ## Declaring `authz`
 
-Declare `authz` on the first page of every path: a `{ resource: { type, id }, action }` request, `'skip'`, or `'unrestricted'` for a page only root may open. Nothing is inferred from the route name. A nested page that omits it inherits its nearest ancestor page's value. An entry page that omits it still registers, with a development warning, and defaults to `'unrestricted'` on a protected page and to `'skip'` on a guest or optional page; always declare it. A product page usually checks `{ resource: { type: 'page', id }, action: 'access' }` with a stable id. Every parent check must pass before its children render, so a child that needs nothing more may declare `'skip'`. Menus, page loaders and permission discovery all read the declared value. A request is checked independently of `auth`. Route groups cannot declare `authz`.
+Use [the authorization workflow](authorization.md) for every entry. Declare `authz` on the first protected page, leave navigation groups unguarded, let details inherit and add an action check to write children.
 
 ### Opting a page out of authorization
 
@@ -78,13 +78,13 @@ defineAppRoutes([
 
 Use `'skip'` for pages such as the signed-in landing page that need no additional authorization. Replacing it with a permission request restricts the page to users granted that permission.
 
-The authorization plugin's permission workspace lists every route whose `authz` checks `page` `access`, keyed by `authz.resource.id` and listed under the Pages entry with its navigation groups as resource groups in menu order, and deduplicates the ids. The id is what stored grants reference, so changing it changes the permission identifier; renaming the route alone does not. For released features, assess how existing grants should be handled. For unreleased features, do not add migrations, backfills, or compatibility branches for temporary development data. If the release status is unclear, confirm it with the user before proceeding.
+The role editor groups browser entries by surface and stable page ID. Keep that ID across path changes. Migrate saved grants when a released ID changes.
 
 `auth` governs browser navigation. It is not server security: an endpoint the page calls must authenticate independently. See [server routes](server.md).
 
 ## One route kind
 
-Declare business pages with `defineAppRoutes()`, system settings pages with `defineSystemSettingsRoutes()`, which mounts them under `/settings` in an application category, and personal settings pages with `definePersonalSettingsRoutes()`, which mounts them under `/me` ([client routes](client-routing.md#settings-pages)). There is no `/dev` surface. Back every settings page with settings items and APIs ([system settings](system-settings.md)) that check the page's grant.
+Declare business pages with `defineAppRoutes()`, [administration](system-settings.md) with `defineSystemSettingsRoutes()` and [personal settings](client-routing.md#settings-pages) with `definePersonalSettingsRoutes()`. APIs enforce their own operations.
 
 ## Putting the page in the sidebar
 
@@ -120,6 +120,6 @@ A root entry passed to `defineAppRoutes()` may declare `parent: 'package-name:gr
 
 ## Checking feature visibility
 
-Use `useCan` from `@nocobase/app-plugin-authorization/client` for buttons and other permission-dependent UI: `useCan({ resource: { type: 'page', id: 'orders' }, action: 'access' })`. Its `{ can, isPending, error, retry }` result follows the current session and realtime permission updates; pending and failed checks do not allow access. Non-React consumers resolve `authorizationClientToken` and call `client.can({ resource, action })`. Page guards and navigation use this authorization client directly. Route `authz` declarations use the same `{ resource: { type, id }, action }` request; no string adapter is involved. Client visibility never replaces authorization on the endpoint.
+Use `useCan(actionAccess('orders', 'edit'))` from `@nocobase/app-plugin-authorization/client` for edit controls. Hide pending or failed actions and check row eligibility on the server.
 
 Resolve the current application authorization client with `useAuthorizationClient()` in React or `authorizationClientToken` from its service container elsewhere. Global authorization client accessors are not supported. Checks name domain actions such as `read` and `update`; there is no `list`/`show`/`edit` translation.

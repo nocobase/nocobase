@@ -48,7 +48,7 @@ export function WorkspaceDiskTag({
 }: {
   readonly runner: RunnerListItem;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const { low, stale } = workspaceDiskState(runner);
   return low ? (
     <AgTag tone='amber'>
@@ -72,7 +72,7 @@ export function WorkspaceDiagnostics({
   readonly filters?: ReactNode;
   readonly rowsPending?: boolean;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const format = useFormatters();
   const usage = runner.workspaceUsage;
   const { low, stale } = workspaceDiskState(runner);
@@ -268,7 +268,7 @@ function WorkspaceStatus({
     RunnerSummary['workspaceUsage']
   >['workspaces'][number];
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const category = workspaceCategory(workspace);
   const reason =
     workspace.cleanup?.reason ??

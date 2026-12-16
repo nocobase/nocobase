@@ -1,4 +1,18 @@
+import { createHash } from 'node:crypto';
+
+import type { DatabaseManager } from '@nocobase/db';
+import { createLogger } from '@nocobase/logging';
 import { describe, expect, it } from 'vitest';
+
+import type {
+  ChannelInstance,
+  ChannelPreparationInput,
+} from '../server/channel-type.js';
+import { createNotificationManager } from '../server/manager.js';
+import { createNotificationRegistry } from '../server/registry.js';
+import type { ProviderSendResult } from '../server/types.js';
+import { FakeNotificationStore } from './helpers/fake-notification-store.js';
+import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 import {
   notificationRequestFingerprint,
   notifyRequestFingerprint,
@@ -37,6 +51,129 @@ describe('notification idempotency', () => {
       }),
     );
   });
+  it('tells sends apart by kind and by the instant of a date', () => {
+    const send = (kind: string | undefined, at: string) => ({
+      idempotencyKey: 'approval:42',
+      ...(kind === undefined ? {} : { kind }),
+      messages: { inbox: { title: 'Due', at: new Date(at) } },
+    });
+    const base = notificationRequestFingerprint(
+      send(undefined, '2026-12-01T00:00:00.000Z'),
+    );
+
+    expect(
+      notificationRequestFingerprint(
+        send(undefined, '2026-12-02T00:00:00.000Z'),
+      ),
+    ).not.toBe(base);
+    expect(
+      notificationRequestFingerprint(
+        send('approval.requested', '2026-12-01T00:00:00.000Z'),
+      ),
+    ).not.toBe(base);
+    // A date stays apart from its text and from a plain object that looks like one.
+    for (const at of [
+      '2026-12-01T00:00:00.000Z',
+      { $date: '2026-12-01T00:00:00.000Z' },
+    ])
+      expect(
+        notificationRequestFingerprint({
+          idempotencyKey: 'approval:42',
+          messages: { inbox: { title: 'Due', at } },
+        }),
+      ).not.toBe(base);
+    // Without a kind or a date, the fingerprint is the one earlier releases stored.
+    expect(
+      notificationRequestFingerprint({
+        idempotencyKey: 'approval:42',
+        messages: { hook: { text: 'Hello' } },
+      }),
+    ).toBe(
+      'v2:' +
+        createHash('sha256')
+          .update(
+            JSON.stringify({
+              messages: { hook: { text: 'Hello' } },
+              source: { type: 'application' },
+            }),
+          )
+          .digest('hex'),
+    );
+  });
+
+  it('replays plain JSON with `$` keys under the fingerprint earlier releases stored', async () => {
+    const send = {
+      idempotencyKey: 'sms:order-42',
+      messages: {
+        sms: { to: ['+8613812348000'], params: { $name: 'Alice', $code: 7 } },
+      },
+    };
+    // The fingerprint an earlier release stored for this send: its canonical JSON, keys sorted, hashed.
+    const stored =
+      'v2:' +
+      createHash('sha256')
+        .update(
+          JSON.stringify({
+            messages: {
+              sms: {
+                params: { $code: 7, $name: 'Alice' },
+                to: ['+8613812348000'],
+              },
+            },
+            source: { type: 'application' },
+          }),
+        )
+        .digest('hex');
+    expect(notificationRequestFingerprint(send)).toBe(stored);
+
+    // The manager replays the stored send under the same key instead of answering a conflict.
+    const store = new FakeNotificationStore();
+    const now = await store.now();
+    await store.create({
+      log: {
+        id: 'earlier-send',
+        idempotencyKey: send.idempotencyKey,
+        requestFingerprint: stored,
+        sourceType: 'application',
+        messageSnapshot: {},
+        status: 'completed',
+        createdAt: now,
+        updatedAt: now,
+      },
+      deliveries: [],
+    });
+    const registry = createNotificationRegistry();
+    class SmsChannel implements ChannelInstance {
+      static readonly type = 'fake-sms';
+      validateMessage(message: unknown) {
+        return { message: message as object, recipients: [{}] };
+      }
+      async prepare({ message }: ChannelPreparationInput): Promise<object> {
+        return message;
+      }
+      async send(): Promise<ProviderSendResult> {
+        return { status: 'accepted' };
+      }
+    }
+    registry.registerChannelType(SmsChannel);
+    const manager = createNotificationManager({
+      database: {} as DatabaseManager,
+      executor: new InlineJobExecutor(),
+      store,
+      registry,
+      logger: createLogger({ level: 'silent' }),
+      config: { channels: { sms: { type: 'fake-sms' } } },
+    });
+    try {
+      await expect(manager.send(send as never)).resolves.toMatchObject({
+        notificationId: 'earlier-send',
+        deduplicated: true,
+      });
+    } finally {
+      await manager.close();
+    }
+  });
+
   it('requires a trimmed key with a bounded length', () => {
     expect(() =>
       validateNotificationIdempotencyKey('order:42:user:7'),

@@ -43,7 +43,7 @@ function: Knowledge spaces and documents
   {
     "key": "knowledge.edit",
     "title": "An editor updates a document",
-    "expected": "The document opens with the revised title and content.",
+    "expected": "The document opens with the revised title and content. An agent acting for the editor cannot edit or manage the document, even when it may propose changes.",
     "permission": true
   },
   {
@@ -68,6 +68,12 @@ function: Knowledge spaces and documents
     "key": "knowledge.reindex",
     "title": "An editor requests indexing for a document",
     "expected": "The document's indexing status reflects the requested run.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.demo-index-status",
+    "title": "A demo visitor checks a document's indexing status",
+    "expected": "The knowledge space and the open document show current indexing status without a refresh error.",
     "permission": true
   },
   {
@@ -109,7 +115,7 @@ function: Knowledge spaces and documents
   {
     "key": "knowledge.indexing-settings",
     "title": "An administrator changes global knowledge indexing settings",
-    "expected": "The indexing page displays the saved configuration after reload.",
+    "expected": "When indexing is enabled, a signed-in manager sees the saved configuration after reload. A key with Read can inspect settings without the Knowledge page but cannot change them.",
     "permission": true
   },
   {

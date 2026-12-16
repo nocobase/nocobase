@@ -1,4 +1,4 @@
-// Bundles the part of `just-bash` an online run's shell uses (`server/vendor/just-bash.js`) into
+// Bundles the part of `just-bash` an online run's shell uses (`scripts/just-bash-entry.js`) into
 // `dist/server/vendor/just-bash.js`, beside its declaration and the licenses of what the bundle contains, so the
 // published plugin does not depend on `just-bash` and its 30–90 MB of dependencies (Python and QuickJS runtimes,
 // TypeScript, sql.js, native decompressors).
@@ -295,7 +295,7 @@ export async function bundleJustBash({
   const outfile = path.join(outdir, 'just-bash.js');
   const result = await esbuild.build({
     absWorkingDir: packageDirectory,
-    entryPoints: [path.join(vendorSource, 'just-bash.js')],
+    entryPoints: [path.join(import.meta.dirname, 'just-bash-entry.js')],
     outfile,
     bundle: true,
     platform: 'node',

@@ -1,4 +1,7 @@
-import type { BaseConnectionConfig } from '@nocobase/db';
+import {
+  databaseConnectionConfigFields,
+  type BaseConnectionConfig,
+} from '@nocobase/db';
 
 export type PostgresConnectionConfig = BaseConnectionConfig & {
   dialect: 'postgres';
@@ -10,3 +13,6 @@ export type PostgresConnectionConfig = BaseConnectionConfig & {
   username?: string;
   password?: string;
 };
+
+export const connectionConfigFields: typeof databaseConnectionConfigFields.postgres =
+  databaseConnectionConfigFields.postgres;

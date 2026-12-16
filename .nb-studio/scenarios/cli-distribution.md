@@ -1,0 +1,28 @@
+---
+function: CLI packaging and distribution
+---
+
+```json
+[
+  {
+    "key": "cli-distribution.preview-install",
+    "title": "An operator previews installation from a configured distribution path",
+    "expected": "The installer dry run prints the archive download URL under the application's configured distribution path."
+  },
+  {
+    "key": "cli-distribution.build-package",
+    "title": "A developer builds a distributable archive for an installed CLI package",
+    "expected": "The product's distribution manifest lists the runnable archive under the package's command name with a matching SHA-256 checksum."
+  },
+  {
+    "key": "cli-distribution.diagnose-missing-bin",
+    "title": "A developer identifies why an installed package cannot be packaged as a CLI",
+    "expected": "The build command names the selected package and reports that its package.json has no bin entry."
+  },
+  {
+    "key": "cli-distribution.mount-manifest",
+    "title": "A developer publishes only the CLI distribution manifest",
+    "expected": "At the configured distribution path, an authorized caller can retrieve the manifest and receives 404 for the unmounted archive endpoints."
+  }
+]
+```

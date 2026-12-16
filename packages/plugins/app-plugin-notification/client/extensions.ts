@@ -38,6 +38,14 @@ export interface NotificationChannelTypeDisplay {
   }>;
   /** What a test send does, shown in the test dialog, such as "Sends to your enabled browser devices". */
   readonly testHint?: NotificationTemplateText;
+  /**
+   * What Personal settings › Notifications says about this type at the top of the page, such as "2 devices on". It
+   * renders the value and one line of detail; the page supplies the type's name and icon around it. A type without one
+   * and without a built-in summary is left out there.
+   */
+  readonly PreferenceStatus?: ComponentType;
+  /** A short note under the type's column in the personal preference table, such as "Not on this browser". */
+  readonly PreferenceNote?: ComponentType;
 }
 
 /** A section of the personal notification page, below the table of kinds, such as the browser push devices. */

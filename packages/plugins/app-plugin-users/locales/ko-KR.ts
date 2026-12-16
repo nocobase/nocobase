@@ -5,6 +5,7 @@ const koKR: AuditLocaleResource = {
     operations: {
       inviteUsers: '이메일로 사용자 초대',
       resendInvitation: '초대 다시 보내기',
+      revokeInvitation: '초대 취소',
       createUser: '사용자 만들기',
       updateUser: '사용자 수정',
       deleteUser: '사용자 삭제',

@@ -10,11 +10,11 @@ CLI is an explicit composition surface alongside Client and Server. A plugin may
 
 An App CLI assembles three command sources:
 
-| Command path                            | Owner                                                                |
-| --------------------------------------- | -------------------------------------------------------------------- |
+| Command path                                                                    | Owner                                                                |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `config *`, `db *`, `plugin *`, `dev`, `build`, and the other built-in commands | `@nocobase/app-cli`                                                  |
-| `app *`                                                                          | The App's `cli/commands/`, one file per command                      |
-| `<plugin-topic> *`                                                               | A plugin exported through `./cli` and registered in `cli/plugins.ts` |
+| `app *`                                                                         | The App's `cli/commands/`, one file per command                      |
+| `<plugin-topic> *`                                                              | A plugin exported through `./cli` and registered in `cli/plugins.ts` |
 
 Use plugin CLI commands for work a person or CI invokes explicitly, such as validating static declarations, generating artifacts, or a one-shot maintenance step against the App's database. The plugin declaration is imported while the command tree is assembled, before any App exists; a command that needs the App creates it with `withApp()` when it runs, as described below. Work that users trigger while the App is serving belongs behind authenticated Server APIs, Services, or Jobs, not in a command.
 
@@ -176,12 +176,17 @@ export default class DemoGreet extends AppCommand {
   static override flags: {
     loud: Interfaces.BooleanFlag<boolean>;
   } = {
-    loud: Flags.boolean({ default: false, description: 'Upper-case the greeting.' }),
+    loud: Flags.boolean({
+      default: false,
+      description: 'Upper-case the greeting.',
+    }),
   };
 
   public async run(): Promise<DemoGreetResult> {
     const { args, flags } = await this.parse(DemoGreet);
-    const message = flags.loud ? `HELLO, ${args.target.toUpperCase()}!` : `Hello, ${args.target}.`;
+    const message = flags.loud
+      ? `HELLO, ${args.target.toUpperCase()}!`
+      : `Hello, ${args.target}.`;
     this.log(message);
     return { message };
   }
@@ -253,10 +258,7 @@ Follow the repository catalog and peer-dependency rules when the current workspa
 An App owns `cli/plugins.ts`:
 
 ```ts
-import {
-  defineCliPlugins,
-  type AppCliPlugins,
-} from '@nocobase/app-cli';
+import { defineCliPlugins, type AppCliPlugins } from '@nocobase/app-cli';
 import demo from '@nocobase/app-plugin-demo/cli';
 
 const cliPlugins: AppCliPlugins = defineCliPlugins([demo]);
@@ -328,15 +330,15 @@ An App's own commands in `cli/commands/` are compiled with the server and always
 
 Use the App's CLI for normal lifecycle work:
 
-| Command                             | Current effect                                                                                                                                                     |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm nocobase plugin register <name>`       | Installs the plugin into `dependencies`, wires each exported `./client`, `./server`, and `./cli` root, and synchronizes shipped Skills unless `--no-skills` is set |
-| `pnpm nocobase plugin inspect <name> --json` | Reads static dependency, explicit composition, and Skill facts without changing files                                                                              |
-| `pnpm nocobase plugin unregister <name>`     | Removes explicit registrations and moves the package back to development dependencies, retaining its Skills                            |
-| `pnpm nocobase plugin remove <name>` | Removes registrations, the package and its synchronized Skills |
-| `pnpm nocobase plugin update [name]`         | Updates one or all explicitly registered plugin packages and then synchronizes Skills                                                                              |
-| `pnpm nocobase skills sync`                  | Synchronizes Skills from direct NocoBase dependencies and explicitly registered plugins without upgrading packages                                                 |
-| `pnpm nocobase package remove <package>`     | Removes a direct NocoBase package and its synchronized Skills; plugin packages reuse plugin remove                                                           |
+| Command                                      | Current effect                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm nocobase plugin register <name>`       | Installs the plugin into `dependencies`, wires each exported `./client`, `./server`, and `./cli` root, and synchronizes shipped Skills unless `--no-skills` is set. Refuses (`PLUGIN_REQUIREMENT_MISSING`) while a required plugin — an `app-plugin-*` dependency or non-optional peer — is neither enabled (registered, or a declared Skills-only plugin) nor named in the same command |
+| `pnpm nocobase plugin inspect <name> --json` | Reads static dependency, explicit composition, and Skill facts without changing files                                                                                                                                                                                                                   |
+| `pnpm nocobase plugin unregister <name>`     | Removes explicit registrations and moves the package back to development dependencies, retaining its Skills; refuses while a registered plugin requires it or the App's own code imports it                                                                                                             |
+| `pnpm nocobase plugin remove <name>`         | Removes registrations, the package and its synchronized Skills; refuses in the same cases as `plugin unregister`                                                                                                                                                                                        |
+| `pnpm nocobase plugin update [name]`         | Updates one or all explicitly registered plugin packages and then synchronizes Skills; a named plugin may also be one the App only declares, such as a Skills-only plugin                                                                                                                               |
+| `pnpm nocobase skills sync`                  | Synchronizes Skills from direct NocoBase dependencies and explicitly registered plugins without upgrading packages                                                                                                                                                                                      |
+| `pnpm nocobase package remove <package>`     | Removes a direct NocoBase package and its synchronized Skills; plugin packages reuse plugin remove                                                                                                                                                                                                      |
 
 Prefer `--dry-run --json` when an Agent needs a plan. Every dry run answers `success-noop`, because it changes nothing. If an uninstalled plugin is requested, register dry-run returns `result.state: "requires-installation"`, because it cannot inspect exports until the package exists; install it and rerun to compute the wiring plan. A plan that needs a manual edit says so in `result.plan`. Read the JSON `ok` and `status` fields, preserve nonzero failure exits, and treat `success-noop` and `partial-success` as distinct outcomes.
 

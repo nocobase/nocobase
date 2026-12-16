@@ -26,13 +26,26 @@ application and what the plugin adds on top.
 
 Enable an official Better Auth plugin before writing anything of your own: device login for a CLI (`deviceAuthorization()` with `bearer()`), organizations, two-factor and passkeys all exist upstream, and each needs only configuration, an application migration for its tables, and its UI. [Enabling an official Better Auth plugin](references/better-auth-plugins.md) covers the rule, the schema check and the migration.
 
+## Ejectable pages and endpoints
+
+All five settings and guide pages and the three `/api/authentication/*` endpoints can be ejected. The capabilities endpoint stays public because the sign-in page reads it before sign-in. Better Auth still owns the configuration-dependent `/api/auth/*` protocol, including sign-in and its generated documentation. Its protocol routes follow the configured Better Auth plugins.
+
+The ejected Authentication settings page uses `useAuthenticationSettingsPage` and composes the configuration warning and the Methods, Registration, Password and Session panels. The Account and security page uses `useAccountSecurity` and composes separate password, device and linked account panels. Import these pieces from the `client/page-parts/*` entry used by the copied page.
+
+Run `pnpm nocobase plugin eject authentication --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authentication authenticationSettings authenticationListProviders
+```
+
 ## Public surfaces
 
 Server, from `@nocobase/app-plugin-authentication` (the root entry is the
 server entry) or `@nocobase/app-plugin-authentication/server`:
 
 - `authenticationToken` resolves the `Auth` instance: `required()`,
-  `optional()`, `getSession(headers)`, `handler(request)`, `signInUser(userId, request)`.
+  `optional()`, `getSession(headers)`, `handler(request)`, `signInUser(userId, request)`,
+  `withTransaction(transaction, work)`.
 - `AuthEnv` types a Hono router whose routes read `context.get('auth')`.
 - `userAdministrationServiceToken` resolves `UserAdministrationService`:
   `list`, `get`, `create`, `update`, `disable`, `enable`, `resetPassword`,
@@ -47,6 +60,7 @@ Client, from `@nocobase/app-plugin-authentication/client`:
   - System settings › Accounts › Authentication (`/settings/authentication`, route id `AUTHENTICATION_SETTINGS_ROUTE_ID`), read-only, behind the `authentication.settings` settings item's `read` action, with its single sign-on guide at `/settings/authentication/sso` (`AUTHENTICATION_SSO_GUIDE_ROUTE_ID`) and the two-factor and passkey guides at `/settings/authentication/two-factor` (`AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID`) and `/settings/authentication/passkey` (`AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID`).
   - Personal settings › Account › Account and security (`/me/security`, `ACCOUNT_SECURITY_ROUTE_ID`), open to every signed-in person: sign-in details, change password, signed-in devices (command-line sign-ins included) and linked single sign-on or social accounts, all through Better Auth's own endpoints.
   - `authentication({ signInButtons: ['github'] })` names the providers the application's sign-in page shows a button for; the settings page lists only those as sign-in page entries and marks other configured providers as having no button.
+  - `authentication({ signInMethods: ['ldap'] })` names, by the `id` each plugin passes to `signInMethodsToken.add()`, the sign-in methods other plugins add whose entry the sign-in page renders, such as the LDAP tab. Once declared (`[]` for none, as the default template does), the settings page lists only those as sign-in page entries, under the name the method's plugin reports (LDAP's `ldap.label`, else the tab's default name), and marks any other enabled method with a sign-in entry "enabled, but your sign-in page doesn’t show it", followed by its id; without the option, every enabled method with a sign-in entry counts as shown. Name each method or provider there when you add it to `client/pages/auth/login.tsx`.
   - Replace a whole page with `authentication({ settingsComponentLoader, accountSecurityComponentLoader })`, or with `routeComponentOverrides` naming the route ids above. See [client session and pages](references/client-session-and-pages.md#the-settings-pages).
 - `useAuthentication()` returns `{ client, session, isPending, refresh }`;
   `useAuthenticationClient()` returns the Better Auth client alone.
@@ -63,7 +77,7 @@ Headless actions, from `@nocobase/app-plugin-authentication/client/actions`:
 
 HTTP: every Better Auth endpoint is served under `/api/auth/*` by the plugin's own route. A Better Auth plugin's endpoints appear there automatically. Besides it the plugin serves three read-only routes: the public `GET /api/authentication/capabilities` (whether password reset is available); `GET /api/authentication/settings`, the effective sign-in settings, where each comes from (`env` with the variable's name, `file` for `config.yml`, `code`, or `default`) and the problems to fix, for those granted `settings:authentication.settings` `read`; and `GET /api/authentication/providers`, the single sign-on and social providers a signed-in person can link, by id and name. The settings response never holds a secret, a signing key, a client id or secret, or a mail credential; none of these routes changes configuration.
 
-Sign-in methods from other plugins: `signInMethodsToken` resolves a registry another plugin adds a row to at boot, `container.resolve(signInMethodsToken).add({ id, title: { key, ns, defaultValue }, description?, config?, signInEntry?, detailsPath?, describe: () => ({ status: 'enabled' | 'notConfigured', configPath? }) })`, after checking `container.has(signInMethodsToken)`; it returns a function that removes the row. The API keys plugin adds its `api-key` row this way, so the row disappears with the plugin. `describe()` runs on each request for the settings and returns no secret.
+Sign-in methods from other plugins: `signInMethodsToken` resolves a registry another plugin adds a row to at boot, `container.resolve(signInMethodsToken).add({ id, title: { key, ns, defaultValue }, description?, config?, signInEntry?, entryTitle?, detailsPath?, describe: () => ({ status: 'enabled' | 'notConfigured', configPath?, entryLabel?: { label?, labels? } }) })`, after checking `container.has(signInMethodsToken)`; it returns a function that removes the row. The API keys plugin adds its `api-key` row this way, so the row disappears with the plugin. `describe()` runs on each request for the settings and returns no secret. `signInEntry: true` says the method has an entry on the sign-in page, which the application renders and declares with `authentication({ signInMethods: [id] })`; `entryLabel` is the name the application configured for that entry (one `label`, `labels` by locale), which the settings page shows instead of the method's title, and `entryTitle` the entry's name while none is configured, as the sign-in page shows it. A plugin that configures a single sign-on or social provider for its own use, such as a platform's `genericOAuth()` provider, marks it internal with `container.resolve(signInMethodsToken).hideProvider(providerId)`: the settings page and `GET /api/authentication/providers` then leave it out, so it does not count as a configured provider or appear under linked accounts, and the plugin adds its own row with `add()` to show its status.
 
 Permission: the `authentication.settings` settings item is declared by `@nocobase/app-plugin-authorization`, which also binds `authenticationSettingsAccessToken`, the check in front of the settings route; this plugin cannot depend on the authorization plugin. Without that plugin the settings route answers `403` to everyone.
 
@@ -143,6 +157,8 @@ Prefer props and page composition in `client/pages/auth/`, then new application 
 ## Trusted plugin API
 
 `Auth.pluginApi<TPlugin>(pluginId)` returns only the registered plugin’s API methods through Better Auth’s normal dispatch, including before and after hooks. It does not expose the full authentication context and does not authenticate a caller. `Auth.forConnection(connection)` binds those operations to a caller-owned transaction. Consumers still enforce authorization; HTTP-specific hooks must explicitly check for `request` or `headers` instead of accidentally denying trusted server calls.
+
+`Auth.withTransaction(transaction, work)` gives trusted server code, such as a sign-in method's plugin, typed user and account operations on a transaction it owns: find a user by id, email or username, find an account by `providerId + accountId`, list a user's accounts, create a user with a linked account, link an account, update a profile, lock a user's row, and run other Better Auth calls bound to the transaction. Use it instead of reaching into Better Auth's context; see [writing users and accounts in your own transaction](references/custom-better-auth-plugin.md#writing-users-and-accounts-in-your-own-transaction).
 
 ## Initial administrator
 

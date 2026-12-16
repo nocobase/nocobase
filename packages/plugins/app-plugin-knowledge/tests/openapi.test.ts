@@ -12,7 +12,7 @@ import {
 import { ServiceContainer } from '@nocobase/service-provider';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { apiRoutes } from '../server/routes/index.js';
+import { apiRoutes } from './helpers/api-routes.js';
 import { knowledgeToken } from '../server/tokens.js';
 import { createKnowledgeHarness, type KnowledgeHarness } from './harness.js';
 

@@ -51,7 +51,7 @@ export function AgMultiSelect({
   readonly disabled?: boolean;
   readonly 'aria-label'?: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const anchor = useComboboxAnchor();
   const [input, setInput] = useState('');
   const [creating, setCreating] = useState(false);

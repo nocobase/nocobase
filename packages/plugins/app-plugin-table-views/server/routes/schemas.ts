@@ -90,9 +90,9 @@ export const TableQuery: z.ZodObject<{ table: z.ZodString }> = z.object({
 export const Header: z.ZodObject<{ 'idempotency-key': z.ZodString }> = z.object(
   { 'idempotency-key': z.string() },
 );
-export const SettingsInput: z.ZodType<{
-  table: string;
-  config: TableViewConfig;
+export const SettingsInput: z.ZodObject<{
+  table: z.ZodString;
+  config: typeof ConfigSchema;
 }> = z.strictObject({
   table: TableKey,
   config: ConfigSchema,

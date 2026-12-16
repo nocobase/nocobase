@@ -1,5 +1,3 @@
-import clientPlugins from '../../client/plugins.js';
-
 import {
   existsSync,
   mkdirSync,
@@ -26,8 +24,16 @@ describe('tailwind content sources', () => {
   const content = tailwindConfig.content as string[];
 
   it('scans the client files of every enabled plugin', () => {
-    const plugins = clientPlugins.plugins.map((plugin) =>
-      plugin.packageName.slice('@nocobase/'.length),
+    // Read the registrations without evaluating client packages, which can publish TypeScript for bundlers.
+    const registrations = readFileSync(
+      path.join(appRoot, 'client/plugins.ts'),
+      'utf8',
+    );
+    const plugins = Array.from(
+      registrations.matchAll(
+        /\bfrom\s+['"]@nocobase\/(app-plugin-[\w-]+)\/client['"]/g,
+      ),
+      ([, name]) => name,
     );
 
     expect(plugins.length).toBeGreaterThan(0);

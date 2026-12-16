@@ -1,4 +1,11 @@
 // @vitest-environment node
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  inspectApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
+import metadata from '../../../package.json' with { type: 'json' };
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -187,6 +194,34 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     rmSync(directory, { recursive: true, force: true });
   });
 
+  it('publishes one independently guarded endpoint for each ejectable operation', async () => {
+    expect(
+      await validateEjectableManifest(
+        path.resolve(import.meta.dirname, '../../..'),
+      ),
+    ).toEqual([]);
+    for (const [operationId, file] of Object.entries(
+      metadata.nocobase.ejectable.server,
+    )) {
+      const { default: contribution } = (await import('../../../' + file)) as {
+        default: AppApiRouteContribution<AppPluginApplication>;
+      };
+      expect(authentication.routes).toContain(contribution);
+      const router = await contribution.createRouter(app);
+      const declarations = inspectApiRoutes(router, '');
+      expect(declarations).toEqual([expect.objectContaining({ operationId })]);
+      const { method, path } = declarations[0];
+      const response = await router.request(path.replace(/:[^/]+/g, 'test'), {
+        method,
+      });
+      // The sign-in page reads capabilities while the visitor is still anonymous.
+      expect({ operationId, status: response.status }).toEqual({
+        operationId,
+        status: operationId === 'authenticationGetCapabilities' ? 200 : 401,
+      });
+    }
+  });
+
   it('answers 401 without a session and 403 when the permission check refuses', async () => {
     expect((await request('/api/authentication/settings')).status).toBe(401);
     allow = false;
@@ -245,6 +280,11 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       providers: ['github'],
     });
     expect(methods.twoFactor?.status).toBe('notConfigured');
+    // Code stays code; the migration it also needs is a translatable note.
+    expect(methods.twoFactor).toMatchObject({
+      config: 'twoFactor()',
+      configNote: { key: 'settings.methods.migration' },
+    });
     // Only the API keys plugin adds its row; this application does not register it.
     expect(methods['api-key']).toBeUndefined();
     // Which providers get a button is the application's sign-in page's business, not the server's.
@@ -255,11 +295,20 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     });
   });
 
-  it('lists a sign-in method another plugin adds, until it is removed', async () => {
+  it('lists a sign-in method another plugin adds, with the name of its sign-in entry, until it is removed', async () => {
     const remove = app.container.resolve(signInMethodsToken).add({
       id: 'test-method',
       title: { key: 'test.title', ns: 'test', defaultValue: 'Test method' },
-      describe: () => ({ status: 'enabled', configPath: 'auth.plugins' }),
+      signInEntry: true,
+      entryTitle: { key: 'test.entry', ns: 'test', defaultValue: 'Test' },
+      describe: () => ({
+        status: 'enabled',
+        configPath: 'auth.plugins',
+        entryLabel: {
+          label: 'Contoso AD',
+          labels: { 'zh-CN': 'Contoso 域账号' },
+        },
+      }),
     });
     const read = async () =>
       (
@@ -272,9 +321,45 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     expect(await read()).toMatchObject({
       status: 'enabled',
       origin: { path: 'auth.plugins' },
+      signInEntry: true,
+      entryTitle: { key: 'test.entry', ns: 'test', defaultValue: 'Test' },
+      entryLabel: {
+        label: 'Contoso AD',
+        labels: { 'zh-CN': 'Contoso 域账号' },
+      },
     });
     remove();
     expect(await read()).toBeUndefined();
+  });
+
+  it('leaves out a provider a plugin marks internal, from the settings and the providers', async () => {
+    const show = app.container
+      .resolve(signInMethodsToken)
+      .hideProvider('acme-sso');
+    const read = async <TData>(pathname: string): Promise<TData> =>
+      (
+        (await (
+          await request(pathname, { headers: { cookie: ada.cookie } })
+        ).json()) as { data: TData }
+      ).data;
+    try {
+      const settings = await read<AuthenticationSettings>(
+        '/api/authentication/settings',
+      );
+      // The only single sign-on provider is internal, so the row stays unconfigured and keeps its guide.
+      expect(
+        settings.methods.find((method) => method.id === 'sso'),
+      ).toMatchObject({ status: 'notConfigured', providers: [], guide: 'sso' });
+      expect(JSON.stringify(settings)).not.toContain('acme-sso');
+      expect(await read<unknown[]>('/api/authentication/providers')).toEqual([
+        { id: 'github', name: 'GitHub' },
+      ]);
+    } finally {
+      show();
+    }
+    expect(await read<unknown[]>('/api/authentication/providers')).toHaveLength(
+      2,
+    );
   });
 
   it('lists the providers a signed-in person can link, by id and name only', async () => {

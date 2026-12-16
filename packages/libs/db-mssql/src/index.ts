@@ -14,7 +14,10 @@ import {
 } from './request-queue.js';
 
 import type { MssqlConnectionConfig } from './config.js';
-export type { MssqlConnectionConfig } from './config.js';
+export {
+  connectionConfigFields,
+  type MssqlConnectionConfig,
+} from './config.js';
 
 const require = createRequire(import.meta.url);
 const Tedious: unknown = require('tedious') as unknown;

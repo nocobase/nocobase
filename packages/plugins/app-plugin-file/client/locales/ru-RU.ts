@@ -3,14 +3,46 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const ruRU: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'Сбросить фильтры',
+    loading: 'Загрузка',
+    refreshFailed: 'Не удалось обновить; показаны прежние данные',
+    retry: 'Повторить',
+    retrying: 'Повторная попытка…',
+    signIn: 'Войти',
+    empty: 'Данных пока нет',
+    noResults: 'Нет результатов',
+    forbidden: 'Доступ запрещён',
+    unauthenticated: 'Сеанс истёк',
+    failed: 'Не удалось загрузить список',
+  },
+  pendingFeedback: {
+    longWait:
+      'Это занимает больше времени, чем обычно. Можно продолжать ждать.',
+    working: 'Выполняется…',
+  },
+  status: {
+    loading: 'Загрузка',
+    refreshing: 'Обновление',
+  },
   storage: {
     title: 'Хранилище файлов',
     navDescription: 'Где хранятся загруженные файлы и какие функции их хранят',
     description: 'Настройки хранилища и функции, использующие каждый диск.',
     checkAction: 'Проверить хранилище',
-    loading: 'Загрузка хранилища файлов…',
-    loadFailed: 'Не удалось загрузить хранилище файлов.',
-    retry: 'Повторить',
+    refresh: 'Обновить',
+    refreshing: 'Обновление…',
+    refreshErrors: {
+      failed: 'Не удалось обновить. Показаны последние загруженные данные.',
+      forbidden:
+        'У вас больше нет прав на просмотр хранилища файлов. Показаны последние загруженные данные.',
+      unauthenticated:
+        'Сеанс истёк. Войдите снова, чтобы обновить. Показаны последние загруженные данные.',
+    },
+    justNow: 'только что',
+    back: 'Назад к хранилищу файлов',
+    emptyDisks:
+      'Ни один диск не настроен. Добавьте диск в `drive.disks` файла `config.yml` и выполните развёртывание заново.',
     tabs: { disks: 'Хранилище', usages: 'Функции' },
     hints: {
       title_one: 'Уведомлений: {{count}}',
@@ -35,9 +67,9 @@ const ruRU: LocaleResource<typeof enUS> = {
       setting: 'Параметр',
       value: 'Текущее значение',
       source: 'Источник',
+      actions: 'Действия',
     },
     default: 'По умолчанию',
-    details: 'Подробнее',
     usageCount_one: 'Функций: {{count}}',
     usageCount_few: 'Функций: {{count}}',
     usageCount_many: 'Функций: {{count}}',
@@ -52,6 +84,8 @@ const ruRU: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (в каталоге приложения)',
       outsideApp: 'Вне каталога приложения',
       bucketMissing: 'bucket не задан',
+      endpoint: 'endpoint {{host}}',
+      domain: 'домен {{host}}',
       unknown: 'Задано в коде',
     },
     visibility: {
@@ -66,7 +100,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       public: 'Публичный URL',
       signed: 'Подписанный URL с истекающим сроком',
     },
-    sizeMb: '{{size}} МБ',
     status: {
       ok: 'Чтение и запись в порядке',
       failed: 'Проверка не пройдена',
@@ -104,10 +137,40 @@ const ruRU: LocaleResource<typeof enUS> = {
     howToChange: 'Как изменить',
     howToChangeNote:
       'Также поддерживаются Alibaba Cloud OSS (`oss`) и пользовательские драйверы. После изменения выполните повторное развёртывание и увеличьте лимит тела запроса в обратном прокси как минимум до максимального размера файла.',
+    snippet: {
+      copy: 'Копировать',
+      copied: 'Скопировано',
+      copyFailed: 'Не удалось скопировать',
+      default:
+        'новые загрузки сохраняются здесь; существующие файлы не перемещаются',
+      location: 'каталог относительно каталога приложения',
+      endpoint: 'только для S3-совместимого сервиса',
+      ossRegion: 'всегда в виде oss-<region>',
+      ossDomain: 'необязательный собственный HTTPS-домен',
+      custom: 'драйвер этого диска задан в коде',
+      maxFileSize: 'максимальный размер одного файла, МБ',
+      s3Credentials:
+        'не указывайте, чтобы использовать стандартную цепочку AWS SDK, например роль IAM',
+      ossCredentials:
+        'или provider: aliyun-ecs-ram-role вместо ключей, но не одновременно',
+    },
     check: {
       title: 'Проверка',
       run: 'Проверить',
       rerun: 'Проверить снова',
+      all: 'Проверить все диски',
+      allRunning: 'Проверка дисков…',
+      runDisk: 'Проверить {{disk}}',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'Все диски проверены. Успешно: {{ok}}. С ошибкой или не выполнено: {{failed}}.',
+      leftBehind:
+        'Временный файл {{key}} остался на диске. Удалите его вручную.',
+      stepStatus: {
+        passed: 'Успешно',
+        failed: 'Ошибка',
+        skipped: 'Пропущено',
+      },
       running: 'Проверка…',
       failed: 'Не удалось выполнить проверку.',
       never:
@@ -150,7 +213,10 @@ const ruRU: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → По умолчанию ({{disk}})',
     plugin: 'Плагин {{plugin}}',
     application: 'Приложение',
-    filesValue: 'Файлов: {{files}} · {{size}}',
+    filesValue_one: '{{files}} файл · {{size}}',
+    filesValue_few: '{{files}} файла · {{size}}',
+    filesValue_many: '{{files}} файлов · {{size}}',
+    filesValue_other: '{{files}} файла · {{size}}',
     filesUnavailable: 'Не удалось подсчитать',
     empty: {
       title: 'Пока ни одна функция не хранит файлы',
@@ -210,6 +276,123 @@ const ruRU: LocaleResource<typeof enUS> = {
   'files.status.uploading': 'Загрузка',
   'files.status.pending': 'В очереди',
   'files.status.error': 'Ошибка',
+  configForms: {
+    section: {
+      title: 'Хранилище файлов',
+      description:
+        'Диски, на которых хранятся файлы, и диск по умолчанию для новых загрузок',
+      disks: 'Диски хранилища',
+    },
+    setDefault: 'Сделать основным',
+    check: {
+      run: 'Проверить подключение',
+      pending:
+        'Этот диск ещё не работает. Проверьте его после перезапуска, который его применит.',
+      pendingNote:
+        'Диски, ожидающие перезапуска, можно проверить после того, как перезапуск их применит.',
+    },
+    variants: {
+      fs: {
+        title: 'Локальный диск',
+        description: 'Каталог на сервере приложения',
+        hint: 'Добавленный здесь диск хранит файлы в storage/uploads/: укажите расположение относительным путём, например storage/uploads/archive. Другие каталоги задаются только в config.yml.',
+      },
+      s3: {
+        title: 'Amazon S3 или совместимый',
+        description:
+          'Amazon S3, MinIO, Cloudflare R2 и другие S3-совместимые сервисы',
+        hint: 'Оставьте ключи доступа пустыми, чтобы использовать стандартную цепочку учётных данных AWS SDK, например IAM-роль сервера. Endpoint нужен только для S3-совместимого сервиса.',
+      },
+      oss: {
+        title: 'Alibaba Cloud OSS',
+        description: 'Объектное хранилище Alibaba Cloud',
+        hint: 'Используйте пару AccessKey или задайте источник учётных данных aliyun-ecs-ram-role, чтобы использовать RAM-роль экземпляра ECS, но не то и другое сразу. Регион всегда в формате oss-<region>, например oss-cn-hangzhou.',
+      },
+    },
+    fields: {
+      default: {
+        title: 'Диск по умолчанию',
+        description:
+          'Куда сохраняются новые загрузки; существующие файлы не перемещаются.',
+      },
+      visibility: {
+        title: 'Видимость',
+        description:
+          'private: для скачивания нужны вход и права. public: у файлов есть публичные ссылки.',
+      },
+      maxFileSizeMb: {
+        title: 'Максимальный размер файла (МБ)',
+        description: 'Самый большой файл, который принимает этот диск.',
+      },
+      location: {
+        title: 'Расположение',
+        description:
+          'Относительный путь в storage/uploads/, например storage/uploads/archive.',
+      },
+      url: {
+        title: 'Публичный URL',
+        description:
+          'Откуда раздаются публичные файлы, если каталог обслуживает веб-сервер.',
+      },
+      bucket: {
+        title: 'Бакет',
+      },
+      region: {
+        title: 'Регион',
+        description: 'Например, us-east-1.',
+      },
+      ossRegion: {
+        title: 'Регион',
+        description: 'Всегда в формате oss-<region>, например oss-cn-hangzhou.',
+      },
+      accessKeyId: {
+        title: 'ID ключа доступа',
+      },
+      secretAccessKey: {
+        title: 'Секретный ключ доступа',
+        description:
+          'Хранится в зашифрованном виде. Оставьте оба ключа пустыми, чтобы использовать IAM-роль.',
+      },
+      accessKeySecret: {
+        title: 'Секрет AccessKey',
+        description:
+          'Хранится в зашифрованном виде. При RAM-роли ECS оставьте оба ключа пустыми.',
+      },
+      endpoint: {
+        title: 'Endpoint',
+        description:
+          'Только для S3-совместимого сервиса, например https://minio.example.com.',
+      },
+      cdnUrl: {
+        title: 'URL CDN',
+        description: 'CDN перед бакетом для публичных ссылок.',
+      },
+      forcePathStyle: {
+        title: 'URL в стиле пути',
+        description: 'Нужно некоторым S3-совместимым сервисам, например MinIO.',
+      },
+      domain: {
+        title: 'Собственный домен',
+        description:
+          'Необязательный собственный HTTPS-домен, привязанный к бакету.',
+      },
+      internal: {
+        title: 'Внутренняя сеть',
+        description:
+          'Обращаться к OSS через внутреннюю сеть Alibaba Cloud с ECS в том же регионе.',
+      },
+      credentialsProvider: {
+        title: 'Источник учётных данных',
+        description:
+          'aliyun-ecs-ram-role использует RAM-роль экземпляра ECS вместо AccessKey.',
+      },
+      roleName: {
+        title: 'Имя RAM-роли',
+        description:
+          'RAM-роль ECS; если пусто, используется роль, привязанная к экземпляру.',
+      },
+    },
+  },
 };
 
 export default ruRU;

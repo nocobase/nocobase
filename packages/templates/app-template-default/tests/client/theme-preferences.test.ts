@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { themePresets } from '../../client/theme/theme-presets';
 import {
   initializeTheme,
@@ -45,6 +53,10 @@ describe('application appearance storage', () => {
   });
 
   it('restores both preferences before React without reading another app', () => {
+    const themeColor = document.createElement('meta');
+    themeColor.name = 'theme-color';
+    document.head.append(themeColor);
+    onTestFinished(() => themeColor.remove());
     localStorage.setItem('nocobase:crm:theme:color-scheme', 'light');
     localStorage.setItem('nocobase:crm:theme:preset', 'default');
     initializeTheme(
@@ -53,12 +65,15 @@ describe('application appearance storage', () => {
     );
     expect(document.documentElement).toHaveAttribute('data-theme', 'default');
     expect(document.documentElement).toHaveClass('light');
+    expect(themeColor.content).toBe('#002ad1');
     initializeTheme(
       '/erp/',
       themePresets.map(({ id }) => id),
     );
     expect(document.documentElement).toHaveAttribute('data-theme', 'compact');
     expect(document.documentElement).toHaveClass('dark');
+    // The phone's toolbar follows the dark page instead of staying brand blue.
+    expect(themeColor.content).toBe('#070707');
   });
 
   it('falls back on invalid values and unavailable storage', () => {

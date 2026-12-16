@@ -103,9 +103,13 @@ function pluginOptions(
     : {};
 }
 
-/** The single sign-on (`genericOAuth()`) and social providers the application configures, by id. */
+/**
+ * The single sign-on (`genericOAuth()`) and social providers the application configures, by id, without the ones a
+ * plugin marked internal with `hideProvider()`.
+ */
 export async function configuredProviders(
   authentication: Auth,
+  hidden: ReadonlySet<string> = new Set(),
 ): Promise<readonly { id: string; name: string; type: 'oidc' | 'social' }[]> {
   const context =
     (await authentication.administrationContext()) as unknown as AuthContext;
@@ -127,7 +131,7 @@ export async function configuredProviders(
         name: provider.name || provider.id,
         type: 'social',
       });
-  return [...providers.values()];
+  return [...providers.values()].filter((provider) => !hidden.has(provider.id));
 }
 
 /**
@@ -150,7 +154,10 @@ export async function collectAuthenticationSettings(
     (await input.authentication.administrationContext()) as unknown as AuthContext;
   const options = context.options;
   const diagnosis = input.authentication.passwordResetDiagnosis();
-  const providers = await configuredProviders(input.authentication);
+  const providers = await configuredProviders(
+    input.authentication,
+    input.methods.hiddenProviders(),
+  );
   const oidcProviders = providers
     .filter((provider) => provider.type === 'oidc')
     .map((provider) => provider.id);
@@ -203,6 +210,8 @@ export async function collectAuthenticationSettings(
         status: state.status,
         ...(state.configPath ? { origin: originOf(state.configPath) } : {}),
         signInEntry: method.signInEntry ?? false,
+        ...(state.entryLabel ? { entryLabel: state.entryLabel } : {}),
+        ...(method.entryTitle ? { entryTitle: method.entryTitle } : {}),
         ...(method.detailsPath ? { detailsPath: method.detailsPath } : {}),
         providers: [],
       };
@@ -244,7 +253,8 @@ export async function collectAuthenticationSettings(
         'twoFactor.description',
         'Enter a one-time code after the password',
       ),
-      config: 'twoFactor() · database migration',
+      config: 'twoFactor()',
+      configNote: text('migration', 'Database migration'),
       status: plugin('two-factor') ? 'enabled' : 'notConfigured',
       ...(plugin('two-factor') ? { origin: originOf('auth.plugins') } : {}),
       signInEntry: false,
@@ -258,7 +268,8 @@ export async function collectAuthenticationSettings(
         'passkey.description',
         'Sign in with a fingerprint, face or security key',
       ),
-      config: 'passkey() · database migration',
+      config: 'passkey()',
+      configNote: text('migration', 'Database migration'),
       status: plugin('passkey') ? 'enabled' : 'notConfigured',
       ...(plugin('passkey') ? { origin: originOf('auth.plugins') } : {}),
       signInEntry: true,

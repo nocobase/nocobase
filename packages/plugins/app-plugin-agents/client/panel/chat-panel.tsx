@@ -1,5 +1,4 @@
-import { useContext, useState, type ReactElement } from 'react';
-import { HeaderChoiceSlotContext } from './header-slot.js';
+import { useContext, type ReactElement } from 'react';
 import {
   CapturingPageDraftContext,
   PageDraftStoreContext,
@@ -24,7 +23,6 @@ export interface ChatPanelProps {
  */
 export function ChatPanel({ width }: ChatPanelProps = {}): ReactElement | null {
   const store = useContext(PageDraftStoreContext);
-  const [choiceSlot, setChoiceSlot] = useState<HTMLElement | null>(null);
   const panel = useChatPanel();
   const { t } = useChatTranslation();
   if (!panel.available) return null;
@@ -45,10 +43,8 @@ export function ChatPanel({ width }: ChatPanelProps = {}): ReactElement | null {
         }
         conversation={
           <CapturingPageDraftContext.Provider value={store}>
-            <HeaderChoiceSlotContext.Provider value={choiceSlot}>
-              <PanelHeader choiceSlot={setChoiceSlot} />
-              <ConversationView conversationId={panel.conversationId} />
-            </HeaderChoiceSlotContext.Provider>
+            <PanelHeader />
+            <ConversationView conversationId={panel.conversationId} />
           </CapturingPageDraftContext.Provider>
         }
       />

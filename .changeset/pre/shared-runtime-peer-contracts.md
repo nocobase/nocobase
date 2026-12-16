@@ -6,7 +6,6 @@
 '@nocobase/app-plugin-users': patch
 '@nocobase/app-server': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/authorization': patch
 '@nocobase/create-plugin': patch
 '@nocobase/db': patch

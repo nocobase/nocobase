@@ -1,5 +1,6 @@
+import { useToaster } from '@nocobase/app-client';
 import { mailEditorLabels } from '../lib/mail-editor-labels.js';
-import { ChevronDown, Mail, PenLine, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Mail, PenLine, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -9,9 +10,16 @@ import { mailErrorMessage } from '../mail-client.js';
 import { useMailClient } from '../runtime.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { cn } from '../lib/utils.js';
-import { plainTextToMailHtml } from '../lib/mail-template.js';
+import {
+  comparableMailHtml,
+  plainTextToMailHtml,
+} from '../lib/mail-template.js';
+import { useMailDiscardConfirm } from '../hooks/use-mail-discard-confirm.js';
+import { useMailEmbeddedImage } from '../hooks/use-mail-embedded-image.js';
+import { useReportDirty } from '../hooks/use-report-dirty.js';
 import { Button } from './ui/button.js';
 import { Card } from './ui/card.js';
+import { Checkbox } from './ui/checkbox.js';
 import {
   Dialog,
   DialogContent,
@@ -24,11 +32,15 @@ import { Input } from './ui/input.js';
 import { MailRichTextEditor } from './mail-rich-text-editor.js';
 import { MailManagementFormActions } from './mail-management-form-actions.js';
 import { MailManagementListItem } from './mail-management-list-item.js';
-import { NativeSelect } from './ui/native-select.js';
+import { MailManagementListHeader } from './mail-management-list-header.js';
+import { matchesMailSearch } from '../lib/mail-search.js';
+import { MailSelect } from './mail-select.js';
 
 export interface MailSignatureManagerProps {
   readonly accounts: readonly MailAccountView[];
   readonly onError: (message: string) => void;
+  /** Told whether the form holds changes that are not saved, such as to ask before the page moves on. */
+  readonly onDirtyChange?: (dirty: boolean) => void;
 }
 
 interface SignatureDraft {
@@ -49,9 +61,13 @@ const EMPTY_SIGNATURE: SignatureDraft = {
 export function MailSignatureManager({
   accounts,
   onError,
+  onDirtyChange,
 }: MailSignatureManagerProps): ReactElement {
   const mail = useMailClient();
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const toaster = useToaster();
+  const uploadImage = useMailEmbeddedImage();
+  const [query, setQuery] = useState('');
   const [signaturesByAccount, setSignaturesByAccount] = useState<
     Readonly<Record<string, readonly MailSignature[]>>
   >({});
@@ -110,6 +126,23 @@ export function MailSignatureManager({
     ? selectedSignatures.find((signature) => signature.id === draft.id)
     : undefined;
   const isEditing = selectedSignature !== undefined;
+  const baseline = selectedSignature
+    ? signatureDraft(selectedSignature)
+    : EMPTY_SIGNATURE;
+  const dirty =
+    draft.name !== baseline.name ||
+    draft.isDefault !== baseline.isDefault ||
+    comparableMailHtml(draft.html) !== comparableMailHtml(baseline.html);
+  useReportDirty(dirty, onDirtyChange);
+  const discard = useMailDiscardConfirm(dirty);
+  // While searching, only the accounts with a matching signature are listed.
+  const visibleAccounts = query.trim()
+    ? accounts.filter((account) =>
+        (signaturesByAccount[account.id] ?? []).some((signature) =>
+          matchesMailSearch(query, signature.name),
+        ),
+      )
+    : accounts;
   const signatureCount = accounts.reduce(
     (count, account) => count + (signaturesByAccount[account.id]?.length ?? 0),
     0,
@@ -141,13 +174,7 @@ export function MailSignatureManager({
     signature: MailSignature,
   ): void => {
     setSelectedAccountId(account.id);
-    setDraft({
-      id: signature.id,
-      name: signature.name,
-      text: signature.text,
-      html: signature.html ?? plainTextToMailHtml(signature.text),
-      isDefault: signature.isDefault,
-    });
+    setDraft(signatureDraft(signature));
   };
 
   const updateSavedSignature = (
@@ -191,7 +218,14 @@ export function MailSignatureManager({
       .saveSignature(input)
       .then((saved) => {
         updateSavedSignature(selectedAccount.id, saved);
-        resetDraft();
+        // The saved signature stays open, ready for another change.
+        setDraft(signatureDraft(saved));
+        toaster.show({
+          type: 'success',
+          title: t('personal.signatureSaved', {
+            defaultValue: 'Signature saved',
+          }),
+        });
         loadSignatures();
       })
       .catch(showError)
@@ -215,15 +249,10 @@ export function MailSignatureManager({
       })
       .then((saved) => {
         updateSavedSignature(account.id, saved);
+        // An open form keeps its unsaved edits; only the default it shows follows the change.
         setDraft((current) =>
           current.id === saved.id
-            ? {
-                id: saved.id,
-                name: saved.name,
-                text: saved.text,
-                html: saved.html ?? plainTextToMailHtml(saved.text),
-                isDefault: saved.isDefault,
-              }
+            ? { ...current, isDefault: saved.isDefault }
             : current,
         );
         loadSignatures();
@@ -257,32 +286,25 @@ export function MailSignatureManager({
 
   return (
     <div className='grid min-h-0 w-full gap-4 lg:h-full lg:grid-cols-[18rem_minmax(0,1fr)]'>
-      <Card className='flex min-h-0 flex-col overflow-hidden rounded-2xl bg-background shadow-sm'>
-        <div className='flex shrink-0 items-center justify-between gap-3 border-b bg-muted/20 px-4 py-3'>
-          <div className='flex min-w-0 items-center gap-2'>
-            <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary'>
-              <PenLine aria-hidden='true' className='size-4' />
-            </span>
-            <span className='sr-only'>
-              {t('settings.identities.list', { defaultValue: 'Signatures' })}
-            </span>
-          </div>
-          <div className='flex items-center gap-2'>
-            <span className='inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border bg-background px-2 text-xs font-semibold'>
-              {signatureCount}
-            </span>
-            <Button
-              className='h-8 shrink-0 px-3 text-xs'
-              disabled={busy || !selectedAccount}
-              onClick={resetDraft}
-              type='button'
-              variant='outline'
-            >
-              <Plus aria-hidden='true' className='size-3.5' />
-              {t('settings.identities.new', { defaultValue: 'New signature' })}
-            </Button>
-          </div>
-        </div>
+      <Card className='flex min-h-0 flex-col overflow-hidden shadow-sm'>
+        <MailManagementListHeader
+          clearSearchLabel={t('personal.clearSearch', {
+            defaultValue: 'Clear search',
+          })}
+          count={signatureCount}
+          icon={<PenLine aria-hidden='true' className='size-4' />}
+          newDisabled={busy || !selectedAccount}
+          newLabel={t('settings.identities.new', {
+            defaultValue: 'New signature',
+          })}
+          onNew={() => discard.confirm(resetDraft)}
+          onQueryChange={setQuery}
+          query={query}
+          searchLabel={t('personal.searchSignatures', {
+            defaultValue: 'Search signatures',
+          })}
+          title={t('settings.identities.list', { defaultValue: 'Signatures' })}
+        />
 
         {loading ? (
           <p className='p-4 text-sm text-muted-foreground'>
@@ -311,8 +333,15 @@ export function MailSignatureManager({
             className='min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain'
             role='region'
           >
-            {accounts.map((account) => {
-              const signatures = signaturesByAccount[account.id] ?? [];
+            {visibleAccounts.length === 0 ? (
+              <p className='p-4 text-sm text-muted-foreground'>
+                {t('pages.settings.noMatches', { defaultValue: 'No matches' })}
+              </p>
+            ) : null}
+            {visibleAccounts.map((account) => {
+              const signatures = (signaturesByAccount[account.id] ?? []).filter(
+                (signature) => matchesMailSearch(query, signature.name),
+              );
               const collapsed = collapsedAccountIds.has(account.id);
               const accountPanelId = `mail-signatures-account-${encodeURIComponent(account.id)}`;
 
@@ -369,7 +398,12 @@ export function MailSignatureManager({
                         return (
                           <MailManagementListItem
                             key={signature.id}
-                            onSelect={() => selectSignature(account, signature)}
+                            onSelect={() => {
+                              if (signature.id !== draft.id)
+                                discard.confirm(() =>
+                                  selectSignature(account, signature),
+                                );
+                            }}
                             selected={selected}
                             actions={
                               <>
@@ -454,7 +488,7 @@ export function MailSignatureManager({
         )}
       </Card>
 
-      <Card className='min-h-0 space-y-5 overflow-y-auto p-5'>
+      <Card className='min-h-0 space-y-5 overflow-y-auto p-5 shadow-sm'>
         <div className='flex shrink-0 items-start justify-between gap-3'>
           <div>
             <p className='text-xs font-medium tracking-wide text-muted-foreground uppercase'>
@@ -476,33 +510,29 @@ export function MailSignatureManager({
         </div>
 
         <div className='grid gap-2'>
-          <label
-            className='text-sm font-medium'
-            htmlFor='mail-signature-account'
-          >
+          <span className='text-sm font-medium' id='mail-signature-account'>
             {t('settings.identities.account', {
               defaultValue: 'Mail account',
             })}
-          </label>
-          <NativeSelect
+          </span>
+          <MailSelect
+            aria-labelledby='mail-signature-account'
             disabled={busy || accounts.length === 0}
-            id='mail-signature-account'
-            onChange={(event) => selectAccount(event.target.value)}
+            onValueChange={(accountId) => {
+              if (accountId !== activeAccountId)
+                discard.confirm(() => selectAccount(accountId));
+            }}
+            options={accounts.map((account) => ({
+              value: account.id,
+              label: account.displayName
+                ? `${account.displayName} · ${account.address}`
+                : account.address,
+            }))}
+            placeholder={t('settings.identities.chooseAccount', {
+              defaultValue: 'Select a mail account',
+            })}
             value={activeAccountId ?? ''}
-          >
-            <option disabled value=''>
-              {t('settings.identities.chooseAccount', {
-                defaultValue: 'Select a mail account',
-              })}
-            </option>
-            {accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.displayName
-                  ? `${account.displayName} · ${account.address}`
-                  : account.address}
-              </option>
-            ))}
-          </NativeSelect>
+          />
         </div>
 
         <div className='grid gap-2'>
@@ -528,20 +558,22 @@ export function MailSignatureManager({
         </div>
 
         <div className='grid gap-2'>
-          <label
+          <span
             className='text-sm font-medium'
-            htmlFor='mail-signature-editor'
+            id='mail-signature-editor-label'
           >
             {t('settings.identities.signatureFor', {
               defaultValue: 'Signature content',
             })}
-          </label>
+          </span>
           <MailRichTextEditor
             ariaLabel={t('settings.identities.signatureFor', {
               defaultValue: 'Signature content',
             })}
             disabled={busy || !selectedAccount}
+            labelledBy='mail-signature-editor-label'
             labels={mailEditorLabels(t)}
+            onUploadImage={uploadImage}
             onChange={(value) =>
               setDraft((current) => ({
                 ...current,
@@ -555,6 +587,30 @@ export function MailSignatureManager({
             value={draft.html}
           />
         </div>
+
+        <label className='flex items-start gap-3 text-sm'>
+          <Checkbox
+            checked={draft.isDefault}
+            className='mt-0.5'
+            disabled={busy || !selectedAccount}
+            onCheckedChange={(checked) =>
+              setDraft((current) => ({ ...current, isDefault: checked }))
+            }
+          />
+          <span className='grid gap-0.5'>
+            <span className='font-medium'>
+              {t('personal.defaultSignature', {
+                defaultValue: 'Use as the default signature',
+              })}
+            </span>
+            <span className='text-xs text-muted-foreground'>
+              {t('personal.defaultSignatureHint', {
+                defaultValue:
+                  'Added to new messages written from this account. An account has one default signature.',
+              })}
+            </span>
+          </span>
+        </label>
 
         <MailManagementFormActions
           editing={isEditing}
@@ -634,6 +690,17 @@ export function MailSignatureManager({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {discard.dialog}
     </div>
   );
+}
+
+function signatureDraft(signature: MailSignature): SignatureDraft {
+  return {
+    id: signature.id,
+    name: signature.name,
+    text: signature.text,
+    html: signature.html ?? plainTextToMailHtml(signature.text),
+    isDefault: signature.isDefault,
+  };
 }

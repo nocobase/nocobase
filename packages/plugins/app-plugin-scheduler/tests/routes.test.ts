@@ -15,12 +15,23 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
-import { apiRoutes } from '../server/routes/index.js';
+import routes from '../server/routes/index.js';
 import { ScheduleNotFoundError } from '../server/store.js';
 import {
   schedulerServiceToken,
   type DefaultSchedulerService,
 } from '../server/services/scheduler.js';
+
+const apiRoutes = {
+  async createRouter(
+    app: Parameters<(typeof routes)[number]['createRouter']>[0],
+  ) {
+    const router = new Hono();
+    for (const route of routes)
+      router.route('/', await route.createRouter(app));
+    return router;
+  },
+};
 
 describe('@nocobase/app-plugin-scheduler', () => {
   it('denies anonymous requests through its own authentication middleware', async () => {
@@ -52,7 +63,7 @@ describe('@nocobase/app-plugin-scheduler', () => {
       });
     }
     expect(can).toHaveBeenCalledWith({
-      resource: { type: 'settings', id: 'scheduler.schedules' },
+      resource: { type: 'resource', id: 'scheduler.schedules' },
       action: 'read',
     });
     expect(get).not.toHaveBeenCalled();
@@ -400,7 +411,7 @@ async function createRouter(options: {
       resource: { type: string; id: string };
       action: string;
     }) =>
-      requirement.resource.type === 'settings' &&
+      requirement.resource.type === 'resource' &&
       requirement.resource.id === 'scheduler.schedules' &&
       granted.includes(requirement.action as 'read' | 'manage'),
   );

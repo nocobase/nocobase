@@ -36,6 +36,13 @@ i18n.registerApplicationNamespace('@nocobase/ui-library-preview', {
   'en-US': () => import('../registry/agents/agent-chat/locales/en-US.js'),
   'zh-CN': () => import('../registry/agents/agent-chat/locales/zh-CN.js'),
 });
+// The panel reads a failed run's reason in the agents plugin's own namespace (`failures.<reason>`), as in an application.
+i18n.registerNamespace('@nocobase/app-plugin-agents', {
+  'en-US': () =>
+    import('../../packages/plugins/app-plugin-agents/client/locales/en-US.js'),
+  'zh-CN': () =>
+    import('../../packages/plugins/app-plugin-agents/client/locales/zh-CN.js'),
+});
 const lang = new URLSearchParams(window.location.search).get('lang');
 
 void i18n.init(lang === 'zh-CN' ? 'zh-CN' : 'en-US').then(() => {

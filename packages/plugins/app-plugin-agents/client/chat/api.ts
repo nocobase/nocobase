@@ -14,11 +14,13 @@ import { ApiClientError, type ApiClient } from '@nocobase/app-client';
 import {
   chatPath,
   type ChatAgent,
+  type ChatAgentCatalog,
   type ConversationShare,
   type ConversationAttentionCounts,
   type ConversationLink,
   type ConversationShareCandidate,
   type OnlineChatConfigSnapshot,
+  type UpdateConversationConfigRequest,
   type ChatPreferences,
   type ChatPreferencesPatch,
   type ChatSettings,
@@ -31,11 +33,13 @@ import {
   type CreateConversationRequest,
   type MessageAttachment,
   type MessageListQuery,
+  type ConversationRunner,
   type ConversationUsage,
   type PageContext,
 } from '../../shared/conversations.js';
 
 import type { ModelService } from '../../shared/models.js';
+import type { ModelFailureDetails } from '../../shared/model-failure.js';
 
 type Query = Readonly<Record<string, string | number | boolean | undefined>>;
 
@@ -68,6 +72,18 @@ export class ChatApi {
     return this.get(`${chatPath('conversation', id)}/links`);
   }
 
+  public modelFailureDetails(
+    conversationId: string,
+    messageId: string,
+    signal: AbortSignal,
+  ): Promise<ModelFailureDetails> {
+    return this.get(
+      `${chatPath('messages', conversationId)}/${encodeURIComponent(messageId)}/modelFailure`,
+      undefined,
+      signal,
+    );
+  }
+
   public async shareCandidates(
     id: string,
   ): Promise<ConversationShareCandidate[]> {
@@ -97,8 +113,8 @@ export class ChatApi {
   }
   public configure(
     id: string,
-    config: NonNullable<CreateConversationRequest['config']>,
-    selectedModel?: CreateConversationRequest['selectedModel'],
+    config: UpdateConversationConfigRequest['config'],
+    selectedModel?: UpdateConversationConfigRequest['selectedModel'],
   ): Promise<OnlineChatConfigSnapshot> {
     return this.send(chatPath('config', id), 'PATCH', {
       config,
@@ -223,6 +239,14 @@ export class ChatApi {
     return this.get(chatPath('conversation', id));
   }
 
+  /** The online runtimes the conversation may switch to with its next message (`runnerId`). */
+  public conversationRunners(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<ConversationRunner[]> {
+    return this.get(chatPath('runners', id), undefined, signal);
+  }
+
   public updateConversation(
     id: string,
     patch: ConversationPatch,
@@ -339,12 +363,38 @@ export class ChatApi {
   }
 
   public async agents(): Promise<ChatAgent[]> {
-    return (await this.page<ChatAgent>(chatPath('agents'))).data;
+    return [...(await this.agentCatalog()).agents];
   }
 
-  /** The public catalog of enabled chat models, never the service-management resource. */
-  public models(signal?: AbortSignal): Promise<ModelService[]> {
-    return this.get('agents/models', { kind: 'chat' }, signal);
+  /** The agents with whether the caller can start a Chat Agent conversation (`meta.chatAgentsAvailable`). */
+  public async agentCatalog(): Promise<ChatAgentCatalog> {
+    const page = await this.page<ChatAgent>(chatPath('agents'));
+    return {
+      agents: page.data,
+      chatAgentsAvailable: page.meta.chatAgentsAvailable === true,
+    };
+  }
+
+  /**
+   * The public catalog of enabled chat models, never the service-management resource. With `chatAgents`, only the
+   * models of the Chat Agents the caller may chat with, each labelled with its agent's name: the chat panel's list.
+   */
+  public async models(
+    signal?: AbortSignal,
+    options: { readonly chatAgents?: boolean } = {},
+  ): Promise<ModelService[]> {
+    const services = await this.get<Pick<ModelService, 'name' | 'models'>[]>(
+      'agents/models',
+      options.chatAgents
+        ? { kind: 'chat', chatAgents: 'true' }
+        : { kind: 'chat' },
+      signal,
+    );
+    return services.map((service) => ({
+      title: service.name,
+      provider: '',
+      ...service,
+    }));
   }
 
   public preferences(): Promise<ChatPreferences> {
@@ -358,7 +408,7 @@ export class ChatApi {
   }
 
   public settings(): Promise<ChatSettings> {
-    return this.get(chatPath('settings'));
+    return this.get('settings/agents/chatSettings');
   }
 
   public updateSettings(patch: ChatSettingsPatch): Promise<ChatSettings> {

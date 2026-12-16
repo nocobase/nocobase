@@ -1,3 +1,4 @@
+import { type Authorization } from '@nocobase/authorization/core';
 import {
   createServiceToken,
   type ServiceToken,
@@ -19,11 +20,18 @@ export const userAdministrationServiceToken: ServiceToken<UserAdministrationServ
 
 /**
  * The sign-in methods other plugins add to the Authentication settings page, such as API keys. Add one at
- * boot with `container.resolve(signInMethodsToken).add({...})`, after checking `container.has(signInMethodsToken)`.
+ * boot with `container.resolve(signInMethodsToken).add({...})`, after checking `container.has(signInMethodsToken)`. A
+ * plugin that configures a provider for its own use hides it with `hideProvider(providerId)`.
  */
 export const signInMethodsToken: ServiceToken<SignInMethodRegistry> =
   createServiceToken<SignInMethodRegistry>(
     '@nocobase/app/authentication/sign-in-methods',
+  );
+
+// Authentication is a dependency of Authorization. This optional core binding keeps the dependency one-way.
+export const authenticationAuthorizationToken: ServiceToken<Authorization> =
+  createServiceToken<Authorization>(
+    '@nocobase/app/authentication/authorization',
   );
 
 /** The settings item that grants reading the Authentication settings, with the `read` action. */
@@ -32,7 +40,7 @@ export const AUTHENTICATION_SETTINGS_ID = 'authentication.settings';
 /**
  * The permission check in front of `GET /api/authentication/settings`, run after `auth.required()`: it calls `next()`
  * when the caller may read the `authentication.settings` settings item and throws a `403` otherwise. The
- * authorization plugin binds it, since this plugin cannot depend on that one; without a binding the route answers
+ * authentication provider binds it when authorization is installed; without a binding the route answers
  * `403` to everyone.
  */
 export const authenticationSettingsAccessToken: ServiceToken<MiddlewareHandler> =

@@ -63,13 +63,16 @@ export class DatabaseProvider extends ServiceProvider<DatabaseProviderApplicatio
         createSampleDataService(),
       );
     }
-    const config = this.getDatabaseConfig();
-    if (config.default === 'none') {
+    if (this.getDatabaseConfig().default === 'none') {
       return;
     }
 
     this.app.container.singleton(databaseManagerToken, () => {
-      const database = createAppDatabaseManager(config, this.app.paths);
+      // Store discovery registers providers before deciding whether a database driver is needed.
+      const database = createAppDatabaseManager(
+        this.getDatabaseConfig(),
+        this.app.paths,
+      );
       if (!database) {
         throw new Error('Database is not configured.');
       }

@@ -10,7 +10,11 @@ import { expect, vi } from 'vitest';
 
 import { notificationServiceToken } from '../server/tokens.js';
 import { createStandaloneServer } from './fixtures/app/server/standalone.js';
-import { fixtureSent } from './fixtures/app/server/runtime.js';
+import {
+  fixtureAudit,
+  fixtureSent,
+  fixtureTemplate,
+} from './fixtures/app/server/runtime.js';
 
 const test = createAppTest({ createServer: createStandaloneServer });
 
@@ -51,7 +55,7 @@ test('checks notification read and manage on settings routes, and preferences on
       key,
       grants: [
         {
-          resource: { type: 'settings', id: 'notification' },
+          resource: { type: 'resource', id: 'notification' },
           actions: actions.map((action) => ({ action })),
         },
       ],
@@ -111,13 +115,22 @@ test('checks notification read and manage on settings routes, and preferences on
       name: 'fixture',
       type: 'fixture-user',
       contributor: '@nocobase/fixture-channel',
-      summary: [{ label: 'Token', value: '••••' }],
+      // The label's translation key is resolved on the server, in the request's language.
+      summary: [{ label: 'Test notification', value: '••••', status: 'set' }],
+      issues: [
+        { message: 'Rotate the fixture token yearly.', blocksTest: false },
+      ],
       testable: true,
       reachesUsers: true,
     }),
   ]);
   expect(JSON.stringify(channels)).not.toContain('secret-token');
   expect(channels.meta.delivery.retry).toMatchObject({ maxAttempts: 1 });
+  expect(channels.meta.channelTypes).toContainEqual({
+    type: 'fixture-user',
+    channelType: 'fixture-user',
+  });
+
   expect((await test()).status).toBe(403);
   expect(
     (
@@ -166,7 +179,7 @@ test('filters and pages the delivery log, and retries a failed delivery with its
     key: 'notification-operators',
     grants: [
       {
-        resource: { type: 'settings', id: 'notification' },
+        resource: { type: 'resource', id: 'notification' },
         actions: [{ action: 'read' }, { action: 'manage' }],
       },
     ],
@@ -210,6 +223,31 @@ test('filters and pages the delivery log, and retries a failed delivery with its
   } while (pageToken);
   expect(seen).toHaveLength(5);
   expect(new Set(seen).size).toBe(5);
+  // Pages by number cover the same deliveries, and say how many match.
+  const numbered: string[] = [];
+  for (const page of [1, 2, 3]) {
+    const listed = await (
+      await person.fetch(
+        `/notifications/deliveries?kind=fixture.assigned&pageSize=2&page=${page}`,
+      )
+    ).json();
+    expect(listed.meta).toMatchObject({ total: 5, page, pageSize: 2 });
+    numbered.push(
+      ...listed.data.map(
+        (item: { delivery: { id: string } }) => item.delivery.id,
+      ),
+    );
+  }
+  expect(numbered).toEqual(seen);
+  expect(
+    (
+      await (
+        await person.fetch(
+          '/notifications/deliveries?kind=fixture.assigned&status=failed',
+        )
+      ).json()
+    ).meta.total,
+  ).toBe(1);
 
   const failed = await (
     await person.fetch(
@@ -333,4 +371,73 @@ test('saves preferences, refuses a required channel, and documents every route',
     info: { title: 'test', version: '0.0.0' },
   });
   expect(findApiDocumentSchemaProblems(document)).toEqual([]);
+});
+
+test('audits who saved the text of a kind, and a conflicting save as a failure', async ({
+  app,
+  testApp,
+}) => {
+  const person = await account(testApp, 'notify-editor');
+  const authz = app.container.resolve(authorizationToken);
+  await authz.permissionSets.create({
+    key: 'notification-editor',
+    grants: [
+      {
+        resource: { type: 'resource', id: 'notification' },
+        actions: [{ action: 'read' }, { action: 'manage' }],
+      },
+    ],
+  });
+  await authz.permissionSets.assign({
+    subject: { type: 'user', id: person.user.id },
+    permissionSet: 'notification-editor',
+  });
+  const save = (revision: number) =>
+    person.fetch(
+      '/notifications/kinds/fixture.editable/template',
+      json('PUT', {
+        locale: 'en-US',
+        revision,
+        overrides: { title: 'Secret plan', body: 'Secret body' },
+      }),
+    );
+  fixtureAudit.length = 0;
+
+  expect((await save(fixtureTemplate.revision)).status).toBe(200);
+  expect((await save(0)).status).toBe(409);
+
+  await vi.waitFor(() =>
+    expect(
+      fixtureAudit.filter(
+        ({ operationName }) =>
+          operationName === 'Update the text of a notification kind',
+      ),
+    ).toHaveLength(2),
+  );
+  const [saved, conflict] = fixtureAudit.filter(
+    ({ operationName }) =>
+      operationName === 'Update the text of a notification kind',
+  );
+  expect(saved).toMatchObject({
+    action: 'update',
+    resource: 'settings:notification',
+    outcome: 'success',
+    actor: { type: 'user', userId: person.user.id },
+    targets: [
+      {
+        collection: 'notificationKinds',
+        key: { kind: 'fixture.editable', locale: 'en-US', revision: 0 },
+      },
+    ],
+  });
+  expect(conflict).toMatchObject({
+    outcome: 'failure',
+    status: 409,
+    actor: { type: 'user', userId: person.user.id },
+  });
+  // The fixture captures bodies for every route; this one keeps neither the title nor the body, saved or refused.
+  for (const event of [saved, conflict]) {
+    expect(event?.request).toBeUndefined();
+    expect(JSON.stringify(event)).not.toMatch(/Secret (plan|body)/u);
+  }
 });

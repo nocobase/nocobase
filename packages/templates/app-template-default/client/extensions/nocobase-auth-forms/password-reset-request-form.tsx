@@ -87,6 +87,7 @@ export function PasswordResetRequestForm({
             id={emailId}
             name='email'
             onChange={(event) => setEmail(event.target.value)}
+            // ui-component-exception: FeedbackForm sets noValidate and reports this constraint under the field in the interface language, so no browser message shows
             required
             type='email'
             value={email}

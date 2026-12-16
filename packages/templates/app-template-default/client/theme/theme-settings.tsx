@@ -1,5 +1,4 @@
-import { Monitor, Moon, Palette, Sun } from 'lucide-react';
-import { useTheme } from 'next-themes';
+import { Palette } from 'lucide-react';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import {
@@ -11,19 +10,17 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '#components/ui/dropdown-menu';
-import { useThemePreset } from './theme-context';
+import {
+  COLOR_MODE_ICONS,
+  COLOR_MODES,
+  isColorMode,
+  useAppTheme,
+} from './theme-context';
 import { themePresets } from './theme-presets';
-
-const COLOR_MODES = [
-  { id: 'light', icon: Sun },
-  { id: 'dark', icon: Moon },
-  { id: 'system', icon: Monitor },
-] as const;
 
 /** Account-menu appearance choices; the existing providers own persistence. */
 export function ThemeSettings(): ReactElement {
-  const { theme, setTheme } = useTheme();
-  const { preset, setPreset } = useThemePreset();
+  const { mode, setMode, preset, setPreset } = useAppTheme();
   const { t } = useTranslation();
 
   return (
@@ -34,21 +31,30 @@ export function ThemeSettings(): ReactElement {
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className='min-w-44'>
         <DropdownMenuRadioGroup
-          value={theme}
-          onValueChange={(value) => setTheme(String(value))}
+          value={mode}
+          onValueChange={(value) => {
+            if (isColorMode(value)) setMode(value);
+          }}
           aria-label={t('appearance.mode', { defaultValue: 'Color mode' })}
         >
           <DropdownMenuLabel>
             {t('appearance.mode', { defaultValue: 'Color mode' })}
           </DropdownMenuLabel>
-          {COLOR_MODES.map(({ id: mode, icon: ModeIcon }) => (
-            <DropdownMenuRadioItem key={mode} value={mode} closeOnClick={false}>
-              <ModeIcon aria-hidden='true' className='size-4' />
-              {t('appearance.' + mode, {
-                defaultValue: mode[0].toUpperCase() + mode.slice(1),
-              })}
-            </DropdownMenuRadioItem>
-          ))}
+          {COLOR_MODES.map((item) => {
+            const ModeIcon = COLOR_MODE_ICONS[item];
+            return (
+              <DropdownMenuRadioItem
+                key={item}
+                value={item}
+                closeOnClick={false}
+              >
+                <ModeIcon aria-hidden='true' className='size-4' />
+                {t('appearance.' + item, {
+                  defaultValue: item[0].toUpperCase() + item.slice(1),
+                })}
+              </DropdownMenuRadioItem>
+            );
+          })}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup

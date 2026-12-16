@@ -156,7 +156,7 @@ Mỗi ứng dụng khởi tạo đều đi kèm các khối chức năng dùng �
 | `packages/app/`       | Runtime ứng dụng (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`)                                                                     |
 | `packages/plugins/`   | Các plugin tính năng sản phẩm (xác thực, phân quyền, người dùng, tệp tin, thông báo, thư điện tử, bộ lập lịch, agent, tri thức, phát hành, v.v.)                                        |
 | `packages/libs/`      | Các thư viện độc lập (`db` + 5 dialect SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup`, v.v.) |
-| `packages/templates/` | Các mẫu ứng dụng khởi đầu chạy được do `create-app` tạo (`app-template-default`, `app-template-examples`)                                                                               |
+| `packages/templates/` | Mẫu ứng dụng khởi đầu chạy được do `create-app` tạo (`app-template-default`)                                                                                                            |
 | `packages/examples/`  | Các plugin tham khảo dễ đọc minh họa từng khối chức năng của Core                                                                                                                       |
 | `packages/tools/`     | Công cụ khởi tạo, kiểm thử, triển khai và build (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`)                                                           |
 | `ui-library/`         | Thư viện thành phần React UI dùng chung xây dựng trên Tailwind CSS và Base UI / shadcn                                                                                                  |

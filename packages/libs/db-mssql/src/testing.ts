@@ -7,9 +7,7 @@ import { mssql, mssqlDriver, type MssqlOptions } from './index.js';
 
 /**
  * The server a test connects to, read from the variables the dialect's
- * integration suite also uses. The defaults are those of the SQL Server
- * service in the examples application's `docker-compose.yml`, which honours
- * the same `MSSQL_PORT`. Creating a database needs the administrative
+ * integration suite also uses. Creating a database needs the administrative
  * account, which the integration suite also connects as.
  */
 export function mssqlTestConnection(

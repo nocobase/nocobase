@@ -6,7 +6,7 @@
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -16,7 +16,7 @@ import {
   type AppHost,
   type HostScope,
 } from '@nocobase/app-host';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createDockerBackend } from '../src/backend.js';
 import type { DockerSettings } from '../src/config.js';
@@ -381,25 +381,83 @@ describe('the Docker backend', () => {
     ).toHaveLength(2);
   });
 
-  it('refuses a release without an image for its platform before anything runs', async () => {
+  it.each(['sqlite', 'postgres'])(
+    'reports a missing platform image before starting a %s release',
+    async (dialect) => {
+      const { host } = await startHost();
+      const refused = await host.management.applyDeployment(
+        specFor('shop', v2, {
+          scope: scope(),
+          config: `database: { connections: { main: { dialect: ${dialect} } } }`,
+          images: [
+            {
+              ref: 'registry.test/team/shop',
+              digest: v2.digest,
+              platform: 'linux/amd64',
+            },
+          ],
+        }),
+      );
+      expect(refused.deployments[0]).toMatchObject({
+        observedState: 'failed',
+        error: expect.stringMatching(/no image for linux\/arm64/),
+      });
+      expect(appContainers('shop')).toHaveLength(0);
+    },
+  );
+
+  it('keeps the registry pull error when preparing a PostgreSQL image', async () => {
     const { host } = await startHost();
-    const refused = await host.management.applyDeployment(
-      specFor('shop', v2, {
-        scope: scope(),
-        images: [
-          {
-            ref: 'registry.test/team/shop',
-            digest: v2.digest,
-            platform: 'linux/amd64',
-          },
-        ],
-      }),
+    vi.spyOn(docker, 'pullImage').mockRejectedValueOnce(
+      Object.assign(new Error('Registry access denied'), { code: 'EACCES' }),
     );
-    expect(refused.deployments[0]).toMatchObject({
-      observedState: 'failed',
-      error: expect.stringMatching(/no image for linux\/arm64/),
+    const status = await host.management.applyDeployment({
+      ...specFor('shop', v1, { scope: scope() }),
+      env: { DB_DIALECT: 'postgres' },
     });
+    expect(status.deployments[0]).toMatchObject({
+      observedState: 'failed',
+      errorCode: 'EACCES',
+      error: 'Registry access denied',
+    });
+    expect(docker.containers.size).toBe(0);
+  });
+
+  it('checks a dormant PostgreSQL start before replacing configuration or creating the app container', async () => {
+    const { host } = await startHost();
+    const spec = specFor('shop', v1, {
+      scope: scope(),
+      idleStopMs: 1,
+      dormantAfterMs: 1_000,
+    });
+    await host.management.applyDeployment(spec);
+    await host.registry.sweep(Date.now() + 2_000);
+    expect(host.registry.isDormant('shop')).toBe(true);
+    const original = host.registry.definition('shop')!;
+    const commands: FakeContainer[] = [];
+    docker.onStart = (container) => commands.push(container);
+    await expect(
+      host.management.startDeployment({
+        ...spec,
+        operationId: 'rejected',
+        config: {
+          ...spec.config!,
+          content: 'database: { connections: { main: { dialect: postgres } } }',
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'POSTGRES_SCHEMA_BACKUP_REQUIRED' });
+    expect(commands.map((item) => item.body.Cmd?.slice(2))).toEqual([
+      ['backup', 'capabilities', '--json'],
+    ]);
+    expect(host.registry.isDormant('shop')).toBe(true);
     expect(appContainers('shop')).toHaveLength(0);
+    expect(await readFile(original.configPath!, 'utf8')).toBe(
+      spec.config!.content,
+    );
+    expect((await host.management.getStatus()).deployments[0]).toMatchObject({
+      operationId: spec.operationId,
+      errorCode: 'POSTGRES_SCHEMA_BACKUP_REQUIRED',
+    });
   });
 
   it('stops an idle App and starts it on the next request, makes it dormant and creates it again', async () => {
@@ -512,6 +570,79 @@ describe('the Docker backend', () => {
     ).toEqual([]);
   });
 
+  it('keeps the container and puts the previous configuration back when a published one fails its health check', async () => {
+    const { host, url } = await startHost();
+    docker.health = (_version, container) =>
+      container.files.get('/app')?.toString().includes('broken: true')
+        ? 'unhealthy'
+        : 'healthy';
+    await host.management.applyDeployment(
+      specFor('site', v1, { scope: scope() }),
+    );
+    const [container] = appContainers('site');
+
+    expect(
+      await host.management.publishAppConfig('site', 'broken: true\n'),
+    ).toMatchObject({ ok: false, reason: 'CONFIG_PUBLISH_FAILED' });
+    expect(appContainers('site').map((item) => item.id)).toEqual([
+      container!.id,
+    ]);
+    expect(container!.files.get('/app')!.toString()).toContain('hello 1.0.0');
+    expect((await json(`${url}/site/`)).version).toBe('1.0.0');
+    expect(
+      (await host.management.getStatus()).deployments[0]?.needsAttention,
+    ).toBeUndefined();
+
+    // A restart that comes back unhealthy keeps the container, which then starts again with the App's configuration.
+    let failures = 1;
+    docker.health = () => (failures-- > 0 ? 'unhealthy' : 'healthy');
+    await expect(host.management.restartApp('site')).rejects.toThrow();
+    expect(appContainers('site').map((item) => item.id)).toEqual([
+      container!.id,
+    ]);
+    expect((await json(`${url}/site/`)).version).toBe('1.0.0');
+  });
+
+  it('keeps the published configuration and its backups when a restored App fails to start', async () => {
+    const first = await startHost();
+    const spec = specFor('site', v1, { scope: scope() });
+    await first.host.management.applyDeployment(spec);
+    expect(
+      await first.host.management.publishAppConfig(
+        'site',
+        'greeting: published\n',
+      ),
+    ).toMatchObject({ ok: true });
+    const configs = path.join(first.dir, 'volumes', 'site', 'configs');
+    const files = (await readdir(configs)).sort();
+    expect(files).toHaveLength(2);
+    await first.host.close('restart');
+    hosts.splice(hosts.indexOf(first.host), 1);
+
+    // The container is gone and its replacement never becomes healthy: the restore fails, the published files stay.
+    for (const container of appContainers('site'))
+      await docker.removeContainer(container.id);
+    docker.health = () => 'unhealthy';
+    const second = await startHost({ dir: first.dir });
+    await second.host.management
+      .restoreDeploymentSet({
+        scope: scope(),
+        revision: 2,
+        deployments: [spec],
+      })
+      .catch(() => undefined);
+    expect(
+      (await second.host.management.getStatus()).deployments[0],
+    ).toMatchObject({ observedState: 'failed' });
+    expect((await readdir(configs)).sort()).toEqual(files);
+    expect(
+      await readFile(
+        path.join(configs, `config.${spec.config!.revision}.yml`),
+        'utf8',
+      ),
+    ).toBe('greeting: published\n');
+  });
+
   it.each(['stop', 'stopped-spec', 'restore'] as const)(
     'purges Docker resources after %s without making the stopped App routable',
     async (mode) => {
@@ -606,6 +737,68 @@ describe('the Docker backend', () => {
     expect(page.entries).toHaveLength(2);
     expect(page.entries[0]).toMatchObject({ level: 'info', msg: 'listening' });
     expect(page.entries[1]!.msg).toContain('[REDACTED]');
+  });
+
+  it('checks the candidate PostgreSQL image before switching traffic', async () => {
+    const { host, url } = await startHost();
+    const commands: FakeContainer[] = [];
+    docker.onStart = (container) => {
+      if (container.body.Cmd?.[3] !== 'capabilities') return;
+      commands.push(container);
+      container.logs.push({
+        stream: 'stdout',
+        time: new Date().toISOString(),
+        text: JSON.stringify({
+          schemaVersion: 1,
+          ok: true,
+          command: 'backup capabilities',
+          status: commands.length === 1 ? 'success' : 'partial-success',
+          result: { postgres: { schemaBackup: true, schemaRestore: true } },
+        }),
+      });
+    };
+    const options = {
+      scope: scope(),
+      config: 'database: { connections: { main: { dialect: postgres } } }',
+    };
+    const first = await host.management.applyDeployment(
+      specFor('shop', v1, options),
+    );
+    expect(first.deployments[0]).toMatchObject({ observedState: 'running' });
+    const before = await json(`${url}/shop/`);
+    // Another operation is still using a command container on the current release.
+    const app = appContainers('shop')[0]!;
+    const backup = await docker.createContainer('online-backup', {
+      Image: app.body.Image,
+      Labels: { ...app.body.Labels, [LABEL.role]: 'command' },
+      Cmd: ['node', 'dist/cli/index.js', 'backup', 'create'],
+    });
+    await docker.startContainer(backup);
+
+    const next = await host.management.applyDeployment(
+      specFor('shop', v2, options),
+    );
+    expect(next.deployments[0]).toMatchObject({
+      observedState: 'failed',
+      errorCode: 'POSTGRES_SCHEMA_BACKUP_REQUIRED',
+    });
+    expect(commands.map((item) => item.body.Image)).toEqual([
+      `t-shop:d-${v1.digest.slice(7, 19)}`,
+      `t-shop:d-${v2.digest.slice(7, 19)}`,
+    ]);
+    expect(commands[1]!.body.Cmd).toEqual([
+      'node',
+      'dist/cli/index.js',
+      'backup',
+      'capabilities',
+      '--json',
+    ]);
+    expect(docker.containers.get(backup)?.status).toBe('running');
+    expect(docker.containers.has(commands[1]!.id)).toBe(false);
+    expect(await json(`${url}/shop/`)).toMatchObject({
+      container: before.container,
+      version: v1.version,
+    });
   });
 
   it("runs backup commands in one-off containers on the App's image, volumes, network and configuration", async () => {

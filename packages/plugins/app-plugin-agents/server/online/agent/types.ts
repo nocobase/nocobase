@@ -5,6 +5,7 @@ import type { AuthorizationContext } from '@nocobase/authorization/core';
 import type { ServiceResolver } from '@nocobase/service-provider';
 import type { ZodObject } from 'zod';
 import type { ModelRef, ReasoningLevel } from '../../../shared/models.js';
+import type { ModelFailureDetails } from '../../../shared/model-failure.js';
 import type { ResolvedPageContext } from '../../../shared/conversations.js';
 import type {
   AppUIMessage,
@@ -48,6 +49,8 @@ export type OnlineAgentScope = {
   context?: { variable?: OnlineAgentJson; systemPrompt?: string };
   tool?: string[];
   skill?: string[];
+  /** Maximum model steps per native turn, set by trusted application code. Defaults to 20. */
+  maxSteps?: number;
   model?: string[];
   /** The thinking level: a code scope's is the Agent's default, and what the conversation chooses comes after it. */
   thinking?: ReasoningLevel;
@@ -58,6 +61,8 @@ export type OnlineAgentScopeProvider = (
   context: OnlineAgentContext,
 ) => OnlineAgentScope | Promise<OnlineAgentScope>;
 export type OnlineAgentOptions = OnlineAgentScope & { scope?: string[] };
+export type OnlineAgentConfigureOptions =
+  (OnlineAgentOptions & { refreshModels?: never }) | { refreshModels: true };
 export type OnlineAgentConfig = {
   agentId?: string;
   scope: string[];
@@ -65,9 +70,15 @@ export type OnlineAgentConfig = {
   variable?: OnlineAgentJson;
   tool: string[];
   skill?: string[];
+  /** Maximum model steps per native turn, set by trusted application code. Defaults to 20. */
+  maxSteps?: number;
+  /** Private selection provenance for refreshing the providers of an existing conversation. */
+  skillSources?: { global: string[]; explicit?: string[] };
   toolVersions: Record<string, string>;
   /** Missing and empty lists are unrestricted; preserve their distinct shapes. */
   model?: string[];
+  /** True for a scoped list, false for a list known to be ineligible, absent when provenance was not recorded. */
+  modelFromScope?: boolean;
   /**
    * The conversation's thinking level; the provider's default when absent. A configuration an earlier preview build
    * saved may hold another string: `assertRunnableThinking` refuses it where the saved configuration runs.
@@ -100,8 +111,15 @@ export type OnlineAgentRegisteredTool = {
 };
 
 export type OnlineAgentBackendKind = 'native' | 'runner';
+export interface OnlineAgentScopeModelSnapshot {
+  readonly scope: readonly string[];
+  readonly model: readonly string[];
+}
 export type OnlineAgentBoundary = 'http' | undefined;
-export type OnlineAgentConfiguration = OnlineAgentConfig & {
+export type OnlineAgentConfiguration = Omit<
+  OnlineAgentConfig,
+  'modelFromScope' | 'skillSources'
+> & {
   selectedModel: ModelRef | null;
 };
 export type OnlineAgentInitialConfiguration = {
@@ -124,6 +142,11 @@ export type OnlineAgentSendOptions = {
   selectedModel?: ModelRef;
 };
 export type OnlineAgentRealtimeOptions = OnlineAgentOptions & {
+  /**
+   * Registered scopes the application adds after the selected ones (or the defaults), from code only: the chat panel
+   * adds a Chat Agent's (`agents.chatAgent`). Never taken from a request.
+   */
+  extraScope?: string[];
   projectId?: string | null;
   effort?: string | null;
   sessionId?: string;
@@ -154,6 +177,7 @@ export type OnlineAgentSafeError = {
 export type NativeApproval = AppUIToolApprovalInput;
 export type NativeSnapshot = {
   message: NativeMessage;
+  modelFailureDetails?: ModelFailureDetails;
 };
 export type NativeHistoryQuery = {
   ids?: string[];

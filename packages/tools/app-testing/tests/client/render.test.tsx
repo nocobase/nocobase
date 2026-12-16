@@ -6,7 +6,7 @@ import {
   useToaster,
 } from '@nocobase/app-client';
 import { defineClientPlugin } from '@nocobase/app-client/plugins';
-import { useTranslation } from '@nocobase/i18n/client';
+import { APP_NS, useTranslation } from '@nocobase/i18n/client';
 import {
   createServiceToken,
   ServiceProvider,
@@ -331,6 +331,31 @@ describe('renderWithApp', () => {
 
     expect(
       screen.getByRole('heading', { name: 'Loaded orders' }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives a plugin's page the application's translations under APP_NS", async () => {
+    // A plugin page an application ejected and extended: the plugin's keys, and one the application added to its copy
+    // and translates in its own locale files.
+    function EjectedTitle(): ReactElement {
+      const { t } = useTranslation('@example/plugin');
+      return (
+        <h1>
+          {t('title')} {t('orderPhone.column', { ns: APP_NS })}
+        </h1>
+      );
+    }
+
+    await renderWithApp(<EjectedTitle />, {
+      plugins: [examplePlugin()],
+      application: {
+        namespace: '@example/app',
+        resources: { orderPhone: { column: 'Phone' } },
+      },
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Orders Phone' }),
     ).toBeInTheDocument();
   });
 

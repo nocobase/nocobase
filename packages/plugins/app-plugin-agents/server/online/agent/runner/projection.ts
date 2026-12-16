@@ -31,7 +31,9 @@ type SavedReasoning = Pick<
   EventRecord,
   'runId' | 'seq' | 'at' | 'content' | 'meta'
 > &
-  Partial<Pick<EventRecord, 'type' | 'tool' | 'input' | 'output'>>;
+  Partial<
+    Pick<EventRecord, 'type' | 'tool' | 'input' | 'output' | 'truncated'>
+  >;
 
 /** The run event types a runner response's parts come from besides its messages. */
 const RUNNER_STEP_EVENT_TYPES: readonly string[] = [
@@ -161,20 +163,22 @@ export type RunnerToolPart = Extract<
   { type: 'dynamic-tool' }
 >;
 
+export type RunnerToolStep = {
+  readonly seq: number;
+  readonly at?: string;
+  readonly part: RunnerToolPart;
+  readonly toolResultSeq?: number;
+};
+
 /**
  * The run's tool calls among `events`, in order, each with its result when one is among them. Keyed by the part id
  * the response's sources use (`tool:<toolUseId>`).
  */
 export function runnerToolParts(
   events: readonly SavedReasoning[],
-): Map<
-  string,
-  { readonly seq: number; readonly at: string; part: RunnerToolPart }
-> {
-  const parts = new Map<
-    string,
-    { seq: number; at: string; part: RunnerToolPart }
-  >();
+  previous?: (id: string) => RunnerToolStep | undefined,
+): Map<string, RunnerToolStep> {
+  const parts = new Map<string, RunnerToolStep>();
   for (const event of events) {
     const meta = jsonObject(event.meta);
     const toolCallId =
@@ -183,10 +187,12 @@ export function runnerToolParts(
         : null;
     if (!toolCallId) continue;
     const id = `tool:${toolCallId}`;
-    if (event.type === 'toolUse' && !parts.has(id))
+    const call = parts.get(id) ?? previous?.(id);
+    if (call && call.part.state !== 'input-available') continue;
+    if (event.type === 'toolUse')
       parts.set(id, {
-        seq: Number(event.seq),
-        at: event.at,
+        seq: call?.seq ?? Number(event.seq),
+        at: call?.at ?? event.at,
         part: {
           type: 'dynamic-tool',
           toolName: event.tool || 'tool',
@@ -196,10 +202,13 @@ export function runnerToolParts(
         },
       });
     else if (event.type === 'toolResult') {
-      const call = parts.get(id);
       if (!call) continue;
+      const toolResultSeq =
+        event.truncated || (event.output?.length ?? 0) > STEP_TEXT_MAX
+          ? Number(event.seq)
+          : undefined;
       const output = bounded(event.output ?? '');
-      call.part =
+      const part: RunnerToolPart =
         meta.isError === true
           ? {
               type: 'dynamic-tool',
@@ -217,6 +226,7 @@ export function runnerToolParts(
               input: call.part.input,
               output,
             };
+      parts.set(id, { ...call, part, toolResultSeq });
     }
   }
   return parts;
@@ -423,6 +433,9 @@ export function runnerUIMessages(
           partId,
           partIndex: 0,
           seq: anchor?.source.seq ?? message.metadata!.seq!,
+          ...(call.toolResultSeq === undefined
+            ? {}
+            : { toolResultSeq: call.toolResultSeq }),
           ...(call.at ? { createdAt: call.at } : {}),
         },
         part: call.part,

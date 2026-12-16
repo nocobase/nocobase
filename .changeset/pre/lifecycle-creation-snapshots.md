@@ -3,7 +3,6 @@
 '@nocobase/app-plugin-lifecycle-example': patch
 '@nocobase/app-plugin-office-flows-example': patch
 '@nocobase/app-skills': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Freeze complete, version-specific lifecycle parameters atomically with record creation, including business drafts. Keep instance parameters unchanged during edits, submissions, retries, continuations and worker restarts, and calculate state deadlines from state entry using the creation snapshot.

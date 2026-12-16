@@ -1,5 +1,19 @@
+export { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
 import type { LocalesContribution } from '@nocobase/i18n';
 import type { ServiceProviderLifecycle } from '@nocobase/service-provider';
+import {
+  Bell,
+  Bot,
+  Database,
+  Ellipsis,
+  FolderCog,
+  LayoutTemplate,
+  Plug,
+  Settings2,
+  ShieldCheck,
+  UserRound,
+  Workflow,
+} from 'lucide-react';
 import type { ComponentType } from 'react';
 
 import type { ClientApplication } from './application.js';
@@ -15,6 +29,11 @@ import {
   type AppClientLayoutExtensionDefinition,
   type AppClientLayoutExtensions,
 } from './layout-extensions.js';
+import {
+  defineUserMenuItems,
+  type AppClientUserMenuItemDefinition,
+  type AppClientUserMenuItems,
+} from './user-menu-items.js';
 import { APP_CLIENT_NAMESPACE } from './namespace.js';
 
 const CONTRIBUTION_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
@@ -41,7 +60,9 @@ export type AppClientRouteLayout = 'none' | 'fullWidth';
  * to `unrestricted` on protected pages and to `skip` on guest and optional pages.
  */
 export type AppClientRouteAuthz =
-  | 'skip'
+  'skip' | AppClientRouteAuthzCheck | readonly AppClientRouteAuthzCheck[];
+
+export type AppClientRouteAuthzCheck =
   | 'unrestricted'
   | {
       readonly resource: { readonly type: string; readonly id: string };
@@ -78,6 +99,7 @@ export const PERSONAL_SETTINGS_ROUTE_PATH = '/me';
  * not exist or is hidden.
  */
 export const SYSTEM_SETTINGS_CATEGORIES: {
+  readonly application: 'application';
   readonly account: 'account';
   readonly automation: 'automation';
   readonly messages: 'messages';
@@ -86,6 +108,8 @@ export const SYSTEM_SETTINGS_CATEGORIES: {
   readonly system: 'system';
   readonly other: 'other';
 } = Object.freeze({
+  /** How the application presents itself to everyone: name, logo, theme, layout, default language. */
+  application: 'application',
   /** Who can sign in and what they may do: users, authentication, roles and permissions, API keys. */
   account: 'account',
   /** What runs without anyone clicking: workflows, approvals, scheduled jobs. */
@@ -96,7 +120,7 @@ export const SYSTEM_SETTINGS_CATEGORIES: {
   ai: 'ai',
   /** What the application stores: databases, files. */
   data: 'data',
-  /** The application's own configuration and runtime: plugins, languages, configuration, cluster, logs, deployment. */
+  /** The application's own configuration and runtime: plugins, configuration, cluster, logs, deployment. */
   system: 'system',
   /** Pages that fit no other category. */
   other: 'other',
@@ -131,27 +155,34 @@ const FALLBACK_SETTINGS_CATEGORY = {
   personalSettings: 'account',
 } as const;
 
-/** Built-in categories in menu order; orders are 100 apart so a plugin category fits between two. */
+/**
+ * Built-in categories in menu order, with their icons; orders are 100 apart so a plugin category fits between two. The
+ * icons stand for a category where the settings menu draws it as an entry, such as in its icon-only form.
+ */
 const BUILT_IN_SETTINGS_CATEGORIES: Readonly<
   Record<
     'systemSettings' | 'personalSettings',
-    readonly (readonly [string, number])[]
+    readonly (readonly [string, number, AppClientRouteIcon])[]
   >
 > = Object.freeze({
   systemSettings: Object.freeze([
-    [SYSTEM_SETTINGS_CATEGORIES.account, 100],
-    [SYSTEM_SETTINGS_CATEGORIES.automation, 200],
-    [SYSTEM_SETTINGS_CATEGORIES.messages, 300],
-    [SYSTEM_SETTINGS_CATEGORIES.ai, 400],
-    [SYSTEM_SETTINGS_CATEGORIES.data, 500],
-    [SYSTEM_SETTINGS_CATEGORIES.system, 600],
-    [SYSTEM_SETTINGS_CATEGORIES.other, 900],
+    [SYSTEM_SETTINGS_CATEGORIES.application, 50, LayoutTemplate],
+    [SYSTEM_SETTINGS_CATEGORIES.account, 100, ShieldCheck],
+    [SYSTEM_SETTINGS_CATEGORIES.automation, 200, Workflow],
+    [SYSTEM_SETTINGS_CATEGORIES.messages, 300, Bell],
+    [SYSTEM_SETTINGS_CATEGORIES.ai, 400, Bot],
+    [SYSTEM_SETTINGS_CATEGORIES.data, 500, Database],
+    [SYSTEM_SETTINGS_CATEGORIES.system, 600, Settings2],
+    [SYSTEM_SETTINGS_CATEGORIES.other, 900, Ellipsis],
   ] as const),
   personalSettings: Object.freeze([
-    [PERSONAL_SETTINGS_CATEGORIES.account, 100],
-    [PERSONAL_SETTINGS_CATEGORIES.integrations, 200],
+    [PERSONAL_SETTINGS_CATEGORIES.account, 100, UserRound],
+    [PERSONAL_SETTINGS_CATEGORIES.integrations, 200, Plug],
   ] as const),
 });
+
+/** The icon of a settings category that declares none. */
+const SETTINGS_CATEGORY_ICON: AppClientRouteIcon = FolderCog;
 
 interface SettingsSurfaceSpec {
   readonly path: string;
@@ -344,7 +375,10 @@ export interface AppClientRouteNavigation {
    */
   readonly description?: string;
   readonly icon?: AppClientRouteIcon;
-  /** Additional settings resource IDs editable alongside this module’s route permissions in the role editor. */
+  /**
+   * @deprecated The role editor no longer reads it: a resource declares the pages it is shown with through
+   * `authz.resources.define({ usedOn })`, with `{ page, linkPage: false }` for one that works without the page.
+   */
   readonly relatedSettings?: readonly string[];
   /**
    * The count beside the entry, such as unread messages: a hook the menu calls while it renders the entry
@@ -426,13 +460,20 @@ export type AppClientRouteContribution =
 
 export interface AppClientRouteComponentOverrideDefinition {
   readonly routeId: string;
+  /** Loads the replacement page, whose default export is the component. The only field the runtime uses to load it. */
   readonly componentLoader: AppClientRouteComponentLoader;
+  /**
+   * The same path `componentLoader` imports, as a string, so the source can be found without calling the loader.
+   * Informational: nothing loads from it.
+   */
   readonly componentEntry?: string;
   /**
-   * The replacement component's presentation. An override never inherits the route's: one that omits it builds its
+   * The replacement component's presentation. `'inherit'` keeps the presentation the overridden route declares (dialog,
+   * drawer, child page, content, or none), for a replacement that renders the same root as the page it replaces, such
+   * as a copy written by `nocobase plugin eject`. An override that omits it never inherits the route's: it builds its
    * own container, as overrides did before presentations existed, so an older override is not wrapped in a second one.
    */
-  readonly presentation?: AppClientRoutePresentation;
+  readonly presentation?: AppClientRoutePresentation | 'inherit';
 }
 
 export interface AppClientSourceExtension {
@@ -498,6 +539,8 @@ export interface AppClientContribution<TOptions = void> {
   readonly locales?: AppClientLocales;
   /** Buttons in the header's right-hand area, left of the account menu (`AppClientHeaderActionDefinition`). */
   readonly headerActions?: AppClientHeaderActions<TOptions>;
+  /** Items in the signed-in account dropdown menu (`AppClientUserMenuItemDefinition`). */
+  readonly userMenuItems?: AppClientUserMenuItems<TOptions>;
   /** A provider around the signed-in layout and an aside beside its content (`AppClientLayoutExtensionDefinition`). */
   readonly layoutExtensions?: AppClientLayoutExtensions<TOptions>;
   readonly options?: TOptions;
@@ -541,6 +584,7 @@ export interface AppClientPluginRegistration {
   readonly reactProviders: readonly AppClientReactProviderDefinition[];
   readonly locales?: AppClientLocales;
   readonly headerActions: readonly AppClientHeaderActionDefinition[];
+  readonly userMenuItems: readonly AppClientUserMenuItemDefinition[];
   readonly layoutExtensions: readonly AppClientLayoutExtensionDefinition[];
   readonly routeComponentOverrides: readonly AppClientRouteComponentOverrideDefinition[];
   readonly options: unknown;
@@ -589,6 +633,9 @@ export function defineClientPlugin<TOptions = void>(
       locales: definition.locales,
       headerActions: defineHeaderActions(
         resolveContribution(definition.headerActions, resolvedOptions) ?? [],
+      ),
+      userMenuItems: defineUserMenuItems(
+        resolveContribution(definition.userMenuItems, resolvedOptions) ?? [],
       ),
       layoutExtensions: defineLayoutExtensions(
         resolveContribution(definition.layoutExtensions, resolvedOptions) ?? [],
@@ -1030,13 +1077,14 @@ function assembleRoutes(
   // namespace, which ships their default wording.
   for (const surface of ['systemSettings', 'personalSettings'] as const) {
     if (!inputs.some((input) => input.surface === surface)) continue;
-    for (const [id, order] of BUILT_IN_SETTINGS_CATEGORIES[surface]) {
+    for (const [id, order, icon] of BUILT_IN_SETTINGS_CATEGORIES[surface]) {
       const node: RouteNode = {
         definition: Object.freeze({
           name: `${surface}.${id}`,
           navigation: Object.freeze({
             title: `${SETTINGS_SURFACES[surface].titlePrefix}${id}`,
             order,
+            icon,
           }),
           children: Object.freeze([]),
           category: true,
@@ -1144,6 +1192,15 @@ function assembleRoutes(
           node.definition = Object.freeze({
             ...definition,
             name: `${settings}.${node.category}`,
+            // Every category has an icon, so a menu drawing categories as entries never shows a bare label.
+            ...(definition.navigation
+              ? {
+                  navigation: Object.freeze({
+                    ...definition.navigation,
+                    icon: definition.navigation.icon ?? SETTINGS_CATEGORY_ICON,
+                  }),
+                }
+              : {}),
           });
         }
         groups.set(id, node);
@@ -1368,15 +1425,18 @@ export function applyClientRouteComponentOverrides(
       );
     }
     loadersByRouteId.set(routeId, override.componentLoader);
+    const target = routesById.get(routeId)!;
     presentationsByRouteId.set(
       routeId,
-      override.presentation === undefined
-        ? undefined
-        : normalizePresentation(
-            override.presentation,
-            routeId,
-            routesById.get(routeId)!.packageName,
-          ),
+      override.presentation === 'inherit'
+        ? target.presentation
+        : override.presentation === undefined
+          ? undefined
+          : normalizePresentation(
+              override.presentation,
+              routeId,
+              target.packageName,
+            ),
     );
   }
 
@@ -1739,27 +1799,45 @@ function normalizeRouteAuthz(
   if (value !== undefined) {
     if (!isPage)
       throw new Error(`Client route group "${id}" cannot declare authz.`);
-    if (value === 'skip' || value === 'unrestricted') return value;
+    if (value === 'skip') return value;
+    const normalize = (
+      value: AppClientRouteAuthzCheck,
+    ): AppClientRouteAuthzCheck => {
+      if (value === 'unrestricted') return value;
+      if (
+        !value ||
+        typeof value !== 'object' ||
+        !('resource' in value) ||
+        !value.resource ||
+        typeof value.resource !== 'object' ||
+        typeof value.resource.type !== 'string' ||
+        !value.resource.type.trim() ||
+        typeof value.resource.id !== 'string' ||
+        !value.resource.id.trim() ||
+        typeof value.action !== 'string' ||
+        !value.action.trim()
+      )
+        throw new Error(
+          `Client route "${id}" must use authz "skip", "unrestricted" or { resource: { type, id }, action }.`,
+        );
+      return Object.freeze({
+        resource: Object.freeze({ ...value.resource }),
+        action: value.action,
+      });
+    };
     if (
-      !value ||
-      typeof value !== 'object' ||
-      !('resource' in value) ||
-      !value.resource ||
-      typeof value.resource !== 'object' ||
-      typeof value.resource.type !== 'string' ||
-      !value.resource.type.trim() ||
-      typeof value.resource.id !== 'string' ||
-      !value.resource.id.trim() ||
-      typeof value.action !== 'string' ||
-      !value.action.trim()
-    )
-      throw new Error(
-        `Client route "${id}" must use authz "skip", "unrestricted" or { resource: { type, id }, action }.`,
-      );
-    return Object.freeze({
-      resource: Object.freeze({ ...value.resource }),
-      action: value.action,
-    });
+      typeof value === 'object' &&
+      value &&
+      !('resource' in value) &&
+      Array.isArray(value)
+    ) {
+      if (!value.length)
+        throw new Error(
+          `Client route "${id}" requires a nonempty authz array.`,
+        );
+      return Object.freeze(Array.from(value, normalize));
+    }
+    return normalize(value as AppClientRouteAuthzCheck);
   }
   if (!isPage) return 'skip';
   if (context.ancestorAuthz !== undefined) return context.ancestorAuthz;

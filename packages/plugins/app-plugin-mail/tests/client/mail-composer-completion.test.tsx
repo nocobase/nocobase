@@ -9,6 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailClient } from '../../client/mail-client.js';
@@ -212,7 +213,51 @@ beforeEach(async () => {
   await runtime.init('en-US');
 });
 
+const permission = vi.hoisted(() => ({ can: true }));
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => permission,
+}));
+
 describe('Mail composer completion through the actual hook', () => {
+  it('keeps drafts available without allowing delivery when send is withheld', async () => {
+    permission.can = false;
+    try {
+      const { result } = await mountComposer(props());
+      expect(result.current.composerCanDraft).toBe(true);
+      expect(result.current.composerCanSend).toBe(false);
+      act(() => result.current.sendComposer());
+      expect(mail.sendMessage).not.toHaveBeenCalled();
+    } finally {
+      permission.can = true;
+    }
+  });
+  it('keeps the template applied last when an earlier one finishes uploading its images later', async () => {
+    const image = deferred<MailOutboundAttachmentView>();
+    mail.uploadAttachment.mockReturnValue(image.promise);
+    const { result } = await mountComposer(props());
+    act(() =>
+      result.current.applyTemplate({
+        subject: 'Launch',
+        text: 'Launch day',
+        html: '<p>Launch day</p><img src="data:image/png;base64,iVBORw0KGgo=">',
+      }),
+    );
+    await waitFor(() => expect(mail.uploadAttachment).toHaveBeenCalled());
+    act(() =>
+      result.current.applyTemplate({
+        subject: 'Plain',
+        text: 'Plain body',
+        html: '<p>Plain body</p>',
+      }),
+    );
+    await waitFor(() => expect(result.current.composer?.subject).toBe('Plain'));
+    await act(async () => image.resolve({ ...upload, id: 'banner' }));
+
+    expect(result.current.composer).toMatchObject({
+      subject: 'Plain',
+      html: '<p>Plain body</p>',
+    });
+  });
   it('retains the existing separate-send deduplication before its recipient limit', async () => {
     const initial = request();
     const view = await mountComposer(
@@ -1118,19 +1163,17 @@ describe('workspace composer account and identity switching', () => {
     const sender = await screen.findByRole('combobox', {
       name: 'From address',
     });
-    await waitFor(() =>
-      expect(
-        screen.getByRole('option', { name: 'alias-account-2@example.com' }),
-      ).toBeInTheDocument(),
-    );
-    fireEvent.change(sender, {
-      target: { value: JSON.stringify(['account-1', 'account-1-alias']) },
-    });
+    // Chooses a sender in the From address list, once both accounts' addresses are offered.
+    const chooseSender = async (address: string) => {
+      const user = userEvent.setup();
+      await waitFor(() => expect(sender).toBeEnabled());
+      await user.click(sender);
+      await user.click(await screen.findByRole('option', { name: address }));
+    };
+    await chooseSender('alias-account-1@example.com');
     fireEvent.click(screen.getByRole('button', { name: 'Send', exact: true }));
     await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(1));
-    fireEvent.change(sender, {
-      target: { value: JSON.stringify(['account-2', 'account-2-alias']) },
-    });
+    await chooseSender('alias-account-2@example.com');
     await waitFor(() => expect(screen.getByLabelText('To')).toHaveValue(''));
     fireEvent.change(screen.getByLabelText('To'), {
       target: { value: 'second@example.com' },

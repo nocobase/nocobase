@@ -161,7 +161,7 @@ A controlled permission editor for one role in up to three tabs: Menus, a checkb
 
 ### role-list
 
-A role administration table built with the standard DataTable: localized column headers, sortable names and identifiers, protected/custom badges, and pagination. The host supplies authorized rows and edit destinations. Preinstalled in both application templates.
+A role administration table built with the standard DataTable: localized column headers, sortable names and identifiers, protected/custom badges, and pagination. The host supplies authorized rows and edit destinations. Preinstalled in the Default application template.
 
 - Kind: component
 - Install: `yes n | pnpm exec shadcn add @nocobase/role-list`
@@ -180,13 +180,13 @@ Controlled default data scope fields grouped by operation, with independently na
 - Installs to: `client/components/default-access-editor.tsx`
 - Plugin dependencies: none
 - Example: `@nocobase/default-access-editor-demo` (`pnpm exec shadcn view @nocobase/default-access-editor-demo`)
-- After installing: Pass localized labels, a stable rule key, resource choices and scope controls. Explain that default data scopes combine with role-granted scopes for users who already hold the operation permission, and that restriction rules still constrain final access. The host loads authorization/defaultAccess and authorization/defaultAccess/options, enforces settings:authorization.default-access read/create/update/delete, and owns draft preservation, custom filters, validation, confirmation and writes. Existing apps reconcile the editor, default-access pages/model/routes, locales from the updated template. No existing rule is seeded or rewritten on upgrade. Both templates expose one Permission management sidebar entry with Roles and permissions and Default data scopes tabs, without changing their route ids, URLs, settings guards or stored rules. This navigation organization does not add sharing or restriction editors. Keep global default data scopes in the Permission management tabs and omit the contextual shortcut from role editors to avoid confusing global rules with the current role’s scopes. Group scopes with the same stable actionId under one operation heading; each scope retains its independent id, selection, filter and error. The application shares scope captions with its role permission adapter rather than exposing collection identifiers, and preserves original resource/action/scope keys and stored rules.
+- After installing: Pass localized labels, a stable rule key, resource choices and scope controls. The Default access plugin owns `/settings/default-access` with `pageAccess('settings.defaultAccess')`. Its endpoints under `/api/authorization/defaultAccess` require a signed-in person with the corresponding `authorization.defaultAccess` action (`view`, `create`, `edit` or `delete`). The host owns draft preservation, record selection, custom filters, validation, confirmation and writes. Group scopes with the same stable action ID under one heading and preserve each scope's independent selection, filter and error. Omit row filters for creation. Explain that defaults add records for users who hold the operation, so a narrower role scope cannot reduce an all-records default. Restrictions can still limit access.
 
 ## Data display
 
 ### record-link
 
-A native router link for record names and identifiers in tables and lists: foreground text at rest, underline on hover and visible keyboard focus. Preinstalled in both application templates.
+A native router link for record names and identifiers in tables and lists: foreground text at rest, underline on hover and visible keyboard focus. Preinstalled in the Default application template.
 
 - Kind: component
 - Install: `yes n | pnpm exec shadcn add @nocobase/record-link`
@@ -367,7 +367,7 @@ Preserves form input, maps safe field errors and focuses the first editable erro
 
 ### inbox
 
-The /inbox page of @nocobase/app-plugin-notification-in-app, generated from the plugin's own source, for an application that copies the page out to own it entirely: a rail with All, Unread, Pending and the notification categories, a list grouped as Pending, Today and Earlier, a detail pane with read, unread, delete and open, decisions through registered renderers and pending sources, j / k navigation and realtime refresh. Normally register the plugin instead: it provides this page at /inbox and the header inbox button, and is customized through its options, its extension points and routeComponentOverrides.
+The /inbox page of @nocobase/app-plugin-notification-in-app, generated from the plugin's own source, for an application that copies the page out to own it entirely: a two-column workspace whose list column has Pending, Unread and All tabs and one type filter with the notification categories, a list grouped as Pending, Today and Earlier, a detail pane with read, unread, delete and open, decisions through registered renderers and pending sources, j / k navigation and realtime refresh. Normally register the plugin instead: it provides this page at /inbox and the header inbox button, and is customized through its options, its extension points and routeComponentOverrides.
 
 - Kind: block
 - Install: `yes n | pnpm exec shadcn add @nocobase/inbox`

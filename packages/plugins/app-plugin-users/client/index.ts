@@ -15,15 +15,85 @@ export type {
   UserScopeCondition,
   UserScopeUser,
   ManagedUser,
+  ManagedUserPage,
+  CreateUserInput,
+  UpdateUserInput,
+  ListUsersInput,
+  UserRoleOption,
   UserRoleScopeOption,
   UserRoleValue,
   UsersOptions,
+  PublicUserInvitation,
+  UserInvitation,
+  UserInvitationResult,
+  InviteUsersInput,
 } from './user-client.js';
+export { USERS_NAMESPACE } from './namespace.js';
+export { useUserPermission } from './pages/users/hooks.js';
+export {
+  useUsersList,
+  type UserRoleFilterChoice,
+  type UsersList,
+  type UsersListSearch,
+  type UsersListTable,
+} from './pages/users/use-users-list.js';
+export {
+  NewUserButton,
+  UserActions,
+  UserCard,
+  UserCreatedAt,
+  UserName,
+  UserRoles,
+  UserRoleFilter,
+  UserSearch,
+  UserStatus,
+  UserStatusFilter,
+  UsersReturnLink,
+  UsersTable,
+  type UsersTableProps,
+} from './pages/users/user-list-components.js';
+export {
+  InviteUsersButton,
+  UserInvitations,
+} from './pages/users/user-invitations.js';
+export {
+  useUserInvitations,
+  type UserInvitationsState,
+} from './pages/users/use-user-invitations.js';
+export {
+  useUserForm,
+  type NoExtraUserFields,
+  type UserFormFieldState,
+  type UserFormFrameState,
+  type UserFormOptions,
+  type UserFormOutletContext,
+  type UserOptionsRequest,
+  type UserFormRoles,
+  type UserFormState,
+  type UserFormTextFieldName,
+  type UserFormValues,
+} from './pages/users/use-user-form.js';
 export {
   RoleSelection,
-  UserForm,
-  type UserFormOutletContext,
-} from './pages/users/user-form.js';
+  UserFormFrame,
+  UserFormRoleFields,
+  UserFormTextField,
+  type UserFormTextFieldProps,
+} from './pages/users/user-form-components.js';
+// The default New user and Edit user page. It imports this entry itself, as an ejectable page does; nothing here
+// runs at module evaluation, so the cycle is harmless.
+export { default as UserForm } from './pages/users/user-form.js';
+export {
+  useInvitationPage,
+  type InvitationLookup,
+  type InvitationPageState,
+} from './pages/invitation/use-invitation-page.js';
+export {
+  InvitationAcceptForm,
+  InvitationLanguageSelect,
+  InvitationLoginLink,
+  InvitationProblem,
+} from './pages/invitation/invitation-components.js';
 export {
   UserScopePicker,
   type UserScopePickerProps,

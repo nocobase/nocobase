@@ -101,7 +101,7 @@ it('grants page entry separately while data rules govern real endpoints, indepen
   )!;
   const dataGrant = set.grants.find(
     (grant) =>
-      grant.resource.type === 'composite' &&
+      grant.resource.type === 'resource' &&
       grant.resource.id === 'example.sales.projects',
   )!;
   const pageRequest = {
@@ -119,7 +119,7 @@ it('grants page entry separately while data rules govern real endpoints, indepen
     200,
   );
   const decision = await authz.for(identity).authorize({
-    resource: { type: 'composite', id: 'example.sales.projects' },
+    resource: { type: 'resource', id: 'example.sales.projects' },
     action: 'view',
   });
   expect(
@@ -132,7 +132,17 @@ it('grants page entry separately while data rules govern real endpoints, indepen
 it('keeps all-region read separate from engineer edit, including direct repository policies', async () => {
   await authz.permissionSets.create({
     key: 'extra-read',
-    grants: [projectReference.grant({ view: { projects: 'allRecords' } })],
+    grants: [
+      {
+        resource: projectReference,
+        actions: [
+          {
+            action: 'view',
+            policy: { type: 'composite', scopes: { [PROJECTS]: 'allRecords' } },
+          },
+        ],
+      },
+    ],
   });
   await authz.permissionSets.assign({
     subject: { type: 'user', id: fixture.users.engineer },

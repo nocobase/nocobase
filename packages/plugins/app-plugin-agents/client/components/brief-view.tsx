@@ -79,7 +79,7 @@ export function BriefView({
     'platform' | 'agentPrompt' | 'firstMessage'
   >;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const [mode, setMode] = useState<Mode>('rendered');
   const size = new Intl.NumberFormat(i18n.language).format(
     approximateLength(brief.platform),

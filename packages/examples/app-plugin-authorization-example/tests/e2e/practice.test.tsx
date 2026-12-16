@@ -1,3 +1,4 @@
+import { submitGrant } from '../../database/seed-data/permission-sets.js';
 // @vitest-environment jsdom
 import type { PropsWithChildren } from 'react';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
@@ -15,7 +16,7 @@ import {
   useCan,
 } from '@nocobase/app-plugin-authorization/client';
 import { QUOTES } from '../../server/sales-authorization.js';
-import { quoteResource } from '../../server/sales-resources.js';
+
 import type { DefaultAccessAuthorizationApi } from '@nocobase/authorization/default-access';
 import type { SharingRulesAuthorizationApi } from '@nocobase/authorization/sharing-rules';
 import type { RestrictionRulesAuthorizationApi } from '@nocobase/authorization/restriction-rules';
@@ -166,9 +167,7 @@ it('answers useCan for a scoped business grant through the real client and snaps
   await authz.permissionSets.create({
     key: 'scoped-submit',
     grants: [
-      quoteResource.reference().grant({
-        submit: { quotes: selection.recordAccess('example.sales.prepared') },
-      }),
+      submitGrant({ quotes: selection.recordAccess('example.sales.prepared') }),
     ],
   });
   await authz.permissionSets.assign({
@@ -197,7 +196,7 @@ it('answers useCan for a scoped business grant through the real client and snaps
       {children}
     </ClientApplicationContext.Provider>
   );
-  const quotes = { type: 'composite', id: 'example.sales.quotes' };
+  const quotes = { type: 'resource', id: 'example.sales.quotes' };
   const { result } = renderHook(
     () => ({
       submit: useCan({ resource: quotes, action: 'submit' }),

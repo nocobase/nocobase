@@ -11,6 +11,7 @@ import type {
   JobsLogger,
 } from './types.js';
 import { assertValidScope } from './validation.js';
+import { createWorker } from './create-worker.js';
 import type { JobExecutor } from './job/types.js';
 import { jobStateFilePath } from './job/memory/state-file.js';
 /** Reports that an executor runs on the built-in memory configuration. */
@@ -58,6 +59,8 @@ export function createJobExecutorServiceWith(
   let shutdownPromise: Promise<void> | undefined;
 
   return {
+    createWorker,
+
     registerImplementation<TConfig extends ResolvedJobsConfig>(
       name: string,
       implementation: JobsImplementation<TConfig>,

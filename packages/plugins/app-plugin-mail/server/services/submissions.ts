@@ -81,7 +81,7 @@ export class MailSubmissionsService {
   }
 
   /**
-   * Retry or cancel any member's submission, for a caller with `settings:mail.admin/manage`. The submission is sent,
+   * Retry or cancel any member's submission, for a caller with `mail.admin/manage`. The submission is sent,
    * or not, exactly as its owner's own retry or cancellation would; the answer is the settings view, without content.
    */
   public async transitionManagedSubmission(

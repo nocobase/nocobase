@@ -45,6 +45,7 @@ const settingsOperationIds = [
   'authorizationCreatePermissionSet',
   'authorizationDecideAccess',
   'authorizationDeletePermissionSet',
+  'authorizationGetConfigurationHealth',
   'authorizationGetConfiguredAccess',
   'authorizationGetPermissionSet',
   'authorizationListInspectorOptions',
@@ -133,14 +134,9 @@ describe('the API document', () => {
       connection,
       config: { plugins: [testRulePlugin('sharing-rules')] },
     });
-    // The administration routes `mountedRouter` registers are part of the check once they are registered.
     const mounted = await mountedRouter(authorization);
 
-    expect(authorization.routes.list()).toEqual([
-      '/inspector',
-      '/permissionSets',
-      '/sharingRules',
-    ]);
+    expect(authorization.routes.list()).toEqual(['/sharingRules']);
     expect(findUndeclaredApiRoutes(dispatcherDocs(authorization))).toEqual([]);
     expect(findUndeclaredApiRoutes(mounted, '')).toEqual([]);
   });
@@ -150,18 +146,15 @@ describe('the API document', () => {
       connection,
       config: { plugins: [testRulePlugin('sharing-rules')] },
     });
-    await mountedRouter(authorization);
     const warnings: string[] = [];
-    const document = await dispatcherDocs(
-      authorization,
-      warnings,
-    ).getDocument();
+    const document = await documentOf(authorization, warnings);
 
     expect(warnings).toEqual([]);
     expect(Object.keys(document.paths ?? {}).sort()).toEqual([
       '/api/authorization/inspector/batchDecide',
       '/api/authorization/inspector/configuredAccess',
       '/api/authorization/inspector/decide',
+      '/api/authorization/inspector/health',
       '/api/authorization/inspector/options',
       '/api/authorization/inspector/records',
       '/api/authorization/inspector/subjects/{type}',
@@ -174,6 +167,7 @@ describe('the API document', () => {
       '/api/authorization/permissionSets/{key}',
       '/api/authorization/permissionSets/{key}/assignments',
       '/api/authorization/permissionSets/{key}/assignments/{assignmentId}',
+      '/api/authorization/permissions',
       '/api/authorization/sharingRules/options',
       '/api/authorization/sharingRules/records/{collection}',
       '/api/authorization/sharingRules/subjects/{type}',

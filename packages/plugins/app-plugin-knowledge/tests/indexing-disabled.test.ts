@@ -16,8 +16,8 @@ import {
 } from '@nocobase/app-server/runtime';
 import { describe, expect, it } from 'vitest';
 import { createKnowledgePlugin } from '../server/index.js';
-import { apiRoutes, createApiRoutes } from '../server/routes/index.js';
-import { SETTINGS_SECTION } from '../server/providers/authorization.js';
+import { apiRoutes, createApiRoutes } from './helpers/api-routes.js';
+
 import {
   knowledgeAccessToken,
   knowledgeIndexingExtensionsToken,
@@ -99,13 +99,15 @@ describe('with indexing off', () => {
     expect(app.container.has(knowledgeIndexingToken)).toBe(false);
     expect(app.container.has(knowledgeIndexingExtensionsToken)).toBe(false);
     const authz = app.container.resolve(authorizationToken);
-    expect(() => authz.settings.grant('kb.indexing', ['read'])).toThrow(
-      'Unknown settings item: kb.indexing',
-    );
-    expect(authz.ui.sections.has(SETTINGS_SECTION)).toBe(false);
-    expect(
-      authz.resourceTypes.get('kb').items?.get('kb.knowledge'),
-    ).toBeTruthy();
+    expect(authz.resources.get('kb.indexing')).toBeUndefined();
+    expect(authz.resources.get('kb.knowledge')).toMatchObject({
+      usedOn: ['knowledge'],
+      actions: {
+        'read.related': { agentDefault: true },
+        'edit.related': { humanOnly: expect.anything() },
+        'manage.all': { humanOnly: expect.anything() },
+      },
+    });
     const ids = await operationIds(app, createApiRoutes({ indexing: false }));
     for (const id of INDEXING_OPERATIONS) expect(ids).not.toContain(id);
     expect(ids).toEqual(
@@ -184,13 +186,15 @@ describe('with indexing on (the default)', () => {
   }) => {
     expect(app.container.has(knowledgeIndexingToken)).toBe(true);
     const authz = app.container.resolve(authorizationToken);
-    expect(authz.settings.grant('kb.indexing', ['read', 'rebuild'])).toEqual({
-      resource: { type: 'settings', id: 'kb.indexing' },
-      actions: [{ action: 'read' }, { action: 'rebuild' }],
+    expect(authz.resources.get('kb.indexing')).toMatchObject({
+      surface: 'settings',
+      actions: {
+        read: expect.anything(),
+        manage: { humanOnly: expect.anything() },
+        rebuild: expect.anything(),
+      },
     });
-    expect(
-      authz.ui.placementOf({ type: 'settings', id: 'kb.indexing' })?.section,
-    ).toBe(SETTINGS_SECTION);
+    expect(authz.resources.get('kb.indexing')?.usedOn).toBeUndefined();
     expect(await operationIds(app, apiRoutes)).toEqual(
       expect.arrayContaining(INDEXING_OPERATIONS),
     );

@@ -202,13 +202,17 @@ describe('shared table and card feedback', () => {
 
   it('preserves custom empty content and its intentional business action', async () => {
     await renderWithApp(
-      <ListFeedback
-        state='empty'
-        empty='Business empty'
-        emptyAction={<button>Create record</button>}
-      />,
+      <div data-testid='host' className='space-y-6'>
+        <ListFeedback
+          state='empty'
+          empty='Business empty'
+          emptyAction={<button>Create record</button>}
+        />
+      </div>,
       options,
     );
+    // One element, so the host's sibling spacing cannot open a gap between the status line and its content.
+    expect(screen.getByTestId('host').childElementCount).toBe(1);
     expect(screen.getByText(enUS.listFeedback.empty)).toBeVisible();
     expect(screen.getByText('Business empty')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Create record' })).toBeVisible();

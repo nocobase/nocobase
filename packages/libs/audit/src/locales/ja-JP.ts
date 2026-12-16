@@ -6,6 +6,10 @@ const jaJP: AuditLocaleResource = {
       createOne: 'レコードを作成',
       updateOne: 'レコードを更新',
       deleteOne: 'レコードを削除',
+      config: {
+        update: '設定を更新',
+        restart: '再起動して設定を適用',
+      },
     },
   },
 };

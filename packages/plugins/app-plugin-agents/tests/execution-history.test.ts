@@ -210,7 +210,7 @@ describe('execution history', () => {
         filter: { id: runId },
         values: { executionHistory: null },
       });
-    const detail = await h.request('GET', `/agents/runs/${runId}`, {
+    const detail = await h.request('GET', `/me/agents/runs/${runId}`, {
       user: 'owner',
     });
     expect(detail.status).toBe(200);
@@ -377,7 +377,7 @@ describe('execution history', () => {
         actualModels: ['new-model'],
         executions: [{ actualEffortObservedAt: t3 }],
       });
-      const response = await h.request('GET', `/agents/runs/${runId}`, {
+      const response = await h.request('GET', `/me/agents/runs/${runId}`, {
         user: 'owner',
       });
       expect(response.body.data.executions[0].actualEffortObservedAt).toBe(t3);
@@ -474,26 +474,30 @@ describe('execution history', () => {
         },
       ],
     };
-    const owner = await h.request('GET', `/agents/runs/${runId}`, {
+    const owner = await h.request('GET', `/settings/agents/runs/${runId}`, {
       user: 'alice',
       can: ['agents.agents/read'],
     });
     expect(owner.body.data.runnerName).toBe('private-hostname');
-    const manager = await h.request('GET', `/agents/runs/${runId}`, {
+    const manager = await h.request('GET', `/settings/agents/runs/${runId}`, {
       user: 'manager',
       can: ['agents.agents/read', 'agents.runners/manage'],
     });
     expect(manager.body.data.runnerName).toBe('private-hostname');
-    const outsider = await h.request('GET', `/agents/runs/${runId}`, {
+    const outsider = await h.request('GET', `/me/agents/runs/${runId}`, {
       user: 'owner',
     });
     expect(outsider.status).toBe(200);
     expect(outsider.body.data).toMatchObject(hidden);
-    const list = await h.request('GET', '/agents/runs', { user: 'owner' });
+    const list = await h.request('GET', '/me/agents/runs', { user: 'owner' });
     expect(list.body.data[0]).toMatchObject(hidden);
-    const cancelled = await h.request('POST', `/agents/runs/${runId}/cancel`, {
-      user: 'owner',
-    });
+    const cancelled = await h.request(
+      'POST',
+      `/me/agents/runs/${runId}/cancel`,
+      {
+        user: 'owner',
+      },
+    );
     expect(cancelled.body.data).toMatchObject(hidden);
     expect((await h.services.runs.get(runId)).runnerName).toBe(
       'private-hostname',

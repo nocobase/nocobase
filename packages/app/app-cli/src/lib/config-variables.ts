@@ -41,7 +41,7 @@ export async function runConfigVariables(
     manifest = buildVariablesManifest({
       app: await readAppIdentity(paths.rootDir),
       variables: runtime.config.environmentVariableMappings(),
-      defaults: runtime.config.layers().defaults,
+      defaults: runtime.config.layers({ redacted: false }).defaults,
       example: await readConfigExample(paths.deploymentRootDir),
     });
   } finally {

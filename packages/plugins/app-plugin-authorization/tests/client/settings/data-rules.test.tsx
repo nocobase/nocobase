@@ -134,7 +134,11 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
       </Routes>
       <Where />
     </>,
-    { route: '/rules', fetch: surface('sharingRules', [], writes) },
+    {
+      namespace: 'app',
+      route: '/rules',
+      fetch: surface('sharingRules', [], writes),
+    },
   );
   await user.click(
     await screen.findByRole('button', { name: words.sharingRules.new }),
@@ -234,6 +238,7 @@ it('edits a restriction rule and asks once before discarding a draft', async () 
       <Where />
     </>,
     {
+      namespace: 'app',
       route: '/rules?edit=interns',
       fetch: surface('restrictionRules', [restriction], writes),
     },
@@ -284,6 +289,7 @@ it('deletes a restriction rule from its sheet after confirmation', async () => {
       <Route path='/rules' element={<RestrictionRules />} />
     </Routes>,
     {
+      namespace: 'app',
       route: '/rules?edit=interns',
       fetch: surface('restrictionRules', [restriction], writes),
     },
@@ -298,6 +304,7 @@ it('deletes a restriction rule from its sheet after confirmation', async () => {
     }),
   );
   const confirm = await screen.findByRole('alertdialog');
+  expect(confirm).toHaveAccessibleName(/Interns see their own projects/);
   expect(writes).toEqual([]);
   await user.click(
     within(confirm).getByRole('button', { name: words.defaultAccess.delete }),

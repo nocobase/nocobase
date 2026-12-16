@@ -313,6 +313,7 @@ export function metadataOf(record: MessageRecord): MessageMetadata {
   const {
     runnerContext: _private,
     nativeOutcome: _nativeOutcome,
+    modelFailureDetails: _modelFailureDetails,
     ...metadata
   } = jsonObject(record.metadata);
   return metadata;

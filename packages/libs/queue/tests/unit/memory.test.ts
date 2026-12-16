@@ -1,9 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  existsSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createQueueService,
@@ -148,6 +155,48 @@ describe('in-memory state file', () => {
       }
     ).jobs;
     expect(job).toMatchObject({ failures: 0, started: 0 });
+  });
+
+  it('does not requeue a job when shutdown interrupts Worker cleanup after completion', async () => {
+    const storage = mkdtempSync(path.join(tmpdir(), 'nocobase-queue-memory-'));
+    const first = memoryService(storage, { shutdownTimeoutMs: 1 });
+    const terminating = deferred();
+    const interrupted = deferred();
+    const terminate = Worker.prototype.terminate;
+    const spy = vi
+      .spyOn(Worker.prototype, 'terminate')
+      .mockImplementationOnce(async function (this: Worker) {
+        // Hold the Worker open until shutdown sends the interruption signal.
+        terminating.resolve();
+        await interrupted.promise;
+        return terminate.call(this);
+      });
+    try {
+      const handler = first.createWorker(
+        new URL('../fixtures/worker.mjs', import.meta.url),
+        { workerOptions: { workerData: { mode: 'keepAlive' } } },
+      );
+      first.consumer('finished').consume((channel, message, signal) => {
+        signal.addEventListener('abort', () => interrupted.resolve(), {
+          once: true,
+        });
+        return handler(channel, message, signal);
+      });
+      await first.setup();
+      await first.producer('finished').publish('x', 'work');
+      await terminating.promise;
+      await first.shutdown();
+
+      const state: unknown = JSON.parse(
+        readFileSync(statePath(storage, 'finished'), 'utf8'),
+      );
+      expect(state).toMatchObject({ jobs: [] });
+    } finally {
+      interrupted.resolve();
+      spy.mockRestore();
+      await first.shutdown();
+      rmSync(storage, { recursive: true, force: true });
+    }
   });
 
   it('refuses a corrupt file and leaves it as it was', async () => {

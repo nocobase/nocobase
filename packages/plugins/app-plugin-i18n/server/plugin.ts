@@ -5,7 +5,7 @@ import {
   type AppServerPlugin,
 } from '@nocobase/app-server/plugins';
 
-import routes from './routes.js';
+import routes from './routes/index.js';
 
 const i18nPlugin: AppServerPlugin = defineServerPlugin({
   baseDir: path.resolve(import.meta.dirname, '..'),

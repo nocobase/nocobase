@@ -1,4 +1,4 @@
-import type { DatabaseConnection } from '@nocobase/db';
+import type { DatabaseConnection, RepositoryPolicy } from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -112,6 +112,23 @@ export interface UserRoleScopeRegistry {
   list(): readonly UserRoleScope[];
 }
 
+export interface UserAccountEvent {
+  readonly type: 'disabled' | 'enabled' | 'deleted';
+  readonly userId: string;
+  /** Null when the caller did not name an actor. */
+  readonly actorId: string | null;
+  /** ISO 8601 timestamp of the account change. */
+  readonly occurredAt: string;
+}
+
+export type UserAccountEventListener = (
+  event: UserAccountEvent,
+) => void | Promise<void>;
+
+export interface UserAccountEvents {
+  subscribe(listener: UserAccountEventListener): () => void;
+}
+
 export interface ManagedUser extends AdministratedUser {
   readonly roleScopes: Readonly<Record<string, UserRoleValue>>;
 }
@@ -135,7 +152,17 @@ export interface UserManagementOptions {
     defaultValue?: UserRoleValue;
     options: readonly UserRoleOption[];
   }[];
+  /** Whether a role scope cleans deleted users up, so `DELETE /users/:userId` can succeed at all. */
+  readonly deletionEnabled: boolean;
+  /** The password lengths the application accepts, when the account service reports them. */
+  readonly passwordPolicy?: {
+    readonly minLength: number;
+    readonly maxLength: number;
+  };
 }
+
+/** The fields the user list sorts by. */
+export type ManagedUserSortField = 'name' | 'email' | 'createdAt';
 
 export interface ListManagedUsersInput {
   readonly page?: number;
@@ -143,7 +170,7 @@ export interface ListManagedUsersInput {
   readonly search?: string;
   readonly status?: 'enabled' | 'disabled';
   readonly roleScope?: string;
-  readonly sort?: 'name';
+  readonly sort?: ManagedUserSortField;
   readonly order?: 'asc' | 'desc';
   readonly role?: string;
 }
@@ -276,9 +303,18 @@ export interface UserManagementService {
     action: UserAdministrationAction,
     connection?: DatabaseConnection,
   ): Promise<void>;
-  get(userId: string): Promise<ManagedUser>;
+  /** Check each supplied policy against the locked target in the mutation transaction. */
+  withTargetPolicies(
+    policies: readonly RepositoryPolicy[],
+    /** Only resolved on a denied target to distinguish a visible account from a missing one. */
+    viewPolicy?: () => Promise<RepositoryPolicy>,
+  ): UserManagementService;
+  get(userId: string, policy?: RepositoryPolicy): Promise<ManagedUser>;
   options(): Promise<UserManagementOptions>;
-  list(input?: ListManagedUsersInput): Promise<ManagedUserPage>;
+  list(
+    input?: ListManagedUsersInput,
+    policy?: RepositoryPolicy,
+  ): Promise<ManagedUserPage>;
   create(input: CreateManagedUserInput): Promise<ManagedUser>;
   /**
    * The account actions below take the acting user as `actorId`, which role scopes check the target against
@@ -375,6 +411,11 @@ export class UserRoleScopeError extends Error {
 export const userRoleScopeRegistryToken: ServiceToken<UserRoleScopeRegistry> =
   createServiceToken<UserRoleScopeRegistry>(
     '@nocobase/app-plugin-users/role-scopes',
+  );
+
+export const userAccountEventsToken: ServiceToken<UserAccountEvents> =
+  createServiceToken<UserAccountEvents>(
+    '@nocobase/app-plugin-users/account-events',
   );
 
 export const userManagementServiceToken: ServiceToken<UserManagementService> =

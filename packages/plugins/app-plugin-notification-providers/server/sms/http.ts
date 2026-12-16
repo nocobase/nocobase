@@ -1,19 +1,10 @@
 import { providerErrorCode } from '../error.js';
+import { isPreSubmissionNetworkError, readProviderJson } from '../http.js';
 import {
   SmsProviderError,
   smsErrorCodeForStatus,
   type SmsErrorCode,
 } from './errors.js';
-
-/** Errors that happen before the request leaves this machine: nothing was submitted. */
-const PRE_SUBMISSION_ERRORS = new Set([
-  'EAI_AGAIN',
-  'ECONNREFUSED',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'ENOTFOUND',
-  'UND_ERR_CONNECT_TIMEOUT',
-]);
 
 export interface SmsHttpResponse {
   readonly status: number;
@@ -44,23 +35,36 @@ export async function postToProvider(
       redirect: 'manual',
     });
   } catch (error) {
+    if (init.signal.aborted)
+      throw new SmsProviderError('SMS_ABORTED', { cause: error });
     const code = providerErrorCode(error);
     throw new SmsProviderError('SMS_PROVIDER_UNAVAILABLE', {
-      providerCode: init.signal.aborted ? 'ABORTED' : code,
-      outcome:
-        !init.signal.aborted && code && PRE_SUBMISSION_ERRORS.has(code)
-          ? 'retryable'
-          : 'unknown',
+      providerCode: code,
+      // A TLS failure, such as an expired certificate, also ends the request before anything is sent.
+      outcome: isPreSubmissionNetworkError(code) ? 'retryable' : 'unknown',
       cause: error,
     });
   }
   const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
+  // A redirect is not the provider's answer, whatever its body says: the endpoint is wrong.
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new SmsProviderError('SMS_ENDPOINT_INVALID', {
+      providerCode: `HTTP-${response.status}`,
+    });
+  }
   let body: unknown;
   try {
-    body = await response.json();
-  } catch {
+    body = await readProviderJson(response);
+  } catch (error) {
     // The parse error is not kept: it can quote the start of the provider's answer.
     await response.body?.cancel().catch(() => undefined);
+    // Cancelled while the answer was arriving: the provider may have acted on the request.
+    if (init.signal.aborted)
+      throw new SmsProviderError('SMS_ABORTED', {
+        providerCode: `HTTP-${response.status}`,
+        cause: error,
+      });
     // An unreadable success may have been submitted, so it stays unknown. An unreadable refusal is classified by its
     // HTTP status, like a refusal without a business code.
     throw new SmsProviderError(

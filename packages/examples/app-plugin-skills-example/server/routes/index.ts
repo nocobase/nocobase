@@ -18,6 +18,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
     const authentication = container.resolve(authenticationToken);
     const notice = container.resolve(appNoticeServiceToken);
 
+    // This notice is shared by all signed-in users. For private notices, register a resource and guard its view action before reading data. Page access only controls navigation.
     router.use('/skillsExample/notice', authentication.required());
     router.get(
       '/skillsExample/notice',

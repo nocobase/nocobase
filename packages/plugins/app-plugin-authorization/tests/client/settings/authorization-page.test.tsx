@@ -79,10 +79,15 @@ async function mount(
         ? {
             data: {
               unrestricted: false,
-              permissions: readable.map((id) => ({
-                resource: { type: 'settings', id },
-                actions: ['read'],
-              })),
+              // Reading roles is opening the Roles page; the other items are settings read grants.
+              permissions: readable.map((id) =>
+                id === 'authorization.permission-sets'
+                  ? {
+                      resource: { type: 'page', id: 'settings.roles' },
+                      actions: ['access'],
+                    }
+                  : { resource: { type: 'settings', id }, actions: ['read'] },
+              ),
             },
           }
         : path.endsWith('/options')
@@ -126,8 +131,8 @@ async function settled(view: Awaited<ReturnType<typeof mount>>) {
   const client = view.app.container.resolve(authorizationClientToken);
   await act(async () => {
     await client.can({
-      resource: { type: 'settings', id: 'authorization.permission-sets' },
-      action: 'read',
+      resource: { type: 'page', id: 'settings.roles' },
+      action: 'access',
     });
   });
 }
@@ -221,8 +226,8 @@ it('lists a tab another package adds in its order, and only to those its page ad
     order: 15,
     path: '/checks',
     authz: {
-      resource: { type: 'settings', id: 'authorization.permission-sets' },
-      action: 'read',
+      resource: { type: 'page', id: 'settings.roles' },
+      action: 'access',
     },
   });
   await screen.findByRole('tab', { name: 'Permission checks' });

@@ -55,8 +55,8 @@ it('audits forwarded settings writes and records a default-access receipt only o
             write(event) {
               if (
                 rules.some(
-                  ([, settings]) =>
-                    event.resource === `settings:authorization.${settings}`,
+                  ([route]) =>
+                    event.resource === `resource:authorization.${route}`,
                 )
               )
                 events.push(event);
@@ -83,7 +83,7 @@ it('audits forwarded settings writes and records a default-access receipt only o
       .database.collections.add({ name: 'auditExamples' });
     for (const [route, settings, collection, assignmentCollection] of rules) {
       const key = 'audit-rule';
-      const resource = `settings:authorization.${settings}`;
+      const resource = `resource:authorization.${route}`;
       const namespace = `@nocobase/app-plugin-authz-${settings}`;
       const ruleName = {
         defaultAccess: 'default access rule',

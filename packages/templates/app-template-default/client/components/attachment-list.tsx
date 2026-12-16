@@ -180,6 +180,7 @@ export function AttachmentList({
         <ul className='flex flex-wrap gap-2' aria-label={labels.images}>
           {images.map((file) => (
             <li key={file.id} className='group relative'>
+              {/* ui-component-exception: the whole thumbnail is the preview target; Button's height, padding, centering, border, hover and press offset would all have to be overridden */}
               <button
                 type='button'
                 className='block size-20 overflow-hidden rounded-md border bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-24'
@@ -215,14 +216,15 @@ export function AttachmentList({
                 aria-hidden='true'
               />
               {onPreview ? (
-                <button
-                  type='button'
-                  className='min-w-0 truncate text-left hover:underline focus-visible:underline focus-visible:outline-none'
+                <Button
+                  variant='link'
+                  className='h-auto min-w-0 shrink justify-start rounded-sm p-0 font-normal text-foreground'
                   aria-label={fill(labels.preview, { name: file.name })}
                   onClick={() => open(file)}
                 >
-                  {file.name}
-                </button>
+                  {/* Button is inline-flex: the ellipsis needs a block of its own. */}
+                  <span className='truncate'>{file.name}</span>
+                </Button>
               ) : (
                 <a
                   href={file.downloadUrl}

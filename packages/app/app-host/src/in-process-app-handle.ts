@@ -40,6 +40,8 @@ export interface InProcessAppHandleOptions {
   definition: AppDefinition;
   createApp: AppFactory;
   globalEvents: AppEventBus;
+  /** Restarts the App through its Host; without it the App has no `restartOrchestrator`. */
+  restart?: (reason: string) => Promise<unknown>;
 }
 
 interface RegisteredDisposer {
@@ -59,6 +61,7 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
   readonly rootDir?: string;
   readonly dataDir?: string;
   readonly configPath?: string;
+  readonly managedConfig?: boolean;
   readonly env?: Readonly<Record<string, string>>;
   readonly backend: AppDefinition['backend'];
   readonly configVersion: string;
@@ -69,8 +72,14 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
   readonly events: AppEventBus = new AppEventBus();
   app!: AppInstance;
 
+  readonly restartOrchestrator?: AppScope['restartOrchestrator'];
+
   reloadConfig(): ReturnType<AppInstance['config']['reload']> {
     return this.app.config.reload();
+  }
+
+  appConfig(): AppInstance['config'] | undefined {
+    return this.app?.config;
   }
 
   private lifecycleLogging?: Logging;
@@ -86,6 +95,9 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
   private lastError: string | null = null;
 
   state: AppState = 'creating';
+  private restartRequested = false;
+  /** Set once the lifecycle log is closed: nothing is written, and no new log is opened, after that. */
+  private lifecycleLogClosed = false;
   activeRequests = 0;
   activeConnections = 0;
 
@@ -110,6 +122,7 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
     this.rootDir = options.definition.rootDir;
     this.dataDir = options.definition.dataDir;
     this.configPath = options.definition.configPath;
+    this.managedConfig = options.definition.managedConfig;
     if (options.definition.env) this.env = { ...options.definition.env };
     this.backend = options.definition.backend;
     this.configVersion = options.definition.configVersion;
@@ -119,6 +132,35 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
     this.isolation = options.definition.isolation;
     this.tier = options.definition.tier;
     this.globalEvents = options.globalEvents;
+    const restart = options.restart;
+    if (restart)
+      this.restartOrchestrator = {
+        restart: (request) => {
+          const reason =
+            request.reason ??
+            (request.paths?.length
+              ? `config: ${request.paths.join(', ')}`
+              : 'requested by the app');
+          // One restart per runtime: a request while one is under way, or once this runtime is being replaced, is
+          // answered the same and starts nothing, so a new runtime is never restarted by its predecessor.
+          if (this.restartRequested || this.state !== 'active')
+            return Promise.resolve({ accepted: true as const });
+          this.restartRequested = true;
+          // Answered first: the restart replaces this runtime, which may still be serving the request that asked.
+          setImmediate(() => {
+            if (this.state !== 'active') return;
+            restart(reason)
+              .catch((error: unknown) =>
+                this.lifecycleLog('error', 'Requested restart failed', error),
+              )
+              // A restart that failed left this runtime serving: it may ask again.
+              .finally(() => {
+                this.restartRequested = false;
+              });
+          });
+          return Promise.resolve({ accepted: true as const });
+        },
+      };
   }
 
   static async create(
@@ -137,7 +179,7 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
       runtime.lastError =
         error instanceof Error ? error.message : String(error);
       await runtime.disposeRegisteredResources('app create failed');
-      await runtime.lifecycleLogging?.close();
+      await runtime.closeLifecycleLog();
       throw error;
     }
   }
@@ -147,7 +189,7 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
     msg: string,
     err?: unknown,
   ): void {
-    if (!this.dataDir) return;
+    if (!this.dataDir || this.lifecycleLogClosed) return;
     const policy = normalizeRuntimeLogging(this.logging);
     this.lifecycleLogging ??= createLogging({
       level: policy.level ?? 'info',
@@ -161,6 +203,11 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
     this.lifecycleLogging
       .getLogger('lifecycle')
       [level]({ ...(err ? { err } : {}) }, msg);
+  }
+
+  private async closeLifecycleLog(): Promise<void> {
+    this.lifecycleLogClosed = true;
+    await this.lifecycleLogging?.close();
   }
 
   get signal(): AbortSignal {
@@ -455,7 +502,7 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
 
     this.events.removeAllListeners();
     this.lifecycleLog('info', 'Application stopped');
-    await this.lifecycleLogging?.close();
+    await this.closeLifecycleLog();
     this.transitionTo('destroyed');
     this.globalEvents.emit('app:destroyed', this.payload({ reason }));
   }

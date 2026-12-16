@@ -4,6 +4,7 @@ import {
 } from '@nocobase/app-client/plugins';
 
 import type { IndexingFormDefinition } from './indexing/types.js';
+import { KnowledgeConfigFormsProvider } from './config-forms.js';
 import { KnowledgeIndexingFormsProvider } from './indexing/provider.js';
 import locales from './locales/index.js';
 import { createKnowledgeRoutes, type KnowledgeRouteOptions } from './routes.js';
@@ -27,7 +28,9 @@ const knowledge: AppClientPluginFactory<KnowledgeClientOptions> =
     packageName: '@nocobase/app-plugin-knowledge',
     locales,
     serviceProviders: (options) =>
-      options.indexing === false ? [] : [KnowledgeIndexingFormsProvider],
+      options.indexing === false
+        ? [KnowledgeConfigFormsProvider]
+        : [KnowledgeConfigFormsProvider, KnowledgeIndexingFormsProvider],
     routes: (options) =>
       options.routes === false ? [] : createKnowledgeRoutes(options),
   });

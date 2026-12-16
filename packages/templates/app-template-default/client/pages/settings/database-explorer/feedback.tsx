@@ -1,12 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   CircleAlert,
+  Clock,
   DatabaseZap,
+  FileWarning,
   Inbox,
   LockKeyhole,
   LogIn,
   RefreshCw,
   SearchX,
+  ShieldAlert,
   Unplug,
   type LucideIcon,
 } from 'lucide-react';
@@ -24,6 +27,12 @@ const notices: Record<Notice, readonly [LucideIcon, boolean]> = {
   forbidden: [LockKeyhole, true],
   connectionNotFound: [Unplug, true],
   tableNotFound: [SearchX, true],
+  unresolvable: [FileWarning, true],
+  nameConflict: [FileWarning, true],
+  tableNameConflict: [FileWarning, true],
+  readDenied: [ShieldAlert, true],
+  invalidRequest: [CircleAlert, true],
+  timeout: [Clock, true],
   unavailable: [DatabaseZap, true],
   failed: [CircleAlert, true],
   noConnections: [Inbox, false],

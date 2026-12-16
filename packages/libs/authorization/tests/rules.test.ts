@@ -93,6 +93,46 @@ function readerStore(): MockPermissionSetStore {
 }
 
 describe('rule plugins', () => {
+  it('matches unified rules by resource, action and slot without matching a legacy namesake', async () => {
+    const orders = { type: 'resource', id: 'orders' } as const;
+    const defaults = defineDefaultAccessRule('minimum', orders)
+      .scope('view', 'orders', selection.all())
+      .build();
+    const shared = defineSharingRule('extra', orders)
+      .subjects(alice.principal)
+      .scope('view', 'orders', selection.records(['1']))
+      .build();
+    const limit = defineRestrictionRule('limit', orders)
+      .subjects(alice.principal)
+      .scope('view', 'orders', selection.recordAccess('personal'))
+      .build();
+    const authz = createAuthorization({
+      plugins: [
+        permissionSetsPlugin({ store: readerStore() }),
+        defaultAccessPlugin({ store: new MemoryRuleStore([defaults]) }),
+        sharingRulesPlugin({ store: new MemoryRuleStore([shared]) }),
+        restrictionRulesPlugin({ store: new MemoryRuleStore([limit]) }),
+      ],
+    });
+    const input = {
+      ...alice,
+      resource: orders,
+      action: 'view',
+      scopeKey: 'orders',
+    };
+    const resolve = authz.constraints.for(alice);
+    expect((await resolve.resolve(input)).map((c) => c.effect)).toEqual([
+      'expand',
+      'expand',
+      'restrict',
+    ]);
+    for (const change of [
+      { resource: { type: 'composite', id: 'orders' } },
+      { action: 'edit' },
+      { scopeKey: 'other' },
+    ])
+      expect(await resolve.resolve({ ...input, ...change })).toEqual([]);
+  });
   it('hands default access, sharing and restriction scopes to the resource handler', async () => {
     const rules = new MemoryRuleStore<SharingRule>([
       {

@@ -21,6 +21,14 @@ export type {
   PhysicalCollectionDetail,
 } from '../server/types.js';
 
+/** Options every read accepts. */
+export interface ReadOptions {
+  /** Cancels the request, such as when the person has moved on to another table. */
+  readonly signal?: AbortSignal;
+  /** Ask the server to drop what it has cached about the Collections before reading. */
+  readonly refresh?: boolean;
+}
+
 interface DataResponse<T> {
   readonly data: T;
 }
@@ -36,7 +44,7 @@ const NAMESPACE = 'databaseExplorer';
  * The largest page the server accepts. `allCollections` reads whole listings,
  * so it asks for the most it may to keep the number of round trips down.
  */
-const MAX_PAGE_SIZE = 100;
+export const MAX_PAGE_SIZE = 500;
 
 /** Typed reads against the plugin's endpoints. Every call is a GET; there is nothing to write. */
 export class DatabaseExplorerClient {
@@ -56,6 +64,7 @@ export class DatabaseExplorerClient {
   public async collections(
     connection: string,
     query: ListCollectionsQuery = {},
+    options: Pick<ReadOptions, 'signal'> = {},
   ): Promise<CollectionListResult> {
     const { data, meta } = await this.api.request<
       ListResponse<CollectionEntry, { readonly nextPageToken?: string }>
@@ -68,7 +77,9 @@ export class DatabaseExplorerClient {
         ...(query.pageToken === undefined
           ? {}
           : { pageToken: query.pageToken }),
+        ...(query.refresh ? { refresh: 'true' } : {}),
       },
+      ...(options.signal ? { signal: options.signal } : {}),
     });
     return {
       items: data,
@@ -112,18 +123,23 @@ export class DatabaseExplorerClient {
   public collection(
     connection: string,
     collection: string,
+    options: ReadOptions = {},
   ): Promise<CollectionDetail> {
     return this.get<CollectionDetail>(
       this.collectionPath(connection, collection),
+      options,
     );
   }
 
+  /** The physical table or view behind a Collection; a full inspection, so read it only when it is shown. */
   public physicalCollection(
     connection: string,
     collection: string,
+    options: ReadOptions = {},
   ): Promise<PhysicalCollectionDetail> {
     return this.get<PhysicalCollectionDetail>(
       `${this.collectionPath(connection, collection)}/physicalSchema`,
+      options,
     );
   }
 
@@ -135,9 +151,13 @@ export class DatabaseExplorerClient {
     return `${this.connectionPath(connection)}/collections/${encodeURIComponent(collection)}`;
   }
 
-  private get<T>(path: string): Promise<T> {
+  private get<T>(path: string, options: ReadOptions): Promise<T> {
     return this.api
-      .request<DataResponse<T>>({ path, query: {} })
+      .request<DataResponse<T>>({
+        path,
+        query: options.refresh ? { refresh: 'true' } : {},
+        ...(options.signal ? { signal: options.signal } : {}),
+      })
       .then(({ data }) => data);
   }
 }

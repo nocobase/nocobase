@@ -11,7 +11,11 @@ export interface FixturePlugin {
   readonly entries?: readonly ('client' | 'server' | 'cli')[];
   readonly peers?: readonly string[];
   readonly optionalPeers?: readonly string[];
+  /** Plugins it lists in `dependencies`. */
+  readonly dependencies?: readonly string[];
   readonly nocobase?: Record<string, unknown>;
+  /** Written as `exports` instead of the entries. */
+  readonly exports?: Record<string, unknown>;
 }
 
 /**
@@ -111,11 +115,16 @@ export async function createApplicationFixture(options: {
       JSON.stringify({
         name: plugin.name,
         version: plugin.version ?? '1.0.0',
-        exports: Object.fromEntries(
-          (plugin.entries ?? ['client', 'server']).map((entry) => [
-            `./${entry}`,
-            `./${entry}/index.js`,
-          ]),
+        exports:
+          plugin.exports ??
+          Object.fromEntries(
+            (plugin.entries ?? ['client', 'server']).map((entry) => [
+              `./${entry}`,
+              `./${entry}/index.js`,
+            ]),
+          ),
+        dependencies: Object.fromEntries(
+          (plugin.dependencies ?? []).map((name) => [name, '*']),
         ),
         peerDependencies: Object.fromEntries(
           [...(plugin.peers ?? []), ...(plugin.optionalPeers ?? [])].map(

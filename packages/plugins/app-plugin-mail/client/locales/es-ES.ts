@@ -7,6 +7,8 @@ import pagesEsES from '../../shared/locales/pages.es-ES.js';
 const esES: LocaleResource<typeof enUS> = {
   ...pagesEsES,
   content: {
+    memberSyncPending:
+      'El cuerpo aún no se ha descargado por completo. Podrá leerse tras la próxima sincronización del miembro.',
     tooLarge:
       'El cuerpo excede el límite de visualización de 16 MiB. Ábrelo en tu buzón original. Los archivos adjuntos aún se pueden descargar.',
     deferred:
@@ -27,6 +29,9 @@ const esES: LocaleResource<typeof enUS> = {
     selectPage: 'Página {{page}}',
     jumpTo: 'Ir a la página',
     go: 'Ir',
+    pageOf: 'Página {{page}} de {{pageCount}}',
+    firstPage: 'Primera página',
+    lastPage: 'Última página',
   },
   logs: {
     pagination: 'Paginación de registros',
@@ -45,6 +50,33 @@ const esES: LocaleResource<typeof enUS> = {
     refresh: 'Actualizar',
   },
   workspace: {
+    pagination: 'Páginas de mensajes',
+    pageNumber: 'Página {{page}}',
+    pageRange: '{{start}}-{{end}} de {{total}}',
+    noResults: '0 resultados',
+    accountOfMessage: 'Cuenta',
+    clearSearch: 'Borrar búsqueda',
+    filter: 'Filtro',
+    loadingConversation: 'Cargando conversación…',
+    noMatchingAccounts: 'No hay cuentas coincidentes',
+    participantHint: 'Muestra el correo que esta persona envió o recibió.',
+    participantDomainHint:
+      'Introduce una dirección completa, o @dominio para todas las personas de ese dominio.',
+    removeParticipantFilter: 'Quitar el filtro de participante {{value}}',
+    selectMessageHint:
+      'Elige una conversación de la lista o usa Filtro para acotarla.',
+    batch: {
+      actions: 'Acciones para los mensajes seleccionados',
+      addLabel: 'Añadir etiqueta',
+      clear: 'Borrar selección',
+      deleteConfirm: '¿Eliminar {{count}} conversaciones seleccionadas?',
+      deleteDescription:
+        'Los mensajes se mueven a la papelera; los que ya están en la papelera se eliminan definitivamente.',
+      result: 'Correctos: {{succeeded}}. Fallidos: {{failed}}.',
+      select: 'Seleccionar {{subject}}',
+      selectAll: 'Seleccionar todo en esta página',
+      selected: '{{count}} seleccionados',
+    },
     imapSourceRequired:
       'Abra la carpeta de origen antes de mover o eliminar este mensaje.',
     imapTrashMissing:
@@ -81,12 +113,10 @@ const esES: LocaleResource<typeof enUS> = {
     quotedMessage: 'Mensaje citado',
     uploadImage: 'Subir imagen',
     invalidImageType: 'Elija una imagen PNG, JPEG, GIF o WebP.',
-    pagination: 'Páginas de mensajes',
+    inlineImagesFailed:
+      'Algunas imágenes no se pudieron adjuntar y permanecen incrustadas en el mensaje, donde algunas aplicaciones de correo no las muestran.',
     previousPage: 'Página anterior',
     nextPage: 'Página siguiente',
-    pageNumber: 'Página {{page}}',
-    pageRange: '{{start}}-{{end}} de {{total}}',
-    noResults: '0 resultados',
     submissionUnknown:
       'No se pudo confirmar el resultado del envío. Consulte su buzón con el proveedor antes de volver a enviar.',
     submissionPartial:
@@ -110,8 +140,7 @@ const esES: LocaleResource<typeof enUS> = {
     allMail: 'Todo el correo',
     search: 'Buscar correo',
     participant: 'Participante',
-    participantHint:
-      'Dirección de correo electrónico completa o @dominio. Coincide únicamente con Desde, Hasta y Cc.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid:
       'Ingrese una dirección de correo electrónico completa válida o @dominio.',
     unreadOnly: 'No leído',
@@ -147,7 +176,6 @@ const esES: LocaleResource<typeof enUS> = {
     attachmentCount: 'Accesorios {{count}}',
     unknownSender: 'Remitente desconocido',
     noSubject: '(sin tema)',
-    loadMore: 'Cargar más',
     loadEarlier: 'Cargar mensajes anteriores',
     loading: 'Cargando correo…',
     syncAll: 'Sincronizar todos los buzones',
@@ -216,6 +244,11 @@ const esES: LocaleResource<typeof enUS> = {
       fontSizeSmall: 'Pequeño',
       fontSizeNormal: 'Normal',
       fontSizeLarge: 'Grande',
+      linkAddress: 'Dirección del enlace',
+      imageAddress: 'Dirección de la imagen',
+      insert: 'Insertar',
+      removeLink: 'Quitar enlace',
+      invalidAddress: 'Introduce una dirección que empiece por https://.',
     },
     scheduledAt: 'Enviar más tarde (opcional)',
     scheduleSendToggle: 'Programar envío',
@@ -290,7 +323,7 @@ const esES: LocaleResource<typeof enUS> = {
     cancel: 'Cancelar',
     saving: 'Guardando…',
     variablesHelp:
-      'Utilice marcadores de posición como {{record.customer.name}}. La página que incorpora este componente debe proporcionar los datos correspondientes; los marcadores de posición no coincidentes permanecen sin cambios.',
+      'Para rellenar datos del registro desde el que escribes, como el nombre del cliente, escribe su campo entre llaves dobles: {{record.customer.name}}. Un dato que el registro no tiene se queda tal como lo escribiste.',
   },
   labels: {
     list: 'Etiquetas',
@@ -330,6 +363,33 @@ const esES: LocaleResource<typeof enUS> = {
       violet: 'Violeta',
       pink: 'Rosa',
     },
+  },
+  personal: {
+    discardTitle: '¿Descartar los cambios sin guardar?',
+    discardDescription:
+      'Tus cambios no se han guardado. Si continúas, se perderán.',
+    keepEditing: 'Seguir editando',
+    discard: 'Descartar cambios',
+    clearSearch: 'Borrar búsqueda',
+    searchSignatures: 'Buscar firmas',
+    searchTemplates: 'Buscar plantillas',
+    searchLabels: 'Buscar etiquetas',
+    signatureSaved: 'Firma guardada',
+    templateSaved: 'Plantilla guardada',
+    labelSaved: 'Etiqueta guardada',
+    defaultSignature: 'Usar como firma predeterminada',
+    defaultSignatureHint:
+      'Se añade a los mensajes nuevos escritos desde esta cuenta. Cada cuenta tiene una firma predeterminada.',
+    imageTooLarge: 'Elige una imagen de 512 KB o menos.',
+    imageUnsupported: 'Elige una imagen PNG, JPEG, GIF o WebP.',
+    goToMail: 'Ir a Correo',
+    goToMailSettings: 'Ir a Conexiones de buzón',
+    goToAccounts: 'Ir a Cuentas',
+    signaturesNeedAccount:
+      'Una firma pertenece a una cuenta de correo. Conecta primero una cuenta.',
+    moreActions: 'Más acciones',
+    showPassword: 'Mostrar contraseña',
+    hidePassword: 'Ocultar contraseña',
   },
   settings: {
     eyebrow: 'Comunicación',
@@ -678,6 +738,132 @@ const esES: LocaleResource<typeof enUS> = {
       'El proveedor de correo rechazó la operación. Verifique la configuración del proveedor y el código de error a continuación.',
     unknown:
       'La operación de correo falló por un motivo inesperado. Comparta el siguiente código de error con el administrador de correo.',
+  },
+  configForms: {
+    section: {
+      title: 'Buzones',
+      description:
+        'Proveedores de correo con los que los miembros conectan sus buzones y cómo se sincroniza el correo',
+      providers: 'Proveedores de correo',
+    },
+    callback: {
+      title: 'URL de redirección OAuth',
+      description:
+        'Registra esta URL en Google Cloud Console o Microsoft Entra ID antes de añadir un proveedor de Gmail o Microsoft 365.',
+    },
+    variants: {
+      gmail: {
+        title: 'Gmail',
+        description: 'Gmail o Google Workspace, mediante Google OAuth',
+        hint: 'Crea en Google Cloud Console un cliente OAuth de tipo aplicación web y añade la URL de redirección OAuth que aparece sobre los proveedores a sus URI de redirección autorizados. Después copia aquí su ID y su secreto de cliente.',
+      },
+      microsoft: {
+        title: 'Microsoft 365',
+        description: 'Exchange Online, mediante Microsoft Entra ID',
+        hint: 'Registra una aplicación en Microsoft Entra ID, añade la URL de redirección OAuth que aparece sobre los proveedores como URI de redirección web, crea un secreto de cliente y copia aquí el ID de la aplicación (cliente) y el secreto.',
+      },
+      'imap-smtp': {
+        title: 'IMAP / SMTP',
+        description:
+          'Cualquier servicio de correo con IMAP y SMTP, como un servidor de empresa',
+        hint: 'Aquí solo se guardan las direcciones de los servidores, así que no hace falta ningún secreto. Cada miembro indica su dirección y su contraseña o contraseña de aplicación al conectar un buzón.',
+      },
+    },
+    fields: {
+      enabled: {
+        title: 'Activado',
+        description:
+          'Los miembros pueden conectar buzones nuevos con este proveedor.',
+      },
+      clientId: {
+        title: 'ID de cliente',
+      },
+      clientSecret: {
+        title: 'Secreto de cliente',
+        description:
+          'Se guarda cifrado. Al editar, déjalo vacío para conservar el actual.',
+      },
+      scopes: {
+        title: 'Ámbitos',
+        description:
+          'Ámbitos OAuth que se solicitan en lugar de los predeterminados.',
+      },
+      pushTopicName: {
+        title: 'Tema de Pub/Sub',
+        description:
+          'El tema de Google Cloud Pub/Sub para la sincronización en tiempo real, como projects/<project>/topics/<topic>. Configura también la URL del webhook de envío.',
+      },
+      tenant: {
+        title: 'Inquilino',
+        description:
+          'common, organizations o el ID de tu directorio (inquilino).',
+      },
+      imapHost: {
+        title: 'Servidor IMAP',
+      },
+      imapPort: {
+        title: 'Puerto IMAP',
+      },
+      imapSecure: {
+        title: 'IMAP con TLS',
+        description:
+          'Conecta con TLS desde el principio, normalmente en el puerto 993.',
+      },
+      smtpHost: {
+        title: 'Servidor SMTP',
+      },
+      smtpPort: {
+        title: 'Puerto SMTP',
+      },
+      smtpSecure: {
+        title: 'SMTP con TLS',
+        description:
+          'Conecta con TLS desde el principio, normalmente en el puerto 465.',
+      },
+      sentCopyMode: {
+        title: 'Copia de enviados',
+        description:
+          'server: el servidor de correo guarda lo enviado. client: la aplicación guarda una copia en la carpeta Enviados, para servidores que no lo hacen.',
+      },
+      automaticSyncIntervalMs: {
+        title: 'Intervalo de sincronización automática (ms)',
+        description:
+          'Cada cuánto se sincronizan los buzones conectados; al menos 60000.',
+      },
+      syncBatchSize: {
+        title: 'Mensajes por lote de sincronización',
+        description: 'De 1 a 200.',
+      },
+      logRetentionDays: {
+        title: 'Conservación de registros (días)',
+        description:
+          'Cuánto se conservan las sincronizaciones y envíos terminados; 0 los conserva para siempre.',
+      },
+      oauthCallbackUrl: {
+        title: 'Ruta de redirección OAuth',
+        description:
+          'Adónde vuelven Google y Microsoft tras la autorización. Se define en config.yml o con MAIL_OAUTH_CALLBACK_URL.',
+      },
+      oauthReturnUrl: {
+        title: 'Página tras la autorización',
+        description: 'Adónde llegan los miembros tras conectar un buzón.',
+      },
+      pushWebhookUrl: {
+        title: 'URL del webhook de envío',
+        description:
+          'La URL pública a la que llegan las notificaciones de envío de Gmail.',
+      },
+      pushWebhookSecret: {
+        title: 'Secreto del webhook de envío',
+        description:
+          'Comprueba que las notificaciones vienen de tu suscripción de Pub/Sub.',
+      },
+      jobs: {
+        title: 'Configuración de tareas',
+        description:
+          'La configuración de tareas en la que se ejecutan la sincronización y los envíos programados; vacía, sigue jobs.default.',
+      },
+    },
   },
 };
 

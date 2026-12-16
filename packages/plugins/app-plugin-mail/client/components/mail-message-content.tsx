@@ -10,6 +10,11 @@ import { MailHtmlBody } from './mail-html-body.js';
 interface MailMessageContentProps {
   readonly message: MailMessage;
   readonly title: string;
+  /**
+   * Whether an incomplete body offers to download it again, which only the account's owner can do. Without it, as on
+   * another member's message, the body says it can be read after the owner's next synchronization.
+   */
+  readonly canRetry?: boolean;
 }
 
 export function MailMessageContent(
@@ -30,6 +35,7 @@ export function MailMessageContent(
 function IncompleteContent({
   message,
   title,
+  canRetry = true,
 }: MailMessageContentProps): ReactElement {
   const mail = useMailClient();
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -58,13 +64,18 @@ function IncompleteContent({
           role='status'
         >
           <p>
-            {t(
-              current.contentError === 'IMAP_DETAIL_BODY_TOO_LARGE'
-                ? 'content.tooLarge'
-                : current.contentStatus === 'deferred'
-                  ? 'content.deferred'
-                  : 'content.failed',
-            )}
+            {current.contentError === 'IMAP_DETAIL_BODY_TOO_LARGE'
+              ? t('content.tooLarge')
+              : canRetry
+                ? t(
+                    current.contentStatus === 'deferred'
+                      ? 'content.deferred'
+                      : 'content.failed',
+                  )
+                : t('content.memberSyncPending', {
+                    defaultValue:
+                      'The body has not finished downloading. It can be read after the member’s next synchronization.',
+                  })}
           </p>
           {current.size !== undefined ? (
             <p className='text-muted-foreground'>
@@ -73,16 +84,18 @@ function IncompleteContent({
               })}
             </p>
           ) : null}
-          <Button
-            className='mt-2'
-            disabled={
-              busy || current.contentError === 'IMAP_DETAIL_BODY_TOO_LARGE'
-            }
-            onClick={() => void retry()}
-            variant='outline'
-          >
-            {t(busy ? 'content.loading' : 'content.retry')}
-          </Button>
+          {canRetry ? (
+            <Button
+              className='mt-2'
+              disabled={
+                busy || current.contentError === 'IMAP_DETAIL_BODY_TOO_LARGE'
+              }
+              onClick={() => void retry()}
+              variant='outline'
+            >
+              {t(busy ? 'content.loading' : 'content.retry')}
+            </Button>
+          ) : null}
           {error ? (
             <p className='mt-2 text-destructive' role='alert'>
               {t('content.retryFailed')}

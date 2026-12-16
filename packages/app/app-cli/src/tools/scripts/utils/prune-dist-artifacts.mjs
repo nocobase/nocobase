@@ -2,8 +2,8 @@
 //
 // The deployment tree is installed by `pnpm install --prod`, which fetches whole published packages. A package ships
 // what its author chose to publish, and for most of them that includes the `.d.ts` files a consumer compiles against,
-// the source maps a consumer debugs with, and a README. None of it is reachable from a running server: Node loads the
-// `.js`, and nothing in the tree opens a declaration or a map unless a debugger asks for one.
+// the source maps a consumer debugs with, and a README. Node loads the `.js`, but plugins that typecheck code at
+// runtime also read the compiler's standard library declarations.
 //
 // What this does NOT do is decide reachability. Every rule here is a file-extension rule applied to files nothing
 // executes, which is why it is safe in a way that pruning by import graph is not — a scan that resolves specifiers can
@@ -54,12 +54,13 @@ const isDocumentation = (fileName) =>
 /**
  * Paths kept whole, each because something reads a file the rules above would otherwise remove.
  *
- * `typescript/lib` holds `lib.*.d.ts`, which are inputs to the compiler rather than declarations describing it.
- * A plugin that runs `ts.createProgram` at run time to typecheck source needs them, and a program without its
- * standard library reports every global as undefined. TypeScript is an optional peer, so it is usually
- * absent from the tree entirely — but a deployment that installs it must get a working one.
+ * Plugins can load TypeScript by its package name or the workspace's `typescript6` alias.
+ * In either case, `ts.createProgram` needs the adjacent `lib.*.d.ts` files to resolve globals like `Number`.
  */
-const PRESERVED_PATHS = [path.join('typescript', 'lib')];
+const PRESERVED_PATHS = [
+  path.join('typescript', 'lib'),
+  path.join('typescript6', 'lib'),
+];
 
 const isPreserved = (relativePath) =>
   PRESERVED_PATHS.some(
@@ -80,7 +81,7 @@ const isPreserved = (relativePath) =>
  * - AI resource Markdown is packaged explicitly by its owning plugin. Keep package-owned Skill manifests when they
  *   are part of a plugin's published files; arbitrary Markdown is not a runtime dependency.
  *
- * Declarations are removed everywhere. They describe types for a compiler, and a deployment does not compile.
+ * Outside the preserved paths, declarations are removed from both first-party and third-party packages.
  */
 const shouldRemove = (relativePath, fileName) => {
   if (isPreserved(relativePath)) return false;

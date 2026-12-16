@@ -1,4 +1,12 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { format, parseISO } from 'date-fns';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +20,7 @@ import {
   MailRichTextEditor,
   MailSyncPolicyFields,
 } from '../../client/components/index.js';
+import { formatMailListTime } from '../../client/lib/mail-format.js';
 import type {
   MailAccountView,
   MailMessageSummary,
@@ -59,6 +68,32 @@ function selectCalendarDate(label: string, date: string): void {
   );
 }
 
+/** Opens a Select by its name and chooses an option, as a person does. */
+async function choose(select: string, option: string | RegExp): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('combobox', { name: select, expanded: false }),
+  );
+  await user.click(await screen.findByRole('option', { name: option }));
+}
+
+const chooseAccountType = (name: string | RegExp): Promise<void> =>
+  choose('Mail account type', name);
+
+/** What a Select offers: opens it, reads its options and closes it again. */
+async function optionsOf(select: string): Promise<(string | null)[]> {
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('combobox', { name: select, expanded: false }),
+  );
+  const names = within(await screen.findByRole('listbox'))
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+  return names;
+}
+
 describe('[UI][SEC] mail client components and capability states', () => {
   it('updates heading control when the caret moves between formatted blocks', () => {
     render(
@@ -81,9 +116,9 @@ describe('[UI][SEC] mail client components and capability states', () => {
     );
     const editor = screen.getByRole('textbox', { name: 'Heading body' });
     for (const [selector, expected] of [
-      ['h2 b', 'h2'],
-      ['h5', 'h5'],
-      ['p', 'p'],
+      ['h2 b', 'Heading 2'],
+      ['h5', 'Heading 5'],
+      ['p', 'Normal'],
     ]) {
       act(() => {
         const range = document.createRange();
@@ -93,7 +128,9 @@ describe('[UI][SEC] mail client components and capability states', () => {
         window.getSelection()!.addRange(range);
         document.dispatchEvent(new Event('selectionchange'));
       });
-      expect(screen.getByLabelText('Heading level')).toHaveValue(expected);
+      expect(
+        screen.getByRole('combobox', { name: 'Heading level' }),
+      ).toHaveTextContent(expected);
     }
   });
 
@@ -130,13 +167,15 @@ describe('[UI][SEC] mail client components and capability states', () => {
     }
   });
 
-  it('supports rich text size, heading, link, and image controls', () => {
-    const execCommand = vi.fn(() => true);
+  it('supports rich text size, heading, link, and image controls', async () => {
+    // What was selected each time a command ran: choosing in a toolbar list keeps the editor's selection.
+    const selected: [string, string | undefined][] = [];
+    const execCommand = vi.fn((command: string) => {
+      selected.push([command, window.getSelection()?.toString()]);
+      return true;
+    });
     const originalExecCommand = document.execCommand;
-    const prompt = vi
-      .spyOn(window, 'prompt')
-      .mockReturnValueOnce('https://example.com')
-      .mockReturnValueOnce('https://example.com/image.png');
+    const prompt = vi.spyOn(window, 'prompt');
     Object.defineProperty(document, 'execCommand', {
       configurable: true,
       value: execCommand,
@@ -166,22 +205,60 @@ describe('[UI][SEC] mail client components and capability states', () => {
         />,
       );
 
+      expect(await optionsOf('Font size')).toEqual([
+        '10',
+        '12',
+        '14',
+        '16',
+        '18',
+        '24',
+        '32',
+        '48',
+      ]);
       expect(
-        within(screen.getByLabelText('Font size'))
-          .getAllByRole('option')
-          .filter((option) => !option.hasAttribute('disabled'))
-          .map((option) => option.textContent),
-      ).toEqual(['10', '12', '14', '16', '18', '24', '32', '48']);
-      expect(screen.getByLabelText('Font size')).toHaveValue('14');
+        screen.getByRole('combobox', { name: 'Font size' }),
+      ).toHaveTextContent('14');
 
-      fireEvent.change(screen.getByLabelText('Font size'), {
-        target: { value: '12' },
+      const editor = screen.getByRole('textbox', { name: 'Message body' });
+      act(() => {
+        const range = document.createRange();
+        range.selectNodeContents(editor.querySelector('p')!);
+        window.getSelection()!.removeAllRanges();
+        window.getSelection()!.addRange(range);
       });
-      fireEvent.change(screen.getByLabelText('Heading level'), {
-        target: { value: 'h2' },
-      });
+      await choose('Font size', '12');
+      expect(
+        screen.getByRole('combobox', { name: 'Font size' }),
+      ).toHaveTextContent('12');
+      expect(selected).toContainEqual(['fontSize', 'Message']);
+      await choose('Heading level', 'Heading 2');
+      expect(selected).toContainEqual(['formatBlock', 'Message']);
+      // Addresses are asked for in a popover beside the button, which refuses one that is not a web address.
       fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
+      const linkAddress = await screen.findByLabelText('Link address');
+      fireEvent.change(linkAddress, {
+        target: { value: 'javascript:alert(1)' },
+      });
+      fireEvent.submit(linkAddress.closest('form')!);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Enter an address starting with https://.',
+      );
+      expect(execCommand).not.toHaveBeenCalledWith(
+        'createLink',
+        false,
+        'javascript:alert(1)',
+      );
+      fireEvent.change(linkAddress, {
+        target: { value: 'https://example.com' },
+      });
+      fireEvent.submit(linkAddress.closest('form')!);
       fireEvent.click(screen.getByRole('button', { name: 'Insert image' }));
+      const imageAddress = await screen.findByLabelText('Image address');
+      fireEvent.change(imageAddress, {
+        target: { value: 'https://example.com/image.png' },
+      });
+      fireEvent.submit(imageAddress.closest('form')!);
+      expect(prompt).not.toHaveBeenCalled();
 
       expect(execCommand).toHaveBeenCalledWith('fontSize', false, '7');
       expect(execCommand).toHaveBeenCalledWith('formatBlock', false, 'h2');
@@ -226,12 +303,10 @@ describe('[UI][SEC] mail client components and capability states', () => {
       <MailMessageList
         labels={{
           empty: 'No messages',
-          loadMore: 'Load more',
           noSubject: '(no subject)',
           unknownSender: 'Unknown sender',
         }}
         messages={[message]}
-        onLoadMore={vi.fn()}
         onSelect={vi.fn()}
       />,
     );
@@ -240,6 +315,101 @@ describe('[UI][SEC] mail client components and capability states', () => {
       'h-full',
       'overflow-y-auto',
     );
+  });
+
+  it('shows list times as the time today, the day this year and the full date before', () => {
+    const now = new Date(2026, 8, 8, 15, 0);
+    const at = (...parts: [number, number, number, number?, number?]) =>
+      new Date(...parts).toISOString();
+    expect(formatMailListTime(at(2026, 8, 8, 9, 5), 'en-US', now)).toBe(
+      '09:05',
+    );
+    expect(formatMailListTime(at(2026, 8, 8, 21, 40), 'zh-CN', now)).toBe(
+      '21:40',
+    );
+    expect(formatMailListTime(at(2026, 2, 4), 'zh-CN', now)).toBe('3月4日');
+    expect(formatMailListTime(at(2026, 2, 4), 'en-US', now)).toBe('Mar 4');
+    expect(formatMailListTime(at(2025, 11, 3), 'zh-CN', now)).toBe('2025/12/3');
+    expect(formatMailListTime(undefined, 'en-US', now)).toBe('');
+  });
+
+  it('checks rows for a batch and offers row actions without opening them', async () => {
+    const onSelect = vi.fn();
+    const onCheckedChange = vi.fn();
+    const toggleStarred = vi.fn();
+    const archive = vi.fn();
+    const message: MailMessageSummary = {
+      id: 'message-1',
+      accountId: 'account-1',
+      providerMessageId: 'provider-message-1',
+      folderIds: ['INBOX'],
+      labelIds: [],
+      to: [],
+      cc: [],
+      bcc: [],
+      subject: 'Quarterly plan',
+      read: false,
+      starred: false,
+      draft: false,
+      hasAttachments: false,
+      todo: false,
+    };
+    render(
+      <MailMessageList
+        labels={{
+          empty: 'No messages',
+          noSubject: '(no subject)',
+          unknownSender: 'Unknown sender',
+          select: (subject) => `Select ${subject}`,
+          star: 'Star',
+          archive: 'Archive',
+        }}
+        messages={[message]}
+        onSelect={onSelect}
+        selectedMessageId='message-1'
+        checkedKeys={new Set()}
+        onCheckedChange={onCheckedChange}
+        quickActions={{
+          toggleStarred,
+          archive,
+          canArchive: () => false,
+        }}
+      />,
+    );
+    const row = screen
+      .getByRole('button', { name: /Quarterly plan/ })
+      .closest('[data-slot="mail-message-row"]');
+    expect(row).toHaveAttribute('data-unread', 'true');
+    expect(
+      screen.getByRole('button', { name: /Quarterly plan/ }),
+    ).toHaveAttribute('aria-current', 'true');
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Quarterly plan' }),
+    );
+    expect(onCheckedChange).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'account-1:message:message-1' }),
+      true,
+    );
+    let finish: () => void = () => undefined;
+    toggleStarred.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const star = screen.getByRole('button', { name: 'Star' });
+    fireEvent.click(star);
+    fireEvent.click(star);
+    expect(toggleStarred).toHaveBeenCalledTimes(1);
+    expect(toggleStarred).toHaveBeenCalledWith(
+      expect.objectContaining({ message }),
+    );
+    expect(star).toBeDisabled();
+    await act(async () => finish());
+    expect(star).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Archive' }),
+    ).not.toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('renders local message labels as colored tags', () => {
@@ -273,12 +443,10 @@ describe('[UI][SEC] mail client components and capability states', () => {
         ]}
         labels={{
           empty: 'No messages',
-          loadMore: 'Load more',
           noSubject: '(no subject)',
           unknownSender: 'Unknown sender',
         }}
         messages={[message]}
-        onLoadMore={vi.fn()}
         onSelect={vi.fn()}
       />,
     );
@@ -286,7 +454,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(screen.getByTitle('Customers')).toHaveClass('bg-orange-50');
   });
 
-  it('connects the mail account type selected by the user', () => {
+  it('connects the mail account type selected by the user', async () => {
     const onConnect = vi.fn();
     const providers: readonly MailProviderView[] = [
       {
@@ -321,17 +489,20 @@ describe('[UI][SEC] mail client components and capability states', () => {
 
     const connect = screen.getByRole('button', { name: 'Connect account' });
     expect(connect).toBeDisabled();
-    const accountType = screen.getByLabelText('Mail account type');
-    expect(accountType.closest('label')).toHaveClass('grid', 'gap-2');
-    fireEvent.change(accountType, {
-      target: { value: 'microsoft:work' },
-    });
+    // Nothing is chosen yet: the trigger shows the placeholder.
+    expect(
+      screen.getByRole('combobox', { name: 'Mail account type' }),
+    ).toHaveTextContent('Select an account type');
+    await chooseAccountType('Microsoft 365 · work');
+    expect(
+      screen.getByRole('combobox', { name: 'Mail account type' }),
+    ).toHaveTextContent('Microsoft 365 · work');
     expect(connect).toBeEnabled();
     fireEvent.click(connect);
     expect(onConnect).toHaveBeenCalledWith(providers[1]);
   });
 
-  it('renders the provider-specific capability matrix in account type cards', () => {
+  it('renders the provider-specific capability matrix in account type cards', async () => {
     const providers: readonly MailProviderView[] = [
       {
         type: 'gmail',
@@ -402,9 +573,11 @@ describe('[UI][SEC] mail client components and capability states', () => {
         />,
       );
 
-      fireEvent.change(screen.getByLabelText('Mail account type'), {
-        target: { value: `${provider.type}:${provider.name}` },
-      });
+      await chooseAccountType(
+        provider.name === provider.type
+          ? provider.label
+          : `${provider.label} · ${provider.name}`,
+      );
 
       for (const [capability, enabled] of Object.entries(
         provider.capabilities,
@@ -421,7 +594,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
     }
   });
 
-  it('collects credentials for a credential-based Provider', () => {
+  it('collects credentials for a credential-based Provider', async () => {
     const onConnectCredentials = vi.fn();
     const provider: MailProviderView = {
       type: 'imap-smtp',
@@ -452,9 +625,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Mail account type'), {
-      target: { value: 'imap-smtp:other-mailbox' },
-    });
+    await chooseAccountType('Other mailbox · other-mailbox');
     const connect = screen.getByRole('button', { name: 'Connect account' });
     expect(connect).toBeDisabled();
     // A helper under the optional username must not stretch the adjacent email label's grid tracks.
@@ -506,7 +677,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(connect).toBeDisabled();
   });
 
-  it('shows an unconfigured IMAP and SMTP Provider in the account type list', () => {
+  it('shows an unconfigured IMAP and SMTP Provider in the account type list', async () => {
     const provider: MailProviderView = {
       type: 'imap-smtp',
       name: 'imap-smtp',
@@ -532,18 +703,17 @@ describe('[UI][SEC] mail client components and capability states', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Mail account type'), {
-      target: { value: 'imap-smtp:imap-smtp' },
-    });
+    await chooseAccountType('IMAP / SMTP · Server setup required');
     expect(
-      screen.getByRole('option', {
-        name: 'IMAP / SMTP · Server setup required',
-      }),
+      screen.getByRole('combobox', { name: 'Mail account type' }),
+    ).toHaveTextContent('IMAP / SMTP · Server setup required');
+    // The selected type's card says why it cannot be connected yet, and nothing offers to connect it.
+    expect(
+      screen.getByText('Server setup required', { selector: 'p' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Server setup required')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Connect account' }),
-    ).toBeDisabled();
+      screen.queryByRole('button', { name: 'Connect account' }),
+    ).not.toBeInTheDocument();
   });
 
   it('renders Provider capabilities and starts authorization', () => {
@@ -845,17 +1015,21 @@ describe('[UI][SEC] mail client components and capability states', () => {
       />,
     );
 
-    const headerTrigger = screen.getAllByRole('button', {
+    // Only the newest message opens at first, unread or not.
+    const headerTrigger = screen.getByRole('button', {
       name: 'Collapse message',
-    })[0];
+    });
     const header = headerTrigger.closest('header')!;
     expect(headerTrigger).toHaveAttribute('aria-expanded', 'true');
     expect(headerTrigger).toBeEmptyDOMElement();
     expect(header.querySelector('.lucide-chevron-down')).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: 'Expand message' }),
+    ).toHaveLength(1);
 
     fireEvent.click(within(header).getByRole('button', { name: 'Reply' }));
     expect(reply).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'message-1' }),
+      expect.objectContaining({ id: 'message-2' }),
     );
     expect(headerTrigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -864,17 +1038,15 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(header.querySelector('.lucide-chevron-right')).toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: 'Expand message' }),
-    ).toHaveLength(1);
-    expect(screen.getAllByText('First message')).toHaveLength(1);
-    expect(screen.getByText('Second message')).toBeInTheDocument();
+    ).toHaveLength(2);
+    fireEvent.click(headerTrigger);
     fireEvent.click(screen.getByRole('button', { name: 'Expand message' }));
-    expect(headerTrigger).toHaveAttribute('aria-expanded', 'true');
     expect(
       screen.getAllByRole('button', { name: 'Collapse message' }),
     ).toHaveLength(2);
   });
 
-  it('initializes expansion from read state and preserves it through read updates and pagination', () => {
+  it('opens the newest message first and preserves expansion through read updates and pagination', () => {
     const unread = {
       ...conversationMessage('unread', 'Alice', 'Unread body'),
       preview: 'Unread preview',
@@ -906,15 +1078,15 @@ describe('[UI][SEC] mail client components and capability states', () => {
     );
     const { rerender } = render(view([]));
     rerender(view([unread, read]));
-    expect(screen.getByText('Unread body')).toBeInTheDocument();
-    expect(screen.queryByText('Read body')).not.toBeInTheDocument();
-    expect(screen.getByText('Read preview')).toBeInTheDocument();
+    expect(screen.getByText('Read body')).toBeInTheDocument();
+    expect(screen.queryByText('Unread body')).not.toBeInTheDocument();
+    expect(screen.getByText('Unread preview')).toBeInTheDocument();
 
     const markedRead = { ...unread, read: true };
     rerender(view([markedRead, read]));
-    expect(screen.getByText('Unread body')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Expand message' }));
     expect(screen.getByText('Read body')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand message' }));
+    expect(screen.getByText('Unread body')).toBeInTheDocument();
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Collapse message' })[0],
     );
@@ -933,7 +1105,8 @@ describe('[UI][SEC] mail client components and capability states', () => {
     rerender(view([markedRead, read]));
     expect(
       screen.getAllByRole('button', { name: 'Expand message' }),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+    expect(screen.getByText('Read body')).toBeInTheDocument();
     rerender(view([read]));
     expect(screen.getByText('Read body')).toBeInTheDocument();
     expect(

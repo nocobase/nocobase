@@ -4,9 +4,15 @@ import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   templates: {
+    inheritHint: '欄を空にすると組み込みの文面に戻ります。',
+    messageTitle: 'タイトル',
+    messageBody: '本文',
+    save: '保存',
+    invalidTemplate: 'テンプレートの形式または変数が正しくありません。',
+    templateChanged: 'テンプレートが変更されました。再読み込みしてください。',
     title: '通知テンプレート',
     coverage:
-      'システムが自動的に送信する通知と、その内容です。ワークフローやカスタムコードから送信される通知は表示されない場合があります。このページは閲覧専用です。',
+      'システムが自動で送る通知とその内容です。ワークフローや独自コードが直接送る通知は含まれません。',
     filters: 'テンプレートを絞り込む',
     search: 'テンプレートを検索',
     category: 'カテゴリ',
@@ -24,7 +30,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     singleLocale: '{{language}}のみで送信されます。',
     status: '送信チャネル',
     statusHelp:
-      '各チャネルが設定済みかどうかを表示します。接続のテストや、通知が届くことの確認は行いません。',
+      'チャネルポリシーはプラグインが宣言し、ここでは読み取り専用です。「設定済み」は config.yml に有効なチャネルがあることだけを示し、配信の成功を意味しません。',
     configured: '設定済み',
     unconfigured: '未設定',
     enabled: 'オン',
@@ -33,15 +39,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     variablesHelp:
       '通知の送信時に実際の値に置き換えられるプレースホルダーです。',
     language: '言語',
-    synthetic:
-      '架空のサンプルデータを使用します。プレビューで通知が送信されることはありません。',
-    definition: '変数を含むテンプレート',
+    synthetic: '架空のサンプルデータを使い、送信はしません。',
     preview: 'プレビュー',
-    html: 'HTML 版（コードとして表示）',
     technical: '技術情報',
     templateId: 'テンプレート ID',
     package: 'パッケージ',
-    channelNames: 'チャネル名',
     channelTypes: {
       inApp: 'アプリ内メッセージ',
       email: 'メール',
@@ -53,6 +55,34 @@ const jaJP: LocaleResource<typeof enUS> = {
     retry: '再試行',
     empty: '通知テンプレートはまだありません。',
     noResults: '条件に一致するテンプレートはありません。',
+    allCategories: 'すべてのカテゴリ',
+    allChannels: 'すべてのチャネル',
+    builtIn: '組み込みの文面を使用中',
+    customized: 'カスタムの文面を使用中',
+    discard: '変更を破棄',
+    discardOnClose: '閉じると、文面の変更は失われます。',
+    discardOnLanguage:
+      '言語を切り替えると、現在の言語の未保存の変更は失われます。',
+    discardTitle: '未保存の変更を破棄しますか？',
+    editForbidden: '文面を変更するには管理権限が必要です。',
+    insertVariable: '変数を挿入：',
+    keepEditing: '編集を続ける',
+    kind: '通知種類',
+    noChannel: 'チャネル未設定',
+    notEditable:
+      'この通知種類の文面はプラグインのコードが提供するため、ここでは変更できません。',
+    reload: '再読み込み',
+    restore: '組み込みの文面に戻す',
+    restoreDescription:
+      '{{language}} のカスタムのタイトルと本文を削除し、組み込みの文面に戻します。',
+    restoreTitle: '組み込みの文面に戻しますか？',
+    restored: '組み込みの文面に戻しました。',
+    saveFailed: '文面を保存できませんでした。',
+    saved: '文面を保存しました。',
+    text: '文面',
+    unknownVariables:
+      '不明な変数 {{variables}} があります。修正してから保存してください。',
+    unsaved: '未保存の変更があります',
   },
   logs: {
     deliveryOperations: '配送業務',
@@ -123,7 +153,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   settings: {
     title: '通知',
     description:
-      '通知が使うチャネル、システムが送る通知の種類、すべての配信。チャネルは config.yml で設定します。テスト送信と再試行以外は読み取り専用です。',
+      '通知が使うチャネル、システムが送る通知の種類、すべての配信。チャネルは config.yml で設定します。',
     tabs: {
       channels: 'チャネル',
       kinds: '通知の種類',
@@ -132,35 +162,39 @@ const jaJP: LocaleResource<typeof enUS> = {
     loading: '読み込み中…',
     retryLoad: '再試行',
     errors: {
+      unauthorized:
+        'セッションの有効期限が切れました。もう一度サインインしてください。',
+      network: 'サーバーに接続できません。接続を確認して再試行してください。',
       forbidden: '通知設定を表示する権限がありません。',
       notFound: 'この項目はもう存在しません。',
       failed: '読み込めませんでした。接続を確認して再試行してください。',
     },
+    failedBadge: '{{count}} 件失敗',
+    refresh: '更新',
   },
   channels: {
-    configuration: 'Configuration',
     builtin: 'Built in · no setup required',
-    guideTitle: 'Add or change a channel',
-    promptTitle: 'Development agent prompt',
-    copyPrompt: 'Copy prompt',
+    guideTitle: 'チャネルの追加・変更方法',
+    promptTitle: '開発エージェント向けプロンプト',
     copied: 'Prompt copied.',
-    manualCopy: 'Select the prompt and copy it manually.',
+    manualCopy:
+      'コピーできませんでした。テキストを選択して手動でコピーしてください。',
     agentPrompt:
-      'Configure {{type}} in this NocoBase application. Check the installed notification plugins and use the application configuration mechanism for {{fields}}. Map secrets explicitly from the deployment environment. Keep credentials out of version control. Explain which files and environment variables change, how to restart, and who will receive the channel test.',
+      'この NocoBase アプリで「{{type}}」通知チャネルを設定してください。まず提供するプラグインが登録されていることを確認し、アプリの設定機構で {{fields}} を設定します。シークレットはデプロイ環境から明示的にマッピングし、認証情報はリポジトリに含めないでください。最後に変更したファイルとデプロイに必要な環境変数を挙げ、再起動とテストの方法、テストメッセージの送信先を説明してください。',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: 'Failed deliveries in the last 24 hours: {{count}}.',
+    failureSummary: '過去 24 時間に {{count}} 件の送信が失敗しました。',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',
       'dingtalk-webhook': 'DingTalk group',
       'web-push': 'Browser push',
       sms: 'SMS',
-      retry: 'Retry policy',
+      retry: '再試行ポリシー',
     },
     title: 'チャネル',
     failing: '{{channel}} は過去 24 時間に {{count}} 回失敗しました。',
-    showFailures: '失敗を表示',
+    showFailures: '失敗した記録を見る',
     empty:
       'チャネルが設定されていません。config.yml の notification.channels に追加してください。',
     columns: {
@@ -180,26 +214,71 @@ const jaJP: LocaleResource<typeof enUS> = {
     delivery: {
       title: '配信',
       retry: '再試行',
-      noRetry: '失敗時の自動再試行なし',
-      retryValue: '最大 {{count}} 回、{{seconds}} 秒間隔',
+      noRetry: '配信の再試行：失敗後は再試行しません',
+      retryValue: '配信の再試行：失敗後に最大 {{count}} 回、{{seconds}} 秒間隔',
       retryHint: 'config.yml の notification.retry で設定します。',
       jobs: 'ジョブ',
       jobsHint: '配信はこの設定のバックグラウンドジョブで実行されます。',
     },
     howTo: 'チャネルの追加方法',
     howToHint:
-      'config.yml の notification.channels にチャネルを追加し、アプリケーションを再起動します。チャネルの種類はインストール済みのプラグインが提供します。秘密情報は環境変数に置いてください。',
+      'config.yml の notification.channels にチャネルを追加し、アプリを再起動します。インストール済みプラグインが提供するチャネル種類だけを表示します。シークレットは環境変数に置いてください。',
     testTitle: '{{channel}} をテスト',
     testToYou:
       'あなた自身のアカウントまたはデバイスにだけテスト通知を送ります。配信ログに記録されます。',
     testToGroup:
       'このチャネルに設定されたグループまたはアドレスにテストメッセージを 1 件送ります。配信ログに記録されます。',
     testSend: 'テストを送信',
-    testSent: 'テスト記録 {{id}}',
+    testSent:
+      'テストを受け付けました · 記録 {{id}}。過去 24 時間の件数を更新しました。',
     testFailed: 'テストを送信できませんでした。',
+    acceptedLabel: '· 受付',
+    attention: '要確認',
+    builtinBadge: '組み込み',
+    config: {
+      audience: '送信先',
+      description:
+        'config.yml の notification.channels.{{name}} から読み込み、読み取り専用です。変更は再起動後に反映されます。',
+      disabled: '無効（enabled: false）',
+      enabled: '有効',
+      howToChange: '変更方法',
+      name: 'チャネル名',
+      secretHint:
+        'シークレットは設定済みかどうかのみ表示し、内容は表示しません。',
+      set: '設定済み',
+      settings: '設定',
+      status: '状態',
+      type: '種類',
+      unset: '未設定',
+    },
+    configured: '設定済みのチャネル',
+    configuredHint:
+      'config.yml の notification.channels から。変更は再起動後に反映されます',
+    copy: 'コピー',
+    emptyHint:
+      'メール、グループボット、SMS、ブラウザープッシュは config.yml の notification.channels に追加し、再起動後にここに表示されます。',
+    emptyTitle: 'ほかのチャネルはまだありません',
+    howToAdd: 'チャネルの追加方法',
+    noFailures: '失敗なし',
+    pendingCount: '待機・再試行中 {{count}}',
+    showDeliveries: '送信記録を見る',
+    testDisabled: 'このチャネルは config.yml で無効になっています。',
+    testSending: '送信中…',
+    testToEmail:
+      'あなたのアカウントのメールアドレスにだけテストメールを 1 通送り、送信記録に残します。',
+    testToInbox:
+      '自分のアプリ内受信箱にテストメッセージを 1 件送り、送信記録に残します。',
+    testToPhone:
+      '認証済みの電話番号にだけテスト SMS を 1 通送り、送信記録に残します。',
+    testUnsupported: 'このチャネル種類はテスト送信できません。',
+    unknownCount: '結果不明 {{count}}',
+    viewConfig: '{{channel}} の設定を見る',
+    yamlCopied: '設定例をコピーしました。',
+    yamlTitle: 'config.yml の例',
   },
   kinds: {
     policies: {
+      sender: '送信側が選択',
       required: '必須',
       on: '既定でオン',
       off: '既定でオフ',
@@ -210,6 +289,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     sentLast7Days: '7 日間で {{count}} 件送信',
     policyTitle: 'チャネルの方針',
     personCanChange: 'ユーザーが変更可能',
+    adjustableShort: 'ユーザーが変更可',
+    notAdjustableShort: 'ユーザーは変更不可',
+    policyHint:
+      '必須：ユーザーはオフにできません。既定でオン／オフ：個人設定 › 通知 で変更できます。チャネルポリシーは通知種類を登録したプラグインが宣言します。',
+    senderSelects: '送信側がチャネルを選び、設定済みチャネルに直接送信',
   },
   channelTypes: {
     'in-app': 'アプリ内メッセージ',
@@ -238,7 +322,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       '30d': '過去 30 日間',
       all: '全期間',
     },
-    search: '受信者またはソース ID',
+    search: '宛先・通知 ID・ソース ID（完全一致）',
     columns: {
       time: '時間',
       notification: '通知',
@@ -248,7 +332,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       attempts: '試行',
     },
     directSend: '直接送信',
-    loadMore: 'さらに読み込む',
     empty: '条件に一致する配信はありません。',
     details: '配信の詳細',
     source: 'ソース',
@@ -268,18 +351,205 @@ const jaJP: LocaleResource<typeof enUS> = {
       '{{channel}} でこの配信をもう一度送ります。理由は再試行の監査に記録されます。',
     reason: '理由',
     retryFailed: '配信を再試行できませんでした。',
+    allChannels: 'すべてのチャネル',
+    allKinds: 'すべての通知種類',
+    clearFilters: '絞り込みをクリア',
+    clearSearch: '検索をクリア',
+    copied: 'コピーしました。',
+    copy: '{{value}} をコピー',
+    deliveryId: '配信 ID',
+    notificationId: '通知 ID',
+    emptyHint: '通知を送信すると、ここに記録が表示されます。',
+    emptyTitle: '送信記録はまだありません',
+    noResults: '条件に一致する送信記録はありません。',
+    reasonPlaceholder: '例：SMTP のパスワードを更新した',
+    recipientLabel: '宛先',
+    retried: '配信を再送信しました。',
+    total: '合計 {{count}} 件',
   },
   preferences: {
     title: '通知',
     description:
       '通知の種類ごとに受け取る場所を選びます。変更は自動保存されます。',
+    methods: {
+      title: '受信方法',
+      inApp: 'オン',
+      inAppDetail: '上部バーのベルと受信箱ページ',
+      noEmail: 'メールアドレス未設定',
+      emailDetail: 'アカウントのメール',
+    },
+    tableTitle: '通知の受信設定',
+    tableDescription:
+      '各スイッチは個別に保存され、ほかのスイッチには影響しません。',
     notification: '通知',
     required: '常に送信',
-    requiredHint: '必須のチャネルは通知ポリシーで指定されます。',
-    emailHint: 'メールはアカウントのメールアドレスに届きます。',
-    pushHint: 'ブラウザープッシュは下でオンにしたデバイスに届きます。',
+    requiredHint:
+      '鍵付きの「必須」は通知の受信ポリシーで決まっており、オフにできません。',
+    notSent: 'このチャネルでは送信されません',
     empty: '選択できる通知はまだありません。',
+    emptyHint:
+      'インストール済みのプラグインが受信方法を選べる通知を送ると、ここに表示されます。メンバー招待など、送信側がチャネルを決める通知は含まれません。',
     saveFailed: '保存できませんでした。',
+    errors: {
+      unauthorized:
+        'セッションの有効期限が切れました。もう一度サインインして通知設定を表示してください。',
+      forbidden: '個人の通知設定を表示する権限がありません。',
+      notFound: 'このアプリケーションでは個人の通知設定を利用できません。',
+      network: 'サーバーに接続できません。接続を確認して再試行してください。',
+      failed: '通知設定を読み込めませんでした。もう一度お試しください。',
+    },
+  },
+  dataTable: {
+    firstPage: '最初のページ',
+    lastPage: '最後のページ',
+    nextPage: '次のページ',
+    previousPage: '前のページ',
+    pageOf: '{{pageCount}} ページ中 {{page}} ページ',
+    rowsPerPage: '1 ページの行数',
+    selectedCount: '{{total}} 行中 {{selected}} 行を選択。',
+  },
+  configForms: {
+    section: {
+      title: '通知チャネル',
+      description: '通知を送るチャネル。アプリ内の受信箱は組み込みです',
+      channels: '通知チャネル',
+    },
+    builtIn: {
+      title: '組み込みのチャネル',
+      description: '常に利用できます。ここでは変更も削除もできません。',
+      protected: '組み込み・保護済み',
+      plugin: 'プラグインが提供し、そのセクションで設定します',
+      view: '表示',
+    },
+    variants: {
+      email: {
+        title: 'メール',
+        description: 'システムのメール送信者で送信',
+        hint: 'システムのメール送信者（mailers）から送信者を選びます。送信者の追加と変更はそのセクションで行い、このチャネルはそのひとつを参照するだけです。',
+      },
+      smtp: {
+        title: 'SMTP',
+        description: '独自の SMTP サーバー',
+        hint: '独自の SMTP サーバーを使うチャネル向けです。複数の機能がメールを送るなら、共有のメール送信者を参照するメールチャネルをおすすめします。',
+      },
+      resend: {
+        title: 'Resend',
+        description: 'Resend のメール API',
+        hint: 'Resend のダッシュボードで API キーを作成し、差出人アドレスのドメインを認証してください。',
+      },
+      sms: {
+        title: 'SMS',
+        description: 'Alibaba Cloud または Tencent Cloud の SMS',
+        hint: 'サービスを選び、aliyun または tencent の下に認証情報を入力します。通知の種類ごとに承認済みテンプレートが必要です。templates.<kind>.templateId を設定し、templates.<kind>.params.<name> でテンプレートのパラメーターを埋めます。',
+      },
+      'feishu-webhook': {
+        title: 'Feishu Webhook',
+        description: 'Feishu のグループボット',
+        hint: 'Feishu のグループにカスタムボットを追加し、Webhook URL を貼り付けます。署名検証がオンなら署名シークレットも設定します。',
+      },
+      'dingtalk-webhook': {
+        title: 'DingTalk Webhook',
+        description: 'DingTalk のグループロボット',
+        hint: 'DingTalk のグループにカスタムロボットを追加し、Webhook URL を貼り付けます。ロボットが署名を使うなら署名シークレットも設定します。',
+      },
+      'wecom-webhook': {
+        title: 'WeCom Webhook',
+        description: 'WeCom のグループロボット',
+        hint: 'WeCom でグループロボットを追加し、https://qyapi.weixin.qq.com/ で始まる Webhook URL を貼り付けます。',
+      },
+    },
+    fields: {
+      enabled: {
+        title: '有効',
+        description: 'このチャネルで通知を送ります。',
+      },
+      mailer: {
+        title: 'メール送信者',
+        description: 'このチャネルが使うシステムのメール送信者の項目。',
+      },
+      from: {
+        title: '差出人',
+        description: '例: NocoBase <noreply@example.com>。',
+      },
+      replyTo: {
+        title: '返信先',
+      },
+      host: {
+        title: 'SMTP ホスト',
+      },
+      port: {
+        title: 'SMTP ポート',
+      },
+      secure: {
+        title: '最初から TLS',
+        description: '最初から TLS で接続します。通常はポート 465 です。',
+      },
+      authUser: {
+        title: 'ユーザー名',
+      },
+      authPass: {
+        title: 'パスワード',
+        description:
+          '暗号化して保存します。編集時に空のままにすると現在の値を保持します。',
+      },
+      apiKey: {
+        title: 'API キー',
+        description:
+          '暗号化して保存します。編集時に空のままにすると現在の値を保持します。',
+      },
+      service: {
+        title: 'SMS サービス',
+        description: 'aliyun または tencent。対応する認証情報を入力します。',
+      },
+      signName: {
+        title: '署名',
+        description: '承認済みの SMS 署名。',
+      },
+      templateId: {
+        title: 'テンプレート ID',
+        description: 'この種類の通知に使う承認済みテンプレート。',
+      },
+      templateParam: {
+        title: 'テンプレートのパラメーター',
+        description: '通知の値でテンプレートのパラメーターを埋めます。',
+      },
+      aliyunAccessKeyId: {
+        title: 'Alibaba Cloud AccessKey ID',
+      },
+      aliyunAccessKeySecret: {
+        title: 'Alibaba Cloud AccessKey シークレット',
+      },
+      aliyunEndpoint: {
+        title: 'Alibaba Cloud エンドポイント',
+      },
+      aliyunRegionId: {
+        title: 'Alibaba Cloud リージョン',
+      },
+      tencentSecretId: {
+        title: 'Tencent Cloud SecretId',
+      },
+      tencentSecretKey: {
+        title: 'Tencent Cloud SecretKey',
+      },
+      tencentSdkAppId: {
+        title: 'SMS SdkAppId',
+        description: 'Tencent Cloud コンソールの SMS アプリケーション ID。',
+      },
+      tencentEndpoint: {
+        title: 'Tencent Cloud エンドポイント',
+      },
+      tencentRegion: {
+        title: 'Tencent Cloud リージョン',
+      },
+      webhookUrl: {
+        title: 'Webhook URL',
+        description: 'ボットのトークンを含むため暗号化して保存します。',
+      },
+      secret: {
+        title: '署名シークレット',
+        description: 'ボットが署名を検証する場合のみ。',
+      },
+    },
   },
 };
 

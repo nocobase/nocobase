@@ -11,8 +11,7 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
-const { default: NewSkillPage } =
-  await import('../../client/pages/skills/new.js');
+const { NewSkillPage } = await import('../../client/pages/skills/new.js');
 
 async function cancelAndAnswer(answer: string): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: 'actions.cancel' }));

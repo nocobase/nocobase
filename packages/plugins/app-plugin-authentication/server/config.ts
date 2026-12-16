@@ -194,7 +194,24 @@ export function defineAuthConfig(
         ? (definition.validate as readonly ConfigValidator<AuthConfig>[])
         : [definition.validate as ConfigValidator<AuthConfig>];
   return defineAppConfig<AuthConfig>({
-    defaults: definition.defaults,
+    writable: [
+      'emailAndPassword.disableSignUp',
+      'emailAndPassword.autoSignIn',
+      'passwordReset.enabled',
+      'passwordReset.mailer',
+    ],
+    apply: 'restart',
+    ...definition,
+    fields: {
+      'emailAndPassword.disableSignUp': { type: 'boolean' },
+      'emailAndPassword.autoSignIn': { type: 'boolean', secret: false },
+      'passwordReset.enabled': { type: 'boolean' },
+      'passwordReset.mailer': {
+        type: 'string',
+        description: 'Name of an application mailer.',
+      },
+      ...definition.fields,
+    },
     validate: [validateAuthConfig, ...extra],
     public: [...new Set([...AUTH_PUBLIC_PATHS, ...(definition.public ?? [])])],
     env: { ...AUTH_ENVIRONMENT, ...definition.env },

@@ -20,6 +20,16 @@ const esES: LocaleResource<typeof enUS> = {
     other: 'Otro',
   },
   options: {
+    roles: {
+      title: 'Roles y permisos',
+      view: 'Ver',
+      create: 'Crear',
+      edit: 'Editar',
+      delete: 'Eliminar',
+      assign: 'Asignar miembros',
+      humanOnly:
+        'Cambiar un rol cambia lo que pueden hacer sus miembros; solo una persona con sesión iniciada puede hacerlo.',
+    },
     defaultAndSharing: 'Usar alcance de datos predeterminado',
     actions: {
       assign: 'Administrar asignaciones',

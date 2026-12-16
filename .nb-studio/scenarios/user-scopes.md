@@ -48,7 +48,7 @@ function: User scopes (choosing people)
   {
     "key": "user-scopes.preview-for-someone",
     "title": "Only people who may edit a user can preview a scope as that user",
-    "expected": "Someone with only Users · View previews a scope for themselves, with or without naming themselves, and naming another person is refused with 403; an administrator who may edit that person's account previews the scope as them and sees the people resolved relative to them.",
+    "expected": "A member with Users · View can preview a scope for themselves. For another person, the preview shows matching people if the member can edit that account. A visible account outside the edit scope returns 403. Hidden and missing accounts both return 404 with USER_NOT_FOUND.",
     "permission": true
   }
 ]

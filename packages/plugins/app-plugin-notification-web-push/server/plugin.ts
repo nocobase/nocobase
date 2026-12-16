@@ -7,7 +7,7 @@ import {
 
 import serviceProviders from './providers/index.js';
 import locales from './locales/index.js';
-import { createDeviceRoutes } from './routes/devices.js';
+import routes from './routes/index.js';
 import { createWorkerRoutes, type PushWorkerOptions } from './worker.js';
 
 export function defineWebPushPlugin(
@@ -18,7 +18,7 @@ export function defineWebPushPlugin(
     packageName: '@nocobase/app-plugin-notification-web-push',
     serviceProviders,
     locales,
-    routes: [createDeviceRoutes(), createWorkerRoutes(worker)],
+    routes: [...routes, createWorkerRoutes(worker)],
     database: {
       migrations: './database/migrations',
     },

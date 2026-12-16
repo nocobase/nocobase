@@ -149,6 +149,7 @@ type Ending =
   | { kind: 'upgrade' }
   | { kind: 'cancel' }
   | { kind: 'lost'; code: string }
+  | { kind: 'rejected'; detail: string }
   | { kind: 'shutdown' }
   | { kind: 'idle' };
 
@@ -443,6 +444,13 @@ export class RunWorker {
       onFatal: (error) => {
         if (LOST_CODES.has(error.reason))
           this.end({ kind: 'lost', code: error.reason });
+        else {
+          const cause = this.redactor.text(`${error.reason}: ${error.message}`);
+          this.end({
+            kind: 'rejected',
+            detail: `The server rejected run events (${cause.slice(0, 1_000)}). The runner stopped the agent.`,
+          });
+        }
       },
       onResponse: (body) => this.answered(body),
     });
@@ -675,6 +683,7 @@ export class RunWorker {
         `run ${this.runId}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
       );
       if (this.ending?.kind === 'lost') return 'leaseLost';
+      if (this.ending?.kind === 'rejected') await this.stopTool();
       return await this.finishFailed(
         isDiskFull(error) ? 'runnerDiskFull' : 'unknown',
         error instanceof Error ? error.message : String(error),
@@ -736,8 +745,12 @@ export class RunWorker {
             `run ${this.runId}: release failed: ${error instanceof Error ? error.message : String(error)}`,
           ),
         );
-      // A lost run's events can no longer be delivered; everything else was drained before reporting.
-      if (this.spool.size === 0 || this.ending?.kind === 'lost')
+      // A fatal response or a lost lease makes further delivery impossible.
+      if (
+        this.spool.size === 0 ||
+        this.ending?.kind === 'lost' ||
+        this.spool.failure !== undefined
+      )
         await this.spool.remove();
       await removeRecord(this.deps.paths, this.runId);
     }
@@ -1084,7 +1097,8 @@ export class RunWorker {
         this.recordEvent(next.value);
       }
       if (this.ending !== undefined) return this.finishEnding();
-      const result = await handle.result;
+      const result = await Promise.race([handle.result, ended]);
+      if (result === 'ended') return this.finishEnding();
       this.handle = undefined;
       // Steered inputs the agent never picked up go into the next turn.
       this.steered.clear();
@@ -1355,7 +1369,6 @@ export class RunWorker {
     unredacted: string,
     remove = false,
   ): Promise<WorkerOutcome> {
-    const detail = this.redactor.text(unredacted);
     await this.updateRecord({ phase: 'reporting' }).catch(() => undefined);
     const repos = await this.repoReports(false).catch(() => []);
     let saved: string;
@@ -1379,10 +1392,14 @@ export class RunWorker {
       await this.drainEvents();
     }
 
+    // A rejection can arrive during the final drain of an already-failing turn.
+    const rejected = this.ending?.kind === 'rejected' ? this.ending : undefined;
+    const failure = rejected === undefined ? reason : 'unknown';
+    const detail = this.redactor.text(rejected?.detail ?? unredacted);
     try {
       await this.report(routePath(RUNNER_ROUTES.fail, { runId: this.runId }), {
-        reason,
-        ...(reason === 'toolQuota' && this.quota ? { quota: this.quota } : {}),
+        reason: failure,
+        ...(failure === 'toolQuota' && this.quota ? { quota: this.quota } : {}),
         detail: saved === '' ? detail : `${detail}\n\n${saved}`,
         handledInputIds: [...this.delivered],
         usage: this.usage,
@@ -1394,7 +1411,7 @@ export class RunWorker {
         return 'leaseLost';
       throw error;
     }
-    this.deps.log(`run ${this.runId}: failed (${reason}): ${detail}`);
+    this.deps.log(`run ${this.runId}: failed (${failure}): ${detail}`);
     return 'failed';
   }
 
@@ -1408,6 +1425,8 @@ export class RunWorker {
           `run ${this.runId}: lease lost (${ending.code}); tool stopped`,
         );
         return 'leaseLost';
+      case 'rejected':
+        return this.finishFailed('unknown', ending.detail);
       case 'cancel': {
         const saved = await this.saveLocal(true);
         this.writeEvent({

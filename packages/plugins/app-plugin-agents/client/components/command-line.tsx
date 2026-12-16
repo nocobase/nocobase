@@ -14,7 +14,7 @@ export function CommandLine({
   readonly command: string;
   readonly expanded?: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const notify = useNotify();
   const [copied, setCopied] = useState(false);
 

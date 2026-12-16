@@ -5,6 +5,8 @@ import {
 import { OnlineAgentUIStreams } from './online/agent/transport/streams.js';
 import type { OnlineAgentRecoveryConfig } from './online/agent/types.js';
 import { OnlineAgentConfigurator } from './online/agent/configuration.js';
+import { registerChatAgentScope } from './online/agent/chat-agent-scope.js';
+import { usableChatAgents } from './core/agents/chat-agents.js';
 import { RunnerOnlineAgentAdapter } from './online/agent/runner/backend.js';
 import type { ServiceResolver } from '@nocobase/service-provider';
 import { OnlineAgentService } from './online/agent/service.js';
@@ -81,6 +83,7 @@ import {
   availableAgents,
   createAgentActionCatalog,
   createAgentService,
+  findAgent,
   listAgents,
   type AgentActionCatalog,
   type AgentService,
@@ -139,6 +142,7 @@ import {
   createRunMountRegistry,
   createRunnerReports,
   createRunService,
+  createOnlineTurnRecorder,
   createAvailability,
   createSubjectRegistry,
   createRunnerView,
@@ -164,6 +168,14 @@ import {
 
 import { createSandboxProvider } from './online/sandbox/provider.js';
 import type { OnlineAgentSandboxOptions } from './online/sandbox/types.js';
+/** Display and onboarding metadata for the application's branded CLI (`package.json -> nocobase.cli`). */
+export interface AppCliBrandInfo {
+  readonly bin: string;
+  readonly displayName: string;
+  readonly envPrefix?: string;
+  readonly hasSkills: boolean;
+}
+
 export interface AgentsDeps {
   readonly modelServices?: boolean;
   readonly uiRecovery?: OnlineAgentRecoveryConfig;
@@ -189,6 +201,8 @@ export interface AgentsDeps {
   readonly manifestUrl?: string;
   /** The application CLI a run exposes to its agent (`agents.cli`); named after `app` when left out (`resolveAgentCli`). */
   readonly cli?: Partial<AgentCli>;
+  /** Brand metadata for the "Use <App> in agent" onboarding flow, read from `package.json -> nocobase.cli`. */
+  readonly cliBrand?: Partial<AppCliBrandInfo>;
   readonly clock?: Clock;
   /** How a runner's claim waits its turn for a run (`claimPace`); real timers when left out. */
   readonly claimPause?: (ms: number, signal?: AbortSignal) => Promise<void>;
@@ -242,6 +256,8 @@ export interface Agents {
   readonly app: RunApp;
   /** The application's CLI (`agents.cli`, resolved): what runs talk to it with and what the install script installs. */
   readonly cli: AgentCli;
+  /** Brand metadata for the "Use <App> in agent" onboarding UI. */
+  readonly cliBrand: AppCliBrandInfo;
   /** The runners people connect (each a runtime): registration, keys, heartbeats, what people change about one. */
   readonly runners: RunnerService;
   readonly diagnostics: RunnerDiagnostics;
@@ -305,7 +321,7 @@ export interface Agents {
   readonly subjects: SubjectRegistry;
   /** Which business actions each caller holds, as the application says (`gate.set`). */
   readonly gate: CallerGate;
-  /** The business actions an agent has: its own when the application wires a catalog or a gate, else those every agent has. */
+  /** The business actions an agent has: saved on the agent at creation or by an editor. */
   readonly agentActions: (agent: Agent) => readonly string[];
   /** The business actions an agent may be configured with, as the application offers them. */
   readonly actions: AgentActionCatalog;
@@ -429,6 +445,9 @@ export function createAgents(deps: AgentsDeps): Agents {
     ids,
     clock,
     people,
+    ...(modelServicesEnabled
+      ? { modelServices: () => modelServices.list() }
+      : {}),
     owned: {
       withdrawQueued: async (unit, agentId, byUserId) => {
         await runs.withdrawQueued(
@@ -438,6 +457,10 @@ export function createAgents(deps: AgentsDeps): Agents {
       },
     },
   });
+  agents.setDefaults(() => ({
+    instructions: null,
+    actions: actions.defaults(),
+  }));
   const eligibility = createClaimEligibility({
     clock,
     runners,
@@ -577,6 +600,19 @@ export function createAgents(deps: AgentsDeps): Agents {
     people,
     settings: chat,
     nativeAvailable,
+    chatAgents: async (audience) =>
+      usableChatAgents(
+        await agents.list(),
+        await modelServices.list(),
+        audience,
+      ),
+    modelServiceTitles: async () =>
+      new Map(
+        (await modelServices.list()).map((service) => [
+          service.name,
+          service.title,
+        ]),
+      ),
     nativeHistory: async (values) =>
       sessions.native.messages.public(
         await sessions.native.messages.validate(values),
@@ -597,6 +633,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     onError: (error) => onError('OnlineAgent UI recovery failed.', error),
   });
   const configurator = new OnlineAgentConfigurator();
+  registerChatAgentScope(configurator, skills);
   const runnerOnlineAgent = new RunnerOnlineAgentAdapter({
     configurator,
     measure: deps.measureOnlineAgent,
@@ -625,7 +662,11 @@ export function createAgents(deps: AgentsDeps): Agents {
   const onlineAgent = new OnlineAgentService({
     nativeEnabled: modelServicesEnabled,
     configurator,
-    sandboxProvider: createSandboxProvider({ skills, ...deps.sandbox }),
+    sandboxProvider: createSandboxProvider({
+      skills,
+      findAgent: (id) => findAgent(tx.read(), id),
+      ...deps.sandbox,
+    }),
     runner: runnerOnlineAgent,
     uiStreams,
     sessions,
@@ -636,7 +677,7 @@ export function createAgents(deps: AgentsDeps): Agents {
       search: (request) => gateway.search(request),
     },
     fileInputs,
-    modelUsage,
+    onlineTurns: createOnlineTurnRecorder({ tx, ids, clock }),
     model: (ref, sessionId) => fileInputs.model(ref, sessionId),
     defaultModel: async () =>
       (await modelServices.catalog()).defaultModel ?? null,
@@ -646,9 +687,7 @@ export function createAgents(deps: AgentsDeps): Agents {
   subjects.register(conversations.binding);
   registerCoreContextKinds(conversations, agents, runs);
   const gate = createCallerGate();
-  // Without a catalog or a gate of the application's own, every agent has the same actions: those offered by default.
-  const agentActions = (agent: Agent): readonly string[] =>
-    gate.custom() || actions.provided() ? agent.actions : actions.defaults();
+  const agentActions = (agent: Agent): readonly string[] => agent.actions;
 
   events.on('run.queued', () => signal.notify());
   events.on('run.requeued', () => signal.notify());
@@ -704,22 +743,36 @@ export function createAgents(deps: AgentsDeps): Agents {
         userId,
         now: clock.now(),
       }),
-    views: async (conn, userId, options) =>
-      agentViews(
-        conn,
-        (await listAgents(conn)).filter((agent) => agent.source === 'runner'),
-        {
-          availability,
-          userId,
-          canEdit: options.canEdit,
-          now: clock.now(),
-          suggestion: agents.suggestion,
-          actionsOf: agentActions,
-        },
-      ),
+    views: async (conn, userId, options) => {
+      const shown = (await listAgents(conn)).filter(
+        (agent) =>
+          agent.source === 'runner' ||
+          (modelServicesEnabled && agent.source === 'service'),
+      );
+      return agentViews(conn, shown, {
+        availability,
+        userId,
+        canEdit: options.canEdit,
+        now: clock.now(),
+        suggestion: agents.suggestion,
+        actionsOf: agentActions,
+        // Only Chat Agents need the services, which cost a read.
+        modelServices: shown.some((agent) => agent.source === 'service')
+          ? await modelServices.list()
+          : [],
+      });
+    },
     eligibility,
     app,
     cli,
+    cliBrand: {
+      bin: deps.cliBrand?.bin ?? cli.name,
+      displayName: deps.cliBrand?.displayName ?? app.name,
+      ...(deps.cliBrand?.envPrefix
+        ? { envPrefix: deps.cliBrand.envPrefix }
+        : {}),
+      hasSkills: deps.cliBrand?.hasSkills ?? false,
+    },
     runners,
     runnerView: createRunnerView({
       agents,
@@ -771,12 +824,20 @@ export function createAgents(deps: AgentsDeps): Agents {
       clock,
       people,
       subjects,
-      // Disabling execution preserves access to authorized historical usage.
-      includeOnlineUsage: modelServicesEnabled
-        ? nativeAvailable
-        : () => Promise.resolve(true),
+      serviceTitles: async () =>
+        new Map(
+          (await modelServices.list()).map((service) => [
+            service.name,
+            service.title,
+          ]),
+        ),
     }),
-    prices: createPriceService({ tx, ids, clock }),
+    prices: createPriceService({
+      tx,
+      ids,
+      clock,
+      services: () => modelServices.list(),
+    }),
     conversations,
     chatAttachments: chatAttachments.service,
     chat,

@@ -728,6 +728,44 @@ const viVN: LocaleResource<typeof enUS> = {
     forbidden: 'Bạn không có quyền làm điều này.',
     requestFailed: 'Yêu cầu không thành công. Vui lòng thử lại.',
   },
+  configForms: {
+    section: {
+      title: 'Cơ sở tri thức',
+      description:
+        'Nơi lưu tệp của cơ sở tri thức, cách lập chỉ mục tài liệu và cách dọn tệp tải lên không dùng',
+    },
+    fields: {
+      proposals: {
+        title: 'Đề xuất',
+        description:
+          'Cho phép tác tử và thành viên đề xuất thay đổi để duyệt; tắt sẽ ẩn đề xuất mà không ảnh hưởng tài liệu.',
+      },
+      disk: {
+        title: 'Ổ đĩa',
+        description: 'Ổ đĩa lưu trữ tệp dùng cho tệp của cơ sở tri thức.',
+      },
+      indexing: {
+        title: 'Lập chỉ mục',
+      },
+      jobs: {
+        title: 'Cấu hình tác vụ',
+        description:
+          'Cấu hình tác vụ chạy việc lập chỉ mục; để trống thì theo jobs.default.',
+      },
+      maxFileSize: {
+        title: 'Kích thước tệp tối đa (byte)',
+        description: 'Tệp lớn nhất cơ sở tri thức lưu.',
+      },
+      cleanupIntervalMinutes: {
+        title: 'Khoảng dọn dẹp (phút)',
+        description: 'Bao lâu dọn tệp tải lên không dùng một lần.',
+      },
+      cleanupGraceHours: {
+        title: 'Thời gian chờ dọn dẹp (giờ)',
+        description: 'Tệp tải lên không dùng phải cũ bao lâu mới bị xóa.',
+      },
+    },
+  },
 };
 
 export default viVN;

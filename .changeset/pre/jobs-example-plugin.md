@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-plugin-jobs-example': minor
-'@nocobase/app-template-examples': patch
 ---
 
 Add `@nocobase/app-plugin-jobs-example`, a plugin demonstrating both executors of the application's jobs service; it replaces `@nocobase/app-plugin-schedule-example`

@@ -1,4 +1,4 @@
-import { Link2 } from 'lucide-react';
+import { Eye, EyeOff, Link2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -7,7 +7,13 @@ import { useMailExtensions } from '../extensions.js';
 import { MailSlotBoundary } from './mail-slot-boundary.js';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
-import { NativeSelect } from './ui/native-select.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select.js';
 
 export interface MailAccountConnectorLabels {
   readonly accountType: string;
@@ -21,6 +27,8 @@ export interface MailAccountConnectorLabels {
   readonly username?: string;
   readonly usernameDescription?: string;
   readonly password?: string;
+  readonly showPassword?: string;
+  readonly hidePassword?: string;
   readonly displayName?: string;
 }
 
@@ -66,11 +74,17 @@ export function MailAccountConnector({
   const titleOf = (provider: MailProviderView): string =>
     providerTypes.get(provider.type)?.title ?? provider.label;
   const usernameDescriptionId = useId();
+  const accountTypeLabelId = useId();
+  const passwordId = useId();
+  // Its type and, where it is not the type's only service, its name, such as Gmail · google.
+  const optionLabel = (provider: MailProviderView): string =>
+    `${titleOf(provider)}${provider.name === provider.type ? '' : ` · ${provider.name}`}`;
   const [selectedKey, setSelectedKey] = useState('');
   const [address, setAddress] = useState('');
   const [username, setUsername] = useState(credentialDefaults?.username ?? '');
   const [password, setPassword] = useState(credentialDefaults?.password ?? '');
   const [displayName, setDisplayName] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const selectedProvider = useMemo(
     () => providers.find((provider) => providerKey(provider) === selectedKey),
     [providers, selectedKey],
@@ -95,60 +109,91 @@ export function MailAccountConnector({
     address.trim().length > 0 &&
     password.length > 0 &&
     onConnectCredentials !== undefined;
+  const connectButton = (
+    <Button
+      disabled={
+        !selectedProvider ||
+        !providerConfigured ||
+        connecting ||
+        (usesCredentials && !credentialsReady)
+      }
+      onClick={
+        usesCredentials
+          ? undefined
+          : () => {
+              if (selectedProvider) onConnect(selectedProvider);
+            }
+      }
+      type={usesCredentials ? 'submit' : 'button'}
+    >
+      <Link2 aria-hidden='true' className='size-4' />
+      {connecting ? labels.connecting : labels.connect}
+    </Button>
+  );
 
   return (
     <div className='space-y-4'>
-      <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end'>
-        <label className='grid gap-2 text-sm font-medium'>
-          <span>{labels.accountType}</span>
-          <NativeSelect
-            onChange={(event) => {
-              setSelectedKey(event.target.value);
+      <div
+        className={
+          CustomConnect || usesCredentials
+            ? 'grid gap-3'
+            : 'grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end'
+        }
+      >
+        <div className='grid gap-2 text-sm font-medium'>
+          <span id={accountTypeLabelId}>{labels.accountType}</span>
+          <Select
+            value={selectedKey || null}
+            onValueChange={(next) => {
+              setSelectedKey(typeof next === 'string' ? next : '');
               setAddress('');
               setUsername(credentialDefaults?.username ?? '');
               setPassword(credentialDefaults?.password ?? '');
               setDisplayName('');
-            }}
-            value={selectedKey}
-          >
-            <option value=''>{labels.chooseAccountType}</option>
-            {providers.map((provider) => (
-              <option key={providerKey(provider)} value={providerKey(provider)}>
-                {titleOf(provider)}
-                {provider.name === provider.type ? '' : ` · ${provider.name}`}
-                {provider.configured === false
-                  ? ` · ${labels.configurationRequired}`
-                  : ''}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-        {CustomConnect ? null : (
-          <Button
-            disabled={
-              !selectedProvider ||
-              !providerConfigured ||
-              connecting ||
-              (usesCredentials && !credentialsReady)
-            }
-            onClick={() => {
-              if (!selectedProvider) return;
-              if (usesCredentials) {
-                onConnectCredentials?.(selectedProvider, {
-                  address: address.trim(),
-                  username: username.trim(),
-                  password,
-                  displayName: displayName.trim() || undefined,
-                });
-              } else {
-                onConnect(selectedProvider);
-              }
+              setPasswordVisible(false);
             }}
           >
-            <Link2 aria-hidden='true' className='size-4' />
-            {connecting ? labels.connecting : labels.connect}
-          </Button>
-        )}
+            <SelectTrigger
+              aria-labelledby={accountTypeLabelId}
+              // As high as the Connect account button beside it.
+              className='w-full font-normal data-[size=default]:h-9'
+            >
+              <SelectValue>
+                {(key: string | null) => {
+                  const provider = providers.find(
+                    (candidate) => providerKey(candidate) === key,
+                  );
+                  if (!provider) return labels.chooseAccountType;
+                  return provider.configured === false
+                    ? `${optionLabel(provider)} · ${labels.configurationRequired}`
+                    : optionLabel(provider);
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {providers.map((provider) => (
+                // A type no administrator has configured is listed, saying so.
+                <SelectItem
+                  key={providerKey(provider)}
+                  value={providerKey(provider)}
+                >
+                  {provider.configured === false ? (
+                    <>
+                      {`${optionLabel(provider)} · `}
+                      <span className='text-muted-foreground'>
+                        {labels.configurationRequired}
+                      </span>
+                    </>
+                  ) : (
+                    optionLabel(provider)
+                  )}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {/* An authorized type connects from here; one with credentials connects below its form. */}
+        {CustomConnect || usesCredentials ? null : connectButton}
       </div>
 
       {CustomConnect && selectedProvider ? (
@@ -162,7 +207,19 @@ export function MailAccountConnector({
       ) : null}
 
       {usesCredentials && providerConfigured ? (
-        <div className='grid items-start gap-3 sm:grid-cols-2'>
+        <form
+          className='grid items-start gap-3 sm:grid-cols-2'
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!selectedProvider || connecting || !credentialsReady) return;
+            onConnectCredentials?.(selectedProvider, {
+              address: address.trim(),
+              username: username.trim(),
+              password,
+              displayName: displayName.trim() || undefined,
+            });
+          }}
+        >
           <label className='grid gap-2 text-sm font-medium'>
             <span>{labels.emailAddress ?? 'Email address'}</span>
             <Input
@@ -189,15 +246,43 @@ export function MailAccountConnector({
                 'Usually your email address. Leave blank to use the email address you entered.'}
             </p>
           </div>
-          <label className='grid gap-2 text-sm font-medium'>
-            <span>{labels.password ?? 'Password'}</span>
-            <Input
-              autoComplete='current-password'
-              onChange={(event) => setPassword(event.target.value)}
-              type='password'
-              value={password}
-            />
-          </label>
+          <div className='grid gap-2 text-sm font-medium'>
+            <label htmlFor={passwordId}>{labels.password ?? 'Password'}</label>
+            <div className='relative'>
+              <Input
+                autoComplete='current-password'
+                className='pr-10'
+                id={passwordId}
+                onChange={(event) => setPassword(event.target.value)}
+                type={passwordVisible ? 'text' : 'password'}
+                value={password}
+              />
+              <Button
+                aria-label={
+                  passwordVisible
+                    ? (labels.hidePassword ?? 'Hide password')
+                    : (labels.showPassword ?? 'Show password')
+                }
+                aria-pressed={passwordVisible}
+                className='absolute top-1/2 right-1 -translate-y-1/2'
+                onClick={() => setPasswordVisible((visible) => !visible)}
+                size='icon-sm'
+                title={
+                  passwordVisible
+                    ? (labels.hidePassword ?? 'Hide password')
+                    : (labels.showPassword ?? 'Show password')
+                }
+                type='button'
+                variant='ghost'
+              >
+                {passwordVisible ? (
+                  <EyeOff aria-hidden='true' />
+                ) : (
+                  <Eye aria-hidden='true' />
+                )}
+              </Button>
+            </div>
+          </div>
           <label className='grid gap-2 text-sm font-medium'>
             <span>{labels.displayName ?? 'Sender name (optional)'}</span>
             <Input
@@ -206,7 +291,8 @@ export function MailAccountConnector({
               value={displayName}
             />
           </label>
-        </div>
+          <div className='flex justify-end sm:col-span-2'>{connectButton}</div>
+        </form>
       ) : null}
 
       {selectedProvider ? (

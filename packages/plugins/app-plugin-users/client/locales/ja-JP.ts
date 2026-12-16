@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const jaJP: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: '自分のアカウント',
+    myDepartment: '自分の部署',
+    nonProtected: '保護対象外のアカウント（役員を除く）',
+  },
   actions: {
     close: '閉じる',
   },
@@ -63,6 +68,53 @@ const jaJP: LocaleResource<typeof enUS> = {
     refreshing: '更新中',
   },
   management: {
+    assignRoleRequired:
+      'ユーザーを作成するとロールも設定されますが、ロールを割り当てる権限がありません。管理者に権限を依頼してください。',
+    createdAt: '作成日',
+    delete: '削除',
+    deleteHint:
+      'アカウントは削除され、サインインできなくなります。この操作は元に戻せません。',
+    deleteTitle: 'ユーザー「{{name}}」を削除しますか？',
+    edit: '編集',
+    hidePassword: 'パスワードを隠す',
+    moreRoles: '+{{count}}',
+    newPassword: '新しいパスワード',
+    noRoleDefaultAccess:
+      'ロールが選択されていません。このユーザーにはサインイン済みの全ユーザーに共通するアクセス権が残ります。',
+    passwordHint: '{{min}}〜{{max}} 文字で入力してください。',
+    refresh: '更新',
+    resetPassword: 'パスワードをリセット',
+    resetPasswordRetry:
+      '前回の送信は完了していません。確定すると同じパスワードをもう一度送信します。',
+    resetPasswordHint:
+      '新しいパスワードを設定し、安全な方法でこのユーザーに伝えてください。現在のパスワードは使えなくなります。',
+    resetPasswordTitle: '「{{name}}」のパスワードをリセットしますか？',
+    showPassword: 'パスワードを表示',
+    errors: {
+      deletionNotConfigured:
+        'このアプリケーションではユーザーを削除できません。代わりにアカウントを無効にしてください。',
+      emailConflict: 'このメールアドレスは別のアカウントで使用されています。',
+      invalidInvitation:
+        '招待できないアドレスがあります。確認してもう一度お試しください。',
+      invitationClosed:
+        'この招待はすでに承諾または取り消されています。一覧を更新してください。',
+      invitationLinkForbidden:
+        '招待リンクを取得できるのは招待した本人だけです。代わりにメールで再送信してください。',
+      lastAssignment:
+        '常に誰かが保持する必要があるロールを持つ最後のアカウントです。先にそのロールを別のアカウントに割り当ててください。',
+      precondition: 'アカウントの現在の状態ではこの操作はできません。',
+      protectedRole:
+        'このロールは保護されているため、ここでは割り当てや解除ができません。',
+      selfDelete: '自分のアカウントは削除できません。',
+      serviceAccountPassword:
+        'サービスアカウントにはパスワードがなく、API キーでのみアクセスします。',
+      invalidUsername:
+        'このユーザー名は規則を満たしていません：3～30 文字、半角英字・数字・アンダースコア（_）・ピリオド（.）のみ。',
+      usernameCharacters:
+        'ユーザー名には半角英字、数字、アンダースコア（_）、ピリオド（.）のみ使用できます。スペースやハイフンなどは使用できません。',
+      usernameLength: 'ユーザー名は 3～30 文字で入力してください。',
+      usernameConflict: 'このユーザー名は別のアカウントで使用されています。',
+    },
     actions: '操作',
     actionsFor: '{{name}} の操作',
     all: 'すべてのステータス',
@@ -129,19 +181,75 @@ const jaJP: LocaleResource<typeof enUS> = {
     total_one: '{{count}} 人のユーザー',
     total_other: '{{count}} 人のユーザー',
     userActionSaved: {
+      resetPassword: '「{{name}}」のパスワードをリセットしました',
+      delete: 'ユーザー「{{name}}」を削除しました',
       disable: 'ユーザー「{{name}}」を無効にしました',
       enable: 'ユーザー「{{name}}」を有効にしました',
       revokeSessions: '「{{name}}」のアクティブなセッションを取り消しました',
     },
     userSearch: '氏名、ユーザー名、メールアドレスで検索',
+    outcomeUnresolved:
+      'このフォームの前回の保存結果が不明で、入力内容は残っていません。まずユーザー一覧で保存されたか確認してください。見つからない場合は「保存されていない、続行」を選んで入力し直してください。',
+    outcomeNotSaved: '保存されていない、続行',
     username: 'ユーザー名',
+    usernameHint:
+      '3～30 文字。半角英字、数字、アンダースコア（_）、ピリオド（.）のみ使用できます。',
+    outcomeUnknown:
+      '前回の保存結果が不明です。入力内容は保持されています。「再試行」で同じ内容を再送信するか、ユーザー一覧で保存されたか確認してください。',
     users: 'ユーザー管理',
     usersDescription:
       'アカウント、アクセス権、アクティブなセッションを管理します。',
   },
+  invitations: {
+    actionFailed: '招待を更新できませんでした',
+    actionsFor: '{{email}} への招待の操作',
+    copyLink: 'リンクをコピー',
+    copyManually:
+      '自動でコピーできませんでした。リンクを選択したので手動でコピーしてください。',
+    done: '完了',
+    emails: 'メールアドレス',
+    emailsPlaceholder: '1 行に 1 件、またはカンマ区切り',
+    emailsRequired: 'メールアドレスを 1 件以上入力してください。',
+    expired: '期限切れ',
+    expiredAt: '{{date}} に期限切れ',
+    expiresAt: '{{date}} まで有効',
+    invalidEmails: '無効なメールアドレス：{{emails}}',
+    invite: 'ユーザーを招待',
+    inviteHint:
+      '各アドレスにアカウント作成の招待が届きます。すでにアカウントがあるアドレスはスキップされます。',
+    inviteTitle: 'ユーザーを招待',
+    invitedBy: '招待者：{{name}}',
+    inviting: '招待中…',
+    loadingRoles: '招待で付与できるロールを読み込み中…',
+    linkCopied: 'リンクをコピーしました',
+    linkFor: '{{email}} への招待リンク',
+    linkHint: '新しいリンクに置き換えられ、以前のリンクは使えなくなりました。',
+    linkTitle: '{{email}} への招待リンク',
+    newLink: '新しいリンクをコピー',
+    notSent:
+      '{{email}} への招待メールを送信できませんでした。しばらくしてからもう一度お試しください。',
+    outcome: {
+      emailSent: '招待メールを送信しました。',
+      existingUser: 'すでにアカウントがあるため、招待は作成されませんでした。',
+      linkOnly:
+        'メールは送信されていません。リンクをコピーして相手に共有してください。',
+    },
+    pending: '承諾待ち',
+    resend: 'メールを再送信',
+    resent: '{{email}} に招待を再送信しました',
+    results: '招待の結果',
+    resultsHint: '各アドレスの結果：',
+    revoke: '取り消す',
+    revokeHint:
+      '招待リンクは使えなくなります。このアドレスは後でもう一度招待できます。',
+    revokeTitle: '{{email}} への招待を取り消しますか？',
+    revoked: '{{email}} への招待を取り消しました',
+    send: '招待を送信',
+    title: '招待（{{count}}）',
+  },
   humanOnly: {
     manageAccounts:
-      'アカウントの管理は人だけが行えます。API キーには付与できません。',
+      'アカウントを変更できるのはログインしたユーザーのみです。API キーでユーザー一覧を参照するには明示的な権限付与が必要です。',
   },
   page: {
     roles: 'ロール',
@@ -180,11 +288,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     conditionLabel: '条件 {{position}}：{{title}}',
     empty: '条件はまだありません。条件を追加して対象者を選びます。',
     addCondition: '条件を追加',
-    or: 'または',
     anyCondition:
       'いずれかの条件に一致するユーザーが含まれます。重複するユーザーは 1 人として数えます。',
-    moveUp: '{{label}}を上へ移動',
-    moveDown: '{{label}}を下へ移動',
+    reorder: '{{label}}を並べ替える',
     remove: '{{label}}を削除',
     unknownType:
       'このアプリケーションでは条件タイプ「{{type}}」を利用できません。削除するか、提供するプラグインをインストールしてください。',
@@ -237,7 +343,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     email: 'メール',
     name: '名前',
     username: 'ユーザー名（任意）',
-    usernameHint: 'このユーザー名でログインできます。',
+    outcomeUnknown:
+      'アカウントが作成されたか確認できませんでした。入力内容は保持されています。「再試行」で同じ内容を再送信してください。アカウントが重複して作成されることはありません。',
+    usernameHint:
+      'このユーザー名でログインできます。3～30 文字、半角英字・数字・アンダースコア（_）・ピリオド（.）のみ。',
     password: 'パスワード',
     nameRequired: 'あなたの名前を入力してください。',
     passwordTooShort: 'パスワードには少なくとも {{min}} 文字が必要です。',
@@ -252,6 +361,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       'このアドレスにはすでにアカウントがあります。続行するには、サインインしてください。',
     alreadyHaveAccount: 'すでにアカウントをお持ちですか？ログイン',
     goToLogin: 'サインインに移動',
+    accountCreated:
+      'アカウントが作成されました。サインインして続行してください。',
     errors: {
       notFound: 'この招待リンクは無効です。',
       expired:

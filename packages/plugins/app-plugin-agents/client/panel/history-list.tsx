@@ -29,7 +29,7 @@ import {
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
-  Maximize2Icon,
+  FullscreenIcon,
   MoreHorizontalIcon,
   PencilIcon,
   SearchIcon,
@@ -432,7 +432,7 @@ export function DefaultConversationListItem({
           <DropdownMenuGroup>
             {onOpenPage ? (
               <DropdownMenuItem onClick={onOpenPage}>
-                <Maximize2Icon />
+                <FullscreenIcon />
                 {t('chat.openPage')}
               </DropdownMenuItem>
             ) : null}

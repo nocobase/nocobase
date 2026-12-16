@@ -11,6 +11,7 @@ whatever schema, UI, and tests that method needs.
 | A platform Better Auth supports natively (GitHub, Google, ...) | `socialProviders` in `server/config/auth.ts`                                                                   |
 | Any standard OAuth 2.0 or OIDC server                          | Better Auth's `genericOAuth` plugin                                                                            |
 | Magic link, email OTP, passkey, two-factor, ...                | The matching official Better Auth plugin                                                                       |
+| An LDAP directory or Microsoft Active Directory                | The NocoBase LDAP plugin (`nocobase-app-plugin-auth-ldap`)                                                     |
 | CLI or device login through the browser                        | `deviceAuthorization()` with `bearer()` ([Better Auth plugins](better-auth-plugins.md#device-login-for-a-cli)) |
 | Long-lived credentials for scripts and integrations            | The NocoBase API Keys plugin (`nocobase-app-plugin-api-keys`)                                                  |
 | A signed-in user calling an ordinary business API              | Not authentication: a route with `auth.required()`                                                             |

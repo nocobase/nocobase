@@ -273,7 +273,7 @@ it('observes a synchronous transport close failure and still waits for active se
   expect(settled).toBe(true);
 });
 
-it('passes cancellation and idempotency keys through unchanged', async () => {
+it('passes cancellation, idempotency keys and start-by times through unchanged', async () => {
   const { created } = fakeTransports();
   const sender = new MailSenderFactory({
     default: 'main',
@@ -283,10 +283,12 @@ it('passes cancellation and idempotency keys through unchanged', async () => {
   const pending = sender.send(message, {
     signal: controller.signal,
     idempotencyKey: 'synthetic-key',
+    startBy: 1_000,
   });
   expect(created[0].send).toHaveBeenCalledWith(message, {
     signal: controller.signal,
     idempotencyKey: 'synthetic-key',
+    startBy: 1_000,
   });
   created[0].finish({ status: 'accepted' });
   await pending;
@@ -340,7 +342,9 @@ it('registers one factory from the startup snapshot; consumers own and close the
   const factory = app.container.resolve(mailSenderFactoryToken);
   source = { mailers: { ...source.mailers, default: 'other' } };
   await config.reload();
-  expect(config.get('mailers.default')).toBe('other');
+  // A restart setting waits for the next start, so the running snapshot and the factory keep the startup value.
+  expect(config.get('mailers.default')).toBe('main');
+  expect(config.status().pendingRestart).toContain('mailers.default');
   expect(factory.defaultMailer).toBe('main');
   expect(app.container.resolve(mailSenderFactoryToken)).toBe(factory);
   await app.shutdown();

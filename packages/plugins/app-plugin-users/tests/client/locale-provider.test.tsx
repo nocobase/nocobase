@@ -31,6 +31,7 @@ vi.mock('@nocobase/app-plugin-authentication/client', () => ({
 import { UserLocaleProvider } from '../../client/locale-provider.js';
 
 let app: ClientApplication;
+let failPreferenceWrites = false;
 let preference: ContextType<typeof AppLocalePreferenceContext>;
 function Consumer() {
   const current = useContext(AppLocalePreferenceContext);
@@ -74,6 +75,7 @@ async function setup(
           data: load ? await load() : { ...values[identity.user ?? ''] },
         } as never;
       if (input.path.startsWith('users/me/preferences/')) {
+        if (failPreferenceWrites) throw new TypeError('Failed to fetch');
         const { value, expectedUserId } = input.json as {
           value: string;
           expectedUserId: string;
@@ -105,6 +107,7 @@ async function setup(
   return { request, values, rerender: () => view.rerender(tree()) };
 }
 afterEach(async () => {
+  failPreferenceWrites = false;
   await app?.shutdown();
   localStorage.clear();
   identity.user = 'ann';
@@ -142,6 +145,8 @@ describe('user locale integration', () => {
     identity.session = 'bob-1';
     rerender();
     expect(screen.queryByText('content')).toBeNull();
+    // The previous account's interface is replaced by a loading indicator, not by a blank screen.
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
     await screen.findByText('content');
     expect(app.runtime.i18n.getLocale()).toBe('en-US');
     expect(values.bob).toBeUndefined();
@@ -232,6 +237,38 @@ describe('user locale integration', () => {
     await waitFor(() => expect(preference?.ready).toBe(true));
     expect(screen.getByText('content')).toBeInTheDocument();
     expect(mounts).toHaveBeenCalledOnce();
+  });
+  it('keeps the interface language and saved choice when saving a switch fails', async () => {
+    const { request, values } = await setup({
+      ann: { 'i18n.locale': 'en-US' },
+    });
+    failPreferenceWrites = true;
+    await act(async () => {
+      await expect(preference!.set('zh-CN')).rejects.toThrow('Failed to fetch');
+    });
+    expect(app.runtime.i18n.getLocale()).toBe('en-US');
+    expect(localStorage.getItem('nocobase.locale:/')).toBe('en-US');
+    expect(values.ann?.['i18n.locale']).toBe('en-US');
+    expect(
+      JSON.parse(localStorage.getItem('nocobase:user-preferences:/:ann')!),
+    ).toMatchObject({ 'i18n.locale': 'en-US' });
+    // The server was told the new language before the save failed, so it is told the previous one again.
+    const notices = request.mock.calls
+      .map(([input]) => input)
+      .filter((input) => input.path === 'i18n/locale');
+    expect(notices.at(-1)?.json).toEqual({ locale: 'en-US' });
+  });
+  it('follows a language the same person chose in another tab', async () => {
+    await setup({ ann: { 'i18n.locale': 'en-US' } });
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'nocobase:user-preferences:/:ann',
+          newValue: JSON.stringify({ 'i18n.locale': 'zh-CN' }),
+        }),
+      );
+    });
+    await waitFor(() => expect(app.runtime.i18n.getLocale()).toBe('zh-CN'));
   });
   it('orders rapid choices and rejects unsupported values', async () => {
     const { values } = await setup();

@@ -20,6 +20,15 @@ const zhTW: LocaleResource<typeof enUS> = {
     other: '其他',
   },
   options: {
+    roles: {
+      title: '角色與權限',
+      view: '檢視',
+      create: '新增',
+      edit: '編輯',
+      delete: '刪除',
+      assign: '指派成員',
+      humanOnly: '修改角色會改變其成員能做的事，因此只能由登入的人操作。',
+    },
     defaultAndSharing: '使用預設資料範圍',
     actions: {
       assign: '管理作業',

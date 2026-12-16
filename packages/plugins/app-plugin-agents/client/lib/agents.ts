@@ -37,6 +37,7 @@ export function pickerAgentOf(
     nameText: null,
     descriptionText: null,
     avatar: agent.avatar,
+    mode: agent.source === 'service' ? 'online' : 'runner',
     isSystemDefault,
     isMyDefault: false,
     availability: availabilityOf(agent),

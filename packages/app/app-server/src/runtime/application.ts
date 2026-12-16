@@ -1,5 +1,6 @@
 import type { AppRuntimeContext } from './definition.js';
 import { Application, type ApplicationConfig } from '../application/index.js';
+import { restartOrchestratorToken } from '../config/sync.js';
 import { onceAsync } from './lifecycle.js';
 import type { AppLifecycle } from './types.js';
 
@@ -26,8 +27,19 @@ export function createAppFromRuntime(runtime: AppRuntimeContext): Application {
     paths: runtime.paths,
     configurationFile: runtime.scope.configPath ?? runtime.env.APP_CONFIG_FILE,
     runtimeLogging: runtime.scope.logging,
+    managedConfig:
+      runtime.scope.managedConfig ??
+      runtime.env.NOCOBASE_HOST_MANAGED_CONFIG === 'true',
     consoleLogStream: runtime.scope.consoleLogStream,
   });
+  const orchestrator = runtime.scope.restartOrchestrator;
+  if (orchestrator) {
+    app.container.instance(restartOrchestratorToken, {
+      async restart(request) {
+        await orchestrator.restart(request);
+      },
+    });
+  }
   runtime.app = app;
   return app;
 }

@@ -3,7 +3,11 @@
 // `HTTP_<status>` otherwise.
 import type { z } from 'zod';
 
-import { readErrorBody, type ExitCode } from '@nocobase/agent-protocol';
+import {
+  readErrorBody,
+  type ErrorPayload,
+  type ExitCode,
+} from '@nocobase/agent-protocol';
 
 import { apiExitCode } from '../parse/exit.ts';
 
@@ -15,6 +19,18 @@ export class AppApiError extends Error {
   /** The error body's canonical `status`, when it carried one. */
   readonly apiStatus: string | undefined;
   readonly metadata: unknown;
+  readonly fieldViolations: ErrorPayload['fieldViolations'];
+
+  static fromResponse(status: number, error: ErrorPayload): AppApiError {
+    return new AppApiError(
+      status,
+      error.reason,
+      error.message,
+      error.metadata,
+      error.status,
+      error.fieldViolations,
+    );
+  }
 
   constructor(
     status: number,
@@ -22,6 +38,7 @@ export class AppApiError extends Error {
     message: string,
     metadata?: unknown,
     apiStatus?: string,
+    fieldViolations?: ErrorPayload['fieldViolations'],
   ) {
     super(message);
     this.name = 'AppApiError';
@@ -29,6 +46,7 @@ export class AppApiError extends Error {
     this.reason = reason;
     this.metadata = metadata;
     this.apiStatus = apiStatus;
+    this.fieldViolations = fieldViolations;
   }
 
   /** No response, or a server-side failure worth retrying. */
@@ -142,14 +160,7 @@ export class ApiClient {
         parsed = undefined;
       }
       const error = readErrorBody(parsed);
-      if (error)
-        throw new AppApiError(
-          response.status,
-          error.reason,
-          error.message,
-          error.metadata,
-          error.status,
-        );
+      if (error) throw AppApiError.fromResponse(response.status, error);
       throw new AppApiError(
         response.status,
         `HTTP_${response.status}`,
@@ -218,14 +229,7 @@ export class ApiClient {
     }
     if (!response.ok) {
       const error = readErrorBody(parsed);
-      if (error)
-        throw new AppApiError(
-          response.status,
-          error.reason,
-          error.message,
-          error.metadata,
-          error.status,
-        );
+      if (error) throw AppApiError.fromResponse(response.status, error);
       throw new AppApiError(
         response.status,
         `HTTP_${response.status}`,

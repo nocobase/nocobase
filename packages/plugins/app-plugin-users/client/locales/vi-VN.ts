@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const viVN: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'Tài khoản của tôi',
+    myDepartment: 'Phòng ban của tôi',
+    nonProtected: 'Tài khoản không được bảo vệ (trừ lãnh đạo)',
+  },
   actions: {
     close: 'Đóng',
   },
@@ -62,6 +67,54 @@ const viVN: LocaleResource<typeof enUS> = {
     refreshing: 'Đang làm mới',
   },
   management: {
+    assignRoleRequired:
+      'Tạo người dùng cũng đặt vai trò cho họ, nhưng bạn không có quyền gán vai trò. Hãy đề nghị quản trị viên cấp quyền đó.',
+    createdAt: 'Ngày tạo',
+    delete: 'Xóa',
+    deleteHint:
+      'Tài khoản sẽ bị xóa và không thể đăng nhập nữa. Không thể hoàn tác thao tác này.',
+    deleteTitle: 'Xóa người dùng "{{name}}"?',
+    edit: 'Sửa',
+    hidePassword: 'Ẩn mật khẩu',
+    moreRoles: '+{{count}}',
+    newPassword: 'Mật khẩu mới',
+    noRoleDefaultAccess:
+      'Chưa chọn vai trò. Người dùng này vẫn có quyền truy cập mà mọi người dùng đã đăng nhập đều có.',
+    passwordHint: 'Từ {{min}} đến {{max}} ký tự.',
+    refresh: 'Làm mới',
+    resetPassword: 'Đặt lại mật khẩu',
+    resetPasswordRetry:
+      'Lần thử trước chưa hoàn tất. Xác nhận để gửi lại cùng mật khẩu.',
+    resetPasswordHint:
+      'Đặt mật khẩu mới và chia sẻ an toàn với người dùng này. Mật khẩu hiện tại sẽ không còn dùng được.',
+    resetPasswordTitle: 'Đặt lại mật khẩu của "{{name}}"?',
+    showPassword: 'Hiện mật khẩu',
+    errors: {
+      deletionNotConfigured:
+        'Ứng dụng này không hỗ trợ xóa người dùng. Hãy vô hiệu hóa tài khoản thay vào đó.',
+      emailConflict: 'Email này đã được một tài khoản khác sử dụng.',
+      invalidInvitation:
+        'Không thể mời một hoặc nhiều địa chỉ. Hãy kiểm tra và thử lại.',
+      invitationClosed:
+        'Lời mời này đã được chấp nhận hoặc thu hồi. Hãy làm mới danh sách.',
+      invitationLinkForbidden:
+        'Chỉ người gửi lời mời mới lấy được liên kết. Hãy gửi lại qua email thay vào đó.',
+      lastAssignment:
+        'Đây là tài khoản cuối cùng giữ một vai trò luôn phải có người giữ. Hãy gán vai trò đó cho tài khoản khác trước.',
+      precondition:
+        'Không thể thực hiện thao tác này ở trạng thái hiện tại của tài khoản.',
+      protectedRole: 'Vai trò này được bảo vệ, không thể gán hoặc gỡ ở đây.',
+      selfDelete: 'Bạn không thể xóa tài khoản của chính mình.',
+      serviceAccountPassword:
+        'Tài khoản dịch vụ không có mật khẩu; nó chỉ truy cập bằng khóa API.',
+      invalidUsername:
+        'Tên đăng nhập này không đúng quy tắc: 3–30 ký tự, chỉ chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
+      usernameCharacters:
+        'Tên đăng nhập chỉ được chứa chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.), không có khoảng trắng, dấu gạch ngang hay ký tự khác.',
+      usernameLength: 'Tên đăng nhập phải dài từ 3 đến 30 ký tự.',
+      usernameConflict:
+        'Tên người dùng này đã được một tài khoản khác sử dụng.',
+    },
     actions: 'Thao tác',
     actionsFor: 'Thao tác cho {{name}}',
     all: 'Tất cả trạng thái',
@@ -127,19 +180,75 @@ const viVN: LocaleResource<typeof enUS> = {
     total_one: '{{count}} người dùng',
     total_other: '{{count}} người dùng',
     userActionSaved: {
+      resetPassword: 'Đã đặt lại mật khẩu của "{{name}}"',
+      delete: 'Đã xóa người dùng "{{name}}"',
       disable: 'Đã vô hiệu hóa người dùng "{{name}}"',
       enable: 'Đã kích hoạt người dùng "{{name}}"',
       revokeSessions: 'Đã thu hồi các phiên đang hoạt động của "{{name}}"',
     },
     userSearch: 'Tìm theo tên, tên đăng nhập hoặc email',
+    outcomeUnresolved:
+      'Không rõ kết quả của lần lưu trước từ biểu mẫu này, và dữ liệu đã nhập không còn ở đây. Hãy kiểm tra danh sách người dùng trước xem đã lưu chưa. Nếu chưa, chọn “Chưa lưu, tiếp tục” để điền lại biểu mẫu.',
+    outcomeNotSaved: 'Chưa lưu, tiếp tục',
     username: 'Tên đăng nhập',
+    usernameHint:
+      '3–30 ký tự: chỉ chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
+    outcomeUnknown:
+      'Không rõ kết quả của lần lưu gần nhất; dữ liệu bạn nhập vẫn được giữ lại. Thử lại để gửi lại đúng nội dung đó, hoặc kiểm tra danh sách người dùng xem đã lưu chưa.',
     users: 'Người dùng',
     usersDescription:
       'Quản lý tài khoản, quyền truy cập và các phiên đang hoạt động.',
   },
+  invitations: {
+    actionFailed: 'Không thể cập nhật lời mời',
+    actionsFor: 'Thao tác cho lời mời gửi {{email}}',
+    copyLink: 'Sao chép liên kết',
+    copyManually:
+      'Không thể tự động sao chép. Liên kết đã được chọn, hãy tự sao chép.',
+    done: 'Xong',
+    emails: 'Địa chỉ email',
+    emailsPlaceholder: 'Mỗi dòng một địa chỉ, hoặc phân tách bằng dấu phẩy',
+    emailsRequired: 'Nhập ít nhất một địa chỉ email.',
+    expired: 'Đã hết hạn',
+    expiredAt: 'Hết hạn lúc {{date}}',
+    expiresAt: 'Hết hạn {{date}}',
+    invalidEmails: 'Địa chỉ email không hợp lệ: {{emails}}',
+    invite: 'Mời người dùng',
+    inviteHint:
+      'Mỗi địa chỉ sẽ nhận lời mời tạo tài khoản. Địa chỉ đã có tài khoản sẽ được bỏ qua.',
+    inviteTitle: 'Mời người dùng',
+    invitedBy: 'Người mời: {{name}}',
+    inviting: 'Đang mời…',
+    loadingRoles: 'Đang tải các vai trò mà lời mời có thể gán…',
+    linkCopied: 'Đã sao chép liên kết',
+    linkFor: 'Liên kết mời cho {{email}}',
+    linkHint:
+      'Liên kết mới này thay thế liên kết trước, liên kết cũ không còn hoạt động.',
+    linkTitle: 'Liên kết mời cho {{email}}',
+    newLink: 'Sao chép liên kết mới',
+    notSent: 'Không gửi được email mời tới {{email}}. Hãy thử lại sau.',
+    outcome: {
+      emailSent: 'Đã gửi email mời.',
+      existingUser: 'Đã có tài khoản; không tạo lời mời.',
+      linkOnly:
+        'Chưa gửi email. Hãy sao chép liên kết và chia sẻ với người này.',
+    },
+    pending: 'Đang chờ',
+    resend: 'Gửi lại email',
+    resent: 'Đã gửi lại lời mời tới {{email}}',
+    results: 'Kết quả mời',
+    resultsHint: 'Kết quả cho từng địa chỉ:',
+    revoke: 'Thu hồi',
+    revokeHint:
+      'Liên kết của lời mời sẽ ngừng hoạt động. Bạn có thể mời lại địa chỉ này sau.',
+    revokeTitle: 'Thu hồi lời mời gửi {{email}}?',
+    revoked: 'Đã thu hồi lời mời gửi {{email}}',
+    send: 'Gửi lời mời',
+    title: 'Lời mời ({{count}})',
+  },
   humanOnly: {
     manageAccounts:
-      'Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.',
+      'Chỉ người đã đăng nhập mới có thể thay đổi tài khoản. Khóa API chỉ có thể đọc danh bạ người dùng khi được cấp quyền rõ ràng.',
   },
   page: {
     roles: 'Vai trò',
@@ -178,11 +287,9 @@ const viVN: LocaleResource<typeof enUS> = {
     empty:
       'Chưa có điều kiện nào. Thêm một điều kiện để chọn những ai được bao gồm.',
     addCondition: 'Thêm điều kiện',
-    or: 'hoặc',
     anyCondition:
       'Bất kỳ ai khớp với một điều kiện bất kỳ đều được chọn; người khớp nhiều điều kiện chỉ được tính một lần.',
-    moveUp: 'Di chuyển {{label}} lên',
-    moveDown: 'Di chuyển {{label}} xuống',
+    reorder: 'Sắp xếp lại {{label}}',
     remove: 'Xóa {{label}}',
     unknownType:
       'Loại điều kiện “{{type}}” không có trong ứng dụng này. Hãy xóa nó hoặc cài plugin cung cấp loại này.',
@@ -234,7 +341,10 @@ const viVN: LocaleResource<typeof enUS> = {
     email: 'Email',
     name: 'Tên',
     username: 'Tên người dùng (không bắt buộc)',
-    usernameHint: 'Bạn có thể dùng tên người dùng này để đăng nhập.',
+    outcomeUnknown:
+      'Không xác nhận được tài khoản của bạn đã được tạo hay chưa. Dữ liệu bạn nhập vẫn được giữ lại. Thử lại để gửi lại đúng thông tin đó; việc này không bao giờ tạo tài khoản thứ hai.',
+    usernameHint:
+      'Bạn có thể dùng tên người dùng này để đăng nhập. 3–30 ký tự: chỉ chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
     password: 'Mật khẩu',
     nameRequired: 'Nhập tên của bạn.',
     passwordTooShort: 'Mật khẩu cần ít nhất ký tự {{min}}.',
@@ -249,6 +359,7 @@ const viVN: LocaleResource<typeof enUS> = {
       'Địa chỉ này đã có tài khoản. Đăng nhập bằng nó để tiếp tục.',
     alreadyHaveAccount: 'Đã có tài khoản? Đăng nhập',
     goToLogin: 'Vào đăng nhập',
+    accountCreated: 'Tài khoản của bạn đã được tạo. Hãy đăng nhập để tiếp tục.',
     errors: {
       notFound: 'Liên kết lời mời này không hợp lệ.',
       expired: 'Lời mời này đã hết hạn. Yêu cầu một cái mới.',

@@ -4,7 +4,7 @@ import {
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import type { ClientApplication } from '@nocobase/app-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { expect, it, vi } from 'vitest';
@@ -93,14 +93,17 @@ function services(app: ClientApplication): void {
 
 function Harness({
   initial = [],
+  alwaysMultiple = false,
   onChange,
 }: {
   readonly initial?: UserScopeCondition[];
+  readonly alwaysMultiple?: boolean;
   readonly onChange?: (value: UserScopeCondition[]) => void;
 }): ReactElement {
   const [value, setValue] = useState<UserScopeCondition[]>(initial);
   return (
     <UserScopePicker
+      alwaysMultiple={alwaysMultiple}
       value={value}
       onChange={(next) => {
         setValue(next);
@@ -421,42 +424,168 @@ it('names saved users, and marks ones that are no longer available', async () =>
   expect(await screen.findByText('Unavailable user')).toBeInTheDocument();
 });
 
-it('reorders and removes conditions', async () => {
+it('can keep built-in and contributed choice fields in multiple mode without changing the loaded value', async () => {
   const user = userEvent.setup();
   const changes = vi.fn();
+  const role = { type: 'role', params: { scope: 'app', roles: ['reviewer'] } };
   await renderWithApp(
     <Harness
-      initial={[
-        { type: 'users', params: { userIds: ['u1'] } },
-        { type: 'role', params: { scope: 'app', roles: ['reviewer'] } },
-      ]}
+      alwaysMultiple
       onChange={changes}
+      initial={[
+        role,
+        { type: 'department', params: { departmentIds: ['sales'] } },
+      ]}
     />,
     { namespace, namespaces, services, fetch: answerApi(api()) },
   );
-  await user.click(
-    await screen.findByRole('button', {
-      name: 'Move Condition 1: Specific users down',
-    }),
-  );
+  const field = await screen.findByRole('combobox', {
+    name: /Departments for/,
+  });
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(changes).not.toHaveBeenCalled();
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: 'Support' }));
   expect(changes).toHaveBeenLastCalledWith([
-    { type: 'role', params: { scope: 'app', roles: ['reviewer'] } },
-    { type: 'users', params: { userIds: ['u1'] } },
-  ]);
-  expect(
-    screen
-      .getAllByRole('listitem')
-      .map((item) => item.getAttribute('aria-label')),
-  ).toEqual(['Condition 1: Users with a role', 'Condition 2: Specific users']);
-  await user.click(
-    screen.getByRole('button', {
-      name: 'Remove Condition 1: Users with a role',
-    }),
-  );
-  expect(changes).toHaveBeenLastCalledWith([
-    { type: 'users', params: { userIds: ['u1'] } },
+    role,
+    {
+      type: 'department',
+      params: { departmentIds: ['sales', 'support'], multiple: true },
+    },
   ]);
 });
+
+it.each(['card', 'handle'])(
+  'reorders from the %s with a full-card mouse preview, supports the keyboard and removes conditions',
+  async (origin) => {
+    const user = userEvent.setup();
+    const changes = vi.fn();
+    await renderWithApp(
+      <Harness
+        initial={[
+          { type: 'users', params: { userIds: ['u1'] } },
+          { type: 'role', params: { scope: 'app', roles: ['reviewer'] } },
+        ]}
+        onChange={changes}
+      />,
+      { namespace, namespaces, services, fetch: answerApi(api()) },
+    );
+    const first = await screen.findByRole('listitem', {
+      name: 'Condition 1: Specific users',
+    });
+    const second = screen.getByRole('listitem', {
+      name: 'Condition 2: Users with a role',
+    });
+    const handle = within(first).getByRole('button', {
+      name: 'Reorder Condition 1: Specific users',
+    });
+    const source = origin === 'handle' ? handle : first;
+    const pointer = {
+      pointerType: 'mouse',
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+    };
+    const transfer = { setDragImage: vi.fn(), setData: vi.fn() };
+    fireEvent.pointerDown(
+      within(first).getByRole('button', { name: /Remove/ }),
+      pointer,
+    );
+    expect(first.draggable).toBe(false);
+    fireEvent.pointerDown(source, pointer);
+    expect(source.closest('[draggable="true"]')).toBe(first);
+    fireEvent.dragStart(first, { dataTransfer: transfer });
+    expect(transfer.setDragImage).not.toHaveBeenCalled();
+    fireEvent.pointerCancel(source, pointer);
+    fireEvent.dragOver(second);
+    fireEvent.drop(second);
+    expect(
+      within(first).getByRole('button', {
+        name: 'Reorder Condition 2: Specific users',
+      }),
+    ).toBe(handle);
+    handle.focus();
+    await user.keyboard('{ArrowUp}');
+    expect(first).toHaveAccessibleName('Condition 1: Specific users');
+    await user.keyboard('{ArrowDown}');
+    expect(handle).toHaveFocus();
+    expect(changes).toHaveBeenLastCalledWith([
+      { type: 'role', params: { scope: 'app', roles: ['reviewer'] } },
+      { type: 'users', params: { userIds: ['u1'] } },
+    ]);
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((item) => item.getAttribute('aria-label')),
+    ).toEqual([
+      'Condition 1: Users with a role',
+      'Condition 2: Specific users',
+    ]);
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove Condition 1: Users with a role',
+      }),
+    );
+    expect(changes).toHaveBeenLastCalledWith([
+      { type: 'users', params: { userIds: ['u1'] } },
+    ]);
+  },
+);
+
+it.each([
+  ['touch', 'handle'],
+  ['touch', 'card'],
+  ['pen', 'handle'],
+  ['pen', 'card'],
+])(
+  'sorts with a %s pointer from the %s without starting a native drag',
+  async (pointerType, origin) => {
+    const changes = vi.fn();
+    const initial = [
+      { type: 'users', params: { userIds: ['u1'] } },
+      { type: 'role', params: { scope: 'app', roles: ['reviewer'] } },
+    ];
+    await renderWithApp(<Harness initial={initial} onChange={changes} />, {
+      namespace,
+      namespaces,
+      services,
+      fetch: answerApi(api()),
+    });
+    const list = await screen.findByRole('list', { name: 'Conditions' });
+    const [first, second] = within(list).getAllByRole('listitem');
+    const handle = within(first!).getByRole('button', { name: /Reorder/ });
+    // jsdom has no pointer capture or layout hit testing.
+    const capture = vi.fn();
+    Object.defineProperties(first!, {
+      setPointerCapture: { configurable: true, value: capture },
+      hasPointerCapture: {
+        configurable: true,
+        value: (id: number) => id === 7,
+      },
+    });
+    const previous = Object.getOwnPropertyDescriptor(
+      document,
+      'elementFromPoint',
+    );
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: () => second,
+    });
+    try {
+      const pointer = { pointerType, pointerId: 7, isPrimary: true, button: 0 };
+      fireEvent.pointerDown(origin === 'handle' ? handle : first!, pointer);
+      expect(capture).toHaveBeenCalledWith(7);
+      expect(first).toHaveAttribute('draggable', 'false');
+      fireEvent.pointerMove(first!, { ...pointer, clientY: 80 });
+      fireEvent.pointerUp(first!, { ...pointer, clientY: 80 });
+      expect(changes).toHaveBeenCalledExactlyOnceWith([initial[1], initial[0]]);
+    } finally {
+      if (previous)
+        Object.defineProperty(document, 'elementFromPoint', previous);
+      else Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  },
+);
 
 it('marks a deleted role and the condition the server refuses', async () => {
   const user = userEvent.setup();

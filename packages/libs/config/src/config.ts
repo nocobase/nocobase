@@ -13,6 +13,7 @@ import type {
   ConfigOptions,
   ConfigParser,
   ConfigProvider,
+  ConfigProviderMetadata,
   ConfigValue,
 } from './types.js';
 import {
@@ -68,6 +69,14 @@ export class Config extends ConfigView {
     parser?: ConfigParser,
     options: ConfigLoadOptions = {},
   ): Promise<void> {
+    await this.loadWithMetadata(provider, parser, options);
+  }
+
+  async loadWithMetadata(
+    provider: ConfigProvider,
+    parser?: ConfigParser,
+    options: ConfigLoadOptions = {},
+  ): Promise<ConfigProviderMetadata | undefined> {
     const controller = new AbortController();
     const loaded = await loadConfigProvider(
       provider,
@@ -92,13 +101,14 @@ export class Config extends ConfigView {
         destination: this.raw(),
       });
       this.mutableRoot = cloneConfigValue(assertConfigMap(result));
-      return;
+      return loaded.metadata;
     }
 
     this.mutableRoot = mergeConfigMaps(this.mutableRoot, source, {
       delimiter: this.delimiter,
       strict: this.strictMerge,
     });
+    return loaded.metadata;
   }
 
   merge(config: Config): void {

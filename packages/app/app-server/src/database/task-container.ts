@@ -1,9 +1,14 @@
 import type { ServiceResolver, ServiceToken } from '@nocobase/service-provider';
 import { idGeneratorToken } from '../id-generator/token.js';
+import { secretsServiceToken } from '../secrets/token.js';
 
-/** Only registration-ready infrastructure services may be exposed to database tasks. */
+/**
+ * Only registration-ready infrastructure services may be exposed to database tasks. The secrets service lets a
+ * migration move a sealed value whose additional data names its old location.
+ */
 const allowedTokens: ReadonlySet<ServiceToken<unknown>> = new Set([
   idGeneratorToken,
+  secretsServiceToken,
 ]);
 
 export function createTaskServiceResolver(

@@ -14,7 +14,7 @@ const ADMIN = [
   'agents.runners/manage',
 ];
 const READ = ['agents.agents/read', 'agents.skills/read'];
-const OWN = ['agents.agents/edit=related'];
+const OWN = ['agents.workspace/edit=related'];
 
 describe('agent governance', () => {
   let h: Harness;
@@ -71,7 +71,7 @@ describe('agent governance', () => {
       expectedRevision: 1,
     });
     h.clock.advance(1000);
-    const variable = `/agents/variables/agent/${id}/API_TOKEN`;
+    const variable = `/settings/agents/variables/agent/${id}/API_TOKEN`;
     await h.request('PUT', variable, {
       user: 'bob',
       can: ADMIN,

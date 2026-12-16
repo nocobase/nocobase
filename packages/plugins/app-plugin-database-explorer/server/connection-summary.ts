@@ -16,7 +16,9 @@ import type { ConnectionSummary } from './types.js';
  * package supplies its own configuration shape — so a dialect added later may
  * introduce a field like an API token. Naming what may leave means that field
  * stays inside without anyone revisiting this file; a deny-list would publish
- * it the day it was added. That is the whole argument for the switch below.
+ * it the day it was added. That is the whole argument for the switch below:
+ * a dialect it does not name is still read for the two generic keys
+ * `database` and `schema`, and for nothing else.
  *
  * Host, port, socket path, and SQLite filename are excluded as well, though
  * they are not secrets. They locate the database on a network or a disk, which
@@ -42,26 +44,21 @@ export function describeConnection(
     case 'sqlite':
       // The database is a file, and its path is exactly what must not leave.
       return base;
-    case 'postgres':
-      return {
-        ...base,
-        ...optional('databaseName', text(readKey(config, 'database'))),
-        ...optional('schemas', schemas(readKey(config, 'schema'))),
-      };
-    case 'mysql':
-    case 'mssql':
-      return {
-        ...base,
-        ...optional('databaseName', text(readKey(config, 'database'))),
-      };
     case 'oracle':
       return {
         ...base,
         ...optional('databaseName', text(readKey(config, 'serviceName'))),
       };
     default:
-      // A dialect this plugin does not know reports base fields only.
-      return base;
+      // Every other dialect, including ones this plugin has never heard of
+      // (KingbaseES, Dameng, OceanBase), names its logical database `database`
+      // and its schema `schema` when it has them. Only those two string keys
+      // are read; anything else the dialect carries stays inside.
+      return {
+        ...base,
+        ...optional('databaseName', text(readKey(config, 'database'))),
+        ...optional('schemas', schemas(readKey(config, 'schema'))),
+      };
   }
 }
 

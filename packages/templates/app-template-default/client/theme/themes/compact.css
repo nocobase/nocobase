@@ -74,11 +74,12 @@
   --border: oklch(0.9 0 0 / 60%);
   --input: oklch(0.9 0 0);
   --ring: var(--primary);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  /* Chart series: the brand blue first, then teal, violet, amber and rose; each at least 3:1 against --card. */
+  --chart-1: var(--primary);
+  --chart-2: oklch(0.55 0.094 195);
+  --chart-3: oklch(0.55 0.2 300);
+  --chart-4: oklch(0.6 0.127 65);
+  --chart-5: oklch(0.58 0.2 15);
   --sidebar: var(--card);
   --sidebar-foreground: var(--card-foreground);
   --sidebar-primary: color-mix(in srgb, var(--primary) 8%, var(--sidebar));
@@ -114,11 +115,12 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: var(--primary);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
+  /* The same hues, lighter, so each stays at least 3:1 against the dark --card. */
+  --chart-1: var(--primary);
+  --chart-2: oklch(0.72 0.11 195);
+  --chart-3: oklch(0.7 0.16 300);
+  --chart-4: oklch(0.78 0.14 75);
+  --chart-5: oklch(0.7 0.17 15);
   --sidebar: var(--card);
   --sidebar-foreground: var(--card-foreground);
   --sidebar-primary: color-mix(in srgb, var(--primary) 8%, var(--sidebar));

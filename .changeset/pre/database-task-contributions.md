@@ -1,7 +1,6 @@
 ---
 '@nocobase/app-server': minor
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Supply plugin migration and seed sources to database planning directly instead

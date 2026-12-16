@@ -25,7 +25,7 @@ import path from 'node:path';
 import {
   compareVersions,
   DIST_PRODUCT_PATTERN,
-  DIST_ROUTES,
+  distRoutes,
   DIST_TARGET_PATTERN,
   EXACT_VERSION_PATTERN,
   NPM_PACKAGE_PATTERN,
@@ -45,10 +45,16 @@ function notFound(what: 'Product' | 'File'): ProtocolError {
   );
 }
 
-/** `agents.dist` in the application's configuration. */
+/** Artifact distribution settings, such as `agents.dist` in the application's configuration. */
 export interface DistConfig {
   /** Where the built tarballs are; `storage/runners/dist` of the application by default. */
   readonly dir?: string;
+  /**
+   * Secondary directories searched in order for products absent from `dir`, such as build-time CLI tarballs bundled
+   * under `dist/runners` behind a runtime `storage/runners/dist` mount. A product with a current version in an earlier
+   * directory wins over later directories.
+   */
+  readonly fallbackDirs?: readonly string[];
   /** Which channel to serve: `stable` by default. */
   readonly channel?: string;
   /** A version to serve per product instead of the channel's highest, such as `{ acme: '0.3.1' }`. */
@@ -101,7 +107,11 @@ const ProductManifestSchema = z.object({
 interface StoredManifest {
   readonly products: Record<
     string,
-    { bin?: string; versions: z.infer<typeof StoredVersionsSchema> }
+    {
+      readonly channelDir: string;
+      readonly bin?: string;
+      readonly versions: z.infer<typeof StoredVersionsSchema>;
+    }
   >;
 }
 
@@ -133,32 +143,63 @@ export interface DistService {
   npmPackage(product: string): Promise<DistNpmPackage | null>;
 }
 
-export function createArtifactStore(config: DistConfig = {}): DistService {
+/** `distBase` is the distribution mount path relative to the application. */
+export function createArtifactStore(
+  config: DistConfig = {},
+  distBase?: string,
+): DistService {
   const channel = config.channel ?? DEFAULT_CHANNEL;
+  const routes = distRoutes(distBase);
   const npmSources = parseNpmSources(config.npm);
-  const channelDir =
-    config.dir === undefined ? null : path.resolve(config.dir, channel);
+  const rawDirs = [
+    ...(config.dir === undefined ? [] : [config.dir]),
+    ...(config.fallbackDirs ?? []),
+  ];
+  const channelDirs = [
+    ...new Set(rawDirs.map((dir) => path.resolve(dir, channel))),
+  ];
   let cache: { key: string; manifest: StoredManifest } | undefined;
 
-  /** Each product's manifest file with its modification time, or nothing when there is none. */
+  const currentVersionIn = (
+    versionsMap: z.infer<typeof StoredVersionsSchema>,
+    product: string,
+  ): string | null => {
+    const versions = Object.keys(versionsMap);
+    const pinned = config.versions?.[product];
+    if (pinned !== undefined) return versions.includes(pinned) ? pinned : null;
+    return versions.sort(compareVersions).at(-1) ?? null;
+  };
+
+  /** Each product's manifest file with its modification time, in directory priority order. */
   const manifestFiles = async (): Promise<
-    { file: string; product: string; mtimeMs: number }[]
+    { channelDir: string; file: string; product: string; mtimeMs: number }[]
   > => {
-    if (channelDir === null) return [];
-    const found: { file: string; product: string; mtimeMs: number }[] = [];
-    let entries: string[];
-    try {
-      entries = (await readdir(channelDir)).sort();
-    } catch {
-      return found;
-    }
-    for (const product of entries) {
-      if (!DIST_PRODUCT_PATTERN.test(product)) continue;
-      const file = path.join(channelDir, product, 'manifest.json');
+    const found: {
+      channelDir: string;
+      file: string;
+      product: string;
+      mtimeMs: number;
+    }[] = [];
+    for (const channelDir of channelDirs) {
+      let entries: string[];
       try {
-        found.push({ file, product, mtimeMs: (await stat(file)).mtimeMs });
+        entries = (await readdir(channelDir)).sort();
       } catch {
-        // A product not built yet.
+        continue;
+      }
+      for (const product of entries) {
+        if (!DIST_PRODUCT_PATTERN.test(product)) continue;
+        const file = path.join(channelDir, product, 'manifest.json');
+        try {
+          found.push({
+            channelDir,
+            file,
+            product,
+            mtimeMs: (await stat(file)).mtimeMs,
+          });
+        } catch {
+          // A product not built yet.
+        }
       }
     }
     return found;
@@ -184,8 +225,9 @@ export function createArtifactStore(config: DistConfig = {}): DistService {
     if (cache?.key === key) return cache.manifest;
     const merged: StoredManifest = { products: {} };
     for (const entry of files) {
-      const raw = await readManifest(entry.file);
       const product = entry.product;
+      if (Object.hasOwn(merged.products, product)) continue;
+      const raw = await readManifest(entry.file);
       const parsed = ProductManifestSchema.safeParse(raw);
       if (!parsed.success || parsed.data.product !== product) {
         console.error(
@@ -193,6 +235,7 @@ export function createArtifactStore(config: DistConfig = {}): DistService {
         );
         continue;
       }
+      if (currentVersionIn(parsed.data.versions, product) === null) continue;
       // Its files are relative to the product's directory; the merged ones are relative to the channel's.
       const versions: StoredManifest['products'][string]['versions'] = {};
       for (const [version, stored] of Object.entries(parsed.data.versions))
@@ -205,6 +248,7 @@ export function createArtifactStore(config: DistConfig = {}): DistService {
           ),
         };
       merged.products[product] = {
+        channelDir: entry.channelDir,
         ...(parsed.data.bin === undefined ? {} : { bin: parsed.data.bin }),
         versions,
       };
@@ -216,12 +260,8 @@ export function createArtifactStore(config: DistConfig = {}): DistService {
   const currentVersion = (
     stored: StoredManifest,
     product: string,
-  ): string | null => {
-    const versions = Object.keys(stored.products[product]?.versions ?? {});
-    const pinned = config.versions?.[product];
-    if (pinned !== undefined) return versions.includes(pinned) ? pinned : null;
-    return versions.sort(compareVersions).at(-1) ?? null;
-  };
+  ): string | null =>
+    currentVersionIn(stored.products[product]?.versions ?? {}, product);
 
   const artifact = (
     stored: StoredManifest,
@@ -238,7 +278,7 @@ export function createArtifactStore(config: DistConfig = {}): DistService {
       product,
       version,
       target,
-      url: routePath(DIST_ROUTES.file, {
+      url: routePath(routes.file, {
         product,
         version,
         file: path.posix.basename(entry.file),
@@ -303,14 +343,19 @@ export function createArtifactStore(config: DistConfig = {}): DistService {
 
     async file(product, version, name) {
       const stored = await load();
-      const targets = stored?.products[product]?.versions[version]?.targets;
+      const productEntry = stored?.products[product];
+      const targets = productEntry?.versions[version]?.targets;
       const found = Object.entries(targets ?? {}).find(
         ([, candidate]) => path.posix.basename(candidate.file) === name,
       );
-      if (!found || channelDir === null) throw notFound('File');
+      if (!found || productEntry === undefined) throw notFound('File');
       const [target, entry] = found;
-      const file = path.resolve(channelDir, entry.file);
-      if (!file.startsWith(`${path.resolve(channelDir, product)}${path.sep}`))
+      const file = path.resolve(productEntry.channelDir, entry.file);
+      if (
+        !file.startsWith(
+          `${path.resolve(productEntry.channelDir, product)}${path.sep}`,
+        )
+      )
         throw notFound('File');
       let size: number;
       try {

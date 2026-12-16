@@ -21,7 +21,6 @@ import {
   formatBytes,
   formatIdentity,
   localDateTimeMinimum,
-  replaceComposerSignature,
 } from '../lib/mail-composer-state.js';
 import { htmlToPlainText, renderMailTemplate } from '../lib/mail-template.js';
 import {
@@ -36,7 +35,7 @@ import { Dialog, DialogPopup, DialogPortal, DialogTitle } from './ui/dialog.js';
 import { Checkbox } from './ui/checkbox.js';
 
 import { Input } from './ui/input.js';
-import { NativeSelect } from './ui/native-select.js';
+import { MailSelect } from './mail-select.js';
 export function MailComposer(props: MailComposerComponentProps): ReactElement {
   const fieldId = useId();
   const Surface = props.inline ? 'section' : DialogPopup;
@@ -72,7 +71,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
     setScheduleEnabled,
     signatures,
     signatureId,
-    setSignatureId,
+    selectSignature,
+    applyTemplate,
     sending,
     draftSaveStatus,
     setDraftSaveStatus,
@@ -213,16 +213,19 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
               ) : null}
 
               <div className='flex flex-wrap items-end gap-2'>
-                <label className='grid min-w-0 flex-1 gap-2 text-sm font-medium'>
-                  {t('workspace.from', { defaultValue: 'From address' })}
-                  <NativeSelect
+                <div className='grid min-w-0 flex-1 gap-2 text-sm font-medium'>
+                  <span id={`${fieldId}-from`}>
+                    {t('workspace.from', { defaultValue: 'From address' })}
+                  </span>
+                  <MailSelect
+                    aria-labelledby={`${fieldId}-from`}
                     disabled={senderOptions.length === 0}
-                    onChange={(event) => {
+                    onValueChange={(next) => {
                       const selected = senderOptions.find(
                         ({ accountId, identity }) =>
                           (props.senderSelection
                             ? JSON.stringify([accountId, identity.id])
-                            : identity.id) === event.target.value,
+                            : identity.id) === next,
                       );
                       if (!selected) return;
                       if (props.senderSelection) {
@@ -232,33 +235,22 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                         );
                       } else setIdentityId(selected.identity.id);
                     }}
+                    options={senderOptions.map(({ accountId, identity }) => ({
+                      value: props.senderSelection
+                        ? JSON.stringify([accountId, identity.id])
+                        : identity.id,
+                      label: formatIdentity(identity),
+                    }))}
+                    placeholder={t('workspace.noSenders', {
+                      defaultValue: 'No sender addresses available',
+                    })}
                     value={
                       props.senderSelection && identityId
                         ? JSON.stringify([composerAccountId, identityId])
                         : identityId
                     }
-                  >
-                    {senderOptions.length === 0 ? (
-                      <option value=''>
-                        {t('workspace.noSenders', {
-                          defaultValue: 'No sender addresses available',
-                        })}
-                      </option>
-                    ) : null}
-                    {senderOptions.map(({ accountId, identity }) => (
-                      <option
-                        key={JSON.stringify([accountId, identity.id])}
-                        value={
-                          props.senderSelection
-                            ? JSON.stringify([accountId, identity.id])
-                            : identity.id
-                        }
-                      >
-                        {formatIdentity(identity)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </label>
+                  />
+                </div>
               </div>
               <div className='space-y-2'>
                 <div className='flex items-center gap-2'>
@@ -440,18 +432,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                         label: signature.name,
                       })),
                     ],
-                    onSelect: (nextSignatureId) => {
-                      setComposer((current) =>
-                        current
-                          ? replaceComposerSignature(
-                              current,
-                              signatures,
-                              nextSignatureId,
-                            )
-                          : current,
-                      );
-                      setSignatureId(nextSignatureId);
-                    },
+                    onSelect: (nextSignatureId) =>
+                      selectSignature(signatures, nextSignatureId),
                     selectedId: signatureId,
                   },
                   template: {
@@ -495,16 +477,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                           ...registered,
                           ...templateVariables,
                         });
-                        setComposer((current) =>
-                          current
-                            ? {
-                                ...current,
-                                subject: rendered.subject,
-                                text: rendered.text,
-                                html: rendered.html,
-                              }
-                            : current,
-                        );
+                        applyTemplate(rendered);
                       });
                     },
                   },

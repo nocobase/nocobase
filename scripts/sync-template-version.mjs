@@ -23,10 +23,7 @@ const repoRoot = path.resolve(
 );
 
 /** Packages carrying a `nocobase.defaultTemplateVersion` that mirrors their own version. */
-const TARGETS = [
-  'packages/templates/app-template-default',
-  'packages/templates/app-template-examples',
-];
+const TARGETS = ['packages/templates/app-template-default'];
 
 const checkOnly = process.argv.includes('--check');
 const drifted = [];

@@ -20,6 +20,7 @@ import {
   listResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { actionAccess } from '@nocobase/authorization/core';
 import { Hono, type MiddlewareHandler } from 'hono';
 
 import { JOBS_EXAMPLE_SETTINGS } from '../authorization.js';
@@ -52,16 +53,15 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
     router.use('/jobsExample/*', authentication.required());
     router.use('/jobsExample/rules/*', authorization.middleware());
 
-    // Switching a rule changes it for the whole application, so it takes `settings:jobsExample.schedules` `update`.
+    // Switching a rule changes it for the whole application, so it takes `resource:jobsExample.schedules` `manage`.
     // Checked before the path and body are validated: a caller without it is answered 403 whatever it sent.
     const requireSwitch: MiddlewareHandler<AuthorizationEnv> = async (
       context,
       next,
     ) => {
-      await context.var.authz.require({
-        resource: { type: 'settings', id: JOBS_EXAMPLE_SETTINGS },
-        action: 'update',
-      });
+      await context.var.authz.require(
+        actionAccess(JOBS_EXAMPLE_SETTINGS, 'manage'),
+      );
       await next();
     };
 
@@ -97,7 +97,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
         summary: 'Start a schedule rule',
         operationId: 'jobsExampleStartRule',
         description:
-          "Writes the rule for every instance. `every` changes the `interval` rule's interval in milliseconds; without it the rule keeps its own. Requires `settings:jobsExample.schedules` `update`.",
+          "Writes the rule for every instance. `every` changes the `interval` rule's interval in milliseconds; without it the rule keeps its own. Requires `resource:jobsExample.schedules` `manage`.",
         responses: {
           204: emptyResponse('The rule was started.'),
           ...apiErrorResponses,
@@ -125,7 +125,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
         summary: 'Stop a schedule rule',
         operationId: 'jobsExampleStopRule',
         description:
-          'Removes the rule for every instance. Requires `settings:jobsExample.schedules` `update`.',
+          'Removes the rule for every instance. Requires `resource:jobsExample.schedules` `manage`.',
         responses: {
           204: emptyResponse('The rule was stopped.'),
           ...apiErrorResponses,

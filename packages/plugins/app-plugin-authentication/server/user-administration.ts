@@ -3,6 +3,7 @@ import type {
   DatabaseConnection,
   FilterBuilder,
   FilterNode,
+  RepositoryPolicy,
 } from '@nocobase/db';
 import type { RealtimeService } from '@nocobase/app-server/realtime';
 
@@ -33,7 +34,8 @@ export interface ListAdministratedUsersInput {
   readonly userIds?: readonly string[];
   /** Which accounts to list: people (the default), service accounts, or both. */
   readonly kind?: UserKind | 'all';
-  readonly sort?: 'name';
+  /** `createdAt` newest first by default. */
+  readonly sort?: 'name' | 'email' | 'createdAt';
   readonly order?: 'asc' | 'desc';
 }
 
@@ -73,8 +75,14 @@ export interface UpdateAdministratedUserInput {
 export interface UserAdministrationService {
   withConnection(connection: DatabaseConnection): UserAdministrationService;
   /** People by default; `kind` lists service accounts instead, or both. */
-  list(input?: ListAdministratedUsersInput): Promise<AdministratedUserPage>;
-  get(userId: string): Promise<AdministratedUser | undefined>;
+  list(
+    input?: ListAdministratedUsersInput,
+    policy?: RepositoryPolicy,
+  ): Promise<AdministratedUserPage>;
+  get(
+    userId: string,
+    policy?: RepositoryPolicy,
+  ): Promise<AdministratedUser | undefined>;
   create(input: CreateAdministratedUserInput): Promise<AdministratedUser>;
   /**
    * Creates a service account: a user of kind `service` with no password and an unroutable address. It can never sign
@@ -95,6 +103,8 @@ export interface UserAdministrationService {
   disable(userId: string): Promise<AdministratedUser>;
   enable(userId: string): Promise<AdministratedUser>;
   resetPassword(userId: string, password: string): Promise<void>;
+  /** The password lengths `create` and `resetPassword` accept, for a form to state them before submitting. */
+  passwordPolicy?(): Promise<{ minLength: number; maxLength: number }>;
   revokeSessions(userId: string): Promise<void>;
   remove(userId: string, actorId: string): Promise<void>;
 }
@@ -106,6 +116,7 @@ export class UserAdministrationError extends Error {
       | 'USER_EMAIL_CONFLICT'
       | 'USER_USERNAME_CONFLICT'
       | 'USER_IDENTITY_CONFLICT'
+      | 'INVALID_USERNAME'
       | 'PASSWORD_TOO_SHORT'
       | 'PASSWORD_TOO_LONG'
       | 'SERVICE_ACCOUNT_NO_PASSWORD',
@@ -143,6 +154,7 @@ class DefaultUserAdministrationService implements UserAdministrationService {
 
   async list(
     input: ListAdministratedUsersInput = {},
+    policy?: RepositoryPolicy,
   ): Promise<AdministratedUserPage> {
     const page = positiveInteger(input.page, 1);
     const pageSize = Math.min(positiveInteger(input.pageSize, 20), 100);
@@ -155,7 +167,8 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     // Read through the Repository rather than the Query API: its `includes`
     // matches the search term as literal text, so `%` and `_` typed into the
     // search box mean themselves instead of acting as SQL wildcards.
-    const users = this.options.connection.repository('user');
+    const accounts = this.options.connection.repository('user');
+    const users = policy ? accounts.withPolicy(policy) : accounts;
     const condition = (builder: FilterBuilder): FilterNode =>
       builder.and([
         builder.date('deletedAt').empty(),
@@ -194,10 +207,11 @@ class DefaultUserAdministrationService implements UserAdministrationService {
       // `createdAt` alone is not a total order, so a shared timestamp could
       // drop or repeat a row across pages; `id` breaks the tie.
       sort: (sort) => [
-        input.sort === 'name'
-          ? input.order === 'desc'
-            ? sort.field('name').desc()
-            : sort.field('name').asc()
+        input.sort
+          ? (input.order ?? (input.sort === 'createdAt' ? 'desc' : 'asc')) ===
+            'desc'
+            ? sort.field(input.sort).desc()
+            : sort.field(input.sort).asc()
           : sort.field('createdAt').desc(),
         sort.field('id').asc(),
       ],
@@ -212,7 +226,21 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     };
   }
 
-  async get(userId: string): Promise<AdministratedUser | undefined> {
+  async get(
+    userId: string,
+    policy?: RepositoryPolicy,
+  ): Promise<AdministratedUser | undefined> {
+    if (policy) {
+      const row = await this.options.connection
+        .repository('user')
+        .withPolicy(policy)
+        .findOne({
+          filter: (f) =>
+            f.and([f.string('id').eq(userId), f.date('deletedAt').empty()]),
+          select: (s) => s.fields(...userColumns),
+        });
+      return row ? toAdministratedUser(row) : undefined;
+    }
     const row = await this.options.connection.query
       .selectFrom('user')
       .select(userColumns)
@@ -228,6 +256,8 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     const context = await this.options.auth.administrationContext();
     validatePassword(input.password, context.password.config);
     const username = optionalUsername(input.username);
+    if (username !== undefined)
+      await validateUsername(username, context.options);
     const email = normalizedEmail(input.email);
     await this.assertIdentityAvailable({ email, username });
     const user = await context.internalAdapter
@@ -305,6 +335,7 @@ class DefaultUserAdministrationService implements UserAdministrationService {
       requestedUsername === currentUser.username
         ? undefined
         : requestedUsername;
+    if (username) await validateUsername(username, context.options);
     const email =
       input.email === undefined ? undefined : normalizedEmail(input.email);
     await this.assertIdentityAvailable(
@@ -343,6 +374,15 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     const context = await this.options.auth.administrationContext();
     await context.internalAdapter.updateUser(userId, { disabledAt: null });
     return (await this.get(userId))!;
+  }
+
+  async passwordPolicy(): Promise<{ minLength: number; maxLength: number }> {
+    const { config } = (await this.options.auth.administrationContext())
+      .password;
+    return {
+      minLength: config.minPasswordLength,
+      maxLength: config.maxPasswordLength,
+    };
   }
 
   async resetPassword(userId: string, password: string): Promise<void> {
@@ -529,6 +569,48 @@ function optionalText(value: string | null | undefined): string | null {
 function optionalUsername(value: string | undefined): string | undefined {
   const normalized = value?.trim().toLowerCase();
   return normalized || undefined;
+}
+
+/**
+ * Checks a username against the rules of the application's Better Auth `username()` plugin: its length limits (3 to 30
+ * characters by default) and its validator (letters, digits, underscores and dots by default). The plugin's own
+ * database hooks check the same, but throw an error the API cannot tell from a defect; checking here first answers
+ * `INVALID_USERNAME` instead.
+ */
+async function validateUsername(
+  username: string,
+  options: { readonly plugins?: readonly unknown[] },
+): Promise<void> {
+  const plugin = options.plugins?.find(
+    (candidate) =>
+      candidate !== null &&
+      typeof candidate === 'object' &&
+      Reflect.get(candidate, 'id') === 'username',
+  );
+  if (!plugin || typeof plugin !== 'object') return;
+  const configured: unknown = Reflect.get(plugin, 'options');
+  const config = (
+    configured && typeof configured === 'object' ? configured : {}
+  ) as {
+    minUsernameLength?: number;
+    maxUsernameLength?: number;
+    usernameValidator?: (username: string) => boolean | Promise<boolean>;
+  };
+  const min = config.minUsernameLength || 3;
+  const max = config.maxUsernameLength || 30;
+  if (username.length < min || username.length > max)
+    throw new UserAdministrationError(
+      'INVALID_USERNAME',
+      `Username must be ${min} to ${max} characters long`,
+    );
+  const valid = config.usernameValidator
+    ? await config.usernameValidator(username)
+    : /^[a-zA-Z0-9_.]+$/u.test(username);
+  if (!valid)
+    throw new UserAdministrationError(
+      'INVALID_USERNAME',
+      'Username may contain only letters, digits, underscores and dots',
+    );
 }
 
 function normalizedEmail(value: string): string {

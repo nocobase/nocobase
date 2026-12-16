@@ -4,7 +4,6 @@
 '@nocobase/app-skills': minor
 '@nocobase/db': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Refresh the Collection cache when migrations change a schema

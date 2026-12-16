@@ -30,7 +30,6 @@
 '@nocobase/app-plugin-skills-example': patch
 '@nocobase/app-plugin-template-print-example': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-testing': patch
 ---
 

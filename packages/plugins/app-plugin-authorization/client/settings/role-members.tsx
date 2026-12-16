@@ -28,52 +28,45 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
-import type {
-  LocalizedText,
-  PermissionSetAssignment,
-  SubjectOption,
-} from '../authorization-client.js';
+import type { LocalizedText, SubjectOption } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
-import { SettingsError, SettingsLoading } from './shared.js';
+import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
+import {
+  SURFACE,
+  subjectKey,
+  type Member,
+  type RoleMemberType,
+  type RoleMembersState,
+} from './use-role-members.js';
 
-/** The surface whose subject directory the members tab reads. */
-const SURFACE = 'permissionSets';
+export type { RoleMemberType, RoleMembersState } from './use-role-members.js';
+
 const PAGE_SIZE = 20;
-
-export interface RoleMemberType {
-  readonly type: string;
-  readonly title: LocalizedText;
-  /** Only a type with a directory can be listed and added here. */
-  readonly directory: boolean;
-}
-
-interface Member {
-  readonly assignment: PermissionSetAssignment;
-  readonly title: string;
-  readonly description?: string;
-}
-
-const subjectKey = (subject: { type: string; id: string }): string =>
-  `${subject.type}:${subject.id}`;
 
 /**
  * Who holds a role. Adding and removing a member takes effect at once, apart from the role's unsaved permission
- * changes, as the review before saving says.
+ * changes, as the review before saving says. The list comes from `state`, which the role page keeps.
  */
 export function RoleMembers({
   permissionSet,
   types,
   editable,
   checkHref,
+  state,
 }: {
   readonly permissionSet: string;
   readonly types: readonly RoleMemberType[];
   /** The person may assign and revoke this role. */
   readonly editable: boolean;
-  /** Where a user's permissions are checked, such as Permission check with the user picked. */
+  /**
+   * Where a user's permissions are checked, such as Permission check with the user picked. Give it only to a person
+   * who may open Permission check, so nobody follows a link to a page that refuses them.
+   */
   readonly checkHref?: ((userId: string) => string) | undefined;
+  /** The role's members, from `useRoleMembers` in the page that stays mounted. */
+  readonly state: RoleMembersState;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const authz = useAuthorizationClient();
   const toaster = useToaster();
   const text = useCallback(
@@ -88,9 +81,8 @@ export function RoleMembers({
             }),
     [t],
   );
-  const [members, setMembers] = useState<readonly Member[]>();
-  const [error, setError] = useState<unknown>();
-  const [attempt, setAttempt] = useState(0);
+  const { members, error, reload, added, removed, showTitles } = state;
+  useEffect(() => showTitles(), [showTitles]);
   const [removing, setRemoving] = useState<string>();
   const [adding, setAdding] = useState(false);
   const typeTitle = useCallback(
@@ -101,90 +93,8 @@ export function RoleMembers({
     [types, text],
   );
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const assignments = await authz.listAssignments(permissionSet);
-        const byType = new Map<string, string[]>();
-        for (const assignment of assignments) {
-          const ids = byType.get(assignment.subject.type) ?? [];
-          ids.push(assignment.subject.id);
-          byType.set(assignment.subject.type, ids);
-        }
-        // A title that cannot be resolved falls back to the subject's id, so the member stays removable.
-        const titles = new Map<string, SubjectOption>();
-        await Promise.all(
-          [...byType].map(async ([type, ids]) => {
-            if (!types.some((item) => item.type === type && item.directory))
-              return;
-            for (let start = 0; start < ids.length; start += 100) {
-              const found = await authz
-                .resolveSubjects(SURFACE, type, ids.slice(start, start + 100))
-                .catch(() => []);
-              for (const option of found)
-                titles.set(subjectKey({ type, id: option.id }), option);
-            }
-          }),
-        );
-        if (!active) return;
-        setError(undefined);
-        setMembers(
-          assignments.map((assignment) => {
-            const option = titles.get(subjectKey(assignment.subject));
-            return {
-              assignment,
-              title: option ? text(option.title) : assignment.subject.id,
-              ...(option?.description === undefined
-                ? {}
-                : { description: text(option.description) }),
-            };
-          }),
-        );
-      } catch (next) {
-        if (active) setError(next);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [authz, permissionSet, types, text, attempt]);
-
-  // The other roles each member holds, so a member's permissions read as the sum of their roles. Best effort: a role
-  // whose members cannot be read is left out.
-  const [otherRoles, setOtherRoles] =
-    useState<ReadonlyMap<string, readonly string[]>>();
-  useEffect(() => {
-    if (!members?.length) return;
-    let active = true;
-    void (async () => {
-      const sets = await authz.listPermissionSets().catch(() => []);
-      const byMember = new Map<string, string[]>();
-      await Promise.all(
-        sets
-          .filter((set) => set.key !== permissionSet)
-          .map(async (set) => {
-            const assignments = await authz
-              .listAssignments(set.key)
-              .catch(() => []);
-            for (const assignment of assignments) {
-              const key = subjectKey(assignment.subject);
-              byMember.set(key, [
-                ...(byMember.get(key) ?? []),
-                text(set.title ?? set.key),
-              ]);
-            }
-          }),
-      );
-      if (active) setOtherRoles(byMember);
-    })();
-    return () => {
-      active = false;
-    };
-  }, [authz, members, permissionSet, text]);
-
-  const reload = (): void => setAttempt((value) => value + 1);
-
+  // Removing a member takes effect at once, so it is confirmed first.
+  const [confirming, setConfirming] = useState<Member>();
   const remove = async (member: Member): Promise<void> => {
     setRemoving(member.assignment.id);
     try {
@@ -193,8 +103,11 @@ export function RoleMembers({
         type: 'success',
         title: t('settings.members.removed', { name: member.title }),
       });
-      reload();
+      setConfirming(undefined);
+      // The page keeps the list, so this lands even when Members is left before the list is read again.
+      removed(member.assignment.id);
     } catch (next) {
+      setConfirming(undefined);
       toaster.show({
         type: 'error',
         title: t(
@@ -216,30 +129,19 @@ export function RoleMembers({
     [members],
   );
   const directories = types.filter((type) => type.directory);
-  const phone = useIsPhone(true);
-  // The Type column tells members apart only when they are of more than one kind, such as users and teams.
+  // The type tells members apart only when they are of more than one kind, such as users and teams.
   const showType =
     new Set((members ?? []).map((member) => member.assignment.subject.type))
       .size > 1;
-  const otherRolesOf = (member: Member): ReactElement => (
-    <span className='flex flex-wrap gap-1'>
-      {otherRoles?.get(subjectKey(member.assignment.subject))?.map((role) => (
-        <span
-          key={role}
-          className='rounded bg-muted px-1.5 text-xs leading-5 text-muted-foreground'
-        >
-          {role}
-        </span>
-      ))}
-    </span>
-  );
+  const phone = useIsPhone(true);
+  const actions = Boolean(checkHref) || editable;
   const actionsOf = (member: Member): ReactElement | null =>
     (checkHref && member.assignment.subject.type === 'user') || editable ? (
-      <div className='flex flex-wrap items-center gap-2 md:flex-nowrap md:justify-end'>
+      <div className='flex flex-wrap items-center gap-1 md:flex-nowrap md:justify-end'>
         {checkHref && member.assignment.subject.type === 'user' && (
           <Link
-            className='text-sm text-primary underline-offset-4 hover:underline'
             to={checkHref(member.assignment.subject.id)}
+            className='rounded-sm text-sm text-primary md:px-2 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
           >
             {t('settings.members.checkPermissions')}
           </Link>
@@ -249,11 +151,12 @@ export function RoleMembers({
             type='button'
             variant='ghost'
             size='sm'
+            className='hover:bg-destructive/10 hover:text-destructive'
             disabled={removing !== undefined}
             aria-label={t('settings.members.removeMember', {
               name: member.title,
             })}
-            onClick={() => void remove(member)}
+            onClick={() => setConfirming(member)}
           >
             {t('settings.members.remove')}
           </Button>
@@ -265,17 +168,14 @@ export function RoleMembers({
   if (!members) return <SettingsLoading />;
   return (
     <div className='flex flex-col gap-3' data-slot='role-members'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p className='text-sm text-muted-foreground'>
-          {t('settings.members.description', { count: members.length })}
-        </p>
-        {editable && directories.length > 0 && (
+      {editable && directories.length > 0 && (
+        <div className='flex justify-end'>
           <Button type='button' size='sm' onClick={() => setAdding(true)}>
             <PlusIcon />
             {t('settings.members.add')}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       {members.length === 0 ? (
         <p className='rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground'>
           {t('settings.members.empty')}
@@ -287,11 +187,16 @@ export function RoleMembers({
           data-slot='role-member-cards'
         >
           {members.map((member) => (
-            <li key={member.assignment.id} className='flex flex-col gap-2 p-3'>
+            <li
+              key={member.assignment.id}
+              aria-label={member.title}
+              data-slot='role-member'
+              className='flex flex-col gap-1.5 p-3'
+            >
               <div className='min-w-0'>
                 <div className='font-medium break-words'>{member.title}</div>
                 {member.description && (
-                  <div className='text-xs break-words text-muted-foreground'>
+                  <div className='text-xs break-all text-muted-foreground'>
                     {member.description}
                   </div>
                 )}
@@ -301,12 +206,6 @@ export function RoleMembers({
                   </div>
                 )}
               </div>
-              {otherRoles?.get(subjectKey(member.assignment.subject))
-                ?.length ? (
-                <div className='flex flex-wrap items-center gap-1 text-xs text-muted-foreground'>
-                  {t('settings.members.otherRoles')}:{otherRolesOf(member)}
-                </div>
-              ) : null}
               {actionsOf(member)}
             </li>
           ))}
@@ -317,8 +216,7 @@ export function RoleMembers({
             <TableRow>
               <TableHead>{t('settings.members.member')}</TableHead>
               {showType && <TableHead>{t('settings.members.type')}</TableHead>}
-              <TableHead>{t('settings.members.otherRoles')}</TableHead>
-              {(editable || checkHref) && (
+              {actions && (
                 <TableHead className='text-right'>
                   <span className='sr-only'>{t('settings.actions')}</span>
                 </TableHead>
@@ -327,11 +225,15 @@ export function RoleMembers({
           </TableHeader>
           <TableBody>
             {members.map((member) => (
-              <TableRow key={member.assignment.id}>
-                <TableCell>
-                  <div className='font-medium'>{member.title}</div>
+              <TableRow
+                key={member.assignment.id}
+                aria-label={member.title}
+                data-slot='role-member'
+              >
+                <TableCell className='whitespace-normal'>
+                  <div className='font-medium break-words'>{member.title}</div>
                   {member.description && (
-                    <div className='text-xs text-muted-foreground'>
+                    <div className='text-xs break-all text-muted-foreground'>
                       {member.description}
                     </div>
                   )}
@@ -341,18 +243,8 @@ export function RoleMembers({
                     {typeTitle(member.assignment.subject.type)}
                   </TableCell>
                 )}
-                <TableCell>
-                  {otherRoles?.get(subjectKey(member.assignment.subject))
-                    ?.length ? (
-                    otherRolesOf(member)
-                  ) : (
-                    <span className='text-muted-foreground'>
-                      {otherRoles ? '—' : ''}
-                    </span>
-                  )}
-                </TableCell>
-                {(editable || checkHref) && (
-                  <TableCell className='text-right whitespace-nowrap'>
+                {actions && (
+                  <TableCell className='w-px text-right whitespace-nowrap'>
                     {actionsOf(member)}
                   </TableCell>
                 )}
@@ -373,9 +265,20 @@ export function RoleMembers({
           assigned={assigned}
           text={text}
           onClose={() => setAdding(false)}
-          onAdded={reload}
+          onAdded={added}
         />
       )}
+      <ConfirmAction
+        open={confirming !== undefined}
+        title={t('settings.members.removeTitle', {
+          name: confirming?.title ?? '',
+        })}
+        description={t('settings.members.removeHint')}
+        confirmLabel={t('settings.members.remove')}
+        busy={removing !== undefined}
+        onCancel={() => setConfirming(undefined)}
+        onConfirm={() => confirming && void remove(confirming)}
+      />
     </div>
   );
 }
@@ -393,9 +296,9 @@ function AddMembers({
   readonly assigned: ReadonlySet<string>;
   readonly text: (value: LocalizedText | undefined) => string;
   readonly onClose: () => void;
-  readonly onAdded: () => void;
+  readonly onAdded: (member: Member) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const authz = useAuthorizationClient();
   const toaster = useToaster();
   const [type, setType] = useState(types[0]?.type ?? '');
@@ -443,13 +346,19 @@ function AddMembers({
     const subject = { type, id: option.id };
     setBusy(subjectKey(subject));
     try {
-      await authz.assign(permissionSet, { subject });
+      const assignment = await authz.assign(permissionSet, { subject });
       setAdded((current) => new Set([...current, subjectKey(subject)]));
       toaster.show({
         type: 'success',
         title: t('settings.members.added', { name: text(option.title) }),
       });
-      onAdded();
+      onAdded({
+        assignment,
+        title: text(option.title),
+        ...(option.description === undefined
+          ? {}
+          : { description: text(option.description) }),
+      });
     } catch (next) {
       setError(next);
     } finally {

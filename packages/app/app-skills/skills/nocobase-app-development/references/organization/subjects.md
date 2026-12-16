@@ -44,7 +44,7 @@ export function registerDepartments(
 
 This is the record-carried scope: the record stays with its department when people move. For scopes by the owner's department, which follow the person, and for when to use each, read [department scopes and heads](scopes.md) and [permission design](permission-design.md#owner-based-or-record-carried-department).
 
-When business records carry a `departmentId` and a data scope should follow the organisation, define a record access whose resolver reads the principal's departments from the organisation service (`authz.recordAccess.define`, see the authorization Skill's `references/business-module.md`). A resolver receives the principal, never client input. There is no `$in` operator; match a list of ids as a union of equality conditions:
+When business records carry a `departmentId` and a data scope should follow the organisation, define a record access whose resolver reads the principal's departments from the organisation service (`authz.recordAccess.define`, see the authorization Skill's `references/optional-capabilities.md`). A resolver receives the principal, never client input. There is no `$in` operator; match a list of ids as a union of equality conditions:
 
 ```ts
 import { anyScope, condition } from '@nocobase/app-plugin-authorization/server';
@@ -54,6 +54,7 @@ authz.recordAccess.define(
   defineRecordAccess('org.ownDepartments', (access) =>
     access
       .title('My departments')
+      .personal()
       .collections('projects')
       .resolver(async ({ principal }) => {
         if (principal.type !== 'user') return false;

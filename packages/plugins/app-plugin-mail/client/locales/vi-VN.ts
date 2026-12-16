@@ -7,6 +7,8 @@ import pagesViVN from '../../shared/locales/pages.vi-VN.js';
 const viVN: LocaleResource<typeof enUS> = {
   ...pagesViVN,
   content: {
+    memberSyncPending:
+      'Nội dung chưa tải xong. Có thể xem sau lần đồng bộ tiếp theo của thành viên.',
     tooLarge:
       'Nội dung vượt quá giới hạn xem 16 MiB. Mở nó trong hộp thư ban đầu của bạn. Tệp đính kèm vẫn có thể được tải xuống.',
     deferred:
@@ -27,6 +29,9 @@ const viVN: LocaleResource<typeof enUS> = {
     selectPage: 'Trang {{page}}',
     jumpTo: 'Tới trang',
     go: 'Đi',
+    pageOf: 'Trang {{page}} / {{pageCount}}',
+    firstPage: 'Trang đầu',
+    lastPage: 'Trang cuối',
   },
   logs: {
     pagination: 'Phân trang nhật ký',
@@ -45,6 +50,33 @@ const viVN: LocaleResource<typeof enUS> = {
     refresh: 'Làm mới',
   },
   workspace: {
+    pagination: 'Trang tin nhắn',
+    pageNumber: 'Trang {{page}}',
+    pageRange: '{{start}}-{{end}} của {{total}}',
+    noResults: '0 kết quả',
+    accountOfMessage: 'Tài khoản',
+    clearSearch: 'Xóa tìm kiếm',
+    filter: 'Bộ lọc',
+    loadingConversation: 'Đang tải cuộc hội thoại…',
+    noMatchingAccounts: 'Không có tài khoản phù hợp',
+    participantHint: 'Hiển thị thư người này đã gửi hoặc nhận.',
+    participantDomainHint:
+      'Nhập địa chỉ đầy đủ, hoặc @tênmiền cho mọi người thuộc tên miền đó.',
+    removeParticipantFilter: 'Xóa bộ lọc người tham gia {{value}}',
+    selectMessageHint:
+      'Chọn một cuộc hội thoại trong danh sách, hoặc dùng Bộ lọc để thu hẹp.',
+    batch: {
+      actions: 'Thao tác cho thư đã chọn',
+      addLabel: 'Thêm nhãn',
+      clear: 'Bỏ chọn',
+      deleteConfirm: 'Xóa {{count}} cuộc hội thoại đã chọn?',
+      deleteDescription:
+        'Thư được chuyển vào Thùng rác; thư đã ở Thùng rác sẽ bị xóa vĩnh viễn.',
+      result: 'Thành công: {{succeeded}}. Thất bại: {{failed}}.',
+      select: 'Chọn {{subject}}',
+      selectAll: 'Chọn tất cả trên trang này',
+      selected: 'Đã chọn {{count}}',
+    },
     imapSourceRequired:
       'Mở thư mục nguồn trước khi di chuyển hoặc xóa thư này.',
     imapTrashMissing:
@@ -80,12 +112,10 @@ const viVN: LocaleResource<typeof enUS> = {
     quotedMessage: 'Tin nhắn được trích dẫn',
     uploadImage: 'Tải hình ảnh lên',
     invalidImageType: 'Chọn hình ảnh PNG, JPEG, GIF hoặc WebP.',
-    pagination: 'Trang tin nhắn',
+    inlineImagesFailed:
+      'Một số hình ảnh không thể đính kèm và vẫn được nhúng trong thư, nơi một số ứng dụng thư không hiển thị chúng.',
     previousPage: 'Trang trước',
     nextPage: 'Trang tiếp theo',
-    pageNumber: 'Trang {{page}}',
-    pageRange: '{{start}}-{{end}} của {{total}}',
-    noResults: '0 kết quả',
     submissionUnknown:
       'Không thể xác nhận kết quả gửi. Kiểm tra hộp thư của bạn với nhà cung cấp trước khi gửi lại.',
     submissionPartial:
@@ -109,8 +139,7 @@ const viVN: LocaleResource<typeof enUS> = {
     allMail: 'Tất cả thư',
     search: 'Tìm kiếm thư',
     participant: 'Người tham gia',
-    participantHint:
-      'Địa chỉ email đầy đủ hoặc @domain. Chỉ khớp từ, đến và Cc.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid: 'Nhập địa chỉ email đầy đủ hợp lệ hoặc @domain.',
     unreadOnly: 'Chưa đọc',
     starredOnly: 'Được gắn dấu sao',
@@ -145,7 +174,6 @@ const viVN: LocaleResource<typeof enUS> = {
     attachmentCount: 'Tệp đính kèm {{count}}',
     unknownSender: 'Người gửi không xác định',
     noSubject: '(không có chủ đề)',
-    loadMore: 'Tải thêm',
     loadEarlier: 'Tải tin nhắn trước đó',
     loading: 'Đang tải thư…',
     syncAll: 'Đồng bộ hóa tất cả các hộp thư',
@@ -214,6 +242,11 @@ const viVN: LocaleResource<typeof enUS> = {
       fontSizeSmall: 'Nhỏ',
       fontSizeNormal: 'Bình thường',
       fontSizeLarge: 'Lớn',
+      linkAddress: 'Địa chỉ liên kết',
+      imageAddress: 'Địa chỉ hình ảnh',
+      insert: 'Chèn',
+      removeLink: 'Xóa liên kết',
+      invalidAddress: 'Nhập địa chỉ bắt đầu bằng https://.',
     },
     scheduledAt: 'Gửi sau (tùy chọn)',
     scheduleSendToggle: 'Lịch gửi',
@@ -288,7 +321,7 @@ const viVN: LocaleResource<typeof enUS> = {
     cancel: 'Hủy',
     saving: 'Tiết kiệm…',
     variablesHelp:
-      'Sử dụng phần giữ chỗ như {{record.customer.name}}. Trang nhúng thành phần này phải cung cấp dữ liệu tương ứng; phần giữ chỗ chưa khớp vẫn không thay đổi.',
+      'Để điền thông tin của bản ghi bạn đang viết từ đó, chẳng hạn tên khách hàng, hãy nhập trường của nó trong cặp ngoặc nhọn kép: {{record.customer.name}}. Thông tin mà bản ghi không có sẽ giữ nguyên như đã nhập.',
   },
   labels: {
     list: 'Nhãn',
@@ -328,6 +361,33 @@ const viVN: LocaleResource<typeof enUS> = {
       violet: 'Tím',
       pink: 'Màu hồng',
     },
+  },
+  personal: {
+    discardTitle: 'Bỏ các thay đổi chưa lưu?',
+    discardDescription:
+      'Các thay đổi của bạn chưa được lưu. Nếu tiếp tục, chúng sẽ bị mất.',
+    keepEditing: 'Tiếp tục chỉnh sửa',
+    discard: 'Bỏ thay đổi',
+    clearSearch: 'Xóa tìm kiếm',
+    searchSignatures: 'Tìm chữ ký',
+    searchTemplates: 'Tìm mẫu',
+    searchLabels: 'Tìm nhãn',
+    signatureSaved: 'Đã lưu chữ ký',
+    templateSaved: 'Đã lưu mẫu',
+    labelSaved: 'Đã lưu nhãn',
+    defaultSignature: 'Dùng làm chữ ký mặc định',
+    defaultSignatureHint:
+      'Được thêm vào thư mới viết từ tài khoản này. Mỗi tài khoản có một chữ ký mặc định.',
+    imageTooLarge: 'Chọn hình ảnh từ 512 KB trở xuống.',
+    imageUnsupported: 'Chọn hình ảnh PNG, JPEG, GIF hoặc WebP.',
+    goToMail: 'Đến Thư',
+    goToMailSettings: 'Đến Kết nối hộp thư',
+    goToAccounts: 'Đến Tài khoản',
+    signaturesNeedAccount:
+      'Chữ ký thuộc về một tài khoản thư. Hãy kết nối một tài khoản trước.',
+    moreActions: 'Thao tác khác',
+    showPassword: 'Hiện mật khẩu',
+    hidePassword: 'Ẩn mật khẩu',
   },
   settings: {
     eyebrow: 'Truyền thông',
@@ -668,6 +728,126 @@ const viVN: LocaleResource<typeof enUS> = {
       'Nhà cung cấp thư đã từ chối thao tác. Kiểm tra cài đặt của nhà cung cấp và mã lỗi bên dưới.',
     unknown:
       'Thao tác gửi thư không thành công vì lý do không mong muốn. Chia sẻ mã lỗi bên dưới với quản trị viên thư.',
+  },
+  configForms: {
+    section: {
+      title: 'Hộp thư',
+      description:
+        'Nhà cung cấp thư mà thành viên dùng để kết nối hộp thư, và cách đồng bộ thư',
+      providers: 'Nhà cung cấp thư',
+    },
+    callback: {
+      title: 'URL chuyển hướng OAuth',
+      description:
+        'Đăng ký URL này trong Google Cloud Console hoặc Microsoft Entra ID trước khi thêm nhà cung cấp Gmail hoặc Microsoft 365.',
+    },
+    variants: {
+      gmail: {
+        title: 'Gmail',
+        description: 'Gmail hoặc Google Workspace, qua Google OAuth',
+        hint: 'Tạo một ứng dụng khách OAuth loại Ứng dụng web trong Google Cloud Console và thêm URL chuyển hướng OAuth hiển thị phía trên danh sách nhà cung cấp vào URI chuyển hướng được ủy quyền. Sau đó sao chép ID và mã bí mật ứng dụng khách vào đây.',
+      },
+      microsoft: {
+        title: 'Microsoft 365',
+        description: 'Exchange Online, qua Microsoft Entra ID',
+        hint: 'Đăng ký một ứng dụng trong Microsoft Entra ID, thêm URL chuyển hướng OAuth hiển thị phía trên danh sách nhà cung cấp làm URI chuyển hướng Web, tạo mã bí mật ứng dụng khách rồi sao chép ID ứng dụng (khách) và mã bí mật vào đây.',
+      },
+      'imap-smtp': {
+        title: 'IMAP / SMTP',
+        description:
+          'Mọi dịch vụ thư có IMAP và SMTP, như máy chủ thư của công ty',
+        hint: 'Ở đây chỉ lưu địa chỉ máy chủ nên không cần mã bí mật. Thành viên tự nhập địa chỉ và mật khẩu hoặc mật khẩu ứng dụng khi kết nối hộp thư.',
+      },
+    },
+    fields: {
+      enabled: {
+        title: 'Bật',
+        description:
+          'Thành viên có thể kết nối hộp thư mới qua nhà cung cấp này.',
+      },
+      clientId: {
+        title: 'ID ứng dụng khách',
+      },
+      clientSecret: {
+        title: 'Mã bí mật ứng dụng khách',
+        description: 'Được lưu mã hóa. Khi sửa, để trống để giữ mã hiện tại.',
+      },
+      scopes: {
+        title: 'Phạm vi',
+        description: 'Các phạm vi OAuth yêu cầu thay cho mặc định.',
+      },
+      pushTopicName: {
+        title: 'Chủ đề Pub/Sub',
+        description:
+          'Chủ đề Google Cloud Pub/Sub cho đồng bộ thời gian thực, như projects/<project>/topics/<topic>. Cũng cần đặt URL webhook đẩy.',
+      },
+      tenant: {
+        title: 'Tenant',
+        description: 'common, organizations hoặc ID thư mục (tenant) của bạn.',
+      },
+      imapHost: {
+        title: 'Máy chủ IMAP',
+      },
+      imapPort: {
+        title: 'Cổng IMAP',
+      },
+      imapSecure: {
+        title: 'IMAP qua TLS',
+        description: 'Kết nối bằng TLS ngay từ đầu, thường ở cổng 993.',
+      },
+      smtpHost: {
+        title: 'Máy chủ SMTP',
+      },
+      smtpPort: {
+        title: 'Cổng SMTP',
+      },
+      smtpSecure: {
+        title: 'SMTP qua TLS',
+        description: 'Kết nối bằng TLS ngay từ đầu, thường ở cổng 465.',
+      },
+      sentCopyMode: {
+        title: 'Bản sao thư đã gửi',
+        description:
+          'server: máy chủ thư giữ thư đã gửi. client: ứng dụng lưu bản sao vào thư mục Đã gửi, cho máy chủ không làm việc đó.',
+      },
+      automaticSyncIntervalMs: {
+        title: 'Khoảng đồng bộ tự động (ms)',
+        description:
+          'Bao lâu đồng bộ các hộp thư đã kết nối một lần; tối thiểu 60000.',
+      },
+      syncBatchSize: {
+        title: 'Số thư mỗi lượt đồng bộ',
+        description: 'Từ 1 đến 200.',
+      },
+      logRetentionDays: {
+        title: 'Giữ nhật ký (ngày)',
+        description:
+          'Giữ các lượt đồng bộ và gửi đã xong trong bao lâu; 0 là giữ mãi.',
+      },
+      oauthCallbackUrl: {
+        title: 'Đường dẫn chuyển hướng OAuth',
+        description:
+          'Nơi Google và Microsoft quay về sau khi ủy quyền. Đặt trong config.yml hoặc bằng MAIL_OAUTH_CALLBACK_URL.',
+      },
+      oauthReturnUrl: {
+        title: 'Trang sau khi ủy quyền',
+        description: 'Nơi thành viên đến sau khi kết nối hộp thư.',
+      },
+      pushWebhookUrl: {
+        title: 'URL webhook đẩy',
+        description: 'URL công khai nhận thông báo đẩy của Gmail.',
+      },
+      pushWebhookSecret: {
+        title: 'Mã bí mật webhook đẩy',
+        description:
+          'Xác nhận thông báo đẩy đến từ gói đăng ký Pub/Sub của bạn.',
+      },
+      jobs: {
+        title: 'Cấu hình tác vụ',
+        description:
+          'Cấu hình tác vụ chạy đồng bộ và gửi theo lịch; để trống thì theo jobs.default.',
+      },
+    },
   },
 };
 

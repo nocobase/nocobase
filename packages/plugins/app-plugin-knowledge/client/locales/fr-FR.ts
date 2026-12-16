@@ -756,6 +756,46 @@ const frFR: LocaleResource<typeof enUS> = {
     forbidden: "Vous n'avez pas la permission de faire cela.",
     requestFailed: 'La demande a échoué. Veuillez réessayer.',
   },
+  configForms: {
+    section: {
+      title: 'Base de connaissances',
+      description:
+        'Où sont stockés les fichiers de la base de connaissances, comment les documents sont indexés et comment les envois inutilisés sont nettoyés',
+    },
+    fields: {
+      proposals: {
+        title: 'Propositions',
+        description:
+          'Permet aux agents et aux membres de proposer des modifications à relire ; désactivé, les propositions sont masquées sans toucher aux documents.',
+      },
+      disk: {
+        title: 'Disque',
+        description:
+          'Le disque de stockage des fichiers de la base de connaissances.',
+      },
+      indexing: {
+        title: 'Indexation',
+      },
+      jobs: {
+        title: 'Configuration des tâches',
+        description:
+          'La configuration de tâches sur laquelle tourne l’indexation ; vide, elle suit jobs.default.',
+      },
+      maxFileSize: {
+        title: 'Taille maximale des fichiers (octets)',
+        description:
+          'Le plus gros fichier stocké par la base de connaissances.',
+      },
+      cleanupIntervalMinutes: {
+        title: 'Intervalle de nettoyage (minutes)',
+        description: 'La fréquence de nettoyage des envois inutilisés.',
+      },
+      cleanupGraceHours: {
+        title: 'Délai de grâce du nettoyage (heures)',
+        description: 'L’ancienneté d’un envoi inutilisé avant sa suppression.',
+      },
+    },
+  },
 };
 
 export default frFR;

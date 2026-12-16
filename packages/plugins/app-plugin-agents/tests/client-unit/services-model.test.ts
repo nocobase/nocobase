@@ -18,6 +18,7 @@ import {
   testModelOf,
   toggleModel,
   validBaseUrl,
+  validDimensions,
 } from '../../client/online/model.js';
 import {
   guessModelKind,
@@ -143,6 +144,23 @@ describe('the model services UI model', () => {
     ]);
     expect(kindCounts(embedding)).toEqual([{ kind: 'embedding', count: 1 }]);
     expect(testModelOf(embedding)).toEqual(embedding[0]);
+  });
+
+  it('accepts an empty vector size or a whole number from 1 to 8192', () => {
+    expect(['', ' ', '1', '1024', '8192'].map(validDimensions)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(['0', '8193', '-1', '1.5', 'abc'].map(validDimensions)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('checks, sends and shows a base URL', () => {

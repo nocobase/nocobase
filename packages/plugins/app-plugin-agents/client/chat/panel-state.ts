@@ -19,6 +19,20 @@ export interface ChatPanelState {
   readonly newAgentId: string | null;
   /** The kind of agent the person switched the panel to; null or left out: chosen from the agents (`resolveChatAgentMode`). */
   readonly agentMode?: ConversationMode | null;
+  /**
+   * The business scope of a conversation the panel opened through `openScopedChat`, and what it is about; it describes
+   * the panel's conversation only while `conversationId` is still that conversation.
+   */
+  readonly scoped?: ChatScopedConversation | null;
+}
+
+/** A conversation opened in an online agent's business scope (`openScopedChat`). */
+export interface ChatScopedConversation {
+  readonly conversationId: string;
+  /** The scope the conversation was created with, such as `approvals`. */
+  readonly scope: string;
+  /** What the conversation is about, such as an approval's id; null when the caller named nothing. */
+  readonly subject: string | null;
 }
 
 export const CHAT_PANEL_STORAGE_KEY = 'nocobase:agents-chat-panel';
@@ -33,6 +47,7 @@ export const INITIAL_PANEL_STATE: ChatPanelState = {
   conversationId: null,
   newAgentId: null,
   agentMode: null,
+  scoped: null,
 };
 
 /**
@@ -43,6 +58,62 @@ export const INITIAL_PANEL_STATE: ChatPanelState = {
 export const CHAT_DOCK_QUERY = '(min-width: 1280px)';
 /** Below this width the panel is a full-screen dialog opened from a floating button. */
 export const CHAT_MOBILE_QUERY = '(max-width: 767px)';
+
+/** The narrowest and widest the person may drag the docked panel to; it never takes more than half the window. */
+export const CHAT_PANEL_MIN_WIDTH = 360;
+export const CHAT_PANEL_MAX_WIDTH = 960;
+/** The width the person dragged the panel to, kept across visits in `localStorage`. */
+export const CHAT_PANEL_WIDTH_STORAGE_KEY = 'nocobase:agents-chat-panel-width';
+
+export function clampPanelWidth(width: number): number {
+  return Math.round(
+    Math.min(CHAT_PANEL_MAX_WIDTH, Math.max(CHAT_PANEL_MIN_WIDTH, width)),
+  );
+}
+
+function localStorageOf(storage?: Storage | null): Storage | null {
+  if (storage) return storage;
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The width the person chose, or `fallback` (the application's `panel.width`) when they never dragged it. */
+export function readPanelWidth(
+  fallback: number,
+  storage?: Storage | null,
+): number {
+  try {
+    const value = Number(
+      localStorageOf(storage)?.getItem(CHAT_PANEL_WIDTH_STORAGE_KEY),
+    );
+    return Number.isFinite(value) && value > 0
+      ? clampPanelWidth(value)
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Remembers the dragged width; null forgets it, back to the application's width. */
+export function writePanelWidth(
+  width: number | null,
+  storage?: Storage | null,
+): void {
+  try {
+    const target = localStorageOf(storage);
+    if (width === null) target?.removeItem(CHAT_PANEL_WIDTH_STORAGE_KEY);
+    else
+      target?.setItem(
+        CHAT_PANEL_WIDTH_STORAGE_KEY,
+        String(clampPanelWidth(width)),
+      );
+  } catch {
+    // Not remembered; the width still holds for this visit.
+  }
+}
 
 function storageOf(storage?: Storage | null): Storage | null {
   if (storage) return storage;
@@ -55,6 +126,16 @@ function storageOf(storage?: Storage | null): Storage | null {
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value ? value : null;
+}
+
+function scopedOf(value: unknown): ChatScopedConversation | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  const conversationId = text(record.conversationId);
+  const scope = text(record.scope);
+  return conversationId && scope
+    ? { conversationId, scope, subject: text(record.subject) }
+    : null;
 }
 
 export function readPanelState(storage?: Storage | null): ChatPanelState {
@@ -75,6 +156,7 @@ export function readPanelState(storage?: Storage | null): ChatPanelState {
         value.agentMode === 'online' || value.agentMode === 'runner'
           ? value.agentMode
           : null,
+      scoped: scopedOf(value.scoped),
     };
   } catch {
     return INITIAL_PANEL_STATE;

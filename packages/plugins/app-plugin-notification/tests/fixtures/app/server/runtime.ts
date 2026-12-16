@@ -15,6 +15,7 @@ import {
   defineAppRuntime,
   type AppRuntimeDefinition,
 } from '@nocobase/app-server/runtime';
+import { auditServiceToken, type AuditEvent } from '@nocobase/audit';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import notification from '../../../../server/index.js';
@@ -27,6 +28,15 @@ import type {
 import { notificationTemplateRegistryToken } from '../../../../server/templates.js';
 import { notificationExtensionRegistryToken } from '../../../../server/tokens.js';
 import type { NotificationConfigInput } from '../../../../server/types.js';
+
+/** The audit events the application recorded, for assertions. */
+export const fixtureAudit: AuditEvent[] = [];
+
+/** A kind whose text the application edits; its save ignores who saved, as owners written before it was passed do. */
+export const fixtureTemplate: {
+  revision: number;
+  overrides: { title?: string; body?: string };
+} = { revision: 0, overrides: {} };
 
 /** What the fixture channel sent, for assertions. */
 export const fixtureSent: { recipient: object; title: string }[] = [];
@@ -41,7 +51,21 @@ class FixtureUserChannel implements ChannelInstance<FixtureMessage> {
   static readonly type = 'fixture-user';
   static readonly contributor = '@nocobase/fixture-channel';
   static summarize(config: { readonly token?: string }) {
-    return [{ label: 'Token', value: config.token ? '••••' : 'not set' }];
+    return [
+      {
+        // A translation key of a namespace with server locales, resolved in the request's language.
+        label: {
+          ns: '@nocobase/app-plugin-notification',
+          key: 'test.title',
+          defaultValue: 'Token',
+        },
+        value: config.token ? '••••' : 'not set',
+        status: config.token ? ('set' as const) : ('unset' as const),
+      },
+    ];
+  }
+  diagnose() {
+    return [{ message: 'Rotate the fixture token yearly.' }];
   }
   validateMessage(value: unknown) {
     const message = value as FixtureMessage;
@@ -77,10 +101,51 @@ class FixtureUserChannel implements ChannelInstance<FixtureMessage> {
 
 class FixtureChannelProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = 'notification-fixture-channel';
+  public override register(): void {
+    this.app.container.resolve(auditServiceToken).registerDriver({
+      name: 'memory',
+      createTransport: () => ({
+        write(event) {
+          fixtureAudit.push(event);
+        },
+      }),
+    });
+  }
+
   public override boot(): void {
     this.app.container
       .resolve(notificationExtensionRegistryToken)
       .registerChannelType(FixtureUserChannel as never);
+    this.app.container.resolve(notificationTemplateRegistryToken).register({
+      id: 'fixture.editable',
+      contributor: '@nocobase/fixture-channel',
+      category: 'Tasks',
+      name: 'Task reminder',
+      trigger: 'A task is due',
+      recipients: 'The assignee',
+      businessRule: 'Every reminder',
+      locales: ['en-US'],
+      languagePolicy: 'English',
+      variables: [],
+      // A template its owner sends itself: no personal preference, so the other tests' kinds stay alone.
+      channels: () => [],
+      render: () => ({ title: 'Reminder', body: 'Body' }),
+      content: () => ({ title: 'Reminder', body: 'Body' }),
+      applicationTemplate: {
+        read: async () => ({
+          revision: fixtureTemplate.revision,
+          defaults: { title: 'Reminder', body: 'Body' },
+          overrides: fixtureTemplate.overrides,
+        }),
+        save: async (_locale, overrides, revision) => {
+          if (revision !== fixtureTemplate.revision) return 'conflict';
+          fixtureTemplate.overrides = overrides;
+          fixtureTemplate.revision += 1;
+          return 'saved';
+        },
+        sample: (_locale, source) => source,
+      },
+    });
     this.app.container.resolve(notificationTemplateRegistryToken).register({
       id: 'fixture.assigned',
       contributor: '@nocobase/fixture-channel',
@@ -138,6 +203,14 @@ const runtime: AppRuntimeDefinition = defineAppRuntime({
       },
     }),
     snowflake: defineAppConfig({ defaults: { workerId: 1 } }),
+    audit: defineAppConfig({
+      // Body capture on for every route, so a route that must not keep bodies shows that it opts out.
+      defaults: {
+        enabled: true,
+        captureBody: true,
+        transports: { capture: { driver: 'memory' } },
+      },
+    }),
     notification: defineAppConfig<NotificationConfigInput>({
       defaults: {
         channels: { fixture: { type: 'fixture-user', token: 'secret-token' } },

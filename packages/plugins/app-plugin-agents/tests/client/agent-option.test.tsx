@@ -24,7 +24,7 @@ it('reads a system candidate without listing discovered agents, and refreshes it
     quota: [{ runnerId: 'runtime', runnerName: 'dev-2', resetsAt: null }],
   });
   resetApi({
-    'agents/system-manager': () => current,
+    'settings/agents/system-manager': () => current,
     'agents/vocabulary': () => ({}),
   });
   const hook = renderHook(() => [
@@ -43,6 +43,6 @@ it('reads a system candidate without listing discovered agents, and refreshes it
     expect(hook.result.current[0]?.availability.online).toBe(true),
   );
   expect(
-    api.calls.filter((call) => call.path === 'agents/system-manager'),
+    api.calls.filter((call) => call.path === 'settings/agents/system-manager'),
   ).toHaveLength(2);
 });

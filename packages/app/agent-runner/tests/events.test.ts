@@ -2,7 +2,11 @@ import { readFileSync, statSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ApiClient } from '../src/lib/http.ts';
-import { HEADERS } from '../src/protocol/index.ts';
+import {
+  HEADERS,
+  MAX_EVENT_TOOL_LENGTH,
+  RunEventSchema,
+} from '../src/protocol/index.ts';
 import { EventSpool, spoolPaths } from '../src/core/events.ts';
 import { FakeServer, waitFor } from './fake-server.ts';
 import { removeDir, tempDir } from './helpers.ts';
@@ -77,6 +81,38 @@ describe('event spool', () => {
     expect(event.output).toHaveLength(64 * 1024);
     expect(event.meta).toEqual({ truncated: true });
   });
+
+  it.each([
+    ['x'.repeat(500), 'x'.repeat(199) + '…'],
+    ['界'.repeat(500), '界'.repeat(199) + '…'],
+    ['💡'.repeat(101), '💡'.repeat(99) + '…'],
+  ])(
+    'shortens a long tool title without breaking Unicode',
+    (tool, expected) => {
+      const spool = EventSpool.open({
+        runsDir,
+        runId: 'long-tool',
+        client,
+        firstSeq: 1,
+      });
+      const input = { command: tool };
+      const event = spool.push({
+        type: 'toolUse',
+        tool,
+        input,
+        meta: { toolUseId: 'call-1' },
+      });
+      expect(RunEventSchema.parse(event)).toMatchObject({
+        tool: expected,
+        input,
+        meta: { toolUseId: 'call-1', truncated: true },
+      });
+      const boundary = '💡'.repeat(MAX_EVENT_TOOL_LENGTH / 2);
+      expect(spool.push({ type: 'toolUse', tool: boundary }).tool).toBe(
+        boundary,
+      );
+    },
+  );
 
   it('sends batches of at most 200 and keeps everything across failures', async () => {
     const runId = claimed();

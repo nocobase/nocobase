@@ -74,6 +74,7 @@ export type DatabaseGrantDefinition = Readonly<
 >;
 
 export interface DatabaseAuthorizationParams {
+  alignRead?: boolean;
   operation?: { resource: string; action: string };
 
   fields?: DatabaseAuthorizationFieldRequest;

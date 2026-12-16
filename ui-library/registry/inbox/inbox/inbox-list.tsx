@@ -8,6 +8,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from '#components/ui/alert';
+import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
   Empty,
@@ -21,12 +22,17 @@ import { Kbd } from '#components/ui/kbd';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import type { InboxCategoryOption } from './categories.js';
 
 import { useInboxFrameText } from './frame.js';
 import type { InboxAction } from './inbox-actions.js';
@@ -38,6 +44,7 @@ import {
   type InboxEntry,
   type InboxFilter,
   type InboxGroups,
+  type InboxView,
 } from './model.js';
 import { categoriesOfRegistry, useInboxRegistry } from './registry.js';
 
@@ -62,6 +69,12 @@ export interface InboxListCollection {
 
 export interface InboxListProps {
   readonly filter: InboxFilter;
+  /** Every unread item, the count on the Unread tab. */
+  readonly unread?: number;
+  /** What waits on the viewer, the count on the Pending tab and the header badge's. */
+  readonly pending?: number;
+  /** The notification categories, offered after the types in the type filter, each with its unread count. */
+  readonly notificationCategories?: readonly InboxCategoryOption[];
   /** What waits in each waiting category, beside its group's heading; its unsettled items when left out. */
   readonly waiting?: Readonly<Record<string, number>>;
   readonly groups: InboxGroups;
@@ -86,16 +99,23 @@ export interface InboxListProps {
   readonly idPrefix?: string;
 }
 
+/** The type filter's value for a notification category; the types use their own ids. */
+const CATEGORY_VALUE = 'category:';
+
 /**
- * The inbox's left column: two views — All, and To do with the count of what waits on the viewer, the same number
- * as the header badge — then one filter by kind (every kind, then the registry's categories) and the `footer` slot.
- * Below, the items in groups: the feeds' sections, each entry category's group with each collection's group after the
+ * The inbox's list column. At its top, the views as tabs — Pending with the count of what waits on the viewer (the
+ * header badge's number), Unread with the unread count, and All — then one type filter beside the `footer` slot: every
+ * type, the registry's categories, then the notification categories with their unread counts. The filter is left out
+ * while it would offer every type alone. Below, the items in groups: the feeds' sections, each entry category's group with each collection's group after the
  * category it follows, and "load more". To do lists only what still waits; its kind filter offers only the waiting
  * categories and the collections offered there. A collection selected by the kind filter lists its own records in
  * place of the items. The keyboard hint sits at the bottom.
  */
 export function InboxList({
   filter,
+  unread = 0,
+  pending = 0,
+  notificationCategories = [],
   waiting,
   groups,
   loaded,
@@ -135,10 +155,6 @@ export function InboxList({
     !showFeeds &&
     shownCollections.length === 0 &&
     shown.every(({ entries }) => entries.length === 0);
-  // The kind filter matters only when the registry adds a collection; the rail filters everything else.
-  const showKindFilter = categories.some(
-    (category) => category.type === 'collection',
-  );
   const kinds = kindsOf(view, categories).map((value) => ({
     value,
     label:
@@ -147,6 +163,60 @@ export function InboxList({
         : (categories.find((category) => category.id === value)?.label(t) ??
           value),
   }));
+  // Pending lists only what waits, so the notification categories are offered in Unread and All.
+  const listedCategories = view === 'todo' ? [] : notificationCategories;
+  // A category the address still selects stays listed after it leaves the directory and has nothing unread, such as
+  // an old link opened after its last message was read: by its name when known, else by its key.
+  const offeredCategories =
+    filter.category &&
+    !listedCategories.some((category) => category.key === filter.category)
+      ? [
+          ...listedCategories,
+          {
+            key: filter.category,
+            label:
+              notificationCategories.find(
+                (category) => category.key === filter.category,
+              )?.label ?? filter.category,
+            unread: 0,
+          },
+        ]
+      : listedCategories;
+  const typeOptions = [
+    ...kinds,
+    ...offeredCategories.map((category) => ({
+      value: CATEGORY_VALUE + category.key,
+      label: category.label,
+    })),
+  ];
+  const typeValue = filter.category ? CATEGORY_VALUE + filter.category : kind;
+  const showTypeFilter = typeOptions.length > 1;
+  const views: readonly {
+    readonly view: InboxView;
+    readonly label: string;
+    readonly count?: number;
+    readonly countLabel?: string;
+  }[] = [
+    {
+      view: 'todo',
+      label: t('inbox.views.todo', { defaultValue: 'Pending' }),
+      count: pending,
+      countLabel: t('inbox.pendingDecisions', {
+        count: pending,
+        defaultValue: '{{count}} waiting',
+      }),
+    },
+    {
+      view: 'unread',
+      label: t('inbox.views.unread', { defaultValue: 'Unread' }),
+      count: unread,
+      countLabel: t('inbox.unreadCount', {
+        count: unread,
+        defaultValue: '{{count}} unread',
+      }),
+    },
+    { view: 'all', label: t('inbox.views.all', { defaultValue: 'All' }) },
+  ];
   // Each collection's group follows the category it names; one naming no category shown comes last.
   const shownIds = new Set(shown.map(({ category }) => category.id));
   const after = (id: string | null): ReactNode =>
@@ -207,7 +277,7 @@ export function InboxList({
     );
   else if (empty)
     content =
-      kind === 'all' ? (
+      kind === 'all' && !filter.category ? (
         <ListEmpty
           title={
             view === 'todo'
@@ -225,7 +295,11 @@ export function InboxList({
         />
       ) : (
         <ListEmpty
-          title={shown[0]?.category.empty(t) ?? ''}
+          title={
+            kind === 'all'
+              ? t('inbox.emptyAll', { defaultValue: 'Nothing here' })
+              : (shown[0]?.category.empty(t) ?? '')
+          }
           description={t('inbox.noMatchDescription', {
             defaultValue: 'Clear the filter to see every type.',
           })}
@@ -233,7 +307,7 @@ export function InboxList({
             <Button
               variant='outline'
               size='sm'
-              onClick={() => onFilter({ view, kind: 'all' })}
+              onClick={() => onFilter({ view, kind: 'all', category: null })}
             >
               {t('inbox.clearFilter', { defaultValue: 'Clear filter' })}
             </Button>
@@ -257,7 +331,7 @@ export function InboxList({
                 <section aria-labelledby={heading} className='space-y-1'>
                   <h2
                     id={heading}
-                    className='flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase'
+                    className='flex items-center gap-2 px-3 text-xs font-medium tracking-wider text-muted-foreground uppercase'
                   >
                     {category.title(t)}
                     {/* What still waits, as To do counts it; handled items stay listed in All but are not counted. */}
@@ -307,36 +381,113 @@ export function InboxList({
 
   return (
     <>
-      {showKindFilter || footer ? (
-        <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5'>
-          {showKindFilter ? (
-            <Select
-              items={kinds}
-              value={kind}
-              onValueChange={(next: string | null) => {
-                if (next) onFilter({ view, kind: next });
-              }}
-            >
-              <SelectTrigger
-                size='sm'
-                className='w-40'
-                aria-label={t('inbox.kinds.label', { defaultValue: 'Type' })}
+      <div className='shrink-0 space-y-2 border-b px-3 py-2.5'>
+        <Tabs
+          value={view}
+          onValueChange={(next: InboxView) =>
+            onFilter({
+              view: next,
+              kind,
+              category: next === 'todo' ? null : filter.category,
+            })
+          }
+        >
+          <TabsList
+            variant='line'
+            className='w-full'
+            aria-label={t('inbox.filters', { defaultValue: 'Inbox filters' })}
+            data-testid={`${idPrefix}-views`}
+          >
+            {views.map((item) => (
+              <TabsTrigger key={item.view} value={item.view}>
+                {item.label}
+                {item.count !== undefined ? (
+                  <Badge
+                    data-size='sm'
+                    variant={item.view === 'todo' ? 'outline' : 'secondary'}
+                    className='h-4 px-1.5 tabular-nums'
+                    aria-label={item.countLabel}
+                  >
+                    {item.count}
+                  </Badge>
+                ) : null}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        {showTypeFilter || footer ? (
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            {showTypeFilter ? (
+              <Select
+                items={typeOptions}
+                value={typeValue}
+                onValueChange={(next: string | null) => {
+                  if (!next) return;
+                  if (next.startsWith(CATEGORY_VALUE))
+                    onFilter({
+                      view,
+                      kind: 'all',
+                      category: next.slice(CATEGORY_VALUE.length),
+                    });
+                  else onFilter({ view, kind: next, category: null });
+                }}
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-                {kinds.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-          {footer}
-        </div>
-      ) : null}
-      <div className='min-h-0 flex-1 overflow-y-auto px-3 py-3'>{content}</div>
+                <SelectTrigger
+                  size='sm'
+                  className='w-40'
+                  aria-label={t('inbox.kinds.label', { defaultValue: 'Type' })}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
+                  {kinds.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                  {offeredCategories.length ? (
+                    <>
+                      <SelectSeparator />
+                      <SelectGroup>
+                        <SelectLabel>
+                          {t('inbox.notificationCategories', {
+                            defaultValue: 'Notification categories',
+                          })}
+                        </SelectLabel>
+                        {offeredCategories.map((category) => (
+                          <SelectItem
+                            key={category.key}
+                            value={CATEGORY_VALUE + category.key}
+                          >
+                            <span className='flex w-full items-center justify-between gap-3'>
+                              <span>{category.label}</span>
+                              {category.unread > 0 ? (
+                                <span
+                                  aria-label={t('inbox.unreadCount', {
+                                    count: category.unread,
+                                    defaultValue: '{{count}} unread',
+                                  })}
+                                  className='text-xs text-muted-foreground tabular-nums'
+                                >
+                                  {category.unread}
+                                </span>
+                              ) : null}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </>
+                  ) : null}
+                </SelectContent>
+              </Select>
+            ) : (
+              <span />
+            )}
+            {footer}
+          </div>
+        ) : null}
+      </div>
+      <div className='min-h-0 flex-1 overflow-y-auto px-2 py-3'>{content}</div>
       <p className='hidden shrink-0 items-center gap-3 border-t px-4 py-2 text-xs text-muted-foreground lg:flex'>
         <span className='inline-flex items-center gap-1'>
           <Kbd>J</Kbd>
@@ -362,7 +513,7 @@ function ListEmpty({
   readonly action?: ReactNode;
 }): ReactElement {
   return (
-    <Empty className='min-h-48'>
+    <Empty className='mx-1 min-h-48'>
       <EmptyHeader>
         <EmptyMedia variant='icon'>
           <InboxIcon />

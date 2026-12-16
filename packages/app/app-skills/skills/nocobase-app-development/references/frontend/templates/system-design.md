@@ -1,6 +1,6 @@
 # [Application name] UI contract
 
-Keep this in the application's existing design documentation, or `docs/ui/design-system.md` when no location exists. Record decisions that future work must preserve; omit irrelevant sections and reuse existing business specifications instead of copying them here. This file is application-owned and survives Skill synchronization and task cleanup.
+Store this where [the design contract](../design-contract.md#read-the-products-decisions-first) says (`docs/ui/design-system.md` when the project has no design documentation). Record decisions that future work must preserve; omit irrelevant sections and link existing business specifications instead of copying them.
 
 ## Users and journeys
 
@@ -10,9 +10,9 @@ Keep this in the application's existing design documentation, or `docs/ui/design
 
 ## Design references
 
-| ID  | Source and version/screen | Mode: faithful / structure / style | Required qualities | Allowed differences |
-| --- | ------------------------- | ---------------------------------- | ------------------ | ------------------- |
-| V1  |                           |                                    |                    |                     |
+| ID   | Source and version/screen | Mode: faithful / structure / style | Required qualities | Allowed differences |
+| ---- | ------------------------- | ---------------------------------- | ------------------ | ------------------- |
+| REF1 |                           |                                    |                    |                     |
 
 ## Shared decisions
 
@@ -24,7 +24,7 @@ Keep this in the application's existing design documentation, or `docs/ui/design
 
 ## Page-specific decisions
 
-Link to `docs/ui/pages/<feature>.md` (or the existing equivalent). A page record holds only its differences, reference mapping, authorization and acceptance criteria. It does not duplicate this global contract.
+Link to `docs/ui/pages/<feature>.md` (or the existing equivalent), which holds only the page's differences, reference mapping, authorization and acceptance criteria.
 
 | Page | Decision record | Scope of override |
 | ---- | --------------- | ----------------- |

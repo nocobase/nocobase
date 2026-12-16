@@ -1,7 +1,6 @@
 ---
 "@nocobase/app-client": minor
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 "@nocobase/app-plugin-mail": patch
 ---
 

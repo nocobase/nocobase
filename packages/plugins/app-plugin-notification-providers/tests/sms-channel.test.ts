@@ -97,6 +97,55 @@ describe('SMS channel configuration', () => {
       },
       /tencent.sdkAppId is required/,
     ],
+    [
+      {
+        ...aliyun,
+        service: 'tencent',
+        tencent: { secretId: 12345, secretKey: 'b', sdkAppId: 1 },
+      },
+      /tencent.secretId is required and must be a string/,
+    ],
+    [
+      {
+        ...aliyun,
+        aliyun: { ...aliyun.aliyun, endpoint: 'dysmsapi.aliyuncs.com:8443' },
+      },
+      /host name only/,
+    ],
+    [
+      {
+        ...aliyun,
+        aliyun: { ...aliyun.aliyun, endpoint: 'dysmsapi.aliyuncs.com:443' },
+      },
+      /host name only/,
+    ],
+    [
+      {
+        ...aliyun,
+        aliyun: { ...aliyun.aliyun, endpoint: 'dysmsapi.aliyuncs.com/./' },
+      },
+      /host name only/,
+    ],
+    [
+      {
+        ...aliyun,
+        aliyun: { ...aliyun.aliyun, endpoint: 'dysmsapi.aliyuncs.com/proxy' },
+      },
+      /host name only/,
+    ],
+    [
+      {
+        ...aliyun,
+        service: 'tencent',
+        tencent: {
+          secretId: 'a',
+          secretKey: 'b',
+          sdkAppId: 1,
+          endpoint: 'sms.tencentcloudapi.com?x=1',
+        },
+      },
+      /host name only/,
+    ],
   ] as const)('rejects an invalid configuration: %#', (config, message) => {
     expect(() => SmsChannel.validateConfig(config as never)).toThrow(message);
   });
@@ -125,6 +174,20 @@ describe('SMS channel configuration', () => {
     expect(summary).toContain('code, notification');
     expect(summary).not.toMatch(
       /LTAIexample|aliyun-secret|AKIDsecretid|tencent-secret/u,
+    );
+    // Each secret says only whether it is set, and every label is a translation key.
+    expect(SmsChannel.summarize(aliyun)).toContainEqual({
+      label: expect.objectContaining({ key: 'summary.accessKeySecret' }),
+      value: '••••••',
+      status: 'set',
+    });
+    expect(
+      SmsChannel.summarize({ ...aliyun, aliyun: {} } as SmsChannelConfig),
+    ).toContainEqual(
+      expect.objectContaining({
+        label: expect.objectContaining({ key: 'summary.accessKeyId' }),
+        status: 'unset',
+      }),
     );
   });
 });
@@ -177,13 +240,27 @@ describe('SMS messages', () => {
     expect(body.get('TemplateParam')).toBe('{"code":"246810"}');
   });
 
-  it('reports a message variable the template needs and the message lacks', async () => {
+  it('refuses a message without a variable its template needs before queueing it', () => {
+    expect(() =>
+      channel().validateMessage({
+        to: '+8613800138000',
+        template: 'code',
+        params: { other: '1' },
+      }),
+    ).toThrow('SMS template "code" needs the param "code".');
+  });
+
+  it('reports a stored message variable the template needs and the message lacks', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    const result = await deliver(channel(), {
-      to: '+8613800138000',
-      template: 'code',
-      params: { other: '1' },
+    const instance = channel();
+    const result = await instance.send({
+      ...identity,
+      message: {
+        phone: '+8613800138000',
+        template: 'code',
+        params: { other: '1' },
+      },
     });
     expect(result).toMatchObject({
       status: 'failed',
@@ -267,7 +344,10 @@ describe('SMS messages', () => {
       signal: controller.signal,
       message: prepared,
     });
-    expect(result.status).toBe('submission_unknown');
+    expect(result).toMatchObject({
+      status: 'submission_unknown',
+      error: { code: 'SMS_ABORTED', category: 'timeout' },
+    });
   });
 });
 
@@ -292,6 +372,27 @@ describe('SMS notifications', () => {
     });
     return container;
   }
+
+  it('reports why it cannot reach users or send a test yet', () => {
+    expect(channel(aliyun).diagnose()).toEqual([
+      expect.objectContaining({
+        message: expect.objectContaining({ key: 'issues.smsNoPhoneDirectory' }),
+        blocksTest: true,
+      }),
+    ]);
+    const { notification: _notification, ...codeOnly } = aliyun.templates;
+    expect(
+      channel({ ...aliyun, templates: codeOnly }, containerWith({})).diagnose(),
+    ).toEqual([
+      expect.objectContaining({
+        message: expect.objectContaining({
+          key: 'issues.smsNoNotificationTemplate',
+        }),
+        blocksTest: true,
+      }),
+    ]);
+    expect(channel(aliyun, containerWith({})).diagnose()).toEqual([]);
+  });
 
   it('resolves users to their verified numbers and skips those without one', async () => {
     const found = await channel(
@@ -382,6 +483,31 @@ describe('SMS service registry', () => {
     expect(() =>
       channel({ ...config, acme: {} } as SmsChannelConfig, container),
     ).toThrow(/acme.apiKey is required/);
+  });
+
+  it('summarizes a registered service through the application registry', () => {
+    const container = new ServiceContainer();
+    const provider = new NotificationProvidersProvider({
+      container,
+    } as never);
+    provider.register();
+    container.resolve(smsProviderRegistryToken).register({
+      service: 'acme',
+      validate: () => undefined,
+      summarize: (options) => [
+        { label: 'acme.apiKey', value: options.apiKey ? '••••••' : 'not set' },
+      ],
+      create: (): SmsProvider => ({ send: async () => ({}) }),
+    });
+    const registry = createNotificationRegistry();
+    registerBuiltInNotificationProviders(
+      registry,
+      container.resolve(smsProviderRegistryToken),
+    );
+    const config = { ...aliyun, service: 'acme', acme: { apiKey: 'k' } };
+    expect(
+      registry.describe({ ...config, type: 'sms' })?.summary,
+    ).toContainEqual({ label: 'acme.apiKey', value: '••••••' });
   });
 
   it('refuses a duplicate or nameless service', () => {

@@ -25,7 +25,8 @@ export default function LoginPage(): ReactElement {
       description={t('auth.loginDescription')}
       title={t('auth.welcome')}
     >
-      {/* Add another sign-in method to `methods`, or SSO buttons as `providers`; the guest route redirects once
+      {/* Add another sign-in method to `methods`, or SSO buttons as `providers`, and name it in
+          `authentication({ signInMethods, signInButtons })` in client/plugins.ts; the guest route redirects once
           the session exists. */}
       <AuthMethods
         labels={{

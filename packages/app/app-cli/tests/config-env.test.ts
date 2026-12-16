@@ -27,7 +27,11 @@ async function createRuntime(env: Record<string, string>): Promise<{
     }),
     auth: defineAppConfig({
       defaults: {},
-      env: { AUTH_SECRET: envString('secret') },
+      env: {
+        AUTH_SECRET: envString('secret', {
+          description: 'Application signing key.',
+        }),
+      },
     }),
   });
   config.mergeDefaults(sections({} as never));
@@ -62,6 +66,7 @@ describe('runConfigEnv', () => {
       {
         name: 'AUTH_SECRET',
         path: 'auth.secret',
+        description: 'Application signing key.',
         set: true,
         secret: true,
         required: true,
@@ -83,6 +88,32 @@ describe('runConfigEnv', () => {
 });
 
 describe('config env --json', () => {
+  it('lists only missing required variables in the selected section', async () => {
+    const { runtime } = await createRuntime({});
+    const rootDir = process.cwd();
+    const output = await runAppCommand(
+      bindAppCommand(AppConfigEnv, {
+        rootDir,
+        loadRuntime: async () => runtime,
+      }),
+      ['--json', '--section', 'auth', '--missing-required'],
+      rootDir,
+    );
+    expect(output.json()).toMatchObject({
+      ok: true,
+      result: {
+        variables: [
+          {
+            name: 'AUTH_SECRET',
+            description: 'Application signing key.',
+            required: true,
+            set: false,
+          },
+        ],
+      },
+    });
+  });
+
   it('returns the variables under result and destroys the runtime', async () => {
     const { runtime, destroyed } = await createRuntime({
       AUTH_SECRET: 'a-real-secret',

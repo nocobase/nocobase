@@ -121,6 +121,7 @@ export function DataTableFilterSheet({
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
         </SheetHeader>
+        {/* ui-component-exception: the bottom padding follows the device safe area through env(), which no scale value expresses */}
         <div className='flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
           <FilterPlacementContext.Provider value='sheet'>
             {children}

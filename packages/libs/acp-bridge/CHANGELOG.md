@@ -1,5 +1,12 @@
 # @nocobase/acp-bridge
 
+## 1.0.0-beta.10
+
+### Minor Changes
+
+- 9a9f07d: Support Command Code over ACP in Runner tools and personal sessions.
+- 0cbafeb: Add TRAE CLI as an optional coding tool for Runners and personal ACP sessions. Runner detection reports the installed version and sign-in instructions when TRAE CLI requires login.
+
 ## 1.0.0-beta.9
 
 ### Patch Changes

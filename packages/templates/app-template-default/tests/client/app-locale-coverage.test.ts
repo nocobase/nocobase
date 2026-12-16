@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { resolveLocalesContribution } from '@nocobase/i18n';
 import { describe, expect, it } from 'vitest';
 
 import enUS from '../../client/locales/en-US.ts';
 import zhCN from '../../client/locales/zh-CN.ts';
+import clientPlugins from '../../client/plugins.ts';
 
 const clientDirectory = path.resolve(import.meta.dirname, '../../client');
 
@@ -44,8 +46,37 @@ const namedKey =
   /\b(?:title|labelKey):\s*'([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+)'/gu;
 /** A key the code completes at runtime, such as ``t(`projects.status.${status}`)``: only its prefix is static. */
 const interpolatedKey = /\bt\(\s*\x60([^\x60]*?)\x24\{/gu;
-/** `useTranslation('@nocobase/app-plugin-file')`: the file translates in a plugin's namespace, not the application's. */
-const pluginNamespace = /\buseTranslation\(\s*'/u;
+/**
+ * `useTranslation('@nocobase/app-plugin-users')`: the file translates in a plugin's namespace first, as a page ejected
+ * with `nocobase plugin eject` does, and falls back to the application's for a key the plugin does not have.
+ */
+const pluginNamespace = /\buseTranslation\(\s*'([^']+)'/u;
+/** `t('userManagement.phone', { ns: APP_NS })`: a key of the application's own, wherever the file translates. */
+const applicationKey =
+  /\bt\(\s*'([^'$]+)'\s*,\s*\{[^}]*\bns:\s*APP_NS\b[^}]*\}/gu;
+
+/**
+ * The English keys of a plugin this application registers, or `undefined` for a namespace it does not register. A key
+ * the plugin has is translated by the plugin; any other key in a file translating in its namespace is the
+ * application's, added to a copy of one of its pages.
+ */
+async function pluginKeys(
+  namespace: string,
+): Promise<ReadonlySet<string> | undefined> {
+  const plugin = clientPlugins.plugins.find(
+    (candidate) => candidate.packageName === namespace,
+  );
+  if (!plugin?.locales) return undefined;
+  const module = await resolveLocalesContribution(plugin.locales);
+  const loaders = ('default' in module ? module.default : module) as Record<
+    string,
+    () => Promise<Record<string, unknown>>
+  >;
+  const loaded = await loaders['en-US']?.();
+  if (!loaded) return undefined;
+  const resource = (loaded.default ?? loaded) as Record<string, unknown>;
+  return new Set(translationKeys(resource));
+}
 
 interface References {
   readonly file: string;
@@ -60,6 +91,7 @@ interface References {
 function scan(source: string): {
   readonly keys: Set<string>;
   readonly prefixes: Set<string>;
+  readonly applicationKeys: Set<string>;
 } {
   const code = source
     .split('\n')
@@ -71,27 +103,55 @@ function scan(source: string): {
   for (const match of code.matchAll(namedKey)) keys.add(match[1]);
   for (const match of code.matchAll(interpolatedKey)) prefixes.add(match[1]);
   for (const match of code.matchAll(concatenatedKey)) prefixes.add(match[1]);
-  return { keys, prefixes };
+  const applicationKeys = new Set<string>();
+  for (const match of code.matchAll(applicationKey))
+    applicationKeys.add(match[1]);
+  return { keys, prefixes, applicationKeys };
 }
 
-function referencedKeys(): References[] {
-  return sourceFiles(clientDirectory).flatMap((file) => {
-    const source = fs.readFileSync(file, 'utf8');
-    if (pluginNamespace.test(source)) return [];
-    const { keys, prefixes } = scan(source);
-    return [
-      {
-        file: path.relative(clientDirectory, file),
-        keys: [...keys].sort(),
-        prefixes: [...prefixes].sort(),
-      },
-    ];
-  });
+/**
+ * The keys and key prefixes of one source file the application has to translate. In a file translating in a plugin's
+ * namespace, such as a page ejected from the plugin, those are the keys asked for with `{ ns: APP_NS }`, and any other
+ * key the plugin lacks, which falls back to the application's namespace; the plugin's own keys are left out. A file in
+ * the namespace of a package this application does not register is checked for its `APP_NS` keys alone.
+ */
+async function applicationReferences(source: string): Promise<{
+  readonly keys: ReadonlySet<string>;
+  readonly prefixes: ReadonlySet<string>;
+}> {
+  const { keys, prefixes, applicationKeys } = scan(source);
+  const namespace = pluginNamespace.exec(source)?.[1];
+  if (namespace === undefined) return { keys, prefixes };
+  const owned = await pluginKeys(namespace);
+  if (!owned) return { keys: applicationKeys, prefixes: new Set() };
+  return {
+    keys: new Set(
+      [...keys].filter((key) => applicationKeys.has(key) || !owned.has(key)),
+    ),
+    prefixes: new Set(
+      [...prefixes].filter(
+        (prefix) => ![...owned].some((key) => key.startsWith(prefix)),
+      ),
+    ),
+  };
 }
+
+async function referencedKeys(): Promise<References[]> {
+  const references: References[] = [];
+  for (const file of sourceFiles(clientDirectory)) {
+    const found = await applicationReferences(fs.readFileSync(file, 'utf8'));
+    references.push({
+      file: path.relative(clientDirectory, file),
+      keys: [...found.keys].sort(),
+      prefixes: [...found.prefixes].sort(),
+    });
+  }
+  return references;
+}
+
+const references = await referencedKeys();
 
 describe('application translations', () => {
-  const references = referencedKeys();
-
   const missing = (written: ReadonlySet<string>): string[] =>
     references.flatMap(({ file, keys }) =>
       keys
@@ -116,6 +176,22 @@ describe('application translations', () => {
     expect([
       ...scan("t(\n  'projects.delete.title',\n  { name },\n)").keys,
     ]).toEqual(['projects.delete.title']);
+  });
+
+  it("reads only the application's own keys in a page translating in a plugin's namespace", async () => {
+    // An ejected copy of a plugin page keeps the plugin's keys and adds the application's, such as a column header.
+    // `management.name` is also a key of the plugin's, but `{ ns: APP_NS }` asks for the application's.
+    const copy = [
+      "const { t } = useTranslation('@nocobase/app-plugin-users');",
+      "t('management.users');",
+      "t('userManagement.phone', { ns: APP_NS });",
+      "t('management.name', { ns: APP_NS });",
+      't(`management.${field}`);',
+    ].join('\n');
+    await expect(applicationReferences(copy)).resolves.toEqual({
+      keys: new Set(['userManagement.phone', 'management.name']),
+      prefixes: new Set(),
+    });
   });
 
   it('translates every key the application uses into English', () => {

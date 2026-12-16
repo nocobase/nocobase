@@ -63,7 +63,7 @@ const test = createDatabaseTest({
   ],
 });
 
-/** The examples template's binding: both subscriptions receive every message published to `orderEvents`. */
+/** The binding an application configures: both subscriptions receive every message published to `orderEvents`. */
 const config: MessageBrokerConfig = {
   default: 'memory',
   backends: {

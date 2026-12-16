@@ -38,7 +38,8 @@ export interface ClientRouteProps {
 type ClientRouteRegion = 'page' | 'child-page' | 'overlay';
 
 const REGION_CLASS_NAMES: Record<ClientRouteRegion, string> = {
-  page: 'min-h-[calc(100svh-4rem)]',
+  // The content area's height (`AppLayout`), whatever the header's and any banner's.
+  page: 'min-h-full',
   'child-page': 'min-h-full',
   overlay: 'min-h-40',
 };
@@ -209,6 +210,10 @@ function ClientPageDenied({
   region,
 }: ClientRouteStateProps): ReactElement {
   const { t } = useTranslation();
+  const title = route.navigation?.title ?? route.breadcrumb?.title;
+  const label = title
+    ? t(title, { ns: route.packageName, defaultValue: route.name })
+    : route.name;
 
   return (
     <section
@@ -220,8 +225,8 @@ function ClientPageDenied({
         </h1>
         <p className='text-sm text-muted-foreground'>
           {t('status.deniedDescription', {
-            label: route.name,
-            defaultValue: `You do not have permission to access ${route.name}.`,
+            label,
+            defaultValue: `You do not have permission to access ${label}.`,
           })}
         </p>
       </section>

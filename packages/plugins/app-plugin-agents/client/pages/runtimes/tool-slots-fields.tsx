@@ -34,7 +34,7 @@ export function ToolLimitInput({
   readonly disabled?: boolean;
   readonly onChange: (draft: ToolSlotsDraft) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <Input
       id={id}
@@ -62,7 +62,7 @@ export function OverTotalHint({
   readonly draft: ToolSlotsDraft;
   readonly total: string;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const over = toolsOverTotal(draft, tools, total);
   if (over.length === 0) return null;
   return (
@@ -95,7 +95,7 @@ export function ToolSlotsFields({
   readonly invalid: boolean;
   readonly onChange: (draft: ToolSlotsDraft) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <div className='space-y-2'>
       <p className='text-sm text-muted-foreground'>

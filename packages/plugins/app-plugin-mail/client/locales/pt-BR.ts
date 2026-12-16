@@ -7,6 +7,8 @@ import pagesPtBR from '../../shared/locales/pages.pt-BR.js';
 const ptBR: LocaleResource<typeof enUS> = {
   ...pagesPtBR,
   content: {
+    memberSyncPending:
+      'O corpo ainda não terminou de ser baixado. Ele poderá ser lido após a próxima sincronização do membro.',
     tooLarge:
       'O corpo excede o limite de visualização de 16 MiB. Abra-o em sua caixa de correio original. Os anexos ainda podem ser baixados.',
     deferred:
@@ -28,6 +30,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     selectPage: 'Página {{page}}',
     jumpTo: 'Vá para a página',
     go: 'Vá',
+    pageOf: 'Página {{page}} de {{pageCount}}',
+    firstPage: 'Primeira página',
+    lastPage: 'Última página',
   },
   logs: {
     pagination: 'Paginação de log',
@@ -46,6 +51,33 @@ const ptBR: LocaleResource<typeof enUS> = {
     refresh: 'Atualizar',
   },
   workspace: {
+    pagination: 'Páginas de mensagens',
+    pageNumber: 'Página {{page}}',
+    pageRange: '{{start}}-{{end}} de {{total}}',
+    noResults: '0 resultados',
+    accountOfMessage: 'Conta',
+    clearSearch: 'Limpar pesquisa',
+    filter: 'Filtro',
+    loadingConversation: 'Carregando conversa…',
+    noMatchingAccounts: 'Nenhuma conta correspondente',
+    participantHint: 'Mostra os e-mails que esta pessoa enviou ou recebeu.',
+    participantDomainHint:
+      'Digite um endereço completo, ou @domínio para todas as pessoas desse domínio.',
+    removeParticipantFilter: 'Remover filtro de participante {{value}}',
+    selectMessageHint:
+      'Escolha uma conversa na lista ou use Filtro para restringir.',
+    batch: {
+      actions: 'Ações para as mensagens selecionadas',
+      addLabel: 'Adicionar etiqueta',
+      clear: 'Limpar seleção',
+      deleteConfirm: 'Excluir {{count}} conversas selecionadas?',
+      deleteDescription:
+        'As mensagens vão para a Lixeira; as que já estão na Lixeira são excluídas permanentemente.',
+      result: 'Sucesso: {{succeeded}}. Falha: {{failed}}.',
+      select: 'Selecionar {{subject}}',
+      selectAll: 'Selecionar tudo nesta página',
+      selected: '{{count}} selecionadas',
+    },
     imapSourceRequired:
       'Abra a pasta de origem antes de mover ou excluir esta mensagem.',
     imapTrashMissing:
@@ -81,12 +113,10 @@ const ptBR: LocaleResource<typeof enUS> = {
     quotedMessage: 'Mensagem citada',
     uploadImage: 'Carregar imagem',
     invalidImageType: 'Escolha uma imagem PNG, JPEG, GIF ou WebP.',
-    pagination: 'Páginas de mensagens',
+    inlineImagesFailed:
+      'Algumas imagens não puderam ser anexadas e continuam incorporadas à mensagem, onde alguns aplicativos de e-mail não as exibem.',
     previousPage: 'Página anterior',
     nextPage: 'Próxima página',
-    pageNumber: 'Página {{page}}',
-    pageRange: '{{start}}-{{end}} de {{total}}',
-    noResults: '0 resultados',
     submissionUnknown:
       'O resultado do envio não pôde ser confirmado. Verifique sua caixa de correio com o provedor antes de enviar novamente.',
     submissionPartial:
@@ -110,8 +140,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     allMail: 'Todas as correspondências',
     search: 'Pesquisar e-mail',
     participant: 'Participante',
-    participantHint:
-      'Endereço de e-mail completo ou @domínio. Corresponde apenas de, para e Cc.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid:
       'Insira um endereço de e-mail completo válido ou @domínio.',
     unreadOnly: 'Não lido',
@@ -148,7 +177,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     attachmentCount: 'Anexos {{count}}',
     unknownSender: 'Remetente desconhecido',
     noSubject: '(sem assunto)',
-    loadMore: 'Carregar mais',
     loadEarlier: 'Carregar mensagens anteriores',
     loading: 'Carregando correspondência…',
     syncAll: 'Sincronizar todas as caixas de correio',
@@ -217,6 +245,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       fontSizeSmall: 'Pequeno',
       fontSizeNormal: 'Normal',
       fontSizeLarge: 'Grande',
+      linkAddress: 'Endereço do link',
+      imageAddress: 'Endereço da imagem',
+      insert: 'Inserir',
+      removeLink: 'Remover link',
+      invalidAddress: 'Informe um endereço que comece com https://.',
     },
     scheduledAt: 'Enviar mais tarde (opcional)',
     scheduleSendToggle: 'Agendar envio',
@@ -291,7 +324,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     cancel: 'Cancelar',
     saving: 'Salvando…',
     variablesHelp:
-      'Use espaços reservados como {{record.customer.name}}. A página que incorpora este componente deve fornecer os dados correspondentes; espaços reservados sem correspondência permanecem inalterados.',
+      'Para preencher dados do registro a partir do qual você escreve, como o nome do cliente, digite o campo entre chaves duplas: {{record.customer.name}}. Um dado que o registro não tem permanece como digitado.',
   },
   labels: {
     list: 'Etiquetas',
@@ -331,6 +364,33 @@ const ptBR: LocaleResource<typeof enUS> = {
       violet: 'Violeta',
       pink: 'Rosa',
     },
+  },
+  personal: {
+    discardTitle: 'Descartar alterações não salvas?',
+    discardDescription:
+      'Suas alterações não foram salvas. Se continuar, elas serão perdidas.',
+    keepEditing: 'Continuar editando',
+    discard: 'Descartar alterações',
+    clearSearch: 'Limpar pesquisa',
+    searchSignatures: 'Pesquisar assinaturas',
+    searchTemplates: 'Pesquisar modelos',
+    searchLabels: 'Pesquisar marcadores',
+    signatureSaved: 'Assinatura salva',
+    templateSaved: 'Modelo salvo',
+    labelSaved: 'Marcador salvo',
+    defaultSignature: 'Usar como assinatura padrão',
+    defaultSignatureHint:
+      'Adicionada às novas mensagens escritas nesta conta. Cada conta tem uma assinatura padrão.',
+    imageTooLarge: 'Escolha uma imagem de até 512 KB.',
+    imageUnsupported: 'Escolha uma imagem PNG, JPEG, GIF ou WebP.',
+    goToMail: 'Ir para E-mail',
+    goToMailSettings: 'Ir para Conexões de caixa de correio',
+    goToAccounts: 'Ir para Contas',
+    signaturesNeedAccount:
+      'Uma assinatura pertence a uma conta de e-mail. Conecte uma conta primeiro.',
+    moreActions: 'Mais ações',
+    showPassword: 'Mostrar senha',
+    hidePassword: 'Ocultar senha',
   },
   settings: {
     eyebrow: 'Comunicação',
@@ -678,6 +738,131 @@ const ptBR: LocaleResource<typeof enUS> = {
       'O provedor de correio rejeitou a operação. Verifique as configurações do provedor e o código de erro abaixo.',
     unknown:
       'A operação de correio falhou por um motivo inesperado. Compartilhe o código de erro abaixo com o administrador de e-mail.',
+  },
+  configForms: {
+    section: {
+      title: 'Caixas de correio',
+      description:
+        'Provedores de e-mail pelos quais os membros conectam suas caixas e como o e-mail é sincronizado',
+      providers: 'Provedores de e-mail',
+    },
+    callback: {
+      title: 'URL de redirecionamento OAuth',
+      description:
+        'Registre esta URL no Google Cloud Console ou no Microsoft Entra ID antes de adicionar um provedor Gmail ou Microsoft 365.',
+    },
+    variants: {
+      gmail: {
+        title: 'Gmail',
+        description: 'Gmail ou Google Workspace, via Google OAuth',
+        hint: 'Crie no Google Cloud Console um cliente OAuth do tipo aplicativo da Web e adicione a URL de redirecionamento OAuth mostrada acima dos provedores aos URIs de redirecionamento autorizados. Depois copie aqui o ID e a chave secreta do cliente.',
+      },
+      microsoft: {
+        title: 'Microsoft 365',
+        description: 'Exchange Online, via Microsoft Entra ID',
+        hint: 'Registre um aplicativo no Microsoft Entra ID, adicione a URL de redirecionamento OAuth mostrada acima dos provedores como URI de redirecionamento Web, crie um segredo do cliente e copie aqui o ID do aplicativo (cliente) e o segredo.',
+      },
+      'imap-smtp': {
+        title: 'IMAP / SMTP',
+        description:
+          'Qualquer serviço de e-mail com IMAP e SMTP, como um servidor da empresa',
+        hint: 'Aqui ficam só os endereços dos servidores, então nenhum segredo é necessário. Cada membro informa o próprio endereço e senha ou senha de app ao conectar uma caixa.',
+      },
+    },
+    fields: {
+      enabled: {
+        title: 'Ativado',
+        description:
+          'Os membros podem conectar novas caixas por este provedor.',
+      },
+      clientId: {
+        title: 'ID do cliente',
+      },
+      clientSecret: {
+        title: 'Segredo do cliente',
+        description:
+          'Guardado criptografado. Ao editar, deixe vazio para manter o atual.',
+      },
+      scopes: {
+        title: 'Escopos',
+        description: 'Escopos OAuth solicitados no lugar dos padrões.',
+      },
+      pushTopicName: {
+        title: 'Tópico Pub/Sub',
+        description:
+          'O tópico do Google Cloud Pub/Sub para sincronização em tempo real, como projects/<project>/topics/<topic>. Configure também a URL do webhook de push.',
+      },
+      tenant: {
+        title: 'Locatário',
+        description:
+          'common, organizations ou o ID do seu diretório (locatário).',
+      },
+      imapHost: {
+        title: 'Host IMAP',
+      },
+      imapPort: {
+        title: 'Porta IMAP',
+      },
+      imapSecure: {
+        title: 'IMAP com TLS',
+        description:
+          'Conecta com TLS desde o início, normalmente na porta 993.',
+      },
+      smtpHost: {
+        title: 'Host SMTP',
+      },
+      smtpPort: {
+        title: 'Porta SMTP',
+      },
+      smtpSecure: {
+        title: 'SMTP com TLS',
+        description:
+          'Conecta com TLS desde o início, normalmente na porta 465.',
+      },
+      sentCopyMode: {
+        title: 'Cópia dos enviados',
+        description:
+          'server: o servidor de e-mail guarda os enviados. client: o aplicativo salva uma cópia na pasta Enviados, para servidores que não guardam.',
+      },
+      automaticSyncIntervalMs: {
+        title: 'Intervalo de sincronização automática (ms)',
+        description:
+          'Com que frequência as caixas conectadas são sincronizadas; no mínimo 60000.',
+      },
+      syncBatchSize: {
+        title: 'Mensagens por lote de sincronização',
+        description: 'De 1 a 200.',
+      },
+      logRetentionDays: {
+        title: 'Retenção de registros (dias)',
+        description:
+          'Por quanto tempo sincronizações e envios concluídos são mantidos; 0 mantém para sempre.',
+      },
+      oauthCallbackUrl: {
+        title: 'Caminho de redirecionamento OAuth',
+        description:
+          'Para onde o Google e a Microsoft voltam após a autorização. Defina em config.yml ou com MAIL_OAUTH_CALLBACK_URL.',
+      },
+      oauthReturnUrl: {
+        title: 'Página após a autorização',
+        description: 'Para onde os membros vão depois de conectar uma caixa.',
+      },
+      pushWebhookUrl: {
+        title: 'URL do webhook de push',
+        description:
+          'A URL pública que recebe as notificações de push do Gmail.',
+      },
+      pushWebhookSecret: {
+        title: 'Segredo do webhook de push',
+        description:
+          'Confirma que as notificações vêm da sua assinatura do Pub/Sub.',
+      },
+      jobs: {
+        title: 'Configuração de tarefas',
+        description:
+          'A configuração de tarefas em que a sincronização e os envios agendados rodam; vazia, segue jobs.default.',
+      },
+    },
   },
 };
 

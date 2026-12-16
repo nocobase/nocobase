@@ -18,6 +18,8 @@ import {
 export const i18nToken: ServiceToken<I18nRuntime> =
   createServiceToken<I18nRuntime>('@nocobase/app/i18n');
 
+const DEFAULT_LOCALE: Locale = 'en-US';
+
 export interface AppI18nConfig {
   readonly defaultLocale: Locale;
 }
@@ -43,12 +45,38 @@ export class I18nProvider<
 > extends ServiceProvider<TApplication> {
   public readonly name: string = 'i18n';
 
+  private unsubscribe?: () => void;
+
   public override register(): void {
-    const config = this.app.config.get<AppI18nConfig>('i18n');
-    this.app.container.instance(
-      i18nToken,
-      new I18nRuntime({ defaultLocale: config?.defaultLocale ?? 'en-US' }),
+    this.app.container.singleton(i18nToken, () => {
+      const config = this.app.config.get<AppI18nConfig>('i18n');
+      return new I18nRuntime({
+        defaultLocale: config?.defaultLocale ?? DEFAULT_LOCALE,
+      });
+    });
+  }
+
+  /**
+   * Follows `i18n.defaultLocale` while the application runs, where the application declares it `live`. The process
+   * itself speaks the default language, so its own current language moves with it.
+   */
+  public override boot(): Promise<void> {
+    this.unsubscribe = this.app.config.subscribe<AppI18nConfig | undefined>(
+      'i18n',
+      async ({ current }) => {
+        const runtime = this.app.container.resolve(i18nToken);
+        const locale = current?.defaultLocale ?? DEFAULT_LOCALE;
+        if (locale === runtime.getDefaultLocale()) return;
+        await runtime.setDefaultLocale(locale);
+        await runtime.changeLanguage(locale);
+      },
     );
+    return Promise.resolve();
+  }
+
+  public override shutdown(): Promise<void> {
+    this.unsubscribe?.();
+    return Promise.resolve();
   }
 }
 

@@ -9,11 +9,9 @@ import { oracle, oracleDriver, type OracleOptions } from './index.js';
 const TEST_USER_PASSWORD = 'NocoBase_Test_2026';
 
 /**
- * The server a test connects to. The defaults are those of the Oracle service
- * in the examples application's `docker-compose.yml`, which honours the same
- * `ORACLE_PORT`. Creating a user needs the administrative account, so this
- * reads `ORACLE_ADMIN_USER` rather than the application user the integration
- * suite connects as.
+ * The server a test connects to. Creating a user needs the administrative
+ * account, so this reads `ORACLE_ADMIN_USER` rather than the application user
+ * the integration suite connects as.
  */
 export function oracleTestConnection(
   env: TestDatabaseEnvironment,

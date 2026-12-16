@@ -1,6 +1,39 @@
 # System settings navigation
 
-Every administration surface of an application lives under `/settings`, behind one System settings entry at the bottom of the sidebar; what each person configures for themselves lives under `/me` as [personal settings](#personal-settings). Opening it goes straight to the first page the viewer may open, in menu order, as `/me` does for personal settings; while the viewer is on any `/settings` page, the sidebar shows the settings menu instead of the business menu: Back first, then each category as a heading over its modules. A module with several views shows them as tabs. Build every administration page into this structure without the user asking for it, and keep everyday business entries — the inbox, approval to-dos, a team's mailbox, a knowledge base people read — in the business navigation even when their names sound administrative.
+Every administration surface of an application lives under `/settings`, behind one System settings entry, at the bottom of the sidebar unless `config.yml` places it elsewhere ([the entry's placement](#the-entrys-placement)); what each person configures for themselves lives under `/me` as [personal settings](#personal-settings). Opening it goes straight to the first page the viewer may open, in menu order, as `/me` does for personal settings; while the viewer is on any `/settings` page, the sidebar shows the settings menu instead of the business menu: Back and a search box that filters the menu by an entry's or a category's name stay in view above it, set off by a separator, then each category groups its modules in the [menu style](#the-menus-style) the configuration chooses. Folding categories start open and keep what the viewer folded while they move between settings pages, a page opened from a folded category opens it, and a search opens every matching category until it is cleared. A module with several views shows them as tabs. Build every administration page into this structure without the user asking for it, and keep everyday business entries — the inbox, approval to-dos, a team's mailbox, a knowledge base people read — in the business navigation even when their names sound administrative.
+
+## The entry's placement
+
+The `client.systemSettings` section of `config.yml` places the entry, and the page renders with it from the first paint because the server puts the `client` section into the HTML:
+
+```yaml
+client:
+  systemSettings:
+    entry: sidebar # sidebar (default) | header | none
+    enabled: true # false mounts no /settings page at all
+```
+
+- `header` shows a settings button left of the account menu, after the other header actions. On settings pages it is highlighted and leads back where Back does, the page the viewer left; on a phone it moves into More with them, and More closes once it is picked. Like the sidebar entry, it appears only to a viewer who may open a settings page.
+- `none` shows no entry; `/settings` still opens for those allowed, for example from a link the application places itself.
+- `enabled: false` leaves every System settings page out of the router, a plugin's included, so `/settings` and its pages lead home. Header actions linked to a settings page disappear with it.
+
+Do not move or hide the entry by editing `AppLayout`; set the configuration.
+
+## The menu's style
+
+`client.layout.settingsMenuStyle` in `config.yml` chooses how the System settings menu, the personal settings menu and the personal settings dialog group their categories, all three alike, after shadcn's sidebar blocks; an unknown value falls back to `collapsible`:
+
+```yaml
+client:
+  layout:
+    settingsMenuStyle: collapsible # collapsible (default) | grouped | submenu
+```
+
+- `collapsible` (sidebar-02): each category's name heads its modules and folds them, with the arrow at the heading's end and no count.
+- `grouped` (sidebar-01): each category's name is a static heading; every module is always shown.
+- `submenu` (sidebar-07): each category is an entry with its icon that folds the indented list of its modules.
+
+The menus keep the sidebar primitive's own row sizes, not the business menu's roomier rows. In the desktop icon mode the search and the headings hide: in `collapsible` and `grouped` the modules keep their icons with a separator between categories, and in `submenu` each category is its icon and opens its modules in a popover on hover or keyboard focus. Built-in categories carry icons from `@nocobase/app-client`; a category a plugin adds without `navigation.icon` gets a generic one, so give an added category an icon of its own. Choose the style in the configuration; do not fork `settings-navigation.tsx` for it.
 
 ## Declare settings pages with `defineSystemSettingsRoutes()`
 
@@ -8,11 +41,12 @@ A settings page is declared with `defineSystemSettingsRoutes()` from `@nocobase/
 
 - Its `path` is relative to `/settings`: `path: '/users'` opens at `/settings/users`, and `path: '/'` at `/settings` itself. The category never appears in the URL.
 - A top-level page names its category with `parent`, such as `parent: SYSTEM_SETTINGS_CATEGORIES.account` (the id `'account'`). A page naming a category nobody declares, or one the application hides, is shown under `other`, with a warning in development. A top-level group must declare `kind: 'module'`, or `category: true` to add a category, as [categories](#categories) describes.
-- Without an `authz` of its own, a settings page admits only unrestricted administrators (`authz: 'unrestricted'`); `auth` defaults to `required`. Declare `authz` with the grant the module's API checks to open it to other roles.
+- Give the first protected page a stable `pageAccess` check. Missing checks fall back to `'unrestricted'`. The API separately guards a settings action.
 
 ```ts
 import {
   defineSystemSettingsRoutes,
+  pageAccess,
   SYSTEM_SETTINGS_CATEGORIES,
 } from '@nocobase/app-client/plugins';
 
@@ -21,7 +55,7 @@ export default defineSystemSettingsRoutes([
     parent: SYSTEM_SETTINGS_CATEGORIES.data,
     name: 'storage',
     path: '/storage', // /settings/storage
-    authz: { resource: { type: 'settings', id: 'storage' }, action: 'read' },
+    authz: pageAccess('settings.fileStorage'),
     navigation: {
       title: 'settings.storage',
       description: 'settings.storageDescription',
@@ -55,15 +89,16 @@ A plugin contributes its settings pages the same way, from its client entry. `de
 
 The categories are built in, so every application and plugin shares the same ones. `@nocobase/app-client` adds them to each settings surface something contributes to, titled with `settings.categories.<id>` and `settings.personal.categories.<id>` in app-client's own namespace (`APP_CLIENT_NAMESPACE`, `@nocobase/app-client`), which ships the English and Chinese titles below, so an application shows them without translating them; to word one differently, give it a title key of the application's own through `defineSettingsCategories()`. Name one with `SYSTEM_SETTINGS_CATEGORIES` or `PERSONAL_SETTINGS_CATEGORIES` from `@nocobase/app-client/plugins`.
 
-| System settings id | Title                    | Order | Holds                                                                        |
-| ------------------ | ------------------------ | ----- | ---------------------------------------------------------------------------- |
-| `account`          | Accounts and permissions | 100   | users, authentication, roles and permissions, API keys                       |
-| `automation`       | Workflows and automation | 200   | workflows, approvals, scheduled jobs                                         |
-| `messages`         | Messages                 | 300   | notifications, mailboxes                                                     |
-| `ai`               | AI                       | 400   | agents, runners, skills, models, usage, knowledge indexing                   |
-| `data`             | Data and files           | 500   | databases, files                                                             |
-| `system`           | System                   | 600   | plugins, languages, configuration, cluster, logs, deployment, App Foundation |
-| `other`            | Other                    | 900   | pages that fit no other category; cannot be hidden                           |
+| System settings id | Title                    | Order | Holds                                                             |
+| ------------------ | ------------------------ | ----- | ----------------------------------------------------------------- |
+| `application`      | Application & appearance | 50    | the application's name, logos, theme, layout and default language |
+| `account`          | Accounts and permissions | 100   | users, authentication, roles and permissions, API keys            |
+| `automation`       | Workflows and automation | 200   | workflows, approvals, scheduled jobs                              |
+| `messages`         | Messages                 | 300   | notifications, mailboxes                                          |
+| `ai`               | AI                       | 400   | agents, runners, skills, models, usage, knowledge indexing        |
+| `data`             | Data and files           | 500   | databases, files                                                  |
+| `system`           | System                   | 600   | plugins, configuration, cluster, logs, deployment, App Foundation |
+| `other`            | Other                    | 900   | pages that fit no other category; cannot be hidden                |
 
 Personal settings have `account` (100, account security, preferences and notifications) and `integrations` (200, API keys and connected accounts). A category no page joins is not shown.
 
@@ -75,7 +110,7 @@ Personal settings have `account` (100, account security, preferences and notific
 
 ## URLs, breadcrumbs and permissions
 
-Each module and tab keeps a URL of its own under `/settings`, so refresh, bookmarks and Back and Forward work, and the trail reads System settings → module → view with System settings linking back to the home. Navigate inside a module with relative links or `useResolvedPath('..')` rather than a hard-coded absolute path, so the module works wherever it is mounted. Moving an existing page into settings keeps its route `name` and `authz`, so its page id and stored grants keep working. When its URL changes, as for a page that was declared with `defineAppRoutes()` outside `/settings`, keep the old URL working with a redirect and say so in the delivery; route definitions reject wildcards, so a template lists its redirects in `client/lib/settings-redirects.ts`, which the shared `AppRouter` renders; Examples lists the pages it moved and Default lists none.
+Each module and tab keeps a URL of its own under `/settings`, so refresh, bookmarks and Back and Forward work, and the trail reads System settings → module → view with System settings linking back to the home. Navigate inside a module with relative links or `useResolvedPath('..')` rather than a hard-coded absolute path, so the module works wherever it is mounted. When moving a module across surfaces, migrate the stored grants and give administration its own IDs. When its URL changes, as for a page that was declared with `defineAppRoutes()` outside `/settings`, keep the old URL working with a redirect and say so in the delivery; route definitions reject wildcards, so a template lists its redirects in `client/lib/settings-redirects.ts`, which the shared `AppRouter` renders; Default lists none.
 
 ## Personal settings
 
@@ -83,7 +118,7 @@ Pages where each signed-in person configures their own account — their profile
 
 - The entry is the first item of the account (avatar) menu, opening `/me`, which leads to the first personal page; Language and Theme stay in that menu as shortcuts to the same preferences. Personal settings never appear in the business menu or the System settings menu.
 - Without an `authz` of its own, a personal page admits every signed-in person (`authz: 'skip'`, `auth: 'required'`) and stays out of page permissions. Its server reads and writes only the current person's data, taken from the session, never a user id from the request.
-- The categories are the built-in `account` and `integrations`; the templates ship Preferences (`personalAppearance`, `/me/preferences`). While on `/me/*`, the sidebar shows Back, the person's identity and the personal settings menu, and the trail reads Personal settings → page. Back returns to the business page the viewer left, also after moving between system and personal settings.
+- The categories are the built-in `account` and `integrations`; the templates ship Preferences (`personalAppearance`, `/me/preferences`). While on `/me/*`, the sidebar shows Back and the person's identity above the personal settings menu, which has no search, and the trail reads Personal settings → page. The personal settings dialog shows its title, the person's identity with their email and the same menu, in the same menu style. Back returns to the business page the viewer left, also after moving between system and personal settings.
 - A feature that has both an application-wide and a personal side, such as API keys, declares one page on each surface; routes of one surface cannot join a group of the other.
 
 ```ts
@@ -106,13 +141,15 @@ export default definePersonalSettingsRoutes([
 
 ## Standard modules
 
-| Module                | Route                                                                             | Views                                                                                                                                                                                                                |
-| --------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Users                 | `settingsUsers` in `account` (`@nocobase/app-plugin-users`)                       | one page                                                                                                                                                                                                             |
-| Roles and permissions | `permissionManagement` module in `account` (`@nocobase/app-plugin-authorization`) | Roles (`settingsRoles`), Data rules (`settingsDefaultAccess`)                                                                                                                                                        |
-| Workflow management   | `workflows` page in `automation`                                                  | its own definitions and executions tabs                                                                                                                                                                              |
-| Notifications         | `notificationManagement` module in `messages`, path prefix `/notifications`       | the views the application actually has: Delivery logs (`notificationLogs`, the UI Library `notification-logs-ui` page); Notification templates (`notificationTemplates`) when the application provides the catalogue |
-| Plugins               | the Foundation plugin's `plugins` page, in `system`                               | one page                                                                                                                                                                                                             |
+| Module                   | Route                                                                                                                                                                                          | Views                                                                                                                                                                                                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interface and appearance | `appearance` page in `application` (`@nocobase/app-plugin-config`)                                                                                                                             | one page                                                                                                                                                                                                             |
+| Users                    | `settingsUsers` in `account` (`@nocobase/app-plugin-users`)                                                                                                                                    | one page                                                                                                                                                                                                             |
+| Roles and permissions    | `permissionManagement` in `account` (`@nocobase/app-plugin-authorization`)                                                                                                                     | Roles (`settingsRoles`), the installed rule plugins' pages (`settingsDefaultAccess`, `settingsSharingRules`, `settingsRestrictionRules`) and Permission check (`settingsPermissionCheck`)                            |
+| Schedules                | `schedules` page in `automation` (`@nocobase/app-plugin-scheduler`)                                                                                                                            | one page                                                                                                                                                                                                             |
+| Workflow management      | a module in `automation` the application registers with its first process ([Lifecycle UI](lifecycle-ui.md)); name it `workflowManagement` so the Default home page's Workflow card links to it | Definitions and Executions tabs                                                                                                                                                                                      |
+| Notifications            | `notificationManagement` module in `messages`, path prefix `/notifications`                                                                                                                    | the views the application actually has: Delivery logs (`notificationLogs`, the UI Library `notification-logs-ui` page); Notification templates (`notificationTemplates`) when the application provides the catalogue |
+| Plugins                  | the Foundation plugin's `plugins` page, in `system`                                                                                                                                            | one page                                                                                                                                                                                                             |
 
 The templates' `includeNotificationTemplateRoutes` (`client/pages/settings/notification-routes.ts`) adds the Notification templates view (`/settings/notifications/templates`, `page:notification.templates`) to an existing `notificationManagement` group exactly once, or creates the module in `messages` when notification business is in use. Register Delivery logs and any later notification view in the same group rather than as another module, adding its title key to the application's locales:
 
@@ -130,14 +167,11 @@ defineSystemSettingsRoutes([
     breadcrumb: { title: 'settings.notificationManagement' },
     children: [
       {
-        // /settings/notifications/logs. The page checks the same grant as GET /api/notifications/logs.
+        // The logs API separately requires notification/read.
         name: 'notificationLogs',
         path: '/notifications/logs',
         auth: 'required',
-        authz: {
-          resource: { type: 'page', id: 'notification.logs' },
-          action: 'access',
-        },
+        authz: pageAccess('settings.notifications'),
         navigation: { title: 'settings.notificationLogs' },
         breadcrumb: { title: 'settings.notificationLogs' },
         componentLoader: () => import('./pages/settings/notification-logs.js'),

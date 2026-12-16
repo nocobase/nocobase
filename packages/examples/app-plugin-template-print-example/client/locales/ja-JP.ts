@@ -13,7 +13,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   loading: '請求書を読み込み中…',
   empty: '見積アクセス範囲で使用できる請求書はありません。',
   emptyHint:
-    'Examples データベース タスクを実行し、sales_manager としてサインインするか、リンクされた Sales Quote を表示できるアカウントを使用します。',
+    'アプリケーションのデータベース タスクを実行し、sales_manager としてサインインするか、リンクされた Sales Quote を表示できるアカウントを使用します。',
   loadFailed: '請求書を読み込めませんでした。',
   download: 'DOCXをダウンロード',
   downloading: 'レンダリング中…',

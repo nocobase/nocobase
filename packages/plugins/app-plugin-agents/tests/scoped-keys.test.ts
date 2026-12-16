@@ -3,6 +3,11 @@
  * scope into the caller the gate is asked about, the admin API accepts them only where a settings check decides everything, and refuses them on
  * what a person does for themselves.
  */
+import {
+  adminRoutes,
+  agentsGuards,
+  domainRouter,
+} from '@nocobase/app-plugin-agents/server/route-kit';
 import { Auth, authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { createAppPaths } from '@nocobase/app-server/config';
@@ -16,14 +21,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BUSINESS_ACTIONS,
   KEY_SCOPE_GROUPS,
-  PAGES,
   SETTINGS_ACTIONS,
 } from '../shared/access.js';
 import {
   AGENTS_VIEW_ACTION,
   type CallerIdentity,
 } from '../server/core/callers/index.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { apiRoutes } from './helpers/api-routes.js';
 import { agentsToken } from '../server/tokens.js';
 import { createCliApp } from './cli-app.js';
 import { createHarness, type Harness } from './harness.js';
@@ -32,25 +36,30 @@ const keyScope: KeyScope = {
   keyId: 'key-1',
   // What the key scope group of agents reads: agents and skills.
   allows: (resource, action) =>
-    resource.type === 'settings' &&
+    resource.type === 'resource' &&
     (resource.id === 'agents.agents' || resource.id === 'agents.skills') &&
     action === 'read',
   objects: () => 'all',
   permissions: [
-    { resource: { type: 'settings', id: 'agents.agents' }, actions: ['read'] },
-    { resource: { type: 'settings', id: 'agents.skills' }, actions: ['read'] },
+    { resource: { type: 'resource', id: 'agents.agents' }, actions: ['read'] },
+    { resource: { type: 'resource', id: 'agents.skills' }, actions: ['read'] },
   ],
 };
 
-/** The identity carries `keyScope` when the request has `x-test-scoped`, as the API keys plugin's step adds it. */
+/** Authorization identifies both scoped keys and keys that follow their owner. */
 function fakeAuthorization(): { middleware(): MiddlewareHandler } {
   return {
     middleware: () => async (context, next) => {
       const scoped = context.req.header('x-test-scoped') === 'yes';
+      const scope = scoped
+        ? keyScope
+        : context.req.header('x-app-key')
+          ? { ...keyScope, allows: () => true }
+          : undefined;
       context.set('authz', {
         identity: {
           principal: { type: 'user', id: 'alice' },
-          ...(scoped ? { keyScope } : {}),
+          ...(scope ? { keyScope: scope } : {}),
         },
         can: ({
           resource,
@@ -58,7 +67,11 @@ function fakeAuthorization(): { middleware(): MiddlewareHandler } {
         }: {
           resource: { type: string; id: string };
           action: string;
-        }) => Promise.resolve(!scoped || keyScope.allows(resource, action)),
+        }) =>
+          Promise.resolve(
+            context.req.header('x-test-member') !== 'yes' &&
+              (!scope || scope.allows(resource, action)),
+          ),
       } as never);
       await next();
     },
@@ -66,6 +79,7 @@ function fakeAuthorization(): { middleware(): MiddlewareHandler } {
 }
 
 let h: Harness;
+let container: ServiceContainer;
 let router: Hono;
 let api: Hono;
 let authentication: Auth;
@@ -98,7 +112,7 @@ beforeEach(async () => {
       },
       session: {
         id: 's',
-        token: headers.get('x-api-key') ?? 't',
+        token: headers.get('x-api-key') ?? headers.get('x-app-key') ?? 't',
         userId: 'alice',
         expiresAt: new Date(Date.now() + 60_000),
         createdAt: now,
@@ -109,7 +123,7 @@ beforeEach(async () => {
   authentication.addScopedCredentialCheck(
     (_session, request) => request.headers.get('x-test-scoped') === 'yes',
   );
-  const container = new ServiceContainer();
+  container = new ServiceContainer();
   container.instance(authenticationToken, authentication);
   container.instance(authorizationToken, fakeAuthorization() as never);
   container.instance(agentsToken, h.services);
@@ -130,6 +144,47 @@ afterEach(() => h.close());
 const scoped = { 'x-test-scoped': 'yes', 'x-api-key': 'k' };
 
 describe('scoped API keys', () => {
+  it('restricts all-run usage in ejected routes that accept a person or a scoped key', async () => {
+    const { usageOfAll } = adminRoutes.adminRequestHelpers(
+      h.services,
+      container,
+    );
+    const legacy = domainRouter().get(
+      '/agents/usage',
+      agentsGuards(container).personOrScopedKey,
+      async (c) => c.json({ allRuns: await usageOfAll(adminRoutes.caller(c)) }),
+    );
+    for (const [headers, allRuns] of [
+      [{ 'x-test-member': 'yes' }, false],
+      [scoped, false],
+      [{}, true],
+    ] as const) {
+      const result = await legacy.request('/agents/usage', { headers });
+      expect(result.status).toBe(200);
+      expect(await result.json()).toEqual({ allRuns });
+    }
+  });
+
+  it('requires a sign-in for personal and human-only runtime writes even for a key acting as its owner', async () => {
+    const post = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    };
+    for (const surface of ['me', 'settings']) {
+      const path = `/api/${surface}/agents/runners/registrationTokens`;
+      expect((await router.request(path, post)).status).toBe(201);
+      expect(
+        (
+          await router.request(path, {
+            ...post,
+            headers: { ...post.headers, 'x-app-key': 'k' },
+          })
+        ).status,
+      ).toBe(403);
+    }
+  });
+
   it('reach the command manifest, and the caller carries the key scope', async () => {
     h.services.gate.set({
       allowed: (identity) => {
@@ -172,13 +227,7 @@ describe('scoped API keys', () => {
     expect(
       (await router.request('/api/agents/prices', { headers: scoped })).status,
     ).toBe(403);
-    for (const path of [
-      '',
-      '/runs',
-      '/runners',
-      '/conversations',
-      '/vocabulary',
-    ]) {
+    for (const path of ['', '/conversations', '/vocabulary']) {
       const response = await router.request(`/api/agents${path}`, {
         headers: scoped,
       });
@@ -187,7 +236,28 @@ describe('scoped API keys', () => {
         error: { reason: 'SCOPED_KEY_FORBIDDEN', domain: 'authentication' },
       });
     }
-    expect((await router.request('/api/agents/runs')).status).toBe(200);
+    expect((await router.request('/api/me/agents/runs')).status).toBe(200);
+    for (const path of [
+      '/api/me/agents/runs',
+      '/api/me/agents/runners',
+      '/api/settings/agents/runners',
+    ]) {
+      expect((await router.request(path, { headers: scoped })).status).toBe(
+        403,
+      );
+    }
+    expect(
+      (await router.request('/api/settings/agents', { headers: scoped }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await router.request('/api/agents/demo', {
+          method: 'PATCH',
+          headers: scoped,
+        })
+      ).status,
+    ).toBe(403);
   });
 });
 
@@ -196,9 +266,7 @@ describe('the permission groups for scoped keys', () => {
     for (const group of KEY_SCOPE_GROUPS)
       for (const refs of Object.values(group.levels))
         for (const ref of refs ?? [])
-          if (ref.kind === 'page')
-            expect(PAGES as readonly string[]).toContain(ref.id);
-          else if (ref.kind === 'business')
+          if (ref.kind === 'business')
             expect(BUSINESS_ACTIONS[ref.id] as readonly string[]).toContain(
               ref.action,
             );

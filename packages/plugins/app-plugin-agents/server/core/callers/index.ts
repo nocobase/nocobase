@@ -36,6 +36,8 @@ export interface CallerIdentity {
   /** For a run. */
   readonly run?: RunTokenIdentity;
   readonly agent?: Agent;
+  /** Set when the caller is an OnlineAgent (Chat Agent) credential acting on a user's behalf. */
+  readonly onlineAgent?: boolean;
   /**
    * The scope of the API key a person called with, when it has one (or the key is a service account's). The gate
    * must narrow what it allows by it; a run never carries one.
@@ -119,7 +121,12 @@ export function createCallerGate(): CallerGate {
         actions: allowedOf(identity, snapshot.actions, gate),
         ...(snapshot.settings === undefined
           ? {}
-          : { settings: identity.kind === 'run' ? [] : snapshot.settings }),
+          : {
+              settings:
+                identity.kind === 'run' || identity.onlineAgent
+                  ? []
+                  : snapshot.settings,
+            }),
       };
     },
     set(gate) {

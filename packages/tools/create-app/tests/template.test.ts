@@ -55,18 +55,6 @@ describe('DEFAULT_TEMPLATE', () => {
 });
 
 describe('TEMPLATE_ALIASES', () => {
-  it('resolves examples at the selected release channel', () => {
-    expect(TEMPLATE_ALIASES.examples).toEqual({
-      packageName: '@nocobase/app-template-examples',
-    });
-    expect(resolveTemplateSource('examples')).toBe(
-      '@nocobase/app-template-examples@latest',
-    );
-    expect(resolveTemplateSource('examples', { tag: 'beta' })).toBe(
-      '@nocobase/app-template-examples@beta',
-    );
-  });
-
   it.each(['pro', 'enterprise'])(
     'resolves the %s edition at the requested channel',
     (edition) => {
@@ -141,8 +129,8 @@ describe('resolveTemplateSource', () => {
     expect(resolveTemplateSource('default')).toBe(
       '@nocobase/app-template-default@latest',
     );
-    expect(resolveTemplateSource('examples')).toBe(
-      '@nocobase/app-template-examples@latest',
+    expect(resolveTemplateSource('pro')).toBe(
+      '@nocobase/app-template-pro@latest',
     );
   });
 
@@ -223,9 +211,9 @@ describe('local template archives', () => {
 describe('isTemplateAlias', () => {
   it('recognizes only the names in the table', () => {
     expect(isTemplateAlias('default')).toBe(true);
-    expect(isTemplateAlias('examples')).toBe(true);
     expect(isTemplateAlias('multi-portal')).toBe(true);
     expect(isTemplateAlias('hub')).toBe(false);
+    expect(isTemplateAlias('examples')).toBe(false);
     expect(isTemplateAlias('@nocobase/app-template-default')).toBe(false);
     expect(isTemplateAlias('./local')).toBe(false);
   });

@@ -1,5 +1,6 @@
 import { chmodSync, unlinkSync } from 'node:fs';
 import { FileAuditOutput } from '../src/file-output.js';
+import { createFileAuditDriver } from '../src/file-transport.js';
 import { AuditProvider } from '../src/runtime.js';
 import {
   mkdtemp,
@@ -317,7 +318,7 @@ it('isolates an unsafe file and continues writing to another destination', async
     );
     expect(await lines(good)).toMatchObject([{ requestId: 'recoverable' }]);
     expect(report).toHaveBeenCalledWith(
-      'Could not write audit event. Destination: unsafe.',
+      'Could not write audit event. Destination: unsafe. Code: UNKNOWN. Failed: 1.',
     );
     expect(JSON.stringify(report.mock.calls)).not.toContain(root);
   } finally {
@@ -386,7 +387,7 @@ it.each(['register', 'boot'] as const)(
         { requestId: 'shared-event', action: 'test:example' },
       ]);
       expect(report).toHaveBeenCalledWith(
-        'Could not write audit event. Destination: custom.',
+        'Could not write audit event. Destination: custom. Code: UNKNOWN. Failed: 1.',
       );
       await app.shutdown();
       expect(close).toHaveBeenCalledExactlyOnceWith();
@@ -501,7 +502,7 @@ it('keeps oversized records intact and recovers after a failed rotation', async 
       data: 'done',
     });
     expect(report).toHaveBeenCalledWith(
-      'Could not write audit event. Destination: rotating.',
+      'Could not write audit event. Destination: rotating. Code: UNKNOWN. Failed: 1.',
     );
     await rm(next, { recursive: true });
     expect((await send(app, 'recovered')).status).toBe(200);
@@ -580,7 +581,7 @@ it('verifies a short append before delivering another record to the same file', 
     expect(damaged.slice(0, -10)).toBe(complete);
     expect(damaged.endsWith('\n')).toBe(false);
     expect(report).toHaveBeenCalledWith(
-      'Could not write audit event. Destination: file.',
+      'Could not write audit event. Destination: file. Code: UNKNOWN. Failed: 1.',
     );
     expect((await send(app, 'after-short-write')).status).toBe(200);
     const [, recovered] = await segmentPaths(file);
@@ -602,10 +603,10 @@ it('bounds pending file writes and closes the stream after accepted writes settl
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const overflow = Promise.withResolvers<void>();
-  const report = vi.spyOn(console, 'error').mockImplementation((message) => {
+  const report = vi.spyOn(console, 'warn').mockImplementation((message) => {
     if (
       message ===
-      'Audit destination has too many pending writes. Destination: file.'
+      'Audit destination has too many pending writes; events were dropped. Destination: file. Dropped: 1.'
     )
       overflow.resolve();
   });
@@ -732,7 +733,7 @@ it.skipIf(process.platform === 'win32')(
       expect(await readFile(target, 'utf8')).toBe('');
       expect(await readFile(empty, 'utf8')).toContain('"requestId":"rotated"');
       expect(report).toHaveBeenCalledWith(
-        'Could not write audit event. Destination: file.',
+        'Could not write audit event. Destination: file. Code: UNKNOWN. Failed: 1.',
       );
     } finally {
       await app.shutdown();
@@ -811,7 +812,7 @@ it.skipIf(process.platform === 'win32')(
       expect((await send(app, 'outside-storage')).status).toBe(200);
       expect(await readdir(root)).toEqual(['storage']);
       expect(report).toHaveBeenCalledWith(
-        'Could not write audit event. Destination: unsafe.',
+        'Could not write audit event. Destination: unsafe. Code: UNKNOWN. Failed: 1.',
       );
     } finally {
       report.mockRestore();
@@ -840,6 +841,35 @@ it.each([
     await expect(app.start()).rejects.toThrow('audit.transports.file.options.');
   } finally {
     await app.shutdown();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('keeps the size limit of one application from rotating the output of another', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'audit-file-'));
+  const file = path.join(root, 'audit.jsonl');
+  const context = { name: 'file', paths: { storageDir: root } };
+  const small = createFileAuditDriver();
+  const large = createFileAuditDriver();
+  const tiny = small.createTransport(
+    { path: file, maxFileSizeMB: 10 / 1024 ** 2 },
+    context,
+  );
+  const transport = large.createTransport({ path: file }, context);
+  await Promise.all([small.prepare(), large.prepare()]);
+  try {
+    const signal = new AbortController().signal;
+    for (const requestId of ['first', 'second'])
+      await transport.write({ requestId } as AuditEvent, { signal });
+    const segments = await segmentPaths(file);
+    expect(segments).toHaveLength(1);
+    expect(await lines(file)).toMatchObject([
+      { requestId: 'first' },
+      { requestId: 'second' },
+    ]);
+  } finally {
+    await tiny.close?.();
+    await transport.close?.();
     await rm(root, { recursive: true, force: true });
   }
 });

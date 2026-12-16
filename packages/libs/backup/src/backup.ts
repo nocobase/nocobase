@@ -96,6 +96,16 @@ function database(connection: BackupConnection): BoundEngine {
       }
       return bindEngine(sqliteEngine, connection);
     case 'postgres':
+      if (
+        connection.schema !== undefined &&
+        (!connection.schema.trim() ||
+          /^(pg_|information_schema$)|[\r\n\0]/iu.test(connection.schema) ||
+          Buffer.byteLength(connection.schema) > 63)
+      )
+        throw new BackupError(
+          'BACKUP_INVALID_TARGET',
+          'Invalid PostgreSQL backup schema.',
+        );
       return bindEngine(postgresEngine, connection);
     case 'mysql':
       return bindEngine(mysqlEngine, connection);
@@ -280,11 +290,12 @@ function assertServerMatches(
     server.type !== saved.type ||
     server.majorVersion !== saved.majorVersion ||
     server.charset !== saved.charset ||
+    server.schema !== saved.schema ||
     server.lowerCaseTableNames !== saved.lowerCaseTableNames
   ) {
     throw new BackupError(
       'RESTORE_SERVER_MISMATCH',
-      'The database server type, major version, character set, or table-name casing differs from the backup.',
+      'The database server type, major version, character set, schema, or table-name casing differs from the backup.',
       {
         connection: archive.name,
         expected: saved,
@@ -353,6 +364,25 @@ async function verifyTarget(
       },
     );
   }
+  const connections = new Map(
+    target.connections.map((connection) => [connection.name, connection]),
+  );
+  // Different tenants normally have different keys too. Report the wrong archive
+  // before suggesting that the operator change a tenant's secrets.
+  for (const entry of manifest.connections) {
+    if (entry.mode !== 'dump' || entry.dialect !== 'postgres') continue;
+    const connection = connections.get(entry.name);
+    if (
+      connection?.dialect === 'postgres' &&
+      entry.server.schema !== connection.schema
+    ) {
+      throw new BackupError(
+        'RESTORE_SERVER_MISMATCH',
+        'The PostgreSQL backup schema differs from the target. Choose a backup of the target schema.',
+        { connection: entry.name },
+      );
+    }
+  }
   const keys = new Map(
     target.keyFingerprints.map(({ version, fingerprint }) => [
       version,
@@ -375,9 +405,6 @@ async function verifyTarget(
         .filter(({ mode }) => mode !== 'excluded')
         .map(({ name }) => name),
     ),
-  );
-  const connections = new Map(
-    target.connections.map((connection) => [connection.name, connection]),
   );
   for (const entry of manifest.connections) {
     if (entry.mode === 'excluded') continue;

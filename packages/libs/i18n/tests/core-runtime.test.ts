@@ -365,3 +365,54 @@ describe('fallback language', () => {
     expect(runtime.getFixedT(PLUGIN_NS)('trigger')).toBe('触发');
   });
 });
+
+describe('changing the default language while running', () => {
+  async function createRunning(): Promise<I18nRuntime> {
+    const runtime = new I18nRuntime({
+      defaultLocale: 'en-US',
+      applicationNamespace: APP_NS,
+    });
+    runtime.registerApplicationNamespace(APP_NS, {
+      'en-US': () => Promise.resolve({ default: { welcome: 'Welcome' } }),
+      'zh-CN': () => Promise.resolve({ default: { welcome: '欢迎' } }),
+      'es-ES': () => Promise.resolve({ default: { other: 'Otro' } }),
+    });
+    await runtime.init();
+    return runtime;
+  }
+
+  it('moves who has no choice of their own and keeps a chosen language', async () => {
+    const runtime = await createRunning();
+
+    await runtime.setDefaultLocale('zh-CN');
+
+    expect(runtime.getDefaultLocale()).toBe('zh-CN');
+    expect(runtime.resolvePreferredLocale([])).toBe('zh-CN');
+    expect(runtime.resolveLocale('es-ES')).toBe('es-ES');
+    expect(runtime.resolvePreferredLocale(['en-US'])).toBe('en-US');
+    expect(runtime.getLocales()).toEqual(['en-US', 'zh-CN', 'es-ES']);
+  });
+
+  it('falls back to the new default for a key the language in use lacks', async () => {
+    const runtime = await createRunning();
+    await runtime.ensureLocaleLoaded('es-ES');
+    const translate = runtime.getFixedT(APP_NS, 'es-ES');
+    expect(translate('welcome')).toBe('Welcome');
+
+    await runtime.setDefaultLocale('zh-CN');
+
+    expect(translate('welcome')).toBe('欢迎');
+  });
+
+  it('keeps the previous default when the new one cannot be loaded', async () => {
+    const runtime = await createRunning();
+    runtime.registerNamespace(PLUGIN_NS, {
+      'zh-CN': () => Promise.reject(new Error('Not found')),
+    });
+
+    await expect(runtime.setDefaultLocale('zh-CN')).rejects.toThrow(
+      'Not found',
+    );
+    expect(runtime.getDefaultLocale()).toBe('en-US');
+  });
+});

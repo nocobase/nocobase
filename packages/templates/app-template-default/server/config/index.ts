@@ -8,6 +8,7 @@ import {
 import auth from './auth.js';
 import authorization from './authorization.js';
 import notification from './notification.js';
+import push from './push.js';
 import mail from './mail.js';
 import secrets from './secrets.js';
 import session from './session.js';
@@ -23,6 +24,7 @@ import scheduler from './scheduler.js';
 import caching from './caching.js';
 import realtime from './realtime.js';
 import i18n from './i18n.js';
+import client from './client.js';
 import app from './app.js';
 import api from './api.js';
 import database from './database.js';
@@ -37,6 +39,7 @@ const defaultConfigs: AppConfigFactory<{
   auth: ReturnType<typeof auth>;
   authorization: ReturnType<typeof authorization>;
   notification: ReturnType<typeof notification>;
+  push: ReturnType<typeof push>;
   mail: ReturnType<typeof mail>;
   secrets: ReturnType<typeof secrets>;
   session: ReturnType<typeof session>;
@@ -52,6 +55,7 @@ const defaultConfigs: AppConfigFactory<{
   caching: ReturnType<typeof caching>;
   realtime: ReturnType<typeof realtime>;
   i18n: ReturnType<typeof i18n>;
+  client: ReturnType<typeof client>;
   app: ReturnType<typeof app>;
   api: ReturnType<typeof api>;
   audit: AuditConfig;
@@ -64,6 +68,7 @@ const defaultConfigs: AppConfigFactory<{
   auth,
   authorization,
   notification,
+  push,
   mail,
   secrets,
   session,
@@ -79,6 +84,7 @@ const defaultConfigs: AppConfigFactory<{
   caching,
   realtime,
   i18n,
+  client,
   app,
   api,
   audit,

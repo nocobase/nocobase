@@ -111,3 +111,26 @@ export function notificationText(
 ): string {
   return localize(context, key, params)?.message ?? englishMessage(key, params);
 }
+
+/**
+ * Text a channel type or a plugin supplied, in the request's language: a plain string as written, a translation key
+ * from its own namespace's server locales, else its default text. Lets the settings page show text from packages that
+ * have no client locales, such as channel type names and configuration labels.
+ */
+export function resolveRequestText(
+  context: Context,
+  value:
+    | string
+    | {
+        readonly ns: string;
+        readonly key: string;
+        readonly defaultValue: string;
+      },
+): string {
+  if (typeof value === 'string') return value;
+  const translator = context.get(TRANSLATOR_CONTEXT_KEY) as
+    Translator | undefined;
+  return translator
+    ? translator(value.key, { ns: value.ns, defaultValue: value.defaultValue })
+    : value.defaultValue;
+}

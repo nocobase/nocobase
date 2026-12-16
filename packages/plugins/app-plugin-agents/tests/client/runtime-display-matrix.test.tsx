@@ -34,6 +34,7 @@ for (const locale of ['en-US', 'zh-CN']) {
       tools: [
         { kind: 'claude', authenticated: true },
         { kind: 'codex', authenticated: true },
+        { kind: 'trae', authenticated: true },
       ],
     });
     const client = new QueryClient({
@@ -80,6 +81,7 @@ for (const locale of ['en-US', 'zh-CN']) {
       ),
     ).toBeVisible();
     expect(within(list).queryByTestId('tool-concurrency-codex')).toBeNull();
+    expect(within(list).getByText('TRAE CLI')).toBeVisible();
     expect(within(list).getByRole('button')).toBeVisible();
     // The owner accepted deferring this difference: detail edits the raw configured limit, rather than the effective list cap.
     const detail = screen.getByRole('region', { name: 'detail' });

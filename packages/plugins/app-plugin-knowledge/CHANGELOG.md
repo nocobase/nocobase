@@ -1,5 +1,157 @@
 # @nocobase/app-plugin-knowledge
 
+## 0.1.0-beta.31
+
+### Patch Changes
+
+- 6961ba4: Runtime configuration is now a capability plugins build on. `app.config.toApiError()` and `app.config.requestRestart()` join `app.config.update()`, so a plugin changes its own settings from its own routes.
+
+  BREAKING: `PATCH /api/config` and `POST /api/config/restart` are removed, with the `config update` and `config restart` commands of an application's own CLI. Use `nocobase config set --target store`, or an application route that calls `app.config.update()`. `GET /api/config` and `GET /api/config/status` stay. The Application configuration page at `/settings/config` is read-only and no menu or settings page links to it.
+
+  The runtime configuration store is on by default (`config.store.type: database`) when `@nocobase/app-plugin-config` is registered and the application has a default database connection. Set `config.store.type: none` or `APP_CONFIG_STORE=none` to keep it off. With the store on, `nocobase config set` and `config unset` without `--target` change the store for every setting it can hold; add `--target file` where a script prepares `config.yml`. The installer keeps writing `--set` values to `config.yml`.
+
+  `FileStorageConfigLink` and `NotificationConfigLink` are removed from the page kits of the file and notification plugins; an ejected copy of their settings pages drops the import and the element.
+
+- Updated dependencies [8250d00]
+- Updated dependencies [5339f7b]
+- Updated dependencies [e63ec2e]
+- Updated dependencies [6961ba4]
+- Updated dependencies [85624f7]
+- Updated dependencies [a76c53f]
+- Updated dependencies [55ceadd]
+- Updated dependencies [0eecfbe]
+  - @nocobase/app-plugin-agents@2.0.0-beta.31
+  - @nocobase/app-client@4.0.0-beta.21
+  - @nocobase/app-plugin-authentication@2.0.0-beta.33
+  - @nocobase/app-server@5.0.0-beta.20
+  - @nocobase/app-plugin-file@1.0.0-beta.41
+  - @nocobase/app-plugin-authorization@1.0.0-beta.48
+
+## 0.1.0-beta.30
+
+### Patch Changes
+
+- a2cc867: Plugins can register application configuration forms with `defineConfigFormsProvider` or `registerConfigForms` from `@nocobase/app-client/config`. Agents, Knowledge, File, Mail and Notification now remove their forms when the client shuts down.
+- 957e1b5: Give the Interface and appearance, Mailboxes, File storage and Notification channels sections of System settings › Application configuration panels of their own: a live preview of the application shell above grouped branding, color, layout and footer controls; the OAuth redirect URL to copy above the mail Providers; setting a default disk and testing a running disk from its row; and the built-in notification channels apart from the others. Mail, file storage and notification settings pages link to their section for people who may open it, and the AI agents and knowledge base sections get translated titles. Named entry cards accept extra row actions through `renderActions`, and a variant registration can give its rows an `icon`.
+- 723f1ba: Configure the application shell from `config.yml`: `client.systemSettings.entry` places the System settings entry at the bottom of the sidebar, in the header or nowhere, and `client.systemSettings.enabled: false` removes the settings pages; `client.app.logo`, `favicon` and `watermark` brand the sidebar, the sign-in pages, the browser tab and links shared elsewhere, which the server now writes into the page's head; `client.layout.sidebarFooter` shows the full, one-line, custom or no footer. The System settings menu gains a search box and folding categories with their entry counts, and full-height pages such as Knowledge fill the content area under any banner instead of subtracting the header from the viewport.
+- d39a6af: Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Agent run tokens can read Knowledge documents and propose changes when authorized. They can no longer edit documents directly, manage permissions, or accept or reject proposals, even when acting for the initiator.
+
+  Stop all replicas before applying the authorization migration and restart them together.
+
+- Updated dependencies [8bc0034]
+- Updated dependencies [1a619b3]
+- Updated dependencies [c259b27]
+- Updated dependencies [635e4c7]
+- Updated dependencies [d493a9d]
+- Updated dependencies [b8bc80f]
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [9432400]
+- Updated dependencies [5e0140d]
+- Updated dependencies [18a8c01]
+- Updated dependencies [bd5ddee]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [e613ce1]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [87aa522]
+- Updated dependencies [78ef556]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [c86221c]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [b8f2103]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+  - @nocobase/app-plugin-agents@2.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.47
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/app-plugin-file@1.0.0-beta.40
+  - @nocobase/db@1.0.0-beta.34
+  - @nocobase/authorization@1.0.0-beta.20
+
+## 0.1.0-beta.29
+
+### Patch Changes
+
+- 320434c: Show knowledge space and document indexing status in read-only deployments such as Demo Mode.
+- Updated dependencies [c0f142a]
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [855c007]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [477e321]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [e4898fb]
+- Updated dependencies [9a9f07d]
+- Updated dependencies [14b10c0]
+- Updated dependencies [0cbafeb]
+  - @nocobase/app-plugin-agents@2.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-plugin-file@1.0.0-beta.39
+  - @nocobase/app-client@4.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.46
+
+## 0.1.0-beta.28
+
+### Minor Changes
+
+- a783550: Publish Knowledge and Mail page and API route sources so applications can eject and customize them with the NocoBase CLI.
+
+### Patch Changes
+
+- Updated dependencies [7dcca87]
+- Updated dependencies [22ca428]
+- Updated dependencies [5b76191]
+- Updated dependencies [0709d4e]
+- Updated dependencies [f4e2488]
+- Updated dependencies [79dccfb]
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-plugin-agents@2.0.0-beta.28
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.45
+  - @nocobase/app-plugin-file@1.0.0-beta.38
+  - @nocobase/jobs@1.0.0-beta.9
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
 ## 0.1.0-beta.27
 
 ### Patch Changes

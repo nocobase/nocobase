@@ -27,7 +27,12 @@ import {
 } from '@nocobase/app-client/plugins';
 import { Bot } from 'lucide-react';
 
+import { AgentsConfigFormsProvider } from './config-forms.js';
 import { AgentHeaderButton } from './launchers/agent-header-button.js';
+import {
+  CliUserMenuItem,
+  CliUserMenuOverlay,
+} from './launchers/cli-user-menu-item.js';
 import locales from './locales/index.js';
 import { agentsSettingsRoutes } from './routes.js';
 import { useAgentAttention } from './shell/attention.js';
@@ -40,20 +45,19 @@ import { agentsUi, type AgentsUi } from './ui-registry.js';
 
 export type { AgentsClientOptions } from './shell/options.js';
 
-/** `/chat/:conversationId`: one conversation as a page; the API checks the owner (or a share) on every read. */
+/**
+ * `/chat/:conversationId`: a conversation's own address, opened in the conversations workspace at `/chat`
+ * (`?conversation=<id>`), so a link, a share and "Open full screen" all land on the same page with the list, the
+ * conversation and its details. The API checks the owner (or a share) on every read.
+ */
 function chatRoute(chatPath: string): AppClientRoutePageDefinition {
   return {
     name: 'agentChat',
     path: `${chatPath}/:conversationId`,
     auth: 'required',
     authz: 'skip',
-    componentLoader: async () => {
-      const [{ default: Page }, { withAgents }] = await Promise.all([
-        import('./pages/chat/index.js'),
-        import('./query.js'),
-      ]);
-      return { default: withAgents(Page) };
-    },
+    layout: 'fullWidth',
+    componentLoader: () => import('./pages/chat/index.js'),
   };
 }
 
@@ -65,19 +69,14 @@ const preferencesRoutes = definePersonalSettingsRoutes([
     parent: PERSONAL_SETTINGS_CATEGORIES.account,
     navigation: { title: 'me.navigation', icon: Bot, order: 400 },
     breadcrumb: { title: 'me.navigation' },
-    componentLoader: async () => {
-      const [{ default: Page }, { withAgents }] = await Promise.all([
-        import('./pages/me/index.js'),
-        import('./query.js'),
-      ]);
-      return { default: withAgents(Page) };
-    },
+    componentLoader: () => import('./pages/me/index.js'),
   },
 ]);
 
 const factory = defineClientPlugin<AgentsClientOptions>({
   packageName: '@nocobase/app-plugin-agents',
   locales,
+  serviceProviders: [AgentsConfigFormsProvider],
   routes: (options) => {
     const { chatPath } = resolveAgentsOptions(options);
     return [
@@ -90,14 +89,10 @@ const factory = defineClientPlugin<AgentsClientOptions>({
             path: chatPath,
             auth: 'required',
             authz: 'skip',
+            // The list, the conversation and its details use the whole content column.
+            layout: 'fullWidth',
             breadcrumb: { title: 'myConversations' },
-            componentLoader: async () => {
-              const [{ default: Page }, { withAgents }] = await Promise.all([
-                import('./pages/chat/sessions.js'),
-                import('./query.js'),
-              ]);
-              return { default: withAgents(Page) };
-            },
+            componentLoader: () => import('./pages/chat/sessions.js'),
           },
           chatRoute(chatPath),
         ],
@@ -114,6 +109,17 @@ const factory = defineClientPlugin<AgentsClientOptions>({
             order: 900,
             component: AgentHeaderButton,
             badge: useAgentAttention,
+          },
+        ]
+      : [],
+  userMenuItems: (options) =>
+    resolveAgentsOptions(options).cliEntry
+      ? [
+          {
+            name: 'agents.cli',
+            order: 100,
+            component: CliUserMenuItem,
+            overlay: CliUserMenuOverlay,
           },
         ]
       : [],

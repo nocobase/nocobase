@@ -313,14 +313,15 @@ export const dataTableBaseline: Readonly<Record<string, string>> = {
         <tbody class="[&_tr:last-child]:border-0" data-slot="table-body">
           <tr class="border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted" data-slot="table-row">
             <td class="align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 p-0" colspan="3" data-slot="table-cell">
-              <div class="flex w-full min-w-0 items-center justify-center border-dashed p-6 text-center min-h-24 flex-row flex-none gap-2 rounded-none border-0 px-4 py-6 text-pretty text-card-foreground" data-slot="empty" role="status">
-                <div class="flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0 bg-transparent mb-0 size-4 text-muted-foreground" data-slot="empty-icon">
-                  <svg aria-hidden="true" class="lucide lucide-inbox size-4">
-                    <polyline>
-                    <path>
-                <div class="font-heading tracking-tight text-sm font-medium text-muted-foreground" data-slot="empty-title"> No data yet
-              <div class="flex w-full min-w-0 flex-col items-center gap-2.5 text-sm text-balance max-w-full px-4 pb-4 text-center" data-slot="empty-content">
-                <div class="text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary max-w-md wrap-anywhere" data-slot="empty-description"> No tickets`,
+              <div class="min-w-0">
+                <div class="flex w-full min-w-0 items-center justify-center border-dashed p-6 text-center min-h-24 flex-row flex-none gap-2 rounded-none border-0 px-4 py-6 text-pretty text-card-foreground" data-slot="empty" role="status">
+                  <div class="flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0 bg-transparent mb-0 size-4 text-muted-foreground" data-slot="empty-icon">
+                    <svg aria-hidden="true" class="lucide lucide-inbox size-4">
+                      <polyline>
+                      <path>
+                  <div class="font-heading tracking-tight text-sm font-medium text-muted-foreground" data-slot="empty-title"> No data yet
+                <div class="flex w-full min-w-0 flex-col items-center gap-2.5 text-sm text-balance max-w-full px-4 pb-4 text-center" data-slot="empty-content">
+                  <div class="text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary max-w-md wrap-anywhere" data-slot="empty-description"> No tickets`,
   'renders the loading table as before': `<div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center gap-2" data-slot="data-table-toolbar">
     <div class="flex min-w-0 flex-1 basis-40 md:max-w-sm">

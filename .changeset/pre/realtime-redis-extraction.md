@@ -42,7 +42,6 @@
 '@nocobase/app-server': major
 '@nocobase/app-skills': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-testing': patch
 '@nocobase/realtime': major
 ---

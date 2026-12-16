@@ -1,5 +1,34 @@
 # @nocobase/app-cli-client
 
+## 0.1.0-beta.33
+
+### Patch Changes
+
+- e63ec2e: Check alternative business actions when listing CLI commands and handling direct agent requests and show invalid fields in terminal errors and in the optional JSON error.details.fieldViolations array.
+
+## 0.1.0-beta.32
+
+### Patch Changes
+
+- Updated dependencies [f54df1b]
+- Updated dependencies [9a9f07d]
+- Updated dependencies [0cbafeb]
+  - @nocobase/logging@0.1.0-beta.9
+  - @nocobase/acp-bridge@1.0.0-beta.10
+  - @nocobase/agent-protocol@0.1.0-beta.28
+
+## 0.1.0-beta.31
+
+### Minor Changes
+
+- 049ce37: Support configurable CLI distribution paths and package installed Node.js CLI products with `nocobase cli build --package`.
+
+### Patch Changes
+
+- Updated dependencies [049ce37]
+- Updated dependencies [b2eb716]
+  - @nocobase/agent-protocol@0.1.0-beta.27
+
 ## 0.1.0-beta.30
 
 ### Patch Changes

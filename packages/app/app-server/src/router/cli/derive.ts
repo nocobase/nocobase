@@ -601,6 +601,9 @@ function deriveOne(
       ? [...options.identities]
       : identitiesOf(document, operation, schemes),
     ...(options.action ? { action: options.action } : {}),
+    ...(options.requiresAny?.length
+      ? { requiresAny: options.requiresAny }
+      : {}),
   };
   validateCliIdempotencyCommand(command);
   return {
@@ -707,8 +710,20 @@ function withheldReason(
   caller: Pick<CliCaller, 'kind' | 'actions'>,
 ): CliWithheldCommand['reason'] | undefined {
   if (!command.identities.includes(caller.kind)) return 'identity';
-  if (command.action && !(caller.actions?.has(command.action) ?? false))
-    return 'action';
+  return missingAction(command, caller) ? 'action' : undefined;
+}
+
+function missingAction(
+  command: CliCommand,
+  caller: Pick<CliCaller, 'actions'>,
+): string | undefined {
+  if (command.action && !caller.actions?.has(command.action))
+    return command.action;
+  if (
+    command.requiresAny?.length &&
+    !command.requiresAny.some((key) => caller.actions?.has(key))
+  )
+    return command.requiresAny.join(' or ');
   return undefined;
 }
 
@@ -732,14 +747,17 @@ export function cliManifestOf(
   for (const command of commands) {
     const reason = withheldReason(command, caller);
     if (reason === undefined) offered.push(command);
-    else
+    else {
+      const action =
+        reason === 'action' ? missingAction(command, caller) : command.action;
       withheld.push({
         id: command.id,
         summary: command.summary,
         reason,
         identities: command.identities,
-        ...(command.action ? { action: command.action } : {}),
+        ...(action ? { action } : {}),
       });
+    }
   }
   const etag = createHash('sha256')
     .update(JSON.stringify({ identity, commands: offered, withheld }))

@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import mailPlugin, {
   MailWorkspacePage,
 } from '@nocobase/app-plugin-mail/client';
+import {
+  MailWorkspaceView,
+  useMailWorkspaceSearch,
+} from '@nocobase/app-plugin-mail/client/mail-workspace';
+import { useTranslation } from '@nocobase/i18n/client';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 import type { MailMessage } from '../../client/mail-client.js';
 import locales from '../../client/locales/index.js';
@@ -31,7 +36,7 @@ function message(id: string): MailMessage {
   };
 }
 
-async function setup(locale = 'en-US') {
+async function setup(locale = 'en-US', page = <MailWorkspacePage />) {
   const list = vi
     .fn<(query: URLSearchParams) => unknown | Promise<unknown>>()
     .mockResolvedValue({
@@ -41,11 +46,14 @@ async function setup(locale = 'en-US') {
   const detail = vi
     .fn<() => unknown | Promise<unknown>>()
     .mockResolvedValue({ data: message('second') });
-  await renderWithApp(<MailWorkspacePage />, {
+  await renderWithApp(page, {
     plugins: [mailPlugin()],
     namespace: MAIL_PLUGIN_NS,
     locale,
     fetch: answerApi(({ path, query }) => {
+      // The sidebar's counts read one-row pages; they are not the list.
+      if (path === 'mail/messages' && query.pageSize === '1')
+        return { data: [], meta: { total: 0 } };
       if (path === 'mail/messages')
         return list(
           new URLSearchParams(
@@ -58,7 +66,7 @@ async function setup(locale = 'en-US') {
           ),
         );
       if (path.includes('/messages/')) return detail();
-      if (path === 'mail/accounts')
+      if (path === 'me/mail/accounts')
         return {
           data: [
             {
@@ -78,8 +86,19 @@ async function setup(locale = 'en-US') {
   return { list, detail };
 }
 
-function change(value: string, label = 'Participant'): void {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** The participant field, which sits in the Filter popover beside the search field. */
+function participantField(
+  label = 'Participant',
+  filter = 'Filter',
+): HTMLElement {
+  const field = screen.queryByLabelText(label);
+  if (field) return field;
+  fireEvent.click(screen.getByRole('button', { name: filter }));
+  return screen.getByLabelText(label);
+}
+
+function change(value: string, label = 'Participant', filter = 'Filter'): void {
+  fireEvent.change(participantField(label, filter), { target: { value } });
 }
 
 function lastQuery(
@@ -95,6 +114,19 @@ async function debounce(): Promise<void> {
 }
 
 describe('participant workspace filter through the application API client', () => {
+  it('applies the application search preset to the input and the first message request', async () => {
+    function CustomMailPage() {
+      const { t } = useTranslation('@nocobase/app-plugin-mail');
+      const search = useMailWorkspaceSearch('  Renewals  ');
+      return <MailWorkspaceView t={t} search={search} />;
+    }
+
+    const { list } = await setup('en-US', <CustomMailPage />);
+
+    expect(screen.getByLabelText('Search mail')).toHaveValue('  Renewals  ');
+    expect(list.mock.calls[0]?.[0].get('q')).toBe('Renewals');
+  });
+
   it('resets real pagination and selection on edit and clear, and keeps keyword search independent', async () => {
     const { list } = await setup();
     list.mockResolvedValueOnce({
@@ -182,10 +214,7 @@ describe('participant workspace filter through the application API client', () =
       expect(lastQuery(list).get('participant')).toBe('alice@example.com'),
     );
     change('@');
-    expect(screen.getByLabelText('Participant')).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
+    expect(participantField()).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Enter a valid full email address or @domain.',
     );
@@ -239,12 +268,17 @@ describe('participant workspace filter through the application API client', () =
   });
 
   it.each(['en-US', 'zh-CN'] as const)(
-    'exposes localized hint and field errors without issuing broad queries in %s',
+    'names the participant field and its errors in %s without issuing broad queries',
     async (locale) => {
       const { list } = await setup(locale);
       const labels = (await locales[locale]()).default.workspace;
-      const input = screen.getByLabelText(labels.participant);
-      expect(input).toHaveAccessibleDescription(labels.participantHint);
+      const input = participantField(labels.participant, labels.filter);
+      // Its placeholder says what it takes, with no paragraph under it.
+      expect(input).toHaveAttribute(
+        'placeholder',
+        labels.participantPlaceholder,
+      );
+      expect(input).not.toHaveAccessibleDescription();
       const count = list.mock.calls.length;
       for (const invalid of [
         '   ',
@@ -254,13 +288,13 @@ describe('participant workspace filter through the application API client', () =
         '@example',
         'a'.repeat(321),
       ]) {
-        change(invalid, labels.participant);
+        change(invalid, labels.participant, labels.filter);
         expect(input).toHaveAttribute('aria-invalid', 'true');
         expect(input).toHaveAccessibleErrorMessage(labels.participantInvalid);
         await debounce();
         expect(list).toHaveBeenCalledTimes(count);
       }
-      change('@Example.com', labels.participant);
+      change('@Example.com', labels.participant, labels.filter);
       await waitFor(() =>
         expect(lastQuery(list).get('participant')).toBe('@Example.com'),
       );
@@ -269,3 +303,7 @@ describe('participant workspace filter through the application API client', () =
     },
   );
 });
+
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({ can: true }),
+}));

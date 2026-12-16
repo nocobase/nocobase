@@ -179,10 +179,9 @@ it.each([
       );
       await vi.waitFor(() => expect(smtp.messages).toHaveLength(2));
       await expect(sends[1]).resolves.toMatchObject({ status: 'accepted' });
-      // Each submission opens its own connection and releases it when it ends.
-      expect(smtp.connections()).toBe(2);
+      // Both submissions reuse one pooled connection, released when the application closes its sender.
+      expect(smtp.connections()).toBe(1);
       expect(unselected.connections()).toBe(0);
-      await vi.waitFor(() => expect(smtp.sockets.size).toBe(0));
       const decoded = smtp.messages[1]!.replace(/=\r\n/gu, '').replace(
         /=([0-9A-F]{2})/gu,
         (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)),

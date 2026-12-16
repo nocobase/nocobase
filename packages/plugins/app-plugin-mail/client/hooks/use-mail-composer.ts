@@ -1,3 +1,5 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { MAIL_ACCESS } from '../../shared/access.js';
 import {
   notifyComposerCompletion,
   reportComposerCompletionError,
@@ -42,6 +44,12 @@ import {
   type MailSignature,
   type MailTemplate,
 } from '../mail-client.js';
+import {
+  hasDataImages,
+  inlineDataImages,
+  normalizeImageId,
+  referencedImageIds,
+} from '../lib/mail-editor-images.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { useMailClient } from '../runtime.js';
 const AUTO_SAVE_DELAY_MS = 2_000;
@@ -205,6 +213,144 @@ export function useMailComposer({
     },
     [t],
   );
+  const uploadInlineImage = useCallback(
+    async (file: File): Promise<{ cid: string; src: string }> => {
+      if (!/^image\/(?:png|jpeg|gif|webp)$/iu.test(file.type)) {
+        const error = new Error(t('workspace.invalidImageType'));
+        requestError(error);
+        throw error;
+      }
+      setUploading(true);
+      setError(undefined);
+      try {
+        const attachment = await mail.uploadAttachment(file);
+        setComposeAttachments((current) => [...current, attachment]);
+        return {
+          cid: `cid:${uploadedImageContentId(attachment.id)}`,
+          src: resolveAppUrl(
+            `/api/mail/attachments/${encodeURIComponent(attachment.id)}`,
+          ),
+        };
+      } catch (error) {
+        requestError(error);
+        throw error;
+      } finally {
+        setUploading(false);
+      }
+    },
+    [mail, requestError, t],
+  );
+  // Signatures and templates keep local images in their body as `data:` addresses, which mail apps such as Gmail on the
+  // web do not show. Inserting one uploads those images like the composer's own and points them at their `cid:`; what
+  // the signature or template saved is left as it is. The uploads stay with the message only while the body uses them.
+  const inlinedUploadsRef = useRef(new Set<string>());
+  const inlineBodyImages = useCallback(
+    async (
+      html: string,
+    ): Promise<{ readonly html: string; readonly uploads: string[] }> => {
+      const uploads: string[] = [];
+      const result = await inlineDataImages(html, async (file) => {
+        const image = await uploadInlineImage(file);
+        uploads.push(image.cid);
+        return image;
+      });
+      if (result.failed > 0)
+        setError(
+          t('workspace.inlineImagesFailed', {
+            defaultValue:
+              'Some images could not be attached and stay embedded in the message, where some mail apps do not show them.',
+          }),
+        );
+      return { html: result.html, uploads };
+    },
+    [t, uploadInlineImage],
+  );
+  const keepInlinedUploads = (uploads: readonly string[]): void => {
+    for (const cid of uploads) inlinedUploadsRef.current.add(cid);
+  };
+  // The body each signature was last inserted with, its images as uploaded, so that choosing another one finds it.
+  const insertedSignaturesRef = useRef(new Map<string, string>());
+  const signatureChoiceRef = useRef(0);
+  const selectSignature = useCallback(
+    (items: readonly MailSignature[], nextSignatureId: string): void => {
+      const choice = ++signatureChoiceRef.current;
+      setSignatureId(nextSignatureId);
+      const inserted = insertedSignaturesRef.current;
+      const known = [
+        ...items.flatMap((signature) => {
+          const html = inserted.get(signature.id);
+          return html === undefined ? [] : [{ ...signature, html }];
+        }),
+        ...items,
+      ];
+      const target =
+        nextSignatureId === '__none__'
+          ? undefined
+          : items.find((signature) =>
+              nextSignatureId
+                ? signature.id === nextSignatureId
+                : signature.isDefault,
+            );
+      const insert = (html: string | undefined): void =>
+        setComposer((current) => {
+          if (!current) return current;
+          const bare = replaceComposerSignature(current, known, '__none__');
+          return target
+            ? replaceComposerSignature(bare, [{ ...target, html }], target.id)
+            : bare;
+        });
+      if (!target?.html || !hasDataImages(target.html)) {
+        insert(target?.html);
+        return;
+      }
+      void inlineBodyImages(target.html).then(({ html, uploads }) => {
+        keepInlinedUploads(uploads);
+        // A later choice wins; the images of this one are no longer in the body and leave with the next change.
+        if (choice !== signatureChoiceRef.current) return;
+        inserted.set(target.id, html);
+        insert(html);
+      });
+    },
+    [inlineBodyImages],
+  );
+  const templateChoiceRef = useRef(0);
+  const applyTemplate = (rendered: {
+    readonly subject: string;
+    readonly text: string;
+    readonly html: string;
+  }): void => {
+    const choice = ++templateChoiceRef.current;
+    void inlineBodyImages(rendered.html).then(({ html, uploads }) => {
+      keepInlinedUploads(uploads);
+      // A later template wins over this one when its images finish uploading first.
+      if (choice !== templateChoiceRef.current) return;
+      setComposer((current) =>
+        current
+          ? { ...current, subject: rendered.subject, text: rendered.text, html }
+          : current,
+      );
+    });
+  };
+  // An image a signature or template brought along leaves the message once the body no longer shows it.
+  const bodyHtml = composer
+    ? composer.html + (composer.forwardQuote?.html ?? '')
+    : undefined;
+  useEffect(() => {
+    const inlined = inlinedUploadsRef.current;
+    if (bodyHtml === undefined || inlined.size === 0) return;
+    const shown = referencedImageIds(bodyHtml);
+    const dropped = new Set(
+      [...inlined].filter((cid) => !shown.has(normalizeImageId(cid))),
+    );
+    if (dropped.size === 0) return;
+    for (const cid of dropped) inlined.delete(cid);
+    setComposeAttachments((current) =>
+      current.filter(
+        (attachment) =>
+          !dropped.has(`cid:${uploadedImageContentId(attachment.id)}`),
+      ),
+    );
+  }, [bodyHtml]);
   const composerAccount = accounts.find(
     (account) => account.id === composerAccountId,
   );
@@ -215,12 +361,11 @@ export function useMailComposer({
   const sendableComposerIdentities = composerIdentities.filter(
     (identity) => identity.canSend,
   );
-  const composerCanSend = Boolean(
-    composerAccount?.status === 'active' && composerProviderCapabilities?.send,
-  );
+  const { can: sendAllowed } = useCan(MAIL_ACCESS.send);
   const composerCanDraft = Boolean(
     composerAccount?.status === 'active' && composerProviderCapabilities?.send,
   );
+  const composerCanSend = sendAllowed && composerCanDraft;
   useEffect(() => {
     let active = true;
     const next = request.value;
@@ -243,14 +388,9 @@ export function useMailComposer({
           recovery?.signatureId,
           items,
         );
-        setSignatureId(nextSignatureId);
-        if (next.mode !== 'edit' && !next.text.trim() && !next.html.trim()) {
-          setComposer((current) =>
-            current
-              ? replaceComposerSignature(current, items, nextSignatureId)
-              : current,
-          );
-        }
+        if (next.mode !== 'edit' && !next.text.trim() && !next.html.trim())
+          selectSignature(items, nextSignatureId);
+        else setSignatureId(nextSignatureId);
       },
       (cause: unknown) => {
         if (active) requestError(cause);
@@ -296,7 +436,7 @@ export function useMailComposer({
       active = false;
       composerSessionRef.current += 1;
     };
-  }, [initialRecovery, mail, request, requestError]);
+  }, [initialRecovery, mail, request, requestError, selectSignature]);
   const persistDraft = useCallback(
     (
       snapshot: ComposerState,
@@ -677,33 +817,6 @@ export function useMailComposer({
       .finally(() => setSending(false));
   };
 
-  const uploadInlineImage = async (
-    file: File,
-  ): Promise<{ cid: string; src: string }> => {
-    if (!/^image\/(?:png|jpeg|gif|webp)$/iu.test(file.type)) {
-      const error = new Error(t('workspace.invalidImageType'));
-      requestError(error);
-      throw error;
-    }
-    setUploading(true);
-    setError(undefined);
-    try {
-      const attachment = await mail.uploadAttachment(file);
-      setComposeAttachments((current) => [...current, attachment]);
-      return {
-        cid: `cid:${uploadedImageContentId(attachment.id)}`,
-        src: resolveAppUrl(
-          `/api/mail/attachments/${encodeURIComponent(attachment.id)}`,
-        ),
-      };
-    } catch (error) {
-      requestError(error);
-      throw error;
-    } finally {
-      setUploading(false);
-    }
-  };
-
   const uploadComposerAttachments = (files: FileList | null): void => {
     if (!files?.length || uploading) return;
     setUploading(true);
@@ -985,7 +1098,8 @@ export function useMailComposer({
     setScheduleEnabled,
     signatures,
     signatureId,
-    setSignatureId,
+    selectSignature,
+    applyTemplate,
     sending,
     autoSaving,
     draftSaveStatus,
@@ -1047,7 +1161,17 @@ export interface MailComposerController {
   readonly setScheduleEnabled: Dispatch<SetStateAction<boolean>>;
   readonly signatures: readonly MailSignature[];
   readonly signatureId: string;
-  readonly setSignatureId: Dispatch<SetStateAction<string>>;
+  /** Chooses a signature (`''` the default, `'__none__'` none) and puts it in place of the one in the body. */
+  readonly selectSignature: (
+    signatures: readonly MailSignature[],
+    signatureId: string,
+  ) => void;
+  /** Replaces the subject and body with a rendered template. */
+  readonly applyTemplate: (rendered: {
+    readonly subject: string;
+    readonly text: string;
+    readonly html: string;
+  }) => void;
   readonly sending: boolean;
   readonly autoSaving: boolean;
   readonly draftSaveStatus: 'idle' | 'saving' | 'saved' | 'failed';

@@ -1,3 +1,11 @@
+import type { RepositoryPolicy } from '@nocobase/repository-input/internal/policy';
+import type { AccessCheck } from './access.js';
+import { ResourceRegistry, SurfaceRegistry } from './resources.js';
+import {
+  resourceDecision,
+  denied,
+  type ResourcePolicies,
+} from './resource-policy.js';
 import type { MiddlewareHandler } from 'hono';
 import {
   COMPOSITE_RESOURCE_TYPE,
@@ -58,9 +66,11 @@ export interface AuthorizationPermission {
 
 /** What the client may show. Never an executable data policy. */
 export interface AuthorizationSnapshot {
-  /** True when every action is permitted; `permissions` is then empty. */
+  /** Bypasses grant checks. Explicit surface exclusions still apply. */
   readonly unrestricted: boolean;
   readonly permissions: readonly AuthorizationPermission[];
+  /** Explicit exclusions take precedence over unrestricted and wildcard grants. */
+  readonly denied?: readonly AuthorizationPermission[];
 }
 
 /** Checks for one identity, sharing grant and rule reads between them. */
@@ -74,13 +84,19 @@ export interface AuthorizationContext {
   authorize<TParams = undefined>(
     request: AuthorizationCheckRequest<TParams>,
   ): Promise<AuthorizationDecision>;
-  /** True only for `permit`; a conditional decision counts as false. */
+  policy(action: AccessCheck): Promise<RepositoryPolicy>;
+  policies(action: AccessCheck): Promise<ResourcePolicies>;
+  /** Checks action availability without materializing row policies. */
   can<TParams = undefined>(
-    request: AuthorizationCheckRequest<TParams>,
+    request:
+      | AuthorizationCheckRequest<TParams>
+      | readonly AuthorizationCheckRequest<TParams>[],
   ): Promise<boolean>;
   /** Throws `AuthorizationDeniedError` unless the decision is `permit`. */
   require<TParams = undefined>(
-    request: AuthorizationCheckRequest<TParams>,
+    request:
+      | AuthorizationCheckRequest<TParams>
+      | readonly AuthorizationCheckRequest<TParams>[],
   ): Promise<void>;
   snapshot(): Promise<AuthorizationSnapshot>;
   /** The sources resolved while checking this context, without running another check. */
@@ -116,6 +132,8 @@ export class Authorization {
   readonly resourceTypes: ResourceTypeRegistry = new ResourceTypeRegistry();
   /** Built in: composites and the reserved `composite` resource type. */
   readonly compositeResources: CompositeResourceApi;
+  readonly resources: ResourceRegistry;
+  readonly surfaces: SurfaceRegistry = new SurfaceRegistry();
   readonly recordAccess: RecordAccessRegistry = new RecordAccessRegistry();
   readonly constraints: AccessConstraintRegistry =
     new AccessConstraintRegistry();
@@ -139,6 +157,11 @@ export class Authorization {
       options.onInvalidGrant,
     );
     this.compositeResources = this.compositeResourceRegistry;
+    this.resources = new ResourceRegistry(
+      this.resourceTypes,
+      this.surfaces,
+      options.onInvalidGrant,
+    );
     this.installApis();
     const apis: Record<string, unknown> = {};
     for (const plugin of this.plugins)
@@ -157,6 +180,8 @@ export class Authorization {
           }
           return grantProvider.grants;
         },
+        resources: this.resources,
+        surfaces: this.surfaces,
         resourceTypes: this.resourceTypes,
         compositeResources: this.compositeResources,
         recordAccess: this.recordAccess,
@@ -168,6 +193,7 @@ export class Authorization {
         },
         middleware: (): MiddlewareHandler<AuthorizationEnv> =>
           this.middleware(),
+        guard: this.guard.bind(this),
       });
     }
   }
@@ -198,6 +224,22 @@ export class Authorization {
     };
   }
 
+  /** Action availability only. Handlers for bound actions must apply policy() or policies(). */
+  guard(
+    check: AccessCheck | readonly AccessCheck[],
+  ): MiddlewareHandler<AuthorizationEnv> {
+    const identity = this.middleware();
+    return async (http, next) => {
+      const run = async () => {
+        if (!(await http.var.authz.can(check)))
+          throw new AuthorizationDeniedError(denied('AUTHORIZATION_DENIED'));
+        await next();
+      };
+      if (http.var.authz) return run();
+      return identity(http, run);
+    };
+  }
+
   /** Subscribes to the Grant Provider's change announcements. */
   onGrantsChanged(listener: AuthorizationGrantsChangedListener): () => void {
     return this.provider.onChange?.(listener) ?? ((): void => {});
@@ -208,7 +250,12 @@ export class Authorization {
     resource: ResourceRef,
     action: string,
   ): AuthorizationTitle | undefined {
-    return this.resourceTypes.action(resource, action)?.humanOnly;
+    if (resource.type === 'page') return 'Page access requires a person';
+    const canonical = this.resources.normalize({ resource, action });
+    return (
+      this.resourceTypes.action(canonical.resource, canonical.action)
+        ?.humanOnly ?? this.resourceTypes.action(resource, action)?.humanOnly
+    );
   }
 
   /**
@@ -221,7 +268,24 @@ export class Authorization {
     action: string,
   ): boolean {
     if (!scope.allows(resource, action)) return false;
-    if (resource.type !== COMPOSITE_RESOURCE_TYPE || !scope.policy) return true;
+    if (resource.type === 'resource') {
+      const def = this.resources.get(resource.id);
+      // A picked record cannot safely be assigned to an arbitrary table.
+      if (
+        def?.collections &&
+        !def.objectSlot &&
+        scope.objects(resource.id) !== 'all'
+      )
+        return false;
+    }
+    if (!scope.policy) return true;
+    if (resource.type === 'resource')
+      return !this.resources.validateGrant({
+        resource,
+        action,
+        policy: scope.policy(resource, action),
+      });
+    if (resource.type !== COMPOSITE_RESOURCE_TYPE) return true;
     const policy = scope.policy(resource, action);
     return (
       policy === undefined ||
@@ -234,17 +298,52 @@ export class Authorization {
   }
 
   for(identity: AuthorizationIdentity): AuthorizationContext {
+    const scope = aliasScope(identity.keyScope, this.resources);
     const constraints = keyScopeConstraints(
       this.constraints.for(identity),
-      identity.keyScope,
+      scope,
+      this.resources,
       this.recordAccess,
     );
     const provider = this.provider.for?.(identity) ?? this.provider;
-    const grants = composedGrants(
-      provider,
+    let normalized: Promise<readonly AuthorizationGrant[]> | undefined;
+    const base = composedGrants(
+      {
+        resolve: provider.resolve.bind(provider),
+        // A renamed composite must not also contribute its previous, ungated collection grants.
+        resolveAll: () =>
+          (normalized ??= provider.resolveAll(identity).then((all) =>
+            all.map((grant) => {
+              const check = this.resources.normalize(grant);
+              return check === grant ? grant : { ...grant, ...check };
+            }),
+          )),
+        ...(provider.unrestricted
+          ? { unrestricted: provider.unrestricted.bind(provider) }
+          : {}),
+      },
       this.compositeResourceRegistry,
       constraints,
     );
+    const grants: AuthorizationGrantService = {
+      ...base,
+      resolve: async (input) => {
+        const direct = await base.resolve(input);
+        if (input.resource.type !== 'resource') return direct;
+        const aliases = this.resources.aliasesFor(input);
+        const legacy = await Promise.all(
+          aliases.map((alias) => provider.resolve({ ...input, ...alias })),
+        );
+        return [
+          ...direct,
+          ...legacy.flat().map((grant) => ({
+            ...grant,
+            resource: input.resource,
+            action: input.action,
+          })),
+        ];
+      },
+    };
     const request = <TParams>(
       input: AuthorizationCheckRequest<TParams>,
     ): AuthorizationRequest<TParams> =>
@@ -259,137 +358,254 @@ export class Authorization {
     // the composite's business, so its internal checks run unscoped.
     // An action a person's only is denied to any credential, whatever the scope and the holder's grants say.
     // The human-only check comes first, so such an action is always refused with the same reason.
-    const outOfScope = (input: AuthorizationCheckRequest<unknown>) => {
-      const scope = identity.keyScope;
-      if (!scope) return undefined;
+    const outOfScope = (input: AccessCheck) => {
+      if (!scope && identity.principal.type !== 'agent') return undefined;
       const reason = this.humanOnly(input.resource, input.action);
       if (reason !== undefined)
-        return humanOnlyDenial(scope, input.resource, input.action, reason);
-      return this.keyScopeAllows(scope, input.resource, input.action)
+        return humanOnlyDenial(
+          scope?.keyId ?? identity.principal.id,
+          input.resource,
+          input.action,
+          reason,
+        );
+      return !scope || this.keyScopeAllows(scope, input.resource, input.action)
         ? undefined
         : keyScopeDenial(scope, input.resource, input.action);
     };
-    const authorize = async <TParams>(
+    const gates = new Map<string, Promise<AuthorizationDecision | undefined>>();
+    const gate = (
+      surface: string,
+    ): Promise<AuthorizationDecision | undefined> => {
+      let result = gates.get(surface);
+      if (!result) {
+        const hook = this.surfaces.get(surface)?.beforeAuthorize;
+        result = Promise.resolve().then(async () => {
+          if (!hook) return undefined;
+          const verdict = await hook({
+            actor: identity,
+            authz: {
+              can: async (input, actor = identity) => {
+                if (actor !== identity)
+                  throw new TypeError(
+                    'Surface checks require the current actor',
+                  );
+                return (
+                  (await any<undefined>(input, false, surface)).effect ===
+                  'permit'
+                );
+              },
+            },
+          });
+          return verdict.allow === true
+            ? undefined
+            : denied(verdict.reason ?? 'SURFACE_DENIED');
+        });
+        gates.set(surface, result);
+      }
+      return result;
+    };
+    const decisions = new Map<string, Promise<AuthorizationDecision>>();
+    const evaluate = async <TParams>(
       input: AuthorizationCheckRequest<TParams>,
-    ): Promise<AuthorizationDecision> =>
-      outOfScope(input) ??
-      (await this.authorizeWithGrants(
-        request(input),
-        grants,
-        constraints,
-        true,
-        identity.keyScope,
-      ));
-    return {
+      full: boolean,
+      fromSurface?: string,
+    ): Promise<AuthorizationDecision> => {
+      const check = { ...input, ...this.resources.normalize(input) };
+      const outside = outOfScope(check);
+      if (outside) return outside;
+      if (check.resource.type !== 'resource')
+        return this.authorizeWithGrants(
+          request(check),
+          grants,
+          constraints,
+          full,
+          scope,
+        );
+      const id = check.resource.id;
+      const def = this.resources.get(id);
+      if (!def || !Object.hasOwn(def.actions, check.action))
+        return denied('UNKNOWN_RESOURCE_ACTION');
+      const surface = def.surface ?? 'app';
+      // A hook must never wait on its own in-flight promise, including via a legacy alias.
+      if (surface === fromSurface)
+        throw new Error(`Circular surface check: ${surface}`);
+      const blocked = await gate(surface);
+      if (blocked) return blocked;
+      const key = JSON.stringify([id, check.action, full]);
+      let result = decisions.get(key);
+      if (!result) {
+        result = Promise.resolve().then(async () => {
+          for (const required of def.actions[check.action].requires ?? []) {
+            const dependency = await evaluate(
+              { ...check, action: required },
+              false,
+            );
+            if (dependency.effect !== 'permit') return dependency;
+          }
+          const access = full
+            ? await evaluate(check, false)
+            : await this.authorizeWithGrants(
+                request(check),
+                grants,
+                constraints,
+                false,
+                scope,
+              );
+          if (
+            !full ||
+            access.effect !== 'permit' ||
+            !this.resources.getAction(id, check.action)?.grants.length
+          )
+            return access;
+          return resourceDecision(
+            check,
+            identity,
+            this.resources,
+            this.recordAccess,
+            grants,
+            constraints,
+            (target, scoped) =>
+              this.authorizeWithGrants(target, scoped, constraints),
+            (checks) =>
+              this.plugins
+                .map((plugin) => plugin.composeConditions?.(checks)?.database)
+                .find(Boolean),
+          );
+        });
+        decisions.set(key, result);
+      }
+      return result;
+    };
+    const any = async <TParams>(
+      input:
+        | AuthorizationCheckRequest<TParams>
+        | readonly AuthorizationCheckRequest<TParams>[],
+      full: boolean,
+      fromSurface?: string,
+    ) => {
+      let result = denied('EMPTY_CHECK');
+      for (const check of 'resource' in input ? [input] : input) {
+        result = await evaluate(check, full, fromSurface);
+        if (result.effect === 'permit') break;
+      }
+      return result;
+    };
+    const policies = async (check: AccessCheck): Promise<ResourcePolicies> => {
+      const result = await evaluate<undefined>(check, true);
+      if (
+        result.effect !== 'conditional' ||
+        result.conditions?.type !== 'resource' ||
+        !result.conditions.policies
+      )
+        throw new AuthorizationDeniedError(
+          result.effect === 'deny' ? result : denied('NO_RECORD_ACCESS'),
+        );
+      return result.conditions.policies as ResourcePolicies;
+    };
+    const context: AuthorizationContext = {
       identity,
       ...(provider.resolvedSources
         ? { resolvedGrantSources: () => provider.resolvedSources!() }
         : {}),
-      authorize: authorize as AuthorizationContext['authorize'],
-      can: async (input) =>
-        !outOfScope(input) &&
-        (
-          await this.authorizeWithGrants(
-            request(input),
-            grants,
-            constraints,
-            false,
-          )
-        ).effect === 'permit',
+      authorize: ((input: AuthorizationCheckRequest<unknown>) =>
+        evaluate(input, true)) as AuthorizationContext['authorize'],
+      can: async (input) => (await any(input, false)).effect === 'permit',
       require: async (input) => {
-        const decision = await authorize(input);
-        if (decision.effect !== 'permit') {
-          throw new AuthorizationDeniedError(decision);
-        }
+        const result = await any(input, true);
+        if (result.effect !== 'permit')
+          throw new AuthorizationDeniedError(result);
+      },
+      policies,
+      policy: async (input) => {
+        const check = this.resources.normalize(input);
+        const table =
+          check.resource.type === 'resource' &&
+          this.resources.get(check.resource.id)?.collection;
+        if (!table)
+          throw new AuthorizationDeniedError(
+            denied('SINGLE_COLLECTION_REQUIRED'),
+          );
+        return (await policies(check))[table];
       },
       snapshot: async () => {
-        const unscoped = await this.snapshot(identity, grants, constraints);
-        return identity.keyScope
-          ? await this.scopedSnapshot(
-              identity,
-              identity.keyScope,
-              unscoped,
-              grants,
-              constraints,
-            )
-          : unscoped;
+        const unrestricted = await grants.unrestricted?.(identity);
+        const machine = scope || identity.principal.type === 'agent';
+        if (unrestricted && !machine) {
+          const exclusions: AuthorizationPermission[] = [];
+          for (const def of this.resources.list()) {
+            const resource = { type: 'resource', id: def.id };
+            if (await gate(def.surface ?? 'app')) {
+              exclusions.push({ resource, actions: Object.keys(def.actions) });
+              for (const action of Object.keys(def.actions))
+                for (const alias of this.resources.aliasesFor({
+                  resource,
+                  action,
+                }))
+                  exclusions.push({
+                    resource: alias.resource,
+                    actions: [alias.action],
+                  });
+            }
+          }
+          return {
+            unrestricted: true,
+            permissions: [],
+            ...(exclusions.length ? { denied: exclusions } : {}),
+          };
+        }
+        const candidates: AccessCheck[] = [];
+        if (scope?.permissions) {
+          for (const { resource, actions } of scope.permissions)
+            for (const action of actions)
+              candidates.push(this.resources.normalize({ resource, action }));
+        } else if (unrestricted) {
+          for (const type of this.resourceTypes.list()) {
+            for (const item of type.items?.list() ?? [
+              { id: '*', actions: type.actions },
+            ]) {
+              for (const action of item.actions)
+                candidates.push({
+                  resource: { type: type.type, id: item.id },
+                  action: action.name,
+                });
+            }
+          }
+        } else candidates.push(...(await grants.resolveAll(identity)));
+        const unique = new Map<string, AccessCheck>();
+        for (const { resource, action } of candidates) {
+          const targets =
+            resource.type === 'resource' && resource.id === '*'
+              ? this.resources
+                  .list()
+                  .map(({ id }) => ({ type: 'resource', id }))
+              : [resource];
+          for (const target of targets)
+            unique.set(JSON.stringify([target.type, target.id, action]), {
+              resource: target,
+              action,
+            });
+        }
+        const grouped = new Map<string, AuthorizationPermission>();
+        await Promise.all(
+          [...unique.values()].map(async (candidate) => {
+            if (!(await context.can(candidate))) return;
+            const { resource, action } = candidate;
+            const k = JSON.stringify([resource.type, resource.id]);
+            grouped.set(k, {
+              resource,
+              actions: [...(grouped.get(k)?.actions ?? []), action].sort(),
+            });
+          }),
+        );
+        return {
+          unrestricted: false,
+          permissions: [...grouped.entries()]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([, p]) => p),
+        };
       },
     };
-  }
-
-  /**
-   * The snapshot of a scoped identity: what it could do without the scope, kept to what the scope covers. A scope
-   * that lists its actions is checked action by action, so a holder of everything sees exactly the scope.
-   */
-  private async scopedSnapshot(
-    identity: AuthorizationIdentity,
-    scope: KeyScope,
-    unscoped: AuthorizationSnapshot,
-    grants: AuthorizationGrantService,
-    constraints: AccessConstraintService,
-  ): Promise<AuthorizationSnapshot> {
-    if (scope.permissions === null) {
-      if (unscoped.unrestricted) return unscoped;
-      return {
-        unrestricted: false,
-        permissions: unscoped.permissions
-          .map((permission) => ({
-            resource: permission.resource,
-            actions: permission.actions.filter(
-              (action) =>
-                this.keyScopeAllows(scope, permission.resource, action) &&
-                this.humanOnly(permission.resource, action) === undefined,
-            ),
-          }))
-          .filter((permission) => permission.actions.length > 0),
-      };
-    }
-    const checked = await Promise.all(
-      scope.permissions.map(async (permission) => ({
-        resource: { ...permission.resource },
-        actions: (
-          await Promise.all(
-            permission.actions.map(async (action) =>
-              this.keyScopeAllows(scope, permission.resource, action) &&
-              this.humanOnly(permission.resource, action) === undefined &&
-              (
-                await this.authorizeWithGrants<undefined>(
-                  { ...identity, resource: permission.resource, action },
-                  grants,
-                  constraints,
-                  false,
-                )
-              ).effect === 'permit'
-                ? action
-                : null,
-            ),
-          )
-        )
-          .filter((action): action is string => action !== null)
-          .sort(),
-      })),
-    );
-    const grouped = new Map<string, AuthorizationPermission>();
-    for (const permission of checked) {
-      if (permission.actions.length === 0) continue;
-      const key = JSON.stringify([
-        permission.resource.type,
-        permission.resource.id,
-      ]);
-      const existing = grouped.get(key);
-      grouped.set(key, {
-        resource: permission.resource,
-        actions: [
-          ...new Set([...(existing?.actions ?? []), ...permission.actions]),
-        ].sort(),
-      });
-    }
-    return {
-      unrestricted: false,
-      permissions: [...grouped.entries()]
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([, permission]) => permission),
-    };
+    return context;
   }
 
   private async authorizeWithGrants<TParams>(
@@ -567,72 +783,6 @@ export class Authorization {
     };
   }
 
-  /**
-   * Lists exactly the (type, id, action) triples `can()` permits among the
-   * identity's expanded grants, so the client never shows what the server
-   * refuses.
-   */
-  private async snapshot(
-    identity: AuthorizationIdentity,
-    grants: AuthorizationGrantService,
-    constraints: AccessConstraintService,
-  ): Promise<AuthorizationSnapshot> {
-    if ((await grants.unrestricted?.(identity)) === true)
-      return { unrestricted: true, permissions: [] };
-    const candidates = new Map<
-      string,
-      { resource: ResourceRef; action: string }
-    >();
-    for (const grant of await grants.resolveAll(identity))
-      candidates.set(
-        JSON.stringify([grant.resource.type, grant.resource.id, grant.action]),
-        {
-          resource: { type: grant.resource.type, id: grant.resource.id },
-          action: grant.action,
-        },
-      );
-    const permitted = await Promise.all(
-      [...candidates.values()].map(async (candidate) => ({
-        candidate,
-        permitted:
-          (
-            await this.authorizeWithGrants<undefined>(
-              { ...identity, ...candidate },
-              grants,
-              constraints,
-              false,
-            )
-          ).effect === 'permit',
-      })),
-    );
-    const grouped = new Map<
-      string,
-      { resource: ResourceRef; actions: Set<string> }
-    >();
-    for (const { candidate, permitted: allowed } of permitted) {
-      if (!allowed) continue;
-      const key = JSON.stringify([
-        candidate.resource.type,
-        candidate.resource.id,
-      ]);
-      const permission = grouped.get(key) ?? {
-        resource: candidate.resource,
-        actions: new Set<string>(),
-      };
-      permission.actions.add(candidate.action);
-      grouped.set(key, permission);
-    }
-    return {
-      unrestricted: false,
-      permissions: [...grouped.entries()]
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([, permission]) => ({
-          resource: permission.resource,
-          actions: [...permission.actions].sort(),
-        })),
-    };
-  }
-
   private installApis(): void {
     for (const plugin of this.plugins) {
       for (const [name, api] of Object.entries(plugin.authorizationApi ?? {})) {
@@ -666,7 +816,7 @@ function keyScopeDenial(
 
 /** The decision for an action no credential may hold. */
 function humanOnlyDenial(
-  scope: KeyScope,
+  keyId: string,
   resource: ResourceRef,
   action: string,
   reason: AuthorizationTitle,
@@ -676,8 +826,8 @@ function humanOnlyDenial(
     reasons: [
       {
         code: 'KEY_HUMAN_ONLY',
-        message: `${resource.type}:${resource.id}.${action} is a person's only; the credential ${scope.keyId} may not take it`,
-        details: { keyId: scope.keyId, reason },
+        message: `${resource.type}:${resource.id}.${action} is a person's only; the credential ${keyId} may not take it`,
+        details: { keyId, reason },
       },
     ],
   };
@@ -687,13 +837,50 @@ function humanOnlyDenial(
  * The identity's rule constraints, plus the record scopes a credential's scope sets on a composite action: each one
  * restricts that branch the way a restriction rule does, so the credential reaches at most what both allow.
  */
+function aliasScope(
+  scope: KeyScope | undefined,
+  resources: ResourceRegistry,
+): KeyScope | undefined {
+  if (!scope) return undefined;
+  const original = (resource: ResourceRef, action: string) =>
+    [{ resource, action }, ...resources.aliasesFor({ resource, action })].find(
+      (item) => scope.allows(item.resource, item.action),
+    );
+  return {
+    ...scope,
+    allows: (resource, action) => !!original(resource, action),
+    objects: (business) => {
+      const selections = [
+        business,
+        ...(resources.get(business)?.legacyAliases ?? []).map(
+          (alias) => alias.id,
+        ),
+      ]
+        .map((id) => scope.objects(id))
+        .filter((value) => value !== 'all');
+      return selections.length
+        ? selections.reduce((ids, next) =>
+            ids.filter((id) => next.includes(id)),
+          )
+        : 'all';
+    },
+    policy: (resource, action) => {
+      const item = original(resource, action);
+      const policy = item && scope.policy?.(item.resource, item.action);
+      if (!policy || resource.type !== 'resource') return policy;
+      return resources.normalizePolicy(resource.id, action, policy);
+    },
+  };
+}
+
 function keyScopeConstraints(
   base: AccessConstraintService,
   scope: KeyScope | undefined,
+  resources: ResourceRegistry,
   recordAccess: Pick<RecordAccessRegistry, 'get'>,
 ): AccessConstraintService {
   const policyOf = scope?.policy?.bind(scope);
-  if (!scope || (!policyOf && !scope.personless)) return base;
+  if (!scope) return base;
   // A credential that acts as no person gets no records a rule adds by counting from the principal.
   const counted = (constraint: AccessConstraint): boolean =>
     constraint.effect === 'expand' &&
@@ -705,18 +892,28 @@ function keyScopeConstraints(
       const own = scope.personless
         ? resolved.filter((constraint) => !counted(constraint))
         : resolved;
-      if (input.scopeKey === undefined || !policyOf) return own;
+      if (input.scopeKey === undefined) return own;
       const selection = keyScopeSelection(
-        policyOf(input.resource, input.action),
+        policyOf?.(input.resource, input.action),
         input.scopeKey,
       );
-      if (!selection) return own;
-      const restriction: AccessConstraint = {
-        source: { plugin: 'key-scope', id: scope.keyId },
-        effect: 'restrict',
-        selection,
-      };
-      return [...own, restriction];
+      const restrictions: AccessConstraint[] = [];
+      const restrict = (value: RecordSelection) =>
+        restrictions.push({
+          source: { plugin: 'key-scope', id: scope.keyId },
+          effect: 'restrict',
+          selection: value,
+        });
+      if (selection) restrict(selection);
+      // Legacy composites have no binding between a business record source and a slot.
+      if (input.resource.type === 'resource') {
+        const def = resources.get(input.resource.id);
+        if ((def?.collection ?? def?.objectSlot) === input.scopeKey) {
+          const objects = scope.objects(input.resource.id);
+          if (objects !== 'all') restrict({ type: 'records', ids: objects });
+        }
+      }
+      return [...own, ...restrictions];
     },
   };
 }

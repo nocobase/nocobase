@@ -1,5 +1,75 @@
 # @nocobase/app-plugin-notification-providers
 
+## 1.0.0-beta.25
+
+### Minor Changes
+
+- 31f20e4: Rebuild System settings › Notifications. Channels are read only: each shows its type name, whether it reaches users, the problems its configuration has (such as a DingTalk robot without a signing secret, or SMS without a source of phone numbers, which also turns its test off) and opens its settings, with secrets only as set or not set, and a `config.yml` guide for the channel types the installed plugins provide. Notification kinds show one column per message family, and a kind's editable text gets a live preview, a confirmation before unsaved text is lost, a way back to the built-in text and a saved message. The delivery log pages by number with a total, names the users of in-app deliveries, and refreshes its counts after a test or a retry. Channel types may now report problems with `diagnose()` and mark settings `status: 'set' | 'unset'` in `summarize()`; `GET /api/notifications/deliveries` accepts `page` beside `pageToken`, and the kind preview accepts an unsaved `draft`.
+
+### Patch Changes
+
+- 0be93bb: Manage named mailers, notification channels and mail providers through the runtime configuration API and CLI. Credentials are sealed per field and resetting an entry restores its deployment values.
+- 1d0fb8d: Email transports no longer drop messages when more than four are sent at once. Submissions beyond the concurrency limit now wait in a bounded queue (1000 submissions for up to 60 seconds by default, both adjustable through the new optional `limits` argument of `createMailTransport()`, `createSmtpTransport()` and `createResendTransport()`), and a full or expired queue, a caller that gives up while waiting, or a closing transport returns a failure that may be retried with the same provider instead of a permanent one. A new `startBy` send option refuses a submission that has not started by then, checked again at the moment it would start, and notification email channels set it shortly before each delivery's deadline, so a message that never left the queue is retried instead of being recorded as an unknown result. `MailExecutions` keeps its previous behavior unless it is given a queue. SMTP transports now require Nodemailer 10.5.0 or later and keep a pool of reusable connections, one per concurrent submission; cancelling one submission closes only its own connection, and a message is never resubmitted after its connection breaks. Resend requests no longer follow redirects, honor `Retry-After`, classify error answers that are not JSON, such as a proxy's 403, 429 or 502 page, by their HTTP status instead of reporting an unknown submission, and send an HTML-only message without an empty text part. SMTP failures keep the server's reply code as `responseCode`, and TLS and DNS failures count as network errors. Failures that can only happen while a connection is set up, before any message data is sent, are retried with the same provider: a refused or unreachable connection, a DNS failure, a failed TLS or STARTTLS upgrade that Nodemailer reports as `ETLS`, and an untrusted, expired or mismatched certificate, including when Nodemailer reports them as `ESOCKET` with the system error kept as `originalCode`. Any other socket or TLS failure, such as a corrupted TLS record carrying the reply to the message's data, reports an unknown submission and is never sent again, and a cancelled SMTP submission is reported as a timeout. Application mail senders pass `startBy` through to their transport, and configuration values are no longer hidden merely because a secret pattern could match below their path: a known value is judged by the secret paths that name it and by its actual children, so lists and ordinary objects under a pattern such as `channels.*.**.secret` stay visible while the credentials inside them stay hidden. A Resend success answer that is not a JSON object, such as `null`, reports an unknown submission.
+
+  Notification channel credentials are redacted under any channel name, including names with a dot: webhook URLs, signing secrets, SMTP passwords, Resend API keys and Alibaba Cloud and Tencent Cloud SMS keys read `[redacted]` in `GET /api/config`, `nocobase config get` and exports. Feishu and DingTalk rejections no longer pass the provider's own message on, since it can quote a webhook token, a signature, a URL with a password or another credential: the result keeps the provider's error code and category with a fixed message, `IM Provider rate-limited the message.`, `IM Provider authentication failed.` or `IM Provider rejected the message.` Feishu and DingTalk network failures and unreadable answers report their error code with a fixed message instead of the underlying error's text, and a request cancelled while its answer is read reports an unknown submission. Feishu and DingTalk channels send `format: 'markdown'` messages as Markdown, DingTalk's rate limit `130101` is retried, a webhook that redirects is reported as a configuration problem, and provider answers larger than 64 KB are not read. Configuration checks now reject a Feishu or DingTalk channel with a missing or foreign webhook URL, a custom port or a non-text secret, and an SMS endpoint that is not a bare host name. SMS messages missing a variable their template needs are refused before they are queued, channel summaries describe SMS services other packages register, TLS failures before submission are retried, a request cancelled before or while its answer arrives reports `SMS_ABORTED`, a redirecting SMS endpoint reports the new `SMS_ENDPOINT_INVALID`, Alibaba Cloud's region refusals map to `SMS_REGION_NOT_ALLOWED`, Tencent Cloud secrets must be text and positional template variables are always sent in their numbered order. Email addresses may carry a display name, such as `Jane Doe <jane@example.com>`, but each must name exactly one mailbox, so a list or group can no longer reach several recipients through one address. The `email`, `smtp` and `resend` channels file such an address under its bare mailbox in the delivery log, so it is found by searching `jane@example.com` and shown as `ja***@example.com` without the display name, while the message itself still carries the display name. Message handling kept for legacy email Providers still accepts bare addresses only. The email channel type has a label, and Resend keeps its brand name in every language.
+
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [aa32ebb]
+- Updated dependencies [31f20e4]
+- Updated dependencies [585f28e]
+- Updated dependencies [8325ee5]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-plugin-notification@2.0.0-beta.18
+  - @nocobase/mailer@1.0.0-beta.4
+
+## 1.0.0-beta.24
+
+### Patch Changes
+
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-plugin-notification@2.0.0-beta.17
+
 ## 1.0.0-beta.23
 
 ### Patch Changes

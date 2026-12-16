@@ -18,6 +18,36 @@ const session: AppConfigFactory<AppSessionConfigInput> = defineAppConfig({
       generate: 'secret',
     }),
   },
+  fields: {
+    default: { references: 'session.stores' },
+    'stores.*.port': { type: 'number' },
+    'stores.*.db': { type: 'number' },
+    'stores.*.ttl': { type: 'number' },
+    'stores.*.tls': { type: 'boolean' },
+  },
+  variants: {
+    'stores.*': {
+      by: 'driver',
+      fields: {
+        memory: ['base'],
+        fs: ['base'],
+        null: [],
+        redis: [
+          'base',
+          'url',
+          'host',
+          'port',
+          'username',
+          'password',
+          'db',
+          'keyPrefix',
+          'ttl',
+          'tls',
+        ],
+      },
+    },
+  },
+  secret: ['stores.*.password', 'stores.*.url'],
   defaults: ({ paths, env, routing }) => ({
     enabled: true,
     default: 'memory',

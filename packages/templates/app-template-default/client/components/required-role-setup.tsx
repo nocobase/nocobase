@@ -1,8 +1,12 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { useCallback, useMemo, type ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useApiClient, useClientApplication } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { USERS_ROUTE_ID } from '@nocobase/app-plugin-users/client/routes';
+import {
+  USERS_ROUTE_ID,
+  USERS_PAGE,
+} from '@nocobase/app-plugin-users/client/routes';
 import { UsersClient } from '@nocobase/app-plugin-users/client/user-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Button } from '#components/ui/button';
@@ -37,14 +41,9 @@ export function RequiredRoleSetup({
     [routes],
   );
   const enabled = roles.length > 0;
-  const read = useCan(
-    { resource: { type: 'user', id: '*' }, action: 'read' },
-    { enabled },
-  );
-  const assign = useCan(
-    { resource: { type: 'user', id: '*' }, action: 'assign-role' },
-    { enabled },
-  );
+  const read = useCan(actionAccess('users', 'view'), { enabled });
+  const page = useCan(USERS_PAGE, { enabled });
+  const assign = useCan(actionAccess('users', 'assignRole'), { enabled });
   const source = `${location.pathname}${location.search}${location.hash}`;
   const checks = useMemo(
     () => [
@@ -56,7 +55,7 @@ export function RequiredRoleSetup({
             title: role.title,
             description: role.description,
             action:
-              assign.can && hasUsersPage ? (
+              assign.can && page.can && hasUsersPage ? (
                 <Button
                   variant='outline'
                   size='sm'
@@ -64,6 +63,7 @@ export function RequiredRoleSetup({
                     role: role.title,
                   })}
                   render={<Link to={requiredRoleSetupLink(role, source)} />}
+                  nativeButton={false}
                 >
                   {t('settings.setup.manageMembers')}
                 </Button>
@@ -72,7 +72,7 @@ export function RequiredRoleSetup({
         ]),
       ).values(),
     ],
-    [roles, assign.can, hasUsersPage, source, t],
+    [roles, assign.can, page.can, hasUsersPage, source, t],
   );
   const inspect = useCallback(
     () => inspectRequiredRoles(client, roles),

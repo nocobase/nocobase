@@ -4,7 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
-import { NativeSelect } from './ui/native-select.js';
+import { MailSelect } from './mail-select.js';
 
 export const MAIL_PAGE_SIZE = 20;
 const MAIL_PAGE_SIZES: readonly number[] = [20, 50, 100];
@@ -24,16 +24,17 @@ export function MailPagination({
   readonly total?: number;
   readonly hasNext: boolean;
   /**
-   * The furthest page that can be opened now, for a list paged by token whose pages are reached one after another;
-   * any page up to the last when absent.
+   * The furthest page that can be opened now, for a list paged by token whose pages are reached one after another:
+   * such a list offers only the previous and the next page. Any page up to the last when absent.
    */
   readonly maxPage?: number;
   readonly disabled?: boolean;
   readonly onPageChange: (page: number) => void;
   readonly onPageSizeChange: (pageSize: number) => void;
-}): ReactElement {
+}): ReactElement | null {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const [draft, setDraft] = useState<{ page: number; value: string }>();
+  const byToken = maxPage !== undefined;
   const pageCount =
     total === undefined ? undefined : Math.max(1, Math.ceil(total / pageSize));
   const lastPage =
@@ -66,6 +67,11 @@ export function MailPagination({
     setDraft(undefined);
     onPageChange(next);
   };
+  // Every row on the first page: only the page size remains, while a smaller one would split the rows, so a larger
+  // page size can be changed back. Nothing at all when there are no rows or no page size could split them.
+  const singlePage = page <= 1 && !hasNext && (pageCount ?? 1) <= 1;
+  if (total === 0 || (singlePage && (total ?? 0) <= MAIL_PAGE_SIZES[0]))
+    return null;
   return (
     <nav
       aria-label={t('pagination.label', { defaultValue: 'Pagination' })}
@@ -86,37 +92,37 @@ export function MailPagination({
           ? ` · ${t('pagination.total', { defaultValue: `${total} records`, count: total })}`
           : null}
       </span>
-      <NativeSelect
+      <MailSelect
         aria-label={t('pagination.pageSize', { defaultValue: 'Rows per page' })}
         className='w-auto'
         disabled={disabled}
-        value={pageSize}
-        onChange={(event) => {
+        value={String(pageSize)}
+        onValueChange={(next) => {
           setDraft(undefined);
-          onPageSizeChange(Number(event.target.value));
+          onPageSizeChange(Number(next));
         }}
-      >
-        {MAIL_PAGE_SIZES.map((size) => (
-          <option key={size} value={size}>
-            {t('pagination.perPage', {
-              defaultValue: `${size} per page`,
-              count: size,
-            })}
-          </option>
-        ))}
-      </NativeSelect>
-      <Button
-        variant='outline'
-        className='h-8 min-w-8 px-2'
-        aria-label={t('workspace.previousPage', {
-          defaultValue: 'Previous page',
-        })}
-        disabled={disabled || page <= 1}
-        onClick={() => changePage(page - 1)}
-      >
-        <ChevronLeft aria-hidden='true' className='size-4' />
-      </Button>
-      {pages.map((number, index) => (
+        options={MAIL_PAGE_SIZES.map((size) => ({
+          value: String(size),
+          label: t('pagination.perPage', {
+            defaultValue: `${size} per page`,
+            count: size,
+          }),
+        }))}
+      />
+      {singlePage ? null : (
+        <Button
+          variant='outline'
+          className='h-8 min-w-8 px-2'
+          aria-label={t('workspace.previousPage', {
+            defaultValue: 'Previous page',
+          })}
+          disabled={disabled || page <= 1}
+          onClick={() => changePage(page - 1)}
+        >
+          <ChevronLeft aria-hidden='true' className='size-4' />
+        </Button>
+      )}
+      {(byToken || singlePage ? [] : pages).map((number, index) => (
         <span key={number} className='flex items-center gap-2'>
           {index > 0 && number - pages[index - 1] > 1 ? (
             <span aria-hidden='true' className='text-muted-foreground'>
@@ -138,47 +144,51 @@ export function MailPagination({
           </Button>
         </span>
       ))}
-      <Button
-        variant='outline'
-        className='h-8 min-w-8 px-2'
-        aria-label={t('workspace.nextPage', { defaultValue: 'Next page' })}
-        disabled={
-          disabled ||
-          (pageCount === undefined || maxPage !== undefined
-            ? !hasNext
-            : page >= pageCount)
-        }
-        onClick={() => changePage(page + 1)}
-      >
-        <ChevronRight aria-hidden='true' className='size-4' />
-      </Button>
-      <form
-        className='flex items-center gap-2'
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (valid) changePage(target);
-        }}
-      >
-        <Input
-          aria-label={t('pagination.jumpTo', { defaultValue: 'Go to page' })}
-          className='h-8 w-16'
-          type='number'
-          min={1}
-          max={lastPage}
-          step={1}
-          disabled={disabled}
-          value={value}
-          onChange={(event) => setDraft({ page, value: event.target.value })}
-        />
+      {singlePage ? null : (
         <Button
-          type='submit'
           variant='outline'
           className='h-8 min-w-8 px-2'
-          disabled={disabled || !valid || target === page}
+          aria-label={t('workspace.nextPage', { defaultValue: 'Next page' })}
+          disabled={
+            disabled ||
+            (pageCount === undefined || maxPage !== undefined
+              ? !hasNext
+              : page >= pageCount)
+          }
+          onClick={() => changePage(page + 1)}
         >
-          {t('pagination.go', { defaultValue: 'Go' })}
+          <ChevronRight aria-hidden='true' className='size-4' />
         </Button>
-      </form>
+      )}
+      {byToken || singlePage ? null : (
+        <form
+          className='flex items-center gap-2'
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (valid) changePage(target);
+          }}
+        >
+          <Input
+            aria-label={t('pagination.jumpTo', { defaultValue: 'Go to page' })}
+            className='h-8 w-16'
+            type='number'
+            min={1}
+            max={lastPage}
+            step={1}
+            disabled={disabled}
+            value={value}
+            onChange={(event) => setDraft({ page, value: event.target.value })}
+          />
+          <Button
+            type='submit'
+            variant='outline'
+            className='h-8 min-w-8 px-2'
+            disabled={disabled || !valid || target === page}
+          >
+            {t('pagination.go', { defaultValue: 'Go' })}
+          </Button>
+        </form>
+      )}
     </nav>
   );
 }

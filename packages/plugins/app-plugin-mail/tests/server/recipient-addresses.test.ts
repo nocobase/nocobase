@@ -11,7 +11,7 @@ import {
   SendMessageInput,
   SendBulkInput,
   SaveDraftInput,
-} from '../../server/routes/schemas.js';
+} from '../../server/route-schemas.js';
 import type { MailStore, MailComposeInput } from '../../server/types.js';
 import {
   buildDraftComposerInput,

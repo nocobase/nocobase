@@ -7,7 +7,6 @@
 "@nocobase/app-plugin-notification-web-push": patch
 "@nocobase/app-plugin-verification": patch
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 "@nocobase/create-plugin": patch
 "@nocobase/db": patch
 ---

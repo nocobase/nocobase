@@ -1,5 +1,5 @@
 /**
- * The knowledge base in the browser (`/api/knowledge`, `server/routes/api.ts`): the queries of a space's view, a
+ * The knowledge base in the browser (`/api/knowledge`, `server/routes`): the queries of a space's view, a
  * document, its versions, search and proposals, and the writes. Every query key starts with `knowledge`, so one
  * invalidation (a write here, or the `knowledge` realtime announcement) refreshes every open view. Headless: an
  * application composes these hooks into pages of its own as well as the plugin's.

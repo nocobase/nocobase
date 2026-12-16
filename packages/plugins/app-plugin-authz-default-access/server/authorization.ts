@@ -8,15 +8,10 @@ import {
 import {
   AUTHORIZATION_SETTINGS_SECTION,
   type DatabaseAuthorizationApi,
-  type SettingsAuthorizationApi,
   type UiAuthorizationApi,
 } from '@nocobase/app-plugin-authorization/server';
 import { DatabaseConnectionHandle } from '@nocobase/app-plugin-authorization/server/extension';
-import {
-  createDefaultAccessHandler,
-  DEFAULT_ACCESS_PATH,
-  DEFAULT_ACCESS_SETTINGS,
-} from './handler.js';
+import { DEFAULT_ACCESS_SETTINGS } from './route-kit.js';
 import { DatabaseDefaultAccessStore } from './stores/default-access.js';
 
 const NAMESPACE = '@nocobase/app-plugin-authz-default-access';
@@ -32,7 +27,7 @@ export function defaultAccess(
 ): AuthorizationPlugin<
   DefaultAccessAuthorizationApi<DatabaseConnection>,
   DatabaseConnection,
-  SettingsAuthorizationApi & DatabaseAuthorizationApi & UiAuthorizationApi
+  DatabaseAuthorizationApi & UiAuthorizationApi
 > {
   const connection = new DatabaseConnectionHandle('Default Access');
   const plugin = defaultAccessPlugin<DatabaseConnection>({
@@ -40,28 +35,45 @@ export function defaultAccess(
   });
   return {
     ...plugin,
-    dependencies: ['settings', 'database', 'ui'],
+    dependencies: ['database', 'ui'],
     setup(authz) {
       connection.set(authz.connection);
       plugin.setup?.(authz);
-      authz.settings.add({
+      authz.resources.define({
         id: DEFAULT_ACCESS_SETTINGS,
         title: { key: 'resourceTitle', ns: NAMESPACE },
-        actions: ['read', 'create', 'update', 'delete'].map((name) => ({
-          name,
-          title: { key: `options.actions.${name}`, ns: APP_NAMESPACE },
+        surface: 'settings',
+        usedOn: ['settings.defaultAccess'],
+        humanOnly: { key: 'settings.ruleSessionOnly', ns: APP_NAMESPACE },
+        // Ejected routes still use settings guards with the installed plugin's current ID.
+        legacyAliases: [
+          'authorization.default-access',
+          DEFAULT_ACCESS_SETTINGS,
+        ].map((id) => ({
+          type: 'settings',
+          id,
+          actions: {
+            read: 'view',
+            update: 'edit',
+            create: 'create',
+            delete: 'delete',
+          },
         })),
+        actions: Object.fromEntries(
+          Object.entries({
+            view: 'read',
+            create: 'create',
+            edit: 'update',
+            delete: 'delete',
+          }).map(([name, label]) => [
+            name,
+            { title: { key: `options.actions.${label}`, ns: APP_NAMESPACE } },
+          ]),
+        ),
       });
       authz.ui.place(
-        { type: 'settings', id: DEFAULT_ACCESS_SETTINGS },
+        { type: 'resource', id: DEFAULT_ACCESS_SETTINGS },
         { section: AUTHORIZATION_SETTINGS_SECTION, order: 10 },
-      );
-      authz.routes.add(
-        DEFAULT_ACCESS_PATH,
-        createDefaultAccessHandler(
-          authz,
-          plugin.authorizationApi!.defaultAccess,
-        ),
       );
     },
   };

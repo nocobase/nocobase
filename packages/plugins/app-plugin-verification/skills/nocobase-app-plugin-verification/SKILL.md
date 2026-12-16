@@ -85,3 +85,11 @@ The documented business actions are `verification.codes/send`, `verification.ste
 Move the Alibaba Cloud template settings to the shared channel's `templates.code` and keep secrets in the Notification Providers environment mappings. Preserve other uses such as activation messages as distinct templates. For a gradual rollout, register `externalSignIn` and `resetPassword` as public scenes with an eligibility check that looks up the application's member records. Use `verification.verify({ scene, target, code })` inside the corresponding server flow, then run the application's existing account activation, authentication, or password reset policy. Keep old routes until their callers switch. The verification plugin does not automatically create accounts or start sessions.
 
 Review old profile/member data before importing phones. Use an application migration to add only independently verified E.164 values to `userPhones`, with the matching authentication `userId`, a distinct random `bindingId`, and a `verifiedAt` timestamp. Resolve duplicates and conflicting identities before import. Require reverification for numbers without trustworthy provenance, and ask users to request new codes after cutover. Pending `SmsCodes` records use a different challenge format and should expire under the old flow. Remove the old sender and code store after the application has switched its callers.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject verification --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject verification verificationSendCode`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.
+
+Sending a code to a public verification scene permits anonymous requests.

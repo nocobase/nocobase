@@ -19,6 +19,7 @@ export interface PermissionScopeOption {
 }
 
 export interface PermissionScopeSlot {
+  readonly warning?: string;
   readonly id: string;
   /** Shown before the select when an action has several scopes, such as the registered title of a related object. */
   readonly label?: string | undefined;
@@ -75,6 +76,8 @@ export interface PermissionAction {
 export interface PermissionObject {
   readonly id: string;
   readonly label: string;
+  /** The internal id shown with "Show permission IDs", such as `resource:orders`. */
+  readonly code?: string | undefined;
   readonly description?: string | undefined;
   /** The heading it is listed under, such as the plugin or module that registers it. */
   readonly group?: string | undefined;
@@ -87,18 +90,26 @@ export interface PermissionObject {
   readonly usedOn?: readonly string[] | undefined;
 }
 
-/**
- * A system settings page, such as Users or Permissions: the actions of the settings objects it uses, without data
- * scopes. A page has no menu permission of its own; its entry shows while the action that opens it is on.
- */
+/** A settings page and the actions it uses. Bound actions can carry data scopes. */
 export interface PermissionSettingsPage {
   readonly id: string;
   readonly label: string;
+  /** The internal ids shown with "Show permission IDs", such as the page id it opens. */
+  readonly code?: string | undefined;
   readonly description?: string | undefined;
   /** The settings category it is listed under, such as Account and permissions. */
   readonly group?: string | undefined;
   /** The settings objects the page uses; several are listed under their own labels. */
   readonly objects: readonly PermissionObject[];
+  /**
+   * Objects shown with the page only for reference (`usedOn: { page, linkPage: false }`), such as a policy of
+   * personal settings: their actions work without opening the page, so no "page not open" warning is raised.
+   */
+  readonly unlinked?: readonly string[] | undefined;
+  /** The actions opening the page turns on, as their resources declare with `defaultFor`. */
+  readonly defaults?: readonly string[] | undefined;
+  /** A capability with no settings page of its own: it has actions and no Open page entry. */
+  readonly standalone?: boolean | undefined;
 }
 
 /** Objects a page uses, by object id. Only for reference tags and the empty-page warning; it grants nothing. */
@@ -113,6 +124,8 @@ export interface PermissionMenuUses {
 export interface PermissionMenuNode {
   readonly id: string;
   readonly label: string;
+  /** The internal id shown with "Show permission IDs", such as the page id it stores. */
+  readonly code?: string | undefined;
   readonly description?: string | undefined;
   /** Every signed-in user sees it; the checkbox is fixed. The string explains why. */
   readonly public?: boolean | string | undefined;
@@ -165,13 +178,14 @@ export type PermissionNotice =
     }
   | {
       /**
-       * An action stayed off because it needs others that are never turned on automatically: `actions` are risky
-       * ones the user can turn on first, `managed` are managed by the application (or unknown) and cannot be turned
-       * on here.
+       * Actions that stayed off because they need others that are never turned on automatically: `actions` are risky
+       * ones the user can turn on first, with their ids in `ids`, and `managed` are managed by the application (or
+       * unknown) and cannot be turned on here.
        */
       readonly kind: 'missing-requirement';
-      readonly action: string;
+      readonly blocked: readonly string[];
       readonly actions: readonly string[];
+      readonly ids: readonly string[];
       readonly managed: readonly string[];
     }
   | {
@@ -601,8 +615,9 @@ function enableWithRequirements(
     if (risky.length || managed.length) {
       notices.push({
         kind: 'missing-requirement',
-        action: found.action.label,
+        blocked: [found.action.label],
         actions: labelsOf(objects, risky),
+        ids: risky,
         managed: labelsOf(objects, managed),
       });
       continue;
@@ -633,6 +648,38 @@ function enableWithRequirements(
   return capped
     ? { grants: capped.grants, notices: [...notices, ...capped.notices] }
     : { grants: next, notices };
+}
+
+/**
+ * Notices of one change, with the actions kept off for the same requirements in one notice, so selecting a whole
+ * module says once what it needs.
+ */
+export function mergeNotices(
+  notices: readonly PermissionNotice[],
+): readonly PermissionNotice[] {
+  const merged: PermissionNotice[] = [];
+  for (const notice of notices) {
+    if (notice.kind !== 'missing-requirement') {
+      merged.push(notice);
+      continue;
+    }
+    const key = (item: PermissionNotice): string =>
+      item.kind === 'missing-requirement'
+        ? JSON.stringify([[...item.ids].sort(), [...item.managed].sort()])
+        : '';
+    const index = merged.findIndex(
+      (item) =>
+        item.kind === 'missing-requirement' && key(item) === key(notice),
+    );
+    const same = merged[index];
+    if (same?.kind === 'missing-requirement')
+      merged[index] = {
+        ...same,
+        blocked: [...new Set([...same.blocked, ...notice.blocked])],
+      };
+    else merged.push(notice);
+  }
+  return merged;
 }
 
 function managedBlock(
@@ -1117,21 +1164,6 @@ export function settingsPageObject(
     id: page.id,
     label: page.label,
     actions: page.objects.flatMap((object) => object.actions),
-  };
-}
-
-/** Settings pages with any action on, of all pages, for the tab's count like the other tabs. */
-export function settingsCount(
-  pages: readonly PermissionSettingsPage[],
-  grants: PermissionGrants,
-): { readonly enabled: number; readonly total: number } {
-  return {
-    enabled: pages.filter((page) =>
-      page.objects.some((object) =>
-        object.actions.some((action) => grants[action.id]),
-      ),
-    ).length,
-    total: pages.length,
   };
 }
 

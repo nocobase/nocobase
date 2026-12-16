@@ -23,11 +23,28 @@ export interface ExplorerDatabaseConfig {
 }
 
 /**
- * The API's standard page size cap. The page reads every page of a listing,
- * asking for this many at a time.
+ * The largest page a listing may ask for. The page reads every page of a
+ * listing, asking for this many at a time, so a large database takes a few
+ * round trips rather than dozens.
  */
-export const MAX_COLLECTION_PAGE_SIZE: number = 100;
+export const MAX_COLLECTION_PAGE_SIZE: number = 500;
 const DEFAULT_COLLECTION_PAGE_SIZE = 20;
+
+/**
+ * How long one read of a connection may take before the request gives up.
+ * An external database that accepts the connection and then never answers
+ * would otherwise hold the request, and the person waiting on it, forever.
+ */
+export const INSPECTION_TIMEOUT_MS: number = 30_000;
+
+/** Options shared by the reads of one Collection. */
+export interface ReadCollectionOptions {
+  /**
+   * Drop what the connection has cached about this Collection before reading,
+   * so a change made outside the application shows without a restart.
+   */
+  readonly refresh?: boolean;
+}
 
 /**
  * Lists the configured connections without opening any of them.
@@ -64,6 +81,9 @@ export async function listCollections(
 ): Promise<CollectionListResult> {
   const page = await read(connectionName, async () => {
     const connection = openConnection(manager, config, connectionName);
+    // The whole cache, not one entry: a listing also depends on the naming
+    // index, which only a full invalidation rebuilds.
+    if (query.refresh) connection.collections.invalidate();
     return connection.collections.list({
       limit: query.pageSize ?? DEFAULT_COLLECTION_PAGE_SIZE,
       // The page token is the inspector's opaque cursor, which encodes the
@@ -100,9 +120,16 @@ export async function readCollection(
   config: ExplorerDatabaseConfig | undefined,
   connectionName: string,
   collectionName: string,
+  options: ReadCollectionOptions = {},
 ): Promise<CollectionDetail> {
   const [resolution, stored] = await read(connectionName, async () => {
     const connection = openConnection(manager, config, connectionName);
+    if (options.refresh) connection.collections.invalidate(collectionName);
+    // The stored document is read beside the resolution rather than after it.
+    // Resolving reads the same document internally on a cold cache, but
+    // `@nocobase/db` does not hand it back, so sharing that read would need a
+    // change there; running the two at once keeps it to one round trip of
+    // latency.
     return Promise.all([
       connection.collections.getResolution(collectionName),
       connection.collectionMetadata.get(collectionName),
@@ -133,9 +160,13 @@ export async function readPhysicalCollection(
   config: ExplorerDatabaseConfig | undefined,
   connectionName: string,
   collectionName: string,
+  options: ReadCollectionOptions = {},
 ): Promise<PhysicalCollectionDetail> {
   const physical = await read(connectionName, async () => {
     const connection = openConnection(manager, config, connectionName);
+    // The inspection itself is never cached; dropping the cached definition
+    // keeps the logical view read next in step with what this one shows.
+    if (options.refresh) connection.collections.invalidate(collectionName);
     return connection.collections.getPhysical(collectionName);
   });
   if (!physical) throw collectionNotFound(connectionName, collectionName);
@@ -197,9 +228,25 @@ async function read<T>(
   connectionName: string,
   operation: () => Promise<T>,
 ): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new DatabaseExplorerError(
+          'INSPECTION_TIMEOUT',
+          'DEADLINE_EXCEEDED',
+          `Connection "${connectionName}" did not answer within ${INSPECTION_TIMEOUT_MS / 1000} seconds.`,
+        ),
+      );
+    }, INSPECTION_TIMEOUT_MS);
+  });
   try {
-    return await operation();
+    // The abandoned query keeps running on the driver; the request does not
+    // wait for it.
+    return await Promise.race([operation(), timeout]);
   } catch (error) {
     throw toExplorerError(connectionName, error);
+  } finally {
+    clearTimeout(timer);
   }
 }

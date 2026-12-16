@@ -19,6 +19,15 @@ const zhCN: AuthorizationServerResource = {
     other: '其他',
   },
   options: {
+    roles: {
+      title: '角色与权限',
+      view: '查看',
+      create: '新建',
+      edit: '编辑',
+      delete: '删除',
+      assign: '分配成员',
+      humanOnly: '修改角色会改变其成员能做的事，因此只能由登录的人操作。',
+    },
     defaultAndSharing: '沿用默认数据范围',
     actions: {
       assign: '管理授权',

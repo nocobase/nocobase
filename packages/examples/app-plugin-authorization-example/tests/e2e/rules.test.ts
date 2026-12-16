@@ -1,5 +1,6 @@
+import { submitGrant } from '../../database/seed-data/permission-sets.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { CompositeResourceConditions } from '@nocobase/authorization/core';
+import { actionAccess } from '@nocobase/authorization/core';
 import type {
   AuthorizationOptionsResponse,
   PermissionSet,
@@ -7,7 +8,7 @@ import type {
 import { PROJECTS, QUOTES } from '../../server/sales-authorization.js';
 import {
   projectReference,
-  quoteResource,
+  quoteReference,
 } from '../../server/sales-resources.js';
 import type { DefaultAccessAuthorizationApi } from '@nocobase/authorization/default-access';
 import type { SharingRulesAuthorizationApi } from '@nocobase/authorization/sharing-rules';
@@ -43,7 +44,7 @@ const admin = (path: string, method?: string, body?: unknown) =>
 const ids = (user: string, path?: string) => listIds(fixture, user, path);
 
 it('saves all three rule types through their production HTTP routes and validates their targets', async () => {
-  const resource = { type: 'composite', id: 'example.sales.projects' };
+  const resource = { type: 'resource', id: 'example.sales.projects' };
   const changed = await admin(
     'defaultAccess/example-default-projects',
     'PATCH',
@@ -51,7 +52,7 @@ it('saves all three rule types through their production HTTP routes and validate
       key: 'example-default-projects',
       resource,
       actions: [
-        { action: 'view', scopeKey: 'projects', selection: { type: 'all' } },
+        { action: 'view', scopeKey: PROJECTS, selection: { type: 'all' } },
       ],
     },
   );
@@ -61,7 +62,7 @@ it('saves all three rule types through their production HTTP routes and validate
       key: 'example-default-projects',
       resource,
       actions: [
-        { action: 'view', scopeKey: 'projects', selection: { type: 'all' } },
+        { action: 'view', scopeKey: PROJECTS, selection: { type: 'all' } },
       ],
     },
   });
@@ -93,7 +94,9 @@ it('saves all three rule types through their production HTTP routes and validate
   expect(
     (await admin('sharingRules/example-selected-projects', 'DELETE')).status,
   ).toBe(204);
-  expect(await ids('assistant')).toEqual([]);
+  expect((await fixture.request('assistant', 'sales/projects')).status).toBe(
+    403,
+  );
   expect(
     (
       await admin('sharingRules', 'POST', {
@@ -103,7 +106,7 @@ it('saves all three rule types through their production HTTP routes and validate
         actions: [
           {
             action: 'view',
-            scopeKey: 'projects',
+            scopeKey: PROJECTS,
             selection: { type: 'records', ids: ['project-3'] },
           },
         ],
@@ -120,7 +123,7 @@ it('saves all three rule types through their production HTTP routes and validate
       wireResources(options)
         .find(
           (item) =>
-            item.type === 'composite' && item.id === 'example.sales.projects',
+            item.type === 'resource' && item.id === 'example.sales.projects',
         )
         ?.actions.map((action) => action.name),
     ).toEqual(['view', 'edit']);
@@ -156,12 +159,12 @@ it('saves all three rule types through their production HTTP routes and validate
 it('keeps two shared record lists on one operation separate through HTTP, storage and repository checks', async () => {
   await authz.permissionSets.update('example-sales-assistant', {
     key: 'example-sales-assistant',
-    grants: [quoteResource.reference().grant('submit')],
+    grants: [{ resource: quoteReference, actions: [{ action: 'submit' }] }],
   });
   await authz.defaultAccess.delete('example-default-quotes');
   const response = await admin('sharingRules', 'POST', {
     key: 'multi-table',
-    resource: { type: 'composite', id: 'example.sales.quotes' },
+    resource: { type: 'resource', id: 'example.sales.quotes' },
     subjects: [{ type: 'user', id: fixture.users.assistant }],
     actions: [
       {
@@ -195,10 +198,16 @@ it('keeps two shared record lists on one operation separate through HTTP, storag
   });
   const projects = await fixture.database
     .repository(PROJECTS)
-    .withPolicy(await authz.database.policyFor(PROJECTS, scope))
+    .withPolicy(
+      await scope
+        .policies(actionAccess(quoteReference.id, 'submit'))
+        .then((p) => p.projects),
+    )
     .findMany();
   expect(projects.map((item) => item.id)).toEqual(['project-2']);
-  const quotePolicy = await authz.database.policyFor(QUOTES, scope);
+  const quotePolicy = await scope
+    .policies(actionAccess(quoteReference.id, 'submit'))
+    .then((p) => p.quotes);
   await expect(
     fixture.database
       .repository(QUOTES)
@@ -238,13 +247,13 @@ it('keeps two shared record lists on one operation separate through HTTP, storag
 it('applies defaults and restrictions to the selected business scope without expanding sibling scopes', async () => {
   await authz.permissionSets.update('example-sales-assistant', {
     key: 'example-sales-assistant',
-    grants: [quoteResource.reference().grant('submit')],
+    grants: [{ resource: quoteReference, actions: [{ action: 'submit' }] }],
   });
   expect(
     (
       await admin('defaultAccess/example-default-quotes', 'PATCH', {
         key: 'example-default-quotes',
-        resource: { type: 'composite', id: 'example.sales.quotes' },
+        resource: { type: 'resource', id: 'example.sales.quotes' },
         actions: [
           {
             action: 'submit',
@@ -264,7 +273,7 @@ it('applies defaults and restrictions to the selected business scope without exp
     (
       await admin('restrictionRules', 'POST', {
         key: 'only-first-quote',
-        resource: { type: 'composite', id: 'example.sales.quotes' },
+        resource: { type: 'resource', id: 'example.sales.quotes' },
         subjects: [{ type: 'user', id: fixture.users.assistant }],
         actions: [
           {
@@ -279,7 +288,9 @@ it('applies defaults and restrictions to the selected business scope without exp
   const scope = authz.for({
     principal: { type: 'user', id: fixture.users.assistant },
   });
-  const policy = await authz.database.policyFor(QUOTES, scope);
+  const policy = await scope
+    .policies(actionAccess(quoteReference.id, 'submit'))
+    .then((p) => p.quotes);
   await expect(
     fixture.database
       .repository(QUOTES)
@@ -295,20 +306,30 @@ it('applies defaults and restrictions to the selected business scope without exp
     .updateOne({ filter: { id: 'quote-1' }, values: { status: 'submitted' } });
   const projects = await fixture.database
     .repository(PROJECTS)
-    .withPolicy(await authz.database.policyFor(PROJECTS, scope))
+    .withPolicy(
+      await scope
+        .policies(actionAccess(quoteReference.id, 'submit'))
+        .then((p) => p.projects),
+    )
     .findMany();
   expect(projects.map((item) => item.id)).toEqual(['project-2']);
 });
 
-it('narrows business endpoints to their operation while generic data policies aggregate grants', async () => {
+it('narrows business endpoints to their operation even with a wider view grant', async () => {
   await authz.defaultAccess.delete('example-default-quotes');
   await authz.permissionSets.update('example-sales-assistant', {
     key: 'example-sales-assistant',
     grants: [
-      projectReference.grant({ view: { projects: 'allRecords' } }),
-      quoteResource.reference().grant({
-        submit: { quotes: 'allRecords', projects: 'recordsIOwn' },
-      }),
+      {
+        resource: projectReference,
+        actions: [
+          {
+            action: 'view',
+            policy: { type: 'composite', scopes: { [PROJECTS]: 'allRecords' } },
+          },
+        ],
+      },
+      submitGrant({ quotes: 'allRecords', projects: 'recordsIOwn' }),
     ],
   });
   const scope = authz.for({
@@ -316,7 +337,7 @@ it('narrows business endpoints to their operation while generic data policies ag
   });
   const generic = await fixture.database
     .repository(PROJECTS)
-    .withPolicy(await authz.database.policyFor(PROJECTS, scope))
+    .withPolicy(await scope.policy(actionAccess(projectReference.id, 'view')))
     .findMany();
   expect(generic.map((item) => item.id).sort()).toEqual([
     'project-1',
@@ -339,13 +360,13 @@ it('narrows business endpoints to their operation while generic data policies ag
       key: 'example-sales-assistant',
       grants: [
         {
-          resource: { type: 'composite', id: 'example.sales.projects' },
+          resource: { type: 'resource', id: 'example.sales.projects' },
           actions: [
             {
               action: 'view',
               policy: {
                 type: 'composite',
-                scopes: { projects: 'unknown-policy' },
+                scopes: { [PROJECTS]: 'unknown-policy' },
               },
             },
           ],
@@ -378,19 +399,33 @@ it('exposes pages in permission sets and inspection while data rules only list b
         section.subsections.some((item) => item.recordType?.type === 'page'),
       ),
     ).toBe(workspace);
-    // Rule plugins can only target composites with data scopes.
-    expect([...new Set(resources.map((item) => item.type))]).toEqual(
-      workspace ? ['composite', 'settings'] : ['composite'],
+    expect(new Set(resources.map((item) => item.type))).toEqual(
+      new Set(['resource']),
     );
-    expect(subsections('business')).toEqual([
-      'example.sales',
-      'example.delivery',
+    expect(resources.map((item) => item.id).sort()).toEqual([
+      ...(workspace
+        ? [
+            'authorization.defaultAccess',
+            'authorization.restrictionRules',
+            'authorization.roles',
+            'authorization.sharingRules',
+          ]
+        : []),
+      'example.sales.orders',
+      'example.sales.projects',
+      'example.sales.quotes',
     ]);
+    if (!workspace) {
+      for (const item of resources)
+        expect(
+          Object.values(item.dataScopes ?? {}).flat().length,
+        ).toBeGreaterThan(0);
+    }
     if (workspace)
       expect(subsections('administration')).toContain('authorization');
     const project = resources.find(
       (item) =>
-        item.type === 'composite' && item.id === 'example.sales.projects',
+        item.type === 'resource' && item.id === 'example.sales.projects',
     )!;
     const choices = project.dataScopes!.view![0]!.recordAccess;
     offered.set(path, choices);
@@ -423,18 +458,15 @@ it('returns executable policies for both submit targets without a second policy 
       principal: { type: 'user', id: fixture.users.engineer },
     });
     const request = {
-      resource: { type: 'composite', id: 'example.sales.quotes' },
+      resource: { type: 'resource', id: 'example.sales.quotes' },
       action: 'submit',
     };
     const decision = await scope.authorize(request);
     expect(decision.effect).toBe('conditional');
-    const conditions = decision.conditions as CompositeResourceConditions;
-    expect(conditions.type).toBe('composite');
-    expect(Object.keys(conditions.database!)).toEqual(
-      expect.arrayContaining([PROJECTS, QUOTES]),
-    );
-    const quotes = conditions.database![QUOTES]!;
-    const projects = conditions.database![PROJECTS];
+    expect(decision.conditions?.type).toBe('resource');
+    const policies = await scope.policies(request);
+    expect(Object.keys(policies).sort()).toEqual(['projects', 'quotes']);
+    const { quotes, projects } = policies;
     expect(quotes).toMatchObject({
       create: false,
       delete: false,
@@ -470,7 +502,7 @@ it('fails closed for ungranted or unknown composed operations, including root ty
     principal: { type: 'user', id: fixture.users.assistant },
   });
   const denied = await assistant.authorize({
-    resource: { type: 'composite', id: 'example.sales.quotes' },
+    resource: { type: 'resource', id: 'example.sales.quotes' },
     action: 'submit',
   });
   expect(denied.effect).toBe('deny');
@@ -481,25 +513,28 @@ it('fails closed for ungranted or unknown composed operations, including root ty
   expect(
     (
       await root.authorize({
-        resource: { type: 'composite', id: 'example.sales.quotes' },
+        resource: { type: 'resource', id: 'example.sales.quotes' },
         action: 'typo',
       })
     ).effect,
   ).toBe('deny');
-  const decision = await root.authorize({
-    resource: { type: 'composite', id: 'example.sales.quotes' },
+  const policies = await root.policies({
+    resource: { type: 'resource', id: 'example.sales.quotes' },
     action: 'submit',
   });
-  expect(decision.conditions?.database?.[PROJECTS]).toEqual({
-    read: true,
+  expect(policies.projects).toMatchObject({
+    read: {
+      scope: true,
+      fields: ['id', 'title', 'region', 'ownerId', 'confidential', 'notes'],
+    },
     create: false,
     update: false,
     delete: false,
   });
-  expect(decision.conditions?.database?.[QUOTES]).toEqual({
-    read: true,
+  expect(policies.quotes).toMatchObject({
+    read: { scope: true, fields: ['status'] },
     create: false,
-    update: true,
+    update: { scope: true, fields: ['status'] },
     delete: false,
   });
 });

@@ -23,7 +23,7 @@ import { createMailProviderAdapterResolver } from '../../server/adapter-resolver
 import { DatabaseMailCredentialVault } from '../../server/credentials.js';
 import locales from '../../server/locales/index.js';
 import { createMailProviderRegistry } from '../../server/registry.js';
-import { mailApiRoutes } from '../../server/routes/api.js';
+import { mailApiRoutes } from '../helpers/api-routes.js';
 import { DefaultMailService } from '../../server/service.js';
 import {
   assertProviderResult,
@@ -402,7 +402,10 @@ describe('[API] mail routes answer Provider failures', () => {
     } as unknown as Auth);
     container.instance(authorizationToken, {
       middleware: () => async (context: Context, next: Next) => {
-        context.set('authz', { can: async () => true });
+        context.set('authz', {
+          can: async () => true,
+          require: async () => {},
+        });
         await next();
       },
     } as unknown as AppAuthorization);
@@ -440,7 +443,7 @@ describe('[API] mail routes answer Provider failures', () => {
 
   function connectAccount(locale: string = 'en-US'): Promise<Response> {
     return Promise.resolve(
-      router.request('/api/mail/accounts/connect', {
+      router.request('/api/me/mail/accounts/connect', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',

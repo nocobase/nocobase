@@ -24,6 +24,7 @@ const koKR: LocaleResource<typeof enUS> = {
     other: '기타',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: '기본 데이터 범위 사용',
     actions: {
       assign: '할당 관리',

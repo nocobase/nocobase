@@ -2,6 +2,270 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-16.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.2)
+
+### 🚀 Improvements
+
+- **[Agents]** Enforce action permissions on Chat Agents, add a "Follow current user (business operations only)" permission scope, show human-only actions inline with a person icon tooltip across API keys and Agents, and upgrade Agent configuration to a full two-tab page sharing the Roles & permissions editor. ([#12163](https://github.com/nocobase/nocobase/pull/12163))
+
+### 🐛 Bug Fixes
+
+- **[Verification]** Fix a startup failure when installing Verification on a new PostgreSQL database. ([#12168](https://github.com/nocobase/nocobase/pull/12168))
+
+## [nocobase-v3-beta/2026-12-16.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.1)
+
+### 🎉 New Features
+
+- **[Backup]** Back up and restore local application files while leaving external databases and remote storage in place. ([#12130](https://github.com/nocobase/nocobase/pull/12130))
+- **[Agents]**
+  - Choose the reasoning effort and a Coding Agent's runtime in the chat composer, and switch an existing conversation to another runtime with its next message; on narrow screens these options fold into one Conversation options button. ([#12145](https://github.com/nocobase/nocobase/pull/12145))
+  - Applications using the Agents plugin now offer a "Use <App> in agent" account menu entry that distributes a uniquely branded application CLI with a default Skill and permission-controlled onboarding. ([#12153](https://github.com/nocobase/nocobase/pull/12153))
+- **[Configuration]** Change the application's name, logos, theme, layout and default language in System settings, with a permission you can grant to a role. ([#12166](https://github.com/nocobase/nocobase/pull/12166))
+
+### 🚀 Improvements
+
+- **[App host]** Deploy large application releases faster with lower peak memory usage. ([#12143](https://github.com/nocobase/nocobase/pull/12143))
+- **[App templates]** Keep the sidebar footer consistent across application and settings pages with a compact layout showing the CE/Pro/EE edition badge and version. ([#12157](https://github.com/nocobase/nocobase/pull/12157))
+- **[Configuration]** Roles and permissions no longer list Application configuration; every signed-in user who knows the address can open the read-only page. ([#12165](https://github.com/nocobase/nocobase/pull/12165))
+
+### 🐛 Bug Fixes
+
+- **[Agents]** Context chips in the Agent panel now use the full available width before their labels are truncated, and long context under a sent message is no longer cut off at the start. ([#12115](https://github.com/nocobase/nocobase/pull/12115))
+- **[Permissions]** Creating many users in a single transaction now uses less memory when assigning default permissions. ([#12137](https://github.com/nocobase/nocobase/pull/12137))
+- **[CLI]** Local Default deployments now include the latest workspace server changes and locally linked plugins. ([#12146](https://github.com/nocobase/nocobase/pull/12146))
+- **[Agent runner]** Codex runs now retry a stalled startup once before sending the prompt and report the unresponsive step if startup fails. ([#12152](https://github.com/nocobase/nocobase/pull/12152))
+- **[Authentication]** Fix "How to enable" on the Authentication settings page not opening the single sign-on, social sign-in, two-factor and passkey guides. ([#12164](https://github.com/nocobase/nocobase/pull/12164))
+
+## [nocobase-v3-beta/2026-12-15.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.2)
+
+### 🎉 New Features
+
+- **[Backup]** Hosted PostgreSQL tenants can back up and restore their own schema while other tenants in the same database stay online. ([#12140](https://github.com/nocobase/nocobase/pull/12140))
+
+### 🚀 Improvements
+
+- **[Client]** Signed-in users enter the application right away even when the WebSocket connection is slow or blocked, and a non-blocking notice with a retry action replaces the full-screen "Unable to connect" page. ([#12132](https://github.com/nocobase/nocobase/pull/12132))
+- **[Configuration]** Runtime configuration changes are stored in the database by default, and the Application configuration page is now a read-only view that no menu lists. ([#12134](https://github.com/nocobase/nocobase/pull/12134))
+- **[Agents]** The chat side panel shows the agent picker in the message box toolbar, as the full-page conversation does, and new and existing conversations offer the same plain list of agents without search or headings. The Chat Agent / Coding Agent switch is gone: conversation lists show every conversation, and a new conversation offers every agent. ([#12136](https://github.com/nocobase/nocobase/pull/12136))
+
+### 🐛 Bug Fixes
+
+- **[Agents]** A Chat Agent turn that reaches its step limit now shows as paused with a Continue button, and commands that write to /dev/null no longer fail in the agent's virtual shell. ([#12116](https://github.com/nocobase/nocobase/pull/12116))
+- **[CLI]**
+  - The CLI filters commands by additional permission choices and shows which fields failed validation. ([#12117](https://github.com/nocobase/nocobase/pull/12117))
+  - Fixed false errors about missing built-in types when plugins check scripts with TypeScript 6 in production builds. ([#12118](https://github.com/nocobase/nocobase/pull/12118))
+- **[Users]** A username that breaks the username rules is now explained under the Username field when creating or editing a user or accepting an invitation, instead of failing with a server error, and a save whose result is unknown offers a Retry. ([#12131](https://github.com/nocobase/nocobase/pull/12131))
+- **[Permissions]** The role editor shows high-risk permission descriptions in the confirmation dialog and beside selected actions. ([#12135](https://github.com/nocobase/nocobase/pull/12135))
+
+## [nocobase-v3-beta/2026-12-15.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.1)
+
+### 🚀 Improvements
+
+- **[Configuration]** Application configuration now has a collapsible section sidebar that folds to icons, keeps your search and filters when you pick a section, lists unsaved changes before saving and asks before you leave with unsaved changes. ([#12122](https://github.com/nocobase/nocobase/pull/12122))
+
+### 🐛 Bug Fixes
+
+- **[Notifications]** Notification kinds whose variables contain a dot, such as `{{document.title}}`, can save their default text again. ([#12099](https://github.com/nocobase/nocobase/pull/12099))
+- **[CLI]** `nocobase dev` stops on initial backend startup failure or a port conflict without forwarding requests to another application and recovers from broken edits at the same URL. ([#12121](https://github.com/nocobase/nocobase/pull/12121))
+
+## [nocobase-v3-beta/2026-12-14.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-14.1)
+
+### 🎉 New Features
+
+- **[Authentication]**
+  - Sign in with an LDAP or Microsoft Active Directory account, with users created on first sign-in and directory groups mapped to permission sets. ([#11914](https://github.com/nocobase/nocobase/pull/11914))
+  - Plugins that add a sign-in method can create, link and lock users and accounts in their own database transaction through a supported authentication API, with the authentication hooks applied. ([#12052](https://github.com/nocobase/nocobase/pull/12052))
+  - The Authentication settings page lists sign-in methods such as LDAP under their configured names in what the sign-in page shows, and marks a method that is enabled but not shown on the application’s sign-in page. ([#12054](https://github.com/nocobase/nocobase/pull/12054))
+  - LDAP sign-in can present a client certificate to directories that demand one, such as Google Workspace Secure LDAP. ([#12057](https://github.com/nocobase/nocobase/pull/12057))
+- **[Users]**
+  - User management can now invite people and manage open invitations, reset passwords and delete users, shows username and creation date with sorting, refresh and phone cards, and explains refused actions with their actual reason. ([#12009](https://github.com/nocobase/nocobase/pull/12009))
+  - Server plugins can subscribe to account disable, enable, and delete events after the changes commit. ([#12015](https://github.com/nocobase/nocobase/pull/12015))
+- **[Agents]**
+  - The usage page now counts Chat Agent conversations with Coding Agent runs, keeps history after a model service or conversation is deleted, and lets you price every model with cache prices, currency and notes without overwriting someone else's change. ([#12012](https://github.com/nocobase/nocobase/pull/12012))
+  - Business pages can open the agent panel in their own scope with their own guidance and example prompts, and opening it again reuses the empty or ongoing conversation instead of adding untitled ones to the history. ([#12090](https://github.com/nocobase/nocobase/pull/12090))
+- **[App templates]**
+  - Configure where the System settings entry appears (sidebar, header or nowhere), brand the application with its own logo, icon and sidebar footer in `config.yml`, and find settings faster with a search box and folding categories in the settings menu. ([#12013](https://github.com/nocobase/nocobase/pull/12013))
+  - Choose how settings menus group their categories (collapsible, grouped or submenu) and how the sidebar sits on the page (sidebar, floating or inset); the settings search now stays in view. ([#12043](https://github.com/nocobase/nocobase/pull/12043))
+- **[Configuration]**
+  - Plugins can now register custom runtime configuration store backends selected by `config.store.type`, replacing the built-in `file` configuration store. ([#12019](https://github.com/nocobase/nocobase/pull/12019))
+  - Add System settings › Application configuration to view every runtime setting and its source, change settings online after a dry-run review, reset them to defaults, restart instances and check each instance's sync state. ([#12071](https://github.com/nocobase/nocobase/pull/12071))
+  - Administrators can add, replace and reset named mailers, notification channels and mail providers through the configuration API or CLI, with credentials encrypted in the runtime store. ([#12082](https://github.com/nocobase/nocobase/pull/12082))
+  - Administrators can discover named configuration groups and manage filesystem, S3 and Alibaba Cloud OSS disks through the configuration API. ([#12091](https://github.com/nocobase/nocobase/pull/12091))
+  - Application configuration is organized by configuration section with cross-section search, and administrators can add, edit, replace and delete mail providers, system mail senders, notification channels and storage disks on the page. ([#12092](https://github.com/nocobase/nocobase/pull/12092))
+  - Application configuration gets dedicated panels for interface and appearance (with a live preview), mailboxes (with the OAuth redirect URL), file storage (set a default disk and test a disk) and notification channels, and the mail, file storage and notification settings pages link straight to them. ([#12101](https://github.com/nocobase/nocobase/pull/12101))
+- **[CLI]** Configuration commands choose the write target automatically, report shadowing, and accept validated JSON batches. ([#12031](https://github.com/nocobase/nocobase/pull/12031))
+- **[Notifications]** Browser push is enabled by default in new applications and now works under a sub-path such as /main, shortens long messages instead of failing, limits each person to 20 devices and cleans up the browser when signing out. ([#12051](https://github.com/nocobase/nocobase/pull/12051))
+- **[App host]** Host controllers can detect sustained memory pressure from inactive versions and recover applications without evicting healthy ones. ([#12072](https://github.com/nocobase/nocobase/pull/12072))
+- **[Permissions]**
+  - Pages can open with any of several permissions, and API keys and agents can no longer use page grants. ([#12077](https://github.com/nocobase/nocobase/pull/12077))
+  - The role editor now separates a role's permission draft from its members, lists pages, business operations and system settings from what plugins declare, and lets you undo the changes it makes for you. ([#12085](https://github.com/nocobase/nocobase/pull/12085))
+  - Run `nocobase authorization check` to find inconsistent page and action permissions before starting your application. ([#12110](https://github.com/nocobase/nocobase/pull/12110))
+
+### 🚀 Improvements
+
+- **[Agents]**
+  - The agent side panel and My conversations no longer show the same conversation twice, Open in side panel keeps the panel open, the panel can be resized, My conversations spans the full width with search, filters and row actions, and Personal settings › Agent adds a runtime preference with clearer usage and runtimes. ([#12008](https://github.com/nocobase/nocobase/pull/12008))
+  - Agent settings now separate business, portal and system actions, and personal views stay limited to the signed-in user. ([#12086](https://github.com/nocobase/nocobase/pull/12086))
+- **[App templates]**
+  - Preferences in personal settings offer a searchable language list, color mode and theme pictures, and the color mode and theme now follow your account to other browsers and tabs. ([#12010](https://github.com/nocobase/nocobase/pull/12010))
+  - Homepage capability cards now open each capability's own page, showing only the capabilities the viewer can use. ([#12017](https://github.com/nocobase/nocobase/pull/12017))
+- **[Notifications]**
+  - The inbox is now a two-column workspace spanning the whole content area, with Pending, Unread and All tabs and one type filter, and its header popover offers a retry when messages fail to load and reports a failed "Mark all as read". ([#12014](https://github.com/nocobase/nocobase/pull/12014))
+  - Personal notification settings now show how you are reached, save each switch on its own, hide unused channel columns, fit on phones, and explain clearly when this browser cannot receive push. ([#12026](https://github.com/nocobase/nocobase/pull/12026))
+  - System settings › Notifications shows channels read only with their problems and a config.yml guide, gives notification kinds one column per message family with live text previews, and pages the delivery log by number. ([#12028](https://github.com/nocobase/nocobase/pull/12028))
+- **[Authentication]** Authentication settings let you add more sign-in providers, hide providers a plugin uses internally, and lead their guides through Authentication; Account and security confirms unlinking and signing out of other devices and shows loading and errors instead of wrong states; the whole plugin is translated into every language. ([#12016](https://github.com/nocobase/nocobase/pull/12016))
+- **[Mail]**
+  - Mail's lists use the same Select as the rest of the application, and the Mail page's filters fit on one line. ([#12018](https://github.com/nocobase/nocobase/pull/12018))
+  - Mailbox connections now shows Providers and runtime settings read only with what needs attention and how to change them, filters accounts by every status with paging, keeps log time windows fixed, and asks before retrying or cancelling a member's work. ([#12089](https://github.com/nocobase/nocobase/pull/12089))
+  - Personal settings › Mail accounts is shown only to people who may use Mail, asks before unsaved signatures, templates or labels are lost, and makes connecting, searching and editing accounts, signatures, templates and links easier on desktop and phone. ([#12097](https://github.com/nocobase/nocobase/pull/12097))
+  - The Mail workspace adds batch and hover actions, a filter popover, sidebar counts and page-based navigation; Team mail adds read, folder and starred filters, confirmations, a card list on narrow screens, and a detail drawer with attachment downloads and previous/next navigation. Images in signatures and templates are now sent as inline attachments that Gmail and other mail apps display. ([#12098](https://github.com/nocobase/nocobase/pull/12098))
+- **[Configuration]**
+  - Find the right configuration target and revision in one command, browse settings by section, and get repair guidance when a change fails. ([#12030](https://github.com/nocobase/nocobase/pull/12030))
+  - Administrators can now edit client layout, logo variants and sidebar footer settings live from the Application configuration page, with localized labels and server-driven dropdown choices for color scheme and theme presets. ([#12084](https://github.com/nocobase/nocobase/pull/12084))
+- **[Verification]** New applications no longer preinstall the Verification plugin; install it on demand when an application needs verification codes or step-up confirmation. ([#12033](https://github.com/nocobase/nocobase/pull/12033))
+- **[Database explorer]** The Database settings page now shows table comments, field descriptions, defaults and attributes, indexes, constraints and a view's SQL, adds an on-demand physical structure view and a Refresh button, keeps its field table readable beside the sidebar or Agent panel, and explains database errors precisely instead of reporting the database as unreachable. ([#12034](https://github.com/nocobase/nocobase/pull/12034))
+- **[Server]**
+  - Standalone server proxies can connect to an address a plugin has checked while keeping HTTPS certificate verification against the original host name. ([#12038](https://github.com/nocobase/nocobase/pull/12038))
+  - Administrators can set optional runtime settings without editing deployment files and identify missing plugin configuration with the CLI. ([#12075](https://github.com/nocobase/nocobase/pull/12075))
+- **[Client]**
+  - Overlays can add history entries at the current address so that Back closes them, without asking to discard unsaved changes on the page. ([#12039](https://github.com/nocobase/nocobase/pull/12039))
+  - Plugin authors can register application configuration forms with automatic cleanup when the client shuts down. ([#12114](https://github.com/nocobase/nocobase/pull/12114))
+- **[Skills]** Lint now flags hand-written record lists, status badges and forms in applications, local plugins and portals. ([#12042](https://github.com/nocobase/nocobase/pull/12042))
+- **[API keys]**
+  - You can explicitly grant personal and system API keys read-only access to the user directory while keeping account changes restricted to signed-in people. ([#12053](https://github.com/nocobase/nocobase/pull/12053))
+  - API key permission editors match the role editor: page access and people-only actions are left out and listed in a folded note, and system keys get the Read only and Clear quick settings. ([#12088](https://github.com/nocobase/nocobase/pull/12088))
+- **[Files]** Let settings pages check a file storage disk with the same rules the storage drivers use before saving it. ([#12058](https://github.com/nocobase/nocobase/pull/12058))
+- **[Users]** Administrators can control access to the Users page separately from the accounts each role can view or manage and explicitly grant API keys read-only directory access. ([#12078](https://github.com/nocobase/nocobase/pull/12078))
+- **[Permissions]**
+  - Administrators can select individual records in data rules, see when defaults override narrower role scopes, and manage rules only through a signed-in session. ([#12081](https://github.com/nocobase/nocobase/pull/12081))
+  - Administrators can grant access to settings pages separately from API operations and limit Knowledge changes by agents to proposals. ([#12083](https://github.com/nocobase/nocobase/pull/12083))
+  - The role and API key permission editors are simpler: no counts, one collapsible group style, View beside the other operations, and System settings with an Enter page switch and aligned actions that adapt to narrow screens. ([#12096](https://github.com/nocobase/nocobase/pull/12096))
+  - New role opens a dialog like the other role actions, and a role's members are a tab beside its permissions, shown as a simple table, or cards on phones, with each member's email. ([#12103](https://github.com/nocobase/nocobase/pull/12103))
+  - Permission check now shows what a member or API key may do in the role editor's own tabs, explains where scoped records come from, flags pages that open empty or operations no page opens, and adds a Configuration health tab for grants and pages that no longer hold together. ([#12105](https://github.com/nocobase/nocobase/pull/12105))
+
+### 🐛 Bug Fixes
+
+- **[App foundation]** The Plugins settings page gives each command its own copy button so copying an update or repair command never disables the plugin, and it explains why a plugin cannot be disabled yet. ([#12007](https://github.com/nocobase/nocobase/pull/12007))
+- **[Authentication]**
+  - The Authentication settings page now lists sign-in options that other plugins add to the sign-in page, such as platform single sign-on, under "What the sign-in page shows". ([#12023](https://github.com/nocobase/nocobase/pull/12023))
+  - LDAP sign-in compares group DNs exactly, refuses configuration reloads it cannot apply and provider ids other sign-in methods use, and its connection test reports ambiguous group mappings and directories that refuse simple binds. ([#12055](https://github.com/nocobase/nocobase/pull/12055))
+- **[App templates]**
+  - The System settings menu opens every category by default and keeps the categories you fold or open while you move between settings pages. ([#12025](https://github.com/nocobase/nocobase/pull/12025))
+  - In the submenu settings menu style, long category names stay on one line with an ellipsis instead of wrapping into the next entry. ([#12045](https://github.com/nocobase/nocobase/pull/12045))
+  - New applications no longer show an empty Workflow management page in System settings, settings modules show their description under the title, and custom empty list messages no longer leave an extra gap. ([#12063](https://github.com/nocobase/nocobase/pull/12063))
+- **[Agents]**
+  - The online Agent keeps the skills selected by the current page and explains when a turn reaches its step limit. ([#12029](https://github.com/nocobase/nocobase/pull/12029))
+  - Fix the AI settings pages: actions follow your permissions, the team default Agent can be set again, model service and runtime settings keep your input, skill drafts are no longer lost, and the services, runtimes and skills lists can be searched, filtered and paged. ([#12035](https://github.com/nocobase/nocobase/pull/12035))
+- **[Notifications]**
+  - The inbox badge no longer reloads its unread count when you switch tabs or windows, and it updates instantly when a message arrives. ([#12046](https://github.com/nocobase/nocobase/pull/12046))
+  - Notification channels no longer expose webhook tokens or SMS and email credentials under custom channel names, email no longer drops messages when more than four are sent at once and reuses SMTP connections, and Feishu, DingTalk and SMS delivery handle Markdown, rate limits and provider errors more reliably. ([#12049](https://github.com/nocobase/nocobase/pull/12049))
+  - The delivery log masks recipients' email addresses and phone numbers and no longer stores or shows providers' error text, sensitive notification actions are rate limited per user, and deliveries are no longer sent twice or left waiting when a worker loses its lease or every channel is disabled. ([#12050](https://github.com/nocobase/nocobase/pull/12050))
+- **[Files]**
+  - File storage no longer serves files outside an upload's own location, downloads every stored file instead of rendering it, applies each disk's file size limit to uploads, and new applications start without an empty S3 disk warning even when the default disk is misconfigured. ([#12048](https://github.com/nocobase/nocobase/pull/12048))
+  - The File storage settings page fits its tables to the screen, keeps loaded data when a refresh fails, checks one disk or all disks from the list, shows OSS domains, complete copyable configuration examples and files a failed check left behind, and reads correctly in every interface language. ([#12061](https://github.com/nocobase/nocobase/pull/12061))
+- **[Audit]** Audit logs now redact configuration changes, record roles on portal routes, keep business fields such as status or country codes while hiding more credentials, and report write failures and dropped events. ([#12056](https://github.com/nocobase/nocobase/pull/12056))
+- **[CLI]** Developers can run plugin removal from outside an application in a source workspace and typecheck the file storage page without loading server types. ([#12070](https://github.com/nocobase/nocobase/pull/12070))
+- **[Agent runner]** The Runner now reports exhausted usage allowances as quota failures even when the provider returns HTTP 429. ([#12076](https://github.com/nocobase/nocobase/pull/12076))
+- **[Configuration]**
+  - Administrators can now edit automatic sign-in and model token limits with the correct controls and see which changes need a restart. ([#12079](https://github.com/nocobase/nocobase/pull/12079))
+  - Mail senders from config.yml can switch type online even when an environment variable sets one of their fields, and the configuration page marks mailer errors on the field, shows the default sender as a select and guides you when a referenced group is empty. ([#12100](https://github.com/nocobase/nocobase/pull/12100))
+- **[Mail]** You can now connect your own mailbox in personal settings without access to the Mail page, and administrators can grant sending and team processing separately. ([#12080](https://github.com/nocobase/nocobase/pull/12080))
+
+## [nocobase-v3-beta/2026-12-11.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-11.1)
+
+### 🎉 New Features
+
+- **[Agents]**
+  - Chat Agents using an Ollama Cloud model service can now search the web with the configured service key. ([#11960](https://github.com/nocobase/nocobase/pull/11960))
+  - Enable Command Code on a Runner to use it in coding agents and ACP personal sessions. ([#11989](https://github.com/nocobase/nocobase/pull/11989))
+  - Enable TRAE CLI on a Runner or use it for personal ACP sessions. ([#11990](https://github.com/nocobase/nocobase/pull/11990))
+- **[Configuration]**
+  - Export application configuration rules in a value-free build manifest and warn when a field does not belong to the selected driver. ([#11969](https://github.com/nocobase/nocobase/pull/11969))
+  - Add a runtime configuration store, off by default, that a deployment can turn on to save supported settings while the app runs. ([#11975](https://github.com/nocobase/nocobase/pull/11975))
+  - View and change a running application's configuration through `/api/config` or `config set --target store`, see where each value comes from and when a change takes effect, and check every instance's configuration state with `config status`; enable the runtime configuration store with `config.store.type: database` (off by default). ([#11981](https://github.com/nocobase/nocobase/pull/11981))
+- **[CLI]** Check and export your application's OpenAPI documentation from the command line without starting a server. ([#11971](https://github.com/nocobase/nocobase/pull/11971))
+- **[App host]**
+  - The App Host checks a configuration change with the running App before applying it, keeps the previous file to fall back on, reports what waits for a restart, and lets an App on a single Host restart itself. ([#11980](https://github.com/nocobase/nocobase/pull/11980))
+  - App Host operators can keep idle applications running at capacity and check whether another application fits. ([#11996](https://github.com/nocobase/nocobase/pull/11996))
+
+### 🚀 Improvements
+
+- **[Skills]**
+  - The app development Skill now starts frontend work from a short UI baseline and a UI reference example with one page per standard page pattern, judges pages by one frontend rules file, and the Default template's lint checks pages for hard-coded colors, other icon libraries, Badge statuses and native validation. ([#11943](https://github.com/nocobase/nocobase/pull/11943))
+  - Generated apps have a checked pattern for read-only business access, and the built-in agent explains when an endpoint is closed to it. ([#11967](https://github.com/nocobase/nocobase/pull/11967))
+- **[CLI]** OpenAPI commands show clearer business action fixes and quieter logs, and export help explains how to match the running application's session cookie name. ([#11977](https://github.com/nocobase/nocobase/pull/11977))
+- **[Configuration]** An application now starts when a saved secret setting cannot be decrypted with its current keys: that setting falls back to its default, the log and `config check` name it, and plugins can move saved settings when they rename or remove a field. ([#11984](https://github.com/nocobase/nocobase/pull/11984))
+- **[App templates]** Start the default NocoBase 3 application template from version `3.0.0-beta.1` to distinguish it from NocoBase 2. ([#11992](https://github.com/nocobase/nocobase/pull/11992))
+
+### 🐛 Bug Fixes
+
+- **[Knowledge base]** Show indexing status on Knowledge space and document pages in Demo Mode. ([#11959](https://github.com/nocobase/nocobase/pull/11959))
+- **[Agents]**
+  - Existing conversations continue with the first available allowed model when their selected model is unavailable, or return a clear error if none is available. ([#11961](https://github.com/nocobase/nocobase/pull/11961))
+  - Refresh an existing conversation’s allowed models through the configuration API and select a newly enabled model while keeping the saved prompt and tools. ([#11962](https://github.com/nocobase/nocobase/pull/11962))
+- **[CLI]** The configuration CLI hides more connection secrets, accepts writes under empty YAML sections, and reports successful reads as `success` in JSON. ([#11968](https://github.com/nocobase/nocobase/pull/11968))
+- **[Agent runner]** Preserve the operation categories and file locations reported by ACP agents for conversation tool steps. ([#11988](https://github.com/nocobase/nocobase/pull/11988))
+- **[Server]** Fixed child application deployment failing when no configuration node ID is supplied. ([#11999](https://github.com/nocobase/nocobase/pull/11999))
+
+## [nocobase-v3-beta/2026-12-09.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-09.1)
+
+### 🎉 New Features
+
+- **[Background jobs]**
+  - Run CPU-intensive queue consumers in Worker threads and verify their application service requirements at compile time. ([#11881](https://github.com/nocobase/nocobase/pull/11881))
+  - Background jobs and recurring jobs can run CPU-heavy work in worker threads and call application services from there, so requests stay responsive. ([#11882](https://github.com/nocobase/nocobase/pull/11882))
+- **[Plugin development]**
+  - An application can take over a page or an API route it does not own: `nocobase plugin eject` copies a plugin's source into `client/overrides` or `server/overrides`, where the application's copy takes the place of the plugin's, and a route override can also be written by hand. User management is the first plugin to support ejecting. ([#11940](https://github.com/nocobase/nocobase/pull/11940))
+  - Use `nocobase plugin eject` to customize the pages and API endpoints supplied by 11 more built-in plugins. ([#11949](https://github.com/nocobase/nocobase/pull/11949))
+  - Customize authentication and access settings pages and API endpoints by ejecting them into your application. ([#11951](https://github.com/nocobase/nocobase/pull/11951))
+- **[Agents]** Customize Agents pages and API endpoints by ejecting them into your application. ([#11950](https://github.com/nocobase/nocobase/pull/11950))
+- **[CLI]** Applications can mount CLI distribution manifests, platform resolution, and archive downloads as separate routes. ([#11963](https://github.com/nocobase/nocobase/pull/11963))
+- **[Configuration]** Inspect effective configuration and its sources, and preview or apply YAML edits while preserving comments and checking for concurrent changes. ([#11965](https://github.com/nocobase/nocobase/pull/11965))
+- **[Users]** Applications can eject the Users plugin's invitation page with `nocobase plugin eject users invite` and change it in their own copy. ([#11966](https://github.com/nocobase/nocobase/pull/11966))
+
+### 🚀 Improvements
+
+- **[Plugin development]** Applications can eject and customize Knowledge and Mail pages and API operations. ([#11948](https://github.com/nocobase/nocobase/pull/11948))
+- **[Skills]** The UI component check reports nothing on a new application created from the Default template, so its findings only point at your own code. ([#11954](https://github.com/nocobase/nocobase/pull/11954))
+- **[Agents]** Pages can open the Agent chat on a new conversation with only their context, without the introduction text. ([#11956](https://github.com/nocobase/nocobase/pull/11956))
+- **[App templates]** Status badges are now compact and drawn without an outline, closer to shadcn's badge. ([#11958](https://github.com/nocobase/nocobase/pull/11958))
+
+### 🐛 Bug Fixes
+
+- **[Background jobs]** Check composed Worker RPC host methods against the required interface at compile time. ([#11942](https://github.com/nocobase/nocobase/pull/11942))
+
+## [nocobase-v3-beta/2026-12-08.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-08.1)
+
+### 🎉 New Features
+
+- **[Agents]**
+  - The Agent panel shows a reply's reasoning and tool calls as one collapsible summary line per group, with readable command output, file diffs, approval cards and a clear card when a run fails. ([#11856](https://github.com/nocobase/nocobase/pull/11856))
+  - Add Chat Agents for model service chat models, picked by name in the chat panel; add Chat and Coding Agents by checking models in one drawer, or a chat model by its ID; add Chat Agents for newly checked chat models when saving a model service; and see why an agent is unavailable now, and where to fix it, in a tooltip on the Agents list. ([#11879](https://github.com/nocobase/nocobase/pull/11879))
+- **[Server]** Server plugins can register their own WebSocket endpoints alongside the built-in realtime endpoint. ([#11861](https://github.com/nocobase/nocobase/pull/11861))
+- **[CLI]** Serve CLI downloads at a configurable path and use `nocobase cli build --package` to package an installed Node.js command. ([#11862](https://github.com/nocobase/nocobase/pull/11862))
+- **[Notifications]**
+  - Notification senders can choose delivery channels per event, and administrators can see which channels the sender controls. ([#11931](https://github.com/nocobase/nocobase/pull/11931))
+  - Administrators can edit and preview supported notification titles and messages in each language, or restore their defaults. ([#11932](https://github.com/nocobase/nocobase/pull/11932))
+- **[Background jobs]** Run tasks in dedicated Node.js worker threads with cancellation and request-response messaging. ([#11934](https://github.com/nocobase/nocobase/pull/11934))
+
+### 🚀 Improvements
+
+- **[Agents]**
+  - Agent conversations show actionable model failures, retain optional denial reasons, and let users read all saved tool output. ([#11877](https://github.com/nocobase/nocobase/pull/11877))
+  - A failed, cancelled or unconfirmed agent reply is now shown once, as one status card in the reply's place with Resend or Refresh history on the latest turn. ([#11925](https://github.com/nocobase/nocobase/pull/11925))
+  - Chat Agent conversations and the default agent setting show the Chat Agent's real name instead of "Online agent", including after it is renamed, disabled or deleted. ([#11930](https://github.com/nocobase/nocobase/pull/11930))
+- **[Users]** Drag user-scope conditions into order and select multiple roles directly on pages that enable this option. ([#11880](https://github.com/nocobase/nocobase/pull/11880))
+- **[App templates]** The Examples application template is retired: `create-app` no longer offers `--template examples`, and Default is the open-source template. ([#11935](https://github.com/nocobase/nocobase/pull/11935))
+- **[Background jobs]** Run tasks in Worker threads with typed host callbacks, progress reporting, and cancellation. ([#11939](https://github.com/nocobase/nocobase/pull/11939))
+
+### 🐛 Bug Fixes
+
+- **[Agents]** The agent conversation's scrollbar in the side panel and the conversations workspace now runs along the right edge, with space between the messages and the scrollbar. ([#11917](https://github.com/nocobase/nocobase/pull/11917))
+- **[CLI]** Fixed a Windows startup timeout that could prevent `pnpm dev` from serving the application. ([#11926](https://github.com/nocobase/nocobase/pull/11926))
+- **[Agent runner]**
+  - Long tool titles no longer interrupt run updates, and if the server rejects an event batch the runner stops the agent and reports why. ([#11929](https://github.com/nocobase/nocobase/pull/11929))
+  - Coding agents can retry temporary model service failures without losing access to the model on the runner. ([#11938](https://github.com/nocobase/nocobase/pull/11938))
+
 ## [nocobase-v3-beta/2026-12-04.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-04.1)
 
 ### 🎉 New Features

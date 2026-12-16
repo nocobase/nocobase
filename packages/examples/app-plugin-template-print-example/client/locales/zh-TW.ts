@@ -13,7 +13,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   loading: '正在載入發票...',
   empty: '您的報價存取範圍內沒有可用的發票。',
   emptyHint:
-    '執行示例資料庫任務並以 sales_manager 身份登入，或使用可以檢視連結的銷售報價的帳戶。',
+    '執行應用程式的資料庫任務並以 sales_manager 身份登入，或使用可以檢視連結的銷售報價的帳戶。',
   loadFailed: '無法載入發票。',
   download: '下載 DOCX',
   downloading: '渲染…',

@@ -732,24 +732,35 @@ describe('historical Runner conversation domain', () => {
       for (const action of ['', '/events'])
         expect(
           (
-            await h.request('GET', `/agents/runs/${sent.run!.id}${action}`, {
-              user,
-              can: MANAGE,
-            })
+            await h.request(
+              'GET',
+              `/settings/agents/runs/${sent.run!.id}${action}`,
+              {
+                user,
+                can: MANAGE,
+              },
+            )
           ).status,
         ).toBe(404);
       expect(
         (
-          await h.request('POST', `/agents/runs/${sent.run!.id}/cancel`, {
-            user,
-            can: MANAGE,
-          })
+          await h.request(
+            'POST',
+            `/settings/agents/runs/${sent.run!.id}/cancel`,
+            {
+              user,
+              can: MANAGE,
+            },
+          )
         ).status,
       ).toBe(404);
     }
     expect(
-      (await h.request('GET', `/agents/runs/${sent.run!.id}`, { user: ALICE }))
-        .status,
+      (
+        await h.request('GET', `/me/agents/runs/${sent.run!.id}`, {
+          user: ALICE,
+        })
+      ).status,
     ).toBe(200);
   });
 
@@ -834,10 +845,12 @@ describe('historical Runner conversation domain', () => {
     const sent = await send(id, 'Do it');
     const key = await h.registerRunner();
     await claim(h, key);
-    await runner(key).post(sent.run!.id, 'fail', { reason: 'toolAuth' });
+    await runner(key).post(sent.run!.id, 'start', start);
+    h.clock.advance(151_000);
+    expect(await h.sweep()).toMatchObject({ runnersOffline: 1, failed: 1 });
     expect((await messages(id)).at(-1)).toMatchObject({
       role: 'system',
-      metadata: { notice: { code: 'runFailed', reason: 'toolAuth' } },
+      metadata: { notice: { code: 'runFailed', reason: 'runnerOffline' } },
     });
   });
 

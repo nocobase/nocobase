@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const ptBR: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'Minha conta',
+    myDepartment: 'Meu departamento',
+    nonProtected: 'Contas não protegidas (exceto executivos)',
+  },
   actions: {
     close: 'Fechar',
   },
@@ -64,6 +69,53 @@ const ptBR: LocaleResource<typeof enUS> = {
     refreshing: 'Atualizando',
   },
   management: {
+    assignRoleRequired:
+      'Criar um usuário também define seus papéis, e você não tem permissão para atribuir papéis. Peça essa permissão a um administrador.',
+    createdAt: 'Criado em',
+    delete: 'Excluir',
+    deleteHint:
+      'A conta é removida e não poderá mais entrar. Esta ação não pode ser desfeita.',
+    deleteTitle: 'Excluir o usuário "{{name}}"?',
+    edit: 'Editar',
+    hidePassword: 'Ocultar senha',
+    moreRoles: '+{{count}}',
+    newPassword: 'Nova senha',
+    noRoleDefaultAccess:
+      'Nenhum papel selecionado. Este usuário mantém o acesso que todo usuário conectado tem.',
+    passwordHint: 'De {{min}} a {{max}} caracteres.',
+    refresh: 'Atualizar',
+    resetPassword: 'Redefinir senha',
+    resetPasswordRetry:
+      'A última tentativa não terminou. Confirme para enviar a mesma senha novamente.',
+    resetPasswordHint:
+      'Defina uma nova senha e compartilhe-a com o usuário de forma segura. A senha atual deixará de funcionar.',
+    resetPasswordTitle: 'Redefinir a senha de "{{name}}"?',
+    showPassword: 'Mostrar senha',
+    errors: {
+      deletionNotConfigured:
+        'Este aplicativo não permite excluir usuários. Desative a conta em vez disso.',
+      emailConflict: 'Este e-mail já é usado por outra conta.',
+      invalidInvitation:
+        'Um ou mais endereços não podem ser convidados. Verifique-os e tente novamente.',
+      invitationClosed:
+        'Este convite já foi aceito ou revogado. Atualize a lista.',
+      invitationLinkForbidden:
+        'Somente quem enviou o convite pode obter o link. Reenvie-o por e-mail em vez disso.',
+      lastAssignment:
+        'Esta é a última conta com um papel que sempre precisa de alguém. Atribua esse papel a outra conta primeiro.',
+      precondition: 'Esta ação não é permitida no estado atual da conta.',
+      protectedRole:
+        'Este papel é protegido e não pode ser atribuído ou removido aqui.',
+      selfDelete: 'Você não pode excluir a própria conta.',
+      serviceAccountPassword:
+        'Uma conta de serviço não tem senha; ela acessa apenas com chaves de API.',
+      invalidUsername:
+        'Este nome de usuário não atende às regras: 3–30 caracteres, apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
+      usernameCharacters:
+        'Um nome de usuário só pode conter letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.), sem espaços, hífens ou outros caracteres.',
+      usernameLength: 'Um nome de usuário deve ter de 3 a 30 caracteres.',
+      usernameConflict: 'Este nome de usuário já é usado por outra conta.',
+    },
     actions: 'Ações',
     actionsFor: 'Ações para {{name}}',
     all: 'Todos os status',
@@ -128,19 +180,75 @@ const ptBR: LocaleResource<typeof enUS> = {
     total_one: '{{count}} usuário',
     total_other: '{{count}} usuários',
     userActionSaved: {
+      resetPassword: 'Senha de "{{name}}" redefinida',
+      delete: 'Usuário "{{name}}" excluído',
       disable: 'Usuário "{{name}}" desativado',
       enable: 'Usuário "{{name}}" ativado',
       revokeSessions: 'Sessões ativas de "{{name}}" revogadas',
     },
     userSearch: 'Buscar nomes, nomes de usuário ou e-mails',
+    outcomeUnresolved:
+      'O resultado de um salvamento anterior deste formulário é desconhecido e o que foi digitado não está mais aqui. Verifique primeiro na lista de usuários se foi salvo. Se não estiver, escolha “Não foi salvo, continuar” para preencher o formulário novamente.',
+    outcomeNotSaved: 'Não foi salvo, continuar',
     username: 'Nome de usuário',
+    usernameHint:
+      '3–30 caracteres: apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
+    outcomeUnknown:
+      'O resultado do último salvamento é desconhecido; o que você digitou foi mantido. Tente novamente para enviar o mesmo conteúdo ou confira na lista de usuários se foi salvo.',
     users: 'Usuários',
     usersDescription: 'Gerencie contas, acessos e sessões ativas.',
     total_many: '{{count}} de usuários',
   },
+  invitations: {
+    actionFailed: 'Não foi possível atualizar o convite',
+    actionsFor: 'Ações do convite para {{email}}',
+    copyLink: 'Copiar link',
+    copyManually:
+      'Não foi possível copiar automaticamente. O link está selecionado; copie-o você mesmo.',
+    done: 'Concluir',
+    emails: 'Endereços de e-mail',
+    emailsPlaceholder: 'Um por linha ou separados por vírgulas',
+    emailsRequired: 'Informe pelo menos um endereço de e-mail.',
+    expired: 'Expirado',
+    expiredAt: 'Expirou em {{date}}',
+    expiresAt: 'Expira em {{date}}',
+    invalidEmails: 'Endereços de e-mail inválidos: {{emails}}',
+    invite: 'Convidar usuários',
+    inviteHint:
+      'Cada endereço recebe um convite para criar uma conta. Endereços que já têm conta são ignorados.',
+    inviteTitle: 'Convidar usuários',
+    invitedBy: 'Convidado por {{name}}',
+    inviting: 'Convidando…',
+    loadingRoles: 'Carregando os papéis que o convite pode atribuir…',
+    linkCopied: 'Link copiado',
+    linkFor: 'Link de convite para {{email}}',
+    linkHint: 'Este novo link substitui o anterior, que não funciona mais.',
+    linkTitle: 'Link de convite para {{email}}',
+    newLink: 'Copiar novo link',
+    notSent:
+      'Não foi possível enviar o e-mail de convite para {{email}}. Tente novamente mais tarde.',
+    outcome: {
+      emailSent: 'E-mail de convite enviado.',
+      existingUser: 'Já tem uma conta; nenhum convite foi criado.',
+      linkOnly:
+        'Nenhum e-mail foi enviado. Copie o link e compartilhe com essa pessoa.',
+    },
+    pending: 'Pendente',
+    resend: 'Reenviar e-mail',
+    resent: 'Convite reenviado para {{email}}',
+    results: 'Resultados do convite',
+    resultsHint: 'O resultado de cada endereço:',
+    revoke: 'Revogar',
+    revokeHint:
+      'O link deixará de funcionar. Você pode convidar este endereço novamente depois.',
+    revokeTitle: 'Revogar o convite para {{email}}?',
+    revoked: 'Convite para {{email}} revogado',
+    send: 'Enviar convites',
+    title: 'Convites ({{count}})',
+  },
   humanOnly: {
     manageAccounts:
-      'Somente uma pessoa gerencia contas: nenhuma chave de API pode fazer isso.',
+      'Somente pessoas conectadas podem alterar contas. As chaves de API só podem ler o diretório de usuários com permissão explícita.',
   },
   page: {
     roles: 'Papéis',
@@ -180,11 +288,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     empty:
       'Ainda não há condições. Adicione uma para escolher quem é incluído.',
     addCondition: 'Adicionar condição',
-    or: 'ou',
     anyCondition:
       'Quem atende a qualquer condição é incluído; quem atende a várias é contado uma vez.',
-    moveUp: 'Mover {{label}} para cima',
-    moveDown: 'Mover {{label}} para baixo',
+    reorder: 'Reordenar {{label}}',
     remove: 'Remover {{label}}',
     unknownType:
       'O tipo de condição “{{type}}” não está disponível neste aplicativo. Remova-a ou instale o plugin que o fornece.',
@@ -239,7 +345,10 @@ const ptBR: LocaleResource<typeof enUS> = {
     email: 'E-mail',
     name: 'Nome',
     username: 'Nome de usuário (opcional)',
-    usernameHint: 'Você pode usar este nome de usuário para entrar.',
+    outcomeUnknown:
+      'Não foi possível confirmar se sua conta foi criada. O que você digitou foi mantido. Tente novamente para enviar os mesmos dados; isso nunca cria uma segunda conta.',
+    usernameHint:
+      'Você pode usar este nome de usuário para entrar. 3–30 caracteres: apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
     password: 'Senha',
     nameRequired: 'Digite seu nome.',
     passwordTooShort: 'A senha precisa de pelo menos caracteres {{min}}.',
@@ -254,6 +363,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Este endereço já possui uma conta. Faça login com ele para continuar.',
     alreadyHaveAccount: 'Já tem uma conta? Entre',
     goToLogin: 'Vá para fazer login',
+    accountCreated: 'Sua conta foi criada. Entre para continuar.',
     errors: {
       notFound: 'Este link de convite não é válido.',
       expired: 'Este convite expirou. Peça um novo.',

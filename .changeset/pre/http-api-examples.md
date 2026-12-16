@@ -10,7 +10,6 @@
 '@nocobase/app-plugin-skills-example': major
 '@nocobase/app-plugin-template-print-example': major
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Move the example plugins' routes onto the HTTP API specification. Every example route now lives under a camelCase namespace, answers `{ data }` (lists `{ data, meta }`), validates its input with `zod` (an invalid request is `400 INVALID_INPUT` with `fieldViolations`, and an unknown body field is rejected), and reports failures in the standard error body with the example's namespace as `domain`. Clients branch on `error.reason`.

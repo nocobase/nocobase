@@ -4,7 +4,7 @@ import {
   MAX_PAGE_SIZE,
   SearchQuery,
   SpaceOnlyQuery,
-} from '../server/routes/schemas.js';
+} from '../server/route-schemas.js';
 import { chunksRepo, spacesRepo } from '../server/services/store.js';
 import {
   ADMIN,

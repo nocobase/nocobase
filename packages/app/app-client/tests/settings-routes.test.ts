@@ -212,6 +212,13 @@ describe('defineSystemSettingsRoutes', () => {
       ]),
     ).toEqual([
       [
+        '@nocobase/app-client:systemSettings.application',
+        'application',
+        '/settings',
+        'settings.categories.application',
+        50,
+      ],
+      [
         '@nocobase/app-client:systemSettings.account',
         'account',
         '/settings',
@@ -264,6 +271,10 @@ describe('defineSystemSettingsRoutes', () => {
     expect(Object.values(SYSTEM_SETTINGS_CATEGORIES)).toEqual(
       categories.map((route) => route.category),
     );
+    // Each has an icon of its own, for a menu that draws categories as entries.
+    const icons = categories.map((route) => route.navigation?.icon);
+    expect(icons.every((icon) => icon !== undefined)).toBe(true);
+    expect(new Set(icons).size).toBe(icons.length);
     // A surface nobody contributes to gets no categories.
     expect(routes.some(isPersonalSettingsRoute)).toBe(false);
   });
@@ -291,6 +302,7 @@ describe('defineSystemSettingsRoutes', () => {
       },
     ]);
     expect(systemMenu(routes).map(([id]) => id)).toEqual([
+      'application',
       'account',
       'automation',
       'messages',
@@ -303,14 +315,21 @@ describe('defineSystemSettingsRoutes', () => {
     expect(
       flatten(routes).find((route) => route.name === 'multiApp'),
     ).toBeUndefined();
-    expect(
-      flatten(routes).find((route) => route.category === 'multiApp'),
-    ).toMatchObject({
+    const multiApp = flatten(routes).find(
+      (route) => route.category === 'multiApp',
+    );
+    expect(multiApp).toMatchObject({
       id: '@example/multi-app:systemSettings.multiApp',
       name: 'systemSettings.multiApp',
       kind: 'category',
       category: 'multiApp',
     });
+    // A plugin category declaring no icon gets a generic one, unlike any built-in category's.
+    const builtInIcons = routes
+      .filter((route) => route.kind === 'category' && route !== multiApp)
+      .map((route) => route.navigation?.icon);
+    expect(multiApp?.navigation?.icon).toBeDefined();
+    expect(builtInIcons).not.toContain(multiApp?.navigation?.icon);
     expect(() =>
       resolveAppClientContributions([
         app,
@@ -587,7 +606,7 @@ describe('defineSystemSettingsRoutes', () => {
       ['roles', '/settings/permissions/roles', undefined],
       ['rules', '/settings/permissions/rules', undefined],
     ]);
-    expect(systemMenu(routes)[0]).toEqual(['account', ['permissions']]);
+    expect(systemMenu(routes)[1]).toEqual(['account', ['permissions']]);
   });
 
   it('orders a plugin page in its category regardless of registration order', () => {
@@ -605,7 +624,7 @@ describe('defineSystemSettingsRoutes', () => {
       [own, plugin],
     ]) {
       const { routes } = resolveAppClientContributions(contributions);
-      expect(systemMenu(routes)[0]).toEqual(['account', ['users', 'apiKeys']]);
+      expect(systemMenu(routes)[1]).toEqual(['account', ['users', 'apiKeys']]);
     }
   });
 
@@ -638,7 +657,7 @@ describe('defineSystemSettingsRoutes', () => {
         source: 'application',
         routes: defineSettingsCategories('systemSettings', {
           system: { title: 'settings.administration' },
-          ai: { order: 50 },
+          ai: { order: 10 },
           messages: { hidden: true },
           unknown: { order: 1 },
         }),
@@ -655,6 +674,7 @@ describe('defineSystemSettingsRoutes', () => {
     const menu = systemMenu(routes);
     expect(menu.map(([id]) => id)).toEqual([
       'ai',
+      'application',
       'account',
       'automation',
       'data',

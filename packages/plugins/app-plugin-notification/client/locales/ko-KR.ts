@@ -4,9 +4,15 @@ import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   templates: {
+    inheritHint: '필드를 비우면 기본 문구로 돌아갑니다.',
+    messageTitle: '제목',
+    messageBody: '본문',
+    save: '저장',
+    invalidTemplate: '잘못된 템플릿 또는 알 수 없는 변수입니다.',
+    templateChanged: '템플릿이 변경되었습니다. 다시 불러오세요.',
     title: '알림 템플릿',
     coverage:
-      '시스템이 자동으로 보내는 알림과 그 내용입니다. 워크플로나 사용자 지정 코드로 보내는 알림은 표시되지 않을 수 있습니다. 이 페이지는 보기 전용입니다.',
+      '시스템이 자동으로 보내는 알림과 그 내용입니다. 워크플로나 사용자 코드가 직접 보내는 알림은 포함되지 않습니다.',
     filters: '템플릿 필터',
     search: '템플릿 검색',
     category: '분류',
@@ -24,7 +30,7 @@ const koKR: LocaleResource<typeof enUS> = {
     singleLocale: '{{language}}로만 보냅니다.',
     status: '발송 채널',
     statusHelp:
-      '각 채널이 설정되었는지만 보여 줍니다. 연결을 테스트하거나 알림이 전달되는지 확인하지는 않습니다.',
+      '채널 정책은 플러그인이 선언하며 여기서는 읽기 전용입니다. "설정됨"은 config.yml에 사용 가능한 채널이 있다는 뜻일 뿐, 전달을 보장하지 않습니다.',
     configured: '설정됨',
     unconfigured: '설정 안 됨',
     enabled: '켜짐',
@@ -32,15 +38,11 @@ const koKR: LocaleResource<typeof enUS> = {
     variables: '변수',
     variablesHelp: '알림을 보낼 때 실제 값으로 바뀌는 자리 표시자입니다.',
     language: '언어',
-    synthetic:
-      '가상의 샘플 데이터를 사용합니다. 미리 보기로는 알림이 발송되지 않습니다.',
-    definition: '변수가 포함된 템플릿',
+    synthetic: '가상의 예시 데이터를 사용하며 보내지 않습니다.',
     preview: '미리 보기',
-    html: 'HTML 버전(코드로 표시)',
     technical: '기술 정보',
     templateId: '템플릿 ID',
     package: '패키지',
-    channelNames: '채널 이름',
     channelTypes: {
       inApp: '앱 내 메시지',
       email: '이메일',
@@ -52,6 +54,34 @@ const koKR: LocaleResource<typeof enUS> = {
     retry: '다시 시도',
     empty: '아직 알림 템플릿이 없습니다.',
     noResults: '필터 조건에 맞는 템플릿이 없습니다.',
+    allCategories: '모든 분류',
+    allChannels: '모든 채널',
+    builtIn: '기본 문구 사용 중',
+    customized: '사용자 지정 문구 사용 중',
+    discard: '변경 사항 버리기',
+    discardOnClose: '닫으면 문구 변경 사항이 사라집니다.',
+    discardOnLanguage:
+      '언어를 바꾸면 현재 언어의 저장하지 않은 변경 사항이 사라집니다.',
+    discardTitle: '저장하지 않은 변경 사항을 버릴까요?',
+    editForbidden: '문구를 변경하려면 관리 권한이 필요합니다.',
+    insertVariable: '변수 삽입:',
+    keepEditing: '계속 편집',
+    kind: '알림 유형',
+    noChannel: '채널 없음',
+    notEditable:
+      '이 알림 유형의 문구는 플러그인 코드가 제공하므로 여기서 변경할 수 없습니다.',
+    reload: '다시 불러오기',
+    restore: '기본 문구로 복원',
+    restoreDescription:
+      '{{language}}의 사용자 지정 제목과 본문을 삭제하고 기본 문구를 다시 사용합니다.',
+    restoreTitle: '기본 문구로 복원할까요?',
+    restored: '기본 문구로 복원했습니다.',
+    saveFailed: '문구를 저장하지 못했습니다.',
+    saved: '문구를 저장했습니다.',
+    text: '문구',
+    unknownVariables:
+      '알 수 없는 변수 {{variables}}가 있습니다. 수정한 뒤 저장하세요.',
+    unsaved: '저장하지 않은 변경 사항',
   },
   logs: {
     deliveryOperations: '발송 작업',
@@ -122,7 +152,7 @@ const koKR: LocaleResource<typeof enUS> = {
   settings: {
     title: '알림',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
+      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
       kinds: 'Notification kinds',
@@ -131,36 +161,38 @@ const koKR: LocaleResource<typeof enUS> = {
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized: '세션이 만료되었습니다. 다시 로그인하세요.',
+      network: '서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
+    failedBadge: '{{count}} 실패',
+    refresh: '새로 고침',
   },
   channels: {
-    configuration: 'Configuration',
     builtin: 'Built in · no setup required',
-    guideTitle: 'Add or change a channel',
-    promptTitle: 'Development agent prompt',
-    copyPrompt: 'Copy prompt',
+    guideTitle: '채널 추가 또는 변경 방법',
+    promptTitle: '개발 에이전트용 프롬프트',
     copied: 'Prompt copied.',
-    manualCopy: 'Select the prompt and copy it manually.',
+    manualCopy: '복사하지 못했습니다. 텍스트를 선택해 직접 복사하세요.',
     agentPrompt:
-      'Configure {{type}} in this NocoBase application. Check the installed notification plugins and use the application configuration mechanism for {{fields}}. Map secrets explicitly from the deployment environment. Keep credentials out of version control. Explain which files and environment variables change, how to restart, and who will receive the channel test.',
+      '이 NocoBase 애플리케이션에서 "{{type}}" 알림 채널을 구성하세요. 먼저 이를 제공하는 플러그인이 등록되었는지 확인한 뒤 애플리케이션 구성으로 {{fields}}을(를) 설정하세요. 비밀 값은 배포 환경에서 명시적으로 매핑하고 자격 증명은 저장소 밖에 두세요. 끝나면 변경한 파일과 배포에 필요한 환경 변수를 나열하고, 재시작 방법, 테스트 방법, 테스트 메시지 수신자를 설명하세요.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: 'Failed deliveries in the last 24 hours: {{count}}.',
+    failureSummary: '최근 24시간 동안 {{count}}건의 발송이 실패했습니다.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',
       'dingtalk-webhook': 'DingTalk group',
       'web-push': 'Browser push',
       sms: 'SMS',
-      retry: 'Retry policy',
+      retry: '재시도 정책',
     },
     title: 'Channels',
     failing:
       'Failed deliveries on {{channel}} in the last 24 hours: {{count}}.',
-    showFailures: 'Show failures',
+    showFailures: '실패 기록 보기',
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
@@ -180,27 +212,71 @@ const koKR: LocaleResource<typeof enUS> = {
     delivery: {
       title: 'Delivery',
       retry: 'Retries',
-      noRetry: 'No automatic retry after failure',
-      retryValue: 'Up to {{count}} attempts, {{seconds}} s apart',
+      noRetry: '발송 재시도: 실패 후 재시도 안 함',
+      retryValue: '발송 재시도: 실패 후 최대 {{count}}회, {{seconds}}초 간격',
       retryHint: 'Set with notification.retry in config.yml.',
       jobs: 'Jobs',
       jobsHint: 'Deliveries run as background jobs on this configuration.',
     },
     howTo: 'Channel configuration guide',
     howToHint:
-      'Add a channel under notification.channels in config.yml and restart the application. A channel type comes from an installed plugin; secrets belong in environment variables.',
+      'config.yml의 notification.channels에 채널을 추가하고 애플리케이션을 재시작하세요. 설치된 플러그인이 제공하는 채널 유형만 표시합니다. 비밀 값은 환경 변수에 두세요.',
     testTitle: 'Test {{channel}}',
     testToYou:
       'Sends a test notification to you only, on your own account or devices. It appears in the delivery log.',
     testToGroup:
       'Sends one test message to the group or address this channel is set up with. It appears in the delivery log.',
     testSend: 'Send test',
-    testSent: 'Test request {{id}}',
+    testSent:
+      '테스트가 접수되었습니다 · 기록 {{id}}. 최근 24시간 집계가 갱신되었습니다.',
     testFailed: 'The test could not be sent.',
+    acceptedLabel: '· 접수',
+    attention: '확인 필요',
+    builtinBadge: '기본 제공',
+    config: {
+      audience: '발송 대상',
+      description:
+        'config.yml의 notification.channels.{{name}}에서 읽으며 읽기 전용입니다. 변경 사항은 재시작 후 적용됩니다.',
+      disabled: '사용 안 함 (enabled: false)',
+      enabled: '사용 중',
+      howToChange: '변경 방법',
+      name: '채널 이름',
+      secretHint: '비밀 값은 설정 여부만 표시하고 내용은 표시하지 않습니다.',
+      set: '설정됨',
+      settings: '설정',
+      status: '상태',
+      type: '유형',
+      unset: '설정 안 됨',
+    },
+    configured: '구성된 채널',
+    configuredHint:
+      'config.yml의 notification.channels에서 읽음, 변경 사항은 재시작 후 적용',
+    copy: '복사',
+    emptyHint:
+      '이메일, 그룹 봇, SMS, 브라우저 푸시는 config.yml의 notification.channels에 추가하며 재시작 후 여기에 표시됩니다.',
+    emptyTitle: '아직 다른 채널이 없습니다',
+    howToAdd: '채널 추가 방법',
+    noFailures: '실패 없음',
+    pendingCount: '대기/재시도 중 {{count}}',
+    showDeliveries: '발송 기록 보기',
+    testDisabled: '이 채널은 config.yml에서 사용 중지되었습니다.',
+    testSending: '보내는 중…',
+    testToEmail:
+      '계정 이메일 주소로만 테스트 이메일 1통을 보내고 발송 기록에 남깁니다.',
+    testToInbox:
+      '내 앱 받은편지함으로 테스트 메시지 1건을 보내고 발송 기록에 남깁니다.',
+    testToPhone:
+      '인증된 휴대폰 번호로만 테스트 문자 1건을 보내고 발송 기록에 남깁니다.',
+    testUnsupported: '이 채널 유형은 테스트를 보낼 수 없습니다.',
+    unknownCount: '결과 알 수 없음 {{count}}',
+    viewConfig: '{{channel}} 구성 보기',
+    yamlCopied: '구성 예시를 복사했습니다.',
+    yamlTitle: 'config.yml 예시',
   },
   kinds: {
     policies: {
-      required: 'Always',
+      sender: '발신자가 선택',
+      required: '항상',
       on: 'On by default',
       off: 'Off by default',
     },
@@ -210,6 +286,11 @@ const koKR: LocaleResource<typeof enUS> = {
     sentLast7Days: 'Sent {{count}} in 7 days',
     policyTitle: 'Channel policy',
     personCanChange: 'each person can change it',
+    adjustableShort: '사용자가 변경 가능',
+    notAdjustableShort: '사용자가 변경 불가',
+    policyHint:
+      '항상: 사용자가 끌 수 없습니다. 기본 켜짐/꺼짐: 개인 설정 › 알림에서 변경할 수 있습니다. 채널 정책은 알림 유형을 등록한 플러그인이 선언합니다.',
+    senderSelects: '발신자가 채널을 선택해 구성된 채널로 바로 발송',
   },
   channelTypes: {
     'in-app': 'In-app messages',
@@ -238,17 +319,16 @@ const koKR: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Recipient or source ID',
+    search: '수신자, 알림 ID 또는 출처 ID(정확히 일치)',
     columns: {
       time: 'Time',
       notification: 'Notification',
       channel: 'Channel',
       recipient: 'Recipient',
       result: 'Result',
-      attempts: 'Attempts',
+      attempts: '시도',
     },
     directSend: 'Direct send',
-    loadMore: 'Load more',
     empty: 'No deliveries match these filters.',
     details: 'Delivery details',
     source: 'Source',
@@ -268,18 +348,206 @@ const koKR: LocaleResource<typeof enUS> = {
       'Sends this delivery again on {{channel}}. The reason is kept in the retry audit.',
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
+    allChannels: '모든 채널',
+    allKinds: '모든 알림 유형',
+    clearFilters: '필터 지우기',
+    clearSearch: '검색 지우기',
+    copied: '복사했습니다.',
+    copy: '{{value}} 복사',
+    deliveryId: '발송 ID',
+    notificationId: '알림 ID',
+    emptyHint: '알림을 보내면 발송 기록이 여기에 표시됩니다.',
+    emptyTitle: '아직 발송 기록이 없습니다',
+    noResults: '필터와 일치하는 발송 기록이 없습니다.',
+    reasonPlaceholder: '예: SMTP 비밀번호를 갱신함',
+    recipientLabel: '수신자',
+    retried: '발송을 다시 제출했습니다.',
+    total: '총 {{count}}건',
   },
   preferences: {
     title: '알림',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: '수신 방법',
+      inApp: '켜짐',
+      inAppDetail: '상단 바 종과 받은 알림 페이지',
+      noEmail: '이메일 주소 없음',
+      emailDetail: '계정 이메일',
+    },
+    tableTitle: '알림 수신 설정',
+    tableDescription:
+      '각 스위치는 개별로 저장되며 다른 스위치에 영향을 주지 않습니다.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      '잠금 표시된 “항상 발송”은 알림 정책으로 정해져 끌 수 없습니다.',
+    notSent: '이 채널로는 발송되지 않음',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      '설치된 플러그인이 수신 방법을 선택할 수 있는 알림을 보내면 여기에 표시됩니다. 멤버 초대처럼 발신자가 채널을 정하는 알림은 포함되지 않습니다.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        '세션이 만료되었습니다. 다시 로그인하여 알림 설정을 확인하세요.',
+      forbidden: '개인 알림 설정을 볼 권한이 없습니다.',
+      notFound: '이 애플리케이션에서는 개인 알림 설정을 사용할 수 없습니다.',
+      network: '서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.',
+      failed: '알림 설정을 불러오지 못했습니다. 다시 시도하세요.',
+    },
+  },
+  dataTable: {
+    firstPage: '첫 페이지',
+    lastPage: '마지막 페이지',
+    nextPage: '다음 페이지',
+    previousPage: '이전 페이지',
+    pageOf: '{{pageCount}}페이지 중 {{page}}페이지',
+    rowsPerPage: '페이지당 행 수',
+    selectedCount: '{{total}}행 중 {{selected}}행 선택됨.',
+  },
+  configForms: {
+    section: {
+      title: '알림 채널',
+      description: '알림을 보내는 채널. 앱 내 받은편지함은 기본 제공됩니다',
+      channels: '알림 채널',
+    },
+    builtIn: {
+      title: '기본 제공 채널',
+      description:
+        '항상 사용할 수 있으며, 여기서 변경하거나 삭제할 수 없습니다.',
+      protected: '기본 제공 및 보호됨',
+      plugin: '플러그인이 제공하며 해당 섹션에서 설정합니다',
+      view: '보기',
+    },
+    variants: {
+      email: {
+        title: '이메일',
+        description: '시스템 메일 발신자로 보냄',
+        hint: '시스템 메일 발신자(mailers)에서 발신자를 고르세요. 발신자는 그 섹션에서 추가하고 변경하며, 이 채널은 그중 하나를 참조할 뿐입니다.',
+      },
+      smtp: {
+        title: 'SMTP',
+        description: '자체 SMTP 서버',
+        hint: '자체 SMTP 서버를 쓰는 채널용입니다. 여러 기능이 메일을 보낸다면 공유 메일 발신자를 참조하는 이메일 채널을 권장합니다.',
+      },
+      resend: {
+        title: 'Resend',
+        description: 'Resend 이메일 API',
+        hint: 'Resend 대시보드에서 API 키를 만들고 보내는 주소의 도메인을 인증하세요.',
+      },
+      sms: {
+        title: 'SMS',
+        description: 'Alibaba Cloud 또는 Tencent Cloud SMS',
+        hint: '서비스를 고른 뒤 aliyun 또는 tencent 아래에 자격 증명을 입력하세요. 알림 종류마다 승인된 템플릿이 필요합니다. templates.<kind>.templateId를 설정하고 templates.<kind>.params.<name>으로 템플릿 매개변수를 채우세요.',
+      },
+      'feishu-webhook': {
+        title: 'Feishu 웹훅',
+        description: 'Feishu 그룹 봇',
+        hint: 'Feishu 그룹에 사용자 지정 봇을 추가하고 웹훅 URL을 붙여 넣으세요. 서명 검증이 켜져 있으면 서명 시크릿도 설정하세요.',
+      },
+      'dingtalk-webhook': {
+        title: 'DingTalk 웹훅',
+        description: 'DingTalk 그룹 로봇',
+        hint: 'DingTalk 그룹에 사용자 지정 로봇을 추가하고 웹훅 URL을 붙여 넣으세요. 로봇이 서명을 쓰면 서명 시크릿도 설정하세요.',
+      },
+      'wecom-webhook': {
+        title: 'WeCom 웹훅',
+        description: 'WeCom 그룹 로봇',
+        hint: 'WeCom에서 그룹 로봇을 추가하고 https://qyapi.weixin.qq.com/으로 시작하는 웹훅 URL을 붙여 넣으세요.',
+      },
+    },
+    fields: {
+      enabled: {
+        title: '사용',
+        description: '이 채널로 알림을 보냅니다.',
+      },
+      mailer: {
+        title: '메일 발신자',
+        description: '이 채널이 사용하는 시스템 메일 발신자 항목.',
+      },
+      from: {
+        title: '보낸 사람',
+        description: '예: NocoBase <noreply@example.com>.',
+      },
+      replyTo: {
+        title: '회신 주소',
+      },
+      host: {
+        title: 'SMTP 호스트',
+      },
+      port: {
+        title: 'SMTP 포트',
+      },
+      secure: {
+        title: '처음부터 TLS',
+        description: '처음부터 TLS로 연결합니다. 보통 465 포트입니다.',
+      },
+      authUser: {
+        title: '사용자 이름',
+      },
+      authPass: {
+        title: '비밀번호',
+        description:
+          '암호화해 저장합니다. 편집 시 비워 두면 현재 값을 유지합니다.',
+      },
+      apiKey: {
+        title: 'API 키',
+        description:
+          '암호화해 저장합니다. 편집 시 비워 두면 현재 값을 유지합니다.',
+      },
+      service: {
+        title: 'SMS 서비스',
+        description: 'aliyun 또는 tencent. 해당 자격 증명을 입력하세요.',
+      },
+      signName: {
+        title: '서명',
+        description: '승인된 SMS 서명.',
+      },
+      templateId: {
+        title: '템플릿 ID',
+        description: '이 알림 종류에 쓰는 승인된 템플릿.',
+      },
+      templateParam: {
+        title: '템플릿 매개변수',
+        description: '알림의 값으로 템플릿 매개변수를 채웁니다.',
+      },
+      aliyunAccessKeyId: {
+        title: 'Alibaba Cloud AccessKey ID',
+      },
+      aliyunAccessKeySecret: {
+        title: 'Alibaba Cloud AccessKey 시크릿',
+      },
+      aliyunEndpoint: {
+        title: 'Alibaba Cloud 엔드포인트',
+      },
+      aliyunRegionId: {
+        title: 'Alibaba Cloud 리전',
+      },
+      tencentSecretId: {
+        title: 'Tencent Cloud SecretId',
+      },
+      tencentSecretKey: {
+        title: 'Tencent Cloud SecretKey',
+      },
+      tencentSdkAppId: {
+        title: 'SMS SdkAppId',
+        description: 'Tencent Cloud 콘솔의 SMS 애플리케이션 ID.',
+      },
+      tencentEndpoint: {
+        title: 'Tencent Cloud 엔드포인트',
+      },
+      tencentRegion: {
+        title: 'Tencent Cloud 리전',
+      },
+      webhookUrl: {
+        title: '웹훅 URL',
+        description: '봇 토큰이 들어 있어 암호화해 저장합니다.',
+      },
+      secret: {
+        title: '서명 시크릿',
+        description: '봇이 서명을 검증할 때만 필요합니다.',
+      },
+    },
   },
 };
 

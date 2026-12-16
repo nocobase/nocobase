@@ -13,7 +13,6 @@
 '@nocobase/app-plugin-routes-example': patch
 '@nocobase/app-plugin-template-print-example': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Reduce mobile page padding consistently across application templates and plugin pages while preserving tablet and desktop spacing.

@@ -21,7 +21,7 @@ import {
   isAuthRequired,
   type AgentClientHandlers,
 } from './agent-process.js';
-import { continueSession, sessionChoices } from './client.js';
+import { configuresMode, continueSession, sessionChoices } from './client.js';
 import { allowedDir } from './folders.js';
 import type { ResolvedAgent } from './agents.js';
 import {
@@ -73,7 +73,7 @@ export interface WarmAgent {
   readonly process: AgentProcess;
   readonly acpSessionId: string;
   readonly choices: readonly SessionChoice[];
-  readonly modesOnly: boolean;
+  readonly legacyModes: acp.SessionModeState | null;
   readonly configurationSupported: boolean;
   /** What the agent said about its session since the discovery answered, for the session that takes it over. */
   readonly updates: readonly acp.SessionNotification[];
@@ -100,8 +100,7 @@ export class BridgeSession {
   #initialized = false;
   #closed = false;
   #choices: SessionChoice[] = [];
-  /** The agent offers session modes and no configuration options: the `mode` choice is set with `session/set_mode`. */
-  #modesOnly = false;
+  #legacyModes: acp.SessionModeState | null = null;
   /** The agent offers no full-access mode, so the session allows what it asks permission for (`AgentSpec.allowAll`). */
   #allowAll = false;
   #commands: SessionState['commands'] = [];
@@ -171,7 +170,7 @@ export class BridgeSession {
       process: agent,
       acpSessionId: this.#acpSessionId,
       choices: this.#choices,
-      modesOnly: this.#modesOnly,
+      legacyModes: this.#legacyModes,
       configurationSupported: this.#configurationSupported,
       updates,
     };
@@ -441,7 +440,7 @@ export class BridgeSession {
         this.#acpSessionId = warm.acpSessionId;
         this.#configurationSupported = warm.configurationSupported;
         this.#choices = [...warm.choices];
-        this.#modesOnly = warm.modesOnly;
+        this.#legacyModes = warm.legacyModes;
         this.#process = agent;
         for (const notification of warm.updates) this.#update(notification);
       } else {
@@ -462,7 +461,7 @@ export class BridgeSession {
         this.#process = agent;
         this.#configurationSupported =
           opened.configOptions != null || opened.modes != null;
-        this.#readChoices(opened.configOptions, opened.modes);
+        this.#readChoices(opened.configOptions, opened.modes ?? null);
       }
       this.#allowAll = resolved.spec.allowAll === true;
       this.#phase('configuring');
@@ -549,10 +548,10 @@ export class BridgeSession {
 
   #readChoices(
     configOptions: readonly acp.SessionConfigOption[] | null | undefined,
-    modes: acp.SessionModeState | null | undefined,
+    modes: acp.SessionModeState | null = this.#legacyModes,
   ): void {
     this.#choices = sessionChoices(configOptions, modes);
-    this.#modesOnly = !configOptions?.length && !!modes;
+    this.#legacyModes = configuresMode(configOptions) ? null : modes;
   }
 
   /** Applies the first of the agent's full-access modes it offers, then what the person chose, wherever they differ. */
@@ -601,7 +600,7 @@ export class BridgeSession {
     value: string,
   ): Promise<void> {
     const sessionId = this.#acpSessionId!;
-    if (this.#modesOnly) {
+    if (this.#legacyModes && choice.category === 'mode') {
       await agent.agent.request(acp.methods.agent.session.setMode, {
         sessionId,
         modeId: value,
@@ -616,14 +615,15 @@ export class BridgeSession {
           value,
         },
       );
-      if (response.configOptions)
-        this.#readChoices(response.configOptions, null);
+      if (response.configOptions) this.#readChoices(response.configOptions);
       else this.#setCurrent(choice.id, value);
     }
     this.#context.stateChanged();
   }
 
   #setCurrent(choiceId: string, value: string): void {
+    if (this.#legacyModes && choiceId === 'mode')
+      this.#legacyModes = { ...this.#legacyModes, currentModeId: value };
     this.#choices = normalizeSessionChoices(
       this.#choices.map((choice) =>
         choice.id === choiceId ? { ...choice, currentValue: value } : choice,
@@ -642,7 +642,7 @@ export class BridgeSession {
         return;
       }
       case 'config_option_update':
-        this.#readChoices(update.configOptions, null);
+        this.#readChoices(update.configOptions);
         this.#context.stateChanged();
         return;
       case 'available_commands_update':

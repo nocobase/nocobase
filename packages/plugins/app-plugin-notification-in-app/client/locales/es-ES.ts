@@ -11,7 +11,10 @@ const esES: LocaleResource<typeof enUS> = {
       todo: 'Pendiente',
     },
     categories: 'Categorías',
+    notificationCategories: 'Categorías de notificación',
     readAll: 'Marcar todo como leído',
+    readAllFailed:
+      'No se pudo marcar todo como leído. Inténtalo de nuevo más tarde.',
     open: 'Abrir',
     actions: {
       read: 'Marcar como leído',

@@ -4,6 +4,7 @@ import { AppConfig } from '../src/config/index.js';
 
 import {
   Application,
+  webSocketRegistryToken,
   type ApplicationOptions,
 } from '../src/application/index.js';
 import { createAppPaths } from '../src/config/index.js';
@@ -455,6 +456,31 @@ describe('application', () => {
 
     await app.shutdown();
   });
+
+  it.each(['/plugin/socket', '/ws'])(
+    'fails startup when WebSocket pathname %s is already registered',
+    async (pathname) => {
+      class WebSocketProvider extends ServiceProvider<Application> {
+        public readonly name = 'plugin-websocket';
+
+        public override boot(): void {
+          const registry = this.app.container.resolve(webSocketRegistryToken);
+          registry.register(pathname, () => null);
+          registry.register(pathname, () => null);
+        }
+      }
+
+      const app = new Application(createTestApplicationOptions());
+      app.addServiceProvider(WebSocketProvider);
+      try {
+        await expect(app.start()).rejects.toThrow(
+          `WebSocket pathname "${pathname}" is already registered.`,
+        );
+      } finally {
+        await app.shutdown();
+      }
+    },
+  );
 });
 
 class TestProvider extends ServiceProvider<Application> {

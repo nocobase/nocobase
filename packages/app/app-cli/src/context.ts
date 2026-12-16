@@ -58,9 +58,12 @@ export interface AppCommandContext {
     runtime: AppCommandRuntime,
   ) => Application | Promise<Application>;
   readonly rootDir: string;
-  readonly loadRuntime: (options?: {
-    prepareDatabaseDrivers?: boolean;
-  }) => Promise<AppCommandRuntime>;
+  readonly loadRuntime: (
+    options?: Pick<
+      Parameters<typeof resolveStandaloneAppRuntime>[1],
+      'prepareDatabaseDrivers' | 'env'
+    >,
+  ) => Promise<AppCommandRuntime>;
 }
 
 /** The environment the application resolved: `process.env` with `.env` files applied. */

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
 
 import { useAgentsMount } from '../../client/mount.js';
+import manifest from '../../package.json' with { type: 'json' };
 
 vi.mock('../../client/query.js', () => ({
   withAgents: (Page: ComponentType) => Page,
@@ -16,6 +17,7 @@ vi.mock('../../client/pages/usage/index.js', () => ({
   },
 }));
 
+const { default: agents } = await import('../../client/plugin.js');
 const { agentsSettingsRoutes, usageRoute } =
   await import('../../client/routes.js');
 
@@ -34,6 +36,19 @@ async function renderLoaded(route: AppClientRouteDefinition): Promise<void> {
 }
 
 describe('agentsSettingsRoutes', () => {
+  it('lists each registered page under its exact route name in the ejectable manifest', () => {
+    const names = (routes: readonly AppClientRouteDefinition[]): string[] =>
+      routes.flatMap((route) => [
+        ...(route.componentLoader ? [route.name] : []),
+        ...names(route.children ?? []),
+      ]);
+    expect(
+      agents()
+        .routes.flatMap((contribution) => names(contribution.routes))
+        .sort(),
+    ).toEqual(Object.keys(manifest.nocobase.ejectable.client).sort());
+  });
+
   it('mounts the pages in the AI category and links an agent to the settings agents page', async () => {
     const usage = named('usage');
     expect(usage.parent).toBe('ai');

@@ -24,7 +24,10 @@ import {
 import { PageDraftStoreContext, PageDraftStore } from '../chat/page-draft.js';
 import { CONVERSATIONS_TOPIC } from '../../shared/conversations.js';
 import { AIFormRegistryProvider } from '../chat/ai-form.js';
-import { CHAT_PANEL_STORAGE_KEY } from '../chat/panel-state.js';
+import {
+  CHAT_DOCK_QUERY,
+  CHAT_PANEL_STORAGE_KEY,
+} from '../chat/panel-state.js';
 import { useChatPages } from '../chat/chat-pages.js';
 import { ChatProvider, useChatPanel } from '../chat/provider.js';
 import { agentsQueryClient } from '../query.js';
@@ -192,7 +195,7 @@ function OpenOnce(): null {
   useEffect(() => {
     if (doneRef.current) return;
     doneRef.current = true;
-    if (!open && window.matchMedia?.('(min-width: 1280px)').matches) openChat();
+    if (!open && window.matchMedia?.(CHAT_DOCK_QUERY).matches) openChat();
   }, [open, openChat]);
   return null;
 }

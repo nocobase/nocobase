@@ -16,9 +16,8 @@ import type {
 import { appendFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from '@ai-sdk/react';
-import { DefaultChatTransport, isToolUIPart } from 'ai';
+import { APICallError, DefaultChatTransport, isToolUIPart } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
-import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AuthorizationContext } from '@nocobase/authorization/core';
 import { createSandboxProvider } from '../server/online/sandbox/provider.js';
@@ -26,11 +25,14 @@ import { createHarness, type Harness } from './harness.js';
 import { OnlineAgentService } from '../server/online/agent/service.js';
 import { createSessionManager } from '../server/online/agent/persistence/manager.js';
 import { createChatAttachments } from '../server/core/conversations/attachments.js';
-import { createChatRoutes } from '../server/routes/chat.js';
+import {
+  createAgentsRouter,
+  createAgentsTestApplication,
+} from './helpers/api-routes.js';
 import { ProtocolError } from '../server/kernel/errors.js';
 import { jsonSafe } from '../server/online/agent/messages/json.js';
-import type { AdminEnv } from '../server/routes/admin.js';
 import type { AppUIMessage } from '../shared/online-agent.js';
+import { modelFailureDiagnostic } from '../server/online/gateway.js';
 
 const ref = { modelService: 'fixture', model: 'chat' };
 const actor = (id = 'alice'): OnlineAgentContext => ({
@@ -135,6 +137,7 @@ async function fixture(
   const resolveModel = vi.fn((ref: ModelRef, id: string) =>
     fileInputs.model(ref, id),
   );
+  const onError = vi.fn<(error: unknown) => void>();
   const create = () => {
     const service = new OnlineAgentService({
       sandboxProvider: createSandboxProvider({ skills: h.services.skills }),
@@ -150,7 +153,7 @@ async function fixture(
       fileInputs,
       model: resolveModel,
       defaultModel: async () => ref,
-      onError: () => {},
+      onError,
     });
     service.configurator.registerTool('business', {
       version: '1',
@@ -176,22 +179,12 @@ async function fixture(
         )
       ).some(Boolean),
   );
-  const guard: MiddlewareHandler<AdminEnv> = async (c, next) => {
-    const user = c.req.header('x-user');
-    if (!user) throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
-    c.set('caller', {
-      userId: user,
-      can: async () => false,
-      scope: async () => 'none',
-      chatAudience: async () => 'all' as const,
-      onlineContext: actor(user),
-    });
-    await next();
-  };
   const appFor = (service: OnlineAgentService) =>
-    new Hono().route(
-      '/agents',
-      createChatRoutes({ ...h.services, onlineAgent: service }, guard),
+    createAgentsRouter(
+      createAgentsTestApplication(
+        { ...h.services, onlineAgent: service },
+        { allowAllChats: true },
+      ),
     );
   let app = appFor(service);
   const request = (
@@ -199,12 +192,21 @@ async function fixture(
     method = 'GET',
     body?: unknown,
     user = 'alice',
+    manageModelServices = false,
   ) =>
-    app.request(`/agents${path}`, {
-      method,
-      headers: { 'content-type': 'application/json', 'x-user': user },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    app.then((router) =>
+      router.request(`/agents${path}`, {
+        method,
+        headers: {
+          'content-type': 'application/json',
+          'x-test-user': user,
+          ...(manageModelServices
+            ? { 'x-test-can': 'agents.services/manage' }
+            : {}),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
   const agent = await service.realtime(actor(), {
     tool: tool ? ['business'] : [],
   });
@@ -219,8 +221,9 @@ async function fixture(
       messages: initial,
       transport: new DefaultChatTransport<AppUIMessage>({
         api: `http://fixture/agents${base}/messages`,
-        headers: { 'x-user': 'alice' },
-        fetch: async (input, init) => target.request(new Request(input, init)),
+        headers: { 'x-test-user': 'alice' },
+        fetch: async (input, init) =>
+          (await target).request(new Request(input, init)),
         prepareReconnectToStreamRequest: () => ({
           api: `http://fixture/agents${base}/events`,
         }),
@@ -239,6 +242,7 @@ async function fixture(
     resolveModel,
     prompts,
     measurements,
+    onError,
     execute,
     request,
     chatFor,
@@ -250,7 +254,177 @@ async function fixture(
   };
 }
 
+function providerError(statusCode: number, code: string): APICallError {
+  return new APICallError({
+    message: 'private-provider-message',
+    statusCode,
+    url: 'http://fixture',
+    requestBodyValues: { prompt: 'private-request' },
+    responseBody: JSON.stringify({
+      error: { code, message: 'private-response-body' },
+    }),
+  });
+}
+
 describe('native SDK transport, persistence and approval', () => {
+  it.each([
+    [401, 'invalid_api_key', 'authentication'],
+    [408, 'request_timeout', 'timeout'],
+    [400, 'context_length_exceeded', 'contextOverflow'],
+    [429, 'rate_limit_exceeded', 'rateLimit'],
+    [429, 'insufficient_quota', 'quota'],
+    [402, 'private-provider-value', 'quota'],
+    [503, 'private-provider-value', 'unavailable'],
+  ])(
+    'classifies provider status %i for the failure card',
+    (status, code, reason) => {
+      expect(modelFailureDiagnostic(providerError(status, code))).toEqual({
+        reason,
+        details: {
+          status,
+          ...(code === 'private-provider-value' ? {} : { code }),
+        },
+      });
+    },
+  );
+
+  it('persists the reached step limit and allows a follow-up to finish', async () => {
+    const f = await fixture(true);
+    vi.spyOn(f.model, 'doStream').mockResolvedValueOnce({
+      stream: chunks([
+        {
+          type: 'tool-call',
+          toolCallId: 'limit-call',
+          toolName: 'business',
+          input: '{"value":"effect"}',
+        },
+        finish('stop'),
+      ]),
+    });
+    await f.service.configure(actor(), f.agent.sessionId, { maxSteps: 1 });
+    const chat = f.chatFor();
+    await chat.sendMessage({ text: 'Run the registered tool.' });
+    expect((await f.agent.history()).at(-1)?.parts).toContainEqual({
+      type: 'data-notice',
+      id: 'execution-status',
+      data: {
+        type: 'failed',
+        title: 'Interrupted',
+        params: { stepLimit: '1' },
+      },
+    });
+    expect(f.execute).toHaveBeenCalledTimes(1);
+    vi.spyOn(f.model, 'doStream').mockResolvedValueOnce({
+      stream: chunks(text()),
+    });
+    await chat.sendMessage({ text: 'Summarize the result.' });
+    expect(chat.messages.at(-1)?.parts).toContainEqual(
+      expect.objectContaining({ type: 'text', text: 'Done' }),
+    );
+  });
+
+  it('persists model failure advice and restricts safe provider details to authorized owners', async () => {
+    const f = await fixture();
+    const failure = providerError(429, 'insufficient_quota');
+    f.model.doStream = async () => {
+      throw failure;
+    };
+    const chat = f.chatFor();
+    await chat.sendMessage({ text: 'Write the release notes.' });
+    expect(chat.error).toBeUndefined();
+    expect(f.onError.mock.calls[0]?.[0]).toBe(failure);
+    const [message] = (await f.agent.history()).filter(
+      (item) => item.role === 'assistant',
+    );
+    const notice = {
+      type: 'data-notice',
+      id: 'execution-status',
+      data: {
+        type: 'failed',
+        title: 'Interrupted',
+        params: {
+          modelFailureReason: 'quota',
+          hasModelFailureDetails: 'true',
+        },
+      },
+    };
+    expect(chat.messages.at(-1)?.parts).toContainEqual(notice);
+    expect(message.parts).toContainEqual(notice);
+    const body = await (await f.request(`${f.base}/messages`)).text();
+    const generic = await h.services.conversations.messages(
+      'alice',
+      f.agent.sessionId,
+      {},
+    );
+    for (const value of [
+      body,
+      JSON.stringify(chat.messages),
+      JSON.stringify(generic),
+    ]) {
+      expect(value).not.toMatch(/private-|insufficient_quota|429/);
+    }
+    const path = `${f.base}/messages/${message.id}/modelFailure`;
+    expect((await f.request(path)).status).toBe(200);
+    expect((await f.request(path, 'GET', undefined, 'bob', true)).status).toBe(
+      404,
+    );
+    const details = await f.request(path, 'GET', undefined, 'alice', true);
+    expect(details.headers.get('cache-control')).toBe('private, no-store');
+    expect(await details.json()).toEqual({
+      data: { status: 429, code: 'insufficient_quota' },
+    });
+  });
+  it.each(['sdk', 'projection'] as const)(
+    'keeps an internal %s error out of conversation diagnostics',
+    async (source) => {
+      const f = await fixture();
+      const failure = new Error(
+        source === 'sdk'
+          ? 'private-internal-context'
+          : 'fetch failed in private projection',
+      );
+      if (source === 'sdk') {
+        f.model.doStream = async () => {
+          throw failure;
+        };
+      } else {
+        const messages = f.sessions.native.messages;
+        const stream = messages.stream.bind(messages);
+        vi.spyOn(messages, 'stream').mockImplementationOnce((...args) => {
+          const projection = stream(...args);
+          vi.spyOn(projection, 'project').mockRejectedValueOnce(failure);
+          return projection;
+        });
+      }
+      const chat = f.chatFor();
+      await chat.sendMessage({ text: 'Write the release notes.' });
+      expect(chat.error).toBeUndefined();
+      expect(f.onError.mock.calls[0]?.[0]).toBe(failure);
+      const [message] = (await f.agent.history()).filter(
+        (item) => item.role === 'assistant',
+      );
+      const notice = {
+        type: 'data-notice',
+        id: 'execution-status',
+        data: { type: 'failed', title: 'Interrupted' },
+      };
+      expect(chat.messages.at(-1)?.parts).toContainEqual(notice);
+      expect(message.parts).toContainEqual(notice);
+      expect(JSON.stringify([chat.messages, message])).not.toContain(
+        failure.message,
+      );
+      const details = await f.request(
+        `${f.base}/messages/${message.id}/modelFailure`,
+        'GET',
+        undefined,
+        'alice',
+        true,
+      );
+      expect(details.status).toBe(404);
+      expect(await details.text()).not.toContain(failure.message);
+    },
+  );
+
   it('resends the last user in place through a real SDK control request and keeps the high water mark', async () => {
     const f = await fixture();
     const chat = f.chatFor();
@@ -1038,8 +1212,63 @@ describe('native SDK transport, persistence and approval', () => {
     expect(f.execute).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])(
+    'settles a restored approval without another model call after the last step (approved=%s)',
+    async (approved) => {
+      const f = await fixture(true, true);
+      await f.service.configure(actor(), f.agent.sessionId, { maxSteps: 1 });
+      const chat = f.chatFor();
+      await chat.sendMessage({ text: 'Request an effect' });
+      const waiting = chat.messages.at(-1)!;
+      const part = waiting.parts.find(isToolUIPart)!;
+      expect(part.state).toBe('approval-requested');
+      await f.service.shutdown();
+      const service = f.reopen();
+      const response = {
+        messageId: waiting.id,
+        executionId: waiting.metadata!.executionId!,
+        approval: { id: part.approval!.id, approved },
+      };
+      await chat.addToolApprovalResponse(response.approval);
+      const restored = f.chatFor(chat.messages, response);
+      await restored.sendMessage();
+      expect(restored.error).toBeUndefined();
+      expect(f.prompts).toHaveLength(1);
+      expect(f.execute).toHaveBeenCalledTimes(approved ? 1 : 0);
+      const agent = await service.realtime(actor(), {
+        sessionId: f.agent.sessionId,
+      });
+      const saved = (await agent.history()).at(-1)!;
+      expect(saved.id).toBe(waiting.id);
+      expect(saved.parts.find(isToolUIPart)?.state).toBe(
+        approved ? 'output-available' : 'output-denied',
+      );
+      expect(saved.parts).toContainEqual(
+        expect.objectContaining({
+          type: 'data-notice',
+          data: expect.objectContaining({
+            type: 'failed',
+            params: { stepLimit: '1' },
+          }),
+        }),
+      );
+      expect(
+        (await f.request(`${f.base}/approval`, 'POST', response)).status,
+      ).toBe(409);
+      const next = f.chatFor(await agent.history());
+      await next.sendMessage({ text: 'Summarize the previous result.' });
+      expect(next.messages.at(-1)?.parts).toContainEqual(
+        expect.objectContaining({ type: 'text', text: 'Done' }),
+      );
+      expect(f.prompts).toHaveLength(2);
+      expect(f.execute).toHaveBeenCalledTimes(approved ? 1 : 0);
+      expect(f.onError).not.toHaveBeenCalled();
+    },
+  );
+
   it('restores a persisted approval, continues the same ID, and never repeats an approved effect', async () => {
     const f = await fixture(true, true);
+    await f.service.configure(actor(), f.agent.sessionId, { maxSteps: 2 });
     for (const [id, tail] of [
       [
         'before',

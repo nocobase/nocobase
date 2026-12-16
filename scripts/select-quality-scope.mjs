@@ -63,20 +63,17 @@ export const pathDependencies = [
     path: `packages/templates/app-template-default/${file}`,
     consumers: ['@nocobase/app-plugin-table-views'],
   })),
-  // The installed-client regression reads each template's actual Vitest configuration and setup. Both templates
-  // depend on app-testing, so it cannot declare them without a cycle.
-  ...['app-template-default', 'app-template-examples'].flatMap((template) =>
-    ['vitest.config.ts', 'tests/setup/client-config.ts'].map((file) => ({
-      path: `packages/templates/${template}/${file}`,
-      consumers: ['@nocobase/app-testing'],
-    })),
-  ),
+  // The installed-client regression reads the default template's actual Vitest configuration and setup. The template
+  // depends on app-testing, so it cannot declare the template without a cycle.
+  ...['vitest.config.ts', 'tests/setup/client-config.ts'].map((file) => ({
+    path: `packages/templates/app-template-default/${file}`,
+    consumers: ['@nocobase/app-testing'],
+  })),
 ];
 
 // Packages whose change needs the generated-application smoke tests, which install every packed workspace package.
 export const createAppPackages = [
   '@nocobase/app-template-default',
-  '@nocobase/app-template-examples',
   '@nocobase/create-app',
 ];
 

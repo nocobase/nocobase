@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import {
   resolveMailSenderFactory,
   type MailersConfig,
@@ -21,7 +22,10 @@ import { cachingToken } from '@nocobase/app-server/caching';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { loggingToken } from '@nocobase/app-server/logging';
 import { idGeneratorToken } from '@nocobase/app-server/id-generator';
-import { type AppIdentityConfig } from '@nocobase/app-server/config';
+import {
+  resolveConfigStoreType,
+  type AppIdentityConfig,
+} from '@nocobase/app-server/config';
 import type { NodeServerConfig } from '@nocobase/app-server/node';
 import {
   realtimePrincipalResolverToken,
@@ -49,6 +53,9 @@ import {
 import { createAuthStorage } from '../auth-storage.js';
 import {
   authenticationToken,
+  AUTHENTICATION_SETTINGS_ID,
+  authenticationAuthorizationToken,
+  authenticationSettingsAccessToken,
   signInMethodsToken,
   userAdministrationServiceToken,
 } from '../tokens.js';
@@ -97,7 +104,10 @@ export class AuthenticationProvider<
   private resetSender?: PasswordResetSenderSelection;
   private shutdownPromise?: Promise<void>;
 
-  public override register(): void {
+  private resetDescription?: ReturnType<typeof describeResetSender>;
+
+  private prepareResetSender(): ReturnType<typeof describeResetSender> {
+    if (this.resetDescription) return this.resetDescription;
     // Freeze only the sender selection; other auth settings keep their lazy read so later defaults still apply.
     const auth = this.app.config.get<AuthConfig>('auth') ?? {};
     this.emailSnapshot = {
@@ -115,13 +125,23 @@ export class AuthenticationProvider<
         channels?: Readonly<Record<string, unknown>>;
       }>('notification')?.channels,
     });
+    this.resetDescription = describeResetSender(
+      this.emailSnapshot,
+      mailerFactory,
+    );
+    return this.resetDescription;
+  }
+
+  public override register(): void {
+    // Preserve registration-time selection without a store. Stored reset settings arrive before boot.
+    if (resolveConfigStoreType(this.app.config) === 'none')
+      this.prepareResetSender();
     this.app.container.singleton(authenticationToken, (container) =>
       this.createAuthentication(container),
     );
     this.app.container.singleton(signInMethodsToken, () =>
       createSignInMethodRegistry(),
     );
-    const resetSender = describeResetSender(this.emailSnapshot, mailerFactory);
     this.app.container.singleton(
       authenticationSettingsServiceToken,
       (container) =>
@@ -129,7 +149,7 @@ export class AuthenticationProvider<
           config: this.app.config,
           authentication: () => container.resolve(authenticationToken),
           methods: container.resolve(signInMethodsToken),
-          resetSender,
+          resetSender: this.prepareResetSender(),
           authBasePath: resolvePublicPath(
             '/api/auth',
             this.app.config.get<AppIdentityConfig>('app')?.publicBasePath ?? '',
@@ -187,6 +207,30 @@ export class AuthenticationProvider<
    * does not build Better Auth's schema.
    */
   public override async boot(): Promise<void> {
+    const { container } = this.app;
+    if (container.has(authenticationAuthorizationToken)) {
+      const authz = container.resolve(authenticationAuthorizationToken);
+      const id = AUTHENTICATION_SETTINGS_ID;
+      const ns = '@nocobase/app-plugin-authorization';
+      authz.resources.define({
+        id,
+        surface: 'settings',
+        usedOn: ['settings.authentication'],
+        legacyAliases: [{ type: 'settings', id }],
+        title: {
+          key: 'settings.title',
+          ns: '@nocobase/app-plugin-authentication',
+        },
+        humanOnly: { key: 'settings.permissionEditor.humanOnly', ns },
+        actions: { read: { title: { key: 'options.actions.read', ns } } },
+      });
+      if (!container.has(authenticationSettingsAccessToken))
+        container.singleton(authenticationSettingsAccessToken, () =>
+          authz.guard(actionAccess(id, 'read')),
+        );
+    }
+    if (resolveConfigStoreType(this.app.config) !== 'none')
+      this.prepareResetSender();
     const warning = registrationFeedbackWarning(
       this.app.config.get<AuthConfig>('auth') ?? {},
     );
@@ -228,6 +272,7 @@ export class AuthenticationProvider<
   }
 
   private createAuthentication(container: ServiceResolver): Auth {
+    this.prepareResetSender();
     const app = this.app.config.get<AppIdentityConfig>('app')!;
     const configuredAuth = this.app.config.get<AuthConfig>('auth') ?? {};
     const { secret: _secret, secrets: _secrets, ...rest } = configuredAuth;

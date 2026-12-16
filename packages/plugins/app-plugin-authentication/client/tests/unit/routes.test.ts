@@ -1,4 +1,5 @@
 import { resolveAppClientContributions } from '@nocobase/app-client/plugins';
+import { LogInIcon, ShieldCheck } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
 import authentication from '../../plugin.js';
@@ -31,22 +32,25 @@ describe('the settings pages the authentication plugin registers', () => {
   );
   const byId = (id: string) => routes.find((route) => route.id === id);
 
-  it('puts Authentication in System settings › Accounts, behind its settings item', () => {
+  it('puts Authentication in System settings › Accounts, behind its page grant', () => {
     expect(byId(AUTHENTICATION_SETTINGS_ROUTE_ID)).toMatchObject({
       path: '/settings/authentication',
       surface: 'systemSettings',
       authz: {
-        resource: { type: 'settings', id: 'authentication.settings' },
-        action: 'read',
+        resource: { type: 'page', id: 'settings.authentication' },
+        action: 'access',
       },
       navigation: { title: 'settings.title' },
     });
+    // Roles & permissions in the same category uses the shield; Authentication has a sign-in icon of its own.
+    expect(byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.navigation?.icon).toBe(
+      LogInIcon,
+    );
+    expect(byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.navigation?.icon).not.toBe(
+      ShieldCheck,
+    );
     expect(byId(AUTHENTICATION_SSO_GUIDE_ROUTE_ID)).toMatchObject({
       path: '/settings/authentication/sso',
-      authz: {
-        resource: { type: 'settings', id: 'authentication.settings' },
-        action: 'read',
-      },
     });
     expect(byId(AUTHENTICATION_SSO_GUIDE_ROUTE_ID)?.navigation).toBeUndefined();
     // One route serves single sign-on and social sign-in, so its breadcrumb names both.
@@ -55,7 +59,32 @@ describe('the settings pages the authentication plugin registers', () => {
     });
   });
 
-  it('puts the two-factor and passkey guides beside it, behind the same settings item and out of the menu', async () => {
+  it('keeps the guides under a single Authentication page when the page is replaced', () => {
+    // The guides render in the page's outlet, which a replacement has to place itself.
+    expect(
+      byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.children?.map(
+        (child) => child.id,
+      ),
+    ).toEqual([
+      AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
+      AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
+      AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
+    ]);
+    const replaced = authentication({
+      settingsComponentLoader: componentLoader,
+    });
+    expect(
+      replaced.routeComponentOverrides.map((override) => override.routeId),
+    ).toEqual([AUTHENTICATION_SETTINGS_ROUTE_ID]);
+    for (const id of [
+      AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
+      AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
+      AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
+    ])
+      expect(byId(id)?.componentLoader).toEqual(expect.any(Function));
+  });
+
+  it('puts the two-factor and passkey guides under the settings page and out of the menu', async () => {
     for (const [id, path, title] of [
       [
         AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
@@ -71,10 +100,6 @@ describe('the settings pages the authentication plugin registers', () => {
       const route = byId(id);
       expect(route).toMatchObject({
         path,
-        authz: {
-          resource: { type: 'settings', id: 'authentication.settings' },
-          action: 'read',
-        },
         breadcrumb: { title },
       });
       expect(route?.navigation).toBeUndefined();

@@ -186,11 +186,11 @@ describe('AgentPicker models', () => {
     const trigger = screen.getByRole('button', {
       name: 'Chatting with Chat One (Team gateway); choose a model or agent',
     });
-    // A model's full name shows, wrapping rather than truncating.
+    // One line in a composer's toolbar: a long model name truncates.
     expect(trigger).toHaveClass('max-w-full', '@md:max-w-full');
-    expect(
-      within(trigger).getByTestId('agent-picker-model-name'),
-    ).not.toHaveClass('truncate');
+    expect(within(trigger).getByTestId('agent-picker-model-name')).toHaveClass(
+      'truncate',
+    );
     expect(trigger.querySelector('svg.lucide-sparkles')).not.toBeNull();
     expect(within(trigger).queryByRole('img')).toBeNull();
     await userEvent.click(trigger);
@@ -220,6 +220,102 @@ describe('AgentPicker models', () => {
     expect(
       within(menu).getByText('Choose an online model to chat with.'),
     ).toBeVisible();
+  });
+
+  it('lists models and agents flat, with no search, headings or gaps, disabling one that cannot answer with why', async () => {
+    const onSelect = vi.fn();
+    render(
+      <AgentPicker
+        agents={AGENTS}
+        value={null}
+        onSelect={onSelect}
+        appearance='toolbar'
+        flat
+        models={{ services: SERVICES, value: modelValue, onSelect: vi.fn() }}
+      />,
+    );
+    await userEvent.click(screen.getByTestId('agent-picker'));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).queryByRole('searchbox')).toBeNull();
+    expect(menu.querySelector('[data-slot="dropdown-menu-label"]')).toBeNull();
+    expect(
+      menu.querySelector('[data-slot="dropdown-menu-separator"]'),
+    ).toBeNull();
+    expect(menu.querySelector('.not-first\\:mt-1\\.5')).toBeNull();
+    const options = menu.querySelector<HTMLElement>(
+      '[data-slot="agent-picker-options"]',
+    )!;
+    expect(options).toHaveClass('max-h-96', 'overflow-y-auto');
+    const rows = within(options).getAllByRole('menuitem');
+    expect(rows.map((row) => row.firstElementChild?.textContent)).toEqual([
+      'Chat One',
+      'raw-chat',
+      'Chat One',
+      'Assistant',
+      'Coding agent',
+      'Mine',
+      'Reviewer',
+    ]);
+    expect(rows[0]).not.toHaveClass('pl-4');
+    expect(checkIn(rows[0]!)).not.toBeNull();
+    const reviewer = within(options).getByRole('menuitem', {
+      name: /Reviewer/u,
+    });
+    expect(reviewer).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(reviewer).getByTestId('agent-picker-unavailable'),
+    ).toHaveTextContent('No runner online, cannot be chosen');
+  });
+
+  it('shows no heading in a flat list of agents alone', async () => {
+    render(
+      <AgentPicker
+        agents={AGENTS}
+        value='assistant'
+        onSelect={vi.fn()}
+        appearance='toolbar'
+        flat
+      />,
+    );
+    await userEvent.click(screen.getByTestId('agent-picker'));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).queryByText('Chat with')).toBeNull();
+    expect(menu.querySelector('[data-slot="dropdown-menu-label"]')).toBeNull();
+    expect(
+      menu.querySelector('[data-slot="agent-picker-options"]'),
+    ).toHaveClass('max-h-96', 'overflow-y-auto');
+    expect(
+      checkIn(within(menu).getByRole('menuitem', { name: /Assistant/u })),
+    ).not.toBeNull();
+  });
+
+  it('disables the current agent too in a flat list when it cannot answer, keeping its check and its reason beside a long name', async () => {
+    const onSelect = vi.fn();
+    const long =
+      'Claude · Opus 4.1 · Engineering Assistant for the release team';
+    render(
+      <AgentPicker
+        agents={[...AGENTS.slice(0, 3), { ...AGENTS[3]!, name: long }]}
+        value='reviewer'
+        onSelect={onSelect}
+        appearance='toolbar'
+        flat
+      />,
+    );
+    await userEvent.click(screen.getByTestId('agent-picker'));
+    const menu = await screen.findByRole('menu');
+    const reviewer = within(menu).getByRole('menuitem', { name: /Claude/u });
+    expect(reviewer).toHaveAttribute('aria-disabled', 'true');
+    expect(checkIn(reviewer)).not.toBeNull();
+    await userEvent.click(reviewer);
+    expect(onSelect).not.toHaveBeenCalled();
+    // The name truncates in what the reason and the check leave; neither of them shrinks away.
+    const [name, reason, check] = Array.from(reviewer.children);
+    expect(name).toHaveTextContent(long);
+    expect(name).toHaveClass('min-w-0', 'flex-1', 'truncate');
+    expect(reason).toHaveAttribute('data-testid', 'agent-picker-unavailable');
+    expect(reason).toHaveClass('shrink-0', 'max-w-1/2', 'truncate');
+    expect(check).toHaveClass('shrink-0');
   });
 
   it('scrolls only the choices vertically while keeping search and hints outside the scroll area', async () => {

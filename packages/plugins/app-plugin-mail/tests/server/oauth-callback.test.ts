@@ -6,7 +6,7 @@ import { createI18nMiddleware } from '@nocobase/i18n/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_MAIL_OAUTH_CALLBACK_PATH } from '../../server/config.js';
-import { mailOAuthCallbackRoutes } from '../../server/routes/oauth-callback.js';
+import { mailOAuthCallbackRoutes } from '../../server/callbacks/oauth-callback.js';
 import { mailServiceToken } from '../../server/tokens.js';
 import type { MailService } from '../../server/types.js';
 import serverLocales from '../../server/locales/index.js';

@@ -1,3 +1,4 @@
+import { TIMINGS } from '@nocobase/agent-protocol';
 import type { EventEmitter } from 'node:events';
 import { afterEach, expect, it, vi } from 'vitest';
 import { testDatabaseDialect } from '@nocobase/app-testing/server';
@@ -241,14 +242,14 @@ it('keeps the second claim inside the same request budget after a late wakeup', 
   try {
     time.mockReturnValue(0);
     claim.mockImplementationOnce(async () => {
-      time.mockReturnValue(190);
+      time.mockReturnValue(TIMINGS.pollTimeoutMs - 10);
       return [];
     });
     const waiting = vi
       .spyOn(h.services.signal, 'wait')
       .mockImplementation(async (ms) => {
         expect(ms).toBe(10);
-        time.mockReturnValue(200);
+        time.mockReturnValue(TIMINGS.pollTimeoutMs);
         await h.enqueue(agentId);
         return 'notified';
       });

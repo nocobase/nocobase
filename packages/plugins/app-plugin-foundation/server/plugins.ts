@@ -1,15 +1,19 @@
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
   classifyPluginRegistration,
+  findPluginSourceReferences,
   readCliPluginRegistrations,
 } from '@nocobase/app-server/plugins';
 
 import {
+  FOUNDATION_PLUGIN_EDITIONS,
+  FOUNDATION_PLUGIN_POLICIES,
   isPluginPackageName,
   pluginCommandName,
   type FoundationLocalizedText,
+  type FoundationPackageManager,
   type FoundationPluginMetadata,
   type FoundationPluginView,
   type FoundationPluginsMeta,
@@ -20,8 +24,10 @@ interface ApplicationManifest {
     string,
     'dependencies' | 'devDependencies'
   >;
+  /** What a deployment's build recorded about each development plugin; `null` for one it could not resolve. */
   readonly developmentPlugins: Readonly<Record<string, unknown>>;
   readonly deployed: boolean;
+  readonly packageManager: FoundationPackageManager;
   /**
    * The packages the application's `cli/plugins` registers; `undefined` when a deployment was built before
    * `pnpm build` recorded them, so they cannot be told.
@@ -48,8 +54,9 @@ export interface FoundationPluginCatalogOptions {
 
 /**
  * The plugins an application declares and registers, classified the way `pnpm nocobase plugin inspect` classifies
- * them. Manifests are read once per process, since installed packages do not change while it runs; every call only
- * combines them with the registrations.
+ * them. A deployment's installed packages do not change while it runs, so its manifests are read once per process; a
+ * source checkout changes under `pnpm dev`, so it is read again on every call. A read that fails for any reason other
+ * than the file not existing fails the call and is never cached, so the next call reads it again.
  */
 export class FoundationPluginCatalog {
   private application?: Promise<ApplicationManifest>;
@@ -57,6 +64,8 @@ export class FoundationPluginCatalog {
     string,
     Promise<InstalledPlugin | undefined>
   >();
+  /** Where looking for an installed package stops: the application's workspace root, or the application itself. */
+  private boundary?: Promise<string>;
 
   public constructor(
     private readonly options: FoundationPluginCatalogOptions,
@@ -90,30 +99,43 @@ export class FoundationPluginCatalog {
     const serverVersions = new Map(
       serverPlugins.map(({ packageName, version }) => [packageName, version]),
     );
+    // A source checkout is checked the way `plugin unregister` checks it. A deployment has no source and never changes
+    // its plugins itself: its commands are run in the source project, where the command line checks them.
+    const references = application.deployed
+      ? new Map<string, string[]>()
+      : await findPluginSourceReferences(this.options.rootDir, names);
 
     const classified = await Promise.all(
       names.map(async (packageName) => {
-        const snapshot = application.developmentPlugins[packageName];
-        const installed =
-          snapshot === undefined
-            ? await this.readInstalled(packageName)
-            : installedPlugin(record(snapshot));
+        const installed = Object.hasOwn(
+          application.developmentPlugins,
+          packageName,
+        )
+          ? // `null`: the build could not resolve it, so the deployment has nothing installed for it.
+            installedPlugin(record(application.developmentPlugins[packageName]))
+          : await this.readInstalled(packageName, application.deployed);
         const entries = installed?.entries ?? {
           client: false,
           server: false,
           cli: false,
         };
         const dependencyField = application.declarations.get(packageName);
+        const registeredServer = server.has(packageName);
+        const registeredClient = client
+          ? client.has(packageName)
+          : entries.client && entries.server && registeredServer;
         const registration = classifyPluginRegistration({
           dependencyField,
           installed: installed !== undefined,
           entries,
           registered: {
-            server: server.has(packageName),
-            client: client
-              ? client.has(packageName)
-              : entries.client && entries.server && server.has(packageName),
-            cli: application.cliPlugins?.has(packageName) ?? false,
+            server: registeredServer,
+            client: registeredClient,
+            // Unknown CLI registrations are taken to match the rest, so an old deployment is not reported as only
+            // partly registered for the one thing it cannot tell.
+            cli:
+              application.cliPlugins?.has(packageName) ??
+              (entries.cli && (registeredServer || registeredClient)),
           },
         });
         // Only the CLI could register it, and the CLI's registrations are unknown here: neither enabled nor not.
@@ -158,43 +180,48 @@ export class FoundationPluginCatalog {
         const requires = installed?.requires ?? [];
         const optionalRequires = installed?.optionalRequires ?? [];
         const optional = new Set(optionalRequires);
-        const isEnabled = enabled.has(packageName);
         const version = installed?.version ?? serverVersions.get(packageName);
         return {
           packageName,
           name: pluginCommandName(packageName),
           ...(version ? { version } : {}),
-          ...(installed?.title !== undefined ? { title: installed.title } : {}),
-          ...(installed?.description !== undefined
-            ? { description: installed.description }
-            : {}),
-          ...(installed?.docs !== undefined ? { docs: installed.docs } : {}),
+          ...metadataOf(installed),
           ...(dependencyField ? { dependencyField } : {}),
-          enabled: isEnabled,
+          enabled: enabled.has(packageName),
           state: registration.state,
           skillsOnly: registration.skillsOnly,
           registrationUnknown,
           issues: registration.issues.map(({ code }) => code),
+          unregisteredEntries: registration.unregisteredEntries,
           requires,
           optionalRequires,
-          // Enabling a plugin brings everything it builds on; an enabled one only lacks what it cannot work without.
+          // Only what it cannot work without: an optional plugin adds features and is never a prerequisite.
           missingRequires: requires.filter(
             (name) =>
-              !enabled.has(name) &&
-              !unknown.has(name) &&
-              !(isEnabled && optional.has(name)),
+              !optional.has(name) && !enabled.has(name) && !unknown.has(name),
           ),
+          referencedBy: references.get(packageName) ?? [],
         } satisfies FoundationPluginView;
       },
     );
-    return { data, meta: { deployed: application.deployed } };
+    return {
+      data,
+      meta: {
+        deployed: application.deployed,
+        packageManager: application.packageManager,
+      },
+    };
   }
 
   private readApplication(): Promise<ApplicationManifest> {
-    this.application ??= Promise.all([
+    if (this.application) return this.application;
+    const pending = Promise.all([
       readJson(path.join(this.options.rootDir, 'package.json')),
       readCliPlugins(this.options.rootDir),
-    ]).then(([manifest, cliPlugins]) => {
+      this.workspaceBoundary().then((boundary) =>
+        detectPackageManager(this.options.rootDir, boundary),
+      ),
+    ]).then(([manifest, cliPlugins, lockfileManager]) => {
       const nocobase = record(manifest?.nocobase);
       const deployed = typeof nocobase?.builtAt === 'string';
       const developmentPlugins =
@@ -214,41 +241,87 @@ export class FoundationPluginCatalog {
         declarations,
         developmentPlugins,
         deployed,
+        packageManager:
+          packageManagerOf(manifest?.packageManager) ?? lockfileManager,
         cliPlugins,
       };
     });
-    // A failure, such as a source checkout without TypeScript, is reported to this request and retried by the next.
-    this.application.catch(() => {
-      this.application = undefined;
-    });
-    return this.application;
+    this.application = pending;
+    pending.then(
+      ({ deployed }) => {
+        // A source checkout changes while it runs: read it again next time.
+        if (!deployed && this.application === pending)
+          this.application = undefined;
+      },
+      // A failure, such as an unreadable manifest, is reported to this request and retried by the next.
+      () => {
+        if (this.application === pending) this.application = undefined;
+      },
+    );
+    return pending;
   }
 
   private readInstalled(
     packageName: string,
+    cache: boolean,
   ): Promise<InstalledPlugin | undefined> {
+    if (!cache) return this.findInstalled(packageName);
     let pending = this.installed.get(packageName);
     if (!pending) {
-      pending = this.findInstalled(packageName);
-      this.installed.set(packageName, pending);
+      const found = this.findInstalled(packageName);
+      pending = found;
+      this.installed.set(packageName, found);
+      found.catch(() => {
+        if (this.installed.get(packageName) === found)
+          this.installed.delete(packageName);
+      });
     }
     return pending;
   }
 
-  /** Resolves the package the way Node resolves a bare specifier from the application's root. */
+  /** The workspace root, looked up once; a failed lookup is not kept, so the next call looks again. */
+  private workspaceBoundary(): Promise<string> {
+    if (this.boundary) return this.boundary;
+    const pending = workspaceRoot(this.options.rootDir);
+    this.boundary = pending;
+    pending.catch(() => {
+      if (this.boundary === pending) this.boundary = undefined;
+    });
+    return pending;
+  }
+
+  /**
+   * Resolves the package the way Node resolves a bare specifier from the application's root, looking no further up
+   * than the workspace the application belongs to: a package above it belongs to whatever else the machine hosts.
+   */
   private async findInstalled(
     packageName: string,
   ): Promise<InstalledPlugin | undefined> {
+    const boundary = await this.workspaceBoundary();
     for (let directory = this.options.rootDir; ;) {
       const manifest = await readJson(
         path.join(directory, 'node_modules', packageName, 'package.json'),
       );
       if (manifest?.name === packageName) return installedPlugin(manifest);
       const parent = path.dirname(directory);
-      if (parent === directory) return undefined;
+      if (directory === boundary || parent === directory) return undefined;
       directory = parent;
     }
   }
+}
+
+function metadataOf(
+  installed: InstalledPlugin | undefined,
+): FoundationPluginMetadata {
+  if (!installed) return {};
+  const { title, description, docs, edition, pluginPolicy } = installed;
+  return {
+    ...(title !== undefined ? { title } : {}),
+    ...(description !== undefined ? { description } : {}),
+    ...(docs !== undefined ? { docs } : {}),
+    ...(edition !== undefined ? { edition } : {}),
+    ...(pluginPolicy !== undefined ? { pluginPolicy } : {}),
+  };
 }
 
 function installedPlugin(
@@ -259,26 +332,51 @@ function installedPlugin(
   const peers = stringRecord(manifest.peerDependencies);
   const peersMeta = record(manifest.peerDependenciesMeta) ?? {};
   const nocobase = record(manifest.nocobase) ?? {};
-  const requires = Object.keys(peers).filter(isPluginPackageName).sort();
+  // The same rule plugin unregister applies to the plugins that block it: a dependency and a non-optional peer are
+  // both required, an optional peer is not.
+  const optionalRequires = Object.keys(peers)
+    .filter(
+      (name) =>
+        isPluginPackageName(name) && record(peersMeta[name])?.optional === true,
+    )
+    .sort();
+  const requires = [
+    ...new Set([
+      ...Object.keys(stringRecord(manifest.dependencies)),
+      ...Object.keys(peers),
+    ]),
+  ]
+    .filter(isPluginPackageName)
+    .sort();
   const title = localizedText(nocobase.title);
   const description = localizedText(nocobase.description);
-  const docs = localizedText(nocobase.docs);
+  const docs = localizedText(nocobase.docs, isWebAddress);
+  const edition = FOUNDATION_PLUGIN_EDITIONS.find(
+    (value) => value === nocobase.edition,
+  );
+  const pluginPolicy = FOUNDATION_PLUGIN_POLICIES.find(
+    (value) => value === nocobase.pluginPolicy,
+  );
   return {
     ...(typeof manifest.version === 'string'
       ? { version: manifest.version }
       : {}),
     entries: {
-      client: exports['./client'] !== undefined,
-      server: exports['./server'] !== undefined,
-      cli: exports['./cli'] !== undefined,
+      // `null` excludes a subpath from a package's exports.
+      client: exports['./client'] != null,
+      server: exports['./server'] != null,
+      cli: exports['./cli'] != null,
     },
     requires,
-    optionalRequires: requires.filter(
-      (name) => record(peersMeta[name])?.optional === true,
+    optionalRequires: optionalRequires.filter(
+      // A plugin it also depends on directly is required, whatever its peer entry says.
+      (name) => !Object.hasOwn(stringRecord(manifest.dependencies), name),
     ),
     ...(title !== undefined ? { title } : {}),
     ...(description !== undefined ? { description } : {}),
     ...(docs !== undefined ? { docs } : {}),
+    ...(edition !== undefined ? { edition } : {}),
+    ...(pluginPolicy !== undefined ? { pluginPolicy } : {}),
   };
 }
 
@@ -294,11 +392,70 @@ async function readCliPlugins(
   return registered && new Set(registered.filter(isPluginPackageName));
 }
 
-function localizedText(value: unknown): FoundationLocalizedText | undefined {
-  if (typeof value === 'string') return value || undefined;
+function packageManagerOf(
+  value: unknown,
+): FoundationPackageManager | undefined {
+  if (typeof value !== 'string') return undefined;
+  const name = value.split('@')[0];
+  return name === 'pnpm' || name === 'npm' || name === 'yarn'
+    ? name
+    : undefined;
+}
+
+const LOCKFILES: readonly (readonly [string, FoundationPackageManager])[] = [
+  ['pnpm-lock.yaml', 'pnpm'],
+  ['yarn.lock', 'yarn'],
+  ['package-lock.json', 'npm'],
+];
+
+/** The package manager whose lockfile is nearest the application, up to its workspace root; pnpm without one. */
+async function detectPackageManager(
+  rootDir: string,
+  boundary: string,
+): Promise<FoundationPackageManager> {
+  for (let directory = rootDir; ;) {
+    for (const [file, manager] of LOCKFILES)
+      if (await exists(path.join(directory, file))) return manager;
+    const parent = path.dirname(directory);
+    if (directory === boundary || parent === directory) return 'pnpm';
+    directory = parent;
+  }
+}
+
+/**
+ * The root of the workspace the application at `rootDir` belongs to: the nearest directory, from `rootDir` up, with a
+ * `pnpm-workspace.yaml` or a `package.json` declaring `workspaces`, or `rootDir` itself when there is none.
+ */
+async function workspaceRoot(rootDir: string): Promise<string> {
+  for (let directory = rootDir; ;) {
+    if (await exists(path.join(directory, 'pnpm-workspace.yaml')))
+      return directory;
+    const manifest = await readJson(path.join(directory, 'package.json'));
+    if (manifest?.workspaces !== undefined) return directory;
+    const parent = path.dirname(directory);
+    if (parent === directory) return rootDir;
+    directory = parent;
+  }
+}
+
+function isWebAddress(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function localizedText(
+  value: unknown,
+  accept: (text: string) => boolean = () => true,
+): FoundationLocalizedText | undefined {
+  const usable = (text: unknown): text is string =>
+    typeof text === 'string' && text !== '' && accept(text);
+  if (typeof value === 'string') return usable(value) ? value : undefined;
   const entries = Object.entries(record(value) ?? {}).filter(
-    (entry): entry is [string, string] =>
-      typeof entry[1] === 'string' && entry[1] !== '',
+    (entry): entry is [string, string] => usable(entry[1]),
   );
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
@@ -317,12 +474,34 @@ function stringRecord(value: unknown): Record<string, string> {
   );
 }
 
+function isMissing(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
+async function exists(file: string): Promise<boolean> {
+  try {
+    await access(file);
+    return true;
+  } catch (error) {
+    if (isMissing(error)) return false;
+    throw error;
+  }
+}
+
+/**
+ * A JSON file's object, or `undefined` when the file does not exist. Anything else — a permission error, too many
+ * open files, a file that is not valid JSON — is thrown, so it is never taken, and cached, as the file being absent.
+ */
 async function readJson(
   file: string,
 ): Promise<Record<string, unknown> | undefined> {
+  let text: string;
   try {
-    return record(JSON.parse(await readFile(file, 'utf8')));
-  } catch {
-    return undefined;
+    text = await readFile(file, 'utf8');
+  } catch (error) {
+    if (isMissing(error)) return undefined;
+    throw error;
   }
+  return record(JSON.parse(text));
 }

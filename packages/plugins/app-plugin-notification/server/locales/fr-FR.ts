@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const frFR: NotificationServerResource = {
   errors: {
+    invalidTemplate: 'Modèle incorrect ou variable inconnue.',
+    templateChanged: 'Le modèle a changé. Rechargez-le.',
     logNotFound: 'Journal de notification introuvable.',
     kindNotFound: 'Type de notification introuvable.',
     channelNotFound:
@@ -17,6 +19,15 @@ const frFR: NotificationServerResource = {
     preferenceUnknown: 'Cette notification n’a pas ce canal.',
     preferenceRequired:
       'Cette notification est toujours envoyée sur ce canal ; elle ne peut pas être désactivée.',
+    channelUnavailable:
+      "Le canal « {{name}} » est désactivé ou n'a pas pu démarrer. Vérifiez sa configuration dans config.yml et le journal du serveur.",
+    deliveryChannelUnavailable:
+      "Le canal de cette livraison est désactivé ou n'a pas pu démarrer : elle ne peut pas être relancée pour le moment.",
+    rateLimited:
+      'Trop de requêtes. Réessayez dans {{retryAfterSeconds}} secondes.',
+  },
+  audit: {
+    updateKindTemplate: 'Modifier le texte d’un type de notification',
   },
   test: {
     title: 'Notification de test',
@@ -27,6 +38,12 @@ const frFR: NotificationServerResource = {
     title: 'Notifications',
     read: 'Consulter',
     manage: 'Gérer',
+  },
+  channelIssues: {
+    unknownType:
+      'Aucun plugin installé ne fournit ce type de canal. Installez le plugin qui le fournit ou corrigez le type dans config.yml.',
+    startFailed:
+      'Le canal n’a pas pu démarrer avec sa configuration. Vérifiez ses paramètres dans config.yml et le journal du serveur.',
   },
 };
 

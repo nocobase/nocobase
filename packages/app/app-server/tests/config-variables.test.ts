@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  AppConfig,
   buildVariablesManifest,
   envBoolean,
   envString,
   isExamplePlaceholder,
   requiredOf,
 } from '../src/config/index.js';
+import { defineServerPlugins } from '../src/plugins/index.js';
+import { defineAppRuntime, resolveAppRuntime } from '../src/runtime/index.js';
 import { connectionEnvironment } from '../src/database/index.js';
 import { envSecretKeys } from '../src/secrets/index.js';
 
@@ -68,6 +71,44 @@ describe('requiredOf', () => {
 });
 
 describe('buildVariablesManifest', () => {
+  it('keeps configuration store variables optional without example values', async () => {
+    const { config } = await resolveAppRuntime(
+      defineAppRuntime({
+        createAppConfig: () => new AppConfig(),
+        plugins: defineServerPlugins([]),
+        serviceProviders: [],
+        routes: [],
+      }),
+      {
+        id: 'config-variables',
+        appName: 'config-variables',
+        basePath: '/',
+        paths: { rootDir: import.meta.dirname },
+        env: {},
+        registerDisposer() {},
+      },
+    );
+    const manifest = buildVariablesManifest({
+      app: { name: 'config-variables' },
+      variables: config.environmentVariableMappings(),
+      defaults: config.layers({ redacted: false }).defaults,
+    });
+    for (const [name, hasDefault] of [
+      ['APP_CONFIG_STORE', true],
+      ['APP_CONFIG_SYNC_POLL_MS', true],
+      ['APP_CONFIG_NODE_ID', false],
+    ] as const) {
+      expect(
+        manifest.variables.find((entry) => entry.name === name),
+      ).toMatchObject({
+        required: false,
+        hasDefault,
+        exampleProvided: false,
+      });
+    }
+    expect(config.get('config.node.id')).toBeUndefined();
+  });
+
   it('lists declared and runtime variables with their metadata', () => {
     const database = Object.fromEntries(
       Object.entries(connectionEnvironment('main')).map(([name, mapping]) => [

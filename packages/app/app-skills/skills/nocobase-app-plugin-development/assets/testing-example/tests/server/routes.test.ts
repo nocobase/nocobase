@@ -1,4 +1,5 @@
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { actionAccess } from '@nocobase/authorization/core';
 import { definePermissionSet } from '@nocobase/authorization/permission-sets';
 import { expect } from 'vitest';
 
@@ -27,10 +28,7 @@ test('reads persisted entries after assigning a permission set', async ({
   await authz.permissionSets.create(
     definePermissionSet('reading-list-test-reader')
       .title('Reading list test reader')
-      .grant({
-        resource: { type: 'readingList', id: 'shared' },
-        actions: [{ action: 'read' }],
-      })
+      .grant(actionAccess('readingList', 'view'))
       .build(),
   );
   await authz.permissionSets.assign({

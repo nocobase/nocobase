@@ -3,6 +3,28 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'Hapus filter',
+    loading: 'Memuat',
+    refreshFailed: 'Gagal menyegarkan; menampilkan data sebelumnya',
+    retry: 'Coba lagi',
+    retrying: 'Mencoba lagi…',
+    signIn: 'Masuk',
+    empty: 'Belum ada data',
+    noResults: 'Tidak ada hasil',
+    forbidden: 'Akses ditolak',
+    unauthenticated: 'Sesi berakhir',
+    failed: 'Tidak dapat memuat daftar',
+  },
+  pendingFeedback: {
+    longWait:
+      'Ini memakan waktu lebih lama dari biasanya. Anda dapat terus menunggu.',
+    working: 'Memproses…',
+  },
+  status: {
+    loading: 'Memuat',
+    refreshing: 'Menyegarkan',
+  },
   storage: {
     title: 'Penyimpanan file',
     navDescription:
@@ -10,9 +32,19 @@ const idID: LocaleResource<typeof enUS> = {
     description:
       'Lihat pengaturan penyimpanan dan fitur yang menggunakan setiap disk.',
     checkAction: 'Periksa penyimpanan',
-    loading: 'Memuat penyimpanan file…',
-    loadFailed: 'Penyimpanan file tidak dapat dimuat.',
-    retry: 'Coba lagi',
+    refresh: 'Muat ulang',
+    refreshing: 'Memuat ulang…',
+    refreshErrors: {
+      failed: 'Gagal memuat ulang. Menampilkan data yang terakhir dimuat.',
+      forbidden:
+        'Anda tidak lagi memiliki izin untuk melihat penyimpanan file. Menampilkan data yang terakhir dimuat.',
+      unauthenticated:
+        'Sesi Anda telah berakhir. Masuk lagi untuk memuat ulang. Menampilkan data yang terakhir dimuat.',
+    },
+    justNow: 'baru saja',
+    back: 'Kembali ke penyimpanan file',
+    emptyDisks:
+      'Belum ada disk yang dikonfigurasi. Tambahkan disk di `drive.disks` pada `config.yml`, lalu deploy ulang.',
     tabs: { disks: 'Penyimpanan', usages: 'Fitur' },
     hints: {
       title_one: '{{count}} pemberitahuan',
@@ -35,9 +67,9 @@ const idID: LocaleResource<typeof enUS> = {
       setting: 'Pengaturan',
       value: 'Nilai saat ini',
       source: 'Sumber',
+      actions: 'Tindakan',
     },
     default: 'Default',
-    details: 'Detail',
     usageCount_one: '{{count}} fitur',
     usageCount_other: '{{count}} fitur',
     drivers: {
@@ -50,6 +82,8 @@ const idID: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (di dalam direktori aplikasi)',
       outsideApp: 'Di luar direktori aplikasi',
       bucketMissing: 'bucket belum diatur',
+      endpoint: 'endpoint {{host}}',
+      domain: 'domain {{host}}',
       unknown: 'Diatur di kode',
     },
     visibility: {
@@ -64,7 +98,6 @@ const idID: LocaleResource<typeof enUS> = {
       public: 'URL publik',
       signed: 'URL bertanda tangan yang kedaluwarsa',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: 'Baca dan tulis OK',
       failed: 'Pemeriksaan gagal',
@@ -97,10 +130,40 @@ const idID: LocaleResource<typeof enUS> = {
     howToChange: 'Cara mengubah',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) dan driver kustom juga didukung. Deploy ulang setelah perubahan, dan naikkan batas ukuran body permintaan reverse proxy setidaknya sebesar ukuran file maks.',
+    snippet: {
+      copy: 'Salin',
+      copied: 'Tersalin',
+      copyFailed: 'Tidak dapat menyalin',
+      default:
+        'unggahan baru disimpan di sini; file yang ada tidak dipindahkan',
+      location: 'direktori, relatif terhadap direktori aplikasi',
+      endpoint: 'hanya untuk layanan yang kompatibel dengan S3',
+      ossRegion: 'selalu berbentuk oss-<region>',
+      ossDomain: 'domain HTTPS kustom, opsional',
+      custom: 'driver disk ini ditentukan dalam kode',
+      maxFileSize: 'ukuran maksimum satu file, dalam MB',
+      s3Credentials:
+        'hilangkan untuk memakai rantai kredensial default AWS SDK, seperti peran IAM',
+      ossCredentials:
+        'atau provider: aliyun-ecs-ram-role sebagai ganti kunci, jangan keduanya',
+    },
     check: {
       title: 'Pemeriksaan',
       run: 'Periksa',
       rerun: 'Periksa lagi',
+      all: 'Periksa semua disk',
+      allRunning: 'Memeriksa disk…',
+      runDisk: 'Periksa {{disk}}',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'Semua disk telah diperiksa. OK: {{ok}}. Gagal atau tidak berjalan: {{failed}}.',
+      leftBehind:
+        'File sementara {{key}} masih ada di disk. Hapus secara manual.',
+      stepStatus: {
+        passed: 'Lulus',
+        failed: 'Gagal',
+        skipped: 'Dilewati',
+      },
       running: 'Memeriksa…',
       failed: 'Pemeriksaan tidak dapat dijalankan.',
       never: 'Disk ini belum diperiksa pada instans ini sejak dimulai.',
@@ -142,7 +205,8 @@ const idID: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Default ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Aplikasi',
-    filesValue: '{{files}} file · {{size}}',
+    filesValue_one: '{{files}} file · {{size}}',
+    filesValue_other: '{{files}} file · {{size}}',
     filesUnavailable: 'Tidak dapat dihitung',
     empty: {
       title: 'Belum ada fitur yang menyimpan file',
@@ -203,6 +267,123 @@ const idID: LocaleResource<typeof enUS> = {
   'files.status.uploading': 'Mengunggah',
   'files.status.pending': 'Tertunda',
   'files.status.error': 'Gagal',
+  configForms: {
+    section: {
+      title: 'Penyimpanan file',
+      description:
+        'Disk tempat file disimpan, dan disk default untuk unggahan baru',
+      disks: 'Disk penyimpanan',
+    },
+    setDefault: 'Jadikan default',
+    check: {
+      run: 'Uji koneksi',
+      pending:
+        'Disk ini belum berjalan. Uji setelah restart yang menerapkannya.',
+      pendingNote:
+        'Disk yang menunggu restart dapat diuji setelah restart menerapkannya.',
+    },
+    variants: {
+      fs: {
+        title: 'Disk lokal',
+        description: 'Sebuah direktori di server aplikasi',
+        hint: 'Disk yang ditambahkan di sini menyimpan file di bawah storage/uploads/: isi lokasinya dengan jalur relatif seperti storage/uploads/archive. Direktori lain hanya bisa diatur di config.yml.',
+      },
+      s3: {
+        title: 'Amazon S3 atau kompatibel',
+        description:
+          'Amazon S3, MinIO, Cloudflare R2, dan layanan lain yang kompatibel dengan S3',
+        hint: 'Kosongkan kunci akses untuk memakai rantai kredensial default AWS SDK, seperti peran IAM server. Isi endpoint hanya untuk layanan yang kompatibel dengan S3.',
+      },
+      oss: {
+        title: 'Alibaba Cloud OSS',
+        description: 'Layanan penyimpanan objek Alibaba Cloud',
+        hint: 'Gunakan pasangan AccessKey, atau atur penyedia kredensial ke aliyun-ecs-ram-role untuk memakai peran RAM instans ECS, jangan keduanya. Region selalu berbentuk oss-<region>, seperti oss-cn-hangzhou.',
+      },
+    },
+    fields: {
+      default: {
+        title: 'Disk default',
+        description:
+          'Tempat unggahan baru disimpan; file yang ada tidak dipindahkan.',
+      },
+      visibility: {
+        title: 'Visibilitas',
+        description:
+          'private: unduhan perlu masuk dan izin. public: file mendapat tautan publik.',
+      },
+      maxFileSizeMb: {
+        title: 'Ukuran file maksimum (MB)',
+        description: 'File terbesar yang diterima disk ini.',
+      },
+      location: {
+        title: 'Lokasi',
+        description:
+          'Jalur relatif di bawah storage/uploads/, seperti storage/uploads/archive.',
+      },
+      url: {
+        title: 'URL publik',
+        description:
+          'Asal file publik dilayani, bila server web melayani direktori ini.',
+      },
+      bucket: {
+        title: 'Bucket',
+      },
+      region: {
+        title: 'Region',
+        description: 'Misalnya us-east-1.',
+      },
+      ossRegion: {
+        title: 'Region',
+        description: 'Selalu oss-<region>, seperti oss-cn-hangzhou.',
+      },
+      accessKeyId: {
+        title: 'ID kunci akses',
+      },
+      secretAccessKey: {
+        title: 'Kunci akses rahasia',
+        description:
+          'Disimpan terenkripsi. Kosongkan kedua kunci untuk memakai peran IAM.',
+      },
+      accessKeySecret: {
+        title: 'Rahasia AccessKey',
+        description:
+          'Disimpan terenkripsi. Kosongkan kedua kunci saat memakai peran RAM ECS.',
+      },
+      endpoint: {
+        title: 'Endpoint',
+        description:
+          'Hanya untuk layanan yang kompatibel dengan S3, seperti https://minio.example.com.',
+      },
+      cdnUrl: {
+        title: 'URL CDN',
+        description: 'CDN di depan bucket, dipakai untuk tautan publik.',
+      },
+      forcePathStyle: {
+        title: 'URL gaya jalur',
+        description:
+          'Diperlukan beberapa layanan kompatibel S3, seperti MinIO.',
+      },
+      domain: {
+        title: 'Domain kustom',
+        description: 'Domain HTTPS kustom opsional yang terikat ke bucket.',
+      },
+      internal: {
+        title: 'Jaringan internal',
+        description:
+          'Mengakses OSS lewat jaringan internal Alibaba Cloud dari ECS di region yang sama.',
+      },
+      credentialsProvider: {
+        title: 'Penyedia kredensial',
+        description:
+          'aliyun-ecs-ram-role memakai peran RAM instans ECS sebagai ganti AccessKey.',
+      },
+      roleName: {
+        title: 'Nama peran RAM',
+        description:
+          'Peran RAM ECS yang dipakai; kosong memakai peran yang terpasang di instans.',
+      },
+    },
+  },
 };
 
 export default idID;

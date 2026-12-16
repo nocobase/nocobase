@@ -7,19 +7,31 @@ function: Roles and permission inspection
   {
     "key": "roles.list",
     "title": "An administrator reviews configured roles",
-    "expected": "The Roles page lists built-in and application roles with their scopes.",
+    "expected": "The Roles page lists built-in and application roles with their scopes. Non-root administrators see controls to create, edit, delete, and assign custom roles only for the actions they have been granted.",
     "permission": true
   },
   {
     "key": "roles.create",
     "title": "An administrator creates a role",
-    "expected": "The new role appears in the role selector with the configured name and actions.",
+    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use is reported under the key field without closing the dialog, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
     "permission": true
   },
   {
     "key": "roles.edit",
     "title": "An administrator changes a role's actions",
     "expected": "The Role page displays the saved actions and a user with that role can perform the newly granted action.",
+    "permission": true
+  },
+  {
+    "key": "roles.high-risk-warning",
+    "title": "An administrator reviews the impact of granting a high-risk permission",
+    "expected": "In Business operations and System settings, a high-risk permission with a description shows it in the confirmation dialog and beside the selected action after confirmation. The warning disappears when the action is cleared.",
+    "permission": true
+  },
+  {
+    "key": "roles.directory-read",
+    "title": "An administrator grants a role read-only access to the user directory",
+    "expected": "View users is labeled Sensitive and can be selected without a high-risk confirmation. The saved role shows View users enabled with account management actions still off.",
     "permission": true
   },
   {
@@ -30,8 +42,8 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.unassign",
-    "title": "An administrator removes a role assignment",
-    "expected": "The user loses the action that was granted solely by the removed assignment.",
+    "title": "An administrator removes a role assignment after confirming it",
+    "expected": "After confirming the removal, the member disappears from the role's Members list at once and loses the action that was granted solely by the removed assignment.",
     "permission": true
   },
   {
@@ -42,9 +54,40 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.inspect",
-    "title": "An administrator checks why a user can perform an action",
-    "expected": "Permission Check displays the decision and identifies the matching grant or restriction for the selected user and record.",
+    "title": "An administrator checks why a user can or cannot perform an operation",
+    "expected": "Check one shows the decision for the chosen operation, the roles that grant it, then the default access, sharing and restriction rules that take part, each linked to the rule; a rule list that fails to load shows an error with Retry instead of \"No rule applies\".",
     "permission": true
+  },
+  {
+    "key": "roles.check-overview",
+    "title": "An administrator reviews everything a member may do",
+    "expected": "Permission check shows the member's roles and, in the same Page access, Business operations and System settings tabs as the role editor, every page and operation the member is allowed now, each row naming the roles it comes from, and each extension tab shows its own view filled with what the member may do there; nothing on the page can be changed."
+  },
+  {
+    "key": "roles.check-page",
+    "title": "An administrator checks why a member cannot open a page",
+    "expected": "Choosing the page under Page access in Check one says whether the member can open it and, when refused, why in plain words, such as no role granting it."
+  },
+  {
+    "key": "roles.check-scope-chain",
+    "title": "An administrator sees where the records of a scoped operation come from",
+    "expected": "For an operation within a data scope, the scope is listed under its registered title with the role scope, default access, sharing rules and restriction rules that shape it, and the raw table conditions stay in the folded low-level debug view."
+  },
+  {
+    "key": "roles.check-api-key",
+    "title": "An administrator checks what a system or personal API key may do",
+    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder, marks people-only operations as unavailable, and checking one of them says only a person may do it, with the role and data rule steps marked not checked; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
+    "permission": true
+  },
+  {
+    "key": "roles.check-consistency",
+    "title": "An administrator finds pages that open empty and operations no page opens",
+    "expected": "Pages and operations lists each page the member opens without being able to view what it lists, and each object whose operations are on while none of its pages opens, each with a Why? link that checks it; a consistent member shows Consistent."
+  },
+  {
+    "key": "roles.check-health",
+    "title": "An administrator reviews the health of the permission configuration",
+    "expected": "Configuration health lists role grants that no longer apply with a link to the role, registered resources no tab of the role editor lists, and pages named only by their path; a clean configuration says there is nothing to fix."
   },
   {
     "key": "roles.page-vs-operation",
@@ -54,8 +97,8 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.read-only-viewer",
-    "title": "A role that may only view permission sets opens them read-only",
-    "expected": "An identity holding only Permission sets · View sees Permission management and can open each role's grants, but no create, save, delete or assign controls are offered; /settings/roles/create shows \"Access denied\", and a change sent directly to the API is refused with 403 and leaves the role unchanged. A member without the grant does not see Permission management at all.",
+    "title": "A role that may open Roles and view roles sees them read-only",
+    "expected": "An identity holding access to the Roles page and Roles & permissions · View sees Roles under Roles & permissions and can open each role's grants, but no create, save, delete or assign controls are offered; /settings/roles/create shows \"Access denied\", and a change sent directly to the API is refused with 403 and leaves the role unchanged. An identity holding only Assign members can add and remove members of a role through the API without being able to read roles. A member without these grants does not see Roles at all.",
     "permission": true
   },
   {
@@ -73,7 +116,72 @@ function: Roles and permission inspection
   {
     "key": "roles.permission-check-root-only",
     "title": "Only an unrestricted administrator opens the permission check",
-    "expected": "The root administrator sees the Permission check tab and can inspect what an identity may do. An identity holding every Permission sets action but not unrestricted access does not see the tab, its URL shows \"Access denied\", and the inspector API answers 403.",
+    "expected": "The root administrator sees the Permission check tab and can inspect what an identity may do. An identity holding every Roles & permissions action but not unrestricted access does not see the tab, its URL shows \"Access denied\", and the inspector API answers 403.",
+    "permission": true
+  },
+  {
+    "key": "roles.workbench-sections",
+    "title": "An administrator edits a role's permissions apart from its members",
+    "expected": "The role's tabs are Page access, Business operations, System settings, any extension tabs and Members in one tab bar, which may wrap onto a second line on phones, with no separate Permissions and Members switch above them; every tab shows only its icon and title, with no number beside it, also after a change and on phones. The save bar at the bottom says there are unsaved changes, without counting them, and that they include high-risk permissions when they do. Permission changes, including those made in extension tabs, wait for Review and save and are listed there with their high-risk count; members change at once. After changing a permission, then adding or removing a member in Members and returning to Page access, the unsaved change is still there and Members still lists the saved members. The system administrator shows every page and action on, read-only, together with the extension tabs it may open and Members.",
+    "permission": true
+  },
+  {
+    "key": "roles.editor-layout",
+    "title": "An administrator scans a role's permissions on a desktop and on a phone",
+    "expected": "No tab, module, group or save bar shows a count. Page access lists Menu pages and Other pages, both unfolded, each folding with its chevron; Home is checked, cannot be changed and is tagged Everyone, and each page whose objects have operations links to Adjust operations, which opens Business operations at that module with its group unfolded. Business operations lists each module beside its operations at 1440 px, with View first and its data scope right beside it. System settings shows Module, Enter page and Operations columns at 1440 px, with an Enter page switch for each module that has a page of its own and a dash for one that has none, and its actions in four aligned columns; at 390 px each module stacks with its switch beside its title and its actions in two columns. Selecting a whole module whose operations need a sensitive View says once that they stay off, with one button that turns that View on. Show permission IDs adds each ID under its title in all three tabs."
+  },
+  {
+    "key": "roles.page-defaults-undo",
+    "title": "An administrator opens a page for a role and keeps or undoes the View it brings",
+    "expected": "Checking a page under Page access, or turning on the Enter page switch of Roles under System settings, also turns on the View its objects declare and says so with an Undo link; Undo turns off only that View, the page stays checked and a warning says it opens empty with a button that turns View back on.",
+    "permission": true
+  },
+  {
+    "key": "roles.view-cascade",
+    "title": "An administrator turns off View on a business object",
+    "expected": "Under Business operations, turning off View also turns off the actions that need it, and a message names them with Undo; Undo turns them all back on with their record scopes.",
+    "permission": true
+  },
+  {
+    "key": "roles.settings-page-access",
+    "title": "An administrator grants System settings actions without the page",
+    "expected": "A settings module whose actions are on while its Enter page switch is off shows a warning under its actions with Open the page, which turns the switch on and clears the warning; a resource that works without its page shows No page needed instead of a warning; Data rules is its own row, so granting only data rules never asks to open Roles; capabilities without a settings page are listed last with actions only.",
+    "permission": true
+  },
+  {
+    "key": "roles.data-rule-hints",
+    "title": "A role administrator sees the data rules in effect on a business object",
+    "expected": "Under Business operations, a business object with data rules shows how many default access, sharing and restriction rules apply, plus a warning when default access opens every record. A role administrator who is not a system administrator sees only the rule kinds they may view; with no rule view permission, no hint shows.",
+    "permission": true
+  },
+  {
+    "key": "roles.lapsed-grant",
+    "title": "An administrator removes a grant that is no longer available",
+    "expected": "A stored action the application no longer declares is listed struck through under No longer available in Business operations; after Remove and saving, the role no longer holds it.",
+    "permission": true
+  },
+  {
+    "key": "roles.members-list",
+    "title": "An administrator reviews a role's members on a desktop and on a phone",
+    "expected": "At 1440 px the Members tab shows Add members at the top right and a table with each member's name and email (their username when they have none), a Type column only when members are of more than one kind, and the row actions; there is no banner, member count, initial avatar or other-roles column. Check permissions is a text link and Remove a quiet button that turns red on hover, and, for an administrator who can change members, a note under the list says member changes take effect at once without affecting unsaved permission changes; someone who can only view the role sees neither Remove nor that note. At 390 px each member is a compact card with its actions below it, and nothing scrolls sideways.",
+    "permission": true
+  },
+  {
+    "key": "roles.members-check-link",
+    "title": "Only an unrestricted administrator is offered Permission check from Members",
+    "expected": "The root administrator sees Check permissions beside each member and it opens Permission check with that user picked; an administrator who may assign the role but is not unrestricted sees no such link.",
+    "permission": true
+  },
+  {
+    "key": "roles.phone-list",
+    "title": "An administrator finds and opens a role on a phone",
+    "expected": "At phone width the role picker, Search role names and New role stay above the editor; while loading, after a failed load with Retry, and with no matching roles, the list says so, and the editor's tabs wrap onto two rows without scrolling sideways.",
+    "permission": true
+  },
+  {
+    "key": "roles.keys-refused",
+    "title": "Role administration refuses API keys",
+    "expected": "A request to the role administration API made with any API key, including one that has the same permissions as its owner, is refused and changes nothing, while the same administrator's signed-in session succeeds.",
     "permission": true
   }
 ]

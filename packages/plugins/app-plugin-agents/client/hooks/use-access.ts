@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 
 import type { SettingsAction, SettingsItem } from '../../shared/access.js';
@@ -9,5 +10,5 @@ export function useSetting(
   item: SettingsItem,
   action: SettingsAction,
 ): boolean {
-  return useCan({ resource: { type: 'settings', id: item }, action }).can;
+  return useCan(actionAccess(item, action)).can;
 }

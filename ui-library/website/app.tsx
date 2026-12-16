@@ -83,6 +83,7 @@ import { Separator } from './components/ui/separator';
 import { TooltipProvider } from './components/ui/tooltip';
 import { AgentChatDetailsDemo } from './demo/agents/agent-chat-details.js';
 import { AgentChatDemo } from './demo/agents/agent-chat';
+import { AgentChatProcessDemo } from './demo/agents/agent-chat-process';
 import { AgentComposerDemo } from './demo/agents/agent-composer';
 import { AgentPickerDemo } from './demo/agents/agent-picker';
 import { AgentQueueDemo } from './demo/agents/agent-queue';
@@ -394,6 +395,8 @@ function AppContent(): ReactElement {
   }
   if (pathname.startsWith('/demo/agents/agent-chat-details'))
     return <AgentChatDetailsDemo />;
+  if (pathname.startsWith('/demo/agents/agent-chat-process'))
+    return <AgentChatProcessDemo />;
   if (pathname.startsWith('/demo/agents/agent-chat')) {
     return <AgentChatDemo />;
   }

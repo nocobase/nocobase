@@ -1,11 +1,13 @@
 /**
- * The permission table of a credential such as an API key: the role editor's Business data and System settings tabs,
- * limited to what the person giving it holds. It lists only resources and actions they hold, says which actions of a
- * listed object they do not hold, greys out actions only a person may take with the reason, and offers only record
- * scopes no wider than theirs. Page access belongs to roles and is not shown. Read-only, it shows a key's permissions,
- * the ones the key lost with its holder struck through.
+ * The permission table of a credential such as an API key: the role editor's shell with its Business operations and
+ * System settings tabs, and the extension tabs that apply to keys, limited to what the person giving it holds. It lists
+ * only resources and actions they hold, says which actions of a listed object they do not hold, and offers only record
+ * scopes no wider than theirs. Page access belongs to roles and actions only a person may take never reach a key: both
+ * are left out and listed, folded, under the table. Read-only, it shows a key's permissions, the ones the key lost with
+ * its holder struck through.
  */
 import { useClientApplication } from '@nocobase/app-client';
+import { cn } from 'cn';
 import { NamespaceScope, useTranslation } from '@nocobase/i18n/client';
 import {
   createElement,
@@ -21,14 +23,10 @@ import {
   type ReactNode,
 } from 'react';
 
-import { higherRisk } from '#components/permission-editor-model';
 import {
   PermissionEditor,
   type PermissionEditorExtraTab,
-  type PermissionAction,
   type PermissionObject,
-  type PermissionScopeSlot,
-  type PermissionSettingsPage,
   type PermissionValue,
 } from '#components/permission-editor';
 import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
@@ -42,18 +40,30 @@ import type {
   AuthorizationRoleTabProps,
 } from './extensions.js';
 import { useSettingsData } from './hooks.js';
-import { grantsOfTypes, tabsFor, withTabGrants } from './tab-grants.js';
+import {
+  ownedGrants,
+  tabOwnership,
+  tabsFor,
+  withOwnedGrants,
+  type TabOwnership,
+} from './tab-grants.js';
+import { tabOwnsSurface } from './extensions.js';
 import { usePermissionEditorLabels } from './permission-editor-labels.js';
 import { permissionWorkspace } from './permission-workspace.js';
 import {
   draftFromGrants,
   filterKey,
   grantsFromDraft,
-  NO_SCOPE,
-  type PermissionBinding,
-  type PermissionWorkspace,
 } from './permissions-model.js';
 import { SettingsError, SettingsLoading } from './shared.js';
+import { KeyHiddenPermissions, KeyQuickBar } from './key-permission-parts.js';
+import {
+  ALL_RECORDS,
+  keyReadGrants,
+  keyWorkspace,
+  quickKeyGrants,
+  SELECTED_RECORDS,
+} from './key-permission-model.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
 
 /** One action the person giving a key holds, as `GET /api/apiKeys/grantable` lists it. */
@@ -86,6 +96,34 @@ export interface KeyPermissionCeiling {
   }[];
 }
 
+/**
+ * The quick settings above a key's table. Each button shows when set: `true` uses the table's own setting, which never
+ * turns on a high-risk or sensitive action, so those are turned on one by one. A function replaces it, such as a host
+ * applying a template the server resolved, and decides itself what it leaves out: the personal key's Everything I can
+ * do leaves out high-risk actions and the user directory, but keeps other sensitive actions the person holds.
+ */
+export interface KeyQuickSettings {
+  /** Templates offered in a menu, applied by `onTemplate`. */
+  readonly templates?: readonly {
+    readonly id: string;
+    readonly title: string;
+  }[];
+  /** The template the draft was last set from, shown in the menu. */
+  readonly template?: string;
+  readonly onTemplate?: (id: string) => void;
+  /** Every action the giver may give a key. */
+  readonly everything?: boolean | (() => void);
+  /** View of every object and settings module. */
+  readonly readOnly?: boolean | (() => void);
+  readonly clear?: boolean | (() => void);
+}
+
+/** An object whose actions a key may never hold, listed under the table. */
+export interface KeyHiddenObject {
+  readonly label: string;
+  readonly actions: readonly string[];
+}
+
 export interface KeyPermissionEditorProps {
   /** The key's grants, as a Permission Set stores them. */
   readonly value: readonly PermissionGrant[];
@@ -100,8 +138,10 @@ export interface KeyPermissionEditorProps {
    * names what it shows read-only, such as the actions a key kept after its holder lost them.
    */
   readonly catalogPath?: string;
-  /** Shown above the tabs, such as templates and quick settings. */
+  /** Shown above the tabs, before the quick settings. */
   readonly header?: ReactNode;
+  /** The quick settings and templates shown above the tabs; none without it. */
+  readonly quick?: KeyQuickSettings;
   /** A control under a business object's actions, such as the records a key is limited to, by its resource. */
   readonly objectExtra?: (resource: {
     readonly type: string;
@@ -127,15 +167,18 @@ export interface KeyPermissionEditorProps {
    * records the giver can see. Without it, chosen records show as a count.
    */
   readonly scopeRecords?: (props: KeyScopeRecordsProps) => ReactNode;
+  /**
+   * Whether to show record-level data scope selectors beside enabled actions (default `true`).
+   * Set `false` for action-only authorization targets (such as Agents) that inherit record scopes from the waking user.
+   */
+  readonly showScopes?: boolean;
   readonly className?: string;
 }
 
 const resourceKey = (resource: { type: string; id: string }): string =>
   `${resource.type}:${resource.id}`;
 
-const ALL_RECORDS = 'allRecords';
-/** The choice of a system key's data scope limited to chosen records, stored as `{ type: 'records', ids }`. */
-export const SELECTED_RECORDS = '__records__';
+export { SELECTED_RECORDS };
 
 /** The ids a stored data scope value chooses; undefined for any other value. */
 function chosenIds(value: unknown): readonly string[] | undefined {
@@ -179,131 +222,6 @@ function grantKeys(
   );
 }
 
-/** A scope slot with the options wider than what is held disabled, and a default that is not one of them. */
-function narrowSlot(
-  slot: PermissionScopeSlot,
-  held: readonly string[] | undefined,
-  systemKey = false,
-  selectedLabel = '',
-): PermissionScopeSlot {
-  if (!slot.options) return slot;
-  const open = !held || held.includes(ALL_RECORDS);
-  if (open && !systemKey) return slot;
-  // A system key has no person to count records from: every record, when the giver holds every record, chosen records
-  // the giver can see, or none.
-  const allowed = (value: string): boolean =>
-    value === NO_SCOPE ||
-    (systemKey
-      ? (value === ALL_RECORDS && open) || value === SELECTED_RECORDS
-      : (held ?? []).includes(value));
-  const options = [
-    ...slot.options,
-    ...(systemKey && !slot.followsView
-      ? [{ value: SELECTED_RECORDS, label: selectedLabel }]
-      : []),
-  ].map((option) =>
-    allowed(option.value) ? option : { ...option, disabled: true },
-  );
-  const fallback = options.find((option) => !option.disabled)?.value;
-  return {
-    ...slot,
-    options,
-    ...(slot.defaultValue !== undefined &&
-    !allowed(slot.defaultValue) &&
-    fallback !== undefined
-      ? { defaultValue: fallback }
-      : {}),
-  };
-}
-
-/** The workspace's objects and settings pages limited to what may be shown, with the actions marked. */
-function keyWorkspace(
-  workspace: PermissionWorkspace,
-  options: {
-    readonly ceiling: KeyPermissionCeiling | undefined;
-    readonly systemKey: boolean;
-    readonly selectedLabel: string;
-    readonly shown: ReadonlySet<string> | undefined;
-    readonly lapsed: ReadonlySet<string>;
-    readonly text: (value: LocalizedText) => string;
-    readonly missing: (actions: readonly string[]) => string;
-  },
-): {
-  readonly objects: readonly PermissionObject[];
-  readonly settings: readonly PermissionSettingsPage[];
-} {
-  const held = new Map<string, KeyPermissionCeilingAction>();
-  for (const grant of options.ceiling?.grants ?? [])
-    for (const action of grant.actions)
-      held.set(`${resourceKey(grant.resource)}/${action.action}`, action);
-  const bindingOf = (action: PermissionAction): PermissionBinding | undefined =>
-    workspace.bindings.get(action.id);
-  const limit = (object: PermissionObject): PermissionObject | undefined => {
-    const missing: string[] = [];
-    const actions = object.actions.flatMap((action): PermissionAction[] => {
-      const binding = bindingOf(action);
-      if (!binding) return [];
-      const key = `${resourceKey(binding.resource)}/${binding.action}`;
-      // Read-only, a key shows the actions it has.
-      if (options.shown) {
-        if (!options.shown.has(key)) return [];
-        return [options.lapsed.has(key) ? { ...action, lapsed: true } : action];
-      }
-      const entry = held.get(key);
-      if (!entry && !options.ceiling?.unrestricted) {
-        missing.push(action.label);
-        return [];
-      }
-      if (entry?.humanOnly)
-        return [
-          {
-            ...action,
-            managed: true,
-            humanOnly: options.text(entry.humanOnly),
-          },
-        ];
-      // Whichever says higher, the table or the server, so a high-risk action always asks first.
-      const risk = higherRisk(action.risk, entry?.risk);
-      return [
-        {
-          ...action,
-          ...(risk ? { risk } : {}),
-          ...(action.scopes
-            ? {
-                scopes: action.scopes.map((slot) =>
-                  narrowSlot(
-                    slot,
-                    entry?.scopes?.[slot.id],
-                    options.systemKey,
-                    options.selectedLabel,
-                  ),
-                ),
-              }
-            : {}),
-        },
-      ];
-    });
-    if (!actions.length) return undefined;
-    return {
-      ...object,
-      actions,
-      ...(missing.length ? { footnote: options.missing(missing) } : {}),
-    };
-  };
-  const objects = workspace.objects.flatMap((object) => {
-    const kept = limit(object);
-    return kept ? [kept] : [];
-  });
-  const settings = workspace.settings.flatMap((page) => {
-    const kept = page.objects.flatMap((object) => {
-      const limited = limit(object);
-      return limited ? [limited] : [];
-    });
-    return kept.length ? [{ ...page, objects: kept }] : [];
-  });
-  return { objects, settings };
-}
-
 /**
  * Renders in this plugin's translations wherever it is placed, such as on a page of the API keys plugin; what a host
  * passes in (`header`, `objectExtra`) names its own namespace.
@@ -325,14 +243,16 @@ function KeyPermissionTable({
   readOnly = false,
   lapsed,
   header,
+  quick,
   objectExtra,
   onRisky,
   catalogPath = 'authorization/permissionSets/grantableOptions',
   systemKey = false,
   scopeRecords,
+  showScopes = true,
   className,
 }: KeyPermissionEditorProps): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation(AUTHORIZATION_NAMESPACE);
   const app = useClientApplication();
   const settings = useAuthorizationSettings();
   const labels = usePermissionEditorLabels();
@@ -350,6 +270,33 @@ function KeyPermissionTable({
             }),
     [t],
   );
+  const keyTabs = useKeyTabs();
+  // A resource on a surface an extension tab owns, such as a portal's, is set in that tab, not in the built-in ones.
+  const ownedSurface = useCallback(
+    (surface: string) =>
+      keyTabs.some((tab) => tabOwnsSurface(tab.surfaces, surface)),
+    [keyTabs],
+  );
+  // Each extension tab's ownership, as the role editor decides it: the one rule for its grants, saves and lapsed ones.
+  const owners = useMemo(() => {
+    const surfaces = new Map<string, string>();
+    for (const section of options.data?.data.sections ?? [])
+      for (const sub of section.subsections)
+        for (const resource of sub.resources)
+          if (resource.type === 'resource' && resource.surface)
+            surfaces.set(resource.id, resource.surface);
+    return new Map<string, TabOwnership>(
+      keyTabs.map((tab) => [
+        tab.key,
+        tabOwnership(tab, (id) => surfaces.get(id)),
+      ]),
+    );
+  }, [options.data, keyTabs]);
+  const ownedByTab = useCallback(
+    (resource: PermissionGrant['resource']) =>
+      [...owners.values()].some((owns) => owns(resource)),
+    [owners],
+  );
   const workspace = useMemo(
     () =>
       options.data
@@ -359,9 +306,11 @@ function KeyPermissionTable({
             settings.pageTitles,
             { text, t: (key, values) => t(key, values) },
             settings.workspace,
+            'apiKey',
+            ownedSurface,
           )
         : undefined,
-    [options.data, app, settings, t, text],
+    [options.data, app, settings, t, text, ownedSurface],
   );
   const shownKeys = useMemo(
     () => (readOnly ? grantKeys([...value, ...(lapsed ?? [])]) : undefined),
@@ -374,6 +323,7 @@ function KeyPermissionTable({
         ? keyWorkspace(workspace, {
             ceiling,
             systemKey,
+            showScopes,
             selectedLabel: t('settings.keyPermissions.selectedRecords'),
             shown: shownKeys,
             lapsed: lapsedKeys,
@@ -390,6 +340,7 @@ function KeyPermissionTable({
       workspace,
       ceiling,
       systemKey,
+      showScopes,
       shownKeys,
       lapsedKeys,
       text,
@@ -429,9 +380,10 @@ function KeyPermissionTable({
     (
       next: PermissionValue,
       chosen: Readonly<Record<string, readonly string[]>>,
+      base: readonly PermissionGrant[] = value,
     ): readonly PermissionGrant[] => {
       if (!workspace || !draft) return value;
-      const grants = grantsFromDraft(next, draft.filters, value, workspace);
+      const grants = grantsFromDraft(next, draft.filters, base, workspace);
       return grants.map((grant) => ({
         ...grant,
         actions: grant.actions.map((entry) => {
@@ -442,6 +394,33 @@ function KeyPermissionTable({
               binding.action === entry.action,
           )?.[0];
           const picked = id ? next.grants[id]?.scopes : undefined;
+          // A manual directory selection starts at the issuer's unrestricted
+          // scope. Never replace an existing grant or a narrower selection.
+          if (
+            id &&
+            !draft.draft.grants[id] &&
+            !picked &&
+            grant.resource.type === 'resource' &&
+            grant.resource.id === 'users' &&
+            entry.action === 'view'
+          ) {
+            const held = ceiling?.grants
+              .find(
+                (g) =>
+                  g.resource.type === 'resource' && g.resource.id === 'users',
+              )
+              ?.actions.find((a) => a.action === 'view');
+            const slot = workspace.bindings.get(id)?.scopes[0]?.key;
+            if (
+              slot &&
+              (ceiling?.unrestricted ||
+                held?.scopes?.[slot]?.includes(ALL_RECORDS))
+            )
+              return {
+                ...entry,
+                policy: { type: 'composite', scopes: { [slot]: ALL_RECORDS } },
+              };
+          }
           const scopes: unknown = entry.policy?.scopes;
           if (!id || !picked || !scopes || typeof scopes !== 'object')
             return entry;
@@ -465,11 +444,11 @@ function KeyPermissionTable({
         }),
       }));
     },
-    [workspace, draft, value],
+    [workspace, draft, value, ceiling],
   );
   const withRecords = useCallback(
     (objects: readonly PermissionObject[]): readonly PermissionObject[] =>
-      !systemKey || !workspace || !draft
+      !showScopes || !systemKey || !workspace || !draft
         ? objects
         : objects.map((object) => ({
             ...object,
@@ -516,6 +495,7 @@ function KeyPermissionTable({
             }),
           })),
     [
+      showScopes,
       systemKey,
       workspace,
       draft,
@@ -579,7 +559,6 @@ function KeyPermissionTable({
     if (workspace) reportRef.current?.(JSON.parse(riskyKey) as typeof risky);
   }, [riskyKey, workspace]);
 
-  const keyTabs = useKeyTabs();
   // The giver's holdings as grants, for a tab to list no more than they hold.
   const ceilingGrants = useMemo<readonly PermissionGrant[]>(
     () =>
@@ -596,6 +575,9 @@ function KeyPermissionTable({
       keyTabs.map((tab) => ({
         value: `extension:${tab.key}`,
         label: text(tab.title),
+        ...(tab.icon
+          ? { icon: <tab.icon aria-hidden className='size-4' /> }
+          : {}),
         content: (
           <Suspense fallback={<SettingsLoading />}>
             <KeyTabContent
@@ -603,33 +585,31 @@ function KeyPermissionTable({
               props={{
                 target: 'apiKey',
                 editable: !readOnly && Boolean(onChange),
-                value: grantsOfTypes(
-                  readOnly ? [...value, ...(lapsed ?? [])] : value,
-                  tab.resourceTypes,
-                  tab.ownsResource,
-                ),
+                value: ownedGrants(value, owners.get(tab.key) ?? none),
+                lapsed: ownedGrants(lapsed ?? [], owners.get(tab.key) ?? none),
                 onChange: (next) =>
                   onChange?.(
-                    withTabGrants(
-                      value,
-                      tab.resourceTypes,
-                      next,
-                      tab.ownsResource,
-                    ),
+                    withOwnedGrants(value, owners.get(tab.key) ?? none, next),
                   ),
                 ceiling: ceiling?.unrestricted
                   ? null
-                  : grantsOfTypes(
-                      ceilingGrants,
-                      tab.resourceTypes,
-                      tab.ownsResource,
-                    ),
+                  : ownedGrants(ceilingGrants, owners.get(tab.key) ?? none),
               }}
             />
           </Suspense>
         ),
       })),
-    [keyTabs, text, readOnly, onChange, value, lapsed, ceiling, ceilingGrants],
+    [
+      keyTabs,
+      text,
+      readOnly,
+      onChange,
+      value,
+      lapsed,
+      ceiling,
+      ceilingGrants,
+      owners,
+    ],
   );
 
   if (options.error) return <SettingsError error={options.error} />;
@@ -639,40 +619,98 @@ function KeyPermissionTable({
     if (readOnly || !onChange) return;
     onChange(grantsOf(next, draft.chosen));
   };
+  const settingsObjects = limited.settings.flatMap((page) => page.objects);
+  // A quick setting sets the key's whole permissions, not only the built-in tables: Clear leaves nothing, Read only
+  // keeps only reading, in the tables and in the extension tabs, and Everything keeps what extension tabs set.
+  // Grants shown nowhere are dropped, so nothing the person cannot see survives.
+  const quickSet = (mode: 'everything' | 'readOnly' | 'clear') => (): void => {
+    if (readOnly || !onChange) return;
+    if (mode === 'clear') {
+      onChange([]);
+      return;
+    }
+    const table: PermissionValue = {
+      ...draft.draft,
+      grants: quickKeyGrants(
+        [...limited.objects, ...settingsObjects],
+        draft.draft.grants,
+        mode,
+      ),
+    };
+    const extensions =
+      mode === 'everything'
+        ? ownedGrants(value, ownedByTab)
+        : keyReadGrants(ceiling, ownedByTab);
+    onChange(grantsOf(table, draft.chosen, extensions));
+  };
+  const quickBar =
+    quick && !readOnly && onChange ? (
+      <KeyQuickBar
+        templates={quick.templates}
+        template={quick.template}
+        onTemplate={quick.onTemplate}
+        everything={
+          typeof quick.everything === 'function'
+            ? quick.everything
+            : quick.everything
+              ? quickSet('everything')
+              : undefined
+        }
+        readOnly={
+          typeof quick.readOnly === 'function'
+            ? quick.readOnly
+            : quick.readOnly
+              ? quickSet('readOnly')
+              : undefined
+        }
+        clear={
+          typeof quick.clear === 'function'
+            ? quick.clear
+            : quick.clear
+              ? quickSet('clear')
+              : undefined
+        }
+      />
+    ) : null;
 
   return (
-    <PermissionEditor
-      menus={[]}
-      objects={objects}
-      settings={limited.settings}
-      value={draft.draft}
-      onChange={change}
-      readOnly={readOnly}
-      framed={false}
-      showTabCounts={false}
-      builtInTabs={['objects', 'settings']}
-      tabs={extraTabs}
-      // An application without business objects opens on what it has.
-      defaultTab={
-        !objects.length && limited.settings.length ? 'settings' : 'objects'
-      }
-      header={header}
-      labels={{
-        ...labels,
-        settingsVisible: (pages) =>
-          t('settings.keyPermissions.settingsVisible', {
-            pages: new Intl.ListFormat(i18n.language, {
-              type: 'conjunction',
-            }).format(pages),
-          }),
-        settingsNoneVisible: t('settings.keyPermissions.settingsNoneVisible'),
-      }}
-      {...(className ? { className } : {})}
-    />
+    <div className={cn('grid min-w-0 gap-3', className)}>
+      <PermissionEditor
+        menus={[]}
+        objects={objects}
+        settings={limited.settings.map((page) => ({
+          ...page,
+          objects: withRecords(page.objects),
+        }))}
+        value={draft.draft}
+        onChange={change}
+        readOnly={readOnly}
+        framed={false}
+        credential
+        builtInTabs={['objects', 'settings']}
+        tabs={extraTabs}
+        // An application without business objects opens on what it has.
+        defaultTab={
+          !objects.length && limited.settings.length ? 'settings' : 'objects'
+        }
+        header={
+          header || quickBar ? (
+            <div className='grid min-w-0 gap-2'>
+              {header}
+              {quickBar}
+            </div>
+          ) : undefined
+        }
+        labels={labels}
+      />
+      {readOnly ? null : <KeyHiddenPermissions hidden={limited.hidden} />}
+    </div>
   );
 }
 
 type KeyTab = AuthorizationContentTab<AuthorizationRoleTabProps>;
+
+const none: TabOwnership = () => false;
 
 const keyTabModules = new WeakMap<
   KeyTab['component'],

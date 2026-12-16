@@ -1,12 +1,16 @@
+import { ConfigCapabilityProvider } from '../config/capability-provider.js';
+import { ConfigStoreProvider } from '../config/store-provider.js';
 import { enterRunningApplication } from '../backup/runtime-guard.js';
 import type { ReleaseStorageLock } from '@nocobase/drive';
 import { MailSenderFactoryProvider } from '../mailers/index.js';
+import { ConfigNotifierProvider } from '../config/notifier-provider.js';
 import type { AppRuntimeLogging } from '../logging/config.js';
 import { loggingToken } from '../logging/token.js';
 import { Hono, type ExecutionContext } from 'hono';
 import type { AppConfigAccessor } from '../config/index.js';
 import {
   AppConfigInvalidError,
+  type ConfigIssue,
   type AppIdentityConfig,
 } from '../config/index.js';
 
@@ -15,6 +19,7 @@ import {
   apiErrorHandler,
   apiNotFoundHandler,
   type ApiConfig,
+  type AppApiRouteContribution,
   type AppHttpMiddleware,
   installApiLimits,
   type AppRouteContribution,
@@ -27,6 +32,11 @@ import {
   assertNoDuplicateApiRoutes,
   type OwnedApiRouter,
 } from '../router/duplicate-routes.js';
+import {
+  planApiRouteOverrides,
+  type MountedApiRouter,
+  type OverriddenApiRoute,
+} from '../router/api-route-overrides.js';
 import { createApiDocsRouter } from '../router/openapi/docs-routes.js';
 import { createCliRouter } from '../router/cli/routes.js';
 import { cliToken } from '../router/cli/service.js';
@@ -48,10 +58,8 @@ import {
   type ServiceResolver,
 } from '@nocobase/service-provider';
 import type { AppWebSocketHandler } from '@nocobase/app-websocket';
-import {
-  createRealtimeWebSocketHandler,
-  registerRealtimeWebSocketRoutes,
-} from '../realtime/websocket.js';
+import { registerRealtimeWebSocketRoutes } from '../realtime/websocket.js';
+import { createDefaultWebSocketHandler } from './websocket.js';
 import { RealtimeProvider } from '../realtime/provider.js';
 import {
   createAppDatabaseTaskContributions,
@@ -63,6 +71,13 @@ import type { AppDatabaseTaskContributions } from '../database/types.js';
 import { resolveLocalesContribution } from '@nocobase/i18n';
 import { i18nToken, registerAppLocales } from '../i18n/index.js';
 import { sampleDataToken } from '../sample-data/token.js';
+
+export {
+  webSocketRegistryToken,
+  type AppWebSocketRegistry,
+} from './websocket.js';
+export type { AppWebSocketHandler } from '@nocobase/app-websocket';
+export type { OverriddenApiRoute } from '../router/api-route-overrides.js';
 
 export type ApplicationFetchHandler = (
   request: Request,
@@ -87,6 +102,7 @@ export interface ApplicationOptions<
   readonly configurationFile?: string;
   readonly websocket?: ApplicationWebSocketFactory;
   readonly runtimeLogging?: AppRuntimeLogging;
+  readonly managedConfig?: boolean;
   /** Where console log records go; see `AppScope.consoleLogStream`. */
   readonly consoleLogStream?: 'stdout' | 'stderr';
   readonly strictStartup?: boolean;
@@ -95,10 +111,13 @@ export interface ApplicationOptions<
 export type ApplicationServiceProviderConstructor<
   TConfig extends ApplicationConfig = ApplicationConfig,
   TArguments extends readonly unknown[] = [],
-> = new (
-  app: Application<TConfig>,
-  ...args: TArguments
-) => ServiceProviderLifecycle;
+> = {
+  new (
+    app: Application<TConfig>,
+    ...args: TArguments
+  ): ServiceProviderLifecycle;
+  readonly requiredConfigSections?: readonly string[];
+};
 
 export interface ApplicationRuntimeContributions<
   TConfig extends ApplicationConfig = ApplicationConfig,
@@ -106,6 +125,10 @@ export interface ApplicationRuntimeContributions<
   readonly plugins: ResolvedAppServerPlugins;
   readonly serviceProviders: readonly ApplicationServiceProviderConstructor<TConfig>[];
   readonly routes: readonly AppRouteContribution<Application<TConfig>>[];
+  /** The application's API route overrides; see `addApiRouteOverride()`. */
+  readonly apiRouteOverrides?: readonly AppApiRouteContribution<
+    Application<TConfig>
+  >[];
   readonly locales?: AppServerPluginLocales;
 }
 
@@ -126,6 +149,7 @@ export class Application<
 > {
   public readonly strictStartup: boolean;
   public readonly runtimeLogging: AppRuntimeLogging | undefined;
+  private readonly managedConfig: boolean;
   public readonly consoleLogStream: 'stdout' | 'stderr' | undefined;
   public readonly config: TConfig;
   public readonly mode: 'standalone' | 'embedded';
@@ -145,11 +169,12 @@ export class Application<
 
   private readonly providerRegistry: ServiceProviderRegistry =
     new ServiceProviderRegistry();
-  private readonly websocketFactory: ApplicationWebSocketFactory;
+  private readonly configStoreProvider: ConfigStoreProvider;
   private readonly usesDefaultWebSocket: boolean;
   private serviceProvidersRegistered = false;
   private routesRegistered = false;
   private apiRouterValue: Hono | undefined;
+  private ownApiRoutersValue: readonly Hono[] = [];
   private readonly httpMiddleware: AppHttpMiddleware<Application<TConfig>>[] =
     [];
   private readonly apiMiddleware: AppHttpMiddleware<Application<TConfig>>[] =
@@ -157,11 +182,17 @@ export class Application<
   private readonly routes: {
     readonly contribution: AppRouteContribution<Application<TConfig>>;
     readonly owner: string | undefined;
+    /** True for the application's own routes. */
+    readonly own?: boolean;
   }[] = [];
+  private readonly apiRouteOverrides: {
+    readonly contribution: AppApiRouteContribution<Application<TConfig>>;
+    readonly owner: string | undefined;
+  }[] = [];
+  private overriddenApiRoutesValue: readonly OverriddenApiRoute[] = [];
   private releaseStorage: ReleaseStorageLock | undefined;
   private startPromise: Promise<void> | undefined;
   private shutdownPromise: Promise<void> | undefined;
-  private websocketHandler: AppWebSocketHandler | undefined;
   private appPackageName: string | undefined;
   private registeredServerPluginsValue: readonly AppServerPluginSnapshot[] = [];
   /** Defaults match an application that registered no server plugins. */
@@ -181,6 +212,10 @@ export class Application<
   public constructor(options: ApplicationOptions<TConfig>) {
     this.strictStartup = options.strictStartup ?? false;
     this.runtimeLogging = options.runtimeLogging;
+    this.managedConfig = options.managedConfig ?? false;
+    options.config.setRuntimeHooks?.({
+      hostedLoggingLevel: Boolean(options.runtimeLogging?.level),
+    });
     this.consoleLogStream = options.consoleLogStream;
     this.config = options.config;
     this.mode = options.mode ?? 'embedded';
@@ -188,13 +223,24 @@ export class Application<
     this.paths = options.paths;
     this.configurationFile = options.configurationFile;
     this.container = new ServiceContainer();
-    this.usesDefaultWebSocket = options.websocket === undefined;
-    this.websocketFactory = options.websocket ?? createRealtimeWebSocketHandler;
+    const websocketFactory = options.websocket;
+    this.usesDefaultWebSocket = websocketFactory === undefined;
+    let customHandler: AppWebSocketHandler | undefined;
+    const dispatch: AppWebSocketHandler = websocketFactory
+      ? (request, env) => {
+          customHandler ??= websocketFactory(this.container);
+          return customHandler(request, env);
+        }
+      : createDefaultWebSocketHandler(this.container);
     this.websocket = async (request, env) => {
       await this.start();
-      return this.getWebSocketHandler()(request, env);
+      return dispatch(request, env);
     };
     this.addServiceProvider(MailSenderFactoryProvider);
+    this.configStoreProvider = new ConfigStoreProvider(this);
+    this.providerRegistry.add(this.configStoreProvider);
+    this.addServiceProvider(ConfigNotifierProvider);
+    this.addServiceProvider(ConfigCapabilityProvider);
     this.addServiceProvider(RouterProvider);
     if (this.usesDefaultWebSocket) {
       this.addServiceProvider(RealtimeProvider);
@@ -223,6 +269,11 @@ export class Application<
     return this.apiRouterValue;
   }
 
+  /** Routers contributed by the application's runtime definition, available once it has started. */
+  public get ownApiRouters(): readonly Hono[] {
+    return this.ownApiRoutersValue;
+  }
+
   /**
    * The routes behind runtime dispatchers that plugins registered with the API documentation service, inspected by
    * `inspectApiRoutes(app)` and documented along with `apiRouter`'s own. Empty when the application has no API
@@ -232,6 +283,14 @@ export class Application<
     return this.container.has(apiDocsToken)
       ? this.container.resolve(apiDocsToken).forwardedApiRoutes
       : { routers: [], undeclared: [] };
+  }
+
+  /**
+   * The endpoints the application's API route overrides took over, each with the override's path below the API prefix,
+   * what registered it and what provides the route it took over. Empty until the application has started.
+   */
+  public get overriddenApiRoutes(): readonly OverriddenApiRoute[] {
+    return this.overriddenApiRoutesValue;
   }
 
   public addServiceProvider<TArguments extends readonly unknown[]>(
@@ -287,16 +346,20 @@ export class Application<
         this.addServiceProvider(Provider);
       }
       for (const routes of plugin.definition.routes) {
-        this.addRoutes(routes, { owner: plugin.definition.packageName });
+        this.assertRoutesMutable();
+        this.routes.push({
+          contribution: routes,
+          owner: plugin.definition.packageName,
+        });
       }
       if (plugin.definition.queue) {
         this.queueJobPlugins.push(plugin.definition.packageName);
       }
       if (plugin.definition.locales) {
-        this.localeContributions.push({
-          packageName: plugin.definition.packageName,
-          locales: plugin.definition.locales,
-        });
+        this.addLocaleNamespace(
+          plugin.definition.packageName,
+          plugin.definition.locales,
+        );
       }
     }
   }
@@ -309,11 +372,22 @@ export class Application<
       this.addApplicationLocales(runtime.locales);
     }
     this.addServiceProviders(runtime.serviceProviders);
+    const owner = this.appPackageName ?? 'the application';
     for (const routes of runtime.routes) {
-      this.addRoutes(routes, {
-        owner: this.appPackageName ?? 'the application',
-      });
+      this.assertRoutesMutable();
+      this.routes.push({ contribution: routes, owner, own: true });
     }
+    for (const overrides of runtime.apiRouteOverrides ?? []) {
+      this.addApiRouteOverride(overrides, { owner });
+    }
+  }
+
+  /** Queue package translations before startup without resolving the runtime ahead of the configuration store. */
+  public addLocaleNamespace(
+    packageName: string,
+    locales: AppServerPluginLocales,
+  ): void {
+    this.localeContributions.push({ packageName, locales });
   }
 
   public addApplicationLocales(locales: AppServerPluginLocales): void {
@@ -330,6 +404,30 @@ export class Application<
   ): void {
     this.assertRoutesMutable();
     this.routes.push({ contribution: routes, owner: options.owner });
+  }
+
+  /**
+   * Adds an API route override: a contribution whose router registers one or more endpoints, each taking over the route
+   * a plugin or the framework registers with the same method and path (parameter names aside), in place, so the order
+   * routes are matched in does not change. Under a catch-all route such as `/auth/*` an override takes a single path.
+   * Its router registers nothing but its endpoints, with their middleware inline on each route.
+   *
+   * Start fails when the override registers anything else, when one of its endpoints overrides nothing (as after a
+   * plugin upgrade renamed or removed the route), when it targets one of the application's own routes, and when two
+   * overrides take over the same endpoint. `overriddenApiRoutes` lists what was taken over. An application lists its
+   * overrides under `apiRouteOverrides` in its runtime definition rather than calling this directly.
+   */
+  public addApiRouteOverride(
+    routes: AppApiRouteContribution<Application<TConfig>>,
+    options: AddRoutesOptions = {},
+  ): void {
+    this.assertRoutesMutable();
+    if ((routes.scope as string) !== 'api') {
+      throw new Error(
+        'An API route override must be an API route contribution, defined with defineApiRoutes().',
+      );
+    }
+    this.apiRouteOverrides.push({ contribution: routes, owner: options.owner });
   }
 
   public addHttpMiddleware(
@@ -378,24 +476,50 @@ export class Application<
     }
   }
 
-  private getWebSocketHandler(): AppWebSocketHandler {
-    this.websocketHandler ??= this.websocketFactory(this.container);
-    return this.websocketHandler;
-  }
-
   private async startServiceProviders(): Promise<void> {
-    await this.validateConfig();
-    if (this.config.get('drive') || this.config.get('database')) {
+    const configIssues = await this.validateConfig();
+    // Only whether the sections exist matters here, so this is no early read of a value the store may change.
+    const { drive, database } = this.config.raw();
+    if (drive || database) {
       this.releaseStorage = await enterRunningApplication(this.paths);
     }
     this.registerProviders();
+    if (!this.config.attachStore) await this.registerLocales();
+    await this.providerRegistry.bootAll(
+      this.config.attachStore
+        ? {
+            first: '@nocobase/app-server/database',
+            afterFirst: async () => {
+              await this.attachConfigStore();
+              // The locale runtime captures the default language once, before business providers boot.
+              await this.registerLocales();
+            },
+          }
+        : undefined,
+    );
+    this.reportConfigWarnings(configIssues);
     this.reportQueueJobPlugins();
-    await this.registerLocales();
-    await this.providerRegistry.bootAll();
     await this.registerRoutes();
     await this.providerRegistry.startAll();
     await this.providerRegistry.readyAll();
+    this.reportConfigWarnings(this.config.subscriptionIssues?.() ?? []);
     await this.buildSampleData();
+  }
+
+  /** Attach the store after database startup, or to an already migrated database in a read-only command. */
+  public async attachConfigStore(options?: {
+    readonly previewRestart?: boolean;
+    /** Attach an invalid configuration too, reporting its errors in status, for commands that repair it. */
+    readonly allowInvalid?: boolean;
+  }): Promise<void> {
+    if (!this.config.attachStore) return;
+    const { store, availableStores } = this.configStoreProvider.resolveSelected(
+      { managedConfig: this.managedConfig },
+    );
+    await this.config.attachStore(store, {
+      ...options,
+      availableStores,
+    });
   }
 
   /**
@@ -436,10 +560,29 @@ export class Application<
    * runtime is resolved, so commands that only read the configuration, such as `config init` and `config check`, still
    * load it and can report what is wrong.
    */
-  private async validateConfig(): Promise<void> {
-    const issues = (await this.config.validate?.()) ?? [];
+  private async validateConfig(): Promise<readonly ConfigIssue[]> {
+    // With a store, only settings the store cannot change are checked here. Attaching the store after the database
+    // starts validates the complete configuration, stored values included, and reports its warnings.
+    const issues =
+      (await this.config.validate?.({
+        storeIndependent: 'attachStore' in this.config,
+      })) ?? [];
     if (issues.some((issue) => issue.level === 'error')) {
       throw new AppConfigInvalidError(issues);
+    }
+    return issues;
+  }
+
+  private reportConfigWarnings(issues: readonly ConfigIssue[]): void {
+    if (issues.length === 0) return;
+    const logger = this.container.has(loggingToken)
+      ? this.container.resolve(loggingToken).getLogger('config')
+      : undefined;
+    for (const issue of issues) {
+      if (issue.level !== 'warning') continue;
+      const message = `${issue.path} ${issue.message}`;
+      if (logger) logger.warn(message);
+      else console.warn(message);
     }
   }
 
@@ -497,16 +640,38 @@ export class Application<
     api.onError((error, context) =>
       apiErrorHandler(toApiError(error), context),
     );
-    const apiRouters: OwnedApiRouter[] = [];
+    const apiRouters: MountedApiRouter[] = [];
     const roots: Hono[] = [];
-    for (const [index, { contribution, owner }] of this.routes.entries()) {
+    for (const [index, { contribution, owner, own }] of this.routes.entries()) {
       const router = await contribution.createRouter(this);
       if (contribution.scope === 'api') {
         apiRouters.push({
           owner: owner ?? `route contribution #${index + 1}`,
           router,
+          own,
         });
       } else roots.push(router);
+    }
+    const overrideRouters: OwnedApiRouter[] = [];
+    for (const [
+      index,
+      { contribution, owner },
+    ] of this.apiRouteOverrides.entries()) {
+      const name = `API route override #${index + 1} of ${this.apiRouteOverrides.length}${owner ? ` from ${owner}` : ''}`;
+      let router: Hono;
+      try {
+        router = await contribution.createRouter(this);
+      } catch (error) {
+        // The factory runs before the override is matched against any route, so nothing else would name it.
+        throw new Error(
+          `${name} could not build its router: ${error instanceof Error ? error.message : String(error)} This most likely means the plugin whose route it overrides is not registered in this application. An application started with a reduced plugin list must also leave that plugin's overrides out of apiRouteOverrides.`,
+          { cause: error },
+        );
+      }
+      overrideRouters.push({
+        owner: owner ?? `API route override #${index + 1}`,
+        router,
+      });
     }
     // The API documentation, mounted with the contributions so a plugin route under `/swagger` fails start as a
     // duplicate rather than shadowing it.
@@ -539,11 +704,24 @@ export class Application<
     // path would be dead code nobody notices. Checked before anything mounts, so a failed start leaves no half-built
     // router behind.
     assertNoDuplicateApiRoutes([...apiRouters, ...forwardedRouters]);
-    for (const { router } of apiRouters) api.route('/', router);
+    // Overrides are mounted in place of the routes they take over, so the documentation, the CLI manifest and route
+    // inspection, all read from the mounted router, describe the override. Resolved before anything mounts.
+    const overrides = planApiRouteOverrides({
+      routers: apiRouters,
+      forwarded: forwardedRouters,
+      overrides: overrideRouters,
+    });
+    overrides.mount(api);
+    this.overriddenApiRoutesValue = Object.freeze(
+      overrides.overridden.map((route) => Object.freeze({ ...route })),
+    );
     api.all('*', apiNotFoundHandler);
     this.router.route('/api', api);
     for (const router of roots) this.router.route('/', router);
     this.apiRouterValue = api;
+    this.ownApiRoutersValue = Object.freeze(
+      apiRouters.filter(({ own }) => own).map(({ router }) => router),
+    );
     apiDocs?.attach({
       api,
       describe: () => this.describeApiDocument(),

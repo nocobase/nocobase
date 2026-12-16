@@ -5,6 +5,7 @@ const enUS = {
     operations: {
       inviteUsers: 'Invite people by email',
       resendInvitation: 'Resend an invitation',
+      revokeInvitation: 'Revoke an invitation',
       createUser: 'Create a user',
       updateUser: 'Edit a user',
       deleteUser: 'Delete a user',

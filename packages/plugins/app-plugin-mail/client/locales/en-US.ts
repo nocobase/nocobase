@@ -4,6 +4,8 @@ import pagesEnUS from '../../shared/locales/pages.en-US.js';
 
 const ownEnUS = {
   content: {
+    memberSyncPending:
+      'The body has not finished downloading. It can be read after the member’s next synchronization.',
     tooLarge:
       'The body exceeds the 16 MiB viewing limit. Open it in your original mailbox. Attachments can still be downloaded.',
     deferred:
@@ -24,6 +26,9 @@ const ownEnUS = {
     selectPage: 'Page {{page}}',
     jumpTo: 'Go to page',
     go: 'Go',
+    pageOf: 'Page {{page}} of {{pageCount}}',
+    firstPage: 'First page',
+    lastPage: 'Last page',
   },
   logs: {
     pagination: 'Log pagination',
@@ -42,6 +47,33 @@ const ownEnUS = {
     refresh: 'Refresh',
   },
   workspace: {
+    pagination: 'Message pages',
+    pageNumber: 'Page {{page}}',
+    pageRange: '{{start}}-{{end}} of {{total}}',
+    noResults: '0 results',
+    accountOfMessage: 'Account',
+    clearSearch: 'Clear search',
+    filter: 'Filter',
+    loadingConversation: 'Loading conversation…',
+    noMatchingAccounts: 'No matching accounts',
+    participantHint: 'Shows mail this person sent or received.',
+    participantDomainHint:
+      'Enter a full address, or @domain for everyone at that domain.',
+    removeParticipantFilter: 'Remove participant filter {{value}}',
+    selectMessageHint:
+      'Pick a conversation from the list, or use Filter to narrow it down.',
+    batch: {
+      actions: 'Actions for selected messages',
+      addLabel: 'Add label',
+      clear: 'Clear selection',
+      deleteConfirm: 'Delete {{count}} selected conversations?',
+      deleteDescription:
+        'Messages move to Trash; messages already in Trash are deleted permanently.',
+      result: 'Succeeded: {{succeeded}}. Failed: {{failed}}.',
+      select: 'Select {{subject}}',
+      selectAll: 'Select all on this page',
+      selected: '{{count}} selected',
+    },
     imapSourceRequired:
       'Open the source folder before moving or deleting this message.',
     imapTrashMissing: 'This account has no Trash folder. Use your mail client.',
@@ -78,12 +110,10 @@ const ownEnUS = {
     quotedMessage: 'Quoted message',
     uploadImage: 'Upload image',
     invalidImageType: 'Choose a PNG, JPEG, GIF or WebP image.',
-    pagination: 'Message pages',
+    inlineImagesFailed:
+      'Some images could not be attached and stay embedded in the message, where some mail apps do not show them.',
     previousPage: 'Previous page',
     nextPage: 'Next page',
-    pageNumber: 'Page {{page}}',
-    pageRange: '{{start}}-{{end}} of {{total}}',
-    noResults: '0 results',
     submissionUnknown:
       'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
     submissionPartial:
@@ -107,8 +137,7 @@ const ownEnUS = {
     allMail: 'All mail',
     search: 'Search mail',
     participant: 'Participant',
-    participantHint:
-      'Full email address or @domain. Matches From, To and Cc only.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid: 'Enter a valid full email address or @domain.',
     unreadOnly: 'Unread',
     starredOnly: 'Starred',
@@ -143,7 +172,6 @@ const ownEnUS = {
     attachmentCount: '{{count}} attachments',
     unknownSender: 'Unknown sender',
     noSubject: '(no subject)',
-    loadMore: 'Load more',
     loadEarlier: 'Load earlier messages',
     loading: 'Loading mail…',
     syncAll: 'Sync all mailboxes',
@@ -212,6 +240,11 @@ const ownEnUS = {
       fontSizeSmall: 'Small',
       fontSizeNormal: 'Normal',
       fontSizeLarge: 'Large',
+      linkAddress: 'Link address',
+      imageAddress: 'Image address',
+      insert: 'Insert',
+      removeLink: 'Remove link',
+      invalidAddress: 'Enter an address starting with https://.',
     },
     scheduledAt: 'Send later (optional)',
     scheduleSendToggle: 'Schedule send',
@@ -286,7 +319,7 @@ const ownEnUS = {
     cancel: 'Cancel',
     saving: 'Saving…',
     variablesHelp:
-      'Use placeholders such as {{record.customer.name}}. The page embedding this component must provide the corresponding data; unmatched placeholders remain unchanged.',
+      'To fill in details of the record you write from, such as the customer’s name, type its field in double braces: {{record.customer.name}}. A detail the record does not have stays as typed.',
   },
   labels: {
     list: 'Labels',
@@ -327,11 +360,38 @@ const ownEnUS = {
       pink: 'Pink',
     },
   },
+  personal: {
+    discardTitle: 'Discard unsaved changes?',
+    discardDescription:
+      'Your changes have not been saved. If you continue, they are lost.',
+    keepEditing: 'Keep editing',
+    discard: 'Discard changes',
+    clearSearch: 'Clear search',
+    searchSignatures: 'Search signatures',
+    searchTemplates: 'Search templates',
+    searchLabels: 'Search labels',
+    signatureSaved: 'Signature saved',
+    templateSaved: 'Template saved',
+    labelSaved: 'Label saved',
+    defaultSignature: 'Use as the default signature',
+    defaultSignatureHint:
+      'Added to new messages written from this account. An account has one default signature.',
+    imageTooLarge: 'Choose an image of 512 KB or less.',
+    imageUnsupported: 'Choose a PNG, JPEG, GIF or WebP image.',
+    goToMail: 'Go to Mail',
+    goToMailSettings: 'Go to Mailbox connections',
+    goToAccounts: 'Go to Accounts',
+    signaturesNeedAccount:
+      'A signature belongs to a mail account. Connect an account first.',
+    moreActions: 'More actions',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+  },
   settings: {
     eyebrow: 'Communication',
     loading: 'Loading mail configuration…',
     authorizationSuccess:
-      'Account connected. Choose the folders to sync to start importing messages. Initial synchronization may take some time; view progress in Sync logs.',
+      'Account connected. Choose the folders to sync to start importing messages. Initial synchronization may take some time; view progress in Activity.',
     authorizationFailure: 'The mail account could not be connected. Try again.',
     initialSync: {
       title: 'Initial sync date',
@@ -379,8 +439,8 @@ const ownEnUS = {
     providers: {
       title: 'Add mail account',
       description:
-        'Choose an account type, then authorize it or enter its mailbox credentials. After connecting, choose the folders to sync; messages are imported from the initial sync date. Initial sync may take some time, depending on the number of messages and network conditions. Check progress in Sync logs.',
-      accountType: 'Mail account type',
+        'Choose an account type, then authorize it or enter its mailbox credentials. After connecting, choose the folders to sync; messages are imported from the initial sync date. Initial sync may take some time, depending on the number of messages and network conditions. Check progress in Activity.',
+      accountType: 'Account type',
       chooseAccountType: 'Select an account type',
       emptyTitle: 'No mail providers configured',
       emptyDescription:
@@ -404,7 +464,7 @@ const ownEnUS = {
       deactivate: 'Deactivate',
       deactivateTitle: 'Deactivate mail account?',
       deactivateDescription:
-        'This account will stop synchronizing and sending mail and will be hidden from the Mail center. Synchronized mail will remain available in Mail management. You can activate the account again later.',
+        'This account will stop synchronizing and sending mail and will be hidden from Mail. Synchronized mail will remain available in Team mail. You can activate the account again later.',
       deactivateCancel: 'Cancel',
       deactivateConfirm: 'Deactivate account',
       deactivating: 'Deactivating…',
@@ -668,6 +728,127 @@ const ownEnUS = {
       'The mail provider rejected the operation. Check the provider settings and the error code below.',
     unknown:
       'The mail operation failed for an unexpected reason. Share the error code below with the mail administrator.',
+  },
+  configForms: {
+    section: {
+      title: 'Mailboxes',
+      description:
+        'Mail Providers members connect their mailboxes through, and how mail is synchronized',
+      providers: 'Mail Providers',
+    },
+    callback: {
+      title: 'OAuth redirect URL',
+      description:
+        'Register this URL with Google Cloud Console or Microsoft Entra ID before you add a Gmail or Microsoft 365 Provider.',
+    },
+    variants: {
+      gmail: {
+        title: 'Gmail',
+        description: 'Gmail or Google Workspace, through Google OAuth',
+        hint: 'Create an OAuth client of type Web application in Google Cloud Console and add the OAuth redirect URL shown above the Providers to its Authorized redirect URIs. Then copy its client ID and client secret here.',
+      },
+      microsoft: {
+        title: 'Microsoft 365',
+        description: 'Exchange Online, through Microsoft Entra ID',
+        hint: 'Register an application in Microsoft Entra ID, add the OAuth redirect URL shown above the Providers as a Web redirect URI, create a client secret, then copy the application (client) ID and the secret here.',
+      },
+      'imap-smtp': {
+        title: 'IMAP / SMTP',
+        description:
+          'Any mail service with IMAP and SMTP, such as a company mail server',
+        hint: 'Only the server addresses are stored here, so no secret is needed. Members enter their own address and password or app password when they connect a mailbox.',
+      },
+    },
+    fields: {
+      enabled: {
+        title: 'Enabled',
+        description: 'Members can connect new mailboxes through this Provider.',
+      },
+      clientId: {
+        title: 'Client ID',
+      },
+      clientSecret: {
+        title: 'Client secret',
+        description:
+          'Stored encrypted. When editing, leave it empty to keep the current secret.',
+      },
+      scopes: {
+        title: 'Scopes',
+        description: 'OAuth scopes to request instead of the defaults.',
+      },
+      pushTopicName: {
+        title: 'Pub/Sub topic',
+        description:
+          'The Google Cloud Pub/Sub topic for real-time sync, such as projects/<project>/topics/<topic>. Also set the push webhook URL.',
+      },
+      tenant: {
+        title: 'Tenant',
+        description: 'common, organizations, or your directory (tenant) ID.',
+      },
+      imapHost: {
+        title: 'IMAP host',
+      },
+      imapPort: {
+        title: 'IMAP port',
+      },
+      imapSecure: {
+        title: 'IMAP over TLS',
+        description: 'Connect with TLS from the start, usually on port 993.',
+      },
+      smtpHost: {
+        title: 'SMTP host',
+      },
+      smtpPort: {
+        title: 'SMTP port',
+      },
+      smtpSecure: {
+        title: 'SMTP over TLS',
+        description: 'Connect with TLS from the start, usually on port 465.',
+      },
+      sentCopyMode: {
+        title: 'Sent copy',
+        description:
+          'server: the mail server keeps sent mail. client: the application saves a copy to the Sent folder, for servers that do not.',
+      },
+      automaticSyncIntervalMs: {
+        title: 'Automatic sync interval (ms)',
+        description:
+          'How often connected mailboxes are synchronized; at least 60000.',
+      },
+      syncBatchSize: {
+        title: 'Messages per sync batch',
+        description: 'From 1 to 200.',
+      },
+      logRetentionDays: {
+        title: 'Log retention (days)',
+        description:
+          'How long finished sync runs and sends are kept; 0 keeps them forever.',
+      },
+      oauthCallbackUrl: {
+        title: 'OAuth redirect URL path',
+        description:
+          'Where Google and Microsoft return after authorization. Set it in config.yml or with MAIL_OAUTH_CALLBACK_URL.',
+      },
+      oauthReturnUrl: {
+        title: 'Page after authorization',
+        description: 'Where members land after connecting a mailbox.',
+      },
+      pushWebhookUrl: {
+        title: 'Push webhook URL',
+        description:
+          'The public URL Gmail push notifications are delivered to.',
+      },
+      pushWebhookSecret: {
+        title: 'Push webhook secret',
+        description:
+          'Proves that push notifications come from your Pub/Sub subscription.',
+      },
+      jobs: {
+        title: 'Jobs configuration',
+        description:
+          'The jobs configuration synchronization and scheduled sends run on; empty follows jobs.default.',
+      },
+    },
   },
 };
 

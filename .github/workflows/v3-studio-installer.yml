@@ -33,7 +33,7 @@ run-name: studio-installer:${{ inputs.ref }}${{ inputs.upload && ' (upload)' || 
 #   GET_STUDIO_OSS_ENDPOINT           optional; ossutil derives the public endpoint from the region
 #   GET_STUDIO_OSS_KEY                optional object key, `studio` by default, so that the domain can map /studio
 #                                     straight to the object
-#   DOCS_ALI_OSS_ACCESS_KEY_ID        the Alibaba Cloud account v3-docs.yml and v3-ui-library.yml upload with; it must
+#   DOCS_ALI_OSS_ACCESS_KEY_ID        the Alibaba Cloud account v3-ui-library.yml uploads with; it must
 #   DOCS_ALI_OSS_ACCESS_KEY_SECRET    be allowed oss:PutObject and oss:GetObject on that key
 #   NOCOBASE_APP_PRIVATE_KEY          with vars.NOCOBASE_APP_ID: the NocoBase GitHub App, installed on nocobase/studio,
 #                                     for read-only tokens of its source

@@ -1,0 +1,5 @@
+{
+  "name": "@acme/app-plugin-plain",
+  "version": "1.0.0",
+  "type": "module"
+}

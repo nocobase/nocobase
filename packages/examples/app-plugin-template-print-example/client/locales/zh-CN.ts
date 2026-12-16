@@ -11,7 +11,7 @@ const zhCN: TemplatePrintExampleResource = {
   loading: '正在加载发票…',
   empty: '当前报价权限范围内没有可打印的发票。',
   emptyHint:
-    '请先运行 Examples 数据库任务，并使用 sales_manager 或具有对应 Sales Quotes 查看权限的账号登录。',
+    '请先运行应用的数据库任务，并使用 sales_manager 或具有对应 Sales Quotes 查看权限的账号登录。',
   loadFailed: '加载发票失败。',
   download: '下载 DOCX',
   downloading: '正在生成…',

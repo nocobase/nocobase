@@ -5,7 +5,7 @@ import {
 } from '@nocobase/app-plugin-authorization/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
@@ -21,6 +21,7 @@ interface Call {
   readonly method: string;
   readonly path: string;
   readonly json?: unknown;
+  readonly query?: Readonly<Record<string, string | readonly string[]>>;
 }
 
 function render(
@@ -31,8 +32,13 @@ function render(
   return renderWithApp(element, {
     namespace: NS,
     namespaces: { [NS]: { 'en-US': () => Promise.resolve(enUS) } },
-    fetch: answerApi(({ method, path, json }) => {
-      calls.push({ method, path, ...(json === undefined ? {} : { json }) });
+    fetch: answerApi(({ method, path, json, query }) => {
+      calls.push({
+        method,
+        path,
+        ...(json === undefined ? {} : { json }),
+        ...(query && Object.keys(query).length ? { query } : {}),
+      });
       return answer({ method, path, json });
     }),
     services: (app) => {
@@ -45,7 +51,9 @@ function render(
 }
 
 const preferences = (emailEnabled: boolean): NotificationPreferencesView => ({
-  channelTypes: ['email', 'in-app'],
+  email: 'alice@example.com',
+  // SMS is configured, but no kind uses it.
+  channelTypes: ['email', 'sms', 'in-app'],
   kinds: [
     {
       id: 'approval.requested',
@@ -68,38 +76,71 @@ const preferences = (emailEnabled: boolean): NotificationPreferencesView => ({
         },
       ],
     },
+    {
+      id: 'approval.result',
+      contributor: '@example/approvals',
+      name: 'Approval result',
+      // A translated category groups with the plain-text one by its key.
+      category: { ns: NS, key: 'preferences.title', defaultValue: 'Approvals' },
+      categoryKey: 'approvals',
+      channels: [
+        { type: 'in-app', policy: 'on', adjustable: true, enabled: true },
+        { type: 'email', policy: 'on', adjustable: true, enabled: true },
+      ],
+    },
   ],
 });
 
 describe('personal notification preferences', () => {
-  it('locks a required channel and saves a changed one', async () => {
+  it('shows how the person is reached and one column per channel type a kind uses', async () => {
     const calls: Call[] = [];
     await render(
       <NotificationPreferencesPage />,
-      ({ method, path }) =>
-        path === 'notifications/preferences'
-          ? { data: preferences(method !== 'PUT') }
-          : new Response(null, { status: 404 }),
+      () => ({ data: preferences(true) }),
       calls,
     );
-    expect(await screen.findByText('Always sent')).toBeVisible();
+    const methods = await screen.findByRole('list', {
+      name: enUS.preferences.methods.title,
+    });
+    expect(within(methods).getByText('alice@example.com')).toBeVisible();
+    expect(within(methods).getByText('In-app messages')).toBeVisible();
     expect(
-      screen.queryByRole('switch', {
-        name: 'Approval requested · In-app messages',
-      }),
-    ).toBeNull();
-    expect(
-      screen.getByRole('columnheader', { name: 'In-app messages' }),
+      screen.getByRole('heading', { level: 1, name: 'Notifications' }),
     ).toBeVisible();
-    expect(screen.getByRole('rowheader', { name: 'Approvals' })).toBeVisible();
-    expect(screen.getByText(/account email address/u)).toBeVisible();
+    expect(
+      screen.getAllByRole('columnheader').map((cell) => cell.textContent),
+    ).toEqual(['Notification', 'In-app messages', 'Emailalice@example.com']);
+    expect(
+      screen.getAllByRole('rowheader', { name: 'Approvals' }),
+    ).toHaveLength(1);
+    expect(screen.getByText('Always sent')).toBeVisible();
+    expect(screen.getByText(enUS.preferences.requiredHint)).toBeVisible();
+  });
 
-    const email = screen.getByRole('switch', {
+  it('saves each switch on its own and puts it back when saving fails', async () => {
+    const calls: Call[] = [];
+    const answers: ((response: Response) => void)[] = [];
+    const rendered = await render(
+      <NotificationPreferencesPage />,
+      ({ method }) =>
+        method === 'PUT'
+          ? new Promise<Response>((resolve) => answers.push(resolve))
+          : { data: preferences(true) },
+      calls,
+    );
+    const email = await screen.findByRole('switch', {
       name: 'Approval requested · Email',
     });
-    expect(email).toBeChecked();
+    const other = screen.getByRole('switch', {
+      name: 'Approval result · Email',
+    });
     fireEvent.click(email);
-    await waitFor(() => expect(email).not.toBeChecked());
+    await waitFor(() => expect(answers).toHaveLength(1));
+    expect(email).not.toBeChecked();
+    expect(email).toHaveAttribute('aria-busy', 'true');
+    expect(other).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(other);
+    await waitFor(() => expect(answers).toHaveLength(2));
     expect(calls.filter((call) => call.method === 'PUT')).toEqual([
       {
         method: 'PUT',
@@ -114,7 +155,49 @@ describe('personal notification preferences', () => {
           ],
         },
       },
+      {
+        method: 'PUT',
+        path: 'notifications/preferences',
+        json: {
+          items: [
+            { kind: 'approval.result', channelType: 'email', enabled: false },
+          ],
+        },
+      },
     ]);
+    answers[0]!(new Response(null, { status: 500 }));
+    answers[1]!(Response.json({ data: preferences(true) }));
+    await waitFor(() => expect(email).toBeChecked());
+    expect(other).not.toBeChecked();
+    expect(rendered.toasts().map((toast) => toast.title)).toEqual([
+      enUS.preferences.saveFailed,
+    ]);
+  });
+
+  it('explains an empty list inside its card', async () => {
+    await render(
+      <NotificationPreferencesPage />,
+      () => ({ data: { channelTypes: ['in-app'], kinds: [] } }),
+      [],
+    );
+    expect(await screen.findByText(enUS.preferences.emptyHint)).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText(enUS.preferences.requiredHint)).toBeNull();
+  });
+
+  it('tells an expired session from a lost connection and shows nothing else', async () => {
+    await render(
+      <NotificationPreferencesPage />,
+      () => new Response(null, { status: 401 }),
+      [],
+    );
+    expect(
+      await screen.findByText(enUS.preferences.errors.unauthorized),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      screen.queryByRole('list', { name: enUS.preferences.methods.title }),
+    ).toBeNull();
   });
 });
 
@@ -150,7 +233,7 @@ function renderDeliveries(actions: readonly string[], calls: Call[]) {
           data: {
             unrestricted: false,
             permissions: [
-              { resource: { type: 'settings', id: 'notification' }, actions },
+              { resource: { type: 'resource', id: 'notification' }, actions },
             ],
           },
         };
@@ -220,8 +303,90 @@ describe('delivery retry', () => {
   });
 });
 
+describe('delivery log pages', () => {
+  function Log({ onChanged }: { onChanged: () => void }): ReactElement {
+    const [filter, setFilter] = useState<Record<string, string | undefined>>({
+      pageSize: '10',
+    });
+    const [selected, setSelected] = useState<string | null>(null);
+    return (
+      <DeliveriesTab
+        filter={filter}
+        onFilterChange={setFilter}
+        selectedId={selected}
+        onSelect={setSelected}
+        onChanged={onChanged}
+        channels={[]}
+        kinds={[]}
+      />
+    );
+  }
+
+  const row = (id: string, status = 'accepted') => ({
+    ...failed,
+    delivery: { ...failed.delivery, id, status },
+  });
+
+  it('pages by number from the server and retries a failed delivery on the current page', async () => {
+    const calls: Call[] = [];
+    let changed = 0;
+    await render(
+      <Log onChanged={() => (changed += 1)} />,
+      ({ method, path }) => {
+        if (path === 'authorization/permissions')
+          return permissions(['read', 'manage']);
+        if (path === 'notifications/deliveries/p2-0/retry' && method === 'POST')
+          return {
+            data: { ...row('p2-0', 'pending'), attempts: [], retryAudits: [] },
+          };
+        if (path === 'notifications/deliveries/p2-0')
+          return {
+            data: { ...row('p2-0', 'failed'), attempts: [], retryAudits: [] },
+          };
+        if (path === 'notifications/deliveries') {
+          const number = calls.findLast((call) => call.path === path)?.query
+            ?.page;
+          return {
+            data: Array.from({ length: number === '2' ? 3 : 10 }, (_, index) =>
+              row(
+                `p${number ?? 1}-${index}`,
+                number === '2' && index === 0 ? 'failed' : 'accepted',
+              ),
+            ),
+            meta: { statusCounts: { accepted: 12, failed: 1 }, total: 13 },
+          };
+        }
+        return new Response(null, { status: 404 });
+      },
+      calls,
+    );
+    expect(await screen.findByText('Page 1 of 2')).toBeVisible();
+    expect(screen.getByText('13 in total')).toBeVisible();
+    expect(screen.getAllByRole('row')).toHaveLength(11);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+    expect(await screen.findByText('Page 2 of 2')).toBeVisible();
+    // The second page replaces the first: no row of the first page stays.
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(4));
+    fireEvent.click(screen.getAllByRole('row')[1]!);
+    const drawer = await screen.findByRole('dialog');
+    fireEvent.change(
+      await within(drawer).findByRole('textbox', { name: 'Reason' }),
+      { target: { value: 'Mailbox fixed' } },
+    );
+    expect(within(drawer).getByText('13 / 500')).toBeVisible();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(changed).toBe(1));
+    const pages = calls.filter(
+      (call) => call.path === 'notifications/deliveries',
+    );
+    expect(pages.at(-1)).toMatchObject({
+      query: { page: '2', pageSize: '10' },
+    });
+  });
+});
+
 describe('notification routes', () => {
-  it('registers the settings page behind the notification read grant and the personal page for every account', () => {
+  it('registers the settings page behind the notification page grant and the personal page for every account', () => {
     const [settings, personal] = createNotificationRoutes();
     expect(settings).toMatchObject({
       parent: 'systemSettings',
@@ -231,8 +396,8 @@ describe('notification routes', () => {
           name: 'notificationSettings',
           path: '/notifications',
           authz: {
-            resource: { type: 'settings', id: 'notification' },
-            action: 'read',
+            resource: { type: 'page', id: 'settings.notifications' },
+            action: 'access',
           },
         },
       ],
@@ -254,68 +419,158 @@ describe('notification routes', () => {
   });
 });
 
-describe('notification settings page', () => {
-  it('lists the channels and hides the test send from a viewer', async () => {
-    const calls: Call[] = [];
-    await render(
-      <NotificationSettingsPage />,
-      ({ path }) => {
-        if (path === 'authorization/permissions')
-          return {
-            data: {
-              unrestricted: false,
-              permissions: [
-                {
-                  resource: { type: 'settings', id: 'notification' },
-                  actions: ['read'],
-                },
-              ],
+const permissions = (actions: readonly string[]) => ({
+  data: {
+    unrestricted: false,
+    permissions: [
+      { resource: { type: 'resource', id: 'notification' }, actions },
+    ],
+  },
+});
+
+const channel = (overrides: Record<string, unknown>) => ({
+  name: 'mail',
+  type: 'smtp',
+  channelType: 'email',
+  typeLabel: 'SMTP',
+  enabled: true,
+  summary: [],
+  issues: [],
+  testable: true,
+  reachesUsers: true,
+  last24h: { accepted: 4, failed: 0, pending: 0, unknown: 0 },
+  ...overrides,
+});
+
+function renderSettings(
+  actions: readonly string[],
+  channels: readonly unknown[],
+  calls: Call[],
+) {
+  return render(
+    <NotificationSettingsPage />,
+    ({ path }) => {
+      if (path === 'authorization/permissions') return permissions(actions);
+      if (path === 'notifications/channels')
+        return {
+          data: channels,
+          meta: {
+            total: channels.length,
+            delivery: {
+              retry: { maxAttempts: 3, intervalMs: 60000, configured: true },
             },
-          };
-        if (path === 'notifications/channels')
-          return {
-            data: [
+            channelTypes: [
+              { type: 'in-app', channelType: 'in-app' },
+              { type: 'smtp', channelType: 'email', typeLabel: 'SMTP' },
+              { type: 'email', channelType: 'email' },
               {
-                name: 'mail',
-                type: 'smtp',
-                channelType: 'email',
-                enabled: true,
-                summary: [{ label: 'Host', value: 'smtp.example.com' }],
-                testable: true,
-                reachesUsers: true,
-                last24h: { accepted: 4, failed: 0, pending: 0, unknown: 0 },
+                type: 'feishu-webhook',
+                channelType: 'im',
+                typeLabel: 'Feishu group bot',
               },
             ],
-            meta: {
-              total: 1,
-              delivery: {
-                retry: { maxAttempts: 3, intervalMs: 60000, configured: true },
-              },
-            },
-          };
-        return new Response(null, { status: 404 });
-      },
+          },
+        };
+      if (path === 'notifications/kinds') return { data: [] };
+      return new Response(null, { status: 404 });
+    },
+    calls,
+  );
+}
+
+describe('notification settings page', () => {
+  it('shows a channel read only, with its settings and secrets in a dialog, to a viewer', async () => {
+    const calls: Call[] = [];
+    await renderSettings(
+      ['read'],
+      [
+        channel({
+          summary: [
+            { label: 'Server', value: 'smtp.example.com:465' },
+            { label: 'Password', value: '••••••', status: 'set' },
+            { label: 'Sender', value: 'not set', status: 'unset' },
+          ],
+        }),
+      ],
       calls,
     );
-    expect(await screen.findByText('smtp.example.com')).toBeVisible();
-    expect(screen.getByRole('tab', { name: 'Channels' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    const name = await screen.findByRole('button', {
+      name: 'View the configuration of Email · SMTP',
+    });
+    // The list shows no configuration; the dialog does.
+    expect(screen.queryByText('smtp.example.com:465')).toBeNull();
     await waitFor(() =>
       expect(
         calls.some((call) => call.path === 'authorization/permissions'),
       ).toBe(true),
     );
-    expect(screen.queryByRole('button', { name: 'Test' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Test/u })).toBeNull();
+    fireEvent.click(name);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('smtp.example.com:465')).toBeVisible();
+    expect(within(dialog).getByText('Set')).toBeVisible();
+    expect(within(dialog).getByText('Not set')).toBeVisible();
+    expect(dialog).not.toHaveTextContent('••••••');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Add or change a channel' }),
+      within(dialog).getByRole('button', { name: 'How to change' }),
     );
-    const guide = await screen.findByRole('dialog');
-    fireEvent.click(within(guide).getByRole('tab', { name: 'Feishu group' }));
-    expect(within(guide).getByText(/webhookUrl/u)).toBeVisible();
+    const guide = await screen.findByRole('dialog', {
+      name: 'How to add or change a channel',
+    });
+    // Only the types the installed plugins provide, the built-in inbox and inline email services left out.
     expect(
-      within(guide).getByRole('button', { name: 'Copy prompt' }),
+      within(guide)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['Email', 'Feishu group', 'Retry policy']);
+    fireEvent.click(within(guide).getByRole('tab', { name: 'Feishu group' }));
+    expect(within(guide).getByText(/FEISHU_WEBHOOK_SECRET/u)).toBeVisible();
+    expect(within(guide).getAllByRole('button', { name: 'Copy' })).toHaveLength(
+      2,
+    );
+  });
+
+  it('flags a channel that needs attention and turns off a test it cannot send', async () => {
+    const calls: Call[] = [];
+    await renderSettings(
+      ['read', 'manage'],
+      [
+        channel({
+          name: 'system-sms',
+          type: 'sms',
+          channelType: 'sms',
+          issues: [
+            { message: 'No source of phone numbers.', blocksTest: true },
+          ],
+        }),
+        channel({ name: 'old', enabled: false }),
+        channel({
+          name: 'ok',
+          last24h: { accepted: 1, failed: 2, pending: 0, unknown: 0 },
+        }),
+      ],
+      calls,
+    );
+    expect(
+      await screen.findByText('No source of phone numbers.'),
     ).toBeVisible();
+    expect(screen.getByText('Needs attention')).toBeVisible();
+    const tests = await screen.findAllByRole('button', { name: /^Test/u });
+    expect(tests.map((button) => button.hasAttribute('disabled'))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(tests[0]).toHaveAccessibleName('Test: No source of phone numbers.');
+    expect(tests[1]).toHaveAccessibleName(
+      'Test: The channel is disabled in config.yml.',
+    );
+    // The failures of the last 24 hours lead the page and badge the delivery log tab.
+    expect(
+      screen.getByText('2 deliveries failed in the last 24 hours.'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('tab', { name: /Delivery log/u }),
+    ).toHaveTextContent('2 failed');
   });
 });

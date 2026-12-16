@@ -2116,3 +2116,129 @@ describe('nested covering child pages', () => {
     await waitFor(() => expect(history.path).toBe('/orders/new'));
   });
 });
+
+describe('a route overlay while its form is saving', () => {
+  // A page that writes no `beforeClose`: the overlay itself keeps the panel open until the save settles.
+  function SavingEdit({
+    save,
+    drawer = false,
+  }: {
+    readonly save: () => Promise<void>;
+    readonly drawer?: boolean;
+  }) {
+    const navigate = useNavigate();
+    const { search } = useLocation();
+    const Overlay = drawer ? RouteDrawer : RouteDialog;
+    return (
+      <Overlay
+        title='Edit'
+        footer={
+          <>
+            <Actions />
+            <button type='submit' form='saving'>
+              Save
+            </button>
+          </>
+        }
+      >
+        <FeedbackForm
+          id='saving'
+          onSubmit={async () => {
+            await save();
+            await navigate({ pathname: '..', search });
+          }}
+        >
+          <input aria-label='Name' defaultValue='Original' />
+        </FeedbackForm>
+      </Overlay>
+    );
+  }
+  function setup(save: () => Promise<void>, drawer = false) {
+    const history: { back?: () => void; path?: string } = {};
+    function Probe() {
+      const navigate = useNavigate();
+      const { pathname, search } = useLocation();
+      useEffect(() => {
+        history.back = () => void navigate(-1);
+        history.path = `${pathname}${search}`;
+      });
+      return null;
+    }
+    render(
+      <MemoryRouter
+        initialEntries={['/orders?page=2', '/orders/edit?page=2']}
+        initialIndex={1}
+      >
+        <NavigationGuardProvider>
+          <Probe />
+          <Routes>
+            <Route path='/orders' element={<Outlet />}>
+              <Route
+                path='edit'
+                element={<SavingEdit save={save} drawer={drawer} />}
+              />
+            </Route>
+          </Routes>
+        </NavigationGuardProvider>
+      </MemoryRouter>,
+      { wrapper: I18n },
+    );
+    return history;
+  }
+
+  it.each([
+    ['dialog', false],
+    ['drawer', true],
+  ])(
+    'keeps the %s open on Cancel, ×, Esc, the backdrop and browser back until a failed save settles, with the input kept',
+    async (_kind, drawer) => {
+      let fail!: (error: unknown) => void;
+      const history = setup(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            fail = reject;
+          }),
+        drawer,
+      );
+      const name = await screen.findByRole('textbox', { name: 'Name' });
+      await userEvent.clear(name);
+      await userEvent.type(name, 'Changed');
+      const panel = screen.getByRole('dialog', { name: 'Edit' });
+      await userEvent.click(
+        within(panel).getByRole('button', { name: 'Save' }),
+      );
+      // Every way out while the save runs: nothing closes and nothing asks.
+      await userEvent.click(
+        within(panel).getByRole('button', { name: 'Cancel' }),
+      );
+      await userEvent.click(
+        within(panel).getByRole('button', { name: 'Close' }),
+      );
+      await userEvent.keyboard('{Escape}');
+      const backdrop = panel
+        .closest('[data-base-ui-portal]')
+        ?.querySelector(':scope > [data-slot="dialog-overlay"]');
+      await userEvent.click(backdrop!);
+      act(() => history.back!());
+      await waitFor(() => expect(history.path).toBe('/orders/edit?page=2'));
+      expect(screen.getByRole('dialog', { name: 'Edit' })).toBeInTheDocument();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      // The save fails: the input is still there, and leaving now asks about it.
+      await act(async () => fail(new TypeError('offline')));
+      expect(await screen.findByText(/Unable to connect/u)).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
+        'Changed',
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(
+        await screen.findByRole('alertdialog', { name: 'Discard changes?' }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('closes as usual when no save is running, and the save itself still leaves', async () => {
+    const history = setup(() => Promise.resolve());
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(history.path).toBe('/orders?page=2'));
+  });
+});

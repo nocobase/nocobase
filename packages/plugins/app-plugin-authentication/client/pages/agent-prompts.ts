@@ -1,4 +1,9 @@
-import { ssoConfig, variablePrefix } from './sso-config.js';
+import {
+  SSO_CONFIG_COMMENTS,
+  ssoConfig,
+  variablePrefix,
+  type SsoConfigComments,
+} from './sso-config.js';
 
 /** A translation function: the page passes the plugin's `t`, tests a lookup in the English resources. */
 export type Translate = (
@@ -89,12 +94,20 @@ export function providerPrompt(
     '',
     t('prompt.configIntro'),
     '',
-    ssoConfig({
-      type: input.type,
-      id: input.id,
-      discoveryUrl: input.discoveryUrl,
-      signUp: input.signUp,
-    }),
+    ssoConfig(
+      {
+        type: input.type,
+        id: input.id,
+        discoveryUrl: input.discoveryUrl,
+        signUp: input.signUp,
+      },
+      Object.fromEntries(
+        Object.entries(SSO_CONFIG_COMMENTS).map(([key, text]) => [
+          key,
+          t(`prompt.config.${key}`, { defaultValue: text }),
+        ]),
+      ) as unknown as SsoConfigComments,
+    ),
     '',
     t('prompt.doneProvider'),
   ].join('\n');

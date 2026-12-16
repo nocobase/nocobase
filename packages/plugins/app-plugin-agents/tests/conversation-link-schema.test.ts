@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { ConversationLinkSchema } from '../server/routes/schemas.js';
+import { ConversationLinkSchema } from '../server/route-support/schemas.js';
 
 it('preserves optional target update times without requiring them on older link kinds', () => {
   const link = {

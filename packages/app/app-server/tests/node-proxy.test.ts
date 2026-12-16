@@ -12,7 +12,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, LookupFunction } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import { objectProvider } from '@nocobase/config/providers/object';
@@ -603,11 +603,256 @@ describe('standalone proxy', () => {
     expect(failed.status).toBe(503);
     expect(failed.headers['retry-after']).toBe('2');
   });
+
+  it.each(['http', 'websocket'] as const)(
+    'connects %s to the address the lookup hook chose while keeping the target name in the request',
+    async (transport) => {
+      let received: IncomingMessage | undefined;
+      const upstream = createServer((req, res) => {
+        received = req;
+        res.end('child');
+      });
+      upstream.on('upgrade', (req, socket) => {
+        received = req;
+        socket.end(
+          'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+        );
+      });
+      const address = await listen(upstream);
+      // The name resolves only through the hook's answer, which the test controls.
+      const target = new URL(`http://proxy-target.invalid:${address.port}`);
+      const lookup = vi.fn(fixedLookup('127.0.0.1'));
+      const { app, url } = await startProxy(
+        () => target,
+        undefined,
+        () => lookup,
+      );
+      if (transport === 'http') {
+        const response = await app.fetch(new Request(`${url}/crm/?q=1`));
+        expect(response.status).toBe(200);
+        expect(await response.text()).toBe('child');
+      } else {
+        const response = await upgrade(url, '/crm/?q=1', url);
+        response.socket?.destroy();
+        expect(response.status).toBe(101);
+      }
+      expect(lookup).toHaveBeenCalledWith(
+        'proxy-target.invalid',
+        expect.anything(),
+        expect.any(Function),
+      );
+      expect(received?.url).toBe('/crm/?q=1');
+      expect(received?.headers.host).toBe(target.host);
+    },
+  );
+
+  it.each([
+    ['https', 'localhost'],
+    ['wss', 'localhost'],
+    ['https', 'proxy-target.invalid'],
+    ['wss', 'proxy-target.invalid'],
+  ] as const)(
+    'sends %s to the address the lookup hook chose with %s as SNI and certificate name',
+    async (transport, hostname) => {
+      let received: IncomingMessage | undefined;
+      // Recorded during the handshake, so it is seen even when the client then rejects the certificate.
+      const servernames: string[] = [];
+      const upstream = https.createServer(
+        {
+          key: tlsFixture('server-key'),
+          cert: tlsFixture('server-cert'),
+          SNICallback: (servername, callback) => {
+            servernames.push(servername);
+            callback(null);
+          },
+        },
+        (req, res) => {
+          received = req;
+          res.end('secure child');
+        },
+      );
+      upstream.on('upgrade', (req, socket) => {
+        received = req;
+        socket.end(
+          'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+        );
+      });
+      const address = await listen(upstream);
+      const target = new URL(`https://${hostname}:${address.port}`);
+      const lookup = vi.fn(fixedLookup('127.0.0.1'));
+      // The certificate names localhost and 127.0.0.1: verifying against the connected IP would accept both names.
+      const trusted = hostname === 'localhost';
+      const previousCertificates = getCACertificates();
+      setDefaultCACertificates([...previousCertificates, tlsFixture('ca')]);
+      try {
+        const { app, url } = await startProxy(
+          () => target,
+          undefined,
+          () => lookup,
+        );
+        if (transport === 'https') {
+          const response = await app.fetch(new Request(`${url}/crm/`));
+          expect(response.status).toBe(trusted ? 200 : 502);
+          if (trusted) expect(await response.text()).toBe('secure child');
+        } else {
+          const response = await upgrade(url, '/crm/ws', url);
+          response.socket?.destroy();
+          expect(response.status).toBe(trusted ? 101 : 503);
+        }
+        expect(lookup).toHaveBeenCalledWith(
+          hostname,
+          expect.anything(),
+          expect.any(Function),
+        );
+        expect(servernames).toEqual([hostname]);
+        if (trusted) expect(received?.headers.host).toBe(target.host);
+        else expect(received).toBeUndefined();
+      } finally {
+        setDefaultCACertificates(previousCertificates);
+      }
+    },
+  );
+
+  it.each([
+    ['https', 'server-cert', true],
+    ['wss', 'server-cert', true],
+    ['https', 'wrong-host-cert', false],
+    ['wss', 'wrong-host-cert', false],
+  ] as const)(
+    'verifies %s against the upstream name, not the entry name, when the lookup hook chose the address (%s)',
+    async (transport, certificate, trusted) => {
+      // The upstream is localhost; the browser reached the proxy as wrong.example.invalid. `server-cert` names only the
+      // upstream and `wrong-host-cert` only the entry, both signed by the trusted test CA.
+      const entry = 'wrong.example.invalid';
+      let received: IncomingMessage | undefined;
+      const servernames: string[] = [];
+      const upstream = https.createServer(
+        {
+          key: tlsFixture('server-key'),
+          cert: tlsFixture(certificate),
+          SNICallback: (servername, callback) => {
+            servernames.push(servername);
+            callback(null);
+          },
+        },
+        (req, res) => {
+          received = req;
+          res.end('secure child');
+        },
+      );
+      upstream.on('upgrade', (req, socket) => {
+        received = req;
+        socket.end(
+          'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+        );
+      });
+      const address = await listen(upstream);
+      const target = new URL(`https://localhost:${address.port}`);
+      const previousCertificates = getCACertificates();
+      setDefaultCACertificates([...previousCertificates, tlsFixture('ca')]);
+      try {
+        const { app, url } = await startProxy(
+          () => target,
+          undefined,
+          () => fixedLookup('127.0.0.1'),
+        );
+        if (transport === 'https') {
+          const response = await app.fetch(new Request(`http://${entry}/crm/`));
+          expect(response.status).toBe(trusted ? 200 : 502);
+        } else {
+          const response = await upgrade(url, '/crm/ws', url, entry);
+          response.socket?.destroy();
+          expect(response.status).toBe(trusted ? 101 : 503);
+        }
+        expect(servernames).toEqual(['localhost']);
+        if (trusted)
+          expect(received?.headers).toMatchObject({
+            host: target.host,
+            'x-forwarded-host': entry,
+          });
+        else expect(received).toBeUndefined();
+      } finally {
+        setDefaultCACertificates(previousCertificates);
+      }
+    },
+  );
+
+  it.each(['http', 'websocket'] as const)(
+    'never connects %s when the lookup hook refuses the address',
+    async (transport) => {
+      const received = vi.fn(
+        (_req: IncomingMessage, res: http.ServerResponse) => res.end('unsafe'),
+      );
+      const upstream = createServer(received);
+      const upgraded = vi.fn(
+        (_req: IncomingMessage, socket: import('node:stream').Duplex) =>
+          socket.end(),
+      );
+      upstream.on('upgrade', upgraded);
+      const address = await listen(upstream);
+      const target = new URL(`http://localhost:${address.port}`);
+      const refuse: LookupFunction = (_hostname, _options, callback) =>
+        callback(
+          Object.assign(new Error('Address refused.'), { code: 'EACCES' }),
+          '',
+          4,
+        );
+      const { app, url } = await startProxy(
+        () => target,
+        undefined,
+        () => refuse,
+      );
+      const status =
+        transport === 'http'
+          ? (await app.fetch(new Request(`${url}/crm/`))).status
+          : (await upgrade(url, '/crm/ws', url)).status;
+      expect(status).toBe(transport === 'http' ? 502 : 503);
+      expect(received).not.toHaveBeenCalled();
+      expect(upgraded).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps connections made with a lookup hook apart from connections made without one', async () => {
+    const upstream = createServer((_req, res) => res.end('child'));
+    const address = await listen(upstream);
+    const target = new URL(`http://localhost:${address.port}`);
+    const lookup = vi.fn(fixedLookup('127.0.0.1'));
+    const { app, url } = await startProxy(
+      () => target,
+      undefined,
+      (_target, request) =>
+        new URL(request.url).pathname.startsWith('/checked/')
+          ? lookup
+          : undefined,
+    );
+    for (const pathname of ['/open/', '/checked/', '/open/', '/checked/']) {
+      const response = await app.fetch(new Request(`${url}${pathname}`));
+      expect(await response.text()).toBe('child');
+    }
+    // The first checked request opened its own connection; the second reused it.
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
 });
+
+function fixedLookup(address: string): LookupFunction {
+  return (_hostname, options, callback) => {
+    if (options.all) {
+      (
+        callback as unknown as (
+          error: null,
+          addresses: { address: string; family: number }[],
+        ) => void
+      )(null, [{ address, family: 4 }]);
+    } else {
+      callback(null, address, 4);
+    }
+  };
+}
 
 async function startProxy(
   target: (request: Request) => URL | null,
   prepareHeaders?: NodeServerProxyOptions['prepareHeaders'],
+  lookup?: NodeServerProxyOptions['lookup'],
 ) {
   const directory = mkdtempSync(path.join(tmpdir(), 'nocobase-proxy-'));
   directories.push(directory);
@@ -650,6 +895,7 @@ async function startProxy(
         !pathname.startsWith(`${application.publicBasePath}/`),
       target,
       prepareHeaders,
+      lookup,
     }),
   });
   const app = await definition.create();
@@ -678,6 +924,7 @@ function upgrade(
   origin: string,
   pathname: string,
   browserOrigin: string,
+  host?: string,
 ): Promise<{
   status: number;
   headers: IncomingMessage['headers'];
@@ -688,6 +935,7 @@ function upgrade(
     const req = httpRequest(new URL(pathname, origin), {
       agent: false,
       headers: {
+        ...(host ? { host } : {}),
         connection: 'Upgrade',
         upgrade: 'websocket',
         'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',

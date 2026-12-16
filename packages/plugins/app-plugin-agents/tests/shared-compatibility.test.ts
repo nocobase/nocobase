@@ -9,6 +9,7 @@ import {
   OnlineAgentConfigurator as OnlineAgentEntryConfigurator,
 } from '@nocobase/app-plugin-agents/server/online-agent';
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
+import type { requireRunnerAdmin } from '@nocobase/app-plugin-agents/server/route-kit';
 import { OnlineAgentConfigurator } from '../server/online/agent/configuration.js';
 import type {
   OnlineAgentToolDefinition,
@@ -32,7 +33,7 @@ import type {
   ModelService,
 } from '@nocobase/app-plugin-agents/shared/models';
 
-import { VariableSchema } from '../server/routes/schemas.js';
+import { VariableSchema } from '../server/route-support/schemas.js';
 import type {
   EnqueueRequest,
   EnqueueResult,
@@ -47,12 +48,19 @@ import type {
   CreateConversationRequest,
 } from '../shared/conversations.js';
 
+it('accepts a container alone in previously ejected runner routes', () => {
+  type Guard = typeof requireRunnerAdmin;
+  expectTypeOf<Guard>().toExtend<
+    (container: Parameters<Guard>[0]) => ReturnType<Guard>
+  >();
+});
+
 it('exports typed chat model catalog and optional native selection through the public client entry', () => {
   expectTypeOf<ReturnType<ChatApi['models']>>().toEqualTypeOf<
     Promise<ModelService[]>
   >();
   expectTypeOf<Parameters<typeof useChatModels>>().toEqualTypeOf<
-    [enabled?: boolean]
+    [enabled?: boolean, options?: { readonly chatAgents?: boolean }]
   >();
   expectTypeOf<ReturnType<typeof useChatModels>>().toEqualTypeOf<
     UseQueryResult<ModelService[]>

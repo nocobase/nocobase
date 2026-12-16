@@ -272,6 +272,32 @@ describe('remote development proxy', () => {
 });
 
 describe('remote development runner', () => {
+  it('starts Vite with its input disconnected and its output piped', () => {
+    const spawn = vi.fn(() => ({ once: vi.fn() }));
+    const spawnHelpers = devEntrySource.slice(
+      devEntrySource.indexOf('const pipeViteOutput ='),
+      devEntrySource.indexOf('let shuttingDown ='),
+    );
+    const startVite = devEntrySource.slice(
+      devEntrySource.indexOf("progress('Starting Vite');"),
+      devEntrySource.indexOf('// A remote backend'),
+    );
+    runInNewContext(spawnHelpers + startVite, {
+      spawn,
+      isolated: false,
+      rootDir: '/app',
+      progress: vi.fn(),
+      viteDevHost: '127.0.0.1',
+      vitePort: 5173,
+      nextEnv: {},
+    });
+    expect(spawn).toHaveBeenCalledWith(
+      'vite',
+      expect.anything(),
+      expect.objectContaining({ stdio: ['ignore', 'pipe', 'pipe'] }),
+    );
+  });
+
   it('uses APP_SERVER_PORT for the local Vite entry in proxy mode', async () => {
     const run = await runDevMode('http://remote.example.com/remote', {
       appServerPort: '13399',
@@ -333,6 +359,7 @@ describe('remote development runner', () => {
       ),
     ).toEqual([5173, 13399, 14000]);
     expect(run.createDevConnectionProxy).toHaveBeenCalledExactlyOnceWith({
+      backend: { ready: false },
       host: '127.0.0.1',
       port: 13399,
       targetPort: 14000,
@@ -388,6 +415,7 @@ describe('remote development runner', () => {
       '--strictPort',
     ]);
     expect(run.createDevConnectionProxy).toHaveBeenCalledExactlyOnceWith({
+      backend: { ready: false },
       host: '0.0.0.0',
       port: 13000,
       targetPort: 14000,
@@ -468,7 +496,7 @@ describe('remote development runner', () => {
       ]),
     ).toEqual([
       ['client', 'vite'],
-      ['server', 'tsx'],
+      ['server', process.execPath],
     ]);
     expect(run.resolvePluginWatchIncludes).toHaveBeenCalledTimes(1);
     expect(run.resolveConfigWatch).toHaveBeenCalledTimes(1);
@@ -716,6 +744,7 @@ async function runDevMode(
       _env: Record<string, string | undefined>,
       _options: unknown,
     ) => ({
+      on: vi.fn(),
       stdin: label === 'server' ? serverStdin : undefined,
     }),
   );
@@ -746,6 +775,9 @@ async function runDevMode(
       findAvailablePort,
       createDevConnectionProxy,
       connectionProxy: undefined,
+      backendWatch: 'file:///backend-watch.mjs',
+      watchServer: '/watch-server.mjs',
+      monitorBackend: () => ({ ready: false }),
       resolveDevTrustedOrigins,
       DEFAULT_APP_BASE_PATH,
       normalizeBasePath,
@@ -764,6 +796,7 @@ async function runDevMode(
       parseProxyTarget: (value: string | undefined) =>
         value ? new URL(value) : undefined,
       process: {
+        execPath: process.execPath,
         exit: vi.fn(),
         stdin: { pipe: vi.fn() },
       },

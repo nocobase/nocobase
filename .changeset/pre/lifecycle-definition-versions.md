@@ -2,7 +2,6 @@
 "@nocobase/lifecycle": minor
 "@nocobase/app-plugin-lifecycle-example": minor
 "@nocobase/app-plugin-office-flows-example": minor
-"@nocobase/app-template-examples": minor
 "@nocobase/app-skills": patch
 ---
 

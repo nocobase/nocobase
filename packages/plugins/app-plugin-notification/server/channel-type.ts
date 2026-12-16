@@ -91,6 +91,12 @@ export interface ChannelInstance<
    * `email` or `id`, in that order.
    */
   recipientKey?(recipient: TRecipient): string;
+  /**
+   * What an administrator should fix in this channel's configuration, shown on the settings page beside the channel,
+   * such as a missing signing secret. A problem with `blocksTest` also turns the channel's test off, with the problem as
+   * the reason. Cheap and side-effect free: called whenever the settings page lists channels, never to send.
+   */
+  diagnose?(): readonly ChannelIssue[];
   validateMessage(
     input: unknown,
   ): ValidatedChannelMessage<TMessage, TRecipient>;
@@ -105,6 +111,19 @@ export interface ChannelInstance<
 export interface ChannelConfigSummaryItem {
   readonly label: string | NotificationI18nText;
   readonly value: string;
+  /**
+   * Whether the setting has a value, for a credential or an optional setting. When given, the settings page shows
+   * "Set" or "Not set" instead of `value`, and a credential's `value` stays a mask.
+   */
+  readonly status?: 'set' | 'unset';
+}
+
+/** A problem in one channel's configuration, as `diagnose()` reports it. */
+export interface ChannelIssue {
+  /** What is wrong and how to fix it, in a sentence. */
+  readonly message: string | NotificationI18nText;
+  /** The channel cannot send a test until it is fixed. */
+  readonly blocksTest?: boolean;
 }
 
 /** The constructor and static contract checked by registerChannelType(). */

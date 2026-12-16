@@ -43,7 +43,7 @@ export interface SavedSkill {
 }
 
 function Preview({ markdown }: { readonly markdown: string }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return markdown.trim() ? (
     <AgMarkdown content={markdown} />
   ) : (
@@ -68,7 +68,7 @@ function SplitEditor({
   /** What the preview renders: the body, for SKILL.md. */
   readonly preview: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const field = (
     <Textarea
@@ -118,7 +118,7 @@ export function FrontMatterProblems({
 }: {
   readonly problems: readonly SkillFrontMatterProblem[];
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   if (problems.length === 0) return null;
   return (
     <Alert variant='destructive' data-testid='skill-front-matter-problems'>
@@ -189,7 +189,7 @@ function BinaryView({
   readonly onDownload: (() => void) | null;
   readonly onReplace: (() => void) | null;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const kind = IMAGE.test(file.path)
     ? 'image'
     : PDF.test(file.path)
@@ -286,7 +286,7 @@ export function FilePane({
   readonly onDownload: (file: FileDraft) => void;
   readonly onReplace: (file: FileDraft) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   if (!file) {
     const { body, frontMatter } = parseSkillMarkdown(content);
     return (

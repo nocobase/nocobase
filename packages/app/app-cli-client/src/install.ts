@@ -42,7 +42,7 @@ import {
   compareVersions,
   currentTarget,
   DIST_ACCEPT_NPM,
-  DIST_ROUTES,
+  distRoutes,
   DistArtifactSchema,
   DistResolutionSchema,
   EXACT_VERSION_PATTERN,
@@ -293,9 +293,10 @@ export async function latestArtifact(
   client: ArtifactReader,
   product: string,
   target: string = currentTarget(),
+  distBase?: string,
 ): Promise<DistArtifact> {
   return client.get(
-    routePath(DIST_ROUTES.resolve, { product, target }),
+    routePath(distRoutes(distBase).resolve, { product, target }),
     DistArtifactSchema,
   );
 }
@@ -309,9 +310,10 @@ export async function latestResolution(
   client: ArtifactReader,
   product: string,
   target: string = currentTarget(),
+  distBase?: string,
 ): Promise<DistResolution> {
   return client.get(
-    `${routePath(DIST_ROUTES.resolve, { product, target })}?accept=${DIST_ACCEPT_NPM}`,
+    `${routePath(distRoutes(distBase).resolve, { product, target })}?accept=${DIST_ACCEPT_NPM}`,
     DistResolutionSchema,
   );
 }

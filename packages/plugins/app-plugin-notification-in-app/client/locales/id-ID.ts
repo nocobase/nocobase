@@ -11,7 +11,9 @@ const idID: LocaleResource<typeof enUS> = {
       todo: 'Menunggu',
     },
     categories: 'Kategori',
+    notificationCategories: 'Kategori notifikasi',
     readAll: 'Tandai semua sudah dibaca',
+    readAllFailed: 'Tidak dapat menandai semua sudah dibaca. Coba lagi nanti.',
     open: 'Buka',
     actions: {
       read: 'Tandai sudah dibaca',

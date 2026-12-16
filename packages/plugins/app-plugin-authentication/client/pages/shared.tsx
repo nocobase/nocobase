@@ -1,13 +1,20 @@
+import { copyText, useToaster } from '@nocobase/app-client';
 import { cn } from 'cn';
-import { ChevronRightIcon, TriangleAlertIcon } from 'lucide-react';
+import { ChevronRightIcon, CopyIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { useAuthenticationTranslation } from './i18n.js';
+import { PageContainer } from '../components/page-container.js';
+import { PageHeader } from '../components/page-header.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
+import { Spinner } from '../components/ui/spinner.js';
 import type { ConfigOrigin } from '../settings/data.js';
 
-/** The frame of a settings page: padding, spacing and the heading. */
+/**
+ * The frame of a settings page and its heading, `PageContainer` with a `PageHeader`. The plugin's own pages use those
+ * two directly; this stays for pages that were ejected while they used it.
+ */
 export function SettingsPage({
   title,
   description,
@@ -22,29 +29,15 @@ export function SettingsPage({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
-      <header className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='min-w-48 flex-1'>
-          {eyebrow ? (
-            <div className='mb-1 text-xs font-medium text-muted-foreground'>
-              {eyebrow}
-            </div>
-          ) : null}
-          <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em] break-words'>
-            {title}
-          </h1>
-          {description ? (
-            <p className='mt-1 max-w-3xl text-sm leading-6 text-muted-foreground sm:mt-2'>
-              {description}
-            </p>
-          ) : null}
-        </div>
-        {actions ? (
-          <div className='flex flex-wrap items-center gap-2'>{actions}</div>
-        ) : null}
-      </header>
+    <PageContainer>
+      <PageHeader
+        title={title}
+        description={description}
+        eyebrow={eyebrow}
+        actions={actions}
+      />
       {children}
-    </section>
+    </PageContainer>
   );
 }
 
@@ -162,7 +155,13 @@ export function HowToChange({
   readonly note?: ReactNode;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
+  const toaster = useToaster();
   const [open, setOpen] = useState(false);
+  const copy = (): void => {
+    void copyText(snippet).then((copied) => {
+      if (copied) toaster.show({ type: 'success', title: t('sso.copied') });
+    });
+  };
   return (
     <div className='border-t px-4 py-3'>
       <button
@@ -178,9 +177,23 @@ export function HowToChange({
       </button>
       {open ? (
         <div className='mt-2 space-y-2'>
-          <pre className='overflow-x-auto rounded-lg bg-muted px-3 py-2 text-xs leading-5'>
-            {snippet}
-          </pre>
+          <div className='relative'>
+            <pre
+              data-testid='config-snippet'
+              className='overflow-x-auto rounded-lg bg-muted px-3 py-2 pr-24 text-xs leading-5'
+            >
+              {snippet}
+            </pre>
+            <Button
+              size='sm'
+              variant='outline'
+              className='absolute top-1.5 right-1.5'
+              onClick={copy}
+            >
+              <CopyIcon aria-hidden />
+              {t('sso.copy')}
+            </Button>
+          </div>
           <p className='text-xs text-muted-foreground'>
             {note ?? t('settings.howToChangeNote')}
           </p>
@@ -268,8 +281,14 @@ export function PublicOriginWarning({
  */
 export function SettingsLoadError({
   onRetry,
+  retrying = false,
+  message,
 }: {
   readonly onRetry: () => void;
+  /** A retry is running: the button waits with a spinner. */
+  readonly retrying?: boolean;
+  /** What could not be loaded; defaults to the settings. */
+  readonly message?: ReactNode;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
   return (
@@ -277,10 +296,31 @@ export function SettingsLoadError({
       role='alert'
       className='flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm'
     >
-      {t('settings.loadFailed')}
-      <Button size='sm' variant='outline' onClick={onRetry}>
-        {t('settings.retry')}
-      </Button>
+      {message ?? t('settings.loadFailed')}
+      <RetryButton onRetry={onRetry} retrying={retrying} />
     </div>
+  );
+}
+
+/** Retry for a failed read: disabled with a spinner while the retry runs. */
+export function RetryButton({
+  onRetry,
+  retrying,
+}: {
+  readonly onRetry: () => void;
+  readonly retrying: boolean;
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  return (
+    <Button
+      size='sm'
+      variant='outline'
+      disabled={retrying}
+      aria-busy={retrying}
+      onClick={onRetry}
+    >
+      {retrying ? <Spinner /> : null}
+      {t('settings.retry')}
+    </Button>
   );
 }

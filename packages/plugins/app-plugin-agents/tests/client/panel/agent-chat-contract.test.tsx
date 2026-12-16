@@ -207,7 +207,11 @@ it('binds approval actions to the persisted message and execution and renders de
               toolCallId: 'call',
               state: 'output-denied',
               input: { title: 'Review' },
-              approval: { id: 'approval', approved: false },
+              approval: {
+                id: 'approval',
+                approved: false,
+                reason: 'Wait for the review',
+              },
             },
           ],
         }}
@@ -215,7 +219,13 @@ it('binds approval actions to the persisted message and execution and renders de
       />
     </ol>,
   );
-  expect(screen.getByText('Tool execution was denied.')).toBeVisible();
+  // A denial is one receipt line with its reason, not a card with buttons.
+  const receipt = tree.container.querySelector(
+    '[data-chat-part="approval-receipt"]',
+  )!;
+  expect(receipt).toHaveTextContent('You denied');
+  expect(receipt).toHaveTextContent('Reason: Wait for the review');
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
 });
 it('preserves stable source segments and complete SDK objects without manufacturing logical messages', () => {
   const logical: AppUIMessage = {
@@ -513,17 +523,17 @@ it('bounds custom business cards without imposing layout requirements on their r
     { wrapper },
   );
   expect(
-    screen.getByText('Wide business card').closest('.rounded-lg'),
+    screen.getByText('Wide business card').closest('[data-chat-part]'),
   ).toHaveClass('min-w-0', 'max-w-full', 'overflow-x-auto');
 });
 
-it('retains per-part manual choice on same-message revisions and keeps multi-step reasoning in order', () => {
+it('folds reasoning on either side of a text into its own process group, open only while it is written', () => {
   const message: AppUIMessage = {
     id: 'reasoned',
     role: 'assistant',
     metadata,
     parts: [
-      { type: 'reasoning', text: 'First thought', state: 'streaming' },
+      { type: 'reasoning', text: 'First thought', state: 'done' },
       { type: 'text', text: 'Between' },
       { type: 'reasoning', text: 'Second thought', state: 'streaming' },
     ],
@@ -538,8 +548,16 @@ it('retains per-part manual choice on same-message revisions and keeps multi-ste
     </ol>
   );
   const tree = render(view(message), { wrapper });
-  const buttons = screen.getAllByRole('button', { name: 'Thinking…' });
-  fireEvent.click(buttons[0]);
+  // The finished thought is folded; the one being written is open, whole.
+  expect(screen.getByRole('button', { name: 'Thought' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  expect(screen.getByRole('button', { name: 'Thinking…' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  expect(screen.getByText('Second thought')).toBeVisible();
   const revised: AppUIMessage = {
     ...message,
     metadata: { ...metadata, revision: 2 },
@@ -550,24 +568,26 @@ it('retains per-part manual choice on same-message revisions and keeps multi-ste
     ],
   };
   tree.rerender(view(revised, false));
-  const reasoning = screen.getAllByRole('button', { name: 'Reasoning' });
-  expect(reasoning[0]).toHaveAttribute('aria-expanded', 'false');
-  expect(reasoning[1]).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(reasoning[0]);
+  const groups = screen.getAllByRole('button', { name: 'Thought' });
+  expect(groups).toHaveLength(2);
+  for (const group of groups)
+    expect(group).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(groups[0]);
+  // The person's choice survives a revision of the same message.
   tree.rerender(
     view({ ...revised, metadata: { ...metadata, revision: 3 } }, false),
   );
-  expect(
-    screen.getAllByRole('button', { name: 'Reasoning' })[0],
-  ).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getAllByRole('button', { name: 'Thought' })[0]).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   expect(screen.getByText('First thought delta')).toBeVisible();
-  expect(screen.queryByText('Second thought delta')).not.toBeInTheDocument();
   expect(appUIMessageText(revised)).toBe('Between');
   const row = tree.container.querySelector('[data-message-id="reasoned"]')!;
   expect(row.textContent!.indexOf('First thought delta')).toBeLessThan(
     row.textContent!.indexOf('Between'),
   );
-  expect(row.querySelector('[data-reasoning-streaming="true"]')).toBeNull();
+  expect(row.querySelector('[data-process-live="true"]')).toBeNull();
 });
 
 it('keeps a block in one Markdown part across live updates and a history reload', async () => {
@@ -637,3 +657,142 @@ it('keeps a block in one Markdown part across live updates and a history reload'
   );
   await waitFor(() => expect(reloaded.container.innerHTML).toBe(html));
 });
+
+it('folds a person’s long message to a preview that opens and folds again, and never folds an agent’s answer', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600);
+  const long = Array.from({ length: 40 }, (_, line) => `log line ${line}`).join(
+    '\n',
+  );
+  const view = (role: 'user' | 'assistant') => (
+    <ol>
+      <MessageItem
+        message={{
+          id: role,
+          role,
+          metadata,
+          parts: [{ type: 'text', text: long }],
+        }}
+        agentName={() => 'Agent'}
+      />
+    </ol>
+  );
+  const tree = render(view('user'), { wrapper });
+  // The body is measured on the next frame.
+  const more = await screen.findByRole('button', {
+    name: enUS.chat.clamp.more,
+  });
+  expect(more).toHaveAttribute('aria-expanded', 'false');
+  expect(tree.container.querySelector('[data-clamped]')).not.toBeNull();
+  fireEvent.click(more);
+  expect(
+    screen.getByRole('button', { name: enUS.chat.clamp.less }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  expect(tree.container.querySelector('[data-clamped]')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: enUS.chat.clamp.less }));
+  expect(
+    screen.getByRole('button', { name: enUS.chat.clamp.more }),
+  ).toBeVisible();
+  tree.rerender(view('assistant'));
+  expect(
+    screen.queryByRole('button', { name: enUS.chat.clamp.more }),
+  ).toBeNull();
+  expect(tree.container.querySelector('[data-slot="clamped"]')).toBeNull();
+  vi.restoreAllMocks();
+});
+
+it('folds an earlier reply’s long answer, but never the latest one, nor one that becomes earlier while on screen', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+  const answer = (id: string): AppUIMessage => ({
+    id,
+    role: 'assistant',
+    metadata,
+    parts: [{ type: 'text', text: 'A long answer.' }],
+  });
+  const view = (history: boolean, id = 'earlier') => (
+    <ol>
+      <MessageItem
+        message={answer(id)}
+        agentName={() => 'Agent'}
+        history={history}
+      />
+    </ol>
+  );
+  const tree = render(view(true), { wrapper });
+  const more = await screen.findByRole('button', {
+    name: enUS.chat.clamp.more,
+  });
+  fireEvent.click(more);
+  expect(
+    screen.getByRole('button', { name: enUS.chat.clamp.less }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  tree.unmount();
+  // The latest reply shows whole; once a newer one arrives it stays whole until it is shown again.
+  const latest = render(view(false, 'latest'), { wrapper });
+  latest.rerender(view(true, 'latest'));
+  expect(latest.container.querySelector('[data-slot="clamped"]')).toBeNull();
+  latest.unmount();
+  render(view(true, 'latest'), { wrapper });
+  expect(
+    await screen.findByRole('button', { name: enUS.chat.clamp.more }),
+  ).toBeVisible();
+  vi.restoreAllMocks();
+});
+
+it.each([
+  [
+    'en-US',
+    ['7:42 AM', 'Oct 30, 7:16 AM', 'Dec 2, 2025, 6:05 PM'],
+    'Friday, October 30, 2026 at 7:16:42 AM',
+  ],
+  [
+    'zh-CN',
+    ['7:42', '10月30日 7:16', '2025年12月2日 18:05'],
+    '2026年10月30日星期五 07:16:42',
+  ],
+] as const)(
+  'shows when a message was sent as a moment in %s: today, earlier this year, an earlier year',
+  async (locale, shown, full) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 4, 10, 0, 0));
+    try {
+      const localized = await createTestI18nRuntime({
+        locale,
+        application: {
+          namespace: '@nocobase/test-app',
+          resources: appResources,
+        },
+        namespaces: { '@nocobase/app-plugin-agents': enUS },
+      });
+      const sent = [
+        new Date(2026, 11, 4, 7, 42, 0),
+        new Date(2026, 9, 30, 7, 16, 42),
+        new Date(2025, 11, 2, 18, 5, 0),
+      ];
+      const view = render(
+        <TestI18nProvider runtime={localized}>
+          <ol>
+            {sent.map((at, index) => (
+              <MessageItem
+                key={at.toISOString()}
+                message={{
+                  id: `m${index}`,
+                  role: 'user',
+                  metadata: { ...metadata, createdAt: at.toISOString() },
+                  parts: [{ type: 'text', text: `Message ${index}` }],
+                }}
+                agentName={() => 'Agent'}
+              />
+            ))}
+          </ol>
+        </TestI18nProvider>,
+      );
+      const times = [
+        ...view.container.querySelectorAll('[data-chat-hover-row] time'),
+      ];
+      expect(times.map((time) => time.textContent)).toEqual(shown);
+      expect(times[1].getAttribute('title')?.replace(/\s/gu, ' ')).toBe(full);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

@@ -4,6 +4,7 @@ import { defineAppRuntime } from '@nocobase/app-client/runtime';
 
 import { headerActionOverrides, headerActions } from './header-actions.js';
 import locales from './locales/index.js';
+import routeComponentOverrides from './overrides/index.js';
 import plugins from './plugins.js';
 import reactProviders from './react-providers.js';
 import { createApplicationRoutes } from './routes.js';
@@ -20,6 +21,8 @@ const appRuntime = defineAppRuntime({
   plugins,
   headerActions,
   headerActionOverrides,
+  // Plugin pages this application took over with `nocobase plugin eject`; the module is generated.
+  routeComponentOverrides,
 });
 
 export default appRuntime;

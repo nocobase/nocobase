@@ -17,10 +17,20 @@ import type { PermissionSet } from '../authorization-client.js';
 import { useLocalizedText } from './localized-text.js';
 import { SettingsError } from './shared.js';
 
+/** The mark of a required field, read as part of its label. */
+function RequiredMark(): ReactElement {
+  return (
+    <span aria-hidden className='text-destructive'>
+      *
+    </span>
+  );
+}
+
 export type RoleAction =
   | { kind: 'create' }
   | { kind: 'edit' | 'copy' | 'delete'; role: PermissionSet };
 
+/** Creates, renames, duplicates or deletes a role from the list. */
 export function RoleDialog({
   action,
   onClose,
@@ -30,7 +40,7 @@ export function RoleDialog({
   onClose: () => void;
   onSaved: (role: PermissionSet | null) => Promise<void>;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const text = useLocalizedText();
   const client = useAuthorizationClient();
   const { session } = useAuthentication();
@@ -49,6 +59,10 @@ export function RoleDialog({
     scope: `${session?.user.id}:settings:role-dialog:${action.kind}:${role?.key ?? ''}`,
   });
   const deleting = action.kind === 'delete';
+  const keyConflict =
+    (action.kind === 'create' || action.kind === 'copy') &&
+    error instanceof ApiClientError &&
+    error.status === 409;
   async function save() {
     setError(undefined);
     const saved = await submission.run(
@@ -113,7 +127,8 @@ export function RoleDialog({
             <>
               <div className='grid gap-1.5'>
                 <Label htmlFor='dialog-role-name'>
-                  {t('settings.roleName')} *
+                  {t('settings.roleName')}
+                  <RequiredMark />
                 </Label>
                 <Input
                   id='dialog-role-name'
@@ -132,14 +147,34 @@ export function RoleDialog({
                 </dl>
               ) : (
                 <div className='grid gap-1.5'>
-                  <Label htmlFor='dialog-role-key'>{t('settings.key')}</Label>
+                  <Label htmlFor='dialog-role-key'>
+                    {t('settings.key')}
+                    <RequiredMark />
+                  </Label>
                   <Input
-                    aria-describedby='dialog-role-key-hint'
+                    aria-describedby={
+                      keyConflict
+                        ? 'dialog-role-key-error dialog-role-key-hint'
+                        : 'dialog-role-key-hint'
+                    }
+                    aria-invalid={keyConflict || undefined}
                     id='dialog-role-key'
                     required
                     value={key}
-                    onChange={(e) => setKey(e.target.value)}
+                    onChange={(e) => {
+                      if (keyConflict) setError(undefined);
+                      setKey(e.target.value);
+                    }}
                   />
+                  {keyConflict && (
+                    <p
+                      id='dialog-role-key-error'
+                      role='alert'
+                      className='text-xs text-destructive'
+                    >
+                      {t('settings.keyConflict')}
+                    </p>
+                  )}
                   <p
                     id='dialog-role-key-hint'
                     className='text-xs text-muted-foreground'
@@ -150,15 +185,8 @@ export function RoleDialog({
               )}
             </>
           )}
-          {(action.kind === 'create' || action.kind === 'copy') &&
-          error instanceof ApiClientError &&
-          error.status === 409 ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {t('settings.keyConflict')}
-            </p>
-          ) : (
-            <SettingsError error={error} inline />
-          )}
+          {/* A taken key is told beside the key; any other failure in the dialog's own alert. */}
+          {!keyConflict && <SettingsError error={error} />}
           <DialogFooter>
             <Button
               type='button'

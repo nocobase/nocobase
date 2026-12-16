@@ -5,7 +5,6 @@
 '@nocobase/app-plugin-api-keys': patch
 '@nocobase/app-plugin-repository-example': patch
 '@nocobase/app-template-default': minor
-'@nocobase/app-template-examples': minor
 ---
 
 Add `db apply` and `db reset`, and retire `migrate --fresh`.

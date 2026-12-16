@@ -27,6 +27,8 @@
 # autoDetect defaults to false, so only explicitly declared operations are recorded.
 # The file driver rotates at UTC midnight and at the size limit. Retention is measured
 # from the archive's last write. This path writes files such as logs/audit.2026-11-26.000000.jsonl.
+# Only one application instance may write to a given directory and file prefix: give each
+# instance or process its own path.
 # Remove the comment markers to enable this example.
 # audit:
 #   enabled: true
@@ -75,6 +77,42 @@ client:
     # Defaults apply only when no valid browser-local choice is saved.
     # defaultColorScheme: system # light | dark | system
     # defaultTheme: compact # ID from client/theme/theme-presets.ts
+    # The logo: one image for every place, or its variants. light and dark are the full logo of the expanded
+    # sidebar; mark and markDark the square mark of the collapsed sidebar and the sign-in pages. dark and mark fall
+    # back to light, markDark to mark, dark, then light. A path under public/ (/assets/...) or an https:// URL.
+    # The mark (else light) is also the image of links shared elsewhere; a path becomes a full URL there once the
+    # top-level app.publicOrigin is set.
+    # logo: /assets/custom-logo.svg
+    # logo:
+    #   light: /assets/logo.png
+    #   dark: /assets/logo-dark.png
+    #   mark: /assets/logo-mark.png
+    #   markDark: /assets/logo-mark-dark.png
+    # The browser tab's icon. It replaces index.html's <link rel="icon"> elements, recognized only in that ordinary
+    # spelling, or is added after <head> when there is none.
+    # favicon: /assets/favicon.svg
+    # watermark: true # the NocoBase geometry behind the content; off by default once logo is set
+  # Where the System settings entry is: sidebar (bottom of the sidebar, the default), header (beside the account
+  # menu) or none (no entry; /settings still opens). enabled: false removes the /settings pages altogether.
+  systemSettings:
+    entry: sidebar
+    # enabled: true
+  layout:
+    # The sidebar's footer: default (two compact lines with brand, CE/Pro/EE edition badge and version, built-in
+    # default when omitted), compact (one line with brand and edition badge), false (none), or your own text.
+    # Leave unset (or use the object form below) to change custom footer text at runtime with `config set`.
+    # sidebarFooter: default
+    # sidebarFooter:
+    #   title: Acme Cloud
+    #   subtitle: Internal platform v3.2
+    #   href: https://example.com # optional; makes the title a link
+    # How the system and personal settings menus group their categories: collapsible (headings that fold, the
+    # default), grouped (static headings, always open) or submenu (each category an entry with its icon over an
+    # indented list; in the icon-only sidebar each category opens its entries in a popover).
+    settingsMenuStyle: collapsible
+    # The sidebar's container: sidebar (against the edge, the default), floating (a floating card) or inset (set into
+    # the sidebar's ground, with the page as a raised card beside it).
+    sidebarVariant: sidebar
 
 users:
   # The first administrator, created only when seeding an empty user table. Changing these values later does not
@@ -211,6 +249,26 @@ database:
     # An existing database another system owns sets schemaManagement: external and runs no tasks. Its titles,
     # descriptions and relations are read from database/<connection>/metadata/<name>.json unless metadataStore says otherwise.
 
+# File storage. The built-in local disk keeps files under storage/. Add an object storage disk here and point
+# default at it to store new files there; every disk is listed on the file storage settings page, where it can be
+# checked. Remove the comment markers to enable this example. Leave credentials out to use the AWS SDK's default
+# chain, such as an IAM role. For Alibaba Cloud OSS use driver: oss with region: oss-<region> and
+# credentials.accessKeyId / credentials.accessKeySecret.
+# drive:
+#   default: s3
+#   disks:
+#     s3:
+#       driver: s3
+#       bucket: my-bucket
+#       region: us-east-1
+#       # endpoint: https://s3.example.com # For an S3-compatible service; set forcePathStyle: true if it needs it.
+#       forcePathStyle: false
+#       visibility: private
+#       maxFileSizeMb: 20
+#       credentials:
+#         accessKeyId: replace-with-the-access-key-id
+#         secretAccessKey: replace-with-the-secret-access-key
+
 # Optional backup settings. Disk exclusions are relative to a named filesystem Drive disk.
 # backup:
 #   disks:
@@ -305,3 +363,17 @@ logging:
     enabled: true
     # Set true for human-readable terminal output.
     pretty: false
+
+# The runtime configuration store is on by default (database): settings changed at runtime, by a plugin's settings page
+# or `config set --target store`, are saved on the default database connection. Set type to none, or APP_CONFIG_STORE=none,
+# to turn it off. Configure this section only as a deployment operator.
+# config:
+#   store:
+#     type: database # database (default), another registered store, or none.
+#   locked: [logging.level]
+#   notifier:
+#     adapter: inProcess # a registered adapter that reaches every instance, such as one a cluster plugin provides
+#   sync:
+#     pollIntervalMs: 30000 # how often each instance checks the store; 0 turns it off (APP_CONFIG_SYNC_POLL_MS)
+#   node:
+#     id: web-1 # this instance's id in the node status; generated when unset (APP_CONFIG_NODE_ID)

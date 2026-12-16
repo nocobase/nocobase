@@ -9,8 +9,8 @@ import {
   useState,
 } from 'react';
 
-import { NOTIFICATION_SETTINGS_RESOURCE } from '../../shared/access.js';
-import { requestFailure } from '../text.js';
+import { notificationAccess } from '../../shared/access.js';
+import { requestFailure, type RequestFailure } from '../text.js';
 import {
   notificationSettingsApi,
   type NotificationSettingsApi,
@@ -23,19 +23,21 @@ export function useSettingsApi(): NotificationSettingsApi {
 
 /** Whether the viewer may send tests and retry deliveries. */
 export function useCanManageNotifications(): boolean {
-  return useCan({ resource: NOTIFICATION_SETTINGS_RESOURCE, action: 'manage' })
-    .can;
+  return useCan(notificationAccess('manage')).can;
 }
 
 export type Loaded<T> =
   | { readonly state: 'loading' }
   | {
       readonly state: 'error';
-      readonly error: 'forbidden' | 'notFound' | 'failed';
+      readonly error: RequestFailure;
     }
   | { readonly state: 'ready'; readonly data: T };
 
-/** Loads `load()` once per `key`, with a way to load it again. */
+/**
+ * Loads `load()` once per `key`, with a way to load it again. While it loads again for the same `key`, the last result
+ * stays, so a reload does not blank what is shown.
+ */
 export function useLoaded<T>(
   load: () => Promise<T>,
   key: string,
@@ -43,6 +45,7 @@ export function useLoaded<T>(
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
     readonly key: string;
+    readonly base: string;
     readonly value: Loaded<T>;
   }>();
   const reload = useCallback(() => setRevision((value) => value + 1), []);
@@ -56,12 +59,18 @@ export function useLoaded<T>(
     let current = true;
     loadRef.current().then(
       (data) => {
-        if (current) setResult({ key: id, value: { state: 'ready', data } });
+        if (current)
+          setResult({
+            key: id,
+            base: id.slice(0, id.lastIndexOf('#')),
+            value: { state: 'ready', data },
+          });
       },
       (cause: unknown) => {
         if (current)
           setResult({
             key: id,
+            base: id.slice(0, id.lastIndexOf('#')),
             value: { state: 'error', error: requestFailure(cause) },
           });
       },
@@ -71,7 +80,10 @@ export function useLoaded<T>(
     };
   }, [id]);
   return [
-    result?.key === id ? result.value : { state: 'loading' },
+    result?.key === id ||
+    (result?.base === key && result.value.state === 'ready')
+      ? result.value
+      : { state: 'loading' },
     reload,
   ] as const;
 }

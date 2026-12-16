@@ -22,13 +22,15 @@ import {
 } from '@nocobase/app-plugin-notification';
 import { notificationProviderText } from '../../i18n.js';
 
-import { postJson, validateHttpUrl } from '../../http.js';
+import { postJson } from '../../http.js';
 import type { PreparedImMessage } from '../channel.js';
-import { formatImText } from '../channel.js';
+import { formatImMarkdown, formatImText } from '../channel.js';
 import { evaluateJsonResult } from '../result.js';
+import { validateFeishuWebhookConfig } from '../config.js';
 import {
-  maskedSecret,
   PROVIDERS_CONTRIBUTOR,
+  secretItem,
+  settingItem,
   webhookOrigin,
 } from '../../summary.js';
 import { composeImMessage } from '../channel.js';
@@ -58,9 +60,9 @@ export function createFeishuWebhookProviderDefinition(): NotificationProviderDef
       'providers.feishuWebhook',
       'Feishu webhook',
     ),
-    validateConfig: validateFeishuConfig,
+    validateConfig: validateFeishuWebhookConfig,
     async createProvider(_context, config) {
-      validateFeishuConfig(config);
+      validateFeishuWebhookConfig(config);
       return {
         type: 'feishu-webhook',
         send: (input) => sendFeishu(config, input),
@@ -69,21 +71,12 @@ export function createFeishuWebhookProviderDefinition(): NotificationProviderDef
   };
 }
 
-function validateFeishuConfig(config: FeishuWebhookProviderConfig): void {
-  validateHttpUrl(config.webhookUrl, {
-    allowedHosts: ['open.feishu.cn', 'open.larksuite.com'],
-  });
-}
-
 function sendFeishu(
   config: FeishuWebhookProviderConfig | FeishuWebhookChannelConfig,
   { message, signal, deliveryId }: ChannelSendInput<PreparedImMessage>,
 ): Promise<ProviderSendResult> {
   const timestamp = Math.floor(Date.now() / 1000).toString();
-  const body = message.content.payloads?.feishu ?? {
-    msg_type: 'text',
-    content: { text: formatImText(message.content) },
-  };
+  const body = message.content.payloads?.feishu ?? feishuBody(message.content);
   return postJson(
     config.webhookUrl,
     config.secret
@@ -108,6 +101,21 @@ function sendFeishu(
   );
 }
 
+/** A text message, or for Markdown a message card, whose header carries the title. */
+function feishuBody(content: ImMessage): object {
+  if (content.format !== 'markdown')
+    return { msg_type: 'text', content: { text: formatImText(content) } };
+  return {
+    msg_type: 'interactive',
+    card: {
+      ...(content.title
+        ? { header: { title: { tag: 'plain_text', content: content.title } } }
+        : {}),
+      elements: [{ tag: 'markdown', content: formatImMarkdown(content) }],
+    },
+  };
+}
+
 export interface FeishuWebhookChannelConfig extends Omit<
   FeishuWebhookProviderConfig,
   'provider'
@@ -127,8 +135,8 @@ export class FeishuWebhookChannel implements ChannelInstance<
     config: FeishuWebhookChannelConfig,
   ): readonly ChannelConfigSummaryItem[] {
     return [
-      { label: 'webhookUrl', value: webhookOrigin(config.webhookUrl) },
-      { label: 'secret', value: maskedSecret(config.secret) },
+      settingItem('webhook', webhookOrigin(config.webhookUrl)),
+      secretItem('signingSecret', config.secret),
     ];
   }
   static readonly label: NotificationI18nText = notificationProviderText(
@@ -136,7 +144,7 @@ export class FeishuWebhookChannel implements ChannelInstance<
     'Feishu webhook',
   );
   static validateConfig(config: FeishuWebhookChannelConfig): void {
-    validateFeishuConfig({ ...config, provider: 'feishu-webhook' });
+    validateFeishuWebhookConfig(config);
   }
   constructor(
     _context: ChannelContext,

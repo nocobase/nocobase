@@ -16,14 +16,14 @@ import { FeedbackForm } from '../../client/components/feedback-form.js';
 import { PasswordRegistrationForm } from '../../client/extensions/nocobase-auth-forms/password-registration-form.js';
 import locales from '../../client/locales/index.js';
 
-async function mount(children: React.ReactNode) {
+async function mount(children: React.ReactNode, locale = 'en-US') {
   const runtime = new I18nRuntime({
     applicationNamespace: 'app',
     defaultLocale: 'en-US',
     locales: ['en-US', 'zh-CN'],
   });
   runtime.registerApplicationNamespace('app', locales);
-  await runtime.init('en-US');
+  await runtime.init(locale);
   const view = render(
     <I18nProvider runtime={runtime}>{children}</I18nProvider>,
   );
@@ -204,14 +204,36 @@ describe('feedback forms', () => {
     expect(
       ids.some(
         (id) =>
-          document.getElementById(id)?.textContent ===
-          'Constraints not satisfied',
+          // The interface's words, never the browser's own validation message.
+          document.getElementById(id)?.textContent === 'Fill in this field.',
       ),
     ).toBe(true);
     expect(save).not.toHaveBeenCalled();
     fireEvent.change(first, { target: { value: 'retained' } });
     expect(first).not.toHaveAttribute('aria-invalid');
     expect(first).toHaveAttribute('aria-describedby', 'help');
+  });
+
+  it('words a native constraint in the interface language, never in the browser’s', async () => {
+    const save = vi.fn();
+    await mount(
+      <FeedbackForm onSubmit={save}>
+        <label htmlFor='title'>标题</label>
+        <input name='title' id='title' required />
+        <button>保存</button>
+      </FeedbackForm>,
+      'zh-CN',
+    );
+    fireEvent.click(screen.getByText('保存'));
+    const title = screen.getByLabelText('标题');
+    await waitFor(() => expect(title).toHaveFocus());
+    const messages = title
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+    expect(messages).toContain('请填写此字段。');
+    expect(messages.join(' ')).not.toMatch(/[A-Za-z]/u);
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('retains input and selected files through request failure, then retries successfully', async () => {

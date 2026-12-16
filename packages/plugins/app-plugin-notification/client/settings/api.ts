@@ -27,6 +27,13 @@ export interface NotificationChannelView {
   readonly summary: readonly {
     readonly label: NotificationTemplateText;
     readonly value: string;
+    /** When given, the page shows whether the setting has a value instead of `value`. */
+    readonly status?: 'set' | 'unset';
+  }[];
+  /** What should be fixed in the channel's configuration, in the page's language. */
+  readonly issues?: readonly {
+    readonly message: string;
+    readonly blocksTest: boolean;
   }[];
   readonly testable: boolean;
   readonly reachesUsers: boolean;
@@ -36,6 +43,13 @@ export interface NotificationChannelView {
     readonly pending: number;
     readonly unknown: number;
   };
+}
+
+/** A channel type an installed plugin provides. */
+export interface NotificationChannelTypeInfo {
+  readonly type: string;
+  readonly channelType: string;
+  readonly typeLabel?: NotificationTemplateText;
 }
 
 export interface NotificationDeliverySettings {
@@ -78,6 +92,8 @@ export interface NotificationDeliveryView {
 
 export interface NotificationDeliveryLogEntry {
   readonly delivery: NotificationDeliveryView;
+  /** The recipient user's name, for a delivery filed under a user id. */
+  readonly recipientName?: string;
   readonly kind?: string;
   readonly sourceType: string;
   readonly sourceReferenceId?: string;
@@ -102,6 +118,10 @@ export interface NotificationDeliveryPage {
   readonly data: readonly NotificationDeliveryLogEntry[];
   readonly meta: {
     readonly nextPageToken?: string;
+    /** Deliveries matching every filter; absent from a server that predates it. */
+    readonly total?: number;
+    readonly page?: number;
+    readonly pageSize?: number;
     readonly statusCounts: Partial<Record<NotificationDeliveryOutcome, number>>;
   };
 }
@@ -113,17 +133,38 @@ interface DataResponse<T> {
 export interface NotificationSettingsApi {
   channels(): Promise<{
     readonly data: readonly NotificationChannelView[];
-    readonly meta: { readonly delivery: NotificationDeliverySettings };
+    readonly meta: {
+      readonly delivery: NotificationDeliverySettings;
+      readonly channelTypes?: readonly NotificationChannelTypeInfo[];
+    };
   }>;
   testChannel(
     name: string,
   ): Promise<{ readonly notificationId: string; readonly status: string }>;
   kinds(): Promise<readonly NotificationKindListItem[]>;
   kind(id: string): Promise<NotificationTemplateView>;
-  previewKind(id: string, locale: string): Promise<NotificationTemplatePreview>;
+  /** `draft` previews unsaved application defaults instead of the saved ones. */
+  previewKind(
+    id: string,
+    locale: string,
+    draft?: { readonly title?: string; readonly body?: string },
+  ): Promise<NotificationTemplatePreview>;
+  /** Saves application defaults; empty `overrides` restores the built-in text. */
+  saveKindTemplate(
+    id: string,
+    input: {
+      readonly locale: string;
+      readonly revision: number;
+      readonly overrides: { readonly title?: string; readonly body?: string };
+    },
+  ): Promise<void>;
+  /**
+   * One page of the log: `page` (1-based) and `pageSize` page by number; a string continues after a page's
+   * `meta.nextPageToken`.
+   */
   deliveries(
     filter: NotificationDeliveryFilter,
-    pageToken?: string,
+    page?: string | { readonly page: number; readonly pageSize: number },
   ): Promise<NotificationDeliveryPage>;
   delivery(id: string): Promise<NotificationDeliveryLogDetails>;
   retryDelivery(
@@ -154,17 +195,28 @@ export function notificationSettingsApi(
       }),
     kinds: () => data({ path: 'notifications/kinds' }),
     kind: (id) => data({ path: `notifications/kinds/${segment(id)}` }),
-    previewKind: (id, locale) =>
+    previewKind: (id, locale, draft) =>
       data({
         path: `notifications/kinds/${segment(id)}/preview`,
         method: 'POST',
-        json: { locale },
+        json: draft ? { locale, draft } : { locale },
       }),
-    deliveries(filter, pageToken) {
+    async saveKindTemplate(id, input) {
+      await api.request({
+        path: `notifications/kinds/${segment(id)}/template`,
+        method: 'PUT',
+        json: input,
+      });
+    },
+    deliveries(filter, page) {
       const query: Record<string, string | number> = { pageSize: 50 };
       for (const [key, value] of Object.entries(filter))
         if (typeof value === 'string' && value) query[key] = value;
-      if (pageToken) query.pageToken = pageToken;
+      if (typeof page === 'string') query.pageToken = page;
+      else if (page) {
+        query.page = page.page;
+        query.pageSize = page.pageSize;
+      }
       return api.request({ path: 'notifications/deliveries', query });
     },
     delivery: (id) => data({ path: `notifications/deliveries/${segment(id)}` }),

@@ -25,7 +25,11 @@ export class ReadingListProvider extends ServiceProvider<AppPluginApplication> {
 
   public override async boot(): Promise<void> {
     const authz = this.app.container.resolve(authorizationToken);
-    authz.resourceTypes.add({ type: 'readingList', actions: ['read'] });
-    authz.ui.defaultSection('readingList', 'business');
+    const ns = '@example/app-plugin-reading-list';
+    authz.resources.define({
+      id: 'readingList',
+      title: { key: 'title', ns },
+      actions: { view: { title: { key: 'view', ns } } },
+    });
   }
 }

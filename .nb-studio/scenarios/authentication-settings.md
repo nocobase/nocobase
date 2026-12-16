@@ -73,9 +73,54 @@ function: Authentication settings
     "permission": true
   },
   {
+    "key": "authentication-settings.add-provider",
+    "title": "An administrator adds another sign-in provider when single sign-on and social sign-in are already on",
+    "expected": "Add a provider on the single sign-on or social row opens its guide, with System settings › Authentication › the guide's title in the breadcrumb.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.users-link-permission",
+    "title": "An administrator who can open Authentication settings looks for where to invite users",
+    "expected": "On the Registration tab, an identity that may also read users sees Invite in Users, which opens User management; an identity that may open Authentication settings but not read users sees no such entry.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.guide-switch-type",
+    "title": "An administrator switches a provider guide between single sign-on and social sign-in in the address",
+    "expected": "The guide starts over with the first provider of the new type, nothing stays locked, and its title and breadcrumb name the new type.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.sign-in-page-entries",
+    "title": "An administrator checks which sign-in options the sign-in page offers",
+    "expected": "What the sign-in page shows lists each enabled sign-in option that adds a button, such as the platform's own sign-in, and says third-party sign-in buttons are not shown only when the sign-in page has none."
+  },
+  {
+    "key": "authentication-settings.sign-in-page-declared-methods",
+    "title": "An administrator checks whether an enabled sign-in method appears on the sign-in page",
+    "expected": "With LDAP enabled, What the sign-in page shows lists the LDAP tab under its configured name when the application declares it in authentication({ signInMethods }), and as enabled but not shown on the sign-in page when the application declares other methods only."
+  },
+  {
+    "key": "authentication-settings.unlink-account",
+    "title": "A user unlinks an external account",
+    "expected": "After confirming in a dialog, the account shows Not linked; cancelling the dialog keeps it linked.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.sign-out-other-devices",
+    "title": "A user signs out of all their other devices",
+    "expected": "After confirming in a dialog, only this device is listed under Signed-in devices and the other devices must sign in again.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.linked-accounts-failure",
+    "title": "A user opens Account and security while linked accounts cannot be read",
+    "expected": "The section says the linked accounts could not be loaded and offers Retry; no provider is shown as not linked until the accounts are read."
+  },
+  {
     "key": "auth.settings-access",
-    "title": "Only a role with authentication settings access configures sign-in methods",
-    "expected": "An identity holding Authentication settings · View sees Authentication in System settings with its sign-in methods, SSO, two-factor and passkey pages. A member without it does not see the entry, the pages' URLs show \"Access denied\", and the settings API answers 403.",
+    "title": "A member opens the authentication setup guides",
+    "expected": "One Authentication entry opens the sign-in, SSO, two-factor, and passkey guides. Without page access their URLs show Access denied. Reading the settings also requires View and a signed-in person, even for an administrator’s API key.",
     "permission": true
   },
   {

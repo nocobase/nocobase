@@ -2,7 +2,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import type {
-  MailManagedSubmissionView,
   MailPublicError,
   MailSubmissionLogView,
   MailSyncRunView,
@@ -49,6 +48,15 @@ function LogTable({
   readonly loading: boolean;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  // Nothing to list: one line in the card's width, rather than a row of a table wider than a phone.
+  if (empty)
+    return (
+      <p className='px-4 py-10 text-center text-sm text-muted-foreground'>
+        {loading
+          ? t('pages.loading', { defaultValue: 'Loading…' })
+          : t('pages.empty', { defaultValue: 'Nothing to show.' })}
+      </p>
+    );
   return (
     <div className='overflow-x-auto'>
       <table className='w-full min-w-[720px] text-left text-sm'>
@@ -61,22 +69,7 @@ function LogTable({
             ))}
           </tr>
         </thead>
-        <tbody className='divide-y'>
-          {empty ? (
-            <tr>
-              <td
-                className='px-4 py-10 text-center text-muted-foreground'
-                colSpan={headers.length}
-              >
-                {loading
-                  ? t('pages.loading', { defaultValue: 'Loading…' })
-                  : t('pages.empty', { defaultValue: 'Nothing to show.' })}
-              </td>
-            </tr>
-          ) : (
-            children
-          )}
-        </tbody>
+        <tbody className='divide-y'>{children}</tbody>
       </table>
     </div>
   );
@@ -307,8 +300,8 @@ export function MailOwnSubmissionsTable({
       <td className='px-4 py-3'>
         <LogActions
           busy={actions.busyId === submission.id}
-          canCancel={submission.canCancel === true}
-          canRetry={submission.canRetry === true}
+          canCancel={submission.canCancel === true && Boolean(actions.onCancel)}
+          canRetry={submission.canRetry === true && Boolean(actions.onRetry)}
           onCancel={() => actions.onCancel?.(submission)}
           onRetry={() => actions.onRetry?.(submission)}
         />
@@ -419,92 +412,6 @@ export function MailOwnSubmissionsTable({
             : []),
         ];
       })}
-    </LogTable>
-  );
-}
-
-/** Every member's sends for the Mail settings page: no subject, no body, no addresses. */
-export function MailManagedSubmissionsTable({
-  submissions,
-  accountLabel,
-  loading,
-  actions,
-}: {
-  readonly submissions: readonly MailManagedSubmissionView[];
-  readonly accountLabel: (accountId: string) => ReactNode;
-  readonly loading: boolean;
-  readonly actions: MailLogActions<MailManagedSubmissionView>;
-}): ReactElement {
-  const { t } = useTranslation(MAIL_PLUGIN_NS);
-  return (
-    <LogTable
-      empty={submissions.length === 0}
-      headers={[
-        { key: 'time', label: t('pages.logs.time', { defaultValue: 'Time' }) },
-        {
-          key: 'accountMember',
-          label: t('pages.logs.accountMember', {
-            defaultValue: 'Account · member',
-          }),
-        },
-        {
-          key: 'recipientCount',
-          label: t('pages.logs.recipientCount', { defaultValue: 'Recipients' }),
-        },
-        {
-          key: 'result',
-          label: t('pages.logs.result', { defaultValue: 'Result' }),
-        },
-        {
-          key: 'reason',
-          label: t('pages.logs.reason', { defaultValue: 'Reason' }),
-        },
-        { key: 'actions', label: '' },
-      ]}
-      loading={loading}
-    >
-      {submissions.map((submission) => (
-        <tr
-          className='align-top'
-          data-slot='mail-managed-submission-row'
-          key={submission.id}
-        >
-          <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
-            {formatMailDateTime(submission.scheduledAt ?? submission.createdAt)}
-          </td>
-          <td className='px-4 py-3'>{accountLabel(submission.accountId)}</td>
-          <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
-            {submission.bulk
-              ? t('pages.logs.bulkCount', {
-                  count: submission.recipientCount,
-                  defaultValue: '{{count}} (bulk)',
-                })
-              : submission.recipientCount}
-          </td>
-          <td className='px-4 py-3'>
-            <SubmissionStatus
-              status={submission.status}
-              scheduledAt={submission.scheduledAt}
-            />
-          </td>
-          <td className='px-4 py-3'>
-            <MailErrorReason error={submission.error} />
-          </td>
-          <td className='px-4 py-3'>
-            <LogActions
-              busy={actions.busyId === submission.id}
-              canCancel={
-                submission.canCancel === true && Boolean(actions.onCancel)
-              }
-              canRetry={
-                submission.canRetry === true && Boolean(actions.onRetry)
-              }
-              onCancel={() => actions.onCancel?.(submission)}
-              onRetry={() => actions.onRetry?.(submission)}
-            />
-          </td>
-        </tr>
-      ))}
     </LogTable>
   );
 }

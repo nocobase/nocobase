@@ -8,6 +8,7 @@ import {
   DIST_ROUTES,
   DistArtifactSchema,
   distAccepts,
+  distRoutes,
   DistNpmPackageSchema,
   DistResolutionSchema,
   HeartbeatResponseSchema,
@@ -21,6 +22,28 @@ import {
 const SHA = 'a'.repeat(64);
 
 describe('distribution', () => {
+  it('builds each route under the selected distribution base', () => {
+    expect(distRoutes()).toEqual(DIST_ROUTES);
+    expect(distRoutes('/api/tools/dist/')).toEqual({
+      installScript: '/api/tools/dist/installScript',
+      manifest: '/api/tools/dist/manifest',
+      resolve: '/api/tools/dist/products/:product/targets/:target',
+      file: '/api/tools/dist/products/:product/versions/:version/files/:file',
+      downloadTokens: '/api/tools/dist/downloadTokens',
+    });
+  });
+
+  it.each([
+    'https://example.test/dist',
+    '//example.test/dist',
+    '/api/../dist',
+    '/api/dist?channel=stable',
+  ])(
+    'rejects a distribution base that is not a plain mount path (%s)',
+    (base) =>
+      expect(() => distRoutes(base)).toThrow('application-relative path'),
+  );
+
   it('orders versions as semver does', () => {
     const ascending = [
       '0.1.0-alpha.0',

@@ -3,6 +3,29 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const frFR: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'Effacer les filtres',
+    loading: 'Chargement',
+    refreshFailed:
+      'Échec de l’actualisation ; affichage des données précédentes',
+    retry: 'Réessayer',
+    retrying: 'Nouvelle tentative…',
+    signIn: 'Se connecter',
+    empty: 'Aucune donnée pour le moment',
+    noResults: 'Aucun résultat',
+    forbidden: 'Accès refusé',
+    unauthenticated: 'Session expirée',
+    failed: 'Impossible de charger la liste',
+  },
+  pendingFeedback: {
+    longWait:
+      'Cela prend plus de temps que d’habitude. Vous pouvez continuer à patienter.',
+    working: 'Traitement…',
+  },
+  status: {
+    loading: 'Chargement',
+    refreshing: 'Actualisation',
+  },
   storage: {
     title: 'Stockage des fichiers',
     navDescription:
@@ -10,9 +33,20 @@ const frFR: LocaleResource<typeof enUS> = {
     description:
       'Consultez les paramètres de stockage et les fonctionnalités qui utilisent chaque disque.',
     checkAction: 'Vérifier le stockage',
-    loading: 'Chargement du stockage des fichiers…',
-    loadFailed: 'Impossible de charger le stockage des fichiers.',
-    retry: 'Réessayer',
+    refresh: 'Actualiser',
+    refreshing: 'Actualisation…',
+    refreshErrors: {
+      failed:
+        'L’actualisation a échoué. Les dernières données chargées sont affichées.',
+      forbidden:
+        'Vous n’avez plus l’autorisation de consulter le stockage des fichiers. Les dernières données chargées sont affichées.',
+      unauthenticated:
+        'Votre session a expiré. Reconnectez-vous pour actualiser. Les dernières données chargées sont affichées.',
+    },
+    justNow: 'à l’instant',
+    back: 'Retour au stockage des fichiers',
+    emptyDisks:
+      'Aucun disque n’est configuré. Ajoutez-en un sous `drive.disks` dans `config.yml`, puis redéployez.',
     tabs: { disks: 'Stockage', usages: 'Fonctionnalités' },
     hints: {
       title_one: '{{count}} avertissement',
@@ -36,9 +70,9 @@ const frFR: LocaleResource<typeof enUS> = {
       setting: 'Paramètre',
       value: 'Valeur actuelle',
       source: 'Source',
+      actions: 'Actions',
     },
     default: 'Par défaut',
-    details: 'Détails',
     usageCount_one: '{{count}} fonctionnalité',
     usageCount_many: '{{count}} fonctionnalités',
     usageCount_other: '{{count}} fonctionnalités',
@@ -52,6 +86,8 @@ const frFR: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (dans le répertoire de l’application)',
       outsideApp: 'En dehors du répertoire de l’application',
       bucketMissing: 'bucket non défini',
+      endpoint: 'point de terminaison {{host}}',
+      domain: 'domaine {{host}}',
       unknown: 'Défini dans le code',
     },
     visibility: {
@@ -66,7 +102,6 @@ const frFR: LocaleResource<typeof enUS> = {
       public: 'URL publique',
       signed: 'URL signée qui expire',
     },
-    sizeMb: '{{size}} Mo',
     status: {
       ok: 'Lecture et écriture OK',
       failed: 'Échec de la vérification',
@@ -105,10 +140,40 @@ const frFR: LocaleResource<typeof enUS> = {
     howToChange: 'Comment modifier',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) et les pilotes personnalisés sont également pris en charge. Redéployez après la modification et relevez la limite de taille du corps des requêtes du proxy inverse au moins à la taille max. de fichier.',
+    snippet: {
+      copy: 'Copier',
+      copied: 'Copié',
+      copyFailed: 'Copie impossible',
+      default:
+        'les nouveaux envois sont stockés ici ; les fichiers existants ne sont pas déplacés',
+      location: 'un répertoire, relatif au répertoire de l’application',
+      endpoint: 'uniquement pour un service compatible S3',
+      ossRegion: 'toujours de la forme oss-<region>',
+      ossDomain: 'domaine HTTPS personnalisé, facultatif',
+      custom: 'le pilote de ce disque est défini dans le code',
+      maxFileSize: 'taille maximale d’un fichier, en Mo',
+      s3Credentials:
+        'à omettre pour utiliser la chaîne par défaut du SDK AWS, comme un rôle IAM',
+      ossCredentials:
+        'ou provider: aliyun-ecs-ram-role à la place des clés, jamais les deux',
+    },
     check: {
       title: 'Vérification',
       run: 'Vérifier',
       rerun: 'Vérifier à nouveau',
+      all: 'Vérifier tous les disques',
+      allRunning: 'Vérification des disques…',
+      runDisk: 'Vérifier {{disk}}',
+      announce: '{{disk}} : {{result}}',
+      announceAll:
+        'Tous les disques ont été vérifiés. OK : {{ok}}. En échec ou non exécutés : {{failed}}.',
+      leftBehind:
+        'Le fichier temporaire {{key}} est toujours sur le disque. Supprimez-le manuellement.',
+      stepStatus: {
+        passed: 'Réussi',
+        failed: 'Échec',
+        skipped: 'Ignoré',
+      },
       running: 'Vérification…',
       failed: 'La vérification n’a pas pu être exécutée.',
       never:
@@ -152,7 +217,9 @@ const frFR: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Par défaut ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Application',
-    filesValue: '{{files}} fichiers · {{size}}',
+    filesValue_one: '{{files}} fichier · {{size}}',
+    filesValue_many: '{{files}} fichiers · {{size}}',
+    filesValue_other: '{{files}} fichiers · {{size}}',
     filesUnavailable: 'Impossible de compter',
     empty: {
       title: 'Aucune fonctionnalité ne stocke encore de fichiers',
@@ -177,21 +244,21 @@ const frFR: LocaleResource<typeof enUS> = {
   'files.ooxmlLoadFailed':
     'Impossible de restituer ce fichier Office Open XML.',
   'files.ooxmlLoadTimedOut':
-    "Le chargement de l'aperçu n'a pas été terminé dans les minutes {{minutes}}.",
+    "Le chargement de l'aperçu ne s'est pas terminé en {{minutes}} minutes.",
   'files.previewRequestFailed': "La demande d'aperçu a échoué ({{status}}).",
-  uploadFailed: 'Le téléchargement du fichier a échoué.',
+  uploadFailed: "L'envoi du fichier a échoué.",
   fileLimitReached: 'Le nombre maximum de fichiers a été atteint.',
   fileTooLarge: 'Le fichier dépasse la taille maximale.',
   fileTypeNotAllowed: "Le type de fichier n'est pas autorisé.",
-  removalFailed: 'La ​​suppression du fichier a échoué.',
-  urlNotAllowed: "Le fichier URL n'est pas autorisé.",
+  removalFailed: 'La suppression du fichier a échoué.',
+  urlNotAllowed: "L'URL du fichier n'est pas autorisée.",
   downloadFailed: 'Le téléchargement du fichier a échoué.',
-  invalidUrl: "Le fichier URL est manquant ou n'est pas autorisé.",
+  invalidUrl: "L'URL du fichier est manquante ou n'est pas autorisée.",
   pdfPreviewFailed: "Impossible de charger l'aperçu PDF.",
   pdfPreviewMarkup:
-    "Le fichier URL renvoie du HTML ou du XML au lieu d'un PDF.",
+    "L'URL du fichier renvoie du HTML ou du XML au lieu d'un PDF.",
   previewFailed: "Impossible de charger l'aperçu du fichier.",
-  'files.empty': 'Aucun dossier.',
+  'files.empty': 'Aucun fichier.',
   'files.preview': 'Aperçu',
   'files.download': 'Télécharger',
   'files.remove': 'Supprimer',
@@ -199,7 +266,7 @@ const frFR: LocaleResource<typeof enUS> = {
   'files.chooseOne': 'Choisir un fichier',
   'files.retry': 'Réessayer',
   'files.done': 'Terminé',
-  'files.uploading': 'Téléchargement',
+  'files.uploading': 'Envoi en cours',
   'files.failed': 'Échec',
   'files.pending': 'En attente',
   'files.previous': 'Fichier précédent',
@@ -209,14 +276,131 @@ const frFR: LocaleResource<typeof enUS> = {
   'files.previewUnavailable':
     "L'aperçu n'est pas disponible pour ce type de fichier.",
   'files.imageFailed':
-    "Cette image n'a pas pu être affichée. Il est peut-être corrompu ou dans un format non pris en charge.",
+    "Cette image n'a pas pu être affichée. Elle est peut-être corrompue ou dans un format non pris en charge.",
   'files.officeFailed': "Office Online n'a pas pu charger ce fichier.",
   'files.officeUrl':
-    'Office Online nécessite un fichier absolu URL accessible sur Internet.',
+    'Office Online nécessite une URL de fichier absolue accessible sur Internet.',
   'files.cancelFile': 'Annuler {{filename}}',
-  'files.status.uploading': 'Téléchargement',
+  'files.status.uploading': 'Envoi en cours',
   'files.status.pending': 'En attente',
   'files.status.error': 'Échec',
+  configForms: {
+    section: {
+      title: 'Stockage des fichiers',
+      description:
+        'Les disques où sont stockés les fichiers, et le disque par défaut des nouveaux envois',
+      disks: 'Disques de stockage',
+    },
+    setDefault: 'Définir par défaut',
+    check: {
+      run: 'Tester la connexion',
+      pending:
+        'Ce disque ne fonctionne pas encore. Testez-le après le redémarrage qui l’applique.',
+      pendingNote:
+        'Les disques en attente de redémarrage pourront être testés une fois le redémarrage effectué.',
+    },
+    variants: {
+      fs: {
+        title: 'Disque local',
+        description: 'Un répertoire du serveur de l’application',
+        hint: 'Un disque ajouté ici stocke les fichiers sous storage/uploads/ : indiquez son emplacement en chemin relatif, comme storage/uploads/archive. Les autres répertoires se définissent uniquement dans config.yml.',
+      },
+      s3: {
+        title: 'Amazon S3 ou compatible',
+        description:
+          'Amazon S3, MinIO, Cloudflare R2 et autres services compatibles S3',
+        hint: 'Laissez les clés d’accès vides pour utiliser la chaîne d’identifiants par défaut du SDK AWS, comme le rôle IAM du serveur. Renseignez l’endpoint uniquement pour un service compatible S3.',
+      },
+      oss: {
+        title: 'Alibaba Cloud OSS',
+        description: 'Le service de stockage d’objets d’Alibaba Cloud',
+        hint: 'Utilisez une paire AccessKey, ou définissez le fournisseur d’identifiants sur aliyun-ecs-ram-role pour utiliser le rôle RAM de l’instance ECS, jamais les deux. La région a toujours la forme oss-<region>, comme oss-cn-hangzhou.',
+      },
+    },
+    fields: {
+      default: {
+        title: 'Disque par défaut',
+        description:
+          'Où sont stockés les nouveaux envois ; les fichiers existants ne sont pas déplacés.',
+      },
+      visibility: {
+        title: 'Visibilité',
+        description:
+          'private : le téléchargement exige connexion et autorisation. public : les fichiers ont des liens publics.',
+      },
+      maxFileSizeMb: {
+        title: 'Taille maximale des fichiers (Mo)',
+        description: 'Le plus gros fichier accepté sur ce disque.',
+      },
+      location: {
+        title: 'Emplacement',
+        description:
+          'Un chemin relatif sous storage/uploads/, comme storage/uploads/archive.',
+      },
+      url: {
+        title: 'URL publique',
+        description:
+          'D’où sont servis les fichiers publics, si un serveur Web sert ce répertoire.',
+      },
+      bucket: {
+        title: 'Bucket',
+      },
+      region: {
+        title: 'Région',
+        description: 'Par exemple us-east-1.',
+      },
+      ossRegion: {
+        title: 'Région',
+        description: 'Toujours oss-<region>, comme oss-cn-hangzhou.',
+      },
+      accessKeyId: {
+        title: 'ID de clé d’accès',
+      },
+      secretAccessKey: {
+        title: 'Clé d’accès secrète',
+        description:
+          'Stockée chiffrée. Laissez les deux clés vides pour utiliser un rôle IAM.',
+      },
+      accessKeySecret: {
+        title: 'Secret AccessKey',
+        description:
+          'Stocké chiffré. Laissez les deux clés vides avec un rôle RAM ECS.',
+      },
+      endpoint: {
+        title: 'Endpoint',
+        description:
+          'Uniquement pour un service compatible S3, comme https://minio.example.com.',
+      },
+      cdnUrl: {
+        title: 'URL du CDN',
+        description: 'Un CDN devant le bucket, utilisé pour les liens publics.',
+      },
+      forcePathStyle: {
+        title: 'URL de style chemin',
+        description:
+          'Nécessaire à certains services compatibles S3, comme MinIO.',
+      },
+      domain: {
+        title: 'Domaine personnalisé',
+        description: 'Un domaine HTTPS personnalisé facultatif lié au bucket.',
+      },
+      internal: {
+        title: 'Réseau interne',
+        description:
+          'Accède à OSS par le réseau interne d’Alibaba Cloud depuis un ECS de la même région.',
+      },
+      credentialsProvider: {
+        title: 'Fournisseur d’identifiants',
+        description:
+          'aliyun-ecs-ram-role utilise le rôle RAM de l’instance ECS au lieu d’un AccessKey.',
+      },
+      roleName: {
+        title: 'Nom du rôle RAM',
+        description:
+          'Le rôle RAM ECS à utiliser ; vide, le rôle attaché à l’instance.',
+      },
+    },
+  },
 };
 
 export default frFR;

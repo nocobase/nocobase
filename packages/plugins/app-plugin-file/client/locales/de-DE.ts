@@ -3,6 +3,28 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'Filter zurücksetzen',
+    loading: 'Wird geladen',
+    refreshFailed:
+      'Aktualisierung fehlgeschlagen; frühere Daten werden angezeigt',
+    retry: 'Erneut versuchen',
+    retrying: 'Erneuter Versuch…',
+    signIn: 'Anmelden',
+    empty: 'Noch keine Daten',
+    noResults: 'Keine Ergebnisse',
+    forbidden: 'Zugriff verweigert',
+    unauthenticated: 'Sitzung abgelaufen',
+    failed: 'Liste konnte nicht geladen werden',
+  },
+  pendingFeedback: {
+    longWait: 'Das dauert länger als üblich. Sie können weiter warten.',
+    working: 'Wird bearbeitet…',
+  },
+  status: {
+    loading: 'Wird geladen',
+    refreshing: 'Wird aktualisiert',
+  },
   storage: {
     title: 'Dateispeicher',
     navDescription:
@@ -10,9 +32,20 @@ const deDE: LocaleResource<typeof enUS> = {
     description:
       'Speichereinstellungen und die Funktionen ansehen, die den jeweiligen Speicher nutzen.',
     checkAction: 'Speicher prüfen',
-    loading: 'Dateispeicher wird geladen…',
-    loadFailed: 'Der Dateispeicher konnte nicht geladen werden.',
-    retry: 'Erneut versuchen',
+    refresh: 'Aktualisieren',
+    refreshing: 'Wird aktualisiert…',
+    refreshErrors: {
+      failed:
+        'Aktualisierung fehlgeschlagen. Die zuletzt geladenen Daten werden angezeigt.',
+      forbidden:
+        'Sie haben keine Berechtigung mehr, den Dateispeicher anzusehen. Die zuletzt geladenen Daten werden angezeigt.',
+      unauthenticated:
+        'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um zu aktualisieren. Die zuletzt geladenen Daten werden angezeigt.',
+    },
+    justNow: 'gerade eben',
+    back: 'Zurück zum Dateispeicher',
+    emptyDisks:
+      'Es ist kein Datenträger konfiguriert. Fügen Sie unter `drive.disks` in `config.yml` einen hinzu und deployen Sie erneut.',
     tabs: { disks: 'Speicher', usages: 'Funktionen' },
     hints: {
       title_one: '{{count}} Hinweis',
@@ -35,9 +68,9 @@ const deDE: LocaleResource<typeof enUS> = {
       setting: 'Einstellung',
       value: 'Aktueller Wert',
       source: 'Quelle',
+      actions: 'Aktionen',
     },
     default: 'Standard',
-    details: 'Details',
     usageCount_one: '{{count}} Funktion',
     usageCount_other: '{{count}} Funktionen',
     drivers: {
@@ -50,6 +83,8 @@ const deDE: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (im Anwendungsverzeichnis)',
       outsideApp: 'Außerhalb des Anwendungsverzeichnisses',
       bucketMissing: 'bucket nicht festgelegt',
+      endpoint: 'Endpunkt {{host}}',
+      domain: 'Domain {{host}}',
       unknown: 'Im Code festgelegt',
     },
     visibility: {
@@ -64,7 +99,6 @@ const deDE: LocaleResource<typeof enUS> = {
       public: 'Öffentliche URL',
       signed: 'Signierte URL mit Ablaufzeit',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: 'Lesen und Schreiben OK',
       failed: 'Prüfung fehlgeschlagen',
@@ -99,10 +133,40 @@ const deDE: LocaleResource<typeof enUS> = {
     howToChange: 'So ändern Sie es',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) und benutzerdefinierte Treiber werden ebenfalls unterstützt. Deployen Sie nach der Änderung erneut und erhöhen Sie das Limit für den Anfragekörper des Reverse-Proxys mindestens auf die max. Dateigröße.',
+    snippet: {
+      copy: 'Kopieren',
+      copied: 'Kopiert',
+      copyFailed: 'Kopieren nicht möglich',
+      default:
+        'neue Uploads landen hier; vorhandene Dateien werden nicht verschoben',
+      location: 'ein Verzeichnis, relativ zum Anwendungsverzeichnis',
+      endpoint: 'nur für einen S3-kompatiblen Dienst',
+      ossRegion: 'immer in der Form oss-<region>',
+      ossDomain: 'optionale eigene HTTPS-Domain',
+      custom: 'der Treiber dieses Datenträgers ist im Code definiert',
+      maxFileSize: 'maximale Größe einer Datei, in MB',
+      s3Credentials:
+        'weglassen, um die Standardkette des AWS SDK zu nutzen, etwa eine IAM-Rolle',
+      ossCredentials:
+        'oder provider: aliyun-ecs-ram-role statt der Schlüssel, nie beides',
+    },
     check: {
       title: 'Prüfung',
       run: 'Prüfen',
       rerun: 'Erneut prüfen',
+      all: 'Alle Datenträger prüfen',
+      allRunning: 'Datenträger werden geprüft…',
+      runDisk: '{{disk}} prüfen',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'Alle Datenträger geprüft. OK: {{ok}}. Fehlgeschlagen oder nicht ausgeführt: {{failed}}.',
+      leftBehind:
+        'Die temporäre Datei {{key}} liegt noch auf dem Datenträger. Löschen Sie sie manuell.',
+      stepStatus: {
+        passed: 'Bestanden',
+        failed: 'Fehlgeschlagen',
+        skipped: 'Übersprungen',
+      },
       running: 'Wird geprüft…',
       failed: 'Die Prüfung konnte nicht ausgeführt werden.',
       never:
@@ -145,7 +209,8 @@ const deDE: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Standard ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Anwendung',
-    filesValue: '{{files}} Dateien · {{size}}',
+    filesValue_one: '{{files}} Datei · {{size}}',
+    filesValue_other: '{{files}} Dateien · {{size}}',
     filesUnavailable: 'Konnte nicht gezählt werden',
     empty: {
       title: 'Noch keine Funktion speichert Dateien',
@@ -178,13 +243,14 @@ const deDE: LocaleResource<typeof enUS> = {
   fileTooLarge: 'Datei überschreitet die maximale Größe.',
   fileTypeNotAllowed: 'Dateityp ist nicht zulässig.',
   removalFailed: 'Das Entfernen der Datei ist fehlgeschlagen.',
-  urlNotAllowed: 'Datei URL ist nicht zulässig.',
+  urlNotAllowed: 'Datei-URL ist nicht zulässig.',
   downloadFailed: 'Datei-Download fehlgeschlagen.',
-  invalidUrl: 'Datei URL fehlt oder ist nicht zulässig.',
+  invalidUrl: 'Datei-URL fehlt oder ist nicht zulässig.',
   pdfPreviewFailed: 'Die PDF-Vorschau kann nicht geladen werden.',
-  pdfPreviewMarkup: 'Die Datei URL gab HTML oder XML statt einer PDF zurück.',
+  pdfPreviewMarkup:
+    'Die Datei-URL lieferte HTML oder XML statt einer PDF-Datei.',
   previewFailed: 'Die Dateivorschau konnte nicht geladen werden.',
-  'files.empty': 'Keine Akten.',
+  'files.empty': 'Keine Dateien.',
   'files.preview': 'Vorschau',
   'files.download': 'Herunterladen',
   'files.remove': 'Entfernen',
@@ -205,11 +271,127 @@ const deDE: LocaleResource<typeof enUS> = {
     'Dieses Bild konnte nicht angezeigt werden. Möglicherweise ist es beschädigt oder liegt in einem nicht unterstützten Format vor.',
   'files.officeFailed': 'Office Online konnte diese Datei nicht laden.',
   'files.officeUrl':
-    'Office Online erfordert eine über das Internet zugängliche absolute Datei URL.',
-  'files.cancelFile': 'Abbrechen {{filename}}',
+    'Office Online erfordert eine über das Internet erreichbare absolute Datei-URL.',
+  'files.cancelFile': '{{filename}} abbrechen',
   'files.status.uploading': 'Hochladen',
   'files.status.pending': 'Ausstehend',
   'files.status.error': 'Fehlgeschlagen',
+  configForms: {
+    section: {
+      title: 'Dateispeicher',
+      description:
+        'Datenträger, auf denen Dateien liegen, und der Standarddatenträger für neue Uploads',
+      disks: 'Speicherdatenträger',
+    },
+    setDefault: 'Als Standard festlegen',
+    check: {
+      run: 'Verbindung testen',
+      pending:
+        'Dieser Datenträger läuft noch nicht. Testen Sie ihn nach dem Neustart, der ihn übernimmt.',
+      pendingNote:
+        'Datenträger, die auf einen Neustart warten, lassen sich testen, sobald der Neustart sie übernommen hat.',
+    },
+    variants: {
+      fs: {
+        title: 'Lokaler Datenträger',
+        description: 'Ein Verzeichnis auf dem Anwendungsserver',
+        hint: 'Ein hier hinzugefügter Datenträger speichert Dateien unter storage/uploads/: Geben Sie den Ort als relativen Pfad an, etwa storage/uploads/archive. Andere Verzeichnisse lassen sich nur in config.yml festlegen.',
+      },
+      s3: {
+        title: 'Amazon S3 oder kompatibel',
+        description:
+          'Amazon S3, MinIO, Cloudflare R2 und andere S3-kompatible Dienste',
+        hint: 'Lassen Sie die Zugriffsschlüssel leer, um die Standard-Anmeldekette des AWS SDK zu nutzen, etwa die IAM-Rolle des Servers. Den Endpoint nur für einen S3-kompatiblen Dienst setzen.',
+      },
+      oss: {
+        title: 'Alibaba Cloud OSS',
+        description: 'Der Objektspeicherdienst von Alibaba Cloud',
+        hint: 'Verwenden Sie ein AccessKey-Paar oder setzen Sie den Anmeldeanbieter auf aliyun-ecs-ram-role, um die RAM-Rolle der ECS-Instanz zu nutzen, nie beides. Die Region hat immer die Form oss-<region>, etwa oss-cn-hangzhou.',
+      },
+    },
+    fields: {
+      default: {
+        title: 'Standarddatenträger',
+        description:
+          'Wo neue Uploads gespeichert werden; vorhandene Dateien werden nicht verschoben.',
+      },
+      visibility: {
+        title: 'Sichtbarkeit',
+        description:
+          'private: Herunterladen erfordert Anmeldung und Berechtigung. public: Dateien erhalten öffentliche Links.',
+      },
+      maxFileSizeMb: {
+        title: 'Maximale Dateigröße (MB)',
+        description: 'Die größte Datei, die dieser Datenträger annimmt.',
+      },
+      location: {
+        title: 'Ort',
+        description:
+          'Ein relativer Pfad unter storage/uploads/, etwa storage/uploads/archive.',
+      },
+      url: {
+        title: 'Öffentliche URL',
+        description:
+          'Von wo öffentliche Dateien ausgeliefert werden, wenn ein Webserver dieses Verzeichnis bereitstellt.',
+      },
+      bucket: {
+        title: 'Bucket',
+      },
+      region: {
+        title: 'Region',
+        description: 'Etwa us-east-1.',
+      },
+      ossRegion: {
+        title: 'Region',
+        description: 'Immer oss-<region>, etwa oss-cn-hangzhou.',
+      },
+      accessKeyId: {
+        title: 'Zugriffsschlüssel-ID',
+      },
+      secretAccessKey: {
+        title: 'Geheimer Zugriffsschlüssel',
+        description:
+          'Wird verschlüsselt gespeichert. Lassen Sie beide Schlüssel leer, um eine IAM-Rolle zu verwenden.',
+      },
+      accessKeySecret: {
+        title: 'AccessKey-Secret',
+        description:
+          'Wird verschlüsselt gespeichert. Bei einer ECS-RAM-Rolle beide Schlüssel leer lassen.',
+      },
+      endpoint: {
+        title: 'Endpoint',
+        description:
+          'Nur für einen S3-kompatiblen Dienst, etwa https://minio.example.com.',
+      },
+      cdnUrl: {
+        title: 'CDN-URL',
+        description: 'Ein CDN vor dem Bucket, für öffentliche Links.',
+      },
+      forcePathStyle: {
+        title: 'URLs im Pfadstil',
+        description: 'Für manche S3-kompatiblen Dienste wie MinIO nötig.',
+      },
+      domain: {
+        title: 'Eigene Domain',
+        description: 'Eine optionale eigene HTTPS-Domain für den Bucket.',
+      },
+      internal: {
+        title: 'Internes Netzwerk',
+        description:
+          'OSS von ECS in derselben Region über das interne Netzwerk von Alibaba Cloud erreichen.',
+      },
+      credentialsProvider: {
+        title: 'Anmeldeanbieter',
+        description:
+          'aliyun-ecs-ram-role verwendet die RAM-Rolle der ECS-Instanz statt eines AccessKey.',
+      },
+      roleName: {
+        title: 'Name der RAM-Rolle',
+        description:
+          'Die zu verwendende ECS-RAM-Rolle; leer nutzt die der Instanz zugewiesene Rolle.',
+      },
+    },
+  },
 };
 
 export default deDE;

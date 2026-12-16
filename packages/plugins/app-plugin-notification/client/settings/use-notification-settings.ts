@@ -1,0 +1,146 @@
+import { useCallback, useState } from 'react';
+import { useSearchParams } from 'react-router';
+
+import {
+  DELIVERY_OUTCOMES,
+  type NotificationDeliveryOutcome,
+  type NotificationKindListItem,
+} from './api.js';
+import { type DeliveriesTabProps } from './deliveries-tab.js';
+
+import { useNotificationText } from '../text.js';
+import { useLoaded, useSettingsApi, type Loaded } from './hooks.js';
+export const NOTIFICATION_SETTINGS_TABS = [
+  'channels',
+  'kinds',
+  'deliveries',
+] as const;
+type Tab = (typeof NOTIFICATION_SETTINGS_TABS)[number];
+
+/** The search parameters the delivery log keeps its filters and page in. */
+const FILTER_PARAMS = [
+  'status',
+  'channel',
+  'kind',
+  'q',
+  'range',
+  'page',
+  'pageSize',
+] as const;
+
+interface NotificationSettingsState {
+  loaded: Loaded<
+    Awaited<ReturnType<ReturnType<typeof useSettingsApi>['channels']>>
+  >;
+  /** Loads the channels again: their last 24 hours and the failure count. */
+  reload: () => void;
+  /** The notification kinds, for the kinds tab and the delivery log's names. */
+  kinds: Loaded<readonly NotificationKindListItem[]>;
+  reloadKinds: () => void;
+  /** Loads everything the page shows again, the open tab's list included. */
+  refresh: () => void;
+  /** When `refresh()` ran last, as a timestamp, so a tab that loads its own data can load it again; 0 before. */
+  revision: number;
+  /** Failed deliveries in the last 24 hours, over every channel. */
+  failures: number;
+  tab: Tab;
+  openTab: (tab: Tab, extra?: Record<string, string>) => void;
+  filter: DeliveriesTabProps['filter'];
+  selectedKind: string | null;
+  selectedDelivery: string | null;
+  selectKind: (id: string | null) => void;
+  selectDelivery: (id: string | null) => void;
+  changeFilter: DeliveriesTabProps['onFilterChange'];
+}
+
+/** Load channel summaries and kinds, and manage the settings deep links. */
+export function useNotificationSettings(): NotificationSettingsState {
+  const api = useSettingsApi();
+  const { language } = useNotificationText();
+  // The server names channel types and problems in the request's language, so a language switch loads them again.
+  const [loaded, reload] = useLoaded(
+    () => api.channels(),
+    `channels:${language}`,
+  );
+  const [kinds, reloadKinds] = useLoaded(() => api.kinds(), 'kinds');
+  const [revision, setRevision] = useState(0);
+  const failures =
+    loaded.state === 'ready'
+      ? loaded.data.data.reduce(
+          (count, channel) => count + channel.last24h.failed,
+          0,
+        )
+      : 0;
+  const [params, setParams] = useSearchParams();
+  const selectedKind = params.get('kindId');
+  const selectedDelivery = params.get('delivery');
+  const requested = params.get('tab');
+  const tab: Tab = NOTIFICATION_SETTINGS_TABS.includes(requested as Tab)
+    ? (requested as Tab)
+    : 'channels';
+  const update = useCallback(
+    (change: (next: URLSearchParams) => void) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          change(next);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const openTab = (value: Tab, extra?: Record<string, string>) =>
+    update((next) => {
+      for (const key of [...FILTER_PARAMS, 'kindId', 'delivery'])
+        next.delete(key);
+      if (value === 'channels') next.delete('tab');
+      else next.set('tab', value);
+      for (const [key, item] of Object.entries(extra ?? {}))
+        next.set(key, item);
+    });
+  const status = params.get('status');
+  const filter: DeliveriesTabProps['filter'] = {
+    ...(DELIVERY_OUTCOMES.includes(status as NotificationDeliveryOutcome)
+      ? { status: status as NotificationDeliveryOutcome }
+      : {}),
+    ...Object.fromEntries(
+      (['channel', 'kind', 'q', 'range', 'page', 'pageSize'] as const)
+        .map((key) => [key, params.get(key)] as const)
+        .filter(([, value]) => value),
+    ),
+  };
+  const select = (key: 'kindId' | 'delivery', id: string | null) =>
+    update((next) => {
+      if (id) next.set(key, id);
+      else next.delete(key);
+    });
+  return {
+    loaded,
+    reload,
+    kinds,
+    reloadKinds,
+    refresh: () => {
+      reload();
+      reloadKinds();
+      setRevision(Date.now());
+    },
+    revision,
+    failures,
+    tab,
+    openTab,
+    filter,
+    selectedKind,
+    selectedDelivery,
+    selectKind: (id) => select('kindId', id),
+    selectDelivery: (id) => select('delivery', id),
+    changeFilter: (change) =>
+      update((next) => {
+        for (const key of FILTER_PARAMS) {
+          const value = change[key];
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
+      }),
+  };
+}

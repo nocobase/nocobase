@@ -102,12 +102,27 @@ describe('providers and parsers', () => {
       'ai.apiKeys',
       'oauth.clientSecret',
       'agents.secretsKey',
+      'auth.accessToken',
+      'auth.refreshTokens',
+      'auth.outputToken',
+      'auth.downloadTokens',
+      'auth.privateOutputTokens',
+      'auth.tokens',
     ]) {
       expect([path, isSecretPath(path)]).toEqual([path, true]);
     }
     for (const path of [
       'database.connections.main.host',
       'jwt.publicKey',
+      'ai.maxOutputTokens',
+      'ai.outputTokens',
+      'ai.inputTokens',
+      'ai.promptTokens',
+      'ai.completionTokens',
+      'ai.contextTokens',
+      'ai.max_output_tokens',
+      'ai.reasoningTokens',
+      'ai.cacheReadTokens',
       'collection.primaryKey',
       'users.initialAdmin.username',
       'app.publicOrigin',

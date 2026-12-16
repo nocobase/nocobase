@@ -13,6 +13,8 @@ import {
   defineApiRoutes,
   defineRootRoutes,
   describeRoute,
+  findApiDocumentProblems,
+  findApiRoutesMissingAgentAccess,
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
   generateApiDocument,
@@ -22,6 +24,7 @@ import {
   type ApiDocsService,
   type ApiDocument,
 } from '../src/router/index.js';
+import { defineServerPlugin } from '../src/plugins/index.js';
 
 const config = new AppConfig();
 await config.loadAll();
@@ -274,6 +277,314 @@ describe('API document', () => {
     ]);
   });
 
+  it('requires a deliberate agent access declaration only for application-owned GET routes', async () => {
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+    });
+    app.addRoutes(healthCheckApiRoutes);
+    app.addRuntimeContributions({
+      plugins: {
+        appPackageName: '@nocobase/app-test',
+        plugins: [
+          {
+            definition: defineServerPlugin({
+              baseDir: import.meta.dirname,
+              packageName: '@nocobase/app-plugin-shop',
+              routes: [defineApiRoutes(() => shopRouter())],
+            }),
+            metadata: {
+              packageName: '@nocobase/app-plugin-shop',
+              version: 'test',
+              rootDir: '/test/plugins/shop',
+              jobLocations: [],
+            },
+          },
+        ],
+      },
+      serviceProviders: [],
+      routes: [
+        defineApiRoutes(() => {
+          const reply = (context: Context) => context.json({ data: null });
+          return new Hono()
+            .use(
+              '/projects/*',
+              describeRoute({
+                security: [{ runToken: [] }],
+                'x-agent-read-opt-out': 'Reserved for the project dashboard.',
+              }),
+            )
+            .get(
+              '/projects',
+              describeRoute({ summary: 'List projects' }),
+              reply,
+            )
+            .get(
+              '/projects/:id',
+              describeRoute({ security: [{ runToken: [] }] }),
+              reply,
+            )
+            .get(
+              '/projects/private',
+              describeRoute({
+                'x-agent-read-opt-out': 'Reserved for the project dashboard.',
+              }),
+              reply,
+            )
+            .get(
+              '/projects/blank',
+              describeRoute({ 'x-agent-read-opt-out': ' ' }),
+              reply,
+            )
+            .get('/projects/internal', describeRoute({ hide: true }), reply)
+            .get(
+              '/projects/internal-report',
+              describeRoute({
+                hide: true,
+                'x-agent-read-opt-out': 'Read by the application shell.',
+              }),
+              reply,
+            )
+            .use(
+              '/reports/*',
+              describeRoute({
+                'x-agent-read-opt-out': 'Reserved for the reporting dashboard.',
+              }),
+            )
+            .get('/reports/undocumented', reply)
+            .get(
+              '/reports/recent',
+              describeRoute({ summary: 'List recent reports' }),
+              reply,
+            )
+            .post(
+              '/projects',
+              describeRoute({ summary: 'Create a project' }),
+              reply,
+            );
+        }),
+      ],
+    });
+    await app.start();
+    try {
+      expect(findApiRoutesMissingAgentAccess(app)).toEqual([
+        { method: 'GET', path: '/api/projects' },
+        { method: 'GET', path: '/api/projects/blank' },
+        { method: 'GET', path: '/api/projects/internal' },
+        { method: 'GET', path: '/api/reports/recent' },
+      ]);
+      expect(findUndeclaredApiRoutes(app)).toContainEqual({
+        method: 'GET',
+        path: '/api/reports/undocumented',
+      });
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it('checks authored metadata and referenced schemas for application routes', async () => {
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+    });
+    const metadata = {
+      tags: ['Projects'],
+      summary: 'Save a project',
+      operationId: 'saveProject',
+    };
+    const reply = (context: Context) => context.json({ data: null });
+    app.addRoutes(
+      defineApiRoutes(() =>
+        new Hono()
+          .post('/service', describeRoute(metadata), reply)
+          .post('/service/undocumented', reply)
+          .post(
+            '/service/schema',
+            describeRoute({
+              ...metadata,
+              operationId: 'serviceSchema',
+              responses: {
+                200: { $ref: '#/components/responses/PluginMissing' },
+              },
+            }),
+            reply,
+          ),
+      ),
+    );
+    app.addRuntimeContributions({
+      plugins: { appPackageName: '@nocobase/app-test', plugins: [] },
+      serviceProviders: [],
+      routes: [
+        defineApiRoutes(() =>
+          new Hono()
+            .get(
+              '/projects/:id',
+              describeRoute({
+                tags: [],
+                responses: {
+                  200: { $ref: '#/components/responses/ProjectResponse' },
+                },
+              }),
+              reply,
+            )
+            .post('/projects', describeRoute(metadata), reply),
+        ),
+      ],
+    });
+    app.registerProviders();
+    app.container.resolve(apiDocsToken).addFragment({
+      owner: 'test',
+      components: {
+        responses: {
+          ProjectResponse: { $ref: '#/components/responses/ProjectMissing' },
+        },
+      },
+    });
+    await app.start();
+    try {
+      const problems = await findApiDocumentProblems(app, {
+        applicationOnly: true,
+      });
+      expect(problems.map(({ message }) => message)).toEqual([
+        'GET /api/projects/:id: must declare runToken or an explicit agent read opt-out.',
+        'GET /api/projects/{id}: is documented without tags, summary, operationId.',
+        'POST /api/projects: operationId saveProject is already used by POST /api/service.',
+        'schema: #/components/responses/ProjectResponse refers to #/components/responses/ProjectMissing, which does not exist in the document.',
+      ]);
+      expect(problems.every(({ fix }) => fix.length > 0)).toBe(true);
+      const all = await findApiDocumentProblems(app);
+      expect(all.map(({ message }) => message)).toEqual(
+        expect.arrayContaining([
+          'POST /api/service/undocumented: declares neither describeRoute({...}) nor describeRoute({ hide: true }).',
+          expect.stringContaining('PluginMissing'),
+          ...problems.map(({ message }) => message),
+        ]),
+      );
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it('requires a business action unless run-token metadata explicitly limits the command to people', async () => {
+    const app = createApp();
+    const document = await documentOf(app);
+    try {
+      const get = document.paths!['/api/orders/{orderId}']!.get!;
+      get.security = [{ runToken: [] }];
+      for (const identities of [
+        undefined,
+        [],
+        ['run'],
+        ['person', 'run'],
+        'person',
+        ['person'],
+      ]) {
+        Object.assign(get, { 'x-cli': { identities } });
+        const problems = await findApiDocumentProblems(app, { document });
+        const problem = problems.find(({ message }) =>
+          message.includes('declares no business action'),
+        );
+        if (
+          Array.isArray(identities) &&
+          identities.length === 1 &&
+          identities[0] === 'person'
+        ) {
+          expect(problem).toBeUndefined();
+        } else {
+          expect(problem?.fix).toContain("cliRoute({ action: 'orders/read' })");
+          expect(problem?.fix).toContain(
+            "RUN_SELF_ACTION ('agents.runs/self')",
+          );
+          expect(problem?.fix).toContain(
+            'Never use it for a route that reads or changes business data.',
+          );
+          expect(problem?.fix).not.toContain('pm.issues/edit');
+          expect(problem?.fix).not.toMatch(/agent catalog/i);
+        }
+      }
+      Object.assign(get, { 'x-cli': { action: 'order/read' } });
+      expect(
+        (await findApiDocumentProblems(app, { document })).some(({ message }) =>
+          message.includes('declares no business action'),
+        ),
+      ).toBe(false);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it('describes an API route override instead of the plugin endpoint it replaces', async () => {
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+    });
+    app.addRuntimeContributions({
+      plugins: {
+        appPackageName: '@nocobase/app-test',
+        plugins: [
+          {
+            definition: defineServerPlugin({
+              baseDir: import.meta.dirname,
+              packageName: '@nocobase/app-plugin-shop',
+              routes: [defineApiRoutes(() => shopRouter())],
+            }),
+            metadata: {
+              packageName: '@nocobase/app-plugin-shop',
+              version: 'test',
+              rootDir: '/test/plugins/shop',
+              jobLocations: [],
+            },
+          },
+        ],
+      },
+      serviceProviders: [],
+      routes: [],
+      apiRouteOverrides: [
+        defineApiRoutes(() =>
+          new Hono().get(
+            '/orders/:orderId',
+            describeRoute({
+              tags: ['Shop'],
+              summary: 'Get an order with its notes',
+              operationId: 'shopGetOrder',
+              responses: { '200': dataResponse(Order), ...apiErrorResponses },
+            }),
+            apiValidator('param', z.object({ orderId: z.string() })),
+            apiValidator('query', z.object({ notes: z.string().optional() })),
+            (context) => context.json({ data: null }),
+          ),
+        ),
+      ],
+    });
+    const document = await documentOf(app);
+
+    const operation = document.paths!['/api/orders/{orderId}']!.get!;
+    expect(operation).toMatchObject({
+      operationId: 'shopGetOrder',
+      summary: 'Get an order with its notes',
+    });
+    expect(
+      (operation.parameters as { readonly name: string }[]).map(
+        (parameter) => parameter.name,
+      ),
+    ).toEqual(['orderId', 'notes']);
+    expect(
+      inspectApiRoutes(app).filter(
+        (route) => route.path === '/api/orders/:orderId',
+      ),
+    ).toEqual([
+      {
+        method: 'GET',
+        path: '/api/orders/:orderId',
+        declared: true,
+        hidden: false,
+        operationId: 'shopGetOrder',
+        tags: ['Shop'],
+        summary: 'Get an order with its notes',
+      },
+    ]);
+  });
+
   it('regenerates only after invalidate()', async () => {
     const app = createApp();
     const docs = app.container.resolve(apiDocsToken);
@@ -377,6 +688,10 @@ describe('API routes behind a runtime dispatcher', () => {
       declared: false,
       hidden: false,
       reason: 'A plain function handler.',
+    });
+    expect(await findApiDocumentProblems(app)).toContainEqual({
+      message: 'ALL /api/settings/handWritten: A plain function handler.',
+      fix: expect.stringContaining('addApiRouter'),
     });
   });
 

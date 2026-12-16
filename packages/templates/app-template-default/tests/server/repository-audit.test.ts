@@ -3,7 +3,6 @@ import path from 'node:path';
 
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { defineStandaloneServer } from '@nocobase/app-server/node';
-import { defineServerPlugins } from '@nocobase/app-server/plugins';
 import {
   defineApiRoutes,
   defineRepositoryApiRoutes,
@@ -18,15 +17,13 @@ import { databaseManagerToken } from '@nocobase/db';
 import { expect, it } from 'vitest';
 
 import { createApp } from '../../server/app.js';
-import appRuntime from '../../server/runtime.js';
+import { runtimeWithoutPlugins } from '../helpers/reduced-runtime.js';
 
 // Exercise the template composition and generated routes with a single test collection.
-const runtimeDefinition = {
-  ...appRuntime,
-  plugins: defineServerPlugins([]),
+const runtimeDefinition = runtimeWithoutPlugins({
   serviceProviders: [],
   routes: [],
-};
+});
 
 it('records Repository mutations with only a file destination configured', async () => {
   const app = await createTestApp({

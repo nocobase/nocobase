@@ -6,7 +6,7 @@ import { SubmissionController } from '../../packages/app/app-client/src/submissi
 
 const require = createRequire(
   new URL(
-    '../../packages/templates/app-template-examples/package.json',
+    '../../packages/templates/app-template-default/package.json',
     import.meta.url,
   ),
 );

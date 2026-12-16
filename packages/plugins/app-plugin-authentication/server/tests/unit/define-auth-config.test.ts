@@ -25,6 +25,17 @@ async function validate(
 }
 
 describe('defineAuthConfig', () => {
+  it('includes explicitly declared secret paths alongside environment secrets', () => {
+    const factory = defineAuthConfig({
+      defaults: {},
+      secret: ['emailAndPassword.integrationKey'],
+    });
+
+    expect(factory.rules?.secret).toEqual(
+      expect.arrayContaining(['secret', 'emailAndPassword.integrationKey']),
+    );
+  });
+
   it('warns about ambiguous unsigned-in registration without changing an explicit override', async () => {
     const { config, issues } = await validate({
       emailAndPassword: { autoSignIn: false },
@@ -65,6 +76,30 @@ describe('defineAuthConfig', () => {
     expect(config.publicValues()).toEqual({
       auth: { emailAndPassword: { enabled: true, disableSignUp: true } },
     });
+    expect(config.desired()).toMatchObject({
+      auth: {
+        emailAndPassword: {
+          enabled: true,
+          disableSignUp: true,
+          autoSignIn: true,
+        },
+        secret: '[redacted]',
+      },
+    });
+    expect(
+      config
+        .items()
+        .find(({ path }) => path === 'auth.emailAndPassword.autoSignIn'),
+    ).toMatchObject({
+      type: 'boolean',
+      secret: false,
+      value: true,
+      baseValue: true,
+      apply: 'restart',
+    });
+    expect(config.isSensitive('auth.emailAndPassword.disableSignUp')).toBe(
+      false,
+    );
   });
 
   it('rejects a sign-up switch that is not a boolean', async () => {

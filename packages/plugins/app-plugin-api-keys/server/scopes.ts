@@ -115,7 +115,7 @@ export interface ApiKeyScopes {
   validate(input: unknown): KeyScopeInput;
   /** The `KeyScope` of a stored scope. Groups no longer registered grant nothing, so a removed group only narrows. */
   compile(keyId: string, scope: KeyScopeInput): KeyScope;
-  /** The `KeyScope` of a key bounded only by its owner (a service account's unscoped key): it narrows nothing. */
+  /** A key following its owner's permissions, except for actions that require an explicit grant. */
   unbounded(keyId: string): KeyScope;
   /**
    * A format-`1` scope as format-`2` permissions, exactly what `compile` enforces today; `complete` is false when it
@@ -173,7 +173,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
         if (options.allObjects === false && unscopedOnly.has(refKey(ref)))
           continue;
         const mapped = mapping(ref);
-        if (mapped)
+        if (mapped && mapped.resource.type !== 'page')
           result.push({
             resource: mapped.resource,
             actions: 'actions' in mapped ? mapped.actions : [mapped.action],
@@ -226,6 +226,9 @@ export function createApiKeyScopes(): ApiKeyScopes {
     objects: ReadonlyMap<string, readonly string[]>,
     policies?: ReadonlyMap<string, KeyPermissionPolicy>,
   ): KeyScope {
+    // A directory grant includes individual profiles. Other resource types still match exact ids.
+    const readsDirectory =
+      entries.get(resourceKey({ type: 'user', id: '*' }))?.has('read') === true;
     const resources = new Map<string, ResourceRef>();
     for (const [entry] of entries) {
       const [type, id] = JSON.parse(entry) as [string, string];
@@ -234,7 +237,8 @@ export function createApiKeyScopes(): ApiKeyScopes {
     return {
       keyId,
       allows: (resource, action) =>
-        entries.get(resourceKey(resource))?.has(action) ?? false,
+        (readsDirectory && resource.type === 'user' && action === 'read') ||
+        (entries.get(resourceKey(resource))?.has(action) ?? false),
       objects: (business) => objects.get(business) ?? 'all',
       permissions: [...entries].map(([entry, actions]) => ({
         resource: resources.get(entry)!,
@@ -361,6 +365,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
       const entries = new Map<string, Set<string>>();
       const policies = new Map<string, KeyPermissionPolicy>();
       for (const grant of permissions.grants) {
+        if (grant.resource.type === 'page') continue;
         const key = resourceKey(grant.resource);
         const actions = entries.get(key) ?? new Set<string>();
         for (const { action, policy } of grant.actions) {
@@ -383,7 +388,15 @@ export function createApiKeyScopes(): ApiKeyScopes {
     unbounded(keyId) {
       return {
         keyId,
-        allows: () => true,
+        // Existing keys that follow their owner have no explicit directory grant.
+        allows: (resource, action) =>
+          resource.type !== 'page' &&
+          (resource.type !== 'user' || action !== 'read') &&
+          !(
+            resource.type === 'resource' &&
+            resource.id === 'users' &&
+            action === 'view'
+          ),
         objects: () => 'all',
         permissions: null,
       };

@@ -36,7 +36,7 @@ function resolve(...extra: AppClientRouteContribution[]) {
       routes: [shell, ...extra],
     },
     users,
-    authorizationPages(),
+    ...authorizationPages(),
   ]).routes;
 }
 
@@ -51,11 +51,6 @@ function find(
   }
   return undefined as unknown as AppClientRegisteredRoute;
 }
-
-const workflowCategory = [
-  'systemSettings.automation',
-  [['workflowManagement', '/settings/workflows/definitions']],
-];
 
 const catalog = (
   routes: readonly AppClientRegisteredRoute[],
@@ -84,22 +79,19 @@ describe('System settings navigation', () => {
       [
         'settingsUsers',
         '/settings/users',
-        { resource: { type: 'user', id: '*' }, action: 'read' },
+        { resource: { type: 'page', id: 'settings.users' }, action: 'access' },
       ],
       [
         'settingsRoles',
         '/settings/roles',
-        {
-          resource: { type: 'settings', id: 'authorization.permission-sets' },
-          action: 'read',
-        },
+        { resource: { type: 'page', id: 'settings.roles' }, action: 'access' },
       ],
       [
         'settingsDefaultAccess',
         '/settings/default-access',
         {
-          resource: { type: 'settings', id: 'authorization.default-access' },
-          action: 'read',
+          resource: { type: 'page', id: 'settings.defaultAccess' },
+          action: 'access',
         },
       ],
     ]);
@@ -281,13 +273,13 @@ it('places database browsing in System and hides its card when access is denied'
       routes: createApplicationRoutes(),
     },
     users,
-    authorizationPages(),
+    ...authorizationPages(),
   ]).routes;
   const page = find(routes, 'databaseExplorer');
   expect(page.path).toBe('/settings/database-explorer');
   expect(page.auth).toBe('required');
   expect(page.authz).toEqual({
-    resource: { type: 'page', id: 'database-explorer' },
+    resource: { type: 'page', id: 'settings.databaseExplorer' },
     action: 'access',
   });
   const account = [
@@ -299,36 +291,11 @@ it('places database browsing in System and hides its card when access is denied'
   ];
   expect(catalog(routes)).toEqual([
     account,
-    workflowCategory,
     [
       'systemSettings.system',
       [['databaseExplorer', '/settings/database-explorer']],
     ],
   ]);
   // The empty System category is hidden; Accounts and permissions stays.
-  expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
-    account,
-    workflowCategory,
-  ]);
-});
-
-it('keeps workflow management out of the menu when both views are denied', () => {
-  const routes = resolveAppClientContributions([
-    {
-      packageName: app,
-      source: 'application',
-      routes: createApplicationRoutes(),
-    },
-  ]).routes;
-  const views = ['workflowDefinitions', 'workflowExecutions'].map((name) =>
-    find(routes, name),
-  );
-  expect(views.map((view) => [view.path, view.auth, view.authz])).toEqual([
-    ['/settings/workflows/definitions', 'required', 'unrestricted'],
-    ['/settings/workflows/executions', 'required', 'unrestricted'],
-  ]);
-  expect(catalog(routes)).toContainEqual(workflowCategory);
-  expect(catalog(routes, new Set(views.map(routeKey)))).not.toContainEqual(
-    workflowCategory,
-  );
+  expect(catalog(routes, new Set([routeKey(page)]))).toEqual([account]);
 });

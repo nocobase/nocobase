@@ -11,6 +11,7 @@ import {
   envString,
 } from '@nocobase/app-server/config';
 
+import AppConfigManifest from '../src/commands/config/manifest.ts';
 import AppConfigVariables from '../src/commands/config/variables.ts';
 import type { AppCommandRuntime } from '../src/context.ts';
 import { runConfigVariables } from '../src/lib/config-variables.ts';
@@ -43,9 +44,28 @@ async function createRuntime(): Promise<{
   await config.loadAll();
   const sections = defaultAppConfigs({
     mail: defineAppConfig({
-      defaults: {},
+      defaults: {
+        retries: 3,
+        password: 'default-password-fixture',
+        label: 'default-password-fixture',
+        url: 'redis://:connection-fixture@localhost',
+        options: [{ password: 'nested-fixture' }],
+      },
+      fields: {
+        retries: {
+          description: 'Maximum send attempts.',
+          enum: [1, 2, 3],
+          examples: [2],
+        },
+      },
+      writable: ['retries'],
+      secret: ['password'],
+      apply: 'live',
       env: {
-        SMTP_PASSWORD: envString('password', { description: 'SMTP password' }),
+        SMTP_PASSWORD: envString('smtpPassword', {
+          description: 'SMTP password',
+          secret: true,
+        }),
         MAIL_FROM: envString('from'),
       },
     }),
@@ -90,7 +110,7 @@ describe('runConfigVariables', () => {
       manifest.variables.map((entry) => [entry.name, entry]),
     );
     expect(byName.get('SMTP_PASSWORD')).toMatchObject({
-      path: 'mail.password',
+      path: 'mail.smtpPassword',
       description: 'SMTP password',
       secret: true,
       required: true,
@@ -127,5 +147,62 @@ describe('config variables --json', () => {
       ok: true,
       result: { manifest: { schemaVersion: 1, app: { name: 'crm' } } },
     });
+  });
+});
+
+describe('config manifest --json', () => {
+  it('writes field metadata and non-sensitive defaults without starting providers', async () => {
+    const { runtime, rootDir, destroyed } = await createRuntime();
+    await runtime.config.loadSectionEnvironment(runtime.env);
+    const file = path.join(rootDir, 'nested', 'config-manifest.json');
+    const output = await runAppCommand(
+      bindAppCommand(AppConfigManifest, {
+        rootDir,
+        loadRuntime: async () => runtime,
+      }),
+      ['--json', '--out', file, '--section', 'mail'],
+      rootDir,
+    );
+    const contents = await readFile(file, 'utf8');
+    const manifest: unknown = JSON.parse(contents);
+    expect(output.json()).toMatchObject({
+      ok: true,
+      result: { file, manifest },
+    });
+    expect(manifest).toMatchObject({
+      schemaVersion: 1,
+      sections: {
+        mail: {
+          bootstrap: false,
+          writable: ['retries'],
+          apply: [{ '*': 'live' }],
+          secret: ['password', 'smtpPassword'],
+          variants: {},
+          knownPaths: expect.arrayContaining([
+            { path: 'from', type: 'string', env: [{ name: 'MAIL_FROM' }] },
+            {
+              path: 'retries',
+              type: 'number',
+              default: 3,
+              description: 'Maximum send attempts.',
+              enum: [1, 2, 3],
+              examples: [2],
+            },
+            {
+              path: 'smtpPassword',
+              type: 'unknown',
+              env: [{ name: 'SMTP_PASSWORD', description: 'SMTP password' }],
+            },
+          ]),
+        },
+      },
+    });
+    expect(Object.keys((manifest as { sections: object }).sections)).toEqual([
+      'mail',
+    ]);
+    expect(contents).not.toMatch(
+      /never-printed|a@example\.com|admin123|default-password-fixture|connection-fixture|nested-fixture|"value"/u,
+    );
+    expect(destroyed()).toBe(true);
   });
 });

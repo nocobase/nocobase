@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { Command } from '@oclif/core';
@@ -70,8 +70,10 @@ describe('built-in commands by location', () => {
     ).sort();
 
     expect(none).toEqual([
+      'authorization:check',
       'commands',
       'package:remove',
+      'plugin:eject',
       'plugin:inspect',
       'plugin:register',
       'plugin:remove',
@@ -311,7 +313,23 @@ describe('topic collisions', () => {
     expect(names).toEqual(
       expect.arrayContaining(['agents', 'i18n', 'scheduler']),
     );
-    expect(names.filter((name) => RESERVED_TOPICS.includes(name))).toEqual([]);
+    // These packages back built-in topics and must never claim a CLI of their own.
+    const shared = names.filter((name) => RESERVED_TOPICS.includes(name));
+    expect(shared.sort()).toEqual(['authorization', 'config']);
+    for (const name of shared) {
+      const manifest = JSON.parse(
+        readFileSync(
+          path.join(
+            packagesRoot,
+            'plugins',
+            `app-plugin-${name}`,
+            'package.json',
+          ),
+          'utf8',
+        ),
+      ) as { nocobase?: { cli?: unknown } };
+      expect(manifest.nocobase?.cli).toBeUndefined();
+    }
   });
 });
 

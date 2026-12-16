@@ -40,9 +40,9 @@ Composer completion preserves its existing three arguments and adds optional `Ma
 
 Other Server plugins may register custom providers through `mailProviderRegistryToken` and `MailProviderDefinition`. `createMailProviderRegistry()` creates a standalone registry for tests or isolated integrations; applications should extend the registry supplied by Mail Core. Provider capability records may contain capabilities unknown to this Mail version; Mail does not use unknown keys to enable built-in operations, and treats missing known capabilities as unsupported. Client UIs should tolerate unknown capability keys. A custom `MailCredentialVault` may be registered through `mailCredentialVaultToken` before Mail Core initializes when an application needs its own credential storage.
 
-`MailClient` is the preferred integration with Mail's HTTP API. The [HTTP API reference](skills/nocobase-app-plugin-mail/references/http-api.md) lists the `/api/mail` paths, request and response shapes, error codes, permission resources, realtime event, OAuth callback, and Provider webhook contracts. OAuth callbacks and Provider webhooks are protocol endpoints rather than general application APIs. A running application also serves the `/api/mail` routes in its OpenAPI document, at `/api/swagger/docs` (Swagger UI) and `/api/swagger` (JSON), for a signed-in user or an API key.
+`MailClient` is the preferred integration with Mail's HTTP API. The [HTTP API reference](skills/nocobase-app-plugin-mail/references/http-api.md) lists the `/api/me/mail` and `/api/mail` paths, request and response shapes, error codes, permission resources, realtime event, OAuth callback, and Provider webhook contracts. OAuth callbacks and Provider webhooks are protocol endpoints rather than general application APIs. A running application also serves the `/api/mail` routes in its OpenAPI document, at `/api/swagger/docs` (Swagger UI) and `/api/swagger` (JSON), for a signed-in user or an API key.
 
-The command line derived from that document offers each Mail route only to callers holding the permission the route checks, which its `x-cli.action` names as `type:id/action`: `page:mail.workspace/access`, `mail:mail.management/view` or `/process`, `settings:mail.admin/read` or `/manage`. Mail registers nothing more for the command line: the host's action gate returns these action names for a caller from their roles and, for an API key, its scope, and the manifest matches them exactly, so a gate that does not report them leaves the Mail commands out.
+The command line uses the same actions as the HTTP routes. The Default template reads `mail.workspace/use`, `mail.workspace/send`, `mail.team/view`, `mail.team/process` and `mail.admin/read` from the authorization resource catalog. A run also needs the action in its agent configuration. Personal settings and administrative writes stay off the command line.
 
 Within a major version, existing public exports, required props, request fields, response meanings, error codes, permissions, and event semantics remain compatible. Additive fields and capabilities must be optional or safely ignored by older consumers. Removing or changing a public contract requires a new major version and a migration note.
 
@@ -52,12 +52,12 @@ Set `workspaceRoutes: false` to omit both business pages. The existing mail navi
 
 The client plugin registers four pages, each replaceable as a whole by route name with the application's `routeComponentOverrides`:
 
-| Route name     | Path             | Where                                                  | Requires                                  |
-| -------------- | ---------------- | ------------------------------------------------------ | ----------------------------------------- |
-| `mail`         | `/mail`          | Navigation **Mail**, with the unread count             | `page` `mail.workspace` `access`          |
-| `mailTeam`     | `/mail/team`     | Navigation **Team mail**                               | `mail` `mail.management` `view`           |
-| `mailAccounts` | `/me/mail`       | Personal settings › Integrations › Mail accounts       | signed in; its APIs need `mail.workspace` |
-| `mailSettings` | `/settings/mail` | System settings › Communications › Mailbox connections | `settings` `mail.admin` `read`            |
+| Route name     | Path             | Where                                                  | Requires                         |
+| -------------- | ---------------- | ------------------------------------------------------ | -------------------------------- |
+| `mail`         | `/mail`          | Navigation **Mail**, with the unread count             | `page` `mail.workspace` `access` |
+| `mailTeam`     | `/mail/team`     | Navigation **Team mail**                               | `page` `mail.team` `access`      |
+| `mailAccounts` | `/me/mail`       | Personal settings › Integrations › Mail accounts       | signed in                        |
+| `mailSettings` | `/settings/mail` | System settings › Communications › Mailbox connections | `page` `settings.mail` `access`  |
 
 `mail({ routes: { mail: { order, parent }, mailTeam: false } })` moves a navigation entry or leaves it out of the menu; the page and its permission remain. The workspace links to the personal Mail accounts page to connect or reconnect an account, and marks accounts whose authorization has lapsed. Team mail lists every member's synchronized mail by member, account, address or `@domain` and keyword; opening a message never marks it read and offers no reply. The Mail settings page shows Providers and their capabilities, every account's status, every sync and send log, and the runtime configuration with where each value comes from; it never shows a subject, body or secret.
 
@@ -65,29 +65,22 @@ The client plugin registers four pages, each replaceable as a whole by route nam
 
 ## Permissions
 
-Mail registers what it offers to be granted with the authorization plugin (`shared/access.ts`), so roles get them on the role permission page. Every `/api/mail` route declares one requirement and the pages' `authz` use the same constants.
+Page permissions control navigation. Each API checks its own action before validating input. Personal settings under `/api/me/mail` use the authenticated user's identity and require a sign-in session for writes. Users can connect accounts and manage folders, identities, signatures, templates and labels without a workspace grant.
 
-| Resource                 | Action    | Allows                                                                                           |
-| ------------------------ | --------- | ------------------------------------------------------------------------------------------------ |
-| `page` `mail.workspace`  | `access`  | The caller's own mail: accounts, messages, drafts, sending, own logs                             |
-| `mail` `mail.management` | `view`    | Team mail: read every member's synchronized mail without changing it                             |
-| `mail` `mail.management` | `process` | Team mail: mark read, star and archive in bulk (`POST /api/mail/management/messages/batchApply`) |
-| `settings` `mail.admin`  | `read`    | Mail settings: Providers, every account's status, every sync and send log                        |
-| `settings` `mail.admin`  | `manage`  | Mail settings: retry or cancel another member's synchronization or send                          |
+| Resource         | Action    | Allows                                                                         |
+| ---------------- | --------- | ------------------------------------------------------------------------------ |
+| `mail.workspace` | `use`     | Read and organize one's own mail, edit drafts and view activity                |
+| `mail.workspace` | `send`    | Send, schedule, retry or cancel one's own deliveries                           |
+| `mail.team`      | `view`    | Read members' synchronized mail without marking it read                        |
+| `mail.team`      | `process` | Mark read, star, archive or move members' messages in bulk                     |
+| `mail.admin`     | `read`    | View providers, account status, sync and delivery logs without message content |
+| `mail.admin`     | `manage`  | Retry or cancel any member's jobs from a sign-in session                       |
 
-`process` and `manage` do not include `view` and `read`. Grant read-only Team mail with **View** and add **Process** only when the role should mark read, star or archive in bulk; grant read-only mail operations with **View** and add **Manage** only when the role should retry or cancel other members' syncs and sends. `/api/mail/settings/accounts` answers only `mail.admin`, with status, Provider and last synchronization; `/api/mail/management/accounts` answers only `mail.management`, with the ids, addresses and owners Team mail's filters need.
+Grant the corresponding read action along with a page. Write actions do not imply read access. Only workspace use and team view are selected by default for agents.
 
-### Upgrading from the former page grants
+### Upgrading existing roles
 
-Team mail and Mail settings were checked as `page` resources that were never registered, so they could only be granted in code or seeds. They are replaced, without a compatibility layer and without converting old grants:
-
-| Former grant                      | Replacement                                                        |
-| --------------------------------- | ------------------------------------------------------------------ |
-| `page` `mail.workspace` `access`  | Unchanged                                                          |
-| `page` `mail.management` `access` | `mail` `mail.management` `view`, plus `process` for bulk actions   |
-| `page` `mail.admin` `access`      | `settings` `mail.admin` `read`, plus `manage` for retry and cancel |
-
-A role holding only a former grant is refused by every Team mail and Mail settings API. Check the application's role seeds and any code that writes grants directly, and grant the replacements on the role permission page or in the seed.
+Stop all replicas before applying the grant migration. It preserves the `mail.workspace` page and gives its existing roles both `use` and `send`. It maps `mail:mail.management` to `mail.team` and `settings:mail.admin` to `mail.admin`, adding the corresponding page only for readers. Keys and agents receive no pages or human-only actions. Rollback uses the migration journal and refuses to overwrite subsequent edits. Update custom seeds, ejected routes and direct API clients to use the new grants and paths.
 
 ## Extension points
 
@@ -124,7 +117,7 @@ Each slot entry renders inside its own error boundary. A custom `MailCredentialV
 
 ## Logs and retention
 
-`mail.logRetentionDays` (`MAIL_LOG_RETENTION_DAYS`, default 90) keeps finished sync runs and sends for that many days; `0` keeps them. The maintenance loop deletes at most 1,000 expired rows per table and instance each hour, and never deletes pending, scheduled, running or submitting work. `GET /api/mail/settings/syncRuns` and `GET /api/mail/settings/submissions` filter by member, account, result and time, and `GET /api/mail/settings/overview` returns Providers, capabilities, account counts and the runtime configuration with each value's source, never a secret.
+`mail.logRetentionDays` (`MAIL_LOG_RETENTION_DAYS`, default 90) keeps finished sync runs and sends for that many days; `0` keeps them. The maintenance loop deletes at most 1,000 expired rows per table and instance each hour, and never deletes pending, scheduled, running or submitting work. `GET /api/mail/settings/syncRuns` and `GET /api/mail/settings/submissions` filter by member, account, result and time, and `GET /api/mail/settings/overview` returns Providers, including disabled ones, with capabilities, account counts and their configuration, and the runtime configuration with each value's source; secrets are reported only as set or not. The settings page shows both read only and explains how to change them in `config.yml`.
 
 ## Exact participant filtering
 
@@ -177,3 +170,26 @@ Use the maintenance window described above: stop application writes and all Mail
 Migration `202611180001_mail_account_sync_folders` adds a nullable `syncFolderIds` column to accounts and pending authorizations. Existing accounts keep `null` and synchronize every folder exactly as before; nothing is deleted until an owner narrows the selection. The upgrade runs online. Its rollback refuses while any account owns folders, messages or other account data, because SQLite drops a column by rebuilding the accounts table and that would cascade into the account's data.
 
 User-facing and application-integration documentation is maintained in the NocoBase documentation site rather than duplicated in this package README.
+
+## Customize a page or API route
+
+Run `pnpm nocobase plugin eject @nocobase/app-plugin-mail --list` in the application to see the `mail`, `mailTeam`, `mailAccounts` and `mailSettings` pages and all Mail API operations. For example, `pnpm nocobase plugin eject @nocobase/app-plugin-mail mailAccounts mailListProviders` copies the personal settings page and provider-list endpoint into the application and registers both overrides. Use the page's exported view and hooks or supply your own components.
+
+In the ejected `mailAccounts` page, pass `extraTabs` to `useMailAccountsSettings` to add application content alongside the built-in tabs:
+
+```tsx
+const state = useMailAccountsSettings('accounts', {
+  extraTabs: [
+    {
+      key: 'policy',
+      label: 'Mail policy',
+      content: <p>Use your work mailbox.</p>,
+    },
+  ],
+});
+return <MailAccountsSettingsView t={t} state={state} />;
+```
+
+Use a stable, unique key for each added tab. The resulting `?tab=policy` URL opens that tab directly. In `mailSettings`, use `useMailSettings(t, 'providers', { extraTabs })` the same way. To start with a keyword in the Mail workspace or Team mail, pass it to `useMailWorkspaceSearch('Renewals')` or `useMailTeam(t, 'Renewals')` in the respective ejected page. Users can edit or clear the search as usual.
+
+Server copies import their validators and helpers from `@nocobase/app-plugin-mail/server/route-kit`. Keep the method, path, session guard and Mail permission check when editing a copy. OAuth and provider push callbacks remain root routes with their own credentials.

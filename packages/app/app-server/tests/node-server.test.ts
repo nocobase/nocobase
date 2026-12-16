@@ -1,7 +1,15 @@
+import { randomBytes } from 'node:crypto';
+import { request as httpRequest } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
 
+import { ServiceProvider } from '@nocobase/service-provider';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  Application,
+  webSocketRegistryToken,
+} from '../src/application/index.js';
+import { AppConfig, createAppPaths } from '../src/config/index.js';
 import {
   closeNodeServer,
   closeNodeServerWithGracePeriod,
@@ -67,6 +75,92 @@ describe('Node app server', () => {
 
     expect(websocketEnvironments).toEqual([{ signal: controller.signal }]);
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('serves a plugin WebSocket alongside realtime and rejects unauthorized or unknown upgrades', async () => {
+    class PluginWebSocketProvider extends ServiceProvider<Application> {
+      public readonly name = 'plugin-websocket';
+
+      public override boot(): void {
+        this.app.container
+          .resolve(webSocketRegistryToken)
+          .register('/plugin/socket', (request) => {
+            if (
+              request.headers.get('authorization') !== 'Bearer test-credential'
+            )
+              return new Response(null, { status: 403 });
+
+            return {
+              onMessage(event, websocket) {
+                websocket.send(`plugin:${String(event.data)}`);
+              },
+            };
+          });
+      }
+    }
+
+    const config = new AppConfig();
+    await config.loadAll();
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+    });
+    app.addServiceProvider(PluginWebSocketProvider);
+    await app.start();
+    const { url } = await listen({
+      fetch: app.fetch,
+      websocket: app.websocket,
+      close: () => app.shutdown(),
+    });
+    const wsUrl = url.replace('http:', 'ws:');
+    const headers = { authorization: 'Bearer test-credential' };
+    const plugin = new WebSocket(`${wsUrl}/plugin/socket?version=1`, {
+      headers,
+    });
+    const realtime = new WebSocket(`${wsUrl}/ws`);
+
+    try {
+      await Promise.all([
+        waitForWebSocketOpen(plugin),
+        waitForWebSocketOpen(realtime),
+      ]);
+      const pluginMessage = waitForWebSocketMessage(plugin);
+      const realtimeMessage = waitForWebSocketMessage(realtime);
+      plugin.send('hello');
+      realtime.send(JSON.stringify({ type: 'ping', id: 'test-ping' }));
+      await expect(pluginMessage).resolves.toBe('plugin:hello');
+      await expect(
+        realtimeMessage.then((message) => JSON.parse(message)),
+      ).resolves.toEqual({
+        type: 'pong',
+        id: 'test-ping',
+      });
+
+      await expect(
+        upgradeStatus(`${url}/plugin/socket/extra`, headers),
+      ).resolves.toBe(404);
+      await expect(
+        upgradeStatus(`${url}/plugin/socket`, { cookie: 'session=test' }),
+      ).resolves.toBe(401);
+      await expect(
+        upgradeStatus(`${url}/plugin/socket`, {
+          ...headers,
+          origin: 'https://untrusted.example',
+        }),
+      ).resolves.toBe(403);
+      await expect(
+        upgradeStatus(`${url}/plugin/socket`, { origin: url }),
+      ).resolves.toBe(403);
+      await expect(
+        upgradeStatus(`${url}/plugin/socket`, { ...headers, origin: url }),
+      ).resolves.toBe(101);
+    } finally {
+      const closed = [plugin, realtime].map(waitForWebSocketClose);
+      plugin.close();
+      realtime.close();
+      await Promise.all(closed);
+      await app.shutdown();
+    }
   });
 
   it('leaves the connection headers to Node, so a client never reuses a connection being closed', async () => {
@@ -271,6 +365,36 @@ async function listen(
 
 function normalizeListenAddress(info: AddressInfo): string {
   return info.address === '::' ? '127.0.0.1' : info.address;
+}
+
+function upgradeStatus(
+  url: string,
+  headers: Record<string, string>,
+): Promise<number | undefined> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(
+      url,
+      {
+        headers: {
+          connection: 'Upgrade',
+          upgrade: 'websocket',
+          'sec-websocket-version': '13',
+          'sec-websocket-key': randomBytes(16).toString('base64'),
+          ...headers,
+        },
+      },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode);
+      },
+    );
+    request.on('error', reject);
+    request.on('upgrade', (response, socket) => {
+      socket.destroy();
+      resolve(response.statusCode);
+    });
+    request.end();
+  });
 }
 
 function createTestLogger() {

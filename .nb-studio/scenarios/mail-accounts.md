@@ -7,15 +7,35 @@ function: Connected mail accounts
   {
     "key": "mail-accounts.list",
     "title": "A user reviews their connected mail accounts",
-    "expected": "The account list shows accounts available to the signed-in user.",
+    "expected": "The account list shows accounts available to the signed-in user. A member without Mail access sees no Mail accounts entry in Personal settings.",
     "permission": true
   },
   {
     "key": "mail-accounts.connect",
     "title": "A user connects a disposable mail account",
-    "expected": "The new account appears with the address and connection state reported by the provider.",
+    "expected": "The signed-in user sees the new account in Personal settings. Other users cannot see or change that connection in their personal settings.",
     "permission": true,
     "requires": ["mail"]
+  },
+  {
+    "key": "mail-accounts.connect-refused",
+    "title": "A user's mail account connection is refused",
+    "expected": "The connect drawer stays open with the entered details and shows the reason once; the page behind it shows no error."
+  },
+  {
+    "key": "mail-accounts.unsaved-changes",
+    "title": "A user leaves a signature, template or label with unsaved changes",
+    "expected": "Before another tab, account or page opens, the user is asked whether to keep editing or discard the changes; keeping them leaves the form as it was."
+  },
+  {
+    "key": "mail-accounts.default-signature",
+    "title": "A user saves a default signature with an image",
+    "expected": "A confirmation appears, the saved signature stays open marked Default with its image, and it is the default signature when writing from that account."
+  },
+  {
+    "key": "mail-accounts.editor-link",
+    "title": "A user links text in a signature or template",
+    "expected": "The selected text becomes a link to the entered address and the link button shows as active while the cursor is inside it; an address that is not a web, mail or phone address is refused."
   },
   {
     "key": "mail-accounts.edit",
@@ -59,7 +79,7 @@ function: Connected mail accounts
   {
     "key": "mail.personal-mailbox-private",
     "title": "A member reads and sends only from their own mail accounts",
-    "expected": "A member whose roles grant the Mail workspace sees only the mail accounts they connected and their own messages, drafts and send logs; opening another member's account or message by its id answers not found. A member without the Mail workspace grant does not see Mail, and its URL shows \"Access denied\".",
+    "expected": "With workspace access, the member sees only their own messages, drafts and delivery logs. Another member’s messages are unavailable by ID. The Mail page alone grants no access to messages.",
     "permission": true,
     "requires": ["mail"]
   }

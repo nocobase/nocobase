@@ -59,6 +59,9 @@ export interface CompositeResourceGrant {
 export interface CompositeResourceAction {
   name: string;
   title: AuthorizationTitle;
+  description?: AuthorizationTitle;
+  agentDefault?: boolean;
+  requires?: readonly string[];
   dataScopes?: readonly DataScope[];
   grants: readonly CompositeResourceGrant[];
   /**
@@ -76,6 +79,7 @@ export interface CompositeResourceAction {
  * optionally bound to a named data scope.
  */
 export interface CompositeResource {
+  description?: AuthorizationTitle;
   name: string;
   title: AuthorizationTitle;
   actions: readonly CompositeResourceAction[];
@@ -401,7 +405,10 @@ export function defineCompositeResource<A extends CompositeResourceActions>(
   return new CompositeResourceBuilder<A>(result.build());
 }
 
-function validateComposite(definition: CompositeResource): CompositeResource {
+function validateComposite(
+  definition: CompositeResource,
+  allowSwitch = false,
+): CompositeResource {
   if (!definition.name)
     throw new TypeError('A composite resource needs a name');
   const names = definition.actions.map((action) => action.name);
@@ -414,7 +421,8 @@ function validateComposite(definition: CompositeResource): CompositeResource {
       `Composite resource ${definition.name} needs unique, nonempty actions`,
     );
   if (definition.usedOn) validatePageIds(definition.usedOn, definition.name);
-  for (const action of definition.actions) validateCompositeAction(action);
+  for (const action of definition.actions)
+    validateCompositeAction(action, allowSwitch);
   return definition;
 }
 
@@ -424,13 +432,16 @@ function validatePageIds(pages: readonly string[], owner: string): void {
     throw new TypeError(`${owner} needs unique, nonempty page ids`);
 }
 
-function validateCompositeAction(action: CompositeResourceAction): void {
+function validateCompositeAction(
+  action: CompositeResourceAction,
+  allowSwitch: boolean,
+): void {
   if (action.defaultFor)
     validatePageIds(
       action.defaultFor,
       `Composite resource action ${action.name}`,
     );
-  if (!action.grants.length)
+  if (!allowSwitch && !action.grants.length)
     throw new TypeError(
       `Composite resource action ${action.name} grants nothing`,
     );
@@ -525,7 +536,7 @@ function validateScopeValue(
 }
 
 export interface CompositeResourceApi {
-  /** Registers a definition object or a `defineCompositeResource` result. */
+  /** @deprecated Register actions and collection bindings with `authz.resources.define`. */
   define<A extends CompositeResourceActions = CompositeResourceActions>(
     definition: CompositeResource | CompositeResourceBuilder<A>,
   ): CompositeResourceReference<A>;
@@ -576,15 +587,21 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
   constructor(
     private readonly resourceTypes: ResourceTypeRegistry,
     private readonly onInvalidGrant?: (grant: InvalidGrant) => void,
+    private readonly type: string = COMPOSITE_RESOURCE_TYPE,
   ) {
-    addReservedResourceType(resourceTypes, {
-      type: COMPOSITE_RESOURCE_TYPE,
+    if (type === COMPOSITE_RESOURCE_TYPE) this.register();
+  }
+
+  private register(): void {
+    addReservedResourceType(this.resourceTypes, {
+      type: this.type,
       items: this.items,
       authorize: (request, context) =>
         authorizeComposite(this, request, context),
     });
   }
 
+  /** @deprecated Register actions and collection bindings with `authz.resources.define`. */
   define<A extends CompositeResourceActions = CompositeResourceActions>(
     definition: CompositeResource | CompositeResourceBuilder<A>,
   ): CompositeResourceReference<A> {
@@ -592,20 +609,22 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
       definition instanceof CompositeResourceBuilder
         ? definition.build()
         : structuredClone(definition),
+      this.type === 'resource',
     );
     if (this.definitions.has(resource.name))
       throw new Error(`Composite resource already defined: ${resource.name}`);
     const problems = this.scopeProblems(resource, false);
     if (problems.length) throw new TypeError(problems[0]);
+    if (!this.definitions.size && this.type === 'resource') this.register();
     this.items.add({
       id: resource.name,
+      ...(resource.description === undefined
+        ? {}
+        : { description: resource.description }),
       title: resource.title,
-      actions: resource.actions.map(({ name, title, humanOnly, risk }) => ({
-        name,
-        title,
-        ...(humanOnly === undefined ? {} : { humanOnly }),
-        ...(risk === undefined ? {} : { risk }),
-      })),
+      actions: resource.actions.map(
+        ({ grants: _grants, dataScopes: _scopes, ...metadata }) => metadata,
+      ),
     });
     this.definitions.set(resource.name, resource);
     return new CompositeResourceReference<A>(resource);
@@ -667,7 +686,7 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
   }
 
   validateGrant(grant: CompositeResourceGrantInput): string | undefined {
-    if (grant.resource.type !== COMPOSITE_RESOURCE_TYPE) return undefined;
+    if (grant.resource.type !== this.type) return undefined;
     try {
       this.expand({ ...grant, source: { plugin: '', id: '' } });
       return undefined;
@@ -708,7 +727,7 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
 
   /** A composite grant followed by the grants it composes. */
   expand(grant: AuthorizationGrant): readonly AuthorizationGrant[] {
-    if (grant.resource.type !== COMPOSITE_RESOURCE_TYPE) return [grant];
+    if (grant.resource.type !== this.type) return [grant];
     const resource = this.definitions.get(grant.resource.id);
     const action = resource?.actions.find(
       (entry) => entry.name === grant.action,
@@ -719,9 +738,17 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
       );
     this.verify(resource);
     const scopes = compositeScopes(grant.policy);
+    // A permission set can be built before the collection is registered. The shorthand uses the resource id.
+    const single =
+      this.type === 'resource' && action.dataScopes?.length === 1
+        ? action.dataScopes[0]
+        : undefined;
     const selections = new Map<string, RecordSelection | undefined>();
-    for (const [key, value] of Object.entries(scopes))
-      selections.set(key, validateScopeValue(action, key, value));
+    for (const [key, value] of Object.entries(scopes)) {
+      const slot = single && key === resource.name ? single.key : key;
+      if (selections.has(slot)) throw new TypeError('Duplicate scope');
+      selections.set(slot, validateScopeValue(action, slot, value));
+    }
     for (const scope of action.dataScopes ?? [])
       if (!selections.has(scope.key) && scope.defaultValue !== undefined)
         selections.set(scope.key, normalizeScopeValue(scope.defaultValue));

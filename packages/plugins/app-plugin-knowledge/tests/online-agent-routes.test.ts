@@ -127,12 +127,12 @@ test('production required/guard admits only native execution reads and preserves
       ['GET', '/knowledge/spaces?scope=project&scopeId=one'],
       ['POST', '/knowledge/docs'],
       ['PATCH', `/knowledge/docs/${f.documents[0]!.id}`],
-      ['DELETE', `/knowledge/docs/${f.documents[0]!.id}`],
+      ['POST', `/knowledge/docs/${f.documents[0]!.id}/archive`],
       ...['permissions', 'index', 'file', 'versions', 'access'].map(
         (suffix) => ['GET', `/knowledge/docs/${f.documents[0]!.id}/${suffix}`],
       ),
       ['POST', `/knowledge/docs/${f.documents[0]!.id}/reindex`],
-      ['GET', '/knowledge/indexing/settings'],
+      ['GET', '/knowledge/indexingSettings'],
       ['GET', '/knowledge/proposals?scope=project&scopeId=one'],
     ])
       expect(
@@ -144,6 +144,14 @@ test('production required/guard admits only native execution reads and preserves
         ).status,
         `${method} ${path}`,
       ).toBe(403);
+    // Only declared endpoints register authentication middleware. Unsupported methods have no route.
+    expect(
+      (
+        await request(`/knowledge/docs/${f.documents[0]!.id}`, {
+          method: 'DELETE',
+        })
+      ).status,
+    ).toBe(404);
     for (const type of ['run', 'other-issued']) {
       getSession.mockResolvedValue({
         ...native,

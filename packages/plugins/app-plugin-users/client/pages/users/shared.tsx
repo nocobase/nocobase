@@ -1,6 +1,6 @@
 import { USERS_NAMESPACE } from '../../namespace.js';
 import { ListRecoveryError } from '../../hooks/use-table-url-state.js';
-import { ApiClientError } from '@nocobase/app-client';
+import { settingsErrorKey } from './error-message.js';
 import { Link } from 'react-router';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
@@ -36,22 +36,7 @@ export function SettingsError({
     <>
       {error instanceof ListRecoveryError
         ? error.message
-        : t(
-            status === 400
-              ? 'management.invalidRequest'
-              : status === 401
-                ? 'management.sessionEnded'
-                : status === 403
-                  ? 'management.denied'
-                  : status === 404
-                    ? 'management.missing'
-                    : status === 409
-                      ? error instanceof ApiClientError &&
-                        error.reason === 'USER_IDENTITY_CONFLICT'
-                        ? 'management.identityConflict'
-                        : 'management.conflict'
-                      : 'management.failed',
-          )}
+        : t(settingsErrorKey(error))}
       {status === 401 && (
         <Button
           variant='outline'
@@ -86,6 +71,11 @@ export function SettingsLoading(): ReactElement {
     </div>
   );
 }
+/**
+ * A confirmation before an account action: its title, a plain-text description, any `children` such as an input the
+ * action needs, the last attempt's `error`, and Cancel and the action's button. `variant` is `destructive` (the
+ * default) for an action that takes something away and `default` for one that does not, such as enabling a user.
+ */
 export function ConfirmAction({
   open,
   title,
@@ -93,6 +83,8 @@ export function ConfirmAction({
   confirmLabel,
   error,
   busy,
+  variant = 'destructive',
+  children,
   onCancel,
   onConfirm,
 }: {
@@ -102,6 +94,8 @@ export function ConfirmAction({
   readonly confirmLabel?: string;
   readonly error?: ReactNode;
   readonly busy: boolean;
+  readonly variant?: 'destructive' | 'default';
+  readonly children?: ReactNode;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }): ReactElement {
@@ -117,13 +111,14 @@ export function ConfirmAction({
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
-          {error}
         </AlertDialogHeader>
+        {children}
+        {error}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>
             {t('management.cancel')}
           </AlertDialogCancel>
-          <Button variant='destructive' disabled={busy} onClick={onConfirm}>
+          <Button variant={variant} disabled={busy} onClick={onConfirm}>
             {busy
               ? t('management.saving')
               : (confirmLabel ?? t('management.confirm'))}

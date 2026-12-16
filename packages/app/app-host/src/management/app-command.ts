@@ -75,6 +75,9 @@ export class InProcessCommandRunner implements AppCommandRunner {
       ...(this.definition.dataDir
         ? { APP_STORAGE_DIR: this.definition.dataDir }
         : {}),
+      ...(this.definition.managedConfig
+        ? { NOCOBASE_HOST_MANAGED_CONFIG: 'true' }
+        : {}),
       ...(this.definition.configPath
         ? { APP_CONFIG_FILE: this.definition.configPath }
         : {}),

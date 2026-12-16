@@ -11,7 +11,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       todo: 'Pendente',
     },
     categories: 'Categorias',
+    notificationCategories: 'Categorias de notificação',
     readAll: 'Marcar tudo como lido',
+    readAllFailed:
+      'Não foi possível marcar tudo como lido. Tente novamente mais tarde.',
     open: 'Abrir',
     actions: {
       read: 'Marcar como lida',

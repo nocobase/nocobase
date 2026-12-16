@@ -7,9 +7,7 @@ contributed by an application plugin:
   `GET /routes-example/root` with `defineRootRoutes()`;
 - `server/routes/api.ts` contributes authenticated
   `GET /api/routesExample`, answering `{ data }`, with `defineApiRoutes()`;
-- `client/routes.ts` contributes the authenticated `/routes-example` page with
-  `defineAppRoutes()`, the only Client route API: there is no separate settings
-  or dev surface;
+- `client/routes.ts` declares the business page with `defineAppRoutes()` and an independent settings entry with `defineSystemSettingsRoutes()` and `pageAccess('settings.routesExample')`.
 - `client/react-providers.ts` contributes a synchronous React Provider with
   `defineClientReactProviders`;
 - `client/components/` contains React Provider component implementations;
@@ -35,12 +33,14 @@ menu entry, as the App page in this example does. Pages with children must place
 Each entry page declares `authz`; nothing is inferred from the route name. Nested pages inherit it, and an entry page that omits it registers with a development warning and a default of `'unrestricted'` (root only) on protected pages or `'skip'` on guest and optional pages. The App page checks a page grant:
 
 ```ts
+import { defineAppRoutes, pageAccess } from '@nocobase/app-client/plugins';
+
 defineAppRoutes([
   {
     name: 'index',
     path: '/routes-example',
     auth: 'required',
-    authz: { resource: { type: 'page', id: 'index' }, action: 'access' },
+    authz: pageAccess('index'),
     componentLoader: () => import('./pages/routes-example-page.js'),
   },
 ]);
@@ -79,8 +79,7 @@ functions with a test container. Complex domains may instead extract a focused
 factory that returns its own `Hono`; do not add a helper that mutates a caller's
 router only to make tests easier.
 
-The Examples template already registers this plugin. To enable it in another
-workspace App, run from the repository root, choosing the target with `--app`:
+To enable this plugin in a workspace App, run from the repository root, choosing the target with `--app`:
 
 ```bash
 pnpm nocobase plugin register @nocobase/app-plugin-routes-example --workspace-root . --app app-template-default --dry-run --json
@@ -96,10 +95,7 @@ The Client entry imports the factory from
 `defineClientPlugins()`. The Server entry imports the definition from
 `@nocobase/app-plugin-routes-example/server` and adds `routesExample` to
 `defineServerPlugins()` without calling it. Keep the App's existing registrations,
-including authentication. See the Examples template's
-[Client registration](../../templates/app-template-examples/client/plugins.ts)
-and [Server registration](../../templates/app-template-examples/server/plugins.ts)
-for complete examples.
+including authentication.
 
 The page URL includes the App's configured basename. For example, with
 `APP_BASE_PATH=/main`, open `/main/routes-example`; its API request is sent to

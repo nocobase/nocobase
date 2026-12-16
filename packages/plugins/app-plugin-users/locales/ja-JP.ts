@@ -5,6 +5,7 @@ const jaJP: AuditLocaleResource = {
     operations: {
       inviteUsers: 'メールでユーザーを招待',
       resendInvitation: '招待を再送信',
+      revokeInvitation: '招待を取り消す',
       createUser: 'ユーザーを作成',
       updateUser: 'ユーザーを編集',
       deleteUser: 'ユーザーを削除',

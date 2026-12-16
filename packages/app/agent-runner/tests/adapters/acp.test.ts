@@ -11,6 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { acpSpec, createAcpAdapter } from '../../src/agent/adapters/acp.ts';
+import { EventSpool } from '../../src/core/events.ts';
+import { ApiClient } from '../../src/lib/http.ts';
 import { loadAdapters } from '../../src/agent/adapters/registry.ts';
 import type {
   AdapterEvent,
@@ -19,6 +21,9 @@ import type {
 import {
   AGENT_TOOLS,
   DEFAULT_AGENT_TOOLS,
+  EventsRequestSchema,
+  MAX_EVENT_TOOL_LENGTH,
+  type RunEvent,
   NATIVE_AGENT_TOOLS,
 } from '../../src/protocol/index.ts';
 
@@ -140,7 +145,7 @@ it('resolves native adapters first, deduplicates catalog identities and refuses 
   expect(loadAdapters({}, [], {}, [])).toEqual(new Map());
 });
 
-it('orders the tool list without adding Antigravity to any default selection', () => {
+it('orders the tool list and defaults new runners to Codex and Claude', () => {
   expect(AGENT_TOOLS).toEqual([
     'claude',
     'codex',
@@ -161,56 +166,123 @@ it('orders the tool list without adding Antigravity to any default selection', (
     'cline',
     'amp',
     'vibe',
+    'command-code',
     'gemini',
+    'trae',
   ]);
   expect(DEFAULT_AGENT_TOOLS).toEqual(['codex', 'claude']);
   expect(NATIVE_AGENT_TOOLS).toEqual(['claude', 'codex', 'opencode', 'pi']);
 });
 
-it('distinguishes a missing Antigravity CLI from an installed one that needs login', async () => {
-  const spec = acpSpec('antigravity')!;
-  const f = await fixture('auth');
-  const env = { ...f.env, PATH: '' };
-  await expect(createAcpAdapter(spec, env).detect()).resolves.toEqual({
-    installed: false,
-    authenticated: false,
-    status: 'notInstalled',
-  });
-  const bin = path.join(f.root, '.local', 'bin');
-  await mkdir(bin, { recursive: true });
-  const executable = path.join(bin, 'agy');
-  const acpFixture = path.resolve(
-    import.meta.dirname,
-    '../fixtures/acp-agent.mjs',
-  );
-  await writeFile(
-    executable,
-    `#!${process.execPath}
-if (process.argv[2] !== 'acp') process.exit(1);
+it.each([
+  ['antigravity', 'agy', ['acp'], 'agy acp --login'],
+  ['command-code', 'command-code', ['acp'], 'command-code login'],
+  ['trae', 'traecli', ['acp', 'serve'], 'traecli login'],
+] as const)(
+  'detects missing, signed-out and ready %s installations',
+  async (tool, command, args, signIn) => {
+    const spec = acpSpec(tool)!;
+    const f = await fixture('auth');
+    const bin = path.join(f.root, '.local', 'bin');
+    const env = { ...f.env, PATH: tool === 'command-code' ? bin : '' };
+    const adapter = createAcpAdapter(spec, env);
+    await expect(adapter.detect()).resolves.toEqual({
+      installed: false,
+      authenticated: false,
+      status: 'notInstalled',
+    });
+    await mkdir(bin, { recursive: true });
+    const acpFixture = path.resolve(
+      import.meta.dirname,
+      '../fixtures/acp-agent.mjs',
+    );
+    await writeFile(
+      path.join(bin, command),
+      `#!${process.execPath}
+if (JSON.stringify(process.argv.slice(2)) !== ${JSON.stringify(JSON.stringify(args))}) process.exit(1);
 void import(${JSON.stringify(acpFixture)});
 `,
-    { mode: 0o755 },
-  );
-  const adapter = createAcpAdapter(spec, env);
-  await expect(adapter.detect()).resolves.toMatchObject({
-    installed: true,
-    authenticated: false,
-    status: 'needsLogin',
-    statusReason: 'notLoggedIn',
-    statusDetail:
-      'Run agy acp --login on the runtime as the account that runs the Runner, then detect again.',
-  });
-  env.ACP_FIXTURE_VARIANT = '';
-  await expect(adapter.detect()).resolves.toMatchObject({
-    installed: true,
-    authenticated: true,
-    status: 'ready',
-    models: [
-      { id: 'one', name: 'Model One' },
-      { id: 'two', name: 'Model Two' },
-    ],
-  });
-});
+      { mode: 0o755 },
+    );
+    await expect(adapter.detect()).resolves.toMatchObject({
+      installed: true,
+      authenticated: false,
+      version: '1.2.3',
+      status: 'needsLogin',
+      statusReason: 'notLoggedIn',
+      statusDetail: `Run ${signIn} on the runtime as the account that runs the Runner, then detect again.`,
+    });
+    env.ACP_FIXTURE_VARIANT = 'permission';
+    env.ACP_FIXTURE_MODES =
+      tool === 'command-code' ? 'default,bypass' : 'default,bypass_permissions';
+    await expect(adapter.detect()).resolves.toMatchObject({
+      installed: true,
+      authenticated: true,
+      version: '1.2.3',
+      status: 'ready',
+      models: [
+        { id: 'one', name: 'Model One' },
+        { id: 'two', name: 'Model Two' },
+      ],
+    });
+    const messages = await f.messages();
+    const methods = messages.map(({ method }) => method);
+    expect(methods).not.toContain('session/prompt');
+    expect(methods).not.toContain('session/set_mode');
+    expect(methods).not.toContain('session/set_config_option');
+    expect(messages).toContainEqual(
+      expect.objectContaining({
+        id: 'permission-1',
+        result: { outcome: { outcome: 'cancelled' } },
+      }),
+    );
+  },
+);
+
+it.each([
+  ['default,bypass_permissions', 'bypass_permissions'],
+  ['default,auto', null],
+] as const)(
+  'sets the advertised full-access mode before prompting TRAE (%s)',
+  async (modes, selectedMode) => {
+    const f = await fixture('legacy', {}, { ACP_FIXTURE_MODES: modes });
+    const adapter = createAcpAdapter(
+      {
+        ...acpSpec('trae')!,
+        launchers: [
+          {
+            command: path.basename(process.execPath),
+            dirs: [path.dirname(process.execPath)],
+            args: [
+              path.resolve(import.meta.dirname, '../fixtures/acp-agent.mjs'),
+            ],
+          },
+        ],
+      },
+      f.env,
+    );
+    const result = await adapter.start(f.session).result;
+    expect(result).toMatchObject({ exit: 'completed' });
+    const requests = (await f.messages()).filter(({ method }) =>
+      [
+        'session/set_mode',
+        'session/set_config_option',
+        'session/prompt',
+      ].includes(method),
+    );
+    expect(requests).toMatchObject(
+      selectedMode
+        ? [
+            {
+              method: 'session/set_mode',
+              params: { sessionId: 'fixture-session', modeId: selectedMode },
+            },
+            { method: 'session/prompt' },
+          ]
+        : [{ method: 'session/prompt' }],
+    );
+  },
+);
 
 it.each(['', 'legacy', 'unsupported', 'auth', 'initializeAuth', 'permission'])(
   'detects %s without a prompt and distinguishes authentication from authMethods',
@@ -707,7 +779,15 @@ it('starts dsh with the full-access permission environment', async () => {
 it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
   'runs %s in the task directory, applies the model and suppresses load replay',
   async (variant) => {
-    const f = await fixture(variant);
+    const commandCode = acpSpec('command-code')!;
+    const f =
+      variant === '' || variant === 'resume'
+        ? await fixture(
+            variant,
+            { id: commandCode.id, modes: commandCode.modes, allowAll: false },
+            { ACP_FIXTURE_AGENT_NAME: commandCode.name },
+          )
+        : await fixture(variant);
     const handle = f.adapter.start({
       ...f.session,
       resumeSessionId: 'fixture-session',
@@ -726,9 +806,17 @@ it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
     const transcript = JSON.stringify(events);
     expect(transcript).toContain('Task instructions');
     expect(transcript).toContain('Task input');
-    expect(transcript).toContain(`cwd=${f.root}`);
+    expect(transcript).toContain(
+      `cwd=${f.root} model=${variant === 'unsupported' ? 'one' : 'two'}`,
+    );
     expect(transcript).not.toContain('REPLAY MUST NOT APPEAR');
-    expect(events.filter((event) => event.type === 'toolUse')).toHaveLength(1);
+    expect(events.filter((event) => event.type === 'toolUse')).toMatchObject([
+      {
+        tool: 'Read',
+        input: { kind: 'read', title: 'Read', path: 'test' },
+        meta: { toolUseId: 'tool-1' },
+      },
+    ]);
     expect(events.filter((event) => event.type === 'toolResult')).toHaveLength(
       1,
     );
@@ -742,9 +830,59 @@ it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
   },
 );
 
-it.each(['misapply', 'network', 'auth', 'promptAuth'])(
+it('reports late ACP tool details using the original call id', async () => {
+  const f = await fixture('late-tool-details');
+  const handle = f.adapter.start(f.session);
+  const steps: AdapterEvent[] = [];
+  for await (const event of handle.events) {
+    if (event.type === 'toolUse' || event.type === 'toolResult')
+      steps.push(event);
+  }
+  expect(await handle.result).toMatchObject({ exit: 'completed' });
+  const meta = { toolUseId: 'tool-1' };
+  const details = {
+    kind: 'read',
+    locations: [{ path: '/work/example.txt', line: 2 }],
+    offset: 2,
+  };
+  expect(steps).toMatchObject([
+    {
+      type: 'toolUse',
+      tool: 'Opening file',
+      input: { title: 'Opening file', offset: 2 },
+      meta,
+    },
+    {
+      type: 'toolUse',
+      tool: 'Opening file',
+      input: { ...details, title: 'Opening file' },
+      meta,
+    },
+    {
+      type: 'toolUse',
+      tool: 'Read example.txt',
+      input: { ...details, title: 'Read example.txt' },
+      meta,
+    },
+    {
+      type: 'toolResult',
+      tool: 'Read example.txt',
+      output: 'read result',
+      meta: { ...meta, isError: false },
+    },
+  ]);
+});
+
+it.each([
+  ['misapply', 'modelUnavailable'],
+  ['network', 'toolProcess'],
+  ['modelSwitchRejected', 'modelUnavailable'],
+  ['modelServiceOutage', 'toolNetwork'],
+  ['auth', 'toolAuth'],
+  ['promptAuth', 'toolAuth'],
+])(
   'stops %s without a silent model or session fallback',
-  async (variant) => {
+  async (variant, reason) => {
     const f = await fixture(variant);
     const handle = f.adapter.start({
       ...f.session,
@@ -753,14 +891,7 @@ it.each(['misapply', 'network', 'auth', 'promptAuth'])(
     });
     expect(await handle.result).toMatchObject({
       exit: 'error',
-      error: {
-        reason:
-          variant === 'misapply'
-            ? 'modelUnavailable'
-            : variant.includes('Auth') || variant === 'auth'
-              ? 'toolAuth'
-              : 'toolProcess',
-      },
+      error: { reason },
     });
     const methods = (await f.messages()).map((message) => message.method);
     if (variant !== 'promptAuth')
@@ -793,6 +924,51 @@ it('keeps the tool’s own words alongside the fixed sign-in instruction when a 
   expect(result.error?.message).toContain('then detect again');
   expect(result.error?.message).toContain('Fixture error');
 });
+
+it.each(['raw-command', 'title-only'])(
+  'reports a long ACP command with %s input and continues streaming',
+  async (variant) => {
+    const command = `echo '${'界💡'.repeat(100)}'`;
+    const f = await fixture(variant, {}, { ACP_FIXTURE_LONG_COMMAND: command });
+    const received: RunEvent[] = [];
+    const client = new ApiClient({
+      server: 'http://fixture.test',
+      headers: {},
+      fetch: async (_url, request) => {
+        const parsed = EventsRequestSchema.safeParse(
+          JSON.parse(String(request?.body)),
+        );
+        if (!parsed.success)
+          return Response.json({ error: 'Invalid events' }, { status: 400 });
+        received.push(...parsed.data.events);
+        return Response.json({ data: {} });
+      },
+    });
+    const spool = EventSpool.open({
+      runsDir: f.root,
+      runId: 'long-command',
+      client,
+      firstSeq: 1,
+    });
+    const handle = f.adapter.start(f.session);
+    for await (const event of handle.events) {
+      spool.push(event);
+      if (event.type === 'toolUse') await spool.flush();
+    }
+    expect(await handle.result).toMatchObject({ exit: 'completed' });
+    expect(await spool.drain(1_000)).toBe(true);
+    const use = received.find((event) => event.type === 'toolUse');
+    const result = received.find((event) => event.type === 'toolResult');
+    expect(use?.tool?.length).toBeLessThanOrEqual(MAX_EVENT_TOOL_LENGTH);
+    expect(result?.tool).toBe(use?.tool);
+    expect(use?.input).toEqual({
+      kind: 'execute',
+      title: command,
+      ...(variant === 'raw-command' ? { command } : {}),
+    });
+    expect(received.at(-1)?.content).toBe('continued after the command');
+  },
+);
 
 it('merges a turn’s small consecutive text chunks into about one event instead of one per chunk', async () => {
   const f = await fixture('chunky');

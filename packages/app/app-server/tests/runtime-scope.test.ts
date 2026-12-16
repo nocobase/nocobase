@@ -4,13 +4,16 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AppConfig, restartOrchestratorToken } from '../src/config/index.js';
 import {
+  createAppFromRuntime,
   createAppPaths,
   resolveAppRouting,
   resolveAppScopeEnv,
   resolveAppScopePaths,
   resolveAppScopeRuntime,
   type AppPathOptions,
+  type AppRuntimeContext,
   type AppScope,
 } from '../src/runtime/index.js';
 
@@ -187,6 +190,43 @@ describe('application routing', () => {
         internalBasePath: '',
       },
     });
+  });
+  it('binds scope.restartOrchestrator to restartOrchestratorToken when provided', async () => {
+    const rootDir = createTempDirectory();
+    const paths = createAppPaths({ rootDir });
+    const restart = vi.fn(async () => ({ accepted: true as const }));
+    const config = new AppConfig();
+    await config.load();
+    const runtime: AppRuntimeContext = {
+      definition: { plugins: [], routes: [], serviceProviders: [] },
+      scope: createScope({ rootDir, restartOrchestrator: { restart } }),
+      mode: 'embedded',
+      env: {},
+      paths,
+      routing: { name: 'main', publicBasePath: '', internalBasePath: '' },
+      config,
+    };
+
+    const app = createAppFromRuntime(runtime);
+    expect(app.container.has(restartOrchestratorToken)).toBe(true);
+    await app.container.resolve(restartOrchestratorToken).restart({
+      scope: 'rolling',
+      reason: 'pending config',
+      paths: ['feature.label'],
+    });
+    expect(restart).toHaveBeenCalledWith({
+      scope: 'rolling',
+      reason: 'pending config',
+      paths: ['feature.label'],
+    });
+
+    const withoutOrchestrator = createAppFromRuntime({
+      ...runtime,
+      scope: createScope({ rootDir }),
+    });
+    expect(withoutOrchestrator.container.has(restartOrchestratorToken)).toBe(
+      false,
+    );
   });
 });
 

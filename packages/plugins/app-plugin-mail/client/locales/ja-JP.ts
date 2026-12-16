@@ -7,6 +7,8 @@ import pagesJaJP from '../../shared/locales/pages.ja-JP.js';
 const jaJP: LocaleResource<typeof enUS> = {
   ...pagesJaJP,
   content: {
+    memberSyncPending:
+      '本文のダウンロードが完了していません。メンバーの次回の同期後に表示できます。',
     tooLarge:
       '本文が16 MiBの閲覧制限を超えています。元のメールボックスで開きます。添付ファイルは引き続きダウンロードできます。',
     deferred:
@@ -27,6 +29,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     selectPage: 'ページ {{page}}',
     jumpTo: 'ページへ',
     go: '行く',
+    pageOf: '{{page}} / {{pageCount}} ページ',
+    firstPage: '最初のページ',
+    lastPage: '最後のページ',
   },
   logs: {
     pagination: 'ログのページネーション',
@@ -45,6 +50,32 @@ const jaJP: LocaleResource<typeof enUS> = {
     refresh: '更新',
   },
   workspace: {
+    pagination: 'メッセージページ',
+    pageNumber: 'ページ {{page}}',
+    pageRange: '{{start}}-{{end}}/{{total}}',
+    noResults: '0 件の結果',
+    accountOfMessage: 'アカウント',
+    clearSearch: '検索をクリア',
+    filter: 'フィルター',
+    loadingConversation: '会話を読み込み中…',
+    noMatchingAccounts: '一致するアカウントはありません',
+    participantHint: 'この人が送信または受信したメールを表示します。',
+    participantDomainHint:
+      '完全なアドレス、またはドメイン全体を対象にする場合は @ドメイン を入力してください。',
+    removeParticipantFilter: '参加者フィルター {{value}} を解除',
+    selectMessageHint: '一覧から会話を選ぶか、フィルターで絞り込んでください。',
+    batch: {
+      actions: '選択したメールの操作',
+      addLabel: 'ラベルを追加',
+      clear: '選択を解除',
+      deleteConfirm: '選択した {{count}} 件の会話を削除しますか？',
+      deleteDescription:
+        'メールはゴミ箱に移動します。すでにゴミ箱にあるメールは完全に削除されます。',
+      result: '成功 {{succeeded}} 件、失敗 {{failed}} 件。',
+      select: '{{subject}} を選択',
+      selectAll: 'このページをすべて選択',
+      selected: '{{count}} 件選択中',
+    },
     imapSourceRequired:
       'このメッセージを移動または削除する前に、移動元のフォルダーを開いてください。',
     imapTrashMissing:
@@ -81,12 +112,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     quotedMessage: '引用メッセージ',
     uploadImage: '画像をアップロードする',
     invalidImageType: 'PNG、JPEG、GIF、または WebP 画像を選択します。',
-    pagination: 'メッセージページ',
+    inlineImagesFailed:
+      '一部の画像を添付できなかったため、本文にそのまま埋め込まれています。一部のメールアプリでは表示されない場合があります。',
     previousPage: '前のページへ',
     nextPage: '次のページ',
-    pageNumber: 'ページ {{page}}',
-    pageRange: '{{start}}-{{end}}/{{total}}',
-    noResults: '0 件の結果',
     submissionUnknown:
       '送信結果が確認できませんでした。再度送信する前にプロバイダーにメールボックスを確認してください。',
     submissionPartial:
@@ -110,8 +139,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     allMail: 'すべてのメール',
     search: 'メール検索',
     participant: '参加者',
-    participantHint:
-      '完全な電子メール アドレスまたは @ドメイン。 From、To、Cc のみに一致します。',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid:
       '有効な完全な電子メール アドレスまたは @ドメインを入力してください。',
     unreadOnly: '未読',
@@ -147,7 +175,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     attachmentCount: '{{count}} アタッチメント',
     unknownSender: '不明な送信者',
     noSubject: '(主語なし)',
-    loadMore: 'もっと読み込む',
     loadEarlier: '以前のメッセージをロードする',
     loading: 'メールを読み込み中…',
     syncAll: 'すべてのメールボックスを同期します',
@@ -216,6 +243,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       fontSizeSmall: '小',
       fontSizeNormal: 'ノーマル',
       fontSizeLarge: '大',
+      linkAddress: 'リンクのアドレス',
+      imageAddress: '画像のアドレス',
+      insert: '挿入',
+      removeLink: 'リンクを解除',
+      invalidAddress: 'https:// で始まるアドレスを入力してください。',
     },
     scheduledAt: '後で送信 (オプション)',
     scheduleSendToggle: 'スケジュール送信',
@@ -290,7 +322,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     cancel: 'キャンセル',
     saving: '保存中…',
     variablesHelp:
-      '{{record.customer.name}} などのプレースホルダーを使用します。このコンポーネントを埋め込むページは、対応するデータを提供する必要があります。一致しないプレースホルダーは変更されません。',
+      '作成元のレコードの情報（顧客名など）を差し込むには、その項目を二重の波かっこで囲んで入力します：{{record.customer.name}}。レコードにない情報は入力したまま残ります。',
   },
   labels: {
     list: 'ラベル',
@@ -330,6 +362,33 @@ const jaJP: LocaleResource<typeof enUS> = {
       violet: 'バイオレット',
       pink: 'ピンク',
     },
+  },
+  personal: {
+    discardTitle: '保存されていない変更を破棄しますか？',
+    discardDescription: '変更はまだ保存されていません。続行すると失われます。',
+    keepEditing: '編集を続ける',
+    discard: '変更を破棄',
+    clearSearch: '検索をクリア',
+    searchSignatures: '署名を検索',
+    searchTemplates: 'テンプレートを検索',
+    searchLabels: 'ラベルを検索',
+    signatureSaved: '署名を保存しました',
+    templateSaved: 'テンプレートを保存しました',
+    labelSaved: 'ラベルを保存しました',
+    defaultSignature: '既定の署名にする',
+    defaultSignatureHint:
+      'このアカウントで新しいメールを作成するときに追加されます。既定の署名はアカウントごとに 1 つです。',
+    imageTooLarge: '512 KB 以下の画像を選択してください。',
+    imageUnsupported:
+      'PNG、JPEG、GIF、WebP のいずれかの画像を選択してください。',
+    goToMail: 'メールへ',
+    goToMailSettings: 'メールボックス接続へ',
+    goToAccounts: 'アカウントへ',
+    signaturesNeedAccount:
+      '署名はメールアカウントに属します。先にアカウントを接続してください。',
+    moreActions: 'その他の操作',
+    showPassword: 'パスワードを表示',
+    hidePassword: 'パスワードを隠す',
   },
   settings: {
     eyebrow: 'コミュニケーション',
@@ -673,6 +732,126 @@ const jaJP: LocaleResource<typeof enUS> = {
       'メールプロバイダーが操作を拒否しました。プロバイダーの設定と以下のエラーコードを確認してください。',
     unknown:
       '予期しない理由によりメール操作が失敗しました。以下のエラー コードをメール管理者と共有してください。',
+  },
+  configForms: {
+    section: {
+      title: 'メールボックス',
+      description:
+        'メンバーがメールボックスを接続するメールプロバイダーと、メールの同期方法',
+      providers: 'メールプロバイダー',
+    },
+    callback: {
+      title: 'OAuth リダイレクト URL',
+      description:
+        'Gmail または Microsoft 365 のプロバイダーを追加する前に、この URL を Google Cloud Console または Microsoft Entra ID に登録してください。',
+    },
+    variants: {
+      gmail: {
+        title: 'Gmail',
+        description: 'Google OAuth で Gmail または Google Workspace に接続',
+        hint: 'Google Cloud Console で種類が「ウェブ アプリケーション」の OAuth クライアントを作成し、プロバイダーの上に表示されている OAuth リダイレクト URL を「承認済みのリダイレクト URI」に追加してから、クライアント ID とクライアント シークレットをここに入力します。',
+      },
+      microsoft: {
+        title: 'Microsoft 365',
+        description: 'Microsoft Entra ID で Exchange Online に接続',
+        hint: 'Microsoft Entra ID にアプリケーションを登録し、プロバイダーの上に表示されている OAuth リダイレクト URL を Web リダイレクト URI に追加してクライアント シークレットを作成し、アプリケーション（クライアント）ID とシークレットをここに入力します。',
+      },
+      'imap-smtp': {
+        title: 'IMAP / SMTP',
+        description:
+          '社内メールサーバーなど、IMAP と SMTP に対応したメールサービス',
+        hint: 'ここに保存するのはサーバーのアドレスだけなので、シークレットは不要です。メンバーはメールボックスを接続するときに自分のアドレスとパスワードまたはアプリ パスワードを入力します。',
+      },
+    },
+    fields: {
+      enabled: {
+        title: '有効',
+        description:
+          'メンバーはこのプロバイダーで新しいメールボックスを接続できます。',
+      },
+      clientId: {
+        title: 'クライアント ID',
+      },
+      clientSecret: {
+        title: 'クライアント シークレット',
+        description:
+          '暗号化して保存します。編集時に空のままにすると現在のシークレットを保持します。',
+      },
+      scopes: {
+        title: 'スコープ',
+        description: '既定の代わりに要求する OAuth スコープ。',
+      },
+      pushTopicName: {
+        title: 'Pub/Sub トピック',
+        description:
+          'リアルタイム同期に使う Google Cloud Pub/Sub トピック（例: projects/<project>/topics/<topic>）。プッシュ Webhook URL も設定してください。',
+      },
+      tenant: {
+        title: 'テナント',
+        description:
+          'common、organizations、またはディレクトリ（テナント）ID。',
+      },
+      imapHost: {
+        title: 'IMAP ホスト',
+      },
+      imapPort: {
+        title: 'IMAP ポート',
+      },
+      imapSecure: {
+        title: 'IMAP で最初から TLS',
+        description: '最初から TLS で接続します。通常はポート 993 です。',
+      },
+      smtpHost: {
+        title: 'SMTP ホスト',
+      },
+      smtpPort: {
+        title: 'SMTP ポート',
+      },
+      smtpSecure: {
+        title: 'SMTP で最初から TLS',
+        description: '最初から TLS で接続します。通常はポート 465 です。',
+      },
+      sentCopyMode: {
+        title: '送信済みのコピー',
+        description:
+          'server: メールサーバーが送信済みメールを保存します。client: サーバーが保存しない場合に、アプリケーションが送信済みフォルダーへコピーを保存します。',
+      },
+      automaticSyncIntervalMs: {
+        title: '自動同期の間隔（ミリ秒）',
+        description: '接続済みメールボックスを同期する間隔。60000 以上。',
+      },
+      syncBatchSize: {
+        title: '同期 1 回あたりのメール数',
+        description: '1〜200。',
+      },
+      logRetentionDays: {
+        title: 'ログの保存期間（日）',
+        description: '完了した同期と送信の記録を保存する日数。0 は無期限です。',
+      },
+      oauthCallbackUrl: {
+        title: 'OAuth リダイレクト URL のパス',
+        description:
+          'Google と Microsoft が承認後に戻る先。config.yml または MAIL_OAUTH_CALLBACK_URL で設定します。',
+      },
+      oauthReturnUrl: {
+        title: '承認後のページ',
+        description: 'メールボックスを接続したメンバーが移動するページ。',
+      },
+      pushWebhookUrl: {
+        title: 'プッシュ Webhook URL',
+        description: 'Gmail のプッシュ通知を受け取る公開 URL。',
+      },
+      pushWebhookSecret: {
+        title: 'プッシュ Webhook シークレット',
+        description:
+          'プッシュ通知が自分の Pub/Sub サブスクリプションから来たことを確認します。',
+      },
+      jobs: {
+        title: 'ジョブ設定',
+        description:
+          '同期と予約送信に使うジョブ設定。空なら jobs.default に従います。',
+      },
+    },
   },
 };
 

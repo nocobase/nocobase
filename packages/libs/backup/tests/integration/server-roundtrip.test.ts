@@ -1,4 +1,5 @@
 // db-test-portability: dialect-specific — exercise actual native database dump and restore clients.
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   mkdir,
@@ -14,7 +15,12 @@ import Sqlite from 'better-sqlite3';
 import { createConnection } from 'mysql2/promise';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createBackup, restoreBackup, verifyBackup } from '../../src/index.js';
+import {
+  assertBackupDatabasesIdle,
+  createBackup,
+  restoreBackup,
+  verifyBackup,
+} from '../../src/index.js';
 import type {
   BackupConnection,
   BackupReader,
@@ -311,6 +317,160 @@ exec ${shell(client)} "$@"`,
       expect(await readFile(join(disk, 'old.txt'), 'utf8')).toBe(
         'current file',
       );
+    },
+    60_000,
+  );
+
+  it.skipIf(!pgTest)(
+    'restores the public tenant schema without replacing a sibling',
+    async () => {
+      if (connection.dialect !== 'postgres')
+        throw new Error('Expected PostgreSQL');
+      target.connections = [{ ...connection, schema: 'public' }];
+      await query(
+        `CREATE SCHEMA sibling;
+      CREATE TABLE sibling.uploads (id int);
+      INSERT INTO public.uploads(id, content) VALUES (1, 'before')`,
+        name,
+      );
+      const saved = await createBackup(target, {
+        output: archive,
+        tmpDir: root,
+      });
+      expect(saved.manifest.connections[0]).toMatchObject({
+        server: { schema: 'public' },
+      });
+      await query(
+        `UPDATE public.uploads SET content = 'after';
+      INSERT INTO sibling.uploads VALUES (2)`,
+        name,
+      );
+      await restoreBackup(archive, target, { tmpDir: root });
+      expect(await query('SELECT content FROM public.uploads', name)).toEqual([
+        { content: 'before' },
+      ]);
+      expect(await query('SELECT id FROM sibling.uploads', name)).toEqual([
+        { id: 2 },
+      ]);
+    },
+    60_000,
+  );
+
+  it.skipIf(!pgTest)(
+    'backs up and restores only the tenant schema while a sibling remains online',
+    async () => {
+      if (connection.dialect !== 'postgres')
+        throw new Error('Expected PostgreSQL');
+      const tenant = { ...connection, schema: 'lab_*' };
+      target.connections = [tenant];
+      target.keyFingerprints = [{ version: '1', fingerprint: 'a'.repeat(64) }];
+      await query(
+        `CREATE SCHEMA "lab_*";
+      CREATE SCHEMA lab_b;
+      CREATE TABLE "lab_*".uploads (id serial PRIMARY KEY, disk text, path text, content text);
+      CREATE TABLE lab_b.private_rows (value text);
+      INSERT INTO lab_b.private_rows VALUES ('sibling-only');
+      INSERT INTO "lab_*".uploads(content) VALUES ('before')`,
+        name,
+      );
+      const saved = await createBackup(target, {
+        output: archive,
+        tmpDir: root,
+      });
+      const dump = saved.manifest.connections[0]!;
+      if (dump.mode !== 'dump') throw new Error('Expected dump');
+      expect(dump.server.schema).toBe(tenant.schema);
+      execFileSync('tar', ['-xzf', archive, '-C', root, dump.path]);
+      const sql = execFileSync(
+        target.tools?.pgRestore ?? 'pg_restore',
+        ['-f', '-', join(root, dump.path)],
+        { encoding: 'utf8' },
+      );
+      expect(sql).toContain('before');
+      expect(sql).not.toMatch(/lab_b|sibling-only|public\.uploads/);
+      await query(
+        `UPDATE "lab_*".uploads SET content = 'after';
+      CREATE TABLE "lab_*".later(id int);
+      UPDATE lab_b.private_rows SET value = 'live'`,
+        name,
+      );
+      const sibling = {
+        ...target,
+        connections: [{ ...tenant, schema: 'lab_b' }],
+        keyFingerprints: [{ version: '1', fingerprint: 'b'.repeat(64) }],
+      };
+      const mismatch = {
+        code: 'RESTORE_SERVER_MISMATCH',
+        message: expect.stringContaining('PostgreSQL backup schema'),
+      };
+      expect(
+        await verifyBackup(archive, { target: sibling, tmpDir: root }),
+      ).toMatchObject({
+        ok: false,
+        problems: [mismatch],
+      });
+      await expect(
+        restoreBackup(archive, sibling, { tmpDir: root }),
+      ).rejects.toMatchObject(mismatch);
+      // A manifest naming the target must not turn a dump with no matching
+      // objects into a successful, destructive empty restore.
+      const mislabeled = join(root, 'mislabeled.tgz');
+      const manifest = structuredClone(saved.manifest);
+      const entry = manifest.connections[0]!;
+      if (entry.mode !== 'dump') throw new Error('Expected dump');
+      entry.server.schema = 'lab_b';
+      await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
+      execFileSync('tar', ['-xzf', archive, '-C', root, 'index.jsonl']);
+      execFileSync('tar', [
+        '-czf',
+        mislabeled,
+        '-C',
+        root,
+        'manifest.json',
+        'index.jsonl',
+        dump.path,
+      ]);
+      await expect(
+        restoreBackup(
+          mislabeled,
+          { ...sibling, keyFingerprints: target.keyFingerprints },
+          { tmpDir: root },
+        ),
+      ).rejects.toMatchObject({
+        code: 'BACKUP_DATABASE_INTEGRITY',
+        message: expect.stringContaining('declared backup schema'),
+      });
+      expect(await query('SELECT content FROM "lab_*".uploads', name)).toEqual([
+        { content: 'after' },
+      ]);
+      expect(await query('SELECT * FROM lab_b.private_rows', name)).toEqual([
+        { value: 'live' },
+      ]);
+      const other = new pg.Client({
+        host,
+        port,
+        user: username,
+        password,
+        database: name,
+      });
+      try {
+        await other.connect();
+        await other.query('BEGIN; SELECT * FROM lab_b.private_rows');
+        await assertBackupDatabasesIdle(target.connections);
+        await restoreBackup(archive, target, { tmpDir: root });
+        expect(
+          (await other.query('SELECT * FROM lab_b.private_rows')).rows,
+        ).toEqual([{ value: 'live' }]);
+      } finally {
+        await other.end();
+      }
+      expect(await query('SELECT content FROM "lab_*".uploads', name)).toEqual([
+        { content: 'before' },
+      ]);
+      await expect(
+        query('SELECT * FROM "lab_*".later', name),
+      ).rejects.toThrow();
+      expect(await query('SELECT * FROM public.uploads', name)).toEqual([]);
     },
     60_000,
   );

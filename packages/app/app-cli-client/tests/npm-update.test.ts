@@ -21,8 +21,11 @@ import { installSkills, type SkillsEnvironment } from '../src/skills.ts';
 import {
   detectInstallation,
   installNpmVersion,
+  latestArtifact,
+  latestResolution,
   NpmUnavailableError,
 } from '../src/install.ts';
+import { ApiClient } from '../src/lib/http.ts';
 import {
   updateCli,
   updateHint,
@@ -62,15 +65,19 @@ function tarball(version: string): Uint8Array {
  * A server whose answer for acme is `npm` (the package at `version`) to a caller that sends `accept=npm`, and the
  * tarball of `version` otherwise (`tarball: true` answers the tarball to everyone, as a server with one does).
  */
-function fakeServer(version: string, options: { tarball?: boolean } = {}) {
+function fakeServer(
+  version: string,
+  options: { tarball?: boolean; distBase?: string } = {},
+) {
   const bytes = tarball(version);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
-  const file = `/api/agents/dist/products/acme/versions/${version}/files/acme.tar.gz`;
+  const base = options.distBase ?? '/api/agents/dist';
+  const file = `${base}/products/acme/versions/${version}/files/acme.tar.gz`;
   const requests: string[] = [];
   const fetcher = (async (input: URL | RequestInfo) => {
     const url = new URL(String(input));
     requests.push(`${url.pathname}${url.search}`);
-    if (url.pathname === `/app/api/agents/dist/products/acme/targets/${target}`)
+    if (url.pathname === `/app${base}/products/acme/targets/${target}`)
       return Response.json({
         data:
           url.searchParams.get('accept') === 'npm' && options.tarball !== true
@@ -96,6 +103,23 @@ function fakeServer(version: string, options: { tarball?: boolean } = {}) {
   }) as typeof fetch;
   return { fetch: fetcher, requests };
 }
+
+it('looks up artifacts and npm resolutions under a custom distribution base', async () => {
+  const distBase = '/api/tools/dist';
+  const server = fakeServer('2.1.0', { distBase });
+  const client = new ApiClient({ ...session, fetch: server.fetch });
+  const artifact = await latestArtifact(client, bin, target, distBase);
+  expect(artifact.url).toBe(
+    `${distBase}/products/acme/versions/2.1.0/files/acme.tar.gz`,
+  );
+  expect(await latestResolution(client, bin, target, distBase)).toMatchObject({
+    kind: 'npm',
+    package: '@acme/cli',
+    version: '2.1.0',
+  });
+  const resolve = `/app${distBase}/products/acme/targets/${target}`;
+  expect(server.requests).toEqual([resolve, `${resolve}?accept=npm`]);
+});
 
 /** A CLI installed alone from a tarball at `version`, as the install script leaves it. */
 function installCli(name: string, version: string) {

@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-plugin-file': patch
 '@nocobase/app-plugin-scheduler': patch
 ---

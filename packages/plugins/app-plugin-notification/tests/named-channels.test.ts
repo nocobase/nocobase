@@ -20,6 +20,7 @@ import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 function harness(
   config: NotificationConfigInput,
   store = new FakeNotificationStore(),
+  options: { readonly reconcileBatchSize?: number } = {},
 ) {
   const executor = new InlineJobExecutor();
   const sent = vi.fn(
@@ -77,6 +78,7 @@ function harness(
     registry,
     logger: createLogger({ level: 'silent' }),
     config,
+    ...options,
   });
   return {
     manager,
@@ -295,6 +297,132 @@ it('does not start persistence or job resources with an empty Channel map', asyn
     await h.manager.start();
     expect(listReady).not.toHaveBeenCalled();
     expect(setup).not.toHaveBeenCalled();
+  } finally {
+    await h.close();
+  }
+});
+
+/** A delivery an earlier run left waiting on channel `system`. */
+async function seedPending(store: FakeNotificationStore): Promise<string> {
+  const now = await store.now();
+  await store.create({
+    log: {
+      id: 'left-over',
+      sourceType: 'test',
+      messageSnapshot: {},
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+    },
+    deliveries: [
+      {
+        id: 'left-over-delivery',
+        notificationId: 'left-over',
+        channelName: 'system',
+        channelType: 'fake',
+        recipientSnapshot: { address: 'a@example.com' },
+        messageSnapshot: { to: 'a@example.com', text: 'Hello' },
+        providerType: 'fake',
+        attemptCount: 0,
+        status: 'pending',
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+  });
+  return 'left-over-delivery';
+}
+
+it('settles deliveries left waiting when every channel is disabled', async () => {
+  const store = new FakeNotificationStore();
+  const deliveryId = await seedPending(store);
+  const h = harness(
+    { channels: { system: { type: 'fake', enabled: false } } },
+    store,
+  );
+  try {
+    await h.manager.start();
+
+    expect(await store.getDelivery(deliveryId)).toMatchObject({
+      status: 'failed',
+      lastError: { code: 'PROVIDER_UNAVAILABLE' },
+    });
+    expect(h.sent).not.toHaveBeenCalled();
+  } finally {
+    await h.close();
+  }
+});
+
+it('recovers every expired lease in batches and refuses a batch size below one', async () => {
+  const store = new FakeNotificationStore();
+  await seedPending(store);
+  const expired = async (id: string): Promise<void> => {
+    const delivery = (await store.getDelivery('left-over-delivery'))!;
+    await store.create({
+      log: {
+        id: `log-${id}`,
+        sourceType: 'test',
+        messageSnapshot: {},
+        status: 'processing',
+        createdAt: delivery.createdAt,
+        updatedAt: delivery.createdAt,
+      },
+      deliveries: [
+        {
+          ...delivery,
+          id,
+          notificationId: `log-${id}`,
+          status: 'preparing',
+          leaseToken: `lease-${id}`,
+          leaseExpiresAt: '2000-01-01T00:00:00.000Z',
+        },
+      ],
+    });
+  };
+  await expired('stalled-1');
+  await expired('stalled-2');
+  const h = harness({ channels: { system: { type: 'fake' } } }, store, {
+    reconcileBatchSize: 1,
+  });
+  const recoverExpired = vi.spyOn(store, 'recoverExpired');
+  try {
+    await h.manager.start();
+
+    // Two full batches of one, then an empty one ends the pass.
+    expect(recoverExpired.mock.calls.map(([, limit]) => limit)).toEqual([
+      1, 1, 1,
+    ]);
+    // Both are released for delivery; this pass queues as many as one batch holds.
+    for (const id of ['stalled-1', 'stalled-2'])
+      expect((await store.getDelivery(id))?.leaseToken).toBeUndefined();
+  } finally {
+    await h.close();
+  }
+  expect(() =>
+    harness({ channels: {} }, new FakeNotificationStore(), {
+      reconcileBatchSize: 0,
+    }),
+  ).toThrow('reconcileBatchSize must be a positive integer');
+});
+
+it('does not queue a delivery again on every pass while its job waits', async () => {
+  const store = new FakeNotificationStore();
+  await seedPending(store);
+  const h = harness({ channels: { system: { type: 'fake' } } }, store);
+  // A queue that holds the job, like a busy worker pool.
+  const addJob = vi.spyOn(h.executor, 'addJob').mockResolvedValue({
+    jobId: '1',
+    jobName: 'notification.delivery',
+    enqueuedAt: new Date(),
+  });
+  const reconcile = (): Promise<void> =>
+    (h.manager as unknown as { reconcile(): Promise<void> }).reconcile();
+  try {
+    await h.manager.start();
+    await reconcile();
+    await reconcile();
+
+    expect(addJob).toHaveBeenCalledTimes(1);
   } finally {
     await h.close();
   }

@@ -10,7 +10,10 @@ import { preciseIntegerClient } from './precise-integers.js';
 import { OracleSchemaInspector } from './inspectors/oracle.js';
 
 import type { OracleConnectionConfig } from './config.js';
-export type { OracleConnectionConfig } from './config.js';
+export {
+  connectionConfigFields,
+  type OracleConnectionConfig,
+} from './config.js';
 
 const require = createRequire(import.meta.url);
 const Oracledb: unknown = require('oracledb') as unknown;

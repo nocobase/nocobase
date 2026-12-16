@@ -21,6 +21,16 @@ const ptBR: LocaleResource<typeof enUS> = {
     other: 'Outros',
   },
   options: {
+    roles: {
+      title: 'Funções e permissões',
+      view: 'Ver',
+      create: 'Criar',
+      edit: 'Editar',
+      delete: 'Excluir',
+      assign: 'Atribuir membros',
+      humanOnly:
+        'Alterar uma função muda o que seus membros podem fazer; somente uma pessoa conectada pode fazer isso.',
+    },
     defaultAndSharing: 'Usar escopo de dados padrão',
     actions: {
       assign: 'Gerenciar atribuições',

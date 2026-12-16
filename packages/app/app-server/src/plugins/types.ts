@@ -35,6 +35,8 @@ export interface AppPluginApplication<TConfig = object> {
 }
 
 export interface AppPluginProviderConstructor<TConfig = object> {
+  /** Static requirements, read without constructing the provider. */
+  readonly requiredConfigSections?: readonly string[];
   new (app: AppPluginApplication): ServiceProviderLifecycle;
   readonly __config?: TConfig;
 }
@@ -71,6 +73,7 @@ export interface AppServerPluginDefinition<TConfig = object> {
   readonly packageName: string;
   /** Absolute base directory for plugin-local contribution paths. */
   readonly baseDir: string;
+  readonly requiredConfigSections?: readonly string[];
   readonly serviceProviders?: readonly AppPluginProviderConstructor<TConfig>[];
   readonly routes?: readonly AppRouteContribution<AppPluginApplication>[];
   readonly database?: AppServerPluginDatabaseContribution;
@@ -83,6 +86,7 @@ export interface AppServerPlugin<TConfig = object> {
   readonly packageName: string;
   /** Absolute base directory for plugin-local contribution paths. */
   readonly baseDir: string;
+  readonly requiredConfigSections?: readonly string[];
   readonly serviceProviders: readonly AppPluginProviderConstructor<TConfig>[];
   readonly routes: readonly AppRouteContribution<AppPluginApplication>[];
   readonly database?: AppServerPluginDatabaseContribution;

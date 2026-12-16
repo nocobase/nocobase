@@ -7,6 +7,7 @@ import pagesZhTW from '../../shared/locales/pages.zh-TW.js';
 const zhTW: LocaleResource<typeof enUS> = {
   ...pagesZhTW,
   content: {
+    memberSyncPending: '內文尚未下載完成，成員下次同步後可查看。',
     tooLarge:
       '正文超出了 16 MiB 觀看限制。在您原來的郵箱中開啟它。附件仍然可以下載。',
     deferred: '僅同步訊息詳情。需要時下載正文。',
@@ -25,6 +26,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     selectPage: '頁{{page}}',
     jumpTo: '前往頁面',
     go: '去',
+    pageOf: '第 {{page}} 頁，共 {{pageCount}} 頁',
+    firstPage: '第一頁',
+    lastPage: '最後一頁',
   },
   logs: {
     pagination: '日誌分頁',
@@ -36,13 +40,37 @@ const zhTW: LocaleResource<typeof enUS> = {
     unread: '{{count}} 未讀訊息',
     syncLogs: '同步日誌',
     sendLogs: '傳送日誌',
-    devAccounts: '郵件帳戶',
+    devAccounts: '信箱帳號',
     devBulkSend: '批次傳送',
   },
   actions: {
     refresh: '重新整理',
   },
   workspace: {
+    pagination: '留言頁',
+    pageNumber: '頁{{page}}',
+    pageRange: '{{start}}-{{end}} 之 {{total}}',
+    noResults: '0 個結果',
+    accountOfMessage: '帳戶',
+    clearSearch: '清除搜尋',
+    filter: '篩選',
+    loadingConversation: '正在載入會話…',
+    noMatchingAccounts: '沒有符合的帳戶',
+    participantHint: '顯示此人寄出或收到的郵件。',
+    participantDomainHint: '輸入完整地址，或輸入 @網域 比對該網域下的所有人。',
+    removeParticipantFilter: '移除參與者篩選 {{value}}',
+    selectMessageHint: '從清單中選擇一個會話，或使用「篩選」縮小範圍。',
+    batch: {
+      actions: '所選郵件的操作',
+      addLabel: '新增標籤',
+      clear: '取消選取',
+      deleteConfirm: '刪除所選的 {{count}} 個會話？',
+      deleteDescription: '郵件將移至垃圾桶；已在垃圾桶中的郵件將被永久刪除。',
+      result: '成功 {{succeeded}} 封，失敗 {{failed}} 封。',
+      select: '選取 {{subject}}',
+      selectAll: '選取本頁全部',
+      selected: '已選 {{count}} 項',
+    },
     imapSourceRequired: '請開啟來源資料夾後再移動或刪除這封郵件。',
     imapTrashMissing: '此信箱沒有垃圾桶資料夾，請到郵件用戶端中操作。',
     deleteUnsupported: '此信箱不支援刪除，請到郵件用戶端中操作。',
@@ -72,12 +100,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     quotedMessage: '引用的訊息',
     uploadImage: '上傳圖片',
     invalidImageType: '選擇 PNG、JPEG、GIF 或 WebP 影像。',
-    pagination: '留言頁',
+    inlineImagesFailed:
+      '部分圖片未能作為附件上傳，已原樣保留在內文中，部分郵件用戶端可能無法顯示。',
     previousPage: '上一頁',
     nextPage: '下一頁',
-    pageNumber: '頁{{page}}',
-    pageRange: '{{start}}-{{end}} 之 {{total}}',
-    noResults: '0 個結果',
     submissionUnknown:
       '無法確認傳送結果。在再次傳送之前，請先與提供者檢查您的郵箱。',
     submissionPartial:
@@ -94,14 +120,13 @@ const zhTW: LocaleResource<typeof enUS> = {
     closeNavigation: '關閉郵箱導航',
     retry: '再試一次',
     noAccountsTitle: '連線您的第一個信箱',
-    connectAccount: '連線郵件帳戶',
+    connectAccount: '連線信箱帳號',
     title: '郵件',
-    allAccounts: '所有帳戶',
+    allAccounts: '所有帳號',
     allMail: '所有郵件',
     search: '搜尋郵件',
     participant: '參與者',
-    participantHint:
-      '完整的電子郵件地址或@domain。僅符合寄件者、收件者和副本。',
+    participantPlaceholder: '寄件人、收件人或 @網域',
     participantInvalid: '輸入有效的完整電子郵件地址或@domain。',
     unreadOnly: '未讀',
     starredOnly: '已加星標',
@@ -135,7 +160,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     attachmentCount: '{{count}} 附件',
     unknownSender: '未知寄件人',
     noSubject: '（無主題）',
-    loadMore: '載入更多',
     loadEarlier: '載入較早的訊息',
     loading: '正在載入郵件...',
     syncAll: '同步所有郵箱',
@@ -203,6 +227,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       fontSizeSmall: '小號',
       fontSizeNormal: '正常',
       fontSizeLarge: '大號',
+      linkAddress: '連結位址',
+      imageAddress: '圖片位址',
+      insert: '插入',
+      removeLink: '移除連結',
+      invalidAddress: '請輸入以 https:// 開頭的位址。',
     },
     scheduledAt: '稍後傳送（可選）',
     scheduleSendToggle: '安排傳送',
@@ -274,7 +303,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     cancel: '取消',
     saving: '正在儲存...',
     variablesHelp:
-      '使用佔位符，例如 {{record.customer.name}}。嵌入該元件的頁面必須提供相應的資料；不符的佔位符保持不變。',
+      '要填入所寫記錄中的資訊（例如客戶名稱），請用雙大括號寫出對應欄位：{{record.customer.name}}。記錄中沒有的資訊會按原樣保留。',
   },
   labels: {
     list: '標籤',
@@ -314,22 +343,47 @@ const zhTW: LocaleResource<typeof enUS> = {
       pink: '粉色',
     },
   },
+  personal: {
+    discardTitle: '放棄未儲存的修改？',
+    discardDescription: '你的修改尚未儲存，繼續操作將遺失這些修改。',
+    keepEditing: '繼續編輯',
+    discard: '放棄修改',
+    clearSearch: '清除搜尋',
+    searchSignatures: '搜尋簽名',
+    searchTemplates: '搜尋範本',
+    searchLabels: '搜尋標籤',
+    signatureSaved: '簽名已儲存',
+    templateSaved: '範本已儲存',
+    labelSaved: '標籤已儲存',
+    defaultSignature: '設為預設簽名',
+    defaultSignatureHint:
+      '用此帳號撰寫新郵件時自動加入。每個帳號只有一個預設簽名。',
+    imageTooLarge: '請選擇不超過 512 KB 的圖片。',
+    imageUnsupported: '請選擇 PNG、JPEG、GIF 或 WebP 圖片。',
+    goToMail: '前往郵件',
+    goToMailSettings: '前往信箱接入',
+    goToAccounts: '前往帳號',
+    signaturesNeedAccount: '簽名屬於信箱帳號，請先連接一個帳號。',
+    moreActions: '更多操作',
+    showPassword: '顯示密碼',
+    hidePassword: '隱藏密碼',
+  },
   settings: {
     eyebrow: '通訊',
     loading: '正在載入郵件設定...',
     authorizationSuccess:
-      '帳戶已連接。請選擇要同步的資料夾，選擇後開始匯入郵件。首次同步可能需要一些時間，可在同步記錄中查看進度。',
+      '帳號已連接。請選擇要同步的資料夾，選擇後開始匯入郵件。首次同步可能需要一些時間，可在同步記錄中查看進度。',
     authorizationFailure: '無法連線郵件帳號。再試一次。',
     initialSync: {
       title: '初始同步日期',
       description:
-        '選擇新帳戶的初始同步開始日期。每個帳戶的儲存日期顯示在帳戶清單中。',
+        '選擇新帳號的初始同步開始日期。每個帳號的儲存日期顯示在帳號清單中。',
       receivedAfter: '匯入之後收到的訊息',
       pickDate: '選擇日期',
     },
     syncFolders: {
       title: '確認同步範圍',
-      descriptionFirst: '帳戶已連線，確認範圍後開始首次同步。',
+      descriptionFirst: '帳號已連線，確認範圍後開始首次同步。',
       description: '確認本次同步的資料夾，後續自動同步也將沿用此範圍。',
       scope: '同步範圍',
       allFolders: '全信箱',
@@ -360,14 +414,14 @@ const zhTW: LocaleResource<typeof enUS> = {
       pending: '選擇同步資料夾後開始同步',
     },
     providers: {
-      title: '新增郵件帳戶',
+      title: '新增信箱帳號',
       description:
-        '先選擇郵件帳戶類型，再完成授權或填寫信箱憑證。連接後選擇要同步的資料夾，系統依首次同步起始日期匯入郵件。同步可能需要一些時間，取決於郵件數量與網路狀況。你可以在「同步記錄」中查看進度。',
+        '先選擇信箱帳號類型，再完成授權或填寫信箱憑證。連接後選擇要同步的資料夾，系統依首次同步起始日期匯入郵件。同步可能需要一些時間，取決於郵件數量與網路狀況。你可以在「同步記錄」中查看進度。',
       accountType: '郵件帳號型別',
-      chooseAccountType: '選擇帳戶型別',
+      chooseAccountType: '選擇帳號型別',
       emptyTitle: '未配置郵件提供商',
       emptyDescription: '要求管理員設定 Gmail、Microsoft 或 IMAP/SMTP 提供者。',
-      connect: '連線帳戶',
+      connect: '連線帳號',
       connecting: '正在連線...',
       connected: '{{count}} 已連線',
       configurationRequired: '請管理員先設定此郵件提供者',
@@ -379,39 +433,39 @@ const zhTW: LocaleResource<typeof enUS> = {
       displayName: '寄件者姓名（可選）',
     },
     accounts: {
-      emptyTitle: '沒有連線帳戶',
+      emptyTitle: '沒有連線帳號',
       sync: '同步',
       syncProgress: '{{pages}} 批次中的 {{messages}} 訊息',
       deactivate: '停用',
       deactivateTitle: '停用郵件帳號？',
       deactivateDescription:
-        '此帳號將停止同步和傳送郵件，並且將從郵件中心隱藏。同步郵件將在郵件管理中保持可用。您可以稍後再次啟用該帳戶。',
+        '此帳號將停止同步和傳送郵件，並且將在郵件中隱藏。同步郵件將在團隊郵件中保持可用。您可以稍後再次啟用該帳號。',
       deactivateCancel: '取消',
-      deactivateConfirm: '停用帳戶',
+      deactivateConfirm: '停用帳號',
       deactivating: '停用…',
       activate: '啟用',
-      remove: '刪除帳戶',
+      remove: '刪除帳號',
       removalFailed: '刪除失敗；自動重試',
       removing: '正在刪除...',
       removeTitle: '刪除郵件帳號？',
       removeDescription:
         '這將刪除此應用程式中儲存的同步郵件、資料夾、簽名、同步記錄和授權資料。它不會刪除您的提供者的郵件。',
-      removeLocalDataNotice: '僅此應用程式的本機帳戶資料將被刪除。',
+      removeLocalDataNotice: '僅此應用程式的本機帳號資料將被刪除。',
       removeCancel: '取消',
-      removeConfirm: '刪除帳戶',
+      removeConfirm: '刪除帳號',
     },
     identities: {
       title: '賬戶簽名',
       list: '簽名',
       loading: '正在載入簽名...',
       empty: '還沒簽名。',
-      emptyHint: '為連線的郵件帳戶建立一個。',
+      emptyHint: '為連線的信箱帳號建立一個。',
       formEyebrow: '簽名設定',
       new: '新簽名',
       edit: '編輯簽名',
       cancel: '取消',
-      account: '郵件帳戶',
-      chooseAccount: '選擇郵件帳戶',
+      account: '信箱帳號',
+      chooseAccount: '選擇信箱帳號',
       signatureFor: '簽名文本',
       signaturePlaceholder: '附加到傳出訊息的簽名',
       saving: '正在儲存...',
@@ -445,13 +499,13 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     eyebrow: '開發工具',
     title: '郵件遊樂場',
-    description: '針對連線的帳戶執行傳送和同步 API。該路線不包括在生產版本中。',
-    accountsTitle: '郵件帳戶',
+    description: '針對連線的帳號執行傳送和同步 API。該路線不包括在生產版本中。',
+    accountsTitle: '信箱帳號',
     accountsDescription: '連線和管理您的郵件帳號並選擇何時開始同步訊息。',
-    connectedAccountsTitle: '關聯帳戶',
-    connectedAccountsDescription: '管理郵件帳戶及其儲存的初始同步日期。',
-    connectedAccountsEmptyDescription: '選擇連線帳戶以連線您的第一個郵箱。',
-    associateAccount: '連線帳戶',
+    connectedAccountsTitle: '關聯帳號',
+    connectedAccountsDescription: '管理信箱帳號及其儲存的初始同步日期。',
+    connectedAccountsEmptyDescription: '選擇連線帳號以連線您的第一個郵箱。',
+    associateAccount: '連線帳號',
     templateManagement: '模板',
     labelManagement: '標籤',
     templateManagementTitle: '範本管理',
@@ -466,7 +520,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     actionsColumn: '操作',
     signatureManagement: '簽名',
     signatureManagementTitle: '簽名管理',
-    signatureManagementDescription: '管理每個連結帳戶的簽名。',
+    signatureManagementDescription: '管理每個連結帳號的簽名。',
     syncLogsCategory: '執行環境歷史記錄',
     sendLogsCategory: '交貨歷史',
     management: {
@@ -492,7 +546,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       bodyPlaceholder: '為每個收件人寫一則訊息。',
       review: '審核收件人',
       signatureSelected: '簽名：{{name}}',
-      accountRequired: '選擇帳戶和寄件者地址。',
+      accountRequired: '選擇帳號和寄件者地址。',
       recipientRequired: '新增至少一名有效收件人。',
       invalidRecipient: '先刪除或更正無效的收件者地址。',
       tooManyRecipients: '批次傳送最多支援100個收件人。',
@@ -509,7 +563,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     sendPageTitle: '傳送郵件',
     sendCategory: '操作',
-    sendPageDescription: '針對連線的帳戶及其主位址執行傳送 API 的郵件。',
+    sendPageDescription: '針對連線的帳號及其主位址執行傳送 API 的郵件。',
     account: '帳號',
     send: {
       title: '傳送訊息',
@@ -529,7 +583,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     sync: {
       title: '同步信箱',
-      description: '對新帳戶使用有界初始同步。存在基線遊標後使用增量同步。',
+      description: '對新帳號使用有界初始同步。存在基線遊標後使用增量同步。',
       mode: '模式',
       initial: '初始',
       incremental: '增量式',
@@ -606,11 +660,11 @@ const zhTW: LocaleResource<typeof enUS> = {
     gmailDomainPolicy:
       '您的 Google Workspace 管理員正在封鎖此 Gmail 操作。要求他們檢視此應用程式的網域策略。',
     gmailInsufficientPermissions:
-      '此 Google 帳戶尚未授予所需的 Gmail 許可權。重新連線並批准請求的存取。',
+      '此 Google 帳號尚未授予所需的 Gmail 許可權。重新連線並批准請求的存取。',
     gmailAuthError: 'Google 拒絕了郵箱憑證。重新連線Google帳號並重試。',
     gmailApiNotEnabled:
       '此 Google 專案未啟用 Gmail API。請求應用程式管理員啟用它。',
-    authentication: '郵件帳號授權無效或已過期。重新連線帳戶並重試。',
+    authentication: '郵件帳號授權無效或已過期。重新連線帳號並重試。',
     configuration: '郵件提供者配置不完整或無效。請郵件管理員檢查帳號設定。',
     recipient: '郵件提供者拒絕了一個或多個收件者。檢查地址和收件人策略。',
     content: '提供者拒絕了訊息內容。檢查郵件大小、格式和附件。',
@@ -619,6 +673,119 @@ const zhTW: LocaleResource<typeof enUS> = {
     timeout: '郵件服務未及時回應。重試前檢查郵箱狀態。',
     provider: '郵件提供者拒絕了該操作。檢查提供者設定和下面的錯誤程式碼。',
     unknown: '郵件操作因意外原因失敗。與郵件管理員分享以下錯誤程式碼。',
+  },
+  configForms: {
+    section: {
+      title: '信箱',
+      description: '成員連接信箱所用的郵件服務商，以及郵件同步方式',
+      providers: '郵件服務商',
+    },
+    callback: {
+      title: 'OAuth 回呼網址',
+      description:
+        '新增 Gmail 或 Microsoft 365 服務商前，先把這個網址登記到 Google Cloud Console 或 Microsoft Entra ID。',
+    },
+    variants: {
+      gmail: {
+        title: 'Gmail',
+        description: '透過 Google OAuth 連接 Gmail 或 Google Workspace',
+        hint: '在 Google Cloud Console 建立「網頁應用程式」類型的 OAuth 用戶端，把服務商上方顯示的 OAuth 回呼網址加入「已授權的重新導向 URI」，再把用戶端 ID 和用戶端密鑰填到這裡。',
+      },
+      microsoft: {
+        title: 'Microsoft 365',
+        description: '透過 Microsoft Entra ID 連接 Exchange Online',
+        hint: '在 Microsoft Entra ID 註冊應用程式，把服務商上方顯示的 OAuth 回呼網址新增為 Web 重新導向 URI 並建立用戶端密鑰，再把應用程式（用戶端）ID 和密鑰填到這裡。',
+      },
+      'imap-smtp': {
+        title: 'IMAP / SMTP',
+        description: '任何支援 IMAP 和 SMTP 的郵件服務，例如企業信箱',
+        hint: '這裡只儲存伺服器位址，不需要密鑰。成員連接信箱時自行填寫信箱位址和密碼或應用程式密碼。',
+      },
+    },
+    fields: {
+      enabled: {
+        title: '啟用',
+        description: '成員可以透過這個服務商連接新的信箱。',
+      },
+      clientId: {
+        title: '用戶端 ID',
+      },
+      clientSecret: {
+        title: '用戶端密鑰',
+        description: '加密儲存。編輯時留空即保留目前的密鑰。',
+      },
+      scopes: {
+        title: '授權範圍',
+        description: '取代預設值申請的 OAuth 授權範圍。',
+      },
+      pushTopicName: {
+        title: 'Pub/Sub 主題',
+        description:
+          '用於即時同步的 Google Cloud Pub/Sub 主題，如 projects/<project>/topics/<topic>。同時需要設定推送 Webhook 網址。',
+      },
+      tenant: {
+        title: '租用戶',
+        description: 'common、organizations 或你的目錄（租用戶）ID。',
+      },
+      imapHost: {
+        title: 'IMAP 主機',
+      },
+      imapPort: {
+        title: 'IMAP 連接埠',
+      },
+      imapSecure: {
+        title: 'IMAP 直連 TLS',
+        description: '一開始就用 TLS 連線，通常是 993 連接埠。',
+      },
+      smtpHost: {
+        title: 'SMTP 主機',
+      },
+      smtpPort: {
+        title: 'SMTP 連接埠',
+      },
+      smtpSecure: {
+        title: 'SMTP 直連 TLS',
+        description: '一開始就用 TLS 連線，通常是 465 連接埠。',
+      },
+      sentCopyMode: {
+        title: '寄件備份',
+        description:
+          'server：郵件伺服器保留寄件。client：伺服器不保留時，由應用程式把備份存到「寄件備份」資料夾。',
+      },
+      automaticSyncIntervalMs: {
+        title: '自動同步間隔（毫秒）',
+        description: '已連接信箱多久同步一次，至少 60000。',
+      },
+      syncBatchSize: {
+        title: '每批同步郵件數',
+        description: '1 到 200。',
+      },
+      logRetentionDays: {
+        title: '日誌保留天數',
+        description: '已完成的同步和寄送記錄保留多久，0 表示永久保留。',
+      },
+      oauthCallbackUrl: {
+        title: 'OAuth 回呼路徑',
+        description:
+          'Google 和 Microsoft 授權後返回的網址。在 config.yml 或 MAIL_OAUTH_CALLBACK_URL 中設定。',
+      },
+      oauthReturnUrl: {
+        title: '授權完成後的頁面',
+        description: '成員連接信箱後進入的頁面。',
+      },
+      pushWebhookUrl: {
+        title: '推送 Webhook 網址',
+        description: '接收 Gmail 推送通知的公開網址。',
+      },
+      pushWebhookSecret: {
+        title: '推送 Webhook 密鑰',
+        description: '用於確認推送通知來自你的 Pub/Sub 訂閱。',
+      },
+      jobs: {
+        title: '工作設定',
+        description: '同步和排程寄送使用的工作設定，留空則使用 jobs.default。',
+      },
+    },
   },
 };
 

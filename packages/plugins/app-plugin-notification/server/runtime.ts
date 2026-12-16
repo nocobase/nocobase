@@ -2,7 +2,6 @@ import {
   createServiceToken,
   type ServiceToken,
 } from '@nocobase/service-provider';
-import type { Hono } from 'hono';
 
 import type {
   NotificationPreferenceChange,
@@ -10,6 +9,7 @@ import type {
 } from '../shared/preferences.js';
 import type { NotificationLogs } from './logs.js';
 import type {
+  NotificationChannelTypeView,
   NotificationChannelView,
   NotificationDeliverySettingsView,
 } from './manager.js';
@@ -18,13 +18,14 @@ import type { NotificationSendResult, NotificationService } from './types.js';
 
 /** Internal lifecycle and route surface. Public consumers use narrower tokens. */
 export interface NotificationRuntime extends NotificationService {
-  readonly router: Hono;
   readonly logs: NotificationLogs;
   readonly store: NotificationStore;
   activate(): Promise<void>;
   close(): Promise<void>;
   channels(): Promise<readonly NotificationChannelView[]>;
   deliverySettings(): NotificationDeliverySettingsView;
+  /** The channel types the installed plugins provide. */
+  channelTypes?(): readonly NotificationChannelTypeView[];
   testChannel(
     name: string,
     input: {

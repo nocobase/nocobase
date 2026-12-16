@@ -1,11 +1,11 @@
 // Packs a command line into tarballs for an application to serve: standalone ones that bundle their own Node.js, one per
 // target, and with `universal` one more that carries no Node and runs on the machine's own Node.js 24 or newer on every
-// target (`UNIVERSAL_TARGET`). They are served (`/api/agents/dist` of `@nocobase/app-plugin-agents`): the application's own CLI (`nocobase.cli`, run by
-// `@nocobase/app-cli-client`), or the runner, `nocobase-runner` (`@nocobase/agent-runner`). Nothing is published to a
+// target (`UNIVERSAL_TARGET`). Pack the application's own CLI (`nocobase.cli`, run by `@nocobase/app-cli-client`),
+// the runner (`@nocobase/agent-runner`), or an installed Node.js CLI package. Nothing is published to a
 // registry; a machine needs nothing installed to run a standalone tarball, and Node.js 24 or newer for the universal one.
 //
 // 1. Stage the package: for the CLI, a package of its own (`bin/run.js`, its `nocobase.cli`, the skills it ships) that
-//    depends on `@nocobase/app-cli-client`; for the runner, `@nocobase/agent-runner` itself.
+//    depends on `@nocobase/app-cli-client`; for the runner and other CLI packages, stage the installed package itself.
 // 2. Vendor every dependency that is linked from a source checkout (a workspace package): build it, `pnpm pack` it
 //    (which turns `workspace:` and `catalog:` ranges into versions) into `vendor/`, and point the manifest at the file.
 //    Dependencies installed from a registry stay registry dependencies.
@@ -14,7 +14,7 @@
 //    is native, so the same tree serves every target.
 // 4. Per target, add that target's `node` binary (downloaded from nodejs.org and checked against its SHASUMS256.txt,
 //    cached under `node_modules/.cache/nocobase-cli/node`; `--host-node` uses this machine's own for its own target)
-//    and a `bin/<bin>` launcher that runs `bin/run.js` with it, and pack `<bin>/` as
+//    and a `bin/<bin>` launcher that runs the package's entry with it, and pack `<bin>/` as
 //    `<product>-v<version>-<target>.tar.gz`. The universal target gets no `node`, and a launcher that finds one
 //    (`universalLauncherScript`): `<product>-v<version>-universal.tar.gz`.
 // 5. Record each tarball's SHA-256 and size in the product's manifest:
@@ -35,6 +35,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  realpath,
   rename,
   rm,
   stat,
@@ -67,18 +68,22 @@ const CLIENT_PACKAGE = '@nocobase/app-cli-client';
 const RUNNER_PACKAGE = '@nocobase/agent-runner';
 const TARGET = /^(darwin|linux)-(x64|arm64)$/u;
 const CHANNEL = /^[a-z][a-z0-9-]*$/u;
-const VERSION = /^[0-9A-Za-z.+-]{1,64}$/u;
+const VERSION = /^(?!\.{1,2}$)[0-9A-Za-z.+-]{1,64}$/u;
+const PACKAGE_NAME =
+  /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/u;
 
 export interface CliPackOptions {
   readonly application: CliApplication;
   /** The runner instead of the application's CLI. */
   readonly runner: boolean;
+  /** An installed Node.js CLI package instead of the application's CLI. */
+  readonly packageName?: string;
   /** Where the channels go: `<out>/<channel>/<product>/…`. */
   readonly out: string;
   readonly channel: string;
   /** Platforms such as `linux-x64`, and `UNIVERSAL_TARGET` for the tarball without a Node. */
   readonly targets: readonly string[];
-  /** The packed version; the CLI's or the runner's own otherwise. */
+  /** The packed version; the CLI's or the selected package's own otherwise. */
   readonly version?: string;
   /** The Node.js version the tarballs carry; this process's by default. */
   readonly nodeVersion: string;
@@ -117,7 +122,7 @@ interface PackageManifest {
   version?: string;
   description?: string;
   private?: boolean;
-  bin?: string | Record<string, string>;
+  bin?: unknown;
   files?: string[];
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
@@ -266,6 +271,68 @@ async function unpackPackage(
   );
 }
 
+/** The single executable determines both the command name and the distribution product. */
+function packageBin(
+  packageName: string,
+  manifest: PackageManifest,
+): { bin: string; entry: string } {
+  const unsupported = (message: string): CommandError =>
+    new CommandError(`Cannot pack ${packageName}: ${message}`, {
+      code: 'CLI_PACKAGE_BIN_INVALID',
+    });
+  const name = typeof manifest.name === 'string' ? manifest.name : packageName;
+  const entries =
+    typeof manifest.bin === 'string'
+      ? [[name.split('/').at(-1), manifest.bin]]
+      : manifest.bin &&
+          typeof manifest.bin === 'object' &&
+          !Array.isArray(manifest.bin)
+        ? Object.entries(manifest.bin)
+        : [];
+  const [command] = entries;
+  if (command === undefined)
+    throw unsupported('package.json has no bin entry.');
+  if (entries.length !== 1)
+    throw unsupported('package.json must declare exactly one bin entry.');
+  const [bin, file] = command;
+  // `bin/node` is reserved for the bundled Node.js executable.
+  if (
+    typeof bin !== 'string' ||
+    !/^[a-z][a-z0-9-]{0,63}$/u.test(bin) ||
+    bin === 'node'
+  )
+    throw unsupported(
+      'bin must name a lowercase distribution command other than "node".',
+    );
+  if (
+    typeof file !== 'string' ||
+    file.length === 0 ||
+    path.posix.isAbsolute(file) ||
+    /[\\\r\n]/u.test(file) ||
+    file.includes('\0') ||
+    file.split('/').includes('..')
+  )
+    throw unsupported('the bin entry must point to a file inside the package.');
+  return { bin, entry: path.posix.normalize(file) };
+}
+
+async function checkStagedBin(
+  root: string,
+  packageName: string,
+  entry: string,
+): Promise<void> {
+  const file = await realpath(path.join(root, entry)).catch(() => undefined);
+  if (
+    file === undefined ||
+    !file.startsWith(`${await realpath(root)}${path.sep}`) ||
+    !(await stat(file)).isFile()
+  )
+    throw new CommandError(
+      `Cannot pack ${packageName}: bin entry ${entry} is missing or is not a file inside the packaged files.`,
+      { code: 'CLI_PACKAGE_BIN_INVALID' },
+    );
+}
+
 /** Copies each skill directory `entries` name (or each one inside it) into `skillsDir`; returns the slugs. */
 export async function copySkills(
   root: string,
@@ -313,8 +380,16 @@ export async function copySkills(
   return slugs;
 }
 
-/** The launcher a tarball starts its command with: `bin/run.js` under the Node.js the tarball carries. */
-export function launcherScript(bin: string): string {
+/** A shell argument for an entry relative to the installation root. */
+function launcherEntry(entry: string): string {
+  return `"$root/${entry.replace(/[\\"$`]/gu, '\\$&')}"`;
+}
+
+/** The launcher runs the entry under the Node.js the tarball carries. */
+export function launcherScript(
+  bin: string,
+  entry: string = 'bin/run.js',
+): string {
   return [
     '#!/bin/sh',
     `# Starts ${bin} with the Node.js this package carries. Generated by \`nocobase cli build\`.`,
@@ -327,20 +402,24 @@ export function launcherScript(bin: string): string {
     '  esac',
     'done',
     'root="$(cd "$(dirname "$self")/.." && pwd -P)"',
-    'exec "$root/bin/node" "$root/bin/run.js" "$@"',
+    `exec "$root/bin/node" ${launcherEntry(entry)} "$@"`,
     '',
   ].join('\n');
 }
 
 /**
- * The launcher of the universal tarball, which carries no Node: `bin/run.js` under the first Node.js 24 or newer of
+ * The launcher of the universal tarball, which carries no Node: the entry under the first Node.js 24 or newer of
  * `NOCOBASE_NODE`; `<prefix>/node`, which the install script and an update link to the Node they ran with; `node` on
  * PATH; and the Node a standalone version of the same installation still carries (`<prefix>/versions/<v>/bin/node`).
  * The installation's own Node comes before PATH because a user service (launchd, systemd) runs without the shell's
  * PATH, and the last one is what a runner that updated itself from a standalone version to this one starts on. Each is
  * asked for its version, so an older Node on PATH is passed over rather than run.
  */
-export function universalLauncherScript(bin: string): string {
+export function universalLauncherScript(
+  bin: string,
+  entry: string = 'bin/run.js',
+): string {
+  const run = `exec "$node" ${launcherEntry(entry)} "$@"`;
   return [
     '#!/bin/sh',
     `# Starts ${bin} with a Node.js 24 or newer of this machine. Generated by \`nocobase cli build\`.`,
@@ -361,11 +440,11 @@ export function universalLauncherScript(bin: string): string {
     `  [ -n "$1" ] && [ -x "$1" ] && "$1" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' >/dev/null 2>&1`,
     '}',
     'for node in "${NOCOBASE_NODE:-}" "${prefix:+$prefix/node}" "$(command -v node 2>/dev/null || true)"; do',
-    '  if usable "$node"; then exec "$node" "$root/bin/run.js" "$@"; fi',
+    `  if usable "$node"; then ${run}; fi`,
     'done',
     'if [ -n "$prefix" ]; then',
     '  for node in "$prefix"/versions/*/bin/node; do',
-    '    if usable "$node"; then exec "$node" "$root/bin/run.js" "$@"; fi',
+    `    if usable "$node"; then ${run}; fi`,
     '  done',
     'fi',
     `echo "${bin} needs Node.js 24 or newer, and found none. Install it (https://nodejs.org/en/download), make sure node is on PATH, or set NOCOBASE_NODE to its path." >&2`,
@@ -473,11 +552,16 @@ export function packTargets(
 export function checkPackOptions(
   options: Pick<
     CliPackOptions,
-    'channel' | 'targets' | 'version' | 'nodeVersion'
-  >,
+    'channel' | 'targets' | 'version' | 'nodeVersion' | 'packageName'
+  > & { readonly runner?: boolean },
 ): void {
   const usage = (message: string): CommandError =>
     new CommandError(message, { code: 'INVALID_USAGE', exit: 2 });
+  if (options.packageName !== undefined) {
+    if (options.runner) throw usage('Use either --package or --runner.');
+    if (!PACKAGE_NAME.test(options.packageName))
+      throw usage('--package must name an installed npm package.');
+  }
   if (!CHANNEL.test(options.channel))
     throw usage(`Not a channel name: ${options.channel}`);
   if (options.targets.length === 0) throw usage('Name at least one target.');
@@ -492,7 +576,7 @@ export function checkPackOptions(
     throw usage(`Not a Node.js version: ${options.nodeVersion}`);
 }
 
-/** Packs the application's CLI, or with `runner` the runner. */
+/** Packs the application's CLI, the runner, or a selected dependency. */
 export async function packCli(options: CliPackOptions): Promise<CliPackResult> {
   checkPackOptions(options);
   const { application, log } = options;
@@ -504,31 +588,45 @@ export async function packCli(options: CliPackOptions): Promise<CliPackResult> {
     let bin: string;
     let manifest: PackageManifest;
     let linkedRoots: string[];
+    let entry = 'bin/run.js';
+    const packageName =
+      options.packageName ?? (options.runner ? RUNNER_PACKAGE : undefined);
+    const packagePath =
+      options.packageName === undefined
+        ? ''
+        : `node_modules/${options.packageName}`;
 
-    if (options.runner) {
-      bin = RUNNER_COMMAND;
-      const runnerDir = findPackageDir(application.root, RUNNER_PACKAGE);
-      if (runnerDir === undefined)
+    if (packageName !== undefined) {
+      const packageDir = findPackageDir(application.root, packageName);
+      if (packageDir === undefined)
         throw new CommandError(
-          `${RUNNER_PACKAGE} is not installed in this application.`,
+          `${packageName} is not installed in this application.`,
           {
             code: 'CLI_PACKAGE_MISSING',
             suggestions: [
-              `Add ${RUNNER_PACKAGE} to devDependencies and install, then build again.`,
+              `Add ${packageName} to devDependencies and install, then build again.`,
             ],
           },
         );
-      if (isLinked(runnerDir)) {
-        const packed = await packLinked(runnerDir, staging, options);
+      if (options.runner) bin = RUNNER_COMMAND;
+      else
+        ({ bin, entry } = packageBin(
+          packageName,
+          await readManifest(packageDir),
+        ));
+      if (isLinked(packageDir)) {
+        const packed = await packLinked(packageDir, staging, options);
         await unpackPackage(path.join(staging, packed), root, log);
         await rm(path.join(staging, packed));
       } else
-        await cp(runnerDir, root, {
+        await cp(packageDir, root, {
           recursive: true,
+          ...(options.runner ? {} : { verbatimSymlinks: true }),
           filter: (source) => path.basename(source) !== 'node_modules',
         });
       manifest = await readManifest(root);
-      linkedRoots = [runnerDir];
+      if (!options.runner) await checkStagedBin(root, packageName, entry);
+      linkedRoots = [packageDir];
     } else {
       const brand = application.brand;
       if (brand === undefined)
@@ -594,14 +692,19 @@ export async function packCli(options: CliPackOptions): Promise<CliPackResult> {
     // package's own workspace dependencies from the vendored files rather than looking for them in a registry.
     const vendored = await vendorLinked(linkedRoots, vendor, options);
     manifest.dependencies ??= {};
+    // A selected CLI may ship its own vendor/ directory. Its staged tarballs are beside the package while npm runs.
+    const vendorPath =
+      options.packageName === undefined ? 'vendor' : '../vendor';
     for (const [name, file] of vendored)
-      manifest.dependencies[name] = `file:vendor/${file}`;
+      manifest.dependencies[name] = `file:${vendorPath}/${file}`;
     manifest.version = version;
-    manifest.files = [...new Set([...(manifest.files ?? []), 'vendor'])];
+    if (options.packageName === undefined) {
+      manifest.files = [...new Set([...(manifest.files ?? []), 'vendor'])];
+      await cp(vendor, path.join(root, 'vendor'), { recursive: true });
+    }
     delete manifest.devDependencies;
     delete manifest.private;
     manifest.scripts = {};
-    await cp(vendor, path.join(root, 'vendor'), { recursive: true });
     await writeJson(path.join(root, 'package.json'), manifest);
 
     await runCommand(
@@ -618,7 +721,7 @@ export async function packCli(options: CliPackOptions): Promise<CliPackResult> {
       ],
       { cwd: root, log },
     );
-    if (!existsSync(path.join(root, 'bin', 'run.js')))
+    if (!existsSync(path.join(root, entry)))
       throw new CommandError(`The ${bin} package has no bin/run.js.`, {
         code: 'CLI_BUILD_STEP_FAILED',
       });
@@ -642,12 +745,22 @@ export async function packCli(options: CliPackOptions): Promise<CliPackResult> {
     for (const target of options.targets) {
       const tree = path.join(staging, 'targets', target);
       const top = path.join(tree, bin);
-      await cp(root, top, { recursive: true, verbatimSymlinks: true });
-      await rm(path.join(top, 'vendor'), { recursive: true, force: true });
+      const packedPackage = path.join(top, packagePath);
+      const packedEntry = path.posix.join(packagePath, entry);
+      await cp(root, packedPackage, {
+        recursive: true,
+        verbatimSymlinks: true,
+      });
+      if (options.packageName === undefined)
+        await rm(path.join(packedPackage, 'vendor'), {
+          recursive: true,
+          force: true,
+        });
+      await mkdir(path.join(top, 'bin'), { recursive: true });
       if (target === UNIVERSAL_TARGET) {
         await writeFile(
           path.join(top, 'bin', bin),
-          universalLauncherScript(bin),
+          universalLauncherScript(bin, packedEntry),
         );
       } else {
         const node = await nodeBinary(options.nodeVersion, target, {
@@ -657,7 +770,10 @@ export async function packCli(options: CliPackOptions): Promise<CliPackResult> {
         });
         await copyFile(node, path.join(top, 'bin', 'node'));
         await chmod(path.join(top, 'bin', 'node'), 0o755);
-        await writeFile(path.join(top, 'bin', bin), launcherScript(bin));
+        await writeFile(
+          path.join(top, 'bin', bin),
+          launcherScript(bin, packedEntry),
+        );
       }
       await chmod(path.join(top, 'bin', bin), 0o755);
       const name = `${bin}-v${version}-${target}.tar.gz`;

@@ -43,12 +43,42 @@ export const packageSuites = [
       'packages/app/app-server/src/router/repository-routes.ts',
       'packages/app/app-server/tests/idempotency.test.ts',
       'packages/templates/app-template-default/database/main/migrations/202611020002_create_mutation_receipts.ts',
-      'packages/templates/app-template-examples/database/main/migrations/202611020002_create_mutation_receipts.ts',
-      'packages/templates/app-template-examples/database/analytics/migrations/202611020002_create_mutation_receipts.ts',
     ],
     dialect,
     filter: '@nocobase/app-server',
     tests: ['tests/idempotency.test.ts'],
+  })),
+
+  ...['postgres', 'mysql'].map((dialect) => ({
+    // Auth.withTransaction() writes through the caller's transaction, and a user row it locks holds a second
+    // transaction locking that user until the first ends.
+    paths: [
+      'packages/plugins/app-plugin-authentication/server/auth.ts',
+      'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
+      'packages/plugins/app-plugin-authentication/server/user-administration.ts',
+      'packages/plugins/app-plugin-authentication/server/better-auth/',
+      'packages/plugins/app-plugin-authentication/server/tests/integration/auth-transaction-connection.test.ts',
+    ],
+    dialect,
+    filter: '@nocobase/app-plugin-authentication',
+    tests: ['server/tests/integration/auth-transaction-connection.test.ts'],
+  })),
+
+  ...['postgres', 'mysql'].map((dialect) => ({
+    // Two directory users linking one local user at once: the user row lock must let exactly one commit.
+    paths: [
+      'packages/plugins/app-plugin-auth-ldap/server/users.ts',
+      'packages/plugins/app-plugin-auth-ldap/server/service.ts',
+      'packages/plugins/app-plugin-auth-ldap/server/providers/auth-ldap.ts',
+      'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
+      'packages/plugins/app-plugin-authentication/server/user-administration.ts',
+      'packages/plugins/app-plugin-auth-ldap/tests/server/sign-in.test.ts',
+      'packages/plugins/app-plugin-auth-ldap/tests/helpers/app.ts',
+      'packages/plugins/app-plugin-auth-ldap/tests/helpers/fake-directory.ts',
+    ],
+    dialect,
+    filter: '@nocobase/app-plugin-auth-ldap',
+    tests: ['tests/server/sign-in.test.ts'],
   })),
   {
     // Claims, consent decisions and the sweeper must not lock or write per queued candidate; see the test's header.
@@ -82,6 +112,27 @@ export const packageSuites = [
     tests: ['tests/chat-roles-race.test.ts'],
   },
   {
+    // Adding models to one model service at the same moment locks its row before reading, so neither drops the other's.
+    paths: [
+      'packages/plugins/app-plugin-agents/server/online/services.ts',
+      'packages/plugins/app-plugin-agents/tests/services-race.test.ts',
+    ],
+    dialect: 'postgres',
+    filter: '@nocobase/app-plugin-agents',
+    tests: ['tests/services-race.test.ts'],
+  },
+  {
+    // Saving prices locks the price table's row before reading it, so two concurrent saves from one revision never
+    // both succeed and drop each other's price.
+    paths: [
+      'packages/plugins/app-plugin-agents/server/core/reports/prices.ts',
+      'packages/plugins/app-plugin-agents/tests/prices-race.test.ts',
+    ],
+    dialect: 'postgres',
+    filter: '@nocobase/app-plugin-agents',
+    tests: ['tests/prices-race.test.ts'],
+  },
+  {
     // Candidate pagination must preserve cursor order and avoid duplicate claims on PostgreSQL.
     paths: [
       'packages/plugins/app-plugin-agents/server/core/runs/claim.ts',
@@ -91,6 +142,18 @@ export const packageSuites = [
     dialect: 'postgres',
     filter: '@nocobase/app-plugin-agents',
     tests: ['tests/claim-pagination.test.ts'],
+  },
+  {
+    // A configuration store migration locks the store revision before reading the entry it moves, as a store write
+    // does, so a value another instance saves meanwhile is moved or refused, never deleted.
+    paths: [
+      'packages/plugins/app-plugin-config/server/migration.ts',
+      'packages/plugins/app-plugin-config/server/store.ts',
+      'packages/plugins/app-plugin-config/tests/server/store-concurrency.test.ts',
+    ],
+    dialect: 'postgres',
+    filter: '@nocobase/app-plugin-config',
+    tests: ['tests/server/store-concurrency.test.ts'],
   },
   ...['postgres', 'mysql'].map((dialect) => ({
     // A replacement that read an older REPEATABLE READ snapshot before the agent lock must not also take a retried run.

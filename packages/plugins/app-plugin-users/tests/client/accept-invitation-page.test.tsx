@@ -104,6 +104,8 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
 
 const { default: AcceptInvitationPage } =
   await import('../../client/pages/accept-invitation-page.js');
+const { default: EjectedAcceptInvitationPage } =
+  await import('../fixtures/ejected-invite/accept-invitation-page.js');
 
 afterEach(() => {
   cleanup();
@@ -464,6 +466,196 @@ it('shows identity conflicts under username and keeps every value for retry', as
   );
 });
 
+it('checks the username rule before sending and shows the server refusing a username under it', async () => {
+  const { ApiClientError } = await import('@nocobase/app-client');
+  const invalid = Object.assign(
+    new ApiClientError('Invalid', {
+      status: 400,
+      method: 'POST',
+      url: '/api/users/invitations/accept',
+      reason: 'INVALID_USERNAME',
+    }),
+    { reason: 'INVALID_USERNAME' },
+  );
+  mocks.request.mockImplementation(({ path }: { path: string }) =>
+    path.endsWith('/lookup')
+      ? Promise.resolve({
+          data: {
+            email: 'nia@example.com',
+            inviterName: 'Ann',
+            summary: [],
+            expiresAt: '2099-01-01T00:00:00Z',
+          },
+        })
+      : Promise.reject(invalid),
+  );
+  render(
+    <MemoryRouter initialEntries={['/invite/token-1']}>
+      <Routes>
+        <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.change(await screen.findByLabelText('accept.name'), {
+    target: { value: 'Nia' },
+  });
+  const username = screen.getByLabelText('accept.username');
+  expect(username.getAttribute('aria-describedby')).toBe(
+    'invite-username-hint',
+  );
+  fireEvent.change(username, { target: { value: 'zhang-san' } });
+  fireEvent.change(screen.getByLabelText('accept.password'), {
+    target: { value: 'secret-password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+  const error = await screen.findByRole('alert');
+  expect(error.textContent).toBe('management.errors.usernameCharacters');
+  expect(username.getAttribute('aria-describedby')).toContain(error.id);
+  expect(mocks.request).toHaveBeenCalledTimes(1);
+  // A username the form accepts but the server's rules refuse is marked on the same field.
+  fireEvent.change(username, { target: { value: 'zhang_san' } });
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+  await vi.waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toBe(
+      'management.errors.invalidUsername',
+    ),
+  );
+  expect(mocks.request).toHaveBeenCalledTimes(2);
+  expect((username as HTMLInputElement).value).toBe('zhang_san');
+});
+
+function renderInvitation(accept: () => Promise<unknown>) {
+  mocks.request.mockImplementation(({ path }: { path: string }) =>
+    path.endsWith('/lookup')
+      ? Promise.resolve({
+          data: {
+            email: 'nia@example.com',
+            inviterName: 'Ann',
+            summary: [],
+            expiresAt: '2099-01-01T00:00:00Z',
+          },
+        })
+      : accept(),
+  );
+  render(
+    <MemoryRouter initialEntries={['/invite/token-1']}>
+      <Routes>
+        <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+        <Route path='/' element={<div>Joined</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const acceptCalls = () =>
+  mocks.request.mock.calls.filter(([call]) =>
+    (call as { path: string }).path.endsWith('/accept'),
+  ) as unknown as [{ json: Record<string, unknown> }][];
+
+async function fillInvitation(name: string) {
+  fireEvent.change(await screen.findByLabelText('accept.name'), {
+    target: { value: name },
+  });
+  fireEvent.change(screen.getByLabelText('accept.password'), {
+    target: { value: 'secret-password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+}
+
+it('locks the details of the request whose result was lost and retries only that one', async () => {
+  let attempt = 0;
+  renderInvitation(() => {
+    attempt += 1;
+    return attempt === 1
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : Promise.resolve({
+          data: { email: 'nia@example.com', existingAccount: false },
+        });
+  });
+  await fillInvitation('Nia');
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'accept.outcomeUnknown',
+  );
+  // The details stay as they were sent until the first request's result is known.
+  for (const label of ['accept.name', 'accept.username', 'accept.password'])
+    expect(screen.getByLabelText(label)).toHaveProperty('readOnly', true);
+  fireEvent.click(screen.getByRole('button', { name: 'management.retry' }));
+  await screen.findByText('Joined');
+  expect(acceptCalls()).toHaveLength(2);
+  expect(acceptCalls()[1][0].json).toEqual(acceptCalls()[0][0].json);
+  expect(acceptCalls()[1][0].json).toMatchObject({ name: 'Nia' });
+});
+
+it('unlocks the details when the retry is refused, with the refusal under the username it was sent with', async () => {
+  const { ApiClientError } = await import('@nocobase/app-client');
+  const invalid = Object.assign(
+    new ApiClientError('Invalid', {
+      status: 400,
+      method: 'POST',
+      url: '/api/users/invitations/accept',
+      reason: 'INVALID_USERNAME',
+    }),
+    { reason: 'INVALID_USERNAME', status: 400 },
+  );
+  let attempt = 0;
+  renderInvitation(() => {
+    attempt += 1;
+    return Promise.reject(
+      attempt === 1 ? new TypeError('Failed to fetch') : invalid,
+    );
+  });
+  fireEvent.change(await screen.findByLabelText('accept.username'), {
+    target: { value: 'zhang_san' },
+  });
+  await fillInvitation('Nia');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'management.retry' }),
+  );
+  await vi.waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toBe(
+      'management.errors.invalidUsername',
+    ),
+  );
+  const username = screen.getByLabelText('accept.username') as HTMLInputElement;
+  expect(username.value).toBe('zhang_san');
+  expect(username.readOnly).toBe(false);
+  expect(acceptCalls()).toHaveLength(2);
+});
+
+it('sends the new account to sign in when the retry finds the lost request already accepted the invitation', async () => {
+  const { ApiClientError } = await import('@nocobase/app-client');
+  const accepted = Object.assign(
+    new ApiClientError('Accepted', {
+      status: 409,
+      method: 'POST',
+      url: '/api/users/invitations/accept',
+      reason: 'INVITATION_ACCEPTED',
+    }),
+    { reason: 'INVITATION_ACCEPTED', status: 409 },
+  );
+  let attempt = 0;
+  renderInvitation(() => {
+    attempt += 1;
+    return Promise.reject(
+      attempt === 1 ? new TypeError('Failed to fetch') : accepted,
+    );
+  });
+  await fillInvitation('Nia');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'management.retry' }),
+  );
+  // The account the lost request created signs in on the sign-in page, not automatically.
+  expect(await screen.findByText('accept.accountCreated')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('button', { name: 'accept.goToLogin' })
+      .getAttribute('href'),
+  ).toBe('/login');
+  expect(mocks.session.get()).toBeNull();
+  expect(screen.queryByText('Joined')).toBeNull();
+  expect(acceptCalls()).toHaveLength(2);
+});
+
 it('hides account fields for the signed-in invited account', async () => {
   mocks.session.set({ user: { name: 'Nia', email: 'nia@example.com' } });
   mocks.request.mockResolvedValue({
@@ -490,6 +682,36 @@ it('hides account fields for the signed-in invited account', async () => {
   expect(mocks.request).toHaveBeenLastCalledWith(
     expect.objectContaining({
       json: { token: 'token-1', name: 'Nia', password: '' },
+    }),
+  );
+});
+
+it('accepts from an ejected copy with its own layout', async () => {
+  lookupAndAccept(null);
+  render(
+    <MemoryRouter initialEntries={['/invite/token-1']}>
+      <Routes>
+        <Route
+          path='/invite/:token'
+          element={<EjectedAcceptInvitationPage />}
+        />
+        <Route path='/' element={<div>Joined</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.change(await screen.findByLabelText('accept.name'), {
+    target: { value: 'Kei' },
+  });
+  fireEvent.change(screen.getByLabelText('accept.password'), {
+    target: { value: 'kei-password' },
+  });
+  expect(screen.getByText('Acme terms apply.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+  await screen.findByText('Joined');
+  expect(mocks.request).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: 'users/invitations/accept',
+      json: expect.objectContaining({ token: 'token-1', name: 'Kei' }),
     }),
   );
 });

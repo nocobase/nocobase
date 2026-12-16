@@ -1,63 +1,32 @@
-/**
- * Route `/settings/automation/schedules`: the Schedules plugins and the application define in code. Three tabs, kept
- * in `?tab=`: Tasks (`tasks-tab.tsx`), Runs (`runs-tab.tsx`) and Configuration (`config-tab.tsx`). `?schedule=<id>`
- * opens one Schedule's detail in place of the tabs; a run opens in a side sheet over either.
- *
- * The route stands behind `scheduler.schedules` read. The switch that pauses and resumes appears only for who also
- * has `manage`; the API checks both again.
- */
-import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { useState, type ReactElement } from 'react';
-
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { useTranslation } from '@nocobase/i18n/client';
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../../components/ui/tabs.js';
-import {
-  useLoad,
-  useSchedulerApi,
-  type Occurrence,
-  type Schedule,
-} from '../../lib/api.js';
-import { SCHEDULER_SETTINGS } from '../../routes.js';
-import { useSchedulerTranslation } from '../../lib/i18n.js';
-import { ConfigTab } from './config-tab.js';
-import { LoadError } from './parts.js';
-import { RunSheet, type OpenRun } from './run-sheet.js';
-import { RunsTab } from './runs-tab.js';
-import { ScheduleDetail } from './schedule-detail.js';
-import { TasksTab } from './tasks-tab.js';
-import { useNow } from './use-now.js';
-import { useSearchParam } from './use-search-param.js';
+  useSchedulesPage,
+  LoadError,
+  ScheduleDetail,
+  TasksTab,
+  RunsTab,
+  ConfigTab,
+  RunSheet,
+} from '@nocobase/app-plugin-scheduler/client/page-kit';
 
-const TABS = ['tasks', 'runs', 'config'] as const;
-type Tab = (typeof TABS)[number];
+import type { ReactElement } from 'react';
 
 export default function SchedulesPage(): ReactElement {
-  const { t } = useSchedulerTranslation();
-  const api = useSchedulerApi();
-  const now = useNow();
-  const [tabParam, setTab] = useSearchParam('tab');
-  const tab: Tab = TABS.find((item) => item === tabParam) ?? 'tasks';
-  const [scheduleId, setScheduleId] = useSearchParam('schedule');
-  const [run, setRun] = useState<OpenRun>();
-  const canManage = useCan({
-    resource: { type: 'settings', id: SCHEDULER_SETTINGS },
-    action: 'manage',
-  }).can;
-  const list = useLoad(() => api.listSchedules(), 'schedules');
-  const schedules = list.data?.schedules ?? [];
-  const openRun = (occurrence: Occurrence, schedule?: Schedule) => {
-    const owner =
-      schedule ?? schedules.find((item) => item.id === occurrence.scheduleId);
-    setRun({
-      occurrence,
-      title: owner?.title ?? occurrence.scheduleId,
-      ...(owner ? { targetLabel: owner.targetSummary.targetLabel } : {}),
-    });
-  };
+  const { t } = useTranslation('@nocobase/app-plugin-scheduler');
+  const {
+    now,
+    tab,
+    scheduleId,
+    run,
+    canManage,
+    list,
+    schedules,
+    openRun,
+    openSchedule,
+    selectTab,
+    closeRun,
+  } = useSchedulesPage();
   return (
     <section className='w-full space-y-6 p-4 sm:p-6 md:p-8'>
       <header>
@@ -79,17 +48,12 @@ export default function SchedulesPage(): ReactElement {
           id={scheduleId}
           now={now}
           canManage={canManage}
-          onBack={() => setScheduleId(undefined)}
+          onBack={() => openSchedule()}
           onOpenRun={openRun}
           onChanged={list.reload}
         />
       ) : (
-        <Tabs
-          value={tab}
-          onValueChange={(value: Tab) =>
-            setTab(value === 'tasks' ? undefined : value, true)
-          }
-        >
+        <Tabs value={tab} onValueChange={selectTab}>
           <TabsList variant='line' className='w-full justify-start border-b'>
             <TabsTrigger value='tasks' className='flex-none'>
               {t('page.tabs.tasks')}
@@ -112,7 +76,7 @@ export default function SchedulesPage(): ReactElement {
                 schedules={schedules}
                 now={now}
                 canManage={canManage}
-                onOpen={(id) => setScheduleId(id)}
+                onOpen={openSchedule}
                 onChanged={list.reload}
               />
             ) : (
@@ -133,7 +97,7 @@ export default function SchedulesPage(): ReactElement {
           </TabsContent>
         </Tabs>
       )}
-      <RunSheet run={run} onClose={() => setRun(undefined)} />
+      <RunSheet run={run} onClose={closeRun} />
     </section>
   );
 }

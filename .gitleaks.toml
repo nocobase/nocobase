@@ -30,7 +30,7 @@ description = "Disposable local registry login used only by the CI fixture"
 targetRules = ["curl-auth-user"]
 condition = "AND"
 paths = [
-  '''(?:^|/)\.github/actions/verify-create-app/action\.yml$''',
+  '''^\.github/actions/verify-create-app/action\.yml$''',
 ]
 regexes = [
   '''^release-ci:release-ci$''',
@@ -258,3 +258,61 @@ paths = [
 regexes = [
   '''if \(initialPrivate\) redact\('-----BEGIN PRIVATE KEY-----'\);''',
 ]
+
+[[allowlists]]
+description = "Synthetic API key in failure message and run history redaction tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^packages/plugins/app-plugin-agents/tests/failure-message\.test\.ts$''',
+  '''^packages/plugins/app-plugin-agents/tests/runner-history\.test\.ts$''',
+]
+regexes = ['''^lan-9f8e7d6c5b4a$''']
+
+[[allowlists]]
+description = "Local Samba password for the disposable LDAP integration suite"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^packages/plugins/app-plugin-auth-ldap/scripts/test-integration\.mjs$''']
+regexes = ['''^Adm1n-Test-Passw0rd$''']
+
+[[allowlists]]
+description = "Authentication setting for the isolated notification test app"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^packages/plugins/app-plugin-notification/tests/fixtures/app/server/runtime\.ts$''']
+regexes = ['''^notification-test-secret-at-least-32-characters$''']
+
+# Identify EC fixtures by their public points and the encrypted fixture by its PBES2 parameters.
+
+[[allowlists]]
+description = "Local proxy TLS test"
+targetRules = ["private-key"]
+condition = "AND"
+regexTarget = "match"
+paths = ['''^packages/app/app-server/tests/fixtures/proxy-tls/server-key\.pem$''']
+regexes = ['''^-----BEGIN PRIVATE KEY-----\r?\n(?:[A-Za-z0-9+/]{64}\r?\n){2}2P3RijT\+0mQdc\+eDTrNRRGX6fy4mX6WLwIp7mMydHtT/Sc89DrCC4HTs\r?\n-----END PRIVATE KEY-----$''']
+
+[[allowlists]]
+description = "LDAP client certificate pairing test"
+targetRules = ["private-key"]
+condition = "AND"
+regexTarget = "match"
+paths = ['''^packages/plugins/app-plugin-auth-ldap/tests/fixtures/client-certificate/client\.key$''']
+regexes = ['''^-----BEGIN PRIVATE KEY-----\r?\n(?:[A-Za-z0-9+/]{64}\r?\n){2}Srdr3e\+wwr1Kn4CLOQKJ/yDRc0GI71zd\+7AQpJoQxO22h1xSuJt/jR6r\r?\n-----END PRIVATE KEY-----$''']
+
+[[allowlists]]
+description = "LDAP mismatched certificate test"
+targetRules = ["private-key"]
+condition = "AND"
+regexTarget = "match"
+paths = ['''^packages/plugins/app-plugin-auth-ldap/tests/fixtures/client-certificate/other\.key$''']
+regexes = ['''^-----BEGIN PRIVATE KEY-----\r?\n(?:[A-Za-z0-9+/]{64}\r?\n){2}p\+HdXc2DFIjAmCnnsxv0L6coYBJp1wR2gLkcg6kTMi0OQPG9ATbiPwYN\r?\n-----END PRIVATE KEY-----$''']
+
+[[allowlists]]
+description = "LDAP encrypted client key test"
+targetRules = ["private-key"]
+condition = "AND"
+regexTarget = "match"
+paths = ['''^packages/plugins/app-plugin-auth-ldap/tests/fixtures/client-certificate/client-encrypted\.key$''']
+regexes = ['''^-----BEGIN ENCRYPTED PRIVATE KEY-----\r?\nMIH0MF8GCSqGSIb3DQEFDTBSMDEGCSqGSIb3DQEFDDAkBBBmvYi07ceZmjmPGHsO\r?\nyIYQAgIIADAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQ8z4MIOO3MBkGJ4dn\r?\n(?:[A-Za-z0-9+/]{64}\r?\n){3}[A-Za-z0-9+/]{10}==\r?\n-----END ENCRYPTED PRIVATE KEY-----$''']

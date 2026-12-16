@@ -3,14 +3,43 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const zhCN: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: '清空筛选',
+    loading: '加载中',
+    refreshFailed: '刷新失败，仍显示旧数据',
+    retry: '重试',
+    retrying: '正在重试…',
+    signIn: '登录',
+    empty: '暂无数据',
+    noResults: '无结果',
+    forbidden: '无权访问',
+    unauthenticated: '会话已过期',
+    failed: '列表加载失败',
+  },
+  pendingFeedback: {
+    longWait: '耗时比平常更长，您可以继续等待。',
+    working: '正在处理…',
+  },
+  status: {
+    loading: '加载中',
+    refreshing: '正在刷新',
+  },
   storage: {
     title: '文件存储',
     navDescription: '上传的文件存在哪里，以及哪些功能在存文件',
     description: '查看文件存储配置和使用这些存储的功能。',
     checkAction: '检查存储',
-    loading: '正在加载文件存储…',
-    loadFailed: '无法加载文件存储。',
-    retry: '重试',
+    refresh: '刷新',
+    refreshing: '正在刷新…',
+    refreshErrors: {
+      failed: '刷新失败，当前显示上次加载的数据。',
+      forbidden: '你已没有查看文件存储的权限，当前显示上次加载的数据。',
+      unauthenticated: '登录已过期，请重新登录后刷新。当前显示上次加载的数据。',
+    },
+    justNow: '刚刚',
+    back: '返回文件存储',
+    emptyDisks:
+      '尚未配置任何磁盘。请在 `drive.disks`（位于 `config.yml`）下添加磁盘并重新部署。',
     tabs: { disks: '存储', usages: '使用方' },
     hints: {
       title_one: '{{count}} 条提示',
@@ -33,9 +62,9 @@ const zhCN: LocaleResource<typeof enUS> = {
       setting: '设置',
       value: '当前值',
       source: '来源',
+      actions: '操作',
     },
     default: '默认',
-    details: '详情',
     usageCount_one: '{{count}} 个功能',
     usageCount_other: '{{count}} 个功能',
     drivers: {
@@ -48,6 +77,8 @@ const zhCN: LocaleResource<typeof enUS> = {
       inApp: '{{path}}（在应用目录内）',
       outsideApp: '在应用目录外',
       bucketMissing: '未设置 bucket',
+      endpoint: '端点 {{host}}',
+      domain: '域名 {{host}}',
       unknown: '在代码中设置',
     },
     visibility: {
@@ -62,7 +93,6 @@ const zhCN: LocaleResource<typeof enUS> = {
       public: '公开 URL',
       signed: '会过期的签名 URL',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: '可读写',
       failed: '检查失败',
@@ -95,10 +125,36 @@ const zhCN: LocaleResource<typeof enUS> = {
     howToChange: '如何修改',
     howToChangeNote:
       '也支持阿里云 OSS（`oss`）和自定义驱动。修改后需要重新部署，并把反向代理的请求体上限调到不低于单文件上限。',
+    snippet: {
+      copy: '复制',
+      copied: '已复制',
+      copyFailed: '复制失败',
+      default: '新上传的文件存到这里，已有文件不会移动',
+      location: '目录，相对于应用目录',
+      endpoint: '仅用于 S3 兼容服务',
+      ossRegion: '固定为 oss-<region> 形式',
+      ossDomain: '可选的自定义 HTTPS 域名',
+      custom: '此磁盘的驱动在代码中定义',
+      maxFileSize: '单个文件的最大大小，单位 MB',
+      s3Credentials: '省略时使用 AWS SDK 的默认凭证链，例如 IAM 角色',
+      ossCredentials:
+        '也可改用 provider: aliyun-ecs-ram-role，二者不能同时使用',
+    },
     check: {
       title: '检查',
       run: '检查',
       rerun: '重新检查',
+      all: '检查全部磁盘',
+      allRunning: '正在检查磁盘…',
+      runDisk: '检查 {{disk}}',
+      announce: '{{disk}}：{{result}}',
+      announceAll: '全部磁盘已检查。正常：{{ok}}；失败或未能执行：{{failed}}。',
+      leftBehind: '临时文件 {{key}} 仍留在磁盘上，请手动删除。',
+      stepStatus: {
+        passed: '通过',
+        failed: '失败',
+        skipped: '已跳过',
+      },
       running: '正在检查…',
       failed: '无法执行检查。',
       never: '本实例启动以来尚未检查过这个磁盘。',
@@ -140,7 +196,8 @@ const zhCN: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → 默认（{{disk}}）',
     plugin: '{{plugin}} 插件',
     application: '应用',
-    filesValue: '{{files}} 个文件 · {{size}}',
+    filesValue_one: '{{files}} 个文件 · {{size}}',
+    filesValue_other: '{{files}} 个文件 · {{size}}',
     filesUnavailable: '无法统计',
     empty: {
       title: '还没有功能在存文件',
@@ -196,6 +253,110 @@ const zhCN: LocaleResource<typeof enUS> = {
   'files.status.uploading': '正在上传',
   'files.status.pending': '等待中',
   'files.status.error': '失败',
+  configForms: {
+    section: {
+      title: '文件存储',
+      description: '存放文件的磁盘，以及新上传文件的默认磁盘',
+      disks: '存储磁盘',
+    },
+    setDefault: '设为默认',
+    check: {
+      run: '测试连通性',
+      pending: '此磁盘尚未运行，重启生效后可测。',
+      pendingNote: '待重启的磁盘在重启生效后即可测试。',
+    },
+    variants: {
+      fs: {
+        title: '本地磁盘',
+        description: '应用服务器上的一个目录',
+        hint: '在这里添加的磁盘把文件存放在 storage/uploads/ 下：位置填相对路径，如 storage/uploads/archive。其他目录只能在 config.yml 中设置。',
+      },
+      s3: {
+        title: 'Amazon S3 或兼容服务',
+        description: 'Amazon S3、MinIO、Cloudflare R2 等兼容 S3 的服务',
+        hint: '访问密钥留空即使用 AWS SDK 默认凭据链，例如服务器的 IAM 角色。只有兼容 S3 的服务才需要填写 Endpoint。',
+      },
+      oss: {
+        title: '阿里云 OSS',
+        description: '阿里云对象存储服务',
+        hint: '使用 AccessKey，或把凭据来源设为 aliyun-ecs-ram-role 以使用 ECS 实例的 RAM 角色，二者只能选一。地域固定为 oss-<region> 格式，如 oss-cn-hangzhou。',
+      },
+    },
+    fields: {
+      default: {
+        title: '默认磁盘',
+        description: '新上传的文件存放在这里，已有文件不会移动。',
+      },
+      visibility: {
+        title: '可见性',
+        description: 'private：下载需要登录并有权限。public：文件有公开链接。',
+      },
+      maxFileSizeMb: {
+        title: '最大文件大小（MB）',
+        description: '此磁盘接受的最大文件。',
+      },
+      location: {
+        title: '位置',
+        description:
+          'storage/uploads/ 下的相对路径，如 storage/uploads/archive。',
+      },
+      url: {
+        title: '公开地址',
+        description: '由 Web 服务器直接提供此目录时，公开文件的访问地址。',
+      },
+      bucket: {
+        title: 'Bucket',
+      },
+      region: {
+        title: '地域',
+        description: '例如 us-east-1。',
+      },
+      ossRegion: {
+        title: '地域',
+        description: '固定为 oss-<region> 格式，如 oss-cn-hangzhou。',
+      },
+      accessKeyId: {
+        title: 'Access Key ID',
+      },
+      secretAccessKey: {
+        title: 'Secret Access Key',
+        description: '加密保存。两个密钥都留空则使用 IAM 角色。',
+      },
+      accessKeySecret: {
+        title: 'AccessKey Secret',
+        description: '加密保存。使用 ECS RAM 角色时两个密钥都留空。',
+      },
+      endpoint: {
+        title: 'Endpoint',
+        description: '仅用于兼容 S3 的服务，如 https://minio.example.com。',
+      },
+      cdnUrl: {
+        title: 'CDN 地址',
+        description: 'Bucket 前的 CDN，用于公开链接。',
+      },
+      forcePathStyle: {
+        title: '路径风格 URL',
+        description: '部分兼容 S3 的服务（如 MinIO）需要开启。',
+      },
+      domain: {
+        title: '自定义域名',
+        description: '可选，绑定到 Bucket 的 HTTPS 自定义域名。',
+      },
+      internal: {
+        title: '内网访问',
+        description: '同地域的 ECS 通过阿里云内网访问 OSS。',
+      },
+      credentialsProvider: {
+        title: '凭据来源',
+        description:
+          'aliyun-ecs-ram-role 表示用 ECS 实例的 RAM 角色代替 AccessKey。',
+      },
+      roleName: {
+        title: 'RAM 角色名',
+        description: '使用的 ECS RAM 角色，留空则用实例已绑定的角色。',
+      },
+    },
+  },
 };
 
 export default zhCN;

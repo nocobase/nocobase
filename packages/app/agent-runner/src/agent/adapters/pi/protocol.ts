@@ -103,9 +103,11 @@ export interface PiFailureSignal {
 export function classifyPiFailure(signal: PiFailureSignal): ClassifiedFailure {
   const message = signal.message || 'Pi run failed';
   if (signal.aborted) return { reason: 'cancelled', message };
+  const shared = classifyClaudeFailure({ error: message });
+  if (shared.reason === 'toolNetwork' || shared.reason === 'modelUnavailable')
+    return shared;
   for (const [pattern, reason] of PI_RULES) {
     if (pattern.test(message)) return { reason, message };
   }
-  const shared = classifyClaudeFailure({ error: new Error(message) });
-  return { reason: shared.reason, message };
+  return shared;
 }

@@ -21,10 +21,10 @@ const legacyLabel = 'nocobase.local-registry';
 const help = `Test the unreleased checkout as published packages
 
 pnpm unreleased:prepare [--port 4873] [--reset]
-pnpm unreleased:create NAME [--template default|examples] [--dialect sqlite]
+pnpm unreleased:create NAME [--template default] [--dialect sqlite]
   # --dialect only decides which configuration commands are printed afterwards
   [--output-dir /parent/directory] [--json] [--no-install]
-pnpm unreleased:smoke [--template default|examples] [--dialect sqlite]
+pnpm unreleased:smoke [--template default] [--dialect sqlite]
   [--config /absolute/test.yml] [--timeout 420] [--workdir /empty/directory] [--internal-packages]
 pnpm unreleased:installer-smoke [--app-port 13100] [--workdir /empty/directory]
 pnpm unreleased:clean
@@ -113,8 +113,7 @@ export function parseArgs(argv) {
     )
       throw new Error(`Invalid ${key}.`);
   }
-  if (!['default', 'examples'].includes(options.template))
-    throw new Error('Unknown template.');
+  if (options.template !== 'default') throw new Error('Unknown template.');
   if (!dialects.includes(options.dialect)) throw new Error('Unknown dialect.');
   if (action === 'smoke' && options.dialect !== 'sqlite' && !options.config)
     throw new Error(
@@ -368,7 +367,7 @@ async function prepare(options) {
   );
   // Build with normal dependency resolution before using the empty isolated registry.
   console.log('Building publishable workspace packages...');
-  run('pnpm', ['-r', '--filter', '!@nocobase/docs', '--if-present', 'build'], {
+  run('pnpm', ['-r', '--if-present', 'build'], {
     env: { ...process.env, NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD: '1' },
   });
   const env = registryEnv(state);
@@ -430,8 +429,7 @@ export function createManually(args, cwd = process.cwd()) {
       template = args[i].slice('--template='.length);
     else forwarded.push(args[i]);
   }
-  if (!['default', 'examples'].includes(template))
-    throw new Error('Unknown template.');
+  if (template !== 'default') throw new Error('Unknown template.');
   const env = registryEnv(state);
   assertRegistries(state, env, cwd);
   run(

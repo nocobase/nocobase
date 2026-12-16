@@ -6,15 +6,32 @@ import {
 } from '@nocobase/app-plugin-authentication/server';
 import { bearer, deviceAuthorization, username } from 'better-auth/plugins';
 
+import manifest from '../../package.json' with { type: 'json' };
+
 /**
- * The command-line clients that may sign in through the browser (`deviceAuthorization()`): `nocobase-cli`, the id
- * `@nocobase/app-cli-client` sends unless a branded CLI names its own. Add the id of any other CLI that should sign in.
+ * The command-line clients that may sign in through the browser (`deviceAuthorization()`): reads this application's
+ * `nocobase.cli.auth.clientId` from `package.json` (`nocobase-cli` by default). Add any extra client ids here.
  */
-const CLI_CLIENT_IDS: readonly string[] = ['nocobase-cli'];
+const configuredClientId = manifest.nocobase?.cli?.auth?.clientId;
+const CLI_CLIENT_IDS: readonly string[] = [
+  ...new Set([
+    ...(typeof configuredClientId === 'string' && configuredClientId.trim()
+      ? [configuredClientId.trim()]
+      : []),
+    'nocobase-cli',
+  ]),
+];
 
 // Select a named sender with passwordReset.mailer; defineAuthConfig retains AUTH_EMAIL_* for legacy inline senders.
 // Automatic recovery requires passwordReset.enabled: true; leave the switch absent for custom callback compatibility.
 const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
+  fields: {
+    'passwordReset.mailer': {
+      type: 'string',
+      references: 'mailers',
+      description: 'Name of an application mailer.',
+    },
+  },
   defaults: {
     plugins: [
       username({ displayUsername: false }),

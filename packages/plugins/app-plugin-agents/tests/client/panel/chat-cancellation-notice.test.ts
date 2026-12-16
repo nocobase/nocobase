@@ -29,10 +29,8 @@ it.each([
     );
     expect(text).toBe(expected);
     expect(text).not.toMatch(/stopped|已停止|已取消/i);
-    expect(t('chat.feedback.cancelled')).toBe(
-      locale === 'en-US'
-        ? 'Cancelled. Check possibly completed actions before repeating them.'
-        : '已取消。再次执行前请核对可能已完成的操作。',
+    expect(t('chat.failure.cancelled')).toBe(
+      locale === 'en-US' ? 'Cancelled' : '已取消',
     );
   },
 );

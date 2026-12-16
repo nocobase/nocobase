@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { HEADERS, PROTOCOL_VERSION } from '@nocobase/agent-protocol';
 import { afterEach, expect, it } from 'vitest';
 
-import { MAX_GZIP_REPORT_BYTES } from '../server/routes/runners/report-body.js';
+import { MAX_GZIP_REPORT_BYTES } from '../server/route-support/report-body.js';
 import { claim, createHarness, type Harness } from './harness.js';
 
 let h: Harness;

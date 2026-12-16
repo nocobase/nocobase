@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-template-default': minor
-'@nocobase/app-template-examples': minor
 ---
 
 Run plugin-registered commands during `pnpm build` and `pnpm dev`

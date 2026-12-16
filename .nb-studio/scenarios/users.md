@@ -1,5 +1,5 @@
 ---
-function: 用户管理
+function: User management
 ---
 
 ```json
@@ -7,24 +7,65 @@ function: 用户管理
   {
     "key": "users.list",
     "title": "An administrator finds a user",
-    "expected": "The Users page shows the matching account and opens that account's details.",
+    "expected": "Search results and totals only include accounts in the allowed scope. The Users page shows the matching account, its status as a compact label with a light background and no visible outline, and opens that account's details.",
+    "permission": true
+  },
+  {
+    "key": "users.legacy-directory",
+    "title": "A member opens a profile through the application's original directory routes after an upgrade",
+    "expected": "Administrators and members with full directory access can browse the list and open a profile. Members with limited or no access see an access denial for both the list and a direct profile link.",
     "permission": true
   },
   {
     "key": "users.phone-list",
     "title": "An administrator finds and manages a user on a phone",
-    "expected": "At phone width the Users list shows one card per user with name, status, email, assigned roles and an actions menu, and search, Filters and Sort share one row without horizontal scrolling."
+    "expected": "At phone width the Users list shows one card per user with name, status as a compact label with a light background and no visible outline, username, email, assigned roles, creation date and an actions menu, and search, Filters, Sort and Refresh share one row without horizontal scrolling."
+  },
+  {
+    "key": "users.sort",
+    "title": "An administrator sorts users by email or creation date",
+    "expected": "The Users list shows the accounts in the chosen order of email or creation date, on desktop through the column header and on a phone through the Sort menu, and keeps that order after a refresh."
   },
   {
     "key": "users.create",
-    "title": "管理员新建用户",
-    "expected": "指定名称的新账号出现在用户列表中。手机宽度（390px）下，用户页标题旁的新建入口只显示加号，读屏名称为「新建用户」；桌面宽度显示加号和文字。",
+    "title": "An administrator creates an account",
+    "expected": "The account appears in Users after creation. The New user button shows a plus and text on desktop and an accessible plus on a phone. A viewer without Create cannot open the form, even by URL.",
     "permission": true
+  },
+  {
+    "key": "users.create-username-rules",
+    "title": "An administrator creates a user with a username that breaks the username rules",
+    "expected": "The Username field of New user always shows the rule (3 to 30 characters, only English letters, digits, underscores and periods). Entering zhang-san, 张三 or ab shows the specific reason under Username and sends nothing, and a request sent directly is refused with 400 naming the username field. Changing it to zhangsan in the same open dialog creates the account, and leaving it empty also creates one."
+  },
+  {
+    "key": "users.edit-username-rules",
+    "title": "An administrator renames a user's username to one that breaks the username rules",
+    "expected": "In Edit user, changing the username to zhang-san shows the reason under Username and saves nothing, and a request sent directly is refused with 400 naming the username field. An existing username left unchanged still saves with other edits, and changing it to zhang.san saves it."
+  },
+  {
+    "key": "users.save-outcome-unknown",
+    "title": "An administrator retries a new user whose save result is unknown",
+    "expected": "After a server error or lost connection, the New user dialog stays open with the input kept and says the last save's result is unknown, with a Retry action and a pointer to the Users list; editing the form and saving again sends nothing. Retry sends the original content again and the account appears in Users exactly once, and a retry refused for a reason that does not prove the first save failed keeps the unknown-result message and Retry."
+  },
+  {
+    "key": "users.edit-outcome-unknown",
+    "title": "An administrator retries an edit whose save result is unknown",
+    "expected": "After a server error or lost connection, Edit user stays open with the edits kept and says the last save's result is unknown, with a Retry action. Retry saves the original edits once, and the user's details show them after a refresh."
+  },
+  {
+    "key": "users.retry-refused",
+    "title": "An administrator corrects a new user after a retry is refused",
+    "expected": "When Retry of a save with an unknown result is answered that the username is invalid or already used, the reason shows under Username and the unknown-result message disappears. Changing the username and choosing Create then creates the account."
+  },
+  {
+    "key": "users.reopen-outcome-unknown",
+    "title": "An administrator reopens New user after leaving a save whose result is unknown",
+    "expected": "Reopening New user shows at once that an earlier save has an unknown result and asks to check the Users list; Create sends nothing until Not saved, continue is chosen. After that the form saves the new input as a new account."
   },
   {
     "key": "users.edit",
     "title": "An administrator edits a user",
-    "expected": "The user's details show the updated name after refresh.",
+    "expected": "The updated name persists after refresh. A visible account outside the edit scope shows an access denial. Hidden accounts look the same as missing accounts. A denied edit leaves the profile and roles unchanged, including in an application that took over the user update route before upgrading.",
     "permission": true
   },
   {
@@ -64,9 +105,20 @@ function: 用户管理
     "permission": true
   },
   {
+    "key": "users.delete-unavailable",
+    "title": "An administrator looks for Delete where user deletion is not configured",
+    "expected": "In an application without user deletion configured, no user's actions menu offers Delete, and in one with it configured every account but the administrator's own offers it."
+  },
+  {
+    "key": "users.create-needs-assign-role",
+    "title": "A member who may create users but not assign roles opens New user",
+    "expected": "Opening the New user address shows a dialog explaining that creating a user also sets roles and that the assign-role permission is needed, with no form to fill in.",
+    "permission": true
+  },
+  {
     "key": "users.invite",
     "title": "An administrator creates a user invitation",
-    "expected": "The pending invitations list contains a new invitation with the intended identity and role.",
+    "expected": "A member with directory access and Users · Invite can send an invitation without selecting a record scope for Invite. The pending list shows the recipient. Specifying a role also requires Users · Assign roles.",
     "permission": true
   },
   {
@@ -74,6 +126,16 @@ function: 用户管理
     "title": "An invited user accepts an invitation",
     "expected": "The new account can sign in with the role stated in the invitation.",
     "permission": true
+  },
+  {
+    "key": "users.accept-invite-username",
+    "title": "An invited user picks a username that breaks the username rules",
+    "expected": "The invitation page shows the username rule under Username. Entering zhang-san explains the reason under the field and sends nothing, a request sent directly is refused with 400 naming the username field, and the invitation stays open; a corrected username creates the account."
+  },
+  {
+    "key": "users.accept-invite-outcome-unknown",
+    "title": "An invited user retries after losing the connection while accepting",
+    "expected": "After the connection drops while accepting, the page keeps the input locked, says it could not confirm whether the account was created and offers Retry. Retry creates exactly one account; when the lost request had already accepted the invitation, the page says the account was created and offers Go to sign in instead of signing in automatically."
   },
   {
     "key": "users.resend-invite",
@@ -91,7 +153,7 @@ function: 用户管理
   {
     "key": "users.actions-follow-grants",
     "title": "What an administrator may do to members follows their user grants",
-    "expected": "An identity holding only Users · View sees the member list and member details but is offered no invite, create, edit, disable, delete, reset-password, revoke-sessions or assign-role controls, and each of those requests sent directly is refused with 403 and changes nothing. An identity that also holds Users · Invite can invite a member, still without the other controls. A member without any user grant does not see Users.",
+    "expected": "A member with page access and only Users · View sees the member list and member details but is offered no invite, create, edit, disable, delete, reset-password, revoke-sessions or assign-role controls, and each of those requests sent directly is refused with 403 and changes nothing. An identity that also holds Users · Invite can invite a member, still without the other controls. A member without page access cannot open Users, even with directory access.",
     "permission": true
   },
   {

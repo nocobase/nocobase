@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useTranslation } from '@nocobase/i18n/client';
 import { FlaskConicalIcon } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
@@ -282,8 +283,112 @@ describe('the inbox list', () => {
     expect(screen.getByRole('heading', { name: /Pending/u })).toHaveTextContent(
       '4',
     );
-    // Without collection categories there is nothing to filter by type.
+  });
+
+  it('leaves the type filter out while it would offer every type alone', () => {
+    // Pending offers only the categories that wait, and the notification categories are left out there.
+    renderList(
+      entries,
+      {
+        filter: { view: 'todo', kind: 'all' },
+        notificationCategories: [
+          { key: 'projects', label: 'Projects', unread: 1 },
+        ],
+      },
+      {
+        renderers: [],
+        feeds: [],
+        categories: [defaultInboxCategories.at(-1)!],
+      },
+    );
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Pending/u })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('switches views by its tabs and filters by type or notification category in one dropdown', async () => {
+    const onFilter = vi.fn();
+    renderList(entries, {
+      unread: 2,
+      pending: 4,
+      notificationCategories: [
+        { key: 'projects', label: 'Projects', unread: 1 },
+      ],
+      onFilter,
+    });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Pending4',
+      'Unread2',
+      'All',
+    ]);
+    expect(screen.getByRole('tab', { name: /All/u })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByLabelText('4 waiting')).toHaveTextContent('4');
+    expect(screen.getByLabelText('2 unread')).toHaveTextContent('2');
+    fireEvent.click(screen.getByRole('tab', { name: /Unread/u }));
+    expect(onFilter).toHaveBeenLastCalledWith({
+      view: 'unread',
+      kind: 'all',
+      category: null,
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /Pending/u }));
+    expect(onFilter).toHaveBeenLastCalledWith({
+      view: 'todo',
+      kind: 'all',
+      category: null,
+    });
+    // Only one dropdown: the types, then the notification categories.
+    expect(screen.getAllByRole('combobox')).toHaveLength(1);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Type' }));
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['All types', 'Decisions', 'Today', 'Earlier', 'Projects1']);
+    await user.click(screen.getByRole('option', { name: 'Decisions' }));
+    expect(onFilter).toHaveBeenLastCalledWith({
+      view: 'all',
+      kind: 'decision',
+      category: null,
+    });
+    await user.click(screen.getByRole('combobox', { name: 'Type' }));
+    await user.click(await screen.findByRole('option', { name: /Projects/u }));
+    expect(onFilter).toHaveBeenLastCalledWith({
+      view: 'all',
+      kind: 'all',
+      category: 'projects',
+    });
+  });
+
+  it('keeps a category the address selects listed after it leaves the directory', async () => {
+    // An old link to a category whose last unread message was read since: the directory no longer lists it.
+    renderList(entries, {
+      filter: { view: 'unread', kind: 'all', category: 'reports' },
+      notificationCategories: [
+        { key: 'projects', label: 'Projects', unread: 1 },
+      ],
+    });
+    const type = screen.getByRole('combobox', { name: 'Type' });
+    expect(type).toHaveTextContent('reports');
+    expect(type).not.toHaveTextContent('category:');
+    await userEvent.setup().click(type);
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual([
+      'All types',
+      'Decisions',
+      'Today',
+      'Earlier',
+      'Projects1',
+      'reports',
+    ]);
   });
 
   it('filters by view and by category from the rail, with the counts beside them', () => {
@@ -394,7 +499,11 @@ describe('the inbox list', () => {
     renderList([], { filter: { view: 'all', kind: 'info' }, onFilter });
     expect(screen.getByText('No notifications')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
-    expect(onFilter).toHaveBeenCalledWith({ view: 'all', kind: 'all' });
+    expect(onFilter).toHaveBeenCalledWith({
+      view: 'all',
+      kind: 'all',
+      category: null,
+    });
   });
 
   it('selects an item when its card is clicked', () => {

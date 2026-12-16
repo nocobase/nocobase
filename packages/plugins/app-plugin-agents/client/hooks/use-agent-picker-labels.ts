@@ -18,7 +18,7 @@ const AVAILABILITY = [
 export function useAgentPickerLabels(
   field: string,
 ): Partial<AgentPickerLabels> {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return useMemo(
     () => ({
       switch: `${field}: {name}`,

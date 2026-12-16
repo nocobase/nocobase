@@ -56,7 +56,7 @@ Not a Git project: do not touch it. Offer `git init` plus a commit, or a full co
 node -p "JSON.stringify(require('./package.json').nocobase, null, 2)"
 ```
 
-`templatePackage` names the template; `defaultTemplateVersion` is BASE. Treat that package name as authoritative even when it names a template this Skill has never seen. If it is missing, the application predates the field: inspect `templateKind`, dependency history, plugin registrations, database directories, and published template versions, then confirm the source package before fetching. `templateKind: "app"` alone does not distinguish Default from Examples, while `templateKind: "hub"` identifies the discontinued Hub template, which has no newer version to upgrade to: tell the user rather than picking another template as BASE. If `defaultTemplateVersion` itself is missing or was bumped without a merge, the baseline is unknown — work it out with the user from Git history rather than guessing, since too old a baseline replays changes already present and too new a one skips changes never applied.
+`templatePackage` names the template; `defaultTemplateVersion` is BASE. Treat that package name as authoritative even when it names a template this Skill has never seen. If it is missing, the application predates the field: inspect `templateKind`, dependency history, plugin registrations, database directories, and published template versions, then confirm the source package before fetching. `templateKind: "app"` alone does not name the template package, while `templateKind: "hub"` identifies the discontinued Hub template, which has no newer version to upgrade to: tell the user rather than picking another template as BASE. If `defaultTemplateVersion` itself is missing or was bumped without a merge, the baseline is unknown — work it out with the user from Git history rather than guessing, since too old a baseline replays changes already present and too new a one skips changes never applied.
 
 If `templatePackage` is `@nocobase/app-template-multi-app`, `@nocobase/app-template-sub-app` or `@nocobase/app-template-multi-portal`, switch to the [scenario template migration workflow](references/scenario-template-migration.md). It selects an Enterprise release, resolves the exact original archive and uses the Enterprise tool to preview and apply the source migration.
 
@@ -150,7 +150,7 @@ When BASE → TARGET changes notification contracts, read [Notification upgrades
 
 When the target adds standard form feedback, follow [form feedback source upgrades](references/form-feedback-upgrade.md). Reconcile copied components and application-owned form consumers as well as dependencies, and verify new and retained applications with the same scenarios.
 
-When the template changes the permission workspace, follow [Permission editor source upgrades](references/edge-cases.md#permission-editor-source-upgrades). Merge copied permission models and translations while preserving application-specific descriptions, grants and role behavior; a dependency update alone does not update them.
+When BASE → TARGET changes authorization, read [Authorization upgrades](references/authorization-upgrade.md) **before starting TARGET or applying migrations**. Plan the outage and backup, reconcile custom grants, split endpoints and overrides, then verify key removals and run both contract checks.
 
 When the template introduces or changes the System settings structure (one settings entry, a home page of cards, tabs inside a module), follow [System settings navigation upgrades](references/settings-navigation-upgrade.md). Merge the navigation transform, routing, settings pages and locales, and move existing administration pages into categories without changing their names, paths or authorization; updating dependencies alone keeps the old navigation. When TARGET takes User management from `@nocobase/app-plugin-users`, remove or convert the application's copy of the Users pages as [its section](references/settings-navigation-upgrade.md#user-management-from-the-users-plugin) describes.
 
@@ -161,6 +161,8 @@ When the template changes loading, empty, filtered or failed list feedback, foll
 When TARGET preinstalls `@nocobase/app-plugin-table-views`, follow [table settings upgrades](references/table-settings-upgrade.md): add it to `devDependencies` only, leave it unregistered and the application's DataTable copy as it is; its DataTable props are merged only when the customer turns table settings on.
 
 When the template adds or changes cross-view updates after writes (`client/hooks/use-data-changes.ts` and the `scopes`/`merge` options of `useListData`), follow [data change upgrades](references/data-change-upgrade.md). Merge both hooks together, keep application changes to `useListData`, and migrate business pages one at a time; existing `Outlet` reload callbacks keep working until a page moves.
+
+When TARGET adds `client/overrides/` and `server/overrides/`, or the upgrade moves a plugin the application has ejected pages or API routes of, follow [plugin overrides](references/plugin-overrides-upgrade.md). A dependency update never changes the copies.
 
 Then ask the project which of those files it has also touched:
 
@@ -202,7 +204,7 @@ For each file read three versions — `$WORK/base/<file>`, `$WORK/target/<file>`
 - **Template added a file** — copy it in; if something already exists at that path, reconcile rather than overwrite.
 - **Template removed a file** — only after step 5.
 
-The generator rewrites template identity into some files, so those files legitimately differ from both releases. Current candidates include `client/runtime.ts`, `client/service-provider.ts`, and the Examples template's `server/providers/app-example.ts`; inspect the project and generator behavior instead of treating this as an exhaustive list for future templates. Keep the application's name when taking a template change there — copying verbatim splits the i18n namespace. When a target removes one of these files, preserve any application-owned customization until step 5 establishes that it is unused or migrated.
+The generator rewrites template identity into some files, so those files legitimately differ from both releases. Current candidates include `client/runtime.ts` and `client/service-provider.ts`; inspect the project and generator behavior instead of treating this as an exhaustive list for future templates. Keep the application's name when taking a template change there — copying verbatim splits the i18n namespace. When a target removes one of these files, preserve any application-owned customization until step 5 establishes that it is unused or migrated.
 
 A template upgrade is not a theme reset. Preserve application-owned visual customizations by default; apply non-conflicting presentation changes and obtain a decision before replacing a customized visual result. For theme or shell deltas, inspect the [theme upgrade checks](references/theme-upgrade.md) during planning and merging, not only at final verification. An explicit request to adopt the new default theme authorizes replacement only within the agreed visual scope.
 
@@ -222,6 +224,8 @@ pnpm typecheck && pnpm test && pnpm lint && pnpm build
 ```
 
 `pnpm install` can retain older transitive dependencies in `pnpm-lock.yaml` even after the template raises a direct dependency. Run `pnpm dedupe` to refresh compatible resolutions before synchronizing Skills from the final `node_modules`. Review and include the resulting lockfile changes in the upgrade. If type checking still reports incompatible types from two versions of the same package, follow [dependency resolution conflicts](references/edge-cases.md#dependency-resolution-conflicts) before changing application code.
+
+When the application has ejected copies, `pnpm nocobase plugin eject --status` shows no unmerged upstream change and `pnpm nocobase plugin eject --check` passes before the application starts.
 
 For changes to preinstalled packages, verify the [plugin and driver dependency placements](references/edge-cases.md#preinstalled-plugins-and-database-drivers) against the installed CLI and the built application.
 

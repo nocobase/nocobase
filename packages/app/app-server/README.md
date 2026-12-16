@@ -20,6 +20,12 @@ Plugins resolve `queueServiceToken`, register backend implementations in `regist
 
 `realtimeServiceToken` from `@nocobase/app-server/realtime` is the application's WebSocket topic service; browsers connect at `/ws`, signed in or not, and subscribe through `realtimeClientToken` of `@nocobase/app-client`. A server defines each topic it publishes with `defineTopic(name, { audience })`. A `user` topic is published to one person with `publishFor(userId, payload)` and requires an authenticated connection. A `public` topic reaches every subscriber, anonymous connections included, unless it is defined with `authenticated: true`: then subscribing without a signed-in principal is refused with `AUTHENTICATION_REQUIRED`, as for a `user` topic, and publishing skips connections without one. Use `authenticated: true` for any public payload that names records, even only by id; a payload says what changed, never content, and the page reads the record through the API, which checks access.
 
+## Plugin WebSocket endpoints
+
+In a plugin service provider's `boot()`, resolve `webSocketRegistryToken` from `@nocobase/app-server/application` and call `registry.register('/my-plugin/connect', handler)`. The registry matches the exact application-relative pathname, so an app mounted at `/main` accepts upgrades at `/main/my-plugin/connect`. Duplicate registrations, including attempts to register the built-in `/ws`, fail startup. The registry is available with the default WebSocket handler.
+
+The `AppWebSocketHandler` checks the caller's credentials before returning WebSocket events. It can return a `Response` to reject the upgrade. The registry checks that a supplied `Origin` matches the request origin and requires an `Authorization` header when `Origin` is absent.
+
 ## Standalone proxy
 
 `defineStandaloneServer()` accepts an optional `proxy: ({ application }) => ({ match, target })` factory, evaluated after application startup. `match(pathname)` chooses requests before the application's public base path adapter; `target()` returns the current upstream HTTP(S) origin or `null`. Both `create()` and `start()` configure this boundary. Applications without a proxy retain their normal routing.
@@ -293,6 +299,14 @@ for the JSON Aggregate, Filter and Sort AST contracts.
 Every Server plugin declares an absolute `baseDir`. In `server/plugin.ts`, use `baseDir: path.resolve(import.meta.dirname, '..')`; the same declaration in `dist/server/plugin.js` points to `dist`. Migrations and Seeds resolve only against that directory. The `queue: { jobs }` contribution is deprecated: it is accepted and ignored, each plugin declaring it is reported once at startup and as a `SERVER_QUEUE_JOBS_DEPRECATED` inspection warning, and `createPluginJobLocations()` returns an empty list. The runtime does not try a second source or build directory and does not infer the choice from `NODE_ENV` or the application command. Source and publish exports must load the matching plugin declaration.
 
 `rootDir` remains the package root: the resolver walks upward from `baseDir` to a `package.json` whose name matches `packageName`. Inspection includes both directories and the resolved contribution paths, so an installed copy cannot silently borrow another copy's metadata. Missing `baseDir` is an API error; update all Server plugin declarations when upgrading.
+
+## Overriding API routes
+
+An application takes over a route a plugin or the framework provides by listing a `defineApiRoutes()` contribution under `apiRouteOverrides` in its server runtime definition; registering the route again fails start as a duplicate. `nocobase plugin eject` generates that list in `server/overrides/index.ts`.
+
+Each endpoint an override registers takes the place of the route with the same method and path, parameter names aside, where that route was mounted, so matching order does not change and everything else its provider registers stays as it is. When no route has that path but a catch-all route such as `/auth/*` answers it, the override is mounted ahead of the catch-all and takes that one path. The API document, the CLI manifest and `inspectApiRoutes(app)` describe the override, and `app.overriddenApiRoutes` lists each one with its method, path, owner and the provider of the route it took over.
+
+An override router registers its endpoints and nothing else, with all middleware inline on each route. Start fails when it registers anything else, when an endpoint overrides nothing (as after a plugin upgrade renamed or removed the route), when it targets one of the application's own routes or a route behind a plugin's dispatcher, and when two overrides take over the same endpoint.
 
 ## Request constraints for Repository routes
 

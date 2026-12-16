@@ -28,14 +28,17 @@ export function MailManagementFormActions({
 
   return (
     <div className='flex flex-wrap items-center justify-end gap-2'>
-      <Button
-        disabled={busy}
-        onClick={onCancel}
-        type='button'
-        variant='outline'
-      >
-        {cancelLabel}
-      </Button>
+      {/* A new item has nothing to go back to. */}
+      {editing ? (
+        <Button
+          disabled={busy}
+          onClick={onCancel}
+          type='button'
+          variant='outline'
+        >
+          {cancelLabel}
+        </Button>
+      ) : null}
       <Button disabled={busy || disabled} onClick={onSubmit} type='button'>
         <SubmitIcon
           aria-hidden='true'

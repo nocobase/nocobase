@@ -716,6 +716,44 @@ const koKR: LocaleResource<typeof enUS> = {
     forbidden: '이 작업을 수행할 권한이 없습니다.',
     requestFailed: '요청에 실패했습니다. 다시 시도하세요.',
   },
+  configForms: {
+    section: {
+      title: '지식 베이스',
+      description:
+        '지식 베이스 파일의 저장 위치, 문서 색인 방식, 사용하지 않는 업로드 정리',
+    },
+    fields: {
+      proposals: {
+        title: '변경 제안',
+        description:
+          '에이전트와 멤버가 검토용 변경을 제안할 수 있습니다. 끄면 문서는 그대로 두고 제안만 숨깁니다.',
+      },
+      disk: {
+        title: '디스크',
+        description: '지식 베이스 파일을 저장하는 파일 저장소 디스크.',
+      },
+      indexing: {
+        title: '색인',
+      },
+      jobs: {
+        title: '작업 구성',
+        description:
+          '색인에 쓰는 작업 구성입니다. 비우면 jobs.default를 따릅니다.',
+      },
+      maxFileSize: {
+        title: '최대 파일 크기(바이트)',
+        description: '지식 베이스에 저장할 수 있는 가장 큰 파일.',
+      },
+      cleanupIntervalMinutes: {
+        title: '정리 간격(분)',
+        description: '사용하지 않는 업로드를 정리하는 간격.',
+      },
+      cleanupGraceHours: {
+        title: '정리 유예 기간(시간)',
+        description: '사용하지 않는 업로드를 삭제하기까지의 기간.',
+      },
+    },
+  },
 };
 
 export default koKR;

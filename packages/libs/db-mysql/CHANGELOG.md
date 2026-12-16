@@ -1,5 +1,22 @@
 # @nocobase/db-mysql
 
+## 0.1.0-beta.9
+
+### Minor Changes
+
+- 6ae54eb: Declare which configuration paths are writable, how changes apply, which paths are secret, and which fields each driver accepts. Export those declarations and path types in a value-free build manifest, and report fields that do not belong to the selected variant.
+
+### Patch Changes
+
+- Updated dependencies [6ae54eb]
+  - @nocobase/db@1.0.0-beta.33
+
+## 0.1.0-beta.8
+
+### Patch Changes
+
+- d42346c: Retire the Examples application template. `@nocobase/app-template-examples` is no longer published, and `create-app` drops the `examples` template alias, so `--template examples` no longer names a template; `default` is the open-source template. The Default template, the Skills shipped with the application, library and plugin packages, and the comments in the server, CLI and database driver packages no longer refer to the Examples template.
+
 ## 0.1.0-beta.7
 
 ### Patch Changes

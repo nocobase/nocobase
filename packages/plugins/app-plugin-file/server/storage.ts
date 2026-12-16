@@ -6,6 +6,18 @@ import type {
   AppDriveDiskDefinition,
   NocoBaseDriveDisk,
 } from '@nocobase/drive';
+import type {
+  CheckResult,
+  CheckStep,
+  CheckStepName,
+  CheckStepStatus,
+  DiskDescription,
+  DiskLocation,
+  DiskProblem,
+  DiskUrls,
+  DiskVisibility,
+  SettingSource,
+} from '../shared/storage.js';
 
 /**
  * The file storage settings: what the application's `drive` configuration says about each disk, and a check that a
@@ -16,82 +28,21 @@ import type {
  * code plus the error's own `name` or `code`, never its message, which a storage SDK may fill with request details.
  */
 
-export type DiskDriver = 'fs' | 's3' | 'oss' | 'custom';
-export type DiskVisibility = 'public' | 'private';
-/** Where a setting's current value comes from. */
-export type SettingSource = 'code' | 'config' | 'default';
-/** How files on the disk are downloaded. */
-export type DiskUrls = 'application' | 'public' | 'signed';
-
-/** Why a disk cannot be used as configured. */
-export type DiskProblem =
-  | 'LOCATION_MISSING'
-  | 'BUCKET_MISSING'
-  | 'REGION_MISSING'
-  | 'REGION_INVALID'
-  | 'CREDENTIALS_MISSING'
-  | 'CREDENTIALS_INVALID'
-  | 'SETTINGS_INVALID'
-  | 'NOT_LOADED';
-
-export interface DiskLocation {
-  /** fs: the directory relative to the application directory; null when it lies outside it. */
-  readonly path: string | null;
-  /** fs: whether the directory lies outside the application directory. */
-  readonly outsideApp: boolean;
-  /** s3 and oss: the bucket; null when it is empty. */
-  readonly bucket: string | null;
-  readonly region: string | null;
-  /** s3: the host of a custom endpoint, without any user information. */
-  readonly endpointHost: string | null;
-}
-
-export interface DiskDescription {
-  readonly name: string;
-  readonly driver: DiskDriver;
-  readonly location: DiskLocation;
-  readonly visibility: DiskVisibility | null;
-  readonly maxFileSizeMb: number;
-  readonly urls: DiskUrls;
-  readonly isDefault: boolean;
-  readonly complete: boolean;
-  readonly problems: readonly DiskProblem[];
-  readonly sources: {
-    readonly driver: SettingSource;
-    readonly location: SettingSource;
-    readonly visibility: SettingSource;
-    readonly maxFileSizeMb: SettingSource;
-  };
-}
-
-export type CheckStepName = 'write' | 'read' | 'url' | 'delete';
-export type CheckStepStatus = 'passed' | 'failed' | 'skipped';
-
-export interface CheckStep {
-  readonly step: CheckStepName;
-  readonly status: CheckStepStatus;
-  /**
-   * What the step found. `write`: the temporary file's key; `read`: the bytes compared; `url`: `APPLICATION` (the
-   * application serves the file), `PUBLIC` or `SIGNED`; `delete`: nothing.
-   */
-  readonly detail: string | null;
-  /** A fixed code naming what failed, such as `WRITE_FAILED` or `CONFIG_INCOMPLETE`. */
-  readonly reason: string | null;
-  /** The failing error's own `name` or `code`, such as `AccessDenied`, when it is a plain identifier. */
-  readonly errorName: string | null;
-}
-
-export interface CheckResult {
-  readonly disk: string;
-  readonly ok: boolean;
-  readonly checkedAt: string;
-  readonly steps: readonly CheckStep[];
+/** The part of `AppConfigProvenance` the description reads. */
+export interface ConfigProvenance {
+  readonly source: string;
 }
 
 export interface DescribeDisksInput {
   /** The merged `drive` section, before the application drops incomplete disks. */
   readonly drive: AppDriveConfig | undefined;
-  /** The configuration layers, to tell code defaults from configured values. */
+  /**
+   * Which layer supplies a configuration key, `AppConfig.provenance()`. A value from the configuration store, a
+   * deployment file or the environment is `config`; one from the application's code is `code`. Preferred over
+   * `layers`, which cannot see the store.
+   */
+  readonly provenance?: (key: string) => ConfigProvenance | undefined;
+  /** The configuration layers, to tell code defaults from configured values when `provenance` is absent. */
   readonly layers?: {
     readonly defaults: Record<string, unknown>;
     readonly overrides: Record<string, unknown>;
@@ -122,6 +73,17 @@ function describeDisk(
 ): DiskDescription {
   const isDefault = input.drive?.default === name;
   const sourceOf = (...keys: string[]): SettingSource => {
+    if (input.provenance) {
+      let source: SettingSource = 'default';
+      for (const key of keys) {
+        const origin = input.provenance(`drive.disks.${name}.${key}`)?.source;
+        if (origin === undefined) continue;
+        // Code defaults and values the application sets at run time are its code; every other layer is configured.
+        if (origin === 'defaults' || origin === 'runtime') source = 'code';
+        else return 'config';
+      }
+      return source;
+    }
     if (!input.layers) return 'config';
     const paths = keys.map((key) => ['drive', 'disks', name, key]);
     if (
@@ -159,6 +121,7 @@ function describeDisk(
         location: 'code',
         visibility: 'code',
         maxFileSizeMb: sourceOf('maxFileSizeMb'),
+        urls: 'code',
       },
     };
   }
@@ -194,7 +157,11 @@ function describeDisk(
       bucket,
       region,
       endpointHost:
-        definition.driver === 's3' ? hostOf(definition.endpoint) : null,
+        definition.driver === 's3'
+          ? hostOf(definition.endpoint)
+          : definition.driver === 'oss'
+            ? hostOf(definition.domain)
+            : null,
     };
     urls = visibility === 'public' ? 'public' : 'signed';
   }
@@ -217,19 +184,42 @@ function describeDisk(
     problems,
     sources: {
       driver: sourceOf('driver'),
-      location: sourceOf('location', 'bucket', 'region', 'endpoint'),
+      location: sourceOf('location', 'bucket', 'region', 'endpoint', 'domain'),
       visibility: sourceOf('visibility'),
       maxFileSizeMb: sourceOf('maxFileSizeMb'),
+      urls:
+        definition.driver === 'fs'
+          ? sourceOf('visibility', 'url')
+          : sourceOf('visibility'),
     },
   };
 }
+
+/** What a check logs about a failed step: fixed codes only, never the raw error or its message. */
+export interface CheckFailure {
+  readonly disk: string;
+  readonly step: CheckStepName;
+  readonly reason: string | null;
+  readonly errorName: string | null;
+}
+
+/** How long one step of a check may take before it fails with `TimeoutError`. */
+export const CHECK_STEP_TIMEOUT_MS = 15_000;
 
 export interface RunCheckInput {
   readonly disk: DiskDescription;
   readonly drive: { use(disk: string): NocoBaseDriveDisk };
   /** Receives a failure as its fixed reason and known error code only; never the raw error or its message. */
-  readonly log?: (message: string) => void;
+  readonly log?: (message: string, failure: CheckFailure) => void;
   readonly now?: () => Date;
+  /** How long each step may take; defaults to {@link CHECK_STEP_TIMEOUT_MS}. */
+  readonly timeoutMs?: number;
+  /**
+   * Receives the cleanup that follows a step which timed out but is still running: once every such operation has
+   * settled, the temporary file is deleted again, since a late write would otherwise leave it behind. Hold further
+   * checks of the disk until it settles.
+   */
+  readonly track?: (cleanup: Promise<void>) => void;
 }
 
 /**
@@ -259,7 +249,28 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
     if (error !== undefined)
       input.log?.(
         `File storage check of disk "${disk.name}" failed at ${name}: ${reason ?? 'UNKNOWN'} (${errorNameOf(error) ?? 'unknown error'}).`,
+        { disk: disk.name, step: name, reason, errorName: errorNameOf(error) },
       );
+  };
+  // A storage SDK may wait minutes for an unreachable endpoint (OSS defaults to ten); a step that takes longer than
+  // this fails instead of holding the request open.
+  const timeoutMs = input.timeoutMs ?? CHECK_STEP_TIMEOUT_MS;
+  // The SDKs cannot cancel a request, so an operation that timed out keeps running; each is tracked to its end.
+  const late: Promise<unknown>[] = [];
+  const limited = <T>(operation: () => Promise<T>): Promise<T> => {
+    let timer: NodeJS.Timeout | undefined;
+    const running = operation();
+    return Promise.race([
+      running,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          late.push(running);
+          const error = new Error(`The step took longer than ${timeoutMs} ms.`);
+          error.name = 'TimeoutError';
+          reject(error);
+        }, timeoutMs);
+      }),
+    ]).finally(() => clearTimeout(timer));
   };
   const finish = (): CheckResult => ({
     disk: disk.name,
@@ -285,7 +296,7 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
   }
   let written = false;
   try {
-    await driver.put(key, CHECK_CONTENT);
+    await limited(() => driver.put(key, CHECK_CONTENT));
     written = true;
     step('write', 'passed', key);
   } catch (error) {
@@ -293,7 +304,7 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
   }
   if (written) {
     try {
-      const content = await driver.get(key);
+      const content = await limited(() => driver.get(key));
       if (content === CHECK_CONTENT)
         step('read', 'passed', String(Buffer.byteLength(CHECK_CONTENT)));
       else step('read', 'failed', null, 'CONTENT_MISMATCH');
@@ -305,8 +316,8 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
       try {
         // The URL itself is never returned: a signed one carries an access key id and a signature.
         if (disk.urls === 'signed')
-          await driver.getSignedUrl(key, { expiresIn: '1m' });
-        else await driver.getUrl(key);
+          await limited(() => driver.getSignedUrl(key, { expiresIn: '1m' }));
+        else await limited(() => driver.getUrl(key));
         step('url', 'passed', disk.urls === 'signed' ? 'SIGNED' : 'PUBLIC');
       } catch (error) {
         step('url', 'failed', null, 'URL_FAILED', error);
@@ -317,12 +328,33 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
     step('url', 'skipped');
   }
   // Always remove the file, even after a failed write, which may have left part of it behind. Deleting a key that
-  // does not exist succeeds on every driver, so a failure here means the disk may still hold the file.
+  // does not exist succeeds on every driver, so a failure here means the disk may still hold the file; its key is the
+  // step's detail, so it can be removed by hand.
   try {
-    await driver.delete(key);
+    await limited(() => driver.delete(key));
     step('delete', 'passed');
   } catch (error) {
     step('delete', 'failed', key, 'DELETE_FAILED', error);
+  }
+  if (late.length) {
+    // A write that finishes after its timeout recreates the file the delete above removed; delete it once more when
+    // every late operation has settled. A failure is logged with its key, which the operator can remove by hand.
+    const cleanup = Promise.allSettled(late).then(async () => {
+      try {
+        await driver.delete(key);
+      } catch (error) {
+        input.log?.(
+          `File storage check of disk "${disk.name}" could not remove ${key} after a late write: DELETE_FAILED (${errorNameOf(error) ?? 'unknown error'}).`,
+          {
+            disk: disk.name,
+            step: 'delete',
+            reason: 'DELETE_FAILED',
+            errorName: errorNameOf(error),
+          },
+        );
+      }
+    });
+    input.track?.(cleanup);
   }
   return finish();
 }
@@ -464,7 +496,12 @@ function relativeLocation(
 ): Pick<DiskLocation, 'path' | 'outsideApp'> {
   if (!location) return { path: null, outsideApp: false };
   const relative = path.relative(rootDir, path.resolve(rootDir, location));
-  if (relative.startsWith('..') || path.isAbsolute(relative))
+  // Only a `..` segment leaves the directory; a directory named `..files` is inside it.
+  if (
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  )
     return { path: null, outsideApp: true };
   return {
     path: relative ? `${relative.split(path.sep).join('/')}/` : './',

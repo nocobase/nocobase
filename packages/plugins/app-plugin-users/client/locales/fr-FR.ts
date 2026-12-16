@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const frFR: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'Mon compte',
+    myDepartment: 'Mon service',
+    nonProtected: 'Comptes non protégés (hors direction)',
+  },
   actions: {
     close: 'Fermer',
   },
@@ -65,6 +70,57 @@ const frFR: LocaleResource<typeof enUS> = {
     refreshing: 'Actualisation',
   },
   management: {
+    assignRoleRequired:
+      "Créer un utilisateur définit aussi ses rôles, et vous n'avez pas la permission d'attribuer des rôles. Demandez cette permission à un administrateur.",
+    createdAt: 'Créé le',
+    delete: 'Supprimer',
+    deleteHint:
+      'Le compte est supprimé et ne peut plus se connecter. Cette action est irréversible.',
+    deleteTitle: 'Supprimer l’utilisateur « {{name}} » ?',
+    edit: 'Modifier',
+    hidePassword: 'Masquer le mot de passe',
+    moreRoles: '+{{count}}',
+    newPassword: 'Nouveau mot de passe',
+    noRoleDefaultAccess:
+      'Aucun rôle sélectionné. Cet utilisateur conserve l’accès dont dispose tout utilisateur connecté.',
+    passwordHint: 'De {{min}} à {{max}} caractères.',
+    refresh: 'Actualiser',
+    resetPassword: 'Réinitialiser le mot de passe',
+    resetPasswordRetry:
+      'La dernière tentative n’a pas abouti. Confirmez pour renvoyer le même mot de passe.',
+    resetPasswordHint:
+      'Définissez un nouveau mot de passe et communiquez-le à l’utilisateur de façon sûre. Son mot de passe actuel ne fonctionnera plus.',
+    resetPasswordTitle: 'Réinitialiser le mot de passe de « {{name}} » ?',
+    showPassword: 'Afficher le mot de passe',
+    errors: {
+      deletionNotConfigured:
+        'Cette application ne permet pas de supprimer des utilisateurs. Désactivez plutôt le compte.',
+      emailConflict:
+        'Cette adresse e-mail est déjà utilisée par un autre compte.',
+      invalidInvitation:
+        'Une ou plusieurs adresses ne peuvent pas être invitées. Vérifiez-les et réessayez.',
+      invitationClosed:
+        'Cette invitation a déjà été acceptée ou révoquée. Actualisez la liste.',
+      invitationLinkForbidden:
+        'Seule la personne qui a envoyé l’invitation peut en obtenir le lien. Renvoyez-la plutôt par e-mail.',
+      lastAssignment:
+        'C’est le dernier compte ayant un rôle qui doit toujours être attribué à quelqu’un. Attribuez d’abord ce rôle à un autre compte.',
+      precondition:
+        'Cette action n’est pas autorisée dans l’état actuel du compte.',
+      protectedRole:
+        'Ce rôle est protégé et ne peut pas être attribué ou retiré ici.',
+      selfDelete: 'Vous ne pouvez pas supprimer votre propre compte.',
+      serviceAccountPassword:
+        'Un compte de service n’a pas de mot de passe ; il se connecte uniquement avec des clés API.',
+      invalidUsername:
+        'Ce nom d’utilisateur ne respecte pas les règles : 3 à 30 caractères, uniquement des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.).',
+      usernameCharacters:
+        'Un nom d’utilisateur ne peut contenir que des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.), sans espaces, tirets ni autres caractères.',
+      usernameLength:
+        'Un nom d’utilisateur doit comporter entre 3 et 30 caractères.',
+      usernameConflict:
+        'Ce nom d’utilisateur est déjà utilisé par un autre compte.',
+    },
     actions: 'Actions',
     actionsFor: 'Actions pour {{name}}',
     all: 'Tous les statuts',
@@ -131,19 +187,75 @@ const frFR: LocaleResource<typeof enUS> = {
     total_one: '{{count}} utilisateur',
     total_other: '{{count}} utilisateurs',
     userActionSaved: {
+      resetPassword: 'Mot de passe de « {{name}} » réinitialisé',
+      delete: 'Utilisateur « {{name}} » supprimé',
       disable: 'Utilisateur « {{name}} » désactivé',
       enable: 'Utilisateur « {{name}} » activé',
       revokeSessions: 'Sessions actives de « {{name}} » révoquées',
     },
     userSearch: 'Rechercher par nom, nom d’utilisateur ou e-mail',
+    outcomeUnresolved:
+      'Le résultat d’un enregistrement précédent de ce formulaire est inconnu et la saisie n’est plus disponible. Vérifiez d’abord dans la liste des utilisateurs s’il a été enregistré. Sinon, choisissez « Non enregistré, continuer » pour remplir à nouveau le formulaire.',
+    outcomeNotSaved: 'Non enregistré, continuer',
     username: 'Nom d’utilisateur',
+    usernameHint:
+      '3 à 30 caractères : uniquement des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.).',
+    outcomeUnknown:
+      'Le résultat du dernier enregistrement est inconnu ; votre saisie a été conservée. Réessayez pour renvoyer le même contenu, ou vérifiez dans la liste des utilisateurs s’il a été enregistré.',
     users: 'Utilisateurs',
     usersDescription: 'Gérez les comptes, les accès et les sessions actives.',
     total_many: '{{count}} d’utilisateurs',
   },
+  invitations: {
+    actionFailed: 'Impossible de mettre à jour l’invitation',
+    actionsFor: 'Actions pour l’invitation de {{email}}',
+    copyLink: 'Copier le lien',
+    copyManually:
+      'Copie automatique impossible. Le lien est sélectionné ; copiez-le vous-même.',
+    done: 'Terminé',
+    emails: 'Adresses e-mail',
+    emailsPlaceholder: 'Une par ligne, ou séparées par des virgules',
+    emailsRequired: 'Saisissez au moins une adresse e-mail.',
+    expired: 'Expirée',
+    expiredAt: 'Expirée le {{date}}',
+    expiresAt: 'Expire le {{date}}',
+    invalidEmails: 'Adresses e-mail non valides : {{emails}}',
+    invite: 'Inviter des utilisateurs',
+    inviteHint:
+      'Chaque adresse reçoit une invitation à créer un compte. Les adresses ayant déjà un compte sont ignorées.',
+    inviteTitle: 'Inviter des utilisateurs',
+    invitedBy: 'Invité par {{name}}',
+    inviting: 'Invitation…',
+    loadingRoles: 'Chargement des rôles que l’invitation peut attribuer…',
+    linkCopied: 'Lien copié',
+    linkFor: 'Lien d’invitation pour {{email}}',
+    linkHint: 'Ce nouveau lien remplace le précédent, qui ne fonctionne plus.',
+    linkTitle: 'Lien d’invitation pour {{email}}',
+    newLink: 'Copier un nouveau lien',
+    notSent:
+      'L’e-mail d’invitation à {{email}} n’a pas pu être envoyé. Réessayez plus tard.',
+    outcome: {
+      emailSent: 'E-mail d’invitation envoyé.',
+      existingUser: 'A déjà un compte ; aucune invitation créée.',
+      linkOnly:
+        'Aucun e-mail envoyé. Copiez le lien et partagez-le avec cette personne.',
+    },
+    pending: 'En attente',
+    resend: 'Renvoyer l’e-mail',
+    resent: 'Invitation renvoyée à {{email}}',
+    results: 'Résultats des invitations',
+    resultsHint: 'Résultat pour chaque adresse :',
+    revoke: 'Révoquer',
+    revokeHint:
+      'Son lien ne fonctionnera plus. Vous pourrez inviter cette adresse plus tard.',
+    revokeTitle: 'Révoquer l’invitation de {{email}} ?',
+    revoked: 'Invitation de {{email}} révoquée',
+    send: 'Envoyer les invitations',
+    title: 'Invitations ({{count}})',
+  },
   humanOnly: {
     manageAccounts:
-      "Seule une personne gère les comptes : aucune clé d'API ne le peut.",
+      'Seules les personnes connectées peuvent modifier les comptes. Une clé API nécessite une autorisation explicite pour consulter l’annuaire des utilisateurs.',
   },
   page: {
     roles: 'Rôles',
@@ -182,11 +294,9 @@ const frFR: LocaleResource<typeof enUS> = {
     empty:
       'Aucune condition pour l’instant. Ajoutez-en une pour choisir qui est inclus.',
     addCondition: 'Ajouter une condition',
-    or: 'ou',
     anyCondition:
       'Toute personne qui remplit l’une des conditions est incluse ; une personne qui en remplit plusieurs n’est comptée qu’une fois.',
-    moveUp: 'Monter {{label}}',
-    moveDown: 'Descendre {{label}}',
+    reorder: 'Réordonner {{label}}',
     remove: 'Supprimer {{label}}',
     unknownType:
       'Le type de condition « {{type}} » n’est pas disponible dans cette application. Supprimez-la ou installez le plugin qui le fournit.',
@@ -241,8 +351,10 @@ const frFR: LocaleResource<typeof enUS> = {
     email: 'E-mail',
     name: 'Nom',
     username: 'Nom d’utilisateur (facultatif)',
+    outcomeUnknown:
+      'Nous n’avons pas pu confirmer la création de votre compte. Votre saisie a été conservée. Réessayez pour renvoyer les mêmes informations ; cela ne crée jamais un second compte.',
     usernameHint:
-      'Vous pouvez utiliser ce nom d’utilisateur pour vous connecter.',
+      'Vous pouvez utiliser ce nom d’utilisateur pour vous connecter. 3 à 30 caractères : uniquement des lettres latines sans accent, des chiffres, des traits de soulignement (_) et des points (.).',
     password: 'Mot de passe',
     nameRequired: 'Entrez votre nom.',
     passwordTooShort:
@@ -258,6 +370,7 @@ const frFR: LocaleResource<typeof enUS> = {
       'Cette adresse possède déjà un compte. Connectez-vous avec pour continuer.',
     alreadyHaveAccount: 'Vous avez déjà un compte ? Connectez-vous',
     goToLogin: 'Allez vous connecter',
+    accountCreated: 'Votre compte a été créé. Connectez-vous pour continuer.',
     errors: {
       notFound: "Ce lien d'invitation n'est pas valide.",
       expired: 'Cette invitation a expiré. Demandez-en un nouveau.',

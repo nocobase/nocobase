@@ -1,5 +1,6 @@
 import {
   defineAppRoutes,
+  pageAccess,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import { Radio } from 'lucide-react';
@@ -10,7 +11,7 @@ const routes: readonly AppClientRouteContribution[] = [
       name: 'realtimeExample',
       path: '/realtime-example',
       auth: 'required',
-      authz: 'skip',
+      authz: pageAccess('realtimeExample'),
       navigation: { title: 'title', icon: Radio },
       breadcrumb: { title: 'title' },
       componentLoader: () => import('./pages/business/index.js'),

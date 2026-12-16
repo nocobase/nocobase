@@ -1,3 +1,5 @@
+import installRoute from '../../server/routes/distribution/install-script.js';
+import { createAgentsTestApplication } from '../helpers/api-routes.js';
 /**
  * The install script, run for real against the distribution routes: a stand-in acme tarball is resolved, downloaded,
  * checked and unpacked into a temporary prefix, and the stand-in records what the script asked it to do. By default it
@@ -25,10 +27,7 @@ import { PROTOCOL_VERSION, RUNNER_PRODUCT } from '@nocobase/agent-protocol';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import {
-  createInstallRoutes,
-  installScript,
-} from '../../server/routes/runners/install.js';
+import { installScript } from '../../server/route-support/install.js';
 import { createHarness, type Harness } from './harness.js';
 
 const execFileAsync = promisify(execFile);
@@ -113,7 +112,6 @@ beforeAll(async () => {
   });
   const app = new Hono();
   app.route('/api', harness.app);
-  app.route('/api/agents/dist', createInstallRoutes({ cli: () => 'acme' }));
   server = createServer((request, response) => {
     void (async () => {
       const answer = await app.fetch(
@@ -168,9 +166,7 @@ const newToken = async () =>
 
 describe('install script', () => {
   it('is served as a POSIX shell script that passes shellcheck', async () => {
-    const response = await createInstallRoutes({
-      cli: () => 'acme',
-    }).request('/installScript');
+    const response = await harness.app.request('/agents/dist/installScript');
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain(
       'text/x-shellscript',
@@ -640,8 +636,12 @@ describe('install script, the CLI alone', () => {
 
   it('defaults --server to the address it was served from', async () => {
     const mounted = new Hono().route(
-      '/app/api/agents/dist',
-      createInstallRoutes({ cli: () => 'acme' }),
+      '/app/api',
+      await installRoute.createRouter(
+        createAgentsTestApplication(harness.services, {
+          publicBasePath: '/app',
+        }),
+      ),
     );
     const response = await mounted.request(
       'http://acme.example.com/app/api/agents/dist/installScript',
@@ -651,11 +651,15 @@ describe('install script, the CLI alone', () => {
       'server="https://acme.example.com/app"',
     );
     // Behind the host, the route sees the path without the base path; the application says what it is.
-    const configured = await createInstallRoutes({
-      cli: () => 'acme',
-      publicBasePath: '/main',
-      publicOrigin: () => 'https://acme.example.com',
-    }).request('http://127.0.0.1:13000/installScript');
+    const app = await installRoute.createRouter(
+      createAgentsTestApplication(harness.services, {
+        publicBasePath: '/main',
+        publicOrigin: 'https://acme.example.com',
+      }),
+    );
+    const configured = await app.request(
+      'http://127.0.0.1:13000/agents/dist/installScript',
+    );
     expect(await configured.text()).toContain(
       'server="https://acme.example.com/main"',
     );

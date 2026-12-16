@@ -1,4 +1,5 @@
 import type { ConversationShares } from './shares.js';
+import type { ModelFailureDetails } from '../../../shared/model-failure.js';
 import type {
   NativeHistoryQuery,
   NativeHistoryPage,
@@ -198,6 +199,11 @@ export interface MessageReadOptions {
 
 export interface ConversationService {
   readonly shares: ConversationShares;
+  modelFailureDetails(
+    userId: string,
+    id: string,
+    messageId: string,
+  ): Promise<ModelFailureDetails>;
   /** Recipient history without creating an executable facade. Null for the owner. */
   snapshotMessages(
     userId: string,
