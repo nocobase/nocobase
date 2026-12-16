@@ -24,10 +24,7 @@ import {
 import { PageDraftStoreContext, PageDraftStore } from '../chat/page-draft.js';
 import { CONVERSATIONS_TOPIC } from '../../shared/conversations.js';
 import { AIFormRegistryProvider } from '../chat/ai-form.js';
-import {
-  CHAT_DOCK_QUERY,
-  CHAT_PANEL_STORAGE_KEY,
-} from '../chat/panel-state.js';
+import { CHAT_DOCK_QUERY, clearPanelState } from '../chat/panel-state.js';
 import { useChatPages } from '../chat/chat-pages.js';
 import { ChatProvider, useChatPanel } from '../chat/provider.js';
 import { agentsQueryClient } from '../query.js';
@@ -147,16 +144,9 @@ function IdentityChat({
   const { detail } = useChatPages(options.chatPath);
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
-    // The panel's stored state and the cache are not per person: clear them before the provider reads them.
-    const reset = () => {
-      try {
-        window.sessionStorage.removeItem(CHAT_PANEL_STORAGE_KEY);
-      } catch {
-        // Storage may be unavailable.
-      }
-      agentsQueryClient().clear();
-    };
-    reset();
+    // The cache is not per person; the stored panel state is (`readPanelState` checks its owner), so a reload
+    // reopens the panel where this person left it.
+    agentsQueryClient().clear();
     let active = true;
     // Let the previous person's controller clean up before the next one mounts.
     queueMicrotask(() => {
@@ -164,7 +154,9 @@ function IdentityChat({
     });
     return () => {
       active = false;
-      reset();
+      // Signed out or another person signed in: nothing of this person's panel or data stays behind.
+      clearPanelState();
+      agentsQueryClient().clear();
     };
   }, []);
   if (!ready) return null;

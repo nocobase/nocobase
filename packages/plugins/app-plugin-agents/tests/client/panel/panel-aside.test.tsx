@@ -46,11 +46,15 @@ vi.mock('../../../client/shell/panel-preload.js', async (original) => ({
 
 const { CHAT_PANEL_ATTRIBUTE, CHAT_PANEL_ID, ChatProvider } =
   await import('../../../client/chat/provider.js');
+const { CHAT_PANEL_STORAGE_KEY } =
+  await import('../../../client/chat/panel-state.js');
 const { AgentHeaderButton } =
   await import('../../../client/launchers/index.js');
 const { agentsQueryClient } = await import('../../../client/query.js');
 const { agentsLayoutExtension } =
   await import('../../../client/shell/layout.js');
+const { resolveAgentsOptions } =
+  await import('../../../client/shell/options.js');
 const {
   ChatPanelPreloadContext,
   chatPanelPreloader,
@@ -130,7 +134,7 @@ describe('the panel aside', () => {
     expect(screen.queryByTestId('chat-panel-placeholder')).toBeNull();
     expect(preload).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
     const placeholder = screen.getByTestId('chat-panel-placeholder');
     expect(placeholder).toHaveAttribute('aria-busy', 'true');
     expect(placeholder).toHaveStyle({ width: '380px' });
@@ -147,7 +151,7 @@ describe('the panel aside', () => {
 
   it('is the panel for the keyboard: ⌘J / Ctrl+J and Escape close it and give the focus back', () => {
     renderShell();
-    const button = screen.getByRole('button', { name: 'Open Agent' });
+    const button = screen.getByRole('button', { name: 'Open chat' });
     button.focus();
     shortcut();
     const placeholder = screen.getByTestId('chat-panel-placeholder');
@@ -172,7 +176,7 @@ describe('the panel aside', () => {
   it('covers the screen on a phone and keeps Tab inside', () => {
     phone(true);
     renderShell();
-    fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
     const placeholder = screen.getByRole('dialog', { name: 'Agent chat' });
     expect(placeholder).toHaveAttribute('aria-modal', 'true');
     expect(placeholder).toHaveClass('fixed', 'inset-0');
@@ -232,6 +236,63 @@ describe('prefetching the panel’s first screen', () => {
 });
 
 describe('prefetching across a change of person', () => {
+  it('reopens the panel where the same person left it after a reload, and never for another person', async () => {
+    const Provider = agentsLayoutExtension(
+      resolveAgentsOptions({
+        chatPath: '/chat',
+        panel: { width: 380, defaultOpen: false },
+      }),
+    ).provider as ComponentType<{
+      readonly children?: ReactElement;
+    }>;
+    function Shell(): ReactElement {
+      return (
+        <TestI18nProvider runtime={runtime}>
+          <MemoryRouter initialEntries={['/home']}>
+            <Provider>
+              <ChatPanelPreloadContext.Provider value={() => {}}>
+                <AgentHeaderButton />
+              </ChatPanelPreloadContext.Provider>
+            </Provider>
+          </MemoryRouter>
+        </TestI18nProvider>
+      );
+    }
+    const first = render(<Shell />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open chat' }));
+    expect(screen.getByRole('button', { name: 'Close chat' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    // A reload runs no cleanup: the tab keeps what the page last stored.
+    const stored = window.sessionStorage.getItem(CHAT_PANEL_STORAGE_KEY);
+    first.unmount();
+    // Unmounting is a sign-out, which forgets it.
+    expect(window.sessionStorage.getItem(CHAT_PANEL_STORAGE_KEY)).toBeNull();
+    window.sessionStorage.setItem(CHAT_PANEL_STORAGE_KEY, stored!);
+
+    const reloaded = render(<Shell />);
+    expect(
+      await screen.findByRole('button', { name: 'Close chat' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+
+    // Another person signs in on the same tab.
+    session.userId = 'bob';
+    reloaded.rerender(<Shell />);
+    expect(
+      await screen.findByRole('button', { name: 'Open chat' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    reloaded.unmount();
+
+    // Alice's state left in the tab is not Bob's either.
+    window.sessionStorage.setItem(CHAT_PANEL_STORAGE_KEY, stored!);
+    render(<Shell />);
+    expect(
+      await screen.findByRole('button', { name: 'Open chat' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    session.userId = 'alice';
+  });
+
   it('keeps a request made for the previous person out of the next person’s cache', async () => {
     agentsQueryClient().clear();
     const answers: Record<string, (value: unknown) => void> = {};

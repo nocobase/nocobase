@@ -206,6 +206,37 @@ describe('chat workspace layout by its own width', () => {
     expect(panelButtons.slice(-1)).toEqual(['Close']);
   });
 
+  it('marks an unread reply with one dot after the title, keeping every title aligned', async () => {
+    width = 1300;
+    render(
+      <Shell>
+        <ChatWorkspace
+          conversationId='release-plan'
+          view='conversation'
+          onOpen={() => undefined}
+          onNew={() => undefined}
+          onBack={() => undefined}
+        />
+      </Shell>,
+    );
+    const list = await screen.findByTestId('session-list');
+    const unread = await vi.waitFor(() => {
+      const row = list.querySelector<HTMLElement>(
+        '[data-conversation="flaky-test"]',
+      );
+      expect(row).not.toBeNull();
+      return row!;
+    });
+    const dot = within(unread).getByTestId('session-unread');
+    // The title comes first, the dot after it, never before.
+    expect(dot.previousElementSibling).toHaveTextContent(
+      'Fix the flaky sign-in test',
+    );
+    expect(list).not.toHaveTextContent('New reply');
+    // The row's status still says the agent is at work.
+    expect(unread).toHaveTextContent('In progress');
+  });
+
   it('searches on the server, switches to archived and back from its foot, and leaves a conversation deleted from its row', async () => {
     width = 1300;
     const onDeleted = vi.fn();

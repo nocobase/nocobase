@@ -273,7 +273,7 @@ export function ConversationList({
       data-archived={archived ? '' : undefined}
     >
       <div className='flex flex-col gap-2.5 px-3.5 pt-3.5 pb-2'>
-        <div className='flex items-center gap-2'>
+        <div className='flex items-center gap-1'>
           {archived && (
             <Button
               variant='ghost'
@@ -296,7 +296,7 @@ export function ConversationList({
           <Button
             variant='ghost'
             size='icon-sm'
-            className='size-9 shrink-0 [&_svg]:size-4'
+            className='shrink-0'
             aria-label={t('chat.newConversation')}
             title={t('chat.newConversation')}
             onClick={() => {
@@ -312,7 +312,7 @@ export function ConversationList({
             <Button
               variant='ghost'
               size='icon-sm'
-              className='size-9 shrink-0 [&_svg]:size-4'
+              className='shrink-0'
               aria-label={t('chat.history.fold')}
               title={t('chat.history.fold')}
               onClick={onFold}
@@ -607,7 +607,10 @@ function ConversationRow({
       data-conversation={conversation.id}
       className={cn(
         'group relative rounded-lg',
-        active ? 'bg-accent' : 'hover:bg-muted',
+        // The navigation's own colors for the current and the hovered item.
+        active
+          ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+          : 'hover:bg-sidebar-accent',
       )}
     >
       {renaming ? (
@@ -647,6 +650,14 @@ function ConversationRow({
           </button>
           <div className='pointer-events-none relative flex flex-col gap-1.5 px-2.5 pt-2.5 pb-3 [&_a]:pointer-events-auto [&_button]:pointer-events-auto'>
             <div className='flex items-baseline gap-2'>
+              <span
+                className='min-w-0 flex-1 truncate text-sm font-medium'
+                title={title}
+                aria-hidden='true'
+              >
+                {title}
+              </span>
+              {/* After the title, so every row's title starts at the same place. */}
               {!conversation.read && (
                 <span
                   role='img'
@@ -655,13 +666,6 @@ function ConversationRow({
                   data-testid='session-unread'
                 />
               )}
-              <span
-                className='min-w-0 flex-1 truncate text-sm font-medium'
-                title={title}
-                aria-hidden='true'
-              >
-                {title}
-              </span>
               <span className='shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums group-focus-within:invisible group-hover:invisible pointer-coarse:invisible'>
                 {shortTime(conversation.lastMessageAt, locale)}
               </span>
@@ -790,17 +794,21 @@ function StatusChip({
         {t('chat.list.offline')}
       </span>
     );
-  if (facts.needsMe)
+  // A new reply alone is the unread dot after the title, not a status of its own.
+  if (facts.needsMe && (conversation.needsYou || conversation.read))
     return (
       <span
-        className={cn(chip, 'font-medium text-amber-800 dark:text-amber-300')}
+        className={cn(
+          chip,
+          // The template's warning color; amber where the application defines none.
+          'font-medium text-[var(--status-warning,var(--color-amber-800))] dark:text-[var(--status-warning,var(--color-amber-300))]',
+        )}
+        data-testid='session-status-warning'
       >
-        <span className='size-2 rounded-full bg-amber-400' />
+        <span className='size-2 rounded-full bg-current' />
         {conversation.needsYou
           ? t(`chat.list.${conversation.needsYou.reason}`)
-          : !conversation.read
-            ? t('chat.list.reply')
-            : t('chat.list.needsMe')}
+          : t('chat.list.needsMe')}
       </span>
     );
   if (facts.active)

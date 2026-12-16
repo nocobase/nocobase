@@ -375,7 +375,12 @@ export function toolStep(
   return {
     kind,
     label,
-    subject: subject ? firstLine(subject) : kind === 'other' ? name : null,
+    // A registered label names the step; the raw tool name only stands in when nothing else does.
+    subject: subject
+      ? firstLine(subject)
+      : kind === 'other' && !label
+        ? name
+        : null,
     tool: name,
     action: kind === 'edit' ? editAction(lower, input) : 'edit',
     generic: kind === 'other' && !mcp && !display,

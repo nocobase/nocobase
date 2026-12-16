@@ -15,6 +15,10 @@ import {
   AskAgentButton,
 } from '../../../client/launchers/index.js';
 import { ChatPanelPreloadContext } from '../../../client/shell/panel-preload.js';
+import {
+  AgentsOptionsContext,
+  resolveAgentsOptions,
+} from '../../../client/shell/options.js';
 
 // The launchers reach the panel only through its state; a stand-in records what they ask of it.
 const panel = {
@@ -61,7 +65,7 @@ const customer: ChatContextItem = {
 describe('AgentHeaderButton', () => {
   it('names the open action, shows ⌘J / Ctrl+J, and toggles the panel', async () => {
     renderWith(<AgentHeaderButton />);
-    const button = screen.getByRole('button', { name: 'Open Agent' });
+    const button = screen.getByRole('button', { name: 'Open chat' });
     expect(button).toHaveAttribute('aria-keyshortcuts', 'Meta+J Control+J');
     expect(button).toHaveAttribute('aria-expanded', 'false');
     await userEvent.hover(button);
@@ -77,17 +81,33 @@ describe('AgentHeaderButton', () => {
         <AgentHeaderButton />
       </ChatPanelPreloadContext.Provider>,
     );
-    const button = screen.getByRole('button', { name: 'Open Agent' });
+    const button = screen.getByRole('button', { name: 'Open chat' });
     await userEvent.hover(button);
     expect(preload).toHaveBeenCalledTimes(1);
     fireEvent.focus(button);
     expect(preload).toHaveBeenCalledTimes(2);
   });
 
+  it('draws the icon the application chose with agents({ icon })', () => {
+    function Sparkle({ className }: { readonly className?: string }) {
+      return <svg data-testid='custom-icon' className={className} />;
+    }
+    renderWith(
+      <AgentsOptionsContext.Provider
+        value={resolveAgentsOptions({ icon: Sparkle })}
+      >
+        <AgentHeaderButton />
+      </AgentsOptionsContext.Provider>,
+    );
+    expect(screen.getByRole('button', { name: 'Open chat' })).toContainElement(
+      screen.getByTestId('custom-icon'),
+    );
+  });
+
   it('names the close action when the panel is open', () => {
     panel.open = true;
     renderWith(<AgentHeaderButton />);
-    expect(screen.getByRole('button', { name: 'Close Agent' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Close chat' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
