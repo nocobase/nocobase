@@ -287,7 +287,7 @@ describe('defineSystemSettingsRoutes', () => {
     ).toBe(true);
   });
 
-  it('supports kind: submenu settings groups and defineSettingsCategories submenu overrides', () => {
+  it('supports kind: submenu settings groups with defaultOpen options', () => {
     const { routes } = resolveAppClientContributions([
       app,
       {
@@ -306,28 +306,36 @@ describe('defineSystemSettingsRoutes', () => {
               },
             ],
           },
+          {
+            name: 'openSuite',
+            kind: 'submenu',
+            defaultOpen: true,
+            navigation: { title: 'Open suite', order: 460 },
+            children: [
+              {
+                name: 'details',
+                path: '/open-suite/details',
+                navigation: { title: 'Details' },
+                componentLoader: page,
+              },
+            ],
+          },
         ]),
-      },
-      {
-        packageName: '@example/app',
-        source: 'application',
-        routes: defineSettingsCategories('systemSettings', {
-          ai: { submenu: false },
-          messages: { submenu: true, defaultOpen: true },
-        }),
       },
     ]);
     const suite = routes.find((route) => route.name === 'suite');
+    const openSuite = routes.find((route) => route.name === 'openSuite');
     expect(suite).toMatchObject({
       kind: 'submenu',
       submenu: true,
       defaultOpen: false,
     });
     expect(suite?.navigation?.icon).toBeDefined();
-    const ai = routes.find((route) => route.category === 'ai');
-    const messages = routes.find((route) => route.category === 'messages');
-    expect(ai?.submenu).toBeUndefined();
-    expect(messages).toMatchObject({ submenu: true, defaultOpen: true });
+    expect(openSuite).toMatchObject({
+      kind: 'submenu',
+      submenu: true,
+      defaultOpen: true,
+    });
   });
 
   it('supports submenu: true on a shared category: true declaration joined by other plugins', () => {

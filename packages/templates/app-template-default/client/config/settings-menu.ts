@@ -49,7 +49,14 @@ export type SettingsMenuNode =
   | SettingsMenuGroupNode
   | SettingsMenuDividerNode;
 
-export interface SettingsMenuItemSpec {
+export interface SettingsMenuItemOptions {
+  /** When referencing a submenu-marked category (such as `'ai'`), flatten its entries into the current level instead of keeping the submenu wrapper. */
+  readonly flatten?: boolean;
+  /** When referencing a submenu-marked category, override whether it starts expanded (`true`) or collapsed (`false`). */
+  readonly defaultOpen?: boolean;
+}
+
+export interface SettingsMenuItemSpec extends SettingsMenuItemOptions {
   readonly kind: 'item';
   /** Route `id`, `name`, or full route key of a settings page or category/submenu. */
   readonly route: string;
@@ -103,8 +110,11 @@ export type SettingsMenuBuilder = (
 ) => readonly SettingsMenuEntry[];
 
 /** Reference a registered settings page or category/submenu by route `id`, `name`, or route key. */
-export function item(route: string): SettingsMenuItemSpec {
-  return { kind: 'item', route };
+export function item(
+  route: string,
+  options?: SettingsMenuItemOptions,
+): SettingsMenuItemSpec {
+  return { kind: 'item', route, ...options };
 }
 
 /** Compose a collapsible submenu row (collapsed by default unless `defaultOpen: true`). */
@@ -248,7 +258,7 @@ export function resolveSettingsMenu(
             .map(takeItem)
             .filter((node): node is SettingsMenuItemNode => node !== null);
           if (children.length === 0) continue;
-          if (match.category.route.submenu) {
+          if (match.category.route.submenu && !spec.flatten) {
             out.push({
               kind: 'submenu',
               id: routeKey(match.category.route),
@@ -257,7 +267,8 @@ export function resolveSettingsMenu(
                 match.category.route.name,
               titleNamespace: match.category.route.packageName,
               icon: match.category.route.navigation?.icon,
-              defaultOpen: match.category.route.defaultOpen ?? false,
+              defaultOpen:
+                spec.defaultOpen ?? match.category.route.defaultOpen ?? false,
               route: match.category.route,
               children,
             });

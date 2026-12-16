@@ -432,7 +432,7 @@ describe('Settings menu primitives', () => {
     ]);
   });
 
-  it('resolves category short ids like ai and returns the first page in custom menu order', () => {
+  it('resolves category short ids like ai, supports flatten/defaultOpen options, and returns the first page in custom menu order', () => {
     const routes = resolve(
       defineSystemSettingsRoutes([
         {
@@ -447,10 +447,19 @@ describe('Settings menu primitives', () => {
     );
     const categories = buildSettingsNavigation(routes, new Set());
     const composed = resolveSettingsMenu(categories, () => [
-      item('ai'),
+      item('ai', { defaultOpen: true }),
       remaining(),
     ]);
+    expect(composed[0]).toMatchObject({ kind: 'submenu', defaultOpen: true });
     expect(firstSettingsMenuPage(composed)?.path).toBe('/settings/agents');
+
+    const flattened = resolveSettingsMenu(categories, () => [
+      item('ai', { flatten: true }),
+      remaining(),
+    ]);
+    expect(flattened[0]).toMatchObject({ kind: 'item' });
+    if (flattened[0]?.kind === 'item')
+      expect(flattened[0].item.route.name).toBe('aiAgents');
   });
 
   it('normalizes standalone divider-only trees to empty', () => {

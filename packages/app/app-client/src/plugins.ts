@@ -94,9 +94,9 @@ export const PERSONAL_SETTINGS_ROUTE_PATH = '/me';
 /**
  * The system settings categories every application has. A page joins one with `parent`, such as
  * `parent: SYSTEM_SETTINGS_CATEGORIES.ai`. The ids are a contract between plugins and applications and never change;
- * an application renames, reorders or hides a category with `defineSettingsCategories()`, and a plugin that needs
- * another declares its own with `category: true`. `other` comes last and also holds every page whose category does
- * not exist or is hidden.
+ * a plugin that needs a shared category declares its own with `category: true` (and `submenu: true` if it should
+ * collapse into a submenu by default), while an application arranges the rendered menu in
+ * `client/config/settings-menu.ts`. `other` comes last and also holds every page whose category does not exist.
  */
 export const SYSTEM_SETTINGS_CATEGORIES: {
   readonly application: 'application';
@@ -195,8 +195,7 @@ interface SettingsSurfaceSpec {
   readonly categoryPrefix: string;
   /**
    * Where a built-in category's title lives: `<titlePrefix><id>` in app-client's namespace (`APP_CLIENT_NAMESPACE`),
-   * which ships the English and Chinese defaults. Its route is named `<surface>.<id>`; an application rewords it with
-   * a title of its own through `defineSettingsCategories()`.
+   * which ships the English and Chinese defaults. Its route is named `<surface>.<id>`.
    */
   readonly titlePrefix: string;
 }
@@ -455,19 +454,22 @@ export interface AppClientPersonalSettingsRoutesContribution {
   readonly categories?: AppClientSettingsCategoryOverrides;
 }
 
-/** How an application shows one existing settings category; the category keeps its id. */
+/**
+ * How an application shows one existing settings category; the category keeps its id.
+ *
+ * @deprecated Compose settings menus in `client/config/settings-menu.ts` (`systemSettingsMenu` / `personalSettingsMenu`) instead.
+ */
 export interface AppClientSettingsCategoryOverride {
   /** A translation key replacing the category's title, read where the category's own title is: the application's namespace for a built-in category. */
   readonly title?: string;
   readonly order?: number;
   /** Leaves the category out of the menu; its pages move to the surface's fallback category. */
   readonly hidden?: boolean;
-  /** Renders the category as a collapsible submenu entry instead of flattening its pages to top-level items. */
-  readonly submenu?: boolean;
-  /** Whether a submenu category starts expanded; defaults to `false`. */
-  readonly defaultOpen?: boolean;
 }
 
+/**
+ * @deprecated Compose settings menus in `client/config/settings-menu.ts` (`systemSettingsMenu` / `personalSettingsMenu`) instead.
+ */
 export type AppClientSettingsCategoryOverrides = Readonly<
   Record<string, AppClientSettingsCategoryOverride>
 >;
@@ -769,6 +771,9 @@ export function definePersonalSettingsRoutes(
  * their order, or whether they are shown at all. A hidden category's pages move to the surface's fallback category. Ids never change and
  * categories are never removed, so plugins can rely on them. Only the application may register it; an override naming
  * a category nobody declares is ignored with a development warning.
+ *
+ * @deprecated With flattened settings menus and composable primitives, customize menu layout, grouping, submenus, and
+ * ordering in `client/config/settings-menu.ts` (`systemSettingsMenu` / `personalSettingsMenu`) instead.
  */
 export function defineSettingsCategories(
   surface: 'systemSettings',
@@ -1342,9 +1347,6 @@ function assembleRoutes(
         }),
       });
       if (override.hidden) node.hidden = true;
-      if (override.submenu !== undefined) node.submenu = override.submenu;
-      if (override.defaultOpen !== undefined)
-        node.defaultOpen = override.defaultOpen;
     }
   }
   const fallback = (
