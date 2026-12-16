@@ -8,8 +8,9 @@
  */
 
 import { Database } from '@nocobase/database';
-import { SQLModel } from '../sql-collection';
+import { SQLCollection, SQLModel } from '../sql-collection';
 import { MockServer, createMockServer } from '@nocobase/test';
+import { DataTypes, QueryTypes } from 'sequelize';
 
 describe('sql collection', () => {
   let app: MockServer;
@@ -115,6 +116,83 @@ describe('sql collection', () => {
       },
     });
     expect(res.body.data.sources).toEqual(['testSqlCollection']);
+  });
+
+  it.runIf(['postgres', 'kingbase'].includes(process.env.DB_DIALECT))(
+    'blocks server file transfers in previews and existing SQL collections while allowing similarly named fields',
+    async () => {
+      const preview = (sql: string) => agent.resource('sqlCollection').execute({ values: { sql } });
+      expect((await preview('select 1 as lo_import')).status).toBe(200);
+      expect((await preview('select LO_IMPORT()')).status).toBe(400);
+
+      const saved = new SQLCollection({ name: 'existingReport', sql: 'select lo_export()' }, { database: db });
+      await expect(saved.model.findAll({ attributes: ['*'], raw: true })).rejects.toMatchObject({ statusCode: 400 });
+      await expect(saved.model.count()).rejects.toMatchObject({ statusCode: 400 });
+    },
+  );
+
+  describe.skipIf(!process.env.DB_DIALECT || process.env.DB_DIALECT === 'sqlite')('read-only transactions', () => {
+    const sql = 'select 7 as total';
+    const name = 'reportRows';
+
+    beforeEach(async () => {
+      const created = await agent.resource('collections').apply({
+        values: { name, template: 'sql', sql, fields: [{ name: 'total', interface: 'integer' }] },
+      });
+      expect(created.status).toBe(200);
+    });
+
+    it('runs previews, saved queries, counts and aggregates in read-only transactions', async () => {
+      const model = db.getModel(name);
+      const query = vi.spyOn(db.sequelize, 'query');
+      const preview = await agent.resource('sqlCollection').execute({ values: { sql } });
+      expect(preview.status).toBe(200);
+      expect(preview.body.data.data).toEqual([{ total: 7 }]);
+      expect(await model.findAll({ raw: true })).toEqual([{ total: 7 }]);
+      expect(await model.count()).toBe(1);
+      expect(await model.sum('total')).toBe(7);
+
+      const reads = query.mock.calls.filter(([statement]) => String(statement).includes(`(${sql})`));
+      expect(reads).toHaveLength(4);
+      for (const [, { transaction }] of reads) {
+        expect(transaction).toBeDefined();
+        const statements = query.mock.calls.filter(([, options]) => options?.transaction === transaction);
+        expect(statements[0][0]).toBe('START TRANSACTION READ ONLY;');
+        expect(statements.at(-1)[0]).toBe('COMMIT;');
+      }
+    });
+
+    it('rejects writes on the SQL connection without committing or aborting the caller transaction', async () => {
+      const model = db.getModel(name);
+      const entries = db.sequelize.define(
+        'entries',
+        { id: { type: DataTypes.INTEGER, primaryKey: true } },
+        { timestamps: false },
+      );
+      await entries.sync();
+      const outer = await db.sequelize.transaction();
+      try {
+        await entries.create({ id: 1 }, { transaction: outer });
+        // Use the exact connection of the report query to check database-level enforcement.
+        db.sequelize.addHook('beforeQuery', 'checkReadOnly', async ({ type, transaction }) => {
+          if (type === QueryTypes.SELECT) {
+            await entries.create({ id: 2 }, { transaction });
+          }
+        });
+        try {
+          const original = db.isPostgresCompatibleDialect() ? { code: '25006' } : { sqlState: '25006' };
+          await expect(model.findAll({ transaction: outer })).rejects.toMatchObject({ original });
+        } finally {
+          db.sequelize.removeHook('beforeQuery', 'checkReadOnly');
+        }
+        expect(await model.count({ transaction: outer })).toBe(1);
+        await entries.create({ id: 3 }, { transaction: outer });
+        expect(await entries.count({ transaction: outer })).toBe(2);
+      } finally {
+        await outer.rollback();
+      }
+      expect(await entries.count()).toBe(0);
+    });
   });
 
   it('sqlCollection:update', async () => {
