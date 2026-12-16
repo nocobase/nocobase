@@ -7,8 +7,8 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { Database } from '@nocobase/database';
-import { SQLCollection, SQLModel } from '../sql-collection';
+import { Database, sqlParser } from '@nocobase/database';
+import { SQLModel } from '../sql-collection';
 import { MockServer, createMockServer } from '@nocobase/test';
 
 describe('sql collection', () => {
@@ -117,47 +117,70 @@ describe('sql collection', () => {
     expect(res.body.data.sources).toEqual(['testSqlCollection']);
   });
 
-  it.runIf(['postgres', 'kingbase'].includes(process.env.DB_DIALECT))(
-    'blocks server file transfers in previews and existing SQL collections while allowing similarly named fields',
-    async () => {
-      const preview = (sql: string) => agent.resource('sqlCollection').execute({ values: { sql } });
-      expect((await preview('select 1 as lo_import')).status).toBe(200);
-      expect((await preview("select 'lo_import()' as label")).status).toBe(200);
-      expect((await preview('select LO_IMPORT()')).status).toBe(400);
-
-      const saved = new SQLCollection({ name: 'existingReport', sql: 'select lo_export()' }, { database: db });
-      await expect(saved.model.findAll({ attributes: ['*'], raw: true })).rejects.toMatchObject({ statusCode: 400 });
-      await expect(saved.model.count()).rejects.toMatchObject({ statusCode: 400 });
-    },
-  );
-
-  it.runIf(['postgres', 'mysql', 'mariadb', 'kingbase', 'oceanbase'].includes(process.env.DB_DIALECT))(
-    'checks previews and saved queries before executing them and preserves standalone reads',
-    async () => {
+  describe.runIf(['postgres', 'mysql', 'mariadb', 'kingbase', 'oceanbase'].includes(process.env.DB_DIALECT))(
+    'SQL definition validation',
+    () => {
       const name = 'reportRows';
       const sql = 'select 7 as total';
-      const created = await agent.resource('collections').apply({
-        values: { name, template: 'sql', sql, fields: [{ name: 'total', interface: 'integer' }] },
-      });
-      expect(created.status).toBe(200);
-      const model = db.getModel(name) as typeof SQLModel;
-      const query = vi.spyOn(db.sequelize, 'query');
-      const preview = (sql: string) => agent.resource('sqlCollection').execute({ values: { sql } });
-      expect((await preview(sql)).body.data.data).toEqual([{ total: 7 }]);
-      expect(await model.findAll({ raw: true })).toEqual([{ total: 7 }]);
-      expect(await model.count()).toBe(1);
-      expect(await model.sum('total')).toBe(7);
-      const reads = query.mock.calls.filter(([statement]) => String(statement).includes(`(${sql})`));
-      expect(reads).toHaveLength(4);
-      expect(reads.every(([, options]) => !options?.transaction)).toBe(true);
+      const invalid = 'select custom_report(7) as total';
+      const fields = [{ name: 'total', type: 'integer', interface: 'integer' }];
 
-      // Revalidate the same model if a saved definition changes after a successful read.
-      model.sql = 'select custom_report(7) as total';
-      expect((await preview(model.sql)).status).toBe(400);
-      await expect(model.findAll({ raw: true })).rejects.toMatchObject({ statusCode: 400 });
-      await expect(model.count()).rejects.toMatchObject({ statusCode: 400 });
-      await expect(model.sum('total')).rejects.toMatchObject({ statusCode: 400 });
-      expect(query.mock.calls.some(([statement]) => String(statement).includes('custom_report('))).toBe(false);
+      it('rejects unsupported functions before creating a collection or any row in a batch', async () => {
+        const collections = agent.resource('collections');
+        const values = { name, template: 'sql', sql: invalid };
+        expect((await collections.create({ values })).status).toBe(400);
+        expect((await collections.apply({ values })).status).toBe(400);
+
+        const first = { name: 'firstReport', template: 'sql', sql };
+        expect((await collections.create({ values: [first, values] })).status).toBe(400);
+        for (const filterByTk of [name, first.name]) {
+          expect(await db.getRepository('collections').findOne({ filterByTk })).toBeFalsy();
+          expect(db.hasCollection(filterByTk)).toBe(false);
+        }
+      });
+
+      it('keeps both the stored and loaded definitions after a rejected SQL edit', async () => {
+        const collections = agent.resource('collections');
+        const created = await collections.create({ values: { name, template: 'sql', sql, fields } });
+        expect(created.status).toBe(200);
+        const applied = await collections.apply({ values: { name, settings: { sql: invalid } } });
+        expect(applied.status).toBe(400);
+        const updated = await agent.resource('sqlCollection').update({ filterByTk: name, values: { sql: invalid } });
+        expect(updated.status).toBe(400);
+
+        const stored = await db.getRepository('collections').findOne({ filterByTk: name });
+        expect(stored.get('sql')).toBe(sql);
+        expect((db.getModel(name) as typeof SQLModel).sql).toBe(sql);
+        expect((await agent.resource(name).list()).body.data).toEqual([{ total: 7 }]);
+      });
+
+      it('skips definition validation for metadata changes, previews and reads of legacy SQL', async () => {
+        const astify = vi.spyOn(sqlParser, 'astify');
+        try {
+          const collections = agent.resource('collections');
+          const resource = agent.resource('sqlCollection');
+          const created = await collections.apply({ values: { name, template: 'sql', sql, fields } });
+          expect(created.status).toBe(200);
+          expect(astify).toHaveBeenCalled();
+          astify.mockClear();
+
+          // Simulate a definition stored before the function checks were introduced.
+          const legacySQL = "select ascii('A') as total";
+          await db.getRepository('collections').update({ filterByTk: name, values: { sql: legacySQL } });
+          expect((await collections.apply({ values: { name, title: 'Totals' } })).status).toBe(200);
+          expect((await resource.update({ filterByTk: name, values: { title: 'Report' } })).status).toBe(200);
+          expect((await resource.setFields({ filterByTk: name, values: { fields } })).status).toBe(200);
+          expect((await resource.execute({ values: { sql: legacySQL } })).body.data.data).toEqual([{ total: 65 }]);
+          const model = db.getModel(name) as typeof SQLModel;
+          expect(model.sql).toBe(legacySQL);
+          expect(await model.findAll({ raw: true })).toEqual([{ total: 65 }]);
+          expect(await model.count()).toBe(1);
+          expect(await model.sum('total')).toBe(65);
+          expect(astify).not.toHaveBeenCalled();
+        } finally {
+          astify.mockRestore();
+        }
+      });
     },
   );
 

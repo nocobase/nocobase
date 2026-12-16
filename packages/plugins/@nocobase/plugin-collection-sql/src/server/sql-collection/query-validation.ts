@@ -8,8 +8,7 @@
  */
 
 import { sqlParser } from '@nocobase/database';
-import { checkSQL, UnsafeSQLError } from '../utils';
-import type { SQLModel } from './sql-model';
+import { checkSQL } from '../utils';
 
 // Check every expression, including those in CTEs, subqueries and UNION branches.
 const expressionTypes = new Set([
@@ -69,61 +68,47 @@ const postgresFunctions = new Set(
   `string_agg array_agg trunc date_trunc date_part to_char to_date to_timestamp json_agg json_build_object`.split(' '),
 );
 
-function checkNode(value: unknown, functions: Set<string>) {
+function isSupportedNode(value: unknown, functions: Set<string>): boolean {
   if (!value || typeof value !== 'object') {
-    return;
+    return true;
   }
   const node = value as Record<string, unknown>;
   if (node.type != null && !expressionTypes.has(String(node.type))) {
-    throw new UnsafeSQLError();
+    return false;
   }
   if (node.type === 'function' || node.type === 'aggr_func' || node.type === 'window_func') {
     const name = typeof node.name === 'string' && node.name.toLowerCase();
     if (!name || node.db || node.schema || !(reportingFunctions.has(name) || functions.has(name))) {
-      throw new UnsafeSQLError();
+      return false;
     }
   }
   if (node.type === 'select') {
     // node-sql-parser emits { position: null } even for a plain SELECT.
     if (node.locking_read || (node.into && Object.values(node.into).some((item) => item != null))) {
-      throw new UnsafeSQLError();
+      return false;
     }
   }
-  Object.values(node).forEach((child) => checkNode(child, functions));
+  return Object.values(node).every((child) => isSupportedNode(child, functions));
 }
 
-export function checkQuery(sql: string, dialect: string) {
-  try {
-    checkSQL(sql);
-    if (/\/\*(?:!|M!)/i.test(sql)) {
-      throw new UnsafeSQLError();
-    }
-    const database = dialect === 'postgres' || dialect === 'kingbase' ? 'PostgreSQL' : 'MySQL';
-    const ast = sqlParser.astify(sql, { database });
-    if (Array.isArray(ast) || ast.type !== 'select') {
-      throw new UnsafeSQLError();
-    }
-    checkNode(ast, database === 'PostgreSQL' ? postgresFunctions : mysqlFunctions);
-  } catch {
-    // Do not execute unknown syntax or return parser diagnostics containing the SQL.
-    throw new UnsafeSQLError();
-  }
-}
-
-const validated = new WeakMap<typeof SQLModel, { sql: string; dialect: string }>();
-
-// Preview and saved collections share this generator. Cache a successful check only for
-// the exact definition and dialect so pagination and repeated reads do not reparse it.
-export function validatedSQL(model: typeof SQLModel) {
-  const sql = model.sql;
-  const dialect = model.database?.options?.dialect || model.sequelize.getDialect();
+export function checkSQLDefinition(sql: string, dialect: string) {
+  const statement = checkSQL(sql);
   if (!['postgres', 'kingbase', 'mysql', 'mariadb', 'oceanbase'].includes(dialect)) {
-    return sql;
+    return;
   }
-  const previous = validated.get(model);
-  if (previous?.sql !== sql || previous?.dialect !== dialect) {
-    checkQuery(sql, dialect);
-    validated.set(model, { sql, dialect });
+  const postgres = dialect === 'postgres' || dialect === 'kingbase';
+  try {
+    const ast = sqlParser.astify(statement, { database: postgres ? 'PostgreSQL' : 'MySQL' });
+    if (
+      !Array.isArray(ast) &&
+      ast.type === 'select' &&
+      !/\/\*(?:!|M!)/i.test(statement) &&
+      isSupportedNode(ast, postgres ? postgresFunctions : mysqlFunctions)
+    ) {
+      return;
+    }
+  } catch {
+    // Parser diagnostics can contain the submitted SQL.
   }
-  return sql;
+  throw new Error('SQL statements contain dangerous keywords');
 }

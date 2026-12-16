@@ -7,36 +7,23 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { createMockDatabase, Database } from '@nocobase/database';
-import { Transaction } from 'sequelize';
+import { createMockDatabase } from '@nocobase/database';
 import { SQLCollection } from '../sql-collection';
-import { checkQuery } from '../sql-collection/query-validation';
-import { UnsafeSQLError } from '../utils';
+import { checkSQLDefinition } from '../sql-collection/query-validation';
 
-it.each([
-  ['kingbase', 'postgres'],
-  ['oceanbase', 'mysql'],
-] as const)('uses the configured %s dialect when sharing a %s driver transaction', async (dialect, driver) => {
-  const db = new Database({ dialect: driver, logging: false });
-  try {
-    Object.assign(db.options, { dialect });
-    const query = vi.fn().mockResolvedValue([]);
-    db.sequelize.query = query;
-    const transaction = new Transaction(db.sequelize, {});
-    const report = new SQLCollection({ name: 'report', sql: 'select 1 as total' }, { database: db });
-    await report.model.findAll({ attributes: ['*'], raw: true, transaction });
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0][1].transaction).toBe(transaction);
-    const unverified = new SQLCollection({ name: 'other', sql: 'select custom_report(1)' }, { database: db });
-    await expect(unverified.model.count({ transaction })).rejects.toBeInstanceOf(UnsafeSQLError);
-    expect(query).toHaveBeenCalledTimes(1);
-  } finally {
-    await db.close();
-  }
-});
+it.each(['postgres', 'kingbase'])(
+  'checks function calls in %s definitions, leaving field names and literals alone',
+  (dialect) => {
+    expect(() => checkSQLDefinition('select 1 as lo_import', dialect)).not.toThrow();
+    expect(() => checkSQLDefinition("select 'lo_import()' as label", dialect)).not.toThrow();
+    expect(() => checkSQLDefinition('select LO_IMPORT()', dialect)).toThrow();
+    expect(() => checkSQLDefinition('select lo_export()', dialect)).toThrow();
+  },
+);
 
-it.each(['postgres', 'mysql', 'mariadb', 'oceanbase', 'kingbase'])('validates nested %s queries', (dialect) => {
+it.each(['postgres', 'mysql', 'mariadb', 'oceanbase', 'kingbase'])('validates nested %s SQL definitions', (dialect) => {
   for (const sql of [
+    '  select 1 as total;\n',
     'with totals as (select account, sum(amount) as total from orders group by account) select round(total, 2) from totals order by total desc',
     'select row_number() over (partition by customer order by created_at desc) as rn from orders',
     'select * from orders where exists (select 1 from items where items.order_id = orders.id)',
@@ -45,7 +32,7 @@ it.each(['postgres', 'mysql', 'mariadb', 'oceanbase', 'kingbase'])('validates ne
       ? "select date_trunc('month', created_at), sum(amount) from orders group by 1"
       : "select date_format(created_at, '%Y-%m'), sum(amount) from orders group by 1",
   ]) {
-    expect(() => checkQuery(sql, dialect), sql).not.toThrow();
+    expect(() => checkSQLDefinition(sql, dialect), sql).not.toThrow();
   }
   for (const sql of [
     'update orders set amount = 1',
@@ -57,7 +44,7 @@ it.each(['postgres', 'mysql', 'mariadb', 'oceanbase', 'kingbase'])('validates ne
     'select 1 union all select custom_report(2)',
     'select (',
   ]) {
-    expect(() => checkQuery(sql, dialect), sql).toThrow(UnsafeSQLError);
+    expect(() => checkSQLDefinition(sql, dialect), sql).toThrow();
   }
 });
 
@@ -85,9 +72,6 @@ it.skipIf(!process.env.DB_DIALECT || process.env.DB_DIALECT === 'sqlite')(
         await items.model.create({ amount: 70 }, { transaction });
         expect(await report.model.findAll({ raw: true, transaction })).toEqual([{ amount: 70 }]);
         expect(await report.model.sum('amount', { transaction })).toBe(70);
-
-        const unverified = new SQLCollection({ name: 'unverified', sql: 'select custom_report(1)' }, { database: db });
-        await expect(unverified.model.count({ transaction })).rejects.toBeInstanceOf(UnsafeSQLError);
 
         await items.model.create({ amount: 30 }, { transaction });
         expect(await report.model.count({ transaction })).toBe(2);

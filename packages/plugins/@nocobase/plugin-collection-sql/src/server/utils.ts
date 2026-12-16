@@ -9,14 +9,6 @@
 
 export const hasSQLDefinition = (sql: unknown) => sql !== undefined && sql !== null && sql !== '';
 
-export class UnsafeSQLError extends Error {
-  readonly statusCode = 400;
-
-  constructor() {
-    super('SQL statements contain dangerous keywords');
-  }
-}
-
 export const checkSQL = (sql: string) => {
   const dangerKeywords = [
     // PostgreSQL
@@ -47,6 +39,7 @@ export const checkSQL = (sql: string) => {
     throw new Error('Only supports SELECT statements or WITH clauses');
   }
   if (dangerKeywords.some((keyword) => sql.toLowerCase().includes(keyword.toLowerCase()))) {
-    throw new UnsafeSQLError();
+    throw new Error('SQL statements contain dangerous keywords');
   }
+  return sql;
 };

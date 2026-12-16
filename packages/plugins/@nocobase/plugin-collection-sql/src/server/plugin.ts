@@ -13,7 +13,8 @@ import { Plugin } from '@nocobase/server';
 import { cloneDeep, has } from 'lodash';
 import sqlResourcer from './resources/sql';
 import { SQLCollection } from './sql-collection';
-import { checkSQL, hasSQLDefinition } from './utils';
+import { checkSQLDefinition } from './sql-collection/query-validation';
+import { hasSQLDefinition } from './utils';
 
 function hasSQLField(values?: Record<string, unknown>) {
   return has(values, 'sql') || has(values, 'options.sql');
@@ -24,7 +25,7 @@ function validateCollectionSQL(ctx: ResourcerActionContext, template: unknown, s
     return ctx.throw(400);
   }
   try {
-    checkSQL(sql);
+    checkSQLDefinition(sql, ctx.db.options.dialect);
   } catch (e) {
     ctx.throw(400, ctx.t(e.message));
   }

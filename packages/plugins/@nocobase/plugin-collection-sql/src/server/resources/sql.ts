@@ -11,6 +11,7 @@ import { Context, Next } from '@nocobase/actions';
 import { Transaction } from '@nocobase/database';
 import { cloneDeep, has, isPlainObject, pick, toPath } from 'lodash';
 import { SQLCollection, SQLModel } from '../sql-collection';
+import { checkSQLDefinition } from '../sql-collection/query-validation';
 import { checkSQL, hasSQLDefinition } from '../utils';
 
 type CollectionValues = {
@@ -143,7 +144,7 @@ export default {
           ctx.throw(400);
         }
         try {
-          checkSQL(sql);
+          checkSQLDefinition(sql, ctx.db.options.dialect);
         } catch (e) {
           ctx.throw(400, ctx.t(e.message));
         }
