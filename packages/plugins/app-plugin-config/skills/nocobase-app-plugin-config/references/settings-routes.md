@@ -1,6 +1,8 @@
 # Serve runtime settings from a plugin's own routes
 
-Apart from the application's appearance and default language, the configuration plugin offers no route that changes a setting. The plugin that owns a section serves its own settings routes, page and permission, and calls the capability on `app.config`, which every provider and route contribution receives:
+Own the settings page, its page grant, a resource with action permissions and the routes that read and change the settings. Return only the fields the caller can view. For example, Mailboxes manages mail providers and runtime settings at `/settings/mail`. Interface and appearance handles the application shell and default language at `/settings/appearance`.
+
+Use the following methods on the server's `app.config` accessor.
 
 | Method                                                 | Use                                                                                                                |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |

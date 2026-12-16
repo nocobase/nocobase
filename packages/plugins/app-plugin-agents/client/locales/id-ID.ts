@@ -2572,51 +2572,6 @@ const idID: LocaleResource<typeof enUS> = {
     page: 'Halaman {{page}} dari {{pages}}',
     total: 'Total {{count}}',
   },
-  configForms: {
-    section: {
-      title: 'Agen AI',
-      description:
-        'Berapa lama proses dan percakapan agen disimpan, dan cara runner menjangkau aplikasi ini',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: 'Retensi proses (hari)',
-        description:
-          'Berapa lama proses yang selesai disimpan; 0 menyimpannya selamanya.',
-      },
-      runsRetryBaseDelayMs: {
-        title: 'Jeda percobaan ulang (ms)',
-        description:
-          'Waktu tunggu pertama sebelum proses yang gagal dicoba lagi; percobaan berikutnya menunggu lebih lama.',
-      },
-      archivedRetentionDays: {
-        title: 'Retensi percakapan terarsip (hari)',
-        description:
-          'Berapa lama percakapan terarsip disimpan; 0 menyimpannya selamanya.',
-      },
-      runnersSweepIntervalMs: {
-        title: 'Interval pemeriksaan runner (ms)',
-        description: 'Seberapa sering mencari runner yang berhenti melapor.',
-      },
-      appId: {
-        title: 'ID aplikasi',
-        description:
-          'Identitas yang dipakai runner untuk mendaftarkan aplikasi ini.',
-      },
-      appName: {
-        title: 'Nama aplikasi',
-        description: 'Nama yang ditampilkan runner untuk aplikasi ini.',
-      },
-      cliName: {
-        title: 'Nama baris perintah',
-        description: 'Perintah yang dipakai runner untuk CLI aplikasi ini.',
-      },
-      cliPackageKind: {
-        title: 'Paket baris perintah',
-        description: 'Tempat runner memasang baris perintah.',
-      },
-    },
-  },
   cli: shellEnUS.cli,
 };
 

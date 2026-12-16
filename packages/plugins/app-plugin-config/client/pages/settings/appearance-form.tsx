@@ -1,10 +1,3 @@
-/**
- * The `client` section's form: a miniature of the application shell that follows every unsaved change, above grouped
- * controls for the title, watermark, logos, color scheme, theme, sidebar, System settings entry and sidebar footer.
- * Every control writes the page's drafts, so the save bar saves them with everything else; settings without a control
- * here are listed below with the generic rows. Loaded only when the section is opened.
- */
-import type { ConfigSectionComponentProps } from '@nocobase/app-client/config';
 import {
   Bell,
   Box,
@@ -24,7 +17,6 @@ import {
 import { StatusBadge } from '#components/status-badge';
 import {
   Card as UiCard,
-  CardAction,
   CardContent,
   CardHeader,
   CardTitle,
@@ -37,7 +29,6 @@ import { Switch } from '#components/ui/switch';
 import type { Translate } from '../../lib/format.js';
 import { fieldsOf, type Field, type SettingsFormProps } from './fields.js';
 import { LockNote, ResetButton, Unsaved } from './setting-field.js';
-import { useConfigShell } from './shell.js';
 
 const LOGOS = ['light', 'dark', 'mark', 'markDark'] as const;
 const SCHEMES = ['system', 'light', 'dark'] as const;
@@ -46,22 +37,6 @@ const ENTRIES = ['sidebar', 'header', 'none'] as const;
 const OPEN_MODES = ['page', 'dialog'] as const;
 /** Theme presets the page has words for; any other preset the server lists is offered by its id. */
 const KNOWN_THEMES = new Set(['default', 'compact']);
-
-/** Every path this panel has a control for, relative to the section. */
-const CONTROLLED = new Set([
-  'app.title',
-  'app.favicon',
-  'app.watermark',
-  ...LOGOS.map((logo) => `app.logo.${logo}`),
-  'app.defaultColorScheme',
-  'app.defaultTheme',
-  'layout.sidebarVariant',
-  'systemSettings.entry',
-  'personalSettings.openMode',
-  'layout.sidebarFooter.title',
-  'layout.sidebarFooter.subtitle',
-  'layout.sidebarFooter.href',
-]);
 
 const SCHEME_ICONS: Readonly<Record<(typeof SCHEMES)[number], LucideIcon>> = {
   system: Monitor,
@@ -114,45 +89,16 @@ function useAppDark(): boolean {
   );
 }
 
-/** The read-only configuration page's panel: the form with its paths, and the settings it has no control for. */
-export default function ClientSection(
-  props: ConfigSectionComponentProps,
-): ReactElement {
-  const { t } = useConfigShell();
-  const rest = props.items.filter(
-    (item) => !CONTROLLED.has(item.path.slice(props.section.length + 1)),
-  );
-  return (
-    <AppearanceForm {...props} technical t={t}>
-      {rest.length > 0 && (
-        <div className='space-y-2'>
-          <h3 className='text-sm font-semibold'>{t('clientPanel.more')}</h3>
-          <props.ui.ItemList items={rest} />
-        </div>
-      )}
-    </AppearanceForm>
-  );
-}
-
-/**
- * The `client` settings as a form, shared by Interface and appearance in System settings and the read-only
- * configuration page. `technical` adds what the latter explains: configuration paths and a line per choice.
- */
 export function AppearanceForm({
-  technical = false,
   language,
   t,
-  children,
   ...props
 }: SettingsFormProps & {
-  readonly technical?: boolean;
   /** The default language's control, which is not a `client` setting, shown beside the application's name. */
-  readonly language?: ReactNode;
+  readonly language: ReactNode;
   readonly t: Translate;
-  readonly children?: ReactNode;
 }): ReactElement {
   const field = fieldsOf(props);
-  const hint = (key: string) => (technical ? t(key) : undefined);
   const title = field('app.title');
   const favicon = field('app.favicon');
   const watermark = field('app.watermark');
@@ -173,8 +119,6 @@ export function AppearanceForm({
   // What the Default template's shell uses while a setting is empty: the first preset the server allows, the watermark
   // unless a logo of the application's own replaces the NocoBase mark, and each logo falling back as the shell's do.
   const defaultTheme = themes[0] ?? 'default';
-  // `client.app.logo` may be one path for every variant, which config.yml sets as a string; the list then has that
-  // setting alone, listed below with the other settings.
   const logoShorthand = field('app.logo');
   const single = imageUrl(logoShorthand.value);
   const logo = resolveLogo(
@@ -187,8 +131,6 @@ export function AppearanceForm({
           markDark: imageUrl(logos.markDark.value),
         },
   );
-  // config.yml may set either as one value, such as `logo: /logo.svg` or `sidebarFooter: false`: the list then has
-  // that setting alone, listed below, and none of the fields these controls edit.
   const hasLogoFields = LOGOS.some((name) => logos[name].item);
   const footerFields = [footerTitle, footerSubtitle, footerHref];
   const footerShorthand = field('layout.sidebarFooter');
@@ -202,15 +144,11 @@ export function AppearanceForm({
     <div
       data-client-panel
       className={
-        technical
-          ? 'space-y-4'
-          : 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-6'
+        'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-6'
       }
     >
       {/* Beside the form where there is room, in view while its changes are made further down. */}
-      <div
-        className={technical ? undefined : 'xl:sticky xl:top-6 xl:order-last'}
-      >
+      <div className={'xl:sticky xl:top-6 xl:order-last'}>
         <Preview
           title={text(title.value)}
           scheme={text(scheme.value) || 'system'}
@@ -226,13 +164,8 @@ export function AppearanceForm({
         />
       </div>
       <div className='min-w-0 space-y-4'>
-        <Card
-          title={t('clientPanel.basics.title')}
-          code={technical ? 'client.app.*' : undefined}
-        >
-          <div
-            className={`grid gap-3 ${language ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
-          >
+        <Card title={t('clientPanel.basics.title')}>
+          <div className='grid gap-3 md:grid-cols-3'>
             <TextField
               field={title}
               label={t('clientPanel.brand.appTitle')}
@@ -250,10 +183,7 @@ export function AppearanceForm({
           </div>
         </Card>
 
-        <Card
-          title={t('clientPanel.brand.title')}
-          code={technical ? 'client.app.logo.*' : undefined}
-        >
+        <Card title={t('clientPanel.brand.title')}>
           {hasLogoFields ? (
             <div className='grid gap-3 sm:grid-cols-2'>
               {LOGOS.map((logo) => (
@@ -261,7 +191,6 @@ export function AppearanceForm({
                   key={logo}
                   field={logos[logo]}
                   label={t(`clientPanel.brand.logos.${logo}`)}
-                  tag={technical ? logo : undefined}
                   placeholder={t('clientPanel.brand.imagePlaceholder')}
                   image
                   boxed
@@ -271,35 +200,24 @@ export function AppearanceForm({
             </div>
           ) : (
             logoShorthand.item && (
-              <ShorthandNote
-                path={logoShorthand.path}
-                technical={technical}
-                t={t}
-              />
+              <ShorthandNote path={logoShorthand.path} t={t} />
             )
           )}
           <SwitchField
             field={watermark}
             checked={showsWatermark}
             label={t('clientPanel.brand.watermark')}
-            description={hint('clientPanel.brand.watermarkDescription')}
             t={t}
           />
         </Card>
 
-        <Card
-          title={t('clientPanel.appearance.title')}
-          code={technical ? 'defaultColorScheme / defaultTheme' : undefined}
-        >
+        <Card title={t('clientPanel.appearance.title')}>
           <Choices
             field={scheme}
             label={t('clientPanel.appearance.scheme')}
             options={SCHEMES.map((value) => ({
               value,
               title: t(`clientPanel.appearance.schemes.${value}.title`),
-              description: hint(
-                `clientPanel.appearance.schemes.${value}.description`,
-              ),
               icon: SCHEME_ICONS[value],
             }))}
             fallback='system'
@@ -314,13 +232,6 @@ export function AppearanceForm({
                 title: KNOWN_THEMES.has(value)
                   ? t(`clientPanel.appearance.themes.${value}.title`)
                   : value,
-                ...(KNOWN_THEMES.has(value)
-                  ? {
-                      description: hint(
-                        `clientPanel.appearance.themes.${value}.description`,
-                      ),
-                    }
-                  : {}),
               }))}
               fallback={defaultTheme}
               swatch
@@ -330,19 +241,13 @@ export function AppearanceForm({
           )}
         </Card>
 
-        <Card
-          title={t('clientPanel.layout.title')}
-          code={technical ? 'client.layout.*' : undefined}
-        >
+        <Card title={t('clientPanel.layout.title')}>
           <Choices
             field={sidebar}
             label={t('clientPanel.layout.sidebar')}
             options={SIDEBARS.map((value) => ({
               value,
               title: t(`clientPanel.layout.sidebars.${value}.title`),
-              description: hint(
-                `clientPanel.layout.sidebars.${value}.description`,
-              ),
             }))}
             fallback='sidebar'
             t={t}
@@ -355,7 +260,7 @@ export function AppearanceForm({
               title: t(`clientPanel.layout.entries.${value}.title`),
               // Without an entry the address is the only way back here, which the choice has to say.
               description:
-                technical || value === 'none'
+                value === 'none'
                   ? t(`clientPanel.layout.entries.${value}.description`)
                   : undefined,
             }))}
@@ -378,11 +283,6 @@ export function AppearanceForm({
             <p className='text-sm font-medium'>
               {t('clientPanel.layout.footer')}
             </p>
-            {technical && (
-              <p className='text-xs text-muted-foreground'>
-                {t('clientPanel.layout.footerDescription')}
-              </p>
-            )}
             {hasFooterFields ? (
               <div className='grid gap-3 md:grid-cols-3'>
                 <TextField
@@ -404,17 +304,11 @@ export function AppearanceForm({
               </div>
             ) : (
               footerShorthand.item && (
-                <ShorthandNote
-                  path={footerShorthand.path}
-                  technical={technical}
-                  t={t}
-                />
+                <ShorthandNote path={footerShorthand.path} t={t} />
               )
             )}
           </div>
         </Card>
-
-        {children}
       </div>
     </div>
   );
@@ -422,11 +316,9 @@ export function AppearanceForm({
 
 function Card({
   title,
-  code,
   children,
 }: {
   readonly title: string;
-  readonly code: string | undefined;
   readonly children: ReactNode;
 }): ReactElement {
   return (
@@ -435,13 +327,6 @@ function Card({
         <CardTitle className='text-sm font-semibold'>
           <h3>{title}</h3>
         </CardTitle>
-        {code && (
-          <CardAction>
-            <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground'>
-              {code}
-            </code>
-          </CardAction>
-        )}
       </CardHeader>
       <CardContent className='space-y-4 py-4'>{children}</CardContent>
     </UiCard>
@@ -451,11 +336,9 @@ function Card({
 /** Says a group of fields is set as one value in config.yml, which is where it is changed. */
 function ShorthandNote({
   path,
-  technical,
   t,
 }: {
   readonly path: string;
-  readonly technical: boolean;
   readonly t: Translate;
 }): ReactElement {
   return (
@@ -463,7 +346,7 @@ function ShorthandNote({
       data-shorthand={path}
       className='rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground'
     >
-      {t(technical ? 'clientPanel.shorthand' : 'settings.shorthand', {
+      {t('settings.shorthand', {
         path,
       })}
     </p>
@@ -473,7 +356,6 @@ function ShorthandNote({
 function TextField({
   field,
   label,
-  tag,
   placeholder,
   image = false,
   boxed = false,
@@ -481,7 +363,6 @@ function TextField({
 }: {
   readonly field: Field;
   readonly label: string;
-  readonly tag?: string | undefined;
   readonly placeholder?: string;
   /** Shows the image the value points at. */
   readonly image?: boolean;
@@ -500,11 +381,6 @@ function TextField({
         <label htmlFor={id} className='text-xs font-medium'>
           {label}
         </label>
-        {tag && (
-          <code className='ml-auto rounded bg-muted px-1 font-mono text-xs text-muted-foreground'>
-            {tag}
-          </code>
-        )}
         <Unsaved field={field} t={t} />
         <LockNote field={field} t={t} />
       </div>
@@ -537,14 +413,12 @@ function SwitchField({
   field,
   checked,
   label,
-  description,
   t,
 }: {
   readonly field: Field;
   /** What the application shows, which an empty setting decides by a rule of its own. */
   readonly checked: boolean;
   readonly label: string;
-  readonly description: string | undefined;
   readonly t: Translate;
 }): ReactElement {
   const id = useId();
@@ -561,9 +435,6 @@ function SwitchField({
           <Unsaved field={field} t={t} />
           <LockNote field={field} t={t} />
         </div>
-        {description && (
-          <p className='text-xs text-muted-foreground'>{description}</p>
-        )}
       </div>
       <Switch
         id={id}

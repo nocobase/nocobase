@@ -28,7 +28,7 @@ import {
 export interface ConfigGetItem {
   readonly path: string;
   readonly value: unknown;
-  /** The same sources as `GET /api/config`; a deployment source names itself in `sourceName`, such as `config.yml`. */
+  /** A deployment source names itself in `sourceName`, such as `config.yml`. */
   readonly source: 'defaults' | 'deployment' | 'env' | 'store' | 'runtime';
   readonly sourceName?: string;
   readonly provenance?: AppConfigProvenance;
@@ -46,7 +46,7 @@ export interface ConfigGetItem {
   readonly storeWritable?: boolean;
   readonly apply?: AppConfigItem['apply'];
   readonly recommendedTarget?: 'file' | 'store' | 'env';
-  /** Store operations allowed on the item, as `GET /api/config` reports them for a caller who may update. */
+  /** Store operations allowed on this item. */
   readonly actions?: readonly ('set' | 'reset')[];
   readonly readonlyReason?: string;
 }

@@ -114,7 +114,7 @@ const emptyStore: ConfigStoreSnapshot = { revision: '0', entries: {} };
 /** A write based on an older store revision. `current` is the revision the store holds, read while refusing it. */
 /**
  * The store operations an item allows a caller who may (or may not) update the configuration: `set` writes a value and
- * `reset` removes the stored one. The configuration API and the CLI report the same operations.
+ * `reset` removes the stored one. The appearance settings and the CLI share these operations.
  */
 export function configItemActions(
   item: Pick<AppConfigItem, 'storeWritable' | 'stored'>,
@@ -710,7 +710,7 @@ export class AppConfig {
 
   /**
    * Whether a value must not leave the application in plain text: a sensitive path, a connection string carrying a
-   * credential, or a copy of a secret held elsewhere in the configuration. The configuration API, `config get` and
+   * credential, or a copy of a secret held elsewhere in the configuration. `app.config.items()`, `config get` and
    * store exports share this judgment.
    */
   public conceals(key: string, value: unknown): boolean {

@@ -2,6 +2,12 @@ import type { AppRuntimeContext } from './runtime/index.js';
 import type { ComponentType, PropsWithChildren, ReactNode } from 'react';
 import type { PublicConfigPath, PublicConfigValue } from './public-config.js';
 
+export type {
+  PublicAppConfig,
+  PublicConfigPath,
+  PublicConfigValue,
+} from './public-config.js';
+
 const FORBIDDEN_CONFIG_KEYS: ReadonlySet<string> = new Set([
   '__proto__',
   'prototype',

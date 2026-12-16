@@ -181,7 +181,7 @@ export type AppConfigBaseSource =
   | { readonly source: 'defaults' }
   | { readonly source: 'deployment'; readonly sourceName: string };
 
-/** One configuration leaf as the configuration API and CLI report it. Every value is redacted. */
+/** One configuration leaf as `app.config.items()` reports it. Every value is redacted. */
 export interface AppConfigItem {
   readonly path: string;
   /** `object` is a mapping masked as a whole, because its keys may themselves be credentials. */
