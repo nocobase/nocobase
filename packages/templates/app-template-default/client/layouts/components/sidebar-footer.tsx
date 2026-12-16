@@ -252,9 +252,9 @@ function FooterFrame({
       className='shrink-0 border-t border-sidebar-border'
       data-footer={compact ? 'compact' : 'default'}
     >
-      {/* The menu button's inset (`p-2`, `gap-2`), so the shield lines up with the menu icons above. */}
+      {/* The menu button's horizontal inset (`px-2`, `gap-2`), so the shield lines up with the menu icons above without doubling `SidebarFooter`'s vertical padding. */}
       <div
-        className={`flex min-w-0 gap-2 p-2 text-xs leading-5 ${compact ? 'items-center' : 'items-start'}`}
+        className={`flex min-w-0 gap-2 px-2 text-xs leading-5 ${compact ? 'items-center' : 'items-start'}`}
       >
         <Tooltip>
           <TooltipTrigger
