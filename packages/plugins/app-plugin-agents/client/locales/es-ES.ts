@@ -263,6 +263,10 @@ const esES: LocaleResource<typeof enUS> = {
       viewFor: 'Ver {{name}}',
       readOnly:
         'Puedes ver este agente. Solo quienes administran agentes pueden modificarlo.',
+      unsaved: 'Cambios sin guardar',
+      unsavedRisky:
+        'Cambios sin guardar, incluidas acciones de alto riesgo o del sistema',
+      discard: 'Descartar cambios',
       tabs: {
         basic: 'Configuración básica',
         permissions: 'Permisos de acción',

@@ -246,6 +246,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       view: '檢視',
       viewFor: '檢視 {{name}}',
       readOnly: '你可以檢視這個 Agent，只有能管理 Agent 的人可以修改。',
+      unsaved: '有未儲存的變更',
+      unsavedRisky: '有未儲存的變更，包含高風險或系統設定操作',
+      discard: '放棄變更',
       tabs: {
         basic: '基本設定',
         permissions: '操作權限',

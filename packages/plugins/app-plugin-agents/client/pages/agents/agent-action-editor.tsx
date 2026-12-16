@@ -240,7 +240,7 @@ const SharedActionMatrix = lazy(async () => {
               onChange(actionsFromPermissionValue(next, kept));
             }}
             readOnly={disabled}
-            framed={false}
+            framed
             credential
             builtInTabs={builtInTabs}
             tabs={portalTabs}

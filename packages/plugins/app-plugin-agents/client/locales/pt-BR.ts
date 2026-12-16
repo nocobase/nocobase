@@ -262,6 +262,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       viewFor: 'Ver {{name}}',
       readOnly:
         'Você pode visualizar este agente. Somente quem gerencia agentes pode alterá-lo.',
+      unsaved: 'Alterações não salvas',
+      unsavedRisky:
+        'Alterações não salvas, incluindo ações de alto risco ou do sistema',
+      discard: 'Descartar alterações',
       tabs: {
         basic: 'Configurações básicas',
         permissions: 'Permissões de ação',

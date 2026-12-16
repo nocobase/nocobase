@@ -250,6 +250,10 @@ const koKR: LocaleResource<typeof enUS> = {
       viewFor: '{{name}} 보기',
       readOnly:
         '이 에이전트를 볼 수 있습니다. 에이전트 관리자만 수정할 수 있습니다.',
+      unsaved: '저장되지 않은 변경 사항이 있습니다',
+      unsavedRisky:
+        '저장되지 않은 변경 사항이 있습니다(고위험 또는 시스템 설정 작업 포함)',
+      discard: '변경 사항 취소',
       tabs: {
         basic: '기본 설정',
         permissions: '작업 권한',

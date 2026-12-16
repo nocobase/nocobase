@@ -16,6 +16,9 @@ const shellZhCN: typeof shellEnUS = {
       view: '查看',
       viewFor: '查看 {{name}}',
       readOnly: '你可以查看这个 Agent，只有能管理 Agent 的人可以修改。',
+      unsaved: '有未保存的更改',
+      unsavedRisky: '有未保存的更改，包含高危或系统设置操作',
+      discard: '放弃更改',
       tabs: {
         basic: '基本设置',
         permissions: '操作权限',

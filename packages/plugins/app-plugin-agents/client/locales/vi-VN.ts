@@ -254,6 +254,10 @@ const viVN: LocaleResource<typeof enUS> = {
       viewFor: 'Xem {{name}}',
       readOnly:
         'Bạn có thể xem tác tử này. Chỉ người quản lý tác tử mới có thể chỉnh sửa.',
+      unsaved: 'Có thay đổi chưa lưu',
+      unsavedRisky:
+        'Có thay đổi chưa lưu, bao gồm thao tác rủi ro cao hoặc cài đặt hệ thống',
+      discard: 'Hủy thay đổi',
       tabs: {
         basic: 'Cài đặt cơ bản',
         permissions: 'Quyền thao tác',

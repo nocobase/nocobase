@@ -254,6 +254,10 @@ const idID: LocaleResource<typeof enUS> = {
       viewFor: 'Lihat {{name}}',
       readOnly:
         'Anda dapat melihat agen ini. Hanya pengelola agen yang dapat mengubahnya.',
+      unsaved: 'Perubahan belum disimpan',
+      unsavedRisky:
+        'Perubahan belum disimpan, termasuk tindakan berisiko tinggi atau sistem',
+      discard: 'Buang perubahan',
       tabs: {
         basic: 'Pengaturan dasar',
         permissions: 'Izin tindakan',

@@ -263,6 +263,10 @@ const frFR: LocaleResource<typeof enUS> = {
       viewFor: 'Afficher {{name}}',
       readOnly:
         'Vous pouvez consulter cet agent. Seules les personnes autorisées à gérer les agents peuvent le modifier.',
+      unsaved: 'Modifications non enregistrées',
+      unsavedRisky:
+        'Modifications non enregistrées, y compris des actions à haut risque ou système',
+      discard: 'Annuler les modifications',
       tabs: {
         basic: 'Paramètres de base',
         permissions: 'Permissions d’action',

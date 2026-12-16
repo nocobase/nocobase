@@ -258,6 +258,10 @@ const deDE: LocaleResource<typeof enUS> = {
       viewFor: '{{name}} anzeigen',
       readOnly:
         'Sie können diesen Agenten ansehen. Nur Personen mit Verwaltungsrechten für Agenten können ihn ändern.',
+      unsaved: 'Ungespeicherte Änderungen',
+      unsavedRisky:
+        'Ungespeicherte Änderungen, einschließlich risikoreicher oder Systemaktionen',
+      discard: 'Änderungen verwerfen',
       tabs: {
         basic: 'Grundeinstellungen',
         permissions: 'Aktionsberechtigungen',

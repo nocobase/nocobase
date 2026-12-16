@@ -366,11 +366,12 @@ describe('the Agent page', () => {
       });
       fireEvent.click(screen.getByTestId('agent-detail-save'));
       await waitFor(() =>
-        expect(screen.queryByTestId('agent-good-at')).not.toBeInTheDocument(),
+        expect(
+          screen.queryByTestId('agent-detail-save-bar'),
+        ).not.toBeInTheDocument(),
       );
       expect(client.isFetching({ queryKey: agentsKeys.agents })).toBe(1);
-      await editAgent('sonnet');
-      expect(await screen.findByTestId('agent-good-at')).toHaveValue(
+      expect(screen.getByTestId('agent-good-at')).toHaveValue(
         saved.description,
       );
       expect(
@@ -434,13 +435,14 @@ describe('the Agent page', () => {
       api.routes['PATCH agents/sonnet'] = () => saved;
       fireEvent.click(screen.getByTestId('agent-detail-save'));
       await waitFor(() =>
-        expect(screen.queryByTestId('agent-good-at')).not.toBeInTheDocument(),
+        expect(
+          screen.queryByTestId('agent-detail-save-bar'),
+        ).not.toBeInTheDocument(),
       );
       await act(async () => {
         resolveStale(stale);
       });
-      await editAgent('sonnet');
-      expect(await screen.findByTestId('agent-good-at')).toHaveValue(draft);
+      expect(screen.getByTestId('agent-good-at')).toHaveValue(draft);
       await act(async () => {
         finishStale([saved]);
       });
@@ -2236,17 +2238,23 @@ describe('the Agent page', () => {
     );
   });
 
-  it('opens an agent’s settings by clicking its row, and asks before closing with changes', async () => {
+  it('opens an agent’s settings by clicking its row, asks before leaving with changes, and supports discarding changes', async () => {
     api.routes['agents/chatRoles'] = () => [];
+    api.routes['agents/actions'] = () => [
+      { key: 'deals/view', group: 'deals', surface: 'app' },
+      { key: 'deals/delete', group: 'deals', surface: 'app', risk: 'high' },
+    ];
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByText('Claude · Sonnet 5'));
     const sheet = await screen.findByTestId('agent-detail-page');
+    expect(within(sheet).queryByTestId('agent-detail-save-bar')).toBeNull();
     fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
       target: { value: 'Something else' },
     });
-    fireEvent.click(
-      within(sheet).getByRole('button', { name: 'actions.cancel' }),
-    );
+    expect(
+      within(sheet).getByTestId('agent-detail-save-bar'),
+    ).toHaveTextContent('agents.detail.unsaved');
+    fireEvent.click(within(sheet).getByTestId('agent-detail-back'));
     const confirm = await screen.findByRole('alertdialog');
     fireEvent.click(
       within(confirm).getByRole('button', {
@@ -2255,6 +2263,28 @@ describe('the Agent page', () => {
     );
     expect(within(sheet).getByTestId('agent-good-at')).toHaveValue(
       'Something else',
+    );
+    // Adding a high-risk permission switches the sticky save bar to the risky notice once confirmed.
+    await userEvent.click(within(sheet).getByTestId('agent-tab-permissions'));
+    const matrix = within(
+      await within(sheet).findByTestId('agent-action-matrix'),
+    );
+    await userEvent.click(matrix.getByRole('checkbox', { name: /delete/i }));
+    const riskyConfirm = await screen.findByRole('alertdialog');
+    await userEvent.click(
+      within(riskyConfirm).getByRole('button', {
+        name: 'settings.permissionEditor.confirmRiskyAction',
+      }),
+    );
+    expect(
+      within(sheet).getByTestId('agent-detail-save-bar'),
+    ).toHaveTextContent('agents.detail.unsavedRisky');
+    // Discard restores the saved draft and hides the save bar.
+    await userEvent.click(within(sheet).getByTestId('agent-detail-discard'));
+    expect(within(sheet).queryByTestId('agent-detail-save-bar')).toBeNull();
+    await userEvent.click(within(sheet).getByTestId('agent-tab-basic'));
+    expect(within(sheet).getByTestId('agent-good-at')).toHaveValue(
+      'Small changes',
     );
   });
 

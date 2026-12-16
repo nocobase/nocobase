@@ -255,6 +255,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       viewFor: '{{name}}を表示',
       readOnly:
         'このエージェントを閲覧できます。変更できるのはエージェントの管理者だけです。',
+      unsaved: '未保存の変更があります',
+      unsavedRisky:
+        '未保存の変更があります（高リスクまたはシステム設定の操作を含みます）',
+      discard: '変更を破棄',
       tabs: {
         basic: '基本設定',
         permissions: '操作権限',

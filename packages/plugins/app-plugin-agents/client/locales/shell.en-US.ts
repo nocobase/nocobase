@@ -20,6 +20,9 @@ const shellEnUS = {
       view: 'View',
       viewFor: 'View {{name}}',
       readOnly: 'You can view this agent. Only managers of agents change it.',
+      unsaved: 'Unsaved changes',
+      unsavedRisky: 'Unsaved changes, including high-risk or system actions',
+      discard: 'Discard changes',
       tabs: {
         basic: 'Basic settings',
         permissions: 'Action permissions',

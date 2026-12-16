@@ -7,7 +7,8 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactElement } from 'react';
+import { ArrowLeftIcon } from 'lucide-react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { Link, useNavigate, useResolvedPath } from 'react-router';
 
 import {
@@ -18,8 +19,8 @@ import {
 import type { ModelCheck } from '../../../../shared/models.js';
 import { agentsKeys } from '../../../api/keys.js';
 import { AgListSkeleton, AgLoadError } from '../../../components/ag-states.js';
+import { AgTag, type Tone } from '../../../components/ag-tag.js';
 import { PageContainer } from '../../../components/page-container.js';
-import { PageHeader } from '../../../components/page-header.js';
 import { Button } from '../../../components/ui/button.js';
 import {
   Field,
@@ -40,6 +41,7 @@ import { Textarea } from '../../../components/ui/textarea.js';
 import { useSetting } from '../../../hooks/use-access.js';
 import { useAgentsApi } from '../../../hooks/use-agents-api.js';
 import { errorText, useNotify } from '../../../hooks/use-notify.js';
+import { useAgentActions } from '../../../lib/action-catalog.js';
 import { AgentActionEditor } from '../agent-action-editor.js';
 import { ChatRolesField, EffortField } from '../agent-fields.js';
 import { KindBadge } from '../agent-kind.js';
@@ -55,9 +57,16 @@ import {
   DEFAULT_EFFORT,
   type ChatRolesValue,
 } from '../agent-settings.js';
+import { stateOf, type AgentState } from '../agent-state.js';
 import { GoodAtTemplates } from '../good-at-templates.js';
 import { useLeaveGuard } from '../../skills/leave-guard.js';
 import { unusableReasonText } from '../unusable-reason.js';
+
+const STATE_TONE: Readonly<Record<AgentState, Tone>> = {
+  enabled: 'green',
+  disabled: 'grey',
+  unreported: 'slate',
+};
 
 type PermissionMode = 'plan' | 'acceptEdits' | 'bypass';
 const PERMISSION_MODES: readonly PermissionMode[] = [
@@ -173,6 +182,20 @@ function AgentDetailBody({
   );
   const [submitted, setSubmitted] = useState(false);
   const webSearchSupported = useWebSearchSupport(agent);
+  const actionOptions = useAgentActions();
+
+  const syncDraft = (next: AgentView) => {
+    setActionScope(next.actionScope ?? 'custom');
+    setActions(next.actions);
+    setName(next.name);
+    setGoodAt(next.description ?? '');
+    setEffort(next.effort ?? DEFAULT_EFFORT);
+    setEnabled(next.status !== 'disabled');
+    setRoles(chatRolesValue(next.chatRoles));
+    setWebSearch(next.chat?.webSearch ?? true);
+    setPermission(permissionOf(next));
+    setSubmitted(false);
+  };
 
   const scopeChanged = actionScope !== initialScope;
   const actionsChanged =
@@ -191,6 +214,35 @@ function AgentDetailBody({
       (kind === 'chat'
         ? webSearch !== (agent.chat?.webSearch ?? true)
         : permission !== permissionOf(agent)));
+
+  const hasRiskyPermissionChange = useMemo(() => {
+    if (
+      readOnly ||
+      actionScope !== 'custom' ||
+      (!scopeChanged && !actionsChanged) ||
+      !actionOptions
+    )
+      return false;
+    const baseline =
+      initialScope === 'custom' ? new Set(agent.actions) : new Set<string>();
+    const optionByKey = new Map(
+      actionOptions.map((option) => [option.key, option]),
+    );
+    return actions.some((key) => {
+      if (baseline.has(key)) return false;
+      const option = optionByKey.get(key);
+      return option?.risk === 'high' || option?.surface === 'settings';
+    });
+  }, [
+    readOnly,
+    actionScope,
+    scopeChanged,
+    actionsChanged,
+    actionOptions,
+    initialScope,
+    agent.actions,
+    actions,
+  ]);
 
   const guard = useLeaveGuard(dirty);
   const nameMissing = name.trim() === '';
@@ -222,72 +274,79 @@ function AgentDetailBody({
         expectedRevision: target.revision,
       }),
     onSuccess: async (saved) => {
+      const merged: AgentView = {
+        ...agent,
+        ...saved,
+        ...(saved.chat && agent.chat
+          ? { chat: { ...agent.chat, ...saved.chat } }
+          : {}),
+      };
       await queryClient.cancelQueries({ queryKey: agentsKeys.agents });
       await queryClient.cancelQueries({
         queryKey: agentsKeys.agent(saved.id),
       });
       queryClient.setQueryData<AgentView[]>(agentsKeys.agents, (current) =>
         current?.map((item) =>
-          item.id === saved.id ? { ...item, ...saved } : item,
+          item.id === saved.id ? { ...item, ...merged } : item,
         ),
       );
       queryClient.setQueryData<AgentView>(agentsKeys.agent(saved.id), (prev) =>
-        prev ? { ...prev, ...saved } : prev,
+        prev ? { ...prev, ...merged } : merged,
       );
-      notify.success(t('agents.edit.done', { name: saved.name }));
+      syncDraft(merged);
+      notify.success(t('agents.edit.done', { name: merged.name }));
       void refresh();
-      guard.release();
-      void navigate(listPath);
     },
     onError: (error) => notify.error(error),
   });
+
+  const discard = () => {
+    syncDraft(agent);
+  };
 
   const leave = () => {
     void navigate(listPath);
   };
 
+  const state = stateOf(agent);
+  const modelId = modelIdOf(agent);
   const subtitle =
     kind === 'chat'
       ? t('agents.source.chatSubtitle', { service: sourceTitle(agent) })
       : t('agents.source.codingSubtitle', { tool: sourceTitle(agent) });
 
   return (
-    <PageContainer data-testid='agent-detail-page'>
-      <PageHeader
-        title={
-          <span className='inline-flex flex-wrap items-center gap-2'>
-            <span>{agent.name}</span>
+    <PageContainer data-testid='agent-detail-page' className='gap-4'>
+      <header className='flex flex-wrap items-start justify-between gap-3'>
+        <div className='min-w-0 space-y-1'>
+          <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+            <h1 className='min-w-0 text-xl font-semibold tracking-tight break-words'>
+              {agent.name}
+            </h1>
             <KindBadge kind={kind} />
-          </span>
-        }
-        description={subtitle}
-        actions={
-          readOnly ? (
-            <Button variant='outline' type='button' onClick={leave}>
-              {t('actions.back')}
-            </Button>
-          ) : (
-            <>
-              <Button
-                variant='outline'
-                type='button'
-                disabled={save.isPending}
-                onClick={leave}
-              >
-                {t('actions.cancel')}
-              </Button>
-              <Button
-                type='submit'
-                form='agent-detail-form'
-                disabled={save.isPending}
-                data-testid='agent-detail-save'
-              >
-                {t('actions.save')}
-              </Button>
-            </>
-          )
-        }
-      />
+            {modelId ? (
+              <code className='max-w-full truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-muted-foreground'>
+                {modelId}
+              </code>
+            ) : null}
+            <AgTag tone={STATE_TONE[state]} dot>
+              {t(`agents.state.${state}`)}
+            </AgTag>
+          </div>
+          <p className='text-sm text-muted-foreground'>{subtitle}</p>
+        </div>
+        <Button
+          variant='outline'
+          size='sm'
+          type='button'
+          disabled={save.isPending}
+          onClick={leave}
+          data-testid='agent-detail-back'
+        >
+          <ArrowLeftIcon data-icon='inline-start' />
+          {t('actions.back')}
+        </Button>
+      </header>
 
       <form
         id='agent-detail-form'
@@ -525,6 +584,48 @@ function AgentDetailBody({
             />
           </TabsContent>
         </Tabs>
+
+        {dirty && !readOnly ? (
+          <div
+            data-testid='agent-detail-save-bar'
+            className='sticky bottom-3 z-10 flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-card px-4 py-2.5 text-card-foreground shadow-sm'
+          >
+            <span
+              role='status'
+              className='mr-auto inline-flex items-center gap-1.5 text-sm text-muted-foreground'
+            >
+              <span
+                aria-hidden='true'
+                className={
+                  hasRiskyPermissionChange
+                    ? 'size-1.5 rounded-full bg-destructive'
+                    : 'size-1.5 rounded-full bg-amber-500'
+                }
+              />
+              {hasRiskyPermissionChange
+                ? t('agents.detail.unsavedRisky')
+                : t('agents.detail.unsaved')}
+            </span>
+            <div className='flex flex-wrap items-center gap-2'>
+              <Button
+                variant='ghost'
+                type='button'
+                disabled={save.isPending}
+                onClick={discard}
+                data-testid='agent-detail-discard'
+              >
+                {t('agents.detail.discard')}
+              </Button>
+              <Button
+                type='submit'
+                disabled={save.isPending}
+                data-testid='agent-detail-save'
+              >
+                {t('actions.save')}
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </form>
       {guard.dialog}
     </PageContainer>
