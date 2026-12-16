@@ -1105,4 +1105,39 @@ describe('the role permission editor', () => {
       }),
     ).toBeVisible();
   });
+
+  it('aligns Business operations in the same four-column grid as System settings and spans wide labels across two columns', () => {
+    const mail: PermissionObject = {
+      id: 'mail',
+      label: 'Team mail',
+      actions: [
+        { id: 'mail/view', label: 'View', view: true },
+        {
+          id: 'mail/process',
+          label: 'Process (mark read, star, archive)',
+        },
+      ],
+    };
+    render(
+      <PermissionEditor
+        menus={[]}
+        objects={[mail]}
+        settings={[]}
+        value={{ menus: [], grants: {} }}
+        onChange={vi.fn()}
+        credential
+        builtInTabs={['objects']}
+      />,
+    );
+    const list = document.querySelector('[data-slot="permission-actions"]');
+    expect(list).toHaveClass(
+      'grid',
+      'grid-cols-2',
+      '@min-[30rem]/list:grid-cols-4',
+    );
+    const items = list?.querySelectorAll(':scope > li');
+    expect(items).toHaveLength(2);
+    expect(items?.[0]).not.toHaveClass('@min-[30rem]/list:col-span-2');
+    expect(items?.[1]).toHaveClass('@min-[30rem]/list:col-span-2');
+  });
 });

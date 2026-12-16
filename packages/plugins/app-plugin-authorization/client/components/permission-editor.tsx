@@ -690,8 +690,8 @@ const OBJECT_ROW =
 const SETTINGS_ROW =
   'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-t px-3.5 py-2.5 @min-[40rem]/list:grid-cols-[8rem_3.5rem_minmax(0,1fr)] @min-[40rem]/list:gap-x-3 @min-[50rem]/list:grid-cols-[11rem_4rem_minmax(0,1fr)] @min-[50rem]/list:gap-x-4';
 /**
- * The operations of a settings module: four aligned columns from a list as wide as a tablet, three-column rows
- * included, two on a phone.
+ * The operations of a business or settings module: four aligned columns from a list as wide as a tablet, three-column
+ * rows included, two on a phone.
  */
 const OPERATION_GRID =
   'grid min-w-0 grid-cols-2 items-start gap-x-3 gap-y-1.5 @min-[30rem]/list:grid-cols-4';
@@ -1131,7 +1131,7 @@ function GroupHeader({
 }
 
 /**
- * An action whose name would not fit one column of the four-column settings grid takes two: five or more CJK
+ * An action whose name would not fit one column of the four-column operations grid takes two: five or more CJK
  * characters, or more than sixteen Latin ones. A risk tag wraps under a short name rather than widening it.
  */
 function wideAction(action: PermissionAction): boolean {
@@ -2332,12 +2332,16 @@ export function PermissionEditor({
         </div>
         <div className={ROW_BODY}>
           {actions.length > 0 && (
-            <ul
-              data-slot='permission-actions'
-              className='flex min-w-0 flex-wrap items-start gap-x-5 gap-y-1.5'
-            >
+            <ul data-slot='permission-actions' className={OPERATION_GRID}>
               {actions.map((action) => (
-                <li key={action.id} className='min-w-0'>
+                <li
+                  key={action.id}
+                  className={cn(
+                    'min-w-0',
+                    // Two columns on a phone already give each operation half a row.
+                    wideAction(action) && '@min-[30rem]/list:col-span-2',
+                  )}
+                >
                   {operationItem(object, action)}
                 </li>
               ))}
