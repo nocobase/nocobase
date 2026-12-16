@@ -16,6 +16,7 @@ import {
   type useMailSettings,
 } from '../hooks/use-mail-settings.js';
 import type { MailAdminAccountView } from '../mail-client.js';
+import { mailProviderName } from '../lib/mail-provider-label.js';
 import { AccountsTab } from './settings/accounts-tab.js';
 import { MailGuideDialog } from './settings/guide-dialog.js';
 import {
@@ -322,7 +323,9 @@ export function MailSettingsView<TExtra extends string>({
       {editing && overview.data ? (
         <ProviderFormDialog
           callbackUrl={overview.data.runtime.oauthCallbackUrl.value}
-          names={configuredProviders.map((item) => item.name)}
+          names={configuredProviders
+            .filter((item) => item !== editing)
+            .map(mailProviderName)}
           onClose={() => setEditing(undefined)}
           onSaved={() => {
             setEditing(undefined);

@@ -11,6 +11,7 @@ import {
 } from '../../components/ui/field.js';
 import { Input } from '../../components/ui/input.js';
 import type { MailSettingsOverview } from '../../mail-client.js';
+import { mailProviderName } from '../../lib/mail-provider-label.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
 import { FormField } from './form-field.js';
@@ -225,7 +226,7 @@ function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
                         {t('pages.settings.runtime.pushGmailTopic', {
                           defaultValue:
                             '{{name}} also needs a push topic, under Advanced when you edit it.',
-                          name: provider.name,
+                          name: mailProviderName(provider),
                         })}
                       </FieldDescription>
                     ))}

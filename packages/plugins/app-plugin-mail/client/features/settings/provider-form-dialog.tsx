@@ -35,7 +35,7 @@ import { ProviderCustomFields } from './provider-custom-fields.js';
 import {
   createProviderInput,
   customValues,
-  defaultProviderName,
+  defaultProviderTitle,
   providerFormErrors,
   providerFormValues,
   updateProviderInput,
@@ -58,7 +58,7 @@ export function ProviderFormDialog({
   readonly provider?: MailSettingsProvider;
   /** The types the server offers: the built-in ones and those plugins register with their settings. */
   readonly types: readonly MailSettingsProviderType[];
-  /** Every name in use, which a new Provider cannot take. */
+  /** The names of every other Provider, which this one cannot take. */
   readonly names: readonly string[];
   readonly revision: string;
   readonly callbackUrl: string;
@@ -70,8 +70,10 @@ export function ProviderFormDialog({
   const toaster = useToaster();
   const typeTitle = useProviderTitle();
   const formId = useId();
+  const newTitle = (type: { readonly type: string; readonly label?: string }) =>
+    defaultProviderTitle(typeTitle(type), names);
   const [form, setForm] = useState(() => {
-    const start = providerFormValues(provider, names, types);
+    const start = providerFormValues(provider, types, newTitle);
     return { initial: start, values: start };
   });
   const { initial, values } = form;
@@ -118,7 +120,7 @@ export function ProviderFormDialog({
         type: 'success',
         title: t('pages.settings.providers.saved', {
           defaultValue: '{{name}} saved',
-          name: values.name.trim(),
+          name: values.title.trim(),
         }),
       });
       onSaved();
@@ -219,15 +221,16 @@ export function ProviderFormDialog({
                   aria-labelledby={`${formId}-type`}
                   disabled={Boolean(provider)}
                   onValueChange={(type) => {
+                    const next = types.find((item) => item.type === type)!;
+                    const previous = types.find(
+                      (item) => item.type === values.type,
+                    );
                     set({
                       type,
-                      custom: customValues(
-                        types.find((item) => item.type === type)?.fields,
-                      ),
+                      custom: customValues(next.fields),
                       // A name nobody typed follows the type.
-                      ...(values.name ===
-                      defaultProviderName(values.type, names)
-                        ? { name: defaultProviderName(type, names) }
+                      ...(previous && values.title === newTitle(previous)
+                        ? { title: newTitle(next) }
                         : {}),
                     });
                     setSubmitted(false);
@@ -240,9 +243,9 @@ export function ProviderFormDialog({
                 />
               </Field>
               {text(
-                'name',
+                'title',
                 t('pages.settings.provider.name', { defaultValue: 'Name' }),
-                { required: true, disabled: Boolean(provider) },
+                { required: true },
               )}
             </div>
             {fields ? (
@@ -436,7 +439,7 @@ function ServerFields({
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const ports = DEFAULT_PORTS[protocol];
   return (
-    <div className='grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_6rem_8rem]'>
+    <div className='grid items-start gap-4 sm:grid-cols-2'>
       <FormField
         error={errors[`${protocol}.host`]}
         id={`${id}-host`}
@@ -453,45 +456,51 @@ function ServerFields({
           value={value.host}
         />
       </FormField>
-      <FormField
-        error={errors[`${protocol}.port`]}
-        id={`${id}-port`}
-        label={t('pages.settings.form.port', { defaultValue: 'Port' })}
-        required
-      >
-        <Input
-          aria-invalid={errors[`${protocol}.port`] ? true : undefined}
+      <div className='grid grid-cols-2 items-start gap-4'>
+        <FormField
+          error={errors[`${protocol}.port`]}
           id={`${id}-port`}
-          inputMode='numeric'
-          name={`${protocol}.port`}
-          onChange={(event) => onChange({ ...value, port: event.target.value })}
-          value={value.port}
-        />
-      </FormField>
-      <Field>
-        <FieldLabel id={`${id}-security`}>
-          {t('pages.settings.form.encryption', { defaultValue: 'Encryption' })}
-        </FieldLabel>
-        <MailSelect
-          aria-labelledby={`${id}-security`}
-          onValueChange={(next) => {
-            const security = next as ProviderServerValues['security'];
-            onChange({
-              ...value,
-              security,
-              port:
-                value.port === ports[value.security]
-                  ? ports[security]
-                  : value.port,
-            });
-          }}
-          options={[
-            { value: 'tls', label: 'TLS' },
-            { value: 'starttls', label: 'STARTTLS' },
-          ]}
-          value={value.security}
-        />
-      </Field>
+          label={t('pages.settings.form.port', { defaultValue: 'Port' })}
+          required
+        >
+          <Input
+            aria-invalid={errors[`${protocol}.port`] ? true : undefined}
+            id={`${id}-port`}
+            inputMode='numeric'
+            name={`${protocol}.port`}
+            onChange={(event) =>
+              onChange({ ...value, port: event.target.value })
+            }
+            value={value.port}
+          />
+        </FormField>
+        <Field>
+          <FieldLabel id={`${id}-security`}>
+            {t('pages.settings.form.encryption', {
+              defaultValue: 'Encryption',
+            })}
+          </FieldLabel>
+          <MailSelect
+            aria-labelledby={`${id}-security`}
+            onValueChange={(next) => {
+              const security = next as ProviderServerValues['security'];
+              onChange({
+                ...value,
+                security,
+                port:
+                  value.port === ports[value.security]
+                    ? ports[security]
+                    : value.port,
+              });
+            }}
+            options={[
+              { value: 'tls', label: 'TLS' },
+              { value: 'starttls', label: 'STARTTLS' },
+            ]}
+            value={value.security}
+          />
+        </Field>
+      </div>
     </div>
   );
 }

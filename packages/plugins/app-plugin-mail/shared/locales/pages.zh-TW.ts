@@ -421,7 +421,6 @@ const pagesZhTW: MailPagesResource = {
         quotaPerProject: '每個專案每分鐘單位數',
         errors: {
           required: '此項必填。',
-          name: '以字母開頭，只能使用字母、數字、_ 和 -。',
           nameTaken: '此名稱已被使用。',
           port: '請輸入 1 到 65535 的連接埠。',
           number: '請輸入數字。',

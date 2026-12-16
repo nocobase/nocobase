@@ -74,6 +74,8 @@ export interface MailProviderIdentity {
 }
 
 export interface MailProviderConfig extends MailProviderIdentity {
+  /** The name an administrator gave it, shown instead of `name`. */
+  readonly title?: string;
   readonly enabled?: boolean;
 }
 
@@ -950,7 +952,10 @@ export type MailProviderResult<T> =
 
 export interface MailProviderView {
   readonly type: string;
+  /** The id accounts refer to; show `title` instead where there is one. */
   readonly name: string;
+  /** The name an administrator gave it. */
+  readonly title?: string;
   readonly label: string;
   readonly capabilities: MailProviderCapabilities;
   readonly connection?: 'oauth' | 'credentials';
@@ -996,6 +1001,8 @@ export interface MailSettingValue<T> {
 export interface MailSettingsProviderView {
   /** The configured name, or the type for a Provider registered in code without configuration. */
   readonly name: string;
+  /** The name an administrator gave it, shown instead of `name`. */
+  readonly title?: string;
   readonly type: string;
   readonly label: string;
   readonly connection?: 'oauth' | 'credentials';
@@ -1128,7 +1135,10 @@ export interface MailSettingsProviderType {
 
 /** A Provider of a registered type, with its declared fields by name. */
 export interface MailCreateCustomProviderInput {
-  readonly name: string;
+  /** The id to save it under; generated when left out. */
+  readonly name?: string;
+  /** What people see; unique among the Providers. */
+  readonly title?: string;
   readonly type: string;
   readonly enabled?: boolean;
   readonly settings: Readonly<Record<string, MailProviderSettingValue | null>>;
@@ -1138,7 +1148,8 @@ export interface MailCreateCustomProviderInput {
 export type MailCreateSettingsProviderInput =
   | {
       [Type in MailProviderSettingsType]: {
-        readonly name: string;
+        readonly name?: string;
+        readonly title?: string;
         readonly type: Type;
         readonly enabled?: boolean;
       } & MailProviderSettingsInputs[Type];
@@ -1148,6 +1159,7 @@ export type MailCreateSettingsProviderInput =
 /** Changes to a saved Provider: only the given fields change, `null` clears an optional one, and a secret left out stays. */
 export type MailUpdateSettingsProviderInput = {
   readonly revision: string;
+  readonly title?: string;
   readonly enabled?: boolean;
   /** The declared fields of a registered type to change. */
   readonly settings?: MailCreateCustomProviderInput['settings'];

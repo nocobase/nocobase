@@ -40,6 +40,7 @@ import {
   type MailProviderSettingField,
   type MailSettingsOverview,
 } from '../../mail-client.js';
+import { mailProviderName } from '../../lib/mail-provider-label.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
 import { useProviderTitle, useSettingText } from './hooks.js';
@@ -92,7 +93,9 @@ export function ProvidersTab({
       (!type || provider.type === type) &&
       (!status || provider.enabled === (status === 'enabled')) &&
       (!search ||
-        `${provider.name} ${title(provider)}`.toLowerCase().includes(search)),
+        `${mailProviderName(provider)} ${title(provider)}`
+          .toLowerCase()
+          .includes(search)),
   );
   const table = useMailTablePage(matches);
   if (!overview.data && overview.error)
@@ -193,7 +196,7 @@ export function ProvidersTab({
                 onClick={() => open(provider)}
                 type='button'
               >
-                {provider.name}
+                {mailProviderName(provider)}
               </button>
             ),
           },
@@ -322,7 +325,8 @@ function ProviderActions({
   const toaster = useToaster();
   const [asking, setAsking] = useState<'disable' | 'delete'>();
   const [busy, setBusy] = useState(false);
-  const { name } = provider;
+  const { name: id } = provider;
+  const name = mailProviderName(provider);
   const inUse = provider.accountCount > 0;
   const run = async (
     action: () => Promise<unknown>,
@@ -348,7 +352,7 @@ function ProviderActions({
   };
   const setEnabled = (enabled: boolean) =>
     run(
-      () => mail.updateSettingsProvider(name, { revision, enabled }),
+      () => mail.updateSettingsProvider(id, { revision, enabled }),
       enabled
         ? t('pages.settings.providers.enabledDone', {
             defaultValue: '{{name}} enabled',
@@ -473,7 +477,7 @@ function ProviderActions({
           onCancel={() => setAsking(undefined)}
           onConfirm={() =>
             void run(
-              () => mail.deleteSettingsProvider(name),
+              () => mail.deleteSettingsProvider(id),
               t('pages.settings.providers.deleted', {
                 defaultValue: '{{name}} deleted',
                 name,
@@ -582,9 +586,7 @@ export function ProviderDialog({
                     t('pages.settings.provider.name', {
                       defaultValue: 'Instance name',
                     }),
-                    <code className='font-mono' key='name'>
-                      {provider.name}
-                    </code>,
+                    mailProviderName(provider),
                   ],
                   [
                     t('pages.settings.provider.type', { defaultValue: 'Type' }),

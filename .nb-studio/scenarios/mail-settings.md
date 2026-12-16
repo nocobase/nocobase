@@ -127,7 +127,7 @@ function: Mail settings and operations
   {
     "key": "mail-settings.provider-edit",
     "title": "An administrator edits, disables and deletes a Provider",
-    "expected": "Edit never shows the client secret, and leaving it empty keeps it. Disabling a Provider with accounts asks first and stops their synchronization and sending. A Provider with accounts cannot be deleted; one without is removed after a confirmation. A person without the Manage permission sees only View.",
+    "expected": "The name can be anything, such as Company mail, and can be changed later without affecting connected accounts; two Providers cannot share one. Members see it after the type when they connect a mailbox. Edit never shows the client secret, and leaving it empty keeps it. Disabling a Provider with accounts asks first and stops their synchronization and sending. A Provider with accounts cannot be deleted; one without is removed after a confirmation. A person without the Manage permission sees only View.",
     "permission": true
   },
   {

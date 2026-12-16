@@ -453,7 +453,6 @@ const pagesDeDE: MailPagesResource = {
         quotaPerProject: 'Einheiten pro Projekt und Minute',
         errors: {
           required: 'Dieses Feld ist erforderlich.',
-          name: 'Beginnen Sie mit einem Buchstaben und verwenden Sie Buchstaben, Ziffern, _ oder -.',
           nameTaken: 'Dieser Name wird bereits verwendet.',
           port: 'Geben Sie einen Port von 1 bis 65535 ein.',
           number: 'Geben Sie eine Zahl ein.',

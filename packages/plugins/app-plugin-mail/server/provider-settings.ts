@@ -15,7 +15,7 @@ export const BUILT_IN_PROVIDER_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*$/;
-const RESERVED_FIELDS = new Set(['name', 'type', 'enabled']);
+const RESERVED_FIELDS = new Set(['name', 'type', 'title', 'enabled']);
 
 /** Refuses a declaration the configuration could not store, while the plugin registers it. */
 export function assertProviderSettings(
@@ -67,6 +67,7 @@ export function providerSettingsRules(
         by: 'type',
         fields: {
           [definition.type]: [
+            'title',
             'enabled',
             ...new Set(settings.map((field) => field.name.split('.')[0])),
           ],
@@ -168,4 +169,12 @@ export function withoutBlankFields<T extends object>(entry: T): T {
           ],
     ),
   ) as T;
+}
+
+/** What people see a configured Provider as: its title, or its entry's name when it has none. */
+export function providerDisplayName(
+  name: string,
+  entry: Pick<MailProviderConfigEntry, 'title'>,
+): string {
+  return (typeof entry.title === 'string' && entry.title.trim()) || name;
 }

@@ -1067,7 +1067,11 @@ const capabilityShape = Object.fromEntries(
 export const MailProviderSchema: z.ZodType<MailProviderView> = z
   .object({
     type: z.string().meta({ description: 'The Provider implementation.' }),
-    name: z.string().meta({ description: 'The configured Provider name.' }),
+    name: z.string().meta({ description: 'The id accounts refer to.' }),
+    title: z.string().optional().meta({
+      description:
+        'The name an administrator gave it; show it instead of `name`.',
+    }),
     label: z.string().meta({ description: 'A human-readable name.' }),
     capabilities: z.object(capabilityShape).catchall(z.boolean()).meta({
       description:
@@ -1469,6 +1473,12 @@ const MailProviderSettingsSummarySchema = z
 const providerName = z.string().max(64).regex(MAIL_PROVIDER_NAME_PATTERN, {
   message: 'Start with a letter and use letters, digits, _ or -.',
 });
+const providerTitle = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .meta({ description: 'What people see the Provider as; unique.' });
 const providerText = requiredText(2048).transform((value) => value.trim());
 const providerCount = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const providerServer = z.strictObject({
@@ -1524,7 +1534,8 @@ export const CreateSettingsProviderInput: z.ZodType<
   MailCreateSettingsProviderInput
 > = z.union([
   z.strictObject({
-    name: providerName,
+    name: providerName.optional(),
+    title: providerTitle.optional(),
     type: z.string().refine((type) => !BUILT_IN_PROVIDER_TYPES.has(type), {
       message: 'Built-in types take their own fields instead of settings.',
     }),
@@ -1533,19 +1544,22 @@ export const CreateSettingsProviderInput: z.ZodType<
   }),
   z.discriminatedUnion('type', [
     z.strictObject({
-      name: providerName,
+      name: providerName.optional(),
+      title: providerTitle.optional(),
       type: z.literal('gmail'),
       enabled,
       ...gmailSettings,
     }),
     z.strictObject({
-      name: providerName,
+      name: providerName.optional(),
+      title: providerTitle.optional(),
       type: z.literal('microsoft'),
       enabled,
       ...microsoftSettings,
     }),
     z.strictObject({
-      name: providerName,
+      name: providerName.optional(),
+      title: providerTitle.optional(),
       type: z.literal('imap-smtp'),
       enabled,
       ...imapSmtpSettings,
@@ -1563,7 +1577,12 @@ export const UpdateSettingsProviderInput: z.ZodType<
 > = z
   .strictObject({ ...gmailSettings, ...microsoftSettings, ...imapSmtpSettings })
   .partial()
-  .extend({ revision, enabled, settings: customSettings.optional() });
+  .extend({
+    revision,
+    title: providerTitle.optional(),
+    enabled,
+    settings: customSettings.optional(),
+  });
 
 export const UpdateRuntimeSettingsInput: z.ZodType<
   MailUpdateRuntimeSettingsInput,
@@ -1639,6 +1658,7 @@ const providerSettingField = z.object({
 export const MailSettingsProviderSchema: z.ZodType<MailSettingsProviderView> = z
   .object({
     name: z.string(),
+    title: z.string().optional(),
     type: z.string(),
     label: z.string(),
     connection: z.enum(['oauth', 'credentials']).optional(),

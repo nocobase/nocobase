@@ -253,10 +253,14 @@ const pagesPtBR: MailPagesResource = {
         inUseTitle: '{{name}} está em uso',
         disableDescription_one:
           '{{count}} conta conectada deixará de sincronizar e enviar até você ativá-lo novamente.',
+        disableDescription_many:
+          '{{count}} contas conectadas deixarão de sincronizar e enviar até você ativá-lo novamente.',
         disableDescription_other:
           '{{count}} contas conectadas deixarão de sincronizar e enviar até você ativá-lo novamente.',
         inUseDescription_one:
           'Ainda há {{count}} conta conectada. O membro precisa removê-la primeiro.',
+        inUseDescription_many:
+          'Ainda há {{count}} contas conectadas. Os membros precisam removê-las primeiro.',
         inUseDescription_other:
           'Ainda há {{count}} contas conectadas. Os membros precisam removê-las primeiro.',
       },
@@ -459,7 +463,6 @@ const pagesPtBR: MailPagesResource = {
         quotaPerProject: 'Unidades por projeto por minuto',
         errors: {
           required: 'Este campo é obrigatório.',
-          name: 'Comece com uma letra e use letras, dígitos, _ ou -.',
           nameTaken: 'Este nome já está em uso.',
           port: 'Informe uma porta de 1 a 65535.',
           number: 'Informe um número.',

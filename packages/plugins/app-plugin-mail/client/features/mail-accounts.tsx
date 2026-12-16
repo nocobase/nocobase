@@ -1,3 +1,4 @@
+import { mailProviderLabel } from '../lib/mail-provider-label.js';
 import { useRealtimeRefresh, ApiClientError } from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
 import { PageContainer } from '../components/page-container.js';
@@ -272,7 +273,11 @@ export function MailAccountsView({
     () =>
       new Map(
         providers.map(
-          (provider) => [providerKey(provider), provider.label] as const,
+          (provider) =>
+            [
+              providerKey(provider),
+              mailProviderLabel(provider, provider.label),
+            ] as const,
         ),
       ),
     [providers],
@@ -656,9 +661,6 @@ export function MailAccountsView({
                     <p className='font-medium'>
                       {providerLabels.get(providerKey(account.provider)) ??
                         account.provider.name}
-                    </p>
-                    <p className='mt-1 font-mono text-xs text-muted-foreground'>
-                      {account.provider.type}
                     </p>
                   </div>
                 ),

@@ -17,6 +17,7 @@ import {
 import {
   acceptsSetting,
   BUILT_IN_PROVIDER_TYPES,
+  providerDisplayName,
   settingValue,
 } from './provider-settings.js';
 import {
@@ -110,23 +111,26 @@ export async function readMailSettingsOverview(
   });
 }
 
-/** Saves a new Provider. A name the configuration already uses, in config.yml included, is refused. */
+/** Saves a new Provider and returns the name it is saved under. One in use, or a title another has, is refused. */
 export async function createMailSettingsProvider(
   app: SettingsApplication,
-  { name, type, enabled, ...rest }: MailCreateSettingsProviderInput,
+  {
+    name: requestedName,
+    title,
+    type,
+    enabled,
+    ...rest
+  }: MailCreateSettingsProviderInput,
   actor: string,
-): Promise<void> {
+): Promise<string> {
+  const providers = providersOf(app);
+  const name = requestedName ?? generatedName(type, providers);
   const settings =
     'settings' in rest
       ? nestedSettings(customSettings(app, type, rest.settings))
       : rest;
-  if (Object.hasOwn(providersOf(app), name))
-    throw new MailError({
-      status: 'ALREADY_EXISTS',
-      reason: 'MAIL_PROVIDER_NAME_TAKEN',
-      message: `A mail Provider named "${name}" already exists.`,
-      field: 'name',
-    });
+  if (Object.hasOwn(providers, name)) throw providerNameTaken('name');
+  assertTitleFree(providers, title);
   const config = requireWritable(app.config);
   await config.update(
     [
@@ -135,6 +139,7 @@ export async function createMailSettingsProvider(
         path: providerPath(name),
         value: {
           type,
+          ...(title === undefined ? {} : { title }),
           ...(enabled === undefined ? {} : { enabled }),
           ...withoutEmpty(settings),
         },
@@ -142,6 +147,7 @@ export async function createMailSettingsProvider(
     ],
     { expectedRevision: config.revisions().store, actor },
   );
+  return name;
 }
 
 /**
@@ -155,6 +161,7 @@ export async function updateMailSettingsProvider(
   actor: string,
 ): Promise<void> {
   const { type } = requireProvider(app, name);
+  assertTitleFree(providersOf(app), fields.title, name);
   const config = requireWritable(app.config);
   const changes = leafChanges(config, providerPath(name), {
     ...fields,
@@ -267,6 +274,43 @@ const providerPath = (name: string): string => `mail.providers.${name}`;
 
 const providersOf = (app: SettingsApplication): MailConfig['providers'] =>
   app.config.get<MailConfig>('mail')?.providers ?? {};
+
+const providerNameTaken = (field: 'name' | 'title'): MailError =>
+  new MailError({
+    status: 'ALREADY_EXISTS',
+    reason: 'MAIL_PROVIDER_NAME_TAKEN',
+    message: 'Another mail Provider already has this name.',
+    field,
+  });
+
+/** Two Providers people cannot tell apart are refused, whichever way they got their names. */
+function assertTitleFree(
+  providers: MailConfig['providers'],
+  title: string | undefined,
+  self?: string,
+): void {
+  if (title === undefined) return;
+  const wanted = title.toLowerCase();
+  for (const [name, entry] of Object.entries(providers))
+    if (
+      name !== self &&
+      providerDisplayName(name, entry).toLowerCase() === wanted
+    )
+      throw providerNameTaken('title');
+}
+
+/** An unused entry name after the type, such as `gmail` or `gmail-2`. */
+function generatedName(
+  type: string,
+  providers: MailConfig['providers'],
+): string {
+  const base =
+    type.replace(/[^A-Za-z0-9_-]/gu, '-').replace(/^[^A-Za-z]+/u, '') || 'mail';
+  let name = base;
+  for (let index = 2; Object.hasOwn(providers, name); index += 1)
+    name = `${base}-${index}`;
+  return name;
+}
 
 const providerNotFound = (name: string): MailError =>
   new MailError({

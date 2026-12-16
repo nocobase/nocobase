@@ -446,7 +446,6 @@ const pagesIdID: MailPagesResource = {
         quotaPerProject: 'Unit per proyek per menit',
         errors: {
           required: 'Kolom ini wajib diisi.',
-          name: 'Awali dengan huruf dan gunakan huruf, angka, _ atau -.',
           nameTaken: 'Nama ini sudah digunakan.',
           port: 'Masukkan port dari 1 hingga 65535.',
           number: 'Masukkan angka.',

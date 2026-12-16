@@ -257,10 +257,14 @@ const pagesFrFR: MailPagesResource = {
         inUseTitle: '{{name}} est utilisé',
         disableDescription_one:
           "{{count}} compte connecté cesse de synchroniser et d'envoyer jusqu'à la réactivation.",
+        disableDescription_many:
+          "{{count}} comptes connectés cessent de synchroniser et d'envoyer jusqu'à la réactivation.",
         disableDescription_other:
           "{{count}} comptes connectés cessent de synchroniser et d'envoyer jusqu'à la réactivation.",
         inUseDescription_one:
           "{{count}} compte est encore connecté. Son membre doit d'abord le supprimer.",
+        inUseDescription_many:
+          "{{count}} comptes sont encore connectés. Leurs membres doivent d'abord les supprimer.",
         inUseDescription_other:
           "{{count}} comptes sont encore connectés. Leurs membres doivent d'abord les supprimer.",
       },
@@ -463,7 +467,6 @@ const pagesFrFR: MailPagesResource = {
         quotaPerProject: 'Unités par projet et par minute',
         errors: {
           required: 'Ce champ est obligatoire.',
-          name: 'Commencez par une lettre et utilisez des lettres, des chiffres, _ ou -.',
           nameTaken: 'Ce nom est déjà utilisé.',
           port: 'Saisissez un port de 1 à 65535.',
           number: 'Saisissez un nombre.',

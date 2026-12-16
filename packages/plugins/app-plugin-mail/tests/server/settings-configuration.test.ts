@@ -31,6 +31,7 @@ import { describe, expect, it } from 'vitest';
 import { mailConfig, type MailConfig } from '../../server/config.js';
 import { gmailMailProviderDefinition } from '../../server/adapters/gmail/definition.js';
 import { imapSmtpMailProviderDefinition } from '../../server/adapters/imap-smtp/definition.js';
+import { MailProvidersService } from '../../server/services/providers.js';
 import { MailCoreProvider } from '../../server/providers/mail-core.js';
 import {
   mailProviderRegistryToken,
@@ -170,18 +171,15 @@ async function settings({
       await next();
     },
   } as unknown as AppAuthorization);
-  container.instance(mailServiceToken, {
-    listProviders: async () =>
+  const providers = new MailProvidersService({
+    registry,
+    listProviderConfigs: () =>
       Object.entries(config.get<MailConfig>('mail')!.providers).map(
-        ([name, provider]) => ({
-          name,
-          type: provider.type,
-          label: provider.type,
-          capabilities: {},
-          configured: true,
-          enabled: provider.enabled !== false,
-        }),
+        ([name, provider]) => ({ ...provider, name }),
       ),
+  });
+  container.instance(mailServiceToken, {
+    listProviders: (options) => providers.listProviders(options),
     countAccountsByProvider: async () =>
       Object.entries(accounts).map(([providerName, count]) => ({
         providerName,
@@ -189,7 +187,7 @@ async function settings({
         status: 'active',
         count,
       })),
-  } as unknown as MailService);
+  } as Partial<MailService> as MailService);
   const router = new Hono().route(
     '/',
     await mailApiRoutes.createRouter({
@@ -325,6 +323,38 @@ describe('Mail settings saved at runtime', () => {
     expect(await call('DELETE', 'providers/deployed')).toMatchObject({
       status: 400,
       body: { error: { reason: 'MAIL_PROVIDER_NOT_DELETABLE' } },
+    });
+  });
+
+  it('names a Provider by its title, keeping the generated name accounts refer to', async () => {
+    const { call, overview, mail } = await settings();
+    const { name: _name, ...unnamed } = gmail;
+    const created = await call('POST', 'providers', {
+      ...unnamed,
+      title: ' 公司邮箱 ',
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({
+      name: 'gmail',
+      title: '公司邮箱',
+    });
+    expect(
+      (await call('POST', 'providers', { ...unnamed, title: 'Second' })).body
+        .data.name,
+    ).toBe('gmail-2');
+    const rename = async (name: string, title: string) =>
+      call('PATCH', `providers/${name}`, {
+        revision: (await overview()).configuration!.revision,
+        title,
+      });
+    // Taken by another title, or by the name one without a title is shown as.
+    for (const title of ['SECOND', 'deployed', ' '])
+      expect((await rename('gmail', title)).status).not.toBe(200);
+    expect((await rename('gmail', '销售邮箱')).status).toBe(200);
+    expect((await rename('deployed', 'Intranet')).status).toBe(200);
+    expect(mail().providers).toMatchObject({
+      gmail: { title: '销售邮箱', clientId: gmail.clientId },
+      deployed: { title: 'Intranet' },
     });
   });
 

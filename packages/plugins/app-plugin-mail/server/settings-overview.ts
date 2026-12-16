@@ -114,6 +114,7 @@ export function buildMailSettingsOverview(
       return {
         name: provider.name,
         type: provider.type,
+        ...(provider.title ? { title: provider.title } : {}),
         label: provider.label,
         ...(provider.connection ? { connection: provider.connection } : {}),
         capabilities: Object.fromEntries(

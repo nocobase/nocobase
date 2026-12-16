@@ -420,7 +420,6 @@ const pagesZhCN: MailPagesResource = {
         quotaPerProject: '每项目每分钟单位数',
         errors: {
           required: '此项必填。',
-          name: '以字母开头，只能使用字母、数字、_ 和 -。',
           nameTaken: '此名称已被使用。',
           port: '请输入 1 到 65535 的端口。',
           number: '请输入数字。',

@@ -43,7 +43,7 @@ const mailCreateSettingsProvider: AppApiRouteContribution<AppPluginApplication> 
         { '201': dataResponse(MailSettingsProviderSchema) },
         {
           description:
-            'Saves a Gmail, Microsoft 365 or IMAP/SMTP Provider, or one of a registered type with its declared fields in `settings`, in the configuration store; members can connect accounts through it at once.',
+            'Saves a Gmail, Microsoft 365 or IMAP/SMTP Provider, or one of a registered type with its declared fields in `settings`, in the configuration store under `name`, generated when left out; members can connect accounts through it at once.',
           errors: {
             400: 'A setting is not valid (`CONFIG_INVALID`), the application has no configuration store (`CONFIG_STORE_DISABLED`) or cannot seal secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`).',
             409: 'The name is taken (`MAIL_PROVIDER_NAME_TAKEN`) or someone else changed the configuration first (`CONFIG_REVISION_CONFLICT`).',
@@ -54,14 +54,13 @@ const mailCreateSettingsProvider: AppApiRouteContribution<AppPluginApplication> 
       describeAudit(false),
       apiValidator('json', CreateSettingsProviderInput),
       async (context) => {
-        const input = context.req.valid('json');
-        await createMailSettingsProvider(
+        const name = await createMailSettingsProvider(
           app,
-          input,
+          context.req.valid('json'),
           operationContext(context).actorId,
         );
         return context.json(
-          { data: await readMailSettingsProvider(app, context, input.name) },
+          { data: await readMailSettingsProvider(app, context, name) },
           201,
         );
       },

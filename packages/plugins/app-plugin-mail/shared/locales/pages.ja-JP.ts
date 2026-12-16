@@ -443,7 +443,6 @@ const pagesJaJP: MailPagesResource = {
         quotaPerProject: 'プロジェクトごとの 1 分あたりの単位数',
         errors: {
           required: 'この項目は必須です。',
-          name: '英字で始め、英数字、_、- のみを使用してください。',
           nameTaken: 'この名前はすでに使用されています。',
           port: '1～65535 のポートを入力してください。',
           number: '数値を入力してください。',

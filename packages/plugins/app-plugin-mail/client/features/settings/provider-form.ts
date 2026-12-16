@@ -6,6 +6,7 @@ import type {
   MailSettingsProviderType,
   MailUpdateSettingsProviderInput,
 } from '../../mail-client.js';
+import { mailProviderName } from '../../lib/mail-provider-label.js';
 import type { MailSettingsProvider } from './model.js';
 
 export interface ProviderServerValues {
@@ -17,7 +18,8 @@ export interface ProviderServerValues {
 /** What the Provider form holds, as typed; only the fields of the chosen type are shown, checked and sent. */
 export interface ProviderFormValues {
   readonly type: string;
-  readonly name: string;
+  /** What people see it as. */
+  readonly title: string;
   readonly clientId: string;
   readonly clientSecret: string;
   readonly tenant: string;
@@ -38,28 +40,25 @@ export interface ProviderFormValues {
 /** The locale key below `pages.settings.form.errors` of each field's problem. */
 export type ProviderFormErrors = Readonly<Record<string, string>>;
 
-const NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
-
-/** The type's usual name, numbered when it is taken: `gmail`, then `gmail-2`. */
-export function defaultProviderName(
-  type: string,
+/** What a new Provider is first called: its type, numbered when another has that name: `Gmail`, then `Gmail 2`. */
+export function defaultProviderTitle(
+  typeTitle: string,
   names: readonly string[],
 ): string {
-  const base =
-    type === 'imap-smtp'
-      ? 'imap'
-      : type.replace(/[^A-Za-z0-9_-]/gu, '-').replace(/^[^A-Za-z]+/u, '') ||
-        'mail';
-  let name = base;
-  for (let index = 2; names.includes(name); index += 1)
-    name = `${base}-${index}`;
-  return name;
+  let title = typeTitle;
+  for (let index = 2; isNameTaken(title, names); index += 1)
+    title = `${typeTitle} ${index}`;
+  return title;
 }
+
+const isNameTaken = (title: string, names: readonly string[]): boolean =>
+  names.some((name) => name.toLowerCase() === title.toLowerCase());
 
 export function providerFormValues(
   provider: MailSettingsProvider | undefined,
-  names: readonly string[],
   types: readonly MailSettingsProviderType[],
+  /** What a new Provider of a type is first called. */
+  newTitle: (type: MailSettingsProviderType) => string,
 ): ProviderFormValues {
   const settings = provider?.settings;
   const type = provider?.type ?? types[0]?.type ?? 'imap-smtp';
@@ -75,7 +74,11 @@ export function providerFormValues(
     value === undefined ? '' : String(value);
   return {
     type,
-    name: provider?.name ?? defaultProviderName(type, names),
+    title: provider
+      ? mailProviderName(provider)
+      : types[0]
+        ? newTitle(types[0])
+        : '',
     clientId: settings?.clientId ?? '',
     clientSecret: '',
     tenant: settings?.tenant ?? '',
@@ -141,12 +144,9 @@ export function providerFormErrors(
     if (value.trim() && wholeNumber(value, 1) === undefined)
       errors[key] = 'positiveInteger';
   };
-  if (!editing) {
-    const name = values.name.trim();
-    if (!name) errors.name = 'required';
-    else if (!NAME.test(name)) errors.name = 'name';
-    else if (names.includes(name)) errors.name = 'nameTaken';
-  }
+  const title = values.title.trim();
+  if (!title) errors.title = 'required';
+  else if (isNameTaken(title, names)) errors.title = 'nameTaken';
   if (fields) {
     for (const field of fields) {
       const value = values.custom[field.name];
@@ -217,30 +217,30 @@ export function createProviderInput(
   values: ProviderFormValues,
   fields?: readonly MailProviderSettingField[],
 ): MailCreateSettingsProviderInput {
-  const name = values.name.trim();
+  const title = values.title.trim();
   if (fields)
     return {
-      name,
+      title,
       type: values.type,
       settings: customSettings(values, fields),
     };
   switch (values.type) {
     case 'gmail':
       return {
-        name,
+        title,
         type: 'gmail',
         clientSecret: values.clientSecret,
         ...gmailFields(values),
       };
     case 'microsoft':
       return {
-        name,
+        title,
         type: 'microsoft',
         clientSecret: values.clientSecret,
         ...microsoftFields(values),
       };
     default:
-      return { name, type: 'imap-smtp', ...imapSmtpFields(values) };
+      return { title, type: 'imap-smtp', ...imapSmtpFields(values) };
   }
 }
 
@@ -250,11 +250,14 @@ export function updateProviderInput(
   revision: string,
   fields?: readonly MailProviderSettingField[],
 ): MailUpdateSettingsProviderInput {
-  if (fields) return { revision, settings: customSettings(values, fields) };
+  const title = values.title.trim();
+  if (fields)
+    return { revision, title, settings: customSettings(values, fields) };
   if (values.type === 'imap-smtp')
-    return { revision, ...imapSmtpFields(values) };
+    return { revision, title, ...imapSmtpFields(values) };
   return {
     revision,
+    title,
     ...(values.clientSecret ? { clientSecret: values.clientSecret } : {}),
     ...(values.type === 'gmail'
       ? gmailFields(values)

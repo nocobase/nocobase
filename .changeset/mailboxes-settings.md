@@ -5,7 +5,7 @@
 '@nocobase/app-template-default': patch
 ---
 
-Administrators add, edit, disable and delete mail Providers on System settings › Mailboxes, and change the synchronization interval, batch size, log retention, push and the page shown after connecting there, without editing `config.yml` or restarting. Providers are listed in a table with search and filters. Changes to one written in `config.yml` are saved over it without editing the file. The `mail.admin/manage` permission, which until now only retried and cancelled members' jobs, also covers these changes: review the roles that hold it.
+Administrators add, edit, disable and delete mail Providers on System settings › Mailboxes, and change the synchronization interval, batch size, log retention, push and the page shown after connecting there, without editing `config.yml` or restarting. Providers are listed in a table with search and filters. Each has a name that can be changed at any time, while accounts keep referring to a generated id. Changes to one written in `config.yml` are saved over it without editing the file. The `mail.admin/manage` permission, which until now only retried and cancelled members' jobs, also covers these changes: review the roles that hold it.
 
 The plugin is now called Mailboxes in every language: Mailboxes and Team mailboxes in the navigation, My mailboxes in personal settings and Mailboxes in system settings. Package name, routes, permissions and configuration paths are unchanged.
 

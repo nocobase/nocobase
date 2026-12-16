@@ -15,6 +15,8 @@ import {
 
 export interface MailProviderConfigEntry {
   readonly type: string;
+  /** What people see; the entry's own name when absent. */
+  readonly title?: string;
   readonly enabled?: boolean;
   readonly [key: string]: unknown;
   readonly quota?: {
@@ -122,6 +124,7 @@ function validateStoredProvider(provider: MailProviderConfigEntry): void {
       throw new TypeError('Invalid list.');
   }
   for (const key of [
+    'title',
     'tenant',
     'pushTopicName',
     'sentFolder',
@@ -188,6 +191,7 @@ function validateStoredProvider(provider: MailProviderConfigEntry): void {
 }
 
 /** Application-owned default configuration factory for the Mail module. */
+/** The name of an entry, which accounts refer to: an id nobody is shown. People see its `title`. */
 export const MAIL_PROVIDER_NAME_PATTERN: RegExp = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
@@ -201,6 +205,7 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
       by: 'type',
       fields: {
         gmail: [
+          'title',
           'enabled',
           'clientId',
           'clientSecret',
@@ -213,6 +218,7 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
           'apiBaseUrl',
         ],
         microsoft: [
+          'title',
           'enabled',
           'clientId',
           'clientSecret',
@@ -222,6 +228,7 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
           'graphBaseUrl',
         ],
         'imap-smtp': [
+          'title',
           'enabled',
           'imap',
           'smtp',
@@ -243,6 +250,7 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
     'pushWebhookSecret',
     ...[
       'type',
+      'title',
       'enabled',
       'clientId',
       'clientSecret',

@@ -452,7 +452,6 @@ const pagesEnUS = {
         quotaPerProject: 'Units per project per minute',
         errors: {
           required: 'This field is required.',
-          name: 'Start with a letter and use letters, digits, _ or -.',
           nameTaken: 'This name is already in use.',
           port: 'Enter a port from 1 to 65535.',
           number: 'Enter a number.',

@@ -441,7 +441,6 @@ const pagesViVN: MailPagesResource = {
         quotaPerProject: 'Đơn vị mỗi dự án mỗi phút',
         errors: {
           required: 'Trường này là bắt buộc.',
-          name: 'Bắt đầu bằng chữ cái và chỉ dùng chữ cái, chữ số, _ hoặc -.',
           nameTaken: 'Tên này đã được sử dụng.',
           port: 'Nhập cổng từ 1 đến 65535.',
           number: 'Nhập một số.',

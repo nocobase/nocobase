@@ -9,6 +9,7 @@ import {
   useMailSettings,
 } from '@nocobase/app-plugin-mail/client/mail-settings';
 import { mailProviderNotes } from '../../client/features/settings/model.js';
+import { mailProviderLabel } from '../../client/lib/mail-provider-label.js';
 import locales from '../../client/locales/index.js';
 import { formatMailDateTime } from '../../client/lib/mail-format.js';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
@@ -245,7 +246,7 @@ describe('[UI] Mail settings page', () => {
     expect(mail.createSettingsProvider).not.toHaveBeenCalled();
 
     await user.clear(name);
-    await user.type(name, 'company');
+    await user.type(name, '公司邮箱');
     await user.type(
       within(dialog).getByRole('textbox', { name: /^IMAP server/ }),
       'imap.acme.com',
@@ -261,7 +262,7 @@ describe('[UI] Mail settings page', () => {
     await user.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
     expect(mail.createSettingsProvider).toHaveBeenLastCalledWith({
-      name: 'company',
+      title: '公司邮箱',
       type: 'imap-smtp',
       imap: {
         host: 'imap.acme.com',
@@ -295,7 +296,7 @@ describe('[UI] Mail settings page', () => {
       await screen.findByRole('option', { name: 'CRM gateway' }),
     );
     expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue(
-      'crm-gateway',
+      'CRM gateway',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(dialog).toHaveTextContent('This field is required.');
@@ -307,7 +308,7 @@ describe('[UI] Mail settings page', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mail.createSettingsProvider).toHaveBeenCalledWith({
-        name: 'crm-gateway',
+        title: 'CRM gateway',
         type: 'crm-gateway',
         settings: { host: 'crm.example.com', port: 8080, accessKey: 'key' },
       }),
@@ -319,6 +320,7 @@ describe('[UI] Mail settings page', () => {
     manage([
       provider({
         name: 'gmail',
+        title: 'Sales',
         type: 'gmail',
         connection: 'oauth',
         editable: true,
@@ -327,7 +329,7 @@ describe('[UI] Mail settings page', () => {
     ]);
     mail.updateSettingsProvider.mockResolvedValue(provider({}));
     await render();
-    await openMenu(user, 'gmail');
+    await openMenu(user, 'Sales');
     await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit Provider' });
     const clientId = within(dialog).getByRole('textbox', {
@@ -335,10 +337,14 @@ describe('[UI] Mail settings page', () => {
     });
     await user.clear(clientId);
     await user.type(clientId, 'id-2');
+    const name = within(dialog).getByRole('textbox', { name: /^Name/ });
+    expect(name).toHaveValue('Sales');
+    await user.type(name, ' team');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mail.updateSettingsProvider).toHaveBeenCalledWith('gmail', {
         revision: '7',
+        title: 'Sales team',
         clientId: 'id-2',
         pushTopicName: null,
         quota: {
@@ -567,6 +573,15 @@ describe('[UI] Mail settings page', () => {
 });
 
 describe('Provider notes and dates', () => {
+  it.each([
+    [{ name: 'gmail', type: 'gmail' }, 'Gmail'],
+    [{ name: 'google', type: 'gmail' }, 'Gmail · google'],
+    [{ name: 'gmail', type: 'gmail', title: '公司邮箱' }, 'Gmail · 公司邮箱'],
+    [{ name: 'gmail-2', type: 'gmail', title: 'Gmail 2' }, 'Gmail 2'],
+  ])('names a Provider by its type and name', (item, label) => {
+    expect(mailProviderLabel(item, 'Gmail')).toBe(label);
+  });
+
   it('flags only problems as needing attention', () => {
     expect(mailProviderNotes(overview.providers[0]!)).toEqual([]);
     expect(

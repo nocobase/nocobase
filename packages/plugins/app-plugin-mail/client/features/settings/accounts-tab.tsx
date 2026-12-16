@@ -18,6 +18,7 @@ import {
 } from '../../components/ui/input-group.js';
 import { useMailLogPage } from '../../hooks/use-mail-log-page.js';
 import { formatMailDateTime } from '../../lib/mail-format.js';
+import { mailProviderLabel } from '../../lib/mail-provider-label.js';
 import { cn } from '../../lib/utils.js';
 import {
   mailAdminAccountStatus,
@@ -206,7 +207,7 @@ export function AccountsTab({
             },
             ...providers.map((item) => ({
               value: item.name,
-              label: `${providerTitle(item)} · ${item.name}`,
+              label: mailProviderLabel(item, providerTitle(item)),
             })),
           ]}
           searchable
@@ -257,16 +258,12 @@ export function AccountsTab({
               const configured = overview?.providers.find(
                 (item) => item.name === account.provider.name,
               );
-              return (
-                <span className='inline-flex flex-wrap items-baseline gap-x-1.5'>
-                  {providerTitle({
-                    type: account.provider.type,
-                    label: configured?.label,
-                  })}
-                  <code className='font-mono text-xs text-muted-foreground'>
-                    {account.provider.name}
-                  </code>
-                </span>
+              return mailProviderLabel(
+                configured ?? account.provider,
+                providerTitle({
+                  type: account.provider.type,
+                  label: configured?.label,
+                }),
               );
             },
           },

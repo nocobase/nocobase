@@ -36,9 +36,11 @@ export function MailProviderCard({
             <PlugZap aria-hidden='true' className='size-5' />
           </span>
           <div className='min-w-0'>
-            <h3 className='truncate font-semibold'>{provider.label}</h3>
+            <h3 className='truncate font-semibold'>
+              {provider.title ?? provider.label}
+            </h3>
             <p className='truncate text-xs text-muted-foreground'>
-              {provider.name}
+              {provider.title ? provider.label : provider.name}
             </p>
           </div>
         </div>
