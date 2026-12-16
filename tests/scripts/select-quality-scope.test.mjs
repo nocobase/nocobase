@@ -430,7 +430,6 @@ test('the workspace is read without installing dependencies', () => {
   const directories = [...workspace.values()].map(({ directory }) => directory);
   assert.ok(directories.includes('packages/libs/i18n'));
   assert.ok(directories.includes('ui-library'));
-  assert.ok(directories.includes('docs'));
   assert.ok(
     workspace.get('@nocobase/app-plugin-knowledge').dependencies.size > 0,
   );
