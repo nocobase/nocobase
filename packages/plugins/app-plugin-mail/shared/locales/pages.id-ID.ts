@@ -177,14 +177,6 @@ const pagesIdID: MailPagesResource = {
         submissions: 'Log pengiriman',
         runtime: 'Konfigurasi runtime',
       },
-      sources: {
-        environment: 'Variabel lingkungan',
-        config: 'config.yml',
-        default: 'Bawaan',
-        code: 'Kode',
-        unknown: 'Tidak diketahui',
-        store: 'Pengaturan sistem',
-      },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
         gmail: 'Gmail',
@@ -399,46 +391,42 @@ const pagesIdID: MailPagesResource = {
       runtime: {
         groups: {
           sync: 'Sinkronisasi dan log',
-          oauth: 'OAuth dan pengalihan',
-          push: 'Push real-time dan antrean tugas',
+          oauth: 'Menghubungkan Gmail dan Microsoft 365',
+          push: 'Email baru seketika',
         },
         automaticSyncInterval: 'Interval sinkronisasi otomatis',
         automaticSyncIntervalEffect:
-          'Seberapa sering akun tanpa notifikasi push diperiksa untuk surel baru.',
+          'Seberapa sering setiap kotak surat diperiksa.',
         syncBatchSize: 'Pesan per batch sinkronisasi',
         syncBatchSizeEffect:
-          'Batch yang lebih besar menyelesaikan sinkronisasi pertama lebih cepat, tetapi lebih mudah mencapai batas laju penyedia.',
+          'Jumlah pesan yang diambil sekali jalan. Kurangi jika penyedia membatasi permintaan.',
         logRetention: 'Retensi log',
         logRetentionEffect:
-          'Sinkronisasi dan pengiriman yang selesai dan lebih lama dari ini dihapus otomatis.',
+          'Berapa lama log sinkronisasi dan pengiriman disimpan. Email tidak pernah dihapus.',
         oauthCallbackUrl: 'URL pengalihan OAuth',
         oauthCallbackUrlEffect:
-          'Daftarkan di konsol pengembang Google atau Microsoft.',
-        oauthReturnUrl: 'Halaman setelah otorisasi',
+          'Masukkan di konsol Google atau Microsoft saat menambahkan penyedia Gmail atau Microsoft 365.',
+        oauthReturnUrl: 'Halaman setelah terhubung',
         oauthReturnUrlEffect:
-          'Tempat pengguna kembali setelah menghubungkan akun OAuth.',
-        pushWebhook: 'Webhook push',
-        pushWebhookEffect:
-          'Tanpanya, Gmail dan Microsoft 365 juga diperiksa pada interval sinkronisasi.',
-        pushSecret: 'Rahasia push',
-        pushSecretEffect:
-          'Rahasia bersama untuk memverifikasi permintaan push; nilainya tidak pernah ditampilkan.',
-        jobs: 'Tugas latar belakang',
-        jobsEffect:
-          'Deployment dengan beberapa instans memerlukan antrean bersama.',
-        credentialVault: 'Penyimpanan kredensial',
-        credentialVaultEffect:
-          'Tempat token OAuth dan kata sandi akun terhubung disimpan.',
+          'Halaman yang dilihat anggota setelah menghubungkan kotak surat.',
         minutes: '{{count}} menit',
         days: '{{count}} hari',
         keepForever: 'Disimpan selamanya',
-        notConfigured: 'Belum dikonfigurasi',
-        jobsDefault: 'Mengikuti jobs.default',
-        vaultBuiltin: 'Bawaan, di basis data aplikasi',
-        vaultApplication: 'Didaftarkan oleh aplikasi',
         automaticSyncIntervalInput: 'Interval sinkronisasi otomatis (menit)',
         logRetentionInput: 'Penyimpanan log (hari, 0 = selamanya)',
         saved: 'Pengaturan disimpan',
+        push: 'Terima email baru seketika',
+        pushEffect:
+          'Gmail dan Microsoft 365 langsung memberi tahu email baru tanpa menunggu pemeriksaan berikutnya. Memerlukan alamat HTTPS publik.',
+        pushEnable: 'Terima email baru seketika',
+        pushAddress: 'Alamat penerima pemberitahuan',
+        pushGmailAddress: 'Alamat untuk dimasukkan di Google Cloud',
+        pushGmailHint:
+          'Salin ke langganan push Pub/Sub sebelum menyimpan; alamat ini tidak ditampilkan lagi.',
+        pushGmailTopic:
+          '{{name}} juga memerlukan topik push, di bagian Lanjutan saat mengeditnya.',
+        pushRegenerate: 'Buat alamat baru',
+        setByEnvironment: 'Diatur oleh variabel lingkungan {{name}}',
       },
       form: {
         addTitle: 'Tambah penyedia',
@@ -464,6 +452,9 @@ const pagesIdID: MailPagesResource = {
           number: 'Masukkan angka.',
           positiveInteger: 'Masukkan bilangan bulat di atas 0.',
           range: 'Masukkan bilangan bulat dari {{min}} hingga {{max}}.',
+          https: 'Masukkan alamat publik yang diawali https://.',
+          returnPage:
+            'Masukkan path seperti /main/me/mail atau alamat lengkap.',
         },
       },
     },

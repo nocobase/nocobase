@@ -22,6 +22,7 @@ import {
   RUNTIME_GUIDE_TAB,
   type MailGuideTab,
   type MailSettingsProvider,
+  type RuntimeGroup,
 } from './settings/model.js';
 import { SubmissionsTab, SyncRunsTab } from './settings/logs-tab.js';
 import { ProviderFormDialog } from './settings/provider-form-dialog.js';
@@ -66,7 +67,7 @@ export function MailSettingsView<TExtra extends string>({
   });
   // A Provider to edit, or `'new'` to add one.
   const [editing, setEditing] = useState<MailSettingsProvider | 'new'>();
-  const [editingRuntime, setEditingRuntime] = useState(false);
+  const [editingRuntime, setEditingRuntime] = useState<RuntimeGroup>();
   const openGuide = (next: MailGuideTab = '') =>
     setGuide({ open: true, tab: next });
 
@@ -307,8 +308,12 @@ export function MailSettingsView<TExtra extends string>({
         ) : null}
         {tab === 'runtime' ? (
           <RuntimeTab
-            onEdit={canEdit ? () => setEditingRuntime(true) : undefined}
-            onOpenGuide={() => openGuide(RUNTIME_GUIDE_TAB)}
+            onEdit={canEdit ? setEditingRuntime : undefined}
+            onOpenGuide={
+              configuration?.storeEnabled
+                ? undefined
+                : () => openGuide(RUNTIME_GUIDE_TAB)
+            }
             overview={overview}
           />
         ) : null}
@@ -330,13 +335,13 @@ export function MailSettingsView<TExtra extends string>({
       ) : null}
       {editingRuntime && overview.data ? (
         <RuntimeFormDialog
-          onClose={() => setEditingRuntime(false)}
+          group={editingRuntime}
+          onClose={() => setEditingRuntime(undefined)}
           onSaved={() => {
-            setEditingRuntime(false);
+            setEditingRuntime(undefined);
             overview.reload();
           }}
-          revision={configuration?.revision ?? ''}
-          runtime={overview.data.runtime}
+          overview={overview.data}
         />
       ) : null}
       <ProviderDialog

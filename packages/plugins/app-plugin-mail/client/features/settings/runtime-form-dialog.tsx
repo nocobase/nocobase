@@ -1,188 +1,303 @@
-import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useId, useState, type FormEvent, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 
 import { Button } from '../../components/ui/button.js';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog.js';
+import { Checkbox } from '../../components/ui/checkbox.js';
 import {
   Field,
+  FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
 } from '../../components/ui/field.js';
 import { Input } from '../../components/ui/input.js';
-import { useMailDiscardConfirm } from '../../hooks/use-mail-discard-confirm.js';
-import {
-  mailErrorMessage,
-  type MailSettingsOverview,
-} from '../../mail-client.js';
+import type { MailSettingsOverview } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
-import { RUNTIME_FORM_FIELDS } from './model.js';
+import { FormField } from './form-field.js';
+import { RUNTIME_FORM_FIELDS, type RuntimeGroup } from './model.js';
 import { wholeNumber } from './provider-form.js';
+import { RuntimeDialog } from './runtime-dialog.js';
+import {
+  generatePushSecret,
+  isReturnPage,
+  isWebhookAddress,
+  suggestedWebhookAddress,
+} from './runtime-form.js';
+import { CopyField } from './shared.js';
 
-type FieldKey = (typeof RUNTIME_FORM_FIELDS)[number]['key'];
-
-/** Changes the synchronization interval, batch size and log retention; one set by the environment is shown locked. */
-export function RuntimeFormDialog({
-  runtime,
-  revision,
-  onClose,
-  onSaved,
-}: {
-  readonly runtime: MailSettingsOverview['runtime'];
-  readonly revision: string;
+interface RuntimeFormProps {
+  readonly overview: MailSettingsOverview;
   readonly onClose: () => void;
   readonly onSaved: () => void;
-}): ReactElement {
+}
+
+/** Changes one group of the runtime settings. A setting the environment sets is shown locked. */
+export function RuntimeFormDialog({
+  group,
+  ...props
+}: RuntimeFormProps & { readonly group: RuntimeGroup }): ReactElement {
+  return group === 'sync' ? (
+    <SyncForm {...props} />
+  ) : group === 'push' ? (
+    <PushForm {...props} />
+  ) : (
+    <AuthorizationForm {...props} />
+  );
+}
+
+type SyncKey = (typeof RUNTIME_FORM_FIELDS)[number]['key'];
+
+function SyncForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
-  const toaster = useToaster();
-  const formId = useId();
+  const id = useId();
+  const { runtime } = overview;
   const [form, setForm] = useState(() => {
     const start = Object.fromEntries(
       RUNTIME_FORM_FIELDS.map(({ key }) => [key, String(runtime[key].value)]),
-    ) as Record<FieldKey, string>;
+    ) as Record<SyncKey, string>;
     return { initial: start, values: start };
   });
   const { initial, values } = form;
   const [submitted, setSubmitted] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string>();
   const changed = RUNTIME_FORM_FIELDS.filter(
     ({ key }) => values[key] !== initial[key],
   );
-  const discard = useMailDiscardConfirm(changed.length > 0);
-  const close = () => {
-    if (!saving) discard.confirm(onClose);
-  };
-  const submit = async (event: FormEvent): Promise<void> => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (saving) return;
-    setSubmitted(true);
-    setError(undefined);
-    const changes: Partial<Record<FieldKey, number>> = {};
-    for (const { key, min, max } of changed) {
-      const value = wholeNumber(values[key], min, max);
-      if (value === undefined) return;
-      changes[key] = value;
-    }
-    if (!changed.length) {
-      onClose();
-      return;
-    }
-    setSaving(true);
-    try {
-      await mail.updateRuntimeSettings({ revision, ...changes });
-      toaster.show({
-        type: 'success',
-        title: t('pages.settings.runtime.saved', {
-          defaultValue: 'Settings saved',
-        }),
-      });
-      onSaved();
-    } catch (cause) {
-      setError(
-        mailErrorMessage(
-          cause,
-          t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
-        ),
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
   return (
-    <Dialog
-      onOpenChange={(open) => {
-        if (!open) close();
+    <RuntimeDialog
+      {...dialog}
+      dirty={changed.length > 0}
+      id={id}
+      save={() => {
+        setSubmitted(true);
+        const changes: Partial<Record<SyncKey, number>> = {};
+        for (const { key, min, max } of changed) {
+          const value = wholeNumber(values[key], min, max);
+          if (value === undefined) return false;
+          changes[key] = value;
+        }
+        return mail.updateRuntimeSettings({
+          revision: overview.configuration?.revision ?? '',
+          ...changes,
+        });
       }}
-      open
+      title={t('pages.settings.runtime.groups.sync', {
+        defaultValue: 'Synchronization and logs',
+      })}
     >
-      <DialogContent
-        closeLabel={t('pages.settings.close', { defaultValue: 'Close' })}
-      >
-        <DialogHeader className='pr-10'>
-          <DialogTitle>
-            {t('pages.settings.runtime.groups.sync', {
-              defaultValue: 'Synchronization and logs',
-            })}
-          </DialogTitle>
-        </DialogHeader>
-        <form
-          className='mt-5'
-          id={formId}
-          noValidate
-          onSubmit={(event) => void submit(event)}
-        >
-          <FieldGroup className='gap-4'>
-            {error ? (
-              <p
-                className='rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'
-                role='alert'
-              >
-                {error}
-              </p>
+      {RUNTIME_FORM_FIELDS.map(({ key, label, min, max }) => {
+        const invalid =
+          submitted && wholeNumber(values[key], min, max) === undefined;
+        return (
+          <Field data-invalid={invalid || undefined} key={key}>
+            <FieldLabel htmlFor={`${id}-${key}`}>
+              {t(`pages.settings.runtime.${label}`, { defaultValue: label })}
+            </FieldLabel>
+            <Input
+              aria-invalid={invalid || undefined}
+              disabled={!runtime[key].editable}
+              id={`${id}-${key}`}
+              inputMode='numeric'
+              name={key}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  values: { ...current.values, [key]: event.target.value },
+                }))
+              }
+              value={values[key]}
+            />
+            {invalid ? (
+              <FieldError>
+                {t('pages.settings.form.errors.range', {
+                  defaultValue: 'Enter a whole number from {{min}} to {{max}}.',
+                  min,
+                  max,
+                })}
+              </FieldError>
             ) : null}
-            {RUNTIME_FORM_FIELDS.map(({ key, label, min, max }) => {
-              const invalid =
-                submitted && wholeNumber(values[key], min, max) === undefined;
-              return (
-                <Field data-invalid={invalid || undefined} key={key}>
-                  <FieldLabel htmlFor={`${formId}-${key}`}>
-                    {t(`pages.settings.runtime.${label}`, {
-                      defaultValue: label,
-                    })}
-                  </FieldLabel>
-                  <Input
-                    aria-invalid={invalid || undefined}
-                    disabled={!runtime[key].editable}
-                    id={`${formId}-${key}`}
-                    inputMode='numeric'
-                    name={key}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        values: {
-                          ...current.values,
-                          [key]: event.target.value,
-                        },
-                      }))
-                    }
-                    value={values[key]}
-                  />
-                  {invalid ? (
-                    <FieldError>
-                      {t('pages.settings.form.errors.range', {
-                        defaultValue:
-                          'Enter a whole number from {{min}} to {{max}}.',
-                        min,
-                        max,
-                      })}
-                    </FieldError>
-                  ) : null}
-                </Field>
-              );
+          </Field>
+        );
+      })}
+    </RuntimeDialog>
+  );
+}
+
+/**
+ * Turns push on or off. The secret is generated here and never read back, so the complete address Gmail needs is shown
+ * only while a new one is in the form.
+ */
+function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const mail = useMailClient();
+  const id = useId();
+  const { runtime } = overview;
+  const saved = runtime.pushWebhookSecretConfigured.value;
+  const initial = {
+    enabled: saved && runtime.pushWebhookUrl.value !== null,
+    address:
+      runtime.pushWebhookUrl.value ??
+      suggestedWebhookAddress(runtime.oauthCallbackUrl.value),
+  };
+  const [enabled, setEnabled] = useState(initial.enabled);
+  const [address, setAddress] = useState(initial.address);
+  const [secret, setSecret] = useState(() =>
+    saved ? '' : generatePushSecret(),
+  );
+  const [submitted, setSubmitted] = useState(false);
+  const url = address.trim().replace(/\/+$/u, '');
+  const gmail = overview.providers.filter(
+    (provider) => provider.type === 'gmail' && provider.source === 'config',
+  );
+  const newSecret = secret !== '' && (saved || enabled);
+  return (
+    <RuntimeDialog
+      {...dialog}
+      dirty={
+        enabled !== initial.enabled ||
+        (enabled && (address !== initial.address || newSecret))
+      }
+      id={id}
+      save={() => {
+        setSubmitted(true);
+        if (enabled && !isWebhookAddress(url)) return false;
+        return mail.updateRuntimeSettings({
+          revision: overview.configuration?.revision ?? '',
+          pushWebhookUrl: enabled ? url : null,
+          ...(enabled && secret ? { pushWebhookSecret: secret } : {}),
+        });
+      }}
+      title={t('pages.settings.runtime.groups.push', {
+        defaultValue: 'Instant new mail',
+      })}
+    >
+      <label className='flex w-fit items-center gap-2 text-sm font-medium'>
+        <Checkbox checked={enabled} onCheckedChange={setEnabled} />
+        {t('pages.settings.runtime.pushEnable', {
+          defaultValue: 'Receive new mail instantly',
+        })}
+      </label>
+      {enabled ? (
+        <>
+          <FormField
+            error={submitted && !isWebhookAddress(url) ? 'https' : undefined}
+            id={`${id}-address`}
+            label={t('pages.settings.runtime.pushAddress', {
+              defaultValue: 'Address that receives the notifications',
             })}
-          </FieldGroup>
-        </form>
-        <DialogFooter>
-          <Button disabled={saving} onClick={close} variant='outline'>
-            {t('pages.settings.form.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button disabled={saving} form={formId} type='submit'>
-            {t('pages.settings.form.save', { defaultValue: 'Save' })}
-          </Button>
-        </DialogFooter>
-        {discard.dialog}
-      </DialogContent>
-    </Dialog>
+            required
+          >
+            <Input
+              autoComplete='off'
+              disabled={!runtime.pushWebhookUrl.editable}
+              id={`${id}-address`}
+              name='pushWebhookUrl'
+              onChange={(event) => setAddress(event.target.value)}
+              placeholder='https://app.example.com/main/mail/webhooks'
+              value={address}
+            />
+          </FormField>
+          {gmail.length ? (
+            <Field>
+              <span className='text-sm font-medium'>
+                {t('pages.settings.runtime.pushGmailAddress', {
+                  defaultValue: 'Address to enter in Google Cloud',
+                })}
+              </span>
+              {secret ? (
+                <>
+                  {gmail.map((provider) => (
+                    <CopyField
+                      key={provider.name}
+                      value={`${url || 'https://…'}/gmail/${encodeURIComponent(provider.name)}/${secret}`}
+                    />
+                  ))}
+                  <FieldDescription>
+                    {t('pages.settings.runtime.pushGmailHint', {
+                      defaultValue:
+                        'Copy it into your Pub/Sub push subscription before saving; it is not shown again.',
+                    })}
+                  </FieldDescription>
+                  {gmail
+                    .filter((provider) => !provider.settings.pushTopicName)
+                    .map((provider) => (
+                      <FieldDescription key={provider.name}>
+                        {t('pages.settings.runtime.pushGmailTopic', {
+                          defaultValue:
+                            '{{name}} also needs a push topic, under Advanced when you edit it.',
+                          name: provider.name,
+                        })}
+                      </FieldDescription>
+                    ))}
+                </>
+              ) : (
+                <div>
+                  <Button
+                    disabled={!runtime.pushWebhookSecretConfigured.editable}
+                    onClick={() => setSecret(generatePushSecret())}
+                    size='sm'
+                    variant='outline'
+                  >
+                    {t('pages.settings.runtime.pushRegenerate', {
+                      defaultValue: 'Generate a new address',
+                    })}
+                  </Button>
+                </div>
+              )}
+            </Field>
+          ) : null}
+        </>
+      ) : null}
+    </RuntimeDialog>
+  );
+}
+
+function AuthorizationForm({
+  overview,
+  ...dialog
+}: RuntimeFormProps): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const mail = useMailClient();
+  const id = useId();
+  const current = overview.runtime.oauthReturnUrl.value;
+  const [page, setPage] = useState(current);
+  const [submitted, setSubmitted] = useState(false);
+  const value = page.trim();
+  return (
+    <RuntimeDialog
+      {...dialog}
+      dirty={value !== current}
+      id={id}
+      save={() => {
+        setSubmitted(true);
+        if (value && !isReturnPage(value)) return false;
+        return mail.updateRuntimeSettings({
+          revision: overview.configuration?.revision ?? '',
+          oauthReturnUrl: value || null,
+        });
+      }}
+      title={t('pages.settings.runtime.groups.oauth', {
+        defaultValue: 'Connecting Gmail and Microsoft 365',
+      })}
+    >
+      <FormField
+        error={
+          submitted && value && !isReturnPage(value) ? 'returnPage' : undefined
+        }
+        id={`${id}-page`}
+        label={t('pages.settings.runtime.oauthReturnUrl', {
+          defaultValue: 'Page after connecting',
+        })}
+      >
+        <Input
+          autoComplete='off'
+          disabled={!overview.runtime.oauthReturnUrl.editable}
+          id={`${id}-page`}
+          name='oauthReturnUrl'
+          onChange={(event) => setPage(event.target.value)}
+          value={page}
+        />
+      </FormField>
+    </RuntimeDialog>
   );
 }

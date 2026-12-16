@@ -33,10 +33,22 @@ export const RUNTIME_FORM_FIELDS = [
   { key: 'logRetentionDays', label: 'logRetentionInput', min: 0, max: 3650 },
 ] as const;
 
-/** Whether any of those settings can be changed here. */
-export const hasEditableRuntimeSettings = (
+/** The groups the page shows the runtime settings in, each with its own form. */
+export type RuntimeGroup = 'sync' | 'push' | 'oauth';
+
+/** Whether any setting of the group can be changed here. */
+export function runtimeGroupEditable(
   runtime: MailSettingsOverview['runtime'],
-): boolean => RUNTIME_FORM_FIELDS.some(({ key }) => runtime[key].editable);
+  group: RuntimeGroup,
+): boolean {
+  if (group === 'sync')
+    return RUNTIME_FORM_FIELDS.some(({ key }) => runtime[key].editable);
+  if (group === 'oauth') return runtime.oauthReturnUrl.editable === true;
+  return (
+    runtime.pushWebhookUrl.editable === true &&
+    runtime.pushWebhookSecretConfigured.editable === true
+  );
+}
 
 /**
  * The address a browser lands on: the server answers a configured absolute URL as is and a path under the

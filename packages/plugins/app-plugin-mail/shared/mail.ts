@@ -1163,6 +1163,11 @@ export interface MailUpdateRuntimeSettingsInput {
   readonly automaticSyncIntervalMinutes?: number | null;
   readonly syncBatchSize?: number | null;
   readonly logRetentionDays?: number | null;
+  /** A path of the application, with or without its base path, or an absolute address. */
+  readonly oauthReturnUrl?: string | null;
+  /** The HTTPS address Providers announce new mail to; `null` turns push off. */
+  readonly pushWebhookUrl?: string | null;
+  readonly pushWebhookSecret?: string;
 }
 
 /**

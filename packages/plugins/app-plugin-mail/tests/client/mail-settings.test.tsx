@@ -144,7 +144,7 @@ describe('[UI] Mail settings page', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Runtime configuration/ }));
     expect(await screen.findByText('Automatic sync interval')).toBeVisible();
-    expect(screen.getByText('MAIL_SYNC_BATCH_SIZE')).toBeVisible();
+    expect(screen.getByText(/MAIL_SYNC_BATCH_SIZE/u)).toBeVisible();
     expect(screen.getByText(`${window.location.origin}/me/mail`)).toBeVisible();
   });
 
@@ -175,6 +175,9 @@ describe('[UI] Mail settings page', () => {
         ...overview.runtime,
         automaticSyncIntervalMinutes: { ...setting(5), editable: true },
         logRetentionDays: { ...setting(90), editable: true },
+        pushWebhookUrl: { ...setting(null), editable: true },
+        pushWebhookSecretConfigured: { ...setting(false), editable: true },
+        oauthReturnUrl: { ...setting('/main/me/mail'), editable: true },
       },
     });
   const openMenu = async (
@@ -382,12 +385,57 @@ describe('[UI] Mail settings page', () => {
     expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBe(null);
   });
 
+  const editGroup = async (
+    user: ReturnType<typeof userEvent.setup>,
+    title: string,
+  ) =>
+    user.click(
+      within(
+        (await screen.findByRole('heading', { name: title })).parentElement!,
+      ).getByRole('button', { name: 'Edit' }),
+    );
+
+  it('turns push on with a generated secret and shows the address Gmail needs', async () => {
+    const user = userEvent.setup();
+    manage();
+    mail.updateRuntimeSettings.mockResolvedValue(overview.runtime);
+    await render('/?tab=runtime');
+    expect(await screen.findAllByText('Off')).not.toHaveLength(0);
+    expect(screen.queryByText(/jobs/u)).toBe(null);
+    await editGroup(user, 'Instant new mail');
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox'));
+    const address = within(dialog).getByRole('textbox');
+    expect(address).toHaveValue('https://app.example.com/mail/webhooks');
+
+    await user.clear(address);
+    await user.type(address, 'http://app.example.com');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(dialog).toHaveTextContent(
+      'Enter a public address starting with https://.',
+    );
+    await user.clear(address);
+    await user.type(address, 'https://mail.acme.com/hooks');
+    const endpoint = within(dialog).getByText(
+      /^https:\/\/mail\.acme\.com\/hooks\/gmail\/gmail\//u,
+    ).textContent!;
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+        revision: '7',
+        pushWebhookUrl: 'https://mail.acme.com/hooks',
+        pushWebhookSecret: endpoint.split('/').at(-1),
+      }),
+    );
+    expect(endpoint.split('/').at(-1)).toMatch(/^[0-9a-f]{48}$/u);
+  });
+
   it('edits the runtime settings the environment does not set', async () => {
     const user = userEvent.setup();
     manage();
     mail.updateRuntimeSettings.mockResolvedValue(overview.runtime);
     await render('/?tab=runtime');
-    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    await editGroup(user, 'Synchronization and logs');
     const dialog = await screen.findByRole('dialog');
     expect(
       within(dialog).getByRole('textbox', { name: 'Messages per sync batch' }),

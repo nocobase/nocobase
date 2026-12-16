@@ -125,8 +125,8 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
         automaticSyncIntervalMs: () =>
           this.getMailConfig().automaticSyncIntervalMs,
         syncBatchSize: () => this.getMailConfig().syncBatchSize,
-        pushWebhookUrl: this.getMailConfig().pushWebhookUrl,
-        pushWebhookSecret: this.getMailConfig().pushWebhookSecret,
+        pushWebhookUrl: () => this.getMailConfig().pushWebhookUrl,
+        pushWebhookSecret: () => this.getMailConfig().pushWebhookSecret,
         logRetentionDays: () => this.getMailConfig().logRetentionDays,
         isProviderAvailable: (provider) =>
           this.findProviderConfig(provider) !== undefined,

@@ -43,7 +43,7 @@ const mailUpdateRuntimeSettings: AppApiRouteContribution<AppPluginApplication> =
         { '200': dataResponse(MailRuntimeSettingsSchema) },
         {
           description:
-            'Saves the synchronization interval, batch size and log retention, which apply at once. `null` removes a saved value, returning to the one the deployment or the defaults give.',
+            'Saves the synchronization interval, batch size, log retention, the page shown after authorization and the push address and secret, which apply at once. `null` removes a saved value, returning to the one the deployment or the defaults give.',
           errors: {
             400: 'A value is not valid (`CONFIG_INVALID`) or the application has no configuration store (`CONFIG_STORE_DISABLED`).',
             409: 'Someone else changed the configuration first (`CONFIG_REVISION_CONFLICT`).',

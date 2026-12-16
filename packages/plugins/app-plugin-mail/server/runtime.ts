@@ -63,8 +63,8 @@ export interface MailRuntimeOptions {
   readonly resolveImapConfig?: (
     account: MailAccount,
   ) => ImapSmtpMailProviderConfig;
-  readonly pushWebhookUrl?: string;
-  readonly pushWebhookSecret?: string;
+  readonly pushWebhookUrl?: MailLiveValue<string | undefined>;
+  readonly pushWebhookSecret?: MailLiveValue<string | undefined>;
   /** Days finished sync runs and submissions are kept; `0` or omitted keeps them. */
   readonly logRetentionDays?: MailLiveValue<number>;
   /** Whether an account's Provider is configured and enabled; accounts of any other Provider are left alone. */

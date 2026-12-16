@@ -195,7 +195,7 @@ async function settings({
     await mailApiRoutes.createRouter({
       config,
       container,
-      publicBasePath: '',
+      publicBasePath: '/main',
     } as unknown as AppPluginApplication),
   );
   const call = async (method: string, path: string, body?: unknown) => {
@@ -486,6 +486,57 @@ describe('Mail settings saved at runtime', () => {
       automaticSyncIntervalMinutes: null,
     });
     expect(mail().automaticSyncIntervalMs).toBe(300_000);
+  });
+
+  it('turns push on and off and changes the return page without answering the secret', async () => {
+    const { call, overview, mail, config } = await settings();
+    const patch = async (body: object) =>
+      call('PATCH', 'runtime', {
+        revision: (await overview()).configuration!.revision,
+        ...body,
+      });
+    const { runtime } = await overview();
+    for (const key of [
+      'pushWebhookUrl',
+      'pushWebhookSecretConfigured',
+      'oauthReturnUrl',
+    ] as const)
+      expect(runtime[key].editable).toBe(true);
+    expect(runtime.oauthCallbackUrl).not.toHaveProperty('editable');
+
+    const secret = 'fixture-secret_'.repeat(3);
+    const saved = await patch({
+      pushWebhookUrl: 'https://app.example.com/main/mail/webhooks',
+      pushWebhookSecret: secret,
+      oauthReturnUrl: '/main/crm/mail',
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.text).not.toContain(secret);
+    expect(saved.body.data).toMatchObject({
+      pushWebhookSecretConfigured: { value: true },
+      oauthReturnUrl: { value: '/main/crm/mail' },
+    });
+    expect(mail()).toMatchObject({
+      pushWebhookSecret: secret,
+      oauthReturnUrl: '/crm/mail',
+    });
+    expect(config.requiresSealing('mail.pushWebhookSecret', secret)).toBe(true);
+
+    for (const invalid of [
+      { pushWebhookUrl: 'http://app.example.com/mail/webhooks' },
+      { pushWebhookSecret: 'short' },
+      { oauthReturnUrl: '//evil.example.com' },
+      { oauthReturnUrl: 'javascript:alert(1)' },
+    ])
+      expect((await patch(invalid)).status).toBe(400);
+
+    expect(
+      (await patch({ pushWebhookUrl: null, oauthReturnUrl: null })).status,
+    ).toBe(200);
+    expect(mail().pushWebhookUrl).toBeUndefined();
+    expect((await overview()).runtime.oauthReturnUrl.value).toBe(
+      '/main/me/mail',
+    );
   });
 
   it('lets only people who manage Mail change settings, and nobody without a configuration store', async () => {

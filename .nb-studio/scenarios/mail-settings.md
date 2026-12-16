@@ -158,7 +158,12 @@ function: Mail settings and operations
   {
     "key": "mail-settings.runtime-readonly",
     "title": "An administrator changes how mail is synchronized",
-    "expected": "Edit on the Runtime configuration tab changes the synchronization interval, batch size and log retention at once, with a value set by a MAIL_* variable locked. The other groups show each value with its source and offer How to change."
+    "expected": "The Runtime configuration tab shows synchronization and logs, instant new mail, and connecting Gmail and Microsoft 365, each setting with one sentence on what it does, and Edit changes each group at once. The OAuth redirect URL can only be copied. A value set by a MAIL_* variable is locked and says so. The job queue and the credential store are not shown."
+  },
+  {
+    "key": "mail-settings.push",
+    "title": "An administrator turns on instant new mail",
+    "expected": "Turning it on asks for an https address, filled in when the application is reached over https. With a Gmail Provider the dialog shows the complete address to enter in Google Cloud until it is saved; later only a new one can be generated. Turning it off returns to checking at the interval."
   },
   {
     "key": "mail-settings.partial-failure",

@@ -117,13 +117,7 @@ describe('Mail section environment integration', () => {
         code: expect.stringMatching(/^CONFIG_/u),
       });
     }
-    for (const field of [
-      'jobs',
-      'oauthCallbackUrl',
-      'oauthReturnUrl',
-      'pushWebhookUrl',
-      'pushWebhookSecret',
-    ]) {
+    for (const field of ['jobs', 'oauthCallbackUrl']) {
       await expect(preview('test', 'mail.' + field)).rejects.toMatchObject({
         code: 'CONFIG_PATH_NOT_WRITABLE',
       });

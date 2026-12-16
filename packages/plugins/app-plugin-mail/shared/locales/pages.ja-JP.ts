@@ -177,14 +177,6 @@ const pagesJaJP: MailPagesResource = {
         submissions: '送信ログ',
         runtime: '実行時設定',
       },
-      sources: {
-        environment: '環境変数',
-        config: 'config.yml',
-        default: '既定値',
-        code: 'コード',
-        unknown: '不明',
-        store: 'システム設定',
-      },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
         gmail: 'Gmail',
@@ -397,44 +389,41 @@ const pagesJaJP: MailPagesResource = {
       runtime: {
         groups: {
           sync: '同期とログ',
-          oauth: 'OAuth とリダイレクト',
-          push: 'リアルタイムプッシュとジョブキュー',
+          oauth: 'Gmail と Microsoft 365 の接続',
+          push: '新着メールの即時受信',
         },
         automaticSyncInterval: '自動同期の間隔',
-        automaticSyncIntervalEffect:
-          'プッシュ通知のないアカウントで新着メールを確認する頻度です。',
+        automaticSyncIntervalEffect: '新着メールを確認する間隔です。',
         syncBatchSize: '同期バッチあたりのメール数',
         syncBatchSizeEffect:
-          'バッチが大きいほど初回同期は早く終わりますが、プロバイダーのレート制限に達しやすくなります。',
+          '一度に取得するメールの件数です。プロバイダーにリクエストを制限される場合は減らしてください。',
         logRetention: 'ログの保持期間',
         logRetentionEffect:
-          'この期間を過ぎた完了済みの同期と送信の記録は自動的に削除されます。',
+          '同期ログと送信ログの保持期間です。メールは削除されません。',
         oauthCallbackUrl: 'OAuth リダイレクト URL',
         oauthCallbackUrlEffect:
-          'Google または Microsoft の開発者コンソールに登録します。',
-        oauthReturnUrl: '認証後に戻るページ',
-        oauthReturnUrlEffect: 'OAuth アカウントの接続後に戻るページです。',
-        pushWebhook: 'プッシュ Webhook',
-        pushWebhookEffect:
-          '未設定の場合、Gmail と Microsoft 365 も同期間隔で確認されます。',
-        pushSecret: 'プッシュのシークレット',
-        pushSecretEffect:
-          'プッシュ要求を検証する共有シークレットです。値は表示されません。',
-        jobs: 'バックグラウンドジョブ',
-        jobsEffect: '複数インスタンスの構成では共有キューが必要です。',
-        credentialVault: '資格情報の保存先',
-        credentialVaultEffect:
-          '接続済みアカウントの OAuth トークンとパスワードの保存先です。',
+          'Gmail または Microsoft 365 のプロバイダーを追加するときに、Google または Microsoft のコンソールに入力します。',
+        oauthReturnUrl: '接続後に開くページ',
+        oauthReturnUrlEffect:
+          'メンバーがメールボックスを接続した後に表示されるページです。',
         minutes: '{{count}} 分',
         days: '{{count}} 日',
         keepForever: '無期限に保持',
-        notConfigured: '未設定',
-        jobsDefault: 'jobs.default に従う',
-        vaultBuiltin: '組み込み（アプリケーションのデータベース）',
-        vaultApplication: 'アプリケーションが登録',
         automaticSyncIntervalInput: '自動同期の間隔（分）',
         logRetentionInput: 'ログの保持期間（日、0 は無期限）',
         saved: '設定を保存しました',
+        push: '新着メールをすぐに受信',
+        pushEffect:
+          'Gmail と Microsoft 365 が次の確認を待たずに新着メールを通知します。公開された HTTPS アドレスが必要です。',
+        pushEnable: '新着メールをすぐに受信',
+        pushAddress: '通知を受け取るアドレス',
+        pushGmailAddress: 'Google Cloud に入力するアドレス',
+        pushGmailHint:
+          '保存する前に Pub/Sub のプッシュサブスクリプションへコピーしてください。保存後は表示されません。',
+        pushGmailTopic:
+          '{{name}} には、編集画面の「詳細設定」でプッシュトピックも必要です。',
+        pushRegenerate: '新しいアドレスを生成',
+        setByEnvironment: '環境変数 {{name}} で設定されています',
       },
       form: {
         addTitle: 'プロバイダーを追加',
@@ -460,6 +449,9 @@ const pagesJaJP: MailPagesResource = {
           number: '数値を入力してください。',
           positiveInteger: '0 より大きい整数を入力してください。',
           range: '{{min}}～{{max}} の整数を入力してください。',
+          https: 'https:// で始まる公開アドレスを入力してください。',
+          returnPage:
+            '/main/me/mail のようなパス、または完全なアドレスを入力してください。',
         },
       },
     },

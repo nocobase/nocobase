@@ -178,14 +178,6 @@ const pagesEsES: MailPagesResource = {
         submissions: 'Registros de envío',
         runtime: 'Configuración de ejecución',
       },
-      sources: {
-        environment: 'Variable de entorno',
-        config: 'config.yml',
-        default: 'Predeterminado',
-        code: 'Código',
-        unknown: 'Desconocido',
-        store: 'Configuración del sistema',
-      },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
         gmail: 'Gmail',
@@ -411,47 +403,43 @@ const pagesEsES: MailPagesResource = {
       runtime: {
         groups: {
           sync: 'Sincronización y registros',
-          oauth: 'OAuth y redirecciones',
-          push: 'Push en tiempo real y cola de trabajos',
+          oauth: 'Conexión de Gmail y Microsoft 365',
+          push: 'Correo nuevo al instante',
         },
         automaticSyncInterval: 'Intervalo de sincronización automática',
         automaticSyncIntervalEffect:
-          'Cada cuánto se busca correo nuevo en las cuentas sin notificaciones push.',
+          'Cada cuánto se comprueba si hay correo nuevo.',
         syncBatchSize: 'Mensajes por lote de sincronización',
         syncBatchSizeEffect:
-          'Los lotes grandes terminan antes la primera sincronización, pero alcanzan con más facilidad los límites del proveedor.',
+          'Cuántos mensajes se obtienen cada vez. Redúcelo si un proveedor limita las solicitudes.',
         logRetention: 'Conservación de registros',
         logRetentionEffect:
-          'Las sincronizaciones y envíos finalizados más antiguos se eliminan automáticamente.',
+          'Cuánto se conservan los registros. El correo nunca se elimina.',
         oauthCallbackUrl: 'URL de redirección de OAuth',
         oauthCallbackUrlEffect:
-          'Regístrala en la consola para desarrolladores de Google o Microsoft.',
-        oauthReturnUrl: 'Página tras la autorización',
+          'Introdúcela en la consola de Google o Microsoft al añadir un proveedor de Gmail o Microsoft 365.',
+        oauthReturnUrl: 'Página tras la conexión',
         oauthReturnUrlEffect:
-          'Adónde vuelve una persona después de conectar una cuenta OAuth.',
-        pushWebhook: 'Webhook de push',
-        pushWebhookEffect:
-          'Sin él, Gmail y Microsoft 365 también se comprueban en el intervalo de sincronización.',
-        pushSecret: 'Secreto de push',
-        pushSecretEffect:
-          'El secreto compartido que verifica las solicitudes push; su valor nunca se muestra.',
-        jobs: 'Trabajos en segundo plano',
-        jobsEffect:
-          'Las implementaciones con varias instancias necesitan una cola compartida.',
-        credentialVault: 'Almacenamiento de credenciales',
-        credentialVaultEffect:
-          'Dónde se guardan los tokens OAuth y las contraseñas de las cuentas conectadas.',
+          'Adónde llegan los miembros tras conectar un buzón.',
         minutes: '{{count}} minutos',
         days: '{{count}} días',
         keepForever: 'Se conservan siempre',
-        notConfigured: 'Sin configurar',
-        jobsDefault: 'Sigue a jobs.default',
-        vaultBuiltin: 'Integrado, en la base de datos de la aplicación',
-        vaultApplication: 'Registrado por la aplicación',
         automaticSyncIntervalInput:
           'Intervalo de sincronización automática (minutos)',
         logRetentionInput: 'Conservación de registros (días, 0 = para siempre)',
         saved: 'Ajustes guardados',
+        push: 'Recibir el correo nuevo al instante',
+        pushEffect:
+          'Gmail y Microsoft 365 avisan del correo nuevo sin esperar a la siguiente comprobación. Requiere una dirección HTTPS pública.',
+        pushEnable: 'Recibir el correo nuevo al instante',
+        pushAddress: 'Dirección que recibe los avisos',
+        pushGmailAddress: 'Dirección que debes introducir en Google Cloud',
+        pushGmailHint:
+          'Cópiala en tu suscripción push de Pub/Sub antes de guardar; no se volverá a mostrar.',
+        pushGmailTopic:
+          '{{name}} también necesita un tema push, en Avanzado al editarlo.',
+        pushRegenerate: 'Generar una dirección nueva',
+        setByEnvironment: 'Definido por la variable de entorno {{name}}',
       },
       form: {
         addTitle: 'Añadir proveedor',
@@ -477,6 +465,9 @@ const pagesEsES: MailPagesResource = {
           number: 'Introduce un número.',
           positiveInteger: 'Introduce un número entero mayor que 0.',
           range: 'Introduce un número entero de {{min}} a {{max}}.',
+          https: 'Introduce una dirección pública que empiece por https://.',
+          returnPage:
+            'Introduce una ruta como /main/me/mail o una dirección completa.',
         },
       },
     },

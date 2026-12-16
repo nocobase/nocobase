@@ -3,34 +3,31 @@ import { BookOpen, Pencil } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
+import { SkeletonRows } from '../../components/mail-skeleton-rows.js';
+import { TabError } from '../../components/mail-tab-error.js';
 import { Button } from '../../components/ui/button.js';
 import type { MailSettingsResource } from '../../hooks/use-mail-settings.js';
-import type {
-  MailSettingsOverview,
-  MailSettingValue,
-} from '../../mail-client.js';
+import type { MailSettingsOverview } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import {
   absoluteUrl,
-  hasEditableRuntimeSettings,
   RUNTIME_ENVIRONMENT_VARIABLES,
+  runtimeGroupEditable,
+  type RuntimeGroup,
 } from './model.js';
-import { SkeletonRows } from '../../components/mail-skeleton-rows.js';
-import { TabError } from '../../components/mail-tab-error.js';
-import { CopyField, SourceBadge } from './shared.js';
-
-type RuntimeKey = keyof typeof RUNTIME_ENVIRONMENT_VARIABLES;
+import { CopyField } from './shared.js';
 
 interface RuntimeRow {
-  /** The locale key of its name and description under `pages.settings.runtime`. */
+  /** The locale key of its name and explanation under `pages.settings.runtime`. */
   readonly label: string;
-  readonly key: RuntimeKey | 'credentialVault';
+  /** The setting behind it, to say so when an environment variable keeps it from being changed. */
+  readonly key: keyof typeof RUNTIME_ENVIRONMENT_VARIABLES;
   readonly value: ReactNode;
 }
 
 /**
- * The runtime configuration in three groups: each value with where it comes from and, for an environment variable, which
- * one. `onEdit` opens the synchronization and log settings; the guide says how to change the rest.
+ * The runtime settings an administrator acts on, each with what it does. Settings only a deployment decides, such as
+ * the job queue and the credential store, are left out.
  */
 export function RuntimeTab({
   overview,
@@ -38,8 +35,10 @@ export function RuntimeTab({
   onOpenGuide,
 }: {
   readonly overview: MailSettingsResource<MailSettingsOverview>;
-  readonly onEdit?: () => void;
-  readonly onOpenGuide: () => void;
+  /** Given to those who may change the settings here. */
+  readonly onEdit?: (group: RuntimeGroup) => void;
+  /** Given when the settings can only be changed in config.yml. */
+  readonly onOpenGuide?: () => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   if (!overview.data) {
@@ -47,13 +46,11 @@ export function RuntimeTab({
       return <TabError message={overview.error} onRetry={overview.reload} />;
     return <SkeletonRows rows={6} />;
   }
-  const runtime = overview.data.runtime;
-  const copyLabel = (name: string) =>
-    t('pages.settings.copyItem', { defaultValue: 'Copy {{item}}', item: name });
-  const url = (value: string, label: string) => (
-    <CopyField label={copyLabel(label)} value={value} />
-  );
-  const groups: readonly (readonly [string, readonly RuntimeRow[]])[] = [
+  const { runtime } = overview.data;
+  const pushOn =
+    runtime.pushWebhookUrl.value !== null &&
+    runtime.pushWebhookSecretConfigured.value;
+  const groups: readonly (readonly [RuntimeGroup, readonly RuntimeRow[]])[] = [
     [
       'sync',
       [
@@ -86,81 +83,47 @@ export function RuntimeTab({
       ],
     ],
     [
-      'oauth',
+      'push',
       [
         {
-          label: 'oauthCallbackUrl',
-          key: 'oauthCallbackUrl',
-          value: url(
-            runtime.oauthCallbackUrl.value,
-            t('pages.settings.runtime.oauthCallbackUrl', {
-              defaultValue: 'OAuth redirect URL',
-            }),
-          ),
-        },
-        {
-          label: 'oauthReturnUrl',
-          key: 'oauthReturnUrl',
-          value: url(
-            absoluteUrl(runtime.oauthReturnUrl.value),
-            t('pages.settings.runtime.oauthReturnUrl', {
-              defaultValue: 'Page after authorization',
-            }),
+          label: 'push',
+          key: 'pushWebhookUrl',
+          value: (
+            <MailStatusBadge
+              label={
+                pushOn
+                  ? t('pages.settings.on', { defaultValue: 'On' })
+                  : t('pages.settings.off', { defaultValue: 'Off' })
+              }
+              tone={pushOn ? 'success' : 'neutral'}
+            />
           ),
         },
       ],
     ],
     [
-      'push',
+      'oauth',
       [
         {
-          label: 'pushWebhook',
-          key: 'pushWebhookUrl',
-          value: runtime.pushWebhookUrl.value
-            ? url(
-                runtime.pushWebhookUrl.value,
-                t('pages.settings.runtime.pushWebhook', {
-                  defaultValue: 'Push webhook',
-                }),
-              )
-            : t('pages.settings.runtime.notConfigured', {
-                defaultValue: 'Not configured',
-              }),
-        },
-        {
-          label: 'pushSecret',
-          key: 'pushWebhookSecretConfigured',
-          value: runtime.pushWebhookSecretConfigured.value ? (
-            <MailStatusBadge
-              label={t('pages.settings.set', { defaultValue: 'Set' })}
-              tone='success'
+          label: 'oauthCallbackUrl',
+          key: 'oauthCallbackUrl',
+          value: (
+            <CopyField
+              label={t('pages.settings.copyCallbackUrl', {
+                defaultValue: 'Copy the OAuth redirect URL',
+              })}
+              value={runtime.oauthCallbackUrl.value}
             />
-          ) : (
-            t('pages.settings.notSet', { defaultValue: 'Not set' })
           ),
         },
         {
-          label: 'jobs',
-          key: 'jobs',
-          value: runtime.jobs.value ? (
-            <code className='font-mono'>{runtime.jobs.value}</code>
-          ) : (
-            t('pages.settings.runtime.jobsDefault', {
-              defaultValue: 'Follows jobs.default',
-            })
+          label: 'oauthReturnUrl',
+          key: 'oauthReturnUrl',
+          value: (
+            <span className='break-all'>
+              {absoluteUrl(runtime.oauthReturnUrl.value)}
+            </span>
           ),
-        },
-        {
-          label: 'credentialVault',
-          key: 'credentialVault',
-          value:
-            runtime.credentialVault.value === 'application'
-              ? t('pages.settings.runtime.vaultApplication', {
-                  defaultValue: 'Registered by the application',
-                })
-              : t('pages.settings.runtime.vaultBuiltin', {
-                  defaultValue: 'Built in, in the application database',
-                }),
         },
       ],
     ],
@@ -182,62 +145,53 @@ export function RuntimeTab({
                 defaultValue: group,
               })}
             </h2>
-            {group === 'sync' &&
-            onEdit &&
-            hasEditableRuntimeSettings(runtime) ? (
-              <Button onClick={onEdit} size='sm' variant='outline'>
+            {onEdit && runtimeGroupEditable(runtime, group) ? (
+              <Button onClick={() => onEdit(group)} size='sm' variant='outline'>
                 <Pencil aria-hidden='true' className='size-4' />
                 {t('pages.settings.providers.edit', { defaultValue: 'Edit' })}
               </Button>
-            ) : (
+            ) : onOpenGuide ? (
               <Button onClick={onOpenGuide} size='sm' variant='outline'>
                 <BookOpen aria-hidden='true' className='size-4' />
                 {t('pages.settings.howToChange', {
                   defaultValue: 'How to change',
                 })}
               </Button>
-            )}
+            ) : null}
           </header>
           <dl className='divide-y'>
-            {rows.map((row) => {
-              const setting = runtime[row.key] as MailSettingValue<unknown>;
-              return (
-                <div
-                  className='grid gap-2 px-4 py-3 text-sm md:grid-cols-2 md:gap-6'
-                  data-slot='mail-runtime-row'
-                  key={row.label}
-                >
-                  <dt>
-                    <p className='font-medium'>
-                      {t(`pages.settings.runtime.${row.label}`, {
-                        defaultValue: row.label,
+            {rows.map((row) => (
+              <div
+                className='grid gap-2 px-4 py-3 text-sm md:grid-cols-2 md:gap-6'
+                data-slot='mail-runtime-row'
+                key={row.label}
+              >
+                <dt>
+                  <p className='font-medium'>
+                    {t(`pages.settings.runtime.${row.label}`, {
+                      defaultValue: row.label,
+                    })}
+                  </p>
+                  <p className='mt-0.5 text-muted-foreground'>
+                    {t(`pages.settings.runtime.${row.label}Effect`, {
+                      defaultValue: '',
+                    })}
+                  </p>
+                </dt>
+                <dd className='grid min-w-0 content-start justify-items-start gap-1.5 font-medium'>
+                  {row.value}
+                  {runtime[row.key].source === 'environment' ? (
+                    <span className='font-normal text-muted-foreground'>
+                      {t('pages.settings.runtime.setByEnvironment', {
+                        defaultValue:
+                          'Set by the environment variable {{name}}',
+                        name: RUNTIME_ENVIRONMENT_VARIABLES[row.key],
                       })}
-                    </p>
-                    <p className='mt-0.5 text-muted-foreground'>
-                      {t(`pages.settings.runtime.${row.label}Effect`, {
-                        defaultValue: '',
-                      })}
-                    </p>
-                  </dt>
-                  <dd className='grid min-w-0 justify-items-start gap-1.5'>
-                    <span className='min-w-0 max-w-full font-medium'>
-                      {row.value}
                     </span>
-                    {row.key === 'credentialVault' &&
-                    setting.source === 'default' ? null : (
-                      <SourceBadge
-                        source={setting.source}
-                        variable={
-                          row.key === 'credentialVault'
-                            ? undefined
-                            : RUNTIME_ENVIRONMENT_VARIABLES[row.key]
-                        }
-                      />
-                    )}
-                  </dd>
-                </div>
-              );
-            })}
+                  ) : null}
+                </dd>
+              </div>
+            ))}
           </dl>
         </section>
       ))}

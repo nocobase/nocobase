@@ -1,0 +1,128 @@
+import { useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  useState,
+  type FormEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+
+import { Button } from '../../components/ui/button.js';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog.js';
+import { FieldGroup } from '../../components/ui/field.js';
+import { useMailDiscardConfirm } from '../../hooks/use-mail-discard-confirm.js';
+import { mailErrorMessage } from '../../mail-client.js';
+import { MAIL_PLUGIN_NS } from '../../namespace.js';
+
+/**
+ * The frame of a runtime settings form: the title, Save and Cancel, the failure above the fields and the question
+ * before unsaved changes are lost. `save` returns `false` when a field is invalid, which keeps the dialog open.
+ */
+export function RuntimeDialog({
+  id,
+  title,
+  dirty,
+  save,
+  onClose,
+  onSaved,
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly dirty: boolean;
+  readonly save: () => false | Promise<unknown>;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+  readonly children: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const toaster = useToaster();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const discard = useMailDiscardConfirm(dirty);
+  const close = () => {
+    if (!saving) discard.confirm(onClose);
+  };
+  const submit = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (saving) return;
+    setError(undefined);
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    const request = save();
+    if (!request) return;
+    setSaving(true);
+    try {
+      await request;
+      toaster.show({
+        type: 'success',
+        title: t('pages.settings.runtime.saved', {
+          defaultValue: 'Settings saved',
+        }),
+      });
+      onSaved();
+    } catch (cause) {
+      setError(
+        mailErrorMessage(
+          cause,
+          t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
+        ),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+      open
+    >
+      <DialogContent
+        className='max-w-xl'
+        closeLabel={t('pages.settings.close', { defaultValue: 'Close' })}
+      >
+        <DialogHeader className='pr-10'>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <form
+          className='mt-5'
+          id={id}
+          noValidate
+          onSubmit={(event) => void submit(event)}
+        >
+          <FieldGroup className='gap-4'>
+            {error ? (
+              <p
+                className='rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'
+                role='alert'
+              >
+                {error}
+              </p>
+            ) : null}
+            {children}
+          </FieldGroup>
+        </form>
+        <DialogFooter>
+          <Button disabled={saving} onClick={close} variant='outline'>
+            {t('pages.settings.form.cancel', { defaultValue: 'Cancel' })}
+          </Button>
+          <Button disabled={saving} form={id} type='submit'>
+            {t('pages.settings.form.save', { defaultValue: 'Save' })}
+          </Button>
+        </DialogFooter>
+        {discard.dialog}
+      </DialogContent>
+    </Dialog>
+  );
+}

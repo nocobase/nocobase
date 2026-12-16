@@ -372,6 +372,8 @@ describe('application config', () => {
         'mail.automaticSyncIntervalMs': 60000,
         'mail.syncBatchSize': 200,
         'mail.logRetentionDays': 0,
+        'mail.oauthReturnUrl': '/mail/connected',
+        'mail.pushWebhookUrl': 'https://app.example.com/main/mail/webhooks',
       };
       const restart = {
         'logging.file.retentionDays': 20,

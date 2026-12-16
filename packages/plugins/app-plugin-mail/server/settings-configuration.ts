@@ -200,6 +200,7 @@ export async function updateMailRuntimeSettings(
   {
     revision,
     automaticSyncIntervalMinutes: minutes,
+    oauthReturnUrl,
     ...settings
   }: MailUpdateRuntimeSettingsInput,
   actor: string,
@@ -208,6 +209,13 @@ export async function updateMailRuntimeSettings(
   const changes = leafChanges(config, 'mail', {
     ...settings,
     automaticSyncIntervalMs: minutes ? minutes * 60_000 : minutes,
+    // The page shows the path with the base path, which the configuration adds by itself.
+    oauthReturnUrl:
+      oauthReturnUrl &&
+      app.publicBasePath &&
+      oauthReturnUrl.startsWith(`${app.publicBasePath}/`)
+        ? oauthReturnUrl.slice(app.publicBasePath.length)
+        : oauthReturnUrl,
   });
   if (changes.length)
     await config.update(changes, { expectedRevision: revision, actor });
@@ -387,7 +395,8 @@ function leafChanges(
       return leafChanges(config, child, value as object);
     const deployed = deployedValue(config, child);
     const next =
-      value === null && child.startsWith('mail.providers.')
+      value === null &&
+      (child.startsWith('mail.providers.') || typeof deployed === 'string')
         ? clearedValue(key, deployed)
         : (value as string | number | boolean | null);
     if (next === null || next === deployed)

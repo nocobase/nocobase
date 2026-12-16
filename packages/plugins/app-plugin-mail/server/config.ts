@@ -27,11 +27,14 @@ export interface MailProviderConfigEntry {
 /** A setting, or how to read it when it can change while the application runs. */
 export type MailLiveValue<T> = T | (() => T);
 
-export function currentMailValue<T extends number>(
+export function currentMailValue<T extends string | number | undefined>(
   value: MailLiveValue<T> | undefined,
 ): T | undefined {
   return typeof value === 'function' ? value() : value;
 }
+
+/** The webhook secret is part of the address a Provider calls. */
+export const MAIL_PUSH_SECRET_PATTERN: RegExp = /^[A-Za-z0-9_-]{32,128}$/;
 
 export const DEFAULT_MAIL_SYNC_BATCH_SIZE = 100;
 export const MAX_MAIL_SYNC_BATCH_SIZE = 200;
@@ -235,6 +238,9 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
     'automaticSyncIntervalMs',
     'syncBatchSize',
     'logRetentionDays',
+    'oauthReturnUrl',
+    'pushWebhookUrl',
+    'pushWebhookSecret',
     ...[
       'type',
       'enabled',
@@ -270,13 +276,16 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
     'providers.*.apiKey',
     'providers.*.secret',
   ],
-  // Providers and these three settings are read on every use; the rest are read once, while the application starts.
+  // Providers and these settings are read on every use; the rest are read once, while the application starts.
   apply: {
     '*': 'restart',
     'providers.**': 'live',
     automaticSyncIntervalMs: 'live',
     syncBatchSize: 'live',
     logRetentionDays: 'live',
+    oauthReturnUrl: 'live',
+    pushWebhookUrl: 'live',
+    pushWebhookSecret: 'live',
   },
   liveMode: 'read-on-use',
   validate(value, context) {
@@ -294,6 +303,19 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
           'Supply valid credentials, provider settings and quota limits for the selected mail provider.',
         );
       }
+    }
+    // An empty text saved over a value from config.yml turns the setting off.
+    for (const [path, accepts] of [
+      ['oauthReturnUrl', isMailReturnUrl],
+      ['pushWebhookUrl', isMailWebhookUrl],
+      [
+        'pushWebhookSecret',
+        (text: string) => MAIL_PUSH_SECRET_PATTERN.test(text),
+      ],
+    ] as const) {
+      const text = value[path];
+      if (context.isStored?.(path) && text && !accepts(text))
+        context.error(path, 'This value is not allowed.');
     }
     for (const [path, resolve] of [
       ['automaticSyncIntervalMs', resolveMailAutomaticSyncIntervalFromMs],
@@ -480,6 +502,33 @@ export function resolveMailConfig(value: unknown): MailConfig {
     ...(jobs === undefined ? {} : { jobs }),
     providers: providers as MailConfig['providers'],
   };
+}
+
+/** A path of the application or an absolute http(s) address. */
+export function isMailReturnUrl(value: string): boolean {
+  if (!/^(?:\/(?!\/)|https?:\/\/)/iu.test(value)) return false;
+  try {
+    resolveMailOAuthReturnUrl(value, MAIL_CALLBACK_URL_BASE, '', 'success');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Google and Microsoft call HTTPS addresses only. */
+export function isMailWebhookUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash
+    );
+  } catch {
+    return false;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

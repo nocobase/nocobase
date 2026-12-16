@@ -177,14 +177,6 @@ const pagesViVN: MailPagesResource = {
         submissions: 'Nhật ký gửi',
         runtime: 'Cấu hình thời gian chạy',
       },
-      sources: {
-        environment: 'Biến môi trường',
-        config: 'config.yml',
-        default: 'Mặc định',
-        code: 'Mã',
-        unknown: 'Không rõ',
-        store: 'Cài đặt hệ thống',
-      },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
         gmail: 'Gmail',
@@ -396,45 +388,40 @@ const pagesViVN: MailPagesResource = {
       runtime: {
         groups: {
           sync: 'Đồng bộ và nhật ký',
-          oauth: 'OAuth và chuyển hướng',
-          push: 'Push thời gian thực và hàng đợi tác vụ',
+          oauth: 'Kết nối Gmail và Microsoft 365',
+          push: 'Nhận thư mới tức thì',
         },
         automaticSyncInterval: 'Khoảng thời gian đồng bộ tự động',
-        automaticSyncIntervalEffect:
-          'Tần suất kiểm tra thư mới cho các tài khoản không có thông báo push.',
+        automaticSyncIntervalEffect: 'Bao lâu kiểm tra thư mới một lần.',
         syncBatchSize: 'Số thư mỗi đợt đồng bộ',
         syncBatchSizeEffect:
-          'Đợt lớn hơn hoàn tất lần đồng bộ đầu nhanh hơn nhưng dễ chạm giới hạn tốc độ của nhà cung cấp.',
+          'Số thư lấy về mỗi lần. Hãy giảm nếu nhà cung cấp giới hạn yêu cầu.',
         logRetention: 'Thời gian lưu nhật ký',
         logRetentionEffect:
-          'Các lần đồng bộ và gửi đã kết thúc cũ hơn sẽ tự động bị xóa.',
+          'Thời gian lưu nhật ký đồng bộ và gửi. Thư không bao giờ bị xóa.',
         oauthCallbackUrl: 'URL chuyển hướng OAuth',
         oauthCallbackUrlEffect:
-          'Đăng ký trong bảng điều khiển nhà phát triển của Google hoặc Microsoft.',
-        oauthReturnUrl: 'Trang sau khi ủy quyền',
-        oauthReturnUrlEffect:
-          'Nơi người dùng quay về sau khi kết nối tài khoản OAuth.',
-        pushWebhook: 'Webhook push',
-        pushWebhookEffect:
-          'Nếu không có, Gmail và Microsoft 365 cũng được kiểm tra theo khoảng thời gian đồng bộ.',
-        pushSecret: 'Bí mật push',
-        pushSecretEffect:
-          'Bí mật dùng chung để xác minh yêu cầu push; giá trị không bao giờ được hiển thị.',
-        jobs: 'Tác vụ nền',
-        jobsEffect: 'Triển khai nhiều phiên bản cần hàng đợi dùng chung.',
-        credentialVault: 'Nơi lưu thông tin xác thực',
-        credentialVaultEffect:
-          'Nơi lưu token OAuth và mật khẩu của các tài khoản đã kết nối.',
+          'Nhập vào bảng điều khiển Google hoặc Microsoft khi thêm nhà cung cấp Gmail hoặc Microsoft 365.',
+        oauthReturnUrl: 'Trang mở sau khi kết nối',
+        oauthReturnUrlEffect: 'Trang thành viên thấy sau khi kết nối hộp thư.',
         minutes: '{{count}} phút',
         days: '{{count}} ngày',
         keepForever: 'Lưu vĩnh viễn',
-        notConfigured: 'Chưa cấu hình',
-        jobsDefault: 'Theo jobs.default',
-        vaultBuiltin: 'Tích hợp sẵn, trong cơ sở dữ liệu ứng dụng',
-        vaultApplication: 'Do ứng dụng đăng ký',
         automaticSyncIntervalInput: 'Khoảng thời gian tự động đồng bộ (phút)',
         logRetentionInput: 'Lưu nhật ký (ngày, 0 là vĩnh viễn)',
         saved: 'Đã lưu cài đặt',
+        push: 'Nhận thư mới tức thì',
+        pushEffect:
+          'Gmail và Microsoft 365 báo ngay khi có thư mới, không cần chờ lần kiểm tra sau. Cần địa chỉ HTTPS công khai.',
+        pushEnable: 'Nhận thư mới tức thì',
+        pushAddress: 'Địa chỉ nhận thông báo',
+        pushGmailAddress: 'Địa chỉ cần nhập vào Google Cloud',
+        pushGmailHint:
+          'Hãy sao chép vào đăng ký đẩy Pub/Sub trước khi lưu; địa chỉ sẽ không hiển thị lại.',
+        pushGmailTopic:
+          '{{name}} cũng cần chủ đề đẩy, trong mục Nâng cao khi chỉnh sửa.',
+        pushRegenerate: 'Tạo địa chỉ mới',
+        setByEnvironment: 'Được đặt bởi biến môi trường {{name}}',
       },
       form: {
         addTitle: 'Thêm nhà cung cấp',
@@ -460,6 +447,8 @@ const pagesViVN: MailPagesResource = {
           number: 'Nhập một số.',
           positiveInteger: 'Nhập số nguyên lớn hơn 0.',
           range: 'Nhập số nguyên từ {{min}} đến {{max}}.',
+          https: 'Nhập địa chỉ công khai bắt đầu bằng https://.',
+          returnPage: 'Nhập đường dẫn như /main/me/mail hoặc địa chỉ đầy đủ.',
         },
       },
     },

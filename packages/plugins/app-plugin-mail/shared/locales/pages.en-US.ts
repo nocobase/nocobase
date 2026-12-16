@@ -182,14 +182,6 @@ const pagesEnUS = {
         submissions: 'Send logs',
         runtime: 'Runtime configuration',
       },
-      sources: {
-        environment: 'Environment variable',
-        config: 'config.yml',
-        default: 'Default',
-        code: 'Code',
-        unknown: 'Unknown',
-        store: 'System settings',
-      },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
         gmail: 'Gmail',
@@ -404,46 +396,43 @@ const pagesEnUS = {
       runtime: {
         groups: {
           sync: 'Synchronization and logs',
-          oauth: 'OAuth and redirects',
-          push: 'Real-time push and job queue',
+          oauth: 'Connecting Gmail and Microsoft 365',
+          push: 'Instant new mail',
         },
         automaticSyncInterval: 'Automatic sync interval',
         automaticSyncIntervalEffect:
-          'How often accounts without push notifications are checked for new mail.',
+          'How often each mailbox is checked for new mail.',
         syncBatchSize: 'Messages per sync batch',
         syncBatchSizeEffect:
-          'Larger batches finish a first sync sooner but reach Provider rate limits more easily.',
+          'How many messages are fetched at a time. Lower it if a Provider limits your requests.',
         logRetention: 'Log retention',
         logRetentionEffect:
-          'Finished sync runs and sends older than this are deleted automatically.',
+          'How long sync and send logs are kept. Mail itself is never deleted.',
         oauthCallbackUrl: 'OAuth redirect URL',
         oauthCallbackUrlEffect:
-          'Register it in the Google or Microsoft developer console.',
-        oauthReturnUrl: 'Page after authorization',
+          'Enter it in the Google or Microsoft console when you add a Gmail or Microsoft 365 Provider.',
+        oauthReturnUrl: 'Page after connecting',
         oauthReturnUrlEffect:
-          'Where a person returns after connecting an OAuth account.',
-        pushWebhook: 'Push webhook',
-        pushWebhookEffect:
-          'Without it, Gmail and Microsoft 365 are also checked at the sync interval.',
-        pushSecret: 'Push secret',
-        pushSecretEffect:
-          'The shared secret that verifies push requests; its value is never shown.',
-        jobs: 'Background jobs',
-        jobsEffect: 'Deployments with several instances need a shared queue.',
-        credentialVault: 'Credential storage',
-        credentialVaultEffect:
-          'Where OAuth tokens and passwords of connected accounts are kept.',
+          'Where members land after they connect a mailbox.',
         minutes: '{{count}} minutes',
         days: '{{count}} days',
         keepForever: 'Kept forever',
-        notConfigured: 'Not configured',
-        jobsDefault: 'Follows jobs.default',
-        vaultBuiltin: 'Built in, in the application database',
-        vaultApplication: 'Registered by the application',
         automaticSyncIntervalInput:
           'Automatic synchronization interval (minutes)',
         logRetentionInput: 'Log retention (days, 0 keeps them forever)',
         saved: 'Settings saved',
+        push: 'Receive new mail instantly',
+        pushEffect:
+          'Gmail and Microsoft 365 report new mail at once instead of at the next check. Needs a public HTTPS address.',
+        pushEnable: 'Receive new mail instantly',
+        pushAddress: 'Address that receives the notifications',
+        pushGmailAddress: 'Address to enter in Google Cloud',
+        pushGmailHint:
+          'Copy it into your Pub/Sub push subscription before saving; it is not shown again.',
+        pushGmailTopic:
+          '{{name}} also needs a push topic, under Advanced when you edit it.',
+        pushRegenerate: 'Generate a new address',
+        setByEnvironment: 'Set by the environment variable {{name}}',
       },
       form: {
         addTitle: 'Add Provider',
@@ -469,6 +458,8 @@ const pagesEnUS = {
           number: 'Enter a number.',
           positiveInteger: 'Enter a whole number above 0.',
           range: 'Enter a whole number from {{min}} to {{max}}.',
+          https: 'Enter a public address starting with https://.',
+          returnPage: 'Enter a path such as /main/me/mail, or a full address.',
         },
       },
     },

@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import {
   DEFAULT_MAIL_CONFIG,
+  DEFAULT_MAIL_OAUTH_RETURN_PATH,
   mailSectionEnvironmentMappings,
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailOAuthCallbackUrl,
@@ -165,7 +166,7 @@ export function buildMailSettingsOverview(
       oauthReturnUrl: setting(
         'oauthReturnUrl',
         appUrl(
-          config.oauthReturnUrl ?? DEFAULT_MAIL_CONFIG.oauthReturnUrl ?? '/',
+          config.oauthReturnUrl?.trim() || DEFAULT_MAIL_OAUTH_RETURN_PATH,
           input.publicBasePath,
         ),
       ),

@@ -34,6 +34,9 @@ import {
 } from '../shared/mail.js';
 import { BUILT_IN_PROVIDER_TYPES } from './provider-settings.js';
 import {
+  isMailReturnUrl,
+  isMailWebhookUrl,
+  MAIL_PUSH_SECRET_PATTERN,
   MAIL_PROVIDER_NAME_PATTERN,
   MAX_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES,
   MAX_MAIL_LOG_RETENTION_DAYS,
@@ -1589,6 +1592,32 @@ export const UpdateRuntimeSettingsInput: z.ZodType<
     .nullable()
     .optional()
     .meta({ description: '`0` keeps finished runs and submissions.' }),
+  oauthReturnUrl: z
+    .string()
+    .max(2048)
+    .refine(isMailReturnUrl, {
+      message: 'Enter a path of the application or an http(s) address.',
+    })
+    .nullable()
+    .optional()
+    .meta({ description: 'Where members land after authorizing an account.' }),
+  pushWebhookUrl: z
+    .string()
+    .max(2048)
+    .refine(isMailWebhookUrl, { message: 'Enter an https address.' })
+    .nullable()
+    .optional()
+    .meta({
+      description:
+        'The public address of `/mail/webhooks`, which Gmail and Microsoft 365 announce new mail to; `null` turns push off.',
+    }),
+  pushWebhookSecret: z
+    .string()
+    .regex(MAIL_PUSH_SECRET_PATTERN, {
+      message: 'Use 32 to 128 letters, digits, _ or -.',
+    })
+    .optional()
+    .meta({ description: 'Never returned; left out, the saved one is kept.' }),
 });
 
 const providerSettingText = z.union([
