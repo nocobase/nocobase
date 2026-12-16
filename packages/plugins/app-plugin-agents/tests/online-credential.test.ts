@@ -87,4 +87,47 @@ describe('OnlineAgent credential cleanup', () => {
     });
     lease.release();
   });
+
+  it('refreshes the bound agent on resolve and fails closed when a strict agent disappears', async () => {
+    let current: Record<string, unknown> | null = {
+      id: 'chat-live',
+      name: 'Live Chat',
+      status: 'enabled',
+      actionScope: 'custom',
+      actions: ['crm.deals/view'],
+    };
+    const credentials = new OnlineAgentCredentials(30 * 60_000, async (id) =>
+      id === 'chat-live' ? (current as never) : null,
+    );
+    const lease = credentials.issue('alice', 'exec-live', {
+      agentId: 'chat-live',
+      agent: current as never,
+      strictAgent: true,
+    });
+    const headers = new Headers({ [HEADERS.runToken]: lease.token });
+
+    // Admin disables the agent and revokes its actions mid-execution.
+    current = {
+      id: 'chat-live',
+      name: 'Live Chat',
+      status: 'disabled',
+      actionScope: 'custom',
+      actions: [],
+    };
+    const refreshed = await credentials.resolve(headers);
+    expect(
+      callerIdentityOf({
+        user: { id: 'alice', name: 'Alice', email: 'alice@example.com' },
+        session: { id: 'exec-live' },
+        credential: refreshed,
+      } as never)?.agent,
+    ).toMatchObject({ status: 'disabled', actions: [] });
+
+    // If the bound agent disappears, a strict credential fails closed rather than falling back to unbound access.
+    current = null;
+    await expect(credentials.resolve(headers)).rejects.toThrow(
+      /invalid or expired/i,
+    );
+    lease.release();
+  });
 });

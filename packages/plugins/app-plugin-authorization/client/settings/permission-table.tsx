@@ -4,16 +4,10 @@
  * lock and the struck-through chip of a lapsed grant. Load them with `loadPermissionTable()` from
  * `@nocobase/app-plugin-authorization/client/settings`.
  */
-import { UserRoundIcon } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { cn } from 'cn';
 import { Button } from '#components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { TooltipProvider } from '#components/ui/tooltip';
 
 const ROW =
   'grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 px-3 py-2.5 @min-[44rem]/permission-table:grid-cols-[minmax(10rem,14rem)_minmax(10rem,16rem)_minmax(0,1fr)]';
@@ -103,40 +97,7 @@ export function PermissionTableRow({
   );
 }
 
-/** The icon of an action only a person may take, with a tooltip showing the label and reason. */
-export function HumanOnlyTag({
-  label,
-  title,
-}: {
-  readonly label: string;
-  readonly title?: string;
-}): ReactElement {
-  const [open, setOpen] = useState(false);
-  const hasDetail = Boolean(title) && title !== label;
-  return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger
-        render={
-          <button
-            type='button'
-            data-slot='permission-human-only'
-            aria-label={label}
-            onClick={() => setOpen((shown) => !shown)}
-            className='-ml-0.5 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded text-muted-foreground/80 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
-          />
-        }
-      >
-        <UserRoundIcon aria-hidden className='size-3.5' />
-      </TooltipTrigger>
-      <TooltipContent
-        className={hasDetail ? 'flex-col items-start gap-0.5' : undefined}
-      >
-        <span className={hasDetail ? 'font-medium' : undefined}>{label}</span>
-        {hasDetail && <span className='opacity-90'>{title}</span>}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
+export { HumanOnlyTag } from '../components/human-only-tag.js';
 
 /** A grant that names something no longer declared: struck through, tagged and removable. */
 export function LapsedGrantChip({

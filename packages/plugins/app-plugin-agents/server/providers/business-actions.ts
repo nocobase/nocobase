@@ -162,7 +162,10 @@ export function runActionPolicy(
           return (resource?.surface ?? 'app') !== 'settings';
         return agent.actions?.includes(key) ?? false;
       }
-      if (!agent) return (resource?.surface ?? 'app') !== 'settings';
+      if (!agent) {
+        if (onlineData?.strictAgent) return false;
+        return (resource?.surface ?? 'app') !== 'settings';
+      }
       if (agent.status === 'disabled') return false;
       if (agent.actionScope === 'caller_business')
         return (resource?.surface ?? 'app') !== 'settings';

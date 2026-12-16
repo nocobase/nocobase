@@ -397,6 +397,14 @@ describe('business actions from the authorization plugin', () => {
 
     // Disabled agent: every business action is blocked.
     expect(await check('crm.deals/view', { agent: disabledAgent })).toBe(403);
+
+    // Strict bound credential without a resolved agent fails closed.
+    expect(
+      await check('crm.deals/view', {
+        agentId: 'missing-agent',
+        strictAgent: true,
+      }),
+    ).toBe(403);
   });
 
   const view = 'crm.deals/view';

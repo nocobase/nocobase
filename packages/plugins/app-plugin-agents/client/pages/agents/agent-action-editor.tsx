@@ -144,6 +144,7 @@ const SharedActionMatrix = lazy(async () => {
                   </div>
                 ) : null}
                 <PermissionEditor
+                  key={currentPortal.surface}
                   menus={[]}
                   objects={currentPortal.objects}
                   settings={[]}
@@ -182,11 +183,14 @@ const SharedActionMatrix = lazy(async () => {
 
       const builtInTabs = useMemo<readonly PermissionEditorTab[]>(() => {
         const tabs: PermissionEditorTab[] = [];
-        if (model.objects.length || !model.settings.length)
+        if (
+          model.objects.length ||
+          (!model.settings.length && !model.portals.length)
+        )
           tabs.push('objects');
         if (model.settings.length) tabs.push('settings');
         return tabs;
-      }, [model.objects.length, model.settings.length]);
+      }, [model.objects.length, model.settings.length, model.portals.length]);
 
       const templates = useMemo(() => {
         const items: {

@@ -124,7 +124,7 @@ export function keyWorkspace(
         const reason = entry?.humanOnly
           ? options.text(entry.humanOnly)
           : action.humanOnly;
-        const { risk: _risk, ...base } = stripScopes(action);
+        const { risk: _risk, view: _view, ...base } = stripScopes(action);
         return [
           {
             ...base,

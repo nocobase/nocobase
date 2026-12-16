@@ -236,7 +236,8 @@ function AgentDetailBody({
     return actions.some((key) => {
       if (initialActions.has(key)) return false;
       const option = optionByKey.get(key);
-      return option?.risk === 'high' || option?.surface === 'settings';
+      if (!option || option.grantable === false) return false;
+      return option.risk === 'high' || option.surface === 'settings';
     });
   }, [
     readOnly,

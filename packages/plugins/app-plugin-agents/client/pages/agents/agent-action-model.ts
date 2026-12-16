@@ -54,7 +54,6 @@ function toPermissionAction(
       id: item.key,
       label,
       ...(description ? { description } : {}),
-      ...(isReadActionKey(item.key) ? { view: true } : {}),
       managed: true,
       humanOnly: reason,
     };
@@ -64,6 +63,8 @@ function toPermissionAction(
     label,
     ...(description ? { description } : {}),
     ...(isReadActionKey(item.key) ? { view: true } : {}),
+    // Agent action options carry no action-to-action dependency metadata; each action is checked independently.
+    requires: [],
     ...(item.risk ? { risk: item.risk } : {}),
   };
 }

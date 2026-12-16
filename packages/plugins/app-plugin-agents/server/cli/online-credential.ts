@@ -15,7 +15,10 @@ export const ONLINE_AGENT_CREDENTIAL = 'online-agent';
 
 /** What an OnlineAgent credential keeps when backed by a configured Chat Agent. */
 export interface OnlineAgentCredentialData {
+  readonly agentId?: string;
   readonly agent?: Agent;
+  /** True when the execution is bound to a specific agent and must fail closed if that agent disappears. */
+  readonly strictAgent?: boolean;
 }
 const PREFIX = 'fgo_';
 const refused = () =>
@@ -29,7 +32,12 @@ const refused = () =>
 /** Application-owned execution credentials. Only the dispatch closure retains the plaintext. */
 export class OnlineAgentCredentials {
   private readonly entries = new Map<string, IssuedCredential>();
-  constructor(private readonly ttlMs: number = 30 * 60_000) {}
+  constructor(
+    private readonly ttlMs: number = 30 * 60_000,
+    private readonly findAgent?: (
+      id: string,
+    ) => Promise<Agent | null | undefined>,
+  ) {}
 
   issue(
     userId: string,
@@ -63,6 +71,21 @@ export class OnlineAgentCredentials {
     const entry = this.entries.get(hashCredential(token));
     if (!entry || !entry.expiresAt || entry.expiresAt.getTime() <= Date.now())
       throw refused();
+    const data = entry.data as OnlineAgentCredentialData | undefined;
+    if (data?.agentId && this.findAgent) {
+      return this.findAgent(data.agentId).then((latest) => {
+        if (!latest) {
+          if (data.strictAgent) throw refused();
+          const { agent: _stale, ...rest } = data;
+          return { ...entry, data: rest };
+        }
+        return {
+          ...entry,
+          data: { ...data, agent: latest },
+        };
+      });
+    }
+    if (data?.strictAgent && !data.agent) throw refused();
     return Promise.resolve({ ...entry });
   };
 }

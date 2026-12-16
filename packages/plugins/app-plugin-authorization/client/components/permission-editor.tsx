@@ -17,7 +17,6 @@ import {
   SlidersHorizontalIcon,
   SearchIcon,
   TriangleAlertIcon,
-  UserRoundIcon,
   XIcon,
 } from 'lucide-react';
 import {
@@ -66,12 +65,8 @@ import {
 } from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { TooltipProvider } from '#components/ui/tooltip';
+import { HumanOnlyTag } from './human-only-tag.js';
 import {
   applyQuickSet,
   applyQuickSetMany,
@@ -1493,41 +1488,6 @@ function IdCode({ code }: { readonly code: string }): ReactElement {
 
 /** What the open tab lists: everything, what is on, what is risky, or what needs attention. */
 type PermissionFilter = 'all' | 'enabled' | 'risky' | 'warnings';
-
-/** The icon of an action only a person may take, with a tooltip showing the label and reason. */
-function HumanOnlyTag({
-  title,
-  label,
-}: {
-  readonly title: string;
-  readonly label: string;
-}): ReactElement {
-  const [open, setOpen] = useState(false);
-  const hasDetail = Boolean(title) && title !== label;
-  return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger
-        render={
-          <button
-            type='button'
-            data-slot='permission-human-only'
-            aria-label={label}
-            onClick={() => setOpen((shown) => !shown)}
-            className='-ml-0.5 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded text-muted-foreground/80 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
-          />
-        }
-      >
-        <UserRoundIcon aria-hidden className='size-3.5' />
-      </TooltipTrigger>
-      <TooltipContent
-        className={hasDetail ? 'flex-col items-start gap-0.5' : undefined}
-      >
-        <span className={hasDetail ? 'font-medium' : undefined}>{label}</span>
-        {hasDetail && <span className='opacity-90'>{title}</span>}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
 
 interface PendingRisk {
   readonly message: string;

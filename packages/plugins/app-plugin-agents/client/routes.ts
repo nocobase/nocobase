@@ -129,7 +129,7 @@ export const modelsRoute: AppClientRoutePageDefinition = {
   componentLoader: () => import('./pages/models/index.js'),
 };
 
-/** Where the settings pages link an agent: the agents page beside them, which has no page per agent. */
+/** Where the settings pages link an agent: the agents page beside them (`/settings/agents`). */
 const SETTINGS_MOUNT = settingsMount(`${SYSTEM_SETTINGS_ROUTE_PATH}/agents`);
 
 /**

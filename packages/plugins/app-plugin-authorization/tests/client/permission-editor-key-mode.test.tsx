@@ -1021,4 +1021,88 @@ describe('the role permission editor', () => {
     expect(screen.getByText('Deals')).toBeVisible();
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
+
+  it('does not let a human-only view action block granting other actions on the same object', async () => {
+    const user = userEvent.setup();
+    const auditLogs: PermissionObject = {
+      id: 'audit',
+      label: 'Audit',
+      actions: [
+        {
+          id: 'audit/view',
+          label: 'View',
+          view: true,
+          humanOnly: 'Only people view audit logs',
+        },
+        { id: 'audit/export', label: 'Export' },
+      ],
+    };
+    const workspace: PermissionWorkspace = {
+      menus: [],
+      objects: [auditLogs],
+      settings: [],
+      bindings: new Map([
+        [
+          'audit/view',
+          {
+            resource: { type: 'resource', id: 'audit' },
+            action: 'view',
+            view: true,
+          },
+        ],
+        [
+          'audit/export',
+          {
+            resource: { type: 'resource', id: 'audit' },
+            action: 'export',
+          },
+        ],
+      ]),
+      menuPages: new Map(),
+      menuDefaults: {},
+    };
+    const limited = keyWorkspace(workspace, {
+      ceiling: { unrestricted: true, grants: [] },
+      systemKey: false,
+      selectedLabel: 'Selected records',
+      shown: undefined,
+      lapsed: new Set(),
+      text: (value) => (typeof value === 'string' ? value : value.key),
+      missing: () => '',
+    });
+    expect(limited.objects[0]?.actions[0]).toMatchObject({
+      id: 'audit/view',
+      managed: true,
+      humanOnly: 'Only people view audit logs',
+    });
+    expect(limited.objects[0]?.actions[0]?.view).toBeUndefined();
+
+    const onChange = vi.fn();
+    render(
+      <PermissionEditor
+        menus={[]}
+        objects={limited.objects}
+        settings={[]}
+        value={{ menus: [], grants: {} }}
+        onChange={onChange}
+        credential
+        builtInTabs={['objects']}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Export' }));
+    expect(onChange).toHaveBeenCalledWith({
+      menus: [],
+      grants: { 'audit/export': {} },
+    });
+
+    // Hovering then clicking the human-only icon keeps its tooltip visible rather than closing it.
+    const humanOnly = screen.getByRole('button', { name: 'People only' });
+    await user.hover(humanOnly);
+    await user.click(humanOnly);
+    expect(
+      await screen.findByText('Only people view audit logs', {
+        selector: '[data-slot="tooltip-content"] *',
+      }),
+    ).toBeVisible();
+  });
 });

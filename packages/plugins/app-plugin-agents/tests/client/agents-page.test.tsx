@@ -1,6 +1,6 @@
 /**
  * The Agent page: agents filtered by state (enabled by default, disabled shown alongside once toggled on), an
- * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; Chat Agents
+ * enabled or disabled one edited (`detail/agent-detail.tsx`), only readable for who does not manage agents; Chat Agents
  * and Coding Agents added by checking models in one drawer (`add-agent.tsx`).
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -2306,6 +2306,73 @@ describe('the Agent page', () => {
       expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
         expectedRevision: 2,
         actions: ['site/view', 'deals/view'],
+      }),
+    );
+  });
+
+  it('allows checking grantable actions independently when a resource has a human-only view or risky read-* action, and ignores stale non-grantable keys for risky warnings', async () => {
+    agents = [
+      agent('sonnet', {
+        name: 'Claude · Sonnet 5',
+        actionScope: 'caller_business',
+        actions: ['vault/view'],
+      }),
+    ];
+    api.routes['agents/actions'] = () => [
+      {
+        key: 'vault/view',
+        group: 'vault',
+        surface: 'settings',
+        grantable: false,
+        reason: { key: 'Only people inspect vault' },
+      },
+      { key: 'vault/rotate', group: 'vault', surface: 'settings' },
+      {
+        key: 'apps/read-secrets',
+        group: 'apps',
+        surface: 'app',
+        risk: 'high',
+      },
+      { key: 'apps/read-status', group: 'apps', surface: 'app' },
+    ];
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const page = within(await screen.findByTestId('agent-detail-page'));
+    await userEvent.click(page.getByTestId('agent-tab-permissions'));
+
+    // Switching caller_business -> custom with only a stale non-grantable settings key does not warn as risky.
+    await userEvent.click(page.getByTestId('agent-scope-custom'));
+    expect(page.getByTestId('agent-detail-save-bar')).toHaveTextContent(
+      'agents.detail.unsaved',
+    );
+    expect(page.getByTestId('agent-detail-save-bar')).not.toHaveTextContent(
+      'agents.detail.unsavedRisky',
+    );
+
+    const matrix = within(await page.findByTestId('agent-action-matrix'));
+    // Checking apps/read-status is not blocked by the high-risk apps/read-secrets action in the same group.
+    await userEvent.click(
+      matrix.getByRole('checkbox', { name: 'read-status' }),
+    );
+    expect(matrix.getByRole('checkbox', { name: 'read-status' })).toBeChecked();
+    expect(
+      matrix.getByRole('checkbox', { name: 'read-secrets' }),
+    ).not.toBeChecked();
+
+    // Checking vault/rotate is not blocked by the human-only vault/view action in the same group.
+    await userEvent.click(
+      matrix.getByRole('tab', {
+        name: 'settings.permissionEditor.settingsTab',
+      }),
+    );
+    await userEvent.click(matrix.getByRole('checkbox', { name: 'rotate' }));
+    expect(matrix.getByRole('checkbox', { name: 'rotate' })).toBeChecked();
+    await userEvent.click(page.getByTestId('agent-detail-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        actionScope: 'custom',
+        actions: ['apps/read-status', 'vault/rotate'],
       }),
     );
   });
