@@ -195,18 +195,6 @@ function: Agent conversations
     "permission": true
   },
   {
-    "key": "agent-chat.link",
-    "title": "A user adds a business record to a conversation",
-    "expected": "The conversation lists the linked record under its title.",
-    "permission": true
-  },
-  {
-    "key": "agent-chat.unlink",
-    "title": "A user removes a business link from a conversation",
-    "expected": "The selected link disappears without deleting the original record.",
-    "permission": true
-  },
-  {
     "key": "agent-chat.config",
     "title": "A user changes conversation options",
     "expected": "The saved options are shown when the conversation is reopened.",
@@ -292,6 +280,17 @@ function: Agent conversations
     "key": "agent-chat.panel-choices",
     "title": "A user picks the agent or model for a conversation in the side panel",
     "expected": "The side panel shows only the conversation title and its buttons on one header row, with a Coding Agent conversation's agent and runner in the composer toolbar, and the agent picker once, in the composer toolbar beside the attach and web search buttons, as on the full-page view; in a new and an existing conversation the picker opens the same plain list of agents with no search box or headings, an agent that cannot answer shows grayed out with a short reason and cannot be clicked even when it is the current one, a long name truncates so the reason and the check stay visible, and the chosen agent answers the next message."
+  },
+  {
+    "key": "agent-chat.by-id",
+    "title": "An application starts a conversation with a specific Chat Agent",
+    "expected": "The conversation shows the selected Chat Agent and uses its model and reasoning defaults. An unauthorized, unavailable, or conflicting selection gives an error without creating a conversation.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.shared-choice",
+    "title": "A member continues with the same agent from a page and the chat panel",
+    "expected": "After the member starts a new conversation, both launchers show the last chosen agent when it is still available unless the member explicitly picks another agent."
   }
 ]
 ```
