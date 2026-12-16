@@ -24,7 +24,7 @@ Do not move or hide the entry by editing `AppLayout`; set the configuration.
 The System settings menu, the personal settings menu, and the personal settings dialog share one composable primitive model (`client/config/settings-menu.ts`):
 
 - `item`: a direct link row at the current level. By default, every built-in category except `ai` flattens its modules straight into top-level `item` rows in route order, with no built-in headings or dividers.
-- `submenu`: a collapsible row with its icon and an indented list of children (`defaultOpen` defaults to `false`). The built-in `ai` category is marked as a default-collapsed submenu; plugins and applications can also declare a root `kind: 'submenu'` group or enable `submenu: true` via `defineSettingsCategories()`.
+- `submenu`: a collapsible row with its icon and an indented list of children (`defaultOpen` defaults to `false`). The built-in `ai` category is marked as a default-collapsed submenu; plugins and applications can also mark a shared `category: true` group with `submenu: true` (so sibling plugins can still join it by `parent`), declare a root `kind: 'submenu'` group, or enable `submenu: true` via `defineSettingsCategories()`.
 - `group`: an optional titled section that an application can compose in `client/config/settings-menu.ts`, static by default or foldable with `collapsible: true`.
 - `divider`: an optional visual separator between adjacent entries or sections. Normalization automatically trims empty containers as well as leading, trailing, and duplicate dividers after permission filtering or search.
 

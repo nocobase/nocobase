@@ -314,6 +314,11 @@ export interface AppClientRouteGroupDefinition {
    */
   readonly category?: true;
   /**
+   * Settings contributions only: on a `category: true` group, renders the shared category as a collapsible sidebar
+   * submenu (collapsed by default unless `defaultOpen: true`) instead of flattening its entries to top level.
+   */
+  readonly submenu?: boolean;
+  /**
    * Settings contributions only: a `module` is one menu entry whose pages are its tabs; a `submenu` is a collapsible
    * sidebar submenu (collapsed by default unless `defaultOpen: true`) holding child entries. Every settings group that
    * is not a category declares `kind`.
@@ -1157,6 +1162,8 @@ function assembleRoutes(
         );
       const isCategory = declaresCategory;
       const isSubmenu = declaresKind && definition.kind === 'submenu';
+      const categorySubmenu =
+        isCategory && 'submenu' in definition && definition.submenu === true;
       if (settings && isCategory) {
         if (!isGroup || nested || definition.parent !== undefined)
           throw new Error(
@@ -1194,7 +1201,7 @@ function assembleRoutes(
         source: input.source,
         surface: input.surface,
         contributionLayout: input.layout,
-        ...(isSubmenu
+        ...(isSubmenu || categorySubmenu
           ? {
               submenu: true,
               defaultOpen:

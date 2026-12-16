@@ -330,6 +330,56 @@ describe('defineSystemSettingsRoutes', () => {
     expect(messages).toMatchObject({ submenu: true, defaultOpen: true });
   });
 
+  it('supports submenu: true on a shared category: true declaration joined by other plugins', () => {
+    const { routes } = resolveAppClientContributions([
+      app,
+      {
+        packageName: '@example/deployment',
+        routes: defineSystemSettingsRoutes([
+          {
+            name: 'deploymentManagement',
+            category: true,
+            submenu: true,
+            navigation: { title: 'deployment.management', order: 550 },
+            children: [],
+          },
+          {
+            parent: 'deploymentManagement',
+            name: 'instances',
+            path: '/instances',
+            navigation: { title: 'Instances' },
+            componentLoader: page,
+          },
+        ]),
+      },
+      {
+        packageName: '@example/multi-app',
+        routes: defineSystemSettingsRoutes([
+          {
+            parent: 'deploymentManagement',
+            name: 'externalApps',
+            path: '/external-apps',
+            navigation: { title: 'External applications' },
+            componentLoader: page,
+          },
+        ]),
+      },
+    ]);
+    const hosting = routes.find(
+      (route) => route.name === 'systemSettings.deploymentManagement',
+    );
+    expect(hosting).toMatchObject({
+      kind: 'category',
+      category: 'deploymentManagement',
+      submenu: true,
+      defaultOpen: false,
+    });
+    expect(hosting?.children?.map((child) => child.name)).toEqual([
+      'instances',
+      'externalApps',
+    ]);
+  });
+
   it('lets a plugin add a category between built-in ones and rejects one that repeats a category', () => {
     const { routes } = resolveAppClientContributions([
       app,
