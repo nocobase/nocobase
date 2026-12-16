@@ -301,7 +301,9 @@ describe('admin API', () => {
         Promise.resolve(
           new Set(
             identity.kind === 'run' && identity.userId === 'bob'
-              ? ['crm.deals/view']
+              ? identity.agent?.actionScope === 'caller_business'
+                ? ['crm.deals/view', 'crm.deals/export']
+                : ['crm.deals/view']
               : [],
           ),
         ),
@@ -319,6 +321,28 @@ describe('admin API', () => {
     expect(reach.body.data).toEqual({
       userId: 'bob',
       actions: ['crm.deals/view'],
+    });
+    // Switching to caller_business passes the updated actionScope to the gate for reach preview.
+    await h.request('PATCH', `/agents/${id}`, {
+      user: 'alice',
+      can: ['agents.agents/manage'],
+      body: {
+        actionScope: 'caller_business',
+        expectedRevision: agent.body.data.revision,
+      },
+    });
+    const callerBusinessReach = await h.request(
+      'GET',
+      `/agents/${id}/reach?userId=bob`,
+      {
+        user: 'alice',
+        can: ['agents.agents/read'],
+      },
+    );
+    expect(callerBusinessReach.status).toBe(200);
+    expect(callerBusinessReach.body.data).toEqual({
+      userId: 'bob',
+      actions: ['crm.deals/view', 'crm.deals/export'],
     });
     expect(
       (

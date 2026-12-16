@@ -2257,6 +2257,52 @@ describe('the Agent page', () => {
     );
   });
 
+  it('preserves unlisted action keys on main tab edits and keeps the baseline expectedRevision across background refreshes', async () => {
+    const initial = agent('sonnet', {
+      name: 'Claude · Sonnet 5',
+      revision: 2,
+      actions: ['legacy.ext/run'],
+    });
+    const remote = agent('sonnet', {
+      name: 'Updated remotely',
+      revision: 3,
+      actions: ['legacy.ext/run'],
+    });
+    agents = [initial];
+    let currentDetail = initial;
+    api.routes['settings/agents/sonnet'] = () => currentDetail;
+    api.routes['agents/actions'] = () => [
+      { key: 'deals/view', group: 'deals', surface: 'app' },
+    ];
+    api.routes['agents/chatRoles'] = () => [];
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    renderPage(<AgentsPage />, client);
+    await editAgent('sonnet');
+    const page = within(await screen.findByTestId('agent-detail-page'));
+    await userEvent.click(page.getByTestId('agent-tab-permissions'));
+    const matrix = within(await page.findByTestId('agent-action-matrix'));
+    await userEvent.click(matrix.getByRole('checkbox', { name: 'view' }));
+
+    // A background detail refetch with a newer revision arrives while the user has unsaved edits.
+    currentDetail = remote;
+    await client.invalidateQueries();
+    await waitFor(() =>
+      expect(
+        page.getByRole('heading', { level: 1, name: 'Updated remotely' }),
+      ).toBeVisible(),
+    );
+
+    await userEvent.click(page.getByTestId('agent-detail-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        expectedRevision: 2,
+        actions: ['legacy.ext/run', 'deals/view'],
+      }),
+    );
+  });
+
   it('opens an agent’s settings by clicking its row, asks before leaving with changes, and supports discarding changes', async () => {
     api.routes['agents/chatRoles'] = () => [];
     api.routes['agents/actions'] = () => [

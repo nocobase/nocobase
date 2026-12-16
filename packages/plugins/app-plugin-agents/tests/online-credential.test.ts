@@ -80,6 +80,7 @@ describe('OnlineAgent credential cleanup', () => {
       } as never),
     ).toEqual({
       kind: 'user',
+      onlineAgent: true,
       userId: 'alice',
       displayName: 'Alice',
       agent,

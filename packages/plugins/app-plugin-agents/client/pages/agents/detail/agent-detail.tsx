@@ -155,27 +155,31 @@ function AgentDetailBody({
   const kind = kindOf(agent);
   const readOnly = !agent.canEdit;
 
-  const initialScope: AgentActionScope = agent.actionScope ?? 'custom';
+  const [baseline, setBaseline] = useState<AgentView>(agent);
+  const initialScope: AgentActionScope = baseline.actionScope ?? 'custom';
   const [tab, setTab] = useState<DetailTab>('basic');
   const [actionScope, setActionScope] =
     useState<AgentActionScope>(initialScope);
-  const [actions, setActions] = useState<readonly string[]>(agent.actions);
-  const [name, setName] = useState(agent.name);
-  const [goodAt, setGoodAt] = useState(() => agent.description ?? '');
-  const [effort, setEffort] = useState<string>(agent.effort ?? DEFAULT_EFFORT);
-  const [enabled, setEnabled] = useState(agent.status !== 'disabled');
-  const [roles, setRoles] = useState<ChatRolesValue>(() =>
-    chatRolesValue(agent.chatRoles),
+  const [actions, setActions] = useState<readonly string[]>(baseline.actions);
+  const [name, setName] = useState(baseline.name);
+  const [goodAt, setGoodAt] = useState(() => baseline.description ?? '');
+  const [effort, setEffort] = useState<string>(
+    baseline.effort ?? DEFAULT_EFFORT,
   );
-  const [webSearch, setWebSearch] = useState(agent.chat?.webSearch ?? true);
+  const [enabled, setEnabled] = useState(baseline.status !== 'disabled');
+  const [roles, setRoles] = useState<ChatRolesValue>(() =>
+    chatRolesValue(baseline.chatRoles),
+  );
+  const [webSearch, setWebSearch] = useState(baseline.chat?.webSearch ?? true);
   const [permission, setPermission] = useState<PermissionMode>(() =>
-    permissionOf(agent),
+    permissionOf(baseline),
   );
   const [submitted, setSubmitted] = useState(false);
   const webSearchSupported = useWebSearchSupport(agent);
   const actionOptions = useAgentActions();
 
   const syncDraft = (next: AgentView) => {
+    setBaseline(next);
     setActionScope(next.actionScope ?? 'custom');
     setActions(next.actions);
     setName(next.name);
@@ -190,21 +194,27 @@ function AgentDetailBody({
 
   const scopeChanged = actionScope !== initialScope;
   const actionsChanged =
-    actions.length !== agent.actions.length ||
-    actions.some((key) => !agent.actions.includes(key));
+    actions.length !== baseline.actions.length ||
+    actions.some((key) => !baseline.actions.includes(key));
   const dirty =
     !readOnly &&
     (scopeChanged ||
       actionsChanged ||
-      name !== agent.name ||
-      goodAt !== (agent.description ?? '') ||
-      effort !== (agent.effort ?? DEFAULT_EFFORT) ||
-      enabled !== (agent.status !== 'disabled') ||
+      name !== baseline.name ||
+      goodAt !== (baseline.description ?? '') ||
+      effort !== (baseline.effort ?? DEFAULT_EFFORT) ||
+      enabled !== (baseline.status !== 'disabled') ||
       JSON.stringify(roles) !==
-        JSON.stringify(chatRolesValue(agent.chatRoles)) ||
+        JSON.stringify(chatRolesValue(baseline.chatRoles)) ||
       (kind === 'chat'
-        ? webSearch !== (agent.chat?.webSearch ?? true)
-        : permission !== permissionOf(agent)));
+        ? webSearch !== (baseline.chat?.webSearch ?? true)
+        : permission !== permissionOf(baseline)));
+
+  // Keep the clean draft aligned with background query refreshes without disturbing unsaved edits
+  // or advancing expectedRevision past the baseline the user is editing against.
+  if (!dirty && agent !== baseline) {
+    syncDraft(agent);
+  }
 
   const hasRiskyPermissionChange = useMemo(() => {
     if (
@@ -214,13 +224,13 @@ function AgentDetailBody({
       !actionOptions
     )
       return false;
-    const baseline =
-      initialScope === 'custom' ? new Set(agent.actions) : new Set<string>();
+    const initialActions =
+      initialScope === 'custom' ? new Set(baseline.actions) : new Set<string>();
     const optionByKey = new Map(
       actionOptions.map((option) => [option.key, option]),
     );
     return actions.some((key) => {
-      if (baseline.has(key)) return false;
+      if (initialActions.has(key)) return false;
       const option = optionByKey.get(key);
       return option?.risk === 'high' || option?.surface === 'settings';
     });
@@ -231,7 +241,7 @@ function AgentDetailBody({
     actionsChanged,
     actionOptions,
     initialScope,
-    agent.actions,
+    baseline.actions,
     actions,
   ]);
 
@@ -281,9 +291,7 @@ function AgentDetailBody({
           item.id === saved.id ? { ...item, ...merged } : item,
         ),
       );
-      queryClient.setQueryData<AgentView>(agentsKeys.agent(saved.id), (prev) =>
-        prev ? { ...prev, ...merged } : merged,
-      );
+      queryClient.setQueryData<AgentView>(agentsKeys.agent(saved.id), merged);
       syncDraft(merged);
       notify.success(t('agents.edit.done', { name: merged.name }));
       void refresh();
@@ -333,7 +341,7 @@ function AgentDetailBody({
             setTab('basic');
             return;
           }
-          save.mutate(agent);
+          save.mutate(baseline);
         }}
       >
         <Tabs

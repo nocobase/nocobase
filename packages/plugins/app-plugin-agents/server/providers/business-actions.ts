@@ -79,9 +79,14 @@ export function businessActionGate(authz: AppAuthorization): ActionGate {
   return {
     async allowed(identity: CallerIdentity) {
       const agent = identity.agent;
-      const enforceAgent = identity.kind === 'run' || agent !== undefined;
+      const isOnlineAgent = identity.onlineAgent === true;
+      const enforceAgent =
+        identity.kind === 'run' || isOnlineAgent || agent !== undefined;
+      if (isOnlineAgent && agent?.status === 'disabled')
+        return new Set<string>();
       const followCallerBusiness =
-        enforceAgent && agent?.actionScope === 'caller_business';
+        enforceAgent &&
+        (agent ? agent.actionScope === 'caller_business' : isOnlineAgent);
       const wanted =
         enforceAgent && !followCallerBusiness
           ? new Set(agent?.actions ?? [])
@@ -145,9 +150,7 @@ export function runActionPolicy(
       if (separator < 1) return false;
       const resourceId = key.slice(0, separator);
       const actionName = key.slice(separator + 1);
-      const resource = authz.resources
-        .list()
-        .find((item) => item.id === resourceId);
+      const resource = authz.resources.get(resourceId);
       const registered = authz.resources.getAction(resourceId, actionName);
       if (!registered) return false;
       if ((resource?.humanOnly ?? registered.humanOnly) !== undefined)
@@ -159,7 +162,8 @@ export function runActionPolicy(
           return (resource?.surface ?? 'app') !== 'settings';
         return agent.actions?.includes(key) ?? false;
       }
-      if (!agent) return true;
+      if (!agent) return (resource?.surface ?? 'app') !== 'settings';
+      if (agent.status === 'disabled') return false;
       if (agent.actionScope === 'caller_business')
         return (resource?.surface ?? 'app') !== 'settings';
       return agent.actions?.includes(key) ?? false;

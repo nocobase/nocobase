@@ -22,7 +22,7 @@ import { type ChatAudience, chatAudienceOf } from '../../shared/agents.js';
 import { agentsToken, agentsAccessToken } from '../tokens.js';
 
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
-import { runIdentityOf } from '../cli/run-credential.js';
+import { callerIdentityOf, runIdentityOf } from '../cli/run-credential.js';
 import { ONLINE_AGENT_CREDENTIAL } from '../cli/online-credential.js';
 import { forbidden, ProtocolError } from '../kernel/errors.js';
 import type { AdminEnv } from './admin.js';
@@ -50,8 +50,9 @@ export function agentsGuards(container: Container): {
     const auth = context.get('auth');
     if (!auth) throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
     const authz = context.get('authz');
-    const identity = runIdentityOf(auth);
-    const run = identity?.run?.run;
+    const runIdentity = runIdentityOf(auth);
+    const credentialIdentity = callerIdentityOf(auth);
+    const run = runIdentity?.run?.run;
     let held: Promise<ReadonlySet<string>> | undefined;
     let audience: Promise<ChatAudience> | undefined;
     context.set('caller', {
@@ -73,8 +74,11 @@ export function agentsGuards(container: Container): {
         if (HUMAN_ONLY_SETTINGS[item]?.[action] && authz.identity.keyScope)
           return false;
         if (auth.credential) {
-          if (!identity || HUMAN_ONLY_SETTINGS[item]?.[action]) return false;
-          held ??= container.resolve(agentsToken).gate.allowed(identity);
+          if (!credentialIdentity || HUMAN_ONLY_SETTINGS[item]?.[action])
+            return false;
+          held ??= container
+            .resolve(agentsToken)
+            .gate.allowed(credentialIdentity);
           if (!(await held).has(item + '/' + action)) return false;
         }
         return authz.can(actionAccess(item, action));

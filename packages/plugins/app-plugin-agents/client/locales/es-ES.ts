@@ -41,7 +41,6 @@ const esES: LocaleResource<typeof enUS> = {
       opsReadOnly: 'Diagnóstico de solo lectura (Configuración del sistema)',
     },
     hidden: 'Acciones ocultas solo para personas',
-    hiddenSummary: 'Operaciones solo para personas ocultas ({{count}})',
   },
   myConversations: 'Mis conversaciones',
   fileUsage: 'Adjuntos del chat',

@@ -41,7 +41,6 @@ const idID: LocaleResource<typeof enUS> = {
       opsReadOnly: 'Pemecahan masalah hanya baca (Pengaturan sistem)',
     },
     hidden: 'Tindakan tersembunyi khusus manusia',
-    hiddenSummary: 'Operasi khusus manusia tersembunyi ({{count}})',
   },
   myConversations: 'Percakapan saya',
   fileUsage: 'Lampiran obrolan',

@@ -41,7 +41,6 @@ const deDE: LocaleResource<typeof enUS> = {
       opsReadOnly: 'Nur-Lese-Fehlerbehebung (Systemeinstellungen)',
     },
     hidden: 'Ausgeblendete Aktionen nur für Personen',
-    hiddenSummary: 'Ausgeblendete rein manuelle Aktionen ({{count}})',
   },
   myConversations: 'Meine Unterhaltungen',
   fileUsage: 'Chat-Anhänge',

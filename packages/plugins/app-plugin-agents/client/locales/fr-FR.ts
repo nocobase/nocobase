@@ -41,7 +41,6 @@ const frFR: LocaleResource<typeof enUS> = {
       opsReadOnly: 'Diagnostic en lecture seule (Paramètres système)',
     },
     hidden: 'Actions masquées réservées aux humains',
-    hiddenSummary: 'Opérations réservées aux humains masquées ({{count}})',
   },
   myConversations: 'Mes conversations',
   fileUsage: 'Pièces jointes du chat',

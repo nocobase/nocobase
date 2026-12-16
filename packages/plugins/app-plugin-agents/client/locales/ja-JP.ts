@@ -41,7 +41,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       opsReadOnly: '読み取り専用の診断（システム設定）',
     },
     hidden: '非表示のユーザー専用操作',
-    hiddenSummary: '非表示のユーザー専用操作（{{count}}）',
   },
   myConversations: '自分の会話',
   fileUsage: 'チャットの添付ファイル',

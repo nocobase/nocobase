@@ -41,7 +41,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       opsReadOnly: 'Diagnóstico somente leitura (Configurações do sistema)',
     },
     hidden: 'Ações ocultas exclusivas para pessoas',
-    hiddenSummary: 'Operações exclusivas de pessoas ocultas ({{count}})',
   },
   myConversations: 'Minhas conversas',
   fileUsage: 'Anexos do chat',

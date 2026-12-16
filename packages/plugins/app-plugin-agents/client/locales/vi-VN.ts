@@ -41,7 +41,6 @@ const viVN: LocaleResource<typeof enUS> = {
       opsReadOnly: 'Chẩn đoán chỉ đọc (Cài đặt hệ thống)',
     },
     hidden: 'Thao tác ẩn chỉ dành cho người dùng',
-    hiddenSummary: 'Thao tác chỉ dành cho người đã ẩn ({{count}})',
   },
   myConversations: 'Cuộc trò chuyện của tôi',
   fileUsage: 'Tệp đính kèm trò chuyện',

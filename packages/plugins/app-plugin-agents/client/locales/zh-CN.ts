@@ -45,7 +45,6 @@ const zhCN: AgentsResource = {
     default: '默认',
     empty: '没有匹配的操作',
     hidden: '已隐藏的仅限人工操作',
-    hiddenSummary: '已隐藏仅限人工操作（{{count}}）',
   },
   myConversations: '我的会话',
   fileUsage: '会话附件',

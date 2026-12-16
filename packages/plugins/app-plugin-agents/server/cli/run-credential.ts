@@ -81,6 +81,7 @@ export function callerIdentityOf(
     const data = auth.credential.data as OnlineAgentCredentialData | undefined;
     return {
       kind: 'user',
+      onlineAgent: true,
       userId: auth.user.id,
       displayName: auth.user.name || auth.user.email,
       ...(data?.agent ? { agent: data.agent } : {}),

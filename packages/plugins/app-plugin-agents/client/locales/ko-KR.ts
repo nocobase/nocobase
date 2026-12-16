@@ -41,7 +41,6 @@ const koKR: LocaleResource<typeof enUS> = {
       opsReadOnly: '읽기 전용 문제 해결(시스템 설정)',
     },
     hidden: '숨겨진 사용자 전용 작업',
-    hiddenSummary: '숨겨진 사람 전용 작업({{count}})',
   },
   myConversations: '내 대화',
   fileUsage: '채팅 첨부 파일',

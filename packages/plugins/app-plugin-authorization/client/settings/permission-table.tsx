@@ -4,10 +4,16 @@
  * lock and the struck-through chip of a lapsed grant. Load them with `loadPermissionTable()` from
  * `@nocobase/app-plugin-authorization/client/settings`.
  */
-import { LockIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { UserRoundIcon } from 'lucide-react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 import { Button } from '#components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 const ROW =
   'grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 px-3 py-2.5 @min-[44rem]/permission-table:grid-cols-[minmax(10rem,14rem)_minmax(10rem,16rem)_minmax(0,1fr)]';
@@ -30,32 +36,34 @@ export function PermissionTable({
     ? children.length > 0
     : Boolean(children);
   return (
-    <div
-      data-slot='permission-table'
-      className={cn(
-        '@container/permission-table min-w-0 overflow-hidden rounded-lg border',
-        className,
-      )}
-    >
+    <TooltipProvider>
       <div
-        aria-hidden
+        data-slot='permission-table'
         className={cn(
-          ROW,
-          'hidden bg-muted/40 py-2 text-xs font-medium text-muted-foreground @min-[44rem]/permission-table:grid',
+          '@container/permission-table min-w-0 overflow-hidden rounded-lg border',
+          className,
         )}
       >
-        <span>{columns[0]}</span>
-        <span>{columns[1]}</span>
-        <span>{columns[2]}</span>
+        <div
+          aria-hidden
+          className={cn(
+            ROW,
+            'hidden bg-muted/40 py-2 text-xs font-medium text-muted-foreground @min-[44rem]/permission-table:grid',
+          )}
+        >
+          <span>{columns[0]}</span>
+          <span>{columns[1]}</span>
+          <span>{columns[2]}</span>
+        </div>
+        {rows ? (
+          children
+        ) : (
+          <p className='border-t px-3 py-6 text-center text-sm text-muted-foreground'>
+            {empty}
+          </p>
+        )}
       </div>
-      {rows ? (
-        children
-      ) : (
-        <p className='border-t px-3 py-6 text-center text-sm text-muted-foreground'>
-          {empty}
-        </p>
-      )}
-    </div>
+    </TooltipProvider>
   );
 }
 
@@ -95,7 +103,7 @@ export function PermissionTableRow({
   );
 }
 
-/** The tag of an action only a person may take: an inline SVG lock, so it shows on every platform. */
+/** The icon of an action only a person may take, with a tooltip showing the label and reason. */
 export function HumanOnlyTag({
   label,
   title,
@@ -103,15 +111,30 @@ export function HumanOnlyTag({
   readonly label: string;
   readonly title?: string;
 }): ReactElement {
+  const [open, setOpen] = useState(false);
+  const hasDetail = Boolean(title) && title !== label;
   return (
-    <span
-      data-slot='permission-human-only'
-      title={title}
-      className='inline-flex items-center gap-1 rounded bg-muted px-1.5 text-xs leading-5 text-muted-foreground'
-    >
-      <LockIcon aria-hidden className='size-3' />
-      {label}
-    </span>
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger
+        render={
+          <button
+            type='button'
+            data-slot='permission-human-only'
+            aria-label={label}
+            onClick={() => setOpen((shown) => !shown)}
+            className='-ml-0.5 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded text-muted-foreground/80 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
+          />
+        }
+      >
+        <UserRoundIcon aria-hidden className='size-3.5' />
+      </TooltipTrigger>
+      <TooltipContent
+        className={hasDetail ? 'flex-col items-start gap-0.5' : undefined}
+      >
+        <span className={hasDetail ? 'font-medium' : undefined}>{label}</span>
+        {hasDetail && <span className='opacity-90'>{title}</span>}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

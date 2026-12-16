@@ -46,7 +46,6 @@ const pages = {
     default: 'Default',
     empty: 'No matching actions',
     hidden: 'Hidden human-only actions',
-    hiddenSummary: 'Hidden human-only operations ({{count}})',
   },
   myConversations: 'My conversations',
   fileUsage: 'Chat attachments',

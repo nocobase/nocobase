@@ -41,7 +41,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       opsReadOnly: 'Диагностика только для чтения (Системные настройки)',
     },
     hidden: 'Скрытые действия только для людей',
-    hiddenSummary: 'Скрытые действия только для людей ({{count}})',
   },
   myConversations: 'Мои беседы',
   fileUsage: 'Вложения чата',

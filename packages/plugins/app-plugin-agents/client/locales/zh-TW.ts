@@ -38,7 +38,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       opsReadOnly: '排障唯讀（系統設定）',
     },
     hidden: '已隱藏的僅限人工操作',
-    hiddenSummary: '已隱藏僅限人工操作（{{count}}）',
   },
   myConversations: '我的會話',
   fileUsage: '對話附件',

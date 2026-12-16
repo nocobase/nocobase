@@ -74,18 +74,6 @@ const SharedActionMatrix = lazy(async () => {
         [options, text, labels.humanOnly],
       );
 
-      const portalActionKeys = useMemo(
-        () =>
-          new Set(
-            model.portals.flatMap((group) =>
-              group.objects.flatMap((object) =>
-                object.actions.map((action) => action.id),
-              ),
-            ),
-          ),
-        [model.portals],
-      );
-
       const nonPortalActionKeys = useMemo(
         () =>
           new Set([
@@ -236,7 +224,7 @@ const SharedActionMatrix = lazy(async () => {
             onChange={(next) => {
               if (disabled) return;
               setTemplate('');
-              const kept = value.filter((key) => portalActionKeys.has(key));
+              const kept = value.filter((key) => !nonPortalActionKeys.has(key));
               onChange(actionsFromPermissionValue(next, kept));
             }}
             readOnly={disabled}
