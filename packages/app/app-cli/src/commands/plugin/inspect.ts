@@ -67,6 +67,7 @@ export interface PluginInspectResult {
     readonly packageName: string;
     readonly installed: boolean;
     readonly pluginDirectory: string | undefined;
+    readonly pluginPolicy?: string;
     readonly exports: {
       readonly client: boolean;
       readonly serverPlugin: boolean;
@@ -149,6 +150,11 @@ export default class PluginInspect extends AppCommand {
       throw classifyPluginError(error);
     }
     const { issues, plugin } = result;
+    if (plugin.pluginPolicy === 'deprecated') {
+      this.warn(
+        `${plugin.packageName} is deprecated (nocobase.pluginPolicy: deprecated). Do not adopt it for new applications or features.`,
+      );
+    }
     this.log(
       `${plugin.packageName}: ${issues.length === 0 ? 'registration state is consistent' : `${issues.length} issue(s) found`}`,
     );
@@ -172,6 +178,9 @@ async function inspectPlugin(
     devDependencies?: Record<string, string>;
   };
   const pluginDirectory = await installedPluginDirectory(appRoot, packageName);
+  const pluginPolicy = pluginDirectory
+    ? await readPluginPolicy(pluginDirectory)
+    : undefined;
   const dependencyField = manifest.dependencies?.[packageName]
     ? 'dependencies'
     : manifest.devDependencies?.[packageName]
@@ -245,6 +254,7 @@ async function inspectPlugin(
       packageName,
       installed: pluginDirectory !== undefined,
       pluginDirectory,
+      ...(pluginPolicy === undefined ? {} : { pluginPolicy }),
       exports: {
         client: clientExport,
         serverPlugin: serverExport,
@@ -266,6 +276,17 @@ async function inspectPlugin(
     issues,
     suggestions: suggestionsFor(issues, packageName, target),
   };
+}
+
+async function readPluginPolicy(
+  pluginDirectory: string,
+): Promise<string | undefined> {
+  const manifest = JSON.parse(
+    await readFile(path.join(pluginDirectory, 'package.json'), 'utf8'),
+  ) as { nocobase?: { pluginPolicy?: unknown } };
+  return typeof manifest.nocobase?.pluginPolicy === 'string'
+    ? manifest.nocobase.pluginPolicy
+    : undefined;
 }
 
 async function inspectComposition(

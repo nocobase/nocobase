@@ -6,22 +6,23 @@ Read this before registering, updating, customizing or removing a plugin, and be
 
 **You are not starting from scratch.** This application ships with NocoBase packages that already solve whole categories of requirement, and packages may publish a Skill explaining how to use them. `pnpm nocobase skills sync` copies Skills from direct `@nocobase/*` and `@scope/app-plugin-*` dependencies and registered plugins into `.agents/skills/`. Before implementing a feature, check whether an installed and registered plugin already covers it:
 
-| The requirement sounds like                                                                  | Read the Skill for                                                                                                                        |
-| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Email, SMS, IM, or in-app messages; notifying someone that something happened                | `@nocobase/app-plugin-notification`                                                                                                       |
-| Built-in channel setup: email, SMS (Alibaba Cloud, Tencent Cloud), Feishu, DingTalk          | `@nocobase/app-plugin-notification-providers`                                                                                             |
-| Verification codes, verified phone binding, step-up confirmation, and their browser hooks    | `@nocobase/app-plugin-verification` (not preinstalled; install it and sync Skills first)                                                  |
-| Knowledge bases, document spaces, search and document review                                 | `@nocobase/app-plugin-knowledge`; follow [knowledge integration](#knowledge-base-integration)                                             |
-| Approval processes, joint decisions and approval tasks                                       | `@nocobase/app-plugin-approval` (commercial Pro plugin; check [prerequisites](lifecycle.md#approval-requests-check-the-pro-plugin-first)) |
-| Roles, permissions, "user A may only see their own records", field-level or row-level access | `@nocobase/app-plugin-authorization`                                                                                                      |
-| Sign-in, registration, sessions, password reset                                              | `@nocobase/app-plugin-authentication`                                                                                                     |
-| User listing, account state, password reset, and application-owned role assignment           | `@nocobase/app-plugin-users`                                                                                                              |
-| File upload and metadata through Repository                                                  | `@nocobase/app-plugin-file`                                                                                                               |
-| Translated text and language switching                                                       | `@nocobase/app-plugin-i18n`                                                                                                               |
+| The requirement sounds like                                                                  | Read the Skill for                                                                            |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Email, SMS, IM, or in-app messages; notifying someone that something happened                | `@nocobase/app-plugin-notification`                                                           |
+| Built-in channel setup: email, SMS (Alibaba Cloud, Tencent Cloud), Feishu, DingTalk          | `@nocobase/app-plugin-notification-providers`                                                 |
+| Verification codes, verified phone binding, step-up confirmation, and their browser hooks    | `@nocobase/app-plugin-verification` (not preinstalled; install it and sync Skills first)      |
+| Knowledge bases, document spaces, search and document review                                 | `@nocobase/app-plugin-knowledge`; follow [knowledge integration](#knowledge-base-integration) |
+| Roles, permissions, "user A may only see their own records", field-level or row-level access | `@nocobase/app-plugin-authorization`                                                          |
+| Sign-in, registration, sessions, password reset                                              | `@nocobase/app-plugin-authentication`                                                         |
+| User listing, account state, password reset, and application-owned role assignment           | `@nocobase/app-plugin-users`                                                                  |
+| File upload and metadata through Repository                                                  | `@nocobase/app-plugin-file`                                                                   |
+| Translated text and language switching                                                       | `@nocobase/app-plugin-i18n`                                                                   |
 
 Run `pnpm nocobase skills sync` if `.agents/skills/` is missing or looks out of date, then read the Skill for the plugin you need. It documents that plugin's public entries, the ownership boundary, and how to verify the result — which is faster and more correct than inferring an API from its source.
 
 Building a permission system, a notification sender, or a job scheduler by hand when a registered plugin already provides one is the most expensive mistake available here. Prefer the plugin; write your own only when you have read its Skill and confirmed it genuinely does not fit.
+
+**Do not install deprecated plugins.** A plugin declaring `nocobase.pluginPolicy: "deprecated"` is retired and must not be adopted for new applications or features. In particular, `@nocobase/app-plugin-approval` and `@nocobase/app-plugin-task-center` are deprecated: do not probe `pkg-v3`, install, or adopt them for new work, and only maintain them in legacy applications that already depend on them.
 
 `.agents/skills/` is generated output: gitignored, and every synchronized package-owned directory is replaced wholesale on the next sync, so never edit a file there. The same sync mirrors each synchronized directory into `.claude/skills/` as a symbolic link, because Claude Code discovers skills only there; that mirror is generated and gitignored too. Put application-specific guidance in the application's committed `.agents/rules/`, linked from its `AGENTS.md`.
 
@@ -67,7 +68,7 @@ To update a registered plugin, use `pnpm nocobase plugin update @nocobase/app-pl
 
 ## Commercial package access
 
-Apply this workflow to every required NocoBase Pro package, including approval and Redis backend plugins, commercial database drivers and commercial packages introduced later. It applies to installation and updates; do not probe or install unrelated commercial packages. First inspect the application's installed packages, registrations and synchronized Skills. A missing runtime registration does not require downloading an already compatible installed package again.
+Apply this workflow to every required NocoBase Pro package, including Redis backend plugins, commercial database drivers and commercial packages introduced later. It applies to installation and updates; do not probe or install unrelated or deprecated commercial packages. First inspect the application's installed packages, registrations and synchronized Skills. A missing runtime registration does not require downloading an already compatible installed package again.
 
 Automatically request the required package's metadata from `https://pkg-v3.nocobase.com/` in the application directory using existing npm/pnpm credentials. Registry health, access to a public package or access to another commercial package does not establish authorization for this package. For example, replace `<package>` with the actual package name:
 
