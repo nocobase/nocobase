@@ -1,4 +1,6 @@
+import { isSecretPath } from '@nocobase/config/providers/env';
 import {
+  isSecret,
   matchApply,
   matchesConfigPath,
   own,
@@ -22,6 +24,9 @@ export interface ConfigNamedEntryField {
   readonly default?: unknown;
   readonly advanced?: boolean;
   readonly references?: string;
+  readonly writable?: boolean;
+  readonly description?: string;
+  readonly examples?: readonly unknown[];
 }
 
 export interface ConfigNamedEntryVariant {
@@ -48,8 +53,8 @@ export function namedEntryGroups(
   rules: AppConfigRules,
   hasStore: boolean,
   locked: (path: string) => boolean,
-  sensitive: (path: string) => boolean,
-  conceals: (path: string, value: unknown) => boolean,
+  conceals: (path: string, value: unknown, variant: string) => boolean,
+  manifest: boolean = false,
 ): ConfigNamedEntryGroup[] {
   const groups: ConfigNamedEntryGroup[] = [];
   for (const [pattern, variant] of Object.entries(rules.variants)) {
@@ -77,22 +82,44 @@ export function namedEntryGroups(
     ]
       .filter((key) => key.startsWith(pattern + '.') && !key.includes('**'))
       .map((key) => key.slice(pattern.length + 1));
-    function describe(path: string): ConfigNamedEntryField {
-      const field = own(rules.fields ?? {}, pattern + '.' + path);
+    function describe(path: string, name: string): ConfigNamedEntryField {
+      const scoped = rules.scopedVariants?.[pattern]?.[name];
+      const relative = pattern + '.' + path;
+      const field = scoped
+        ? own(scoped.fields, path)
+        : own(rules.fields ?? {}, relative);
       const key = root + '.' + path;
-      const secret = sensitive(key);
+      const visible = scoped
+        ? scoped.visibleLeaves.includes(path)
+        : field?.secret === false ||
+          rules.public.some((p) => matchesConfigPath(p, relative));
+      const secret =
+        isSecret(rules, relative, name) ||
+        (!visible && key.split('.').some(isSecretPath));
+      const safe = (value: unknown) => !secret && !conceals(key, value, name);
+      const writable =
+        !!dynamic &&
+        !rules.bootstrap &&
+        reason !== 'notWritable' &&
+        !rules.readonly.some((p) => matchesConfigPath(p, relative)) &&
+        (scoped
+          ? scoped.writable.includes(path)
+          : rules.writable.some((p) => matchesConfigPath(p, relative)));
       return {
         path,
         type: field?.type ?? 'string',
         ...(field?.required !== undefined && { required: field.required }),
-        ...(secret && { secret: true }),
-        ...(!secret &&
-          field?.enum?.every((value) => !conceals(key, value)) && {
-            enum: field.enum,
-          }),
+        ...(scoped || manifest
+          ? { secret, writable }
+          : secret && { secret: true }),
+        ...(field?.description && { description: field.description }),
+        ...(field?.examples?.every(safe) && { examples: field.examples }),
+        ...(field?.enum?.every(safe) && {
+          enum: field.enum,
+        }),
         ...(!secret &&
           field?.default !== undefined &&
-          !conceals(key, field.default) && { default: field.default }),
+          safe(field.default) && { default: field.default }),
         ...(field?.advanced !== undefined && { advanced: field.advanced }),
         ...(field?.references && { references: field.references }),
       };
@@ -109,12 +136,17 @@ export function namedEntryGroups(
       apply: matchApply(rules, pattern),
       variants: Object.fromEntries(
         Object.entries(variant.fields).map(([name, names]) => {
-          const fields = names.flatMap((parent) => {
-            const nested = declared.filter((key) =>
-              key.startsWith(parent + '.'),
-            );
-            return (nested.length ? nested : [parent]).map(describe);
-          });
+          const scoped = rules.scopedVariants?.[pattern]?.[name];
+          const fields = scoped
+            ? Object.keys(scoped.fields).map((path) => describe(path, name))
+            : names.flatMap((parent) => {
+                const nested = declared.filter((key) =>
+                  key.startsWith(parent + '.'),
+                );
+                return (nested.length ? nested : [parent]).map((path) =>
+                  describe(path, name),
+                );
+              });
           return [
             name,
             { hasSecret: fields.some((field) => field.secret), fields },
