@@ -1,5 +1,30 @@
 # @nocobase/app-plugin-config
 
+## 0.1.0-beta.5
+
+### Minor Changes
+
+- 6dfdd78: System settings start with a new Application & appearance category. Its page, Interface and appearance, lets administrators change the application's name, logos, color scheme, theme, layout and default language through `/api/config/appearance`, with a permission a role can be granted (`config.appearance`).
+
+  The default language applies without a restart in applications that declare `apply: 'live'` for `i18n`, as the Default template now does. People who chose a language themselves keep it. `I18nRuntime` gains `setDefaultLocale()`, and `SYSTEM_SETTINGS_CATEGORIES` gains `application`, ordered before `account`.
+
+- f41dd78: The Application configuration page at `/settings/config` no longer has a permission of its own, so roles and API keys no longer list Application configuration among the permissions to grant. Every signed-in person who knows the address can open the page and read `GET /api/config` and `GET /api/config/status`, with secrets redacted.
+
+  BREAKING: the `config.application` permission and the `settings.config` page permission are removed, and a migration removes both from stored roles. Scoped API keys and service-account keys can no longer read the two routes. `readonlyReason` in their answers is never `noPermission` any more.
+
+### Patch Changes
+
+- Updated dependencies [6dfdd78]
+- Updated dependencies [d9fd004]
+- Updated dependencies [9190175]
+- Updated dependencies [1f2e5ee]
+- Updated dependencies [dd7aa0a]
+  - @nocobase/app-client@4.0.0-beta.22
+  - @nocobase/app-server@5.0.0-beta.21
+  - @nocobase/i18n@2.0.0-beta.4
+  - @nocobase/app-plugin-authentication@2.0.0-beta.34
+  - @nocobase/authorization@1.0.0-beta.21
+
 ## 0.1.0-beta.4
 
 ### Minor Changes

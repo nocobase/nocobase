@@ -2,6 +2,30 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-16.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.1)
+
+### 🎉 新機能
+
+- **[バックアップ]** 外部データベースとリモートストレージをそのままにして、アプリのローカルファイルだけをバックアップ、復元できるようになりました。 ([#12130](https://github.com/nocobase/nocobase/pull/12130))
+- **[Agent]**
+  - チャットの入力欄で推論の強さと Coding Agent の実行環境を選べるようになり、既存の会話は次のメッセージで別の実行環境に切り替えられます。狭い画面ではこれらのオプションが「会話オプション」ボタンにまとまります。 ([#12145](https://github.com/nocobase/nocobase/pull/12145))
+  - Agents プラグインを使用するアプリケーションのアカウントメニューに「エージェントで使用」が追加され、独自ブランドのアプリ CLI・標準スキル・権限管理付きオンボーディングを提供します。 ([#12153](https://github.com/nocobase/nocobase/pull/12153))
+- **[設定]** システム設定でアプリケーション名、ロゴ、テーマ、レイアウト、既定の言語を変更でき、その権限をロールに付与できます。 ([#12166](https://github.com/nocobase/nocobase/pull/12166))
+
+### 🚀 改善
+
+- **[アプリホスティング]** 大きなアプリのリリースを展開する時間を短縮し、ピーク時のメモリ使用量を削減しました。 ([#12143](https://github.com/nocobase/nocobase/pull/12143))
+- **[アプリテンプレート]** ホーム画面とシステム設定画面でサイドバーフッターの表示を統一し、CE/Pro/EE エディションバッジとバージョンを表示するようにしました。 ([#12157](https://github.com/nocobase/nocobase/pull/12157))
+- **[設定]** ロールと権限に「アプリケーション設定」を表示しなくなりました。ログイン済みのユーザーは、アドレスを知っていればこの読み取り専用ページを開けます。 ([#12165](https://github.com/nocobase/nocobase/pull/12165))
+
+### 🐛 不具合修正
+
+- **[Agent]** Agent パネルのコンテキストチップは利用可能な幅をすべて使ってから省略表示し、送信済みメッセージの下の長いコンテキストも先頭が切れなくなりました。 ([#12115](https://github.com/nocobase/nocobase/pull/12115))
+- **[権限]** 1 つのトランザクションで多数のユーザーを作成する際に、デフォルトの権限を割り当てるためのメモリ使用量を削減しました。 ([#12137](https://github.com/nocobase/nocobase/pull/12137))
+- **[CLI]** ローカルの Default アプリのデプロイパッケージに、ワークスペース内の最新のサーバー側の変更とローカルでリンクしたプラグインが含まれるようになりました。 ([#12146](https://github.com/nocobase/nocobase/pull/12146))
+- **[Agent ランナー]** Codex の起動がプロンプト送信前に停止した場合は自動で一度再試行し、起動に失敗すると応答のなかった手順を表示します。 ([#12152](https://github.com/nocobase/nocobase/pull/12152))
+- **[認証]** 認証設定ページの「有効にする方法」をクリックしても、シングルサインオン、ソーシャルログイン、2 要素認証、パスキーのガイドが開かない問題を修正しました。 ([#12164](https://github.com/nocobase/nocobase/pull/12164))
+
 ## [nocobase-v3-beta/2026-12-15.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.2)
 
 ### 🎉 新機能

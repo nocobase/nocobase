@@ -1,5 +1,20 @@
 # @nocobase/app-skills
 
+## 0.1.0-beta.87
+
+### Patch Changes
+
+- 6dfdd78: System settings start with a new Application & appearance category. Its page, Interface and appearance, lets administrators change the application's name, logos, color scheme, theme, layout and default language through `/api/config/appearance`, with a permission a role can be granted (`config.appearance`).
+
+  The default language applies without a restart in applications that declare `apply: 'live'` for `i18n`, as the Default template now does. People who chose a language themselves keep it. `I18nRuntime` gains `setDefaultLocale()`, and `SYSTEM_SETTINGS_CATEGORIES` gains `application`, ordered before `account`.
+
+- f41dd78: The Application configuration page at `/settings/config` no longer has a permission of its own, so roles and API keys no longer list Application configuration among the permissions to grant. Every signed-in person who knows the address can open the page and read `GET /api/config` and `GET /api/config/status`, with secrets redacted.
+
+  BREAKING: the `config.application` permission and the `settings.config` page permission are removed, and a migration removes both from stored roles. Scoped API keys and service-account keys can no longer read the two routes. `readonlyReason` in their answers is never `noPermission` any more.
+
+- bd4ee01: Keep the sidebar footer consistent between application and settings pages with a compact two-line layout showing the NocoBase product edition badge (`CE` / `Pro` / `EE`) and template version, and align the pinned System settings entry with the business menu rows.
+- dd7aa0a: Add branded application CLI onboarding ("Use <App> in agent") for external coding agents through `@nocobase/app-plugin-agents`: support fallback distribution directories in `@nocobase/app-cli-distribution`, add a `userMenuItems` extension point in `@nocobase/app-client`, register the `agents.cli/use` permission, `GET /api/agents/cli/info` route, automatic universal CLI build hook (`afterServerBuild`) with layered `storage/runners/dist` -> `dist/runners` lookup and default `@nocobase/agent-runner` npm pin, account-menu onboarding dialog (agent prompt, manual setup, API key env vars, token regeneration, and admin empty-state guidance), single-source `nocobase.cli` branding and default bundled CLI Skill in `@nocobase/app-template-default`, conflict-free brand derivation in `@nocobase/create-app`, and updated application CLI guidance in `@nocobase/app-skills`.
+
 ## 0.1.0-beta.86
 
 ### Patch Changes

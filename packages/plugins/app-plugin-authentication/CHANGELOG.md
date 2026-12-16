@@ -1,5 +1,19 @@
 # @nocobase/app-plugin-authentication
 
+## 2.0.0-beta.34
+
+### Patch Changes
+
+- d9fd004: Open the single sign-on, social sign-in, two-factor and passkey guides from System settings › Authentication again. "How to enable" changed the address but kept showing the settings page. An application that replaces or ejected the Authentication page has to place `<Outlet />` from `react-router` at the end of it to show the guides.
+- Updated dependencies [6dfdd78]
+- Updated dependencies [9190175]
+- Updated dependencies [1f2e5ee]
+- Updated dependencies [dd7aa0a]
+  - @nocobase/app-client@4.0.0-beta.22
+  - @nocobase/app-server@5.0.0-beta.21
+  - @nocobase/i18n@2.0.0-beta.4
+  - @nocobase/authorization@1.0.0-beta.21
+
 ## 2.0.0-beta.33
 
 ### Patch Changes

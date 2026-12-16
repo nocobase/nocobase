@@ -1,5 +1,11 @@
 # @nocobase/authorization
 
+## 1.0.0-beta.21
+
+### Patch Changes
+
+- 1f2e5ee: Reduce memory use when creating many users with default permission sets in a single transaction.
+
 ## 1.0.0-beta.20
 
 ### Minor Changes
