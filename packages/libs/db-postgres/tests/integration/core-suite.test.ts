@@ -21,7 +21,6 @@ await import('./conditional-update.test.js');
 await import('./inherited-update.test.js');
 await import('./inspection-queries.test.js');
 await import('./enum-index.test.js');
-await import('./primary-relation-index.test.js');
 await import('./transaction-collection-cache.test.js');
 process.chdir(new URL('../../../db-testkit/', import.meta.url).pathname);
 

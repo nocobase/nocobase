@@ -54,32 +54,6 @@ export const postgresDriver: DatabaseDriverDefinition<
       aggregateProjection: ({ expression }) => expression,
     },
     schema: {
-      // A belongsTo on the primary key can request the very same index that
-      // PostgreSQL creates for the named primary constraint (e.g. userPhones).
-      normalizeOperation: (operation) => {
-        if (operation.type !== 'createTable') return operation;
-        const { table } = operation;
-        const primary = table.constraints.find(
-          (item) => item.type === 'primary',
-        );
-        if (!primary?.name) return operation;
-        const indexes = table.indexes.filter((index) => {
-          const { name, columns } = index;
-          return (
-            name !== primary.name ||
-            columns?.length !== primary.columns.length ||
-            columns.some((column, i) => column !== primary.columns[i]) ||
-            index.type !== undefined ||
-            index.predicate !== undefined ||
-            index.expressions !== undefined ||
-            index.order !== undefined ||
-            index.db !== undefined
-          );
-        });
-        return indexes.length === table.indexes.length
-          ? operation
-          : { ...operation, table: { ...table, indexes } };
-      },
       columnType: ({ column }) =>
         column.type === 'datetimeTz'
           ? 'timestamp(3) with time zone'
