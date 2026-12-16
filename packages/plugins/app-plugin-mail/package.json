@@ -69,7 +69,7 @@
     "!dist/client/**/*.js.map"
   ],
   "nocobase": {
-    "pluginPolicy": "preinstall-and-enable",
+    "pluginPolicy": "do-not-preinstall",
     "title": {
       "en-US": "Mail",
       "zh-CN": "邮件"
