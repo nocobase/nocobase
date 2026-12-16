@@ -320,6 +320,7 @@ export { AgentSlotOutlet, replaceable } from './ui-slots.js';
 export {
   useAgentComponentReplacement,
   useAgentSlot,
+  useAssociationKinds,
   usePreferenceSections,
   useRegisteredToolRenderer,
   type AgentComponentName,
@@ -334,6 +335,7 @@ export {
 } from './chat/page-draft.js';
 export { AgentsOptionsContext } from './shell/options.js';
 export {
+  useAssociationOptions,
   ConversationAssociationsProvider,
   type AssociationSectionProps,
   type ConversationAssociationOptions,

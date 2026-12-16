@@ -2329,4 +2329,11 @@ export const RestoredPageDraftContext: typeof Chat.RestoredPageDraftContext =
   createContext<ContextType<typeof Chat.RestoredPageDraftContext>>(null);
 export const PageDraftStoreContext: typeof Chat.PageDraftStoreContext =
   createContext<ContextType<typeof Chat.PageDraftStoreContext>>(null);
-export { useAgentSlot } from '../../../../client/ui-registry.js';
+export {
+  useAssociationOptions,
+  ConversationAssociationsProvider,
+} from '../../../../client/chat/associations.js';
+export {
+  useAgentSlot,
+  useAssociationKinds,
+} from '../../../../client/ui-registry.js';

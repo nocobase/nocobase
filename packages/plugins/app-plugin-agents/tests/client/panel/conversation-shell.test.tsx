@@ -40,6 +40,11 @@ vi.mock('../../../client/panel/conversation-links.js', () => ({
     isError: false,
   }),
 }));
+vi.mock('../../../client/chat.js', async () => ({
+  ...(await import('../../../client/chat/associations.js')),
+  useAssociationKinds: (await import('../../../client/ui-registry.js'))
+    .useAssociationKinds,
+}));
 vi.mock('@nocobase/app-client', () => ({ resolveAppUrl: (x: string) => x }));
 const runtime = await createTestI18nRuntime({
   application: { namespace: '@nocobase/test-app', resources: appResources },

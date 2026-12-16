@@ -360,9 +360,9 @@ export const CONVERSATION_LINK_ORIGINS = [
 
 export type ConversationLinkOrigin = (typeof CONVERSATION_LINK_ORIGINS)[number];
 
-/** Something a conversation is tied to: a record of a kind the application registered. */
 export type ConversationLinkTitle = I18nText | Readonly<Record<string, string>>;
 
+/** Something a conversation is tied to: a record of a kind the application registered. */
 export interface ConversationLink {
   /** Localized group heading supplied by the registered link kind. */
   readonly title?: ConversationLinkTitle;

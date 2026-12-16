@@ -205,9 +205,9 @@ export interface ConversationServiceDeps {
   readonly people: People;
   readonly settings: ChatSettingsService;
   readonly contextKinds: PageContextKinds;
-  /** Availability of the built-in model-backed chat capability. */
   /** A native conversation needs the full trusted entry, never synthesized credentials from a user ID. */
-  readonly onlineAgent?: () => Pick<OnlineAgentService, 'realtime'>;
+  readonly onlineAgent?: () => OnlineAgentService;
+  /** Availability of the built-in model-backed chat capability. */
   readonly nativeAvailable?: () => Promise<boolean>;
   /** The Chat Agents `audience` may talk to now, in the order offered: the chat panel offers online chats only then. */
   readonly chatAgents?: (audience: ChatAudience) => Promise<readonly Agent[]>;

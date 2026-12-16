@@ -1,6 +1,6 @@
 // The plugin's public client surface. The default export is the registration factory an application lists in its
 // client/plugins.ts, with the extension points on it (`agents.toolRenderers`, `agents.slots`, `agents.components`,
-// `agents.preferenceSections`).
+// `agents.associations`, `agents.preferenceSections`).
 export { default, type AgentsClientOptions } from './plugin.js';
 export {
   AskAgentButton,

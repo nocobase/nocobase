@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useAssociationOptions,
+  useAssociationKinds,
   type AssociationSectionProps,
-} from '../chat/associations.js';
-import { useAssociationKinds } from '../ui-registry.js';
+} from '../chat.js';
 import {
   useConversationLinks,
   useRemoveConversationLink,
@@ -19,7 +19,9 @@ import { useChatTranslation } from './chat-i18n.js';
 export {
   ConversationAssociationsProvider,
   type ConversationAssociationOptions,
-} from '../chat/associations.js';
+  type AssociationSectionProps,
+  type ConversationAssociationSlot,
+} from '../chat.js';
 
 export function ConversationAssociationSummary({
   conversationId,
@@ -103,18 +105,16 @@ export function ConversationAssociations({
         const open =
           onOpen ?? local?.onOpen ?? options.onOpen ?? global?.onOpen;
         const title = slot.label ?? items[0]?.title;
-        const label =
-          typeof title === 'function'
-            ? title(t)
-            : typeof title === 'string'
-              ? title
-              : title && 'key' in title
-                ? title.ns === ''
-                  ? title.key
-                  : t(title.key, { ns: title.ns })
-                : (title?.[i18n.language] ??
-                  title?.['en-US'] ??
-                  Object.values(title ?? {})[0]);
+        const label = () => {
+          if (!title) return kind;
+          if (typeof title === 'function') return title(t);
+          if (typeof title === 'string') return title;
+          if ('key' in title)
+            return title.ns === '' ? title.key : t(title.key, { ns: title.ns });
+          return (
+            title[i18n.language] ?? title['en-US'] ?? Object.values(title)[0]
+          );
+        };
         return (
           <section
             key={kind}
@@ -123,7 +123,7 @@ export function ConversationAssociations({
           >
             <h3 className='flex items-center gap-1.5 text-sm font-semibold'>
               {slot.icon}
-              {label || kind}
+              {label() || kind}
               <span className='font-medium text-muted-foreground tabular-nums'>
                 {items.length}
               </span>
