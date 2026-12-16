@@ -454,6 +454,7 @@ const pagesPtBR: MailPagesResource = {
         setByEnvironment: 'Definido pela variável de ambiente {{name}}',
       },
       change: {
+        reverted: 'Os campos esvaziados usam o valor definido na implantação.',
         shadowed:
           'Ainda não está em uso: a variável de ambiente {{name}} tem prioridade.',
         overridden:

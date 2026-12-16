@@ -458,6 +458,8 @@ const pagesFrFR: MailPagesResource = {
         setByEnvironment: "Défini par la variable d'environnement {{name}}",
       },
       change: {
+        reverted:
+          'Les champs vidés reprennent la valeur définie lors du déploiement.',
         shadowed:
           "Pas encore appliqué : la variable d'environnement {{name}} est prioritaire.",
         overridden:

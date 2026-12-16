@@ -513,6 +513,70 @@ describe('Mail settings saved at runtime', () => {
     expect((await some.overview()).providerTypes).toHaveLength(2);
   });
 
+  it('tells locked fields apart from the rest whether or not the deployment sets them', async () => {
+    const google = { ...gmail, name: undefined };
+    const viewOf = async (locked: readonly string[]) => {
+      const app = await settings({ mail: { providers: { google } }, locked });
+      const view = (await app.overview()).providers.find(
+        (item) => item.name === 'google',
+      )!;
+      return { app, view };
+    };
+    // Everything config.yml sets is locked, yet the Provider can still be renamed or disabled.
+    const { app, view } = await viewOf([
+      'mail.providers.google.clientId',
+      'mail.providers.google.clientSecret',
+    ]);
+    expect(view).toMatchObject({
+      editable: true,
+      readonlyFields: ['clientId', 'clientSecret'],
+    });
+    expect(
+      (await app.patch('providers/google', { enabled: false })).status,
+    ).toBe(200);
+    // Fields nothing sets are locked all the same.
+    expect(
+      (
+        await viewOf([
+          'mail.providers.*.enabled',
+          'mail.providers.google.quota',
+        ])
+      ).view.readonlyFields,
+    ).toEqual(
+      expect.arrayContaining([
+        'enabled',
+        'quota.projectId',
+        'quota.unitsPerUserPerMinute',
+        'quota.unitsPerProjectPerMinute',
+      ]),
+    );
+    expect((await viewOf(['mail.providers.google'])).view).not.toHaveProperty(
+      'editable',
+    );
+  });
+
+  it('changes a Provider whose deployment uses settings the page would not save', async () => {
+    const { patch, mail } = await settings({
+      mail: {
+        providers: {
+          google: {
+            ...gmail,
+            name: undefined,
+            type: 'gmail',
+            tokenEndpoint: 'https://login.example.com/token',
+          },
+        },
+      },
+    });
+    expect((await patch('providers/google', { enabled: false })).status).toBe(
+      200,
+    );
+    expect(mail().providers.google).toMatchObject({
+      enabled: false,
+      tokenEndpoint: 'https://login.example.com/token',
+    });
+  });
+
   it('reports a saved value the environment still overrides, and never saves a copy of it', async () => {
     const { call, patch, overview, mail, config } = await settings({
       env: { ACME_GOOGLE_SECRET: 'fixture-environment-secret' },
@@ -551,6 +615,22 @@ describe('Mail settings saved at runtime', () => {
         variable: 'MAIL_SYNC_BATCH_SIZE',
       },
     });
+    // Asking for the default saves nothing, and still is not what the application uses.
+    await patch('runtime', { syncBatchSize: null });
+    expect(
+      (await patch('runtime', { syncBatchSize: 100, logRetentionDays: 7 })).body
+        .data,
+    ).toMatchObject({
+      takesEffect: 'shadowed',
+      shadowed: [
+        { path: 'mail.syncBatchSize', variable: 'MAIL_SYNC_BATCH_SIZE' },
+      ],
+      syncBatchSize: { value: 150 },
+      logRetentionDays: { value: 7 },
+    });
+    expect(
+      (await patch('runtime', { syncBatchSize: 150 })).body.data.takesEffect,
+    ).toBe('now');
     // The environment alone never counts as a value to return to.
     await patch('runtime', { syncBatchSize: null });
     expect(config.isStored('mail.syncBatchSize')).toBe(false);

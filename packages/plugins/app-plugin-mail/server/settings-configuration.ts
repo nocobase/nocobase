@@ -59,6 +59,7 @@ type WritableConfig = AppConfigAccessor &
       | 'items'
       | 'layers'
       | 'namedEntries'
+      | 'provenance'
       | 'revisions'
       | 'status'
       | 'update'
@@ -100,6 +101,8 @@ export async function readMailSettingsOverview(
             storeEnabled: writable.status().store.name !== 'none',
             canManage,
           },
+          providerGroup: providerGroup(writable),
+          locked: config.get<readonly string[]>('config.locked') ?? [],
           providerTypes: addableTypes(writable, container),
         }
       : {}),
@@ -125,18 +128,20 @@ export async function createMailSettingsProvider(
   const config = requireWritable(app.config);
   const change = await saveChanges(
     config,
-    [
-      {
-        op: 'set',
-        path: providerPath(name),
-        value: {
-          type,
-          ...(title === undefined ? {} : { title }),
-          ...(enabled === undefined ? {} : { enabled }),
-          ...withoutEmpty(settings),
+    {
+      changes: [
+        {
+          op: 'set',
+          path: providerPath(name),
+          value: {
+            type,
+            ...(title === undefined ? {} : { title }),
+            ...(enabled === undefined ? {} : { enabled }),
+            ...withoutEmpty(settings),
+          },
         },
-      },
-    ],
+      ],
+    },
     config.revisions().store,
     actor,
   );
@@ -191,7 +196,7 @@ export async function deleteMailSettingsProvider(
   // Nothing but the store supplies it, so the removal always takes effect at once.
   await saveChanges(
     config,
-    [{ op: 'unset', path: providerPath(name) }],
+    { changes: [{ op: 'unset', path: providerPath(name) }] },
     config.revisions().store,
     context.actorId,
   );
@@ -323,7 +328,8 @@ function isWritable(config: AppConfigAccessor): config is WritableConfig {
     'isStored' in config &&
     'items' in config &&
     'layers' in config &&
-    'namedEntries' in config
+    'namedEntries' in config &&
+    'provenance' in config
   );
 }
 
@@ -339,14 +345,15 @@ function requireProvider(app: SettingsApplication, name: string): void {
   if (!Object.hasOwn(providersOf(app), name)) throw providerNotFound(name);
 }
 
+const providerGroup = (config: WritableConfig) =>
+  config.namedEntries().find(({ path }) => path === 'mail.providers');
+
 /** The built-in types, when a Provider can be added at all: the deployment can lock `mail.providers`. */
 function addableTypes(
   config: WritableConfig,
   container: SettingsApplication['container'],
 ): readonly MailSettingsProviderType[] {
-  const group = config
-    .namedEntries()
-    .find(({ path }) => path === 'mail.providers');
+  const group = providerGroup(config);
   if (!group?.writable || !container.has(mailProviderRegistryToken)) return [];
   const registry = container.resolve(mailProviderRegistryToken);
   return [...BUILT_IN_PROVIDER_TYPES].flatMap((type) => {
@@ -360,17 +367,35 @@ function addableTypes(
 /** Saves the changes, if there are any, and tells whether they are in use or what keeps them from it. */
 async function saveChanges(
   config: WritableConfig,
-  changes: readonly ConfigChange[],
+  { changes, shadowed: kept = [] }: LeafChanges,
   expectedRevision: string,
   actor: string,
 ): Promise<MailSettingsChange> {
-  if (!changes.length)
-    return { takesEffect: 'now', hint: 'Nothing changed.', shadowed: [] };
-  const { takesEffect, hint, shadowed } = await config.update(changes, {
-    expectedRevision,
-    actor,
-  });
-  return { takesEffect, hint, shadowed };
+  const result = changes.length
+    ? await config.update(changes, { expectedRevision, actor })
+    : undefined;
+  const shadowed = [...(result?.shadowed ?? []), ...kept];
+  if (kept.length)
+    return {
+      takesEffect: 'shadowed',
+      hint: `A higher layer keeps the value in use: ${shadowed
+        .map(({ path, variable }) =>
+          variable ? `${path} (${variable})` : path,
+        )
+        .join(', ')}. Remove that override to change it.`,
+      shadowed,
+    };
+  return {
+    takesEffect: result?.takesEffect ?? 'now',
+    hint: result?.hint ?? 'Nothing changed.',
+    shadowed,
+  };
+}
+
+interface LeafChanges {
+  readonly changes: readonly ConfigChange[];
+  /** Values that needed no saving, although something above the store keeps another one in use. */
+  readonly shadowed?: MailSettingsChange['shadowed'];
 }
 
 /** How the configuration shows a secret; sent back, it stands for the value already saved. */
@@ -384,13 +409,14 @@ function leafChanges(
   config: WritableConfig,
   path: string,
   values: object,
-): ConfigChange[] {
+): LeafChanges {
   // Unmasked, to compare secrets; without the environment, which a saved value neither replaces nor returns to.
   const { defaults, deployment = [] } = config.layers({ redacted: false });
   const bases = [
     ...deployment.map((source) => source.values).reverse(),
     defaults,
   ];
+  const shadowed: { path: string; variable?: string }[] = [];
   const changesOf = (parent: string, entries: object): ConfigChange[] =>
     Object.entries(entries).flatMap(([key, value]): ConfigChange[] => {
       const child = `${parent}.${key}`;
@@ -401,13 +427,26 @@ function leafChanges(
       const base = bases
         .map((layer) => valueAt(layer, child))
         .find((item) => item !== undefined);
-      if (next === null || next === base)
-        return config.isStored(child) ? [{ op: 'unset', path: child }] : [];
+      if (next === null || next === base) {
+        if (config.isStored(child)) return [{ op: 'unset', path: child }];
+        const origin = config.provenance(child);
+        if (
+          (origin?.source === 'env' || origin?.source === 'runtime') &&
+          config.get(child) !== next
+        )
+          shadowed.push({
+            path: child,
+            ...(origin.source === 'env' && origin.variable
+              ? { variable: origin.variable }
+              : {}),
+          });
+        return [];
+      }
       return next === config.get(child)
         ? []
         : [{ op: 'set', path: child, value: next }];
     });
-  return changesOf(path, values);
+  return { changes: changesOf(path, values), shadowed };
 }
 
 function valueAt(values: ConfigMap, path: string): unknown {

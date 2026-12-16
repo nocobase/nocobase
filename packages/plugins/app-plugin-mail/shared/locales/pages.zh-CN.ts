@@ -410,6 +410,7 @@ const pagesZhCN: MailPagesResource = {
         setByEnvironment: '由环境变量 {{name}} 设置',
       },
       change: {
+        reverted: '清空的项沿用部署时设置的值。',
         shadowed: '暂未生效：环境变量 {{name}} 的值优先。',
         overridden: '暂未生效：部署配置的值优先。',
         restart: '重启应用后生效。',

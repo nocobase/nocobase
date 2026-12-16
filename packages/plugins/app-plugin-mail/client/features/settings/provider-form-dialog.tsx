@@ -33,6 +33,7 @@ import { FormField } from './form-field.js';
 import {
   createProviderInput,
   defaultProviderTitle,
+  keepsEmptied,
   providerFormErrors,
   providerFormValues,
   updateProviderInput,
@@ -119,6 +120,12 @@ export function ProviderFormDialog({
           name: values.title.trim(),
         }),
         change,
+        provider !== undefined &&
+          keepsEmptied(
+            initial,
+            values,
+            providerFormValues(change, types, newTitle),
+          ),
       );
       onSaved();
     } catch (cause) {

@@ -432,6 +432,7 @@ const pagesJaJP: MailPagesResource = {
         setByEnvironment: '環境変数 {{name}} で設定されています',
       },
       change: {
+        reverted: '空にした項目には、デプロイ時に設定された値が使われます。',
         shadowed:
           'まだ反映されていません。環境変数 {{name}} の値が優先されます。',
         overridden: 'まだ反映されていません。デプロイ設定の値が優先されます。',

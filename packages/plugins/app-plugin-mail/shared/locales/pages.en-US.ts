@@ -442,6 +442,7 @@ const pagesEnUS = {
         setByEnvironment: 'Set by the environment variable {{name}}',
       },
       change: {
+        reverted: 'Emptied fields use the value set by the deployment.',
         shadowed:
           'Not in use yet: the environment variable {{name}} still sets it.',
         overridden: 'Not in use yet: the deployment still sets it.',

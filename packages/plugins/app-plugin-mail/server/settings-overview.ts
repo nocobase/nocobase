@@ -1,4 +1,8 @@
-import type { AppConfigItem } from '@nocobase/app-server/config';
+import {
+  matchesConfigPath,
+  type AppConfigItem,
+  type ConfigNamedEntryGroup,
+} from '@nocobase/app-server/config';
 import { joinBasePath } from '@nocobase/app-server/support';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -37,6 +41,10 @@ export interface MailSettingsOverviewInput {
    * and whether a saved one would apply. Absent when the configuration cannot tell, and every source is then unknown.
    */
   readonly items?: readonly AppConfigItem[];
+  /** What `mail.providers` takes, by Provider type (`AppConfig.namedEntries()`). */
+  readonly providerGroup?: ConfigNamedEntryGroup;
+  /** The paths `config.locked` keeps from being changed at runtime. */
+  readonly locked?: readonly string[];
   /** How the settings can be changed at runtime; absent when they cannot. */
   readonly configuration?: MailSettingsConfiguration;
   /** The types a Provider can be added as; empty while the deployment locks adding one. */
@@ -110,10 +118,7 @@ export function buildMailSettingsOverview(
         enabled: provider.enabled !== false,
         ...(provider.configured === false
           ? {}
-          : providerChanges(
-              provider.type,
-              mailProviderItems(input.items ?? [], provider.name),
-            )),
+          : providerChanges(provider, input)),
         settings: summarizeProviderSettings(
           provider.configured === false
             ? undefined
@@ -195,25 +200,42 @@ export function isRuntimeProvider(items: readonly AppConfigItem[]): boolean {
   );
 }
 
-/** What may be changed about a Provider: the deployment can lock all of it, or only some fields. */
+/**
+ * What may be changed about a Provider. The deployment can lock all of it or only some fields, including ones it does
+ * not set, which have no item of their own.
+ */
 function providerChanges(
-  type: string,
-  items: readonly AppConfigItem[],
+  { name, type }: MailProviderView,
+  {
+    items = [],
+    providerGroup,
+    locked = [],
+    configuration,
+  }: MailSettingsOverviewInput,
 ): Pick<MailSettingsProviderView, 'editable' | 'deletable' | 'readonlyFields'> {
-  const fields = items.flatMap(({ path, editable }) => {
-    const field = path.split('.').slice(3).join('.');
-    return field === 'type' ? [] : [{ field, editable }];
+  if (!configuration?.storeEnabled) return {};
+  const own = mailProviderItems(items, name);
+  const entry = `mail.providers.${name}`;
+  const byPath = new Map(own.map((item) => [item.path, item]));
+  const isLocked = (path: string) =>
+    locked.some(
+      (pattern) =>
+        matchesConfigPath(pattern, path) ||
+        matchesConfigPath(`${pattern}.**`, path),
+    );
+  const fields = BUILT_IN_PROVIDER_TYPES.has(type)
+    ? (providerGroup?.variants[type]?.fields ?? []).map(({ path }) => path)
+    : [];
+  const readonlyFields = fields.filter((field) => {
+    const path = `${entry}.${field}`;
+    const item = byPath.get(path);
+    return item ? !item.editable : isLocked(path);
   });
-  const readonlyFields = fields.flatMap(({ field, editable }) =>
-    editable ? [] : [field],
-  );
   return {
-    ...(BUILT_IN_PROVIDER_TYPES.has(type) &&
-    readonlyFields.length < fields.length
+    ...(readonlyFields.length < fields.length
       ? { editable: true, ...(readonlyFields.length ? { readonlyFields } : {}) }
       : {}),
-    ...(isRuntimeProvider(items) &&
-    items.every((item) => item.readonlyReason !== 'locked')
+    ...(isRuntimeProvider(own) && !own.some(({ path }) => isLocked(path))
       ? { deletable: true }
       : {}),
   };

@@ -372,6 +372,41 @@ describe('[UI] Mail settings page', () => {
     );
   });
 
+  it('says when an emptied field returns to the value of the deployment', async () => {
+    const user = userEvent.setup();
+    const tenant = provider({
+      name: 'ms',
+      type: 'microsoft',
+      connection: 'oauth',
+      editable: true,
+      settings: {
+        clientId: 'id',
+        tenant: 'acme',
+        secrets: { clientSecret: true },
+      },
+    });
+    manage([tenant]);
+    mail.updateSettingsProvider.mockResolvedValue({ ...tenant, ...applied });
+    const { toasts } = await render();
+    await openMenu(user, 'ms');
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Provider' });
+    await user.clear(within(dialog).getByRole('textbox', { name: /^Tenant/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(toasts()).toMatchObject([
+        {
+          type: 'info',
+          description: 'Emptied fields use the value set by the deployment.',
+        },
+      ]),
+    );
+    expect(mail.updateSettingsProvider).toHaveBeenCalledWith('ms', {
+      revision: '7',
+      tenant: null,
+    });
+  });
+
   it('asks before disabling a Provider in use and never deletes it', async () => {
     const user = userEvent.setup();
     manage([
@@ -489,6 +524,83 @@ describe('[UI] Mail settings page', () => {
       expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
         revision: '7',
         pushEnabled: false,
+      }),
+    );
+  });
+
+  it('leaves an untouched push address as the deployment wrote it', async () => {
+    const user = userEvent.setup();
+    manage();
+    const data = await mail.getSettingsOverview();
+    mail.getSettingsOverview.mockResolvedValue({
+      ...data,
+      runtime: {
+        ...data.runtime,
+        pushEnabled: { value: false, source: 'store', editable: true },
+        pushWebhookUrl: {
+          value: 'https://mail.acme.com/hooks/',
+          source: 'config',
+        },
+        pushWebhookSecretConfigured: { value: true, source: 'config' },
+      },
+    });
+    mail.updateRuntimeSettings.mockResolvedValue({
+      ...overview.runtime,
+      ...applied,
+    });
+    await render('/?tab=runtime');
+    await editGroup(user, 'Instant new mail');
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+        revision: '7',
+        pushEnabled: true,
+      }),
+    );
+  });
+
+  it('changes the push address while the environment keeps push on', async () => {
+    const user = userEvent.setup();
+    manage();
+    const data = await mail.getSettingsOverview();
+    mail.getSettingsOverview.mockResolvedValue({
+      ...data,
+      runtime: {
+        ...data.runtime,
+        pushEnabled: { value: true, source: 'environment' },
+        pushWebhookUrl: {
+          value: 'https://mail.acme.com/hooks',
+          source: 'store',
+          editable: true,
+        },
+        pushWebhookSecretConfigured: {
+          value: true,
+          source: 'store',
+          editable: true,
+        },
+      },
+    });
+    mail.updateRuntimeSettings.mockResolvedValue({
+      ...overview.runtime,
+      ...applied,
+    });
+    await render('/?tab=runtime');
+    await editGroup(user, 'Instant new mail');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    const address = within(dialog).getByRole('textbox');
+    await user.clear(address);
+    await user.type(address, 'https://new.acme.com/hooks');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+        revision: '7',
+        pushWebhookUrl: 'https://new.acme.com/hooks',
       }),
     );
   });

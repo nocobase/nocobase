@@ -444,6 +444,8 @@ const pagesDeDE: MailPagesResource = {
         setByEnvironment: 'Durch die Umgebungsvariable {{name}} festgelegt',
       },
       change: {
+        reverted:
+          'Geleerte Felder verwenden den bei der Bereitstellung festgelegten Wert.',
         shadowed:
           'Noch nicht wirksam: Die Umgebungsvariable {{name}} hat Vorrang.',
         overridden: 'Noch nicht wirksam: Die Bereitstellung hat Vorrang.',

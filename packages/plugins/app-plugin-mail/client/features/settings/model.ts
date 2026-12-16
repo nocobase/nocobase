@@ -45,9 +45,15 @@ export function runtimeGroupEditable(
   if (group === 'sync')
     return RUNTIME_FORM_FIELDS.some(({ key }) => runtime[key].editable);
   if (group === 'oauth') return runtime.oauthReturnUrl.editable === true;
+  // Kept on by the deployment, its address and secret may still be changed here.
+  if (!runtime.pushEnabled.editable)
+    return (
+      runtime.pushEnabled.value &&
+      (runtime.pushWebhookUrl.editable === true ||
+        runtime.pushWebhookSecretConfigured.editable === true)
+    );
   // The switch takes an address and a secret, which have to be set or editable.
   return (
-    runtime.pushEnabled.editable === true &&
     (runtime.pushWebhookUrl.value !== null ||
       runtime.pushWebhookUrl.editable === true) &&
     (runtime.pushWebhookSecretConfigured.value ||

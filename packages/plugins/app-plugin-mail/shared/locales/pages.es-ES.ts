@@ -454,6 +454,8 @@ const pagesEsES: MailPagesResource = {
         setByEnvironment: 'Definido por la variable de entorno {{name}}',
       },
       change: {
+        reverted:
+          'Los campos vaciados usan el valor definido en el despliegue.',
         shadowed:
           'Aún no se aplica: la variable de entorno {{name}} tiene prioridad.',
         overridden:

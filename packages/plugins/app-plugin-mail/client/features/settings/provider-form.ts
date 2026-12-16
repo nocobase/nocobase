@@ -143,6 +143,26 @@ export function wholeNumber(
   return number >= min && number <= max ? number : undefined;
 }
 
+/** Whether a text emptied in the form still has a value once saved: removing the saved one brought back another. */
+export function keepsEmptied(
+  initial: ProviderFormValues,
+  submitted: ProviderFormValues,
+  saved: ProviderFormValues,
+): boolean {
+  return (
+    [
+      'tenant',
+      'pushTopicName',
+      'quotaProjectId',
+      'quotaPerUser',
+      'quotaPerProject',
+      'sentFolder',
+    ] as const
+  ).some(
+    (key) => initial[key] && !submitted[key].trim() && Boolean(saved[key]),
+  );
+}
+
 export function createProviderInput(
   values: ProviderFormValues,
 ): MailCreateSettingsProviderInput {

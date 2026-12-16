@@ -134,6 +134,8 @@ export const mailEnvironmentMappings: Readonly<
 interface MailProviderProblem {
   readonly field?: string;
   readonly message: string;
+  /** Only holds for a saved value: one the deployment wrote was accepted before these rules existed. */
+  readonly savedOnly?: boolean;
 }
 
 const isText = (value: unknown): value is string =>
@@ -208,9 +210,12 @@ function storedProviderProblems(
   const check = (field: string, valid: boolean, message: string) => {
     if (!valid) problems.push({ field, message });
   };
+  const checkSaved = (field: string, valid: boolean, message: string) => {
+    if (!valid) problems.push({ field, message, savedOnly: true });
+  };
   for (const key of ['scopes', 'pushLabelIds']) {
     const list = provider[key];
-    check(
+    checkSaved(
       key,
       list === undefined || (Array.isArray(list) && list.every(isText)),
       'must be a list of non-empty texts.',
@@ -225,7 +230,7 @@ function storedProviderProblems(
     'draftsFolder',
     'password',
   ])
-    check(
+    checkSaved(
       key,
       provider[key] === undefined || isText(provider[key]),
       'must be a non-empty text.',
@@ -237,7 +242,7 @@ function storedProviderProblems(
     'authorityBaseUrl',
     'graphBaseUrl',
   ])
-    check(
+    checkSaved(
       key,
       provider[key] === undefined || isProviderApiUrl(provider[key]),
       'must be an HTTPS address of the Google or Microsoft API.',
@@ -402,13 +407,14 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
     for (const [name, provider] of Object.entries(value.providers ?? {})) {
       const path = 'providers.' + name;
       if (!context.isStored?.(path)) continue;
-      for (const { field, message } of [
+      for (const { field, message, savedOnly } of [
         ...providerProblems(provider),
         ...(BUILT_IN_PROVIDER_TYPES.has(provider?.type)
           ? storedProviderProblems(provider)
           : []),
       ])
-        context.error(field ? `${path}.${field}` : path, message);
+        if (!savedOnly || context.isStored(`${path}.${field}`))
+          context.error(field ? `${path}.${field}` : path, message);
     }
     if (
       value.pushEnabled !== undefined &&

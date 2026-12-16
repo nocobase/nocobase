@@ -34,16 +34,29 @@ export function useProviderTitle(): (provider: {
     );
 }
 
-/** Says that a change is saved and, while it is not in use, what keeps it from that. */
+/** Says that a change is saved and, while it is not in use as typed, what keeps it from that. */
 export function useSavedToast(): (
   title: string,
   change: MailSettingsChange,
+  /** Whether an emptied field still has a value, which the deployment gives. */
+  reverted?: boolean,
 ) => void {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const toaster = useToaster();
-  return (title, { takesEffect, shadowed }) => {
+  return (title, { takesEffect, shadowed }, reverted = false) => {
     if (takesEffect === 'now') {
-      toaster.show({ type: 'success', title });
+      toaster.show(
+        reverted
+          ? {
+              type: 'info',
+              title,
+              description: t('pages.settings.change.reverted', {
+                defaultValue:
+                  'Emptied fields use the value set by the deployment.',
+              }),
+            }
+          : { type: 'success', title },
+      );
       return;
     }
     const names = shadowed.flatMap(({ variable }) =>

@@ -411,6 +411,7 @@ const pagesZhTW: MailPagesResource = {
         setByEnvironment: '由環境變數 {{name}} 設定',
       },
       change: {
+        reverted: '清空的項目沿用部署時設定的值。',
         shadowed: '尚未生效：環境變數 {{name}} 的值優先。',
         overridden: '尚未生效：部署設定的值優先。',
         restart: '重新啟動應用程式後生效。',

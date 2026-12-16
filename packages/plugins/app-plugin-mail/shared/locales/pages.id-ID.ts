@@ -437,6 +437,8 @@ const pagesIdID: MailPagesResource = {
         setByEnvironment: 'Diatur oleh variabel lingkungan {{name}}',
       },
       change: {
+        reverted:
+          'Kolom yang dikosongkan memakai nilai yang ditetapkan saat deployment.',
         shadowed:
           'Belum berlaku: variabel lingkungan {{name}} lebih diutamakan.',
         overridden: 'Belum berlaku: konfigurasi deployment lebih diutamakan.',

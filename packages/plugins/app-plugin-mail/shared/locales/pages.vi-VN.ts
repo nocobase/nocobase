@@ -430,6 +430,8 @@ const pagesViVN: MailPagesResource = {
         setByEnvironment: 'Được đặt bởi biến môi trường {{name}}',
       },
       change: {
+        reverted:
+          'Các trường đã xóa trống dùng giá trị được đặt khi triển khai.',
         shadowed: 'Chưa có hiệu lực: biến môi trường {{name}} được ưu tiên.',
         overridden: 'Chưa có hiệu lực: cấu hình triển khai được ưu tiên.',
         restart: 'Có hiệu lực sau khi khởi động lại ứng dụng.',

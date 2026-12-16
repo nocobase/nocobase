@@ -134,8 +134,9 @@ function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
   const id = useId();
   const { runtime } = overview;
   const saved = runtime.pushWebhookSecretConfigured.value;
+  const canSwitch = runtime.pushEnabled.editable === true;
   const initial = {
-    enabled: isPushOn(runtime),
+    enabled: canSwitch ? isPushOn(runtime) : runtime.pushEnabled.value,
     address:
       runtime.pushWebhookUrl.value ??
       suggestedWebhookAddress(runtime.oauthCallbackUrl.value),
@@ -143,10 +144,16 @@ function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
   const [enabled, setEnabled] = useState(initial.enabled);
   const [address, setAddress] = useState(initial.address);
   const [secret, setSecret] = useState(() =>
-    saved ? '' : generatePushSecret(),
+    saved || !runtime.pushWebhookSecretConfigured.editable
+      ? ''
+      : generatePushSecret(),
   );
   const [submitted, setSubmitted] = useState(false);
+  // An address nobody touched stays as it is written, whoever set it.
+  const keepsAddress =
+    runtime.pushWebhookUrl.value !== null && address === initial.address;
   const url = address.trim().replace(/\/+$/u, '');
+  const invalidAddress = !keepsAddress && !isWebhookAddress(url);
   const gmail = overview.providers.filter(
     (provider) => provider.type === 'gmail' && provider.source === 'config',
   );
@@ -161,13 +168,11 @@ function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
       id={id}
       save={() => {
         setSubmitted(true);
-        if (enabled && !isWebhookAddress(url)) return false;
+        if (enabled && invalidAddress) return false;
         return mail.updateRuntimeSettings({
           revision: overview.configuration?.revision ?? '',
-          pushEnabled: enabled,
-          ...(enabled && url !== runtime.pushWebhookUrl.value
-            ? { pushWebhookUrl: url }
-            : {}),
+          ...(canSwitch ? { pushEnabled: enabled } : {}),
+          ...(enabled && !keepsAddress ? { pushWebhookUrl: url } : {}),
           ...(enabled && secret ? { pushWebhookSecret: secret } : {}),
         });
       }}
@@ -176,7 +181,11 @@ function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
       })}
     >
       <label className='flex w-fit items-center gap-2 text-sm font-medium'>
-        <Checkbox checked={enabled} onCheckedChange={setEnabled} />
+        <Checkbox
+          checked={enabled}
+          disabled={!canSwitch}
+          onCheckedChange={setEnabled}
+        />
         {t('pages.settings.runtime.pushEnable', {
           defaultValue: 'Receive new mail instantly',
         })}
@@ -184,7 +193,7 @@ function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
       {enabled ? (
         <>
           <FormField
-            error={submitted && !isWebhookAddress(url) ? 'https' : undefined}
+            error={submitted && invalidAddress ? 'https' : undefined}
             id={`${id}-address`}
             label={t('pages.settings.runtime.pushAddress', {
               defaultValue: 'Address that receives the notifications',
