@@ -24,7 +24,19 @@ export {
   type AgentSlotProps,
   type AgentSlotRegistration,
   type AgentSlots,
+  type AgentAssociations,
   type AgentToolRendererRegistration,
   type AgentToolRenderers,
   type AgentsUi,
 } from './ui-registry.js';
+export {
+  ConversationAssociationsProvider,
+  type AssociationSectionProps,
+  type ConversationAssociationOptions,
+  type ConversationAssociationSlot,
+} from './chat/associations.js';
+export type {
+  ConversationLink,
+  ConversationLinkTitle,
+  ConversationLinkView,
+} from '../shared/conversations.js';

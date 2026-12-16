@@ -23,6 +23,7 @@ import type {
   ConversationUsage,
   ConversationRunner,
   ConversationLink,
+  ConversationLinkTitle,
   ConversationLinkView,
   ConversationNotice,
   ConversationDetail,
@@ -106,7 +107,7 @@ export type ConversationRules = (
 export interface ConversationLinkKind {
   /** `CONVERSATION_LINK_KIND_PATTERN`; a key is registered once. */
   readonly key: string;
-  readonly title?: I18nText;
+  readonly title?: ConversationLinkTitle;
   /**
    * How each of `targetIds` looks to `userId`, leaving out the ones they may not see. Database reads on `conn` only: it
    * is also read in the claim's transaction, for the "Linked work" section of each turn. Without it the owner may tie

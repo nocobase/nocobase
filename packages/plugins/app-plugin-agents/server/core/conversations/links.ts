@@ -108,7 +108,9 @@ export function createConversationLinks(
     row: LinkRecord,
     found: ReadonlyMap<string, ConversationLinkView>,
   ): ConversationLink {
+    const title = kinds.get(row.kind)?.title;
     return {
+      ...(title ? { title } : {}),
       id: row.id,
       conversationId: row.conversationId,
       kind: row.kind,

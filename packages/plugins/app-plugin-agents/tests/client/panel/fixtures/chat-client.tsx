@@ -1791,6 +1791,25 @@ export const useChatAgents: typeof Chat.useChatAgents = () =>
 export const useChatAgentsAvailable: typeof Chat.useChatAgentsAvailable = () =>
   configuredAgents().some((agent) => agent.mode === 'online');
 
+export const useDefaultChatAgent: typeof Chat.useDefaultChatAgent = (
+  picked = null,
+) => {
+  const panel = useChatPanel();
+  const agents = useChatAgents().data ?? [];
+  const first = agents.find((agent) => agent.mode === 'online') ?? null;
+  return {
+    agent:
+      picked === 'online'
+        ? first
+        : (newConversationAgent(agents, picked, panel.lastAgentId) ?? first),
+    agents,
+    ready: true,
+    loading: false,
+    chatAgentsAvailable: !!first,
+    remember: (id) => panel.rememberAgent?.(id),
+  };
+};
+
 // The demo's runners report no runtimes to switch to and the person keeps every agent's default effort.
 export const useConversationRunners: typeof Chat.useConversationRunners = () =>
   query([]);
