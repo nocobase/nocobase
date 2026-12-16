@@ -1,3 +1,4 @@
+import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import {
   backend,
@@ -64,42 +65,31 @@ export async function scan(
         path.resolve(file),
       ],
       signal,
-      (line) => visit(parse(line, kind.startsWith('bsd'))),
+      { line: (line) => visit(parse(line, kind.startsWith('bsd'))) },
     );
     return;
   }
   const { list } = await import('tar');
-  // Throwing from a parser event would escape the promise.
-  let failure: Error | undefined;
   await list({
-    file,
+    input: createReadStream(file, { signal }),
     strict: true,
-    onReadEntry(entry) {
-      if (failure || signal.aborted) return;
-      const { type, path, size, linkpath } = entry;
-      try {
-        visit({
-          path,
-          size,
-          type:
-            type === 'OldFile'
-              ? 'File'
-              : type === 'File' ||
-                  type === 'Directory' ||
-                  type === 'Link' ||
-                  type === 'SymbolicLink'
-                ? type
-                : 'Other',
-          ...(linkpath ? { linkpath } : {}),
-        });
-      } catch (error) {
-        failure =
-          error instanceof TarError ? error : new TarError('ARCHIVE_FAILED');
-      }
+    onEntry({ type, path, size, linkpath }) {
+      visit({
+        path,
+        size,
+        type:
+          type === 'OldFile'
+            ? 'File'
+            : type === 'File' ||
+                type === 'Directory' ||
+                type === 'Link' ||
+                type === 'SymbolicLink'
+              ? type
+              : 'Other',
+        ...(linkpath ? { linkpath } : {}),
+      });
     },
   });
-  if (failure) throw failure;
-  signal.throwIfAborted();
 }
 
 export function listArchive(

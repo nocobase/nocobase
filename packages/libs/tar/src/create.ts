@@ -7,6 +7,7 @@ import {
   rename,
   rm,
 } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -17,7 +18,6 @@ import {
   TarError,
   type TarOptions,
 } from './backend.ts';
-import { fallback } from './fallback.ts';
 
 export interface CreateOptions extends TarOptions {
   cwd: string;
@@ -78,63 +78,68 @@ export function createArchive(
         options.exclusive || options.atomic ? 'wx' : 'w',
         options.mode,
       );
-      await handle.close();
-      if (kind === 'node-tar') {
-        await fallback(
-          {
-            action: 'create',
-            file: output,
-            cwd: options.cwd,
-            entries,
-            portable: options.portable,
-            gzip: options.gzip ?? true,
-            mode: options.mode,
-          },
-          signal,
-        );
-      } else {
-        const list = path.join(temp, 'entries');
-        const manifest = await open(list, 'wx', 0o600);
-        try {
-          for (let i = 0; i < entries.length; i += 1024)
-            await manifest.writeFile(
-              entries.slice(i, i + 1024).join('\0') + '\0',
-              { signal },
-            );
-        } finally {
-          await manifest.close();
+      try {
+        if (kind === 'node-tar') {
+          const { create } = await import('tar');
+          // Prefix @ operands to avoid node-tar treating them as archives to inline.
+          const stream = create(
+            {
+              cwd: options.cwd,
+              strict: true,
+              noDirRecurse: true,
+              gzip: options.gzip ?? true,
+              portable: options.portable,
+            },
+            entries.map((name) => (name.startsWith('@') ? './' + name : name)),
+          );
+          await pipeline(stream, handle.createWriteStream(), { signal });
+        } else {
+          const list = path.join(temp, 'entries');
+          const manifest = await open(list, 'wx', 0o600);
+          try {
+            for (let i = 0; i < entries.length; i += 1024)
+              await manifest.writeFile(
+                entries.slice(i, i + 1024).join('\0') + '\0',
+                { signal },
+              );
+          } finally {
+            await manifest.close();
+          }
+          const portable = kind.startsWith('bsd')
+            ? [
+                '--uid',
+                '0',
+                '--gid',
+                '0',
+                '--uname',
+                '',
+                '--gname',
+                '',
+                '--no-xattrs',
+                '--no-acls',
+              ]
+            : ['--owner=0', '--group=0', '--numeric-owner'];
+          await run(
+            'creation',
+            [
+              '-c',
+              ...compression(kind, options.gzip, true),
+              ...(options.portable ? portable : []),
+              '-f',
+              '-',
+              '-C',
+              path.resolve(options.cwd),
+              '--null',
+              '--no-recursion',
+              '-T',
+              path.resolve(list),
+            ],
+            signal,
+            { output: handle.fd },
+          );
         }
-        const portable = kind.startsWith('bsd')
-          ? [
-              '--uid',
-              '0',
-              '--gid',
-              '0',
-              '--uname',
-              '',
-              '--gname',
-              '',
-              '--no-xattrs',
-              '--no-acls',
-            ]
-          : ['--owner=0', '--group=0', '--numeric-owner'];
-        await run(
-          'creation',
-          [
-            '-c',
-            ...compression(kind, options.gzip, true),
-            ...(options.portable ? portable : []),
-            '-f',
-            path.resolve(output),
-            '-C',
-            path.resolve(options.cwd),
-            '--null',
-            '--no-recursion',
-            '-T',
-            path.resolve(list),
-          ],
-          signal,
-        );
+      } finally {
+        await handle.close();
       }
       signal.throwIfAborted();
       if (options.atomic) {

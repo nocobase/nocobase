@@ -48,6 +48,6 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "tar": "catalog:"
+    "tar": "^8.1.9"
   }
 }

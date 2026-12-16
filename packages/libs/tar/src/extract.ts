@@ -1,3 +1,4 @@
+import { createReadStream } from 'node:fs';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,13 +10,14 @@ import {
   TarError,
   type TarOptions,
 } from './backend.ts';
-import { fallback } from './fallback.ts';
 import { scan, type TarEntry } from './list.ts';
 
 export interface ExtractOptions extends TarOptions {
+  /** Restricts the safe default types (File, Directory and Link). */
   allowedTypes?: readonly TarEntry['type'][];
   reservedRootPaths?: readonly string[];
   noDuplicates?: boolean;
+  /** Exact archive names, before stripping path components. */
   entries?: readonly string[];
   strip?: number;
   validateEntry?: (entry: TarEntry) => void;
@@ -85,11 +87,20 @@ async function extractChecked(
   const kind = await backend(signal);
   const entries = options.entries && [...options.entries];
   if (entries?.length === 0) return;
-  if (kind === 'node-tar')
-    return fallback(
-      { action: 'extract', file, cwd, entries, strip: options.strip },
-      signal,
-    );
+  if (kind === 'node-tar') {
+    const { extract } = await import('tar');
+    const selected = entries && new Set(entries);
+    await extract({
+      input: createReadStream(file, { signal }),
+      cwd,
+      strict: true,
+      strip: options.strip,
+      preservePaths: false,
+      preserveOwner: false,
+      filter: (name) => !selected || selected.has(name),
+    });
+    return;
+  }
   // bsdtar treats operands as patterns even after --.
   if (kind.startsWith('bsd') && entries?.some((name) => /[*?\\[]/.test(name)))
     throw new TarError('UNSAFE_ENTRY');
@@ -124,6 +135,7 @@ export function extractArchive(
 }
 
 export interface ReadOptions extends Omit<ExtractOptions, 'entries' | 'strip'> {
+  /** Limits apply to selected files only. */
   maxEntryBytes?: number;
   maxFiles?: number;
 }

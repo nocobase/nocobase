@@ -18,6 +18,16 @@ function: Application deployment builds
     "key": "app-build.portable-archive",
     "title": "An operator runs the local Default app archive outside the repository",
     "expected": "The extracted app starts with its runtime overrides and patches intact and requires no paths back to the developer's checkout."
+  },
+  {
+    "key": "app-build.reject-unsafe-archive",
+    "title": "An operator installs a release containing an unsafe archive entry",
+    "expected": "The installer rejects the archive before writing any of its contents and the active release stays unchanged."
+  },
+  {
+    "key": "app-build.remote-manifest",
+    "title": "An operator checks a release with conflicting manifests before remote installation",
+    "expected": "Remote installation stops before uploading the archive to the target server."
   }
 ]
 ```

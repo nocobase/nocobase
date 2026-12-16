@@ -71,15 +71,26 @@ export function run(
   phase: Phase,
   args: string[],
   signal: AbortSignal,
-  line?: (text: string) => void,
-  command = 'tar',
+  {
+    line,
+    command = 'tar',
+    output,
+  }: {
+    line?: (text: string) => void;
+    command?: string;
+    output?: number;
+  } = {},
 ): Promise<void> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       detached: true,
       env: env(phase === 'creation'),
-      stdio: ['ignore', 'pipe', phase === 'probe' ? 'pipe' : 'ignore'],
+      stdio: [
+        'ignore',
+        output ?? 'pipe',
+        phase === 'probe' ? 'pipe' : 'ignore',
+      ],
     });
     let failure: Error | undefined;
     let escalation: NodeJS.Timeout | undefined;
@@ -143,15 +154,12 @@ export function run(
 async function version(command: string, signal: AbortSignal): Promise<string> {
   let output = '';
   try {
-    await run(
-      'probe',
-      ['--version'],
-      signal,
-      (line) => {
-        output += line;
-      },
+    await run('probe', ['--version'], signal, {
       command,
-    );
+      line(text) {
+        output += text;
+      },
+    });
     return output;
   } catch {
     signal.throwIfAborted();
