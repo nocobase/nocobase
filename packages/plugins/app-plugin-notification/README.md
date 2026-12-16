@@ -62,7 +62,9 @@ const release = kinds.register({
   businessRule: 'Every submitted request',
   locales: ['en-US'],
   languagePolicy: 'English',
-  variables: [{ name: 'title', description: 'Request title', group: 'Request' }],
+  variables: [
+    { name: 'title', description: 'Request title', group: 'Request' },
+  ],
   channels: { 'in-app': 'required', 'web-push': 'on', email: 'off' },
   content: ({ data, channelType, targetUrl }) => ({
     title: `Approve ${String(data.title)}`,

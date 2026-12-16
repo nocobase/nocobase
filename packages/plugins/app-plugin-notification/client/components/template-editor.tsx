@@ -136,13 +136,14 @@ export function TemplateEditor({
             <ChevronDown aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent
+            className='w-max max-w-[min(20rem,var(--available-width))] [overflow-wrap:anywhere]'
             finalFocus={() => insertionTarget.current ?? true}
           >
             {Array.from(groups, ([label, entries]) =>
               label ? (
                 <DropdownMenuSub key={label}>
                   <DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className='max-h-[min(22rem,var(--available-height))] overflow-y-auto'>
+                  <DropdownMenuSubContent className='max-h-[min(22rem,var(--available-height))] max-w-[min(20rem,var(--available-width))] [overflow-wrap:anywhere]'>
                     {entries.map(item)}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
