@@ -125,6 +125,24 @@ describe('sql collection', () => {
       const invalid = 'select custom_report(7) as total';
       const fields = [{ name: 'total', type: 'integer', interface: 'integer' }];
 
+      it('checks function calls before running preview SQL and allows the same text in a literal', async () => {
+        const resource = agent.resource('sqlCollection');
+        const query = vi.spyOn(db.sequelize, 'query');
+        try {
+          const rejected = await resource.execute({ values: { sql: invalid } });
+          expect(rejected.status).toBe(400);
+          expect(query.mock.calls.some(([statement]) => String(statement).includes('custom_report('))).toBe(false);
+        } finally {
+          query.mockRestore();
+        }
+
+        const preview = await resource.execute({
+          values: { sql: "select 'custom_report(7)' as label, abs(-7) as total" },
+        });
+        expect(preview.status).toBe(200);
+        expect(preview.body.data.data).toEqual([{ label: 'custom_report(7)', total: 7 }]);
+      });
+
       it('rejects unsupported functions before creating a collection or any row in a batch', async () => {
         const collections = agent.resource('collections');
         const values = { name, template: 'sql', sql: invalid };
@@ -154,7 +172,7 @@ describe('sql collection', () => {
         expect((await agent.resource(name).list()).body.data).toEqual([{ total: 7 }]);
       });
 
-      it('skips definition validation for metadata changes, previews and reads of legacy SQL', async () => {
+      it('skips definition validation for metadata changes and reads of legacy SQL', async () => {
         const astify = vi.spyOn(sqlParser, 'astify');
         try {
           const collections = agent.resource('collections');
@@ -170,7 +188,7 @@ describe('sql collection', () => {
           expect((await collections.apply({ values: { name, title: 'Totals' } })).status).toBe(200);
           expect((await resource.update({ filterByTk: name, values: { title: 'Report' } })).status).toBe(200);
           expect((await resource.setFields({ filterByTk: name, values: { fields } })).status).toBe(200);
-          expect((await resource.execute({ values: { sql: legacySQL } })).body.data.data).toEqual([{ total: 65 }]);
+          expect((await agent.resource(name).list()).body.data).toEqual([{ total: 65 }]);
           const model = db.getModel(name) as typeof SQLModel;
           expect(model.sql).toBe(legacySQL);
           expect(await model.findAll({ raw: true })).toEqual([{ total: 65 }]);

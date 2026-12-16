@@ -12,7 +12,7 @@ import { Transaction } from '@nocobase/database';
 import { cloneDeep, has, isPlainObject, pick, toPath } from 'lodash';
 import { SQLCollection, SQLModel } from '../sql-collection';
 import { checkSQLDefinition } from '../sql-collection/query-validation';
-import { checkSQL, hasSQLDefinition } from '../utils';
+import { hasSQLDefinition } from '../utils';
 
 type CollectionValues = {
   fields?: { name: string; key?: string }[];
@@ -84,7 +84,7 @@ export default {
         ctx.throw(400, ctx.t('Please enter a SQL statement'));
       }
       try {
-        checkSQL(sql);
+        checkSQLDefinition(sql, ctx.db.options.dialect);
       } catch (e) {
         ctx.throw(400, ctx.t(e.message));
       }
