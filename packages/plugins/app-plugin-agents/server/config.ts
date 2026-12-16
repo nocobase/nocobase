@@ -35,6 +35,14 @@ export function defineAgentsConfig(
           sweepIntervalMs: sweepIntervalMs(undefined),
           ...base.runners,
         },
+        // Every MCP setting has a default, so the settings page can store a module list (a stored value keeps its type).
+        mcp: {
+          enabled: false,
+          readOnly: false,
+          excludedModules: [],
+          includedSystemModules: [],
+          ...base.mcp,
+        },
       };
     },
     writable: [

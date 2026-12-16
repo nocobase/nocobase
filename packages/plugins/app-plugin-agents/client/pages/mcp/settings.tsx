@@ -377,7 +377,7 @@ function ModulesCard({
   return (
     <Card className='gap-0 py-0' data-testid='agents-mcp-modules'>
       <div className='flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4'>
-        <div className='min-w-0'>
+        <div className='min-w-0 flex-1'>
           <div className='text-sm font-semibold'>{t('mcp.modules.title')}</div>
           <p className='mt-1 text-xs text-muted-foreground'>
             {t('mcp.modules.description')}
@@ -412,6 +412,7 @@ function ModulesCard({
               <Button
                 variant='ghost'
                 size='sm'
+                className='text-muted-foreground'
                 data-testid='agents-mcp-select-business'
                 onClick={() => onChange({ ...draft, excludedModules: [] })}
               >
@@ -420,6 +421,7 @@ function ModulesCard({
               <Button
                 variant='ghost'
                 size='sm'
+                className='text-muted-foreground'
                 data-testid='agents-mcp-clear-system'
                 onClick={() =>
                   onChange({ ...draft, includedSystemModules: [] })
@@ -590,6 +592,7 @@ function ModuleRow({
         <Button
           variant='ghost'
           size='sm'
+          className='text-muted-foreground'
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >

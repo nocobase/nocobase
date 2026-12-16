@@ -26,12 +26,14 @@ import type { Agents } from '../../server/composition.js';
 import {
   agentsAccessToken,
   agentsToken,
+  mcpServiceToken,
   skillPolicyToken,
   usagePolicyToken,
   type SkillPolicy,
   type UsagePolicy,
 } from '../../server/tokens.js';
 import type { Scope } from '../../shared/access.js';
+import { createMcpService } from '../../server/mcp/service.js';
 
 export async function createAgentsRouter(
   app: AppPluginApplication,
@@ -141,6 +143,24 @@ export function createAgentsTestApplication(
     },
   });
   container.instance(agentsToken, agents);
+  // A disabled MCP Server with nothing to offer; its routes are covered in tests/mcp.test.ts.
+  container.instance(
+    mcpServiceToken,
+    createMcpService({
+      config: () => undefined,
+      document: () =>
+        Promise.resolve({
+          openapi: '3.1.0',
+          info: { title: 'Test', version: '0.0.0' },
+        }),
+      commandsOf: () => [],
+      offeredTo: () => [],
+      callerOf: () => Promise.resolve(undefined),
+      humanOnly: () => false,
+      dispatch: () => Promise.resolve(new Response(null, { status: 404 })),
+      basePath: options.publicBasePath ?? '',
+    }),
+  );
   if (options.skillPolicy)
     container.instance(skillPolicyToken, options.skillPolicy);
   if (options.usagePolicy)

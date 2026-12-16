@@ -50,7 +50,7 @@ const mcpEnUS = {
       groupOpen: '{{open}} / {{total}} open',
       blocked: 'Blocked',
       explicitlyEnabled: 'Explicitly enabled',
-      actionCount: '{{count}} available actions',
+      actionCount: '{{count}} available',
       viewActions: 'View actions',
       hideActions: 'Hide actions',
       actionsPreview:

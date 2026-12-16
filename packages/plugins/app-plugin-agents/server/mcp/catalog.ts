@@ -120,10 +120,17 @@ export function isMcpEligible(
   );
 }
 
+/** Words a module id spells that read as acronyms. */
+const ACRONYMS = new Set(['ai', 'api', 'cli', 'id', 'mcp', 'sso', 'url']);
+
 const humanize = (module: string): string =>
   module
     .split('-')
-    .map((word) => (word ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+    .map((word) =>
+      ACRONYMS.has(word)
+        ? word.toUpperCase()
+        : word.charAt(0).toUpperCase() + word.slice(1),
+    )
     .join(' ');
 
 interface DocumentTag {

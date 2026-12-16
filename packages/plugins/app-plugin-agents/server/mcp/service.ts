@@ -372,9 +372,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
     let path = command.path;
     if (base && path.startsWith(`${base}/`)) path = path.slice(base.length);
     const query = new URLSearchParams();
-    let body: unknown = wholeBody
-      ? input.body
-      : undefined;
+    let body: unknown = wholeBody ? input.body : undefined;
     const spread: Record<string, unknown> = {};
     for (const [name, value] of Object.entries(input)) {
       const location = fields[name];
@@ -395,6 +393,12 @@ export function createMcpService(options: McpServiceOptions): McpService {
           ),
         };
       }
+    }
+    // A page size left out is sent at the cap, unless the operation's own default is already within it.
+    for (const name of action.input.pageSizes) {
+      if (input[name] !== undefined) continue;
+      if (fields[name] === 'query') query.set(name, String(MAX_PAGE_SIZE));
+      else if (fields[name] === 'body') spread[name] = MAX_PAGE_SIZE;
     }
     const missing = path.match(/\{([^}]+)\}/u);
     if (missing)
@@ -440,9 +444,10 @@ export function createMcpService(options: McpServiceOptions): McpService {
           body[binding.bodyField] = data[binding.responseField];
       }
     }
-    if (command.idempotency)
-      headers[command.idempotency.header.toLowerCase()] =
-        `${Date.now()}.${randomUUID()}`;
+    const operationKey =
+      command.idempotency?.header ?? action.input.operationKeyHeader;
+    if (operationKey)
+      headers[operationKey.toLowerCase()] = `${Date.now()}.${randomUUID()}`;
     const send = body !== undefined && command.method !== 'GET';
     if (send) headers['content-type'] = 'application/json';
     const search = query.toString();

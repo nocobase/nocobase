@@ -48,9 +48,24 @@ agents:
 
 ## Pages and chat
 
-Registering the plugin brings its whole UI with no page code in the App: the header ✦ button (header action `agent`), the panel beside the content (the App's layout must render `AppLayoutProviders` and `AppAsideOutlet` from `@nocobase/app-client`, as the Default template does), the conversation page `/chat/:conversationId` (route `agentChat`), System settings › AI (Agent, Model services, Runtimes, Skills, Usage, each behind reading the settings item its API checks: `agents.agents`, `agents.services`, `agents.runners`, `agents.skills`, `agents.prices`) and Personal settings › Preferences › Agent (`/me/agent`). Do not copy the UI Library's `agent-chat` block, route the settings pages under business navigation or write Agent settings or preference pages in the App. `client/kit`, `client/runs`, `client/profile`, `client/config` and the route definitions in `client/routes` stay exported for an App's own pages.
+Registering the plugin brings its whole UI with no page code in the App: the header ✦ button (header action `agent`), the panel beside the content (the App's layout must render `AppLayoutProviders` and `AppAsideOutlet` from `@nocobase/app-client`, as the Default template does), the conversation page `/chat/:conversationId` (route `agentChat`), System settings › AI (Agent, Model services, Runtimes, Skills, Usage, MCP Server, each behind reading the settings item its API checks: `agents.agents`, `agents.services`, `agents.runners`, `agents.skills`, `agents.prices`, `agents.mcp`), the account menu's "Use in MCP client" and Personal settings › Preferences › Agent (`/me/agent`). Do not copy the UI Library's `agent-chat` block, route the settings pages under business navigation or write Agent settings or preference pages in the App. `client/kit`, `client/runs`, `client/profile`, `client/config` and the route definitions in `client/routes` stay exported for an App's own pages.
 
 Customize in layers, the least that does the job: options (`agents({ headerAction, panel: { width, defaultOpen }, chatPath })`); extension points (`useAgentContext`, `AskAgentButton`, `agents.toolRenderers.add`, `agents.slots.*.add`, `agents.preferenceSections.add`); replacing a part (`agents.components.replace`) or a page (`routeComponentOverrides` on `@nocobase/app-plugin-agents:agentChat` and the settings routes; `headerActionOverrides` on `agent`); and only as a last resort copying the `agent-chat` block with `agents({ headerAction: false, panel: false })`. [UI customization](ui-customization.md) has an example of each.
+
+## MCP Server
+
+`/api/mcp` serves the App's business API to external AI clients (Claude Code, Cursor, Claude Desktop) over stateless Streamable HTTP with three tools: `list_modules`, `list_actions`, `invoke_action`. It is off by default; turn it on in System settings › AI › MCP Server or in `config.yml`:
+
+```yaml
+agents:
+  mcp:
+    enabled: true
+    readOnly: false # true: only reads are offered and run
+    excludedModules: [] # business modules to close, such as [support-tickets]
+    includedSystemModules: [] # system modules to open, such as [user]
+```
+
+A caller needs an API key (`X-API-Key` or `Authorization: Bearer`) and the `agents.mcp` `use` permission; every invocation runs as that key, so roles, row-level rules and the key's scope apply. Actions are the App's CLI commands: a route with `cliRoute(false)`, a `humanOnly` action, a file upload or a download is never one. Name a business route's command after its module (`support-tickets list`) so it lands in the right module.
 
 ## OnlineAgent chat
 

@@ -213,6 +213,10 @@ export interface ActionInput {
   readonly fields: Readonly<Record<string, FieldLocation>>;
   /** The whole JSON body is the `body` property rather than spread across the others. */
   readonly wholeBody: boolean;
+  /** Page sizes sent as `MAX_PAGE_SIZE` when left out, since the operation's own default could be larger. */
+  readonly pageSizes: readonly string[];
+  /** The operation's `Idempotency-Key` header, sent fresh with each invocation; the CLI only sends a marked one. */
+  readonly operationKeyHeader?: string;
 }
 
 interface Operation {
@@ -251,8 +255,19 @@ function capPage(name: string, schema: Json): Json {
     typeof schema.maximum === 'number'
       ? Math.min(schema.maximum, MAX_PAGE_SIZE)
       : MAX_PAGE_SIZE;
-  return { ...schema, maximum };
+  return {
+    ...schema,
+    maximum,
+    ...(typeof schema.default === 'number'
+      ? { default: Math.min(schema.default, MAX_PAGE_SIZE) }
+      : {}),
+  };
 }
+
+/** Whether leaving the page size `name` out could return more than `MAX_PAGE_SIZE`: no default, or a larger one. */
+const unsafeDefault = (name: string, schema: Json): boolean =>
+  PAGE_SIZE_FIELDS.has(name) &&
+  !(typeof schema.default === 'number' && schema.default <= MAX_PAGE_SIZE);
 
 /**
  * The input of `command`: the path and query parameters the CLI offers, and the JSON body's fields beside them; a body
@@ -266,6 +281,7 @@ export function actionInputOf(
   const properties: Json = {};
   const required: string[] = [];
   const fields: Record<string, FieldLocation> = {};
+  const pageSizes: string[] = [];
   const offered = new Set(
     command.parameters
       .filter(
@@ -273,15 +289,20 @@ export function actionInputOf(
       )
       .map((parameter) => `${parameter.in}:${parameter.field}`),
   );
+  let operationKeyHeader: string | undefined;
   for (const raw of operation?.parameters ?? []) {
     const parameter = dereference<Parameter>(document, raw);
+    if (
+      parameter?.in === 'header' &&
+      parameter.name.toLowerCase() === 'idempotency-key'
+    )
+      operationKeyHeader = parameter.name;
     if (!parameter || (parameter.in !== 'path' && parameter.in !== 'query'))
       continue;
     if (!offered.has(`${parameter.in}:${parameter.name}`)) continue;
-    const schema = capPage(
-      parameter.name,
-      cleanSchema(document, parameter.schema),
-    );
+    const cleaned = cleanSchema(document, parameter.schema);
+    if (unsafeDefault(parameter.name, cleaned)) pageSizes.push(parameter.name);
+    const schema = capPage(parameter.name, cleaned);
     properties[parameter.name] = parameter.description
       ? { ...schema, description: parameter.description }
       : schema;
@@ -311,7 +332,9 @@ export function actionInputOf(
         Array.isArray(body.required) ? (body.required as string[]) : [],
       );
       for (const name of names) {
-        properties[name] = capPage(name, bodyFields[name] as Json);
+        const field = bodyFields[name] as Json;
+        if (unsafeDefault(name, field)) pageSizes.push(name);
+        properties[name] = capPage(name, field);
         fields[name] = 'body';
         if (bodyRequired.has(name) && name !== bound) required.push(name);
       }
@@ -329,5 +352,7 @@ export function actionInputOf(
     },
     fields,
     wholeBody,
+    pageSizes,
+    ...(operationKeyHeader ? { operationKeyHeader } : {}),
   };
 }
