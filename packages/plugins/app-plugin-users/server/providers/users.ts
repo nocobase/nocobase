@@ -5,7 +5,10 @@ import {
   legacyUserActions,
   type UsersAction,
 } from '../../shared/access.js';
-import { registerUserRecordAccess } from '../record-access.js';
+import {
+  registerUserRecordAccess,
+  setPrimaryDepartment,
+} from '../record-access.js';
 import { InvitationWork } from '../invitations/lifecycle.js';
 import { registerInvitationTemplate } from '../invitations/template.js';
 import { registerNotificationUserLocales } from '../preferences/notification-locales.js';
@@ -30,6 +33,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
   type UsersConfig,
+  setPrimaryDepartmentToken,
   userAccountEventsToken,
   userManagementServiceToken,
   userPreferencesServiceToken,
@@ -88,6 +92,10 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
         console.error(message, details);
       }
     });
+    this.app.container.singleton(
+      setPrimaryDepartmentToken,
+      () => setPrimaryDepartment,
+    );
     this.app.container.singleton(userAccountEventsToken, () => ({
       subscribe: (listener) => accountEvents.subscribe(listener),
     }));

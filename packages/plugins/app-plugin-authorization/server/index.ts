@@ -64,6 +64,7 @@ export {
 export {
   anyScope,
   condition,
+  idsScope,
   scopeAst,
   type DatabaseScope,
 } from './database/scope.js';
