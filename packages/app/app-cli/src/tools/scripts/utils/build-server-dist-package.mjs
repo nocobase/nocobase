@@ -507,8 +507,6 @@ const distPackage = {
   dependencies,
 };
 
-// A source manifest must not opt an unverified deployment into shared databases.
-delete distPackage.nocobase.postgresSchemaBackup;
 writeJson(distPackagePath, distPackage);
 writeDistWorkspace();
 writeDistNpmrc();

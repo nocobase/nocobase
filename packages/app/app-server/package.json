@@ -1,8 +1,5 @@
 {
   "name": "@nocobase/app-server",
-  "nocobase": {
-    "postgresSchemaBackup": 1
-  },
   "version": "5.0.0-beta.20",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",

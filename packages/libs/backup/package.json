@@ -1,8 +1,5 @@
 {
   "name": "@nocobase/backup",
-  "nocobase": {
-    "postgresSchemaBackup": 1
-  },
   "version": "0.1.0-beta.2",
   "description": "Application database and local file backups and restores for NocoBase.",
   "type": "module",

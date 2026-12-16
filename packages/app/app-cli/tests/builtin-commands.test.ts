@@ -1,5 +1,5 @@
 import type { Config } from '@oclif/core';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadTestConfig, runCommand } from './helpers.ts';
 
 /**
@@ -9,6 +9,7 @@ import { loadTestConfig, runCommand } from './helpers.ts';
  */
 const EXPECTED_IDS = [
   'authorization:check',
+  'backup:capabilities',
   'backup:create',
   'backup:inspect',
   'backup:restore',
@@ -81,6 +82,33 @@ beforeAll(async () => {
 describe('command tree', () => {
   it('exposes exactly the documented commands', () => {
     expect([...config.commandIDs].sort()).toEqual([...EXPECTED_IDS].sort());
+  });
+
+  it('reports the installed backup capabilities without opening the application', async () => {
+    const { stdout } = await runCommand(config, 'backup:capabilities', [
+      '--json',
+    ]);
+    expect(JSON.parse(stdout)).toMatchObject({
+      command: 'backup capabilities',
+      ok: true,
+      status: 'success',
+      result: { postgres: { schemaBackup: true, schemaRestore: true } },
+    });
+  });
+
+  it('does not claim schema support for an installed library without the query', async () => {
+    vi.doMock('@nocobase/backup', () => ({ getBackupCapabilities: undefined }));
+    try {
+      const { stdout } = await runCommand(config, 'backup:capabilities', [
+        '--json',
+      ]);
+      expect(JSON.parse(stdout).result.postgres).toEqual({
+        schemaBackup: false,
+        schemaRestore: false,
+      });
+    } finally {
+      vi.doUnmock('@nocobase/backup');
+    }
   });
 
   it('groups commands under the package, plugin, and skills topics', () => {

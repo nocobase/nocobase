@@ -1,6 +1,6 @@
 /**
  * Backups of an App's databases and files on a managed Host, taken and restored by the App's own `backup` commands
- * (`create`, `verify`, `inspect`, `restore`) wherever the App runs: in-process Apps through a child process of the
+ * (`capabilities`, `create`, `verify`, `inspect`, `restore`) wherever the App runs: in-process Apps through a child process of the
  * Host, external services through their backend (`ServiceBackend.commandRunner`). The App's release does the work, so
  * the archive matches its schema and the Host never reads its databases itself.
  *
@@ -13,6 +13,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { yamlParser } from '@nocobase/config/parsers/yaml';
 import type { AppRuntimeRegistry } from '../app-registry.ts';
 import type { AppDefinition } from '../app-types.ts';
 import {
@@ -102,7 +103,7 @@ export class HostBackups {
     options: Pick<HostBackupOptions, 'offline' | 'filesOnly'>,
   ): Promise<HostBackup> {
     const { configRevision, configSha256 } = prepared;
-    const runner = await this.runnerFor(prepared.definition);
+    const runner = await checkedBackupRunner(this.options, prepared.definition);
     const name = archiveName(backupId);
     const archive = `${runner.backupsDir}/${name}`;
     // A repeat after an interrupted run starts over: the archive left behind is not known to be verified.
@@ -380,7 +381,10 @@ export class HostBackups {
     );
     const sha256 = options.sha256 ?? backup.sha256;
     try {
-      const runner = await this.runnerFor(preflight.definition);
+      const runner = await checkedBackupRunner(
+        this.options,
+        preflight.definition,
+      );
       const target = releaseOf(runner, options.deployment);
       if (backup.artifact !== null && target !== backup.artifact)
         throw new HostManagementError(
@@ -423,7 +427,7 @@ export class HostBackups {
     );
     if (prepared.configSha256 !== (checked?.sha256 ?? prepared.configSha256))
       throw configMismatch(backup, deploymentRevision);
-    const runner = await this.runnerFor(prepared.definition);
+    const runner = await runnerFor(this.options, prepared.definition);
     const restore = (await runCommand(runner, [
       'backup',
       'restore',
@@ -505,23 +509,6 @@ export class HostBackups {
 
   // ---------------------------------------------------------------------------------------------------------------
 
-  private async runnerFor(
-    definition: AppDefinition,
-  ): Promise<AppCommandRunner> {
-    if (definition.backend === 'in-process')
-      return new InProcessCommandRunner(
-        definition,
-        this.backupsDir(definition.id),
-      );
-    const backend = this.options.registry.backendOf(definition);
-    if (!backend || !isServiceBackend(backend) || !backend.commandRunner)
-      throw new HostManagementError(
-        `The "${definition.backend}" backend of App "${definition.id}" cannot back Apps up`,
-        'BACKUP_UNSUPPORTED',
-      );
-    return await backend.commandRunner(definition);
-  }
-
   private backupsDir(appId: string): string {
     return path.join(this.options.volumesDir, appId, 'backups');
   }
@@ -555,6 +542,107 @@ export class HostBackups {
       if (this.locks.get(appId) === settled) this.locks.delete(appId);
     }
   }
+}
+
+type RunnerOptions = Pick<HostBackupsOptions, 'registry' | 'volumesDir'>;
+
+async function runnerFor(
+  { registry, volumesDir }: RunnerOptions,
+  definition: AppDefinition,
+): Promise<AppCommandRunner> {
+  if (definition.backend === 'in-process')
+    return new InProcessCommandRunner(
+      definition,
+      path.join(volumesDir, definition.id, 'backups'),
+    );
+  const backend = registry.backendOf(definition);
+  if (!backend || !isServiceBackend(backend) || !backend.commandRunner)
+    throw new HostManagementError(
+      `The "${definition.backend}" backend of App "${definition.id}" cannot back Apps up`,
+      'BACKUP_UNSUPPORTED',
+    );
+  return await backend.commandRunner(definition);
+}
+
+// The deployment can supply the database in its environment or its configuration file.
+// A published configuration or the release chosen for a restore can differ from the running App.
+export async function usesPostgres(
+  definition: AppDefinition,
+  content?: string,
+): Promise<boolean> {
+  if (definition.env?.DB_DIALECT === 'postgres') return true;
+  if (!definition.configPath && content === undefined) return false;
+  try {
+    const bytes =
+      content === undefined
+        ? await readFile(definition.configPath!)
+        : Buffer.from(content);
+    if (!bytes.toString('utf8').trim()) return false;
+    const { database } = yamlParser().parse(bytes) as {
+      database?: { connections?: Record<string, { dialect?: string }> };
+    };
+    return Object.values(database?.connections ?? {}).some(
+      (connection) => connection?.dialect === 'postgres',
+    );
+  } catch (error) {
+    // A deployment may name an optional file that has not been created yet.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    // A parser error can quote the configuration, including secrets.
+    throw new HostManagementError(
+      'Cannot read the application configuration to determine the database type.',
+      'BACKUP_CONFIG_INVALID',
+    );
+  }
+}
+
+async function checkedBackupRunner(
+  options: RunnerOptions,
+  definition: AppDefinition,
+): Promise<AppCommandRunner> {
+  return (await usesPostgres(definition))
+    ? postgresBackupRunner(options, definition)
+    : runnerFor(options, definition);
+}
+
+/** Always ask the release that will perform the operation. Never forward its output on failure. */
+export async function postgresBackupRunner(
+  options: RunnerOptions,
+  definition: AppDefinition,
+): Promise<AppCommandRunner> {
+  try {
+    const runner = await runnerFor(options, definition);
+    const { exitCode, stdout } = await runner.run([
+      'backup',
+      'capabilities',
+      '--json',
+    ]);
+    // A partial answer or a stray JSON log line must not authorize a destructive operation.
+    const answer = JSON.parse(stdout) as {
+      schemaVersion?: unknown;
+      ok?: unknown;
+      status?: unknown;
+      command?: unknown;
+      result?: {
+        postgres?: { schemaBackup?: unknown; schemaRestore?: unknown };
+      };
+    };
+    if (
+      exitCode === 0 &&
+      answer?.schemaVersion === 1 &&
+      answer.ok === true &&
+      answer.status === 'success' &&
+      answer.command === 'backup capabilities' &&
+      answer.result?.postgres?.schemaBackup === true &&
+      answer.result.postgres.schemaRestore === true
+    )
+      return runner;
+  } catch {
+    // Older releases may lack the command or the CLI itself.
+  }
+  throw new HostManagementError(
+    'This application release could not confirm PostgreSQL schema-scoped backup and restore support. Update @nocobase/app-cli, @nocobase/app-server and @nocobase/backup and rebuild the release.',
+    'POSTGRES_SCHEMA_BACKUP_REQUIRED',
+  );
 }
 
 /**

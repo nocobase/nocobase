@@ -912,6 +912,127 @@ describe('backups on a managed Host', () => {
     }
   }, 60_000);
 
+  it('rejects an old PostgreSQL release before first activation and leaves a running release and its configuration intact on upgrade', async () => {
+    await host.removeDeployment('demo', { scope });
+    const code = 'POSTGRES_SCHEMA_BACKUP_REQUIRED';
+    const rejected = await host.applyDeployment(
+      spec('pg-old', withoutCli, { DB_DIALECT: 'postgres' }),
+    );
+    expect(rejected.deployments).toMatchObject([
+      {
+        observedState: 'failed',
+        app: null,
+        errorCode: code,
+        error: expect.stringContaining('@nocobase/app-cli'),
+      },
+    ]);
+
+    const current = spec('pg-current', withCli);
+    const previous = await host.applyDeployment(current);
+    const config = path.join(
+      volumesDir,
+      'demo',
+      'configs',
+      'config.pg-current.yml',
+    );
+    const candidate = {
+      ...spec('pg-upgrade', withoutCli),
+      config: {
+        provider: 'file' as const,
+        revision: 'pg-current',
+        content: 'database: { connections: { main: { dialect: postgres } } }',
+      },
+    };
+    const status = await host.applyDeployment(candidate);
+    expect(status.deployments[0]).toMatchObject({
+      observedState: 'failed',
+      errorCode: code,
+      app: { version: previous.deployments[0].app!.version },
+      artifact: withCli.checksum,
+    });
+    expect(await readFile(config, 'utf8')).toBe(current.config!.content);
+    expect(await readdir(path.join(volumesDir, 'demo', 'preflight'))).toEqual(
+      [],
+    );
+  });
+
+  it.each(['missing', 'failed', 'no-backup', 'no-restore', 'invalid'])(
+    'rechecks PostgreSQL support before backup and before stopping for restore (%s)',
+    async (mode) => {
+      const file = path.join(root, 'capabilities-' + mode);
+      const id = 'pg-' + mode;
+      const deployment = {
+        ...spec(id, withCli, { BACKUP_CLI_CAPABILITIES: file }),
+        config: {
+          provider: 'file' as const,
+          revision: id,
+          content: 'database: { connections: { main: { dialect: postgres } } }',
+        },
+      };
+      await commands();
+      await writeFile(file, 'supported');
+      const initial = await host.applyDeployment(deployment);
+      expect(initial.deployments[0].observedState).toBe('running');
+      await data('original');
+      const saved = await host.createBackup!('demo', {
+        operationId: id + '-saved',
+        scope,
+      });
+      const probe = 'backup capabilities ' + deployment.config.content;
+      expect((await commands()).slice(0, 3)).toEqual([
+        probe,
+        probe,
+        'backup create ' + deployment.config.content,
+      ]);
+      await data('changed');
+      await writeFile(file, mode);
+      const code = 'POSTGRES_SCHEMA_BACKUP_REQUIRED';
+      const failure = {
+        code,
+        message: expect.stringContaining('@nocobase/app-cli'),
+      };
+      const backupId = id + '-blocked';
+      await writeFile(archive(backupId), 'existing');
+      await expect(
+        host.createBackup!('demo', { operationId: backupId, scope }),
+      ).rejects.toMatchObject(failure);
+      expect(await readFile(archive(backupId), 'utf8')).toBe('existing');
+      expect(await running()).toBe(true);
+
+      // A newer App is running. Only the backup's own release has lost support.
+      await host.applyDeployment(spec(id + '-new', otherCli));
+      const restoreId = id + '-restore';
+      await expect(
+        host.restoreBackup!('demo', {
+          scope,
+          operationId: restoreId,
+          backupId: saved.backupId,
+          deployment,
+        }),
+      ).rejects.toMatchObject(failure);
+      expect(await commands()).toEqual([probe, probe]);
+      expect(await running()).toBe(true);
+      expect(await data()).toBe('changed');
+      expect(await readdir(path.join(volumesDir, 'demo', 'preflight'))).toEqual(
+        [],
+      );
+      for (const operationId of [backupId, restoreId]) {
+        const operation = await host.getOperation(operationId, { scope });
+        expect(operation).toMatchObject({ state: 'failed', errorCode: code });
+        expect(operation?.error).not.toContain('Private command diagnostic');
+      }
+      const refusal = await host.applyDeployment({
+        ...deployment,
+        operationId: id + '-upgrade',
+      });
+      expect(refusal.deployments[0]).toMatchObject({
+        observedState: 'failed',
+        errorCode: code,
+        artifact: otherCli.checksum,
+      });
+    },
+  );
+
   it('refuses a release without the backup commands', async () => {
     await host.applyDeployment(spec('old-d', withoutCli));
     await expect(

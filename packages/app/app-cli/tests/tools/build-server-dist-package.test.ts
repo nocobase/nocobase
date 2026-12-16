@@ -120,45 +120,6 @@ function readJson(filePath: string): Record<string, unknown> {
 }
 
 describe('server package generation', () => {
-  it('checks the actual deployment packages before advertising schema backups', async () => {
-    const { supportsPostgresSchemaBackup } = (await import(
-      new URL('../../src/tools/scripts/utils/server-deps.mjs', import.meta.url)
-        .href
-    )) as { supportsPostgresSchemaBackup: (dist: string) => boolean };
-    const { root } = createWorkspace();
-    const dist = path.join(root, 'dist');
-    const file = path.join(root, 'package.json');
-    writeJson(file, {
-      ...readJson(file),
-      nocobase: { postgresSchemaBackup: 1 },
-    });
-    expect(generate(root).status).toBe(0);
-    expect(
-      readJson(path.join(dist, 'package.json')).nocobase,
-    ).not.toHaveProperty('postgresSchemaBackup');
-    const modules = path.join(dist, 'node_modules');
-    for (const name of [
-      '@nocobase/app-cli',
-      '@nocobase/app-server',
-      '@nocobase/backup',
-    ]) {
-      expect(supportsPostgresSchemaBackup(dist)).toBe(false);
-      writeJson(path.join(modules, name, 'package.json'), {
-        name,
-        nocobase: { postgresSchemaBackup: 1 },
-      });
-    }
-    expect(supportsPostgresSchemaBackup(dist)).toBe(true);
-    writeJson(
-      path.join(
-        modules,
-        '@nocobase/app-cli/node_modules/@nocobase/backup/package.json',
-      ),
-      { name: '@nocobase/backup' },
-    );
-    expect(supportsPostgresSchemaBackup(dist)).toBe(false);
-  });
-
   it('deploys local workspace and linked code with portable resolution rules from the repository', () => {
     const { root } = createWorkspace();
     const repo = path.resolve(root, '../../..');

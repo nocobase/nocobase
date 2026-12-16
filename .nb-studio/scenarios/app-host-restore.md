@@ -17,6 +17,26 @@ function: App Host deployment set recovery
     "requires": ["docker"]
   },
   {
+    "key": "app-host-restore.capabilities",
+    "title": "An operator checks whether a release can back up and restore a PostgreSQL schema",
+    "expected": "The release CLI reports schema backup and restore support separately for its installed backup library without opening the database."
+  },
+  {
+    "key": "app-host-restore.unsupported-deployment",
+    "title": "An operator deploys an older application to PostgreSQL",
+    "expected": "The deployment asks the operator to rebuild with schema backup and restore support. The older release never starts and any previous release keeps serving with its original configuration."
+  },
+  {
+    "key": "app-host-restore.unsupported-backup",
+    "title": "An operator backs up a PostgreSQL application whose release cannot confirm schema isolation",
+    "expected": "The backup reports the missing capability. The application stays online and existing archives remain available."
+  },
+  {
+    "key": "app-host-restore.unsupported-restore",
+    "title": "An operator restores a PostgreSQL backup made with an older release",
+    "expected": "The restore reports that the backup release needs schema backup and restore support. The current application stays online with its latest data."
+  },
+  {
     "key": "app-host-restore.partial",
     "title": "A control plane recovers valid deployments from a mixed deployment set",
     "expected": "Valid deployments recover and the App Host response identifies each rejected deployment by position and error code."

@@ -681,6 +681,57 @@ describe('the Docker backend', () => {
     expect(page.entries[1]!.msg).toContain('[REDACTED]');
   });
 
+  it('checks the candidate PostgreSQL image before switching traffic', async () => {
+    const { host, url } = await startHost();
+    const commands: FakeContainer[] = [];
+    docker.onStart = (container) => {
+      if (container.body.Labels?.[LABEL.role] !== 'command') return;
+      commands.push(container);
+      container.logs.push({
+        stream: 'stdout',
+        time: new Date().toISOString(),
+        text: JSON.stringify({
+          schemaVersion: 1,
+          ok: true,
+          command: 'backup capabilities',
+          status: commands.length === 1 ? 'success' : 'partial-success',
+          result: { postgres: { schemaBackup: true, schemaRestore: true } },
+        }),
+      });
+    };
+    const options = {
+      scope: scope(),
+      config: 'database: { connections: { main: { dialect: postgres } } }',
+    };
+    const first = await host.management.applyDeployment(
+      specFor('shop', v1, options),
+    );
+    expect(first.deployments[0]).toMatchObject({ observedState: 'running' });
+    const before = await json(`${url}/shop/`);
+    const next = await host.management.applyDeployment(
+      specFor('shop', v2, options),
+    );
+    expect(next.deployments[0]).toMatchObject({
+      observedState: 'failed',
+      errorCode: 'POSTGRES_SCHEMA_BACKUP_REQUIRED',
+    });
+    expect(commands.map((item) => item.body.Image)).toEqual([
+      `t-shop:d-${v1.digest.slice(7, 19)}`,
+      `t-shop:d-${v2.digest.slice(7, 19)}`,
+    ]);
+    expect(commands[1]!.body.Cmd).toEqual([
+      'node',
+      'dist/cli/index.js',
+      'backup',
+      'capabilities',
+      '--json',
+    ]);
+    expect(await json(`${url}/shop/`)).toMatchObject({
+      container: before.container,
+      version: v1.version,
+    });
+  });
+
   it("runs backup commands in one-off containers on the App's image, volumes, network and configuration", async () => {
     const { host } = await startHost();
     const service = host.management;

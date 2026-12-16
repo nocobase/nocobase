@@ -322,6 +322,41 @@ exec ${shell(client)} "$@"`,
   );
 
   it.skipIf(!pgTest)(
+    'restores the public tenant schema without replacing a sibling',
+    async () => {
+      if (connection.dialect !== 'postgres')
+        throw new Error('Expected PostgreSQL');
+      target.connections = [{ ...connection, schema: 'public' }];
+      await query(
+        `CREATE SCHEMA sibling;
+      CREATE TABLE sibling.uploads (id int);
+      INSERT INTO public.uploads(id, content) VALUES (1, 'before')`,
+        name,
+      );
+      const saved = await createBackup(target, {
+        output: archive,
+        tmpDir: root,
+      });
+      expect(saved.manifest.connections[0]).toMatchObject({
+        server: { schema: 'public' },
+      });
+      await query(
+        `UPDATE public.uploads SET content = 'after';
+      INSERT INTO sibling.uploads VALUES (2)`,
+        name,
+      );
+      await restoreBackup(archive, target, { tmpDir: root });
+      expect(await query('SELECT content FROM public.uploads', name)).toEqual([
+        { content: 'before' },
+      ]);
+      expect(await query('SELECT id FROM sibling.uploads', name)).toEqual([
+        { id: 2 },
+      ]);
+    },
+    60_000,
+  );
+
+  it.skipIf(!pgTest)(
     'backs up and restores only the tenant schema while a sibling remains online',
     async () => {
       if (connection.dialect !== 'postgres')
