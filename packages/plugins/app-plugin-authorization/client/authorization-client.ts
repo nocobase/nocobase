@@ -77,6 +77,7 @@ export type LocalizedText =
 
 /** One grantable action as the server sends it. */
 interface OptionsActionResponse {
+  aliases?: readonly AuthorizationCheck[];
   name: string;
   title: LocalizedText;
   description?: LocalizedText;

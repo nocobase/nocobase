@@ -130,6 +130,38 @@ describe('the options and subject routes', () => {
     });
   });
 
+  it('lists registered aliases by current action for the role editor', async () => {
+    const authz = authorization();
+    authz.resources.define({
+      id: 'directory',
+      title: 'Directory',
+      surface: 'settings',
+      legacyAliases: [{ type: 'settings', id: 'directory' }],
+      actions: { read: { title: 'Read' } },
+    });
+    const catalog = await options(await localizedRouter(authz));
+    const resources = catalog.sections.flatMap((section) =>
+      section.subsections.flatMap((sub) => sub.resources),
+    );
+    const action = (id: string, name: string) =>
+      resources
+        .find((item) => item.id === id)
+        ?.actions.find((item) => item.name === name);
+    expect(action('directory', 'read')).toMatchObject({
+      aliases: [
+        { resource: { type: 'settings', id: 'directory' }, action: 'read' },
+      ],
+    });
+    expect(action('authorization.roles', 'view')).toMatchObject({
+      aliases: [
+        {
+          resource: { type: 'settings', id: 'authorization.permission-sets' },
+          action: 'read',
+        },
+      ],
+    });
+  });
+
   it('offers no permission inspector to grant', async () => {
     const authz = authorization();
     const catalog = await options(await localizedRouter(authz));

@@ -223,8 +223,7 @@ export function permissionWorkspace(
   titles: PagePermissionTitles,
   words: PermissionWorkspaceText,
   selection: PermissionWorkspaceSelection,
-  // Kept for callers; credentials and roles read the same catalog, the key editor trims it afterwards.
-  _target: 'role' | 'apiKey' = 'role',
+  target: 'role' | 'apiKey' = 'role',
   /** Surfaces an extension tab owns, such as a portal's: their resources are the tab's to list. */
   ownedSurface: (surface: string) => boolean = () => false,
 ): PermissionWorkspace {
@@ -345,6 +344,15 @@ export function permissionWorkspace(
     const selected = resource.actions;
     if (!selected.length) return undefined;
     const viewName = viewNameOf(entry, resource);
+    // Migrated settings switches are independent unless the registry declares a dependency.
+    // Inferring a View requirement here would revoke other actions along with an old read grant.
+    const independentSettings =
+      target === 'role' &&
+      resource.surface === 'settings' &&
+      !resource.dataScopes &&
+      selected.some(
+        (action) => action.name === viewName && action.aliases?.length,
+      );
     const viewId = viewName ? permissionRowId(resource, viewName) : undefined;
     const viewCollection = viewName
       ? resource.dataScopes?.[viewName]?.[0]?.collection
@@ -421,19 +429,19 @@ export function permissionWorkspace(
         ...(isView ? { view: true } : {}),
         ...(!BASIC_ACTIONS.has(action.name) ? { business: true } : {}),
         ...(slots.length ? { scopes: slots } : {}),
-        ...(entry.requires?.[action.name]
-          ? {
-              requires: entry.requires[action.name].map((name) =>
-                permissionRowId(resource, name),
-              ),
-            }
-          : {}),
+        requires:
+          entry.requires?.[action.name]?.map((name) =>
+            permissionRowId(resource, name),
+          ) ?? (independentSettings ? [] : undefined),
         ...(risk ? { risk } : {}),
         ...(action.humanOnly ? { humanOnly: text(action.humanOnly) } : {}),
       });
       bindings.set(id, {
         resource: { type: resource.type, id: resource.id },
         action: action.name,
+        ...(target === 'role' && action.aliases
+          ? { aliases: action.aliases }
+          : {}),
         view: isView,
         scopes: declared.map((scope) => ({
           key: scope.key,

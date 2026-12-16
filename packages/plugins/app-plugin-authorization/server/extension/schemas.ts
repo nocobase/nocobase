@@ -311,6 +311,13 @@ export const RecordOptionSchema: z.ZodType = z
   .meta({ ref: 'AuthorizationRecordOption' });
 
 const OptionsActionSchema = z.object({
+  aliases: z
+    .array(z.object({ resource: ReferenceSchema, action: z.string() }))
+    .optional()
+    .meta({
+      description:
+        'Former resource and action pairs granting this action. Only returned for role editing.',
+    }),
   name: z.string(),
   title: OptionTextSchema,
   description: OptionTextSchema.optional(),

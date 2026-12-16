@@ -204,7 +204,24 @@ const source = {
               pageLinks: ['settings.roles'],
               title: 'Roles',
               actions: [
-                { name: 'view', title: 'View', defaultFor: ['settings.roles'] },
+                {
+                  name: 'view',
+                  title: 'View',
+                  defaultFor: ['settings.roles'],
+                  aliases: [
+                    {
+                      resource: {
+                        type: 'settings',
+                        id: 'authorization.permission-sets',
+                      },
+                      action: 'read',
+                    },
+                    {
+                      resource: { type: 'composite', id: 'formerRoles' },
+                      action: 'list',
+                    },
+                  ],
+                },
                 {
                   name: 'edit',
                   title: 'Edit',
@@ -386,7 +403,111 @@ const value = (
 ): PermissionValue => ({ menus, grants });
 
 describe('role permission workspace', () => {
+  it('shows and revokes every registered spelling of one role action without rewriting other grants', async () => {
+    const { workspace: ws } = await workspace();
+    const resource = { type: 'resource', id: 'authorization.roles' };
+    const view = permissionRowId(resource, 'view');
+    const legacy = { type: 'settings', id: 'authorization.permission-sets' };
+    const other = {
+      action: 'update',
+      policy: { type: 'custom', condition: { owner: 'self' } },
+    };
+    const keep = [
+      { resource: legacy, actions: [other] },
+      {
+        resource: { type: 'settings', id: resource.id },
+        actions: [{ action: 'read' }],
+      },
+      {
+        resource: { type: 'page', id: 'settings.roles' },
+        actions: [{ action: 'access' }],
+      },
+    ];
+    const old = { resource: legacy, actions: [{ action: 'read' }, other] };
+    const current = { resource, actions: [{ action: 'view' }] };
+    const renamed = {
+      resource: { type: 'composite', id: 'formerRoles' },
+      actions: [{ action: 'list' }],
+    };
+    expect(draftFromGrants(keep, ws).draft.grants[view]).toBeUndefined();
+    for (const original of [
+      [old, ...keep.slice(1)],
+      [...keep, current],
+      [old, ...keep.slice(1), current, renamed],
+    ]) {
+      const { draft, filters } = draftFromGrants(original, ws);
+      expect(draft.grants[view]).toEqual({});
+      expect(grantsFromDraft(draft, filters, original, ws)).toEqual(original);
+      const grants = { ...draft.grants };
+      delete grants[view];
+      const saved = grantsFromDraft(
+        { ...draft, grants },
+        filters,
+        original,
+        ws,
+      );
+      expect(saved).toEqual(keep);
+      expect(draftFromGrants(saved, ws).draft.grants[view]).toBeUndefined();
+      expect(grantsFromDraft(draft, filters, saved, ws)).toEqual([
+        ...keep,
+        current,
+      ]);
+    }
+    expect(lapsedGrants([renamed], source, () => false)).toEqual([]);
+  });
+
+  it('revokes a settings read with declared dependents but keeps independent actions', async () => {
+    const resource = { type: 'resource', id: 'directory' };
+    const legacy = { type: 'settings', id: 'directory' };
+    const directory = {
+      ...resource,
+      surface: 'settings',
+      title: 'Directory',
+      actions: [
+        {
+          name: 'read',
+          title: 'Read',
+          aliases: [{ resource: legacy, action: 'read' }],
+        },
+        {
+          name: 'manage',
+          title: 'Manage',
+          aliases: [{ resource: legacy, action: 'manage' }],
+        },
+        { name: 'export', title: 'Export', requires: ['read'] },
+      ],
+    };
+    const { workspace: ws } = await workspace(selection, {
+      ...source,
+      sections: [
+        {
+          name: 'administration',
+          title: 'Administration',
+          order: 1,
+          subsections: [
+            { name: 'directory', title: 'Directory', resources: [directory] },
+          ],
+        },
+      ],
+    });
+    const original = [
+      { resource: legacy, actions: [{ action: 'read' }, { action: 'manage' }] },
+      { resource, actions: [{ action: 'export' }] },
+    ];
+    const { draft, filters } = draftFromGrants(original, ws);
+    const change = setActionEnabled(
+      ws.settings.flatMap((page) => page.objects),
+      draft.grants,
+      permissionRowId(resource, 'read'),
+      false,
+    );
+    expect(
+      grantsFromDraft(value(change.grants), filters, original, ws),
+    ).toEqual([{ resource: legacy, actions: [{ action: 'manage' }] }]);
+  });
+
   it('keeps page access separate from linked settings actions and their scopes', async () => {
+    const legacy = { type: 'user', id: 'directory' };
     const directory = {
       type: 'resource',
       id: 'directory',
@@ -400,7 +521,12 @@ describe('role permission workspace', () => {
           requires: ['view'],
           humanOnly: 'Only people',
         },
-        { name: 'view', title: 'View', risk: 'sensitive' as const },
+        {
+          name: 'view',
+          title: 'View',
+          risk: 'sensitive' as const,
+          aliases: [{ resource: legacy, action: 'list' }],
+        },
       ],
       dataScopes: { view: [scope('user', 'user')] },
     };
@@ -435,6 +561,41 @@ describe('role permission workspace', () => {
         ),
       ),
     ).toBe(true);
+
+    // Editing the page must not merge two record selections. Narrowing View replaces both.
+    const resource = { type: 'resource', id: directory.id };
+    const id = permissionRowId(resource, 'view');
+    const policy = (user: string) => ({ type: 'composite', scopes: { user } });
+    const old = {
+      resource: legacy,
+      actions: [{ action: 'list', policy: policy('allRecords') }],
+    };
+    const original = [
+      old,
+      { resource, actions: [{ action: 'view', policy: policy('department') }] },
+    ];
+    expect(draftFromGrants([old], ws).draft.grants[id]?.scopes).toEqual({
+      user: 'allRecords',
+    });
+    const { draft, filters } = draftFromGrants(original, ws);
+    const withPage = value({
+      ...draft.grants,
+      [permissionRowId(GUIDE_ACCESS.resource, 'access')]: {},
+    });
+    expect(grantsFromDraft(withPage, filters, original, ws)).toEqual([
+      ...original,
+      { resource: GUIDE_ACCESS.resource, actions: [{ action: 'access' }] },
+    ]);
+    expect(
+      grantsFromDraft(
+        value({ [id]: { scopes: { user: 'own' } } }),
+        filters,
+        original,
+        ws,
+      ),
+    ).toEqual([
+      { resource, actions: [{ action: 'view', policy: policy('own') }] },
+    ]);
   });
   it('sets each business object once, with View first and the other scopes following it', async () => {
     const { workspace: ws } = await workspace();
