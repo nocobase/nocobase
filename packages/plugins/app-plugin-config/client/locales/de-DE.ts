@@ -1,6 +1,10 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const deDE: ConfigClientResource = {
+  access: {
+    settings: { appearance: 'Oberfläche und Erscheinungsbild' },
+    actions: { read: 'Ansehen', manage: 'Ändern' },
+  },
   common: { close: 'Schließen', loading: 'Wird geladen' },
   workspace: {
     toolbar: 'Einstellungen suchen und filtern',
@@ -158,6 +162,21 @@ const deDE: ConfigClientResource = {
         'restart-all': 'restart-all (nach Neustart aller Instanzen)',
       },
     },
+  },
+  settings: {
+    shorthand:
+      'config.yml legt {{path}} als einzelnen Wert fest; ändern Sie ihn dort.',
+    leaveDescription: 'Noch nicht gespeicherte Änderungen gehen verloren.',
+    leave: 'Verwerfen und verlassen',
+    loadFailed: 'Die Einstellungen konnten nicht geladen werden.',
+    savedNow: 'Gespeichert. Laden Sie die Seite neu, um die Änderung zu sehen.',
+    reloadPage: 'Neu laden',
+    pendingRestart:
+      'Einige gespeicherte Änderungen werden nach einem Neustart der Anwendung wirksam.',
+    invalid: 'Prüfen Sie diese Werte: {{settings}}',
+    conflict:
+      'Jemand anderes hat die Konfiguration zuerst geändert. Ihre Änderungen bleiben erhalten; speichern Sie erneut, um sie anzuwenden.',
+    save: 'Speichern',
   },
   draft: {
     discard: 'Verwerfen',
@@ -384,6 +403,7 @@ const deDE: ConfigClientResource = {
       settings: 'Systemeinstellungen',
       inHeader: 'Einstellungen',
     },
+    basics: { title: 'Allgemein' },
     brand: {
       title: 'Marke',
       appTitle: 'Anwendungstitel',
@@ -419,7 +439,7 @@ const deDE: ConfigClientResource = {
       theme: 'Design',
       themes: {
         default: {
-          title: 'Standard',
+          title: 'Großzügig',
           description: 'Normale Abstände',
         },
         compact: {
@@ -461,6 +481,12 @@ const deDE: ConfigClientResource = {
           description: 'Nur über die Adresse erreichbar',
         },
       },
+      menuStyles: {
+        collapsible: 'Einklappbare Gruppen',
+        grouped: 'Feste Gruppen',
+        submenu: 'Untermenüs',
+      },
+      openModes: { page: 'Seite', dialog: 'Dialog' },
       footer: 'Fußzeile der Seitenleiste',
       footerDescription:
         'Titel, Untertitel und Link unten in der Seitenleiste; ohne Titel erscheint die Standardfußzeile.',

@@ -1,6 +1,10 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const jaJP: ConfigClientResource = {
+  access: {
+    settings: { appearance: 'インターフェースと外観' },
+    actions: { read: '表示', manage: '変更' },
+  },
   common: { close: '閉じる', loading: '読み込み中' },
   workspace: {
     toolbar: '設定の検索と絞り込み',
@@ -152,6 +156,21 @@ const jaJP: ConfigClientResource = {
         'restart-all': 'restart-all（すべてのインスタンスの再起動後）',
       },
     },
+  },
+  settings: {
+    shorthand:
+      '{{path}} は config.yml で 1 つの値として設定されています。config.yml で変更してください。',
+    leaveDescription: 'まだ保存していない変更は失われます。',
+    leave: '破棄して移動',
+    loadFailed: '設定を読み込めませんでした。',
+    savedNow: '保存しました。ページを再読み込みすると反映されます。',
+    reloadPage: '再読み込み',
+    pendingRestart:
+      '保存した変更の一部は、アプリケーションの再起動後に反映されます。',
+    invalid: '次の値を確認してください：{{settings}}',
+    conflict:
+      '他の人が先に設定を変更しました。あなたの変更は残っています。もう一度保存すると適用されます。',
+    save: '保存',
   },
   draft: {
     discard: '破棄',
@@ -365,6 +384,7 @@ const jaJP: ConfigClientResource = {
       settings: 'システム設定',
       inHeader: '設定',
     },
+    basics: { title: '基本情報' },
     brand: {
       title: 'ブランド',
       appTitle: 'アプリケーション名',
@@ -400,7 +420,7 @@ const jaJP: ConfigClientResource = {
       theme: 'テーマ',
       themes: {
         default: {
-          title: 'デフォルト',
+          title: 'ゆったり',
           description: '標準の余白',
         },
         compact: {
@@ -441,6 +461,12 @@ const jaJP: ConfigClientResource = {
           description: 'アドレスからのみ開く',
         },
       },
+      menuStyles: {
+        collapsible: '折りたたみグループ',
+        grouped: '固定グループ',
+        submenu: 'サブメニュー',
+      },
+      openModes: { page: 'ページ', dialog: 'ダイアログ' },
       footer: 'サイドバーのフッター',
       footerDescription:
         'サイドバー下部のタイトル、サブタイトル、リンク。タイトルが空なら既定のフッターを使います。',

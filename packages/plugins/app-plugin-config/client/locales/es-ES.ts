@@ -1,6 +1,10 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const esES: ConfigClientResource = {
+  access: {
+    settings: { appearance: 'Interfaz y apariencia' },
+    actions: { read: 'Ver', manage: 'Modificar' },
+  },
   common: { close: 'Cerrar', loading: 'Cargando' },
   workspace: {
     toolbar: 'Buscar y filtrar ajustes',
@@ -156,6 +160,20 @@ const esES: ConfigClientResource = {
         'restart-all': 'restart-all (tras reiniciar todas las instancias)',
       },
     },
+  },
+  settings: {
+    shorthand: 'config.yml define {{path}} como un único valor; cámbielo allí.',
+    leaveDescription: 'Se perderán los cambios que aún no se han guardado.',
+    leave: 'Descartar y salir',
+    loadFailed: 'No se pudo cargar la configuración.',
+    savedNow: 'Guardado. Recargue la página para ver el cambio.',
+    reloadPage: 'Recargar',
+    pendingRestart:
+      'Algunos cambios guardados se aplicarán cuando se reinicie la aplicación.',
+    invalid: 'Revise estos valores: {{settings}}',
+    conflict:
+      'Otra persona cambió antes la configuración. Sus cambios se conservan; guarde de nuevo para aplicarlos.',
+    save: 'Guardar',
   },
   draft: {
     discard: 'Descartar',
@@ -394,6 +412,7 @@ const esES: ConfigClientResource = {
       settings: 'Configuración del sistema',
       inHeader: 'Configuración',
     },
+    basics: { title: 'Información básica' },
     brand: {
       title: 'Marca',
       appTitle: 'Título de la aplicación',
@@ -429,7 +448,7 @@ const esES: ConfigClientResource = {
       theme: 'Tema',
       themes: {
         default: {
-          title: 'Predeterminado',
+          title: 'Amplio',
           description: 'Espaciado estándar',
         },
         compact: {
@@ -472,6 +491,12 @@ const esES: ConfigClientResource = {
           description: 'Solo se abre desde su dirección',
         },
       },
+      menuStyles: {
+        collapsible: 'Grupos plegables',
+        grouped: 'Grupos fijos',
+        submenu: 'Submenús',
+      },
+      openModes: { page: 'Página', dialog: 'Diálogo' },
       footer: 'Pie de la barra lateral',
       footerDescription:
         'Un título, un subtítulo y un enlace al pie de la barra lateral; deja el título vacío para el pie predeterminado.',

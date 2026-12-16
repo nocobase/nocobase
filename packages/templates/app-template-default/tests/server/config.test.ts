@@ -365,12 +365,12 @@ describe('application config', () => {
         'client.layout.sidebarFooter.href': 'https://example.com',
         'client.layout.settingsMenuStyle': 'submenu',
         'client.layout.sidebarVariant': 'floating',
+        'i18n.defaultLocale': 'ja-JP',
         'logging.level': 'debug',
         'agents.runs.retentionDays': 0,
         'agents.conversations.archivedRetentionDays': 5,
       };
       const restart = {
-        'i18n.defaultLocale': 'ja-JP',
         'logging.file.retentionDays': 20,
         'logging.console.enabled': false,
         'logging.file.enabled': false,

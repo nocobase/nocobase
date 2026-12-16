@@ -104,6 +104,8 @@ That release also removes `PATCH /api/config` and `POST /api/config/restart` and
 
 `/settings/config`, `GET /api/config` and `GET /api/config/status` later stopped asking for a permission: every signed-in person can open them, and scoped API keys and service-account keys are refused. Remove `config.application` and `settings.config` from application seeds and access checks; a migration removes them from stored roles.
 
+A later release of `@nocobase/app-plugin-config` adds Interface and appearance (`/settings/appearance`) in Application & appearance, a new first category of System settings, so the System settings entry opens there for an administrator. Only unrestricted administrators see the page until a role is granted `settings.appearance` with `config.appearance`. Remove a page of the application's own at that address, and a settings category of its own named `application`. To apply a new default language without a restart, change `apply` from `'restart'` to `'live'` in `server/config/i18n.ts`.
+
 A copy ejected from the file storage or notification settings page no longer compiles where it imports `FileStorageConfigLink` or `NotificationConfigLink`. Remove the import and the element; the page they led to is read-only.
 
 ## `client/plugins.ts`, `server/plugins.ts`, `cli/plugins.ts`

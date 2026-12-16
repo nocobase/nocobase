@@ -1,6 +1,10 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const zhTW: ConfigClientResource = {
+  access: {
+    settings: { appearance: '介面與外觀' },
+    actions: { read: '檢視', manage: '修改' },
+  },
   common: { close: '關閉', loading: '載入中' },
   workspace: {
     toolbar: '搜尋與篩選設定項',
@@ -146,6 +150,18 @@ const zhTW: ConfigClientResource = {
         'restart-all': 'restart-all（所有實例重新啟動後生效）',
       },
     },
+  },
+  settings: {
+    shorthand: '{{path}} 在 config.yml 中以單一值設定，請在該處修改。',
+    leaveDescription: '尚未儲存的變更將會遺失。',
+    leave: '捨棄並離開',
+    loadFailed: '無法載入設定。',
+    savedNow: '已儲存，重新整理頁面後生效。',
+    reloadPage: '重新整理頁面',
+    pendingRestart: '部分已儲存的變更在應用程式重新啟動後生效。',
+    invalid: '請檢查這些值：{{settings}}',
+    conflict: '其他人先修改了設定。你的變更已保留，再次儲存即可套用。',
+    save: '儲存',
   },
   draft: {
     discard: '捨棄',
@@ -303,6 +319,7 @@ const zhTW: ConfigClientResource = {
       settings: '系統設定',
       inHeader: '設定',
     },
+    basics: { title: '基本資訊' },
     brand: {
       title: '品牌識別',
       appTitle: '應用程式名稱',
@@ -338,7 +355,7 @@ const zhTW: ConfigClientResource = {
       theme: '主題',
       themes: {
         default: {
-          title: '預設',
+          title: '寬鬆',
           description: '標準間距',
         },
         compact: {
@@ -379,6 +396,12 @@ const zhTW: ConfigClientResource = {
           description: '只能透過網址開啟',
         },
       },
+      menuStyles: {
+        collapsible: '可摺疊分組',
+        grouped: '固定分組',
+        submenu: '子選單',
+      },
+      openModes: { page: '頁面', dialog: '對話框' },
       footer: '側欄頁尾',
       footerDescription:
         '側欄底部的標題、副標題和連結；標題留空則使用預設頁尾。',

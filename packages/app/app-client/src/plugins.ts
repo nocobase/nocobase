@@ -7,6 +7,7 @@ import {
   Database,
   Ellipsis,
   FolderCog,
+  LayoutTemplate,
   Plug,
   Settings2,
   ShieldCheck,
@@ -98,6 +99,7 @@ export const PERSONAL_SETTINGS_ROUTE_PATH = '/me';
  * not exist or is hidden.
  */
 export const SYSTEM_SETTINGS_CATEGORIES: {
+  readonly application: 'application';
   readonly account: 'account';
   readonly automation: 'automation';
   readonly messages: 'messages';
@@ -106,6 +108,8 @@ export const SYSTEM_SETTINGS_CATEGORIES: {
   readonly system: 'system';
   readonly other: 'other';
 } = Object.freeze({
+  /** How the application presents itself to everyone: name, logo, theme, layout, default language. */
+  application: 'application',
   /** Who can sign in and what they may do: users, authentication, roles and permissions, API keys. */
   account: 'account',
   /** What runs without anyone clicking: workflows, approvals, scheduled jobs. */
@@ -116,7 +120,7 @@ export const SYSTEM_SETTINGS_CATEGORIES: {
   ai: 'ai',
   /** What the application stores: databases, files. */
   data: 'data',
-  /** The application's own configuration and runtime: plugins, languages, configuration, cluster, logs, deployment. */
+  /** The application's own configuration and runtime: plugins, configuration, cluster, logs, deployment. */
   system: 'system',
   /** Pages that fit no other category. */
   other: 'other',
@@ -162,6 +166,7 @@ const BUILT_IN_SETTINGS_CATEGORIES: Readonly<
   >
 > = Object.freeze({
   systemSettings: Object.freeze([
+    [SYSTEM_SETTINGS_CATEGORIES.application, 50, LayoutTemplate],
     [SYSTEM_SETTINGS_CATEGORIES.account, 100, ShieldCheck],
     [SYSTEM_SETTINGS_CATEGORIES.automation, 200, Workflow],
     [SYSTEM_SETTINGS_CATEGORIES.messages, 300, Bell],

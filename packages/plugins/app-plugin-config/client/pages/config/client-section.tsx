@@ -1,20 +1,14 @@
 /**
- * The `client` section's panel: a miniature of the application shell that follows every unsaved change, above grouped
+ * The `client` section's form: a miniature of the application shell that follows every unsaved change, above grouped
  * controls for the title, watermark, logos, color scheme, theme, sidebar, System settings entry and sidebar footer.
  * Every control writes the page's drafts, so the save bar saves them with everything else; settings without a control
  * here are listed below with the generic rows. Loaded only when the section is opened.
  */
-import type {
-  ConfigDraft,
-  ConfigItemView,
-  ConfigSectionComponentProps,
-} from '@nocobase/app-client/config';
+import type { ConfigSectionComponentProps } from '@nocobase/app-client/config';
 import {
   Bell,
   Box,
-  Lock,
   Monitor,
-  RotateCcw,
   Moon,
   Settings,
   Sun,
@@ -28,7 +22,6 @@ import {
 } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
-import { Button } from '#components/ui/button';
 import {
   Card as UiCard,
   CardAction,
@@ -40,19 +33,18 @@ import { FieldLabel } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 import { Switch } from '#components/ui/switch';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 
-import { currentValue, type Translate } from '../../lib/format.js';
+import type { Translate } from '../../lib/format.js';
+import { fieldsOf, type Field, type SettingsFormProps } from './fields.js';
+import { LockNote, ResetButton, Unsaved } from './setting-field.js';
 import { useConfigShell } from './shell.js';
 
 const LOGOS = ['light', 'dark', 'mark', 'markDark'] as const;
 const SCHEMES = ['system', 'light', 'dark'] as const;
 const SIDEBARS = ['sidebar', 'floating', 'inset'] as const;
 const ENTRIES = ['sidebar', 'header', 'none'] as const;
+const MENU_STYLES = ['collapsible', 'grouped', 'submenu'] as const;
+const OPEN_MODES = ['page', 'dialog'] as const;
 /** Theme presets the page has words for; any other preset the server lists is offered by its id. */
 const KNOWN_THEMES = new Set(['default', 'compact']);
 
@@ -65,7 +57,9 @@ const CONTROLLED = new Set([
   'app.defaultColorScheme',
   'app.defaultTheme',
   'layout.sidebarVariant',
+  'layout.settingsMenuStyle',
   'systemSettings.entry',
+  'personalSettings.openMode',
   'layout.sidebarFooter.title',
   'layout.sidebarFooter.subtitle',
   'layout.sidebarFooter.href',
@@ -76,58 +70,6 @@ const SCHEME_ICONS: Readonly<Record<(typeof SCHEMES)[number], LucideIcon>> = {
   light: Sun,
   dark: Moon,
 };
-
-interface Field {
-  readonly path: string;
-  readonly item: ConfigItemView | undefined;
-  /** What the control shows: the draft when there is one, else the value a save would replace. */
-  readonly value: unknown;
-  readonly editable: boolean;
-  readonly draft: ConfigDraft | undefined;
-  readonly set: (next: unknown) => void;
-  /** Drops the stored value for the one config.yml or the defaults give; undefined when there is nothing to drop. */
-  readonly reset: (() => void) | undefined;
-}
-
-const isEmpty = (value: unknown) =>
-  value === undefined || value === null || value === '';
-
-/** Reads and writes one setting of the section through the page's drafts. */
-function useFields(
-  props: ConfigSectionComponentProps,
-): (path: string) => Field {
-  const byPath = new Map(props.items.map((item) => [item.path, item]));
-  return (rel) => {
-    const path = `${props.section}.${rel}`;
-    const item = byPath.get(path);
-    const draft = props.drafts[path];
-    const original = item ? currentValue(item) : undefined;
-    const value =
-      draft?.op === 'set'
-        ? draft.value
-        : draft?.op === 'unset'
-          ? item?.baseValue
-          : original;
-    const editable = props.canEdit && !!item?.actions.includes('set');
-    const resettable =
-      editable && item?.source === 'store' && item.actions.includes('reset');
-    const set = (next: unknown) => {
-      if (!item) return;
-      // Back to the value in use is no change. Clearing a stored value returns to the value without the store only
-      // when that is empty too: were it config.yml's, the field would show it again while the user is retyping.
-      if (Object.is(next, original) || (isEmpty(next) && isEmpty(original)))
-        props.onDraft(path, undefined);
-      else if (isEmpty(next) && resettable && isEmpty(item.baseValue))
-        props.onDraft(path, { op: 'unset' });
-      else props.onDraft(path, { op: 'set', value: next });
-    };
-    const reset =
-      resettable && draft?.op !== 'unset'
-        ? () => props.onDraft(path, { op: 'unset' })
-        : undefined;
-    return { path, item, value, editable, draft, set, reset };
-  };
-}
 
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
@@ -174,11 +116,45 @@ function useAppDark(): boolean {
   );
 }
 
+/** The read-only configuration page's panel: the form with its paths, and the settings it has no control for. */
 export default function ClientSection(
   props: ConfigSectionComponentProps,
 ): ReactElement {
   const { t } = useConfigShell();
-  const field = useFields(props);
+  const rest = props.items.filter(
+    (item) => !CONTROLLED.has(item.path.slice(props.section.length + 1)),
+  );
+  return (
+    <AppearanceForm {...props} technical t={t}>
+      {rest.length > 0 && (
+        <div className='space-y-2'>
+          <h3 className='text-sm font-semibold'>{t('clientPanel.more')}</h3>
+          <props.ui.ItemList items={rest} />
+        </div>
+      )}
+    </AppearanceForm>
+  );
+}
+
+/**
+ * The `client` settings as a form, shared by Interface and appearance in System settings and the read-only
+ * configuration page. `technical` adds what the latter explains: configuration paths and a line per choice.
+ */
+export function AppearanceForm({
+  technical = false,
+  language,
+  t,
+  children,
+  ...props
+}: SettingsFormProps & {
+  readonly technical?: boolean;
+  /** The default language's control, which is not a `client` setting, shown beside the application's name. */
+  readonly language?: ReactNode;
+  readonly t: Translate;
+  readonly children?: ReactNode;
+}): ReactElement {
+  const field = fieldsOf(props);
+  const hint = (key: string) => (technical ? t(key) : undefined);
   const title = field('app.title');
   const favicon = field('app.favicon');
   const watermark = field('app.watermark');
@@ -186,6 +162,8 @@ export default function ClientSection(
   const theme = field('app.defaultTheme');
   const sidebar = field('layout.sidebarVariant');
   const entry = field('systemSettings.entry');
+  const menuStyle = field('layout.settingsMenuStyle');
+  const openMode = field('personalSettings.openMode');
   const footerTitle = field('layout.sidebarFooter.title');
   const footerSubtitle = field('layout.sidebarFooter.subtitle');
   const footerHref = field('layout.sidebarFooter.href');
@@ -220,179 +198,239 @@ export default function ClientSection(
   const hasFooterFields = footerFields.some((footer) => footer.item);
   const showsWatermark =
     typeof watermark.value === 'boolean' ? watermark.value : !logo;
-  const rest = props.items.filter(
-    (item) => !CONTROLLED.has(item.path.slice(props.section.length + 1)),
-  );
   const unsaved = Object.keys(props.drafts).some((path) =>
     path.startsWith(`${props.section}.`),
   );
   return (
-    <div className='space-y-4' data-client-panel>
-      <Preview
-        title={text(title.value)}
-        scheme={text(scheme.value) || 'system'}
-        theme={text(theme.value) || defaultTheme}
-        sidebar={text(sidebar.value) || 'sidebar'}
-        entry={text(entry.value) || 'sidebar'}
-        footerTitle={text(footerTitle.value).trim()}
-        footerSubtitle={text(footerSubtitle.value).trim()}
-        watermark={showsWatermark}
-        logo={logo}
-        unsaved={unsaved}
-        t={t}
-      />
-
-      <Card title={t('clientPanel.brand.title')} code='client.app.*'>
-        <div className='grid gap-3 md:grid-cols-2'>
-          <TextField
-            field={title}
-            label={t('clientPanel.brand.appTitle')}
-            placeholder='NocoBase'
-            t={t}
-          />
-          <TextField
-            field={favicon}
-            label={t('clientPanel.brand.favicon')}
-            placeholder={t('clientPanel.brand.imagePlaceholder')}
-            image
-            t={t}
-          />
-        </div>
-        <SwitchField
-          field={watermark}
-          checked={showsWatermark}
-          label={t('clientPanel.brand.watermark')}
-          description={t('clientPanel.brand.watermarkDescription')}
-          t={t}
-        />
-        {hasLogoFields ? (
-          <div className='grid gap-3 sm:grid-cols-2'>
-            {LOGOS.map((logo) => (
-              <TextField
-                key={logo}
-                field={logos[logo]}
-                label={t(`clientPanel.brand.logos.${logo}`)}
-                tag={logo}
-                placeholder={t('clientPanel.brand.imagePlaceholder')}
-                image
-                boxed
-                t={t}
-              />
-            ))}
-          </div>
-        ) : (
-          logoShorthand.item && (
-            <ShorthandNote path={logoShorthand.path} t={t} />
-          )
-        )}
-      </Card>
-
-      <Card
-        title={t('clientPanel.appearance.title')}
-        code='defaultColorScheme / defaultTheme'
+    <div
+      data-client-panel
+      className={
+        technical
+          ? 'space-y-4'
+          : 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-6'
+      }
+    >
+      {/* Beside the form where there is room, in view while its changes are made further down. */}
+      <div
+        className={technical ? undefined : 'xl:sticky xl:top-6 xl:order-last'}
       >
-        <Choices
-          field={scheme}
-          label={t('clientPanel.appearance.scheme')}
-          options={SCHEMES.map((value) => ({
-            value,
-            title: t(`clientPanel.appearance.schemes.${value}.title`),
-            description: t(
-              `clientPanel.appearance.schemes.${value}.description`,
-            ),
-            icon: SCHEME_ICONS[value],
-          }))}
-          fallback='system'
+        <Preview
+          title={text(title.value)}
+          scheme={text(scheme.value) || 'system'}
+          theme={text(theme.value) || defaultTheme}
+          sidebar={text(sidebar.value) || 'sidebar'}
+          entry={text(entry.value) || 'sidebar'}
+          footerTitle={text(footerTitle.value).trim()}
+          footerSubtitle={text(footerSubtitle.value).trim()}
+          watermark={showsWatermark}
+          logo={logo}
+          unsaved={unsaved}
           t={t}
         />
-        {themes.length > 0 && (
-          <Choices
-            field={theme}
-            label={t('clientPanel.appearance.theme')}
-            options={themes.map((value) => ({
-              value,
-              title: KNOWN_THEMES.has(value)
-                ? t(`clientPanel.appearance.themes.${value}.title`)
-                : value,
-              ...(KNOWN_THEMES.has(value)
-                ? {
-                    description: t(
-                      `clientPanel.appearance.themes.${value}.description`,
-                    ),
-                  }
-                : {}),
-            }))}
-            fallback={defaultTheme}
-            swatch
-            compact
-            t={t}
-          />
-        )}
-      </Card>
+      </div>
+      <div className='min-w-0 space-y-4'>
+        <Card
+          title={t('clientPanel.basics.title')}
+          code={technical ? 'client.app.*' : undefined}
+        >
+          <div
+            className={`grid gap-3 ${language ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
+          >
+            <TextField
+              field={title}
+              label={t('clientPanel.brand.appTitle')}
+              placeholder='NocoBase'
+              t={t}
+            />
+            {language}
+            <TextField
+              field={favicon}
+              label={t('clientPanel.brand.favicon')}
+              placeholder={t('clientPanel.brand.imagePlaceholder')}
+              image
+              t={t}
+            />
+          </div>
+        </Card>
 
-      <Card title={t('clientPanel.layout.title')} code='client.layout.*'>
-        <Choices
-          field={sidebar}
-          label={t('clientPanel.layout.sidebar')}
-          options={SIDEBARS.map((value) => ({
-            value,
-            title: t(`clientPanel.layout.sidebars.${value}.title`),
-            description: t(`clientPanel.layout.sidebars.${value}.description`),
-          }))}
-          fallback='sidebar'
-          t={t}
-        />
-        <Choices
-          field={entry}
-          label={t('clientPanel.layout.entry')}
-          options={ENTRIES.map((value) => ({
-            value,
-            title: t(`clientPanel.layout.entries.${value}.title`),
-            description: t(`clientPanel.layout.entries.${value}.description`),
-          }))}
-          fallback='sidebar'
-          t={t}
-        />
-        <div className='space-y-2'>
-          <p className='text-sm font-medium'>
-            {t('clientPanel.layout.footer')}
-          </p>
-          <p className='text-xs text-muted-foreground'>
-            {t('clientPanel.layout.footerDescription')}
-          </p>
-          {hasFooterFields ? (
-            <div className='grid gap-3 md:grid-cols-3'>
-              <TextField
-                field={footerTitle}
-                label={t('clientPanel.layout.footerTitle')}
-                t={t}
-              />
-              <TextField
-                field={footerSubtitle}
-                label={t('clientPanel.layout.footerSubtitle')}
-                t={t}
-              />
-              <TextField
-                field={footerHref}
-                label={t('clientPanel.layout.footerHref')}
-                placeholder='https://'
-                t={t}
-              />
+        <Card
+          title={t('clientPanel.brand.title')}
+          code={technical ? 'client.app.logo.*' : undefined}
+        >
+          {hasLogoFields ? (
+            <div className='grid gap-3 sm:grid-cols-2'>
+              {LOGOS.map((logo) => (
+                <TextField
+                  key={logo}
+                  field={logos[logo]}
+                  label={t(`clientPanel.brand.logos.${logo}`)}
+                  tag={technical ? logo : undefined}
+                  placeholder={t('clientPanel.brand.imagePlaceholder')}
+                  image
+                  boxed
+                  t={t}
+                />
+              ))}
             </div>
           ) : (
-            footerShorthand.item && (
-              <ShorthandNote path={footerShorthand.path} t={t} />
+            logoShorthand.item && (
+              <ShorthandNote
+                path={logoShorthand.path}
+                technical={technical}
+                t={t}
+              />
             )
           )}
-        </div>
-      </Card>
+          <SwitchField
+            field={watermark}
+            checked={showsWatermark}
+            label={t('clientPanel.brand.watermark')}
+            description={hint('clientPanel.brand.watermarkDescription')}
+            t={t}
+          />
+        </Card>
 
-      {rest.length > 0 && (
-        <div className='space-y-2'>
-          <h3 className='text-sm font-semibold'>{t('clientPanel.more')}</h3>
-          <props.ui.ItemList items={rest} />
-        </div>
-      )}
+        <Card
+          title={t('clientPanel.appearance.title')}
+          code={technical ? 'defaultColorScheme / defaultTheme' : undefined}
+        >
+          <Choices
+            field={scheme}
+            label={t('clientPanel.appearance.scheme')}
+            options={SCHEMES.map((value) => ({
+              value,
+              title: t(`clientPanel.appearance.schemes.${value}.title`),
+              description: hint(
+                `clientPanel.appearance.schemes.${value}.description`,
+              ),
+              icon: SCHEME_ICONS[value],
+            }))}
+            fallback='system'
+            t={t}
+          />
+          {themes.length > 0 && (
+            <Choices
+              field={theme}
+              label={t('clientPanel.appearance.theme')}
+              options={themes.map((value) => ({
+                value,
+                title: KNOWN_THEMES.has(value)
+                  ? t(`clientPanel.appearance.themes.${value}.title`)
+                  : value,
+                ...(KNOWN_THEMES.has(value)
+                  ? {
+                      description: hint(
+                        `clientPanel.appearance.themes.${value}.description`,
+                      ),
+                    }
+                  : {}),
+              }))}
+              fallback={defaultTheme}
+              swatch
+              compact
+              t={t}
+            />
+          )}
+        </Card>
+
+        <Card
+          title={t('clientPanel.layout.title')}
+          code={technical ? 'client.layout.*' : undefined}
+        >
+          <Choices
+            field={sidebar}
+            label={t('clientPanel.layout.sidebar')}
+            options={SIDEBARS.map((value) => ({
+              value,
+              title: t(`clientPanel.layout.sidebars.${value}.title`),
+              description: hint(
+                `clientPanel.layout.sidebars.${value}.description`,
+              ),
+            }))}
+            fallback='sidebar'
+            t={t}
+          />
+          <Choices
+            field={entry}
+            label={t('clientPanel.layout.entry')}
+            options={ENTRIES.map((value) => ({
+              value,
+              title: t(`clientPanel.layout.entries.${value}.title`),
+              // Without an entry the address is the only way back here, which the choice has to say.
+              description:
+                technical || value === 'none'
+                  ? t(`clientPanel.layout.entries.${value}.description`)
+                  : undefined,
+            }))}
+            fallback='sidebar'
+            t={t}
+          />
+          {menuStyle.item && (
+            <Choices
+              field={menuStyle}
+              label={t('catalog.settingsMenuStyle.title')}
+              options={MENU_STYLES.map((value) => ({
+                value,
+                title: t(`clientPanel.layout.menuStyles.${value}`),
+              }))}
+              fallback='collapsible'
+              t={t}
+            />
+          )}
+          {openMode.item && (
+            <Choices
+              field={openMode}
+              label={t('catalog.personalSettingsOpenMode.title')}
+              options={OPEN_MODES.map((value) => ({
+                value,
+                title: t(`clientPanel.layout.openModes.${value}`),
+              }))}
+              fallback='page'
+              t={t}
+            />
+          )}
+          <div className='space-y-2'>
+            <p className='text-sm font-medium'>
+              {t('clientPanel.layout.footer')}
+            </p>
+            {technical && (
+              <p className='text-xs text-muted-foreground'>
+                {t('clientPanel.layout.footerDescription')}
+              </p>
+            )}
+            {hasFooterFields ? (
+              <div className='grid gap-3 md:grid-cols-3'>
+                <TextField
+                  field={footerTitle}
+                  label={t('clientPanel.layout.footerTitle')}
+                  t={t}
+                />
+                <TextField
+                  field={footerSubtitle}
+                  label={t('clientPanel.layout.footerSubtitle')}
+                  t={t}
+                />
+                <TextField
+                  field={footerHref}
+                  label={t('clientPanel.layout.footerHref')}
+                  placeholder='https://'
+                  t={t}
+                />
+              </div>
+            ) : (
+              footerShorthand.item && (
+                <ShorthandNote
+                  path={footerShorthand.path}
+                  technical={technical}
+                  t={t}
+                />
+              )
+            )}
+          </div>
+        </Card>
+
+        {children}
+      </div>
     </div>
   );
 }
@@ -403,7 +441,7 @@ function Card({
   children,
 }: {
   readonly title: string;
-  readonly code: string;
+  readonly code: string | undefined;
   readonly children: ReactNode;
 }): ReactElement {
   return (
@@ -412,42 +450,27 @@ function Card({
         <CardTitle className='text-sm font-semibold'>
           <h3>{title}</h3>
         </CardTitle>
-        <CardAction>
-          <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground'>
-            {code}
-          </code>
-        </CardAction>
+        {code && (
+          <CardAction>
+            <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground'>
+              {code}
+            </code>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent className='space-y-4 py-4'>{children}</CardContent>
     </UiCard>
   );
 }
 
-/** Why a control cannot be changed, when the setting itself says so. */
-function LockNote({
-  field,
-  t,
-}: {
-  readonly field: Field;
-  readonly t: Translate;
-}): ReactNode {
-  if (field.editable || !field.item) return null;
-  return (
-    <StatusBadge tone={field.item.source === 'env' ? 'warning' : 'neutral'}>
-      <Lock aria-hidden />
-      {field.item.source === 'env' && field.item.variable
-        ? field.item.variable
-        : t('panel.readOnly')}
-    </StatusBadge>
-  );
-}
-
-/** Says a group of fields is set as one value in config.yml: listed below to view, changed in config.yml. */
+/** Says a group of fields is set as one value in config.yml, which is where it is changed. */
 function ShorthandNote({
   path,
+  technical,
   t,
 }: {
   readonly path: string;
+  readonly technical: boolean;
   readonly t: Translate;
 }): ReactElement {
   return (
@@ -455,21 +478,11 @@ function ShorthandNote({
       data-shorthand={path}
       className='rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground'
     >
-      {t('clientPanel.shorthand', { path })}
+      {t(technical ? 'clientPanel.shorthand' : 'settings.shorthand', {
+        path,
+      })}
     </p>
   );
-}
-
-function Unsaved({
-  field,
-  t,
-}: {
-  readonly field: Field;
-  readonly t: Translate;
-}): ReactNode {
-  return field.draft ? (
-    <StatusBadge tone='info'>{t('item.unsaved')}</StatusBadge>
-  ) : null;
 }
 
 function TextField({
@@ -483,7 +496,7 @@ function TextField({
 }: {
   readonly field: Field;
   readonly label: string;
-  readonly tag?: string;
+  readonly tag?: string | undefined;
   readonly placeholder?: string;
   /** Shows the image the value points at. */
   readonly image?: boolean;
@@ -493,7 +506,6 @@ function TextField({
   const id = useId();
   const value = text(field.value);
   const src = image ? imageUrl(value) : '';
-  const base = text(field.item?.baseValue);
   return (
     <div
       data-path={field.path}
@@ -530,26 +542,7 @@ function TextField({
           disabled={!field.editable}
           onChange={(event) => field.set(event.target.value)}
         />
-        {field.reset && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label={`${t('item.reset')}: ${label}`}
-                  onClick={field.reset}
-                />
-              }
-            >
-              <RotateCcw aria-hidden />
-            </TooltipTrigger>
-            <TooltipContent>
-              {base ? t('item.willReset', { value: base }) : t('item.reset')}
-            </TooltipContent>
-          </Tooltip>
-        )}
+        <ResetButton field={field} label={label} t={t} />
       </div>
     </div>
   );
@@ -566,7 +559,7 @@ function SwitchField({
   /** What the application shows, which an empty setting decides by a rule of its own. */
   readonly checked: boolean;
   readonly label: string;
-  readonly description: string;
+  readonly description: string | undefined;
   readonly t: Translate;
 }): ReactElement {
   const id = useId();
@@ -583,7 +576,9 @@ function SwitchField({
           <Unsaved field={field} t={t} />
           <LockNote field={field} t={t} />
         </div>
-        <p className='text-xs text-muted-foreground'>{description}</p>
+        {description && (
+          <p className='text-xs text-muted-foreground'>{description}</p>
+        )}
       </div>
       <Switch
         id={id}
@@ -599,7 +594,7 @@ function SwitchField({
 interface Choice {
   readonly value: string;
   readonly title: string;
-  readonly description?: string;
+  readonly description?: string | undefined;
   readonly icon?: LucideIcon;
 }
 
@@ -646,11 +641,7 @@ function Choices({
             data-choice={value}
             className='w-full min-w-0 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 font-normal transition-colors hover:bg-muted has-data-checked:border-primary has-data-checked:bg-primary/5 has-data-disabled:cursor-not-allowed has-data-disabled:opacity-60'
           >
-            <RadioGroupItem
-              value={value}
-              aria-label={title}
-              className='mt-0.5'
-            />
+            <RadioGroupItem value={value} className='mt-0.5' />
             {Icon && (
               <Icon
                 className='mt-0.5 size-4 shrink-0 text-muted-foreground'

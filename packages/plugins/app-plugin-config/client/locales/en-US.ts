@@ -1,6 +1,11 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
+  // Titles the server registers with the authorization catalog, which resolve in this plugin's namespace.
+  access: {
+    settings: { appearance: 'Interface and appearance' },
+    actions: { read: 'View', manage: 'Change' },
+  },
   common: { close: 'Close', loading: 'Loading' },
   workspace: {
     toolbar: 'Search and filter settings',
@@ -152,6 +157,20 @@ const enUS = {
         'restart-all': 'restart-all (after every instance restarts)',
       },
     },
+  },
+  settings: {
+    shorthand: 'config.yml sets {{path}} as a single value; change it there.',
+    leaveDescription: 'Changes that are not saved yet will be lost.',
+    leave: 'Discard and leave',
+    loadFailed: 'The settings could not be loaded.',
+    savedNow: 'Saved. Reload the page to see the change.',
+    reloadPage: 'Reload',
+    pendingRestart:
+      'Some saved changes take effect after the application restarts.',
+    invalid: 'Check these values: {{settings}}',
+    conflict:
+      'Someone else changed the configuration first. Your changes are kept; save again to apply them.',
+    save: 'Save',
   },
   draft: {
     discard: 'Discard',
@@ -373,6 +392,7 @@ const enUS = {
       settings: 'System settings',
       inHeader: 'Settings',
     },
+    basics: { title: 'Basics' },
     brand: {
       title: 'Brand',
       appTitle: 'Application title',
@@ -408,7 +428,7 @@ const enUS = {
       theme: 'Theme',
       themes: {
         default: {
-          title: 'Default',
+          title: 'Spacious',
           description: 'Standard spacing',
         },
         compact: {
@@ -449,6 +469,12 @@ const enUS = {
           description: 'Open it from its address only',
         },
       },
+      menuStyles: {
+        collapsible: 'Folding groups',
+        grouped: 'Fixed groups',
+        submenu: 'Submenus',
+      },
+      openModes: { page: 'Page', dialog: 'Dialog' },
       footer: 'Sidebar footer',
       footerDescription:
         'A title, subtitle and link at the bottom of the sidebar; leave the title empty for the default footer.',

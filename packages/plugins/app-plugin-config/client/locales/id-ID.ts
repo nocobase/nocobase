@@ -1,6 +1,10 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const idID: ConfigClientResource = {
+  access: {
+    settings: { appearance: 'Antarmuka dan tampilan' },
+    actions: { read: 'Lihat', manage: 'Ubah' },
+  },
   common: { close: 'Tutup', loading: 'Memuat' },
   workspace: {
     toolbar: 'Cari dan saring pengaturan',
@@ -153,6 +157,21 @@ const idID: ConfigClientResource = {
         'restart-all': 'restart-all (setelah semua instans dimulai ulang)',
       },
     },
+  },
+  settings: {
+    shorthand:
+      'config.yml menetapkan {{path}} sebagai satu nilai; ubah di sana.',
+    leaveDescription: 'Perubahan yang belum disimpan akan hilang.',
+    leave: 'Buang dan keluar',
+    loadFailed: 'Pengaturan tidak dapat dimuat.',
+    savedNow: 'Tersimpan. Muat ulang halaman untuk melihat perubahan.',
+    reloadPage: 'Muat ulang',
+    pendingRestart:
+      'Beberapa perubahan yang disimpan berlaku setelah aplikasi dimulai ulang.',
+    invalid: 'Periksa nilai berikut: {{settings}}',
+    conflict:
+      'Orang lain mengubah konfigurasi lebih dulu. Perubahan Anda tetap ada; simpan lagi untuk menerapkannya.',
+    save: 'Simpan',
   },
   draft: {
     discard: 'Buang',
@@ -371,6 +390,7 @@ const idID: ConfigClientResource = {
       settings: 'Pengaturan sistem',
       inHeader: 'Pengaturan',
     },
+    basics: { title: 'Informasi dasar' },
     brand: {
       title: 'Merek',
       appTitle: 'Judul aplikasi',
@@ -406,7 +426,7 @@ const idID: ConfigClientResource = {
       theme: 'Tema',
       themes: {
         default: {
-          title: 'Default',
+          title: 'Lapang',
           description: 'Jarak standar',
         },
         compact: {
@@ -447,6 +467,12 @@ const idID: ConfigClientResource = {
           description: 'Hanya dibuka dari alamatnya',
         },
       },
+      menuStyles: {
+        collapsible: 'Grup yang dapat dilipat',
+        grouped: 'Grup tetap',
+        submenu: 'Submenu',
+      },
+      openModes: { page: 'Halaman', dialog: 'Dialog' },
       footer: 'Footer bilah sisi',
       footerDescription:
         'Judul, subjudul, dan tautan di bagian bawah bilah sisi; kosongkan judul untuk footer default.',

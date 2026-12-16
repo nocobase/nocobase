@@ -1,6 +1,10 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const viVN: ConfigClientResource = {
+  access: {
+    settings: { appearance: 'Giao diện' },
+    actions: { read: 'Xem', manage: 'Thay đổi' },
+  },
   common: { close: 'Đóng', loading: 'Đang tải' },
   workspace: {
     toolbar: 'Tìm kiếm và lọc cài đặt',
@@ -154,6 +158,21 @@ const viVN: ConfigClientResource = {
         'restart-all': 'restart-all (sau khi mọi phiên bản khởi động lại)',
       },
     },
+  },
+  settings: {
+    shorthand:
+      'config.yml đặt {{path}} dưới dạng một giá trị duy nhất; hãy thay đổi tại đó.',
+    leaveDescription: 'Các thay đổi chưa lưu sẽ bị mất.',
+    leave: 'Bỏ và rời đi',
+    loadFailed: 'Không thể tải cài đặt.',
+    savedNow: 'Đã lưu. Tải lại trang để thấy thay đổi.',
+    reloadPage: 'Tải lại',
+    pendingRestart:
+      'Một số thay đổi đã lưu sẽ có hiệu lực sau khi ứng dụng khởi động lại.',
+    invalid: 'Hãy kiểm tra các giá trị này: {{settings}}',
+    conflict:
+      'Người khác đã thay đổi cấu hình trước. Thay đổi của bạn vẫn được giữ; hãy lưu lại để áp dụng.',
+    save: 'Lưu',
   },
   draft: {
     discard: 'Hủy bỏ',
@@ -381,6 +400,7 @@ const viVN: ConfigClientResource = {
       settings: 'Cài đặt hệ thống',
       inHeader: 'Cài đặt',
     },
+    basics: { title: 'Thông tin cơ bản' },
     brand: {
       title: 'Thương hiệu',
       appTitle: 'Tên ứng dụng',
@@ -416,7 +436,7 @@ const viVN: ConfigClientResource = {
       theme: 'Giao diện',
       themes: {
         default: {
-          title: 'Mặc định',
+          title: 'Rộng rãi',
           description: 'Khoảng cách chuẩn',
         },
         compact: {
@@ -457,6 +477,12 @@ const viVN: ConfigClientResource = {
           description: 'Chỉ mở bằng địa chỉ',
         },
       },
+      menuStyles: {
+        collapsible: 'Nhóm thu gọn được',
+        grouped: 'Nhóm cố định',
+        submenu: 'Menu con',
+      },
+      openModes: { page: 'Trang', dialog: 'Hộp thoại' },
       footer: 'Chân thanh bên',
       footerDescription:
         'Tiêu đề, phụ đề và liên kết ở cuối thanh bên; để trống tiêu đề để dùng chân trang mặc định.',

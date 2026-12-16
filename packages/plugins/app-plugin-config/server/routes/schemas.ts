@@ -5,11 +5,14 @@ import type {
   ConfigNamedEntryGroup,
   ConfigSectionMeta,
   AppConfigRevisions,
+  AppConfigTakesEffect,
   AppConfigWarning,
   ConfigClusterStatus,
   ConfigNodeView,
 } from '@nocobase/app-server/config';
 import { z } from 'zod';
+
+import type { AppearanceField } from '../../shared/settings.js';
 
 /** A configuration item as the API returns it: the item, minus the store-only flags, with what the store accepts. */
 export type ConfigItemView = Omit<AppConfigItem, 'storeWritable' | 'stored'> & {
@@ -280,3 +283,90 @@ export const ConfigStatusSchema: z.ZodType<ConfigClusterStatus> = z
     warnings: z.array(z.object({ code: z.string(), message: z.string() })),
   })
   .meta({ ref: 'ConfigStatus' });
+
+/** The interface and appearance settings as their page reads them. */
+export interface ConfigAppearanceView {
+  readonly revision: string;
+  readonly storeEnabled: boolean;
+  readonly canManage: boolean;
+  readonly items: readonly ConfigItemView[];
+  /** The languages the application offers, each named in its own language. */
+  readonly locales: readonly {
+    readonly locale: string;
+    readonly label: string;
+  }[];
+}
+
+/** The settings after a change, and when the change is visible. */
+export interface ConfigAppearanceUpdateView extends ConfigAppearanceView {
+  readonly takesEffect: AppConfigTakesEffect;
+  readonly hint: string;
+}
+
+const appearanceShape = {
+  revision: z.string().meta({
+    description: 'The store revision to send back with a change.',
+  }),
+  storeEnabled: z.boolean().meta({
+    description:
+      'Whether the application has a configuration store; without one nothing can be changed here.',
+  }),
+  canManage: z.boolean().meta({
+    description: 'Whether the caller may change these settings.',
+  }),
+  items: z.array(ConfigItemSchema),
+  locales: z
+    .array(z.object({ locale: z.string(), label: z.string() }))
+    .meta({ description: 'The languages the application offers.' }),
+};
+
+export const ConfigAppearanceSchema: z.ZodType<ConfigAppearanceView> = z
+  .object(appearanceShape)
+  .meta({ ref: 'ConfigAppearance' });
+export const ConfigAppearanceUpdateSchema: z.ZodType<ConfigAppearanceUpdateView> =
+  z
+    .object({
+      ...appearanceShape,
+      takesEffect: z.enum(['now', 'restart', 'restartAll', 'shadowed']).meta({
+        description:
+          '`now` for the next page load, after a restart, or never while an environment variable sets the value.',
+      }),
+      hint: z.string(),
+    })
+    .meta({ ref: 'ConfigAppearanceUpdate' });
+
+// The application's own configuration declares which values it accepts and checks them on every write.
+const textInput = z.string().max(100_000).nullable().optional();
+
+export type AppearanceInput = {
+  readonly revision: string;
+} & {
+  readonly [Field in AppearanceField]?: Field extends 'watermark'
+    ? boolean | null
+    : string | null;
+};
+
+export const AppearanceInput: z.ZodType<AppearanceInput> = z.strictObject({
+  revision: z.string().min(1).meta({
+    description: 'The `revision` the settings were read at.',
+  }),
+  title: textInput,
+  favicon: textInput,
+  watermark: z.boolean().nullable().optional(),
+  logoLight: textInput,
+  logoDark: textInput,
+  logoMark: textInput,
+  logoMarkDark: textInput,
+  defaultColorScheme: textInput,
+  defaultTheme: textInput,
+  sidebarVariant: textInput,
+  settingsMenuStyle: textInput,
+  systemSettingsEntry: textInput,
+  personalSettingsOpenMode: textInput,
+  sidebarFooterTitle: textInput,
+  sidebarFooterSubtitle: textInput,
+  sidebarFooterHref: textInput,
+  defaultLocale: z.string().min(1).max(64).nullable().optional().meta({
+    description: 'One of `locales`, or `null` to remove the stored value.',
+  }),
+});
