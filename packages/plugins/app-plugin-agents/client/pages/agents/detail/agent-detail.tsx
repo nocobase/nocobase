@@ -7,9 +7,8 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftIcon } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
-import { Link, useNavigate, useResolvedPath } from 'react-router';
+import { Link, useResolvedPath } from 'react-router';
 
 import {
   DEFAULT_TOOL_POLICY,
@@ -140,26 +139,17 @@ export function AgentDetailView({
       </PageContainer>
     );
 
-  return (
-    <AgentDetailBody
-      key={detail.data.id}
-      agent={detail.data}
-      listPath={listPath}
-    />
-  );
+  return <AgentDetailBody key={detail.data.id} agent={detail.data} />;
 }
 
 function AgentDetailBody({
   agent,
-  listPath,
 }: {
   readonly agent: AgentView;
-  readonly listPath: string;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const kind = kindOf(agent);
   const readOnly = !agent.canEdit;
@@ -304,10 +294,6 @@ function AgentDetailBody({
     syncDraft(agent);
   };
 
-  const leave = () => {
-    void navigate(listPath);
-  };
-
   const state = stateOf(agent);
   const modelId = modelIdOf(agent);
   const subtitle =
@@ -317,35 +303,22 @@ function AgentDetailBody({
 
   return (
     <PageContainer data-testid='agent-detail-page' className='gap-4'>
-      <header className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='min-w-0 space-y-1'>
-          <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-            <h1 className='min-w-0 text-xl font-semibold tracking-tight break-words'>
-              {agent.name}
-            </h1>
-            <KindBadge kind={kind} />
-            {modelId ? (
-              <code className='max-w-full truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-muted-foreground'>
-                {modelId}
-              </code>
-            ) : null}
-            <AgTag tone={STATE_TONE[state]} dot>
-              {t(`agents.state.${state}`)}
-            </AgTag>
-          </div>
-          <p className='text-sm text-muted-foreground'>{subtitle}</p>
+      <header className='min-w-0 space-y-1'>
+        <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+          <h1 className='min-w-0 text-xl font-semibold tracking-tight break-words'>
+            {agent.name}
+          </h1>
+          <KindBadge kind={kind} />
+          {modelId ? (
+            <code className='max-w-full truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-muted-foreground'>
+              {modelId}
+            </code>
+          ) : null}
+          <AgTag tone={STATE_TONE[state]} dot>
+            {t(`agents.state.${state}`)}
+          </AgTag>
         </div>
-        <Button
-          variant='outline'
-          size='sm'
-          type='button'
-          disabled={save.isPending}
-          onClick={leave}
-          data-testid='agent-detail-back'
-        >
-          <ArrowLeftIcon data-icon='inline-start' />
-          {t('actions.back')}
-        </Button>
+        <p className='text-sm text-muted-foreground'>{subtitle}</p>
       </header>
 
       <form

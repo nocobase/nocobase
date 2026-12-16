@@ -4,7 +4,7 @@
  * and Coding Agents added by checking models in one drawer (`add-agent.tsx`).
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import {
   act,
   fireEvent,
@@ -61,6 +61,9 @@ function renderPage(
       <MemoryRouter initialEntries={['/agents']}>
         <NavigationGuardProvider>
           <PageBreadcrumbProvider>
+            <Link to='/agents' data-testid='breadcrumb-agents'>
+              Agents
+            </Link>
             <Routes>
               <Route path='/agents' element={element}>
                 <Route path=':agentId' element={<AgentDetailPage />} />
@@ -2254,7 +2257,7 @@ describe('the Agent page', () => {
     expect(
       within(sheet).getByTestId('agent-detail-save-bar'),
     ).toHaveTextContent('agents.detail.unsaved');
-    fireEvent.click(within(sheet).getByTestId('agent-detail-back'));
+    fireEvent.click(screen.getByTestId('breadcrumb-agents'));
     const confirm = await screen.findByRole('alertdialog');
     fireEvent.click(
       within(confirm).getByRole('button', {
