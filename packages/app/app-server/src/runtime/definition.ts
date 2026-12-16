@@ -106,6 +106,14 @@ export function defineAppRuntime(
   });
 }
 
+function registerPluginConfigVariants(
+  config: AppConfig,
+  plugins: ResolvedAppServerPlugins,
+): void {
+  for (const { definition } of plugins.plugins)
+    config.registerConfigVariants(definition.configVariants ?? []);
+}
+
 export async function resolveAppRuntime(
   definition: AppRuntimeDefinition,
   scope: AppScope,
@@ -160,6 +168,7 @@ export async function resolveAppRuntime(
       runtime.config.defineSections(definition.defaultConfigs.sections);
     }
   }
+  registerPluginConfigVariants(appConfig, context.plugins);
   await appConfig.loadSectionEnvironment(context.environment);
   // The default store needs its plugin and a default database connection. Without them runtime writes stay off; another
   // store the application or the deployment selects is kept, and reported when nothing registers it.

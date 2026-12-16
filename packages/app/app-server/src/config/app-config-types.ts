@@ -42,6 +42,10 @@ export interface AppConfigReloadResult {
   readonly changedNamespaces: readonly string[];
 }
 
+export interface ConfigSensitivityContext {
+  readonly entries?: Readonly<Record<string, unknown>>;
+}
+
 export interface AppConfigAccessor {
   setLogger?(
     logger: Pick<Logger, 'debug'> & Partial<Pick<Logger, 'warn' | 'info'>>,
@@ -84,10 +88,18 @@ export interface AppConfigAccessor {
   recordAudit?(event: AppConfigAuditEvent): Promise<void>;
   manifest?(): ConfigManifest;
   preview?(filePath: string): Promise<AppConfigPreview>;
-  isSensitive?(path: string, value?: unknown): boolean;
+  isSensitive?(
+    path: string,
+    value?: unknown,
+    context?: ConfigSensitivityContext,
+  ): boolean;
   conceals?(path: string, value: unknown): boolean;
   /** Whether a stored value must be sealed: a sensitive path or a connection string with a credential. */
-  requiresSealing?(path: string, value?: unknown): boolean;
+  requiresSealing?(
+    path: string,
+    value?: unknown,
+    context?: ConfigSensitivityContext,
+  ): boolean;
   /** The part of a path that may be shown, up to the nearest secret parent. */
   publicPath?(path: string): string;
   setRuntimeHooks?(hooks: AppConfigRuntimeHooks): void;

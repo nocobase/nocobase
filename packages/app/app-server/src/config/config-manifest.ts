@@ -1,3 +1,7 @@
+import {
+  namedEntryGroups,
+  type ConfigNamedEntryGroup,
+} from './named-entries.js';
 import type { ConfigMap } from '@nocobase/config';
 import { isSecretPath } from '@nocobase/config/providers/env';
 
@@ -41,6 +45,10 @@ export interface ConfigManifestPath extends Omit<
 }
 
 export interface ConfigManifestSection extends ConfigRules {
+  readonly namedEntries?: readonly Omit<
+    ConfigNamedEntryGroup,
+    'readonlyReason'
+  >[];
   readonly public: readonly string[];
   readonly knownPaths: readonly ConfigManifestPath[];
 }
@@ -64,11 +72,15 @@ export function buildConfigManifest(
     ...rulesBySection.keys(),
   ]);
   const emptyRules = normalizeAppConfigRules();
-  const sensitive = (section: string, path: string) => {
+  const sensitive = (
+    section: string,
+    path: string,
+    value: unknown = configValueAt(defaults, section),
+  ) => {
     const rules = rulesBySection.get(section) ?? emptyRules;
     return (
-      isSecret(rules, path) ||
-      (isSecretPath(path) && !isVisibleConfigLeaf(rules, path))
+      isSecret(rules, path, value) ||
+      (isSecretPath(path) && !isVisibleConfigLeaf(rules, path, value))
     );
   };
   const copies = new Set<string>();
@@ -91,13 +103,18 @@ export function buildConfigManifest(
   for (const [section, value] of Object.entries(defaults))
     collect(value, section, '');
 
-  const canShow = (value: unknown, section: string, path: string): boolean => {
-    if (sensitive(section, path)) return false;
+  const canShow = (
+    value: unknown,
+    section: string,
+    path: string,
+    selector?: string,
+  ): boolean => {
+    if (sensitive(section, path, selector)) return false;
     if (typeof value === 'string')
       return !copies.has(value) && redactConnection(value) === value;
     if (Array.isArray(value) || isConfigMapping(value))
       return Object.entries(value).every(([part, child]) =>
-        canShow(child, section, `${path}.${part}`),
+        canShow(child, section, `${path}.${part}`, selector),
       );
     return (
       value === null ||
@@ -116,6 +133,20 @@ export function buildConfigManifest(
         .sort()
         .map((section) => {
           const rules = rulesBySection.get(section) ?? emptyRules;
+          const namedEntries = namedEntryGroups(
+            section,
+            rules,
+            true,
+            () => false,
+            (key, value, selector) =>
+              !canShow(
+                value,
+                section,
+                key.slice(section.length + 1),
+                selector,
+              ) || !!conceals?.(key, value),
+            true,
+          ).map(({ readonlyReason: _reason, ...group }) => group);
           const defaultValues = new Map(
             configEntries(configValueAt(defaults, section)),
           );
@@ -148,11 +179,17 @@ export function buildConfigManifest(
               paths.set(path, field.type ?? 'unknown');
           }
           const visiblePath = (path: string) => {
-            if (isVisibleConfigLeaf(rules, path)) return true;
+            if (
+              isVisibleConfigLeaf(rules, path, configValueAt(defaults, section))
+            )
+              return true;
             const parts = path.split('.');
             return !parts.slice(1).some((_, index) => {
               const parent = parts.slice(0, index + 1).join('.');
-              return isSecretPath(parent) || isSecret(rules, parent);
+              return (
+                isSecretPath(parent) ||
+                isSecret(rules, parent, configValueAt(defaults, section))
+              );
             });
           };
           const {
@@ -178,6 +215,7 @@ export function buildConfigManifest(
               ...(rules.dynamicEntries
                 ? { dynamicEntries: rules.dynamicEntries }
                 : {}),
+              ...(namedEntries.length && { namedEntries }),
               public: publicPaths,
               knownPaths: [...paths]
                 .sort(([left], [right]) => left.localeCompare(right, 'en'))

@@ -12,6 +12,8 @@ import {
   dynamicEntryOf,
   isConfigMapping,
   isSecret,
+  scopedVariantOf,
+  entryWritable,
   matchesConfigPath,
   own,
   type ConfigRules,
@@ -27,13 +29,18 @@ export function acceptsEntryLeaf(
   const fields =
     typeof selector === 'string' && own(entry.variant.fields, selector);
   const relative = entry.path + '.' + entry.field;
+  const match = scopedVariantOf(rules, relative, selector);
   return (
     !!fields &&
     entry.valid &&
-    !rules.bootstrap &&
+    entryWritable(rules, entry.path, entry.variant.by) &&
     (entry.field === entry.variant.by ||
-      acceptsVariantField(fields, entry.field)) &&
-    rules.writable.some((pattern) => matchesConfigPath(pattern, relative)) &&
+      (match?.scoped
+        ? match.scoped.writable.includes(entry.field)
+        : acceptsVariantField(fields, entry.field) &&
+          rules.writable.some((pattern) =>
+            matchesConfigPath(pattern, relative),
+          ))) &&
     !rules.readonly.some((pattern) => matchesConfigPath(pattern, relative))
   );
 }
@@ -109,8 +116,7 @@ export function expandEntryChanges(
     if (
       !entry.valid ||
       entry.protected ||
-      rules.bootstrap ||
-      !rules.writable.length
+      !entryWritable(rules, entry.path, entry.variant.by)
     )
       refuse(path);
     if (latest.get(path) !== change) continue;
@@ -129,9 +135,12 @@ export function expandEntryChanges(
           refuse(path);
         if (
           leaf.value === '[redacted]' &&
-          isSecret(rules, entry.path + '.' + field)
+          isSecret(rules, entry.path + '.' + field, selector)
         ) {
-          if (configValueAt(current, leaf.path) === undefined)
+          if (
+            configValueAt(current, leaf.path) === undefined ||
+            configValueAt(current, path + '.' + entry.variant.by) !== selector
+          )
             invalid(leaf.path);
           keep.add(leaf.path);
         } else replacement.set(leaf.path, leaf);

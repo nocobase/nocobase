@@ -4,7 +4,10 @@ import type {
   ServiceProviderLifecycle,
 } from '@nocobase/service-provider';
 import type { Hono } from 'hono';
-import type { AppConfigAccessor } from '../config/index.js';
+import type {
+  AppConfigAccessor,
+  NormalizedConfigVariant,
+} from '../config/index.js';
 import type { LocalesContribution } from '@nocobase/i18n';
 
 import type { AppPaths } from '../config/index.js';
@@ -73,6 +76,7 @@ export interface AppServerPluginDefinition<TConfig = object> {
   readonly packageName: string;
   /** Absolute base directory for plugin-local contribution paths. */
   readonly baseDir: string;
+  readonly configVariants?: readonly NormalizedConfigVariant[];
   readonly requiredConfigSections?: readonly string[];
   readonly serviceProviders?: readonly AppPluginProviderConstructor<TConfig>[];
   readonly routes?: readonly AppRouteContribution<AppPluginApplication>[];
@@ -86,6 +90,7 @@ export interface AppServerPlugin<TConfig = object> {
   readonly packageName: string;
   /** Absolute base directory for plugin-local contribution paths. */
   readonly baseDir: string;
+  readonly configVariants?: readonly NormalizedConfigVariant[];
   readonly requiredConfigSections?: readonly string[];
   readonly serviceProviders: readonly AppPluginProviderConstructor<TConfig>[];
   readonly routes: readonly AppRouteContribution<AppPluginApplication>[];

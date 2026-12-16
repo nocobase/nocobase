@@ -1,7 +1,15 @@
 import type { ConfigMap } from '@nocobase/config';
 
-import { overlapsSecret } from './config-rules.js';
-import { declarationIssues } from './declaration-issues.js';
+import { isDeepStrictEqual } from 'node:util';
+import type { ConfigVariantValidationContext } from './config-variants.js';
+import {
+  configValueAt,
+  isConfigMapping,
+  isSecret,
+  overlapsSecret,
+  scopedVariantOf,
+} from './config-rules.js';
+import { configEntries, declarationIssues } from './declaration-issues.js';
 
 import type {
   AppConfigRules,
@@ -104,6 +112,70 @@ export async function validateConfigSections(
         });
       }
     }
+    if (!rules.scopedVariants) continue;
+    for (const [entryPath, entry] of configEntries(value)) {
+      if (
+        !isConfigMapping(entry) ||
+        !(context.isStored?.(entryPath) || context.isUserProvided(entryPath))
+      )
+        continue;
+      const match = scopedVariantOf(rules, entryPath, value);
+      if (!match?.scoped || match.field) continue;
+      const { scoped } = match;
+      const full = section + '.' + entryPath;
+      const local: ConfigVariantValidationContext = {
+        ...createValidationContext(full, overrides, issues, current, stored),
+        section,
+        entryPath,
+        name: entryPath.split('.').at(-1)!,
+        variant: scoped.variant,
+      };
+      for (const [path, field] of Object.entries(scoped.fields)) {
+        const alias = Object.entries(scoped.aliases ?? {}).find(
+          ([, target]) => target === path,
+        );
+        const currentValue = configValueAt(entry, path);
+        const raw =
+          currentValue === undefined && alias
+            ? configValueAt(entry, alias[0])
+            : currentValue;
+        const missing = raw === undefined || raw === null;
+        const type = Array.isArray(raw) ? 'array' : typeof raw;
+        const problem =
+          field.required &&
+          (missing ||
+            (typeof raw === 'string' && !raw.trim()) ||
+            (Array.isArray(raw) && !raw.length))
+            ? 'is required.'
+            : missing
+              ? undefined
+              : field.type && field.type !== type
+                ? 'must have type ' + field.type + '.'
+                : field.enum &&
+                    !field.enum.some((option) => isDeepStrictEqual(option, raw))
+                  ? 'must be an allowed value.'
+                  : undefined;
+        if (problem)
+          local.error(path, problem, {
+            fix:
+              'pnpm nocobase config set ' +
+              (isSecret(rules, entryPath + '.' + path, value)
+                ? '--from-env ' + full + '.' + path + '=ENV_NAME'
+                : full + '.' + path + '=<value>'),
+          });
+      }
+      for (const validator of scoped.validators) {
+        try {
+          await validator(entry, local);
+        } catch (error) {
+          local.error(
+            '',
+            'validation failed: ' +
+              (error instanceof Error ? error.message : String(error)),
+          );
+        }
+      }
+    }
   }
   return issues;
 }
@@ -122,7 +194,7 @@ export function collectPublicConfig(
       if (
         !relative ||
         !isValidPublicPath(relative) ||
-        overlapsSecret(rules, relative)
+        overlapsSecret(rules, relative, readPath(current, [section]))
       )
         continue;
       const segments = [section, ...splitPath(relative)];
@@ -169,9 +241,11 @@ function createValidationContext(
     warning: (path, message, options) =>
       push('warning', path, message, options),
     isStored: (path) =>
-      readPath(stored, [section, ...splitPath(path)]) !== undefined,
+      readPath(stored, [...splitPath(section), ...splitPath(path)]) !==
+      undefined,
     isUserProvided: (path) =>
-      readPath(overrides, [section, ...splitPath(path)]) !== undefined,
+      readPath(overrides, [...splitPath(section), ...splitPath(path)]) !==
+      undefined,
   };
 }
 

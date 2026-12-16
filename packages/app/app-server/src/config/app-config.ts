@@ -30,6 +30,7 @@ import {
 } from '@nocobase/config/providers/env';
 
 import type {
+  ConfigSensitivityContext,
   AppConfigAuditEvent,
   AppConfigBaseSource,
   AppConfigItem,
@@ -65,11 +66,17 @@ import {
   type AppConfigRuleInput,
   type AppConfigRules,
 } from './define-app-config.js';
+import {
+  mergeScopedVariant,
+  type NormalizedConfigVariant,
+} from './config-variants.js';
 import { missingSubscriptionIssues } from './declaration-issues.js';
 import { buildConfigManifest, type ConfigManifest } from './config-manifest.js';
 import {
   configValueAt,
   containsFunction,
+  scopedVariantOf,
+  entryWritable,
   dynamicEntryOf,
   isConfigMapping,
   isFixedPath,
@@ -305,6 +312,16 @@ export class AppConfig {
     }
   }
 
+  public registerConfigVariants(
+    variants: readonly NormalizedConfigVariant[],
+  ): void {
+    for (const variant of variants) {
+      const rules = this.sections.get(variant.section);
+      if (rules)
+        this.sections.set(variant.section, mergeScopedVariant(rules, variant));
+    }
+  }
+
   public sectionRules(): ReadonlyMap<string, AppConfigRules> {
     return new Map(this.sections);
   }
@@ -530,8 +547,7 @@ export class AppConfig {
         rules,
         Boolean(this.store),
         (path) => this.isLocked(path, known),
-        (path) => this.isSensitive(path, null),
-        (path, value) => this.conceals(path, value),
+        (_path, value) => this.concealsValue(value),
       ),
     );
   }
@@ -545,7 +561,7 @@ export class AppConfig {
       this.defaults.raw(),
       example,
       sections,
-      (path, value) => this.conceals(path, value),
+      (_path, value) => this.concealsValue(value),
     );
   }
 
@@ -610,10 +626,19 @@ export class AppConfig {
     };
   }
 
-  public isSensitive(key: string, value?: unknown): boolean {
+  public isSensitive(
+    key: string,
+    value?: unknown,
+    context?: ConfigSensitivityContext,
+  ): boolean {
     const [section, ...parts] = key.split('.');
     const rules = this.sections.get(section) ?? noRules;
     const relative = parts.join('.');
+    const match = scopedVariantOf(rules, relative);
+    const selector = match && [section, match.entryPath, match.by].join('.');
+    const selected = selector
+      ? (context?.entries?.[selector] ?? this.candidate?.desired.get(selector))
+      : undefined;
     // A known value is judged by the secret paths that name it and, for a list or mapping, by its actual children.
     // Asking whether a pattern could match somewhere below it would mark every value a globstar pattern such as
     // `channels.*.**.secret` passes through, such as a channel's `templates` or a list of recipients. Only a path
@@ -621,35 +646,43 @@ export class AppConfig {
     // A declared scalar, such as `mailers.default`, holds nothing below it, so a secret pattern under a sibling
     // wildcard (`*.apiKey`) never reaches it even while it has no value.
     const scalar = ['string', 'number', 'boolean'].includes(
-      configFieldFor(rules, relative)?.type ?? '',
+      configFieldFor(rules, relative, selected)?.type ?? '',
     );
     if (
       value === undefined && !scalar
-        ? overlapsSecret(rules, relative)
-        : isSecret(rules, relative)
+        ? overlapsSecret(rules, relative, selected)
+        : isSecret(rules, relative, selected)
     )
       return true;
     if (
       !Array.isArray(value) &&
       !isConfigMapping(value) &&
-      isVisibleConfigLeaf(rules, relative)
+      isVisibleConfigLeaf(rules, relative, selected)
     )
       return false;
     if (isSecretPath(key)) return true;
     if (Array.isArray(value) || isConfigMapping(value))
       return Object.entries(value).some(
         ([part, child]) =>
-          child !== undefined && this.isSensitive(`${key}.${part}`, child),
+          child !== undefined &&
+          this.isSensitive(`${key}.${part}`, child, context),
       );
     return key.split('.').slice(0, -1).some(isSecretPath);
   }
 
   /** Whether a public or secret pattern of the section names `key`'s last part literally, as `keys.*.key` does. */
-  private namesField(key: string): boolean {
+  private namesField(key: string, sectionValue: unknown): boolean {
     const [section, ...parts] = key.split('.');
     const rules = this.sections.get(section);
     if (!rules || parts.length === 0) return false;
     const relative = parts.join('.');
+    const match = scopedVariantOf(rules, relative, sectionValue);
+    if (
+      match?.scoped &&
+      (match.scoped.secret.includes(match.field) ||
+        match.scoped.visibleLeaves.includes(match.field))
+    )
+      return true;
     return [...rules.public, ...rules.secret].some(
       (pattern) =>
         pattern.split('.').at(-1) === parts.at(-1) &&
@@ -657,11 +690,12 @@ export class AppConfig {
     );
   }
 
-  private isVisibleLeaf(key: string): boolean {
+  private isVisibleLeaf(key: string, sectionValue: unknown): boolean {
     const [section, ...parts] = key.split('.');
     return isVisibleConfigLeaf(
       this.sections.get(section) ?? noRules,
       parts.join('.'),
+      sectionValue,
     );
   }
 
@@ -672,13 +706,17 @@ export class AppConfig {
    * issues name paths this way, as the items do.
    */
   public publicPath(key: string): string {
+    return this.shownPath(key, this.candidate?.desired.get(key.split('.')[0]));
+  }
+  private shownPath(key: string, sectionValue: unknown): string {
     const parts = key.split('.');
     const rules = this.sections.get(parts[0]);
     const relative = parts.slice(1).join('.');
     // A contradictory public declaration must still name the offending field in diagnostics.
     if (
       rules &&
-      (rules.public.includes(relative) || isVisibleConfigLeaf(rules, relative))
+      (rules.public.includes(relative) ||
+        isVisibleConfigLeaf(rules, relative, sectionValue))
     )
       return key;
     for (let length = 1; length < parts.length; length += 1) {
@@ -687,7 +725,7 @@ export class AppConfig {
         isSecretPath(prefix) ||
         (rules !== undefined &&
           length > 1 &&
-          isSecret(rules, parts.slice(1, length).join('.')))
+          isSecret(rules, parts.slice(1, length).join('.'), sectionValue))
       )
         return prefix;
     }
@@ -704,8 +742,12 @@ export class AppConfig {
    * value is never written in plain text and read back as plain text where a sealed one belongs. Unlike `conceals`, it
    * leaves out copies of secrets held elsewhere, which change when other values change.
    */
-  public requiresSealing(key: string, value?: unknown): boolean {
-    return this.isSensitive(key, value) || carriesCredential(value);
+  public requiresSealing(
+    key: string,
+    value?: unknown,
+    context?: ConfigSensitivityContext,
+  ): boolean {
+    return this.isSensitive(key, value, context) || carriesCredential(value);
   }
 
   /**
@@ -714,7 +756,10 @@ export class AppConfig {
    * store exports share this judgment.
    */
   public conceals(key: string, value: unknown): boolean {
-    if (this.isSensitive(key, value)) return true;
+    return this.isSensitive(key, value) || this.concealsValue(value);
+  }
+
+  private concealsValue(value: unknown): boolean {
     if (carriesCredential(value)) return true;
     const copies = this.secretCopies();
     const visit = (entry: unknown): boolean =>
@@ -739,20 +784,24 @@ export class AppConfig {
     const remember = (value: string): void => {
       if (value.length >= minimumEmbeddedSecret) copies.add(value);
     };
-    const scan = (key: string, value: unknown): void => {
+    const scan = (
+      key: string,
+      value: unknown,
+      context: ConfigSensitivityContext,
+    ): void => {
       if (Array.isArray(value)) {
         value.forEach((entry, index) => {
-          if (!containsFunction(entry)) scan(`${key}.${index}`, entry);
+          if (!containsFunction(entry)) scan(`${key}.${index}`, entry, context);
         });
         return;
       }
       if (isConfigMapping(value)) {
         for (const [part, entry] of Object.entries(value))
-          scan(`${key}.${part}`, entry);
+          scan(`${key}.${part}`, entry, context);
         return;
       }
       if (typeof value !== 'string') return;
-      if (this.isSensitive(key, value)) remember(value);
+      if (this.isSensitive(key, value, context)) remember(value);
       redactConnection(value, remember);
     };
     for (const layer of [
@@ -760,8 +809,11 @@ export class AppConfig {
       current.raw(),
       candidate.store.raw(),
       mergedConfig(this.defaults, candidate.sources.deployed).raw(),
-    ])
-      for (const [key, value] of leafEntries(layer)) scan(key, value);
+    ]) {
+      const leaves = leafEntries(layer);
+      const context = { entries: Object.fromEntries(leaves) };
+      for (const [key, value] of leaves) scan(key, value, context);
+    }
     this.copiesCache = { candidate, current, copies };
     return copies;
   }
@@ -1098,6 +1150,7 @@ export class AppConfig {
         secrets.set(text, mode);
     };
     const collect = (
+      layer: ConfigMap,
       entry: unknown,
       key: string,
       sensitive = false,
@@ -1105,15 +1158,16 @@ export class AppConfig {
     ): void => {
       const [section, ...parts] = key.split('.');
       const declared = this.sections.get(section);
+      const sectionValue = configValueAt(layer, section);
       const hidden =
         sensitive ||
-        (declared && isSecret(declared, parts.join('.'))) ||
+        (declared && isSecret(declared, parts.join('.'), sectionValue)) ||
         isSecretPath(key);
       // A declared non-secret scalar stays readable in messages.
       if (
         !isConfigMapping(entry) &&
         !Array.isArray(entry) &&
-        this.isVisibleLeaf(key)
+        this.isVisibleLeaf(key, sectionValue)
       )
         return;
       if (isConfigMapping(entry) || Array.isArray(entry)) {
@@ -1128,13 +1182,13 @@ export class AppConfig {
           if (
             isConfigMapping(entry) &&
             key !== '' &&
-            this.publicPath(childKey) !== childKey &&
+            this.shownPath(childKey, sectionValue) !== childKey &&
             !this.defaults.has(childKey) &&
-            !this.namesField(childKey) &&
+            !this.namesField(childKey, sectionValue) &&
             !(listItem && part === 'version' && typeof child === 'number')
           )
             rememberText(part);
-          collect(child, childKey, hidden, isList);
+          collect(layer, child, childKey, hidden, isList);
         }
         return;
       }
@@ -1145,14 +1199,18 @@ export class AppConfig {
       )
         return;
       const text = String(entry);
+      const match =
+        declared && scopedVariantOf(declared, parts.join('.'), sectionValue);
       const ownField =
+        match?.scoped?.secret.includes(match.field) ||
         isSecretPath(key) ||
         (declared?.secret.some((pattern) =>
           matchesConfigPath(pattern, parts.join('.')),
         ) ??
           false);
       const declaredParent =
-        declared !== undefined && isSecret(declared, parts.join('.'));
+        declared !== undefined &&
+        isSecret(declared, parts.join('.'), sectionValue);
       // A number is protected at any length when its own field is a secret, such as a declared `pin`, or when it sits
       // below an object the section declares secret, such as `credentials.code`. A key's `version` there identifies
       // the key rather than protecting it, and a short number below a parent whose name only looks secret is ordinary.
@@ -1174,16 +1232,20 @@ export class AppConfig {
       const previous = secrets.get(text);
       if (!previous || secretMatchRank[mode] > secretMatchRank[previous])
         secrets.set(text, mode);
-      if (protectedValue && text.length < minimumEmbeddedSecret)
+      if (
+        protectedValue &&
+        !match?.scoped &&
+        text.length < minimumEmbeddedSecret
+      )
         shortSecretPaths.add(key);
     };
-    collect(values, '');
+    collect(values, values, '');
     // A secret an environment variable overrides, or one the store hides, can still be quoted from another field.
     const hiddenLayers = [
       store.raw(),
       mergedConfig(this.defaults, sources.deployed).raw(),
     ];
-    for (const layer of hiddenLayers) collect(layer, '');
+    for (const layer of hiddenLayers) collect(layer, layer, '');
     // Credentials inside connection strings, whichever field holds them.
     for (const layer of [values, ...hiddenLayers])
       eachString(layer, (text) =>
@@ -1194,7 +1256,10 @@ export class AppConfig {
     // A key below a secret parent can itself be a credential, so an issue names the public parent instead.
     const shownPath = (issue: ConfigIssue): ConfigIssue => ({
       ...issue,
-      path: this.publicPath(issue.path),
+      path: this.shownPath(
+        issue.path,
+        configValueAt(values, issue.path.split('.')[0]),
+      ),
     });
     if (secrets.size === 0) return issues.map(shownPath);
     const escape = (value: string): string =>
@@ -1244,9 +1309,14 @@ export class AppConfig {
     ): ConfigValue | undefined => {
       const [section, ...parts] = key.split('.');
       const rules = this.sections.get(section);
-      if (rules && isSecret(rules, parts.join('.'))) return undefined;
+      if (
+        rules &&
+        isSecret(rules, parts.join('.'), configValueAt(values, section))
+      )
+        return undefined;
       if (!isConfigMapping(value))
-        return this.isVisibleLeaf(key) && !Array.isArray(value)
+        return this.isVisibleLeaf(key, configValueAt(values, section)) &&
+          !Array.isArray(value)
           ? mask(value)
           : undefined;
       const entries = Object.entries(value).flatMap(([part, child]) => {
@@ -1258,7 +1328,12 @@ export class AppConfig {
     const visit = (value: ConfigValue, key: string): ConfigValue => {
       const [section, ...parts] = key.split('.');
       const rules = this.sections.get(section);
-      if (key && rules && isSecret(rules, parts.join('.'))) return redacted;
+      if (
+        key &&
+        rules &&
+        isSecret(rules, parts.join('.'), configValueAt(values, section))
+      )
+        return redacted;
       if (key !== '' && isSecretPath(key))
         return visible(value, key) ?? redacted;
       if (isConfigMapping(value)) {
@@ -1357,11 +1432,25 @@ export class AppConfig {
         'One or more configuration paths are read-only.',
         refusals,
       );
+    const entries = applyConfigStoreChanges(snapshot.entries, requested);
     for (const change of requested) {
       if (change.op === 'unset') continue;
       const value = configStoreValue(change.value);
       const dynamic = this.dynamicPath(change.path);
-      const original = configValueAt(dynamic ? desired : known, change.path);
+      const selector =
+        dynamic &&
+        change.path.split('.')[0] +
+          '.' +
+          dynamic.path +
+          '.' +
+          dynamic.variant.by;
+      const switching =
+        selector &&
+        expanded.has(change.path) &&
+        entries[selector] !== configValueAt(desired, selector);
+      const original = switching
+        ? undefined
+        : configValueAt(dynamic ? desired : known, change.path);
       if (
         (original === undefined && Array.isArray(value) && !dynamic) ||
         (original !== undefined &&
@@ -1378,7 +1467,7 @@ export class AppConfig {
       }
       if (
         store.supportsSecrets === false &&
-        this.requiresSealing(change.path, value)
+        this.requiresSealing(change.path, value, { entries })
       ) {
         throw new ConfigStoreError(
           'CONFIG_SECRET_REQUIRES_SEALED_STORE',
@@ -1387,7 +1476,6 @@ export class AppConfig {
         );
       }
     }
-    const entries = applyConfigStoreChanges(snapshot.entries, requested);
     // A write replaces or removes an entry the store could not decrypt without opening it.
     const unsealable = new Set(
       snapshot.unsealable?.map(({ path }) => path) ?? [],
@@ -1408,7 +1496,13 @@ export class AppConfig {
       .filter(
         (path) =>
           unsealable.has(path) ||
-          !isDeepStrictEqual(snapshot.entries[path], entries[path]),
+          !isDeepStrictEqual(snapshot.entries[path], entries[path]) ||
+          // Switching variants can change how an otherwise identical row must be sealed.
+          (expanded.has(path) &&
+            entries[path] !== undefined &&
+            this.requiresSealing(path, entries[path], {
+              entries: snapshot.entries,
+            }) !== this.requiresSealing(path, entries[path], { entries })),
       );
     const shadowedEntries = requested.flatMap(({ path }) =>
       shadowedByEnv.has(path)
@@ -1564,7 +1658,15 @@ export class AppConfig {
   public canWriteToStore(path: string): boolean {
     const known = this.candidate.known.raw();
     // Auto selection runs before the store opens. Route dynamic edits to the store for authoritative validation.
-    if (this.dynamicPath(path)) return !this.isLocked(path, known);
+    const entry = this.dynamicPath(path);
+    if (entry)
+      return (
+        entryWritable(
+          this.sections.get(path.split('.')[0])!,
+          entry.path,
+          entry.variant.by,
+        ) && !this.isLocked(path, known)
+      );
     return this.refusalFor(path, known, true) === undefined;
   }
 
@@ -1692,7 +1794,11 @@ export class AppConfig {
       const [section, ...parts] = path.split('.');
       const relative = parts.join('.');
       const rules = this.sections.get(section) ?? noRules;
-      const field = configFieldFor(rules, relative);
+      const field = configFieldFor(
+        rules,
+        relative,
+        configValueAt(desiredValues, section),
+      );
       const desiredRaw = configValueAt(desiredValues, path);
       const runningRaw = configValueAt(runningValues, path);
       const raw = desiredRaw === undefined ? runningRaw : desiredRaw;
