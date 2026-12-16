@@ -601,6 +601,9 @@ function deriveOne(
       ? [...options.identities]
       : identitiesOf(document, operation, schemes),
     ...(options.action ? { action: options.action } : {}),
+    ...(options.requiresAll?.length
+      ? { requiresAll: options.requiresAll }
+      : {}),
     ...(options.requiresAny?.length
       ? { requiresAny: options.requiresAny }
       : {}),
@@ -719,6 +722,9 @@ function missingAction(
 ): string | undefined {
   if (command.action && !caller.actions?.has(command.action))
     return command.action;
+  for (const key of command.requiresAll ?? []) {
+    if (!caller.actions?.has(key)) return key;
+  }
   if (
     command.requiresAny?.length &&
     !command.requiresAny.some((key) => caller.actions?.has(key))

@@ -47,14 +47,20 @@ function shell(commands: readonly CliCommand[], send: CommandSurface['send']) {
 }
 
 describe('Sandbox CLI public parser/request compatibility (adapter contracts, not business acceptance)', () => {
-  it('shows alternative actions in the command documentation', async () => {
+  it('shows required and alternative actions in the command documentation', async () => {
     const bash = shell(
-      [{ ...command, requiresAny: ['records/edit', 'records/manage'] }],
+      [
+        {
+          ...command,
+          requiresAll: ['teams/view', 'projects/view'],
+          requiresAny: ['records/edit', 'records/manage'],
+        },
+      ],
       vi.fn(),
     );
-    expect((await bash.exec('acme docs record update')).stdout).toContain(
-      'records/edit, records/manage',
-    );
+    const { stdout } = await bash.exec('acme docs record update');
+    expect(stdout).toContain('REQUIRES ALL OF\n  teams/view, projects/view');
+    expect(stdout).toContain('REQUIRES ONE OF\n  records/edit, records/manage');
   });
 
   it('reports the invalid field in the online shell', async () => {

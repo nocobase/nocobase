@@ -136,7 +136,8 @@ export function runActionPolicy(
     const isRun = credential.type === RUN_CREDENTIAL;
     const isOnlineAgent = credential.type === ONLINE_AGENT_CREDENTIAL;
     if (!isRun && !isOnlineAgent) return;
-    const { action, requiresAny } = declaredRouteActionsOf(context);
+    const { action, requiresAll, requiresAny } =
+      declaredRouteActionsOf(context);
     const runData = isRun
       ? (credential.data as RunCredentialData | undefined)
       : undefined;
@@ -176,6 +177,11 @@ export function runActionPolicy(
       action !== RUN_SELF_ACTION &&
       action !== AGENTS_VIEW_ACTION &&
       !allowed(action)
+    )
+      return false;
+    if (
+      requiresAll !== undefined &&
+      (!Array.isArray(requiresAll) || !requiresAll.every(allowed))
     )
       return false;
     if (
