@@ -929,14 +929,14 @@ describe('Members page', () => {
     fake.memberships = [];
     render({ fake });
     await row('Ada');
-    // People stay listed and searchable, and the notice leads to organization management.
+    // People stay listed and searchable, and the notice leads to Departments.
     const notice = screen.getByRole('region', { name: 'Organization setup' });
     within(notice).getByText(
       'The organization is not set up yet. Create departments to arrange members.',
     );
     // Page access resolves independently of the member list.
     const link = await within(notice).findByRole('link', {
-      name: 'Go to organization management',
+      name: 'Go to Departments',
     });
     expect(link.getAttribute('href')).toMatch(
       /\/settings\/organization\/departments$/,
@@ -958,7 +958,7 @@ describe('Members page', () => {
       (
         await within(
           await screen.findByRole('region', { name: 'Organization setup' }),
-        ).findByRole('link', { name: 'Go to organization management' })
+        ).findByRole('link', { name: 'Go to Departments' })
       ).getAttribute('href');
     const both = renderOrganizationPage(
       '/hr/members',
@@ -997,7 +997,7 @@ describe('Members page', () => {
     expect(
       (
         await within(await notice()).findByRole('link', {
-          name: 'Go to organization management',
+          name: 'Go to Departments',
         })
       ).getAttribute('href'),
     ).toBe('/settings/organization/departments');
@@ -1033,7 +1033,7 @@ describe('Members page', () => {
     );
     expect(
       within(notice).queryByRole('link', {
-        name: 'Go to organization management',
+        name: 'Go to Departments',
       }),
     ).toBeNull();
     expect(screen.getByRole('searchbox')).toBeTruthy();

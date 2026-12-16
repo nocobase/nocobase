@@ -166,3 +166,40 @@ export default migration;
 Use the full path the application registers the section under. `renameConfigStoreEntry` answers `renamed`, `missing` (nothing stored, or no store tables yet, as on a fresh installation) or `skipped`: by default it keeps a value already stored at the new path and leaves both entries; pass `{ overwrite: true }` to replace it. A sealed value is opened with the old path and sealed again for the new one, which needs the application's secrets keys; without them, or when those keys cannot open it, the migration fails and both entries stay as they were. Both helpers raise the store revision so running instances reload. Keep the default transaction for a migration that calls them, never `transaction: false`: a helper locks the store revision before it reads the entry, as a store write does, so the move and the revision change commit together and a running instance that saves the same entry meanwhile has its save moved or refused, never lost, while without a transaction an interrupted rename can leave the old entry behind and a rerun then answers `skipped`. The helpers cannot tell whether the new path is secret; when a plain value moves to a secret path, startup ignores it as `CONFIG_STORE_UNSEALABLE` (stored unencrypted) and the path falls back until it is set again, so rename a plain field only to another plain field. They apply to the `database` store tables; external store backends manage their own field migrations. Cover the migration with a test that stores a value under the old path, runs the migration and reads it under the new path.
 
 A sealed value that the configured keys cannot open, for example after restoring the database into an environment with other secrets keys, or plain text stored at a secret path, does not stop the application: startup leaves that path at the value below the store, logs `CONFIG_STORE_UNSEALABLE` with the path and the reason only (`keyMismatch`, `corrupted` or `plaintext`), and `config check` lists it. Setting the path again or `config unset <path> --target store` replaces the entry without opening it.
+
+## Extend a named configuration group
+
+Use a static Server plugin declaration when the host already declares a variant group. For example, an application can register `delivery: defineAppConfig({ defaults: {}, variants: { 'providers.*': { by: 'type', fields: {} } }, dynamicEntries: { 'providers.*': { keyPattern: '^[a-z][a-z0-9-]*$' } }, writable: ['providers.*.type'] })` in its `defaultAppConfigs()` map. The host must also support the new driver in its own validation and execution code.
+
+```ts
+import { defineConfigVariant } from '@nocobase/app-server/config';
+import { defineServerPlugin } from '@nocobase/app-server/plugins';
+
+const relay = defineConfigVariant({
+  section: 'delivery',
+  group: 'providers.*',
+  variant: 'relay',
+  fields: {
+    'server.host': { type: 'string', required: true, writable: true },
+    'server.pin': { type: 'string', required: true, secret: true, writable: true },
+    mode: { type: 'string', enum: ['test', 'live'], writable: true },
+  },
+  validate(entry, context) {
+    if (entry.mode === 'live' && !entry.server)
+      context.error('server.host', 'A live relay needs a server.');
+  },
+});
+
+export default defineServerPlugin({
+  packageName: '@example/app-plugin-relay',
+  baseDir: import.meta.dirname,
+  requiredConfigSections: ['delivery'],
+  configVariants: [relay],
+});
+```
+
+Register this plugin in the application's Server composition. The runtime collects variants before loading section environment mappings or opening the store. Never call `defineSections()` from `register()` or `boot()`. A missing optional section is skipped. Use `requiredConfigSections` when the plugin cannot work without it. Missing groups, discriminator redefinitions and conflicting variants fail configuration validation.
+
+Use exact entry-relative field paths. Keep display text and controls in the owning settings UI. A field's `default` documents the contract and does not change deployment defaults. Explicit section secrets, read-only rules and deployment locks take precedence. Runtime writes require a dynamic group with a writable discriminator and a writable field. Use `unset` to restore a lower layer or an explicit boolean to disable an entry. Never write `""` to hide a value from `config.yml`.
+
+Inspect `sections.delivery.namedEntries` with `pnpm nocobase config manifest --section delivery --json`. Before creating a provider, run `pnpm nocobase config get delivery.providers.work --explain --json`. Read `result.data.namedEntries` for the write target, name pattern, discriminator, variants and lock state, and `result.data.revisions.store` for the revision of an active store. Run `pnpm nocobase config check` after editing.

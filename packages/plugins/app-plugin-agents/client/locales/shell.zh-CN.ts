@@ -9,7 +9,7 @@ const shellZhCN: typeof shellEnUS = {
       everyone: '所有成员',
       roles: '指定角色',
       placeholder: '选择角色',
-      hint: '不在这些角色里的成员在会话面板里看不到这个 Agent，也不能和它开始会话。管理 Agent 的权限不改变谁可以对话，只有 root 能和所有 Agent 对话。',
+      hint: '不在这些角色里的成员在对话面板里看不到这个 Agent，也不能和它开始对话。管理 Agent 的权限不改变谁可以对话，只有 root 能和所有 Agent 对话。',
       required: '至少选择一个角色。',
     },
     detail: {
@@ -354,7 +354,7 @@ const shellZhCN: typeof shellEnUS = {
     teamDefault: {
       label: '团队默认 Agent',
       none: '不设置（自动取首个可用 Chat Agent）',
-      hint: '成员没有选择自己的默认 Agent 时，新会话交给它。只有已启用、所有成员都能对话的 Agent 可以作为团队默认。',
+      hint: '成员没有选择自己的默认 Agent 时，新对话交给它。只有已启用、所有成员都能对话的 Agent 可以作为团队默认。',
       saved: '已保存团队默认 Agent',
       badge: '团队默认',
       stale: '已不符合条件',
@@ -366,18 +366,18 @@ const shellZhCN: typeof shellEnUS = {
     navigation: 'Agent',
     title: 'Agent',
     description:
-      '你自己的 Agent 设置：新会话交给谁、你添加的运行环境，以及你的运行用量。',
+      '你自己的 Agent 设置：新对话交给谁、你添加的运行环境，以及你的运行用量。',
     refreshFailed: '刷新失败，显示的是之前加载的内容。',
     preferences: { title: '偏好' },
     defaultAgent: {
       title: '我的默认 Agent',
-      description: '你发起的新会话交给这个 Agent。',
+      description: '你发起的新对话交给这个 Agent。',
       none: '你还没有可用的 Agent。请管理员添加 Agent，或允许你与某个 Agent 对话。',
     },
     effort: {
       title: '思考程度',
       description:
-        '你发起的会话里 Agent 的思考程度，会话里另选的除外。编码工具不支持该程度的 Agent 使用它自己的默认值。',
+        '你发起的对话里 Agent 的思考程度，对话里另选的除外。编码工具不支持该程度的 Agent 使用它自己的默认值。',
       label: '我的思考程度',
       default: '各 Agent 的默认',
       saved: '已保存思考程度',

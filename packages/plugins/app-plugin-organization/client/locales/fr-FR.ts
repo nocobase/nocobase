@@ -57,7 +57,7 @@ const frFR: OrganizationClientResource = {
     label: 'Mise en place de l’organisation',
     members:
       'L’organisation n’est pas encore en place. Créez des services pour affecter les membres.',
-    action: 'Aller à la gestion de l’organisation',
+    action: 'Aller aux services',
   },
   details: {
     title: 'Détails du service',

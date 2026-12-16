@@ -91,11 +91,14 @@ function useAppDark(): boolean {
 
 export function AppearanceForm({
   language,
+  saveBar,
   t,
   ...props
 }: SettingsFormProps & {
   /** The default language's control, which is not a `client` setting, shown beside the application's name. */
   readonly language: ReactNode;
+  /** The bar that saves, kept at the foot of the form column so it lines up with the cards rather than the preview. */
+  readonly saveBar?: ReactNode;
   readonly t: Translate;
 }): ReactElement {
   const field = fieldsOf(props);
@@ -163,7 +166,7 @@ export function AppearanceForm({
           t={t}
         />
       </div>
-      <div className='min-w-0 space-y-4'>
+      <div data-form-column className='min-w-0 space-y-4'>
         <Card title={t('clientPanel.basics.title')}>
           <div className='grid gap-3 md:grid-cols-3'>
             <TextField
@@ -309,6 +312,7 @@ export function AppearanceForm({
             )}
           </div>
         </Card>
+        {saveBar}
       </div>
     </div>
   );

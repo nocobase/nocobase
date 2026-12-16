@@ -52,7 +52,7 @@ export function declarationIssues(
     );
   }
   for (const path of rules.public) {
-    if (overlapsSecret(rules, path))
+    if (overlapsSecret(rules, path, value))
       add('error', path, 'is declared both public and secret.');
   }
   for (const path of rules.variantConflicts) {

@@ -59,7 +59,7 @@ const deDE: OrganizationClientResource = {
     label: 'Einrichtung der Organisation',
     members:
       'Die Organisation ist noch nicht eingerichtet. Legen Sie Abteilungen an, um Mitglieder zuzuordnen.',
-    action: 'Zur Organisationsverwaltung',
+    action: 'Zu den Abteilungen',
   },
   details: {
     title: 'Abteilungsdetails',

@@ -42,7 +42,10 @@ export { Composer, DefaultComposer, type ComposerProps } from './composer.js';
 export {
   PanelHeader,
   DefaultPanelHeader,
+  PanelHistoryHeader,
+  DefaultPanelHistoryHeader,
   type PanelHeaderProps,
+  type PanelHistoryHeaderProps,
 } from './panel-header.js';
 export {
   ToolCard,

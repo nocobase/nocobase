@@ -332,4 +332,42 @@ describe('CollectionBuilder alterCollection', () => {
       },
     ]);
   });
+  it.each([
+    ['primaryKey', 'belongsTo'],
+    ['unique', 'index'],
+  ] as const)(
+    'reuses the index of a %s field flag when %s is added',
+    async (flag, source) => {
+      const builder = new CollectionBuilder();
+
+      await builder.createCollection('phones', {
+        fields: [{ name: 'userId', type: 'string', [flag]: true }],
+      });
+
+      const result = await builder.alterCollection(
+        'phones',
+        (collection) => {
+          if (source === 'belongsTo') {
+            collection
+              .belongsTo('user', 'users')
+              .foreignKey('userId')
+              .targetKey('id');
+          } else {
+            collection.index('userId');
+          }
+        },
+        { dryRun: true },
+      );
+
+      expect(
+        (result.schemaOperations ?? []).flatMap((schemaOperation) =>
+          schemaOperation.type === 'alterTable'
+            ? schemaOperation.operations.filter(
+                (operation) => operation.type === 'addIndex',
+              )
+            : [],
+        ),
+      ).toEqual([]);
+    },
+  );
 });

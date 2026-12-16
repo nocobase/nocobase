@@ -520,7 +520,6 @@ export interface AgentChatLocale {
       readonly offline: string;
       readonly needsMe: string;
       readonly working: string;
-      readonly reply: string;
       readonly failed: string;
       readonly confirm: string;
     };
@@ -738,8 +737,8 @@ const agentChatEnUS: AgentChatLocale = {
     refreshHistory: 'Refresh history',
     title: 'Agent chat',
     ask: 'Ask Agent',
-    launcher: 'Open Agent',
-    closeLauncher: 'Close Agent',
+    launcher: 'Open chat',
+    closeLauncher: 'Close chat',
     close: 'Close',
     expand: 'Full width',
     restoreSize: 'Back to side panel',
@@ -1161,7 +1160,6 @@ const agentChatEnUS: AgentChatLocale = {
       offline: 'Runtime offline',
       needsMe: 'Needs me',
       working: 'In progress',
-      reply: 'New reply',
       failed: 'Failed',
       confirm: 'Question for you',
     },

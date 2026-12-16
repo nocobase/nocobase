@@ -945,7 +945,7 @@ export function resetChatDemo(): void {
   update(() => initialStore());
 }
 
-function patchConversation(
+export function patchConversation(
   id: string,
   patch: (current: ConversationDetail) => ConversationDetail,
 ): ConversationDetail | undefined {

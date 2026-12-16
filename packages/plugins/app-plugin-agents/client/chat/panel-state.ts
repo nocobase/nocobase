@@ -1,7 +1,8 @@
 /**
  * The chat panel's state as plain data: whether it is open, at its usual width or covering the content, showing a
- * conversation or the history, and which conversation. It is kept in `sessionStorage`, so a reload in the same tab
- * reopens the panel where it was; every access is guarded (private windows, full storage). A link opens the panel
+ * conversation or the history, and which conversation. It is kept in `sessionStorage` with the person it belongs to
+ * (`owner`, the provider's `memoryKey`), so a reload in the same tab reopens the panel where it was for that person and
+ * never for someone else; every access is guarded (private windows, full storage). A link opens the panel
  * with `?chat=<conversationId|new|history>` (and `chatMode=expanded`), which the panel applies and then removes.
  */
 import type { ConversationMode } from '../../shared/conversations.js';
@@ -138,14 +139,19 @@ function scopedOf(value: unknown): ChatScopedConversation | null {
     : null;
 }
 
-export function readPanelState(storage?: Storage | null): ChatPanelState {
+/** The stored state when it belongs to `owner` (the provider's `memoryKey`); the initial state otherwise. */
+export function readPanelState(
+  storage?: Storage | null,
+  owner: string | null = null,
+): ChatPanelState {
   try {
     const raw = storageOf(storage)?.getItem(CHAT_PANEL_STORAGE_KEY);
     if (!raw) return INITIAL_PANEL_STATE;
     const value = JSON.parse(raw) as Partial<
-      Record<keyof ChatPanelState, unknown>
+      Record<keyof ChatPanelState | 'owner', unknown>
     > | null;
     if (!value || typeof value !== 'object') return INITIAL_PANEL_STATE;
+    if ((text(value.owner) ?? null) !== owner) return INITIAL_PANEL_STATE;
     return {
       open: value.open === true,
       mode: value.mode === 'expanded' ? 'expanded' : 'docked',
@@ -166,11 +172,24 @@ export function readPanelState(storage?: Storage | null): ChatPanelState {
 export function writePanelState(
   state: ChatPanelState,
   storage?: Storage | null,
+  owner: string | null = null,
 ): void {
   try {
-    storageOf(storage)?.setItem(CHAT_PANEL_STORAGE_KEY, JSON.stringify(state));
+    storageOf(storage)?.setItem(
+      CHAT_PANEL_STORAGE_KEY,
+      JSON.stringify(owner === null ? state : { ...state, owner }),
+    );
   } catch {
     // Not remembered; the panel still works for this visit.
+  }
+}
+
+/** Forgets the stored state, such as when its person signs out. */
+export function clearPanelState(storage?: Storage | null): void {
+  try {
+    storageOf(storage)?.removeItem(CHAT_PANEL_STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable.
   }
 }
 

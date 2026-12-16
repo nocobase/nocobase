@@ -173,7 +173,7 @@ function: Organization departments and members
   {
     "key": "organization.members-page-only",
     "title": "A person allowed to open only the Members page views members before any department exists",
-    "expected": "System settings offers Members but not Departments, and the Members page shows the setup note and every person with search but no Go to organization management link, while a person who may also open Departments sees the link and it opens the Departments page.",
+    "expected": "System settings offers Members but not Departments, and the Members page shows the setup note and every person with search but no Go to Departments link, while a person who may also open Departments sees the link and it opens the Departments page.",
     "permission": true
   },
   {
@@ -231,12 +231,12 @@ function: Organization departments and members
   {
     "key": "organization.entry-setup-link",
     "title": "A manager starts building an empty organization from Members in each entry",
-    "expected": "With no department yet, Go to organization management on the Members setup note opens Departments in the same entry, the business menu or System settings, where the manager can create the first department."
+    "expected": "With no department yet, Go to Departments on the Members setup note opens Departments in the same entry, the business menu or System settings, where the manager can create the first department."
   },
   {
     "key": "organization.settings-disabled-links",
     "title": "A manager starts an empty organization from Members in an application with System settings turned off and only Members in the business menu",
-    "expected": "The Members setup note shows no Go to organization management link, because the Departments page it would open is not available anywhere in this application."
+    "expected": "The Members setup note shows no Go to Departments link, because the Departments page it would open is not available anywhere in this application."
   },
   {
     "key": "organization.settings-disabled-view-members",
@@ -245,8 +245,8 @@ function: Organization departments and members
   },
   {
     "key": "organization.settings-hidden-links",
-    "title": "A manager follows Go to organization management when System settings is only hidden from the navigation",
-    "expected": "With only Members in the business menu and the System settings entry hidden, Go to organization management still opens the Departments page in System settings."
+    "title": "A manager follows Go to Departments when System settings is only hidden from the navigation",
+    "expected": "With only Members in the business menu and the System settings entry hidden, Go to Departments still opens the Departments page in System settings."
   },
   {
     "key": "organization.partial-pages",

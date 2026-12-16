@@ -34,6 +34,12 @@ import {
   createAppPaths,
   createConfigStoreRegistry,
   defineAppConfig,
+  defineConfigVariant,
+  namedEntryConfig,
+  planLeafPatch,
+  commitNamedEntryChanges,
+  unredactedDeploymentLayer,
+  envString,
   redactConnection,
 } from '../src/config/index.js';
 
@@ -2622,5 +2628,184 @@ describe('connection credentials', () => {
     'sqlserver://host:1433;databaseName=app',
   ])('keeps %s without credentials unchanged', (value) => {
     expect(redactConnection(value)).toBe(value);
+  });
+});
+
+describe('named entry configuration operations', () => {
+  const group = 'delivery.providers';
+  async function setup(withStore = true) {
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(
+      file,
+      [
+        'config:',
+        '  locked: ["delivery.providers.*.server.port", "delivery.providers.locked"]',
+        'delivery:',
+        '  label: base',
+        '  providers:',
+        '    builtin: { type: alpha }',
+        '    locked: { type: alpha }',
+        '    work: { type: alpha, server: { pin: deployed } }',
+      ].join('\n'),
+    );
+    const config = new AppConfig().loadFile(file);
+    await config.loadAll();
+    config.mergeDefaults({ delivery: { count: 0, limit: 2 } });
+    config.defineSections(
+      new Map([
+        [
+          'delivery',
+          defineAppConfig({
+            defaults: {},
+            writable: ['providers.*.type', 'label', 'limit', 'count'],
+            variants: { 'providers.*': { by: 'type', fields: {} } },
+            dynamicEntries: {
+              'providers.*': { keyPattern: '^[a-z]+$', protected: ['builtin'] },
+            },
+            env: { LABEL: envString('label'), LIMIT: envInteger('limit') },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.registerConfigVariants([
+      defineConfigVariant({
+        section: 'delivery',
+        group: 'providers.*',
+        variant: 'alpha',
+        fields: {
+          'server.port': { writable: true, type: 'number' },
+          'server.pin': { secret: true, writable: true },
+          label: { writable: true },
+        },
+      }),
+    ]);
+    await config.loadSectionEnvironment({ LABEL: 'env', LIMIT: '5' });
+    const store = memoryStore({
+      initial: {
+        'delivery.limit': 3,
+        'delivery.providers.work.server.pin': 'saved',
+        'delivery.providers.new.type': 'alpha',
+        'delivery.providers.new.label': 'old',
+      },
+    });
+    await config.attachStore(withStore ? store : undefined);
+    return { config, store, ops: namedEntryConfig(config, group) };
+  }
+  it('inspects inherited entries and locks even on absent fields and only deletes runtime entries', async () => {
+    const { ops, store } = await setup();
+    expect(ops.inspectOne('work')).toMatchObject({
+      editable: true,
+      deletable: false,
+      readonlyFields: ['server.port'],
+      inDeployment: true,
+      stored: true,
+    });
+    expect(ops.inspectOne('locked')).toMatchObject({
+      editable: false,
+      readonlyReason: 'locked',
+    });
+    expect(ops.inspectOne('new')).toMatchObject({
+      inDeployment: false,
+      stored: true,
+      deletable: true,
+    });
+    expect(ops.planDelete('work')).toEqual({
+      ok: false,
+      reason: 'inDeployment',
+    });
+    expect(ops.planDelete('builtin')).toEqual({
+      ok: false,
+      reason: 'protected',
+    });
+    expect(ops.planDelete('unknown')).toEqual({
+      ok: false,
+      reason: 'notFound',
+    });
+    const remove = ops.planDelete('new');
+    expect(remove.ok).toBe(true);
+    if (remove.ok) await ops.commit(remove, { expectedRevision: '0' });
+    expect(Object.keys((await store.read()).entries)).not.toContain(
+      'delivery.providers.new.type',
+    );
+  });
+  it('omits empty branches on create and compares patches against the raw baseline', async () => {
+    const { ops, config } = await setup();
+    const create = ops.planCreate('example', {
+      type: 'alpha',
+      empty: { x: null, y: undefined },
+      server: { pin: 'short', port: null },
+    });
+    expect(create).toEqual({
+      changes: [
+        {
+          op: 'set',
+          path: group + '.example',
+          value: { type: 'alpha', server: { pin: 'short' } },
+        },
+      ],
+      shadowed: [],
+    });
+    expect(() => ops.planCreate('work', { type: 'alpha' })).not.toThrow();
+    expect(() => ops.planPatch('a.b', { label: 'new' })).toThrow();
+    expect(unredactedDeploymentLayer(config)).toMatchObject({
+      delivery: {
+        label: 'base',
+        limit: 2,
+        providers: { work: { server: { pin: 'deployed' } } },
+      },
+    });
+    for (const pin of [null, 'deployed'])
+      expect(ops.planPatch('work', { server: { pin } }).changes).toEqual([
+        { op: 'unset', path: group + '.work.server.pin' },
+      ]);
+    for (const pin of ['[redacted]', undefined, 'saved'])
+      expect(ops.planPatch('work', { server: { pin } }).changes).toEqual([]);
+    expect(
+      ops.planPatch('work', { server: { pin: 'changed' } }).changes,
+    ).toEqual([
+      { op: 'set', path: group + '.work.server.pin', value: 'changed' },
+    ]);
+    await ops.commit(create, { expectedRevision: '0' });
+    expect(ops.inspectOne('example')?.pendingRestart).toBe(true);
+  });
+  it('merges saved and unsaved shadowing without copying environment values', async () => {
+    const { config, store } = await setup();
+    expect(
+      planLeafPatch(config, 'delivery', { label: 'env', count: 0 }).changes,
+    ).toEqual([]);
+    const plan = planLeafPatch(config, 'delivery', { label: 'base', limit: 5 });
+    expect(plan).toEqual({
+      changes: [{ op: 'set', path: 'delivery.limit', value: 5 }],
+      shadowed: [{ path: 'delivery.label', variable: 'LABEL' }],
+    });
+    const result = await commitNamedEntryChanges(config, plan, {
+      expectedRevision: '0',
+    });
+    expect(result.takesEffect).toBe('shadowed');
+    expect(result.hint).toContain('delivery.label (LABEL)');
+    expect(result.hint).toContain('delivery.limit (LIMIT)');
+    expect((await store.read()).entries['delivery.limit']).toBe(5);
+  });
+  it('checks store availability and the revision on empty patches without an audit or write', async () => {
+    const { config, ops, store } = await setup();
+    const audit = vi.fn();
+    config.setRuntimeHooks({ audit });
+    const plan = ops.planPatch('new', { label: 'old' });
+    await expect(
+      ops.commit(plan, { expectedRevision: 'stale' }),
+    ).rejects.toMatchObject({ code: 'CONFIG_REVISION_CONFLICT' });
+    expect((await ops.commit(plan, { expectedRevision: '0' })).changed).toEqual(
+      [],
+    );
+    expect(audit).not.toHaveBeenCalled();
+    expect((await store.read()).revision).toBe('0');
+    const disabled = await setup(false);
+    expect(disabled.ops.inspectOne('work')).toMatchObject({
+      editable: false,
+      readonlyReason: 'storeDisabled',
+    });
+    await expect(
+      disabled.ops.commit(plan, { expectedRevision: '0' }),
+    ).rejects.toMatchObject({ code: 'CONFIG_STORE_DISABLED' });
   });
 });

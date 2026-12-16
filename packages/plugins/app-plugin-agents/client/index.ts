@@ -25,6 +25,7 @@ export {
   type AgentSlotRegistration,
   type AgentSlots,
   type AgentAssociations,
+  type AgentToolLabel,
   type AgentToolRendererRegistration,
   type AgentToolRenderers,
   type AgentsUi,

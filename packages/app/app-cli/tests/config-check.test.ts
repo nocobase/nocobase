@@ -12,6 +12,7 @@ import {
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
+  defineConfigVariant,
 } from '@nocobase/app-server/config';
 import { ServiceProvider } from '@nocobase/service-provider';
 import {
@@ -896,6 +897,42 @@ describe('config check --json', () => {
     });
     expect(output.json().result).not.toHaveProperty('ok');
     expect(destroyed()).toBe(true);
+  });
+
+  it('reports a plugin variant targeting an undeclared group as CONFIG_INVALID', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS,
+      sections: { delivery: defineAppConfig({ defaults: {} }) },
+    });
+    runtime.config.registerConfigVariants([
+      defineConfigVariant({
+        section: 'delivery',
+        group: 'providers.*',
+        variant: 'custom',
+        fields: {},
+      }),
+    ]);
+    const output = await runAppCommand(
+      bindAppCommand(AppConfigCheck, {
+        rootDir,
+        loadRuntime: async () => runtime,
+      }),
+      ['--json', '--no-connect'],
+      rootDir,
+    );
+    expect(output.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_INVALID',
+        details: {
+          findings: expect.arrayContaining([
+            expect.objectContaining({
+              level: 'error',
+              key: 'delivery.providers.*',
+            }),
+          ]),
+        },
+      },
+    });
   });
 
   it('fails with CONFIG_INVALID and keeps every finding in details', async () => {

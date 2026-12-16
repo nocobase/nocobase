@@ -8,6 +8,8 @@ import {
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
+  defineConfigVariant,
+  scopedVariantOf,
   envString,
   isSecret,
   matchApply,
@@ -898,4 +900,269 @@ it('describes merged variants without instances, credentials or fixed-path varia
       },
     },
   ]);
+});
+
+describe('scoped configuration variants', () => {
+  const target = {
+    section: 'delivery',
+    group: 'providers.*',
+    variant: 'alpha',
+  };
+  const alpha = defineConfigVariant({
+    ...target,
+    fields: {
+      token: {
+        type: 'number',
+        secret: false,
+        writable: true,
+        enum: [1, 2],
+        default: 1,
+        examples: [2],
+        description: 'Public slot',
+      },
+      'server.pin': {
+        type: 'string',
+        secret: true,
+        writable: true,
+        required: true,
+        default: 'never-show',
+        examples: ['never-show'],
+      },
+    },
+    aliases: { code: 'server.pin' },
+    validate(entry, ctx) {
+      if (entry.token === 2) {
+        const pin = (entry.server as { pin: string }).pin;
+        ctx.warning('token', 'Invalid PIN' + pin, { fix: 'Remove PIN' + pin });
+      }
+    },
+  });
+  const beta = defineConfigVariant({
+    ...target,
+    variant: 'beta',
+    fields: {
+      token: { type: 'string', secret: true },
+      'server.pin': { type: 'number', secret: false },
+    },
+  });
+  const variants = {
+    'providers.*': { by: 'type', fields: { local: ['path'] } },
+  };
+  const dynamicEntries = { 'providers.*': { keyPattern: '^[a-z]+$' } };
+  const delivery = defineAppConfig({
+    defaults: {},
+    variants,
+    dynamicEntries,
+    writable: ['providers.*.type'],
+  });
+  it.each([
+    '',
+    '*',
+    'a.**',
+    'a..b',
+    'a.__proto__',
+    'prototype',
+    'constructor',
+    'server',
+  ])('rejects invalid and overlapping field %s', (key) => {
+    expect(() =>
+      defineConfigVariant({
+        ...target,
+        fields: { 'server.pin': {}, [key]: {} },
+      }),
+    ).toThrow();
+  });
+  it('keeps validation, policy and metadata local across subsequent section definitions', async () => {
+    const config = await createConfig(
+      { delivery },
+      {
+        delivery: {
+          providers: {
+            a: { type: 'alpha', token: 2, server: { pin: 'x7' } },
+            b: { type: 'beta', token: 'private', server: { pin: 9 } },
+          },
+        },
+      },
+    );
+    config.registerConfigVariants([alpha, beta]);
+    config.defineSections(defaultAppConfigs({ delivery }).sections!);
+    const rules = config.sectionRules().get('delivery')!;
+    expect(Object.isFrozen(alpha.writable)).toBe(true);
+    expect(rules.writable).toEqual(['providers.*.type']);
+    expect(rules.secret).toEqual([]);
+    expect(rules.fields).toBeUndefined();
+    expect(rules.variants['providers.*'].aliases?.alpha).toEqual({
+      code: 'server.pin',
+    });
+    expect(
+      scopedVariantOf(rules, 'providers.a.server.pin', config.get('delivery')),
+    ).toMatchObject({
+      entryPath: 'providers.a',
+      field: 'server.pin',
+      scoped: alpha,
+    });
+    expect(
+      config.requiresSealing('delivery.providers.new.server.pin', 'abc'),
+    ).toBe(true);
+    expect(
+      config.requiresSealing('delivery.providers.a.token', 2, { entries: {} }),
+    ).toBe(false);
+    expect(config.isSensitive('delivery.providers.b.token')).toBe(true);
+    expect(config.isSensitive('delivery.providers.b.server.pin')).toBe(false);
+    expect(config.publicPath('delivery.providers.a.server.pin.child')).toBe(
+      'delivery.providers.a.server.pin',
+    );
+    expect(config.desired()).toMatchObject({
+      delivery: {
+        providers: {
+          a: { token: 2, server: { pin: '[redacted]' } },
+          b: { token: '[redacted]', server: { pin: 9 } },
+        },
+      },
+    });
+    expect(await config.validate()).toEqual([
+      {
+        level: 'warning',
+        path: 'delivery.providers.a.token',
+        message: 'Invalid PIN[redacted]',
+        fix: 'Remove PIN[redacted]',
+      },
+    ]);
+    expect(config.items()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'delivery.providers.a.token',
+          secret: false,
+          type: 'number',
+          enum: [1, 2],
+          readonlyReason: 'storeDisabled',
+        }),
+        expect.objectContaining({
+          path: 'delivery.providers.b.token',
+          secret: true,
+          type: 'string',
+          readonlyReason: 'notWritable',
+        }),
+      ]),
+    );
+    const group = config.namedEntries()[0];
+    expect(group.variants.alpha.fields[0]).toMatchObject({
+      path: 'token',
+      secret: false,
+      writable: true,
+      enum: [1, 2],
+    });
+    expect(group.variants.beta.fields[0]).toMatchObject({
+      path: 'token',
+      secret: true,
+      writable: false,
+    });
+    const manifest = config.manifest().sections.delivery;
+    expect(manifest.namedEntries?.[0]).not.toHaveProperty('readonlyReason');
+    expect(manifest.namedEntries?.[0].variants.alpha.fields[0]).toMatchObject({
+      description: 'Public slot',
+      default: 1,
+      examples: [2],
+      enum: [1, 2],
+    });
+    expect(JSON.stringify(manifest)).not.toContain('never-show');
+  });
+  it('validates bootstrap entries without granting plugin writes or disclosing defaults', async () => {
+    const config = await createConfig(
+      {
+        delivery: defineAppConfig({
+          bootstrap: true,
+          variants,
+          defaults: {
+            providers: {
+              code: { type: 'alpha', server: { pin: 'default-pin' } },
+            },
+          },
+        }),
+      },
+      {
+        delivery: {
+          providers: {
+            a: { type: 'alpha', token: 8 },
+            b: { type: 'beta', token: 42 },
+          },
+        },
+      },
+    );
+    config.registerConfigVariants([alpha, beta]);
+    expect(config.canWriteToStore('delivery.providers.a.token')).toBe(false);
+    expect(config.isSensitive('delivery.providers.code.server.pin')).toBe(true);
+    expect(JSON.stringify(config.manifest())).not.toContain('default-pin');
+    expect(
+      config.manifest().sections.delivery.namedEntries?.[0].variants.alpha
+        .fields[0].writable,
+    ).toBe(false);
+    expect(await config.validate()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'delivery.providers.a.server.pin',
+          fix: 'pnpm nocobase config set --from-env delivery.providers.a.server.pin=ENV_NAME',
+        }),
+        expect.objectContaining({
+          path: 'delivery.providers.a.token',
+          message: 'must be an allowed value.',
+        }),
+        expect.objectContaining({
+          path: 'delivery.providers.b.token',
+          message: 'must have type string.',
+        }),
+      ]),
+    );
+  });
+  it('keeps plugin fields read-only when the host does not allow selector writes', async () => {
+    const config = await createConfig(
+      {
+        delivery: defineAppConfig({
+          defaults: {},
+          variants,
+          dynamicEntries,
+          writable: ['providers.*.token'],
+        }),
+      },
+      {
+        delivery: {
+          providers: { a: { type: 'alpha', token: 1, server: { pin: 'x7' } } },
+        },
+      },
+    );
+    config.registerConfigVariants([alpha]);
+    expect(config.canWriteToStore('delivery.providers.a.token')).toBe(false);
+    expect(
+      config.items().find((item) => item.path === 'delivery.providers.a.token'),
+    ).toMatchObject({ readonlyReason: 'notWritable' });
+    expect(config.namedEntries()[0].variants.alpha.fields[0].writable).toBe(
+      false,
+    );
+  });
+
+  it('skips absent sections and rejects unknown groups, discriminator overrides and conflicting declarations', async () => {
+    const config = await createConfig({ delivery });
+    config.registerConfigVariants([
+      defineConfigVariant({ ...target, section: 'missing', fields: {} }),
+    ]);
+    expect(await config.validate()).toEqual([]);
+    config.registerConfigVariants([
+      alpha,
+      defineConfigVariant({ ...target, fields: { other: {} } }),
+      defineConfigVariant({ ...target, group: 'other.*', fields: {} }),
+      defineConfigVariant({
+        ...target,
+        variant: 'illegal',
+        fields: { type: {} },
+      }),
+    ]);
+    expect((await config.validate()).map((issue) => issue.path)).toEqual([
+      'delivery.providers.*',
+      'delivery.other.*',
+    ]);
+    expect(config.namedEntries()[0].variants).not.toHaveProperty('illegal');
+    await expect(config.attachStore()).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+  });
 });

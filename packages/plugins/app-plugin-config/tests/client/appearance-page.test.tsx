@@ -114,6 +114,16 @@ it('saves every change of the appearance together, by field', async () => {
       'Acme Cloud',
     ),
   ).toBeVisible();
+  // The save bar sits at the foot of the form column, so it lines up with the cards and stays clear of the preview.
+  const column = screen
+    .getByRole('button', { name: 'Save' })
+    .closest('[data-form-column]');
+  expect(column?.lastElementChild).toHaveAttribute('data-save-bar');
+  expect(
+    within(column as HTMLElement).queryByRole('figure', {
+      name: 'Live preview',
+    }),
+  ).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(

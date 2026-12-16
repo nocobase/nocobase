@@ -39,6 +39,7 @@ import {
   useAgentSlot,
   type OnlineAgentResendOptions,
   type ChatTimelineItem,
+  AgentsOptionsContext,
 } from '@nocobase/app-plugin-agents/client/chat';
 import type {
   ConversationDetail,
@@ -50,7 +51,7 @@ import {
   type ModelRef,
   type ReasoningLevel,
 } from '@nocobase/app-plugin-agents/shared/models';
-import { BotMessageSquareIcon, GlobeIcon, PaperclipIcon } from 'lucide-react';
+import { GlobeIcon, PaperclipIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { ClientApplicationContext } from '@nocobase/app-client';
 import { pageAccess } from '@nocobase/app-client/plugins';
@@ -154,7 +155,7 @@ export function ConversationView({
         <Empty className='min-h-48 border border-dashed'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
-              <BotMessageSquareIcon />
+              <ChatIcon />
             </EmptyMedia>
             <EmptyTitle>{t('chat.notFound')}</EmptyTitle>
             <EmptyDescription>{t('chat.notFoundDescription')}</EmptyDescription>
@@ -1382,10 +1383,9 @@ function ConversationBody({
             <div className='flex-1' />
           ) : empty ? (
             <div className='flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center'>
-              <BotMessageSquareIcon
-                className='size-8 text-muted-foreground'
-                aria-hidden='true'
-              />
+              <span aria-hidden='true' className='contents'>
+                <ChatIcon className='size-8 text-muted-foreground' />
+              </span>
               <p className='text-sm font-medium'>
                 {t('chat.emptyTitle', { name: currentName })}
               </p>
@@ -1634,4 +1634,14 @@ function NoAgentNotice(): ReactElement {
       ) : null}
     </p>
   );
+}
+
+/** The chat's icon, `agents({ icon })`. */
+function ChatIcon({
+  className,
+}: {
+  readonly className?: string;
+}): ReactElement {
+  const { icon: Icon } = useContext(AgentsOptionsContext);
+  return <Icon className={className} />;
 }

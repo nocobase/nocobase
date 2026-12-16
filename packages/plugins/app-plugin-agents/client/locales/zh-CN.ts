@@ -46,8 +46,8 @@ const zhCN: AgentsResource = {
     empty: '没有匹配的操作',
     hidden: '已隐藏的仅限人工操作',
   },
-  myConversations: '我的会话',
-  fileUsage: '会话附件',
+  myConversations: '我的对话',
+  fileUsage: '对话附件',
   modelSuggestions: {
     design:
       '推理最强：方案设计、架构、疑难排查、重要改动的代码评审；也能做常规实现、跨包改动、写方案',
@@ -354,7 +354,7 @@ const zhCN: AgentsResource = {
     legacyChat: {
       title: '升级前的 Chat 对话',
       description:
-        '这些记录产生于 Chat Agent 对话计入上方运行之前，只能按日期和模型查看，无法区分 Agent、使用人或会话。',
+        '这些记录产生于 Chat Agent 对话计入上方运行之前，只能按日期和模型查看，无法区分 Agent、使用人或对话。',
       turns: '轮次',
       origins: {
         panel: '对话面板',

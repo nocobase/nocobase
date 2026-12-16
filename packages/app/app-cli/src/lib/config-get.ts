@@ -6,6 +6,7 @@ import type {
   AppConfigWarning,
 } from '@nocobase/app-server/config';
 import {
+  matchesConfigPath,
   configItemActions,
   redactConnection,
 } from '@nocobase/app-server/config';
@@ -51,7 +52,65 @@ export interface ConfigGetItem {
   readonly readonlyReason?: string;
 }
 
+export interface ConfigEntryProbe {
+  readonly path: string;
+  readonly recommendedTarget: 'store' | 'file';
+  readonly keyPattern: string;
+  readonly discriminator: string;
+  readonly variants: readonly string[];
+  readonly locked: boolean;
+}
+
+function probeEntry(
+  config: ConfigSnapshot,
+  path: string,
+  missing: boolean,
+): ConfigEntryProbe | undefined {
+  const locks = valueAt(config.effective, 'config.locked');
+  for (const group of config.namedEntries ?? []) {
+    if (!group.keyPattern) continue;
+    const root = path === group.path;
+    if (!root) {
+      if (!missing || !path.startsWith(group.path + '.')) continue;
+      const name = path.slice(group.path.length + 1);
+      if (
+        name.includes('.') ||
+        group.reserved.includes(name) ||
+        !new RegExp(group.keyPattern, 'u').test(name)
+      )
+        continue;
+    }
+    const locked =
+      group.readonlyReason === 'locked' ||
+      (Array.isArray(locks) &&
+        locks.some(
+          (pattern) =>
+            typeof pattern === 'string' &&
+            [path, path + '.' + group.discriminator].some(
+              (key) =>
+                matchesConfigPath(pattern, key) ||
+                matchesConfigPath(pattern + '.**', key),
+            ),
+        ));
+    const writable =
+      group.writable &&
+      !locked &&
+      (root || !group.protected.includes(path.slice(group.path.length + 1)));
+    return {
+      path,
+      recommendedTarget: writable ? 'store' : 'file',
+      keyPattern: group.keyPattern,
+      discriminator: group.discriminator,
+      variants: Object.keys(group.variants),
+      locked,
+    };
+  }
+  return undefined;
+}
+
 export interface ConfigGetResult {
+  /** With --explain, policies for requested groups and names that have no values yet. */
+  readonly namedEntries?: readonly ConfigEntryProbe[];
   readonly items: readonly ConfigGetItem[];
   readonly missing: readonly string[];
   /** With --explain: each requested leaf's value in every layer and the layer that wins. */
@@ -94,6 +153,7 @@ export async function runConfigGet(
   );
   const items = new Map<string, ConfigGetItem>();
   const missing = new Set<string>();
+  const namedEntries: ConfigEntryProbe[] = [];
   const maskedGroups = new Set<string>();
   const isSecret = (key: string, value: ConfigValue): boolean =>
     sensitivePath(key, config, value) ||
@@ -144,6 +204,12 @@ export async function runConfigGet(
   } else {
     for (const key of options.paths) {
       const value = valueAt(config.effective, key);
+      const probe =
+        options.explain && probeEntry(config, key, value === undefined);
+      if (probe) {
+        namedEntries.push(probe);
+        if (value === undefined) continue;
+      }
       if (value === undefined && !described.has(key)) missing.add(key);
       else visit(key, value ?? null);
     }
@@ -205,6 +271,7 @@ export async function runConfigGet(
   return {
     items: [...items.values()],
     missing: [...missing],
+    ...(namedEntries.length && { namedEntries }),
     ...(explain ? { explain } : {}),
     revision,
     revisions: {
