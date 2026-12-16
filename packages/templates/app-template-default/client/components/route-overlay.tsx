@@ -321,6 +321,7 @@ function RouteOverlayFrame({
           <DialogPortal ref={setPortal}>
             {/* Each nested panel needs its own backdrop above its parent panel. */}
             <DialogOverlay forceRender />
+            {/* ui-component-exception: the bottom inset comes from the device safe area and has no spacing scale equivalent */}
             <DialogPrimitive.Popup
               ref={popupRef}
               data-slot='route-overlay-content'

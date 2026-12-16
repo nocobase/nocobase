@@ -46,6 +46,7 @@ export function PersonalSettingsDialog() {
         if (!open) close();
       }}
     >
+      {/* ui-component-exception: the bottom inset comes from the device safe area and has no spacing scale equivalent */}
       <DialogContent className='flex h-dvh max-h-dvh w-full max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 max-sm:pb-[env(safe-area-inset-bottom)] sm:h-[min(44rem,85dvh)] sm:max-w-[min(64rem,95vw)] sm:flex-row sm:rounded-xl'>
         <PersonalSettingsDialogRoutes>
           <DialogBody title={t('settings.personal.title')} />
