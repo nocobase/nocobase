@@ -19,12 +19,12 @@ import {
 
 import {
   isOverlayEntryChange,
+  overlayEntryDepth,
   NavigationGuardContext,
   runNavigationGuards,
   type NavigationAttempt,
   type NavigationGuard,
 } from './navigation-guard.js';
-
 import { OverlayBackContext, OverlayBackStack } from './overlay-back-stack.js';
 
 function historyIndex(navigator: Navigator): number | undefined {
@@ -85,6 +85,12 @@ export function NavigationGuardProvider({
       generationRef.current += 1;
     };
   }, [incoming]);
+  // During a POP confirmation the browser is already on another entry. A guard's
+  // own prompt must never push the editor URL over that destination.
+  const decidingPop = useRef(false);
+  useLayoutEffect(() => {
+    decidingPop.current = incoming !== accepted.context;
+  }, [incoming, accepted]);
   const overlays = useMemo(
     () =>
       new OverlayBackStack(
@@ -92,6 +98,7 @@ export function NavigationGuardProvider({
         acceptedLocationRef,
         navigation.basename,
         pendingRef,
+        decidingPop,
       ),
     [navigator, navigation.basename],
   );
@@ -122,9 +129,10 @@ export function NavigationGuardProvider({
         })
         .finally(() => {
           pendingRef.current = false;
+          overlays.cleanup();
         });
     },
-    [allows],
+    [allows, overlays],
   );
   const target = useCallback(
     (to: To) => {
@@ -153,22 +161,24 @@ export function NavigationGuardProvider({
       ...navigator,
       push: (...args) => {
         const destination = target(args[0]);
+        const overlay = overlayEntry(destination, args[1]);
         const proceed = (): void => {
-          if (!overlayEntry(destination, args[1])) overlays.reset();
+          if (!overlay) overlays.reset();
           approvedRef.current = { index: historyIndex(navigator), delta: 1 };
           navigator.push(...args);
         };
-        if (overlayEntry(destination, args[1])) proceed();
+        if (overlay) proceed();
         else requestNavigation({ action: 'push', destination }, proceed);
       },
       replace: (...args) => {
         const destination = target(args[0]);
+        const overlay = overlayEntry(destination, args[1]);
         const proceed = (): void => {
-          if (!overlayEntry(destination, args[1])) overlays.reset();
+          if (!overlay) overlays.reset();
           approvedRef.current = { index: historyIndex(navigator), delta: 0 };
           navigator.replace(...args);
         };
-        if (overlayEntry(destination, args[1])) proceed();
+        if (overlay) proceed();
         else requestNavigation({ action: 'replace', destination }, proceed);
       },
     }),
@@ -197,11 +207,19 @@ export function NavigationGuardProvider({
         wasApproved.index !== undefined &&
         wasApproved.index === accepted.index &&
         index === wasApproved.index + wasApproved.delta;
+      const overlay = isOverlayEntryChange(
+        accepted.context.location,
+        incoming.location,
+      );
       const accept = (): void => {
-        if (!tracked && !contiguous) historyEntries.clear();
+        if (!tracked && !contiguous && !overlay) historyEntries.clear();
         historyEntries.set(incoming.location.key, index);
         restoringRef.current = false;
-        overlays.accept(accepted.context.location, incoming.location);
+        decidingPop.current = false;
+        if (overlay)
+          overlays.accept(overlayEntryDepth(incoming.location.state));
+        else if (accepted.context.location.key !== incoming.location.key)
+          overlays.reset();
         setAccepted({ context: incoming, index });
       };
       if (
@@ -210,7 +228,7 @@ export function NavigationGuardProvider({
           incoming.location.search === accepted.context.location.search &&
           incoming.location.hash === accepted.context.location.hash) ||
         // An overlay's own entry: Back closes the overlay, not the page.
-        isOverlayEntryChange(accepted.context.location, incoming.location)
+        overlay
       ) {
         accept();
         return;

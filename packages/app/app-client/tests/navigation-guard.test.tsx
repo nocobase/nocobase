@@ -636,10 +636,14 @@ describe('host navigation guards', () => {
 });
 
 describe('mobile overlay back stack', () => {
-  function mount(active = true, width = 390) {
+  function mount(
+    active = true,
+    width = 390,
+    allow: () => boolean | Promise<boolean> = () => true,
+  ) {
     vi.stubGlobal('innerWidth', width);
     vi.stubGlobal('navigator', { userActivation: { isActive: active } });
-    const guard = vi.fn(() => true);
+    const guard = vi.fn(allow);
     const go = vi.fn();
     function Layers(): ReactElement {
       const [count, setCount] = useState(0);
@@ -735,6 +739,13 @@ describe('mobile overlay back stack', () => {
     click('Close');
     await screen.findByText('/edit:0:0');
     expect(go).toHaveBeenCalledExactlyOnceWith(-2);
+  });
+  it('keeps an asynchronous leave decision valid when the link closes the layers', async () => {
+    const { go } = mount(true, 390, async () => true);
+    await openTwo();
+    click('Leave');
+    await screen.findByText('/next:0:0');
+    expect(go).not.toHaveBeenCalled();
   });
   it('cancels cleanup when leaving', async () => {
     const { go } = mount();

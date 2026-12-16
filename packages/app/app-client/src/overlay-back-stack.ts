@@ -8,11 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import type { Location, Navigator } from 'react-router';
-import {
-  isOverlayEntryChange,
-  overlayEntryDepth,
-  overlayEntryState,
-} from './navigation-guard.js';
+import { overlayEntryDepth, overlayEntryState } from './navigation-guard.js';
 
 interface Layer {
   depth: number;
@@ -30,6 +26,7 @@ export class OverlayBackStack {
     private readonly location: RefObject<Location>,
     private readonly basename: string,
     private readonly pending: RefObject<boolean>,
+    private readonly decidingPop: RefObject<boolean>,
   ) {}
 
   listen(): () => void {
@@ -52,6 +49,7 @@ export class OverlayBackStack {
   register(dismiss: () => void): (() => void) | undefined {
     if (
       this.pending.current ||
+      this.decidingPop.current ||
       window.innerWidth >= 768 ||
       !(
         window.navigator.userActivation?.isActive ??
@@ -82,7 +80,8 @@ export class OverlayBackStack {
     };
   }
 
-  private cleanup(): void {
+  cleanup(): void {
+    if (this.pending.current || this.decidingPop.current) return;
     let count = 0;
     while (this.layers.at(-1)?.closed) {
       this.layers.pop();
@@ -91,13 +90,8 @@ export class OverlayBackStack {
     if (count) this.navigator.go(-count);
   }
 
-  accept(from: Location, to: Location): void {
-    if (!isOverlayEntryChange(from, to)) {
-      if (from.key !== to.key) this.reset();
-      return;
-    }
+  accept(depth: number): void {
     // Consume before requesting dismissal. A locked layer may stay open, without restoring the entry.
-    const depth = overlayEntryDepth(to.state);
     while ((this.layers.at(-1)?.depth ?? 0) > depth) {
       const layer = this.layers.pop();
       if (!layer) break;
