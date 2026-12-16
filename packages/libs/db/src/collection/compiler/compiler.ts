@@ -578,23 +578,25 @@ export class CollectionCompiler {
       operation.type === 'addConstraint' ? [operation.constraint] : [],
     );
     if (operations.some((operation) => operation.type === 'addIndex')) {
-      for (const constraint of current?.constraints ?? []) {
+      // Field flags (primaryKey, unique) declare constraints that are not
+      // listed in current.constraints, so normalize them as createCollection
+      // does before reserving their index names.
+      for (const constraint of normalizeConstraints(
+        existingFields,
+        current?.constraints,
+      )) {
         if (constraint.type !== 'primary' && constraint.type !== 'unique')
           continue;
-        if (
-          constraint.name &&
-          changes.dropConstraints?.includes(constraint.name)
-        )
-          continue;
-        constraints.push(
-          this.compileConstraint(
-            tableName,
-            constraint,
-            existingFields,
-            current,
-            context,
-          ),
+        const compiled = this.compileConstraint(
+          tableName,
+          constraint,
+          existingFields,
+          current,
+          context,
         );
+        if (compiled.name && changes.dropConstraints?.includes(compiled.name))
+          continue;
+        constraints.push(compiled);
       }
     }
     const keepIndex = distinctIndex(tableName, constraints);
