@@ -1107,51 +1107,6 @@ it('renders a section form the application registers, with the page building blo
   ).toBeInTheDocument();
 });
 
-it('never runs a registered summary on a startup entry for a viewer, whose groups the server reports as not permitted', async () => {
-  const summarize = vi.fn(() => 'Summarized by the application');
-  // The server replaces every reason with `noPermission` for a viewer; the section stays a startup one.
-  const listeners: ConfigNamedEntryGroupView = {
-    ...JOBS_BACKENDS,
-    path: 'server.listeners',
-    section: 'server',
-    discriminator: 'kind',
-    readonlyReason: 'noPermission',
-    variants: { http: { hasSecret: false, fields: [] } },
-  };
-  await renderPage(
-    (call) =>
-      call.method === 'GET' && call.path === 'config'
-        ? {
-            data: [
-              ...ITEMS,
-              item('server.listeners.main.kind', { value: 'http' }),
-            ].map((entry) => ({
-              ...entry,
-              editable: false,
-              readonlyReason: 'noPermission' as const,
-              actions: [],
-            })),
-            meta: meta({}, [JOBS_BACKENDS, listeners]),
-          }
-        : defaultHandler(call),
-    '/?section=server',
-    config({
-      variants: [
-        {
-          path: 'server.listeners',
-          variant: 'http',
-          title: 'HTTP listener',
-          summarize,
-        },
-      ],
-    }),
-  );
-  const server = within(panel());
-  expect(await server.findByText('HTTP listener')).toBeInTheDocument();
-  expect(server.queryByText('Summarized by the application')).toBeNull();
-  expect(summarize).not.toHaveBeenCalled();
-});
-
 /** Interface and appearance settings as the Default template declares them, all applied live. */
 const CLIENT_ITEMS: ConfigItem[] = [
   ['client.app.title', 'string', 'NocoBase', undefined],

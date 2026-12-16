@@ -1,5 +1,4 @@
 import {
-  pageAccess,
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientSystemSettingsRoutesContribution,
@@ -9,8 +8,8 @@ import {
 export const CONFIG_ROUTE_ID = '@nocobase/app-plugin-config:config';
 
 /**
- * Application configuration, read-only at `/settings/config`, for whoever may view the `config.application` settings
- * item. It declares no `navigation`, so no menu or settings card links to it. One route: the tab is in the URL's query,
+ * Application configuration, read-only at `/settings/config`, open to every signed-in person: no role grants it, so
+ * roles and permissions list nothing for it. It declares no `navigation`, so no menu or settings card links to it. One route: the tab is in the URL's query,
  * so an application replaces the whole page with a `routeComponentOverrides` entry for this route.
  */
 export const configRoutes: AppClientSystemSettingsRoutesContribution =
@@ -20,7 +19,7 @@ export const configRoutes: AppClientSystemSettingsRoutesContribution =
       name: 'config',
       path: '/config',
       auth: 'required',
-      authz: pageAccess('settings.config'),
+      authz: 'skip',
       breadcrumb: { title: 'nav.title' },
       componentLoader: () => import('./pages/config/index.js'),
     },

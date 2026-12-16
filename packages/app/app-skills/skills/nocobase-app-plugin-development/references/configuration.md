@@ -120,7 +120,7 @@ The built-in `caching.providers.*` declaration describes the accepted fields of 
 
 ## Show a section on the configuration page
 
-`/settings/config` is a read-only view of every top-level section from `GET /api/config`. No menu links to it and other pages do not either. Named entry groups (`meta.namedEntries`) get a card whose dialog shows an entry. A section nobody registers appears under Extensions by its key. Registering forms only changes how a section reads there; it is no substitute for the plugin's own settings page.
+`/settings/config` is a read-only view of every top-level section from `GET /api/config`. No menu links to it and other pages do not either. Both are open to every signed-in person, with no permission to grant, so declare a field they must not see as `secret`. Named entry groups (`meta.namedEntries`) get a card whose dialog shows an entry. A section nobody registers appears under Extensions by its key. Registering forms only changes how a section reads there; it is no substitute for the plugin's own settings page.
 
 To add a category, translated titles, field controls or a custom panel, pass a `ConfigFormRegistrations` object to `defineConfigFormsProvider` from `@nocobase/app-client/config`. Its `categories`, `sections` and `variants` arrays are all optional. Give the provider a unique name and include it in the client plugin's `serviceProviders`.
 

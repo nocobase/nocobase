@@ -1,11 +1,6 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const zhCN: ConfigClientResource = {
-  access: {
-    section: '系统',
-    settings: { application: '应用配置' },
-    actions: { read: '查看', update: '修改' },
-  },
   common: { close: '关闭', loading: '加载中' },
   workspace: {
     toolbar: '搜索与筛选设置项',

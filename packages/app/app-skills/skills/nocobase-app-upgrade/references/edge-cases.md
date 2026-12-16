@@ -102,6 +102,8 @@ With the store on, `pnpm nocobase config set` and `config unset` without `--targ
 
 That release also removes `PATCH /api/config` and `POST /api/config/restart` and the menu entry of `/settings/config`, which is read-only. Search application code for both routes and for links to the page. Replace a write with an application route that calls `app.config.update()`, or with `pnpm nocobase config set --target store`.
 
+`/settings/config`, `GET /api/config` and `GET /api/config/status` later stopped asking for a permission: every signed-in person can open them, and scoped API keys and service-account keys are refused. Remove `config.application` and `settings.config` from application seeds and access checks; a migration removes them from stored roles.
+
 A copy ejected from the file storage or notification settings page no longer compiles where it imports `FileStorageConfigLink` or `NotificationConfigLink`. Remove the import and the element; the page they led to is read-only.
 
 ## `client/plugins.ts`, `server/plugins.ts`, `cli/plugins.ts`

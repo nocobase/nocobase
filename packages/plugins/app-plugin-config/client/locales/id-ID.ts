@@ -1,11 +1,6 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const idID: ConfigClientResource = {
-  access: {
-    section: 'Sistem',
-    settings: { application: 'Konfigurasi aplikasi' },
-    actions: { read: 'Lihat', update: 'Ubah' },
-  },
   common: { close: 'Tutup', loading: 'Memuat' },
   workspace: {
     toolbar: 'Cari dan saring pengaturan',

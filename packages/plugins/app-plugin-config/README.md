@@ -12,9 +12,9 @@ Inspect the result with `config get --explain`, `config list --status customized
 
 ## Reading the configuration
 
-`GET /api/config` lists every configuration leaf with the redacted value in use, its source, the value without the store, `status` and the store operations it accepts. Filter with `section`, `path`, `editable` and `status`. `GET /api/config/status` reports every instance from the `configNodes` table: online, applied, pending restarts, errors, and whether deployment or environment layers diverge. Both require `config.application/read`; the built-in Agent's run credential is not accepted.
+`GET /api/config` lists every configuration leaf with the redacted value in use, its source, the value without the store, `status` and the store operations it accepts. Filter with `section`, `path`, `editable` and `status`. `GET /api/config/status` reports every instance from the `configNodes` table: online, applied, pending restarts, errors, and whether deployment or environment layers diverge. Both are open to every signed-in person; scoped API keys, service-account keys and the built-in Agent's run credential are not accepted.
 
-Register `@nocobase/app-plugin-config/client` in the application's client plugin list for a read-only page of the same information at `/settings/config`; the Default template registers it. No menu links to it. It requires `page:settings.config/access` and `config.application/read`. The page's route id is `@nocobase/app-plugin-config:config`, so an application replaces it with a `routeComponentOverrides` entry or `nocobase plugin eject`.
+Register `@nocobase/app-plugin-config/client` in the application's client plugin list for a read-only page of the same information at `/settings/config`; the Default template registers it. No menu links to it and no role grants it: whoever is signed in and knows the address can open it. The page's route id is `@nocobase/app-plugin-config:config`, so an application replaces it with a `routeComponentOverrides` entry or `nocobase plugin eject`.
 
 ## Several instances
 

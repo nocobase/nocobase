@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describeMigration } from '@nocobase/app-testing/server';
@@ -63,5 +65,82 @@ describeMigration('202612100001_config_nodes', {
   async down({ expectCollection }) {
     await expectCollection('configNodes').not.toExist();
     await expectCollection('configEntries').toExist();
+  },
+});
+
+const REVISION = 'before-upgrade';
+const kept = {
+  resource: { type: 'resource', id: 'notification' },
+  actions: [{ action: 'read' }],
+};
+const removed = [
+  {
+    resource: { type: 'resource', id: 'config.application' },
+    actions: [{ action: 'read' }, { action: 'manage' }],
+  },
+  {
+    resource: { type: 'page', id: 'settings.config' },
+    actions: [{ action: 'access' }],
+  },
+];
+
+describeMigration('202612150001_config_access_grants', {
+  sources: [
+    {
+      packageName: '@nocobase/app-plugin-authorization',
+      directory: path.join(
+        path.dirname(
+          createRequire(import.meta.url).resolve(
+            '@nocobase/app-plugin-authorization/package.json',
+          ),
+        ),
+        'database/migrations',
+      ),
+    },
+    {
+      packageName: '@nocobase/app-plugin-config',
+      directory: fileURLToPath(
+        new URL('../../database/migrations', import.meta.url),
+      ),
+    },
+  ],
+  async before({ connection }) {
+    const now = new Date();
+    for (const [key, grants] of [
+      ['operators', [removed[0], kept, removed[1]]],
+      ['notifiers', [kept]],
+    ] as const)
+      await connection.query
+        .insertInto('authorizationPermissionSets')
+        .values({
+          id: key,
+          key,
+          title: key,
+          grants: JSON.stringify(grants),
+          revision: REVISION,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .execute();
+  },
+  async up({ connection }) {
+    const rows = await connection.query
+      .selectFrom('authorizationPermissionSets')
+      .select(['key', 'grants', 'revision'])
+      .orderBy('key')
+      .execute();
+    expect(
+      rows.map(({ grants, ...row }) => ({
+        ...row,
+        grants: typeof grants === 'string' ? JSON.parse(grants) : grants,
+      })),
+    ).toEqual([
+      { key: 'notifiers', grants: [kept], revision: REVISION },
+      {
+        key: 'operators',
+        grants: [kept],
+        revision: expect.not.stringMatching(REVISION),
+      },
+    ]);
   },
 });
