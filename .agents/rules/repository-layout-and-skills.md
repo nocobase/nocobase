@@ -18,7 +18,7 @@ Every published package lives under `packages/`, grouped into seven directories 
 
 `packages/README.md` describes each directory in more detail and is the place to look when a new package does not obviously belong to one of them. `pnpm plugin:create` scaffolds into `packages/plugins/`.
 
-`docs/` and `ui-library/` are private workspace members outside `packages/`. The plugin Skill's private executable fixture is nested at `packages/app/app-skills/skills/nocobase-app-plugin-development/assets/testing-example/` and explicitly listed in `pnpm-workspace.yaml`; it is not a separately published package. Package discovery checks the `packages/<category>/<package>` level. The fixture's source and verifier ship as Skill resources, excluding generated output and installed dependencies.
+`ui-library/` is a private workspace member outside `packages/`. The plugin Skill's private executable fixture is nested at `packages/app/app-skills/skills/nocobase-app-plugin-development/assets/testing-example/` and explicitly listed in `pnpm-workspace.yaml`; it is not a separately published package. Package discovery checks the `packages/<category>/<package>` level. The fixture's source and verifier ship as Skill resources, excluding generated output and installed dependencies.
 
 ## Repository Skills
 

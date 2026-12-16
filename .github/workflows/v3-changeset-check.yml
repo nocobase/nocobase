@@ -11,8 +11,6 @@ on:
       - v3
       - v3-develop
       - '*/v3-*'
-    paths-ignore:
-      - 'docs/**'
 
 permissions:
   contents: read

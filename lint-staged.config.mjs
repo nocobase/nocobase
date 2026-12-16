@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-const CODE = /\.(?:[cm]?[jt]sx?|astro)$/u;
+const CODE = /\.[cm]?[jt]sx?$/u;
 const FORMATTABLE =
-  /\.(?:[cm]?[jt]sx?|json5?|jsonc|mdx?|ya?ml|css|scss|less|html|astro)$/u;
+  /\.(?:[cm]?[jt]sx?|json5?|jsonc|mdx?|ya?ml|css|scss|less|html)$/u;
 
 function lintDirectory(file) {
   for (
@@ -22,12 +22,7 @@ const quote = (values) =>
 export default {
   '*': (files) => {
     const groups = new Map();
-    const astro = [];
     for (const file of files.filter((file) => CODE.test(file))) {
-      if (file.endsWith('.astro')) {
-        astro.push(file);
-        continue;
-      }
       const directory = lintDirectory(file);
       const group = groups.get(directory) ?? [];
       group.push(file);
@@ -38,11 +33,6 @@ export default {
       ([directory, group]) =>
         `pnpm --dir ${JSON.stringify(directory)} exec oxlint --type-aware --deny-warnings --fix --no-error-on-unmatched-pattern ${quote(group)}`,
     );
-    if (astro.length > 0) {
-      commands.push(
-        `pnpm --dir docs exec eslint --fix --max-warnings 0 ${quote(astro)}`,
-      );
-    }
     const formattable = files.filter((file) => FORMATTABLE.test(file));
     if (formattable.length > 0) {
       commands.push(
