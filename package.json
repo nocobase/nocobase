@@ -69,6 +69,7 @@
     "dayjs": "1.11.13",
     "eslint": "8.57.1",
     "**/@rushstack/node-core-library/ajv": "8.18.0",
+    "**/cos-nodejs-sdk-v5/fast-xml-parser": "5.12.1",
     "**/pm2/js-yaml": "4.3.2",
     "**/request/uuid": "3.4.0",
     "**/temp-write/uuid": "3.4.0",

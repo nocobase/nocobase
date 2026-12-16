@@ -9,6 +9,7 @@
 
 import path from 'path';
 import { Readable } from 'stream';
+import COS from 'cos-nodejs-sdk-v5';
 import { MockServer } from '@nocobase/test';
 import TXCOSStorage from '../../storages/tx-cos';
 import { FILE_FIELD_NAME } from '../../../constants';
@@ -86,6 +87,22 @@ describe('storage:tx-cos', () => {
 });
 
 describe('storage:tx-cos engine', () => {
+  it('matches deleted object keys with numeric references without decoding literal references twice', () => {
+    const { DeleteResult } = COS.util.xml2json(
+      '<DeleteResult>' +
+        '<Deleted><Key>docs/订单 &#x26; 01.txt</Key></Deleted>' +
+        '<Deleted><Key>docs/订单 &#38; 02.txt</Key></Deleted>' +
+        '<Deleted><Key>docs/literal &amp;#38;.txt</Key></Deleted>' +
+        '</DeleteResult>',
+    );
+
+    expect(DeleteResult.Deleted).toEqual([
+      { Key: 'docs/订单 & 01.txt' },
+      { Key: 'docs/订单 & 02.txt' },
+      { Key: 'docs/literal &#38;.txt' },
+    ]);
+  });
+
   it('should upload with stream and return size', async () => {
     const storage = new TXCOSStorage({
       ...TXCOSStorage.defaults(),
