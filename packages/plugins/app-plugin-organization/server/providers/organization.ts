@@ -34,7 +34,8 @@ import {
 
 /**
  * Departments and members as one settings resource. Each page opens with its own page access; `read` shows the data
- * and `manage` changes it. Grants of the former `organization` settings item keep their meaning through the alias.
+ * and `manage` changes it. Only grants of this resource count: a stored grant on a settings item named `organization`
+ * grants nothing.
  */
 export function registerOrganizationAccess(authz: AppAuthorization): void {
   // The role page translates these on the client, from `permissions` in the client locales.
@@ -51,7 +52,6 @@ export function registerOrganizationAccess(authz: AppAuthorization): void {
       'settings.organization.departments',
       'settings.organization.members',
     ],
-    legacyAliases: [{ type: 'settings', id: 'organization' }],
     actions: {
       read: { title: text('actions.read') },
       manage: {

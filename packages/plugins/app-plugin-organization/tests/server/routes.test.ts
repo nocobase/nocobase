@@ -312,6 +312,52 @@ test('drives the live API, checks permissions first and serializes competing wri
   );
 });
 
+test('grants departments and members only through the organization resource', async ({
+  testApp,
+}) => {
+  const manager = await person(testApp, 'SettingsManager', ['read', 'manage']);
+  const reader = await person(testApp, 'SettingsReader', ['read']);
+  const formerItem = await person(testApp, 'SettingsItem', []);
+  const authz = testApp.application.container.resolve(authorizationToken);
+  const key = `organization-settings-item-${randomUUID().slice(0, 8)}`;
+  // A grant stored on the settings item of the same name, as an application could have saved before the resource.
+  await authz.permissionSets.create({
+    key,
+    grants: [
+      {
+        resource: { type: 'settings', id: 'organization' },
+        actions: [{ action: 'read' }, { action: 'manage' }],
+      },
+    ],
+  });
+  for (const session of [formerItem, reader])
+    await authz.permissionSets.assign({
+      subject: { type: 'user', id: String(session.user.id) },
+      permissionSet: key,
+    });
+  const status = async (session: Session, path: string, init?: RequestInit) =>
+    (await session.fetch(live + path, init)).status;
+  expect(await status(manager, '/departments')).toBe(200);
+  expect(await status(formerItem, '/departments')).toBe(403);
+  expect(await status(formerItem, '/search?q=Settings')).toBe(403);
+  expect(
+    await status(
+      formerItem,
+      '/departments',
+      json('POST', { name: 'Settings root', parentId: null }),
+    ),
+  ).toBe(403);
+  // Beside a resource grant, the settings grant adds nothing: `read` works and `manage` is still refused.
+  expect(await status(reader, '/departments')).toBe(200);
+  expect(
+    await status(
+      reader,
+      '/departments',
+      json('POST', { name: 'Settings root', parentId: null }),
+    ),
+  ).toBe(403);
+});
+
 test('returns ORGANIZATION_BUSY when another transaction holds the write lock', async ({
   testApp,
   skip,
@@ -1450,7 +1496,12 @@ test('department grants follow a new child immediately, independently of direct 
   expect(await list(direct)).toBe(200);
   await authz.permissionSets.create({
     key: 'directory-reader',
-    grants: [authz.settings.grant('organization', ['read'])],
+    grants: [
+      {
+        resource: { type: 'resource', id: 'organization' },
+        actions: [{ action: 'read' }],
+      },
+    ],
   });
   await authz.permissionSets.assign({
     subject: { type, id: parent.id },

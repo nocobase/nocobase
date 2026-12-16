@@ -23,6 +23,12 @@ function: Organization departments and members
     "permission": true
   },
   {
+    "key": "organization.revoke-access",
+    "title": "An administrator removes a role's Organization access",
+    "expected": "After the administrator clears View departments and members and saves, the person signs in again and the Departments and Members pages show a permission error instead of departments or people; a grant the role still holds on a settings item named organization does not bring the data back, and selecting View departments and members again does.",
+    "permission": true
+  },
+  {
     "key": "organization.view-departments",
     "title": "A reader checks the departments in an organization",
     "expected": "The Departments page shows the selected department's parent, department manager, and member counts with and without sub-departments to a reader with organization access.",

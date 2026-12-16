@@ -11,7 +11,7 @@ An application created before the template included Organization adds it once:
 3. Import `@nocobase/app-plugin-organization/server` in `server/plugins.ts` and list it once, after `authentication`, `authorization` and `users`.
 4. Start the application, or run `pnpm nocobase db apply`. The migrations create the organization tables; existing accounts appear as people without a department, and existing roles and grants stay as they were.
 
-Enabling the plugin grants nothing by itself. In **Roles & permissions**, give a role the Departments and Members pages and the **Organization** permissions: **View departments and members** (`organization` `read`) shows the data and **Manage departments and members** (`organization` `manage`, high risk) changes it. Grants an application gave the former `organization` settings item keep working.
+Enabling the plugin grants nothing by itself. In **Roles & permissions**, give a role the Departments and Members pages and the **Organization** permissions: **View departments and members** (`organization` `read`) shows the data and **Manage departments and members** (`organization` `manage`, high risk) changes it.
 
 ## Pages
 
