@@ -6,7 +6,6 @@
  */
 import type { ApiDocument, CliCommand } from '@nocobase/app-server/router';
 
-import { isReadingAction } from '../core/callers/index.js';
 import type { McpSettings } from './config.js';
 import { actionInputOf, operationOf, type ActionInput } from './schema.js';
 
@@ -20,6 +19,7 @@ export const SYSTEM_MODULES: ReadonlySet<string> = new Set([
   'authorization',
   'cli',
   'config',
+  'conversation',
   'database-explorer',
   'file',
   'foundation',
@@ -71,8 +71,15 @@ export interface McpCatalog {
   readonly modules: ReadonlyMap<string, McpModule>;
 }
 
-/** Repository reads travel as `POST` (`findMany`, `findOne`, `count`, `aggregate`) and still only read. */
-const REPOSITORY_READS = new Set(['findMany', 'findOne', 'count', 'aggregate']);
+/** Repository reads travel as `POST` (`findMany`, `findOne`, `count`, `aggregate`, …) and still only read. */
+const REPOSITORY_READS = new Set([
+  'findMany',
+  'findOne',
+  'count',
+  'aggregate',
+  'groupBy',
+  'exists',
+]);
 
 const DESTRUCTIVE_WORDS = new Set([
   'delete',
@@ -84,10 +91,12 @@ const DESTRUCTIVE_WORDS = new Set([
   'clear',
 ]);
 
-/** Whether `command` only reads: a `GET`, a reading action (`…/view`, `…/read`) or a repository read. */
+/**
+ * Whether `command` only reads: a `GET` or a repository read. The action it needs does not decide: a `POST` that needs
+ * only `…/read`, such as checking a model, still does something.
+ */
 export function isReadOnlyCommand(command: CliCommand): boolean {
   if (command.method === 'GET') return true;
-  if (command.action && isReadingAction(command.action)) return true;
   const last = command.path.split('/').at(-1) ?? '';
   return (
     command.method === 'POST' &&
@@ -102,13 +111,38 @@ export function isDestructiveCommand(command: CliCommand): boolean {
   return DESTRUCTIVE_WORDS.has(command.id.split(':').at(-1) ?? '');
 }
 
+/** The security scheme an API key satisfies (`@nocobase/app-plugin-api-keys`). */
+export const API_KEY_SCHEME = 'apiKeyAuth';
+
+type SecurityRequirements = readonly Readonly<Record<string, unknown>>[];
+
+/**
+ * Whether an API key can authenticate a request with `security`, the operation's requirements or else the document's:
+ * a public operation (no requirement, or an empty one) or one that lists the API key scheme. A route only a signed-in
+ * session reaches, such as `[{ cookieAuth: [] }]`, cannot run over MCP, which only takes API keys.
+ */
+export function acceptsApiKey(
+  security: SecurityRequirements | undefined,
+): boolean {
+  if (!security || security.length === 0) return true;
+  return security.some(
+    (requirement) =>
+      Object.keys(requirement).length === 0 || API_KEY_SCHEME in requirement,
+  );
+}
+
 /** Whether `command` can run over MCP at all, whoever calls. */
 export function isMcpEligible(
   command: CliCommand,
   humanOnly: (action: string) => boolean,
+  security?: SecurityRequirements,
 ): boolean {
   if (!command.identities.includes('person')) return false;
+  if (!acceptsApiKey(security)) return false;
   if (command.action && humanOnly(command.action)) return false;
+  // Offered to holders of any of these actions: when no credential may hold any of them, no API key may run it.
+  if (command.requiresAny?.length && command.requiresAny.every(humanOnly))
+    return false;
   if (command.output.kind === 'download') return false;
   if (command.body?.media === 'multipart/form-data') return false;
   // A required local file (an upload, a ticket's file, changed files) cannot travel as JSON.
@@ -147,8 +181,19 @@ export function buildCatalog(
   const actions = new Map<string, McpAction>();
   const tagsOf = new Map<string, Map<string, number>>();
   const summariesOf = new Map<string, string[]>();
+  const documentSecurity = (document as { security?: SecurityRequirements })
+    .security;
   for (const command of commands) {
-    if (!isMcpEligible(command, humanOnly)) continue;
+    const operation = operationOf(document, command) as
+      { security?: SecurityRequirements; tags?: string[] } | undefined;
+    if (
+      !isMcpEligible(
+        command,
+        humanOnly,
+        operation?.security ?? documentSecurity,
+      )
+    )
+      continue;
     const [module = command.id] = command.id.split(':');
     const readOnly = isReadOnlyCommand(command);
     actions.set(command.id, {
@@ -162,9 +207,7 @@ export function buildCatalog(
       command,
       input: actionInputOf(document, command),
     });
-    const tag = (
-      operationOf(document, command) as { tags?: string[] } | undefined
-    )?.tags?.[0];
+    const tag = operation?.tags?.[0];
     if (tag) {
       const counts = tagsOf.get(module) ?? new Map<string, number>();
       counts.set(tag, (counts.get(tag) ?? 0) + 1);

@@ -93,6 +93,8 @@ export function McpSettingsContent({
   const { t } = useTranslation(NS);
   const settings = useMcpSettings();
   const data = settings.data;
+  // Kept here: the form is rebuilt when a save changes the revision, and the guide's "Enable MCP Server now" saves.
+  const [guideOpen, setGuideOpen] = useState(false);
   if (settings.isPending)
     return (
       <Layout>
@@ -110,16 +112,26 @@ export function McpSettingsContent({
       </Layout>
     );
   return (
-    <McpSettingsForm key={data.revision} settings={data} layout={Layout} />
+    <McpSettingsForm
+      key={data.revision}
+      settings={data}
+      layout={Layout}
+      guideOpen={guideOpen}
+      onGuideOpenChange={setGuideOpen}
+    />
   );
 }
 
 function McpSettingsForm({
   settings,
   layout: Layout,
+  guideOpen,
+  onGuideOpenChange: setGuideOpen,
 }: {
   readonly settings: McpSettingsView;
   readonly layout: ComponentType<McpPageLayoutProps>;
+  readonly guideOpen: boolean;
+  readonly onGuideOpenChange: (open: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation(NS);
   const notify = useNotify();
@@ -128,7 +140,6 @@ function McpSettingsForm({
   const { info } = useMcpInfo();
   const saved = useMemo(() => draftOf(settings), [settings]);
   const [draft, setDraft] = useState<Draft>(saved);
-  const [guideOpen, setGuideOpen] = useState(false);
   const editable = settings.canManage;
   const dirty = editable && !sameDraft(draft, saved);
   const markSaved = useUnsavedChanges(dirty);

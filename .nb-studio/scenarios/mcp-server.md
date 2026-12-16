@@ -13,7 +13,7 @@ function: MCP Server for external AI clients
   {
     "key": "mcp-server.connect-api-key",
     "title": "A member with the Use MCP permission connects Claude Code or Cursor with an API key",
-    "expected": "The client connects with either Authorization: Bearer or X-API-Key, lists the modules the member may use and invokes a business action whose result matches what the member sees in the application.",
+    "expected": "The client connects with either Authorization: Bearer or X-API-Key, lists the modules the member may use and invokes a business action whose result matches what the member sees in the application; a key limited to chosen permissions lists only the actions those permissions name.",
     "permission": true
   },
   {
@@ -24,8 +24,8 @@ function: MCP Server for external AI clients
   },
   {
     "key": "mcp-server.refuse-without-use",
-    "title": "A member without the Use MCP permission, or a client without a credential, calls the endpoint",
-    "expected": "A client without a credential is answered 401 and a member without the permission 403; the account menu does not offer Use in MCP client to that member.",
+    "title": "A member without the Use MCP permission, or a client without an API key, calls the endpoint",
+    "expected": "A client without an API key, even one sending a signed-in browser session, is answered 401 and a member without the permission 403; the account menu does not offer Use in MCP client to that member.",
     "permission": true
   },
   {

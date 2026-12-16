@@ -225,17 +225,16 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         callerOf: async (identity) => this.surface?.callerOf(identity),
         humanOnly: (action) => {
           if (!resolver.has(authorizationToken)) return false;
-          const { resources } = resolver.resolve(authorizationToken);
           const separator = action.lastIndexOf('/');
           if (separator < 1) return false;
-          const id = action.slice(0, separator);
-          const registered = resources.getAction(
-            id,
-            action.slice(separator + 1),
-          );
+          // Normalizes old aliases and reads the action of the resource type, not only the resource's own.
           return (
-            (resources.get(id)?.humanOnly ?? registered?.humanOnly) !==
-            undefined
+            resolver
+              .resolve(authorizationToken)
+              .humanOnly(
+                { type: 'resource', id: action.slice(0, separator) },
+                action.slice(separator + 1),
+              ) !== undefined
           );
         },
         dispatch: (request) => Promise.resolve(this.app.router.fetch(request)),

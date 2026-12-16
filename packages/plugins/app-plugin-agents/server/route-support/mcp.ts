@@ -231,10 +231,12 @@ export function mcpInfoOf(
 /** `agents.mcp/use`, an action of the settings item beside its page's `read` and `manage` (`SETTINGS_EXTRA_ACTIONS`). */
 export const MCP_USE: SettingsAction = 'use' as SettingsAction;
 
-/** Headers copied from the MCP request onto each action it invokes: the credential, the language and the origin. */
+/**
+ * Headers copied from the MCP request onto each action it invokes: the API key, the language and the origin. Never a
+ * cookie: the MCP Server takes only API keys, so every action it invokes meets the checks a key meets.
+ */
 const FORWARDED = [
   'x-api-key',
-  'cookie',
   'origin',
   'referer',
   'sec-fetch-site',
@@ -252,17 +254,28 @@ export function mcpEnabled(mcp: McpService): MiddlewareHandler {
   };
 }
 
-/** `Authorization: Bearer <key>`, which many MCP clients send, as the `x-api-key` the application reads keys from. */
-export const bearerAsApiKey: MiddlewareHandler = async (context, next) => {
-  const match = context.req
+/**
+ * Admits only an API key: as `X-API-Key`, or as `Authorization: Bearer <key>`, which many MCP clients send. The request
+ * loses its cookie and its `Authorization` header first, so a signed-in browser session is never the identity, and a
+ * request without a key is answered `401`.
+ */
+export const apiKeyOnly: MiddlewareHandler = async (context, next) => {
+  const bearer = context.req
     .header('authorization')
-    ?.match(/^Bearer\s+(\S+)\s*$/iu);
-  if (match?.[1] && !context.req.header('x-api-key')) {
-    const headers = new Headers(context.req.raw.headers);
-    headers.delete('authorization');
-    headers.set('x-api-key', match[1]);
-    context.req.raw = new Request(context.req.raw, { headers });
-  }
+    ?.match(/^Bearer\s+(\S+)\s*$/iu)?.[1];
+  const key = context.req.header('x-api-key') || bearer;
+  if (!key)
+    throw agentsApiError({
+      status: 'UNAUTHENTICATED',
+      reason: 'MCP_API_KEY_REQUIRED',
+      message:
+        'The MCP Server takes an API key, as X-API-Key or Authorization: Bearer.',
+    });
+  const headers = new Headers(context.req.raw.headers);
+  headers.delete('cookie');
+  headers.delete('authorization');
+  headers.set('x-api-key', key);
+  context.req.raw = new Request(context.req.raw, { headers });
   await next();
 };
 
@@ -314,6 +327,7 @@ export async function mcpCallOf(
     caller,
     headers,
     origin: new URL(context.req.url).origin,
+    ...(keyScope ? { scoped: true } : {}),
     signal: context.req.raw.signal,
   };
 }

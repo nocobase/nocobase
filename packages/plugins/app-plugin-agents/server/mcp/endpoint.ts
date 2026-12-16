@@ -11,7 +11,7 @@ import {
 import { errorHandler } from '../kernel/http.js';
 import { agentsGuards } from '../route-support/guards.js';
 import {
-  bearerAsApiKey,
+  apiKeyOnly,
   mcpCallOf,
   mcpEnabled,
   mcpMethodNotAllowed,
@@ -23,8 +23,8 @@ import { mcpServiceToken } from './index.js';
  * `/api/mcp`, beside the documented routes rather than among them (`server/routes/`): it is a transport for other
  * routes, not an endpoint an application ejects.
  *: the MCP Server (Streamable HTTP, stateless, JSON responses). While it is disabled it answers `404` like a
- * path that does not exist; without a credential `401`; to an issued credential or a caller without `agents.mcp` use
- * `403`. Every action it invokes is a request of its own with the caller's credential.
+ * path that does not exist; without an API key `401` (a browser session is not one); to an issued credential or a
+ * caller without `agents.mcp` use `403`. Every action it invokes is a request of its own with the caller's credential.
  */
 const mcpEndpoint: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
@@ -36,7 +36,7 @@ const mcpEndpoint: AppApiRouteContribution<AppPluginApplication> =
       .post(
         '/mcp',
         enabled,
-        bearerAsApiKey,
+        apiKeyOnly,
         agentsGuards(container).personOrScopedKey,
         mcpUse,
         // A JSON-RPC transport (MCP Streamable HTTP), not a request and response of the API; each action it invokes is

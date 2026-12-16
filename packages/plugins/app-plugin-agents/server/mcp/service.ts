@@ -77,6 +77,11 @@ export interface McpCall {
   readonly headers: Readonly<Record<string, string>>;
   /** The origin the caller reached the application at; invocations go to it, so origin checks see the same site. */
   readonly origin: string;
+  /**
+   * Whether the API key carries its own permissions (a scoped key). Such a key is offered only the commands that name
+   * the actions it holds: a command naming none would otherwise reach it whatever its scope.
+   */
+  readonly scoped?: boolean;
   readonly signal?: AbortSignal;
 }
 
@@ -197,20 +202,68 @@ const scalar = (value: unknown): string =>
       ? String(value)
       : JSON.stringify(value);
 
-/** `value` with page sizes above `MAX_PAGE_SIZE` lowered to it. */
+/**
+ * `value` with page sizes above `MAX_PAGE_SIZE` lowered to it. A string counts as the number it reads as, the way the
+ * route coerces it, so `"+500"`, `" 500 "` and `"5e2"` are lowered too.
+ */
 function capPageSize(name: string, value: unknown): unknown {
   if (!PAGE_SIZE_FIELDS.has(name)) return value;
-  if (typeof value === 'number') return Math.min(value, MAX_PAGE_SIZE);
-  if (typeof value === 'string' && /^\d+$/u.test(value))
-    return String(Math.min(Number(value), MAX_PAGE_SIZE));
+  if (typeof value === 'number')
+    return Number.isFinite(value)
+      ? Math.min(value, MAX_PAGE_SIZE)
+      : MAX_PAGE_SIZE;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const number = Number(value);
+    if (!Number.isNaN(number))
+      return String(
+        Number.isFinite(number)
+          ? Math.min(number, MAX_PAGE_SIZE)
+          : MAX_PAGE_SIZE,
+      );
+  }
   return value;
 }
 
-/** Truncates `body` to `MAX_RESPONSE_CHARS` with a notice. */
-function truncate(body: string): string {
-  if (body.length <= MAX_RESPONSE_CHARS) return body;
-  return `${body.slice(0, MAX_RESPONSE_CHARS)}\n\n[Truncated: the response had ${body.length} characters and only the first ${MAX_RESPONSE_CHARS} are shown. Ask for less, such as a smaller page or fewer fields.]`;
+/**
+ * A path parameter as one encoded segment; undefined for a value that would not stay one: empty, `.` or `..`, which a
+ * URL resolves into another path, and so another route than the action's.
+ */
+function pathSegment(value: unknown): string | undefined {
+  const raw = scalar(value);
+  if (raw === '' || raw === '.' || raw === '..') return undefined;
+  return encodeURIComponent(raw);
 }
+
+/**
+ * The response body, read up to `MAX_RESPONSE_CHARS` and cut there with a notice; the rest is never read, so a large
+ * or endless answer costs no more than the limit.
+ */
+async function readLimited(response: Response): Promise<string> {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let body = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return body + decoder.decode();
+    body += decoder.decode(value, { stream: true });
+    if (body.length > MAX_RESPONSE_CHARS) {
+      void reader.cancel().catch(() => undefined);
+      return `${body.slice(0, MAX_RESPONSE_CHARS)}\n\n[Truncated: the response is longer than ${MAX_RESPONSE_CHARS} characters and only the first ${MAX_RESPONSE_CHARS} are shown. Ask for less, such as a smaller page or fewer fields.]`;
+    }
+  }
+}
+
+/** Whether `url`'s path is `path` as written: no segment was resolved away. */
+const keepsPath = (url: string, path: string): boolean =>
+  new URL(url).pathname === path;
+
+const badPath = (): { error: CallToolResult } => ({
+  error: failure(
+    'INVALID_ARGUMENT',
+    'A path input cannot be empty, "." or "..".',
+  ),
+});
 
 export function createMcpService(options: McpServiceOptions): McpService {
   const catalogs = new WeakMap<ApiDocument, McpCatalog>();
@@ -233,13 +286,15 @@ export function createMcpService(options: McpServiceOptions): McpService {
     return built;
   }
 
-  /** The actions `caller` may invoke now: offered to it, and open under the current settings. */
-  async function available(caller: CliCaller): Promise<McpAction[]> {
+  /** The actions `call`'s caller may invoke now: offered to it, and open under the current settings. */
+  async function available(call: McpCall): Promise<McpAction[]> {
     const document = await options.document();
     const built = await catalog();
     const current = settings();
     const result: McpAction[] = [];
-    for (const command of options.offeredTo(document, caller)) {
+    for (const command of options.offeredTo(document, call.caller)) {
+      if (call.scoped && !command.action && !command.requiresAny?.length)
+        continue;
       const action = built.actions.get(command.id);
       if (action && isActionOpen(current, action)) result.push(action);
     }
@@ -343,7 +398,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
         'The MCP Server only runs actions that read; this one changes data.',
         403,
       );
-    const offered = (await available(call.caller)).some(
+    const offered = (await available(call)).some(
       (item) => item.actionId === actionId,
     );
     if (!offered)
@@ -355,7 +410,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
     const request = await requestOf(call, action, input);
     if ('error' in request) return request.error;
     const response = await options.dispatch(request.request);
-    const body = redactor.text(truncate(await response.text()));
+    const body = redactor.text(await readLimited(response));
     const result = text(
       body || `${response.status} ${response.statusText}`.trim(),
     );
@@ -378,7 +433,9 @@ export function createMcpService(options: McpServiceOptions): McpService {
       const location = fields[name];
       if (value === undefined) continue;
       if (location === 'path') {
-        path = path.replace(`{${name}}`, encodeURIComponent(scalar(value)));
+        const segment = pathSegment(value);
+        if (segment === undefined) return badPath();
+        path = path.replace(`{${name}}`, segment);
       } else if (location === 'query') {
         const capped = capPageSize(name, value);
         for (const item of Array.isArray(capped) ? capped : [capped])
@@ -424,11 +481,12 @@ export function createMcpService(options: McpServiceOptions): McpService {
       let readPath = binding.path;
       if (base && readPath.startsWith(`${base}/`))
         readPath = readPath.slice(base.length);
-      for (const [param, from] of Object.entries(binding.params))
-        readPath = readPath.replace(
-          `{${param}}`,
-          encodeURIComponent(scalar(input[from] ?? '')),
-        );
+      for (const [param, from] of Object.entries(binding.params)) {
+        const segment = pathSegment(input[from] ?? '');
+        if (segment === undefined) return badPath();
+        readPath = readPath.replace(`{${param}}`, segment);
+      }
+      if (!keepsPath(`${call.origin}${readPath}`, readPath)) return badPath();
       const read = await options.dispatch(
         new Request(`${call.origin}${readPath}`, {
           method: 'GET',
@@ -451,6 +509,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
     const send = body !== undefined && command.method !== 'GET';
     if (send) headers['content-type'] = 'application/json';
     const search = query.toString();
+    if (!keepsPath(`${call.origin}${path}`, path)) return badPath();
     return {
       request: new Request(
         `${call.origin}${path}${search ? `?${search}` : ''}`,
@@ -500,10 +559,10 @@ export function createMcpService(options: McpServiceOptions): McpService {
         switch (request.params.name) {
           case 'list_modules':
             return text(
-              listModules(await available(call.caller), await catalog(), args),
+              listModules(await available(call), await catalog(), args),
             );
           case 'list_actions':
-            return listActions(await available(call.caller), args);
+            return listActions(await available(call), args);
           case 'invoke_action':
             return invoke(call, args);
           default:

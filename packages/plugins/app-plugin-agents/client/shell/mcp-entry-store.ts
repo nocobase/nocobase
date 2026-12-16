@@ -80,15 +80,18 @@ export function useMcpInfo(): {
 
 export function useMcpSettings(): ReturnType<typeof useQuery<McpSettingsView>> {
   const api = useApiClient();
-  return useQuery<McpSettingsView>({
-    queryKey: MCP_KEYS.settings,
-    queryFn: async () =>
-      (
-        await api.request<{ readonly data: McpSettingsView }>({
-          path: 'agents/mcp/settings',
-        })
-      ).data,
-  });
+  return useQuery<McpSettingsView>(
+    {
+      queryKey: MCP_KEYS.settings,
+      queryFn: async () =>
+        (
+          await api.request<{ readonly data: McpSettingsView }>({
+            path: 'agents/mcp/settings',
+          })
+        ).data,
+    },
+    agentsQueryClient(),
+  );
 }
 
 /** Saves a settings change, in the plugin's shared cache (the account menu's dialog renders outside the pages); the answer replaces the cached settings and the account menu reads again. */
