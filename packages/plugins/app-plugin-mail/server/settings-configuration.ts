@@ -124,7 +124,12 @@ export async function createMailSettingsProvider(
   const providers = providersOf(app);
   const name = requestedName ?? generatedName(type, providers);
   if (Object.hasOwn(providers, name)) throw providerNameTaken('name');
-  assertTitleFree(providers, title);
+  // Without a title, people see the name.
+  assertDisplayNameFree(
+    providers,
+    title ?? name,
+    title === undefined ? 'name' : 'title',
+  );
   const config = requireWritable(app.config);
   const change = await saveChanges(
     config,
@@ -159,7 +164,8 @@ export async function updateMailSettingsProvider(
   actor: string,
 ): Promise<MailSettingsChange> {
   requireProvider(app, name);
-  assertTitleFree(providersOf(app), fields.title, name);
+  if (fields.title !== undefined)
+    assertDisplayNameFree(providersOf(app), fields.title, 'title', name);
   const config = requireWritable(app.config);
   return saveChanges(
     config,
@@ -283,23 +289,32 @@ const providerNameTaken = (field: 'name' | 'title'): MailError =>
     field,
   });
 
-/** Two Providers people cannot tell apart are refused, whichever way they got their names. */
-function assertTitleFree(
+/** Whether people already see a Provider other than `self` under this name. */
+function isDisplayNameTaken(
   providers: MailConfig['providers'],
-  title: string | undefined,
+  displayName: string,
   self?: string,
-): void {
-  if (title === undefined) return;
-  const wanted = title.toLowerCase();
-  for (const [name, entry] of Object.entries(providers))
-    if (
+): boolean {
+  const wanted = displayName.toLowerCase();
+  return Object.entries(providers).some(
+    ([name, entry]) =>
       name !== self &&
-      providerDisplayName(name, entry).toLowerCase() === wanted
-    )
-      throw providerNameTaken('title');
+      providerDisplayName(name, entry).toLowerCase() === wanted,
+  );
 }
 
-/** An unused entry name after the type, such as `gmail` or `gmail-2`. */
+/** Two Providers people cannot tell apart are refused, whichever way they got their names. */
+function assertDisplayNameFree(
+  providers: MailConfig['providers'],
+  displayName: string,
+  field: 'name' | 'title',
+  self?: string,
+): void {
+  if (isDisplayNameTaken(providers, displayName, self))
+    throw providerNameTaken(field);
+}
+
+/** An entry name after the type that is neither used nor shown for another Provider, such as `gmail` or `gmail-2`. */
 function generatedName(
   type: string,
   providers: MailConfig['providers'],
@@ -307,7 +322,11 @@ function generatedName(
   const base =
     type.replace(/[^A-Za-z0-9_-]/gu, '-').replace(/^[^A-Za-z]+/u, '') || 'mail';
   let name = base;
-  for (let index = 2; Object.hasOwn(providers, name); index += 1)
+  for (
+    let index = 2;
+    Object.hasOwn(providers, name) || isDisplayNameTaken(providers, name);
+    index += 1
+  )
     name = `${base}-${index}`;
   return name;
 }
@@ -364,17 +383,18 @@ function addableTypes(
   });
 }
 
-/** Saves the changes, if there are any, and tells whether they are in use or what keeps them from it. */
+/**
+ * Saves the changes and tells whether they are in use or what keeps them from it. Without any, the configuration still
+ * checks the revision and that it has a store, and writes nothing.
+ */
 async function saveChanges(
   config: WritableConfig,
   { changes, shadowed: kept = [] }: LeafChanges,
   expectedRevision: string,
   actor: string,
 ): Promise<MailSettingsChange> {
-  const result = changes.length
-    ? await config.update(changes, { expectedRevision, actor })
-    : undefined;
-  const shadowed = [...(result?.shadowed ?? []), ...kept];
+  const result = await config.update(changes, { expectedRevision, actor });
+  const shadowed = [...result.shadowed, ...kept];
   if (kept.length)
     return {
       takesEffect: 'shadowed',
@@ -386,8 +406,8 @@ async function saveChanges(
       shadowed,
     };
   return {
-    takesEffect: result?.takesEffect ?? 'now',
-    hint: result?.hint ?? 'Nothing changed.',
+    takesEffect: result.takesEffect,
+    hint: changes.length ? result.hint : 'Nothing changed.',
     shadowed,
   };
 }
@@ -411,7 +431,11 @@ function leafChanges(
   values: object,
 ): LeafChanges {
   // Unmasked, to compare secrets; without the environment, which a saved value neither replaces nor returns to.
-  const { defaults, deployment = [] } = config.layers({ redacted: false });
+  const {
+    defaults,
+    deployment = [],
+    store = {},
+  } = config.layers({ redacted: false });
   const bases = [
     ...deployment.map((source) => source.values).reverse(),
     defaults,
@@ -442,7 +466,10 @@ function leafChanges(
           });
         return [];
       }
-      return next === config.get(child)
+      // A different saved value the environment hides is still replaced; with none saved, nothing is copied.
+      const saved = valueAt(store, child);
+      return next === config.get(child) &&
+        (saved === undefined || saved === next)
         ? []
         : [{ op: 'set', path: child, value: next }];
     });
