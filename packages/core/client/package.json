@@ -54,7 +54,7 @@
     "i18next-http-backend": "^2.1.1",
     "ignore": "^5.2.0",
     "json5": "^2.2.3",
-    "liquidjs": "^10.0.0",
+    "liquidjs": "^10.31.0",
     "lodash": "^4.17.21",
     "lru-cache": "^11.3.5",
     "markdown-it": "14.1.0",
