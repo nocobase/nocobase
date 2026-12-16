@@ -22,13 +22,45 @@ import type { ReactNode } from 'react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import manifest from '../../package.json' with { type: 'json' };
 import locales from '../../client/locales/index.js';
 import { AppLayout } from '../../client/layouts/app-layout.js';
+import {
+  resolveSidebarEdition,
+  type ProductEdition,
+} from '../../client/lib/shell-config.js';
 import { inApplication } from '../../client/routing/settings-shell.js';
 import {
   createAppSidebarPreferenceStore,
   SidebarPreferenceProvider,
 } from '../../client/layouts/use-sidebar-preference.js';
+
+const EDITION_LABELS: Readonly<Record<ProductEdition, string>> = {
+  ce: 'CE',
+  pro: 'Pro',
+  ee: 'EE',
+};
+
+// Commercial and generated templates run this test against their own package.json.
+const manifestMetadata: typeof manifest.nocobase & {
+  templatePackage?: string;
+  edition?: string;
+} = manifest.nocobase;
+const sourceTemplatePackage =
+  manifestMetadata.templatePackage ??
+  (manifest.name.startsWith('@nocobase/app-template-')
+    ? manifest.name
+    : undefined);
+const expectedEdition = resolveSidebarEdition(
+  manifestMetadata.edition,
+  sourceTemplatePackage,
+);
+if (!expectedEdition) {
+  throw new Error(
+    `Expected an official NocoBase template edition in package.json (name: ${manifest.name})`,
+  );
+}
+const expectedEditionLabel = EDITION_LABELS[expectedEdition];
 vi.mock('@nocobase/app-plugin-i18n/client', () => ({
   useSyncServerLocale: () => {},
 }));
@@ -141,13 +173,17 @@ describe('shell translations', () => {
     const footer = document.querySelector<HTMLElement>(
       '[data-slot=sidebar-footer]',
     )!;
-    expect(within(footer).getByText('CE')).toBeVisible();
+    expect(within(footer).getByText(expectedEditionLabel)).toBeVisible();
+    expect(within(footer).getByText(expectedEditionLabel)).toHaveAttribute(
+      'data-edition',
+      expectedEdition,
+    );
     expect(
       within(footer).getByTitle(/^Based on the .+ template v/),
     ).toBeVisible();
     await act(() => runtime.changeLanguage('zh-CN'));
     expect(screen.getByRole('navigation', { name: '面包屑' })).toBeVisible();
-    expect(within(footer).getByText('CE')).toBeVisible();
+    expect(within(footer).getByText(expectedEditionLabel)).toBeVisible();
     expect(within(footer).getByTitle(/^基于 .+ 模板 v/)).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'NocoBase' }).parentElement,
@@ -1054,14 +1090,14 @@ describe('configured shell', () => {
     const settingsLink = screen.getByRole('link', { name: 'System settings' });
     expect(settingsLink.closest('.app-navigation')).not.toBeNull();
     expect(footer()).toHaveAttribute('data-footer', 'default');
-    expect(within(footer()!).getByText('CE')).toBeVisible();
+    expect(within(footer()!).getByText(expectedEditionLabel)).toBeVisible();
     expect(
       within(footer()!).getByTitle(/^Based on the .+ template v/),
     ).toBeVisible();
     fireEvent.click(settingsLink);
     await screen.findByRole('navigation', { name: 'Settings navigation' });
     expect(footer()).toHaveAttribute('data-footer', 'default');
-    expect(within(footer()!).getByText('CE')).toBeVisible();
+    expect(within(footer()!).getByText(expectedEditionLabel)).toBeVisible();
     expect(
       within(footer()!).getByTitle(/^Based on the .+ template v/),
     ).toBeVisible();
@@ -1074,7 +1110,7 @@ describe('configured shell', () => {
     const footer = () =>
       document.querySelector<HTMLElement>('[data-slot=sidebar-footer]');
     expect(footer()).toHaveAttribute('data-footer', 'compact');
-    expect(within(footer()!).getByText('CE')).toHaveAttribute(
+    expect(within(footer()!).getByText(expectedEditionLabel)).toHaveAttribute(
       'title',
       expect.stringMatching(/^Based on the .+ template v/),
     );
@@ -1084,7 +1120,7 @@ describe('configured shell', () => {
     fireEvent.click(screen.getByRole('link', { name: 'System settings' }));
     await screen.findByRole('navigation', { name: 'Settings navigation' });
     expect(footer()).toHaveAttribute('data-footer', 'compact');
-    expect(within(footer()!).getByText('CE')).toBeVisible();
+    expect(within(footer()!).getByText(expectedEditionLabel)).toBeVisible();
   });
 
   it('hides the footer or shows the application’s own text', async () => {
