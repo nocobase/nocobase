@@ -40,11 +40,11 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   nav: {
     myAccounts: 'Minhas caixas de correio',
-    mail: 'Correio',
+    mail: 'Caixas de correio',
     unread: 'Mensagens não lidas {{count}}',
     syncLogs: 'Sincronizar registros',
     sendLogs: 'Enviar registros',
-    devAccounts: 'Contas de correio',
+    devAccounts: 'Minhas caixas de correio',
     devBulkSend: 'Envio em massa',
   },
   actions: {
@@ -135,7 +135,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     retry: 'Tente novamente',
     noAccountsTitle: 'Conecte sua primeira caixa de correio',
     connectAccount: 'Conectar conta de e-mail',
-    title: 'Correio',
+    title: 'Caixas de correio',
     allAccounts: 'Todas as contas',
     allMail: 'Todas as correspondências',
     search: 'Pesquisar e-mail',
@@ -168,7 +168,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       forums: 'Fóruns',
     },
     noAccounts:
-      'Conecte uma conta de e-mail na página Contas de e-mail para visualizar mensagens sincronizadas.',
+      'Conecte uma caixa em Minhas caixas de correio para ver as mensagens sincronizadas.',
     empty:
       'Nenhuma mensagem corresponde a esta visualização de caixa de correio.',
     selectMessage: 'Selecione uma mensagem para lê-la.',
@@ -383,8 +383,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Adicionada às novas mensagens escritas nesta conta. Cada conta tem uma assinatura padrão.',
     imageTooLarge: 'Escolha uma imagem de até 512 KB.',
     imageUnsupported: 'Escolha uma imagem PNG, JPEG, GIF ou WebP.',
-    goToMail: 'Ir para E-mail',
-    goToMailSettings: 'Ir para Conexões de caixa de correio',
+    goToMail: 'Ir para Caixas de correio',
+    goToMailSettings: 'Ir para as configurações de caixas de correio',
     goToAccounts: 'Ir para Contas',
     signaturesNeedAccount:
       'Uma assinatura pertence a uma conta de e-mail. Conecte uma conta primeiro.',
@@ -446,7 +446,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       pending: 'Escolha as pastas para começar a sincronizar',
     },
     providers: {
-      title: 'Adicionar conta de e-mail',
+      title: 'Conectar uma caixa de correio',
       description:
         'Escolha um tipo de conta e autorize-a ou informe as credenciais da caixa de correio. Depois de conectar, escolha as pastas sincronizadas; as mensagens são importadas a partir da data de sincronização inicial. A sincronização inicial pode levar algum tempo, dependendo do número de mensagens e da rede. Acompanhe o progresso nos registros de sincronização.',
       accountType: 'Tipo de conta de correio',
@@ -473,7 +473,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       deactivate: 'Desativar',
       deactivateTitle: 'Desativar conta de e-mail?',
       deactivateDescription:
-        'Esta conta irá parar de sincronizar e enviar e-mails e ficará oculta no centro de e-mail. O correio sincronizado permanecerá disponível no gerenciamento de correio. Você pode ativar a conta novamente mais tarde.',
+        'Esta conta deixará de sincronizar e enviar e-mails e ficará oculta em Caixas de correio. Os e-mails sincronizados continuarão disponíveis em Caixas de correio da equipe. Você poderá ativar a conta novamente mais tarde.',
       deactivateCancel: 'Cancelar',
       deactivateConfirm: 'Desativar conta',
       deactivating: 'Desativando…',
@@ -518,7 +518,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       close: 'Fechar',
     },
     sendLogs: {
-      eyebrow: 'Correio',
+      eyebrow: 'Caixas de correio',
       title: 'Enviar registros',
       description:
         'Revise os envios e resultados recentes de entrega de correspondência.',
@@ -540,7 +540,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     title: 'Parque de correio',
     description:
       'Exercite as APIs de envio e sincronização em uma conta conectada. Esta rota está excluída das compilações de produção.',
-    accountsTitle: 'Contas de correio',
+    accountsTitle: 'Minhas caixas de correio',
     accountsDescription:
       'Conecte e gerencie suas contas de e-mail e escolha quando iniciar a sincronização de mensagens.',
     connectedAccountsTitle: 'Contas conectadas',
@@ -846,6 +846,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       oauthReturnUrl: {
         title: 'Página após a autorização',
         description: 'Para onde os membros vão depois de conectar uma caixa.',
+      },
+      pushEnabled: {
+        title: 'Push ativado',
+        description:
+          'Ativa ou desativa o recebimento imediato de novos e-mails. Também precisa da URL e do segredo do webhook de push.',
       },
       pushWebhookUrl: {
         title: 'URL do webhook de push',

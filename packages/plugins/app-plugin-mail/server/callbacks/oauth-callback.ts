@@ -50,7 +50,7 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
         });
         return context.redirect(
           resolveMailOAuthReturnUrl(
-            mailConfig.oauthReturnUrl,
+            config.get<MailConfig>('mail')!.oauthReturnUrl,
             new URL(context.req.url).origin,
             publicBasePath,
             'success',
@@ -60,7 +60,7 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
       } catch {
         return context.redirect(
           resolveMailOAuthReturnUrl(
-            mailConfig.oauthReturnUrl,
+            config.get<MailConfig>('mail')!.oauthReturnUrl,
             new URL(context.req.url).origin,
             publicBasePath,
             'failure',

@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 
 import type { MailAccountView, MailProviderView } from '../mail-client.js';
 import { useMailExtensions } from '../extensions.js';
+import { mailProviderLabel } from '../lib/mail-provider-label.js';
 import { MailSlotBoundary } from './mail-slot-boundary.js';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
@@ -76,9 +77,8 @@ export function MailAccountConnector({
   const usernameDescriptionId = useId();
   const accountTypeLabelId = useId();
   const passwordId = useId();
-  // Its type and, where it is not the type's only service, its name, such as Gmail · google.
   const optionLabel = (provider: MailProviderView): string =>
-    `${titleOf(provider)}${provider.name === provider.type ? '' : ` · ${provider.name}`}`;
+    mailProviderLabel(provider, titleOf(provider));
   const [selectedKey, setSelectedKey] = useState('');
   const [address, setAddress] = useState('');
   const [username, setUsername] = useState(credentialDefaults?.username ?? '');
@@ -303,7 +303,7 @@ export function MailAccountConnector({
                 <Icon className='size-5 shrink-0 text-muted-foreground' />
               ) : null}
               <div>
-                <p className='font-medium'>{titleOf(selectedProvider)}</p>
+                <p className='font-medium'>{optionLabel(selectedProvider)}</p>
                 <p className='text-xs text-muted-foreground'>
                   {providerConfigured
                     ? labels.connectedAccounts(

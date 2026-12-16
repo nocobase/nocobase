@@ -7,7 +7,7 @@ function: Connected mail accounts
   {
     "key": "mail-accounts.list",
     "title": "A user reviews their connected mail accounts",
-    "expected": "The account list shows accounts available to the signed-in user. A member without Mail access sees no Mail accounts entry in Personal settings.",
+    "expected": "The account list shows accounts available to the signed-in user. A member without Mail access sees no My mailboxes entry in Personal settings.",
     "permission": true
   },
   {

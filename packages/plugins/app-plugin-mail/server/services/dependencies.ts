@@ -1,3 +1,4 @@
+import type { MailLiveValue } from '../config.js';
 import type { MailLogger } from '../logging.js';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import { type MailMessageChangeNotifier } from '../realtime.js';
@@ -24,8 +25,8 @@ export interface DefaultMailServiceDependencies {
   readonly store: MailStore;
   readonly adapters: MailProviderAdapterResolver;
   readonly outbox: MailOutboxPublisher;
-  readonly syncBatchSize?: number;
-  readonly defaultAutomaticSyncIntervalMinutes?: number;
+  readonly syncBatchSize?: MailLiveValue<number>;
+  readonly defaultAutomaticSyncIntervalMinutes?: MailLiveValue<number>;
   readonly registry?: MailProviderRegistry;
   readonly providerContext?: MailProviderContext;
   readonly credentials?: MailCredentialVault;

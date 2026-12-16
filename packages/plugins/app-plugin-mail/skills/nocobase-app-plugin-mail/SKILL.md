@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-mail
-description: Use when integrating the NocoBase 3 Mail plugin into an application: configure Gmail, Microsoft 365, or IMAP/SMTP accounts, embed mail UI, send from business code, or diagnose synchronization and delivery.
+description: Use when integrating the NocoBase 3 Mail plugin into an application: configure Gmail, Microsoft 365, or IMAP/SMTP accounts, add a provider type from another plugin, embed mail UI, send from business code, or diagnose synchronization and delivery.
 argument-hint: "[action: inspect|configure|integrate|send|diagnose] [target]"
 allowed-tools: Read, Grep, Glob, Bash
 owner: mail-plugin-team
@@ -53,7 +53,7 @@ When the user says “you decide”, use `provider=auto`, `scope=local`, and `va
 
 1. Inspect the installed package version, public exports and types, application `client/plugins.ts`, `server/plugins.ts`, and relevant configuration before editing.
 2. Select the smallest matching reference from the loading map. Read additional references only when the task crosses their boundary.
-3. Check ownership and permissions. The application owns registration, provider configuration, page grants and action grants (`mail.workspace/use|send`, `mail.team/view|process`, `mail.admin/read|manage`) and business associations; Mail owns its four pages (`mail`, `mailTeam`, `mailAccounts`, `mailSettings`), accounts, authorization, submissions, sync runs, cursors, and background job and outbox orchestration. Extend the pages through `mailExtensionsToken` or replace one with `routeComponentOverrides` rather than adding duplicate pages.
+3. Check ownership and permissions. The application owns registration, provider configuration, page grants and action grants (`mail.workspace/use|send`, `mail.team/view|process`, `mail.admin/read|manage`, `mail.settings/manage`) and business associations; Mail owns its four pages (`mail`, `mailTeam`, `mailAccounts`, `mailSettings`), accounts, authorization, submissions, sync runs, cursors, and background job and outbox orchestration. Extend the pages through `mailExtensionsToken` or replace one with `routeComponentOverrides` rather than adding duplicate pages.
 4. Implement through public components, service tokens, and HTTP APIs. Resolve `mailServiceToken` or `mailClientToken` instead of constructing internal stores or runtimes.
 5. Before live account or mailbox operations, restate the target provider, account or mailbox, operation, and authorized scope. Proceed only when the input contract and gate are satisfied.
 6. Validate the result with the checklist below and the relevant reference. Separate static checks, mocked provider checks, and live provider results.
@@ -62,12 +62,12 @@ When the user says “you decide”, use `provider=auto`, `scope=local`, and `va
 
 # Reference Loading Map
 
-| Task                                                                                                                                                | Read                                                                             |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Register Mail, configure provider quotas, connect an account, configure OAuth/push, or replace credential storage                                   | [Configuration and accounts](references/configuration-and-accounts.md)           |
-| Use or extend the plugin's pages, connect business records, customize reading/composition, or replace a page                                        | [Client integration](references/client-integration.md)                           |
-| Send from business code, manage drafts or attachments, schedule or bulk-send, or handle uncertain delivery                                          | [Sending and drafts](references/sending-and-drafts.md)                           |
-| Upgrade the participant index, set an initial sync boundary, handle Gmail quota errors, recover synchronization, or diagnose stalled tasks and logs | [Synchronization and diagnostics](references/synchronization-and-diagnostics.md) |
+| Task                                                                                                                                                       | Read                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Register Mail, configure provider quotas, connect an account, configure OAuth/push, add a provider type from another plugin, or replace credential storage | [Configuration and accounts](references/configuration-and-accounts.md)           |
+| Use or extend the plugin's pages, connect business records, customize reading/composition, or replace a page                                               | [Client integration](references/client-integration.md)                           |
+| Send from business code, manage drafts or attachments, schedule or bulk-send, or handle uncertain delivery                                                 | [Sending and drafts](references/sending-and-drafts.md)                           |
+| Upgrade the participant index, set an initial sync boundary, handle Gmail quota errors, recover synchronization, or diagnose stalled tasks and logs        | [Synchronization and diagnostics](references/synchronization-and-diagnostics.md) |
 
 # Safety Gate
 
@@ -123,4 +123,4 @@ Minimum scenarios: a normal local inspection; a normal configured or integrated 
 
 Use `pnpm nocobase plugin eject @nocobase/app-plugin-mail --list` to discover overridable pages and operation IDs. Eject `mail`, `mailTeam`, `mailAccounts`, `mailSettings` or a listed API operation by name. Compose the page with its exported view and hooks. Edit input schemas and handlers through `@nocobase/app-plugin-mail/server/route-kit`, preserving the route's method, path and access checks.
 
-In an ejected settings page, pass `extraTabs` with `{ key, label, content }` entries to `useMailAccountsSettings('accounts', { extraTabs })` or `useMailSettings(t, 'providers', { extraTabs })`. Use stable keys distinct from the built-in tabs. An added tab opens directly with `?tab=<key>`. In the ejected workspace or Team mail page, set the initial keyword with `useMailWorkspaceSearch('Renewals')` or `useMailTeam(t, 'Renewals')`. Pass the hook result to the view as the copied page does.
+In an ejected settings page, pass `extraTabs` with `{ key, label, content }` entries to `useMailAccountsSettings('accounts', { extraTabs })` or `useMailSettings(t, 'providers', { extraTabs })`. Use stable keys distinct from the built-in tabs. An added tab opens directly with `?tab=<key>`. In the ejected workspace or Team mailboxes page, set the initial keyword with `useMailWorkspaceSearch('Renewals')` or `useMailTeam(t, 'Renewals')`. Pass the hook result to the view as the copied page does.

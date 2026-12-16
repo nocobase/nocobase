@@ -175,6 +175,7 @@ test('an administrator’s API key and agent can read mail settings but cannot m
   // Even a stale agent configuration naming the human-only action cannot grant it.
   const actions = new Set([
     'mail.admin/manage',
+    'mail.settings/manage',
     'agents.runners/manage',
     'users/view',
     'agents.runners/read',
@@ -226,12 +227,31 @@ test('an administrator’s API key and agent can read mail settings but cannot m
       await testApp.request('/cli/manifest', { headers }),
     );
     expect(data.identity.actions).toContain('mail.admin/read');
-    expect(data.commands.map(({ id }) => id)).toContain(
-      'mail:settings:overview:list',
-    );
+    const commands = data.commands.map(({ id }) => id);
+    expect(commands).toContain('mail:settings:sync-runs:list');
     expect(
-      (await testApp.request('/mail/settings/overview', { headers })).status,
+      (await testApp.request('/mail/settings/syncRuns', { headers })).status,
     ).toBe(200);
+    // The overview describes the deployment, such as server addresses, so the Agent is refused it.
+    const overview = await testApp.request('/mail/settings/overview', {
+      headers,
+    });
+    if (headers === runHeaders) {
+      expect(commands).not.toContain('mail:settings:overview:list');
+      expect(overview.status).toBe(403);
+    } else {
+      expect(commands).toContain('mail:settings:overview:list');
+      expect(overview.status).toBe(200);
+    }
+    for (const [method, path] of [
+      ['POST', '/mail/settings/providers'],
+      ['PATCH', '/mail/settings/providers/gmail'],
+      ['DELETE', '/mail/settings/providers/gmail'],
+      ['PATCH', '/mail/settings/runtime'],
+    ] as const)
+      expect((await testApp.request(path, { method, headers })).status).toBe(
+        403,
+      );
     expect(data.identity.actions).not.toContain('mail.admin/manage');
     expect(data.identity.actions).not.toContain('agents.runners/manage');
     expect(data.commands.map(({ id }) => id)).not.toContain(
@@ -253,7 +273,7 @@ test('an administrator’s API key and agent can read mail settings but cannot m
   );
   expect(revoked.identity.actions).not.toContain('mail.admin/read');
   expect(
-    (await testApp.request('/mail/settings/overview', { headers: runHeaders }))
+    (await testApp.request('/mail/settings/syncRuns', { headers: runHeaders }))
       .status,
   ).toBe(403);
 

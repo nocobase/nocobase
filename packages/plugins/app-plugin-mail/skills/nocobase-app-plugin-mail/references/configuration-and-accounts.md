@@ -23,11 +23,11 @@ import { mailConfig } from '@nocobase/app-plugin-mail/server';
 export default mailConfig;
 ```
 
-Register this factory under `mail` in `server/config/index.ts` through `defaultAppConfigs()`. The Mail plugin falls back to built-in defaults when the whole namespace is absent, but provider instances still require this registration. `mailConfig` already declares all eight `MAIL_*` environment overrides using section-relative paths, and `pnpm nocobase config env` discovers them. No application-level environment file or duplicated mappings are needed. `mailEnvironmentMappings` remains a compatibility export with fully prefixed `mail.*` paths for older application-level providers; never pass it directly as a section's `env`.
+Register this factory under `mail` in `server/config/index.ts` through `defaultAppConfigs()`. The Mail plugin falls back to built-in defaults when the whole namespace is absent, but provider instances still require this registration. `mailConfig` already declares all nine `MAIL_*` environment overrides using section-relative paths, and `pnpm nocobase config env` discovers them. No application-level environment file or duplicated mappings are needed. `mailEnvironmentMappings` remains a compatibility export with fully prefixed `mail.*` paths for older application-level providers; never pass it directly as a section's `env`.
 
 Environment values override configuration files and code defaults. Before upgrading, review existing OAuth, sync, webhook and jobs variables that may previously have been inert. Undefined values keep defaults; empty or invalid integer values fail configuration loading, and Mail retains its numeric bounds. Existing application-level providers can coexist when their mappings match; section rules take priority over their custom transformations, so migrate custom parsers into the section rules when needed. A variable mapped to different paths in different sections is rejected even when unset. Mail configuration is not public browser configuration, and webhook secrets must not be exposed.
 
-`mail.providers` is a map keyed by stable instance names. The map key is the provider name; each value contains `type` and provider-specific options. Multiple instances of the same type can coexist. Renaming an instance breaks its existing account association. `enabled` defaults to `true`; disabling an instance also makes it unavailable to existing accounts.
+`mail.providers` is a map keyed by stable instance names. The map key is the id accounts and push addresses refer to, so never rename it; people see the optional `title`, which can change at any time. The map key is the provider name in APIs; each value contains `type` and provider-specific options. Multiple instances of the same type can coexist. Renaming an instance breaks its existing account association. `enabled` defaults to `true`; disabling an instance also makes it unavailable to existing accounts.
 
 Keep only the instances needed by the application. These placeholders describe the configuration shape; replace them before connecting an account. User mailbox providers are separate from SMTP providers under `notification` used for system notifications.
 
@@ -98,7 +98,9 @@ For IMAP/SMTP, `secure: true` means TLS from connection start; STARTTLS endpoint
 
 The connection form's Username is the shared IMAP and SMTP login name, not the sender's display name. It is optional: an omitted, empty, or whitespace-only value uses the entered mailbox address. A supplied login name is trimmed without changing case or requiring email syntax. Mailbox address and password remain required.
 
-Provider secrets, endpoints and allowed OAuth `scopes` live in `mail.providers`. The top-level `MAIL_*` overrides below do not create per-provider credential environment mappings. Do not assume generic `${NAME}` interpolation in YAML; use the target application's supported server configuration mechanism. Keep actual secrets in private server configuration, out of committed examples and client bundles, and restart after changing configuration.
+Prefer adding Providers on System settings › Mailboxes (`mail.settings/manage`): they are saved in the configuration store, with secrets sealed by `secrets.keys`, and apply at once. The page covers the built-in types; Providers of other types, OAuth `scopes` and endpoint overrides are written under `mail.providers`. Changes made on the page to a Provider from `config.yml` are saved over it, field by field, and clearing a field returns to the value in the file; it can be disabled there but not deleted. List a path such as `mail.providers.google` in `config.locked` to keep it from being changed on the page.
+
+Provider secrets, endpoints and allowed OAuth `scopes` live in `mail.providers`. The top-level `MAIL_*` overrides below do not create per-provider credential environment mappings. Do not assume generic `${NAME}` interpolation in YAML; use the target application's supported server configuration mechanism. Keep actual secrets in private server configuration, out of committed examples and client bundles, and restart after changing `config.yml`.
 
 ## Connect and manage accounts
 
@@ -120,7 +122,7 @@ https://mail.example.com/main/mail/oauth/callback
 
 Override through `mail.oauthCallbackUrl` or `MAIL_OAUTH_CALLBACK_URL`. A relative path receives the application prefix; an absolute HTTP(S) URL must already include it and reach the mounted callback. Register the exact resulting URL with the OAuth provider. Fragments are invalid. `oauthCallbackUrl` controls only the provider callback endpoint, not the page shown in the browser after authorization.
 
-Configure the browser destination through `mail.oauthReturnUrl` or `MAIL_OAUTH_RETURN_URL`. It defaults to `/me/mail`, the plugin's own Personal settings › Mail accounts page, which reads the authorization result and reloads the accounts. Configure it only when the application replaces or leaves out that page. A relative return path receives the application public base path, so `/me/mail` under `/main` becomes `/main/me/mail`; an absolute HTTP(S) URL is also supported and is treated as trusted server configuration. Fragments are invalid.
+Configure the browser destination through `mail.oauthReturnUrl` or `MAIL_OAUTH_RETURN_URL`. It defaults to `/me/mail`, the plugin's own Personal settings › My mailboxes page, which reads the authorization result and reloads the accounts. Configure it only when the application replaces or leaves out that page. A relative return path receives the application public base path, so `/me/mail` under `/main` becomes `/main/me/mail`; an absolute HTTP(S) URL is also supported and is treated as trusted server configuration. Fragments are invalid.
 
 Mail warns once at production startup if the effective return destination targets the legacy `/dev/mail/accounts` page, including prefixed and absolute URL forms with query parameters. The warning does not change defaults, block startup, validate arbitrary client route existence, or expose full URLs or secrets. A replacement page needs authentication; reuse the public `MailAccountsPage`. See [Client integration](client-integration.md) for route composition.
 
@@ -146,7 +148,7 @@ Before enabling production account connection, confirm that the return page exis
 
 ## Push synchronization
 
-Push is optional and supplements periodic synchronization. Configure both `mail.pushWebhookUrl` and `mail.pushWebhookSecret`, or their overrides `MAIL_PUSH_WEBHOOK_URL` and `MAIL_PUSH_WEBHOOK_SECRET`. The base URL must reach the public Mail webhook route; the secret is 32–128 characters using letters, digits, `_`, or `-`.
+Push is optional and supplements periodic synchronization. An administrator turns it on under System settings › Mailboxes › Runtime configuration, which generates the secret and shows the Google Cloud address; it applies at once. In a deployment without the configuration store, set it in `config.yml`. Configure both `mail.pushWebhookUrl` and `mail.pushWebhookSecret`, or their overrides `MAIL_PUSH_WEBHOOK_URL` and `MAIL_PUSH_WEBHOOK_SECRET`. `mail.pushEnabled: false` (`MAIL_PUSH_ENABLED`) turns push off while both stay configured, and the webhook then refuses every notification. The base URL must reach the public Mail webhook route; the secret is 32–128 characters using letters, digits, `_`, or `-`.
 
 For example, base `https://mail.example.com/main/mail/webhooks`, type `gmail`, and instance `google` produce `https://mail.example.com/main/mail/webhooks/gmail/google/<secret>`.
 
@@ -168,7 +170,28 @@ A failed append records `IMAP_SENT_COPY_FAILED` while retaining the accepted sub
 
 The default `mailCredentialVaultToken` implementation persists plain JSON. For encryption, register a compatible replacement before Mail Core and verify save, load, token rotation, and removal through account operations. Preserve ownership checks and API redaction; encryption does not replace either.
 
-Third-party provider definitions register through `mailProviderRegistryToken`. For a requested extension, inspect the installed `MailProviderDefinition` and `MailProviderAdapter` types and the package's shipped provider documentation. Implement the capabilities actually advertised, including resumable page and cursor contracts where synchronization is supported. Built-in provider configuration alone needs no extension.
+### Add a provider type
+
+Another plugin adds a type by registering a definition in its server provider's `boot()`:
+
+```ts
+import { mailProviderRegistryToken } from '@nocobase/app-plugin-mail/server';
+
+public override boot(): Promise<void> {
+  this.app.container.resolve(mailProviderRegistryToken).register({
+    type: 'crm-gateway',
+    label: 'CRM gateway',
+    capabilities: { receive: true, send: true },
+    connection, // or `authorization` for OAuth
+    createAdapter,
+  });
+  return Promise.resolve();
+}
+```
+
+Configure its Providers under `mail.providers.<name>` in `config.yml`, with `type` and whatever settings the type takes; the entry is passed to `connection`, `authorization` and `createAdapter`, and checked by `validateConfig`. System settings › Mailboxes lists such a Provider read only: it adds and edits the built-in types. Do not add rules to the `mail` configuration section from the plugin.
+
+For a requested extension, inspect the installed `MailProviderDefinition` and `MailProviderAdapter` types and the package's shipped provider documentation. Implement the capabilities actually advertised, including resumable page and cursor contracts where synchronization is supported. Built-in provider configuration alone needs no extension.
 
 ## Verify this path
 

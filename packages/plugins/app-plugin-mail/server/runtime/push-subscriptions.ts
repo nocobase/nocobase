@@ -1,3 +1,4 @@
+import { currentMailValue, type MailLiveValue } from '../config.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mailLogCode, mailLogError, writeMailLog } from '../logging.js';
 import type { MailStore } from '../contracts/persistence.js';
@@ -19,14 +20,15 @@ export class MailPushSubscriptions {
       >;
       readonly logger?: MailLogger;
       readonly adapters: MailProviderAdapterResolver;
-      readonly pushWebhookUrl?: string;
-      readonly pushWebhookSecret?: string;
+      readonly pushWebhookUrl?: MailLiveValue<string | undefined>;
+      readonly pushWebhookSecret?: MailLiveValue<string | undefined>;
     },
   ) {}
   public async maintain(
     account: import('../../shared/mail.js').MailAccount,
   ): Promise<void> {
-    const { pushWebhookUrl, pushWebhookSecret } = this.options;
+    const pushWebhookUrl = currentMailValue(this.options.pushWebhookUrl);
+    const pushWebhookSecret = currentMailValue(this.options.pushWebhookSecret);
     if (!pushWebhookUrl || !pushWebhookSecret) return;
     const notificationUrl = `${pushWebhookUrl.replace(/\/$/, '')}/${encodeURIComponent(account.provider.type)}/${encodeURIComponent(account.provider.name)}/${encodeURIComponent(pushWebhookSecret)}`;
     const configurationFingerprint = createHash('sha256')

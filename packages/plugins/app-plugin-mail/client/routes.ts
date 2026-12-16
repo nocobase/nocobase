@@ -21,16 +21,16 @@ export interface MailNavigationOptions {
 }
 
 export interface MailRouteOptions {
-  /** The Mail page, `/mail`. */
+  /** The Mailboxes page, `/mail`. */
   readonly mail?: false | MailNavigationOptions;
-  /** The Team mail page, `/mail/team`. */
+  /** The Team mailboxes page, `/mail/team`. */
   readonly mailTeam?: false | MailNavigationOptions;
 }
 
 /**
  * The plugin's four pages. `mail` and `mailTeam` are business pages whose navigation entries an application may move or
- * leave out (the pages and their permissions remain). Mail accounts appears under Integrations in personal settings,
- * and Mail under Messages in system settings. Each is replaceable by name with `routeComponentOverrides`.
+ * leave out (the pages and their permissions remain). My mailboxes appears under Integrations in personal
+ * settings, and Mailboxes under Messages in system settings. Each is replaceable by name with `routeComponentOverrides`.
  */
 export function mailRoutes(
   options: MailRouteOptions = {},

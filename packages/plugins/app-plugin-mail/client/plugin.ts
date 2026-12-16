@@ -10,7 +10,7 @@ import serviceProviders from './service-provider.js';
 export interface MailClientOptions {
   /** Register both mail workspace pages. Defaults to true. */
   readonly workspaceRoutes?: boolean;
-  /** Where the Mail and Team mail pages appear in the navigation, or `false` to leave one out of it. */
+  /** Where the Mailboxes and Team mailboxes pages appear in the navigation, or `false` to leave one out of it. */
   readonly routes?: MailRouteOptions;
 }
 

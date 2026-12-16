@@ -68,14 +68,14 @@ export function MailAccountsSettingsView<TExtra extends string>({
     <PageContainer>
       <PageHeader
         actions={headerActions}
-        title={t('pages.accounts.title', { defaultValue: 'Mail accounts' })}
+        title={t('pages.accounts.title', { defaultValue: 'My mailboxes' })}
         description={t('pages.accounts.description', {
           defaultValue:
-            'Connect your mailboxes to send and receive in Mail. Only you can see your mail; people with Team mail access can read it without changing it.',
+            'Connect your mailboxes to send and receive mail. Only you can see your mail; people with access to Team mailboxes can read it without changing it.',
         })}
       />
       <MailPageTabs
-        label={t('pages.accounts.title', { defaultValue: 'Mail accounts' })}
+        label={t('pages.accounts.title', { defaultValue: 'My mailboxes' })}
         onChange={setTab}
         tabs={[
           ...MAIL_ACCOUNTS_TABS.filter(

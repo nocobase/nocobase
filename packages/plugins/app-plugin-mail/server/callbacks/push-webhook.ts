@@ -8,7 +8,7 @@ import {
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
-import { type MailConfig } from '../config.js';
+import { activeMailPush, type MailConfig } from '../config.js';
 import {
   mailProviderRegistryToken,
   mailRuntimeToken,
@@ -37,11 +37,9 @@ export const mailPushWebhookRoutes: AppRootRouteContribution<AppPluginApplicatio
       }),
       async (context) => {
         const configured = config.get<MailConfig>('mail')!;
-        const secret = context.req.param('secret');
-        if (
-          !configured.pushWebhookSecret ||
-          !secretsEqual(secret, configured.pushWebhookSecret)
-        ) {
+        // Subscriptions made while push was on keep calling until they expire.
+        const push = activeMailPush(configured);
+        if (!push || !secretsEqual(context.req.param('secret'), push.secret)) {
           return context.json({ accepted: false }, 401);
         }
         const contentLength = Number(context.req.header('content-length') ?? 0);
@@ -94,7 +92,7 @@ export const mailPushWebhookRoutes: AppRootRouteContribution<AppPluginApplicatio
           store,
           provider,
           parsed.value.notifications,
-          configured.pushWebhookSecret,
+          push.secret,
         );
         if (!accounts) return context.json({ accepted: false }, 401);
         await runtime.schedulePushSyncBatch(accounts);

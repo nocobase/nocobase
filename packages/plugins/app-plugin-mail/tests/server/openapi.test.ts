@@ -165,6 +165,18 @@ const expectedOperations: readonly (readonly [string, string, string])[] = [
   ['get', '/api/mail/settings/syncRuns', 'mailListAdminSyncRuns'],
   ['get', '/api/mail/settings/submissions', 'mailListAdminSubmissions'],
   ['get', '/api/mail/settings/overview', 'mailGetSettingsOverview'],
+  ['post', '/api/mail/settings/providers', 'mailCreateSettingsProvider'],
+  [
+    'patch',
+    '/api/mail/settings/providers/{providerName}',
+    'mailUpdateSettingsProvider',
+  ],
+  [
+    'delete',
+    '/api/mail/settings/providers/{providerName}',
+    'mailDeleteSettingsProvider',
+  ],
+  ['patch', '/api/mail/settings/runtime', 'mailUpdateRuntimeSettings'],
   [
     'post',
     '/api/mail/settings/syncRuns/{syncRunId}/retry',
@@ -259,7 +271,9 @@ describe('Mail API document', () => {
       const required = path.startsWith('/api/mail/settings/')
         ? method === 'get'
           ? 'mail.admin/read'
-          : 'mail.admin/manage'
+          : /\/settings\/(?:providers|runtime)/u.test(path)
+            ? 'mail.settings/manage'
+            : 'mail.admin/manage'
         : path.startsWith('/api/mail/management/')
           ? method === 'get'
             ? 'mail.team/view'
@@ -277,7 +291,7 @@ describe('Mail API document', () => {
       const cli = (
         operation(document, method, path) as unknown as Record<string, unknown>
       )['x-cli'];
-      if (required === 'mail.admin/manage') {
+      if (['mail.admin/manage', 'mail.settings/manage'].includes(required)) {
         expect(cli).toBe(false);
       } else {
         expect(cli).toEqual({
@@ -285,6 +299,31 @@ describe('Mail API document', () => {
           ...(path.endsWith('/original') ? { hidden: true } : {}),
         });
       }
+    }
+  });
+
+  it('keeps the configuration and every change to it from the built-in Agent', () => {
+    for (const [method, path] of expectedOperations) {
+      if (!path.startsWith('/api/mail/settings/')) continue;
+      const declared = operation(document, method, path);
+      const overview = path.endsWith('/overview');
+      expect({
+        path,
+        schemes: declared.security?.flatMap((entry) => Object.keys(entry)),
+      }).toEqual({
+        path,
+        schemes:
+          method !== 'get'
+            ? ['cookieAuth']
+            : overview
+              ? ['cookieAuth', 'apiKeyAuth']
+              : ['cookieAuth', 'apiKeyAuth', 'runToken'],
+      });
+      if (overview)
+        expect(declared).toHaveProperty(
+          'x-agent-read-opt-out',
+          expect.any(String),
+        );
     }
   });
 

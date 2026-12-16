@@ -9,17 +9,66 @@ export const BUILT_IN_PROVIDER_TYPES = [
   'microsoft',
 ] as const;
 
-/** The environment variable behind each runtime setting, as `mailConfig` maps them. */
+/** The environment variable behind each runtime setting, as `mailConfig` maps them; an application may map its own. */
 export const RUNTIME_ENVIRONMENT_VARIABLES = {
   automaticSyncIntervalMinutes: 'MAIL_AUTOMATIC_SYNC_INTERVAL_MS',
   syncBatchSize: 'MAIL_SYNC_BATCH_SIZE',
   logRetentionDays: 'MAIL_LOG_RETENTION_DAYS',
   oauthCallbackUrl: 'MAIL_OAUTH_CALLBACK_URL',
   oauthReturnUrl: 'MAIL_OAUTH_RETURN_URL',
+  pushEnabled: 'MAIL_PUSH_ENABLED',
   pushWebhookUrl: 'MAIL_PUSH_WEBHOOK_URL',
   pushWebhookSecretConfigured: 'MAIL_PUSH_WEBHOOK_SECRET',
   jobs: 'MAIL_JOBS',
 } as const;
+
+/** The runtime settings the page edits, with the label of each input and the bounds the server accepts. */
+export const RUNTIME_FORM_FIELDS = [
+  {
+    key: 'automaticSyncIntervalMinutes',
+    label: 'automaticSyncIntervalInput',
+    min: 1,
+    max: 10_080,
+  },
+  { key: 'syncBatchSize', label: 'syncBatchSize', min: 1, max: 200 },
+  { key: 'logRetentionDays', label: 'logRetentionInput', min: 0, max: 3650 },
+] as const;
+
+/** The groups the page shows the runtime settings in, each with its own form. */
+export type RuntimeGroup = 'sync' | 'push' | 'oauth';
+
+/** Whether any setting of the group can be changed here. */
+export function runtimeGroupEditable(
+  runtime: MailSettingsOverview['runtime'],
+  group: RuntimeGroup,
+): boolean {
+  if (group === 'sync')
+    return RUNTIME_FORM_FIELDS.some(({ key }) => runtime[key].editable);
+  if (group === 'oauth') return runtime.oauthReturnUrl.editable === true;
+  // Kept on by the deployment, its address and secret may still be changed here.
+  if (!runtime.pushEnabled.editable)
+    return (
+      runtime.pushEnabled.value &&
+      (runtime.pushWebhookUrl.editable === true ||
+        runtime.pushWebhookSecretConfigured.editable === true)
+    );
+  // The switch takes an address and a secret, which have to be set or editable.
+  return (
+    (runtime.pushWebhookUrl.value !== null ||
+      runtime.pushWebhookUrl.editable === true) &&
+    (runtime.pushWebhookSecretConfigured.value ||
+      runtime.pushWebhookSecretConfigured.editable === true)
+  );
+}
+
+/** Whether push works: it is turned on and has its address and secret. */
+export function isPushOn(runtime: MailSettingsOverview['runtime']): boolean {
+  return (
+    runtime.pushEnabled.value &&
+    runtime.pushWebhookUrl.value !== null &&
+    runtime.pushWebhookSecretConfigured.value
+  );
+}
 
 /**
  * The address a browser lands on: the server answers a configured absolute URL as is and a path under the

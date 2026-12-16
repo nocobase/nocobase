@@ -144,7 +144,7 @@ describe('application config', () => {
       ]) {
         expect(groups.get(path)).toMatchObject({
           writable: true,
-          apply: 'restart',
+          apply: path === 'mail.providers' ? 'live' : 'restart',
         });
       }
       const disks = groups.get('drive.disks')!;
@@ -368,6 +368,12 @@ describe('application config', () => {
         'logging.level': 'debug',
         'agents.runs.retentionDays': 0,
         'agents.conversations.archivedRetentionDays': 5,
+        'mail.automaticSyncIntervalMs': 60000,
+        'mail.syncBatchSize': 200,
+        'mail.logRetentionDays': 0,
+        'mail.oauthReturnUrl': '/mail/connected',
+        'mail.pushEnabled': false,
+        'mail.pushWebhookUrl': 'https://app.example.com/main/mail/webhooks',
       };
       const restart = {
         'logging.file.retentionDays': 20,
@@ -383,9 +389,6 @@ describe('application config', () => {
         'auth.emailAndPassword.disableSignUp': true,
         'agents.runs.retryBaseDelayMs': 0,
         'agents.runners.sweepIntervalMs': 10000,
-        'mail.automaticSyncIntervalMs': 60000,
-        'mail.syncBatchSize': 200,
-        'mail.logRetentionDays': 0,
       };
       expect((await preview(live)).applied).toEqual(Object.keys(live).sort());
       expect((await preview(restart)).pendingRestart).toEqual(

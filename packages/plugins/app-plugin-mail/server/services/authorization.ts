@@ -41,7 +41,7 @@ export class MailAuthorizationService {
       | 'logger'
     >,
     private readonly sync: Pick<MailService, 'startSync'>,
-    private readonly defaultAutomaticSyncIntervalMinutes: number,
+    private readonly defaultAutomaticSyncIntervalMinutes: () => number,
   ) {}
 
   public async connectAccount(
@@ -319,7 +319,7 @@ export class MailAuthorizationService {
           : initialSyncReceivedAfter,
         automaticSyncIntervalMinutes:
           existing?.automaticSyncIntervalMinutes ??
-          this.defaultAutomaticSyncIntervalMinutes,
+          this.defaultAutomaticSyncIntervalMinutes(),
         ...(selection ? { syncFolderIds: selection } : {}),
       };
       const previousIdentities = existing

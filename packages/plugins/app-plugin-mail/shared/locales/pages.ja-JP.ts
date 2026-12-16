@@ -2,24 +2,24 @@ import type { MailPagesResource } from './pages.en-US.js';
 
 const pagesJaJP: MailPagesResource = {
   navigation: {
-    mail: 'メール',
-    mailTeam: 'チームメール',
-    mailAccounts: 'メールアカウント',
+    mail: 'メールボックス',
+    mailTeam: 'チームメールボックス',
+    mailAccounts: 'マイメールボックス',
     mailAccountsDescription:
       'メールボックスを接続し、署名、テンプレート、ラベルを管理します。',
-    mailSettings: 'メールボックス接続',
+    mailSettings: 'メールボックス',
     mailSettingsDescription:
       'メールプロバイダー、各アカウントの状態、同期ログと送信ログ。',
   },
   access: {
     denied: 'このメールデータを表示する権限がありません。',
     workspace: {
-      title: 'メールワークスペース',
+      title: 'メールボックス',
       actions: { use: 'メールボックスを使用', send: 'メールを送信' },
     },
-    section: 'メール',
+    section: 'メールボックス',
     team: {
-      title: 'チームメール',
+      title: 'チームメールボックス',
       description: 'メンバーが同期したメール（閲覧のみ）。',
       actions: {
         view: '表示',
@@ -28,10 +28,17 @@ const pagesJaJP: MailPagesResource = {
     },
     settings: {
       sessionRequired: 'メールジョブの管理にはサインインが必要です。',
-      title: 'メールボックス接続',
+      title: 'メールボックス',
       actions: {
         read: '表示',
         manage: '管理（メンバーの同期と送信の再試行・キャンセル）',
+      },
+    },
+    configuration: {
+      sessionRequired: 'メールボックスの設定の変更にはサインインが必要です。',
+      title: 'メールボックスの設定',
+      actions: {
+        manage: 'プロバイダーと実行設定の変更',
       },
     },
   },
@@ -43,13 +50,13 @@ const pagesJaJP: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} を再接続する必要があります。再接続するまで同期も送信も行われません。',
-      reauthorize: 'メールアカウントで再接続',
+      reauthorize: 'マイメールボックスで再接続',
       needsReauthorization: '再認証が必要',
     },
     accounts: {
-      title: 'メールアカウント',
+      title: 'マイメールボックス',
       description:
-        'メールボックスを接続すると、メールで送受信できます。あなたのメールはあなただけが見られます。チームメールの権限を持つ人は変更せずに閲覧できます。',
+        'メールボックスを接続すると、メールを送受信できます。あなたのメールはあなただけが見られます。チームメールボックスの権限を持つ人は変更せずに閲覧できます。',
       reauthorizationNotice:
         '{{addresses}} の認証は受け付けられなくなりました。同じプロバイダーで再接続するまで、同期も送信も行われません。',
       reauthorize: '再接続',
@@ -128,7 +135,7 @@ const pagesJaJP: MailPagesResource = {
       starredOnly: 'スター付きのみ',
       to: '宛先',
       unread: '未読',
-      title: 'チームメール',
+      title: 'チームメールボックス',
       description:
         'メンバーが同期したメールを、引き継ぎやコンプライアンス確認のために閲覧します。メッセージを開いても既読にはならず、返信もできません。',
       account: 'アカウント',
@@ -150,7 +157,7 @@ const pagesJaJP: MailPagesResource = {
       },
     },
     settings: {
-      title: 'メールボックス接続',
+      title: 'メールボックス',
       description:
         'メンバーが接続できるメールプロバイダーと、各アカウントの接続・同期・送信の状態です。メールの内容はここには表示されません。',
       refresh: '更新',
@@ -175,13 +182,6 @@ const pagesJaJP: MailPagesResource = {
         syncRuns: '同期ログ',
         submissions: '送信ログ',
         runtime: '実行時設定',
-      },
-      sources: {
-        environment: '環境変数',
-        config: 'config.yml',
-        default: '既定値',
-        code: 'コード',
-        unknown: '不明',
       },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
@@ -220,29 +220,46 @@ const pagesJaJP: MailPagesResource = {
           'pushTopicName が未設定のため、新着メールは同期間隔で確認されます。',
       },
       providers: {
-        attention: '要確認',
         disabled: '無効',
         accountCount_one: '{{count}} 件のアカウント',
         accountCount_other: '{{count}} 件のアカウント',
-        reauthorization: '{{count}} 件が再認証待ち',
-        allHealthy: 'すべて正常',
         view: '表示',
-        viewNamed: '{{name}} を表示',
-        howTo: 'プロバイダーの追加・変更方法',
         howToAdd: 'プロバイダーの追加方法',
         emptyTitle: '利用できるメールプロバイダーがありません',
-        emptyDescription:
-          'メンバーが 個人設定 › メールアカウント でメールボックスを接続するには、プロバイダーが必要です。config.yml の mail.providers にプロバイダーを追加し、アプリケーションを再起動してください。',
+        add: 'プロバイダーを追加',
+        search: 'プロバイダーを検索',
+        allTypes: 'すべての種類',
+        allStatuses: 'すべての状態',
+        noMatches: '条件に一致するプロバイダーはありません。',
+        actionsFor: '{{name}} の操作',
+        edit: '編集',
+        enable: '有効にする',
+        disable: '無効にする',
+        delete: '削除',
+        saved: '{{name}} を保存しました',
+        enabledDone: '{{name}} を有効にしました',
+        disabledDone: '{{name}} を無効にしました',
+        deleted: '{{name}} を削除しました',
+        disableTitle: '{{name}} を無効にしますか？',
+        deleteTitle: '{{name}} を削除しますか？',
+        deleteDescription:
+          'メンバーはこのプロバイダーでメールボックスを接続できなくなります。',
+        inUseTitle: '{{name}} は使用中です',
+        disableDescription_one:
+          '接続済みの {{count}} 件のアカウントは、再度有効にするまで同期と送信を停止します。',
+        disableDescription_other:
+          '接続済みの {{count}} 件のアカウントは、再度有効にするまで同期と送信を停止します。',
+        inUseDescription_one:
+          '{{count}} 件のアカウントが接続されています。先にメンバーがアカウントを削除する必要があります。',
+        inUseDescription_other:
+          '{{count}} 件のアカウントが接続されています。先にメンバーがアカウントを削除する必要があります。',
       },
       provider: {
         title: 'プロバイダー設定',
-        description:
-          '読み取り専用です。変更するには config.yml を編集してアプリケーションを再起動してください。',
-        name: 'インスタンス名',
+        name: '名前',
         type: '種類',
         status: '状態',
         enabled: '有効',
-        source: '設定元',
         accounts: '接続済みアカウント',
         settings: '設定項目',
         capabilities: '機能',
@@ -269,9 +286,9 @@ const pagesJaJP: MailPagesResource = {
         },
       },
       guide: {
-        title: 'プロバイダーの追加・変更方法',
+        title: 'config.yml で設定する',
         description:
-          'プロバイダーと実行時設定は config.yml でのみ管理され、アプリケーションの再起動後に反映されます。',
+          'config.yml に書いた設定は、アプリケーションの再起動後に反映されます。',
         configYml: 'config.yml',
         environment: '環境変数',
         prompt: '開発エージェントへのプロンプト',
@@ -281,7 +298,7 @@ const pagesJaJP: MailPagesResource = {
           step2:
             '下の例のように config.yml の mail.providers にインスタンスを追加し、アプリケーションを再起動します。',
           step3:
-            'メンバーは 個人設定 › メールアカウント で自分のメールアドレスとパスワードを使って接続します。共有シークレットはここに保存されません。',
+            'メンバーは 個人設定 › マイメールボックス で自分のメールアドレスとパスワードを使って接続します。共有シークレットはここに保存されません。',
           prompt:
             'この NocoBase 3 アプリケーションに IMAP / SMTP メールプロバイダーを追加してください：\n- config.yml の mail.providers に type: imap-smtp のインスタンスを追加する\n- 当社のメールサービスに合わせて imap と smtp の host、port、secure を設定し、証明書の検証はオンのままにする\n- SMTP サーバーが送信済みメールを保存しない場合は sentCopyMode: client と sentFolder を設定する\n変更後、設定が起動時の検証を通ることを確認してください。',
         },
@@ -345,7 +362,7 @@ const pagesJaJP: MailPagesResource = {
         showRunsOf: '{{address}} の同期ログ',
         noMatches: '条件に一致するアカウントはありません。',
         empty: 'まだアカウントを接続したメンバーはいません。',
-        note: '管理者はメンバーのアカウントを認証または削除できません。メンバーは 個人設定 › メールアカウント で自分のアカウントを再接続します。',
+        note: '管理者はメンバーのアカウントを認証または削除できません。メンバーは 個人設定 › マイメールボックス で自分のアカウントを再接続します。',
       },
       logs: {
         accountFilter: 'アカウント：{{address}}',
@@ -378,43 +395,75 @@ const pagesJaJP: MailPagesResource = {
       runtime: {
         groups: {
           sync: '同期とログ',
-          oauth: 'OAuth とリダイレクト',
-          push: 'リアルタイムプッシュとジョブキュー',
+          oauth: 'Gmail と Microsoft 365 の接続',
+          push: '新着メールの即時受信',
         },
         automaticSyncInterval: '自動同期の間隔',
-        automaticSyncIntervalEffect:
-          'プッシュ通知のないアカウントで新着メールを確認する頻度です。',
+        automaticSyncIntervalEffect: '新着メールを確認する間隔です。',
         syncBatchSize: '同期バッチあたりのメール数',
         syncBatchSizeEffect:
-          'バッチが大きいほど初回同期は早く終わりますが、プロバイダーのレート制限に達しやすくなります。',
+          '一度に取得するメールの件数です。プロバイダーにリクエストを制限される場合は減らしてください。',
         logRetention: 'ログの保持期間',
         logRetentionEffect:
-          'この期間を過ぎた完了済みの同期と送信の記録は自動的に削除されます。',
+          '同期ログと送信ログの保持期間です。メールは削除されません。',
         oauthCallbackUrl: 'OAuth リダイレクト URL',
         oauthCallbackUrlEffect:
-          'Google または Microsoft の開発者コンソールに登録します。',
-        oauthReturnUrl: '認証後に戻るページ',
-        oauthReturnUrlEffect: 'OAuth アカウントの接続後に戻るページです。',
-        pushWebhook: 'プッシュ Webhook',
-        pushWebhookEffect:
-          '未設定の場合、Gmail と Microsoft 365 も同期間隔で確認されます。',
-        pushSecret: 'プッシュのシークレット',
-        pushSecretEffect:
-          'プッシュ要求を検証する共有シークレットです。値は表示されません。',
-        jobs: 'バックグラウンドジョブ',
-        jobsEffect: '複数インスタンスの構成では共有キューが必要です。',
-        credentialVault: '資格情報の保存先',
-        credentialVaultEffect:
-          '接続済みアカウントの OAuth トークンとパスワードの保存先です。',
+          'Gmail または Microsoft 365 のプロバイダーを追加するときに、Google または Microsoft のコンソールに入力します。',
+        oauthReturnUrl: '接続後に開くページ',
+        oauthReturnUrlEffect:
+          'メンバーがメールボックスを接続した後に表示されるページです。',
         minutes: '{{count}} 分',
         days: '{{count}} 日',
         keepForever: '無期限に保持',
-        notConfigured: '未設定',
-        jobsDefault: 'jobs.default に従う',
-        vaultBuiltin: '組み込み（アプリケーションのデータベース）',
-        vaultApplication: 'アプリケーションが登録',
-        readOnly:
-          '読み取り専用：これらの設定は config.yml と MAIL_* 環境変数から読み込まれ、再起動後に反映されます。',
+        automaticSyncIntervalInput: '自動同期の間隔（分）',
+        logRetentionInput: 'ログの保持期間（日、0 は無期限）',
+        saved: '設定を保存しました',
+        push: '新着メールをすぐに受信',
+        pushEffect:
+          'Gmail と Microsoft 365 が次の確認を待たずに新着メールを通知します。公開された HTTPS アドレスが必要です。',
+        pushEnable: '新着メールをすぐに受信',
+        pushAddress: '通知を受け取るアドレス',
+        pushGmailAddress: 'Google Cloud に入力するアドレス',
+        pushGmailHint:
+          '保存する前に Pub/Sub のプッシュサブスクリプションへコピーしてください。保存後は表示されません。',
+        pushGmailTopic:
+          '{{name}} には、編集画面の「詳細設定」でプッシュトピックも必要です。',
+        pushRegenerate: '新しいアドレスを生成',
+        setByEnvironment: '環境変数 {{name}} で設定されています',
+      },
+      change: {
+        reverted: '空にした項目には、デプロイ時に設定された値が使われます。',
+        shadowed:
+          'まだ反映されていません。環境変数 {{name}} の値が優先されます。',
+        overridden: 'まだ反映されていません。デプロイ設定の値が優先されます。',
+        restart: 'アプリケーションの再起動後に反映されます。',
+      },
+      form: {
+        addTitle: 'プロバイダーを追加',
+        editTitle: 'プロバイダーを編集',
+        save: '保存',
+        cancel: 'キャンセル',
+        keepSecret: '変更なし',
+        advanced: '詳細設定',
+        port: 'ポート',
+        encryption: '暗号化',
+        sentCopyServer: 'メールサーバーが保存',
+        sentCopyClient: 'アプリケーションが保存',
+        sentFolder: '送信済みフォルダー',
+        verifyCertificate: 'サーバー証明書を検証する',
+        quotaProject: '割り当てプロジェクト',
+        quotaPerUser: 'ユーザーごとの 1 分あたりの単位数',
+        quotaPerProject: 'プロジェクトごとの 1 分あたりの単位数',
+        errors: {
+          required: 'この項目は必須です。',
+          nameTaken: 'この名前はすでに使用されています。',
+          port: '1～65535 のポートを入力してください。',
+          positiveInteger: '0 より大きい整数を入力してください。',
+          range: '{{min}}～{{max}} の整数を入力してください。',
+          https: 'https:// で始まる公開アドレスを入力してください。',
+          returnPage:
+            '/main/me/mail のようなパス、または完全なアドレスを入力してください。',
+        },
       },
     },
   },

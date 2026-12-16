@@ -22,6 +22,7 @@ import {
 
 import { createMailProviderAdapterResolver } from '../adapter-resolver.js';
 import {
+  activeMailPush,
   resolveMailOAuthReturnUrl,
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailConfig,
@@ -109,11 +110,14 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
         store: container.resolve(mailStoreToken),
         adapters: container.resolve(mailProviderAdapterResolverToken),
         executor: this.resolveJobExecutor(container),
-        automaticSyncIntervalMs: this.getMailConfig().automaticSyncIntervalMs,
-        syncBatchSize: this.getMailConfig().syncBatchSize,
-        pushWebhookUrl: this.getMailConfig().pushWebhookUrl,
-        pushWebhookSecret: this.getMailConfig().pushWebhookSecret,
-        logRetentionDays: this.getMailConfig().logRetentionDays,
+        automaticSyncIntervalMs: () =>
+          this.getMailConfig().automaticSyncIntervalMs,
+        syncBatchSize: () => this.getMailConfig().syncBatchSize,
+        pushWebhookUrl: () => activeMailPush(this.getMailConfig())?.url,
+        pushWebhookSecret: () => activeMailPush(this.getMailConfig())?.secret,
+        logRetentionDays: () => this.getMailConfig().logRetentionDays,
+        isProviderAvailable: (provider) =>
+          this.findProviderConfig(provider) !== undefined,
         outboundAttachments: container.resolve(
           mailOutboundAttachmentStorageToken,
         ),
@@ -152,8 +156,8 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
           store: container.resolve(mailStoreToken),
           adapters: container.resolve(mailProviderAdapterResolverToken),
           outbox: container.resolve(mailRuntimeToken),
-          syncBatchSize: this.getMailConfig().syncBatchSize,
-          defaultAutomaticSyncIntervalMinutes:
+          syncBatchSize: () => this.getMailConfig().syncBatchSize,
+          defaultAutomaticSyncIntervalMinutes: () =>
             resolveMailAutomaticSyncIntervalFromMs(
               this.getMailConfig().automaticSyncIntervalMs,
             ),
@@ -286,14 +290,24 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
   private resolveProviderConfig(
     provider: import('../../shared/mail.js').MailProviderIdentity,
   ): import('../../shared/mail.js').MailProviderConfig {
-    const config = this.getMailConfig().providers[provider.name];
-    if (!config || config.type !== provider.type || config.enabled === false) {
+    const config = this.findProviderConfig(provider);
+    if (!config) {
       throw mailFailedPrecondition(
         'MAIL_PROVIDER_UNAVAILABLE',
         `Mail Provider configuration "${provider.name}" is unavailable.`,
       );
     }
     return { ...config, name: provider.name };
+  }
+
+  /** The enabled configuration an account's Provider names, if there is one. */
+  private findProviderConfig(
+    provider: import('../../shared/mail.js').MailProviderIdentity,
+  ): MailConfig['providers'][string] | undefined {
+    const config = this.getMailConfig().providers[provider.name];
+    return config?.type === provider.type && config.enabled !== false
+      ? config
+      : undefined;
   }
 
   private getMailConfig(): MailConfig {

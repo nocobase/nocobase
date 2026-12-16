@@ -36,11 +36,11 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   nav: {
     myAccounts: '我的信箱',
-    mail: '郵件',
+    mail: '信箱',
     unread: '{{count}} 未讀訊息',
     syncLogs: '同步日誌',
     sendLogs: '傳送日誌',
-    devAccounts: '信箱帳號',
+    devAccounts: '我的信箱',
     devBulkSend: '批次傳送',
   },
   actions: {
@@ -121,7 +121,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     retry: '再試一次',
     noAccountsTitle: '連線您的第一個信箱',
     connectAccount: '連線信箱帳號',
-    title: '郵件',
+    title: '信箱',
     allAccounts: '所有帳號',
     allMail: '所有郵件',
     search: '搜尋郵件',
@@ -152,7 +152,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       updates: '更新',
       forums: '論壇',
     },
-    noAccounts: '從郵件帳號頁面連線郵件帳號以檢視同步訊息。',
+    noAccounts: '請先在「我的信箱」中連線信箱，再檢視已同步郵件。',
     empty: '沒有郵件與此郵箱檢視相符。',
     selectMessage: '選擇一則訊息進行閱讀。',
     conversation: '{{count}} 訊息',
@@ -360,8 +360,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       '用此帳號撰寫新郵件時自動加入。每個帳號只有一個預設簽名。',
     imageTooLarge: '請選擇不超過 512 KB 的圖片。',
     imageUnsupported: '請選擇 PNG、JPEG、GIF 或 WebP 圖片。',
-    goToMail: '前往郵件',
-    goToMailSettings: '前往信箱接入',
+    goToMail: '前往信箱',
+    goToMailSettings: '前往信箱設定',
     goToAccounts: '前往帳號',
     signaturesNeedAccount: '簽名屬於信箱帳號，請先連接一個帳號。',
     moreActions: '更多操作',
@@ -414,7 +414,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       pending: '選擇同步資料夾後開始同步',
     },
     providers: {
-      title: '新增信箱帳號',
+      title: '連線信箱',
       description:
         '先選擇信箱帳號類型，再完成授權或填寫信箱憑證。連接後選擇要同步的資料夾，系統依首次同步起始日期匯入郵件。同步可能需要一些時間，取決於郵件數量與網路狀況。你可以在「同步記錄」中查看進度。',
       accountType: '郵件帳號型別',
@@ -439,7 +439,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       deactivate: '停用',
       deactivateTitle: '停用郵件帳號？',
       deactivateDescription:
-        '此帳號將停止同步和傳送郵件，並且將在郵件中隱藏。同步郵件將在團隊郵件中保持可用。您可以稍後再次啟用該帳號。',
+        '停用後，此帳號將停止同步和傳送郵件，並在信箱中隱藏。已同步郵件仍可在團隊信箱中檢視，之後可隨時重新啟用。',
       deactivateCancel: '取消',
       deactivateConfirm: '停用帳號',
       deactivating: '停用…',
@@ -482,7 +482,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       close: '關閉',
     },
     sendLogs: {
-      eyebrow: '郵件',
+      eyebrow: '信箱',
       title: '傳送日誌',
       description: '檢視最近的郵件投遞提交和結果。',
     },
@@ -500,7 +500,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     eyebrow: '開發工具',
     title: '郵件遊樂場',
     description: '針對連線的帳號執行傳送和同步 API。該路線不包括在生產版本中。',
-    accountsTitle: '信箱帳號',
+    accountsTitle: '我的信箱',
     accountsDescription: '連線和管理您的郵件帳號並選擇何時開始同步訊息。',
     connectedAccountsTitle: '關聯帳號',
     connectedAccountsDescription: '管理信箱帳號及其儲存的初始同步日期。',
@@ -772,6 +772,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       oauthReturnUrl: {
         title: '授權完成後的頁面',
         description: '成員連接信箱後進入的頁面。',
+      },
+      pushEnabled: {
+        title: '啟用推送',
+        description:
+          '開啟或關閉新郵件即時送達，還需要填寫推送 Webhook 網址和密鑰。',
       },
       pushWebhookUrl: {
         title: '推送 Webhook 網址',
