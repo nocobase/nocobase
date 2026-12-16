@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { quotaBlocks } from '../shared/runners.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { claim, createHarness, type Harness } from './harness.js';
 
 let h: Harness;
@@ -7,17 +8,33 @@ afterEach(async () => {
 });
 
 describe('preserved quota work', () => {
-  async function setup() {
+  async function setup(
+    tool: 'claude' | 'antigravity' | 'gemini' = 'claude',
+    model: string | null = null,
+  ) {
     h = await createHarness();
     const binding = h.services.subjects.get('sample')!;
+    const onQuotaWait = vi.fn(async () => {});
     h.services.subjects.register({
       ...binding,
       kind: 'quota',
       quotaWait: true,
+      sink: { ...binding.sink, onQuotaWait },
       queuedExpiryMs: 1,
     });
-    const agentId = await h.createAgent({ maxAttempts: 1 });
+    const agentId = await h.createAgent({
+      maxAttempts: 1,
+      modelEntries: [{ tool, model }],
+    });
     const runner = await h.registerRunner({
+      enabledTools: [tool],
+      tools: [
+        {
+          kind: tool,
+          authenticated: true,
+          models: model ? [{ id: model }] : [],
+        },
+      ],
       features: [
         'strictSession',
         'input',
@@ -44,12 +61,98 @@ describe('preserved quota work', () => {
       payload.run.id,
       {
         workDir: '/work/original',
-        adapter: { kind: 'claude' },
+        adapter: { kind: tool },
         acceptsInput: true,
       },
     );
-    return { runner, runId: payload.run.id };
+    return { runner, runId: payload.run.id, onQuotaWait };
   }
+
+  it.each(['antigravity', 'gemini'] as const)(
+    'persists %s quota events and pins the interrupted work for handoff',
+    async (tool) => {
+      const { runner, runId, onQuotaWait } = await setup(tool, 'gemini-4-neon');
+      const machine = await h.services.runners.get(runner.runnerId);
+      const now = h.clock.now().getTime();
+      const resetsAt =
+        tool === 'antigravity' ? new Date(now + 60000).toISOString() : null;
+      const window =
+        tool === 'antigravity'
+          ? {
+              scope: 'provider' as const,
+              target: 'gemini',
+              window: 'five_hour',
+              usedPercent: 100,
+              exhausted: true,
+              resetsAt,
+            }
+          : {
+              scope: 'tool' as const,
+              target: '',
+              window: 'account',
+              exhausted: true,
+              resetsAt,
+            };
+      const windows =
+        tool === 'antigravity'
+          ? [
+              window,
+              { ...window, target: '3p' },
+              { ...window, scope: 'tool' as const, target: '' },
+            ]
+          : [window];
+      await h.runners.reports.events(machine, runId, {
+        events: [
+          {
+            seq: 1,
+            type: 'status',
+            content: 'quota',
+            at: h.clock.now().toISOString(),
+            meta: { quota: { windows } },
+          },
+        ],
+      });
+      const updated = await h.services.runners.get(runner.runnerId);
+      expect(updated.quotaUsage).toMatchObject([{ tool, ...window }]);
+      expect(updated.unavailableModels).toMatchObject([
+        { tool, reason: 'toolQuota', model: window.target, resetsAt },
+      ]);
+      await h.runners.reports.fail(machine, runId, {
+        reason: 'toolQuota',
+        sessionId: 'kept',
+        quota: { windows: [window] },
+      });
+      expect(await h.services.runs.get(runId)).toMatchObject({
+        runnerPinId: runner.runnerId,
+        id: runId,
+        status: resetsAt ? 'queued' : 'failed',
+        failureReason: 'toolQuota',
+        availableAt: resetsAt,
+      });
+      expect(onQuotaWait).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          id: runId,
+          failureReason: 'toolQuota',
+          runnerPinId: runner.runnerId,
+          availableAt: resetsAt,
+        }),
+      );
+      expect(
+        (await h.services.runners.get(runner.runnerId)).quotaRevision,
+      ).toBe(updated.quotaRevision);
+      if (tool === 'antigravity') {
+        expect(
+          quotaBlocks(updated, { tool, model: 'gemini-4-carbon' }, now),
+        ).toHaveLength(1);
+        expect(
+          quotaBlocks(updated, { tool, model: 'claude-sonnet-5-5' }, now),
+        ).toEqual([]);
+        h.clock.advance(61000);
+        expect((await claim(h, runner))[0]?.run.id).toBe(runId);
+      }
+    },
+  );
 
   it('requeues the same run without consuming its budget and resumes only on the original capable Runner', async () => {
     const { runner, runId } = await setup();

@@ -87,6 +87,7 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
     (runner.quotaUsage ?? []).some(
       (sample) =>
         sample.tool === tool &&
+        (tool !== 'antigravity' || !sample.target) &&
         sample.usedPercent !== undefined &&
         sample.usedPercent >= current &&
         (!sample.resetsAt || Date.parse(sample.resetsAt) > now),
@@ -98,8 +99,8 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
         <Input
           id={inputId}
           type='number'
-          min={1}
-          max={100}
+          aria-valuemin={1}
+          aria-valuemax={100}
           step={1}
           className='h-7 w-20'
           value={draft}
