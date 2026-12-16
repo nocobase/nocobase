@@ -462,6 +462,27 @@ describe('Settings menu primitives', () => {
       expect(flattened[0].item.route.name).toBe('aiAgents');
   });
 
+  it('resolves tabbed kind: module entries by module name and id regardless of which tab the viewer may open', () => {
+    const routes = resolve();
+    const fullMenu = resolveSettingsMenu(
+      buildSettingsNavigation(routes, new Set()),
+      () => [item('permissionManagement'), remaining()],
+    );
+    expect(firstSettingsMenuPage(fullMenu)?.path).toBe('/settings/roles');
+
+    const rolesDenied = new Set([routeKey(find(routes, 'settingsRoles'))]);
+    const restrictedMenu = resolveSettingsMenu(
+      buildSettingsNavigation(routes, rolesDenied),
+      () => [
+        item('@nocobase/app-plugin-authorization:permissionManagement'),
+        remaining(),
+      ],
+    );
+    expect(firstSettingsMenuPage(restrictedMenu)?.path).toBe(
+      '/settings/default-access',
+    );
+  });
+
   it('normalizes standalone divider-only trees to empty', () => {
     expect(
       normalizeSettingsMenu([

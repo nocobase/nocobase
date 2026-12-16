@@ -1262,7 +1262,7 @@ function assembleRoutes(
           throw new Error(
             settings && isCategory
               ? previous.builtIn
-                ? `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from plugin "${input.packageName}" is built in; join it with parent instead, or change how it shows with defineSettingsCategories().`
+                ? `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from plugin "${input.packageName}" is built in; join it with parent instead.`
                 : `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from plugin "${input.packageName}" is already registered by "${previous.packageName}".`
               : `Client route group "${id}" from plugin "${input.packageName}" is already registered by "${previous.packageName}".`,
           );
@@ -1321,7 +1321,7 @@ function assembleRoutes(
       const id = routeIdFor(definition.name, packageName);
       if (excludedRouteIds.has(id))
         throw new Error(
-          `excludedRouteIds cannot exclude shared settings category "${id}". Exclude its pages or modules by ID, or use defineSettingsCategories() to hide the category and move its pages to the fallback category.`,
+          `excludedRouteIds cannot exclude shared settings category "${id}". Exclude its pages or modules by ID, or arrange the settings menu in client/config/settings-menu.ts.`,
         );
     }
   }

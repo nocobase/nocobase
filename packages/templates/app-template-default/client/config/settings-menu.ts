@@ -401,7 +401,9 @@ function buildLookup(categories: readonly RouteNavigationItem[]): {
   const byId = new Map<string, LookupMatch>();
   const byName = new Map<string, LookupMatch | 'ambiguous'>();
   const registerName = (name: string, match: LookupMatch): void => {
-    byName.set(name, byName.has(name) ? 'ambiguous' : match);
+    const existing = byName.get(name);
+    if (existing === match) return;
+    byName.set(name, existing ? 'ambiguous' : match);
   };
 
   for (const category of categories) {
@@ -416,6 +418,11 @@ function buildLookup(categories: readonly RouteNavigationItem[]): {
       byKey.set(routeKey(child.route), itemMatch);
       byId.set(child.route.id, itemMatch);
       registerName(child.route.name, itemMatch);
+      if (child.moduleRoute) {
+        byKey.set(routeKey(child.moduleRoute), itemMatch);
+        byId.set(child.moduleRoute.id, itemMatch);
+        registerName(child.moduleRoute.name, itemMatch);
+      }
     }
   }
 

@@ -180,6 +180,7 @@ export function settingsNavigation(
         route: module.route.componentLoader
           ? module.route
           : { ...module.target, navigation: module.route.navigation },
+        ...(module.route.componentLoader ? {} : { moduleRoute: module.route }),
         children: [],
         activeRouteKeys: [...new Set([...own, ...below].map(key))],
       };
