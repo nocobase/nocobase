@@ -21,18 +21,21 @@ export default function AppearancePage(): ReactElement {
       }}
       t={t}
     >
-      <AppearanceForm
-        section='client'
-        {...editor.form}
-        language={
-          <LanguageField
-            form={editor.form}
-            locales={editor.view?.locales ?? []}
-            t={t}
-          />
-        }
-        t={t}
-      />
+      {(saveBar) => (
+        <AppearanceForm
+          section='client'
+          {...editor.form}
+          language={
+            <LanguageField
+              form={editor.form}
+              locales={editor.view?.locales ?? []}
+              t={t}
+            />
+          }
+          saveBar={saveBar}
+          t={t}
+        />
+      )}
     </SettingsPage>
   );
 }
