@@ -42,10 +42,12 @@ async function createAppWithInstalledPlugin({
   client = true,
   server = true,
   skills = true,
+  pluginPolicy,
 }: {
   client?: boolean;
   server?: boolean;
   skills?: boolean;
+  pluginPolicy?: string;
 } = {}): Promise<string> {
   const appRoot = await mkdtemp(
     path.join(os.tmpdir(), 'nb3-register-command-'),
@@ -82,6 +84,7 @@ async function createAppWithInstalledPlugin({
           ...(client ? { './client': './client/index.js' } : {}),
           ...(server ? { './server': './server/index.js' } : {}),
         },
+        ...(pluginPolicy === undefined ? {} : { nocobase: { pluginPolicy } }),
       },
       null,
       2,
@@ -1573,5 +1576,62 @@ describe('app plugin register command', () => {
         '  copy nocobase-app-plugin-audit-log (@nocobase/app-plugin-audit-log)',
       ].join('\n'),
     );
+  });
+
+  it('warns when registering or inspecting a deprecated plugin', async () => {
+    const appRoot = await createAppWithInstalledPlugin({
+      pluginPolicy: 'deprecated',
+    });
+    const expectedWarning =
+      '@nocobase/app-plugin-audit-log is deprecated (nocobase.pluginPolicy: deprecated). Existing applications can continue using it, but it is not recommended for new applications or features.';
+
+    const dryRun = await runCommand(config, 'plugin:register', [
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--no-install',
+      '--dry-run',
+      '--json',
+    ]);
+    expect(JSON.parse(dryRun.stdout)).toMatchObject({
+      ok: true,
+      command: 'plugin register',
+      status: 'success-noop',
+      warnings: [expectedWarning],
+    });
+
+    const registered = await runCommand(config, 'plugin:register', [
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--no-install',
+      '--json',
+    ]);
+    expect(JSON.parse(registered.stdout)).toMatchObject({
+      ok: true,
+      command: 'plugin register',
+      status: 'success',
+      warnings: [expectedWarning],
+    });
+
+    const inspected = await runCommand(config, 'plugin:inspect', [
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--json',
+    ]);
+    expect(JSON.parse(inspected.stdout)).toMatchObject({
+      ok: true,
+      command: 'plugin inspect',
+      status: 'success',
+      result: {
+        consistent: true,
+        plugin: {
+          packageName: '@nocobase/app-plugin-audit-log',
+          pluginPolicy: 'deprecated',
+        },
+      },
+      warnings: [expectedWarning],
+    });
   });
 });

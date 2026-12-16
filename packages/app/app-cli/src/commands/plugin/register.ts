@@ -315,12 +315,15 @@ export default class PluginRegister extends AppCommand {
       return installed;
     }
 
-    if (!flags.disabled)
-      await this.checkRequiredPlugins(
-        appRoot,
-        packageName,
-        installed.directory,
+    const manifest = await readManifest(installed.directory);
+    if (manifest.nocobase?.pluginPolicy === 'deprecated') {
+      this.warn(
+        `${packageName} is deprecated (nocobase.pluginPolicy: deprecated). Existing applications can continue using it, but it is not recommended for new applications or features.`,
       );
+    }
+
+    if (!flags.disabled)
+      await this.checkRequiredPlugins(appRoot, packageName, manifest);
 
     const plan = await planPluginRegistration({
       appRoot,
@@ -409,9 +412,8 @@ export default class PluginRegister extends AppCommand {
   private async checkRequiredPlugins(
     appRoot: string,
     packageName: string,
-    pluginDirectory: string,
+    manifest: PluginManifest,
   ): Promise<void> {
-    const manifest = await readManifest(pluginDirectory);
     const required = [
       ...new Set([
         ...Object.keys(manifest.dependencies ?? {}),
@@ -607,6 +609,7 @@ interface PluginManifest {
   readonly dependencies?: Record<string, string>;
   readonly peerDependencies?: Record<string, string>;
   readonly peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+  readonly nocobase?: { readonly pluginPolicy?: unknown };
 }
 
 async function readManifest(directory: string): Promise<PluginManifest> {
