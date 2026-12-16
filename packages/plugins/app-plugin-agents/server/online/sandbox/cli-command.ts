@@ -93,6 +93,9 @@ function commandDocs(bin: string, command: CliCommand): string {
     'REQUEST',
     `  ${command.method} ${command.path}`,
     ...(command.action ? ['', 'ACTION', `  ${command.action}`] : []),
+    ...(command.requiresAll?.length
+      ? ['', 'REQUIRES ALL OF', `  ${command.requiresAll.join(', ')}`]
+      : []),
     ...(command.requiresAny?.length
       ? ['', 'REQUIRES ONE OF', `  ${command.requiresAny.join(', ')}`]
       : []),
