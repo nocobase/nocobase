@@ -364,7 +364,7 @@ it('starts and unsets an entry whose sealed value is empty or whose plain value 
           path: 'feature.level',
         }),
       ]);
-      // The configuration API offers to reset what the store holds but cannot use.
+      // The runtime can reset an unusable stored value.
       expect(
         restartedConfig.items!()
           .filter(({ path }) => path === 'feature.key')

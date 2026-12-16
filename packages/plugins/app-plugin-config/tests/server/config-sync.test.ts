@@ -4,11 +4,9 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   configNodeStatusReaderToken,
   configNotifierRegistryToken,
-  configNotifierToken,
   configStoreRegistryToken,
   configStoreToken,
   restartOrchestratorToken,
@@ -24,26 +22,17 @@ import {
   ConfigStoreError,
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
-import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
 import type { AppRestartOrchestrator } from '@nocobase/app-server/runtime';
-import {
-  apiErrorHandler,
-  findApiDocumentSchemaProblems,
-  findUndeclaredApiRoutes,
-  generateApiDocument,
-} from '@nocobase/app-server/router';
-import { ServiceContainer, ServiceProvider } from '@nocobase/service-provider';
+import { apiErrorHandler } from '@nocobase/app-server/router';
+import { ServiceProvider } from '@nocobase/service-provider';
 import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { configSyncToken } from '../../server/tokens.js';
-import configRoutes from '../../server/routes/config.js';
 import { start } from '../helpers/app.js';
-
-type Identity = 'anonymous' | 'person';
 
 const secret = 'test-fixture-value';
 const secretsKeys = `1:${randomBytes(32).toString('hex')}`;
@@ -206,77 +195,16 @@ async function withoutDatabase(env: Record<string, string>) {
   return server;
 }
 
-/**
- * The configuration routes of `fixture`, behind a stand-in for authentication, with the node status
- * service the application registered. Without `sync` that service is left out.
- */
-async function routerFor(
-  fixture: Pick<TestApp, 'application'>,
-  identity: () => Identity,
-  { sync = true }: { readonly sync?: boolean } = {},
-) {
-  const container = new ServiceContainer();
-  const required = vi.fn(
-    (_options?: { readonly scopedKeys?: boolean }) =>
-      async (
-        context: { json: (body: unknown, status: number) => unknown },
-        next: () => Promise<void>,
-      ) => {
-        if (identity() === 'anonymous')
-          return context.json({ code: 'UNAUTHENTICATED' }, 401);
-        await next();
-        return undefined;
-      },
-  );
-  container.singleton(authenticationToken, () => ({ required }));
-  if (fixture.application.container.has(secretsServiceToken))
-    container.instance(
-      secretsServiceToken,
-      fixture.application.container.resolve(secretsServiceToken),
-    );
-  if (sync && fixture.application.container.has(configSyncToken))
-    container.instance(
-      configSyncToken,
-      fixture.application.container.resolve(configSyncToken),
-    );
-  if (sync && fixture.application.container.has(configNodeStatusReaderToken))
-    container.instance(
-      configNodeStatusReaderToken,
-      fixture.application.container.resolve(configNodeStatusReaderToken),
-    );
-  if (fixture.application.container.has(configNotifierToken))
-    container.instance(
-      configNotifierToken,
-      fixture.application.container.resolve(configNotifierToken),
-    );
-  container.instance(
-    configStoreRegistryToken,
-    fixture.application.container.resolve(configStoreRegistryToken),
-  );
-  const router = await configRoutes.createRouter({
-    container,
-    config: fixture.application.config,
-  } as unknown as AppPluginApplication);
-  const call = async (
-    method: string,
-    url: string,
-    body?: unknown,
-  ): Promise<{ status: number; body: any }> => {
-    const routes = url.startsWith('/settings')
-      ? settingsRoutes(fixture.application)
-      : router;
+function settingsClient(fixture: Pick<TestApp, 'application'>) {
+  const routes = settingsRoutes(fixture.application);
+  return async (method: 'POST' | 'PATCH', url: string, body: unknown) => {
     const response = await routes.request(url, {
       method,
-      ...(body === undefined
-        ? {}
-        : {
-            body: JSON.stringify(body),
-            headers: { 'content-type': 'application/json' },
-          }),
+      body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json' },
     });
     return { status: response.status, body: await response.json() };
   };
-  return { router, required, call };
 }
 
 /** Routes a plugin would serve for its own settings, built on nothing but `app.config`. */
@@ -301,10 +229,10 @@ function settingsRoutes({ config }: TestApp['application']): Hono {
     );
 }
 
-describe('configuration API', () => {
+describe('plugin settings through app.config', () => {
   it('seals named entries by leaf, preserves masked secrets and cascades a variant replacement and reset', async () => {
     const fixture = await application();
-    const { call } = await routerFor(fixture, () => 'person');
+    const call = settingsClient(fixture);
     const audit = vi.fn();
     fixture.application.config.setRuntimeHooks!({ audit });
     const root = 'mailers.system';
@@ -351,7 +279,9 @@ describe('configuration API', () => {
       value: null,
       sealedValue: expect.any(String),
     });
-    expect(JSON.stringify(await call('GET', '/config'))).not.toContain(secret);
+    expect(JSON.stringify(fixture.application.config.items!())).not.toContain(
+      secret,
+    );
     expect(
       (
         await patch('1', [
@@ -411,10 +341,7 @@ describe('configuration API', () => {
 
   it('refuses even a preview of a credential without sealing keys', async () => {
     const fixture = await application({ env: { SECRETS_KEYS: '' } });
-    const { call } = await routerFor(fixture, () => 'person');
-    expect((await call('GET', '/config')).body.meta.status.store.sealed).toBe(
-      false,
-    );
+    const call = settingsClient(fixture);
     const response = await call('PATCH', '/settings', {
       expectedRevision: '0',
       dryRun: true,
@@ -436,116 +363,11 @@ describe('configuration API', () => {
     expect(JSON.stringify(response.body)).not.toContain(secret);
   });
 
-  it('lists items with sources and defaults to any signed-in person, and refuses a signed-out caller', async () => {
-    let identity: Identity = 'person';
-    const fixture = await application({
-      env: { APP_FEATURE_LEVEL: 'warn' },
-    });
-    const { call, required } = await routerFor(fixture, () => identity);
-
-    const write = await call('PATCH', '/settings', {
-      expectedRevision: '0',
-      changes: [
-        { op: 'set', path: 'feature.label', value: 'stored' },
-        { op: 'set', path: 'feature.key', value: secret },
-        { op: 'set', path: 'feature.level', value: 'debug' },
-      ],
-    });
-    expect(write).toMatchObject({
-      status: 200,
-      body: {
-        data: {
-          revision: '1',
-          changed: ['feature.label', 'feature.key', 'feature.level'],
-          takesEffect: 'shadowed',
-          shadowed: [{ path: 'feature.level', variable: 'APP_FEATURE_LEVEL' }],
-          hint: expect.stringContaining('APP_FEATURE_LEVEL'),
-        },
-      },
-    });
-    expect(JSON.stringify(write.body)).not.toContain(secret);
-
-    const list = await call('GET', '/config?section=feature');
-    expect(list.status).toBe(200);
-    expect(JSON.stringify(list.body)).not.toContain(secret);
-    const items = Object.fromEntries(
-      (list.body.data as { path: string }[]).map((item) => [item.path, item]),
-    );
-    expect(list.body.meta).toMatchObject({
-      total: 3,
-      revision: { store: '1', deployment: expect.any(String) },
-      status: { store: { name: 'database', sealed: true } },
-      sections: expect.arrayContaining([
-        { section: 'database', bootstrap: true },
-        { section: 'mailers', bootstrap: false },
-      ]),
-      namedEntries: expect.arrayContaining([
-        expect.objectContaining({
-          path: 'mailers',
-          writable: true,
-          reserved: ['default'],
-          variants: expect.objectContaining({
-            smtp: {
-              hasSecret: true,
-              fields: expect.arrayContaining([
-                expect.objectContaining({ path: 'auth.pass', secret: true }),
-              ]),
-            },
-          }),
-        }),
-        expect.objectContaining({
-          path: 'database.connections',
-          writable: false,
-          readonlyReason: 'bootstrap',
-        }),
-      ]),
-    });
-    // A restart setting keeps its running value until the restart.
-    expect(fixture.application.config.get('feature.label')).toBe('deployment');
-    expect(items['feature.label']).toMatchObject({
-      value: 'deployment',
-      pendingValue: 'stored',
-      source: 'store',
-      baseValue: 'deployment',
-      baseSource: { source: 'defaults' },
-      status: 'pendingRestart',
-      actions: ['set', 'reset'],
-      editable: true,
-    });
-    expect(items['feature.key']).toMatchObject({
-      value: '[redacted]',
-      secret: true,
-    });
-    expect(items['feature.level']).toMatchObject({
-      value: 'warn',
-      source: 'env',
-      variable: 'APP_FEATURE_LEVEL',
-      storeValue: 'debug',
-      shadowedBy: 'APP_FEATURE_LEVEL',
-      status: 'lockedByEnv',
-      readonlyReason: 'shadowedByEnv',
-      editable: false,
-      actions: ['set', 'reset'],
-    });
-    const filtered = await call(
-      'GET',
-      '/config?path=feature.level&path=feature.key&status=lockedByEnv',
-    );
-    expect(filtered.body.meta.total).toBe(1);
-    // No permission limits a scoped key here, so neither route accepts one.
-    expect(required).toHaveBeenCalledTimes(2);
-    for (const [options] of required.mock.calls)
-      expect(options?.scopedKeys).not.toBe(true);
-
-    identity = 'anonymous';
-    expect((await call('GET', '/config')).status).toBe(401);
-  });
-
   it('previews without writing, keeps redacted secrets, maps refusals and conflicts', async () => {
     const fixture = await application({
       env: { APP_CONFIG_STORE: 'database' },
     });
-    const { call } = await routerFor(fixture, () => 'person');
+    const call = settingsClient(fixture);
     const audit = vi.fn();
     fixture.application.config.setRuntimeHooks!({ audit });
 
@@ -665,7 +487,7 @@ describe('configuration API', () => {
       env: { APP_CONFIG_STORE: 'custom' },
       providers: [CustomStoreProvider],
     });
-    const { call } = await routerFor(fixture, () => 'person');
+    const call = settingsClient(fixture);
     const store = fixture.application.container.resolve(configStoreToken);
     vi.spyOn(store, 'read').mockRejectedValueOnce(
       new ConfigStoreError('CONFIG_PATH_NOT_WRITABLE', 'Write refused.', [
@@ -704,7 +526,7 @@ describe('configuration API', () => {
       env: { APP_CONFIG_STORE: 'custom' },
       providers: [CustomStoreProvider],
     });
-    const { call } = await routerFor(fixture, () => 'person');
+    const call = settingsClient(fixture);
     const store = fixture.application.container.resolve(configStoreToken);
     vi.spyOn(store, 'read').mockRejectedValueOnce(
       new ConfigStoreUnavailableError('private backend diagnostic'),
@@ -731,7 +553,7 @@ describe('configuration API', () => {
 
   it('restarts through a registered orchestrator only when something waits', async () => {
     const fixture = await application();
-    const { call } = await routerFor(fixture, () => 'person');
+    const call = settingsClient(fixture);
     expect(
       await call('POST', '/settings/restart', { scope: 'auto' }),
     ).toMatchObject({
@@ -753,8 +575,8 @@ describe('configuration API', () => {
       expectedRevision: '0',
       changes: [{ op: 'set', path: 'feature.label', value: 'next' }],
     });
-    const status = await call('GET', '/config/status');
-    expect(status.body.data).toMatchObject({
+    const sync = fixture.application.container.resolve(configSyncToken);
+    expect(await sync.status()).toMatchObject({
       storeRevision: '1',
       nodes: { total: 1, online: 1, applied: 1, pendingRestart: 1 },
       items: [{ pendingRestart: ['feature.label'] }],
@@ -774,7 +596,7 @@ describe('configuration API', () => {
     const fixture = await application({
       restartOrchestrator: { restart },
     });
-    const { call } = await routerFor(fixture, () => 'person');
+    const call = settingsClient(fixture);
     await call('PATCH', '/settings', {
       expectedRevision: '0',
       changes: [{ op: 'set', path: 'feature.label', value: 'hosted-next' }],
@@ -790,13 +612,12 @@ describe('configuration API', () => {
   });
 
   it.each([
-    { store: 'custom', sync: true, database: undefined },
-    { store: 'none', sync: true, database: undefined },
-    { store: 'database', sync: false, database: undefined },
-    { store: 'database', sync: true, database: 'none' as const },
+    { store: 'custom', database: undefined },
+    { store: 'none', database: undefined },
+    { store: 'database', database: 'none' as const },
   ])(
-    'serves the $store store without node status (node service: $sync, database: $database) and restarts this instance',
-    async ({ store, sync, database }) => {
+    'restarts this instance with store $store and database $database',
+    async ({ store, database }) => {
       const env = { APP_CONFIG_STORE: store };
       const fixture = database
         ? await withoutDatabase(env)
@@ -806,15 +627,7 @@ describe('configuration API', () => {
           });
       if (database)
         expect(fixture.application.container.has(configSyncToken)).toBe(false);
-      const { call } = await routerFor(fixture, () => 'person', {
-        sync,
-      });
-      const list = await call('GET', '/config');
-      expect(list.status).toBe(200);
-      expect(await call('GET', '/config/status')).toMatchObject({
-        status: 400,
-        body: { error: { reason: 'CONFIG_NODE_STATUS_UNAVAILABLE' } },
-      });
+      const call = settingsClient(fixture);
       const orchestrator: RestartOrchestrator = { restart: vi.fn() };
       fixture.application.container.instance(
         restartOrchestratorToken,
@@ -825,7 +638,7 @@ describe('configuration API', () => {
       ).toMatchObject({ status: 202, body: { data: { scope: 'rolling' } } });
       if (store !== 'custom') return;
       // A conflict reports the custom store's own revision, not the database's.
-      const revision = list.body.meta.revision.store as string;
+      const revision = fixture.application.config.revisions!().store;
       const write = await call('PATCH', '/settings', {
         expectedRevision: revision,
         changes: [{ op: 'set', path: 'feature.label', value: 'next' }],
@@ -844,18 +657,15 @@ describe('configuration API', () => {
     },
   );
 
-  it('serves GET /config/status from a custom store that pairs its own node-status reader', async () => {
+  it('reads node status from the active custom store after an update', async () => {
     const fixture = await application({
       env: { APP_CONFIG_STORE: 'customWithNodes' },
       providers: [CustomStoreWithNodesProvider],
     });
-    const { call } = await routerFor(fixture, () => 'person');
-    const list = await call('GET', '/config');
-    expect(list.status).toBe(200);
-    expect(list.body.meta.status.store).toEqual({
+    const call = settingsClient(fixture);
+    expect(fixture.application.config.status!().store).toMatchObject({
       name: 'customWithNodes',
       shared: true,
-      sealed: true,
     });
     const write = await call('PATCH', '/settings', {
       expectedRevision: 'r-0',
@@ -863,22 +673,13 @@ describe('configuration API', () => {
     });
     expect(write.status).toBe(200);
     expect(write.body.data.revision).toBe('r-1');
-    const status = await call('GET', '/config/status');
-    expect(status).toMatchObject({
-      status: 200,
-      body: {
-        data: {
-          storeRevision: 'r-1',
-          nodes: { total: 1, online: 1, applied: 1 },
-          items: [
-            expect.objectContaining({
-              nodeId: 'remote-node-1',
-              storeRevision: 'r-1',
-            }),
-          ],
-        },
-      },
-    });
+    const reader = fixture.application.container.resolve(
+      configNodeStatusReaderToken,
+    );
+    expect(await reader.storeRevision()).toBe('r-1');
+    expect(await reader.nodes()).toMatchObject([
+      { nodeId: 'remote-node-1', storeRevision: 'r-1' },
+    ]);
   });
 
   it('ignores offline nodes when restarting and isolates custom backends even if store.name is database', async () => {
@@ -947,21 +748,7 @@ describe('configuration API', () => {
       providers: [SpoofedNameStoreProvider],
     });
     expect(fixture.application.container.has(configSyncToken)).toBe(false);
-    const { call } = await routerFor(fixture, () => 'person');
-    const status = await call('GET', '/config/status');
-    expect(status).toMatchObject({
-      status: 200,
-      body: {
-        data: {
-          storeRevision: 's-0',
-          nodes: { total: 2, online: 1 },
-          items: expect.arrayContaining([
-            expect.objectContaining({ nodeId: 'offline-node', online: false }),
-            expect.objectContaining({ nodeId: 'online-node', online: true }),
-          ]),
-        },
-      },
-    });
+    const call = settingsClient(fixture);
     const orchestrator: RestartOrchestrator = { restart: vi.fn() };
     fixture.application.container.instance(
       restartOrchestratorToken,
@@ -990,36 +777,6 @@ describe('configuration API', () => {
       status: 202,
       body: { data: { scope: 'all', paths: ['feature.label'] } },
     });
-  });
-
-  it('declares every route in the API document and serves no write', async () => {
-    const fixture = await application();
-    const { router } = await routerFor(fixture, () => 'person');
-    expect(findUndeclaredApiRoutes(router)).toEqual([]);
-    const document = await generateApiDocument(router, {
-      info: { title: 'Test', version: '1.0.0' },
-    });
-    expect(findApiDocumentSchemaProblems(document)).toEqual([]);
-    expect(document.components?.schemas?.ConfigListMeta).toMatchObject({
-      required: expect.arrayContaining(['sections', 'namedEntries', 'status']),
-      properties: {
-        status: {
-          properties: {
-            store: { required: expect.arrayContaining(['sealed']) },
-          },
-        },
-      },
-    });
-    expect(
-      Object.values(document.paths ?? {}).flatMap((item) =>
-        ['get', 'patch', 'post'].flatMap(
-          (method) =>
-            (item as Record<string, { operationId?: string } | undefined>)[
-              method
-            ]?.operationId ?? [],
-        ),
-      ),
-    ).toEqual(['configGet', 'configStatus']);
   });
 });
 
@@ -1266,7 +1023,7 @@ describe('configuration synchronization', () => {
     );
     // Polling is off and the notifier reaches only its own process, so the first instance still runs revision 0.
     expect(first.application.config.status!().revision).toBe('0');
-    const { call } = await routerFor(first, () => 'person');
+    const call = settingsClient(first);
     for (const dryRun of [true, false])
       expect(
         await call('PATCH', '/settings', {
@@ -1301,14 +1058,10 @@ describe('configuration redaction', () => {
       },
     });
     cleanups.push(() => fixture.close());
-    const { call } = await routerFor(fixture, () => 'person');
-    const list = await call('GET', '/config?section=feature');
-    expect(list.status).toBe(200);
-    expect(JSON.stringify(list.body)).not.toMatch(/marker/u);
-    expect(
-      list.body.data.find(
-        (item: { path: string }) => item.path === 'feature.apiKeys',
-      ),
-    ).toMatchObject({ type: 'object', value: '[redacted]' });
+    const items = fixture.application.config.items!();
+    expect(JSON.stringify(items)).not.toMatch(/marker/u);
+    expect(items.find((item) => item.path === 'feature.apiKeys')).toMatchObject(
+      { type: 'object', value: '[redacted]' },
+    );
   });
 });
