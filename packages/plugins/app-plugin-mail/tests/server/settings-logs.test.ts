@@ -490,17 +490,10 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
             ? mailConfig
             : { name: 'test', publicOrigin: 'https://mail.example.com' },
         // config.yml sets the retention period to its default value: still configured, not the default.
-        layers: () => ({
-          defaults: { mail: DEFAULT_MAIL_CONFIG },
-          overrides: {
-            mail: {
-              pushWebhookUrl: mailConfig.pushWebhookUrl,
-              pushWebhookSecret: WEBHOOK_SECRET,
-              logRetentionDays: 90,
-              providers: mailConfig.providers,
-            },
-          },
-        }),
+        items: () =>
+          ['pushWebhookUrl', 'pushWebhookSecret', 'logRetentionDays'].map(
+            (key) => ({ path: `mail.${key}`, source: 'deployment' }),
+          ),
       },
       paths: createAppPaths({ rootDir: '/missing' }),
       router: new Hono(),

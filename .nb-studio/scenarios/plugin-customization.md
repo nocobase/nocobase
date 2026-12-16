@@ -32,8 +32,8 @@ function: Customize plugin pages and API operations
   },
   {
     "key": "plugin-customization.mail-team-page",
-    "title": "An application developer presets the Team mail search",
-    "expected": "The ejected Team mail page opens with the application's keyword in Subject keyword."
+    "title": "An application developer presets the Team mailboxes search",
+    "expected": "The ejected Team mailboxes page opens with the application's keyword in Subject keyword."
   },
   {
     "key": "plugin-customization.mail-api",

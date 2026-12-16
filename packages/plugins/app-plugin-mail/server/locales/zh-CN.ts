@@ -45,6 +45,16 @@ const zhCN: MailServerResource = {
     syncRunNotFound: '未找到邮件同步任务。',
     messageNotFound: '未找到邮件。',
     authorizationStateRequired: '必须提供邮件授权状态。',
+    settingsChanged: '配置刚被其他人修改过，请刷新后重试。',
+    settingsStoreDisabled:
+      '此应用未启用配置存储，只能在 config.yml 中修改配置。',
+    settingsSecretKeys:
+      '请先在 config.yml 中设置 secrets.keys，再在此保存密钥。',
+    settingsRejected: '配置未被接受，请检查填写的内容后重试。',
+    providerNameTaken: '此名称已被使用。',
+    providerInUse: '仍有账号通过此服务商连接。',
+    providerNotDeletable: '此服务商由部署配置提供，只能停用，不能删除。',
+    providerNotFound: '此服务商已不存在。',
   },
 };
 

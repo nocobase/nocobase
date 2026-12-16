@@ -110,6 +110,7 @@ export function registerMailConfigForms(
           logRetentionDays: field('logRetentionDays', true),
           oauthCallbackUrl: field('oauthCallbackUrl', true),
           oauthReturnUrl: field('oauthReturnUrl', true),
+          pushEnabled: field('pushEnabled', true),
           pushWebhookUrl: field('pushWebhookUrl', true),
           pushWebhookSecret: field('pushWebhookSecret', true),
           jobs: field('jobs', true),

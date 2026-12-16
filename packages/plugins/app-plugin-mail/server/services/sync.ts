@@ -34,7 +34,7 @@ export class MailSyncService {
       | 'replaceSyncFolders',
       'outbox' | 'messageChangeNotifier' | 'logger'
     >,
-    syncBatchSize: number,
+    syncBatchSize: () => number,
   ) {
     this.scheduler = new MailSyncScheduler(dependencies.store, syncBatchSize);
   }

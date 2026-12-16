@@ -21,6 +21,11 @@ import type {
   MailMessage,
   MailMessageSummary,
   MailSettingsOverview,
+  MailSettingsChange,
+  MailSettingsProviderView,
+  MailCreateSettingsProviderInput,
+  MailUpdateRuntimeSettingsInput,
+  MailUpdateSettingsProviderInput,
   MailTeamAccountView,
   MailUpdateMessageInput,
   MailMoveMessageInput,
@@ -52,6 +57,13 @@ export type {
   MailSettingValue,
   MailSettingsOverview,
   MailSettingsProviderView,
+  MailSettingsConfiguration,
+  MailSettingsProviderType,
+  MailSettingsChange,
+  MailProviderServerInput,
+  MailCreateSettingsProviderInput,
+  MailUpdateRuntimeSettingsInput,
+  MailUpdateSettingsProviderInput,
   MailTeamAccountView,
   MailAccountStatus,
   KnownMailAccountStatus,
@@ -355,6 +367,53 @@ export class MailClient {
     return this.client
       .request<DataResponse<MailSettingsOverview>>({
         path: 'mail/settings/overview',
+      })
+      .then((response) => response.data);
+  }
+
+  /** Save a new Provider members can connect through at once; needs `mail.settings/manage`. */
+  public createSettingsProvider(
+    input: MailCreateSettingsProviderInput,
+  ): Promise<MailSettingsProviderView & MailSettingsChange> {
+    return this.post<MailSettingsProviderView & MailSettingsChange>(
+      'mail/settings/providers',
+      input,
+    );
+  }
+
+  /** Change a Provider; needs `mail.settings/manage`. */
+  public updateSettingsProvider(
+    name: string,
+    input: MailUpdateSettingsProviderInput,
+  ): Promise<MailSettingsProviderView & MailSettingsChange> {
+    return this.client
+      .request<DataResponse<MailSettingsProviderView & MailSettingsChange>>({
+        path: `mail/settings/providers/${encodeURIComponent(name)}`,
+        method: 'PATCH',
+        json: input,
+      })
+      .then((response) => response.data);
+  }
+
+  /** Remove a Provider saved at runtime that no account uses; needs `mail.settings/manage`. */
+  public deleteSettingsProvider(name: string): Promise<void> {
+    return this.client.request<void>({
+      path: `mail/settings/providers/${encodeURIComponent(name)}`,
+      method: 'DELETE',
+    });
+  }
+
+  /** Change the runtime settings, such as the synchronization interval or push; needs `mail.settings/manage`. */
+  public updateRuntimeSettings(
+    input: MailUpdateRuntimeSettingsInput,
+  ): Promise<MailSettingsOverview['runtime'] & MailSettingsChange> {
+    return this.client
+      .request<
+        DataResponse<MailSettingsOverview['runtime'] & MailSettingsChange>
+      >({
+        path: 'mail/settings/runtime',
+        method: 'PATCH',
+        json: input,
       })
       .then((response) => response.data);
   }

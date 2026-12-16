@@ -396,7 +396,7 @@ export function MailTeamView({
     <PageContainer>
       <PageHeader
         actions={headerActions}
-        title={t('pages.team.title', { defaultValue: 'Team mail' })}
+        title={t('pages.team.title', { defaultValue: 'Team mailboxes' })}
         description={t('pages.team.description', {
           defaultValue:
             'Read the mail members have synchronized, for handovers and compliance checks. Opening a message does not mark it read and you cannot reply.',

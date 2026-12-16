@@ -17,6 +17,7 @@ import {
 } from '@nocobase/app-plugin-authorization/server';
 import { createAppPaths } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { routeAcceptsScheme } from '@nocobase/app-server/router';
 import {
   createAuthorization,
   permissionSetsPlugin,
@@ -105,6 +106,8 @@ async function mailAuthorization(grants: readonly PermissionGrant[]) {
 async function roleRouter(
   grants: readonly PermissionGrant[],
   mail: Partial<MailService> = {},
+  /** The scheme of the issued credential the caller holds, such as an Agent's run token, instead of a session. */
+  credential?: string,
 ): Promise<Hono> {
   const authorization = await mailAuthorization(grants);
   const container = new ServiceContainer();
@@ -114,6 +117,12 @@ async function roleRouter(
         user: { id: 'member' },
         session: { token: 'test-session' },
       });
+      // What the authentication does with an issued credential.
+      if (credential && !routeAcceptsScheme(context, credential))
+        return context.json(
+          { error: { reason: 'CREDENTIAL_NOT_ACCEPTED' } },
+          403,
+        );
       await next();
     },
   } as Auth);
@@ -160,7 +169,7 @@ const batch = {
 const RESTRICTED: readonly (readonly [
   string,
   RequestInit,
-  'read' | 'write',
+  'read' | 'write' | 'configure',
 ])[] = [
   ['/api/mail/management/accounts', {}, 'read'],
   ['/api/mail/management/messages', {}, 'read'],
@@ -174,6 +183,10 @@ const RESTRICTED: readonly (readonly [
   ['/api/mail/settings/syncRuns/run-2/cancel', post, 'write'],
   ['/api/mail/settings/submissions/submission-2/retry', post, 'write'],
   ['/api/mail/settings/submissions/submission-2/cancel', post, 'write'],
+  ['/api/mail/settings/providers', post, 'configure'],
+  ['/api/mail/settings/providers/gmail', { method: 'PATCH' }, 'configure'],
+  ['/api/mail/settings/providers/gmail', { method: 'DELETE' }, 'configure'],
+  ['/api/mail/settings/runtime', { method: 'PATCH' }, 'configure'],
 ];
 
 /** 403, or `allowed` for anything past the permission check, such as a 404 for a message the fake service lacks. */
@@ -206,6 +219,47 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
         manage: { humanOnly: expect.anything() },
       },
     });
+    expect(authorization.resources.get('mail.settings')).toMatchObject({
+      surface: 'settings',
+      usedOn: ['settings.mail'],
+      actions: {
+        manage: { risk: 'sensitive', humanOnly: expect.anything() },
+      },
+    });
+  });
+
+  it('covers secrets and server addresses with their own permission, apart from retrying jobs', async () => {
+    const router = await roleRouter([
+      grant('resource', 'mail.settings', 'manage'),
+    ]);
+    for (const [path, init, level] of RESTRICTED) {
+      const response = await router.request(path, init);
+      expect({ path, status: outcome(response.status) }).toEqual({
+        path,
+        status: level === 'configure' ? 'allowed' : 403,
+      });
+    }
+  });
+
+  it("refuses the built-in Agent's run token the overview and every change", async () => {
+    const router = await roleRouter(
+      [
+        grant('resource', 'mail.admin', 'read', 'manage'),
+        grant('resource', 'mail.settings', 'manage'),
+      ],
+      {},
+      'runToken',
+    );
+    for (const [path, init, level] of RESTRICTED.filter(([path]) =>
+      path.startsWith('/api/mail/settings/'),
+    )) {
+      const response = await router.request(path, init);
+      expect({ path, status: outcome(response.status) }).toEqual({
+        path,
+        status:
+          level === 'read' && !path.endsWith('/overview') ? 'allowed' : 403,
+      });
+    }
   });
 
   it('imports legacy team and settings grants for keys but keeps management human-only', async () => {
@@ -259,8 +313,10 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
   it('blocks a personal API key before handling credentials or administrative changes', async () => {
     const router = await roleRouter([
       grant('resource', 'mail.admin', 'manage'),
+      grant('resource', 'mail.settings', 'manage'),
     ]);
     for (const path of [
+      '/api/mail/settings/providers',
       '/api/me/mail/accounts/connect',
       '/api/me/mail/authorizations',
       '/api/mail/settings/syncRuns/run/retry',

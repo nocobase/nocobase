@@ -1,3 +1,4 @@
+import { mailProviderLabel } from '../lib/mail-provider-label.js';
 import { useRealtimeRefresh, ApiClientError } from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
 import { PageContainer } from '../components/page-container.js';
@@ -77,7 +78,7 @@ export interface MailAccountsPageProps {
   >;
   /**
    * Renders the accounts inside a page that has its own title and its own tabs for templates, signatures and labels,
-   * such as the plugin's personal Mail accounts page: no page title and no buttons opening those managers.
+   * such as the plugin's personal My mailboxes page: no page title and no buttons opening those managers.
    */
   readonly embedded?: boolean;
 }
@@ -272,7 +273,11 @@ export function MailAccountsView({
     () =>
       new Map(
         providers.map(
-          (provider) => [providerKey(provider), provider.label] as const,
+          (provider) =>
+            [
+              providerKey(provider),
+              mailProviderLabel(provider, provider.label),
+            ] as const,
         ),
       ),
     [providers],
@@ -510,7 +515,7 @@ export function MailAccountsView({
             defaultValue:
               'Connect and manage your mail accounts and choose when to start synchronizing messages.',
           })}
-          title={t('nav.devAccounts', { defaultValue: 'Mail accounts' })}
+          title={t('nav.devAccounts', { defaultValue: 'My mailboxes' })}
         />
       )}
       {reauthorizationAccounts.length > 0 ? (
@@ -560,7 +565,7 @@ export function MailAccountsView({
                 size='sm'
                 variant='outline'
               >
-                {t('personal.goToMail', { defaultValue: 'Go to Mail' })}
+                {t('personal.goToMail', { defaultValue: 'Go to Mailboxes' })}
                 <ArrowRight aria-hidden='true' />
               </Button>
             ) : null}
@@ -656,9 +661,6 @@ export function MailAccountsView({
                     <p className='font-medium'>
                       {providerLabels.get(providerKey(account.provider)) ??
                         account.provider.name}
-                    </p>
-                    <p className='mt-1 font-mono text-xs text-muted-foreground'>
-                      {account.provider.type}
                     </p>
                   </div>
                 ),
@@ -846,7 +848,7 @@ export function MailAccountsView({
                         variant='outline'
                       >
                         {t('personal.goToMailSettings', {
-                          defaultValue: 'Go to Mailbox connections',
+                          defaultValue: 'Go to mailbox settings',
                         })}
                         <ArrowRight aria-hidden='true' />
                       </Button>

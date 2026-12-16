@@ -38,12 +38,12 @@ const frFR: LocaleResource<typeof enUS> = {
     page: 'Page {{page}} · {{pageSize}} par page',
   },
   nav: {
-    myAccounts: 'Mes boîtes aux lettres',
-    mail: 'Courrier',
+    myAccounts: 'Mes boîtes mail',
+    mail: 'Boîtes mail',
     unread: 'Messages non lus {{count}}',
     syncLogs: 'Journaux de synchronisation',
     sendLogs: 'Envoyer les journaux',
-    devAccounts: 'Comptes de messagerie',
+    devAccounts: 'Mes boîtes mail',
     devBulkSend: 'Envoi groupé',
   },
   actions: {
@@ -134,7 +134,7 @@ const frFR: LocaleResource<typeof enUS> = {
     retry: 'Réessayez',
     noAccountsTitle: 'Connectez votre première boîte aux lettres',
     connectAccount: 'Connecter le compte de messagerie',
-    title: 'Courrier',
+    title: 'Boîtes mail',
     allAccounts: 'Tous les comptes',
     allMail: 'Tout le courrier',
     search: 'Rechercher du courrier',
@@ -166,7 +166,7 @@ const frFR: LocaleResource<typeof enUS> = {
       forums: 'Forums',
     },
     noAccounts:
-      'Connectez un compte de messagerie à partir de la page Comptes de messagerie pour afficher les messages synchronisés.',
+      'Connectez une boîte mail dans Mes boîtes mail pour afficher les messages synchronisés.',
     empty: 'Aucun message ne correspond à cette vue de boîte aux lettres.',
     selectMessage: 'Sélectionnez un message pour le lire.',
     conversation: 'Messages {{count}} dans cette conversation',
@@ -382,8 +382,8 @@ const frFR: LocaleResource<typeof enUS> = {
       'Ajoutée aux nouveaux messages rédigés depuis ce compte. Chaque compte a une seule signature par défaut.',
     imageTooLarge: 'Choisissez une image de 512 Ko au maximum.',
     imageUnsupported: 'Choisissez une image PNG, JPEG, GIF ou WebP.',
-    goToMail: 'Aller à Messagerie',
-    goToMailSettings: 'Aller à Connexions de boîtes mail',
+    goToMail: 'Aller à Boîtes mail',
+    goToMailSettings: 'Aller aux paramètres des boîtes mail',
     goToAccounts: 'Aller à Comptes',
     signaturesNeedAccount:
       'Une signature appartient à un compte de messagerie. Connectez d’abord un compte.',
@@ -446,7 +446,7 @@ const frFR: LocaleResource<typeof enUS> = {
       pending: 'Choisissez les dossiers pour lancer la synchronisation',
     },
     providers: {
-      title: 'Ajouter un compte de messagerie',
+      title: 'Connecter une boîte mail',
       description:
         'Choisissez un type de compte, puis autorisez-le ou saisissez les identifiants de la boîte aux lettres. Après la connexion, choisissez les dossiers à synchroniser ; les messages sont importés à partir de la date de synchronisation initiale. La synchronisation initiale peut prendre du temps selon le nombre de messages et le réseau. Suivez la progression dans les journaux de synchronisation.',
       accountType: 'Type de compte de messagerie',
@@ -473,7 +473,7 @@ const frFR: LocaleResource<typeof enUS> = {
       deactivate: 'Désactiver',
       deactivateTitle: 'Désactiver le compte de messagerie ?',
       deactivateDescription:
-        "Ce compte cessera de synchroniser et d'envoyer du courrier et sera masqué du centre de messagerie. Le courrier synchronisé restera disponible dans la gestion du courrier. Vous pourrez réactiver le compte plus tard.",
+        "Ce compte cessera de synchroniser et d'envoyer du courrier et sera masqué dans Boîtes mail. Le courrier synchronisé restera disponible dans Boîtes mail de l'équipe. Vous pourrez réactiver le compte plus tard.",
       deactivateCancel: 'Annuler',
       deactivateConfirm: 'Désactiver le compte',
       deactivating: 'Désactivation…',
@@ -518,7 +518,7 @@ const frFR: LocaleResource<typeof enUS> = {
       close: 'Fermer',
     },
     sendLogs: {
-      eyebrow: 'Courrier',
+      eyebrow: 'Boîtes mail',
       title: 'Envoyer les journaux',
       description:
         'Examinez les soumissions et les résultats récents de la livraison du courrier.',
@@ -540,7 +540,7 @@ const frFR: LocaleResource<typeof enUS> = {
     title: 'Terrain de jeu du courrier',
     description:
       "Exercez les API d'envoi et de synchronisation sur un compte connecté. Cette route est exclue des versions de production.",
-    accountsTitle: 'Comptes de messagerie',
+    accountsTitle: 'Mes boîtes mail',
     accountsDescription:
       'Connectez-vous et gérez vos comptes de messagerie et choisissez quand commencer la synchronisation des messages.',
     connectedAccountsTitle: 'Comptes connectés',
@@ -850,6 +850,11 @@ const frFR: LocaleResource<typeof enUS> = {
         title: 'Page après l’autorisation',
         description:
           'Là où arrivent les membres après avoir connecté une boîte.',
+      },
+      pushEnabled: {
+        title: 'Notifications push activées',
+        description:
+          "Active ou désactive la réception immédiate des nouveaux messages. Nécessite aussi l'URL et le secret du webhook.",
       },
       pushWebhookUrl: {
         title: 'URL du webhook de notification',

@@ -38,12 +38,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     page: 'ページあたり {{page}} · {{pageSize}}',
   },
   nav: {
-    myAccounts: '私のメールボックス',
-    mail: 'メール',
+    myAccounts: 'マイメールボックス',
+    mail: 'メールボックス',
     unread: '{{count}} 未読メッセージ',
     syncLogs: 'ログを同期する',
     sendLogs: 'ログを送信する',
-    devAccounts: 'メールアカウント',
+    devAccounts: 'マイメールボックス',
     devBulkSend: '一括送信',
   },
   actions: {
@@ -134,7 +134,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     retry: 'もう一度お試しください',
     noAccountsTitle: '最初のメールボックスを接続する',
     connectAccount: 'メールアカウントを接続する',
-    title: 'メール',
+    title: 'メールボックス',
     allAccounts: 'すべてのアカウント',
     allMail: 'すべてのメール',
     search: 'メール検索',
@@ -167,7 +167,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       forums: 'フォーラム',
     },
     noAccounts:
-      '同期されたメッセージを表示するには、[メール アカウント] ページからメール アカウントに接続します。',
+      '同期されたメッセージを表示するには、マイメールボックスでメールボックスを接続してください。',
     empty: 'このメールボックス ビューに一致するメッセージはありません。',
     selectMessage: 'メッセージを選択して読みます。',
     conversation: 'この会話内の {{count}} メッセージ',
@@ -381,8 +381,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     imageTooLarge: '512 KB 以下の画像を選択してください。',
     imageUnsupported:
       'PNG、JPEG、GIF、WebP のいずれかの画像を選択してください。',
-    goToMail: 'メールへ',
-    goToMailSettings: 'メールボックス接続へ',
+    goToMail: 'メールボックスへ',
+    goToMailSettings: 'メールボックス設定へ',
     goToAccounts: 'アカウントへ',
     signaturesNeedAccount:
       '署名はメールアカウントに属します。先にアカウントを接続してください。',
@@ -442,7 +442,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       pending: 'フォルダーを選択して同期を開始',
     },
     providers: {
-      title: 'メールアカウントの追加',
+      title: 'メールボックスを接続',
       description:
         'アカウントの種類を選択し、認証するかメールボックスの認証情報を入力します。接続後に同期するフォルダーを選択すると、初回同期の開始日以降のメールが取り込まれます。初回同期はメール数やネットワーク状況により時間がかかる場合があります。進捗は同期ログで確認できます。',
       accountType: 'メールアカウントの種類',
@@ -469,7 +469,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       deactivate: '無効化',
       deactivateTitle: 'メールアカウントを無効にしますか?',
       deactivateDescription:
-        'このアカウントはメールの同期と送信を停止し、メール センターから非表示になります。同期されたメールは引き続きメール管理で利用できます。アカウントは後で再度アクティブ化できます。',
+        'このアカウントはメールの同期と送信を停止し、メールボックスに表示されなくなります。同期済みのメールは引き続きチームメールボックスで閲覧できます。アカウントは後で再度有効にできます。',
       deactivateCancel: 'キャンセル',
       deactivateConfirm: 'アカウントを無効化する',
       deactivating: '無効化中…',
@@ -514,7 +514,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       close: '閉じる',
     },
     sendLogs: {
-      eyebrow: 'メール',
+      eyebrow: 'メールボックス',
       title: 'ログを送信する',
       description: '最近のメール配信の送信と結果を確認します。',
     },
@@ -535,7 +535,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     title: 'メールプレイグラウンド',
     description:
       '接続されたアカウントに対して送信 API と同期 API を実行します。このルートは実稼働ビルドから除外されます。',
-    accountsTitle: 'メールアカウント',
+    accountsTitle: 'マイメールボックス',
     accountsDescription:
       'メール アカウントに接続して管理し、メッセージの同期をいつ開始するかを選択します。',
     connectedAccountsTitle: '接続されたアカウント',
@@ -836,6 +836,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       oauthReturnUrl: {
         title: '承認後のページ',
         description: 'メールボックスを接続したメンバーが移動するページ。',
+      },
+      pushEnabled: {
+        title: 'プッシュを有効にする',
+        description:
+          '新着メールの即時受信をオンまたはオフにします。プッシュ Webhook URL とシークレットも必要です。',
       },
       pushWebhookUrl: {
         title: 'プッシュ Webhook URL',

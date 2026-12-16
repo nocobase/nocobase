@@ -57,14 +57,14 @@ function: Mailbox and message management
   },
   {
     "key": "mail-inbox.bulk-update",
-    "title": "A mail manager updates the selected Team mail messages together",
+    "title": "A mail manager updates the selected Team mailboxes messages together",
     "expected": "Only the selected messages show the requested change, marking read and archiving only after the manager confirms, and the page reports how many succeeded and failed.",
     "permission": true
   },
   {
     "key": "mail.team-view-vs-process",
-    "title": "Team mail lets supervisors read members' mail and only processors change it",
-    "expected": "With the Team mail page and View, a supervisor can read synchronized messages without marking them as read. Process also enables batch changes. The page alone reveals no messages.",
+    "title": "Team mailboxes lets supervisors read members' mail and only processors change it",
+    "expected": "With the Team mailboxes page and View, a supervisor can read synchronized messages without marking them as read. Process also enables batch changes. The page alone reveals no messages.",
     "permission": true,
     "requires": ["mail"]
   },
@@ -94,14 +94,14 @@ function: Mailbox and message management
   },
   {
     "key": "mail.team-filters",
-    "title": "A supervisor narrows Team mail by member, account, participant, read status, star and folder",
+    "title": "A supervisor narrows Team mailboxes by member, account, participant, read status, star and folder",
     "expected": "The list shows only matching synchronized messages, an invalid participant is reported as typed, and resetting restores the full list. On a phone, the filters beyond member and keyword open from a Filter button and the ones in use show as removable chips.",
     "permission": true,
     "requires": ["mail"]
   },
   {
     "key": "mail.team-detail",
-    "title": "A supervisor reads a member's message in Team mail",
+    "title": "A supervisor reads a member's message in Team mailboxes",
     "expected": "The detail shows the sender, every recipient, the folder and downloadable attachments, moves to the previous or next message, and explains a body not yet downloaded instead of offering to retry it.",
     "permission": true,
     "requires": ["mail"]

@@ -5428,6 +5428,9 @@ importers:
       '@nocobase/app-server':
         specifier: workspace:^
         version: link:../../app/app-server
+      '@nocobase/audit':
+        specifier: workspace:^
+        version: link:../../libs/audit
       '@nocobase/authorization':
         specifier: workspace:^
         version: link:../../libs/authorization
