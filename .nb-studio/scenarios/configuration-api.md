@@ -84,7 +84,8 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.deployment-policy",
     "title": "An administrator tries to override a deployment setting",
-    "expected": "The store refuses changes to backend connections, sign-in availability, system settings availability and locked paths."
+    "expected": "The store refuses changes to backend connections, sign-in availability, system settings availability and locked paths.",
+    "permission": true
   },
   {
     "key": "configuration-api.retention",
@@ -109,7 +110,8 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.channel-credentials",
     "title": "An administrator reads and exports the configuration of notification channels with custom names",
-    "expected": "For channels under any name, including one with a dot such as ops.cn, no webhook URL, signing secret, mail password, API key or SMS access key appears in plain text: `GET /api/config` and `nocobase config get` show them as [redacted], and `nocobase config store export` carries them only sealed, or lists them as omitted when no secrets keys are available."
+    "expected": "For channels under any name, including one with a dot such as ops.cn, no webhook URL, signing secret, mail password, API key or SMS access key appears in plain text: `GET /api/config` and `nocobase config get` show them as [redacted], and `nocobase config store export` carries them only sealed, or lists them as omitted when no secrets keys are available.",
+    "permission": true
   },
   {
     "key": "configuration-api.permissions",

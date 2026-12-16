@@ -33,7 +33,8 @@ function: Application configuration settings page
   {
     "key": "configuration-page.instance-sync",
     "title": "An operator checks whether every instance runs the latest configuration",
-    "expected": "Instance sync lists each instance with its sync state, store revision, pending restarts and load errors, and warns when instances are not notified at once or run with different deployment settings."
+    "expected": "Instance sync lists each instance with its sync state, store revision, pending restarts and load errors, and warns when instances are not notified at once or run with different deployment settings. Callers without Read are refused with 403.",
+    "permission": true
   },
   {
     "key": "configuration-page.read-only-entries",

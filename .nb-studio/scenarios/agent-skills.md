@@ -66,6 +66,12 @@ function: Agent skills
     "title": "A member who only reads skills opens the new skill page",
     "expected": "Opening /settings/skills/new without permission to manage skills shows that creating a skill needs that permission and a link back to the skills list, with no editor; a member who manages skills sees the editor.",
     "permission": true
+  },
+  {
+    "key": "agent-skills.personal-attach",
+    "title": "A member attaches a skill to their personal runtime or agent",
+    "expected": "The attached skill shows as attached on the member's own runtime or agent after a reload, without changing the global attachments an administrator manages.",
+    "permission": true
   }
 ]
 ```

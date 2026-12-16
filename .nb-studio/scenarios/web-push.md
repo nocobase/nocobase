@@ -59,6 +59,7 @@ function: Browser push notifications
     "key": "web-push.sign-out",
     "title": "A user signs out on a browser with push turned on",
     "expected": "Sign-out completes, the browser no longer appears among the user's devices and the installed app's icon badge is cleared.",
+    "permission": true,
     "requires": ["device"]
   },
   {
@@ -91,6 +92,12 @@ function: Browser push notifications
     "key": "web-push.app-badge",
     "title": "A user with unread inbox messages looks at the installed app's icon",
     "expected": "The icon shows the unread count and updates when messages are read.",
+    "requires": ["device"]
+  },
+  {
+    "key": "web-push.pause-resume",
+    "title": "A user pauses push on one browser and resumes it",
+    "expected": "A paused browser shows as paused in the push device list and receives no push notifications; after resuming, it shows as active and receives them again.",
     "requires": ["device"]
   }
 ]

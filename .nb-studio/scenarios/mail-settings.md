@@ -117,7 +117,8 @@ function: Mail settings and operations
   {
     "key": "mail-settings.provider-config",
     "title": "An administrator views a Provider's configuration",
-    "expected": "The Provider configuration dialog shows its instance name, type, status, source, connected accounts, servers or client ID, capabilities and, for Gmail and Microsoft 365, the OAuth redirect URL with a Copy button; secrets show only Set or Not set, and nothing can be edited."
+    "expected": "The Provider configuration dialog shows its instance name, type, status, source, connected accounts, servers or client ID, capabilities and, for Gmail and Microsoft 365, the OAuth redirect URL with a Copy button; secrets show only Set or Not set, and nothing can be edited.",
+    "permission": true
   },
   {
     "key": "mail-settings.provider-guide",
@@ -147,7 +148,8 @@ function: Mail settings and operations
   {
     "key": "mail-settings.runtime-readonly",
     "title": "An administrator checks the mail runtime configuration",
-    "expected": "The Runtime configuration tab groups the settings into synchronization and logs, OAuth and redirects, and push and job queue, shows each value with its source naming the MAIL_* variable when one is set, shows the push secret only as Set or Not set, and offers How to change instead of editing."
+    "expected": "The Runtime configuration tab groups the settings into synchronization and logs, OAuth and redirects, and push and job queue, shows each value with its source naming the MAIL_* variable when one is set, shows the push secret only as Set or Not set, and offers How to change instead of editing.",
+    "permission": true
   },
   {
     "key": "mail-settings.partial-failure",

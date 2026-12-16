@@ -42,6 +42,19 @@ function: Mail drafts and sending
     "title": "A user sends a message whose signature and template contain images",
     "expected": "The test recipient's mail app, such as Gmail on the web, shows the signature and template images in the message body.",
     "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.retry-own-send",
+    "title": "A user retries their own failed send",
+    "expected": "A failed send of the user's own message shows as pending again after retrying, then as sent once delivery succeeds.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.cancel-own-send",
+    "title": "A user cancels a pending send of their own",
+    "expected": "A pending send the user cancels shows as cancelled and the message is not delivered.",
+    "requires": ["mail"]
   }
 ]
 ```

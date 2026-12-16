@@ -60,6 +60,11 @@ function: Agent model services
     "key": "model-services.validate",
     "title": "An administrator corrects invalid service settings",
     "expected": "An invalid or missing Base URL is marked in red with its reason and holds back Test connection, Fetch models and each model's test; a vector size outside 1 to 8192 stays as typed with a red hint and Save stays disabled until it is fixed. Changing the provider, Base URL or API key clears the fetched models and test results."
+  },
+  {
+    "key": "model-services.toggle",
+    "title": "An operator turns a model service off and back on",
+    "expected": "A model service turned off shows as off in the list and its models are no longer offered when adding agents; after it is turned on again, it shows as on and its models are offered again."
   }
 ]
 ```

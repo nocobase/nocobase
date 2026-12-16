@@ -106,6 +106,11 @@ function: Application shell and plugin inventory
     "expected": "On a screen wider than 1440px plus the sidebar, a page declared full width and the covering child page it opens both span the whole content column beside the sidebar."
   },
   {
+    "key": "application.home-capability-links",
+    "title": "A user opens a capability from the home page",
+    "expected": "Each capability card on the home page opens that capability's own page, its System settings page for an administrator or the matching Personal settings page for a member; a card appears only when the viewer may open its page."
+  },
+  {
     "key": "application.enter-without-websocket",
     "title": "A signed-in user opens the application while WebSocket connections are blocked",
     "expected": "With /ws unreachable, the user goes straight to the home page and permitted pages load their data without a long wait or a full-screen connection error; after a few seconds a warning notice below the top bar says the network connection is unstable and pages can't update automatically, and the page stays usable."

@@ -136,7 +136,8 @@ function: Notification delivery and inbox
   {
     "key": "notifications.kind-text-restore",
     "title": "An administrator restores the built-in text of a notification kind",
-    "expected": "After confirming, the custom title and body are removed and the drawer reads Using the built-in text."
+    "expected": "After confirming, the custom title and body are removed and the drawer reads Using the built-in text. A read-only viewer sees no restore control, and a direct restore request is refused with 403.",
+    "permission": true
   },
   {
     "key": "notifications.test-channel",
@@ -170,7 +171,8 @@ function: Notification delivery and inbox
   {
     "key": "notifications.deliveries-recipient-masked",
     "title": "An administrator looks up an email delivery in the delivery log",
-    "expected": "Searching the full address finds the delivery, and the log and its drawer show the recipient as ch***@example.com (a phone number as +86138****8000), never the whole address."
+    "expected": "Searching the full address finds the delivery, and the log and its drawer show the recipient as ch***@example.com (a phone number as +86138****8000), never the whole address.",
+    "permission": true
   },
   {
     "key": "notifications.test-channel-rate-limited",

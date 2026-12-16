@@ -67,7 +67,8 @@ function: Personal and system API keys
   {
     "key": "api-keys.system-key-quick",
     "title": "An administrator sets a system key to read only",
-    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Activity lists the change."
+    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Activity lists the change.",
+    "permission": true
   },
   {
     "key": "api-keys.same-as-me-boundary",
@@ -79,6 +80,12 @@ function: Personal and system API keys
     "key": "api-keys.page-exclusion",
     "title": "An administrator limits a key to business actions",
     "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access or people-only actions and lists both under a folded Hidden note below the table. A request that explicitly grants page access is rejected, including for a page the administrator can open.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.auth-endpoint-keys",
+    "title": "A signed-in script manages a personal key through the sign-in service's key endpoints",
+    "expected": "A key created, renamed or deleted through the sign-in service's API key endpoints shows the same result on the personal API keys page, and the same limits apply: the key cannot hold actions its owner lacks.",
     "permission": true
   }
 ]

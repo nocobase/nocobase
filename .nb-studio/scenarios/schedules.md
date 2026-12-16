@@ -21,6 +21,11 @@ function: Schedules
     "title": "Schedules open read-only for viewers and switchable for managers",
     "expected": "With page access and Read, a member sees schedules without switches. Manage allows changing the schedule. A read-only API key can list schedules without page access and cannot change them.",
     "permission": true
+  },
+  {
+    "key": "schedules.switch",
+    "title": "An administrator pauses a schedule and turns it back on",
+    "expected": "A schedule switched off shows as paused with no next run time; switched on again, it shows as enabled with its next run time."
   }
 ]
 ```
