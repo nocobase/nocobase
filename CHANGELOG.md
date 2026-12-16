@@ -2,6 +2,30 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-16.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.1)
+
+### 🎉 New Features
+
+- **[Backup]** Back up and restore local application files while leaving external databases and remote storage in place. ([#12130](https://github.com/nocobase/nocobase/pull/12130))
+- **[Agents]**
+  - Choose the reasoning effort and a Coding Agent's runtime in the chat composer, and switch an existing conversation to another runtime with its next message; on narrow screens these options fold into one Conversation options button. ([#12145](https://github.com/nocobase/nocobase/pull/12145))
+  - Applications using the Agents plugin now offer a "Use <App> in agent" account menu entry that distributes a uniquely branded application CLI with a default Skill and permission-controlled onboarding. ([#12153](https://github.com/nocobase/nocobase/pull/12153))
+- **[Configuration]** Change the application's name, logos, theme, layout and default language in System settings, with a permission you can grant to a role. ([#12166](https://github.com/nocobase/nocobase/pull/12166))
+
+### 🚀 Improvements
+
+- **[App host]** Deploy large application releases faster with lower peak memory usage. ([#12143](https://github.com/nocobase/nocobase/pull/12143))
+- **[App templates]** Keep the sidebar footer consistent across application and settings pages with a compact layout showing the CE/Pro/EE edition badge and version. ([#12157](https://github.com/nocobase/nocobase/pull/12157))
+- **[Configuration]** Roles and permissions no longer list Application configuration; every signed-in user who knows the address can open the read-only page. ([#12165](https://github.com/nocobase/nocobase/pull/12165))
+
+### 🐛 Bug Fixes
+
+- **[Agents]** Context chips in the Agent panel now use the full available width before their labels are truncated, and long context under a sent message is no longer cut off at the start. ([#12115](https://github.com/nocobase/nocobase/pull/12115))
+- **[Permissions]** Creating many users in a single transaction now uses less memory when assigning default permissions. ([#12137](https://github.com/nocobase/nocobase/pull/12137))
+- **[CLI]** Local Default deployments now include the latest workspace server changes and locally linked plugins. ([#12146](https://github.com/nocobase/nocobase/pull/12146))
+- **[Agent runner]** Codex runs now retry a stalled startup once before sending the prompt and report the unresponsive step if startup fails. ([#12152](https://github.com/nocobase/nocobase/pull/12152))
+- **[Authentication]** Fix "How to enable" on the Authentication settings page not opening the single sign-on, social sign-in, two-factor and passkey guides. ([#12164](https://github.com/nocobase/nocobase/pull/12164))
+
 ## [nocobase-v3-beta/2026-12-15.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.2)
 
 ### 🎉 New Features

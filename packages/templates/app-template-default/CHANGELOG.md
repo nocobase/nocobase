@@ -1,5 +1,38 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.5
+
+### Minor Changes
+
+- 6dfdd78: System settings start with a new Application & appearance category. Its page, Interface and appearance, lets administrators change the application's name, logos, color scheme, theme, layout and default language through `/api/config/appearance`, with a permission a role can be granted (`config.appearance`).
+
+  The default language applies without a restart in applications that declare `apply: 'live'` for `i18n`, as the Default template now does. People who chose a language themselves keep it. `I18nRuntime` gains `setDefaultLocale()`, and `SYSTEM_SETTINGS_CATEGORIES` gains `application`, ordered before `account`.
+
+- bd4ee01: Keep the sidebar footer consistent between application and settings pages with a compact two-line layout showing the NocoBase product edition badge (`CE` / `Pro` / `EE`) and template version, and align the pinned System settings entry with the business menu rows.
+- dd7aa0a: Add branded application CLI onboarding ("Use <App> in agent") for external coding agents through `@nocobase/app-plugin-agents`: support fallback distribution directories in `@nocobase/app-cli-distribution`, add a `userMenuItems` extension point in `@nocobase/app-client`, register the `agents.cli/use` permission, `GET /api/agents/cli/info` route, automatic universal CLI build hook (`afterServerBuild`) with layered `storage/runners/dist` -> `dist/runners` lookup and default `@nocobase/agent-runner` npm pin, account-menu onboarding dialog (agent prompt, manual setup, API key env vars, token regeneration, and admin empty-state guidance), single-source `nocobase.cli` branding and default bundled CLI Skill in `@nocobase/app-template-default`, conflict-free brand derivation in `@nocobase/create-app`, and updated application CLI guidance in `@nocobase/app-skills`.
+
+### Patch Changes
+
+- Updated dependencies [6290703]
+- Updated dependencies [6dfdd78]
+- Updated dependencies [d9fd004]
+- Updated dependencies [63d47f3]
+- Updated dependencies [f41dd78]
+- Updated dependencies [9190175]
+- Updated dependencies [e9d3901]
+- Updated dependencies [1f2e5ee]
+- Updated dependencies [dd7aa0a]
+  - @nocobase/app-plugin-agents@2.0.0-beta.32
+  - @nocobase/app-plugin-config@0.1.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.21
+  - @nocobase/i18n@2.0.0-beta.4
+  - @nocobase/app-plugin-authentication@2.0.0-beta.34
+  - @nocobase/app-cli@1.0.0-beta.52
+  - @nocobase/authorization@1.0.0-beta.21
+  - @nocobase/app-plugin-file@1.0.0-beta.41
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.33
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.25
+
 ## 3.0.0-beta.4
 
 ### Minor Changes

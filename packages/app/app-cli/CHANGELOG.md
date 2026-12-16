@@ -1,5 +1,18 @@
 # @nocobase/app-cli
 
+## 1.0.0-beta.52
+
+### Minor Changes
+
+- 9190175: Back up and restore local application files without connecting to an external database, keeping remote disks as references.
+
+### Patch Changes
+
+- e9d3901: Build and package the current workspace server code and linked plugins when deploying a local Default application.
+- Updated dependencies [6dfdd78]
+- Updated dependencies [9190175]
+  - @nocobase/app-server@5.0.0-beta.21
+
 ## 1.0.0-beta.51
 
 ### Patch Changes

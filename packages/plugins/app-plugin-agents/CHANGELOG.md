@@ -1,5 +1,30 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.32
+
+### Minor Changes
+
+- 63d47f3: Choose the reasoning effort and a Coding Agent's runtime in the chat composer. A Chat Agent offers every thinking level: a new chat starts with the one chosen, and an existing chat saves a change at once. A Coding Agent offers the levels its runtimes report, and each message carries the chosen one. A new Coding Agent conversation can start on a chosen online runtime or on Auto, which follows the person's preference; an existing one can switch to another online runtime after a confirmation, and the switch applies with the next message, with a notice to undo it until then. A chosen runtime that goes offline holds the message until the person chooses again, and a switch the server refuses is kept for the next try. An existing conversation without a model to choose names its agent in the composer wherever it is shown, so `ConversationView` no longer takes `identity`. Where the composer is narrow, such as the side panel or a phone, the effort, the runtime and web search fold into one Conversation options button that marks a non-default choice. `GET /api/agents/chatAgents` now lists each Coding Agent's online runtimes the caller may start a conversation on, and `GET /api/agents/conversations/{id}/runners` says whether each runtime is shared with the team or personal.
+- dd7aa0a: Add branded application CLI onboarding ("Use <App> in agent") for external coding agents through `@nocobase/app-plugin-agents`: support fallback distribution directories in `@nocobase/app-cli-distribution`, add a `userMenuItems` extension point in `@nocobase/app-client`, register the `agents.cli/use` permission, `GET /api/agents/cli/info` route, automatic universal CLI build hook (`afterServerBuild`) with layered `storage/runners/dist` -> `dist/runners` lookup and default `@nocobase/agent-runner` npm pin, account-menu onboarding dialog (agent prompt, manual setup, API key env vars, token regeneration, and admin empty-state guidance), single-source `nocobase.cli` branding and default bundled CLI Skill in `@nocobase/app-template-default`, conflict-free brand derivation in `@nocobase/create-app`, and updated application CLI guidance in `@nocobase/app-skills`.
+
+### Patch Changes
+
+- 6290703: Let a context chip in the Agent panel's composer, and the chips under a sent message, use the full width available before truncating its label.
+- Updated dependencies [6dfdd78]
+- Updated dependencies [d9fd004]
+- Updated dependencies [9190175]
+- Updated dependencies [e9d3901]
+- Updated dependencies [1f2e5ee]
+- Updated dependencies [dd7aa0a]
+  - @nocobase/app-client@4.0.0-beta.22
+  - @nocobase/app-server@5.0.0-beta.21
+  - @nocobase/i18n@2.0.0-beta.4
+  - @nocobase/app-plugin-authentication@2.0.0-beta.34
+  - @nocobase/app-cli@1.0.0-beta.52
+  - @nocobase/authorization@1.0.0-beta.21
+  - @nocobase/app-cli-distribution@0.1.0-beta.5
+  - @nocobase/app-plugin-file@1.0.0-beta.41
+
 ## 2.0.0-beta.31
 
 ### Patch Changes

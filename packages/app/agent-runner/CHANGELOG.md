@@ -1,5 +1,11 @@
 # @nocobase/agent-runner
 
+## 0.1.0-beta.45
+
+### Patch Changes
+
+- f149ec8: Retry stalled Codex startup once before submitting the prompt and report the unresponsive step promptly if startup fails.
+
 ## 0.1.0-beta.44
 
 ### Patch Changes

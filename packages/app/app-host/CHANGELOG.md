@@ -1,5 +1,18 @@
 # @nocobase/app-host
 
+## 0.1.0-beta.33
+
+### Minor Changes
+
+- 9190175: Back up and restore local application files without connecting to an external database, keeping remote disks as references.
+
+### Patch Changes
+
+- c11875f: Reduce deployment time and peak memory for large application archives by validating and extracting them with native tar and optional pigz.
+- Updated dependencies [6dfdd78]
+- Updated dependencies [9190175]
+  - @nocobase/app-server@5.0.0-beta.21
+
 ## 0.1.0-beta.32
 
 ### Patch Changes

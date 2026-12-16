@@ -2,6 +2,30 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-16.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.1)
+
+### 🎉 新特性
+
+- **[备份]** 现在可以单独备份和还原应用的本地文件，外部数据库和远程存储保持不变。 ([#12130](https://github.com/nocobase/nocobase/pull/12130))
+- **[Agent]**
+  - 在对话输入框中选择推理强度和 Coding Agent 的执行机，已有对话可在发送下一条消息时切换到其他执行机；窄屏下这些选项收进一个「会话选项」按钮。 ([#12145](https://github.com/nocobase/nocobase/pull/12145))
+  - 启用 Agents 插件的应用现在会在用户菜单提供「在 agent 中使用」入口，支持独立品牌的应用 CLI 分发、默认 Skill 与基于权限的接入引导。 ([#12153](https://github.com/nocobase/nocobase/pull/12153))
+- **[配置]** 可在系统设置中修改应用名称、Logo、主题、布局和默认语言，并可将该权限授予角色。 ([#12166](https://github.com/nocobase/nocobase/pull/12166))
+
+### 🚀 优化
+
+- **[应用托管]** 部署大型应用发布包时，解压更快，峰值内存占用更低。 ([#12143](https://github.com/nocobase/nocobase/pull/12143))
+- **[应用模板]** 统一首页与系统设置页的侧边栏底部样式，展示 CE/Pro/EE 版本标识与版本号，并对齐底部系统设置入口。 ([#12157](https://github.com/nocobase/nocobase/pull/12157))
+- **[配置]** 角色和权限中不再列出「应用配置」；登录用户知道地址即可打开这个只读页面。 ([#12165](https://github.com/nocobase/nocobase/pull/12165))
+
+### 🐛 修复
+
+- **[Agent]** Agent 面板中的上下文标签会先占满可用宽度再截断，已发送消息下方的长上下文也不再被切掉开头。 ([#12115](https://github.com/nocobase/nocobase/pull/12115))
+- **[权限]** 在同一事务中批量创建用户时，分配默认权限所需的内存更少。 ([#12137](https://github.com/nocobase/nocobase/pull/12137))
+- **[命令行]** 本地 Default 应用的部署包现在会包含工作区最新的服务端改动和本地链接的插件。 ([#12146](https://github.com/nocobase/nocobase/pull/12146))
+- **[Agent 运行器]** Codex 任务在发送提示词前遇到启动卡死时会自动重试一次，启动失败时会指出卡住的步骤。 ([#12152](https://github.com/nocobase/nocobase/pull/12152))
+- **[认证]** 修复身份认证设置页点击「如何开启」后，单点登录、社交账号、两步验证和通行密钥的引导页打不开的问题。 ([#12164](https://github.com/nocobase/nocobase/pull/12164))
+
 ## [nocobase-v3-beta/2026-12-15.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-15.2)
 
 ### 🎉 新特性

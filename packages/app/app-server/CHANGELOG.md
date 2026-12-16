@@ -1,5 +1,20 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.21
+
+### Minor Changes
+
+- 6dfdd78: System settings start with a new Application & appearance category. Its page, Interface and appearance, lets administrators change the application's name, logos, color scheme, theme, layout and default language through `/api/config/appearance`, with a permission a role can be granted (`config.appearance`).
+
+  The default language applies without a restart in applications that declare `apply: 'live'` for `i18n`, as the Default template now does. People who chose a language themselves keep it. `I18nRuntime` gains `setDefaultLocale()`, and `SYSTEM_SETTINGS_CATEGORIES` gains `application`, ordered before `account`.
+
+- 9190175: Back up and restore local application files without connecting to an external database, keeping remote disks as references.
+
+### Patch Changes
+
+- Updated dependencies [6dfdd78]
+  - @nocobase/i18n@2.0.0-beta.4
+
 ## 5.0.0-beta.20
 
 ### Minor Changes
