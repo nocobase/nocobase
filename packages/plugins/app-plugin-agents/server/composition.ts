@@ -6,6 +6,9 @@ import { OnlineAgentUIStreams } from './online/agent/transport/streams.js';
 import type { OnlineAgentRecoveryConfig } from './online/agent/types.js';
 import { OnlineAgentConfigurator } from './online/agent/configuration.js';
 import { registerChatAgentScope } from './online/agent/chat-agent-scope.js';
+import { chatAudienceOf, mayChat } from '../shared/agents.js';
+import { forbidden, invalid } from './kernel/errors.js';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { usableChatAgents } from './core/agents/chat-agents.js';
 import { RunnerOnlineAgentAdapter } from './online/agent/runner/backend.js';
 import type { ServiceResolver } from '@nocobase/service-provider';
@@ -600,6 +603,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     people,
     settings: chat,
     nativeAvailable,
+    onlineAgent: () => onlineAgent,
     chatAgents: async (audience) =>
       usableChatAgents(
         await agents.list(),
@@ -661,6 +665,33 @@ export function createAgents(deps: AgentsDeps): Agents {
   });
   const onlineAgent = new OnlineAgentService({
     linkFirstMessage: conversations.links.linkFirstMessage,
+    async chatAgent(context, id) {
+      const agent = await findAgent(tx.read(), id);
+      if (agent?.source !== 'service' || !agent.chat) return null;
+      if (agent.chatRoles?.length) {
+        const sets = deps.resolver?.resolve(authorizationToken).permissionSets;
+        const identity = context.authorization.identity;
+        if (
+          !sets ||
+          !mayChat(
+            agent,
+            chatAudienceOf(
+              await sets.getEffective(identity),
+              (key) => sets.protection(key)?.unrestricted === true,
+            ),
+          )
+        )
+          throw forbidden('You may not chat with this agent.');
+      }
+      if (
+        !modelServicesEnabled ||
+        !usableChatAgents([agent], await modelServices.list(), 'all').length
+      )
+        throw invalid('This Chat Agent is unavailable.', {
+          reason: 'CHAT_AGENT_UNAVAILABLE',
+        });
+      return agent.chat;
+    },
     nativeEnabled: modelServicesEnabled,
     configurator,
     sandboxProvider: createSandboxProvider({

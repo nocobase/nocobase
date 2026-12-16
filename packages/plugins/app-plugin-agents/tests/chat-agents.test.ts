@@ -3,6 +3,8 @@
  * removed there, offered by name in the chat panel (`GET agents/models?chatAgents=true`), and the only way a panel
  * chat reaches a model. They never take work: dispatch and the roster know only Runner agents.
  */
+import type { AuthorizationContext } from '@nocobase/authorization/core';
+import { startMockOpenAI } from './mock-openai.js';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { chatAgentId } from '../server/core/agents/index.js';
@@ -41,6 +43,117 @@ describe('Chat Agents', () => {
         user,
       })
     ).body.data;
+
+  it('creates native conversations by Chat Agent ID with the same binding and permissions as the panel', async () => {
+    await setUp();
+    await add({
+      modelService: 'acme-ai',
+      agents: [{ model: 'fast' }, { model: 'deep', effort: 'high' }],
+    });
+    const agentId = chatAgentId('acme-ai', 'deep');
+    const selectedModel = { modelService: 'acme-ai', model: 'deep' };
+    const create = (body: unknown, role = 'sales') =>
+      h.request('POST', '/agents/conversations', {
+        user: 'alice',
+        headers: { 'x-test-roles': role },
+        body,
+      });
+    const patch = await h.request('PATCH', '/agents/' + agentId, {
+      user: 'admin',
+      can: MANAGE,
+      body: {
+        chatRoles: ['sales'],
+        webSearch: false,
+        expectedRevision: (await h.services.agents.get(agentId)).revision,
+      },
+    });
+    expect(patch.status).toBe(200);
+    expect((await create({ agentId }, 'other')).status).toBe(403);
+    for (const body of [
+      { agentId, selectedModel: { ...selectedModel, model: 'fast' } },
+      { agentId, projectId: 'project' },
+    ]) {
+      expect((await create(body)).status).toBe(400);
+    }
+    for (const body of [
+      { agentId },
+      { config: { agentId, webSearch: true }, selectedModel },
+      { agentId: 'online', selectedModel },
+    ]) {
+      const response = await create(body);
+      expect(response.status).toBe(201);
+      expect(response.body.data).toMatchObject({
+        mode: 'online',
+        agent: { id: agentId },
+      });
+      const config = await h.request(
+        'GET',
+        '/agents/conversations/' + response.body.data.id + '/config',
+        { user: 'alice' },
+      );
+      expect(config.body.data).toMatchObject({
+        agentId: 'online',
+        selectedModel,
+        thinking: 'high',
+        webSearch: false,
+        scope: ['agents.chatAgent'],
+      });
+    }
+    await h.services.agents.update(agentId, 'admin', {
+      enabled: false,
+      expectedRevision: (await h.services.agents.get(agentId)).revision,
+    });
+    const denied = await create({ agentId });
+    expect(denied.status).toBe(400);
+    expect(denied.body.error.metadata).toMatchObject({
+      reason: 'CHAT_AGENT_UNAVAILABLE',
+    });
+  });
+
+  it('starts an application conversation with the trusted owner and a named Chat Agent', async () => {
+    h = await createHarness({ chatAgents: false });
+    const upstream = await startMockOpenAI();
+    try {
+      await h.services.models.services.create({
+        title: 'Local',
+        provider: 'openai-compatible',
+        baseUrl: upstream.url,
+        models: [{ value: 'chat' }],
+      });
+      await add({ modelService: 'local', agents: [{ model: 'chat' }] });
+      const agentId = chatAgentId('local', 'chat');
+      const owner = {
+        user: { id: 'alice' },
+        authorization: {
+          identity: { principal: { type: 'user', id: 'alice' } },
+        } as AuthorizationContext,
+        credentials: { kind: 'test-session' },
+      };
+      h.services.conversations.sources.register({
+        key: 'record',
+        title: { key: 'Record', ns: '' },
+      });
+      const started = await h.services.conversations.start(owner, {
+        source: 'record',
+        agentId,
+        text: 'Review this record',
+      });
+      expect(started.conversation).toMatchObject({
+        source: 'record',
+        mode: 'online',
+        agent: { id: agentId },
+      });
+      expect(started.message.content.content).toBe('Review this record');
+      const session = await h.services.onlineAgent.realtime(owner, {
+        sessionId: started.conversation.id,
+      });
+      const stream = await session.receive();
+      await stream?.pipeTo(new WritableStream());
+      expect(upstream.requests[0]?.model).toBe('chat');
+    } finally {
+      await upstream.close();
+    }
+  });
 
   it('adds one per chat model, named after the service and model, and refuses a second or a model the service lacks', async () => {
     await setUp();

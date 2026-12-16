@@ -205,7 +205,9 @@ export const CreateSchema: z.ZodObject<
     .min(1)
     .max(64)
     .optional()
-    .describe('The agent to start the conversation with.'),
+    .describe(
+      'Chat Agent ID for its native model, online for native model selection, or a Runner agent ID.',
+    ),
   title: z
     .string()
     .max(CONVERSATION_TITLE_MAX * 2)
@@ -455,7 +457,7 @@ export function chatRequestHelpers(services: Agents): {
   mayChatWith: (
     context: Context<AdminEnv>,
     agentId: string | null | undefined,
-  ) => Promise<void>;
+  ) => Promise<Agent | null>;
   chatAgentFor: (
     context: Context<AdminEnv>,
     ref: ModelRef | null | undefined,
@@ -509,12 +511,15 @@ export function chatRequestHelpers(services: Agents): {
   const mayChatWith = async (
     context: Context<AdminEnv>,
     agentId: string | null | undefined,
-  ): Promise<void> => {
-    if (!agentId || agentId === 'online') return;
+  ): Promise<Agent | null> => {
+    if (!agentId || agentId === 'online') return null;
     const agent = await findAgent(services.tx.read(), agentId);
-    if (!agent?.chatRoles?.length) return;
-    if (!mayChat(agent, await context.get('caller').chatAudience()))
+    if (
+      agent?.chatRoles?.length &&
+      !mayChat(agent, await context.get('caller').chatAudience())
+    )
       throw forbidden('You may not chat with this agent.');
+    return agent;
   };
   /**
    * The Chat Agent a chat-panel conversation answers with: the usable Chat Agent of `ref`, the model it names; without
@@ -655,7 +660,10 @@ export { ChatSettingsPatchSchema } from '../core/conversations/index.js';
 export { RUN_SELF_ACTION } from '../core/callers/index.js';
 export { PANEL_CHAT_SOURCES } from '../core/agents/index.js';
 export { isReasoningLevel } from '../../shared/models.js';
-export { CHAT_AGENT_SCOPE } from '../online/agent/chat-agent-scope.js';
+export {
+  chatAgentOptions,
+  CHAT_AGENT_SCOPE,
+} from '../online/agent/chat-agent-scope.js';
 export { forbidden } from '../kernel/errors.js';
 export { invalid } from '../kernel/errors.js';
 export { decodePageToken } from '../kernel/http.js';

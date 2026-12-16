@@ -724,7 +724,7 @@ export interface CreateConversationRequest {
     webSearch?: boolean;
   };
   readonly selectedModel?: { modelService: string; model: string };
-  /** Selects the native `online` executor or a callable Runner agent for a new conversation. */
+  /** Selects a Chat Agent by ID, the native `online` executor or a callable Runner agent for a new conversation. */
   readonly agentId?: string;
   /** An explicit title (`user`); otherwise the first message gives one. */
   readonly title?: string;

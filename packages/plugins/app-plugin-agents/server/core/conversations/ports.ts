@@ -44,6 +44,7 @@ import type { Tx } from '../../kernel/tx.js';
 import type { NewInput, SubjectBinding } from '../runs/index.js';
 import type { PageContextKinds } from './page-context.js';
 import type {
+  OnlineAgentContext,
   OnlineAgentConfig,
   OnlineAgentJson,
 } from '../../online/agent/types.js';
@@ -232,7 +233,7 @@ export interface ConversationService {
   list(userId: string, query: ConversationListQuery): Promise<ConversationPage>;
   /** Starts no run; the first message does. */
   create(
-    userId: string,
+    owner: string | OnlineAgentContext,
     request: CreateConversationRequest,
     runnerConfig?: OnlineAgentConfig,
   ): Promise<ConversationDetail>;
@@ -277,7 +278,7 @@ export interface ConversationService {
   withdraw(userId: string, id: string, messageId: string): Promise<void>;
   /** A new conversation and its first message (`StartConversationRequest`): the application pages' buttons. */
   start(
-    userId: string,
+    owner: string | OnlineAgentContext,
     request: StartConversationRequest,
   ): Promise<SendMessageResult>;
   markRead(userId: string, id: string): Promise<ConversationDetail>;
