@@ -52,6 +52,9 @@ const config = () => [
         options: [
           { value: 'one', name: 'Model One' },
           { value: 'two', name: 'Model Two' },
+          ...(process.env.ACP_FIXTURE_TURNS
+            ? [{ value: 'gemini-4-neon', name: 'Gemini 4 Neon' }]
+            : []),
         ],
       },
     ],
@@ -209,6 +212,30 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
       mode !== 'bypass'
     )
       return error(-32603, 'Expected bypass mode before prompting');
+    if (process.env.ACP_FIXTURE_TURNS) {
+      for (const turnUsage of JSON.parse(process.env.ACP_FIXTURE_TURNS)) {
+        send({
+          method: 'session/update',
+          params: {
+            sessionId: 'fixture-session',
+            update: {
+              sessionUpdate: 'usage_update',
+              used: 9208,
+              size: 1048576,
+              _meta: { antigravity: { turnUsage } },
+            },
+          },
+        });
+      }
+    }
+    if (process.env.ACP_FIXTURE_ERROR)
+      return send({ id, error: JSON.parse(process.env.ACP_FIXTURE_ERROR) });
+    if (variant === 'quota') return error(429, 'RESOURCE_EXHAUSTED');
+    if (variant === 'usageWarning') {
+      update('⚠ Individual quota reached. Please upgrade your subscription ');
+      update('to increase your limits. Resets in 4h33m33s.');
+      return;
+    }
     if (variant === 'promptAuth') return error(-32000);
     if (variant === 'hang') {
       pending = id;

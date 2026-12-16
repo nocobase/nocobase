@@ -199,3 +199,41 @@ export function classifyClaudeFailure(
   }
   return { reason: 'unknown', message };
 }
+
+/** ACP request failures can carry the HTTP status as the JSON-RPC code or hide it in the detail. */
+export function classifyAcpFailure(
+  message: string,
+  status?: number,
+): FailureReason | undefined {
+  if (usageExhausted(message)) return 'toolQuota';
+  const availability = classifyProviderAvailability(message, status);
+  if (availability) return availability;
+  if (
+    /\bconnection (?:closed|lost|reset|aborted)|\bdisconnected\b|\bbroken pipe\b/i.test(
+      message,
+    )
+  )
+    return 'toolNetwork';
+  if (
+    status === 401 ||
+    /\b401\b|not logged in|invalid api key|authentication (?:failed|required)|unauthori[sz]ed|unauthenticated|expired (?:access )?token/i.test(
+      message,
+    )
+  )
+    return 'toolAuth';
+  if (
+    /\b(?:rate[ _-]?limit(?:ed|ing)?|(?:requests|tokens) per (?:minute|second)|RPM|TPM)\b/i.test(
+      message,
+    )
+  )
+    return 'toolRateLimit';
+  if (
+    /resource[ _-]?exhausted|insufficient_quota|quota[ _-](?:reached|exceeded|exhausted|depleted)|(?:exceeded|exhausted|reached) (?:your |the )?(?:[\w-]+ ){0,4}quota|out of (?:quota|credits)|credit balance|usage[ _-]limit/i.test(
+      message,
+    )
+  )
+    return 'toolQuota';
+  if (status === 403 || /\b403\b/.test(message)) return 'toolAuth';
+  if (status === 429 || /\b429\b|too many requests/i.test(message))
+    return 'toolRateLimit';
+}

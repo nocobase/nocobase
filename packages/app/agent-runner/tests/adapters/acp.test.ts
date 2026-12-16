@@ -1,3 +1,4 @@
+import * as detection from '../../src/agent/adapters/detect-exec.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   chmod,
@@ -1125,5 +1126,174 @@ it.each(['max_tokens', 'refusal', 'cancelled', 'crash'])(
     expect(ends[0].content).toBe(
       variant === 'crash' ? undefined : 'Partial safe answer.',
     );
+  },
+);
+
+it.each([
+  [429, 'Quota exceeded', 'toolQuota'],
+  [429, 'Usage limit reached', 'toolQuota'],
+  [-32603, 'insufficient credit balance', 'toolQuota'],
+  [429, 'Rate limit exceeded. Try again later.', 'toolRateLimit'],
+  [
+    429,
+    'RESOURCE_EXHAUSTED: requests per minute quota exceeded',
+    'toolRateLimit',
+  ],
+  [503, 'upstream unavailable', 'toolNetwork'],
+  [-32603, 'Connection closed', 'toolNetwork'],
+  [401, 'Sign in', 'toolAuth'],
+  [403, 'model not found', 'modelUnavailable'],
+])('classifies ACP request errors (%s %s)', async (code, message, reason) => {
+  const f = await fixture(
+    '',
+    {},
+    { ACP_FIXTURE_ERROR: JSON.stringify({ code, message }) },
+  );
+  const handle = f.adapter.start(f.session);
+  expect(await handle.result).toMatchObject({
+    exit: 'error',
+    error: { reason },
+  });
+  const events: AdapterEvent[] = [];
+  for await (const event of handle.events) events.push(event);
+  expect(events.some((event) => event.meta?.quota)).toBe(
+    reason === 'toolQuota',
+  );
+});
+
+const steps = JSON.stringify([
+  {
+    inputTokens: 9187,
+    outputTokens: 21,
+    cachedReadTokens: 0,
+    cachedWriteTokens: 0,
+    thoughtTokens: 19,
+    totalTokens: 9208,
+  },
+  { inputTokens: 'bad', outputTokens: 10 },
+  {
+    inputTokens: 10,
+    outputTokens: 4,
+    cachedReadTokens: 3,
+    cachedWriteTokens: 1,
+    thoughtTokens: 2,
+    totalTokens: 14,
+  },
+]);
+it.each([
+  ['quota', 'error', 'ok'],
+  ['usageWarning', 'error', 'ok'],
+  ['quota', 'error', 'timeout'],
+  ['quota', 'error', 'invalid'],
+  ['usage', 'completed', 'timeout'],
+  ['usage', 'completed', 'ok'],
+  ['hang', 'aborted', 'skip'],
+  ['crash', 'error', 'skip'],
+])(
+  'retains Antigravity usage on %s with %s result and %s quota query',
+  async (variant, exit, query) => {
+    const f = await fixture(
+      variant,
+      { id: 'antigravity' },
+      { ACP_FIXTURE_TURNS: steps },
+    );
+    const execute = vi.fn<detection.DetectExecFn>(
+      async (_file, _args, options) => {
+        expect(options?.signal).toBeDefined();
+        if (query === 'timeout')
+          throw new DOMException('Timed out', 'TimeoutError');
+        return {
+          code: 0,
+          stdout:
+            query === 'invalid'
+              ? '{'
+              : JSON.stringify({
+                  command: {
+                    data: {
+                      groups: [
+                        {
+                          name: 'Gemini Models',
+                          buckets: [
+                            {
+                              window: '5h',
+                              remaining_fraction:
+                                exit === 'completed' ? 0.5 : 0,
+                              reset_time: '2030-12-21T06:18:27Z',
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  },
+                }),
+        };
+      },
+    );
+    using probe = vi.spyOn(detection, 'detectExec').mockReturnValue(execute);
+    const control = new AbortController();
+    const handle = f.adapter.start({
+      ...f.session,
+      model: 'gemini-4-neon',
+      abort: control.signal,
+    });
+    const events: AdapterEvent[] = [];
+    for await (const event of handle.events) {
+      events.push(event);
+      if (
+        variant === 'hang' &&
+        event.content === 'context' &&
+        events.filter((e) => e.content === 'context').length === 3
+      )
+        control.abort();
+    }
+    const usage = [
+      {
+        tool: 'antigravity',
+        model: 'gemini-4-neon',
+        ...(variant === 'usage'
+          ? { inputTokens: 5, outputTokens: 3 }
+          : {
+              inputTokens: 9197,
+              outputTokens: 25,
+              cacheReadTokens: 3,
+              cacheWriteTokens: 1,
+              reasoningTokens: 21,
+            }),
+      },
+    ];
+    const result = await handle.result;
+    expect(result.exit).toBe(exit);
+    expect(result.usage).toEqual(usage);
+    expect(
+      events.filter((e) => e.type === 'usage').map((e) => e.meta?.usage),
+    ).toEqual([usage]);
+    expect(execute).toHaveBeenCalledTimes(query === 'skip' ? 0 : 1);
+    if (query === 'skip') return;
+    expect(probe).toHaveBeenCalledWith(f.env);
+    expect(execute.mock.calls[0][1]).toEqual(['usage', '--json']);
+    if (exit === 'error') expect(result.error?.reason).toBe('toolQuota');
+    const reports = events
+      .filter((e) => e.content === 'quota')
+      .map((e) => e.meta?.quota);
+    if (query !== 'ok' && exit === 'completed') expect(reports).toEqual([]);
+    else
+      expect(reports).toEqual([
+        {
+          windows: [
+            {
+              scope: 'provider',
+              target: 'gemini',
+              exhausted: exit === 'error',
+              ...(query === 'ok'
+                ? {
+                    window: 'five_hour',
+                    usedPercent: exit === 'error' ? 100 : 50,
+                    resetsAt: '2030-12-21T06:18:27.000Z',
+                  }
+                : { window: 'account', resetsAt: null }),
+            },
+          ],
+        },
+      ]);
   },
 );
