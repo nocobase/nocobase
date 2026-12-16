@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../locales/en-US.js';
@@ -217,6 +217,23 @@ describe('the frame of the Authentication page', () => {
       screen.getByTestId('shared-page-header'),
     );
     expect(container).toContainElement(screen.getByRole('status'));
+  });
+
+  it('renders the setup guide its address names', () => {
+    i18n.resource = enUS;
+    render(
+      <MemoryRouter initialEntries={['/settings/authentication/sso?type=sso']}>
+        <Routes>
+          <Route
+            path='/settings/authentication'
+            element={<AuthenticationSettingsPage />}
+          >
+            <Route path='sso' element={<p>Single sign-on guide</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Single sign-on guide')).toBeInTheDocument();
   });
 });
 

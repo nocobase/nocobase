@@ -60,7 +60,7 @@ describe('the settings pages the authentication plugin registers', () => {
   });
 
   it('keeps the guides under a single Authentication page when the page is replaced', () => {
-    // A replacement renders no outlet for children; the guides must not depend on one.
+    // The guides render in the page's outlet, which a replacement has to place itself.
     expect(
       byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.children?.map(
         (child) => child.id,
