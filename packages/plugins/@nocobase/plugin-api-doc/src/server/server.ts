@@ -49,7 +49,6 @@ export class PluginAPIDocServer extends Plugin {
       },
       only: ['get', 'getUrls'],
     });
-    this.app.acl.allow('swagger', ['get', 'getUrls'], 'loggedIn');
     this.app.acl.registerSnippet({
       name: ['pm', this.name, 'documentation'].join('.'),
       actions: ['swagger:*'],
