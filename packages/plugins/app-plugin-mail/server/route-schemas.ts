@@ -8,6 +8,7 @@ import {
   type MailAccountView,
   type MailAdminAccountView,
   type MailManagedSubmissionView,
+  type MailSettingsChange,
   type MailSettingsOverview,
   type MailSettingsProviderView,
   type MailCreateSettingsProviderInput,
@@ -32,7 +33,6 @@ import {
   type MailSyncRunView,
   type MailTemplate,
 } from '../shared/mail.js';
-import { BUILT_IN_PROVIDER_TYPES } from './provider-settings.js';
 import {
   isMailReturnUrl,
   isMailWebhookUrl,
@@ -1418,6 +1418,9 @@ function settingValue<T extends z.ZodType>(value: T) {
   return z.object({
     value,
     source: settingSource,
+    variable: z.string().optional().meta({
+      description: 'The environment variable that sets it.',
+    }),
     editable: z.boolean().optional().meta({
       description: 'Whether a value saved at runtime would apply.',
     }),
@@ -1441,12 +1444,6 @@ const MailProviderSettingsSummarySchema = z
   .object({
     imap: providerServerSummary,
     smtp: providerServerSummary,
-    values: z
-      .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
-      .optional()
-      .meta({
-        description: 'The declared fields of a registered Provider type.',
-      }),
     sentCopyMode: z.string().optional(),
     sentFolder: z.string().optional(),
     clientId: z.string().optional(),
@@ -1519,52 +1516,31 @@ const enabled = z.boolean().optional().meta({
     '`false` keeps the Provider but stops its accounts from connecting, synchronizing and sending.',
 });
 
-const customSettings = z
-  .record(
-    z.string(),
-    z.union([z.string().max(8192), z.number(), z.boolean()]).nullable(),
-  )
-  .meta({
-    description:
-      'The fields a registered Provider type declares, by name; `null` clears an optional one. `providerTypes` of the overview lists them.',
-  });
-
 export const CreateSettingsProviderInput: z.ZodType<
   MailCreateSettingsProviderInput,
   MailCreateSettingsProviderInput
-> = z.union([
+> = z.discriminatedUnion('type', [
   z.strictObject({
     name: providerName.optional(),
     title: providerTitle.optional(),
-    type: z.string().refine((type) => !BUILT_IN_PROVIDER_TYPES.has(type), {
-      message: 'Built-in types take their own fields instead of settings.',
-    }),
+    type: z.literal('gmail'),
     enabled,
-    settings: customSettings,
+    ...gmailSettings,
   }),
-  z.discriminatedUnion('type', [
-    z.strictObject({
-      name: providerName.optional(),
-      title: providerTitle.optional(),
-      type: z.literal('gmail'),
-      enabled,
-      ...gmailSettings,
-    }),
-    z.strictObject({
-      name: providerName.optional(),
-      title: providerTitle.optional(),
-      type: z.literal('microsoft'),
-      enabled,
-      ...microsoftSettings,
-    }),
-    z.strictObject({
-      name: providerName.optional(),
-      title: providerTitle.optional(),
-      type: z.literal('imap-smtp'),
-      enabled,
-      ...imapSmtpSettings,
-    }),
-  ]),
+  z.strictObject({
+    name: providerName.optional(),
+    title: providerTitle.optional(),
+    type: z.literal('microsoft'),
+    enabled,
+    ...microsoftSettings,
+  }),
+  z.strictObject({
+    name: providerName.optional(),
+    title: providerTitle.optional(),
+    type: z.literal('imap-smtp'),
+    enabled,
+    ...imapSmtpSettings,
+  }),
 ]);
 
 const revision = z.string().min(1).meta({
@@ -1581,7 +1557,6 @@ export const UpdateSettingsProviderInput: z.ZodType<
     revision,
     title: providerTitle.optional(),
     enabled,
-    settings: customSettings.optional(),
   });
 
 export const UpdateRuntimeSettingsInput: z.ZodType<
@@ -1620,6 +1595,10 @@ export const UpdateRuntimeSettingsInput: z.ZodType<
     .nullable()
     .optional()
     .meta({ description: 'Where members land after authorizing an account.' }),
+  pushEnabled: z.boolean().nullable().optional().meta({
+    description:
+      'Turns push on, which also takes an address and a secret, or off, which keeps both and refuses notifications at once.',
+  }),
   pushWebhookUrl: z
     .string()
     .max(2048)
@@ -1628,7 +1607,7 @@ export const UpdateRuntimeSettingsInput: z.ZodType<
     .optional()
     .meta({
       description:
-        'The public address of `/mail/webhooks`, which Gmail and Microsoft 365 announce new mail to; `null` turns push off.',
+        'The public address of `/mail/webhooks`, which Gmail and Microsoft 365 announce new mail to.',
     }),
   pushWebhookSecret: z
     .string()
@@ -1639,75 +1618,95 @@ export const UpdateRuntimeSettingsInput: z.ZodType<
     .meta({ description: 'Never returned; left out, the saved one is kept.' }),
 });
 
-const providerSettingText = z.union([
-  z.string(),
-  z.object({ key: z.string(), ns: z.string() }),
-]);
-const providerSettingField = z.object({
+const settingsChange = {
+  takesEffect: z.enum(['now', 'restart', 'restartAll', 'shadowed']).meta({
+    description:
+      '`now`, after a restart, or `shadowed` while something above the saved value wins.',
+  }),
+  hint: z.string(),
+  shadowed: z
+    .array(z.object({ path: z.string(), variable: z.string().optional() }))
+    .meta({
+      description:
+        'The saved settings something else still sets, and the environment variable that does.',
+    }),
+};
+
+const settingsProvider = z.object({
   name: z.string(),
-  label: providerSettingText,
-  type: z.enum(['text', 'secret', 'number', 'boolean', 'select']).optional(),
-  required: z.boolean().optional(),
-  default: z.union([z.string(), z.number(), z.boolean()]).optional(),
-  placeholder: z.string().optional(),
-  options: z
-    .array(z.object({ value: z.string(), label: providerSettingText }))
-    .optional(),
+  title: z.string().optional(),
+  type: z.string(),
+  label: z.string(),
+  connection: z.enum(['oauth', 'credentials']).optional(),
+  capabilities: z.record(z.string(), z.boolean()),
+  source: z.enum(['config', 'code']).meta({
+    description:
+      '`config` when `mail.providers` names it; `code` when it is only registered in code.',
+  }),
+  accountCount: z.number(),
+  attentionCount: z.number().meta({
+    description:
+      'Accounts that need reauthorization; revoked accounts are not included.',
+  }),
+  enabled: z.boolean().meta({
+    description:
+      '`false` when `mail.providers` sets `enabled: false`: members cannot connect it and its accounts neither sync nor send.',
+  }),
+  editable: z.boolean().optional().meta({
+    description:
+      'Present and `true` when its settings can be changed: it is of a built-in type and the deployment does not lock all of it.',
+  }),
+  readonlyFields: z.array(z.string()).optional().meta({
+    description:
+      'The fields of an editable Provider that cannot be changed, such as `clientSecret`: locked by the deployment or set by the environment.',
+  }),
+  deletable: z.boolean().optional().meta({
+    description:
+      'Present and `true` when it was added at runtime; one the deployment configures can only be disabled.',
+  }),
+  settings: MailProviderSettingsSummarySchema,
 });
 
-export const MailSettingsProviderSchema: z.ZodType<MailSettingsProviderView> = z
-  .object({
-    name: z.string(),
-    title: z.string().optional(),
-    type: z.string(),
-    label: z.string(),
-    connection: z.enum(['oauth', 'credentials']).optional(),
-    capabilities: z.record(z.string(), z.boolean()),
-    source: z.enum(['config', 'code']).meta({
-      description:
-        '`config` when `mail.providers` names it; `code` when it is only registered in code.',
-    }),
-    accountCount: z.number(),
-    attentionCount: z.number().meta({
-      description:
-        'Accounts that need reauthorization; revoked accounts are not included.',
-    }),
-    enabled: z.boolean().meta({
-      description:
-        '`false` when `mail.providers` sets `enabled: false`: members cannot connect it and its accounts neither sync nor send.',
-    }),
-    editable: z.boolean().optional().meta({
-      description: 'Present and `true` when its settings can be changed.',
-    }),
-    deletable: z.boolean().optional().meta({
-      description:
-        'Present and `true` when it was added at runtime; one the deployment configures can only be disabled.',
-    }),
-    settings: MailProviderSettingsSummarySchema,
-  })
-  .meta({ ref: 'MailSettingsProvider' });
+export const MailSettingsProviderSchema: z.ZodType<MailSettingsProviderView> =
+  settingsProvider.meta({ ref: 'MailSettingsProvider' });
+
+export const MailSettingsProviderChangeSchema: z.ZodType<
+  MailSettingsProviderView & MailSettingsChange
+> = settingsProvider
+  .extend(settingsChange)
+  .meta({ ref: 'MailSettingsProviderChange' });
+
+const runtimeSettings = z.object({
+  automaticSyncIntervalMinutes: settingValue(z.number()),
+  syncBatchSize: settingValue(z.number()),
+  oauthCallbackUrl: settingValue(z.string()),
+  oauthReturnUrl: settingValue(z.string()),
+  pushEnabled: settingValue(z.boolean()).meta({
+    description:
+      'Whether push is turned on; it also takes an address and a secret.',
+  }),
+  pushWebhookUrl: settingValue(z.string().nullable()),
+  pushWebhookSecretConfigured: settingValue(z.boolean()),
+  jobs: settingValue(z.string().nullable()).meta({
+    description:
+      'The `jobs` configuration Mail runs on; `null` follows `jobs.default`.',
+  }),
+  logRetentionDays: settingValue(z.number()).meta({
+    description:
+      'Days finished sync runs and submissions are kept; `0` keeps them.',
+  }),
+  credentialVault: settingValue(z.enum(['builtin', 'application'])),
+});
 
 export const MailRuntimeSettingsSchema: z.ZodType<
   MailSettingsOverview['runtime']
-> = z
-  .object({
-    automaticSyncIntervalMinutes: settingValue(z.number()),
-    syncBatchSize: settingValue(z.number()),
-    oauthCallbackUrl: settingValue(z.string()),
-    oauthReturnUrl: settingValue(z.string()),
-    pushWebhookUrl: settingValue(z.string().nullable()),
-    pushWebhookSecretConfigured: settingValue(z.boolean()),
-    jobs: settingValue(z.string().nullable()).meta({
-      description:
-        'The `jobs` configuration Mail runs on; `null` follows `jobs.default`.',
-    }),
-    logRetentionDays: settingValue(z.number()).meta({
-      description:
-        'Days finished sync runs and submissions are kept; `0` keeps them.',
-    }),
-    credentialVault: settingValue(z.enum(['builtin', 'application'])),
-  })
-  .meta({ ref: 'MailRuntimeSettings' });
+> = runtimeSettings.meta({ ref: 'MailRuntimeSettings' });
+
+export const MailRuntimeSettingsChangeSchema: z.ZodType<
+  MailSettingsOverview['runtime'] & MailSettingsChange
+> = runtimeSettings
+  .extend(settingsChange)
+  .meta({ ref: 'MailRuntimeSettingsChange' });
 
 export const MailSettingsOverviewSchema: z.ZodType<MailSettingsOverview> = z
   .object({
@@ -1730,14 +1729,13 @@ export const MailSettingsOverviewSchema: z.ZodType<MailSettingsOverview> = z
         z.object({
           type: z.string(),
           label: z.string(),
-          fields: z.array(providerSettingField).optional().meta({
-            description:
-              'The settings a registered type declares; absent for a built-in type.',
-          }),
         }),
       )
       .optional()
-      .meta({ description: 'The types a Provider can be added as.' }),
+      .meta({
+        description:
+          'The types a Provider can be added as; empty while the deployment locks adding one.',
+      }),
     providers: z.array(MailSettingsProviderSchema),
     accounts: z.object({
       total: z.number(),

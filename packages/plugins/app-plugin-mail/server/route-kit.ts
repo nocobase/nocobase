@@ -61,6 +61,8 @@ interface MailRouteOptions {
   readonly errors?: Partial<Record<ApiErrorResponseCode, true | string>>;
   readonly requestBody?: DescribeRouteOptions['requestBody'];
   readonly cli?: false;
+  /** Why the built-in Agent may not read this route, whose run token it then refuses. */
+  readonly agentReadOptOut?: string;
 }
 
 /** Documents the Mail operation and the permission the CLI requires. */
@@ -80,7 +82,9 @@ export function describeMailRoute(
         : apiErrorResponse(status, description);
   }
   const interactive =
-    access === 'session' || access === MAIL_ACCESS.settingsManage;
+    access === 'session' ||
+    access === MAIL_ACCESS.settingsManage ||
+    access === MAIL_ACCESS.settingsConfigure;
   const requirement =
     typeof access === 'string'
       ? interactive
@@ -93,7 +97,15 @@ export function describeMailRoute(
       ? [{ cookieAuth: [] }]
       : typeof access === 'string'
         ? [{ cookieAuth: [] }, { apiKeyAuth: [] }]
-        : [{ cookieAuth: [] }, { apiKeyAuth: [] }, { runToken: [] }],
+        : [
+            { cookieAuth: [] },
+            { apiKeyAuth: [] },
+            // The authentication accepts an Agent's run token only where the route names it.
+            ...(options.agentReadOptOut ? [] : [{ runToken: [] }]),
+          ],
+    ...(options.agentReadOptOut
+      ? { 'x-agent-read-opt-out': options.agentReadOptOut }
+      : {}),
     ...cliRoute(
       typeof access === 'string' || interactive
         ? false
@@ -162,16 +174,6 @@ export const attachmentUploadBody: DescribeRouteOptions['requestBody'] = {
     },
   },
 };
-
-/** The configuration's layers, when the application's configuration keeps them apart (`AppConfig.layers()`). */
-export function configLayers(
-  config: object,
-): import('./settings-overview.js').MailSettingsOverviewInput['layers'] {
-  const layers = (config as { layers?: unknown }).layers;
-  return typeof layers === 'function'
-    ? (layers.call(config) as ReturnType<typeof configLayers>)
-    : undefined;
-}
 
 /**
  * The settings logs page by `pageToken`; they took `page` before. A request still sending `page` would otherwise be

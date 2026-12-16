@@ -1,4 +1,3 @@
-import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useState,
@@ -17,8 +16,12 @@ import {
 } from '../../components/ui/dialog.js';
 import { FieldGroup } from '../../components/ui/field.js';
 import { useMailDiscardConfirm } from '../../hooks/use-mail-discard-confirm.js';
-import { mailErrorMessage } from '../../mail-client.js';
+import {
+  mailErrorMessage,
+  type MailSettingsChange,
+} from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
+import { useSavedToast } from './hooks.js';
 
 /**
  * The frame of a runtime settings form: the title, Save and Cancel, the failure above the fields and the question
@@ -36,13 +39,13 @@ export function RuntimeDialog({
   readonly id: string;
   readonly title: string;
   readonly dirty: boolean;
-  readonly save: () => false | Promise<unknown>;
+  readonly save: () => false | Promise<MailSettingsChange>;
   readonly onClose: () => void;
   readonly onSaved: () => void;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
-  const toaster = useToaster();
+  const showSaved = useSavedToast();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const discard = useMailDiscardConfirm(dirty);
@@ -62,13 +65,11 @@ export function RuntimeDialog({
     if (!request) return;
     setSaving(true);
     try {
-      await request;
-      toaster.show({
-        type: 'success',
-        title: t('pages.settings.runtime.saved', {
-          defaultValue: 'Settings saved',
-        }),
-      });
+      const change = await request;
+      showSaved(
+        t('pages.settings.runtime.saved', { defaultValue: 'Settings saved' }),
+        change,
+      );
       onSaved();
     } catch (cause) {
       setError(

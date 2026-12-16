@@ -14,7 +14,7 @@ import {
   MAIL_ACCESS,
   SettingsProviderParams,
   UpdateSettingsProviderInput,
-  MailSettingsProviderSchema,
+  MailSettingsProviderChangeSchema,
   updateMailSettingsProvider,
   readMailSettingsProvider,
   describeMailRoute,
@@ -28,7 +28,7 @@ const mailUpdateSettingsProvider: AppApiRouteContribution<AppPluginApplication> 
   defineApiRoutes((app) => {
     const authentication = app.container.resolve(authenticationToken);
     const authorization = app.container.resolve(authorizationToken);
-    const access = MAIL_ACCESS.settingsManage;
+    const access = MAIL_ACCESS.settingsConfigure;
 
     return new Hono().onError(handleMailSettingsError(app.config)).patch(
       '/mail/settings/providers/:providerName',
@@ -41,12 +41,12 @@ const mailUpdateSettingsProvider: AppApiRouteContribution<AppPluginApplication> 
         access,
         'mailUpdateSettingsProvider',
         'Change a mail Provider',
-        { '200': dataResponse(MailSettingsProviderSchema) },
+        { '200': dataResponse(MailSettingsProviderChangeSchema) },
         {
           description:
-            'Changes the given fields of a Provider and leaves the others as they are: `null` clears an optional field and a `clientSecret` left out is kept. Changes to a Provider from config.yml are saved over it without editing the file. `settings` takes the declared fields of a registered type. `enabled: false` stops its accounts from synchronizing and sending.',
+            'Changes the given fields of a Provider and leaves the others as they are: `null` removes the saved value of an optional field, returning to the one config.yml gives if there is one, and a `clientSecret` left out is kept. Changes to a Provider from config.yml are saved over it without editing the file. `enabled: false` stops its accounts from synchronizing and sending. `takesEffect` tells whether the saved values are in use: with `shadowed`, the environment variables listed there still win.',
           errors: {
-            400: 'A setting is not valid for its type (`CONFIG_INVALID`, `CONFIG_PATH_NOT_WRITABLE`), the application has no configuration store (`CONFIG_STORE_DISABLED`) or cannot seal secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`).',
+            400: 'A setting is not valid for its type (`CONFIG_INVALID`) or the deployment locks it (`CONFIG_PATH_NOT_WRITABLE`), the application has no configuration store (`CONFIG_STORE_DISABLED`) or cannot seal secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`).',
             404: true,
             409: 'Someone else changed the configuration first (`CONFIG_REVISION_CONFLICT`).',
           },
@@ -58,14 +58,17 @@ const mailUpdateSettingsProvider: AppApiRouteContribution<AppPluginApplication> 
       apiValidator('json', UpdateSettingsProviderInput),
       async (context) => {
         const { providerName } = context.req.valid('param');
-        await updateMailSettingsProvider(
+        const change = await updateMailSettingsProvider(
           app,
           providerName,
           context.req.valid('json'),
           operationContext(context).actorId,
         );
         return context.json({
-          data: await readMailSettingsProvider(app, context, providerName),
+          data: {
+            ...(await readMailSettingsProvider(app, context, providerName)),
+            ...change,
+          },
         });
       },
     );

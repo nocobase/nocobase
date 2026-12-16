@@ -94,8 +94,8 @@ function: Mail settings and operations
   },
   {
     "key": "mail.settings-access",
-    "title": "Mail settings show providers and logs to readers and retries to managers",
-    "expected": "With the settings page and Read, a member sees providers and logs without message content. Only a signed-in manager can retry or cancel jobs. Page access alone reveals no account data.",
+    "title": "Mail settings show providers and logs to readers, retries to managers and changes to those who may configure",
+    "expected": "With the settings page and Read, a member sees providers and logs without message content. Only a signed-in manager can retry or cancel jobs, and only a signed-in person with the Mailbox configuration permission can change Providers and runtime settings. Page access alone reveals no account data.",
     "permission": true
   },
   {
@@ -117,17 +117,12 @@ function: Mail settings and operations
   {
     "key": "mail-settings.provider-config",
     "title": "An administrator changes a Provider written in config.yml",
-    "expected": "Its row offers Edit and Disable like any other, without Delete. A change is saved over the file and applies at once; saving the original value again returns to the one in config.yml. Without the Manage permission the row offers only View, with secrets shown as Set or Not set."
-  },
-  {
-    "key": "mail-settings.provider-extension",
-    "title": "An administrator adds a Provider of a type a plugin registers",
-    "expected": "Add Provider lists the plugin's type after the built-in ones and shows the fields it declares. Required and mistyped fields are refused below the field, secrets are never shown again, and the Provider is still there after a restart."
+    "expected": "Its row offers Edit and Disable like any other, without Delete. A change is saved over the file and applies at once; saving the original value again, or clearing an optional field, returns to the one in config.yml. Fields the deployment locks or an environment variable sets cannot be typed in. Without the Mailbox configuration permission the row offers only View, with secrets shown as Set or Not set."
   },
   {
     "key": "mail-settings.provider-edit",
     "title": "An administrator edits, disables and deletes a Provider",
-    "expected": "The name can be anything, such as Company mail, and can be changed later without affecting connected accounts; two Providers cannot share one. Members see it after the type when they connect a mailbox. Edit never shows the client secret, and leaving it empty keeps it. Disabling a Provider with accounts asks first and stops their synchronization and sending. A Provider with accounts cannot be deleted; one without is removed after a confirmation. A person without the Manage permission sees only View.",
+    "expected": "The name can be anything, such as Company mail, and can be changed later without affecting connected accounts; two Providers cannot share one. Members see it after the type when they connect a mailbox. Edit never shows the client secret, and leaving it empty keeps it. Disabling a Provider with accounts asks first and stops their synchronization and sending. A Provider with accounts cannot be deleted; one without is removed after a confirmation. A person without the Mailbox configuration permission, including one who may retry and cancel jobs, sees only View.",
     "permission": true
   },
   {
@@ -163,7 +158,7 @@ function: Mail settings and operations
   {
     "key": "mail-settings.push",
     "title": "An administrator turns on instant new mail",
-    "expected": "Turning it on asks for an https address, filled in when the application is reached over https. With a Gmail Provider the dialog shows the complete address to enter in Google Cloud until it is saved; later only a new one can be generated. Turning it off returns to checking at the interval."
+    "expected": "Turning it on asks for an https address, filled in when the application is reached over https. With a Gmail Provider the dialog shows the complete address to enter in Google Cloud until it is saved; later only a new one can be generated. Turning it off returns to checking at the interval and keeps the address, so turning it on again needs no new one; notifications that still arrive are refused."
   },
   {
     "key": "mail-settings.partial-failure",

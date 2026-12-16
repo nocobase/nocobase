@@ -33,7 +33,15 @@ const pagesFrFR: MailPagesResource = {
       actions: {
         read: 'Afficher',
         manage:
-          'Gérer (fournisseurs, paramètres de synchronisation, relance et annulation des synchronisations et envois des membres)',
+          'Gérer (relancer et annuler les synchronisations et envois des membres)',
+      },
+    },
+    configuration: {
+      sessionRequired:
+        'La modification de la configuration des boîtes mail nécessite une session ouverte.',
+      title: 'Configuration des boîtes mail',
+      actions: {
+        manage: "Modifier les fournisseurs et les paramètres d'exécution",
       },
     },
   },
@@ -449,6 +457,13 @@ const pagesFrFR: MailPagesResource = {
         pushRegenerate: 'Générer une nouvelle adresse',
         setByEnvironment: "Défini par la variable d'environnement {{name}}",
       },
+      change: {
+        shadowed:
+          "Pas encore appliqué : la variable d'environnement {{name}} est prioritaire.",
+        overridden:
+          'Pas encore appliqué : la configuration du déploiement est prioritaire.',
+        restart: "Prendra effet après le redémarrage de l'application.",
+      },
       form: {
         addTitle: 'Ajouter un fournisseur',
         editTitle: 'Modifier le fournisseur',
@@ -469,7 +484,6 @@ const pagesFrFR: MailPagesResource = {
           required: 'Ce champ est obligatoire.',
           nameTaken: 'Ce nom est déjà utilisé.',
           port: 'Saisissez un port de 1 à 65535.',
-          number: 'Saisissez un nombre.',
           positiveInteger: 'Saisissez un nombre entier supérieur à 0.',
           range: 'Saisissez un nombre entier de {{min}} à {{max}}.',
           https: 'Saisissez une adresse publique commençant par https://.',

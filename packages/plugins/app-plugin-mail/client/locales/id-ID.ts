@@ -839,6 +839,11 @@ const idID: LocaleResource<typeof enUS> = {
         title: 'Halaman setelah otorisasi',
         description: 'Tujuan anggota setelah menghubungkan kotak surat.',
       },
+      pushEnabled: {
+        title: 'Push aktif',
+        description:
+          'Mengaktifkan atau menonaktifkan penerimaan surel baru secara instan. Juga memerlukan URL dan rahasia webhook push.',
+      },
       pushWebhookUrl: {
         title: 'URL webhook push',
         description: 'URL publik penerima notifikasi push Gmail.',

@@ -373,6 +373,7 @@ describe('application config', () => {
         'mail.syncBatchSize': 200,
         'mail.logRetentionDays': 0,
         'mail.oauthReturnUrl': '/mail/connected',
+        'mail.pushEnabled': false,
         'mail.pushWebhookUrl': 'https://app.example.com/main/mail/webhooks',
       };
       const restart = {

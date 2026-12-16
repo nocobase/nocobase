@@ -1,8 +1,6 @@
 import type {
   MailCreateSettingsProviderInput,
   MailProviderServerInput,
-  MailProviderSettingField,
-  MailProviderSettingValue,
   MailSettingsProviderType,
   MailUpdateSettingsProviderInput,
 } from '../../mail-client.js';
@@ -33,8 +31,6 @@ export interface ProviderFormValues {
   readonly sentCopyMode: string;
   readonly sentFolder: string;
   readonly verify: boolean;
-  /** The fields a registered type declares, by name. */
-  readonly custom: Readonly<Record<string, string | boolean>>;
 }
 
 /** The locale key below `pages.settings.form.errors` of each field's problem. */
@@ -93,34 +89,7 @@ export function providerFormValues(
     verify:
       settings?.imap?.rejectUnauthorized !== false &&
       settings?.smtp?.rejectUnauthorized !== false,
-    custom: customValues(
-      types.find((item) => item.type === type)?.fields,
-      settings?.values,
-      !provider,
-    ),
   };
-}
-
-/** What a registered type's fields start with: the saved values, or the declared defaults for a new Provider. */
-export function customValues(
-  fields: readonly MailProviderSettingField[] = [],
-  saved: Readonly<Record<string, MailProviderSettingValue>> = {},
-  useDefaults = true,
-): ProviderFormValues['custom'] {
-  return Object.fromEntries(
-    fields.map((field) => {
-      const value =
-        saved[field.name] ?? (useDefaults ? field.default : undefined);
-      return [
-        field.name,
-        field.type === 'boolean'
-          ? value === true
-          : value === undefined
-            ? ''
-            : String(value),
-      ];
-    }),
-  );
 }
 
 export function providerFormErrors(
@@ -128,11 +97,9 @@ export function providerFormErrors(
   {
     provider,
     names,
-    fields,
   }: {
     readonly provider?: MailSettingsProvider;
     readonly names: readonly string[];
-    readonly fields?: readonly MailProviderSettingField[];
   },
 ): ProviderFormErrors {
   const errors: Record<string, string> = {};
@@ -147,20 +114,6 @@ export function providerFormErrors(
   const title = values.title.trim();
   if (!title) errors.title = 'required';
   else if (isNameTaken(title, names)) errors.title = 'nameTaken';
-  if (fields) {
-    for (const field of fields) {
-      const value = values.custom[field.name];
-      if (typeof value !== 'string') continue;
-      const kept =
-        field.type === 'secret' && provider?.settings.secrets[field.name];
-      if (!value.trim()) {
-        if (field.required && !kept)
-          errors[`custom.${field.name}`] = 'required';
-      } else if (field.type === 'number' && !Number.isFinite(Number(value)))
-        errors[`custom.${field.name}`] = 'number';
-    }
-    return errors;
-  }
   if (values.type === 'imap-smtp') {
     for (const protocol of ['imap', 'smtp'] as const) {
       required(`${protocol}.host`, values[protocol].host);
@@ -190,40 +143,10 @@ export function wholeNumber(
   return number >= min && number <= max ? number : undefined;
 }
 
-/** The declared fields as the server takes them; an empty secret is left out, so a saved one is kept. */
-function customSettings(
-  values: ProviderFormValues,
-  fields: readonly MailProviderSettingField[],
-): Record<string, MailProviderSettingValue | null> {
-  const settings: Record<string, MailProviderSettingValue | null> = {};
-  for (const field of fields) {
-    const value = values.custom[field.name];
-    if (typeof value === 'boolean') settings[field.name] = value;
-    else if (field.type === 'secret') {
-      if (value) settings[field.name] = value;
-    } else {
-      const text = value.trim();
-      settings[field.name] = !text
-        ? null
-        : field.type === 'number'
-          ? Number(text)
-          : text;
-    }
-  }
-  return settings;
-}
-
 export function createProviderInput(
   values: ProviderFormValues,
-  fields?: readonly MailProviderSettingField[],
 ): MailCreateSettingsProviderInput {
   const title = values.title.trim();
-  if (fields)
-    return {
-      title,
-      type: values.type,
-      settings: customSettings(values, fields),
-    };
   switch (values.type) {
     case 'gmail':
       return {
@@ -244,26 +167,41 @@ export function createProviderInput(
   }
 }
 
-/** Every field of the type, so an emptied optional one is cleared; an empty secret is left out and kept. */
+/**
+ * Only what was changed in the form, so the rest keeps following config.yml. An emptied optional field removes the saved
+ * value, and an empty secret is left out and kept.
+ */
 export function updateProviderInput(
   values: ProviderFormValues,
+  initial: ProviderFormValues,
   revision: string,
-  fields?: readonly MailProviderSettingField[],
 ): MailUpdateSettingsProviderInput {
-  const title = values.title.trim();
-  if (fields)
-    return { revision, title, settings: customSettings(values, fields) };
-  if (values.type === 'imap-smtp')
-    return { revision, title, ...imapSmtpFields(values) };
+  const verifyChanged = values.verify !== initial.verify;
+  const before = providerFields(initial, verifyChanged);
   return {
     revision,
-    title,
+    ...Object.fromEntries(
+      Object.entries(providerFields(values, verifyChanged)).filter(
+        ([key, value]) =>
+          JSON.stringify(value) !==
+          JSON.stringify(before[key as keyof typeof before]),
+      ),
+    ),
     ...(values.clientSecret ? { clientSecret: values.clientSecret } : {}),
-    ...(values.type === 'gmail'
-      ? gmailFields(values)
-      : microsoftFields(values)),
   };
 }
+
+const providerFields = (
+  values: ProviderFormValues,
+  withVerify: boolean,
+): Omit<MailUpdateSettingsProviderInput, 'revision'> => ({
+  title: values.title.trim(),
+  ...(values.type === 'imap-smtp'
+    ? imapSmtpFields(values, withVerify)
+    : values.type === 'gmail'
+      ? gmailFields(values)
+      : microsoftFields(values)),
+});
 
 const optional = (value: string): string | null => value.trim() || null;
 
@@ -282,12 +220,12 @@ const gmailFields = (values: ProviderFormValues) => ({
   },
 });
 
-const imapSmtpFields = (values: ProviderFormValues) => {
+const imapSmtpFields = (values: ProviderFormValues, withVerify = true) => {
   const server = (value: ProviderServerValues): MailProviderServerInput => ({
     host: value.host.trim(),
     port: Number(value.port),
     secure: value.security === 'tls',
-    rejectUnauthorized: values.verify,
+    ...(withVerify ? { rejectUnauthorized: values.verify } : {}),
   });
   return {
     imap: server(values.imap),

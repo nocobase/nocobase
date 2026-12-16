@@ -773,6 +773,11 @@ const zhTW: LocaleResource<typeof enUS> = {
         title: '授權完成後的頁面',
         description: '成員連接信箱後進入的頁面。',
       },
+      pushEnabled: {
+        title: '啟用推送',
+        description:
+          '開啟或關閉新郵件即時送達，還需要填寫推送 Webhook 網址和密鑰。',
+      },
       pushWebhookUrl: {
         title: '推送 Webhook 網址',
         description: '接收 Gmail 推送通知的公開網址。',

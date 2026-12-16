@@ -833,6 +833,11 @@ const ownEnUS = {
         title: 'Page after authorization',
         description: 'Where members land after connecting a mailbox.',
       },
+      pushEnabled: {
+        title: 'Push enabled',
+        description:
+          'Turns instant new mail on or off. It also needs the push webhook URL and secret.',
+      },
       pushWebhookUrl: {
         title: 'Push webhook URL',
         description:

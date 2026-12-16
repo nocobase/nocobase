@@ -95,7 +95,7 @@ describe('@nocobase/app-plugin-mail-example Provider', () => {
     container.instance(mailProviderRegistryToken, registry);
     const provider = new MailExampleProvider({ container });
 
-    provider.register();
+    await provider.boot();
 
     expect(registry.definitions().map((definition) => definition.type)).toEqual(
       ['mail-example', 'mail-example-microsoft', 'mail-example-imap-smtp'],

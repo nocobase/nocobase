@@ -21,7 +21,7 @@ The Server entry exports the default plugin, `mailConfig`, `DEFAULT_MAIL_CONFIG`
 ### Supported tokens
 
 - `mailServiceToken` resolves `MailService`, the consumer-facing facade for account, mailbox, message, label, signature, template, synchronization and delivery operations. Application plugins consume this service; they do not implement it.
-- `mailProviderRegistryToken` resolves `MailProviderRegistry`. A Server plugin registers a `MailProviderDefinition` in its provider's `register()`; declaring `settings` offers the type under Add Provider. See [Add a provider type](configuration-and-accounts.md#add-a-provider-type).
+- `mailProviderRegistryToken` resolves `MailProviderRegistry`. A Server plugin registers a `MailProviderDefinition` during boot. See [Add a provider type](configuration-and-accounts.md#add-a-provider-type).
 - `mailCredentialVaultToken` resolves `MailCredentialVault`. Replace it only before Mail Core initializes, when the application owns an alternative credential store.
 - `createMailProviderRegistry()` creates an isolated registry, primarily for tests and standalone integrations. Application plugins should register with the Mail Core registry token instead of replacing it.
 

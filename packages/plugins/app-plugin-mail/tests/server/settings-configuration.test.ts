@@ -24,24 +24,25 @@ import {
   ConfigStoreError,
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
+import { environmentProvider, envString } from '@nocobase/config/providers/env';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 
-import { mailConfig, type MailConfig } from '../../server/config.js';
+import {
+  activeMailPush,
+  mailConfig,
+  type MailConfig,
+} from '../../server/config.js';
 import { gmailMailProviderDefinition } from '../../server/adapters/gmail/definition.js';
 import { imapSmtpMailProviderDefinition } from '../../server/adapters/imap-smtp/definition.js';
+import { createMailProviderRegistry } from '../../server/registry.js';
 import { MailProvidersService } from '../../server/services/providers.js';
-import { MailCoreProvider } from '../../server/providers/mail-core.js';
 import {
   mailProviderRegistryToken,
   mailServiceToken,
 } from '../../server/tokens.js';
-import type {
-  MailProviderDefinition,
-  MailProviderRegistry,
-  MailService,
-} from '../../server/types.js';
+import type { MailService } from '../../server/types.js';
 import type { MailSettingsOverview } from '../../shared/mail.js';
 import { mailApiRoutes, testMailAuthorization } from '../helpers/api-routes.js';
 
@@ -56,38 +57,62 @@ const gmail = {
 
 /** The settings routes over the application's real configuration and a store kept in memory. */
 async function settings({
-  actions = ['read', 'manage'],
+  granted = ['mail.admin/read', 'mail.settings/manage'],
   accounts = {},
   store = true,
-  register = () => {},
+  mail: deployed = {},
+  locked,
+  env = {},
 }: {
-  readonly actions?: readonly string[];
+  readonly granted?: readonly string[];
   readonly accounts?: Readonly<Record<string, number>>;
   readonly store?: boolean;
-  /** What another plugin registers, before the store is attached. */
-  readonly register?: (registry: MailProviderRegistry) => void;
+  /** The `mail` section of config.yml, beside the Provider `deployed`. */
+  readonly mail?: {
+    readonly providers?: object;
+    readonly [key: string]: unknown;
+  };
+  /** `config.locked` in config.yml. */
+  readonly locked?: readonly string[];
+  readonly env?: Readonly<Record<string, string>>;
 } = {}) {
   const runtime = await resolveAppRuntime(
     defineAppRuntime({
       createAppConfig: () =>
-        new AppConfig().load({
-          name: 'configuration-file',
-          read: async () => ({
-            kind: 'map',
-            value: {
-              mail: {
-                providers: {
-                  deployed: {
-                    type: 'imap-smtp',
-                    imap: server,
-                    smtp: server,
-                    sentFolder: 'Sent',
+        new AppConfig()
+          .load({
+            name: 'configuration-file',
+            read: async () => ({
+              kind: 'map',
+              value: {
+                ...(locked ? { config: { locked: [...locked] } } : {}),
+                mail: {
+                  ...deployed,
+                  providers: {
+                    ...deployed.providers,
+                    deployed: {
+                      type: 'imap-smtp',
+                      imap: server,
+                      smtp: server,
+                      sentFolder: 'Sent',
+                    },
                   },
                 },
               },
-            },
-          }),
-        }),
+            }),
+          })
+          // An application can map variables of its own, such as one Provider's secret.
+          .load(
+            environmentProvider(env, {
+              name: 'application-environment',
+              mappings: {
+                ACME_GOOGLE_SECRET: envString(
+                  'mail.providers.google.clientSecret',
+                  { secret: true },
+                ),
+              },
+            }),
+          ),
       defaultConfigs: defaultAppConfigs({ mail: mailConfig }),
       plugins: defineServerPlugins([]),
       serviceProviders: [],
@@ -99,23 +124,16 @@ async function settings({
       basePath: '',
       mode: 'embedded',
       paths: { rootDir: process.cwd() },
-      env: { MAIL_SYNC_BATCH_SIZE: '150' },
+      env: { MAIL_SYNC_BATCH_SIZE: '150', ...env },
       registerDisposer(): void {},
     },
   );
   const { config } = runtime;
-  // Mail's own registration wires the registry to the configuration; the routes then run over a stand-in service.
-  const mailContainer = new ServiceContainer();
-  new MailCoreProvider({
-    config,
-    container: mailContainer,
-  } as unknown as AppPluginApplication).register();
-  const registry = mailContainer.resolve(mailProviderRegistryToken);
   const container = new ServiceContainer();
+  const registry = createMailProviderRegistry()
+    .register(gmailMailProviderDefinition)
+    .register(imapSmtpMailProviderDefinition);
   container.instance(mailProviderRegistryToken, registry);
-  registry.register(gmailMailProviderDefinition);
-  registry.register(imapSmtpMailProviderDefinition);
-  register(registry);
   let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
   if (store)
     await config.attachStore({
@@ -163,9 +181,8 @@ async function settings({
     middleware: () => async (context, next) => {
       context.set(
         'authz',
-        testMailAuthorization(
-          async ({ resource, action }) =>
-            resource.id === 'mail.admin' && actions.includes(action),
+        testMailAuthorization(async ({ resource, action }) =>
+          granted.includes(`${resource.id}/${action}`),
         ),
       );
       await next();
@@ -216,7 +233,12 @@ async function settings({
   const overview = async (): Promise<MailSettingsOverview> =>
     (await call('GET', 'overview')).body.data;
   const mail = () => config.get<MailConfig>('mail')!;
-  return { call, overview, mail, config, registry };
+  const patch = async (path: string, body: object) =>
+    call('PATCH', path, {
+      revision: (await overview()).configuration!.revision,
+      ...body,
+    });
+  return { call, patch, overview, mail, config };
 }
 
 describe('Mail settings saved at runtime', () => {
@@ -227,6 +249,8 @@ describe('Mail settings saved at runtime', () => {
     expect(created.status).toBe(201);
     expect(created.text).not.toContain(gmail.clientSecret);
     expect(created.body.data).toMatchObject({
+      takesEffect: 'now',
+      shadowed: [],
       name: 'google',
       editable: true,
       enabled: true,
@@ -293,29 +317,29 @@ describe('Mail settings saved at runtime', () => {
   });
 
   it('saves changes to a Provider from config.yml over it, and never deletes it', async () => {
-    const { call, overview, mail, config } = await settings();
+    const { call, patch: change, overview, mail, config } = await settings();
+    const patch = (body: object) => change('providers/deployed', body);
     expect((await overview()).providers[0]).toMatchObject({
       name: 'deployed',
       editable: true,
     });
     expect((await overview()).providers[0]).not.toHaveProperty('deletable');
-    const patch = async (body: object) =>
-      call('PATCH', 'providers/deployed', {
-        revision: (await overview()).configuration!.revision,
-        ...body,
-      });
 
     const changed = await patch({
       imap: { ...server, host: 'imap.new.example.com' },
-      sentFolder: null,
+      sentFolder: 'Outgoing',
     });
     expect(changed.status).toBe(200);
-    expect(changed.body.data.settings.imap.host).toBe('imap.new.example.com');
-    expect(changed.body.data.settings).not.toHaveProperty('sentFolder');
+    expect(changed.body.data.settings).toMatchObject({
+      imap: { host: 'imap.new.example.com' },
+      sentFolder: 'Outgoing',
+    });
     // Only what differs is stored, so the rest keeps following config.yml.
     expect(config.isStored('mail.providers.deployed.imap.port')).toBe(false);
 
-    await patch({ imap: server, sentFolder: 'Sent' });
+    // `null` removes what was saved, returning to config.yml.
+    const reset = await patch({ imap: server, sentFolder: null });
+    expect(reset.body.data.settings.sentFolder).toBe('Sent');
     expect(config.isStored('mail.providers.deployed')).toBe(false);
 
     expect((await patch({ enabled: false })).status).toBe(200);
@@ -372,125 +396,6 @@ describe('Mail settings saved at runtime', () => {
     expect(mail().providers).toHaveProperty('google');
   });
 
-  describe('of a type another plugin registers', () => {
-    const gateway = {
-      type: 'crm-gateway',
-      label: 'CRM gateway',
-      capabilities: { receive: true, send: true },
-      settings: [
-        { name: 'server.host', label: 'Host', required: true },
-        { name: 'server.port', label: 'Port', type: 'number', default: 8080 },
-        { name: 'accessKey', label: 'Access key', type: 'secret' },
-        {
-          name: 'region',
-          label: { key: 'region', ns: 'crm' },
-          type: 'select',
-          options: [{ value: 'eu', label: 'Europe' }],
-        },
-      ],
-      validateConfig(config: { readonly server?: { readonly host?: string } }) {
-        if (config.server?.host === 'refused') throw new Error('refused');
-      },
-      createAdapter: () => Promise.reject(new Error('unused')),
-    } as unknown as MailProviderDefinition;
-    const input = {
-      name: 'crm',
-      type: 'crm-gateway',
-      settings: {
-        'server.host': 'crm.example.com',
-        'server.port': 8443,
-        accessKey: 'fixture-access-key',
-        region: 'eu',
-      },
-    };
-
-    it('offers the type and stores its settings with its secret sealed and hidden', async () => {
-      const { call, overview, mail, config } = await settings({
-        register: (registry) => registry.register(gateway),
-      });
-      expect((await overview()).providerTypes).toEqual([
-        { type: 'imap-smtp', label: 'IMAP / SMTP' },
-        { type: 'gmail', label: 'Gmail' },
-        {
-          type: 'crm-gateway',
-          label: 'CRM gateway',
-          fields: gateway.settings,
-        },
-      ]);
-
-      const created = await call('POST', 'providers', input);
-      expect(created.status).toBe(201);
-      expect(created.text).not.toContain('fixture-access-key');
-      expect(created.body.data.settings).toEqual({
-        values: {
-          'server.host': 'crm.example.com',
-          'server.port': 8443,
-          region: 'eu',
-        },
-        secrets: { accessKey: true },
-      });
-      expect(mail().providers.crm).toEqual({
-        type: 'crm-gateway',
-        server: { host: 'crm.example.com', port: 8443 },
-        accessKey: 'fixture-access-key',
-        region: 'eu',
-      });
-      expect(
-        config.requiresSealing('mail.providers.crm.accessKey', 'fixture'),
-      ).toBe(true);
-
-      const updated = await call('PATCH', 'providers/crm', {
-        revision: (await overview()).configuration!.revision,
-        settings: { 'server.port': null, region: null },
-      });
-      expect(updated.status).toBe(200);
-      expect(mail().providers.crm).toEqual({
-        type: 'crm-gateway',
-        server: { host: 'crm.example.com' },
-        accessKey: 'fixture-access-key',
-      });
-    });
-
-    it('refuses undeclared, mistyped and missing settings and what the definition rejects', async () => {
-      const { call, mail } = await settings({
-        register: (registry) => registry.register(gateway),
-      });
-      for (const changes of [
-        { other: 'x' },
-        { 'server.port': 'high' },
-        { region: 'mars' },
-        { 'server.host': null },
-        { 'server.host': 'refused' },
-      ])
-        expect(
-          (
-            await call('POST', 'providers', {
-              ...input,
-              settings: { ...input.settings, ...changes },
-            })
-          ).status,
-        ).toBe(400);
-      expect(
-        (await call('POST', 'providers', { ...input, type: 'unknown' })).status,
-      ).toBe(400);
-      expect(mail().providers).not.toHaveProperty('crm');
-    });
-
-    it('takes a type registered once the store is attached, and refuses one it could not store', async () => {
-      const { call, overview, registry } = await settings();
-      registry.register(gateway);
-      expect((await overview()).providerTypes).toHaveLength(3);
-      expect((await call('POST', 'providers', input)).status).toBe(201);
-      expect(() =>
-        registry.register({
-          ...gateway,
-          type: 'broken',
-          settings: [{ name: 'type', label: 'Type' }],
-        }),
-      ).toThrow('is reserved');
-    });
-  });
-
   it('changes the runtime settings at once, reporting where each value comes from', async () => {
     const { call, overview, mail } = await settings();
     const saved = await call('PATCH', 'runtime', {
@@ -519,14 +424,11 @@ describe('Mail settings saved at runtime', () => {
   });
 
   it('turns push on and off and changes the return page without answering the secret', async () => {
-    const { call, overview, mail, config } = await settings();
-    const patch = async (body: object) =>
-      call('PATCH', 'runtime', {
-        revision: (await overview()).configuration!.revision,
-        ...body,
-      });
+    const { patch: change, overview, mail, config } = await settings();
+    const patch = (body: object) => change('runtime', body);
     const { runtime } = await overview();
     for (const key of [
+      'pushEnabled',
       'pushWebhookUrl',
       'pushWebhookSecretConfigured',
       'oauthReturnUrl',
@@ -560,23 +462,168 @@ describe('Mail settings saved at runtime', () => {
     ])
       expect((await patch(invalid)).status).toBe(400);
 
-    expect(
-      (await patch({ pushWebhookUrl: null, oauthReturnUrl: null })).status,
-    ).toBe(200);
-    expect(mail().pushWebhookUrl).toBeUndefined();
+    expect(activeMailPush(mail())).toBeDefined();
+    const off = await patch({ pushEnabled: false, oauthReturnUrl: null });
+    expect(off.body.data).toMatchObject({
+      pushEnabled: { value: false, source: 'store' },
+      pushWebhookUrl: { value: 'https://app.example.com/main/mail/webhooks' },
+    });
+    expect(activeMailPush(mail())).toBeUndefined();
     expect((await overview()).runtime.oauthReturnUrl.value).toBe(
       '/main/me/mail',
     );
   });
 
-  it('lets only people who manage Mail change settings, and nobody without a configuration store', async () => {
-    const reader = await settings({ actions: ['read'] });
+  it('keeps what config.locked covers, telling which Providers and fields can still change', async () => {
+    const google = { ...gmail, name: undefined };
+    const all = await settings({
+      locked: ['mail.providers', 'mail.pushEnabled'],
+    });
+    const overview = await all.overview();
+    expect(overview.providerTypes).toEqual([]);
+    expect(overview.providers[0]).not.toHaveProperty('editable');
+    expect(overview.runtime.pushEnabled).not.toHaveProperty('editable');
+    for (const refused of [
+      await all.call('POST', 'providers', gmail),
+      await all.patch('providers/deployed', { title: 'Mine' }),
+      await all.patch('runtime', { pushEnabled: false }),
+    ])
+      expect(refused).toMatchObject({
+        status: 400,
+        body: { error: { reason: 'CONFIG_PATH_NOT_WRITABLE' } },
+      });
+
+    const some = await settings({
+      mail: { providers: { google } },
+      locked: ['mail.providers.google.clientId', 'mail.providers.fixed'],
+    });
+    const provider = (await some.overview()).providers.find(
+      (item) => item.name === 'google',
+    );
+    expect(provider).toMatchObject({
+      editable: true,
+      readonlyFields: ['clientId'],
+    });
+    expect(
+      (await some.patch('providers/google', { title: 'Sales' })).status,
+    ).toBe(200);
+    expect(
+      (await some.patch('providers/google', { clientId: 'other' })).status,
+    ).toBe(400);
+    expect((await some.overview()).providerTypes).toHaveLength(2);
+  });
+
+  it('reports a saved value the environment still overrides, and never saves a copy of it', async () => {
+    const { call, patch, overview, mail, config } = await settings({
+      env: { ACME_GOOGLE_SECRET: 'fixture-environment-secret' },
+      mail: {
+        providers: { google: { ...gmail, name: undefined } },
+      },
+    });
+    expect(
+      (await overview()).providers.find((item) => item.name === 'google'),
+    ).toMatchObject({ editable: true, readonlyFields: ['clientSecret'] });
+    const saved = await patch('providers/google', {
+      clientSecret: 'fixture-other-secret',
+    });
+    expect(saved.body.data).toMatchObject({
+      takesEffect: 'shadowed',
+      shadowed: [
+        {
+          path: 'mail.providers.google.clientSecret',
+          variable: 'ACME_GOOGLE_SECRET',
+        },
+      ],
+    });
+    expect(saved.text).not.toContain('fixture-other-secret');
+    expect(mail().providers.google.clientSecret).toBe(
+      'fixture-environment-secret',
+    );
+    await patch('providers/google', { clientSecret: gmail.clientSecret });
+    expect(config.isStored('mail.providers.google')).toBe(false);
+
+    const batch = await patch('runtime', { syncBatchSize: 20 });
+    expect(batch.body.data).toMatchObject({
+      takesEffect: 'shadowed',
+      syncBatchSize: {
+        value: 150,
+        source: 'environment',
+        variable: 'MAIL_SYNC_BATCH_SIZE',
+      },
+    });
+    // The environment alone never counts as a value to return to.
+    await patch('runtime', { syncBatchSize: null });
+    expect(config.isStored('mail.syncBatchSize')).toBe(false);
+    expect((await call('DELETE', 'providers/google')).status).toBe(400);
+  });
+
+  it('keeps a secret from config.yml when it is sent back masked or unchanged', async () => {
+    const { patch, mail, config } = await settings({
+      mail: { providers: { google: { ...gmail, name: undefined } } },
+    });
+    const secret = 'mail.providers.google.clientSecret';
+    for (const clientSecret of ['[redacted]', gmail.clientSecret]) {
+      expect((await patch('providers/google', { clientSecret })).status).toBe(
+        200,
+      );
+      expect(config.isStored(secret)).toBe(false);
+    }
+    await patch('providers/google', { clientSecret: 'fixture-new-secret' });
+    await patch('providers/google', { clientSecret: '[redacted]' });
+    expect(config.isStored(secret)).toBe(true);
+    expect(mail().providers.google.clientSecret).toBe('fixture-new-secret');
+  });
+
+  it('returns runtime settings to config.yml, and turns off push it configures', async () => {
+    const { patch, overview, mail, config } = await settings({
+      mail: {
+        oauthReturnUrl: '/from-file',
+        logRetentionDays: 30,
+        pushWebhookUrl: 'https://file.example.com/mail/webhooks',
+        pushWebhookSecret: 'a'.repeat(32),
+      },
+    });
+    await patch('runtime', {
+      oauthReturnUrl: '/saved',
+      logRetentionDays: 7,
+      pushEnabled: false,
+    });
+    expect(activeMailPush(mail())).toBeUndefined();
+    const reset = await patch('runtime', {
+      oauthReturnUrl: null,
+      logRetentionDays: null,
+      pushEnabled: true,
+    });
+    expect(reset.body.data).toMatchObject({
+      oauthReturnUrl: { value: '/main/from-file', source: 'config' },
+      logRetentionDays: { value: 30, source: 'config' },
+      pushEnabled: { value: true, source: 'default' },
+    });
+    expect(activeMailPush(mail())?.url).toBe(
+      'https://file.example.com/mail/webhooks',
+    );
+    for (const path of ['oauthReturnUrl', 'logRetentionDays', 'pushEnabled'])
+      expect(config.isStored(`mail.${path}`)).toBe(false);
+    expect((await overview()).runtime.pushWebhookUrl.source).toBe('config');
+  });
+
+  it('lets only people who may configure Mail change settings, and nobody without a configuration store', async () => {
+    // Retrying and cancelling jobs does not cover secrets and server addresses.
+    const reader = await settings({
+      granted: ['mail.admin/read', 'mail.admin/manage'],
+    });
     expect((await reader.overview()).configuration).toEqual({
       revision: '0',
       storeEnabled: true,
       canManage: false,
     });
-    expect((await reader.call('POST', 'providers', gmail)).status).toBe(403);
+    for (const refused of [
+      await reader.call('POST', 'providers', gmail),
+      await reader.patch('providers/deployed', { enabled: false }),
+      await reader.call('DELETE', 'providers/deployed'),
+      await reader.patch('runtime', { pushEnabled: false }),
+    ])
+      expect(refused.status).toBe(403);
 
     const storeless = await settings({ store: false });
     expect((await storeless.overview()).configuration).toMatchObject({

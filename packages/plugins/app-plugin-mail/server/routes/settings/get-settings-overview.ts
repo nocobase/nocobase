@@ -35,6 +35,8 @@ const mailGetSettingsOverview: AppApiRouteContribution<AppPluginApplication> =
         {
           description:
             "Every Provider, including configured ones with `enabled: false`, with its capabilities, account counts and its configuration without secrets; account totals; the runtime configuration with where each value comes from; and the `revision` to send back with a change. It never carries a secret: a Provider's `clientSecret` or `password` and the push webhook secret are only reported as set or not.",
+          agentReadOptOut:
+            'Server addresses, tenants and the deployment’s configuration belong to administrators; the built-in Agent does not read them.',
         },
       ),
       async (context) =>

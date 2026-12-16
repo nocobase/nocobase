@@ -31,8 +31,14 @@ const pagesViVN: MailPagesResource = {
       title: 'Hộp thư',
       actions: {
         read: 'Xem',
-        manage:
-          'Quản lý (nhà cung cấp, cài đặt đồng bộ, thử lại và hủy đồng bộ, gửi thư của thành viên)',
+        manage: 'Quản lý (thử lại và hủy đồng bộ, gửi thư của thành viên)',
+      },
+    },
+    configuration: {
+      sessionRequired: 'Cần đăng nhập để thay đổi cấu hình hộp thư.',
+      title: 'Cấu hình hộp thư',
+      actions: {
+        manage: 'Thay đổi nhà cung cấp và cài đặt vận hành',
       },
     },
   },
@@ -423,6 +429,11 @@ const pagesViVN: MailPagesResource = {
         pushRegenerate: 'Tạo địa chỉ mới',
         setByEnvironment: 'Được đặt bởi biến môi trường {{name}}',
       },
+      change: {
+        shadowed: 'Chưa có hiệu lực: biến môi trường {{name}} được ưu tiên.',
+        overridden: 'Chưa có hiệu lực: cấu hình triển khai được ưu tiên.',
+        restart: 'Có hiệu lực sau khi khởi động lại ứng dụng.',
+      },
       form: {
         addTitle: 'Thêm nhà cung cấp',
         editTitle: 'Chỉnh sửa nhà cung cấp',
@@ -443,7 +454,6 @@ const pagesViVN: MailPagesResource = {
           required: 'Trường này là bắt buộc.',
           nameTaken: 'Tên này đã được sử dụng.',
           port: 'Nhập cổng từ 1 đến 65535.',
-          number: 'Nhập một số.',
           positiveInteger: 'Nhập số nguyên lớn hơn 0.',
           range: 'Nhập số nguyên từ {{min}} đến {{max}}.',
           https: 'Nhập địa chỉ công khai bắt đầu bằng https://.',

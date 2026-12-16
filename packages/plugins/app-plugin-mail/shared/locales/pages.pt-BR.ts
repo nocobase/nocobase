@@ -33,7 +33,15 @@ const pagesPtBR: MailPagesResource = {
       actions: {
         read: 'Visualizar',
         manage:
-          'Gerenciar (provedores, configurações de sincronização e repetir ou cancelar sincronizações e envios dos membros)',
+          'Gerenciar (tentar novamente e cancelar sincronizações e envios dos membros)',
+      },
+    },
+    configuration: {
+      sessionRequired:
+        'É necessário iniciar uma sessão para alterar a configuração das caixas de correio.',
+      title: 'Configuração das caixas de correio',
+      actions: {
+        manage: 'Alterar provedores e configurações de execução',
       },
     },
   },
@@ -445,6 +453,13 @@ const pagesPtBR: MailPagesResource = {
         pushRegenerate: 'Gerar um novo endereço',
         setByEnvironment: 'Definido pela variável de ambiente {{name}}',
       },
+      change: {
+        shadowed:
+          'Ainda não está em uso: a variável de ambiente {{name}} tem prioridade.',
+        overridden:
+          'Ainda não está em uso: a configuração da implantação tem prioridade.',
+        restart: 'Entra em vigor após reiniciar o aplicativo.',
+      },
       form: {
         addTitle: 'Adicionar provedor',
         editTitle: 'Editar provedor',
@@ -465,7 +480,6 @@ const pagesPtBR: MailPagesResource = {
           required: 'Este campo é obrigatório.',
           nameTaken: 'Este nome já está em uso.',
           port: 'Informe uma porta de 1 a 65535.',
-          number: 'Informe um número.',
           positiveInteger: 'Informe um número inteiro maior que 0.',
           range: 'Informe um número inteiro de {{min}} a {{max}}.',
           https: 'Informe um endereço público que comece com https://.',

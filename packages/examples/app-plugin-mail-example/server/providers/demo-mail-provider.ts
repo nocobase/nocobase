@@ -49,8 +49,6 @@ export function createDemoMailProviderDefinition(
     type,
     label,
     capabilities: DEMO_MAIL_CAPABILITIES,
-    // Nothing to fill in, but declaring it offers the type in System settings › Mailboxes › Add Provider.
-    settings: [],
     connection: {
       async connect(context, _config, input) {
         const address = input.address.trim().toLowerCase();

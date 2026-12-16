@@ -33,7 +33,15 @@ const pagesDeDE: MailPagesResource = {
       actions: {
         read: 'Anzeigen',
         manage:
-          'Verwalten (Anbieter, Synchronisierungseinstellungen sowie Synchronisierungen und Sendungen der Mitglieder wiederholen und abbrechen)',
+          'Verwalten (Synchronisierungen und Sendungen der Mitglieder wiederholen und abbrechen)',
+      },
+    },
+    configuration: {
+      sessionRequired:
+        'Das Ändern der Postfach-Konfiguration erfordert eine Anmeldung.',
+      title: 'Postfach-Konfiguration',
+      actions: {
+        manage: 'Provider und Laufzeiteinstellungen ändern',
       },
     },
   },
@@ -435,6 +443,12 @@ const pagesDeDE: MailPagesResource = {
         pushRegenerate: 'Neue Adresse erzeugen',
         setByEnvironment: 'Durch die Umgebungsvariable {{name}} festgelegt',
       },
+      change: {
+        shadowed:
+          'Noch nicht wirksam: Die Umgebungsvariable {{name}} hat Vorrang.',
+        overridden: 'Noch nicht wirksam: Die Bereitstellung hat Vorrang.',
+        restart: 'Wird nach einem Neustart der Anwendung wirksam.',
+      },
       form: {
         addTitle: 'Anbieter hinzufügen',
         editTitle: 'Anbieter bearbeiten',
@@ -455,7 +469,6 @@ const pagesDeDE: MailPagesResource = {
           required: 'Dieses Feld ist erforderlich.',
           nameTaken: 'Dieser Name wird bereits verwendet.',
           port: 'Geben Sie einen Port von 1 bis 65535 ein.',
-          number: 'Geben Sie eine Zahl ein.',
           positiveInteger: 'Geben Sie eine ganze Zahl über 0 ein.',
           range: 'Geben Sie eine ganze Zahl von {{min}} bis {{max}} ein.',
           https:

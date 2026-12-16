@@ -993,6 +993,8 @@ export type MailSettingSource =
 export interface MailSettingValue<T> {
   readonly value: T;
   readonly source: MailSettingSource;
+  /** The environment variable that sets it, when its source is `environment`. */
+  readonly variable?: string;
   /** Whether a change saved at runtime would apply: the application can store the setting and nothing above overrides it. */
   readonly editable?: boolean;
 }
@@ -1014,8 +1016,10 @@ export interface MailSettingsProviderView {
   readonly attentionCount: number;
   /** False for a Provider `mail.providers` disables: members cannot connect it and its accounts do not sync or send. */
   readonly enabled: boolean;
-  /** Whether its type has a settings form, so people who manage Mail can change it. */
+  /** Whether its settings can be changed here: it is of a built-in type and the deployment does not lock all of it. */
   readonly editable?: boolean;
+  /** The fields an editable one keeps, such as `clientSecret` or `imap.host`: locked, or set by the environment. */
+  readonly readonlyFields?: readonly string[];
   /** Whether it exists only because it was saved at runtime; one the deployment configures can only be disabled. */
   readonly deletable?: boolean;
   /** Its configuration without secrets: the values that are safe to show and whether each secret is set. */
@@ -1038,8 +1042,6 @@ export interface MailProviderServerSummary {
 export interface MailProviderSettingsSummary {
   readonly imap?: MailProviderServerSummary;
   readonly smtp?: MailProviderServerSummary;
-  /** The declared fields of a registered Provider type, by name; secret ones are only in `secrets`. */
-  readonly values?: Readonly<Record<string, MailProviderSettingValue>>;
   readonly sentCopyMode?: string;
   readonly sentFolder?: string;
   readonly clientId?: string;
@@ -1059,7 +1061,7 @@ export interface MailSettingsConfiguration {
   readonly revision: string;
   /** False when the application has no configuration store, so every setting comes from its deployment. */
   readonly storeEnabled: boolean;
-  /** Whether the caller holds `mail.admin/manage`. */
+  /** Whether the caller holds `mail.settings/manage`. */
   readonly canManage: boolean;
 }
 
@@ -1099,70 +1101,32 @@ export interface MailProviderSettingsInputs {
 
 export type MailProviderSettingsType = keyof MailProviderSettingsInputs;
 
-export type MailProviderSettingValue = string | number | boolean;
-
-/** Text as written, or a key of the registering plugin's client locales. */
-export type MailProviderSettingText =
-  string | { readonly key: string; readonly ns: string };
-
-/**
- * One setting of a registered Provider type. Mail shows it in the Provider form, checks it, stores it under
- * `mail.providers.<name>` and passes it to the definition in its configuration.
- */
-export interface MailProviderSettingField {
-  /** The configuration field; a dotted name such as `server.host` is a nested one. */
-  readonly name: string;
-  readonly label: MailProviderSettingText;
-  /** Defaults to `text`. A `secret` is sealed when stored and never sent to the browser. */
-  readonly type?: 'text' | 'secret' | 'number' | 'boolean' | 'select';
-  readonly required?: boolean;
-  /** What a new Provider's form starts with. */
-  readonly default?: MailProviderSettingValue;
-  readonly placeholder?: string;
-  /** The choices of a `select`. */
-  readonly options?: readonly {
-    readonly value: string;
-    readonly label: MailProviderSettingText;
-  }[];
-}
-
-/** A type the settings page can add a Provider as. Built-in types have a form of their own and no `fields`. */
+/** A type the settings page can add a Provider as. */
 export interface MailSettingsProviderType {
   readonly type: string;
   readonly label: string;
-  readonly fields?: readonly MailProviderSettingField[];
-}
-
-/** A Provider of a registered type, with its declared fields by name. */
-export interface MailCreateCustomProviderInput {
-  /** The id to save it under; generated when left out. */
-  readonly name?: string;
-  /** What people see; unique among the Providers. */
-  readonly title?: string;
-  readonly type: string;
-  readonly enabled?: boolean;
-  readonly settings: Readonly<Record<string, MailProviderSettingValue | null>>;
 }
 
 /** A Provider to save under `mail.providers`. */
-export type MailCreateSettingsProviderInput =
-  | {
-      [Type in MailProviderSettingsType]: {
-        readonly name?: string;
-        readonly title?: string;
-        readonly type: Type;
-        readonly enabled?: boolean;
-      } & MailProviderSettingsInputs[Type];
-    }[MailProviderSettingsType]
-  | MailCreateCustomProviderInput;
+export type MailCreateSettingsProviderInput = {
+  [Type in MailProviderSettingsType]: {
+    /** The id to save it under; generated when left out. */
+    readonly name?: string;
+    /** What people see; unique among the Providers. */
+    readonly title?: string;
+    readonly type: Type;
+    readonly enabled?: boolean;
+  } & MailProviderSettingsInputs[Type];
+}[MailProviderSettingsType];
 
-/** Changes to a saved Provider: only the given fields change, `null` clears an optional one, and a secret left out stays. */
+/**
+ * Changes to a Provider: only the given fields change, and a secret left out stays. `null` removes the saved value of an
+ * optional one, which returns to what config.yml gives.
+ */
 export type MailUpdateSettingsProviderInput = {
   readonly revision: string;
   readonly title?: string;
   readonly enabled?: boolean;
-  /** The declared fields of a registered type to change. */
-  readonly settings?: MailCreateCustomProviderInput['settings'];
 } & Partial<
   MailProviderSettingsInputs['gmail'] &
     MailProviderSettingsInputs['microsoft'] &
@@ -1177,9 +1141,24 @@ export interface MailUpdateRuntimeSettingsInput {
   readonly logRetentionDays?: number | null;
   /** A path of the application, with or without its base path, or an absolute address. */
   readonly oauthReturnUrl?: string | null;
-  /** The HTTPS address Providers announce new mail to; `null` turns push off. */
+  /** Turns push on, which also takes an address and a secret, or off, which keeps them. */
+  readonly pushEnabled?: boolean | null;
+  /** The HTTPS address Providers announce new mail to. */
   readonly pushWebhookUrl?: string | null;
   readonly pushWebhookSecret?: string;
+}
+
+/** Whether a saved change is in use, as the configuration reports it. */
+export interface MailSettingsChange {
+  /** `now`, after a restart, or never while something above the saved value wins. */
+  readonly takesEffect: 'now' | 'restart' | 'restartAll' | 'shadowed';
+  /** What to do for it to take effect. */
+  readonly hint: string;
+  /** The saved settings something else still sets, and the environment variable that does. */
+  readonly shadowed: readonly {
+    readonly path: string;
+    readonly variable?: string;
+  }[];
 }
 
 /**
@@ -1190,7 +1169,7 @@ export interface MailUpdateRuntimeSettingsInput {
 export interface MailSettingsOverview {
   /** Whether Providers and runtime settings can be changed here; absent when the server cannot change them. */
   readonly configuration?: MailSettingsConfiguration;
-  /** The types a Provider can be added as: the built-in ones and those whose definition declares `settings`. */
+  /** The types a Provider can be added as; empty while the deployment locks adding one. */
   readonly providerTypes?: readonly MailSettingsProviderType[];
   readonly providers: readonly MailSettingsProviderView[];
   readonly accounts: {
@@ -1204,6 +1183,8 @@ export interface MailSettingsOverview {
     readonly syncBatchSize: MailSettingValue<number>;
     readonly oauthCallbackUrl: MailSettingValue<string>;
     readonly oauthReturnUrl: MailSettingValue<string>;
+    /** Whether push is turned on; it also takes an address and a secret. */
+    readonly pushEnabled: MailSettingValue<boolean>;
     readonly pushWebhookUrl: MailSettingValue<string | null>;
     readonly pushWebhookSecretConfigured: MailSettingValue<boolean>;
     /** The `jobs` configuration Mail runs on; `null` follows `jobs.default`. */

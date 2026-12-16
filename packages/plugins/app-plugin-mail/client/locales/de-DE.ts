@@ -851,6 +851,11 @@ const deDE: LocaleResource<typeof enUS> = {
         description:
           'Wohin Mitglieder nach dem Verbinden eines Postfachs gelangen.',
       },
+      pushEnabled: {
+        title: 'Push aktiviert',
+        description:
+          'Schaltet den sofortigen Empfang neuer E-Mails ein oder aus. Benötigt auch die Push-Webhook-URL und das Geheimnis.',
+      },
       pushWebhookUrl: {
         title: 'Push-Webhook-URL',
         description:

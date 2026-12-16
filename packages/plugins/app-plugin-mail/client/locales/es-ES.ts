@@ -848,6 +848,11 @@ const esES: LocaleResource<typeof enUS> = {
         title: 'Página tras la autorización',
         description: 'Adónde llegan los miembros tras conectar un buzón.',
       },
+      pushEnabled: {
+        title: 'Envío activado',
+        description:
+          'Activa o desactiva la recepción inmediata de correo nuevo. También necesita la URL y el secreto del webhook de envío.',
+      },
       pushWebhookUrl: {
         title: 'URL del webhook de envío',
         description:

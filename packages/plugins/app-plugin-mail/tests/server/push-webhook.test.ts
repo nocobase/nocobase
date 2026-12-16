@@ -31,6 +31,29 @@ describe('Mail push webhook route', () => {
     expect(parse).not.toHaveBeenCalled();
   });
 
+  it.each([{ pushEnabled: false }, { pushWebhookUrl: undefined }])(
+    'refuses the calls of earlier subscriptions once push is off: %j',
+    async (mail) => {
+      const parse = vi.fn(() => ({
+        ok: true as const,
+        value: { notifications: [] },
+      }));
+      const schedulePushSyncBatch = vi.fn(async () => undefined);
+      const { router } = await createRouter(
+        { parse },
+        schedulePushSyncBatch,
+        mail,
+      );
+      const response = await router.request(
+        `/mail/webhooks/test/company/${SECRET}`,
+        { method: 'POST' },
+      );
+      expect(response.status).toBe(401);
+      expect(parse).not.toHaveBeenCalled();
+      expect(schedulePushSyncBatch).not.toHaveBeenCalled();
+    },
+  );
+
   it('echoes a Provider validation challenge as plain text', async () => {
     const { router } = await createRouter({
       parse: ({ query }) => ({
@@ -143,6 +166,7 @@ describe('Mail push webhook route', () => {
 async function createRouter(
   push: NonNullable<MailProviderDefinition['push']>,
   schedulePushSyncBatch = vi.fn(async () => undefined),
+  mail: object = {},
 ): Promise<{ readonly router: Hono }> {
   const registry = createMailProviderRegistry().register({
     type: 'test',
@@ -203,8 +227,10 @@ async function createRouter(
     ({
       automaticSyncIntervalMs: 300_000,
       syncBatchSize: 100,
+      pushWebhookUrl: 'https://app.example.com/mail/webhooks',
       pushWebhookSecret: SECRET,
       providers: { company: { type: 'test' } },
+      ...mail,
     }) as TValue;
   const contribution = await mailPushWebhookRoutes.createRouter({
     appName: 'test',

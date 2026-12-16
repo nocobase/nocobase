@@ -11,6 +11,7 @@ import type { MailSettingsOverview } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import {
   absoluteUrl,
+  isPushOn,
   RUNTIME_ENVIRONMENT_VARIABLES,
   runtimeGroupEditable,
   type RuntimeGroup,
@@ -47,9 +48,7 @@ export function RuntimeTab({
     return <SkeletonRows rows={6} />;
   }
   const { runtime } = overview.data;
-  const pushOn =
-    runtime.pushWebhookUrl.value !== null &&
-    runtime.pushWebhookSecretConfigured.value;
+  const pushOn = isPushOn(runtime);
   const groups: readonly (readonly [RuntimeGroup, readonly RuntimeRow[]])[] = [
     [
       'sync',
@@ -87,7 +86,7 @@ export function RuntimeTab({
       [
         {
           label: 'push',
-          key: 'pushWebhookUrl',
+          key: 'pushEnabled',
           value: (
             <MailStatusBadge
               label={
@@ -185,7 +184,9 @@ export function RuntimeTab({
                       {t('pages.settings.runtime.setByEnvironment', {
                         defaultValue:
                           'Set by the environment variable {{name}}',
-                        name: RUNTIME_ENVIRONMENT_VARIABLES[row.key],
+                        name:
+                          runtime[row.key].variable ??
+                          RUNTIME_ENVIRONMENT_VARIABLES[row.key],
                       })}
                     </span>
                   ) : null}

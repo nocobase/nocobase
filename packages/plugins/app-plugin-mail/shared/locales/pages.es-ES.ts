@@ -33,7 +33,15 @@ const pagesEsES: MailPagesResource = {
       actions: {
         read: 'Ver',
         manage:
-          'Gestionar (proveedores, ajustes de sincronización y reintentar o cancelar sincronizaciones y envíos de los miembros)',
+          'Gestionar (reintentar y cancelar sincronizaciones y envíos de los miembros)',
+      },
+    },
+    configuration: {
+      sessionRequired:
+        'Se requiere iniciar sesión para cambiar la configuración de los buzones.',
+      title: 'Configuración de buzones',
+      actions: {
+        manage: 'Cambiar proveedores y ajustes de ejecución',
       },
     },
   },
@@ -445,6 +453,13 @@ const pagesEsES: MailPagesResource = {
         pushRegenerate: 'Generar una dirección nueva',
         setByEnvironment: 'Definido por la variable de entorno {{name}}',
       },
+      change: {
+        shadowed:
+          'Aún no se aplica: la variable de entorno {{name}} tiene prioridad.',
+        overridden:
+          'Aún no se aplica: la configuración del despliegue tiene prioridad.',
+        restart: 'Se aplicará cuando se reinicie la aplicación.',
+      },
       form: {
         addTitle: 'Añadir proveedor',
         editTitle: 'Editar proveedor',
@@ -465,7 +480,6 @@ const pagesEsES: MailPagesResource = {
           required: 'Este campo es obligatorio.',
           nameTaken: 'Este nombre ya está en uso.',
           port: 'Introduce un puerto del 1 al 65535.',
-          number: 'Introduce un número.',
           positiveInteger: 'Introduce un número entero mayor que 0.',
           range: 'Introduce un número entero de {{min}} a {{max}}.',
           https: 'Introduce una dirección pública que empiece por https://.',

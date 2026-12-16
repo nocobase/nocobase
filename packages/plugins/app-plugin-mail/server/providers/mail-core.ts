@@ -22,16 +22,13 @@ import {
 
 import { createMailProviderAdapterResolver } from '../adapter-resolver.js';
 import {
+  activeMailPush,
   resolveMailOAuthReturnUrl,
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailConfig,
   type MailConfig,
 } from '../config.js';
 import { createDatabaseMailCredentialVault } from '../credentials.js';
-import {
-  BUILT_IN_PROVIDER_TYPES,
-  providerSettingsRules,
-} from '../provider-settings.js';
 import { createMailProviderRegistry } from '../registry.js';
 import { createMailRuntime } from '../runtime.js';
 import { DefaultMailService } from '../service.js';
@@ -64,7 +61,6 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
   public readonly name: string = '@nocobase/app-plugin-mail';
   private realtimeTopic?: RealtimeUserTopic<MailRealtimeEvent>;
   private missingMailConfigWarningLogged = false;
-  private extendedProviders = false;
   private productionOAuthReturnWarningLogged = false;
   private readonly messageChangeNotifier: MailMessageChangeNotifier = {
     notify: async (userId) => {
@@ -73,15 +69,7 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
   };
 
   public override register(): void {
-    // A definition that declares settings extends what the configuration store accepts under `mail.providers`.
-    const registry = createMailProviderRegistry((definition) => {
-      if (!definition.settings || BUILT_IN_PROVIDER_TYPES.has(definition.type))
-        return;
-      this.app.config.defineSections?.(
-        new Map([['mail', providerSettingsRules(definition)]]),
-      );
-      this.extendedProviders = true;
-    });
+    const registry = createMailProviderRegistry();
     this.app.container.instance(mailProviderRegistryToken, registry);
     this.app.container.singleton(mailStoreToken, (container) =>
       createDatabaseMailStore(container.resolve(databaseManagerToken)),
@@ -125,8 +113,8 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
         automaticSyncIntervalMs: () =>
           this.getMailConfig().automaticSyncIntervalMs,
         syncBatchSize: () => this.getMailConfig().syncBatchSize,
-        pushWebhookUrl: () => this.getMailConfig().pushWebhookUrl,
-        pushWebhookSecret: () => this.getMailConfig().pushWebhookSecret,
+        pushWebhookUrl: () => activeMailPush(this.getMailConfig())?.url,
+        pushWebhookSecret: () => activeMailPush(this.getMailConfig())?.secret,
         logRetentionDays: () => this.getMailConfig().logRetentionDays,
         isProviderAvailable: (provider) =>
           this.findProviderConfig(provider) !== undefined,
@@ -343,8 +331,6 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
   }
 
   public override async start(): Promise<void> {
-    // Providers of a type registered after the store was attached, in a `boot()`, were left out until now.
-    if (this.extendedProviders) await this.app.config.reload();
     await this.app.container.resolve(mailRuntimeToken).start();
   }
 

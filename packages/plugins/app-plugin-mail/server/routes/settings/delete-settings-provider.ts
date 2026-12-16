@@ -25,7 +25,7 @@ const mailDeleteSettingsProvider: AppApiRouteContribution<AppPluginApplication> 
   defineApiRoutes((app) => {
     const authentication = app.container.resolve(authenticationToken);
     const authorization = app.container.resolve(authorizationToken);
-    const access = MAIL_ACCESS.settingsManage;
+    const access = MAIL_ACCESS.settingsConfigure;
 
     return new Hono().onError(handleMailSettingsError(app.config)).delete(
       '/mail/settings/providers/:providerName',
@@ -43,7 +43,7 @@ const mailDeleteSettingsProvider: AppApiRouteContribution<AppPluginApplication> 
           description:
             'Removes a Provider saved at runtime that no account uses.',
           errors: {
-            400: 'The deployment configures the Provider, so it can only be disabled (`MAIL_PROVIDER_NOT_DELETABLE`), or accounts are still connected through it (`MAIL_PROVIDER_IN_USE`).',
+            400: 'The deployment configures the Provider, so it can only be disabled (`MAIL_PROVIDER_NOT_DELETABLE`), or locks it (`CONFIG_PATH_NOT_WRITABLE`), or accounts are still connected through it (`MAIL_PROVIDER_IN_USE`).',
             404: true,
             409: 'Someone else changed the configuration first (`CONFIG_REVISION_CONFLICT`).',
           },

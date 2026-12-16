@@ -98,7 +98,7 @@ For IMAP/SMTP, `secure: true` means TLS from connection start; STARTTLS endpoint
 
 The connection form's Username is the shared IMAP and SMTP login name, not the sender's display name. It is optional: an omitted, empty, or whitespace-only value uses the entered mailbox address. A supplied login name is trimmed without changing case or requiring email syntax. Mailbox address and password remain required.
 
-Prefer adding Providers on System settings › Mailboxes (`mail.admin/manage`): they are saved in the configuration store, with secrets sealed by `secrets.keys`, and apply at once. The page covers the built-in types and registered types whose definition declares `settings`; OAuth `scopes` and endpoint overrides are written under `mail.providers`. Changes made on the page to a Provider from `config.yml` are saved over it, field by field; it can be disabled there but not deleted.
+Prefer adding Providers on System settings › Mailboxes (`mail.settings/manage`): they are saved in the configuration store, with secrets sealed by `secrets.keys`, and apply at once. The page covers the built-in types; Providers of other types, OAuth `scopes` and endpoint overrides are written under `mail.providers`. Changes made on the page to a Provider from `config.yml` are saved over it, field by field, and clearing a field returns to the value in the file; it can be disabled there but not deleted. List a path such as `mail.providers.google` in `config.locked` to keep it from being changed on the page.
 
 Provider secrets, endpoints and allowed OAuth `scopes` live in `mail.providers`. The top-level `MAIL_*` overrides below do not create per-provider credential environment mappings. Do not assume generic `${NAME}` interpolation in YAML; use the target application's supported server configuration mechanism. Keep actual secrets in private server configuration, out of committed examples and client bundles, and restart after changing `config.yml`.
 
@@ -148,7 +148,7 @@ Before enabling production account connection, confirm that the return page exis
 
 ## Push synchronization
 
-Push is optional and supplements periodic synchronization. An administrator turns it on under System settings › Mailboxes › Runtime configuration, which generates the secret and shows the Google Cloud address; it applies at once. In a deployment without the configuration store, set it in `config.yml`. Configure both `mail.pushWebhookUrl` and `mail.pushWebhookSecret`, or their overrides `MAIL_PUSH_WEBHOOK_URL` and `MAIL_PUSH_WEBHOOK_SECRET`. The base URL must reach the public Mail webhook route; the secret is 32–128 characters using letters, digits, `_`, or `-`.
+Push is optional and supplements periodic synchronization. An administrator turns it on under System settings › Mailboxes › Runtime configuration, which generates the secret and shows the Google Cloud address; it applies at once. In a deployment without the configuration store, set it in `config.yml`. Configure both `mail.pushWebhookUrl` and `mail.pushWebhookSecret`, or their overrides `MAIL_PUSH_WEBHOOK_URL` and `MAIL_PUSH_WEBHOOK_SECRET`. `mail.pushEnabled: false` (`MAIL_PUSH_ENABLED`) turns push off while both stay configured, and the webhook then refuses every notification. The base URL must reach the public Mail webhook route; the secret is 32–128 characters using letters, digits, `_`, or `-`.
 
 For example, base `https://mail.example.com/main/mail/webhooks`, type `gmail`, and instance `google` produce `https://mail.example.com/main/mail/webhooks/gmail/google/<secret>`.
 
@@ -172,29 +172,24 @@ The default `mailCredentialVaultToken` implementation persists plain JSON. For e
 
 ### Add a provider type
 
-Another plugin adds a type by registering a definition in its server provider's `register()`. List that plugin after Mail in `server/plugins.ts`: registering later, in `boot()`, works but leaves saved Providers unknown while the application starts.
+Another plugin adds a type by registering a definition in its server provider's `boot()`:
 
 ```ts
 import { mailProviderRegistryToken } from '@nocobase/app-plugin-mail/server';
 
-public override register(): void {
+public override boot(): Promise<void> {
   this.app.container.resolve(mailProviderRegistryToken).register({
     type: 'crm-gateway',
     label: 'CRM gateway',
     capabilities: { receive: true, send: true },
-    settings: [
-      { name: 'endpoint', label: 'Endpoint', required: true },
-      { name: 'accessKey', label: 'Access key', type: 'secret' },
-    ],
     connection, // or `authorization` for OAuth
     createAdapter,
   });
+  return Promise.resolve();
 }
 ```
 
-- `settings` offers the type under Add Provider. Mail builds the form, validates, seals secrets and stores the values under `mail.providers.<name>`; write no form, route or configuration rule for it. Use `[]` when there is nothing to fill in. Without `settings` the type can only be configured in `config.yml`.
-- Field types are `text` (default), `secret`, `number`, `boolean` and `select` with `options`. A dotted name such as `server.host` is stored nested. A label is text or `{ key, ns }` from the plugin's client locales.
-- `connection` or `authorization` connects a member's account and `createAdapter` reads and sends its mail, both with the saved settings as their configuration. Check combinations of settings in `validateConfig`.
+Configure its Providers under `mail.providers.<name>` in `config.yml`, with `type` and whatever settings the type takes; the entry is passed to `connection`, `authorization` and `createAdapter`, and checked by `validateConfig`. System settings › Mailboxes lists such a Provider read only: it adds and edits the built-in types. Do not add rules to the `mail` configuration section from the plugin.
 
 For a requested extension, inspect the installed `MailProviderDefinition` and `MailProviderAdapter` types and the package's shipped provider documentation. Implement the capabilities actually advertised, including resumable page and cursor contracts where synchronization is supported. Built-in provider configuration alone needs no extension.
 

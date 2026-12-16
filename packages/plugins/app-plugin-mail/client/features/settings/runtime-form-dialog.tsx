@@ -15,7 +15,7 @@ import { mailProviderName } from '../../lib/mail-provider-label.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
 import { FormField } from './form-field.js';
-import { RUNTIME_FORM_FIELDS, type RuntimeGroup } from './model.js';
+import { isPushOn, RUNTIME_FORM_FIELDS, type RuntimeGroup } from './model.js';
 import { wholeNumber } from './provider-form.js';
 import { RuntimeDialog } from './runtime-dialog.js';
 import {
@@ -135,7 +135,7 @@ function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
   const { runtime } = overview;
   const saved = runtime.pushWebhookSecretConfigured.value;
   const initial = {
-    enabled: saved && runtime.pushWebhookUrl.value !== null,
+    enabled: isPushOn(runtime),
     address:
       runtime.pushWebhookUrl.value ??
       suggestedWebhookAddress(runtime.oauthCallbackUrl.value),
@@ -164,7 +164,10 @@ function PushForm({ overview, ...dialog }: RuntimeFormProps): ReactElement {
         if (enabled && !isWebhookAddress(url)) return false;
         return mail.updateRuntimeSettings({
           revision: overview.configuration?.revision ?? '',
-          pushWebhookUrl: enabled ? url : null,
+          pushEnabled: enabled,
+          ...(enabled && url !== runtime.pushWebhookUrl.value
+            ? { pushWebhookUrl: url }
+            : {}),
           ...(enabled && secret ? { pushWebhookSecret: secret } : {}),
         });
       }}

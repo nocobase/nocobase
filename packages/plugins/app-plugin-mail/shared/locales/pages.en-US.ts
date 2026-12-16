@@ -36,8 +36,15 @@ const pagesEnUS = {
       title: 'Mailboxes',
       actions: {
         read: 'View',
-        manage:
-          'Manage (Providers, synchronization settings, and retrying and cancelling members’ synchronizations and sends)',
+        manage: "Manage (retry and cancel members' syncs and sends)",
+      },
+    },
+    configuration: {
+      sessionRequired:
+        'Changing the mailbox configuration requires a sign-in session.',
+      title: 'Mailbox configuration',
+      actions: {
+        manage: 'Change Providers and runtime settings',
       },
     },
   },
@@ -434,6 +441,12 @@ const pagesEnUS = {
         pushRegenerate: 'Generate a new address',
         setByEnvironment: 'Set by the environment variable {{name}}',
       },
+      change: {
+        shadowed:
+          'Not in use yet: the environment variable {{name}} still sets it.',
+        overridden: 'Not in use yet: the deployment still sets it.',
+        restart: 'Takes effect after the application restarts.',
+      },
       form: {
         addTitle: 'Add Provider',
         editTitle: 'Edit Provider',
@@ -454,7 +467,6 @@ const pagesEnUS = {
           required: 'This field is required.',
           nameTaken: 'This name is already in use.',
           port: 'Enter a port from 1 to 65535.',
-          number: 'Enter a number.',
           positiveInteger: 'Enter a whole number above 0.',
           range: 'Enter a whole number from {{min}} to {{max}}.',
           https: 'Enter a public address starting with https://.',

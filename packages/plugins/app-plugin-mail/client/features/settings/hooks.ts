@@ -1,7 +1,8 @@
+import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 
 import { useMailExtensions } from '../../extensions.js';
-import type { MailProviderSettingText } from '../../mail-client.js';
+import type { MailSettingsChange } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { BUILT_IN_PROVIDER_TYPES } from './model.js';
 
@@ -33,11 +34,38 @@ export function useProviderTitle(): (provider: {
     );
 }
 
-/** The text of a registered type's setting: as written, or translated from the registering plugin's locales. */
-export function useSettingText(): (text: MailProviderSettingText) => string {
+/** Says that a change is saved and, while it is not in use, what keeps it from that. */
+export function useSavedToast(): (
+  title: string,
+  change: MailSettingsChange,
+) => void {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
-  return (text) =>
-    typeof text === 'string'
-      ? text
-      : t(text.key, { ns: text.ns, defaultValue: text.key });
+  const toaster = useToaster();
+  return (title, { takesEffect, shadowed }) => {
+    if (takesEffect === 'now') {
+      toaster.show({ type: 'success', title });
+      return;
+    }
+    const names = shadowed.flatMap(({ variable }) =>
+      variable && /^[A-Z][A-Z0-9_]*$/u.test(variable) ? [variable] : [],
+    );
+    toaster.show({
+      type: 'warning',
+      title,
+      description:
+        takesEffect !== 'shadowed'
+          ? t('pages.settings.change.restart', {
+              defaultValue: 'Takes effect after the application restarts.',
+            })
+          : names.length
+            ? t('pages.settings.change.shadowed', {
+                defaultValue:
+                  'Not in use yet: the environment variable {{name}} still sets it.',
+                name: [...new Set(names)].join(', '),
+              })
+            : t('pages.settings.change.overridden', {
+                defaultValue: 'Not in use yet: the deployment still sets it.',
+              }),
+    });
+  };
 }

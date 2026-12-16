@@ -9,23 +9,20 @@ import { ApiError } from '@nocobase/app-server/router';
 import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
 
 import {
-  DEFAULT_GMAIL_QUOTA_UNITS_PER_PROJECT_PER_MINUTE,
-  DEFAULT_GMAIL_QUOTA_UNITS_PER_USER_PER_MINUTE,
+  resolveMailConfig,
   resolveMailOAuthOrigin,
   type MailConfig,
 } from './config.js';
 import {
-  acceptsSetting,
   BUILT_IN_PROVIDER_TYPES,
   providerDisplayName,
-  settingValue,
 } from './provider-settings.js';
+import { MailError, mailFailedPrecondition } from './services/errors.js';
 import {
-  MailError,
-  mailFailedPrecondition,
-  mailInvalidArgument,
-} from './services/errors.js';
-import { buildMailSettingsOverview } from './settings-overview.js';
+  buildMailSettingsOverview,
+  isRuntimeProvider,
+  mailProviderItems,
+} from './settings-overview.js';
 import {
   mailAssemblyInfoToken,
   mailProviderRegistryToken,
@@ -33,8 +30,8 @@ import {
 } from './tokens.js';
 import { MAIL_ACCESS } from '../shared/access.js';
 import type {
-  MailCreateCustomProviderInput,
   MailCreateSettingsProviderInput,
+  MailSettingsChange,
   MailSettingsOverview,
   MailSettingsProviderType,
   MailSettingsProviderView,
@@ -56,7 +53,16 @@ interface SettingsRequestContext {
 
 type WritableConfig = AppConfigAccessor &
   Required<
-    Pick<AppConfigAccessor, 'isStored' | 'revisions' | 'status' | 'update'>
+    Pick<
+      AppConfigAccessor,
+      | 'isStored'
+      | 'items'
+      | 'layers'
+      | 'namedEntries'
+      | 'revisions'
+      | 'status'
+      | 'update'
+    >
   >;
 
 /** What the settings page shows and may change, as the caller of `context` sees it. */
@@ -71,14 +77,11 @@ export async function readMailSettingsOverview(
       actorId: context.get('auth').user.id,
       signal: context.req.raw.signal,
     }),
-    context.get('authz').can(MAIL_ACCESS.settingsManage),
+    context.get('authz').can(MAIL_ACCESS.settingsConfigure),
   ]);
   const writable = isWritable(config) ? config : undefined;
-  const editable = new Set(
-    config.items?.().flatMap((item) => (item.editable ? [item.path] : [])),
-  );
   return buildMailSettingsOverview({
-    config: config.get<MailConfig>('mail')!,
+    config: resolveMailConfig(config.get('mail')),
     providers,
     accountCounts,
     origin: resolveMailOAuthOrigin(
@@ -89,14 +92,7 @@ export async function readMailSettingsOverview(
     credentialVault: container.has(mailAssemblyInfoToken)
       ? container.resolve(mailAssemblyInfoToken).credentialVault
       : 'builtin',
-    // The variables this application was loaded with, which are not the host process's own in an embedded one.
-    env: config.loadedEnvironmentVariables
-      ? Object.fromEntries(
-          config.loadedEnvironmentVariables().map((name) => [name, 'set']),
-        )
-      : process.env,
-    layers: config.layers?.(),
-    providerTypes: configurableTypes(container),
+    items: config.items?.(),
     ...(writable
       ? {
           configuration: {
@@ -104,14 +100,13 @@ export async function readMailSettingsOverview(
             storeEnabled: writable.status().store.name !== 'none',
             canManage,
           },
-          isStored: (path: string) => writable.isStored(`mail.${path}`),
-          isEditable: (path: string) => editable.has(`mail.${path}`),
+          providerTypes: addableTypes(writable, container),
         }
       : {}),
   });
 }
 
-/** Saves a new Provider and returns the name it is saved under. One in use, or a title another has, is refused. */
+/** Saves a new Provider, and tells the name it is saved under. One in use, or a title another has, is refused. */
 export async function createMailSettingsProvider(
   app: SettingsApplication,
   {
@@ -119,20 +114,17 @@ export async function createMailSettingsProvider(
     title,
     type,
     enabled,
-    ...rest
+    ...settings
   }: MailCreateSettingsProviderInput,
   actor: string,
-): Promise<string> {
+): Promise<{ readonly name: string; readonly change: MailSettingsChange }> {
   const providers = providersOf(app);
   const name = requestedName ?? generatedName(type, providers);
-  const settings =
-    'settings' in rest
-      ? nestedSettings(customSettings(app, type, rest.settings))
-      : rest;
   if (Object.hasOwn(providers, name)) throw providerNameTaken('name');
   assertTitleFree(providers, title);
   const config = requireWritable(app.config);
-  await config.update(
+  const change = await saveChanges(
+    config,
     [
       {
         op: 'set',
@@ -145,9 +137,10 @@ export async function createMailSettingsProvider(
         },
       },
     ],
-    { expectedRevision: config.revisions().store, actor },
+    config.revisions().store,
+    actor,
   );
-  return name;
+  return { name, change };
 }
 
 /**
@@ -157,18 +150,18 @@ export async function createMailSettingsProvider(
 export async function updateMailSettingsProvider(
   app: SettingsApplication,
   name: string,
-  { revision, settings, ...fields }: MailUpdateSettingsProviderInput,
+  { revision, ...fields }: MailUpdateSettingsProviderInput,
   actor: string,
-): Promise<void> {
-  const { type } = requireProvider(app, name);
+): Promise<MailSettingsChange> {
+  requireProvider(app, name);
   assertTitleFree(providersOf(app), fields.title, name);
   const config = requireWritable(app.config);
-  const changes = leafChanges(config, providerPath(name), {
-    ...fields,
-    ...(settings ? customSettings(app, type, settings) : {}),
-  });
-  if (changes.length)
-    await config.update(changes, { expectedRevision: revision, actor });
+  return saveChanges(
+    config,
+    leafChanges(config, providerPath(name), fields),
+    revision,
+    actor,
+  );
 }
 
 /**
@@ -182,7 +175,7 @@ export async function deleteMailSettingsProvider(
 ): Promise<void> {
   requireProvider(app, name);
   const config = requireWritable(app.config);
-  if (deployedValue(config, providerPath(name)) !== undefined)
+  if (!isRuntimeProvider(mailProviderItems(config.items(), name)))
     throw mailFailedPrecondition(
       'MAIL_PROVIDER_NOT_DELETABLE',
       `"${name}" is configured by the deployment; disable it instead.`,
@@ -195,13 +188,16 @@ export async function deleteMailSettingsProvider(
       'MAIL_PROVIDER_IN_USE',
       `Accounts are still connected through "${name}".`,
     );
-  await config.update([{ op: 'unset', path: providerPath(name) }], {
-    expectedRevision: config.revisions().store,
-    actor: context.actorId,
-  });
+  // Nothing but the store supplies it, so the removal always takes effect at once.
+  await saveChanges(
+    config,
+    [{ op: 'unset', path: providerPath(name) }],
+    config.revisions().store,
+    context.actorId,
+  );
 }
 
-/** Changes the runtime settings the page edits. */
+/** Changes the runtime settings the page edits; `null` returns one to what the deployment or the defaults give. */
 export async function updateMailRuntimeSettings(
   app: SettingsApplication,
   {
@@ -211,7 +207,7 @@ export async function updateMailRuntimeSettings(
     ...settings
   }: MailUpdateRuntimeSettingsInput,
   actor: string,
-): Promise<void> {
+): Promise<MailSettingsChange> {
   const config = requireWritable(app.config);
   const changes = leafChanges(config, 'mail', {
     ...settings,
@@ -224,8 +220,7 @@ export async function updateMailRuntimeSettings(
         ? oauthReturnUrl.slice(app.publicBasePath.length)
         : oauthReturnUrl,
   });
-  if (changes.length)
-    await config.update(changes, { expectedRevision: revision, actor });
+  return saveChanges(config, changes, revision, actor);
 }
 
 /** The Provider a write just saved, as the overview shows it. */
@@ -325,7 +320,10 @@ function isWritable(config: AppConfigAccessor): config is WritableConfig {
     'update' in config &&
     'revisions' in config &&
     'status' in config &&
-    'isStored' in config
+    'isStored' in config &&
+    'items' in config &&
+    'layers' in config &&
+    'namedEntries' in config
   );
 }
 
@@ -337,130 +335,91 @@ function requireWritable(config: AppConfigAccessor): WritableConfig {
   );
 }
 
-function requireProvider(
-  app: SettingsApplication,
-  name: string,
-): MailConfig['providers'][string] {
-  const providers = providersOf(app);
-  if (!Object.hasOwn(providers, name)) throw providerNotFound(name);
-  return providers[name];
+function requireProvider(app: SettingsApplication, name: string): void {
+  if (!Object.hasOwn(providersOf(app), name)) throw providerNotFound(name);
 }
 
-/** The types the page can add: the built-in ones first, then registered ones that declare their settings. */
-function configurableTypes(
+/** The built-in types, when a Provider can be added at all: the deployment can lock `mail.providers`. */
+function addableTypes(
+  config: WritableConfig,
   container: SettingsApplication['container'],
 ): readonly MailSettingsProviderType[] {
-  if (!container.has(mailProviderRegistryToken)) return [];
+  const group = config
+    .namedEntries()
+    .find(({ path }) => path === 'mail.providers');
+  if (!group?.writable || !container.has(mailProviderRegistryToken)) return [];
   const registry = container.resolve(mailProviderRegistryToken);
-  return [
-    ...[...BUILT_IN_PROVIDER_TYPES].flatMap((name) => {
-      const definition = registry.definition(name);
-      return definition ? [{ type: name, label: definition.label }] : [];
-    }),
-    ...registry
-      .definitions()
-      .flatMap(({ type, label, settings }) =>
-        settings && !BUILT_IN_PROVIDER_TYPES.has(type)
-          ? [{ type, label, fields: settings }]
-          : [],
-      ),
-  ];
+  return [...BUILT_IN_PROVIDER_TYPES].flatMap((type) => {
+    const definition = registry.definition(type);
+    return definition && Object.hasOwn(group.variants, type)
+      ? [{ type, label: definition.label }]
+      : [];
+  });
 }
 
-/** The given settings of a registered type, checked against what it declares. */
-function customSettings(
-  { container }: SettingsApplication,
-  type: string,
-  settings: MailCreateCustomProviderInput['settings'],
-): MailCreateCustomProviderInput['settings'] {
-  const fields = configurableTypes(container).find(
-    (item) => item.type === type,
-  )?.fields;
-  if (!fields)
-    throw mailInvalidArgument(
-      `Providers of type "${type}" declare no settings.`,
-      'type',
-    );
-  for (const [name, value] of Object.entries(settings)) {
-    const field = fields.find((item) => item.name === name);
-    if (
-      !field ||
-      (value === null ? field.required : !acceptsSetting(field, value))
-    )
-      throw mailInvalidArgument(
-        field ? 'This value is not allowed.' : 'This setting is not declared.',
-        `settings.${name}`,
-      );
-  }
-  return settings;
+/** Saves the changes, if there are any, and tells whether they are in use or what keeps them from it. */
+async function saveChanges(
+  config: WritableConfig,
+  changes: readonly ConfigChange[],
+  expectedRevision: string,
+  actor: string,
+): Promise<MailSettingsChange> {
+  if (!changes.length)
+    return { takesEffect: 'now', hint: 'Nothing changed.', shadowed: [] };
+  const { takesEffect, hint, shadowed } = await config.update(changes, {
+    expectedRevision,
+    actor,
+  });
+  return { takesEffect, hint, shadowed };
 }
 
-/** `{ 'server.host': 'a' }` as `{ server: { host: 'a' } }`, without the settings left empty. */
-function nestedSettings(
-  settings: MailCreateCustomProviderInput['settings'],
-): object {
-  const root: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(settings)) {
-    if (value === null || value === '') continue;
-    const keys = name.split('.');
-    const last = keys.pop()!;
-    let target = root;
-    for (const key of keys)
-      target = (target[key] ??= {}) as Record<string, unknown>;
-    target[last] = value;
-  }
-  return root;
-}
-
-/** What config.yml or the environment gives a path, without the saved values over it. */
-const deployedValue = (config: WritableConfig, path: string): unknown =>
-  settingValue(config.layers?.().overrides, path);
-
-/** What clearing a numeric setting returns to where config.yml sets it. */
-const NUMERIC_DEFAULTS: Readonly<Record<string, number>> = {
-  unitsPerUserPerMinute: DEFAULT_GMAIL_QUOTA_UNITS_PER_USER_PER_MINUTE,
-  unitsPerProjectPerMinute: DEFAULT_GMAIL_QUOTA_UNITS_PER_PROJECT_PER_MINUTE,
-};
+/** How the configuration shows a secret; sent back, it stands for the value already saved. */
+const REDACTED = '[redacted]';
 
 /**
- * One change per given leaf that differs from the value in use. A value equal to the deployment's is not kept as a copy
- * of it, so the setting follows config.yml again. `null` clears: it removes the saved value, or saves an empty one over
- * a value from config.yml.
+ * One change per given leaf that differs from the value in use. `null` removes the saved value, and so does the value
+ * config.yml or the code already gives, so the setting follows them again instead of keeping a copy.
  */
 function leafChanges(
   config: WritableConfig,
   path: string,
   values: object,
 ): ConfigChange[] {
-  return Object.entries(values).flatMap(([key, value]): ConfigChange[] => {
-    const child = `${path}.${key}`;
-    if (value === undefined) return [];
-    if (typeof value === 'object' && value !== null)
-      return leafChanges(config, child, value as object);
-    const deployed = deployedValue(config, child);
-    const next =
-      value === null &&
-      (child.startsWith('mail.providers.') || typeof deployed === 'string')
-        ? clearedValue(key, deployed)
-        : (value as string | number | boolean | null);
-    if (next === null || next === deployed)
-      return config.isStored(child) ? [{ op: 'unset', path: child }] : [];
-    return next === config.get(child)
-      ? []
-      : [{ op: 'set', path: child, value: next }];
-  });
+  // Unmasked, to compare secrets; without the environment, which a saved value neither replaces nor returns to.
+  const { defaults, deployment = [] } = config.layers({ redacted: false });
+  const bases = [
+    ...deployment.map((source) => source.values).reverse(),
+    defaults,
+  ];
+  const changesOf = (parent: string, entries: object): ConfigChange[] =>
+    Object.entries(entries).flatMap(([key, value]): ConfigChange[] => {
+      const child = `${parent}.${key}`;
+      if (value === undefined || value === REDACTED) return [];
+      if (typeof value === 'object' && value !== null)
+        return changesOf(child, value as object);
+      const next = value as string | number | boolean | null;
+      const base = bases
+        .map((layer) => valueAt(layer, child))
+        .find((item) => item !== undefined);
+      if (next === null || next === base)
+        return config.isStored(child) ? [{ op: 'unset', path: child }] : [];
+      return next === config.get(child)
+        ? []
+        : [{ op: 'set', path: child, value: next }];
+    });
+  return changesOf(path, values);
 }
 
-/** What to save for a cleared setting: nothing unless the deployment sets one, and an empty text over its text. */
-function clearedValue(
-  key: string,
-  deployed: unknown,
-): string | number | boolean | null {
-  if (deployed === undefined) return null;
-  if (typeof deployed === 'string') return '';
-  if (typeof deployed === 'number' && key in NUMERIC_DEFAULTS)
-    return NUMERIC_DEFAULTS[key];
-  throw mailInvalidArgument('This setting cannot be cleared.', key);
+function valueAt(values: ConfigMap, path: string): unknown {
+  return path
+    .split('.')
+    .reduce<unknown>(
+      (value, key) =>
+        typeof value === 'object' && value !== null && Object.hasOwn(value, key)
+          ? (value as Readonly<Record<string, unknown>>)[key]
+          : undefined,
+      values,
+    );
 }
 
 /** A whole entry without the optional fields left empty, at any depth. */

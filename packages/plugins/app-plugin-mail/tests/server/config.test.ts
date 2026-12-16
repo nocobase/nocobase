@@ -26,6 +26,7 @@ describe('mail environment variables', () => {
       'MAIL_LOG_RETENTION_DAYS',
       'MAIL_OAUTH_CALLBACK_URL',
       'MAIL_OAUTH_RETURN_URL',
+      'MAIL_PUSH_ENABLED',
       'MAIL_PUSH_WEBHOOK_SECRET',
       'MAIL_PUSH_WEBHOOK_URL',
       'MAIL_SYNC_BATCH_SIZE',

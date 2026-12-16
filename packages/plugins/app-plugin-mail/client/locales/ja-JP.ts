@@ -837,6 +837,11 @@ const jaJP: LocaleResource<typeof enUS> = {
         title: '承認後のページ',
         description: 'メールボックスを接続したメンバーが移動するページ。',
       },
+      pushEnabled: {
+        title: 'プッシュを有効にする',
+        description:
+          '新着メールの即時受信をオンまたはオフにします。プッシュ Webhook URL とシークレットも必要です。',
+      },
       pushWebhookUrl: {
         title: 'プッシュ Webhook URL',
         description: 'Gmail のプッシュ通知を受け取る公開 URL。',

@@ -29,7 +29,14 @@ const pagesZhTW: MailPagesResource = {
       title: '信箱',
       actions: {
         read: '檢視',
-        manage: '管理（提供者、同步設定，以及重試和取消成員的同步與傳送）',
+        manage: '管理（重試和取消成員的同步與傳送）',
+      },
+    },
+    configuration: {
+      sessionRequired: '修改信箱設定需要本人登入。',
+      title: '信箱設定',
+      actions: {
+        manage: '修改提供者和執行設定',
       },
     },
   },
@@ -403,6 +410,11 @@ const pagesZhTW: MailPagesResource = {
         pushRegenerate: '重新產生位址',
         setByEnvironment: '由環境變數 {{name}} 設定',
       },
+      change: {
+        shadowed: '尚未生效：環境變數 {{name}} 的值優先。',
+        overridden: '尚未生效：部署設定的值優先。',
+        restart: '重新啟動應用程式後生效。',
+      },
       form: {
         addTitle: '新增提供者',
         editTitle: '編輯提供者',
@@ -423,7 +435,6 @@ const pagesZhTW: MailPagesResource = {
           required: '此項必填。',
           nameTaken: '此名稱已被使用。',
           port: '請輸入 1 到 65535 的連接埠。',
-          number: '請輸入數字。',
           positiveInteger: '請輸入大於 0 的整數。',
           range: '請輸入 {{min}} 到 {{max}} 的整數。',
           https: '請輸入以 https:// 開頭的公開位址。',

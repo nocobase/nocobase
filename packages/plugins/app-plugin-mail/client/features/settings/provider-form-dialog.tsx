@@ -1,4 +1,3 @@
-import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
@@ -28,13 +27,11 @@ import {
 } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
-import { useProviderTitle } from './hooks.js';
+import { useProviderTitle, useSavedToast } from './hooks.js';
 import type { MailSettingsProvider } from './model.js';
 import { FormField } from './form-field.js';
-import { ProviderCustomFields } from './provider-custom-fields.js';
 import {
   createProviderInput,
-  customValues,
   defaultProviderTitle,
   providerFormErrors,
   providerFormValues,
@@ -56,7 +53,7 @@ export function ProviderFormDialog({
   onSaved,
 }: {
   readonly provider?: MailSettingsProvider;
-  /** The types the server offers: the built-in ones and those plugins register with their settings. */
+  /** The types the server offers. */
   readonly types: readonly MailSettingsProviderType[];
   /** The names of every other Provider, which this one cannot take. */
   readonly names: readonly string[];
@@ -67,7 +64,7 @@ export function ProviderFormDialog({
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
-  const toaster = useToaster();
+  const showSaved = useSavedToast();
   const typeTitle = useProviderTitle();
   const formId = useId();
   const newTitle = (type: { readonly type: string; readonly label?: string }) =>
@@ -83,8 +80,7 @@ export function ProviderFormDialog({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const discard = useMailDiscardConfirm(dirty);
-  const fields = types.find((item) => item.type === values.type)?.fields;
-  const problems = providerFormErrors(values, { provider, names, fields });
+  const problems = providerFormErrors(values, { provider, names });
   const errors: ProviderFormErrors = submitted ? problems : {};
   const set = (changes: Partial<ProviderFormValues>) =>
     setForm((current) => ({
@@ -93,6 +89,8 @@ export function ProviderFormDialog({
     }));
   const label = (key: string, defaultValue: string) =>
     t(`pages.settings.provider.fields.${key}`, { defaultValue });
+  const isReadonly = (field: string) =>
+    provider?.readonlyFields?.includes(field) ?? false;
   const oauth = values.type === 'gmail' || values.type === 'microsoft';
 
   const submit = async (event: FormEvent): Promise<void> => {
@@ -109,20 +107,19 @@ export function ProviderFormDialog({
     }
     setSaving(true);
     try {
-      if (provider)
-        await mail.updateSettingsProvider(
-          provider.name,
-          updateProviderInput(values, revision, fields),
-        );
-      else
-        await mail.createSettingsProvider(createProviderInput(values, fields));
-      toaster.show({
-        type: 'success',
-        title: t('pages.settings.providers.saved', {
+      const change = provider
+        ? await mail.updateSettingsProvider(
+            provider.name,
+            updateProviderInput(values, initial, revision),
+          )
+        : await mail.createSettingsProvider(createProviderInput(values));
+      showSaved(
+        t('pages.settings.providers.saved', {
           defaultValue: '{{name}} saved',
           name: values.title.trim(),
         }),
-      });
+        change,
+      );
       onSaved();
     } catch (cause) {
       setError(
@@ -137,15 +134,11 @@ export function ProviderFormDialog({
   };
 
   const text = (
-    key: Exclude<
-      keyof ProviderFormValues,
-      'imap' | 'smtp' | 'verify' | 'type' | 'custom'
-    >,
+    key: Exclude<keyof ProviderFormValues, 'imap' | 'smtp' | 'verify' | 'type'>,
     title: string,
     options: {
       readonly required?: boolean;
       readonly placeholder?: string;
-      readonly disabled?: boolean;
       readonly secret?: boolean;
       readonly numeric?: boolean;
     } = {},
@@ -159,7 +152,7 @@ export function ProviderFormDialog({
       <Input
         aria-invalid={errors[key] ? true : undefined}
         autoComplete={options.secret ? 'new-password' : 'off'}
-        disabled={options.disabled}
+        disabled={isReadonly(CONFIG_FIELDS[key])}
         id={`${formId}-${key}`}
         inputMode={options.numeric ? 'numeric' : undefined}
         name={key}
@@ -227,7 +220,6 @@ export function ProviderFormDialog({
                     );
                     set({
                       type,
-                      custom: customValues(next.fields),
                       // A name nobody typed follows the type.
                       ...(previous && values.title === newTitle(previous)
                         ? { title: newTitle(next) }
@@ -248,16 +240,7 @@ export function ProviderFormDialog({
                 { required: true },
               )}
             </div>
-            {fields ? (
-              <ProviderCustomFields
-                errors={errors}
-                fields={fields}
-                id={formId}
-                onChange={(custom) => set({ custom })}
-                secrets={provider?.settings.secrets}
-                values={values.custom}
-              />
-            ) : oauth ? (
+            {oauth ? (
               <>
                 {text('clientId', label('clientId', 'Client ID'), {
                   required: true,
@@ -295,6 +278,7 @@ export function ProviderFormDialog({
                 <ServerFields
                   errors={errors}
                   id={`${formId}-${protocol}`}
+                  isReadonly={isReadonly}
                   key={protocol}
                   onChange={(next) => set({ [protocol]: next })}
                   protocol={protocol}
@@ -303,7 +287,7 @@ export function ProviderFormDialog({
                 />
               ))
             )}
-            {fields || values.type === 'microsoft' ? null : (
+            {values.type === 'microsoft' ? null : (
               <Collapsible onOpenChange={setAdvancedOpen} open={advancedOpen}>
                 <CollapsibleTrigger className='flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground'>
                   <ChevronRight
@@ -355,6 +339,7 @@ export function ProviderFormDialog({
                           </FieldLabel>
                           <MailSelect
                             aria-labelledby={`${formId}-sentCopyMode`}
+                            disabled={isReadonly('sentCopyMode')}
                             onValueChange={(sentCopyMode) =>
                               set({ sentCopyMode })
                             }
@@ -388,6 +373,10 @@ export function ProviderFormDialog({
                       <label className='flex w-fit items-center gap-2 text-sm'>
                         <Checkbox
                           checked={values.verify}
+                          disabled={
+                            isReadonly('imap.rejectUnauthorized') ||
+                            isReadonly('smtp.rejectUnauthorized')
+                          }
                           onCheckedChange={(verify) => set({ verify })}
                         />
                         {t('pages.settings.form.verifyCertificate', {
@@ -415,6 +404,20 @@ export function ProviderFormDialog({
   );
 }
 
+/** The configuration field behind each text of the form. */
+const CONFIG_FIELDS = {
+  title: 'title',
+  clientId: 'clientId',
+  clientSecret: 'clientSecret',
+  tenant: 'tenant',
+  pushTopicName: 'pushTopicName',
+  quotaProjectId: 'quota.projectId',
+  quotaPerUser: 'quota.unitsPerUserPerMinute',
+  quotaPerProject: 'quota.unitsPerProjectPerMinute',
+  sentCopyMode: 'sentCopyMode',
+  sentFolder: 'sentFolder',
+} as const;
+
 const DEFAULT_PORTS = {
   imap: { tls: '993', starttls: '143' },
   smtp: { tls: '465', starttls: '587' },
@@ -427,6 +430,7 @@ function ServerFields({
   title,
   value,
   errors,
+  isReadonly,
   onChange,
 }: {
   readonly id: string;
@@ -434,6 +438,7 @@ function ServerFields({
   readonly title: string;
   readonly value: ProviderServerValues;
   readonly errors: ProviderFormErrors;
+  readonly isReadonly: (field: string) => boolean;
   readonly onChange: (value: ProviderServerValues) => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -449,6 +454,7 @@ function ServerFields({
         <Input
           aria-invalid={errors[`${protocol}.host`] ? true : undefined}
           autoComplete='off'
+          disabled={isReadonly(`${protocol}.host`)}
           id={`${id}-host`}
           name={`${protocol}.host`}
           onChange={(event) => onChange({ ...value, host: event.target.value })}
@@ -465,6 +471,7 @@ function ServerFields({
         >
           <Input
             aria-invalid={errors[`${protocol}.port`] ? true : undefined}
+            disabled={isReadonly(`${protocol}.port`)}
             id={`${id}-port`}
             inputMode='numeric'
             name={`${protocol}.port`}
@@ -482,13 +489,15 @@ function ServerFields({
           </FieldLabel>
           <MailSelect
             aria-labelledby={`${id}-security`}
+            disabled={isReadonly(`${protocol}.secure`)}
             onValueChange={(next) => {
               const security = next as ProviderServerValues['security'];
               onChange({
                 ...value,
                 security,
                 port:
-                  value.port === ports[value.security]
+                  value.port === ports[value.security] &&
+                  !isReadonly(`${protocol}.port`)
                     ? ports[security]
                     : value.port,
               });

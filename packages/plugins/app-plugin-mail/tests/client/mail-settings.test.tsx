@@ -49,6 +49,9 @@ const provider = (overrides: Partial<Provider>): Provider => ({
   ...overrides,
 });
 
+/** What a change answers once it is in use. */
+const applied = { takesEffect: 'now', hint: '', shadowed: [] };
+
 const setting = <T,>(value: T) => ({ value, source: 'default' as const });
 
 const overview: MailSettingsOverview = {
@@ -83,6 +86,7 @@ const overview: MailSettingsOverview = {
     syncBatchSize: { value: 50, source: 'environment' },
     oauthCallbackUrl: setting('https://app.example.com/mail/oauth/callback'),
     oauthReturnUrl: setting('/me/mail'),
+    pushEnabled: setting(true),
     pushWebhookUrl: setting(null),
     pushWebhookSecretConfigured: setting(false),
     jobs: setting(null),
@@ -162,20 +166,12 @@ describe('[UI] Mail settings page', () => {
       providerTypes: [
         { type: 'imap-smtp', label: 'IMAP / SMTP' },
         { type: 'gmail', label: 'Gmail' },
-        {
-          type: 'crm-gateway',
-          label: 'CRM gateway',
-          fields: [
-            { name: 'host', label: 'Host', required: true },
-            { name: 'port', label: 'Port', type: 'number', default: 8080 },
-            { name: 'accessKey', label: 'Access key', type: 'secret' },
-          ],
-        },
       ],
       runtime: {
         ...overview.runtime,
         automaticSyncIntervalMinutes: { ...setting(5), editable: true },
         logRetentionDays: { ...setting(90), editable: true },
+        pushEnabled: { ...setting(true), editable: true },
         pushWebhookUrl: { ...setting(null), editable: true },
         pushWebhookSecretConfigured: { ...setting(false), editable: true },
         oauthReturnUrl: { ...setting('/main/me/mail'), editable: true },
@@ -230,7 +226,7 @@ describe('[UI] Mail settings page', () => {
     manage();
     mail.createSettingsProvider
       .mockRejectedValueOnce(new Error('refused'))
-      .mockResolvedValue(provider({ name: 'imap' }));
+      .mockResolvedValue({ ...provider({ name: 'imap' }), ...applied });
     await render();
 
     await user.click(
@@ -282,39 +278,6 @@ describe('[UI] Mail settings page', () => {
     expect(mail.getSettingsOverview).toHaveBeenCalledTimes(2);
   });
 
-  it('builds the form of a type another plugin registers from its settings', async () => {
-    const user = userEvent.setup();
-    manage();
-    mail.createSettingsProvider.mockResolvedValue(provider({}));
-    await render();
-    await user.click(
-      await screen.findByRole('button', { name: 'Add Provider' }),
-    );
-    const dialog = await screen.findByRole('dialog', { name: 'Add Provider' });
-    await user.click(within(dialog).getByRole('combobox', { name: 'Type' }));
-    await user.click(
-      await screen.findByRole('option', { name: 'CRM gateway' }),
-    );
-    expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue(
-      'CRM gateway',
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(dialog).toHaveTextContent('This field is required.');
-    await user.type(
-      within(dialog).getByRole('textbox', { name: /^Host/ }),
-      'crm.example.com',
-    );
-    await user.type(within(dialog).getByLabelText('Access key'), 'key');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(mail.createSettingsProvider).toHaveBeenCalledWith({
-        title: 'CRM gateway',
-        type: 'crm-gateway',
-        settings: { host: 'crm.example.com', port: 8080, accessKey: 'key' },
-      }),
-    );
-  });
-
   it('keeps the saved secret when a Provider is edited without typing a new one', async () => {
     const user = userEvent.setup();
     manage([
@@ -327,7 +290,10 @@ describe('[UI] Mail settings page', () => {
         settings: { clientId: 'id', secrets: { clientSecret: true } },
       }),
     ]);
-    mail.updateSettingsProvider.mockResolvedValue(provider({}));
+    mail.updateSettingsProvider.mockResolvedValue({
+      ...provider({}),
+      ...applied,
+    });
     await render();
     await openMenu(user, 'Sales');
     await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
@@ -346,13 +312,63 @@ describe('[UI] Mail settings page', () => {
         revision: '7',
         title: 'Sales team',
         clientId: 'id-2',
-        pushTopicName: null,
-        quota: {
-          projectId: null,
-          unitsPerUserPerMinute: null,
-          unitsPerProjectPerMinute: null,
+      }),
+    );
+  });
+
+  it('keeps the fields the deployment sets and says when a change is not in use', async () => {
+    const user = userEvent.setup();
+    manage([
+      provider({
+        editable: true,
+        readonlyFields: ['imap.host', 'enabled'],
+        settings: {
+          imap: { host: 'imap.acme.com', port: 993, secure: true },
+          smtp: { host: 'smtp.acme.com', port: 465, secure: true },
+          secrets: {},
         },
       }),
+    ]);
+    mail.updateSettingsProvider.mockResolvedValue({
+      ...provider({}),
+      takesEffect: 'shadowed',
+      hint: '',
+      shadowed: [
+        {
+          path: 'mail.providers.company-imap.smtp.host',
+          variable: 'ACME_SMTP_HOST',
+        },
+      ],
+    });
+    const { toasts } = await render();
+    await openMenu(user, 'company-imap');
+    expect(
+      await screen.findByRole('menuitem', { name: 'Disable' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Provider' });
+    expect(
+      within(dialog).getByRole('textbox', { name: /^IMAP server/ }),
+    ).toBeDisabled();
+    const smtp = within(dialog).getByRole('textbox', { name: /^SMTP server/ });
+    await user.clear(smtp);
+    await user.type(smtp, 'smtp.new.com');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    // Only the changed server is sent, so nothing else is saved over config.yml.
+    await waitFor(() =>
+      expect(mail.updateSettingsProvider).toHaveBeenCalledWith('company-imap', {
+        revision: '7',
+        smtp: { host: 'smtp.new.com', port: 465, secure: true },
+      }),
+    );
+    await waitFor(() =>
+      expect(toasts()).toMatchObject([
+        {
+          type: 'warning',
+          description:
+            'Not in use yet: the environment variable ACME_SMTP_HOST still sets it.',
+        },
+      ]),
     );
   });
 
@@ -362,7 +378,10 @@ describe('[UI] Mail settings page', () => {
       provider({ editable: true, deletable: true }),
       provider({ name: 'deployed', editable: true }),
     ]);
-    mail.updateSettingsProvider.mockResolvedValue(provider({}));
+    mail.updateSettingsProvider.mockResolvedValue({
+      ...provider({}),
+      ...applied,
+    });
     await render();
 
     await openMenu(user, 'company-imap');
@@ -404,7 +423,10 @@ describe('[UI] Mail settings page', () => {
   it('turns push on with a generated secret and shows the address Gmail needs', async () => {
     const user = userEvent.setup();
     manage();
-    mail.updateRuntimeSettings.mockResolvedValue(overview.runtime);
+    mail.updateRuntimeSettings.mockResolvedValue({
+      ...overview.runtime,
+      ...applied,
+    });
     await render('/?tab=runtime');
     expect(await screen.findAllByText('Off')).not.toHaveLength(0);
     expect(screen.queryByText(/jobs/u)).toBe(null);
@@ -429,6 +451,7 @@ describe('[UI] Mail settings page', () => {
     await waitFor(() =>
       expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
         revision: '7',
+        pushEnabled: true,
         pushWebhookUrl: 'https://mail.acme.com/hooks',
         pushWebhookSecret: endpoint.split('/').at(-1),
       }),
@@ -436,10 +459,47 @@ describe('[UI] Mail settings page', () => {
     expect(endpoint.split('/').at(-1)).toMatch(/^[0-9a-f]{48}$/u);
   });
 
+  it('turns push off with its switch, keeping the address and secret', async () => {
+    const user = userEvent.setup();
+    manage();
+    const data = await mail.getSettingsOverview();
+    mail.getSettingsOverview.mockResolvedValue({
+      ...data,
+      runtime: {
+        ...data.runtime,
+        // Set by the deployment, which does not keep the switch from working.
+        pushWebhookUrl: {
+          value: 'https://mail.acme.com/hooks',
+          source: 'environment',
+        },
+        pushWebhookSecretConfigured: { value: true, source: 'environment' },
+      },
+    });
+    mail.updateRuntimeSettings.mockResolvedValue({
+      ...overview.runtime,
+      ...applied,
+    });
+    await render('/?tab=runtime');
+    expect(await screen.findByText('On')).toBeVisible();
+    await editGroup(user, 'Instant new mail');
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+        revision: '7',
+        pushEnabled: false,
+      }),
+    );
+  });
+
   it('edits the runtime settings the environment does not set', async () => {
     const user = userEvent.setup();
     manage();
-    mail.updateRuntimeSettings.mockResolvedValue(overview.runtime);
+    mail.updateRuntimeSettings.mockResolvedValue({
+      ...overview.runtime,
+      ...applied,
+    });
     await render('/?tab=runtime');
     await editGroup(user, 'Synchronization and logs');
     const dialog = await screen.findByRole('dialog');

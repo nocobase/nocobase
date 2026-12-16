@@ -37,13 +37,13 @@ import type { MailSettingsResource } from '../../hooks/use-mail-settings.js';
 import { useMailTablePage } from '../../hooks/use-mail-table-page.js';
 import {
   mailErrorMessage,
-  type MailProviderSettingField,
+  type MailSettingsChange,
   type MailSettingsOverview,
 } from '../../mail-client.js';
 import { mailProviderName } from '../../lib/mail-provider-label.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
-import { useProviderTitle, useSettingText } from './hooks.js';
+import { useProviderTitle, useSavedToast } from './hooks.js';
 import {
   mailProviderNotes,
   type MailProviderNote,
@@ -323,19 +323,21 @@ function ProviderActions({
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
   const toaster = useToaster();
+  const showSaved = useSavedToast();
   const [asking, setAsking] = useState<'disable' | 'delete'>();
   const [busy, setBusy] = useState(false);
   const { name: id } = provider;
   const name = mailProviderName(provider);
   const inUse = provider.accountCount > 0;
   const run = async (
-    action: () => Promise<unknown>,
+    action: () => Promise<MailSettingsChange | void>,
     done: string,
   ): Promise<void> => {
     setBusy(true);
     try {
-      await action();
-      toaster.show({ type: 'success', title: done });
+      const change = await action();
+      if (change) showSaved(done, change);
+      else toaster.show({ type: 'success', title: done });
     } catch (cause) {
       toaster.show({
         type: 'error',
@@ -393,6 +395,7 @@ function ProviderActions({
           {canEdit ? (
             <>
               <DropdownMenuItem
+                disabled={provider.readonlyFields?.includes('enabled')}
                 onClick={() => {
                   if (!provider.enabled) void setEnabled(true);
                   else if (inUse) setAsking('disable');
@@ -522,14 +525,11 @@ function AccountCountLink({
 /** One Provider's configuration, read only, with its secrets shown only as set or not. */
 export function ProviderDialog({
   provider,
-  fields,
   callbackUrl,
   onClose,
   onOpenGuide,
 }: {
   readonly provider?: MailSettingsProvider;
-  /** The settings a registered type declares. */
-  readonly fields?: readonly MailProviderSettingField[];
   readonly callbackUrl: string;
   readonly onClose: () => void;
   /** Given when Providers can only be changed in config.yml. */
@@ -624,7 +624,7 @@ export function ProviderDialog({
                     defaultValue: 'Settings',
                   })}
                 </h3>
-                <ProviderSettingRows fields={fields} provider={provider} />
+                <ProviderSettingRows provider={provider} />
               </section>
               <section className='space-y-2'>
                 <h3 className='text-sm font-semibold'>
@@ -687,13 +687,10 @@ export function ProviderDialog({
 
 function ProviderSettingRows({
   provider,
-  fields,
 }: {
   readonly provider: MailSettingsProvider;
-  readonly fields?: readonly MailProviderSettingField[];
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
-  const settingText = useSettingText();
   const { settings } = provider;
   const notSet = (
     <span className='text-muted-foreground'>
@@ -755,20 +752,6 @@ function ProviderSettingRows({
             }),
       ],
     );
-  } else if (fields) {
-    for (const field of fields) {
-      const value = settings.values?.[field.name];
-      rows.push([
-        settingText(field.label),
-        field.type === 'secret'
-          ? secret(field.name)
-          : value === undefined
-            ? notSet
-            : typeof value === 'boolean'
-              ? t(`pages.settings.${value ? 'on' : 'off'}`)
-              : String(value),
-      ]);
-    }
   } else {
     if (settings.clientId !== undefined || provider.connection === 'oauth')
       rows.push([
@@ -838,7 +821,7 @@ function ProviderSettingRows({
         </code>,
       ]);
   }
-  for (const name of fields ? [] : Object.keys(settings.secrets))
+  for (const name of Object.keys(settings.secrets))
     if (name !== 'clientSecret') rows.push([label(name, name), secret(name)]);
   if (!rows.length)
     return (

@@ -24,7 +24,8 @@ export const MAIL_ACCESS: Readonly<
     | 'teamView'
     | 'teamProcess'
     | 'settingsRead'
-    | 'settingsManage',
+    | 'settingsManage'
+    | 'settingsConfigure',
     MailAccessRequirement
   >
 > = {
@@ -34,6 +35,8 @@ export const MAIL_ACCESS: Readonly<
   teamProcess: actionAccess('mail.team', 'process'),
   settingsRead: actionAccess('mail.admin', 'read'),
   settingsManage: actionAccess('mail.admin', 'manage'),
+  /** Apart from `mail.admin/manage`, which only retries and cancels jobs: it covers secrets and server addresses. */
+  settingsConfigure: actionAccess('mail.settings', 'manage'),
 };
 
 export function mailAccessKey(access: MailAccessRequirement): string {
@@ -77,6 +80,19 @@ export const MAIL_RESOURCES: readonly ResourceDefinition[] = [
       manage: {
         title: text('settings.actions.manage'),
         humanOnly: text('settings.sessionRequired'),
+      },
+    },
+  },
+  {
+    id: MAIL_ACCESS.settingsConfigure.resource.id,
+    surface: 'settings',
+    usedOn: [MAIL_PAGES.settings.resource.id],
+    title: text('configuration.title'),
+    actions: {
+      manage: {
+        title: text('configuration.actions.manage'),
+        risk: 'sensitive',
+        humanOnly: text('configuration.sessionRequired'),
       },
     },
   },

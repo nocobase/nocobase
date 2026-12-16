@@ -847,6 +847,11 @@ const ptBR: LocaleResource<typeof enUS> = {
         title: 'Página após a autorização',
         description: 'Para onde os membros vão depois de conectar uma caixa.',
       },
+      pushEnabled: {
+        title: 'Push ativado',
+        description:
+          'Ativa ou desativa o recebimento imediato de novos e-mails. Também precisa da URL e do segredo do webhook de push.',
+      },
       pushWebhookUrl: {
         title: 'URL do webhook de push',
         description:

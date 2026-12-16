@@ -1,24 +1,23 @@
+import type { AppConfigItem } from '@nocobase/app-server/config';
 import { joinBasePath } from '@nocobase/app-server/support';
 import { isDeepStrictEqual } from 'node:util';
 
 import {
   DEFAULT_MAIL_CONFIG,
   DEFAULT_MAIL_OAUTH_RETURN_PATH,
-  mailSectionEnvironmentMappings,
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailOAuthCallbackUrl,
   type MailConfig,
 } from './config.js';
 import { type MailProviderAccountCount } from './contracts/persistence.js';
-import { acceptsSetting, settingValue } from './provider-settings.js';
+import { BUILT_IN_PROVIDER_TYPES } from './provider-settings.js';
 import {
   type MailProviderServerSummary,
-  type MailProviderSettingField,
-  type MailProviderSettingValue,
   type MailProviderSettingsSummary,
   type MailProviderView,
   type MailSettingsConfiguration,
   type MailSettingsProviderType,
+  type MailSettingsProviderView,
   type MailSettingSource,
   type MailSettingsOverview,
   type MailSettingValue,
@@ -33,25 +32,15 @@ export interface MailSettingsOverviewInput {
   readonly origin: string;
   readonly publicBasePath: string;
   readonly credentialVault: 'builtin' | 'application';
-  /** The process environment, to tell a value set by an `MAIL_*` variable apart. */
-  readonly env?: Readonly<Record<string, string | undefined>>;
   /**
-   * The configuration's layers as the application merged them (`AppConfig.layers()`): what its code declares and what
-   * its configuration files and environment supply. Absent when the configuration cannot tell them apart, and every
-   * value not set by an environment variable is then reported with an unknown source.
+   * Every configuration leaf as the configuration itself reports it (`AppConfig.items()`): where its value comes from
+   * and whether a saved one would apply. Absent when the configuration cannot tell, and every source is then unknown.
    */
-  readonly layers?: {
-    readonly defaults: Readonly<Record<string, unknown>>;
-    readonly overrides: Readonly<Record<string, unknown>>;
-  };
+  readonly items?: readonly AppConfigItem[];
   /** How the settings can be changed at runtime; absent when they cannot. */
   readonly configuration?: MailSettingsConfiguration;
-  /** The registered types a Provider can be added as. */
+  /** The types a Provider can be added as; empty while the deployment locks adding one. */
   readonly providerTypes?: readonly MailSettingsProviderType[];
-  /** Whether the configuration store supplies a path below `mail`. */
-  readonly isStored?: (path: string) => boolean;
-  /** Whether a value saved for a path below `mail` would apply. */
-  readonly isEditable?: (path: string) => boolean;
 }
 
 /**
@@ -63,37 +52,29 @@ export function buildMailSettingsOverview(
   input: MailSettingsOverviewInput,
 ): MailSettingsOverview {
   const { config, accountCounts } = input;
-  const env = input.env ?? {};
-  const overrides = mailSection(input.layers?.overrides);
-  const declared = mailSection(input.layers?.defaults);
-  // Decided by where the key is written, never by comparing values: `logRetentionDays: 90` in config.yml is configured
-  // even though it equals the default.
-  const source = (path: keyof MailConfig): MailSettingSource => {
-    for (const [variable, mapping] of Object.entries(
-      mailSectionEnvironmentMappings,
-    ))
-      if (mapping.path === path && env[variable]?.trim()) return 'environment';
-    if (input.isStored?.(path)) return 'store';
-    if (!input.layers) return 'unknown';
-    if (overrides?.[path] !== undefined) return 'config';
-    if (
-      declared?.[path] !== undefined &&
-      !isDeepStrictEqual(declared[path], DEFAULT_MAIL_CONFIG[path])
-    )
-      return 'code';
-    return 'default';
-  };
+  const items = new Map(input.items?.map((item) => [item.path, item]));
   const setting = <T>(
     path: keyof MailConfig,
     value: T,
-  ): MailSettingValue<T> => ({
-    value,
-    source: source(path),
-    ...(input.isEditable?.(path) ? { editable: true } : {}),
-  });
+  ): MailSettingValue<T> => {
+    const item = items.get(`mail.${path}`);
+    return {
+      value,
+      source: !input.items
+        ? 'unknown'
+        : // A value the code gives is only the default while it is Mail's own.
+          !item || item.source === 'defaults'
+          ? isDeepStrictEqual(config[path], DEFAULT_MAIL_CONFIG[path])
+            ? 'default'
+            : 'code'
+          : ITEM_SOURCES[item.source],
+      ...(item?.source === 'env' && item.variable
+        ? { variable: item.variable }
+        : {}),
+      ...(item?.editable ? { editable: true } : {}),
+    };
+  };
 
-  const isDeployed = (name: string): boolean =>
-    settingValue(overrides?.providers, name) !== undefined;
   const countsOf = (name: string, type: string) =>
     accountCounts.filter(
       (count) => count.providerName === name && count.providerType === type,
@@ -108,9 +89,6 @@ export function buildMailSettingsOverview(
     ...(input.providerTypes ? { providerTypes: input.providerTypes } : {}),
     providers: input.providers.map((provider) => {
       const counts = countsOf(provider.name, provider.type);
-      const type = input.providerTypes?.find(
-        (item) => item.type === provider.type,
-      );
       return {
         name: provider.name,
         type: provider.type,
@@ -130,17 +108,16 @@ export function buildMailSettingsOverview(
           .filter((count) => count.status === 'reauthorizationRequired')
           .reduce((sum, count) => sum + count.count, 0),
         enabled: provider.enabled !== false,
-        ...(provider.configured !== false && type ? { editable: true } : {}),
-        ...(provider.configured !== false &&
-        input.isStored?.(`providers.${provider.name}`) &&
-        !isDeployed(provider.name)
-          ? { deletable: true }
-          : {}),
+        ...(provider.configured === false
+          ? {}
+          : providerChanges(
+              provider.type,
+              mailProviderItems(input.items ?? [], provider.name),
+            )),
         settings: summarizeProviderSettings(
           provider.configured === false
             ? undefined
             : config.providers[provider.name],
-          type?.fields,
         ),
       };
     }),
@@ -171,6 +148,7 @@ export function buildMailSettingsOverview(
           input.publicBasePath,
         ),
       ),
+      pushEnabled: setting('pushEnabled', config.pushEnabled !== false),
       pushWebhookUrl: setting(
         'pushWebhookUrl',
         config.pushWebhookUrl?.trim() || null,
@@ -189,6 +167,58 @@ export function buildMailSettingsOverview(
   };
 }
 
+const ITEM_SOURCES: Readonly<
+  Record<Exclude<AppConfigItem['source'], 'defaults'>, MailSettingSource>
+> = {
+  env: 'environment',
+  store: 'store',
+  deployment: 'config',
+  runtime: 'code',
+};
+
+/** The leaves of one `mail.providers` entry. */
+export function mailProviderItems(
+  items: readonly AppConfigItem[],
+  name: string,
+): readonly AppConfigItem[] {
+  const entry = `mail.providers.${name}`;
+  return items.filter(({ path }) => path.startsWith(`${entry}.`));
+}
+
+/** Whether a Provider exists only in the configuration store, so that removing what is saved removes all of it. */
+export function isRuntimeProvider(items: readonly AppConfigItem[]): boolean {
+  return (
+    items.length > 0 &&
+    items.every(
+      (item) => item.source === 'store' && item.baseValue === undefined,
+    )
+  );
+}
+
+/** What may be changed about a Provider: the deployment can lock all of it, or only some fields. */
+function providerChanges(
+  type: string,
+  items: readonly AppConfigItem[],
+): Pick<MailSettingsProviderView, 'editable' | 'deletable' | 'readonlyFields'> {
+  const fields = items.flatMap(({ path, editable }) => {
+    const field = path.split('.').slice(3).join('.');
+    return field === 'type' ? [] : [{ field, editable }];
+  });
+  const readonlyFields = fields.flatMap(({ field, editable }) =>
+    editable ? [] : [field],
+  );
+  return {
+    ...(BUILT_IN_PROVIDER_TYPES.has(type) &&
+    readonlyFields.length < fields.length
+      ? { editable: true, ...(readonlyFields.length ? { readonlyFields } : {}) }
+      : {}),
+    ...(isRuntimeProvider(items) &&
+    items.every((item) => item.readonlyReason !== 'locked')
+      ? { deletable: true }
+      : {}),
+  };
+}
+
 /** Secrets a Provider type always uses, reported as unset when they are missing. */
 const REQUIRED_SECRETS: Readonly<Record<string, readonly string[]>> = {
   gmail: ['clientSecret'],
@@ -203,7 +233,6 @@ const SECRET_KEYS = ['clientSecret', 'password', 'apiKey', 'secret'] as const;
  */
 export function summarizeProviderSettings(
   entry: Readonly<Record<string, unknown>> | undefined,
-  fields: readonly MailProviderSettingField[] = [],
 ): MailProviderSettingsSummary {
   if (!entry) return { secrets: {} };
   const text = (key: string): string | undefined => {
@@ -216,19 +245,13 @@ export function summarizeProviderSettings(
   for (const key of SECRET_KEYS)
     if (entry[key] !== undefined || key in secrets)
       secrets[key] = Boolean(text(key));
-  const values: Record<string, MailProviderSettingValue> = {};
-  for (const field of fields) {
-    const value = settingValue(entry, field.name);
-    if (field.type === 'secret')
-      secrets[field.name] = typeof value === 'string' && Boolean(value.trim());
-    else if (value !== undefined && acceptsSetting(field, value))
-      values[field.name] = value;
-  }
   const quota = record(entry.quota);
   const quotaSummary = quota
     ? defined({
         projectId:
-          typeof quota.projectId === 'string' ? quota.projectId : undefined,
+          typeof quota.projectId === 'string' && quota.projectId.trim()
+            ? quota.projectId
+            : undefined,
         unitsPerUserPerMinute: number(quota.unitsPerUserPerMinute),
         unitsPerProjectPerMinute: number(quota.unitsPerProjectPerMinute),
       })
@@ -247,7 +270,6 @@ export function summarizeProviderSettings(
           ? quotaSummary
           : undefined,
     }),
-    ...(fields.length ? { values } : {}),
     secrets,
   };
 }
@@ -287,18 +309,6 @@ function defined<T extends Record<string, unknown>>(value: T): Partial<T> {
   return Object.fromEntries(
     Object.entries(value).filter(([, item]) => item !== undefined),
   ) as Partial<T>;
-}
-
-/** The `mail` section of one configuration layer, when it has one. */
-function mailSection(
-  layer: Readonly<Record<string, unknown>> | undefined,
-): Readonly<Record<string, unknown>> | undefined {
-  const section = layer?.mail;
-  return typeof section === 'object' &&
-    section !== null &&
-    !Array.isArray(section)
-    ? (section as Readonly<Record<string, unknown>>)
-    : undefined;
 }
 
 /** An app-local path below the public base path; an absolute URL as it is. */

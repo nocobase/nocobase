@@ -29,7 +29,14 @@ const pagesZhCN: MailPagesResource = {
       title: '邮箱',
       actions: {
         read: '查看',
-        manage: '管理（服务商、同步设置，以及重试和取消成员的同步与发送）',
+        manage: '管理（重试和取消成员的同步与发送）',
+      },
+    },
+    configuration: {
+      sessionRequired: '修改邮箱配置需要本人登录。',
+      title: '邮箱配置',
+      actions: {
+        manage: '修改服务商和运行配置',
       },
     },
   },
@@ -402,6 +409,11 @@ const pagesZhCN: MailPagesResource = {
         pushRegenerate: '重新生成地址',
         setByEnvironment: '由环境变量 {{name}} 设置',
       },
+      change: {
+        shadowed: '暂未生效：环境变量 {{name}} 的值优先。',
+        overridden: '暂未生效：部署配置的值优先。',
+        restart: '重启应用后生效。',
+      },
       form: {
         addTitle: '添加服务商',
         editTitle: '编辑服务商',
@@ -422,7 +434,6 @@ const pagesZhCN: MailPagesResource = {
           required: '此项必填。',
           nameTaken: '此名称已被使用。',
           port: '请输入 1 到 65535 的端口。',
-          number: '请输入数字。',
           positiveInteger: '请输入大于 0 的整数。',
           range: '请输入 {{min}} 到 {{max}} 的整数。',
           https: '请输入以 https:// 开头的公网地址。',

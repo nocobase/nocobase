@@ -31,8 +31,14 @@ const pagesJaJP: MailPagesResource = {
       title: 'メールボックス',
       actions: {
         read: '表示',
-        manage:
-          '管理（プロバイダー、同期設定、メンバーの同期と送信の再試行・キャンセル）',
+        manage: '管理（メンバーの同期と送信の再試行・キャンセル）',
+      },
+    },
+    configuration: {
+      sessionRequired: 'メールボックスの設定の変更にはサインインが必要です。',
+      title: 'メールボックスの設定',
+      actions: {
+        manage: 'プロバイダーと実行設定の変更',
       },
     },
   },
@@ -425,6 +431,12 @@ const pagesJaJP: MailPagesResource = {
         pushRegenerate: '新しいアドレスを生成',
         setByEnvironment: '環境変数 {{name}} で設定されています',
       },
+      change: {
+        shadowed:
+          'まだ反映されていません。環境変数 {{name}} の値が優先されます。',
+        overridden: 'まだ反映されていません。デプロイ設定の値が優先されます。',
+        restart: 'アプリケーションの再起動後に反映されます。',
+      },
       form: {
         addTitle: 'プロバイダーを追加',
         editTitle: 'プロバイダーを編集',
@@ -445,7 +457,6 @@ const pagesJaJP: MailPagesResource = {
           required: 'この項目は必須です。',
           nameTaken: 'この名前はすでに使用されています。',
           port: '1～65535 のポートを入力してください。',
-          number: '数値を入力してください。',
           positiveInteger: '0 より大きい整数を入力してください。',
           range: '{{min}}～{{max}} の整数を入力してください。',
           https: 'https:// で始まる公開アドレスを入力してください。',

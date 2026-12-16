@@ -780,6 +780,11 @@ const zhCN: MailResource = {
         title: '授权完成后的页面',
         description: '成员连接邮箱后进入的页面。',
       },
+      pushEnabled: {
+        title: '启用推送',
+        description:
+          '开启或关闭新邮件即时到达，还需要填写推送 Webhook 地址和密钥。',
+      },
       pushWebhookUrl: {
         title: '推送 Webhook 地址',
         description: '接收 Gmail 推送通知的公网地址。',

@@ -833,6 +833,11 @@ const viVN: LocaleResource<typeof enUS> = {
         title: 'Trang sau khi ủy quyền',
         description: 'Nơi thành viên đến sau khi kết nối hộp thư.',
       },
+      pushEnabled: {
+        title: 'Bật thông báo đẩy',
+        description:
+          'Bật hoặc tắt nhận thư mới tức thì. Cũng cần URL và mã bí mật của webhook đẩy.',
+      },
       pushWebhookUrl: {
         title: 'URL webhook đẩy',
         description: 'URL công khai nhận thông báo đẩy của Gmail.',

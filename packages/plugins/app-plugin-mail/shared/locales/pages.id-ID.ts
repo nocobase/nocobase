@@ -32,7 +32,15 @@ const pagesIdID: MailPagesResource = {
       actions: {
         read: 'Lihat',
         manage:
-          'Kelola (penyedia, pengaturan sinkronisasi, serta mencoba lagi dan membatalkan sinkronisasi dan pengiriman anggota)',
+          'Kelola (coba lagi dan batalkan sinkronisasi serta pengiriman anggota)',
+      },
+    },
+    configuration: {
+      sessionRequired:
+        'Mengubah konfigurasi kotak surat memerlukan sesi masuk.',
+      title: 'Konfigurasi kotak surat',
+      actions: {
+        manage: 'Ubah penyedia dan pengaturan runtime',
       },
     },
   },
@@ -428,6 +436,12 @@ const pagesIdID: MailPagesResource = {
         pushRegenerate: 'Buat alamat baru',
         setByEnvironment: 'Diatur oleh variabel lingkungan {{name}}',
       },
+      change: {
+        shadowed:
+          'Belum berlaku: variabel lingkungan {{name}} lebih diutamakan.',
+        overridden: 'Belum berlaku: konfigurasi deployment lebih diutamakan.',
+        restart: 'Berlaku setelah aplikasi dimulai ulang.',
+      },
       form: {
         addTitle: 'Tambah penyedia',
         editTitle: 'Edit penyedia',
@@ -448,7 +462,6 @@ const pagesIdID: MailPagesResource = {
           required: 'Kolom ini wajib diisi.',
           nameTaken: 'Nama ini sudah digunakan.',
           port: 'Masukkan port dari 1 hingga 65535.',
-          number: 'Masukkan angka.',
           positiveInteger: 'Masukkan bilangan bulat di atas 0.',
           range: 'Masukkan bilangan bulat dari {{min}} hingga {{max}}.',
           https: 'Masukkan alamat publik yang diawali https://.',

@@ -145,12 +145,14 @@ export function MailSettingsView<TExtra extends string>({
               {t('pages.settings.refresh', { defaultValue: 'Refresh' })}
             </Button>
             {tab !== 'providers' || !overview.data ? null : canEdit ? (
-              <Button onClick={() => setEditing('new')}>
-                <Plus aria-hidden='true' className='size-4' />
-                {t('pages.settings.providers.add', {
-                  defaultValue: 'Add Provider',
-                })}
-              </Button>
+              overview.data.providerTypes?.length ? (
+                <Button onClick={() => setEditing('new')}>
+                  <Plus aria-hidden='true' className='size-4' />
+                  {t('pages.settings.providers.add', {
+                    defaultValue: 'Add Provider',
+                  })}
+                </Button>
+              ) : null
             ) : configuration?.storeEnabled ? null : (
               <Button onClick={() => openGuide()}>
                 <BookOpen aria-hidden='true' className='size-4' />
@@ -350,11 +352,6 @@ export function MailSettingsView<TExtra extends string>({
       <ProviderDialog
         callbackUrl={overview.data?.runtime.oauthCallbackUrl.value ?? ''}
         onClose={() => setProvider(undefined)}
-        fields={
-          overview.data?.providerTypes?.find(
-            (item) => item.type === provider?.type,
-          )?.fields
-        }
         onOpenGuide={
           configuration?.storeEnabled
             ? undefined

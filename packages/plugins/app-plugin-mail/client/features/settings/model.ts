@@ -9,13 +9,14 @@ export const BUILT_IN_PROVIDER_TYPES = [
   'microsoft',
 ] as const;
 
-/** The environment variable behind each runtime setting, as `mailConfig` maps them. */
+/** The environment variable behind each runtime setting, as `mailConfig` maps them; an application may map its own. */
 export const RUNTIME_ENVIRONMENT_VARIABLES = {
   automaticSyncIntervalMinutes: 'MAIL_AUTOMATIC_SYNC_INTERVAL_MS',
   syncBatchSize: 'MAIL_SYNC_BATCH_SIZE',
   logRetentionDays: 'MAIL_LOG_RETENTION_DAYS',
   oauthCallbackUrl: 'MAIL_OAUTH_CALLBACK_URL',
   oauthReturnUrl: 'MAIL_OAUTH_RETURN_URL',
+  pushEnabled: 'MAIL_PUSH_ENABLED',
   pushWebhookUrl: 'MAIL_PUSH_WEBHOOK_URL',
   pushWebhookSecretConfigured: 'MAIL_PUSH_WEBHOOK_SECRET',
   jobs: 'MAIL_JOBS',
@@ -44,9 +45,22 @@ export function runtimeGroupEditable(
   if (group === 'sync')
     return RUNTIME_FORM_FIELDS.some(({ key }) => runtime[key].editable);
   if (group === 'oauth') return runtime.oauthReturnUrl.editable === true;
+  // The switch takes an address and a secret, which have to be set or editable.
   return (
-    runtime.pushWebhookUrl.editable === true &&
-    runtime.pushWebhookSecretConfigured.editable === true
+    runtime.pushEnabled.editable === true &&
+    (runtime.pushWebhookUrl.value !== null ||
+      runtime.pushWebhookUrl.editable === true) &&
+    (runtime.pushWebhookSecretConfigured.value ||
+      runtime.pushWebhookSecretConfigured.editable === true)
+  );
+}
+
+/** Whether push works: it is turned on and has its address and secret. */
+export function isPushOn(runtime: MailSettingsOverview['runtime']): boolean {
+  return (
+    runtime.pushEnabled.value &&
+    runtime.pushWebhookUrl.value !== null &&
+    runtime.pushWebhookSecretConfigured.value
   );
 }
 

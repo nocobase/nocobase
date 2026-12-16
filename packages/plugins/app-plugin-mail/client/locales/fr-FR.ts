@@ -851,6 +851,11 @@ const frFR: LocaleResource<typeof enUS> = {
         description:
           'Là où arrivent les membres après avoir connecté une boîte.',
       },
+      pushEnabled: {
+        title: 'Notifications push activées',
+        description:
+          "Active ou désactive la réception immédiate des nouveaux messages. Nécessite aussi l'URL et le secret du webhook.",
+      },
       pushWebhookUrl: {
         title: 'URL du webhook de notification',
         description:
