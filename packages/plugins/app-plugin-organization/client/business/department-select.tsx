@@ -45,6 +45,7 @@ const NO_OPTIONS: readonly DepartmentOption[] = [];
 interface Choice {
   readonly id: string;
   readonly name: string;
+  /** Names from the root, ending in `name`; empty while the value has no name to show. */
   readonly path: readonly string[];
   readonly option?: DepartmentOption;
   /** The value is selected but this user cannot see its name, or it no longer exists. */
@@ -116,10 +117,17 @@ function toIds(value: string | null | readonly string[] | undefined): string[] {
   return typeof value === 'string' ? [value] : [...value];
 }
 
+/** What a choice reads as everywhere: the list, the chosen value, its chip and its accessible name. */
+function choiceLabel(choice: Choice): string {
+  return choice.path.length ? choice.path.join(' / ') : choice.name;
+}
+
 /**
  * Chooses departments from a source in a filter bar, form or dialog. The list searches the server as the user types
  * and loads further pages on request, so it stays usable with any number of departments; only what the source offers
- * can be chosen, and the server checks the choice again when the record is saved.
+ * can be chosen, and the server checks the choice again when the record is saved. Options, chosen values and saved
+ * values all read as the department's full path from the root, so two departments with the same name stay apart
+ * whether or not the other one is on screen; ancestors the source does not offer are named but never offered.
  */
 export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   const {
@@ -346,19 +354,28 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   ) : null;
 
   const item = (department: Choice) => (
-    <ComboboxItem key={department.id} value={department}>
-      <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='flex min-w-0 items-center gap-1.5'>
-          <span className='truncate'>{department.name}</span>
-          {department.option?.isMain ? (
-            <span className='shrink-0 rounded bg-muted px-1 text-[0.6875rem] text-muted-foreground'>
-              {t('business.primary')}
+    <ComboboxItem
+      key={department.id}
+      value={department}
+      // One name for the whole path: the muted ancestors are a separate element.
+      aria-label={
+        department.option?.isMain
+          ? `${choiceLabel(department)} (${t('business.primary')})`
+          : choiceLabel(department)
+      }
+    >
+      <span className='flex min-w-0 flex-1 items-start gap-1.5'>
+        <span className='min-w-0 break-words'>
+          {department.path.length > 1 ? (
+            <span className='text-muted-foreground'>
+              {department.path.slice(0, -1).join(' / ') + ' / '}
             </span>
           ) : null}
+          {department.name}
         </span>
-        {department.path.length > 1 ? (
-          <span className='truncate text-xs text-muted-foreground'>
-            {department.path.slice(0, -1).join(' / ')}
+        {department.option?.isMain ? (
+          <span className='shrink-0 rounded bg-muted px-1 text-[0.6875rem] text-muted-foreground'>
+            {t('business.primary')}
           </span>
         ) : null}
       </span>
@@ -374,7 +391,7 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
       setOpen(next);
       if (!next) setInput('');
     },
-    itemToStringLabel: (department: Choice) => department.name,
+    itemToStringLabel: choiceLabel,
     itemToStringValue: (department: Choice) => department.id,
     isItemEqualToValue: (a: Choice, b: Choice) => a.id === b.id,
     onInputValueChange: (next: string, details: { reason: string }) => {
@@ -403,11 +420,14 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
                 <ComboboxChip
                   key={department.id}
                   className={cn(
+                    'max-w-full min-w-0',
                     department.unavailable && 'text-muted-foreground',
                   )}
-                  title={department.path.join(' / ') || department.name}
+                  title={choiceLabel(department)}
                 >
-                  <span className='max-w-48 truncate'>{department.name}</span>
+                  <span className='min-w-0 truncate'>
+                    {choiceLabel(department)}
+                  </span>
                 </ComboboxChip>
               ))}
               <ComboboxChipsInput

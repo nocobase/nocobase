@@ -6,13 +6,14 @@ import { useDepartmentNames } from './hooks.js';
 import { useBusinessTranslation } from './i18n.js';
 import type { DepartmentSourceOptions } from './types.js';
 
-/** `name` alone, `parent` for the visible parent and the name, or the full visible `path`. */
+/** The full `path` from the root, `parent` for the parent and the name, or the short `name` alone. */
 export type DepartmentLabelFormat = 'name' | 'parent' | 'path';
 
 export interface DepartmentLabelProps extends DepartmentSourceOptions {
   /** A source that grants names for these records, such as a list's label source. */
   readonly source: string;
   readonly id: string | null | undefined;
+  /** Defaults to `path`, which tells departments with the same name apart; pass `name` for the short name. */
   readonly format?: DepartmentLabelFormat;
   /** Between path segments. Defaults to “ / ”. */
   readonly separator?: string;
@@ -23,7 +24,7 @@ export interface DepartmentLabelProps extends DepartmentSourceOptions {
 
 export function formatDepartmentLabel(
   label: DepartmentLabelData,
-  format: DepartmentLabelFormat = 'name',
+  format: DepartmentLabelFormat = 'path',
   separator = ' / ',
 ): string {
   const path = label.path.length ? label.path : [label.name];
@@ -33,7 +34,7 @@ export function formatDepartmentLabel(
 }
 
 /**
- * A department's name on a record. Labels on one screen are requested together, deduplicated and in batches of up to
+ * A department's full path on a record, or its short name with `format='name'`. Labels on one screen are requested together, deduplicated and in batches of up to
  * 500 IDs. A revoked department the source grants for history is marked as revoked.
  */
 export function DepartmentLabel({
@@ -41,7 +42,7 @@ export function DepartmentLabel({
   recordId,
   enabled,
   id,
-  format = 'name',
+  format = 'path',
   separator = ' / ',
   placeholder = '—',
   className,

@@ -70,7 +70,7 @@ const label = {
   name: z.string().meta({ description: 'Department name.' }),
   path: z.array(z.string()).meta({
     description:
-      'Visible path including this name, starting after the last hidden ancestor.',
+      'Names from the root to this department, ending in its own name. Ancestors outside the source give only their names.',
   }),
 };
 export const departmentLabelSchema: z.ZodType<DepartmentLabelData> = z.object({

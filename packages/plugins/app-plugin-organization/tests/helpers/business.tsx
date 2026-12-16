@@ -1,6 +1,6 @@
 /**
  * Renders business components against an in-memory stand-in of `/api/organization/departmentSources/{source}`: the
- * options and resolveNames contract, with pages, search, hidden parents, a revision and per-source grants. Every call
+ * options and resolveNames contract, with pages, search, hidden parents named only in paths, a revision and per-source grants. Every call
  * is recorded so a test can count requests. The source rules themselves stay with the server tests.
  */
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
@@ -101,14 +101,15 @@ export class FakeDepartmentSources {
     return ids;
   }
 
-  private label(row: Row, visible: Set<string>): DepartmentLabelData {
+  // The names from the root, as the server answers them, whether or not the source offers the ancestors.
+  private label(row: Row): DepartmentLabelData {
     const path = [row.name];
     for (
-      let parent = row.parentId;
-      parent && visible.has(parent);
-      parent = this.departments.find((d) => d.id === parent)?.parentId ?? null
+      let parent = this.departments.find((d) => d.id === row.parentId);
+      parent;
+      parent = this.departments.find((d) => d.id === parent!.parentId)
     )
-      path.unshift(this.departments.find((d) => d.id === parent)!.name);
+      path.unshift(parent.name);
     return { id: row.id, name: row.name, path, status: row.status };
   }
 
@@ -173,7 +174,7 @@ export class FakeDepartmentSources {
       const data: DepartmentOption[] = rows
         .slice((page - 1) * pageSize, page * pageSize)
         .map((row) => ({
-          ...this.label(row, visible),
+          ...this.label(row),
           status: 'active',
           parentId:
             row.parentId && visible.has(row.parentId) ? row.parentId : null,
@@ -194,13 +195,11 @@ export class FakeDepartmentSources {
     const meta = { revision: this.revision, total: rows.length };
     if (source.legacyNames) {
       // Code written against the original public types still compiles and is still read.
-      const data: DepartmentLabelData[] = rows.map((row) =>
-        this.label(row, allowed),
-      );
+      const data: DepartmentLabelData[] = rows.map((row) => this.label(row));
       return { data, meta } satisfies DepartmentNamesResult;
     }
     const data = rows.map((row) => ({
-      ...this.label(row, allowed),
+      ...this.label(row),
       selectable: visible.has(row.id),
     }));
     return { data, meta } satisfies DepartmentNamesResult;

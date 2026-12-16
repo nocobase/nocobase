@@ -2,18 +2,22 @@
 
 Import business screens' department UI from `@nocobase/app-plugin-organization/client/business`. It reads only the sources the server registers in [Department choices for contracts](department-choices.md), through `/api/organization/departmentSources/{source}`. It never uses the Organization settings pages, their hooks or the management routes, and the user needs no Organization permission. Do not import from `@nocobase/app-plugin-organization/client` or `client/page-kit` for business screens, and do not copy the settings tree.
 
-| Export                 | Use                                                                                                                                                            |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DepartmentFilterTree` | The tree left of a list: All, search, expand and collapse, single or multiple selection, “Include sub-departments”, Clear, and optional business record counts |
-| `DepartmentSelect`     | A searchable single or multiple choice for a filter bar, form or dialog; `defaultToMain` for a new record; the sub-department switch only on list filters      |
-| `DepartmentLabel`      | A record's department as `name`, `parent` (parent and name) or the full visible `path`; revoked names marked, absent and hidden ones as one placeholder        |
-| `useDepartmentTree`    | All options of a source as a tree: every page of 100, from one revision                                                                                        |
-| `useDepartmentOptions` | One search, one page at a time, with `loadMore`                                                                                                                |
-| `useDepartmentFilter`  | The list filter value and the `DepartmentSelection` to send                                                                                                    |
-| `useMyDepartments`     | The current user's assignments a source offers, primary first, and `main`                                                                                      |
-| `useDepartmentNames`   | Labels for a page of IDs: deduplicated, batched, `get(id)` is `undefined` while loading and `null` when unavailable                                            |
+| Export                 | Use                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DepartmentFilterTree` | The tree left of a list: All, search, expand and collapse, single or multiple selection, “Include sub-departments”, Clear, and optional business record counts                        |
+| `DepartmentSelect`     | A searchable single or multiple choice for a filter bar, form or dialog, showing full paths; `defaultToMain` for a new record; the sub-department switch only on list filters         |
+| `DepartmentLabel`      | A record's department as its full `path` from the root (the default), `parent` (parent and name) or the short `name`; revoked names marked, absent and hidden ones as one placeholder |
+| `useDepartmentTree`    | All options of a source as a tree: every page of 100, from one revision                                                                                                               |
+| `useDepartmentOptions` | One search, one page at a time, with `loadMore`                                                                                                                                       |
+| `useDepartmentFilter`  | The list filter value and the `DepartmentSelection` to send                                                                                                                           |
+| `useMyDepartments`     | The current user's assignments a source offers, primary first, and `main`                                                                                                             |
+| `useDepartmentNames`   | Labels for a page of IDs: deduplicated, batched, `get(id)` is `undefined` while loading and `null` when unavailable                                                                   |
 
 The types `DepartmentOption`, `DepartmentLabelData`, `DepartmentNameData` (a label with the optional `selectable` flag of `useDepartmentNames`), `DepartmentSelection`, `DepartmentFilterValue`, `DepartmentTreeNode` and `DepartmentQueryError` come from the same entry.
+
+## Full department paths
+
+Two departments may share a name, such as Sales under two regional centers. Every department the source offers or names for display comes with `path`, the names from the root down to the department itself, including ancestors the source does not offer; those are named only, never returned with their IDs, offered as choices or answered when asked for on their own. `DepartmentSelect` shows the path in its options, search results, the chosen value of a single select, the chips of a multiple select and saved values the list has not loaded, and uses it as their accessible names. `DepartmentLabel` shows it by default; pass `format='name'` for the short name. `DepartmentFilterTree` keeps children under their parents and writes the path on a top-level row whose ancestors the source does not offer, without making those ancestors rows. Telling departments apart never depends on which other departments are on screen, the page they are on or their IDs. The hooks return the same `path`; join it with “ / ” in a custom interface.
 
 ## Values, changes and clearing
 
@@ -146,7 +150,6 @@ function ContractsScreen() {
                   <DepartmentLabel
                     source='contracts.listLabels'
                     id={row.departmentId}
-                    format='parent'
                   />
                 </td>
                 <td>
@@ -261,7 +264,10 @@ function Branch({
               checked={filter.departmentIds.includes(node.department.id)}
               onChange={() => filter.toggle(node.department.id, true)}
             />
-            {node.department.name}
+            {/* A top-level department may sit under ancestors the source does not offer: its path names them. */}
+            {node.depth === 0
+              ? node.department.path.join(' / ')
+              : node.department.name}
           </label>
           <Branch nodes={node.children} filter={filter} />
         </li>
@@ -299,7 +305,7 @@ function HooksScreen() {
     );
   return (
     <>
-      <p>Primary department: {mine.main?.name ?? '—'}</p>
+      <p>Primary department: {mine.main?.path.join(' / ') ?? '—'}</p>
       <Branch nodes={tree.roots} filter={filter} />
       <label>
         <input
@@ -333,8 +339,8 @@ function HooksScreen() {
 }
 ```
 
-A department whose parent is hidden from the user is a root with `depth` 0; never fill in a hidden parent's name.
+A department whose parent the source does not offer is a root with `depth` 0. Its `path` already names the ancestors; never add them as rows or choices, and never look their names up elsewhere.
 
 ## Verify
 
-Sign in as accounts granted **All records**, **My departments** and no contract action, plus one with the separate administer action. Check that the list, its counts and labels follow each account's View policy; that the account without a grant sees the access message and no retry; that the create form defaults to the primary assignment and rejects a forged department; that transfer offers only the rule's destinations; and that only the administrator's source lists every active department. On a source with more than 100 departments the tree loads every page once. Check the tree with the keyboard (arrows move and fold, Enter or Space selects, Home and End jump) and at a phone width.
+Sign in as accounts granted **All records**, **My departments** and no contract action, plus one with the separate administer action. Check that the list, its counts and labels follow each account's View policy; that the account without a grant sees the access message and no retry; that the create form defaults to the primary assignment and rejects a forged department; that transfer offers only the rule's destinations; and that only the administrator's source lists every active department. Give two departments the same name under parents the account cannot choose, on different pages of the select: the options, the chosen value, the chips and the labels show different full paths, the parents are never offered, and a parent ID sent on its own gets no name. On a source with more than 100 departments the tree loads every page once. Check the tree with the keyboard (arrows move and fold, Enter or Space selects, Home and End jump) and at a phone width.

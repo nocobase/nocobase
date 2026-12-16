@@ -154,7 +154,7 @@ for (const [key, scope] of [
 test('only the registered business action opens a source, without access to Organization settings', async ({
   fixture,
 }) => {
-  const { seller, sales, support, east, login, root } = fixture;
+  const { seller, sales, support, east, login, root, marketing } = fixture;
   const manager = await login('manager');
   const outsider = await login('members-reader');
   expect((await seller.fetch('/organization/departments')).status).toBe(403);
@@ -192,12 +192,16 @@ test('only the registered business action opens a source, without access to Orga
   expect(mine.headers.get('cache-control')).toContain('no-store');
   const { data, meta } = (await mine.json()) as DepartmentOptionsResult;
   expect(data).toEqual(
-    [sales, support].map(({ id, name }, i) => ({
+    [
+      [sales, [root.name, sales.name]],
+      [support, [root.name, marketing.name, support.name]],
+    ].map(([{ id, name }, path], i) => ({
       id,
       name,
       status: 'active',
+      // The ancestors are no choice of this source: they are named in the path, without their IDs.
       parentId: null,
-      path: [name],
+      path,
       isMember: true,
       isMain: i === 0,
     })),
@@ -210,7 +214,7 @@ test('only the registered business action opens a source, without access to Orga
       {
         id: east.id,
         parentId: sales.id,
-        path: [sales.name, east.name],
+        path: [root.name, sales.name, east.name],
         isMember: false,
         isMain: false,
       },
@@ -225,11 +229,12 @@ test('only the registered business action opens a source, without access to Orga
   expect((await viewer.fetch(base + 'transfer/options')).status).toBe(403);
 });
 
-test('resolves a page of distinct historical labels in one authorized batch without exposing hidden ancestors', async ({
+test('resolves a page of distinct historical labels in one authorized batch with full paths, naming but never exposing ancestors outside the source', async ({
   fixture,
 }) => {
   const {
     business,
+    root,
     seller,
     sales,
     east,
@@ -269,31 +274,51 @@ test('resolves a page of distinct historical labels in one authorized batch with
     {
       id: east.id,
       name: east.name,
-      path: [sales.name, east.name],
+      path: [root.name, sales.name, east.name],
       status: 'active',
       selectable: true,
     },
     {
       id: retired.id,
       name: retired.name,
-      path: [retired.name],
+      path: expect.arrayContaining([root.name, retired.name]),
       status: 'revoked',
       selectable: false,
     },
     {
       id: support.id,
       name: support.name,
-      path: [support.name],
+      path: [root.name, marketing.name, support.name],
       status: 'active',
       selectable: false,
     },
     {
       id: sales.id,
       name: sales.name,
-      path: [sales.name],
+      path: [root.name, sales.name],
       status: 'active',
       selectable: true,
     },
+  ]);
+  const retiredPath = result.data[1]!.path;
+  expect(retiredPath[0]).toBe(root.name);
+  expect(retiredPath.at(-1)).toBe(retired.name);
+  // Ancestors give their names only: neither their IDs nor a name of their own when asked for directly.
+  expect(JSON.stringify(result)).not.toContain(root.id);
+  expect(
+    await (
+      await seller.fetch(path, post({ ids: [root.id, marketing.id] }))
+    ).json(),
+  ).toMatchObject({ data: [], meta: { total: 0 } });
+  const options = (await (
+    await seller.fetch(base + 'labels/options?q=fixture%204')
+  ).json()) as DepartmentOptionsResult;
+  expect(options.data).toEqual([
+    expect.objectContaining({
+      id: east.id,
+      parentId: sales.id,
+      path: [root.name, sales.name, east.name],
+    }),
   ]);
   const other = await login('reader');
   expect(

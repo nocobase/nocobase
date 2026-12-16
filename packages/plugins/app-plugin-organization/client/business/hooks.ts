@@ -170,7 +170,7 @@ function useNameVersion(
 }
 
 /**
- * Names and visible paths for department IDs, such as those on a page of records. IDs are deduplicated and every
+ * Names and full paths for department IDs, such as those on a page of records. IDs are deduplicated and every
  * component asking in the same render shares one request per 500 IDs. A missing, hidden or unreadable department
  * resolves to `null`; a revoked one appears only when the source grants it for history.
  */
