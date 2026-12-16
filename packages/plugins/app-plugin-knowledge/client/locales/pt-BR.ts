@@ -742,46 +742,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     forbidden: 'Você não tem permissão para fazer isso.',
     requestFailed: 'A solicitação falhou. Por favor, tente novamente.',
   },
-  configForms: {
-    section: {
-      title: 'Base de conhecimento',
-      description:
-        'Onde ficam os arquivos da base de conhecimento, como os documentos são indexados e como envios sem uso são limpos',
-    },
-    fields: {
-      proposals: {
-        title: 'Propostas',
-        description:
-          'Permite que agentes e membros proponham mudanças para revisão; desligado oculta as propostas sem mexer nos documentos.',
-      },
-      disk: {
-        title: 'Disco',
-        description:
-          'O disco de armazenamento onde ficam os arquivos da base de conhecimento.',
-      },
-      indexing: {
-        title: 'Indexação',
-      },
-      jobs: {
-        title: 'Configuração de tarefas',
-        description:
-          'A configuração de tarefas em que a indexação roda; vazia, segue jobs.default.',
-      },
-      maxFileSize: {
-        title: 'Tamanho máximo do arquivo (bytes)',
-        description: 'O maior arquivo que a base de conhecimento guarda.',
-      },
-      cleanupIntervalMinutes: {
-        title: 'Intervalo de limpeza (minutos)',
-        description: 'Com que frequência os envios sem uso são limpos.',
-      },
-      cleanupGraceHours: {
-        title: 'Carência da limpeza (horas)',
-        description:
-          'Quanto tempo um envio sem uso deve ter antes de ser removido.',
-      },
-    },
-  },
 };
 
 export default ptBR;

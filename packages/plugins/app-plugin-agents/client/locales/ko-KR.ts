@@ -2538,49 +2538,6 @@ const koKR: LocaleResource<typeof enUS> = {
     page: '{{page}}/{{pages}} 페이지',
     total: '총 {{count}}개',
   },
-  configForms: {
-    section: {
-      title: 'AI 에이전트',
-      description:
-        '에이전트 실행과 대화를 보관하는 기간, 그리고 러너가 이 애플리케이션에 연결하는 방식',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: '실행 기록 보관 기간(일)',
-        description: '끝난 실행을 보관하는 기간입니다. 0이면 계속 보관합니다.',
-      },
-      runsRetryBaseDelayMs: {
-        title: '재시도 지연(ms)',
-        description:
-          '실패한 실행을 처음 재시도하기 전 대기 시간입니다. 이후 재시도는 더 오래 기다립니다.',
-      },
-      archivedRetentionDays: {
-        title: '보관된 대화 보관 기간(일)',
-        description:
-          '보관 처리한 대화를 보관하는 기간입니다. 0이면 계속 보관합니다.',
-      },
-      runnersSweepIntervalMs: {
-        title: '러너 확인 간격(ms)',
-        description: '보고가 멈춘 러너를 확인하는 간격입니다.',
-      },
-      appId: {
-        title: '애플리케이션 ID',
-        description: '러너가 이 애플리케이션을 등록할 때 쓰는 식별자.',
-      },
-      appName: {
-        title: '애플리케이션 이름',
-        description: '러너에 표시되는 이 애플리케이션의 이름.',
-      },
-      cliName: {
-        title: '명령줄 이름',
-        description: '러너가 이 애플리케이션의 CLI를 실행할 때 쓰는 명령.',
-      },
-      cliPackageKind: {
-        title: '명령줄 패키지',
-        description: '러너가 명령줄을 설치하는 위치.',
-      },
-    },
-  },
   cli: shellEnUS.cli,
 };
 

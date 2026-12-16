@@ -724,45 +724,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     forbidden: 'これを行う権限がありません。',
     requestFailed: 'リクエストは失敗しました。もう一度試してください。',
   },
-  configForms: {
-    section: {
-      title: 'ナレッジベース',
-      description:
-        'ナレッジベースのファイルの保存先、ドキュメントのインデックス作成、未使用アップロードの整理',
-    },
-    fields: {
-      proposals: {
-        title: '変更提案',
-        description:
-          'エージェントとメンバーがレビュー用に変更を提案できます。オフにするとドキュメントはそのままで提案を隠します。',
-      },
-      disk: {
-        title: 'ディスク',
-        description:
-          'ナレッジベースのファイルを保存するファイルストレージのディスク。',
-      },
-      indexing: {
-        title: 'インデックス',
-      },
-      jobs: {
-        title: 'ジョブ設定',
-        description:
-          'インデックス作成に使うジョブ設定。空なら jobs.default に従います。',
-      },
-      maxFileSize: {
-        title: '最大ファイルサイズ（バイト）',
-        description: 'ナレッジベースに保存できる最大のファイル。',
-      },
-      cleanupIntervalMinutes: {
-        title: '整理の間隔（分）',
-        description: '未使用のアップロードを整理する間隔。',
-      },
-      cleanupGraceHours: {
-        title: '整理の猶予期間（時間）',
-        description: '未使用のアップロードを削除するまでの経過時間。',
-      },
-    },
-  },
 };
 
 export default jaJP;

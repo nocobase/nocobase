@@ -27,7 +27,6 @@ import {
 } from '@nocobase/app-client/plugins';
 import { Bot } from 'lucide-react';
 
-import { AgentsConfigFormsProvider } from './config-forms.js';
 import { AgentHeaderButton } from './launchers/agent-header-button.js';
 import {
   CliUserMenuItem,
@@ -76,7 +75,6 @@ const preferencesRoutes = definePersonalSettingsRoutes([
 const factory = defineClientPlugin<AgentsClientOptions>({
   packageName: '@nocobase/app-plugin-agents',
   locales,
-  serviceProviders: [AgentsConfigFormsProvider],
   routes: (options) => {
     const { chatPath } = resolveAgentsOptions(options);
     return [

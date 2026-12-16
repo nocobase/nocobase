@@ -2,7 +2,6 @@ import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { FileUploadLimits } from '../../shared/upload-limits.js';
-import { registerDriveConfigForms } from '../config/register.js';
 import { ClientFileRepositoryManager } from '../manager.js';
 import {
   fileUploadLimitsToken,
@@ -10,7 +9,6 @@ import {
 } from '../token.js';
 export class ClientFileRepositoryServiceProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = '@nocobase/app-plugin-file';
-  private unregisterForms: (() => void) | undefined;
 
   public override register(): void {
     this.app.container.singleton(
@@ -24,14 +22,6 @@ export class ClientFileRepositoryServiceProvider extends ServiceProvider<ClientA
       { uploadLimits?: FileUploadLimits } | undefined;
     if (drive?.uploadLimits)
       this.app.container.instance(fileUploadLimitsToken, drive.uploadLimits);
-    // The `drive` section of Application configuration, when that plugin is installed.
-    this.unregisterForms = registerDriveConfigForms(this.app.container);
-    return Promise.resolve();
-  }
-
-  public override shutdown(): Promise<void> {
-    this.unregisterForms?.();
-    this.unregisterForms = undefined;
     return Promise.resolve();
   }
 }
