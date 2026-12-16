@@ -283,6 +283,28 @@ describe('runConfigCheck', () => {
     ]);
   });
 
+  it.each(['kingbase', 'dameng', 'oceanbase'])(
+    'identifies the Pro registry for a missing %s dependency',
+    async (dialect) => {
+      const { result } = await check({
+        file:
+          SECRETS +
+          `database:\n  connections:\n    reports:\n      dialect: ${dialect}\n`,
+      });
+      expect(result.findings).toContainEqual(
+        expect.objectContaining({
+          code: 'driver-dependency',
+          dialect,
+          state: 'missing',
+          message: expect.stringContaining('https://pkg-v3.nocobase.com/'),
+          fix: expect.stringContaining(
+            `pnpm add --save-prod @nocobase/db-${dialect}`,
+          ),
+        }),
+      );
+    },
+  );
+
   it('distinguishes indirect, missing and uninstalled drivers and points a deployment to its sources', async () => {
     const { rootDir, runtime } = await createRuntime({
       file:
@@ -470,6 +492,11 @@ describe('runConfigCheck', () => {
             dialect: 'mysql',
             packageName: '@nocobase/db-mysql',
           },
+          {
+            connection: 'reports',
+            dialect: 'kingbase',
+            packageName: '@nocobase/db-kingbase',
+          },
         ]),
       );
 
@@ -478,12 +505,19 @@ describe('runConfigCheck', () => {
         expect.objectContaining({
           code: 'driver-missing',
           key: 'database.connections.main',
+          message: expect.not.stringContaining('https://pkg-v3.nocobase.com/'),
           fix: 'pnpm add @nocobase/db-postgres',
         }),
         expect.objectContaining({
           code: 'driver-missing',
           key: 'database.connections.analytics',
           fix: 'pnpm add @nocobase/db-mysql',
+        }),
+        expect.objectContaining({
+          code: 'driver-missing',
+          key: 'database.connections.reports',
+          message: expect.stringContaining('https://pkg-v3.nocobase.com/'),
+          fix: 'pnpm add @nocobase/db-kingbase',
         }),
       ]);
     });
