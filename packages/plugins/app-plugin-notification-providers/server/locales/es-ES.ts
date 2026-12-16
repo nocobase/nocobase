@@ -33,6 +33,8 @@ const esES: LocaleResource<typeof enUS> = {
     region: 'Región',
   },
   issues: {
+    emailOrigin:
+      'Configura app.publicOrigin o APP_PUBLIC_ORIGIN para incluir enlaces a esta aplicación en los correos.',
     dingtalkSecret:
       'No hay secreto de firma. Un robot de DingTalk con firma activada rechaza cualquier mensaje sin él: define secret con el secreto de firma del robot o protégelo con palabras clave o una lista de IP permitidas.',
     smsNoPhoneDirectory:

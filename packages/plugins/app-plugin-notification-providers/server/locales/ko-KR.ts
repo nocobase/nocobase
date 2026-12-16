@@ -33,6 +33,8 @@ const koKR: LocaleResource<typeof enUS> = {
     region: '리전',
   },
   issues: {
+    emailOrigin:
+      '이메일에 이 앱으로 연결되는 링크를 포함하려면 app.publicOrigin 또는 APP_PUBLIC_ORIGIN을 설정하세요.',
     dingtalkSecret:
       '서명 비밀 키가 설정되지 않았습니다. 서명을 켠 DingTalk 로봇은 secret이 없는 메시지를 모두 거부합니다. secret을 로봇의 서명 비밀 키로 설정하거나 키워드나 IP 허용 목록으로 보호하세요.',
     smsNoPhoneDirectory:

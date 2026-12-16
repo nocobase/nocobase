@@ -49,6 +49,7 @@ export const templateContentSchema: z.ZodType<NotificationTemplateContent> =
     title: z.string(),
     body: z.string(),
     html: z.string().optional(),
+    targetLinkMode: z.enum(['auto', 'manual']).optional(),
   });
 export const templateTextSchema: z.ZodType<NotificationTemplateText> = z
   .union([

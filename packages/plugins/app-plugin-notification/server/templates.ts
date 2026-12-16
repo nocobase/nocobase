@@ -71,6 +71,7 @@ export interface NotificationTemplateDefinition extends Omit<
   readonly content?: (input: {
     readonly locale: string;
     readonly data: NotificationKindData;
+    readonly channelType?: string;
   }) => NotificationTemplateContent | Promise<NotificationTemplateContent>;
   /**
    * Synthetic data for the preview, rendered with `content`. The definition view then renders `content` with each
@@ -101,6 +102,7 @@ export interface NotificationKindRuntime {
   render(
     locale: string,
     data: NotificationKindData,
+    channelType?: string,
   ): Promise<NotificationTemplateContent>;
 }
 
@@ -179,13 +181,14 @@ export class NotificationTemplateRegistry {
       view,
       channelSelection: definition.channelSelection ?? 'recipient',
       policies: view.policies ?? [],
-      render: async (locale, data) =>
+      render: async (locale, data, channelType) =>
         projectContent(
           await definition.content!({
             locale: definition.locales.includes(locale)
               ? locale
               : definition.locales[0],
             data,
+            ...(channelType !== undefined && { channelType }),
           }),
         ),
     };
@@ -377,6 +380,10 @@ function projectContent(
   return {
     title: value.title,
     body: value.body,
+    ...((value.targetLinkMode === 'manual' ||
+      value.targetLinkMode === 'auto') && {
+      targetLinkMode: value.targetLinkMode,
+    }),
     ...(value.html === undefined ? {} : { html: value.html }),
   };
 }

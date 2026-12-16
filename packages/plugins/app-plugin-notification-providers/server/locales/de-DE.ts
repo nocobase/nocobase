@@ -33,6 +33,8 @@ const deDE: LocaleResource<typeof enUS> = {
     region: 'Region',
   },
   issues: {
+    emailOrigin:
+      'Legen Sie app.publicOrigin oder APP_PUBLIC_ORIGIN fest, um Links zu dieser App in E-Mails einzufügen.',
     dingtalkSecret:
       'Kein Signaturschlüssel gesetzt. Ein DingTalk-Roboter mit Signatur lehnt jede Nachricht ohne ihn ab: Setzen Sie secret auf den Signaturschlüssel oder schützen Sie den Roboter mit Schlüsselwörtern oder einer IP-Freigabeliste.',
     smsNoPhoneDirectory:

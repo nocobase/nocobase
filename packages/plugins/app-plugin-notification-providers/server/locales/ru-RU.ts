@@ -33,6 +33,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     region: 'Регион',
   },
   issues: {
+    emailOrigin:
+      'Задайте app.publicOrigin или APP_PUBLIC_ORIGIN, чтобы добавлять в письма ссылки на это приложение.',
     dingtalkSecret:
       'Секрет подписи не задан. Робот DingTalk с включённой подписью отклоняет все сообщения без него: задайте secret или защитите робота ключевыми словами либо списком разрешённых IP.',
     smsNoPhoneDirectory:

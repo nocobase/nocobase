@@ -37,16 +37,33 @@ export async function resolveAccountAddresses(
   return found;
 }
 
+// A link to /approvals/420 does not already link to /approvals/42.
+function containsUrl(text: string, url: string): boolean {
+  return text
+    .split(url)
+    .some(
+      (suffix, index) =>
+        index > 0 && /^(?:$|[\s)>\]"'，。！？]|[.,!?;:](?:\s|$))/u.test(suffix),
+    );
+}
+
 /** One email to every recipient's address, with the plain text and the HTML a kind rendered. */
 export function composeEmail(
   content: NotificationContent,
   recipients: readonly EmailRecipient[],
+  targetUrl?: string,
 ): EmailMessage {
   const [first, ...rest] = recipients.map(({ address }) => address);
+  const text = content.body.trim() ? content.body : content.title;
   return {
     subject: content.title,
     to: [first, ...rest],
-    text: content.body,
+    text:
+      content.targetLinkMode !== 'manual' &&
+      targetUrl &&
+      !containsUrl(text, targetUrl)
+        ? text.trimEnd() + '\n\n' + targetUrl
+        : text,
     ...(content.html ? { html: content.html } : {}),
   };
 }
