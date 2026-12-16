@@ -1,6 +1,6 @@
 /**
  * The note pages show while the organization has no department, above what they can still show, such as the
- * Members page's "All people". "Go to organization management" opens this application's Departments page, in the
+ * Members page's "All people". "Go to Departments" opens this application's Departments page, in the
  * entry the viewer is in when it is mounted there, and shows only when the page is mounted and the viewer may open it;
  * the page decides there what the viewer may create.
  */

@@ -54,7 +54,7 @@ Check three accounts after changing the entries: one without the page grants, on
 
 The pages link to each other in two separate places:
 
-- While the organization has no department, the Members page shows a setup note with **Go to organization management**, which opens Departments to create the first one.
+- While the organization has no department, the Members page shows a setup note with **Go to Departments**, which opens Departments to create the first one.
 - Once departments exist, the Departments page shows **View members** for the department selected in the tree, which opens Members with that department selected (`?department=<id>`).
 
 A link opens the page in the entry the viewer is in, falls back to the other entry when the page is mounted only there, and is left out when the page is mounted nowhere or the viewer may not open it. System settings pages count as mounted only while the application mounts System settings: with `client.systemSettings.enabled: false` in `config.yml` no settings page opens, so links never point there, while `systemSettings.entry: 'none'` only hides the entry and links to settings pages still work. The application's base path is added by the router.
@@ -185,5 +185,5 @@ export default defineClientPlugin<{ routes?: OrganizationRouteOptions }>({
 
 1. Start the application with each configuration it supports. Open the menu entries and, when kept, the System settings entries. Confirm the settings category keeps its place when present and is gone when no organization page is left there.
 2. Open a department deep link such as `/hr/members?department=<id>`, refresh, and use back and forward. The same department stays selected.
-3. In an empty organization, follow **Go to organization management** from Members to Departments and create a department; then select it and follow **View members** from Departments. Each opens the page in the same entry, or in the other entry when the page is mounted only there. With a page mounted nowhere, or only in System settings while `client.systemSettings.enabled` is `false`, its link is gone.
+3. In an empty organization, follow **Go to Departments** from Members to Departments and create a department; then select it and follow **View members** from Departments. Each opens the page in the same entry, or in the other entry when the page is mounted only there. With a page mounted nowhere, or only in System settings while `client.systemSettings.enabled` is `false`, its link is gone.
 4. Repeat steps 1 and 3 with the three accounts from Permissions, and call `GET /api/organization/departments` and a write with each.

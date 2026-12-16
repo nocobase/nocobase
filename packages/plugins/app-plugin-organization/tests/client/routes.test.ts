@@ -13,6 +13,8 @@ import {
   fillOrganizationPagePath,
   resolveOrganizationPageRoute,
 } from '../../client/index.js';
+import type { OrganizationClientResource } from '../../client/locales/en-US.js';
+import locales from '../../client/locales/index.js';
 import organization from '../../client/plugin.js';
 import {
   defineOrganizationPageRoutes,
@@ -516,6 +518,18 @@ describe('organization routes', () => {
           pages.map((key) => `/people/hr/${key}`).concat('/api/explorer'),
         ),
       );
+    }
+  });
+
+  it('names the Departments page by its menu title in the setup note’s link, in every language', async () => {
+    for (const [locale, load] of Object.entries(locales)) {
+      const { navigation, setup } = (
+        (await load()) as { default: OrganizationClientResource }
+      ).default;
+      expect(
+        setup.action.toLocaleLowerCase(locale),
+        `${locale}: "${setup.action}" should name "${navigation.departments}"`,
+      ).toContain(navigation.departments.toLocaleLowerCase(locale));
     }
   });
 });

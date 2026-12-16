@@ -56,7 +56,7 @@ const messages = {
     label: 'Organization setup',
     members:
       'The organization is not set up yet. Create departments to arrange members.',
-    action: 'Go to organization management',
+    action: 'Go to Departments',
   },
   details: {
     title: 'Department details',
