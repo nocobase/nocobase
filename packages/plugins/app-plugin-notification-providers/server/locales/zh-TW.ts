@@ -33,6 +33,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     region: '地域',
   },
   issues: {
+    emailOrigin:
+      '請設定 app.publicOrigin 或 APP_PUBLIC_ORIGIN，以便在郵件中附上指向此應用程式的連結。',
     dingtalkSecret:
       '未設定加簽金鑰。釘釘機器人開啟「加簽」後，沒有 secret 的訊息都會被拒絕：請將 secret 設為機器人的加簽金鑰，或改用關鍵字、IP 白名單保護機器人。',
     smsNoPhoneDirectory:

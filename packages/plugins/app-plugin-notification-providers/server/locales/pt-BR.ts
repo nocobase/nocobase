@@ -33,6 +33,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     region: 'Região',
   },
   issues: {
+    emailOrigin:
+      'Defina app.publicOrigin ou APP_PUBLIC_ORIGIN para incluir links para este aplicativo nos e-mails.',
     dingtalkSecret:
       'Nenhum segredo de assinatura definido. Um robô do DingTalk com assinatura ativa rejeita mensagens sem ele: defina secret com o segredo de assinatura do robô ou proteja-o com palavras-chave ou lista de IPs permitidos.',
     smsNoPhoneDirectory:

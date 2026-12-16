@@ -1,15 +1,22 @@
 import type { MailSender, MailSendOptions } from '@nocobase/app-server/mailers';
-import type { ServiceContainer } from '@nocobase/service-provider';
+import { notificationProviderText } from '../i18n.js';
 import type {
   ChannelCapabilities,
+  ChannelContext,
   ChannelInstance,
+  ChannelIssue,
   NotificationContent,
   ChannelPreparationInput,
   ChannelSendInput,
   ProviderSendResult,
   ValidatedChannelMessage,
 } from '@nocobase/app-plugin-notification';
-import { composeEmail, resolveAccountAddresses } from './audience.js';
+import {
+  composeEmail,
+  emailOrigin,
+  resolveAccountAddresses,
+  resolveTargetUrl,
+} from './audience.js';
 import {
   emailMailbox,
   prepareEmailMessage,
@@ -65,8 +72,7 @@ export class MailSenderChannel implements ChannelInstance<
   public constructor(
     private readonly sender: MailSender,
     capabilities: ChannelCapabilities | undefined,
-    /** Where `notify()` finds each user's account address. */
-    private readonly container?: ServiceContainer | undefined,
+    private readonly context: ChannelContext,
   ) {
     if (capabilities) this.capabilities = capabilities;
   }
@@ -74,15 +80,29 @@ export class MailSenderChannel implements ChannelInstance<
   resolveUsers(
     userIds: readonly string[],
   ): Promise<ReadonlyMap<string, readonly EmailRecipient[]>> {
-    return this.container
-      ? resolveAccountAddresses(this.container, userIds)
-      : Promise.resolve(new Map());
+    return resolveAccountAddresses(this.context.container, userIds);
   }
   compose(
     content: NotificationContent,
     recipients: readonly EmailRecipient[],
   ): EmailMessage {
-    return composeEmail(content, recipients);
+    return composeEmail(
+      content,
+      recipients,
+      resolveTargetUrl(content.target, this.context),
+    );
+  }
+  diagnose(): readonly ChannelIssue[] {
+    return emailOrigin(this.context.publicOrigin)
+      ? []
+      : [
+          {
+            message: notificationProviderText(
+              'issues.emailOrigin',
+              'Set app.publicOrigin or APP_PUBLIC_ORIGIN to include links to this app in emails.',
+            ),
+          },
+        ];
   }
   /** The bare mailbox, so the delivery log searches and masks it without the display name; sending keeps both. */
   recipientKey(recipient: EmailRecipient): string {

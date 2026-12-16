@@ -40,7 +40,7 @@ export class EmailChannel extends MailSenderChannel {
         `notification.channels.${context.channelName}.mailer`,
       ),
       factory.provider(name) === 'resend' ? RESEND_CAPABILITIES : undefined,
-      context.container,
+      context,
     );
   }
 }

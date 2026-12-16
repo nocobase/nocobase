@@ -146,6 +146,29 @@ function: Notification delivery and inbox
     "requires": ["mail"]
   },
   {
+    "key": "notifications.email-route",
+    "title": "A recipient opens an app record from a notification email",
+    "expected": "The plain text ends with a blank line and a single full link that opens the right record under the app's public base path.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "notifications.email-url",
+    "title": "A recipient follows an external link from a notification email",
+    "expected": "The supplied web address appears once in the plain text, even when the message already includes it.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "notifications.email-missing-origin",
+    "title": "A recipient receives a notification when the app has no valid public origin",
+    "expected": "The email arrives with its message intact and no link to the internal route.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "notifications.email-origin-warning",
+    "title": "An administrator finds out why emails lack links to the app",
+    "expected": "The email channel recommends setting app.publicOrigin or APP_PUBLIC_ORIGIN and its Test button remains available."
+  },
+  {
     "key": "notifications.email-burst",
     "title": "A notification reaches many people by email at once",
     "expected": "When one notification goes to more recipients than the email channel sends at a time, every recipient receives exactly one email and the delivery log shows each delivery as accepted, or as retrying when the mail server was still busy, never as failed for lack of capacity.",

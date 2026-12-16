@@ -1598,7 +1598,12 @@ export class NotificationManager<
     const registered = this.registry.channelType(type);
     if (registered) {
       const runtime = await registered.create(
-        { channelName: name, container: this.container },
+        {
+          channelName: name,
+          container: this.container,
+          publicOrigin: this.options.publicOrigin,
+          publicBasePath: this.options.publicBasePath,
+        },
         config,
       );
       this.channelManager.register(name, runtime);

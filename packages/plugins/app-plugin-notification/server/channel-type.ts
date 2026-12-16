@@ -14,6 +14,9 @@ export interface ChannelConfig {
 
 export interface ChannelContext {
   readonly channelName: string;
+  /** Configured application address for channels that link to internal routes. */
+  readonly publicOrigin?: string;
+  readonly publicBasePath?: string;
   readonly container: ServiceContainer;
 }
 

@@ -33,6 +33,8 @@ const idID: LocaleResource<typeof enUS> = {
     region: 'Wilayah',
   },
   issues: {
+    emailOrigin:
+      'Atur app.publicOrigin atau APP_PUBLIC_ORIGIN untuk menyertakan tautan ke aplikasi ini dalam email.',
     dingtalkSecret:
       'Rahasia tanda tangan belum diatur. Robot DingTalk dengan tanda tangan aktif menolak setiap pesan tanpanya: atur secret ke rahasia tanda tangan robot, atau lindungi robot dengan kata kunci atau daftar IP yang diizinkan.',
     smsNoPhoneDirectory:
