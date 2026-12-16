@@ -73,6 +73,39 @@ it('keeps business fields, masks credential names and applies custom rules regar
   });
 });
 
+it('keeps permission set keys while masking credential keys', () => {
+  expect(
+    auditSnapshot({
+      key: 'reviewers',
+      data: { key: 'reviewers', apiKey: 'api', secretKey: 'secret' },
+      accessKey: 'access',
+      signingKey: 'signing',
+      AWS_ACCESS_KEY: 'access',
+      'webhook-signing-key': 'signing',
+    }),
+  ).toEqual({
+    key: 'reviewers',
+    data: { key: 'reviewers', apiKey: '******', secretKey: '******' },
+    accessKey: '******',
+    signingKey: '******',
+    AWS_ACCESS_KEY: '******',
+    'webhook-signing-key': '******',
+  });
+});
+
+it('still masks bare keys by field, path or credential value', () => {
+  const value = { key: 'reviewers', items: [{ key: 'internal' }] };
+  expect(auditSnapshot(value, { fields: ['KEY'] })).toEqual({
+    key: '******',
+    items: [{ key: '******' }],
+  });
+  expect(auditSnapshot(value, { paths: ['items.Key'] })).toEqual({
+    key: 'reviewers',
+    items: [{ key: '******' }],
+  });
+  expect(auditSnapshot({ key: 'Bearer example' })).toEqual({ key: '******' });
+});
+
 it('marks an oversized snapshot with a dedicated marker distinct from business fields', () => {
   expect(auditSnapshot({ truncated: true, note: 'kept' })).toEqual({
     truncated: true,
