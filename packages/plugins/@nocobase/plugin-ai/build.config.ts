@@ -1,4 +1,5 @@
 import { defineConfig } from '@nocobase/build';
+import { build } from 'esbuild';
 import fg from 'fast-glob';
 import fs from 'fs-extra';
 import path from 'path';
@@ -13,6 +14,20 @@ export default defineConfig({
   },
 
   afterBuild: async (log) => {
+    // ncc leaves run's import.meta.url in CommonJS and emits guarded-fetch chunks outside the entry directory.
+    // Bundle the server entry in one file. Node's createRequire accepts an absolute filename.
+    const justBashDir = path.resolve(__dirname, 'dist/node_modules/just-bash');
+    await build({
+      entryPoints: [require.resolve('just-bash')],
+      outfile: path.join(justBashDir, 'dist/bundle/index.cjs'),
+      bundle: true,
+      platform: 'node',
+      format: 'cjs',
+      target: 'node22',
+      define: { 'import.meta.url': '__filename' },
+      minify: true,
+    });
+
     log('copying markdown files from src/server to dist/server');
     await fs.copy(
       path.resolve(__dirname, 'src/server/ai-employees'),
