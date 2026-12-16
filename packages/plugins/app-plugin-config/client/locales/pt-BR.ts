@@ -1,6 +1,10 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const ptBR: ConfigClientResource = {
+  access: {
+    settings: { appearance: 'Interface e aparência' },
+    actions: { read: 'Ver', manage: 'Alterar' },
+  },
   common: { close: 'Fechar', loading: 'Carregando' },
   workspace: {
     toolbar: 'Pesquisar e filtrar configurações',
@@ -157,6 +161,20 @@ const ptBR: ConfigClientResource = {
         'restart-all': 'restart-all (após todas as instâncias reiniciarem)',
       },
     },
+  },
+  settings: {
+    shorthand: 'O config.yml define {{path}} como um único valor; altere-o lá.',
+    leaveDescription: 'As alterações ainda não salvas serão perdidas.',
+    leave: 'Descartar e sair',
+    loadFailed: 'Não foi possível carregar as configurações.',
+    savedNow: 'Salvo. Recarregue a página para ver a alteração.',
+    reloadPage: 'Recarregar',
+    pendingRestart:
+      'Algumas alterações salvas entram em vigor após reiniciar o aplicativo.',
+    invalid: 'Verifique estes valores: {{settings}}',
+    conflict:
+      'Outra pessoa alterou a configuração antes. Suas alterações foram mantidas; salve novamente para aplicá-las.',
+    save: 'Salvar',
   },
   draft: {
     discard: 'Descartar',
@@ -385,6 +403,7 @@ const ptBR: ConfigClientResource = {
       settings: 'Configurações do sistema',
       inHeader: 'Configurações',
     },
+    basics: { title: 'Informações básicas' },
     brand: {
       title: 'Marca',
       appTitle: 'Título do aplicativo',
@@ -420,7 +439,7 @@ const ptBR: ConfigClientResource = {
       theme: 'Tema',
       themes: {
         default: {
-          title: 'Padrão',
+          title: 'Espaçoso',
           description: 'Espaçamento padrão',
         },
         compact: {
@@ -463,6 +482,12 @@ const ptBR: ConfigClientResource = {
           description: 'Abre só pelo endereço',
         },
       },
+      menuStyles: {
+        collapsible: 'Grupos recolhíveis',
+        grouped: 'Grupos fixos',
+        submenu: 'Submenus',
+      },
+      openModes: { page: 'Página', dialog: 'Caixa de diálogo' },
       footer: 'Rodapé da barra lateral',
       footerDescription:
         'Um título, subtítulo e link no fim da barra lateral; deixe o título vazio para o rodapé padrão.',

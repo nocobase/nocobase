@@ -1,6 +1,6 @@
 # Serve runtime settings from a plugin's own routes
 
-The configuration plugin offers no route that changes a setting. The plugin that owns a section serves its own settings routes, page and permission, and calls the capability on `app.config`, which every provider and route contribution receives:
+Apart from the application's appearance and default language, the configuration plugin offers no route that changes a setting. The plugin that owns a section serves its own settings routes, page and permission, and calls the capability on `app.config`, which every provider and route contribution receives:
 
 | Method                                                 | Use                                                                                                                |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |

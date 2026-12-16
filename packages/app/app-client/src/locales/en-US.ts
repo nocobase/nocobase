@@ -2,6 +2,7 @@
 export default {
   settings: {
     categories: {
+      application: 'Application & appearance',
       account: 'Accounts & permissions',
       automation: 'Workflows & automation',
       messages: 'Communications',

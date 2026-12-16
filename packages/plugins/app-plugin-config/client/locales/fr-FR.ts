@@ -1,6 +1,10 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const frFR: ConfigClientResource = {
+  access: {
+    settings: { appearance: 'Interface et apparence' },
+    actions: { read: 'Consulter', manage: 'Modifier' },
+  },
   common: { close: 'Fermer', loading: 'Chargement' },
   workspace: {
     toolbar: 'Rechercher et filtrer les paramètres',
@@ -161,6 +165,21 @@ const frFR: ConfigClientResource = {
           'restart-all (après le redémarrage de toutes les instances)',
       },
     },
+  },
+  settings: {
+    shorthand:
+      'config.yml définit {{path}} comme une valeur unique ; modifiez-la dans ce fichier.',
+    leaveDescription: 'Les modifications non enregistrées seront perdues.',
+    leave: 'Abandonner et quitter',
+    loadFailed: 'Impossible de charger les paramètres.',
+    savedNow: 'Enregistré. Rechargez la page pour voir la modification.',
+    reloadPage: 'Recharger',
+    pendingRestart:
+      'Certaines modifications enregistrées prendront effet au redémarrage de l’application.',
+    invalid: 'Vérifiez ces valeurs : {{settings}}',
+    conflict:
+      'Une autre personne a modifié la configuration avant vous. Vos modifications sont conservées ; enregistrez à nouveau pour les appliquer.',
+    save: 'Enregistrer',
   },
   draft: {
     discard: 'Abandonner',
@@ -401,6 +420,7 @@ const frFR: ConfigClientResource = {
       settings: 'Paramètres système',
       inHeader: 'Paramètres',
     },
+    basics: { title: 'Informations générales' },
     brand: {
       title: 'Marque',
       appTitle: 'Titre de l’application',
@@ -436,7 +456,7 @@ const frFR: ConfigClientResource = {
       theme: 'Thème',
       themes: {
         default: {
-          title: 'Par défaut',
+          title: 'Aéré',
           description: 'Espacement standard',
         },
         compact: {
@@ -479,6 +499,12 @@ const frFR: ConfigClientResource = {
           description: 'Ouvert uniquement par son adresse',
         },
       },
+      menuStyles: {
+        collapsible: 'Groupes repliables',
+        grouped: 'Groupes fixes',
+        submenu: 'Sous-menus',
+      },
+      openModes: { page: 'Page', dialog: 'Boîte de dialogue' },
       footer: 'Pied de la barre latérale',
       footerDescription:
         'Un titre, un sous-titre et un lien en bas de la barre latérale ; laissez le titre vide pour le pied par défaut.',

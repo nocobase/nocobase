@@ -8,7 +8,7 @@ import type { AppI18nConfig } from '@nocobase/app-server/i18n';
 const i18n: AppConfigFactory<AppI18nConfig> = defineAppConfig({
   defaults: { defaultLocale: 'en-US' },
   writable: ['defaultLocale'],
-  apply: 'restart',
+  apply: 'live',
   validate({ defaultLocale }, context) {
     try {
       if (

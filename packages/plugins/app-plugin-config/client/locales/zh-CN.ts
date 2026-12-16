@@ -1,6 +1,10 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const zhCN: ConfigClientResource = {
+  access: {
+    settings: { appearance: '界面与外观' },
+    actions: { read: '查看', manage: '修改' },
+  },
   common: { close: '关闭', loading: '加载中' },
   workspace: {
     toolbar: '搜索与筛选设置项',
@@ -146,6 +150,18 @@ const zhCN: ConfigClientResource = {
         'restart-all': 'restart-all（所有实例重启后生效）',
       },
     },
+  },
+  settings: {
+    shorthand: '{{path}} 在 config.yml 中以单个值设置，请在那里修改。',
+    leaveDescription: '尚未保存的改动将会丢失。',
+    leave: '放弃并离开',
+    loadFailed: '无法加载设置。',
+    savedNow: '已保存，刷新页面后生效。',
+    reloadPage: '刷新页面',
+    pendingRestart: '部分已保存的改动在应用重启后生效。',
+    invalid: '请检查这些值：{{settings}}',
+    conflict: '其他人先修改了配置。你的改动已保留，再次保存即可应用。',
+    save: '保存',
   },
   draft: {
     discard: '放弃',
@@ -297,6 +313,7 @@ const zhCN: ConfigClientResource = {
       settings: '系统设置',
       inHeader: '设置',
     },
+    basics: { title: '基本信息' },
     brand: {
       title: '品牌标识',
       appTitle: '应用名称',
@@ -332,7 +349,7 @@ const zhCN: ConfigClientResource = {
       theme: '主题',
       themes: {
         default: {
-          title: '默认',
+          title: '宽松',
           description: '标准间距',
         },
         compact: {
@@ -373,6 +390,12 @@ const zhCN: ConfigClientResource = {
           description: '只能通过地址打开',
         },
       },
+      menuStyles: {
+        collapsible: '可折叠分组',
+        grouped: '固定分组',
+        submenu: '子菜单',
+      },
+      openModes: { page: '页面', dialog: '对话框' },
       footer: '侧栏页脚',
       footerDescription:
         '侧栏底部的标题、副标题和链接；标题留空则使用默认页脚。',
