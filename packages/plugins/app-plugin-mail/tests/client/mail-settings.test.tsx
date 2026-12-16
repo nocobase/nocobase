@@ -158,6 +158,19 @@ describe('[UI] Mail settings page', () => {
       ...overview,
       providers,
       configuration: { revision: '7', storeEnabled: true, canManage: true },
+      providerTypes: [
+        { type: 'imap-smtp', label: 'IMAP / SMTP' },
+        { type: 'gmail', label: 'Gmail' },
+        {
+          type: 'crm-gateway',
+          label: 'CRM gateway',
+          fields: [
+            { name: 'host', label: 'Host', required: true },
+            { name: 'port', label: 'Port', type: 'number', default: 8080 },
+            { name: 'accessKey', label: 'Access key', type: 'secret' },
+          ],
+        },
+      ],
       runtime: {
         ...overview.runtime,
         automaticSyncIntervalMinutes: { ...setting(5), editable: true },
@@ -265,6 +278,39 @@ describe('[UI] Mail settings page', () => {
     expect(mail.getSettingsOverview).toHaveBeenCalledTimes(2);
   });
 
+  it('builds the form of a type another plugin registers from its settings', async () => {
+    const user = userEvent.setup();
+    manage();
+    mail.createSettingsProvider.mockResolvedValue(provider({}));
+    await render();
+    await user.click(
+      await screen.findByRole('button', { name: 'Add Provider' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Add Provider' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Type' }));
+    await user.click(
+      await screen.findByRole('option', { name: 'CRM gateway' }),
+    );
+    expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue(
+      'crm-gateway',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(dialog).toHaveTextContent('This field is required.');
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /^Host/ }),
+      'crm.example.com',
+    );
+    await user.type(within(dialog).getByLabelText('Access key'), 'key');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mail.createSettingsProvider).toHaveBeenCalledWith({
+        name: 'crm-gateway',
+        type: 'crm-gateway',
+        settings: { host: 'crm.example.com', port: 8080, accessKey: 'key' },
+      }),
+    );
+  });
+
   it('keeps the saved secret when a Provider is edited without typing a new one', async () => {
     const user = userEvent.setup();
     manage([
@@ -303,7 +349,10 @@ describe('[UI] Mail settings page', () => {
 
   it('asks before disabling a Provider in use and never deletes it', async () => {
     const user = userEvent.setup();
-    manage([provider({ editable: true }), provider({ name: 'deployed' })]);
+    manage([
+      provider({ editable: true, deletable: true }),
+      provider({ name: 'deployed', editable: true }),
+    ]);
     mail.updateSettingsProvider.mockResolvedValue(provider({}));
     await render();
 
@@ -329,7 +378,7 @@ describe('[UI] Mail settings page', () => {
     );
 
     await openMenu(user, 'deployed');
-    expect(await screen.findByRole('menuitem', { name: 'View' })).toBeVisible();
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeVisible();
     expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBe(null);
   });
 

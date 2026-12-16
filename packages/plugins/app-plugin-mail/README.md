@@ -6,7 +6,7 @@ The plugin is separate from notification delivery. Use the notification provider
 
 ## Built-in providers
 
-Gmail, Microsoft 365, and generic IMAP/SMTP providers are registered automatically. Register `mail` in the application and register its application configuration. Administrators then add providers on System settings › Mailboxes, which saves them in the configuration store of `@nocobase/app-plugin-config` and applies them at once. A deployment may instead write stable provider instances under `mail.providers`; those are read only on the page.
+Gmail, Microsoft 365, and generic IMAP/SMTP providers are registered automatically. Register `mail` in the application and register its application configuration. Administrators then add providers on System settings › Mailboxes, which saves them in the configuration store of `@nocobase/app-plugin-config` and applies them at once. A deployment may instead write stable provider instances under `mail.providers` as the starting point: administrators can still change and disable those on the page, which saves the changes over them without editing the file.
 
 `pnpm nocobase plugin register mail` adds the dependency, Client/Server composition entries, and the Mail Skill. It does not edit the application-owned configuration composition. Add the configuration explicitly:
 
@@ -40,6 +40,40 @@ Composer completion preserves its existing three arguments and adds optional `Ma
 
 Other Server plugins may register custom providers through `mailProviderRegistryToken` and `MailProviderDefinition`. `createMailProviderRegistry()` creates a standalone registry for tests or isolated integrations; applications should extend the registry supplied by Mail Core. Provider capability records may contain capabilities unknown to this Mail version; Mail does not use unknown keys to enable built-in operations, and treats missing known capabilities as unsupported. Client UIs should tolerate unknown capability keys. A custom `MailCredentialVault` may be registered through `mailCredentialVaultToken` before Mail Core initializes when an application needs its own credential storage.
 
+### Add a Provider type
+
+A type appears in **Add Provider** once its definition declares `settings`. Resolve the registry in your server provider's `register()`, with your plugin listed after Mail, so that Providers saved earlier are known when the configuration store is attached:
+
+```ts
+import { mailProviderRegistryToken } from '@nocobase/app-plugin-mail/server';
+
+export class CrmGatewayProvider extends ServiceProvider<AppPluginApplication> {
+  public readonly name = '@acme/app-plugin-crm-gateway';
+
+  public override register(): void {
+    this.app.container.resolve(mailProviderRegistryToken).register({
+      type: 'crm-gateway',
+      label: 'CRM gateway',
+      capabilities: { receive: true, send: true },
+      settings: [
+        { name: 'endpoint', label: 'Endpoint', required: true },
+        { name: 'accessKey', label: 'Access key', type: 'secret' },
+        {
+          name: 'region',
+          label: { key: 'region', ns: '@acme/app-plugin-crm-gateway' },
+          type: 'select',
+          options: [{ value: 'eu', label: 'Europe' }],
+        },
+      ],
+      connection, // or authorization
+      createAdapter,
+    });
+  }
+}
+```
+
+Mail builds the form, validates the values, seals `secret` fields and saves everything under `mail.providers.<name>`, from where the definition receives it as its configuration. Field types are `text`, `secret`, `number`, `boolean` and `select`; a dotted name such as `server.host` is stored nested. Use `settings: []` for a type with nothing to fill in. A definition without `settings` can only be configured in `config.yml`. The client's `mailExtensionsToken` optionally adds an icon, a translated title and a connect form for members.
+
 `MailClient` is the preferred integration with Mail's HTTP API. The [HTTP API reference](skills/nocobase-app-plugin-mail/references/http-api.md) lists the `/api/me/mail` and `/api/mail` paths, request and response shapes, error codes, permission resources, realtime event, OAuth callback, and Provider webhook contracts. OAuth callbacks and Provider webhooks are protocol endpoints rather than general application APIs. A running application also serves the `/api/mail` routes in its OpenAPI document, at `/api/swagger/docs` (Swagger UI) and `/api/swagger` (JSON), for a signed-in user or an API key.
 
 The command line uses the same actions as the HTTP routes. The Default template reads `mail.workspace/use`, `mail.workspace/send`, `mail.team/view`, `mail.team/process` and `mail.admin/read` from the authorization resource catalog. A run also needs the action in its agent configuration. Personal settings and administrative writes stay off the command line.
@@ -55,7 +89,7 @@ The client plugin registers four pages, each replaceable as a whole by route nam
 | Route name     | Path             | Where                                           | Requires                         |
 | -------------- | ---------------- | ----------------------------------------------- | -------------------------------- |
 | `mail`         | `/mail`          | Navigation **Mailboxes**, with the unread count | `page` `mail.workspace` `access` |
-| `mailTeam`     | `/mail/team`     | Navigation **Team mailboxesboxes**              | `page` `mail.team` `access`      |
+| `mailTeam`     | `/mail/team`     | Navigation **Team mailboxes**                   | `page` `mail.team` `access`      |
 | `mailAccounts` | `/me/mail`       | Personal settings › Integrations › My mailboxes | signed in                        |
 | `mailSettings` | `/settings/mail` | System settings › Communications › Mailboxes    | `page` `settings.mail` `access`  |
 
@@ -117,7 +151,7 @@ Each slot entry renders inside its own error boundary. A custom `MailCredentialV
 
 ## Logs and retention
 
-`mail.logRetentionDays` (`MAIL_LOG_RETENTION_DAYS`, default 90) keeps finished sync runs and sends for that many days; `0` keeps them. The maintenance loop deletes at most 1,000 expired rows per table and instance each hour, and never deletes pending, scheduled, running or submitting work. `GET /api/mail/settings/syncRuns` and `GET /api/mail/settings/submissions` filter by member, account, result and time, and `GET /api/mail/settings/overview` returns Providers, including disabled ones, with capabilities, account counts and their configuration, and the runtime configuration with each value's source; secrets are reported only as set or not. With `mail.admin/manage`, the settings page adds, changes, disables and removes the Providers saved there and changes the synchronization interval, batch size and log retention, all without a restart; a value set by an environment variable, and everything else the deployment configures, stays read only. A Provider accounts still use cannot be removed, only disabled. Accounts of a disabled Provider do not synchronize or send.
+`mail.logRetentionDays` (`MAIL_LOG_RETENTION_DAYS`, default 90) keeps finished sync runs and sends for that many days; `0` keeps them. The maintenance loop deletes at most 1,000 expired rows per table and instance each hour, and never deletes pending, scheduled, running or submitting work. `GET /api/mail/settings/syncRuns` and `GET /api/mail/settings/submissions` filter by member, account, result and time, and `GET /api/mail/settings/overview` returns Providers, including disabled ones, with capabilities, account counts and their configuration, and the runtime configuration with each value's source; secrets are reported only as set or not. With `mail.admin/manage`, the settings page adds, changes, disables and removes the Providers saved there and changes the synchronization interval, batch size and log retention, all without a restart; a value set by an environment variable and the remaining runtime settings stay read only. A Provider accounts still use, or one the deployment configures, cannot be removed, only disabled. Accounts of a disabled Provider do not synchronize or send.
 
 ## Exact participant filtering
 

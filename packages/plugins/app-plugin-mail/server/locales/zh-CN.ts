@@ -53,7 +53,7 @@ const zhCN: MailServerResource = {
     settingsRejected: '配置未被接受，请检查填写的内容后重试。',
     providerNameTaken: '此名称已被使用。',
     providerInUse: '仍有账号通过此服务商连接。',
-    providerReadOnly: '此服务商来自 config.yml，只能在其中修改。',
+    providerNotDeletable: '此服务商由部署配置提供，只能停用，不能删除。',
     providerNotFound: '此服务商已不存在。',
   },
 };

@@ -71,8 +71,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       'A configuração não aceitou estes valores. Verifique-os e tente novamente.',
     providerNameTaken: 'Este nome já está em uso.',
     providerInUse: 'Ainda há contas conectadas por este provedor.',
-    providerReadOnly:
-      'Este provedor vem de config.yml e só pode ser alterado lá.',
+    providerNotDeletable:
+      'Este provedor faz parte da implantação e só pode ser desativado.',
     providerNotFound: 'Este provedor não existe mais.',
   },
 };

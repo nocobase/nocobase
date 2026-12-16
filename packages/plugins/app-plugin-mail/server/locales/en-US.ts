@@ -65,8 +65,8 @@ const ownEnUS = {
       'The configuration did not accept these settings. Check the values and try again.',
     providerNameTaken: 'This name is already in use.',
     providerInUse: 'Accounts are still connected through this Provider.',
-    providerReadOnly:
-      'This Provider comes from config.yml and can only be changed there.',
+    providerNotDeletable:
+      'This Provider is part of the deployment and can only be disabled.',
     providerNotFound: 'This Provider no longer exists.',
   },
 };

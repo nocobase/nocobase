@@ -8,6 +8,10 @@ import {
 import { joinBasePath, normalizeBasePath } from '@nocobase/app-server/support';
 
 import { MAIL_ACCOUNTS_PAGE_PATH } from '../shared/paths.js';
+import {
+  BUILT_IN_PROVIDER_TYPES,
+  withoutBlankFields,
+} from './provider-settings.js';
 
 export interface MailProviderConfigEntry {
   readonly type: string;
@@ -281,7 +285,9 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
       if (!context.isStored?.(path)) continue;
       try {
         resolveMailConfig({ providers: { [name]: provider } });
-        validateStoredProvider(provider);
+        // A registered type brings its own validator.
+        if (BUILT_IN_PROVIDER_TYPES.has(provider.type))
+          validateStoredProvider(withoutBlankFields(provider));
       } catch {
         context.error(
           path,
@@ -330,7 +336,14 @@ export function resolveMailConfig(value: unknown): MailConfig {
       'Mail configuration at "mail.providers" must be an object.',
     );
   }
-  const providers = configuredProviders ?? DEFAULT_MAIL_CONFIG.providers;
+  const providers = Object.fromEntries(
+    Object.entries(configuredProviders ?? DEFAULT_MAIL_CONFIG.providers).map(
+      ([name, provider]) => [
+        name,
+        isRecord(provider) ? withoutBlankFields(provider) : provider,
+      ],
+    ),
+  );
   for (const [name, provider] of Object.entries(providers)) {
     if (!isRecord(provider) || typeof provider.type !== 'string') {
       throw new TypeError(

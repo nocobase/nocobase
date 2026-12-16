@@ -98,7 +98,7 @@ For IMAP/SMTP, `secure: true` means TLS from connection start; STARTTLS endpoint
 
 The connection form's Username is the shared IMAP and SMTP login name, not the sender's display name. It is optional: an omitted, empty, or whitespace-only value uses the entered mailbox address. A supplied login name is trimmed without changing case or requiring email syntax. Mailbox address and password remain required.
 
-Prefer adding Providers on System settings › Mailboxes (`mail.admin/manage`): they are saved in the configuration store, with secrets sealed by `secrets.keys`, and apply at once. The page covers the built-in types; a custom Provider type, OAuth `scopes` and endpoint overrides are written under `mail.providers`. A Provider written in `config.yml` is read only on the page.
+Prefer adding Providers on System settings › Mailboxes (`mail.admin/manage`): they are saved in the configuration store, with secrets sealed by `secrets.keys`, and apply at once. The page covers the built-in types and registered types whose definition declares `settings`; OAuth `scopes` and endpoint overrides are written under `mail.providers`. Changes made on the page to a Provider from `config.yml` are saved over it, field by field; it can be disabled there but not deleted.
 
 Provider secrets, endpoints and allowed OAuth `scopes` live in `mail.providers`. The top-level `MAIL_*` overrides below do not create per-provider credential environment mappings. Do not assume generic `${NAME}` interpolation in YAML; use the target application's supported server configuration mechanism. Keep actual secrets in private server configuration, out of committed examples and client bundles, and restart after changing `config.yml`.
 
@@ -170,7 +170,7 @@ A failed append records `IMAP_SENT_COPY_FAILED` while retaining the accepted sub
 
 The default `mailCredentialVaultToken` implementation persists plain JSON. For encryption, register a compatible replacement before Mail Core and verify save, load, token rotation, and removal through account operations. Preserve ownership checks and API redaction; encryption does not replace either.
 
-Third-party provider definitions register through `mailProviderRegistryToken`. For a requested extension, inspect the installed `MailProviderDefinition` and `MailProviderAdapter` types and the package's shipped provider documentation. Implement the capabilities actually advertised, including resumable page and cursor contracts where synchronization is supported. Built-in provider configuration alone needs no extension.
+Third-party provider definitions register through `mailProviderRegistryToken`, resolved in a server provider's `register()`. Declare `settings` (fields of type `text`, `secret`, `number`, `boolean` or `select`) to offer the type under Add Provider: Mail builds the form, validates, seals secrets and stores the values under `mail.providers.<name>`. See "Add a Provider type" in the package README. For a requested extension, inspect the installed `MailProviderDefinition` and `MailProviderAdapter` types and the package's shipped provider documentation. Implement the capabilities actually advertised, including resumable page and cursor contracts where synchronization is supported. Built-in provider configuration alone needs no extension.
 
 ## Verify this path
 

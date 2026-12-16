@@ -55,7 +55,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     settingsRejected: '設定未被接受，請檢查填寫的內容後再試。',
     providerNameTaken: '此名稱已被使用。',
     providerInUse: '仍有帳號透過此提供者連線。',
-    providerReadOnly: '此提供者來自 config.yml，只能在其中修改。',
+    providerNotDeletable: '此提供者由部署設定提供，只能停用，無法刪除。',
     providerNotFound: '此提供者已不存在。',
   },
 };

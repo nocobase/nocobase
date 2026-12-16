@@ -1,3 +1,4 @@
+import { assertProviderSettings } from './provider-settings.js';
 import type {
   MailProviderDefinition,
   MailProviderRegistry,
@@ -10,13 +11,20 @@ export class DefaultMailProviderRegistry implements MailProviderRegistry {
     MailProviderDefinition
   >();
 
+  public constructor(
+    /** Told of every definition, once it is accepted. */
+    private readonly onRegister?: (definition: MailProviderDefinition) => void,
+  ) {}
+
   public register(definition: MailProviderDefinition): this {
     if (this.providerDefinitions.has(definition.type)) {
       throw new Error(
         `Mail Provider definition "${definition.type}" is already registered.`,
       );
     }
+    assertProviderSettings(definition);
     this.providerDefinitions.set(definition.type, definition);
+    this.onRegister?.(definition);
     return this;
   }
 
@@ -29,6 +37,8 @@ export class DefaultMailProviderRegistry implements MailProviderRegistry {
   }
 }
 
-export function createMailProviderRegistry(): MailProviderRegistry {
-  return new DefaultMailProviderRegistry();
+export function createMailProviderRegistry(
+  onRegister?: (definition: MailProviderDefinition) => void,
+): MailProviderRegistry {
+  return new DefaultMailProviderRegistry(onRegister);
 }

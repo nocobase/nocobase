@@ -70,8 +70,8 @@ const frFR: LocaleResource<typeof enUS> = {
       "La configuration n'a pas accepté ces paramètres. Vérifiez les valeurs, puis réessayez.",
     providerNameTaken: 'Ce nom est déjà utilisé.',
     providerInUse: 'Des comptes sont encore connectés via ce fournisseur.',
-    providerReadOnly:
-      'Ce fournisseur provient de config.yml et ne peut être modifié que dans ce fichier.',
+    providerNotDeletable:
+      'Ce fournisseur fait partie du déploiement et peut seulement être désactivé.',
     providerNotFound: "Ce fournisseur n'existe plus.",
   },
 };

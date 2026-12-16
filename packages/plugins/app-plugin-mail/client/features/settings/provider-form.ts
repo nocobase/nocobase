@@ -1,11 +1,12 @@
 import type {
   MailCreateSettingsProviderInput,
   MailProviderServerInput,
+  MailProviderSettingField,
+  MailProviderSettingValue,
+  MailSettingsProviderType,
   MailUpdateSettingsProviderInput,
 } from '../../mail-client.js';
-import type { BUILT_IN_PROVIDER_TYPES, MailSettingsProvider } from './model.js';
-
-type ProviderType = (typeof BUILT_IN_PROVIDER_TYPES)[number];
+import type { MailSettingsProvider } from './model.js';
 
 export interface ProviderServerValues {
   readonly host: string;
@@ -15,7 +16,7 @@ export interface ProviderServerValues {
 
 /** What the Provider form holds, as typed; only the fields of the chosen type are shown, checked and sent. */
 export interface ProviderFormValues {
-  readonly type: ProviderType;
+  readonly type: string;
   readonly name: string;
   readonly clientId: string;
   readonly clientSecret: string;
@@ -30,6 +31,8 @@ export interface ProviderFormValues {
   readonly sentCopyMode: string;
   readonly sentFolder: string;
   readonly verify: boolean;
+  /** The fields a registered type declares, by name. */
+  readonly custom: Readonly<Record<string, string | boolean>>;
 }
 
 /** The locale key below `pages.settings.form.errors` of each field's problem. */
@@ -37,18 +40,16 @@ export type ProviderFormErrors = Readonly<Record<string, string>>;
 
 const NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 
-const DEFAULT_NAMES: Readonly<Record<ProviderType, string>> = {
-  'imap-smtp': 'imap',
-  gmail: 'gmail',
-  microsoft: 'microsoft',
-};
-
 /** The type's usual name, numbered when it is taken: `gmail`, then `gmail-2`. */
 export function defaultProviderName(
-  type: ProviderType,
+  type: string,
   names: readonly string[],
 ): string {
-  const base = DEFAULT_NAMES[type];
+  const base =
+    type === 'imap-smtp'
+      ? 'imap'
+      : type.replace(/[^A-Za-z0-9_-]/gu, '-').replace(/^[^A-Za-z]+/u, '') ||
+        'mail';
   let name = base;
   for (let index = 2; names.includes(name); index += 1)
     name = `${base}-${index}`;
@@ -58,9 +59,10 @@ export function defaultProviderName(
 export function providerFormValues(
   provider: MailSettingsProvider | undefined,
   names: readonly string[],
+  types: readonly MailSettingsProviderType[],
 ): ProviderFormValues {
   const settings = provider?.settings;
-  const type = (provider?.type ?? 'imap-smtp') as ProviderType;
+  const type = provider?.type ?? types[0]?.type ?? 'imap-smtp';
   const server = (
     protocol: 'imap' | 'smtp',
     defaultPort: number,
@@ -88,17 +90,50 @@ export function providerFormValues(
     verify:
       settings?.imap?.rejectUnauthorized !== false &&
       settings?.smtp?.rejectUnauthorized !== false,
+    custom: customValues(
+      types.find((item) => item.type === type)?.fields,
+      settings?.values,
+      !provider,
+    ),
   };
+}
+
+/** What a registered type's fields start with: the saved values, or the declared defaults for a new Provider. */
+export function customValues(
+  fields: readonly MailProviderSettingField[] = [],
+  saved: Readonly<Record<string, MailProviderSettingValue>> = {},
+  useDefaults = true,
+): ProviderFormValues['custom'] {
+  return Object.fromEntries(
+    fields.map((field) => {
+      const value =
+        saved[field.name] ?? (useDefaults ? field.default : undefined);
+      return [
+        field.name,
+        field.type === 'boolean'
+          ? value === true
+          : value === undefined
+            ? ''
+            : String(value),
+      ];
+    }),
+  );
 }
 
 export function providerFormErrors(
   values: ProviderFormValues,
   {
-    editing,
+    provider,
     names,
-  }: { readonly editing: boolean; readonly names: readonly string[] },
+    fields,
+  }: {
+    readonly provider?: MailSettingsProvider;
+    readonly names: readonly string[];
+    readonly fields?: readonly MailProviderSettingField[];
+  },
 ): ProviderFormErrors {
   const errors: Record<string, string> = {};
+  const editing = provider !== undefined;
   const required = (key: string, value: string) => {
     if (!value.trim()) errors[key] = 'required';
   };
@@ -111,6 +146,20 @@ export function providerFormErrors(
     if (!name) errors.name = 'required';
     else if (!NAME.test(name)) errors.name = 'name';
     else if (names.includes(name)) errors.name = 'nameTaken';
+  }
+  if (fields) {
+    for (const field of fields) {
+      const value = values.custom[field.name];
+      if (typeof value !== 'string') continue;
+      const kept =
+        field.type === 'secret' && provider?.settings.secrets[field.name];
+      if (!value.trim()) {
+        if (field.required && !kept)
+          errors[`custom.${field.name}`] = 'required';
+      } else if (field.type === 'number' && !Number.isFinite(Number(value)))
+        errors[`custom.${field.name}`] = 'number';
+    }
+    return errors;
   }
   if (values.type === 'imap-smtp') {
     for (const protocol of ['imap', 'smtp'] as const) {
@@ -141,10 +190,40 @@ export function wholeNumber(
   return number >= min && number <= max ? number : undefined;
 }
 
+/** The declared fields as the server takes them; an empty secret is left out, so a saved one is kept. */
+function customSettings(
+  values: ProviderFormValues,
+  fields: readonly MailProviderSettingField[],
+): Record<string, MailProviderSettingValue | null> {
+  const settings: Record<string, MailProviderSettingValue | null> = {};
+  for (const field of fields) {
+    const value = values.custom[field.name];
+    if (typeof value === 'boolean') settings[field.name] = value;
+    else if (field.type === 'secret') {
+      if (value) settings[field.name] = value;
+    } else {
+      const text = value.trim();
+      settings[field.name] = !text
+        ? null
+        : field.type === 'number'
+          ? Number(text)
+          : text;
+    }
+  }
+  return settings;
+}
+
 export function createProviderInput(
   values: ProviderFormValues,
+  fields?: readonly MailProviderSettingField[],
 ): MailCreateSettingsProviderInput {
   const name = values.name.trim();
+  if (fields)
+    return {
+      name,
+      type: values.type,
+      settings: customSettings(values, fields),
+    };
   switch (values.type) {
     case 'gmail':
       return {
@@ -160,7 +239,7 @@ export function createProviderInput(
         clientSecret: values.clientSecret,
         ...microsoftFields(values),
       };
-    case 'imap-smtp':
+    default:
       return { name, type: 'imap-smtp', ...imapSmtpFields(values) };
   }
 }
@@ -169,7 +248,9 @@ export function createProviderInput(
 export function updateProviderInput(
   values: ProviderFormValues,
   revision: string,
+  fields?: readonly MailProviderSettingField[],
 ): MailUpdateSettingsProviderInput {
+  if (fields) return { revision, settings: customSettings(values, fields) };
   if (values.type === 'imap-smtp')
     return { revision, ...imapSmtpFields(values) };
   return {

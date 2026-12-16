@@ -66,8 +66,8 @@ const idID: LocaleResource<typeof enUS> = {
       'Konfigurasi tidak menerima pengaturan ini. Periksa nilainya lalu coba lagi.',
     providerNameTaken: 'Nama ini sudah digunakan.',
     providerInUse: 'Masih ada akun yang terhubung melalui penyedia ini.',
-    providerReadOnly:
-      'Penyedia ini berasal dari config.yml dan hanya dapat diubah di sana.',
+    providerNotDeletable:
+      'Penyedia ini bagian dari konfigurasi deployment dan hanya dapat dinonaktifkan.',
     providerNotFound: 'Penyedia ini sudah tidak ada.',
   },
 };

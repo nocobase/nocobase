@@ -69,8 +69,8 @@ const deDE: LocaleResource<typeof enUS> = {
       'Die Konfiguration hat diese Einstellungen nicht angenommen. Prüfen Sie die Werte und versuchen Sie es erneut.',
     providerNameTaken: 'Dieser Name wird bereits verwendet.',
     providerInUse: 'Über diesen Anbieter sind noch Konten verbunden.',
-    providerReadOnly:
-      'Dieser Anbieter stammt aus config.yml und kann nur dort geändert werden.',
+    providerNotDeletable:
+      'Dieser Anbieter gehört zur Bereitstellung und kann nur deaktiviert werden.',
     providerNotFound: 'Dieser Anbieter existiert nicht mehr.',
   },
 };

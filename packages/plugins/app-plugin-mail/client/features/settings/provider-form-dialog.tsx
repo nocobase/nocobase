@@ -1,13 +1,7 @@
 import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight } from 'lucide-react';
-import {
-  useId,
-  useState,
-  type FormEvent,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { useId, useState, type FormEvent, type ReactElement } from 'react';
 
 import { MailSelect } from '../../components/mail-select.js';
 import { Button } from '../../components/ui/button.js';
@@ -24,22 +18,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog.js';
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '../../components/ui/field.js';
+import { Field, FieldGroup, FieldLabel } from '../../components/ui/field.js';
 import { Input } from '../../components/ui/input.js';
 import { useMailDiscardConfirm } from '../../hooks/use-mail-discard-confirm.js';
 import { cn } from '../../lib/utils.js';
-import { mailErrorMessage } from '../../mail-client.js';
+import {
+  mailErrorMessage,
+  type MailSettingsProviderType,
+} from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
 import { useProviderTitle } from './hooks.js';
-import { BUILT_IN_PROVIDER_TYPES, type MailSettingsProvider } from './model.js';
+import type { MailSettingsProvider } from './model.js';
+import { FormField } from './form-field.js';
+import { ProviderCustomFields } from './provider-custom-fields.js';
 import {
   createProviderInput,
+  customValues,
   defaultProviderName,
   providerFormErrors,
   providerFormValues,
@@ -53,6 +48,7 @@ import { CopyField } from './shared.js';
 /** Adds a Provider or, given a saved one, changes it. A saved secret is never shown: left empty, it is kept. */
 export function ProviderFormDialog({
   provider,
+  types,
   names,
   revision,
   callbackUrl,
@@ -60,6 +56,8 @@ export function ProviderFormDialog({
   onSaved,
 }: {
   readonly provider?: MailSettingsProvider;
+  /** The types the server offers: the built-in ones and those plugins register with their settings. */
+  readonly types: readonly MailSettingsProviderType[];
   /** Every name in use, which a new Provider cannot take. */
   readonly names: readonly string[];
   readonly revision: string;
@@ -73,7 +71,7 @@ export function ProviderFormDialog({
   const typeTitle = useProviderTitle();
   const formId = useId();
   const [form, setForm] = useState(() => {
-    const start = providerFormValues(provider, names);
+    const start = providerFormValues(provider, names, types);
     return { initial: start, values: start };
   });
   const { initial, values } = form;
@@ -83,9 +81,9 @@ export function ProviderFormDialog({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const discard = useMailDiscardConfirm(dirty);
-  const errors: ProviderFormErrors = submitted
-    ? providerFormErrors(values, { editing: Boolean(provider), names })
-    : {};
+  const fields = types.find((item) => item.type === values.type)?.fields;
+  const problems = providerFormErrors(values, { provider, names, fields });
+  const errors: ProviderFormErrors = submitted ? problems : {};
   const set = (changes: Partial<ProviderFormValues>) =>
     setForm((current) => ({
       ...current,
@@ -93,7 +91,7 @@ export function ProviderFormDialog({
     }));
   const label = (key: string, defaultValue: string) =>
     t(`pages.settings.provider.fields.${key}`, { defaultValue });
-  const oauth = values.type !== 'imap-smtp';
+  const oauth = values.type === 'gmail' || values.type === 'microsoft';
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -102,10 +100,6 @@ export function ProviderFormDialog({
     if (saving) return;
     setSubmitted(true);
     setError(undefined);
-    const problems = providerFormErrors(values, {
-      editing: Boolean(provider),
-      names,
-    });
     if (Object.keys(problems).length) {
       if (problems.quotaPerUser || problems.quotaPerProject)
         setAdvancedOpen(true);
@@ -116,9 +110,10 @@ export function ProviderFormDialog({
       if (provider)
         await mail.updateSettingsProvider(
           provider.name,
-          updateProviderInput(values, revision),
+          updateProviderInput(values, revision, fields),
         );
-      else await mail.createSettingsProvider(createProviderInput(values));
+      else
+        await mail.createSettingsProvider(createProviderInput(values, fields));
       toaster.show({
         type: 'success',
         title: t('pages.settings.providers.saved', {
@@ -140,7 +135,10 @@ export function ProviderFormDialog({
   };
 
   const text = (
-    key: Exclude<keyof ProviderFormValues, 'imap' | 'smtp' | 'verify' | 'type'>,
+    key: Exclude<
+      keyof ProviderFormValues,
+      'imap' | 'smtp' | 'verify' | 'type' | 'custom'
+    >,
     title: string,
     options: {
       readonly required?: boolean;
@@ -220,10 +218,12 @@ export function ProviderFormDialog({
                 <MailSelect
                   aria-labelledby={`${formId}-type`}
                   disabled={Boolean(provider)}
-                  onValueChange={(next) => {
-                    const type = next as ProviderFormValues['type'];
+                  onValueChange={(type) => {
                     set({
                       type,
+                      custom: customValues(
+                        types.find((item) => item.type === type)?.fields,
+                      ),
                       // A name nobody typed follows the type.
                       ...(values.name ===
                       defaultProviderName(values.type, names)
@@ -232,9 +232,9 @@ export function ProviderFormDialog({
                     });
                     setSubmitted(false);
                   }}
-                  options={BUILT_IN_PROVIDER_TYPES.map((type) => ({
-                    value: type,
-                    label: typeTitle({ type }),
+                  options={types.map((item) => ({
+                    value: item.type,
+                    label: typeTitle(item),
                   }))}
                   value={values.type}
                 />
@@ -245,7 +245,16 @@ export function ProviderFormDialog({
                 { required: true, disabled: Boolean(provider) },
               )}
             </div>
-            {oauth ? (
+            {fields ? (
+              <ProviderCustomFields
+                errors={errors}
+                fields={fields}
+                id={formId}
+                onChange={(custom) => set({ custom })}
+                secrets={provider?.settings.secrets}
+                values={values.custom}
+              />
+            ) : oauth ? (
               <>
                 {text('clientId', label('clientId', 'Client ID'), {
                   required: true,
@@ -291,7 +300,7 @@ export function ProviderFormDialog({
                 />
               ))
             )}
-            {values.type === 'microsoft' ? null : (
+            {fields || values.type === 'microsoft' ? null : (
               <Collapsible onOpenChange={setAdvancedOpen} open={advancedOpen}>
                 <CollapsibleTrigger className='flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground'>
                   <ChevronRight
@@ -400,41 +409,6 @@ export function ProviderFormDialog({
         {discard.dialog}
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** A labelled control with its problem below, in words. */
-function FormField({
-  id,
-  label,
-  required,
-  error,
-  children,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly required?: boolean;
-  readonly error?: string;
-  readonly children: ReactNode;
-}): ReactElement {
-  const { t } = useTranslation(MAIL_PLUGIN_NS);
-  return (
-    <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id}>
-        {label}
-        {required ? (
-          <span aria-hidden='true' className='text-destructive'>
-            *
-          </span>
-        ) : null}
-      </FieldLabel>
-      {children}
-      {error ? (
-        <FieldError>
-          {t(`pages.settings.form.errors.${error}`, { defaultValue: error })}
-        </FieldError>
-      ) : null}
-    </Field>
   );
 }
 

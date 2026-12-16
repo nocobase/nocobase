@@ -32,6 +32,7 @@ import {
   type MailSyncRunView,
   type MailTemplate,
 } from '../shared/mail.js';
+import { BUILT_IN_PROVIDER_TYPES } from './provider-settings.js';
 import {
   MAIL_PROVIDER_NAME_PATTERN,
   MAX_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES,
@@ -1433,6 +1434,12 @@ const MailProviderSettingsSummarySchema = z
   .object({
     imap: providerServerSummary,
     smtp: providerServerSummary,
+    values: z
+      .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+      .optional()
+      .meta({
+        description: 'The declared fields of a registered Provider type.',
+      }),
     sentCopyMode: z.string().optional(),
     sentFolder: z.string().optional(),
     clientId: z.string().optional(),
@@ -1499,28 +1506,48 @@ const enabled = z.boolean().optional().meta({
     '`false` keeps the Provider but stops its accounts from connecting, synchronizing and sending.',
 });
 
+const customSettings = z
+  .record(
+    z.string(),
+    z.union([z.string().max(8192), z.number(), z.boolean()]).nullable(),
+  )
+  .meta({
+    description:
+      'The fields a registered Provider type declares, by name; `null` clears an optional one. `providerTypes` of the overview lists them.',
+  });
+
 export const CreateSettingsProviderInput: z.ZodType<
   MailCreateSettingsProviderInput,
   MailCreateSettingsProviderInput
-> = z.discriminatedUnion('type', [
+> = z.union([
   z.strictObject({
     name: providerName,
-    type: z.literal('gmail'),
+    type: z.string().refine((type) => !BUILT_IN_PROVIDER_TYPES.has(type), {
+      message: 'Built-in types take their own fields instead of settings.',
+    }),
     enabled,
-    ...gmailSettings,
+    settings: customSettings,
   }),
-  z.strictObject({
-    name: providerName,
-    type: z.literal('microsoft'),
-    enabled,
-    ...microsoftSettings,
-  }),
-  z.strictObject({
-    name: providerName,
-    type: z.literal('imap-smtp'),
-    enabled,
-    ...imapSmtpSettings,
-  }),
+  z.discriminatedUnion('type', [
+    z.strictObject({
+      name: providerName,
+      type: z.literal('gmail'),
+      enabled,
+      ...gmailSettings,
+    }),
+    z.strictObject({
+      name: providerName,
+      type: z.literal('microsoft'),
+      enabled,
+      ...microsoftSettings,
+    }),
+    z.strictObject({
+      name: providerName,
+      type: z.literal('imap-smtp'),
+      enabled,
+      ...imapSmtpSettings,
+    }),
+  ]),
 ]);
 
 const revision = z.string().min(1).meta({
@@ -1533,7 +1560,7 @@ export const UpdateSettingsProviderInput: z.ZodType<
 > = z
   .strictObject({ ...gmailSettings, ...microsoftSettings, ...imapSmtpSettings })
   .partial()
-  .extend({ revision, enabled });
+  .extend({ revision, enabled, settings: customSettings.optional() });
 
 export const UpdateRuntimeSettingsInput: z.ZodType<
   MailUpdateRuntimeSettingsInput,
@@ -1564,6 +1591,22 @@ export const UpdateRuntimeSettingsInput: z.ZodType<
     .meta({ description: '`0` keeps finished runs and submissions.' }),
 });
 
+const providerSettingText = z.union([
+  z.string(),
+  z.object({ key: z.string(), ns: z.string() }),
+]);
+const providerSettingField = z.object({
+  name: z.string(),
+  label: providerSettingText,
+  type: z.enum(['text', 'secret', 'number', 'boolean', 'select']).optional(),
+  required: z.boolean().optional(),
+  default: z.union([z.string(), z.number(), z.boolean()]).optional(),
+  placeholder: z.string().optional(),
+  options: z
+    .array(z.object({ value: z.string(), label: providerSettingText }))
+    .optional(),
+});
+
 export const MailSettingsProviderSchema: z.ZodType<MailSettingsProviderView> = z
   .object({
     name: z.string(),
@@ -1585,8 +1628,11 @@ export const MailSettingsProviderSchema: z.ZodType<MailSettingsProviderView> = z
         '`false` when `mail.providers` sets `enabled: false`: members cannot connect it and its accounts neither sync nor send.',
     }),
     editable: z.boolean().optional().meta({
+      description: 'Present and `true` when its settings can be changed.',
+    }),
+    deletable: z.boolean().optional().meta({
       description:
-        'Present and `true` for a Provider saved at runtime, which can be changed and removed.',
+        'Present and `true` when it was added at runtime; one the deployment configures can only be disabled.',
     }),
     settings: MailProviderSettingsSummarySchema,
   })
@@ -1630,6 +1676,19 @@ export const MailSettingsOverviewSchema: z.ZodType<MailSettingsOverview> = z
         description:
           'How Providers and runtime settings can be changed; absent when they cannot.',
       }),
+    providerTypes: z
+      .array(
+        z.object({
+          type: z.string(),
+          label: z.string(),
+          fields: z.array(providerSettingField).optional().meta({
+            description:
+              'The settings a registered type declares; absent for a built-in type.',
+          }),
+        }),
+      )
+      .optional()
+      .meta({ description: 'The types a Provider can be added as.' }),
     providers: z.array(MailSettingsProviderSchema),
     accounts: z.object({
       total: z.number(),

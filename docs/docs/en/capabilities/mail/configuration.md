@@ -19,7 +19,7 @@ Configure the provider’s mail servers and connection methods before connecting
 
 Open System settings › Mailboxes, click **Add Provider**, choose a type and enter these settings. They apply as soon as you save, and secrets are stored encrypted. Users connect personal mailboxes from Personal settings › My mailboxes.
 
-A deployment administrator can also write providers under `mail.providers` in `config.yml`; they apply after a restart and are read only on the page.
+A deployment administrator can also write providers under `mail.providers` in `config.yml`; they apply after a restart. Administrators can still edit or disable them on the page; the file stays unchanged.
 
 For example, enter these mailbox.org server settings, or give them to your Agent to write into the configuration:
 

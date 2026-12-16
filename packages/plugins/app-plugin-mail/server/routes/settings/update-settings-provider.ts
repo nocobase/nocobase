@@ -44,9 +44,9 @@ const mailUpdateSettingsProvider: AppApiRouteContribution<AppPluginApplication> 
         { '200': dataResponse(MailSettingsProviderSchema) },
         {
           description:
-            'Changes the given fields of a Provider saved at runtime and leaves the others as they are: `null` clears an optional field and a `clientSecret` left out is kept. `enabled: false` stops its accounts from synchronizing and sending.',
+            'Changes the given fields of a Provider and leaves the others as they are: `null` clears an optional field and a `clientSecret` left out is kept. Changes to a Provider from config.yml are saved over it without editing the file. `settings` takes the declared fields of a registered type. `enabled: false` stops its accounts from synchronizing and sending.',
           errors: {
-            400: 'The Provider comes from the deployment (`MAIL_PROVIDER_READ_ONLY`), a setting is not valid for its type (`CONFIG_INVALID`, `CONFIG_PATH_NOT_WRITABLE`), the application has no configuration store (`CONFIG_STORE_DISABLED`) or cannot seal secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`).',
+            400: 'A setting is not valid for its type (`CONFIG_INVALID`, `CONFIG_PATH_NOT_WRITABLE`), the application has no configuration store (`CONFIG_STORE_DISABLED`) or cannot seal secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`).',
             404: true,
             409: 'Someone else changed the configuration first (`CONFIG_REVISION_CONFLICT`).',
           },

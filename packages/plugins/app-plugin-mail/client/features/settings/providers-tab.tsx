@@ -37,17 +37,18 @@ import type { MailSettingsResource } from '../../hooks/use-mail-settings.js';
 import { useMailTablePage } from '../../hooks/use-mail-table-page.js';
 import {
   mailErrorMessage,
+  type MailProviderSettingField,
   type MailSettingsOverview,
 } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
-import { useProviderTitle } from './hooks.js';
+import { useProviderTitle, useSettingText } from './hooks.js';
 import {
   mailProviderNotes,
   type MailProviderNote,
   type MailSettingsProvider,
 } from './model.js';
-import { CopyField, DefinitionRows, SourceBadge } from './shared.js';
+import { CopyField, DefinitionRows } from './shared.js';
 
 function NoteText({ note }: { readonly note: MailProviderNote }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -62,7 +63,7 @@ function NoteText({ note }: { readonly note: MailProviderNote }): ReactElement {
   );
 }
 
-/** The configured Providers as a table. Those saved here can be changed; those from config.yml open read only. */
+/** The configured Providers as a table; those who may not change them open them read only. */
 export function ProvidersTab({
   overview,
   canEdit,
@@ -71,7 +72,7 @@ export function ProvidersTab({
   onEditProvider,
 }: {
   readonly overview: MailSettingsResource<MailSettingsOverview>;
-  /** Whether the viewer may change the Providers saved here. */
+  /** Whether the viewer may change Providers. */
   readonly canEdit: boolean;
   readonly onShowAccounts: (provider: string, status?: string) => void;
   readonly onShowProvider: (provider: MailSettingsProvider) => void;
@@ -260,15 +261,6 @@ export function ProvidersTab({
             ),
           },
           {
-            key: 'source',
-            header: t('pages.settings.provider.source', {
-              defaultValue: 'Source',
-            }),
-            cell: (provider) => (
-              <SourceBadge source={provider.editable ? 'store' : 'config'} />
-            ),
-          },
-          {
             key: 'actions',
             header: '',
             className: 'w-px',
@@ -309,7 +301,7 @@ export function ProvidersTab({
   );
 }
 
-/** A row's menu: edit, enable or disable, and delete, or only View for a Provider that cannot be changed here. */
+/** A row's menu: edit, enable or disable, and delete one added at runtime, or only View for who may not change it. */
 function ProviderActions({
   provider,
   revision,
@@ -411,14 +403,16 @@ function ProviderActions({
                       defaultValue: 'Enable',
                     })}
               </DropdownMenuItem>
-              <DropdownMenuItem
-                className='text-destructive focus:text-destructive'
-                onClick={() => setAsking('delete')}
-              >
-                {t('pages.settings.providers.delete', {
-                  defaultValue: 'Delete',
-                })}
-              </DropdownMenuItem>
+              {provider.deletable ? (
+                <DropdownMenuItem
+                  className='text-destructive focus:text-destructive'
+                  onClick={() => setAsking('delete')}
+                >
+                  {t('pages.settings.providers.delete', {
+                    defaultValue: 'Delete',
+                  })}
+                </DropdownMenuItem>
+              ) : null}
             </>
           ) : null}
         </DropdownMenuContent>
@@ -524,14 +518,18 @@ function AccountCountLink({
 /** One Provider's configuration, read only, with its secrets shown only as set or not. */
 export function ProviderDialog({
   provider,
+  fields,
   callbackUrl,
   onClose,
   onOpenGuide,
 }: {
   readonly provider?: MailSettingsProvider;
+  /** The settings a registered type declares. */
+  readonly fields?: readonly MailProviderSettingField[];
   readonly callbackUrl: string;
   readonly onClose: () => void;
-  readonly onOpenGuide: (type: string) => void;
+  /** Given when Providers can only be changed in config.yml. */
+  readonly onOpenGuide?: (type: string) => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const title = useProviderTitle();
@@ -611,15 +609,6 @@ export function ProviderDialog({
                     />,
                   ],
                   [
-                    t('pages.settings.provider.source', {
-                      defaultValue: 'Source',
-                    }),
-                    <SourceBadge
-                      key='source'
-                      source={provider.editable ? 'store' : 'config'}
-                    />,
-                  ],
-                  [
                     t('pages.settings.provider.accounts', {
                       defaultValue: 'Connected accounts',
                     }),
@@ -633,7 +622,7 @@ export function ProviderDialog({
                     defaultValue: 'Settings',
                   })}
                 </h3>
-                <ProviderSettingRows provider={provider} />
+                <ProviderSettingRows fields={fields} provider={provider} />
               </section>
               <section className='space-y-2'>
                 <h3 className='text-sm font-semibold'>
@@ -671,7 +660,7 @@ export function ProviderDialog({
               ) : null}
             </div>
             <DialogFooter>
-              {provider.editable ? null : (
+              {onOpenGuide ? (
                 <Button
                   className='mr-auto'
                   onClick={() => onOpenGuide(provider.type)}
@@ -682,7 +671,7 @@ export function ProviderDialog({
                     defaultValue: 'How to change',
                   })}
                 </Button>
-              )}
+              ) : null}
               <Button onClick={onClose}>
                 {t('pages.settings.close', { defaultValue: 'Close' })}
               </Button>
@@ -696,10 +685,13 @@ export function ProviderDialog({
 
 function ProviderSettingRows({
   provider,
+  fields,
 }: {
   readonly provider: MailSettingsProvider;
+  readonly fields?: readonly MailProviderSettingField[];
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const settingText = useSettingText();
   const { settings } = provider;
   const notSet = (
     <span className='text-muted-foreground'>
@@ -761,6 +753,20 @@ function ProviderSettingRows({
             }),
       ],
     );
+  } else if (fields) {
+    for (const field of fields) {
+      const value = settings.values?.[field.name];
+      rows.push([
+        settingText(field.label),
+        field.type === 'secret'
+          ? secret(field.name)
+          : value === undefined
+            ? notSet
+            : typeof value === 'boolean'
+              ? t(`pages.settings.${value ? 'on' : 'off'}`)
+              : String(value),
+      ]);
+    }
   } else {
     if (settings.clientId !== undefined || provider.connection === 'oauth')
       rows.push([
@@ -830,7 +836,7 @@ function ProviderSettingRows({
         </code>,
       ]);
   }
-  for (const name of Object.keys(settings.secrets))
+  for (const name of fields ? [] : Object.keys(settings.secrets))
     if (name !== 'clientSecret') rows.push([label(name, name), secret(name)]);
   if (!rows.length)
     return (

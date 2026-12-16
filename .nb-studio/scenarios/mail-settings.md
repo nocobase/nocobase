@@ -107,7 +107,7 @@ function: Mail settings and operations
   {
     "key": "mail-settings.providers-layout",
     "title": "An administrator reviews mail Providers on a phone and on a desktop",
-    "expected": "At 1440 px wide, System settings › Mailboxes lists the Providers in a table with name, type, status, connected accounts, source and a row menu, narrowed by search, type and status. At 390 px wide each Provider is a card and nothing scrolls sideways."
+    "expected": "At 1440 px wide, System settings › Mailboxes lists the Providers in a table with name, type, status, connected accounts and a row menu, narrowed by search, type and status. At 390 px wide each Provider is a card and nothing scrolls sideways."
   },
   {
     "key": "mail-settings.provider-attention",
@@ -116,8 +116,13 @@ function: Mail settings and operations
   },
   {
     "key": "mail-settings.provider-config",
-    "title": "An administrator views a Provider written in config.yml",
-    "expected": "Its row shows config.yml as the source and offers only View. The dialog shows name, type, status, source, connected accounts, servers or client ID, capabilities and, for Gmail and Microsoft 365, the OAuth redirect URL with a Copy button; secrets show only Set or Not set, and nothing can be edited."
+    "title": "An administrator changes a Provider written in config.yml",
+    "expected": "Its row offers Edit and Disable like any other, without Delete. A change is saved over the file and applies at once; saving the original value again returns to the one in config.yml. Without the Manage permission the row offers only View, with secrets shown as Set or Not set."
+  },
+  {
+    "key": "mail-settings.provider-extension",
+    "title": "An administrator adds a Provider of a type a plugin registers",
+    "expected": "Add Provider lists the plugin's type after the built-in ones and shows the fields it declares. Required and mistyped fields are refused below the field, secrets are never shown again, and the Provider is still there after a restart."
   },
   {
     "key": "mail-settings.provider-edit",

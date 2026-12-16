@@ -8,14 +8,34 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { ApiError } from '@nocobase/app-server/router';
 import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
 
-import { resolveMailOAuthOrigin, type MailConfig } from './config.js';
-import { MailError, mailFailedPrecondition } from './services/errors.js';
+import {
+  DEFAULT_GMAIL_QUOTA_UNITS_PER_PROJECT_PER_MINUTE,
+  DEFAULT_GMAIL_QUOTA_UNITS_PER_USER_PER_MINUTE,
+  resolveMailOAuthOrigin,
+  type MailConfig,
+} from './config.js';
+import {
+  acceptsSetting,
+  BUILT_IN_PROVIDER_TYPES,
+  settingValue,
+} from './provider-settings.js';
+import {
+  MailError,
+  mailFailedPrecondition,
+  mailInvalidArgument,
+} from './services/errors.js';
 import { buildMailSettingsOverview } from './settings-overview.js';
-import { mailAssemblyInfoToken, mailServiceToken } from './tokens.js';
+import {
+  mailAssemblyInfoToken,
+  mailProviderRegistryToken,
+  mailServiceToken,
+} from './tokens.js';
 import { MAIL_ACCESS } from '../shared/access.js';
 import type {
+  MailCreateCustomProviderInput,
   MailCreateSettingsProviderInput,
   MailSettingsOverview,
+  MailSettingsProviderType,
   MailSettingsProviderView,
   MailUpdateRuntimeSettingsInput,
   MailUpdateSettingsProviderInput,
@@ -75,6 +95,7 @@ export async function readMailSettingsOverview(
         )
       : process.env,
     layers: config.layers?.(),
+    providerTypes: configurableTypes(container),
     ...(writable
       ? {
           configuration: {
@@ -92,9 +113,13 @@ export async function readMailSettingsOverview(
 /** Saves a new Provider. A name the configuration already uses, in config.yml included, is refused. */
 export async function createMailSettingsProvider(
   app: SettingsApplication,
-  { name, type, enabled, ...settings }: MailCreateSettingsProviderInput,
+  { name, type, enabled, ...rest }: MailCreateSettingsProviderInput,
   actor: string,
 ): Promise<void> {
+  const settings =
+    'settings' in rest
+      ? nestedSettings(customSettings(app, type, rest.settings))
+      : rest;
   if (Object.hasOwn(providersOf(app), name))
     throw new MailError({
       status: 'ALREADY_EXISTS',
@@ -119,26 +144,42 @@ export async function createMailSettingsProvider(
   );
 }
 
-/** Changes the given fields of a saved Provider, leaving every other one as it is stored. */
+/**
+ * Changes the given fields of a Provider, leaving every other one as it is. The changes to one from config.yml are
+ * saved over it, so its file stays as the deployment wrote it.
+ */
 export async function updateMailSettingsProvider(
   app: SettingsApplication,
   name: string,
-  { revision, ...fields }: MailUpdateSettingsProviderInput,
+  { revision, settings, ...fields }: MailUpdateSettingsProviderInput,
   actor: string,
 ): Promise<void> {
-  const config = requireStoredProvider(app, name);
-  const changes = leafChanges(config, providerPath(name), fields);
+  const { type } = requireProvider(app, name);
+  const config = requireWritable(app.config);
+  const changes = leafChanges(config, providerPath(name), {
+    ...fields,
+    ...(settings ? customSettings(app, type, settings) : {}),
+  });
   if (changes.length)
     await config.update(changes, { expectedRevision: revision, actor });
 }
 
-/** Removes a saved Provider no account uses; its accounts could otherwise neither work nor be removed. */
+/**
+ * Removes a Provider added at runtime that no account uses; its accounts could otherwise neither work nor be removed.
+ * One the deployment configures would come back, so it can only be disabled.
+ */
 export async function deleteMailSettingsProvider(
   app: SettingsApplication,
   name: string,
   context: { readonly actorId: string },
 ): Promise<void> {
-  const config = requireStoredProvider(app, name);
+  requireProvider(app, name);
+  const config = requireWritable(app.config);
+  if (deployedValue(config, providerPath(name)) !== undefined)
+    throw mailFailedPrecondition(
+      'MAIL_PROVIDER_NOT_DELETABLE',
+      `"${name}" is configured by the deployment; disable it instead.`,
+    );
   const counts = await app.container
     .resolve(mailServiceToken)
     .countAccountsByProvider(context);
@@ -244,21 +285,96 @@ function requireWritable(config: AppConfigAccessor): WritableConfig {
   );
 }
 
-function requireStoredProvider(
+function requireProvider(
   app: SettingsApplication,
   name: string,
-): WritableConfig {
-  if (!Object.hasOwn(providersOf(app), name)) throw providerNotFound(name);
-  const config = requireWritable(app.config);
-  if (!config.isStored(providerPath(name)))
-    throw mailFailedPrecondition(
-      'MAIL_PROVIDER_READ_ONLY',
-      `"${name}" is configured by the deployment and is read only here.`,
-    );
-  return config;
+): MailConfig['providers'][string] {
+  const providers = providersOf(app);
+  if (!Object.hasOwn(providers, name)) throw providerNotFound(name);
+  return providers[name];
 }
 
-/** One change per given leaf; `null` removes a saved value and is skipped where none is saved. */
+/** The types the page can add: the built-in ones first, then registered ones that declare their settings. */
+function configurableTypes(
+  container: SettingsApplication['container'],
+): readonly MailSettingsProviderType[] {
+  if (!container.has(mailProviderRegistryToken)) return [];
+  const registry = container.resolve(mailProviderRegistryToken);
+  return [
+    ...[...BUILT_IN_PROVIDER_TYPES].flatMap((name) => {
+      const definition = registry.definition(name);
+      return definition ? [{ type: name, label: definition.label }] : [];
+    }),
+    ...registry
+      .definitions()
+      .flatMap(({ type, label, settings }) =>
+        settings && !BUILT_IN_PROVIDER_TYPES.has(type)
+          ? [{ type, label, fields: settings }]
+          : [],
+      ),
+  ];
+}
+
+/** The given settings of a registered type, checked against what it declares. */
+function customSettings(
+  { container }: SettingsApplication,
+  type: string,
+  settings: MailCreateCustomProviderInput['settings'],
+): MailCreateCustomProviderInput['settings'] {
+  const fields = configurableTypes(container).find(
+    (item) => item.type === type,
+  )?.fields;
+  if (!fields)
+    throw mailInvalidArgument(
+      `Providers of type "${type}" declare no settings.`,
+      'type',
+    );
+  for (const [name, value] of Object.entries(settings)) {
+    const field = fields.find((item) => item.name === name);
+    if (
+      !field ||
+      (value === null ? field.required : !acceptsSetting(field, value))
+    )
+      throw mailInvalidArgument(
+        field ? 'This value is not allowed.' : 'This setting is not declared.',
+        `settings.${name}`,
+      );
+  }
+  return settings;
+}
+
+/** `{ 'server.host': 'a' }` as `{ server: { host: 'a' } }`, without the settings left empty. */
+function nestedSettings(
+  settings: MailCreateCustomProviderInput['settings'],
+): object {
+  const root: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(settings)) {
+    if (value === null || value === '') continue;
+    const keys = name.split('.');
+    const last = keys.pop()!;
+    let target = root;
+    for (const key of keys)
+      target = (target[key] ??= {}) as Record<string, unknown>;
+    target[last] = value;
+  }
+  return root;
+}
+
+/** What config.yml or the environment gives a path, without the saved values over it. */
+const deployedValue = (config: WritableConfig, path: string): unknown =>
+  settingValue(config.layers?.().overrides, path);
+
+/** What clearing a numeric setting returns to where config.yml sets it. */
+const NUMERIC_DEFAULTS: Readonly<Record<string, number>> = {
+  unitsPerUserPerMinute: DEFAULT_GMAIL_QUOTA_UNITS_PER_USER_PER_MINUTE,
+  unitsPerProjectPerMinute: DEFAULT_GMAIL_QUOTA_UNITS_PER_PROJECT_PER_MINUTE,
+};
+
+/**
+ * One change per given leaf that differs from the value in use. A value equal to the deployment's is not kept as a copy
+ * of it, so the setting follows config.yml again. `null` clears: it removes the saved value, or saves an empty one over
+ * a value from config.yml.
+ */
 function leafChanges(
   config: WritableConfig,
   path: string,
@@ -267,14 +383,31 @@ function leafChanges(
   return Object.entries(values).flatMap(([key, value]): ConfigChange[] => {
     const child = `${path}.${key}`;
     if (value === undefined) return [];
-    if (value === null)
-      return config.isStored(child) ? [{ op: 'unset', path: child }] : [];
-    if (typeof value === 'object')
+    if (typeof value === 'object' && value !== null)
       return leafChanges(config, child, value as object);
-    return [
-      { op: 'set', path: child, value: value as string | number | boolean },
-    ];
+    const deployed = deployedValue(config, child);
+    const next =
+      value === null && child.startsWith('mail.providers.')
+        ? clearedValue(key, deployed)
+        : (value as string | number | boolean | null);
+    if (next === null || next === deployed)
+      return config.isStored(child) ? [{ op: 'unset', path: child }] : [];
+    return next === config.get(child)
+      ? []
+      : [{ op: 'set', path: child, value: next }];
   });
+}
+
+/** What to save for a cleared setting: nothing unless the deployment sets one, and an empty text over its text. */
+function clearedValue(
+  key: string,
+  deployed: unknown,
+): string | number | boolean | null {
+  if (deployed === undefined) return null;
+  if (typeof deployed === 'string') return '';
+  if (typeof deployed === 'number' && key in NUMERIC_DEFAULTS)
+    return NUMERIC_DEFAULTS[key];
+  throw mailInvalidArgument('This setting cannot be cleared.', key);
 }
 
 /** A whole entry without the optional fields left empty, at any depth. */

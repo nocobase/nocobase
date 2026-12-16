@@ -9,11 +9,15 @@ import {
   type MailConfig,
 } from './config.js';
 import { type MailProviderAccountCount } from './contracts/persistence.js';
+import { acceptsSetting, settingValue } from './provider-settings.js';
 import {
   type MailProviderServerSummary,
+  type MailProviderSettingField,
+  type MailProviderSettingValue,
   type MailProviderSettingsSummary,
   type MailProviderView,
   type MailSettingsConfiguration,
+  type MailSettingsProviderType,
   type MailSettingSource,
   type MailSettingsOverview,
   type MailSettingValue,
@@ -41,6 +45,8 @@ export interface MailSettingsOverviewInput {
   };
   /** How the settings can be changed at runtime; absent when they cannot. */
   readonly configuration?: MailSettingsConfiguration;
+  /** The registered types a Provider can be added as. */
+  readonly providerTypes?: readonly MailSettingsProviderType[];
   /** Whether the configuration store supplies a path below `mail`. */
   readonly isStored?: (path: string) => boolean;
   /** Whether a value saved for a path below `mail` would apply. */
@@ -85,6 +91,8 @@ export function buildMailSettingsOverview(
     ...(input.isEditable?.(path) ? { editable: true } : {}),
   });
 
+  const isDeployed = (name: string): boolean =>
+    settingValue(overrides?.providers, name) !== undefined;
   const countsOf = (name: string, type: string) =>
     accountCounts.filter(
       (count) => count.providerName === name && count.providerType === type,
@@ -96,8 +104,12 @@ export function buildMailSettingsOverview(
 
   return {
     ...(input.configuration ? { configuration: input.configuration } : {}),
+    ...(input.providerTypes ? { providerTypes: input.providerTypes } : {}),
     providers: input.providers.map((provider) => {
       const counts = countsOf(provider.name, provider.type);
+      const type = input.providerTypes?.find(
+        (item) => item.type === provider.type,
+      );
       return {
         name: provider.name,
         type: provider.type,
@@ -116,14 +128,17 @@ export function buildMailSettingsOverview(
           .filter((count) => count.status === 'reauthorizationRequired')
           .reduce((sum, count) => sum + count.count, 0),
         enabled: provider.enabled !== false,
+        ...(provider.configured !== false && type ? { editable: true } : {}),
         ...(provider.configured !== false &&
-        input.isStored?.(`providers.${provider.name}`)
-          ? { editable: true }
+        input.isStored?.(`providers.${provider.name}`) &&
+        !isDeployed(provider.name)
+          ? { deletable: true }
           : {}),
         settings: summarizeProviderSettings(
           provider.configured === false
             ? undefined
             : config.providers[provider.name],
+          type?.fields,
         ),
       };
     }),
@@ -186,6 +201,7 @@ const SECRET_KEYS = ['clientSecret', 'password', 'apiKey', 'secret'] as const;
  */
 export function summarizeProviderSettings(
   entry: Readonly<Record<string, unknown>> | undefined,
+  fields: readonly MailProviderSettingField[] = [],
 ): MailProviderSettingsSummary {
   if (!entry) return { secrets: {} };
   const text = (key: string): string | undefined => {
@@ -198,6 +214,14 @@ export function summarizeProviderSettings(
   for (const key of SECRET_KEYS)
     if (entry[key] !== undefined || key in secrets)
       secrets[key] = Boolean(text(key));
+  const values: Record<string, MailProviderSettingValue> = {};
+  for (const field of fields) {
+    const value = settingValue(entry, field.name);
+    if (field.type === 'secret')
+      secrets[field.name] = typeof value === 'string' && Boolean(value.trim());
+    else if (value !== undefined && acceptsSetting(field, value))
+      values[field.name] = value;
+  }
   const quota = record(entry.quota);
   const quotaSummary = quota
     ? defined({
@@ -221,6 +245,7 @@ export function summarizeProviderSettings(
           ? quotaSummary
           : undefined,
     }),
+    ...(fields.length ? { values } : {}),
     secrets,
   };
 }

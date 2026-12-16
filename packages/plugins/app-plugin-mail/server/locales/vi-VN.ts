@@ -65,8 +65,8 @@ const viVN: LocaleResource<typeof enUS> = {
       'Cấu hình không chấp nhận các cài đặt này. Hãy kiểm tra giá trị rồi thử lại.',
     providerNameTaken: 'Tên này đã được sử dụng.',
     providerInUse: 'Vẫn còn tài khoản kết nối qua nhà cung cấp này.',
-    providerReadOnly:
-      'Nhà cung cấp này đến từ config.yml và chỉ có thể thay đổi tại đó.',
+    providerNotDeletable:
+      'Nhà cung cấp này thuộc cấu hình triển khai nên chỉ có thể tắt.',
     providerNotFound: 'Nhà cung cấp này không còn tồn tại.',
   },
 };

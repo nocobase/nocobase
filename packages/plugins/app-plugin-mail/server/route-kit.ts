@@ -570,7 +570,7 @@ function settingsLocale(reason: string): string | undefined {
     {
       MAIL_PROVIDER_NAME_TAKEN: 'errors.providerNameTaken',
       MAIL_PROVIDER_IN_USE: 'errors.providerInUse',
-      MAIL_PROVIDER_READ_ONLY: 'errors.providerReadOnly',
+      MAIL_PROVIDER_NOT_DELETABLE: 'errors.providerNotDeletable',
       MAIL_PROVIDER_NOT_FOUND: 'errors.providerNotFound',
       MAIL_SETTINGS_READ_ONLY: 'errors.settingsStoreDisabled',
     } as Record<string, string>

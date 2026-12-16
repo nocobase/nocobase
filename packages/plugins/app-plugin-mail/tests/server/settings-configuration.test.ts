@@ -6,7 +6,11 @@ import {
   authorizationToken,
   type AppAuthorization,
 } from '@nocobase/app-plugin-authorization';
-import { AppConfig, defaultAppConfigs } from '@nocobase/app-server/config';
+import {
+  AppConfig,
+  AppConfigInvalidError,
+  defaultAppConfigs,
+} from '@nocobase/app-server/config';
 import { defineServerPlugins } from '@nocobase/app-server/plugins';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -25,8 +29,18 @@ import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 
 import { mailConfig, type MailConfig } from '../../server/config.js';
-import { mailServiceToken } from '../../server/tokens.js';
-import type { MailService } from '../../server/types.js';
+import { gmailMailProviderDefinition } from '../../server/adapters/gmail/definition.js';
+import { imapSmtpMailProviderDefinition } from '../../server/adapters/imap-smtp/definition.js';
+import { MailCoreProvider } from '../../server/providers/mail-core.js';
+import {
+  mailProviderRegistryToken,
+  mailServiceToken,
+} from '../../server/tokens.js';
+import type {
+  MailProviderDefinition,
+  MailProviderRegistry,
+  MailService,
+} from '../../server/types.js';
 import type { MailSettingsOverview } from '../../shared/mail.js';
 import { mailApiRoutes, testMailAuthorization } from '../helpers/api-routes.js';
 
@@ -44,10 +58,13 @@ async function settings({
   actions = ['read', 'manage'],
   accounts = {},
   store = true,
+  register = () => {},
 }: {
   readonly actions?: readonly string[];
   readonly accounts?: Readonly<Record<string, number>>;
   readonly store?: boolean;
+  /** What another plugin registers, before the store is attached. */
+  readonly register?: (registry: MailProviderRegistry) => void;
 } = {}) {
   const runtime = await resolveAppRuntime(
     defineAppRuntime({
@@ -59,7 +76,12 @@ async function settings({
             value: {
               mail: {
                 providers: {
-                  deployed: { type: 'imap-smtp', imap: server, smtp: server },
+                  deployed: {
+                    type: 'imap-smtp',
+                    imap: server,
+                    smtp: server,
+                    sentFolder: 'Sent',
+                  },
                 },
               },
             },
@@ -81,6 +103,18 @@ async function settings({
     },
   );
   const { config } = runtime;
+  // Mail's own registration wires the registry to the configuration; the routes then run over a stand-in service.
+  const mailContainer = new ServiceContainer();
+  new MailCoreProvider({
+    config,
+    container: mailContainer,
+  } as unknown as AppPluginApplication).register();
+  const registry = mailContainer.resolve(mailProviderRegistryToken);
+  const container = new ServiceContainer();
+  container.instance(mailProviderRegistryToken, registry);
+  registry.register(gmailMailProviderDefinition);
+  registry.register(imapSmtpMailProviderDefinition);
+  register(registry);
   let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
   if (store)
     await config.attachStore({
@@ -109,9 +143,15 @@ async function settings({
           domain: 'config',
           message: error.message,
         })
-      : undefined;
+      : error instanceof AppConfigInvalidError
+        ? new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'CONFIG_INVALID',
+            domain: 'config',
+            message: error.message,
+          })
+        : undefined;
 
-  const container = new ServiceContainer();
   container.instance(authenticationToken, {
     required: () => async (context, next) => {
       context.set('auth', { user: { id: 'admin' }, session: {} });
@@ -178,7 +218,7 @@ async function settings({
   const overview = async (): Promise<MailSettingsOverview> =>
     (await call('GET', 'overview')).body.data;
   const mail = () => config.get<MailConfig>('mail')!;
-  return { call, overview, mail };
+  return { call, overview, mail, config, registry };
 }
 
 describe('Mail settings saved at runtime', () => {
@@ -254,29 +294,171 @@ describe('Mail settings saved at runtime', () => {
     expect(mail().providers.google.clientId).toBe('client-1');
   });
 
-  it('keeps Providers from config.yml read only and Providers in use in place', async () => {
+  it('saves changes to a Provider from config.yml over it, and never deletes it', async () => {
+    const { call, overview, mail, config } = await settings();
+    expect((await overview()).providers[0]).toMatchObject({
+      name: 'deployed',
+      editable: true,
+    });
+    expect((await overview()).providers[0]).not.toHaveProperty('deletable');
+    const patch = async (body: object) =>
+      call('PATCH', 'providers/deployed', {
+        revision: (await overview()).configuration!.revision,
+        ...body,
+      });
+
+    const changed = await patch({
+      imap: { ...server, host: 'imap.new.example.com' },
+      sentFolder: null,
+    });
+    expect(changed.status).toBe(200);
+    expect(changed.body.data.settings.imap.host).toBe('imap.new.example.com');
+    expect(changed.body.data.settings).not.toHaveProperty('sentFolder');
+    // Only what differs is stored, so the rest keeps following config.yml.
+    expect(config.isStored('mail.providers.deployed.imap.port')).toBe(false);
+
+    await patch({ imap: server, sentFolder: 'Sent' });
+    expect(config.isStored('mail.providers.deployed')).toBe(false);
+
+    expect((await patch({ enabled: false })).status).toBe(200);
+    expect(mail().providers.deployed.enabled).toBe(false);
+    expect(await call('DELETE', 'providers/deployed')).toMatchObject({
+      status: 400,
+      body: { error: { reason: 'MAIL_PROVIDER_NOT_DELETABLE' } },
+    });
+  });
+
+  it('keeps Providers in use in place', async () => {
     const { call, overview, mail } = await settings({
       accounts: { google: 2 },
     });
-    const deployed = (await overview()).providers[0];
-    expect(deployed).toMatchObject({ name: 'deployed' });
-    expect(deployed).not.toHaveProperty('editable');
-    for (const [method, body] of [
-      ['PATCH', { revision: '0', enabled: false }],
-      ['DELETE', undefined],
-    ] as const)
-      expect(await call(method, 'providers/deployed', body)).toMatchObject({
-        status: 400,
-        body: { error: { reason: 'MAIL_PROVIDER_READ_ONLY' } },
-      });
     expect((await call('DELETE', 'providers/missing')).status).toBe(404);
-
     await call('POST', 'providers', gmail);
+    expect((await overview()).providers[1]).toMatchObject({ deletable: true });
     expect(await call('DELETE', 'providers/google')).toMatchObject({
       status: 400,
       body: { error: { reason: 'MAIL_PROVIDER_IN_USE' } },
     });
     expect(mail().providers).toHaveProperty('google');
+  });
+
+  describe('of a type another plugin registers', () => {
+    const gateway = {
+      type: 'crm-gateway',
+      label: 'CRM gateway',
+      capabilities: { receive: true, send: true },
+      settings: [
+        { name: 'server.host', label: 'Host', required: true },
+        { name: 'server.port', label: 'Port', type: 'number', default: 8080 },
+        { name: 'accessKey', label: 'Access key', type: 'secret' },
+        {
+          name: 'region',
+          label: { key: 'region', ns: 'crm' },
+          type: 'select',
+          options: [{ value: 'eu', label: 'Europe' }],
+        },
+      ],
+      validateConfig(config: { readonly server?: { readonly host?: string } }) {
+        if (config.server?.host === 'refused') throw new Error('refused');
+      },
+      createAdapter: () => Promise.reject(new Error('unused')),
+    } as unknown as MailProviderDefinition;
+    const input = {
+      name: 'crm',
+      type: 'crm-gateway',
+      settings: {
+        'server.host': 'crm.example.com',
+        'server.port': 8443,
+        accessKey: 'fixture-access-key',
+        region: 'eu',
+      },
+    };
+
+    it('offers the type and stores its settings with its secret sealed and hidden', async () => {
+      const { call, overview, mail, config } = await settings({
+        register: (registry) => registry.register(gateway),
+      });
+      expect((await overview()).providerTypes).toEqual([
+        { type: 'imap-smtp', label: 'IMAP / SMTP' },
+        { type: 'gmail', label: 'Gmail' },
+        {
+          type: 'crm-gateway',
+          label: 'CRM gateway',
+          fields: gateway.settings,
+        },
+      ]);
+
+      const created = await call('POST', 'providers', input);
+      expect(created.status).toBe(201);
+      expect(created.text).not.toContain('fixture-access-key');
+      expect(created.body.data.settings).toEqual({
+        values: {
+          'server.host': 'crm.example.com',
+          'server.port': 8443,
+          region: 'eu',
+        },
+        secrets: { accessKey: true },
+      });
+      expect(mail().providers.crm).toEqual({
+        type: 'crm-gateway',
+        server: { host: 'crm.example.com', port: 8443 },
+        accessKey: 'fixture-access-key',
+        region: 'eu',
+      });
+      expect(
+        config.requiresSealing('mail.providers.crm.accessKey', 'fixture'),
+      ).toBe(true);
+
+      const updated = await call('PATCH', 'providers/crm', {
+        revision: (await overview()).configuration!.revision,
+        settings: { 'server.port': null, region: null },
+      });
+      expect(updated.status).toBe(200);
+      expect(mail().providers.crm).toEqual({
+        type: 'crm-gateway',
+        server: { host: 'crm.example.com' },
+        accessKey: 'fixture-access-key',
+      });
+    });
+
+    it('refuses undeclared, mistyped and missing settings and what the definition rejects', async () => {
+      const { call, mail } = await settings({
+        register: (registry) => registry.register(gateway),
+      });
+      for (const changes of [
+        { other: 'x' },
+        { 'server.port': 'high' },
+        { region: 'mars' },
+        { 'server.host': null },
+        { 'server.host': 'refused' },
+      ])
+        expect(
+          (
+            await call('POST', 'providers', {
+              ...input,
+              settings: { ...input.settings, ...changes },
+            })
+          ).status,
+        ).toBe(400);
+      expect(
+        (await call('POST', 'providers', { ...input, type: 'unknown' })).status,
+      ).toBe(400);
+      expect(mail().providers).not.toHaveProperty('crm');
+    });
+
+    it('takes a type registered once the store is attached, and refuses one it could not store', async () => {
+      const { call, overview, registry } = await settings();
+      registry.register(gateway);
+      expect((await overview()).providerTypes).toHaveLength(3);
+      expect((await call('POST', 'providers', input)).status).toBe(201);
+      expect(() =>
+        registry.register({
+          ...gateway,
+          type: 'broken',
+          settings: [{ name: 'type', label: 'Type' }],
+        }),
+      ).toThrow('is reserved');
+    });
   });
 
   it('changes the runtime settings at once, reporting where each value comes from', async () => {

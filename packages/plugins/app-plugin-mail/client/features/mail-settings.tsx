@@ -324,6 +324,7 @@ export function MailSettingsView<TExtra extends string>({
             overview.reload();
           }}
           provider={editing === 'new' ? undefined : editing}
+          types={overview.data.providerTypes ?? []}
           revision={configuration?.revision ?? ''}
         />
       ) : null}
@@ -341,10 +342,19 @@ export function MailSettingsView<TExtra extends string>({
       <ProviderDialog
         callbackUrl={overview.data?.runtime.oauthCallbackUrl.value ?? ''}
         onClose={() => setProvider(undefined)}
-        onOpenGuide={(type) => {
-          setProvider(undefined);
-          openGuide(type);
-        }}
+        fields={
+          overview.data?.providerTypes?.find(
+            (item) => item.type === provider?.type,
+          )?.fields
+        }
+        onOpenGuide={
+          configuration?.storeEnabled
+            ? undefined
+            : (type) => {
+                setProvider(undefined);
+                openGuide(type);
+              }
+        }
         provider={provider}
       />
       <MailGuideDialog

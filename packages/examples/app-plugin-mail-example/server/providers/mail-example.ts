@@ -18,7 +18,8 @@ export class MailExampleProvider extends ServiceProvider<MailExampleProviderAppl
   public readonly name: string = '@nocobase/app-plugin-mail-example';
   private readonly mailboxes: DemoMailboxes = new DemoMailboxes();
 
-  public override boot(): Promise<void> {
+  /** Before the configuration store is attached, so Providers of these types saved in it are known at startup. */
+  public override register(): void {
     const registry: MailProviderRegistry = this.app.container.resolve(
       mailProviderRegistryToken,
     );
@@ -37,6 +38,5 @@ export class MailExampleProvider extends ServiceProvider<MailExampleProviderAppl
         'IMAP/SMTP Demo Mail',
       ),
     );
-    return Promise.resolve();
   }
 }

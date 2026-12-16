@@ -340,7 +340,7 @@ snowflake:
 
 # Mail is registered by default with its own pages: Mailboxes and Team mailboxes in the navigation,
 # Personal settings › My mailboxes and System settings › Mailboxes. Administrators add mail providers in
-# System settings; one written here is read only there. Finished sync and send logs are kept 90 days
+# System settings, and can change one written here there too. Finished sync and send logs are kept 90 days
 # (logRetentionDays, 0 keeps them).
 # See .agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md.
 mail:

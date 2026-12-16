@@ -69,8 +69,8 @@ const esES: LocaleResource<typeof enUS> = {
       'La configuración no aceptó estos ajustes. Revisa los valores e inténtalo de nuevo.',
     providerNameTaken: 'Este nombre ya está en uso.',
     providerInUse: 'Todavía hay cuentas conectadas a través de este proveedor.',
-    providerReadOnly:
-      'Este proveedor procede de config.yml y solo se puede cambiar allí.',
+    providerNotDeletable:
+      'Este proveedor forma parte del despliegue y solo se puede desactivar.',
     providerNotFound: 'Este proveedor ya no existe.',
   },
 };

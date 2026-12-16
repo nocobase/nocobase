@@ -14,6 +14,7 @@ import type {
   MailProviderError,
   MailProviderIdentity,
   MailProviderResult,
+  MailProviderSettingField,
   MailSyncCursor,
 } from '../../shared/mail.js';
 
@@ -431,6 +432,12 @@ export interface MailProviderDefinition<
   readonly label: string;
   readonly capabilities: MailProviderCapabilities;
   validateConfig?(config: TConfig): void;
+  /**
+   * The settings administrators fill in to add a Provider of this type on System settings › Mailboxes; `[]` when it
+   * needs none. Without it such a Provider can only be written in config.yml. Register the definition in a service
+   * provider's `register()` so that saved Providers are known when the configuration store is attached.
+   */
+  readonly settings?: readonly MailProviderSettingField[];
   readonly authorization?: MailProviderAuthorization<TConfig>;
   readonly connection?: MailProviderConnection<TConfig>;
   readonly push?: MailProviderPushNotifications;

@@ -34,6 +34,24 @@ mail.templateVariables.add({
 });
 ```
 
+## 增加服务商类型
+
+服务端插件在 `register()` 中取出 `mailProviderRegistryToken`，注册带 `settings` 的服务商定义，「添加服务商」里就会出现这个类型。表单、校验、密钥加密和保存都由邮箱插件完成：
+
+```ts
+this.app.container.resolve(mailProviderRegistryToken).register({
+  type: 'crm-gateway',
+  label: 'CRM 网关',
+  capabilities: { receive: true, send: true },
+  settings: [
+    { name: 'endpoint', label: '服务地址', required: true },
+    { name: 'accessKey', label: '访问密钥', type: 'secret' },
+  ],
+  connection,
+  createAdapter,
+});
+```
+
 ## 结合业务数据
 
 应用确定邮件和业务记录的关联规则。例如，客户详情按联系人邮箱匹配邮件，项目页把项目名称和进度带入邮件模板。结合数据时应明确匹配字段、收件人来源和发送前是否需要人工确认。

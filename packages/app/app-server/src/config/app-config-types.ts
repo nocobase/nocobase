@@ -12,6 +12,7 @@ import type { FileProviderOptions } from '@nocobase/config/providers/file';
 import type { ConfigManifest } from './config-manifest.js';
 import type { ApiError } from '../router/api-error.js';
 import type { ConfigReadonlyReason } from './config-rules.js';
+import type { AppConfigRuleInput } from './define-app-config.js';
 import type { ConfigRestartRequest, ConfigRestartResult } from './restart.js';
 import type {
   ConfigNamedEntryGroup,
@@ -96,6 +97,11 @@ export interface AppConfigAccessor {
   get<TValue = unknown>(key: string): TValue | undefined;
   raw(): ConfigMap;
   reload(): Promise<AppConfigReloadResult>;
+  /**
+   * Adds rules to sections, such as a named-entry variant another plugin contributes. Call it from a provider's
+   * `register()`, before the store is attached; after that, call `reload()` for stored values the rules accept.
+   */
+  defineSections?(sections: ReadonlyMap<string, AppConfigRuleInput>): void;
   /** Issues the sections' declared rules find; an accessor without declared rules may omit it. */
   validate?(options?: {
     readonly storeIndependent?: boolean;

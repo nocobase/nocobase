@@ -34,6 +34,24 @@ mail.templateVariables.add({
 });
 ```
 
+## Add a provider type
+
+In a server plugin's `register()`, resolve `mailProviderRegistryToken` and register a provider definition with `settings`. The type then appears under **Add Provider**; the Mailboxes plugin builds the form, validates the values, encrypts secrets and saves them:
+
+```ts
+this.app.container.resolve(mailProviderRegistryToken).register({
+  type: 'crm-gateway',
+  label: 'CRM gateway',
+  capabilities: { receive: true, send: true },
+  settings: [
+    { name: 'endpoint', label: 'Endpoint', required: true },
+    { name: 'accessKey', label: 'Access key', type: 'secret' },
+  ],
+  connection,
+  createAdapter,
+});
+```
+
 ## Connect business data
 
 The application defines associations between messages and business records. For example, match customer correspondence by contact email, or populate a project template with project name and progress. Specify the matching fields, recipient source, and whether sending requires confirmation.
