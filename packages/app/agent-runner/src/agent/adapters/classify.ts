@@ -232,12 +232,18 @@ export function classifyAcpFailure(
   )
     return 'toolRateLimit';
   if (
-    /resource[ _-]?exhausted|quota(?: has been| is)?[ _-](?:reached|exceeded|exhausted|depleted)|(?:exceeded|exhausted|reached) (?:your |the )?(?:[\w-]+ ){0,4}quota|no (?:remaining )?quota|out of (?:quota|credits)|credit balance|usage[ _-]limit/i.test(
+    /quota(?: has been| is)?[ _-](?:reached|exceeded|exhausted|depleted)|(?:exceeded|exhausted|reached) (?:your |the )?(?:[\w-]+ ){0,4}quota|no (?:remaining )?quota|out of (?:quota|credits)|credit balance|usage[ _-]limit|\b(?:requests|tokens) per day\b/i.test(
       message,
     )
   )
     return 'toolQuota';
   if (status === 403 || /\b403\b/.test(message)) return 'toolAuth';
-  if (status === 429 || /\b429\b|too many requests/i.test(message))
+  // Google also uses RESOURCE_EXHAUSTED for temporary throttling and model capacity shortages.
+  if (
+    status === 429 ||
+    /\b429\b|too many requests|resource(?: has been| is)?[ _-]?exhausted|no capacity available/i.test(
+      message,
+    )
+  )
     return 'toolRateLimit';
 }

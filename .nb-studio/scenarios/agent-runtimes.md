@@ -129,6 +129,12 @@ function: Agent runtime administration
     "requires": ["runner"]
   },
   {
+    "key": "agent-runtimes.acp-rate-limit",
+    "title": "A member uses the same runtime after a temporary ACP rate limit",
+    "expected": "A temporary rate limit or a lack of model capacity leaves the runtime free of quota exhaustion warnings and able to accept new work.",
+    "requires": ["runner"]
+  },
+  {
     "key": "agent-runtimes.interrupted-usage",
     "title": "An operator reviews token usage for an interrupted Antigravity run",
     "expected": "Usage history includes the tokens consumed before the interruption and counts reasoning only once in the output total.",

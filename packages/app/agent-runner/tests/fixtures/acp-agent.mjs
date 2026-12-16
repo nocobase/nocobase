@@ -230,7 +230,8 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     }
     if (process.env.ACP_FIXTURE_ERROR)
       return send({ id, error: JSON.parse(process.env.ACP_FIXTURE_ERROR) });
-    if (variant === 'quota') return error(429, 'RESOURCE_EXHAUSTED');
+    if (variant === 'quota')
+      return error(429, 'RESOURCE_EXHAUSTED: quota exhausted');
     if (variant === 'notice') {
       send({
         method: 'session/update',

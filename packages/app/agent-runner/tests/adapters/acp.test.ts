@@ -1135,6 +1135,11 @@ it.each([
   [429, 'Usage limit reached', 'toolQuota'],
   [-32603, 'insufficient credit balance', 'toolQuota'],
   [429, 'Rate limit exceeded. Try again later.', 'toolRateLimit'],
+  [429, 'Service error', 'toolRateLimit'],
+  [-32603, 'RESOURCE_EXHAUSTED', 'toolRateLimit'],
+  [-32603, 'Resource has been exhausted', 'toolRateLimit'],
+  [-32603, 'No capacity available for model gemini-4-neon', 'toolRateLimit'],
+  [429, 'RESOURCE_EXHAUSTED: Requests per day exceeded', 'toolQuota'],
   [
     429,
     'RESOURCE_EXHAUSTED: requests per minute quota exceeded',
@@ -1162,25 +1167,71 @@ it.each([
   );
 });
 
-it('classifies structured service errors without looking for quota terms in request data', async () => {
-  const f = await fixture(
-    '',
-    {},
-    {
-      ACP_FIXTURE_ERROR: JSON.stringify({
-        code: -32603,
-        message: 'Service error',
-        data: {
-          error: { code: 429, status: 'RESOURCE_EXHAUSTED' },
-          prompt: 'HTTP 503',
+it.each([
+  ['gemini', undefined, 'toolRateLimit'],
+  ['antigravity', undefined, 'toolRateLimit'],
+  ['gemini', 'No capacity available for model gemini-4-neon', 'toolRateLimit'],
+  [
+    'antigravity',
+    'No capacity available for model gemini-4-neon',
+    'toolRateLimit',
+  ],
+  ['gemini', 'Quota exhausted', 'toolQuota'],
+  ['antigravity', 'Quota exhausted', 'toolQuota'],
+])(
+  'classifies structured %s service errors (%s) without reading the prompt',
+  async (id, message, reason) => {
+    const f = await fixture(
+      '',
+      { id },
+      {
+        ACP_FIXTURE_TURNS: '[]',
+        ACP_FIXTURE_ERROR: JSON.stringify({
+          code: -32603,
+          message: 'Service error',
+          data: {
+            error: { code: 429, status: 'RESOURCE_EXHAUSTED', message },
+            prompt: 'HTTP 503 or quota exhausted',
+          },
+        }),
+      },
+    );
+    const execute = vi.fn<detection.DetectExecFn>(async () => ({
+      code: 0,
+      stdout: JSON.stringify({
+        command: {
+          data: {
+            groups: [
+              {
+                name: 'Gemini Models',
+                buckets: [{ window: '5h', remaining_fraction: 0.5 }],
+              },
+            ],
+          },
         },
       }),
-    },
-  );
-  expect((await f.adapter.start(f.session).result).error?.reason).toBe(
-    'toolQuota',
-  );
-});
+    }));
+    using probe = vi.spyOn(detection, 'detectExec').mockReturnValue(execute);
+    const handle = f.adapter.start({ ...f.session, model: 'gemini-4-neon' });
+    const events: AdapterEvent[] = [];
+    for await (const event of handle.events) events.push(event);
+    expect((await handle.result).error?.reason).toBe(reason);
+    const quota = events.find((event) => event.meta?.quota)?.meta?.quota;
+    if (reason === 'toolRateLimit') {
+      expect(probe).not.toHaveBeenCalled();
+      expect(quota).toBeUndefined();
+    } else {
+      expect(quota).toMatchObject({
+        windows: [
+          ...(id === 'antigravity'
+            ? [{ window: 'five_hour', usedPercent: 50, exhausted: false }]
+            : []),
+          { window: 'account', exhausted: true },
+        ],
+      });
+    }
+  },
+);
 
 const steps = JSON.stringify([
   {
