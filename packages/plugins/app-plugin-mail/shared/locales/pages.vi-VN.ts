@@ -2,24 +2,24 @@ import type { MailPagesResource } from './pages.en-US.js';
 
 const pagesViVN: MailPagesResource = {
   navigation: {
-    mail: 'Thư',
-    mailTeam: 'Thư nhóm',
-    mailAccounts: 'Tài khoản thư',
+    mail: 'Hộp thư',
+    mailTeam: 'Hộp thư nhóm',
+    mailAccounts: 'Hộp thư của tôi',
     mailAccountsDescription:
       'Kết nối hộp thư của bạn và quản lý chữ ký, mẫu và nhãn.',
-    mailSettings: 'Kết nối hộp thư',
+    mailSettings: 'Hộp thư',
     mailSettingsDescription:
       'Nhà cung cấp thư, trạng thái của từng tài khoản, nhật ký đồng bộ và nhật ký gửi.',
   },
   access: {
     denied: 'Bạn không có quyền xem dữ liệu thư này.',
     workspace: {
-      title: 'Không gian thư',
+      title: 'Hộp thư',
       actions: { use: 'Sử dụng hộp thư', send: 'Gửi thư' },
     },
-    section: 'Thư',
+    section: 'Hộp thư',
     team: {
-      title: 'Thư nhóm',
+      title: 'Hộp thư nhóm',
       description: 'Thư đã đồng bộ của các thành viên, chỉ đọc.',
       actions: {
         view: 'Xem',
@@ -28,10 +28,11 @@ const pagesViVN: MailPagesResource = {
     },
     settings: {
       sessionRequired: 'Cần đăng nhập để quản lý tác vụ thư.',
-      title: 'Kết nối hộp thư',
+      title: 'Hộp thư',
       actions: {
         read: 'Xem',
-        manage: 'Quản lý (thử lại và hủy đồng bộ, gửi thư của thành viên)',
+        manage:
+          'Quản lý (nhà cung cấp, cài đặt đồng bộ, thử lại và hủy đồng bộ, gửi thư của thành viên)',
       },
     },
   },
@@ -43,13 +44,13 @@ const pagesViVN: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} cần được kết nối lại: cho đến lúc đó sẽ không đồng bộ hay gửi thư.',
-      reauthorize: 'Kết nối lại trong Tài khoản thư',
+      reauthorize: 'Kết nối lại trong Hộp thư của tôi',
       needsReauthorization: 'cần ủy quyền lại',
     },
     accounts: {
-      title: 'Tài khoản thư',
+      title: 'Hộp thư của tôi',
       description:
-        'Kết nối hộp thư để gửi và nhận trong Thư. Chỉ bạn mới xem được thư của mình; những người có quyền truy cập Thư nhóm có thể đọc nhưng không thể thay đổi.',
+        'Kết nối hộp thư để gửi và nhận thư. Chỉ bạn mới xem được thư của mình; những người có quyền truy cập Hộp thư nhóm có thể đọc nhưng không thể thay đổi.',
       reauthorizationNotice:
         'Ủy quyền của {{addresses}} không còn được chấp nhận: sẽ không đồng bộ hay gửi thư cho đến khi bạn kết nối lại với cùng nhà cung cấp.',
       reauthorize: 'Kết nối lại',
@@ -128,7 +129,7 @@ const pagesViVN: MailPagesResource = {
       starredOnly: 'Chỉ thư gắn sao',
       to: 'Đến',
       unread: 'Chưa đọc',
-      title: 'Thư nhóm',
+      title: 'Hộp thư nhóm',
       description:
         'Đọc thư mà các thành viên đã đồng bộ, phục vụ bàn giao công việc và kiểm tra tuân thủ. Mở thư không đánh dấu thư là đã đọc và bạn không thể trả lời.',
       account: 'Tài khoản',
@@ -150,7 +151,7 @@ const pagesViVN: MailPagesResource = {
       },
     },
     settings: {
-      title: 'Kết nối hộp thư',
+      title: 'Hộp thư',
       description:
         'Các nhà cung cấp thư mà thành viên có thể kết nối, cùng trạng thái kết nối, đồng bộ và gửi của từng tài khoản. Không hiển thị nội dung thư ở đây.',
       refresh: 'Làm mới',
@@ -182,6 +183,7 @@ const pagesViVN: MailPagesResource = {
         default: 'Mặc định',
         code: 'Mã',
         unknown: 'Không rõ',
+        store: 'Cài đặt hệ thống',
       },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
@@ -218,25 +220,43 @@ const pagesViVN: MailPagesResource = {
           'Không có pushTopicName: thư mới được kiểm tra theo khoảng thời gian đồng bộ.',
       },
       providers: {
-        attention: 'Cần chú ý',
         disabled: 'Đã tắt',
         accountCount_one: '{{count}} tài khoản',
         accountCount_other: '{{count}} tài khoản',
-        reauthorization: '{{count}} cần ủy quyền lại',
-        allHealthy: 'Tất cả bình thường',
         view: 'Xem',
-        viewNamed: 'Xem {{name}}',
-        howTo: 'Cách thêm hoặc thay đổi nhà cung cấp',
         howToAdd: 'Cách thêm nhà cung cấp',
         emptyTitle: 'Chưa có nhà cung cấp thư',
-        emptyDescription:
-          'Thành viên cần có nhà cung cấp trước khi kết nối hộp thư trong Cài đặt cá nhân › Tài khoản thư. Thêm nhà cung cấp trong mail.providers của config.yml rồi khởi động lại ứng dụng.',
+        add: 'Thêm nhà cung cấp',
+        search: 'Tìm nhà cung cấp',
+        allTypes: 'Tất cả loại',
+        allStatuses: 'Tất cả trạng thái',
+        noMatches: 'Không có nhà cung cấp nào khớp với bộ lọc.',
+        actionsFor: 'Thao tác cho {{name}}',
+        edit: 'Chỉnh sửa',
+        enable: 'Bật',
+        disable: 'Tắt',
+        delete: 'Xóa',
+        saved: 'Đã lưu {{name}}',
+        enabledDone: 'Đã bật {{name}}',
+        disabledDone: 'Đã tắt {{name}}',
+        deleted: 'Đã xóa {{name}}',
+        disableTitle: 'Tắt {{name}}?',
+        deleteTitle: 'Xóa {{name}}?',
+        deleteDescription:
+          'Thành viên sẽ không thể kết nối hộp thư qua nhà cung cấp này nữa.',
+        inUseTitle: '{{name}} đang được sử dụng',
+        disableDescription_one:
+          '{{count}} tài khoản đã kết nối sẽ ngừng đồng bộ và gửi cho đến khi bạn bật lại.',
+        disableDescription_other:
+          '{{count}} tài khoản đã kết nối sẽ ngừng đồng bộ và gửi cho đến khi bạn bật lại.',
+        inUseDescription_one:
+          'Vẫn còn {{count}} tài khoản đang kết nối. Thành viên cần xóa tài khoản trước.',
+        inUseDescription_other:
+          'Vẫn còn {{count}} tài khoản đang kết nối. Thành viên cần xóa tài khoản trước.',
       },
       provider: {
         title: 'Cấu hình nhà cung cấp',
-        description:
-          'Chỉ đọc. Để thay đổi, hãy sửa config.yml rồi khởi động lại ứng dụng.',
-        name: 'Tên phiên bản',
+        name: 'Tên',
         type: 'Loại',
         status: 'Trạng thái',
         enabled: 'Đã bật',
@@ -268,9 +288,9 @@ const pagesViVN: MailPagesResource = {
         },
       },
       guide: {
-        title: 'Cách thêm hoặc thay đổi nhà cung cấp',
+        title: 'Cấu hình trong config.yml',
         description:
-          'Nhà cung cấp và cấu hình thời gian chạy chỉ được duy trì trong config.yml và có hiệu lực sau khi khởi động lại ứng dụng.',
+          'Cài đặt trong config.yml có hiệu lực sau khi khởi động lại ứng dụng.',
         configYml: 'config.yml',
         environment: 'Biến môi trường',
         prompt: 'Lời nhắc cho agent phát triển',
@@ -280,7 +300,7 @@ const pagesViVN: MailPagesResource = {
           step2:
             'Thêm một phiên bản trong mail.providers của config.yml như ví dụ dưới đây rồi khởi động lại ứng dụng.',
           step3:
-            'Thành viên kết nối bằng địa chỉ và mật khẩu của chính họ trong Cài đặt cá nhân › Tài khoản thư; không lưu bí mật dùng chung ở đây.',
+            'Thành viên kết nối bằng địa chỉ và mật khẩu của chính họ trong Cài đặt cá nhân › Hộp thư của tôi; không lưu bí mật dùng chung ở đây.',
           prompt:
             'Thêm nhà cung cấp thư IMAP / SMTP vào ứng dụng NocoBase 3 này:\n- Thêm một phiên bản trong mail.providers của config.yml với type: imap-smtp\n- Điền host, port, secure của imap và smtp theo dịch vụ thư của chúng tôi, giữ bật xác minh chứng chỉ\n- Nếu máy chủ SMTP không lưu thư đã gửi, đặt sentCopyMode: client và sentFolder\nSau đó kiểm tra cấu hình vượt qua kiểm tra khi khởi động.',
         },
@@ -344,7 +364,7 @@ const pagesViVN: MailPagesResource = {
         showRunsOf: 'Nhật ký đồng bộ của {{address}}',
         noMatches: 'Không có tài khoản nào khớp bộ lọc.',
         empty: 'Chưa có thành viên nào kết nối tài khoản.',
-        note: 'Quản trị viên không thể ủy quyền hay xóa tài khoản của thành viên. Thành viên tự kết nối lại tài khoản trong Cài đặt cá nhân › Tài khoản thư.',
+        note: 'Quản trị viên không thể ủy quyền hay xóa tài khoản của thành viên. Thành viên tự kết nối lại tài khoản trong Cài đặt cá nhân › Hộp thư của tôi.',
       },
       logs: {
         accountFilter: 'Tài khoản: {{address}}',
@@ -413,8 +433,34 @@ const pagesViVN: MailPagesResource = {
         jobsDefault: 'Theo jobs.default',
         vaultBuiltin: 'Tích hợp sẵn, trong cơ sở dữ liệu ứng dụng',
         vaultApplication: 'Do ứng dụng đăng ký',
-        readOnly:
-          'Chỉ đọc: các cài đặt này lấy từ config.yml và biến môi trường MAIL_*, có hiệu lực sau khi khởi động lại.',
+        automaticSyncIntervalInput: 'Khoảng thời gian tự động đồng bộ (phút)',
+        logRetentionInput: 'Lưu nhật ký (ngày, 0 là vĩnh viễn)',
+        saved: 'Đã lưu cài đặt',
+      },
+      form: {
+        addTitle: 'Thêm nhà cung cấp',
+        editTitle: 'Chỉnh sửa nhà cung cấp',
+        save: 'Lưu',
+        cancel: 'Hủy',
+        keepSecret: 'Không thay đổi',
+        advanced: 'Nâng cao',
+        port: 'Cổng',
+        encryption: 'Mã hóa',
+        sentCopyServer: 'Máy chủ thư lưu',
+        sentCopyClient: 'Ứng dụng lưu',
+        sentFolder: 'Thư mục đã gửi',
+        verifyCertificate: 'Xác minh chứng chỉ máy chủ',
+        quotaProject: 'Dự án hạn mức',
+        quotaPerUser: 'Đơn vị mỗi người dùng mỗi phút',
+        quotaPerProject: 'Đơn vị mỗi dự án mỗi phút',
+        errors: {
+          required: 'Trường này là bắt buộc.',
+          name: 'Bắt đầu bằng chữ cái và chỉ dùng chữ cái, chữ số, _ hoặc -.',
+          nameTaken: 'Tên này đã được sử dụng.',
+          port: 'Nhập cổng từ 1 đến 65535.',
+          positiveInteger: 'Nhập số nguyên lớn hơn 0.',
+          range: 'Nhập số nguyên từ {{min}} đến {{max}}.',
+        },
       },
     },
   },

@@ -20,6 +20,15 @@ export interface MailProviderConfigEntry {
   };
 }
 
+/** A setting, or how to read it when it can change while the application runs. */
+export type MailLiveValue<T> = T | (() => T);
+
+export function currentMailValue<T extends number>(
+  value: MailLiveValue<T> | undefined,
+): T | undefined {
+  return typeof value === 'function' ? value() : value;
+}
+
 export const DEFAULT_MAIL_SYNC_BATCH_SIZE = 100;
 export const MAX_MAIL_SYNC_BATCH_SIZE = 200;
 export const DEFAULT_GMAIL_QUOTA_UNITS_PER_USER_PER_MINUTE = 6_000;
@@ -35,6 +44,9 @@ export const DEFAULT_MAIL_LOG_RETENTION_DAYS = 90;
 export const DEFAULT_MAIL_AUTOMATIC_SYNC_INTERVAL_MS = 300_000;
 export const DEFAULT_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES = 5;
 export const MIN_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES = 1;
+/** The largest values the settings page saves: a week between synchronizations and ten years of logs. */
+export const MAX_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES = 10_080;
+export const MAX_MAIL_LOG_RETENTION_DAYS = 3650;
 
 const MAIL_CALLBACK_URL_BASE = 'https://mail-callback.invalid';
 const MAIL_LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -169,10 +181,14 @@ function validateStoredProvider(provider: MailProviderConfigEntry): void {
 }
 
 /** Application-owned default configuration factory for the Mail module. */
+export const MAIL_PROVIDER_NAME_PATTERN: RegExp = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
 export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
   defaults: DEFAULT_MAIL_CONFIG,
   env: mailSectionEnvironmentMappings,
-  dynamicEntries: { 'providers.*': { keyPattern: '^[A-Za-z][A-Za-z0-9_-]*$' } },
+  dynamicEntries: {
+    'providers.*': { keyPattern: MAIL_PROVIDER_NAME_PATTERN.source },
+  },
   variants: {
     'providers.*': {
       by: 'type',
@@ -250,7 +266,15 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
     'providers.*.apiKey',
     'providers.*.secret',
   ],
-  apply: 'restart',
+  // Providers and these three settings are read on every use; the rest are read once, while the application starts.
+  apply: {
+    '*': 'restart',
+    'providers.**': 'live',
+    automaticSyncIntervalMs: 'live',
+    syncBatchSize: 'live',
+    logRetentionDays: 'live',
+  },
+  liveMode: 'read-on-use',
   validate(value, context) {
     for (const [name, provider] of Object.entries(value.providers ?? {})) {
       const path = 'providers.' + name;

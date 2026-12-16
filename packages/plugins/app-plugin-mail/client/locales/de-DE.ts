@@ -40,11 +40,11 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   nav: {
     myAccounts: 'Meine Postfächer',
-    mail: 'Post',
+    mail: 'Postfächer',
     unread: '{{count}} ungelesene Nachrichten',
     syncLogs: 'Protokolle synchronisieren',
     sendLogs: 'Protokolle senden',
-    devAccounts: 'E-Mail-Konten',
+    devAccounts: 'Meine Postfächer',
     devBulkSend: 'Massenversand',
   },
   actions: {
@@ -138,7 +138,7 @@ const deDE: LocaleResource<typeof enUS> = {
     retry: 'Versuchen Sie es erneut',
     noAccountsTitle: 'Verbinden Sie Ihr erstes Postfach',
     connectAccount: 'E-Mail-Konto verbinden',
-    title: 'Post',
+    title: 'Postfächer',
     allAccounts: 'Alle Konten',
     allMail: 'Alle Post',
     search: 'E-Mails durchsuchen',
@@ -171,7 +171,7 @@ const deDE: LocaleResource<typeof enUS> = {
       forums: 'Foren',
     },
     noAccounts:
-      'Verbinden Sie ein E-Mail-Konto über die Seite „E-Mail-Konten“, um synchronisierte Nachrichten anzuzeigen.',
+      'Verbinden Sie unter „Meine Postfächer“ ein Postfach, um synchronisierte Nachrichten anzuzeigen.',
     empty: 'Keine Nachrichten stimmen mit dieser Postfachansicht überein.',
     selectMessage: 'Wählen Sie eine Nachricht aus, um sie zu lesen.',
     conversation: '{{count}}-Nachrichten in dieser Konversation',
@@ -387,8 +387,8 @@ const deDE: LocaleResource<typeof enUS> = {
       'Wird neuen Nachrichten aus diesem Konto hinzugefügt. Jedes Konto hat eine Standardsignatur.',
     imageTooLarge: 'Wählen Sie ein Bild mit höchstens 512 KB.',
     imageUnsupported: 'Wählen Sie ein PNG-, JPEG-, GIF- oder WebP-Bild.',
-    goToMail: 'Zu Mail',
-    goToMailSettings: 'Zu Postfachverbindungen',
+    goToMail: 'Zu Postfächer',
+    goToMailSettings: 'Zu den Postfacheinstellungen',
     goToAccounts: 'Zu Konten',
     signaturesNeedAccount:
       'Eine Signatur gehört zu einem Mailkonto. Verbinden Sie zuerst ein Konto.',
@@ -449,7 +449,7 @@ const deDE: LocaleResource<typeof enUS> = {
       pending: 'Ordner wählen, um die Synchronisierung zu starten',
     },
     providers: {
-      title: 'E-Mail-Konto hinzufügen',
+      title: 'Postfach verbinden',
       description:
         'Wählen Sie einen Kontotyp und autorisieren Sie ihn oder geben Sie die Zugangsdaten des Postfachs ein. Wählen Sie nach dem Verbinden die zu synchronisierenden Ordner; Nachrichten werden ab dem Startdatum der ersten Synchronisierung importiert. Die erste Synchronisierung kann je nach Nachrichtenanzahl und Netzwerk einige Zeit dauern. Den Fortschritt sehen Sie in den Synchronisierungsprotokollen.',
       accountType: 'E-Mail-Kontotyp',
@@ -476,7 +476,7 @@ const deDE: LocaleResource<typeof enUS> = {
       deactivate: 'Deaktivieren',
       deactivateTitle: 'Mailkonto deaktivieren?',
       deactivateDescription:
-        'Dieses Konto stoppt die Synchronisierung und den E-Mail-Versand und wird im Mail-Center ausgeblendet. Synchronisierte E-Mails bleiben in der E-Mail-Verwaltung verfügbar. Sie können das Konto später wieder aktivieren.',
+        'Dieses Konto synchronisiert und sendet keine E-Mails mehr und wird unter „Postfächer“ ausgeblendet. Synchronisierte E-Mails bleiben unter „Team-Postfächer“ verfügbar. Sie können das Konto später wieder aktivieren.',
       deactivateCancel: 'Abbrechen',
       deactivateConfirm: 'Konto deaktivieren',
       deactivating: 'Deaktivieren…',
@@ -521,7 +521,7 @@ const deDE: LocaleResource<typeof enUS> = {
       close: 'Schließen',
     },
     sendLogs: {
-      eyebrow: 'Post',
+      eyebrow: 'Postfächer',
       title: 'Protokolle senden',
       description:
         'Überprüfen Sie aktuelle Einsendungen und Ergebnisse der E-Mail-Zustellung.',
@@ -543,7 +543,7 @@ const deDE: LocaleResource<typeof enUS> = {
     title: 'Postspielplatz',
     description:
       'Üben Sie die Sende- und Synchronisierungs-APIs für ein verbundenes Konto aus. Diese Route ist von Produktions-Builds ausgeschlossen.',
-    accountsTitle: 'E-Mail-Konten',
+    accountsTitle: 'Meine Postfächer',
     accountsDescription:
       'Verbinden und verwalten Sie Ihre E-Mail-Konten und wählen Sie aus, wann mit der Synchronisierung von Nachrichten begonnen werden soll.',
     connectedAccountsTitle: 'Verbundene Konten',

@@ -2,22 +2,22 @@ import type { MailPagesResource } from './pages.en-US.js';
 
 const pagesZhTW: MailPagesResource = {
   navigation: {
-    mail: '郵件',
-    mailTeam: '團隊郵件',
-    mailAccounts: '信箱帳號',
+    mail: '信箱',
+    mailTeam: '團隊信箱',
+    mailAccounts: '我的信箱',
     mailAccountsDescription: '連線你的信箱，管理簽名、模板和標籤。',
-    mailSettings: '信箱接入',
+    mailSettings: '信箱',
     mailSettingsDescription: '郵件提供者、各帳號狀態、同步日誌和傳送日誌。',
   },
   access: {
     denied: '你沒有查看這些郵件資料的權限。',
     workspace: {
-      title: '郵件工作台',
+      title: '信箱',
       actions: { use: '使用信箱', send: '傳送郵件' },
     },
-    section: '郵件',
+    section: '信箱',
     team: {
-      title: '團隊郵件',
+      title: '團隊信箱',
       description: '成員已同步的郵件，唯讀。',
       actions: {
         view: '檢視',
@@ -26,10 +26,10 @@ const pagesZhTW: MailPagesResource = {
     },
     settings: {
       sessionRequired: '管理郵件工作需要本人登入。',
-      title: '信箱接入',
+      title: '信箱',
       actions: {
         read: '檢視',
-        manage: '管理（重試和取消成員的同步與傳送）',
+        manage: '管理（提供者、同步設定，以及重試和取消成員的同步與傳送）',
       },
     },
   },
@@ -41,13 +41,13 @@ const pagesZhTW: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} 需要重新連線，在此之前不會同步或傳送郵件。',
-      reauthorize: '前往信箱帳號重新連線',
+      reauthorize: '前往我的信箱重新連線',
       needsReauthorization: '需要重新授權',
     },
     accounts: {
-      title: '信箱帳號',
+      title: '我的信箱',
       description:
-        '連線你的信箱，即可在郵件中收發郵件。你的郵件只有你能看到；擁有團隊郵件權限的人可以閱讀，但無法變更。',
+        '連線你的信箱，即可收發郵件。你的郵件只有你能看到；擁有團隊信箱權限的人可以閱讀，但無法變更。',
       reauthorizationNotice:
         '{{addresses}} 的授權已不再有效，在你以同一提供者重新連線之前，不會同步或傳送郵件。',
       reauthorize: '重新連線',
@@ -126,7 +126,7 @@ const pagesZhTW: MailPagesResource = {
       starredOnly: '僅星號',
       to: '收件者',
       unread: '未讀',
-      title: '團隊郵件',
+      title: '團隊信箱',
       description:
         '閱讀成員已同步的郵件，用於工作交接和合規檢查。開啟郵件不會將其標記為已讀，也無法回覆。',
       account: '帳號',
@@ -148,7 +148,7 @@ const pagesZhTW: MailPagesResource = {
       },
     },
     settings: {
-      title: '信箱接入',
+      title: '信箱',
       description:
         '成員可連線的郵件提供者，以及每個帳號的連線、同步和傳送狀態。此處不會顯示任何郵件內容。',
       refresh: '重新整理',
@@ -180,6 +180,7 @@ const pagesZhTW: MailPagesResource = {
         default: '預設值',
         code: '程式碼',
         unknown: '未知',
+        store: '系統設定',
       },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
@@ -214,24 +215,41 @@ const pagesZhTW: MailPagesResource = {
         noPushTopic: '未設定 pushTopicName，依同步間隔檢查新郵件。',
       },
       providers: {
-        attention: '需注意',
         disabled: '已停用',
         accountCount_one: '{{count}} 個帳號',
         accountCount_other: '{{count}} 個帳號',
-        reauthorization: '{{count}} 個需要重新授權',
-        allHealthy: '全部正常',
         view: '檢視',
-        viewNamed: '檢視 {{name}}',
-        howTo: '如何新增或修改提供者',
         howToAdd: '如何新增提供者',
         emptyTitle: '尚無可用的郵件提供者',
-        emptyDescription:
-          '成員需要先有提供者，才能在 個人設定 › 信箱帳號 中連線信箱。提供者在 config.yml 的 mail.providers 下新增，重新啟動應用程式後生效。',
+        add: '新增提供者',
+        search: '搜尋提供者',
+        allTypes: '所有類型',
+        allStatuses: '所有狀態',
+        noMatches: '沒有符合篩選條件的提供者。',
+        actionsFor: '{{name}} 的操作',
+        edit: '編輯',
+        enable: '啟用',
+        disable: '停用',
+        delete: '刪除',
+        saved: '已儲存 {{name}}',
+        enabledDone: '已啟用 {{name}}',
+        disabledDone: '已停用 {{name}}',
+        deleted: '已刪除 {{name}}',
+        disableTitle: '停用 {{name}}？',
+        deleteTitle: '刪除 {{name}}？',
+        deleteDescription: '刪除後，成員無法再透過它連線信箱。',
+        inUseTitle: '{{name}} 正在使用',
+        disableDescription_one:
+          '{{count}} 個已連線帳號將停止同步和傳送，重新啟用後恢復。',
+        disableDescription_other:
+          '{{count}} 個已連線帳號將停止同步和傳送，重新啟用後恢復。',
+        inUseDescription_one: '還有 {{count}} 個帳號連線，需要成員先移除帳號。',
+        inUseDescription_other:
+          '還有 {{count}} 個帳號連線，需要成員先移除帳號。',
       },
       provider: {
         title: '提供者設定',
-        description: '唯讀。如需修改，請編輯 config.yml 後重新啟動應用程式。',
-        name: '執行個體名稱',
+        name: '名稱',
         type: '類型',
         status: '狀態',
         enabled: '已啟用',
@@ -262,9 +280,8 @@ const pagesZhTW: MailPagesResource = {
         },
       },
       guide: {
-        title: '如何新增或修改提供者',
-        description:
-          '提供者和執行設定只在 config.yml 中維護，重新啟動應用程式後生效。',
+        title: '在 config.yml 中設定',
+        description: '寫在 config.yml 中的設定，重新啟動應用程式後生效。',
         configYml: 'config.yml',
         environment: '環境變數',
         prompt: '交給開發 Agent 的提示詞',
@@ -273,7 +290,7 @@ const pagesZhTW: MailPagesResource = {
           step2:
             '依下方範例在 config.yml 的 mail.providers 下新增執行個體，重新啟動應用程式。',
           step3:
-            '成員在 個人設定 › 信箱帳號 中以自己的信箱位址和密碼連線，這裡不保存共用密鑰。',
+            '成員在 個人設定 › 我的信箱 中以自己的信箱位址和密碼連線，這裡不保存共用密鑰。',
           prompt:
             '在這個 NocoBase 3 應用程式中接入 IMAP / SMTP 郵件提供者：\n- 在 config.yml 的 mail.providers 下新增執行個體，type: imap-smtp\n- 依我們郵件服務的實際情況填寫 imap、smtp 的 host、port、secure，保持憑證驗證開啟\n- 如果 SMTP 伺服器不保存寄件備份，設定 sentCopyMode: client 和 sentFolder\n修改後檢查設定能通過啟動驗證。',
         },
@@ -333,7 +350,7 @@ const pagesZhTW: MailPagesResource = {
         showRunsOf: '{{address}} 的同步日誌',
         noMatches: '沒有符合篩選條件的帳號。',
         empty: '尚無成員連線帳號。',
-        note: '管理員無法授權或移除成員的帳號。成員需在 個人設定 › 信箱帳號 中自行重新連線。',
+        note: '管理員無法授權或移除成員的帳號。成員需在 個人設定 › 我的信箱 中自行重新連線。',
       },
       logs: {
         accountFilter: '帳號：{{address}}',
@@ -394,8 +411,34 @@ const pagesZhTW: MailPagesResource = {
         jobsDefault: '跟隨 jobs.default',
         vaultBuiltin: '內建，保存在應用程式資料庫中',
         vaultApplication: '由應用程式註冊',
-        readOnly:
-          '唯讀：這些設定來自 config.yml 和 MAIL_* 環境變數，重新啟動後生效。',
+        automaticSyncIntervalInput: '自動同步間隔（分鐘）',
+        logRetentionInput: '日誌保留（天，0 為永久保留）',
+        saved: '設定已儲存',
+      },
+      form: {
+        addTitle: '新增提供者',
+        editTitle: '編輯提供者',
+        save: '儲存',
+        cancel: '取消',
+        keepSecret: '保持不變',
+        advanced: '進階',
+        port: '連接埠',
+        encryption: '加密方式',
+        sentCopyServer: '由郵件伺服器儲存',
+        sentCopyClient: '由應用程式儲存',
+        sentFolder: '寄件備份資料夾',
+        verifyCertificate: '驗證伺服器憑證',
+        quotaProject: '配額專案',
+        quotaPerUser: '每位使用者每分鐘單位數',
+        quotaPerProject: '每個專案每分鐘單位數',
+        errors: {
+          required: '此項必填。',
+          name: '以字母開頭，只能使用字母、數字、_ 和 -。',
+          nameTaken: '此名稱已被使用。',
+          port: '請輸入 1 到 65535 的連接埠。',
+          positiveInteger: '請輸入大於 0 的整數。',
+          range: '請輸入 {{min}} 到 {{max}} 的整數。',
+        },
       },
     },
   },

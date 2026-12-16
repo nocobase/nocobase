@@ -1,30 +1,53 @@
+import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangle, BookOpen, Info } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  EllipsisVertical,
+  Search,
+} from 'lucide-react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
+import { MailConfirmDialog } from '../../components/mail-confirm-dialog.js';
+import { MailDataList } from '../../components/mail-data-list.js';
+import { MailSelect } from '../../components/mail-select.js';
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
+import { TabError } from '../../components/mail-tab-error.js';
+import { MailTablePagination } from '../../components/mail-table-pagination.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog.js';
-import { cn } from '../../lib/utils.js';
-import type { MailSettingsOverview } from '../../mail-client.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '../../components/ui/input-group.js';
+import type { MailSettingsResource } from '../../hooks/use-mail-settings.js';
+import { useMailTablePage } from '../../hooks/use-mail-table-page.js';
+import {
+  mailErrorMessage,
+  type MailSettingsOverview,
+} from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
+import { useMailClient } from '../../runtime.js';
 import { useProviderTitle } from './hooks.js';
 import {
   mailProviderNotes,
   type MailProviderNote,
   type MailSettingsProvider,
 } from './model.js';
-import { CopyField, DefinitionRows, ProviderIcon } from './shared.js';
-import { SkeletonRows } from '../../components/mail-skeleton-rows.js';
-import { TabError } from '../../components/mail-tab-error.js';
-import type { MailSettingsResource } from '../../hooks/use-mail-settings.js';
+import { CopyField, DefinitionRows, SourceBadge } from './shared.js';
 
 function NoteText({ note }: { readonly note: MailProviderNote }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -39,142 +62,171 @@ function NoteText({ note }: { readonly note: MailProviderNote }): ReactElement {
   );
 }
 
-function NoteLines({
-  notes,
-}: {
-  readonly notes: readonly MailProviderNote[];
-}): ReactElement | null {
-  if (!notes.length) return null;
-  return (
-    <ul className='mt-1 grid gap-1 text-sm'>
-      {notes.map((note) => (
-        <li
-          className={cn(
-            'flex items-start gap-1.5',
-            note.level === 'attention'
-              ? 'text-(--status-warning)'
-              : 'text-muted-foreground',
-          )}
-          data-slot='mail-provider-note'
-          key={note.key + (note.secret ?? '')}
-        >
-          {note.level === 'attention' ? (
-            <AlertTriangle
-              aria-hidden='true'
-              className='mt-0.5 size-4 shrink-0'
-            />
-          ) : (
-            <Info aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
-          )}
-          <span className='min-w-0'>
-            <NoteText note={note} />
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * The configured Providers, read only: each one's type, name, state, account counts and what needs attention, with
- * its configuration in a dialog. Nothing here adds or changes a Provider; the guide says how.
- */
+/** The configured Providers as a table. Those saved here can be changed; those from config.yml open read only. */
 export function ProvidersTab({
   overview,
+  canEdit,
   onShowAccounts,
   onShowProvider,
-  onOpenGuide,
+  onEditProvider,
 }: {
   readonly overview: MailSettingsResource<MailSettingsOverview>;
+  /** Whether the viewer may change the Providers saved here. */
+  readonly canEdit: boolean;
   readonly onShowAccounts: (provider: string, status?: string) => void;
   readonly onShowProvider: (provider: MailSettingsProvider) => void;
-  readonly onOpenGuide: () => void;
+  readonly onEditProvider: (provider: MailSettingsProvider) => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const title = useProviderTitle();
-  if (!overview.data) {
-    if (overview.error)
-      return <TabError message={overview.error} onRetry={overview.reload} />;
-    return <SkeletonRows rows={4} />;
-  }
-  const providers = overview.data.providers.filter(
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState('');
+  const [status, setStatus] = useState('');
+  const providers = (overview.data?.providers ?? []).filter(
     (provider) => provider.source === 'config',
   );
-  const callbackUrl = overview.data.runtime.oauthCallbackUrl.value;
-  const guideLabel = t('pages.settings.providers.howTo', {
-    defaultValue: 'How to add or change Providers',
+  const search = query.trim().toLowerCase();
+  const matches = providers.filter(
+    (provider) =>
+      (!type || provider.type === type) &&
+      (!status || provider.enabled === (status === 'enabled')) &&
+      (!search ||
+        `${provider.name} ${title(provider)}`.toLowerCase().includes(search)),
+  );
+  const table = useMailTablePage(matches);
+  if (!overview.data && overview.error)
+    return <TabError message={overview.error} onRetry={overview.reload} />;
+  const filtered = Boolean(query || type || status);
+  const enabledLabel = t('pages.settings.provider.enabled', {
+    defaultValue: 'Enabled',
   });
+  const disabledLabel = t('pages.settings.providers.disabled', {
+    defaultValue: 'Disabled',
+  });
+  const open = (provider: MailSettingsProvider) =>
+    canEdit && provider.editable
+      ? onEditProvider(provider)
+      : onShowProvider(provider);
   return (
     <div className='space-y-4'>
       {overview.error ? (
         <TabError message={overview.error} onRetry={overview.reload} />
       ) : null}
-      {providers.length ? (
-        <ul
-          className='divide-y overflow-hidden rounded-xl border'
-          data-slot='mail-provider-list'
-        >
-          {providers.map((provider) => {
-            const notes = mailProviderNotes(provider);
-            const attention = notes.some((note) => note.level === 'attention');
-            return (
-              <li
-                className={cn(
-                  'flex gap-3 p-4 sm:items-center sm:gap-4',
-                  !provider.enabled && 'bg-muted/40',
-                )}
-                data-slot='mail-provider-row'
-                key={`${provider.type}:${provider.name}`}
+      <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+        <InputGroup className='h-9 sm:w-72'>
+          <InputGroupAddon>
+            <Search aria-hidden='true' />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label={t('pages.settings.providers.search', {
+              defaultValue: 'Search Providers',
+            })}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('pages.settings.providers.search', {
+              defaultValue: 'Search Providers',
+            })}
+            value={query}
+          />
+        </InputGroup>
+        <MailSelect
+          aria-label={t('pages.settings.provider.type', {
+            defaultValue: 'Type',
+          })}
+          className='sm:w-44'
+          onValueChange={setType}
+          options={[
+            {
+              value: '',
+              label: t('pages.settings.providers.allTypes', {
+                defaultValue: 'All types',
+              }),
+            },
+            ...[...new Map(providers.map((item) => [item.type, item]))].map(
+              ([value, item]) => ({ value, label: title(item) }),
+            ),
+          ]}
+          value={type}
+        />
+        <MailSelect
+          aria-label={t('pages.settings.provider.status', {
+            defaultValue: 'Status',
+          })}
+          className='sm:w-44'
+          onValueChange={setStatus}
+          options={[
+            {
+              value: '',
+              label: t('pages.settings.providers.allStatuses', {
+                defaultValue: 'All statuses',
+              }),
+            },
+            { value: 'enabled', label: enabledLabel },
+            { value: 'disabled', label: disabledLabel },
+          ]}
+          value={status}
+        />
+        {filtered ? (
+          <Button
+            onClick={() => {
+              setQuery('');
+              setType('');
+              setStatus('');
+            }}
+            size='sm'
+            variant='ghost'
+          >
+            {t('pages.settings.clearFilters', {
+              defaultValue: 'Clear filters',
+            })}
+          </Button>
+        ) : null}
+      </div>
+      <MailDataList
+        columns={[
+          {
+            key: 'name',
+            header: t('pages.settings.provider.name', { defaultValue: 'Name' }),
+            cell: (provider) => (
+              <button
+                className='text-left font-medium break-all hover:underline focus-visible:underline focus-visible:outline-none'
+                onClick={() => open(provider)}
+                type='button'
               >
-                <ProviderIcon
-                  className={cn(!provider.enabled && 'opacity-60')}
-                  type={provider.type}
+                {provider.name}
+              </button>
+            ),
+          },
+          {
+            key: 'type',
+            header: t('pages.settings.provider.type', { defaultValue: 'Type' }),
+            cell: title,
+          },
+          {
+            key: 'status',
+            header: t('pages.settings.provider.status', {
+              defaultValue: 'Status',
+            }),
+            cell: (provider) => (
+              <span className='grid justify-items-start gap-1'>
+                <MailStatusBadge
+                  label={provider.enabled ? enabledLabel : disabledLabel}
+                  tone={provider.enabled ? 'success' : 'neutral'}
                 />
-                <div className='grid min-w-0 flex-1 gap-3 sm:flex sm:items-center sm:gap-4'>
-                  <div
-                    className={cn(
-                      'min-w-0 flex-1',
-                      !provider.enabled && 'opacity-70',
-                    )}
-                  >
-                    <p className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-                      <button
-                        className='font-semibold hover:underline focus-visible:underline focus-visible:outline-none'
-                        onClick={() => onShowProvider(provider)}
-                        type='button'
-                      >
-                        {title(provider)}
-                      </button>
-                      <code className='break-all font-mono text-sm text-muted-foreground'>
-                        {provider.name}
-                      </code>
-                      {!provider.enabled ? (
-                        <MailStatusBadge
-                          label={t('pages.settings.providers.disabled', {
-                            defaultValue: 'Disabled',
-                          })}
-                        />
-                      ) : null}
-                      {attention ? (
-                        <MailStatusBadge
-                          label={t('pages.settings.providers.attention', {
-                            defaultValue: 'Needs attention',
-                          })}
-                          tone='warning'
-                        />
-                      ) : null}
-                    </p>
-                    <NoteLines notes={notes} />
-                  </div>
-                  <div className='flex items-center justify-between gap-4 sm:justify-end'>
-                    <div className='flex flex-wrap items-center gap-x-2 text-sm sm:grid sm:justify-items-end sm:gap-0.5'>
-                      <AccountCountLink
-                        count={provider.accountCount}
-                        onClick={() => onShowAccounts(provider.name)}
+                {mailProviderNotes(provider)
+                  .filter((note) => note.level === 'attention')
+                  .map((note) => (
+                    <span
+                      className='flex items-start gap-1.5 text-(--status-warning)'
+                      data-slot='mail-provider-note'
+                      key={note.key + (note.secret ?? '')}
+                    >
+                      <AlertTriangle
+                        aria-hidden='true'
+                        className='mt-0.5 size-3.5 shrink-0'
                       />
-                      {provider.attentionCount > 0 ? (
+                      {note.key === 'reauthorization' ? (
                         <button
-                          className='text-(--status-warning) hover:underline'
+                          className='text-left hover:underline'
                           onClick={() =>
                             onShowAccounts(
                               provider.name,
@@ -183,87 +235,265 @@ export function ProvidersTab({
                           }
                           type='button'
                         >
-                          {t('pages.settings.providers.reauthorization', {
-                            count: provider.attentionCount,
-                            defaultValue: '{{count}} need reauthorization',
-                          })}
+                          <NoteText note={note} />
                         </button>
-                      ) : provider.enabled && provider.accountCount > 0 ? (
-                        <span className='text-muted-foreground'>
-                          {t('pages.settings.providers.allHealthy', {
-                            defaultValue: 'All healthy',
-                          })}
+                      ) : (
+                        <span>
+                          <NoteText note={note} />
                         </span>
-                      ) : null}
-                    </div>
-                    <Button
-                      aria-label={t('pages.settings.providers.viewNamed', {
-                        defaultValue: 'View {{name}}',
-                        name: provider.name,
-                      })}
-                      onClick={() => onShowProvider(provider)}
-                      size='sm'
-                      variant='outline'
-                    >
-                      {t('pages.settings.providers.view', {
-                        defaultValue: 'View',
-                      })}
-                    </Button>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <div
-          className='rounded-xl border border-dashed px-6 py-10 text-center'
-          data-slot='mail-providers-empty'
-        >
-          <p className='font-semibold'>
-            {t('pages.settings.providers.emptyTitle', {
-              defaultValue: 'No mail Providers yet',
-            })}
-          </p>
-          <p className='mx-auto mt-2 max-w-2xl text-sm text-muted-foreground'>
-            {t('pages.settings.providers.emptyDescription', {
-              defaultValue:
-                'Members need a Provider before they can connect a mailbox in Personal settings › Mail accounts. Add Providers under mail.providers in config.yml and restart the application.',
-            })}
-          </p>
-          <Button className='mt-4' onClick={onOpenGuide}>
-            <BookOpen aria-hidden='true' className='size-4' />
-            {t('pages.settings.providers.howToAdd', {
-              defaultValue: 'How to add a Provider',
-            })}
-          </Button>
-        </div>
-      )}
-      <footer className='flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 text-sm sm:flex-row sm:flex-wrap sm:items-center'>
-        <span className='text-muted-foreground'>
-          {t('pages.settings.callbackUrl', {
-            defaultValue: 'OAuth redirect URL',
-          })}
-        </span>
-        <CopyField
-          label={t('pages.settings.copyCallbackUrl', {
-            defaultValue: 'Copy the OAuth redirect URL',
-          })}
-          value={callbackUrl}
-        />
-        {providers.length ? (
-          <Button
-            className='self-start sm:ml-auto sm:self-auto'
-            onClick={onOpenGuide}
-            size='sm'
-            variant='outline'
-          >
-            <BookOpen aria-hidden='true' className='size-4' />
-            {guideLabel}
-          </Button>
-        ) : null}
-      </footer>
+                      )}
+                    </span>
+                  ))}
+              </span>
+            ),
+          },
+          {
+            key: 'accounts',
+            header: t('pages.settings.provider.accounts', {
+              defaultValue: 'Connected accounts',
+            }),
+            cell: (provider) => (
+              <AccountCountLink
+                count={provider.accountCount}
+                onClick={() => onShowAccounts(provider.name)}
+              />
+            ),
+          },
+          {
+            key: 'source',
+            header: t('pages.settings.provider.source', {
+              defaultValue: 'Source',
+            }),
+            cell: (provider) => (
+              <SourceBadge source={provider.editable ? 'store' : 'config'} />
+            ),
+          },
+          {
+            key: 'actions',
+            header: '',
+            className: 'w-px',
+            cell: (provider) => (
+              <ProviderActions
+                canEdit={canEdit && Boolean(provider.editable)}
+                onChanged={overview.reload}
+                onOpen={() => open(provider)}
+                onShowAccounts={() => onShowAccounts(provider.name)}
+                provider={provider}
+                revision={overview.data?.configuration?.revision ?? ''}
+              />
+            ),
+          },
+        ]}
+        empty={
+          filtered
+            ? t('pages.settings.providers.noMatches', {
+                defaultValue: 'No Providers match these filters.',
+              })
+            : t('pages.settings.providers.emptyTitle', {
+                defaultValue: 'No mail Providers yet',
+              })
+        }
+        loading={!overview.data}
+        rowKey={(provider) => provider.name}
+        rows={table.rows}
+        slot='mail-provider-row'
+      />
+      <MailTablePagination
+        onPageChange={table.onPageChange}
+        onPageSizeChange={table.onPageSizeChange}
+        page={table.page}
+        pageSize={table.pageSize}
+        total={table.total}
+      />
     </div>
+  );
+}
+
+/** A row's menu: edit, enable or disable, and delete, or only View for a Provider that cannot be changed here. */
+function ProviderActions({
+  provider,
+  revision,
+  canEdit,
+  onOpen,
+  onChanged,
+  onShowAccounts,
+}: {
+  readonly provider: MailSettingsProvider;
+  readonly revision: string;
+  readonly canEdit: boolean;
+  readonly onOpen: () => void;
+  readonly onChanged: () => void;
+  readonly onShowAccounts: () => void;
+}): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const mail = useMailClient();
+  const toaster = useToaster();
+  const [asking, setAsking] = useState<'disable' | 'delete'>();
+  const [busy, setBusy] = useState(false);
+  const { name } = provider;
+  const inUse = provider.accountCount > 0;
+  const run = async (
+    action: () => Promise<unknown>,
+    done: string,
+  ): Promise<void> => {
+    setBusy(true);
+    try {
+      await action();
+      toaster.show({ type: 'success', title: done });
+    } catch (cause) {
+      toaster.show({
+        type: 'error',
+        title: mailErrorMessage(
+          cause,
+          t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
+        ),
+      });
+    } finally {
+      setBusy(false);
+      setAsking(undefined);
+      onChanged();
+    }
+  };
+  const setEnabled = (enabled: boolean) =>
+    run(
+      () => mail.updateSettingsProvider(name, { revision, enabled }),
+      enabled
+        ? t('pages.settings.providers.enabledDone', {
+            defaultValue: '{{name}} enabled',
+            name,
+          })
+        : t('pages.settings.providers.disabledDone', {
+            defaultValue: '{{name}} disabled',
+            name,
+          }),
+    );
+  const cancelLabel = t('pages.settings.form.cancel', {
+    defaultValue: 'Cancel',
+  });
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              aria-label={t('pages.settings.providers.actionsFor', {
+                defaultValue: 'Actions for {{name}}',
+                name,
+              })}
+              disabled={busy}
+              size='icon-sm'
+              variant='ghost'
+            />
+          }
+        >
+          <EllipsisVertical aria-hidden='true' />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' className='min-w-40'>
+          <DropdownMenuItem onClick={onOpen}>
+            {canEdit
+              ? t('pages.settings.providers.edit', { defaultValue: 'Edit' })
+              : t('pages.settings.providers.view', { defaultValue: 'View' })}
+          </DropdownMenuItem>
+          {canEdit ? (
+            <>
+              <DropdownMenuItem
+                onClick={() => {
+                  if (!provider.enabled) void setEnabled(true);
+                  else if (inUse) setAsking('disable');
+                  else void setEnabled(false);
+                }}
+              >
+                {provider.enabled
+                  ? t('pages.settings.providers.disable', {
+                      defaultValue: 'Disable',
+                    })
+                  : t('pages.settings.providers.enable', {
+                      defaultValue: 'Enable',
+                    })}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className='text-destructive focus:text-destructive'
+                onClick={() => setAsking('delete')}
+              >
+                {t('pages.settings.providers.delete', {
+                  defaultValue: 'Delete',
+                })}
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <MailConfirmDialog
+        busy={busy}
+        cancelLabel={cancelLabel}
+        confirmLabel={t('pages.settings.providers.disable', {
+          defaultValue: 'Disable',
+        })}
+        description={t('pages.settings.providers.disableDescription', {
+          count: provider.accountCount,
+          defaultValue:
+            '{{count}} connected accounts stop synchronizing and sending until you enable it again.',
+        })}
+        destructive
+        onCancel={() => setAsking(undefined)}
+        onConfirm={() => void setEnabled(false)}
+        open={asking === 'disable'}
+        title={t('pages.settings.providers.disableTitle', {
+          defaultValue: 'Disable {{name}}?',
+          name,
+        })}
+      />
+      {inUse ? (
+        <MailConfirmDialog
+          cancelLabel={cancelLabel}
+          confirmLabel={t('pages.settings.alerts.showAccounts', {
+            defaultValue: 'View accounts',
+          })}
+          description={t('pages.settings.providers.inUseDescription', {
+            count: provider.accountCount,
+            defaultValue:
+              '{{count}} accounts are still connected. Their members have to remove them first.',
+          })}
+          onCancel={() => setAsking(undefined)}
+          onConfirm={() => {
+            setAsking(undefined);
+            onShowAccounts();
+          }}
+          open={asking === 'delete'}
+          title={t('pages.settings.providers.inUseTitle', {
+            defaultValue: '{{name}} is in use',
+            name,
+          })}
+        />
+      ) : (
+        <MailConfirmDialog
+          busy={busy}
+          cancelLabel={cancelLabel}
+          confirmLabel={t('pages.settings.providers.delete', {
+            defaultValue: 'Delete',
+          })}
+          description={t('pages.settings.providers.deleteDescription', {
+            defaultValue: 'Members can no longer connect mailboxes through it.',
+          })}
+          destructive
+          onCancel={() => setAsking(undefined)}
+          onConfirm={() =>
+            void run(
+              () => mail.deleteSettingsProvider(name),
+              t('pages.settings.providers.deleted', {
+                defaultValue: '{{name}} deleted',
+                name,
+              }),
+            )
+          }
+          open={asking === 'delete'}
+          title={t('pages.settings.providers.deleteTitle', {
+            defaultValue: 'Delete {{name}}?',
+            name,
+          })}
+        />
+      )}
+    </>
   );
 }
 
@@ -275,19 +505,18 @@ function AccountCountLink({
   readonly onClick: () => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
-  const label = t('pages.settings.providers.accountCount', {
-    count,
-    defaultValue: '{{count}} accounts',
-  });
-  if (count === 0)
-    return <span className='text-muted-foreground'>{label}</span>;
+  if (count === 0) return <span className='text-muted-foreground'>0</span>;
   return (
     <button
       className='font-medium text-primary hover:underline'
       onClick={onClick}
+      aria-label={t('pages.settings.providers.accountCount', {
+        count,
+        defaultValue: '{{count}} accounts',
+      })}
       type='button'
     >
-      {label}
+      {count}
     </button>
   );
 }
@@ -326,12 +555,6 @@ export function ProviderDialog({
                   defaultValue: 'Provider configuration',
                 })}
               </DialogTitle>
-              <DialogDescription>
-                {t('pages.settings.provider.description', {
-                  defaultValue:
-                    'Read only. To change it, edit config.yml and restart the application.',
-                })}
-              </DialogDescription>
             </DialogHeader>
             <div className='mt-4 space-y-5'>
               {notes.some((note) => note.level === 'attention') ? (
@@ -391,11 +614,9 @@ export function ProviderDialog({
                     t('pages.settings.provider.source', {
                       defaultValue: 'Source',
                     }),
-                    <MailStatusBadge
+                    <SourceBadge
                       key='source'
-                      label={t(`pages.settings.sources.${provider.source}`, {
-                        defaultValue: provider.source,
-                      })}
+                      source={provider.editable ? 'store' : 'config'}
                     />,
                   ],
                   [
@@ -449,16 +670,19 @@ export function ProviderDialog({
                 </section>
               ) : null}
             </div>
-            <DialogFooter className='justify-between'>
-              <Button
-                onClick={() => onOpenGuide(provider.type)}
-                variant='outline'
-              >
-                <BookOpen aria-hidden='true' className='size-4' />
-                {t('pages.settings.howToChange', {
-                  defaultValue: 'How to change',
-                })}
-              </Button>
+            <DialogFooter>
+              {provider.editable ? null : (
+                <Button
+                  className='mr-auto'
+                  onClick={() => onOpenGuide(provider.type)}
+                  variant='outline'
+                >
+                  <BookOpen aria-hidden='true' className='size-4' />
+                  {t('pages.settings.howToChange', {
+                    defaultValue: 'How to change',
+                  })}
+                </Button>
+              )}
               <Button onClick={onClose}>
                 {t('pages.settings.close', { defaultValue: 'Close' })}
               </Button>

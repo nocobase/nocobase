@@ -2,24 +2,24 @@ import type { MailPagesResource } from './pages.en-US.js';
 
 const pagesFrFR: MailPagesResource = {
   navigation: {
-    mail: 'Courrier',
-    mailTeam: "Courrier de l'équipe",
-    mailAccounts: 'Comptes de messagerie',
+    mail: 'Boîtes mail',
+    mailTeam: "Boîtes mail de l'équipe",
+    mailAccounts: 'Mes boîtes mail',
     mailAccountsDescription:
       'Connectez vos boîtes aux lettres et gérez signatures, modèles et étiquettes.',
-    mailSettings: 'Connexions aux boîtes mail',
+    mailSettings: 'Boîtes mail',
     mailSettingsDescription:
       "Fournisseurs de messagerie, état de chaque compte, journaux de synchronisation et d'envoi.",
   },
   access: {
     denied: 'Vous ne pouvez pas consulter ces données de messagerie.',
     workspace: {
-      title: 'Espace de messagerie',
+      title: 'Boîtes mail',
       actions: { use: 'Utiliser la boîte mail', send: 'Envoyer des messages' },
     },
-    section: 'Courrier',
+    section: 'Boîtes mail',
     team: {
-      title: "Courrier de l'équipe",
+      title: "Boîtes mail de l'équipe",
       description: 'Courrier synchronisé des membres, en lecture seule.',
       actions: {
         view: 'Afficher',
@@ -29,11 +29,11 @@ const pagesFrFR: MailPagesResource = {
     settings: {
       sessionRequired:
         'La gestion des tâches de messagerie nécessite une session ouverte.',
-      title: 'Connexions aux boîtes mail',
+      title: 'Boîtes mail',
       actions: {
         read: 'Afficher',
         manage:
-          'Gérer (relancer et annuler les synchronisations et envois des membres)',
+          'Gérer (fournisseurs, paramètres de synchronisation, relance et annulation des synchronisations et envois des membres)',
       },
     },
   },
@@ -45,13 +45,13 @@ const pagesFrFR: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         "{{addresses}} doit être reconnecté : d'ici là, aucune synchronisation ni aucun envoi n'a lieu.",
-      reauthorize: 'Reconnecter dans Comptes de messagerie',
+      reauthorize: 'Reconnecter dans Mes boîtes mail',
       needsReauthorization: 'réautorisation requise',
     },
     accounts: {
-      title: 'Comptes de messagerie',
+      title: 'Mes boîtes mail',
       description:
-        "Connectez vos boîtes aux lettres pour envoyer et recevoir dans Courrier. Vous seul voyez votre courrier ; les personnes ayant accès au Courrier de l'équipe peuvent le lire sans le modifier.",
+        "Connectez vos boîtes mail pour envoyer et recevoir des messages. Vous seul voyez votre courrier ; les personnes ayant accès aux Boîtes mail de l'équipe peuvent le lire sans le modifier.",
       reauthorizationNotice:
         "L'autorisation de {{addresses}} n'est plus acceptée : aucune synchronisation ni aucun envoi n'a lieu tant que vous ne le reconnectez pas avec le même fournisseur.",
       reauthorize: 'Reconnecter',
@@ -130,7 +130,7 @@ const pagesFrFR: MailPagesResource = {
       starredOnly: 'Suivis uniquement',
       to: 'À',
       unread: 'Non lus',
-      title: "Courrier de l'équipe",
+      title: "Boîtes mail de l'équipe",
       description:
         'Lisez le courrier synchronisé par les membres, pour les passations et les contrôles de conformité. Ouvrir un message ne le marque pas comme lu et vous ne pouvez pas répondre.',
       account: 'Compte',
@@ -152,7 +152,7 @@ const pagesFrFR: MailPagesResource = {
       },
     },
     settings: {
-      title: 'Connexions aux boîtes mail',
+      title: 'Boîtes mail',
       description:
         "Les fournisseurs de messagerie que les membres peuvent connecter, et l'état de connexion, de synchronisation et d'envoi de chaque compte. Aucun contenu de message n'est affiché ici.",
       refresh: 'Actualiser',
@@ -184,6 +184,7 @@ const pagesFrFR: MailPagesResource = {
         default: 'Par défaut',
         code: 'Code',
         unknown: 'Inconnue',
+        store: 'Paramètres système',
       },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
@@ -236,26 +237,44 @@ const pagesFrFR: MailPagesResource = {
           'Pas de pushTopicName : les nouveaux messages sont vérifiés à l’intervalle de synchronisation.',
       },
       providers: {
-        attention: 'À vérifier',
         disabled: 'Désactivé',
         accountCount_one: '{{count}} compte',
         accountCount_other: '{{count}} comptes',
         accountCount_many: '{{count}} comptes',
-        reauthorization: '{{count}} à réautoriser',
-        allHealthy: 'Tout est en ordre',
         view: 'Voir',
-        viewNamed: 'Voir {{name}}',
-        howTo: 'Ajouter ou modifier des fournisseurs',
         howToAdd: 'Ajouter un fournisseur',
         emptyTitle: 'Aucun fournisseur de messagerie',
-        emptyDescription:
-          "Les membres ont besoin d'un fournisseur pour connecter une boîte dans Paramètres personnels › Comptes de messagerie. Ajoutez des fournisseurs sous mail.providers dans config.yml, puis redémarrez l'application.",
+        add: 'Ajouter un fournisseur',
+        search: 'Rechercher un fournisseur',
+        allTypes: 'Tous les types',
+        allStatuses: 'Tous les états',
+        noMatches: 'Aucun fournisseur ne correspond à ces filtres.',
+        actionsFor: 'Actions pour {{name}}',
+        edit: 'Modifier',
+        enable: 'Activer',
+        disable: 'Désactiver',
+        delete: 'Supprimer',
+        saved: '{{name}} enregistré',
+        enabledDone: '{{name}} activé',
+        disabledDone: '{{name}} désactivé',
+        deleted: '{{name}} supprimé',
+        disableTitle: 'Désactiver {{name}} ?',
+        deleteTitle: 'Supprimer {{name}} ?',
+        deleteDescription:
+          'Les membres ne pourront plus connecter de boîtes mail avec ce fournisseur.',
+        inUseTitle: '{{name}} est utilisé',
+        disableDescription_one:
+          "{{count}} compte connecté cesse de synchroniser et d'envoyer jusqu'à la réactivation.",
+        disableDescription_other:
+          "{{count}} comptes connectés cessent de synchroniser et d'envoyer jusqu'à la réactivation.",
+        inUseDescription_one:
+          "{{count}} compte est encore connecté. Son membre doit d'abord le supprimer.",
+        inUseDescription_other:
+          "{{count}} comptes sont encore connectés. Leurs membres doivent d'abord les supprimer.",
       },
       provider: {
         title: 'Configuration du fournisseur',
-        description:
-          "Lecture seule. Pour la modifier, éditez config.yml et redémarrez l'application.",
-        name: "Nom de l'instance",
+        name: 'Nom',
         type: 'Type',
         status: 'État',
         enabled: 'Activé',
@@ -287,9 +306,9 @@ const pagesFrFR: MailPagesResource = {
         },
       },
       guide: {
-        title: 'Ajouter ou modifier des fournisseurs',
+        title: 'Configurer dans config.yml',
         description:
-          "Les fournisseurs et la configuration d'exécution ne sont gérés que dans config.yml et s'appliquent après le redémarrage de l'application.",
+          "Les paramètres écrits dans config.yml s'appliquent après le redémarrage de l'application.",
         configYml: 'config.yml',
         environment: "Variables d'environnement",
         prompt: 'Consigne pour un agent de développement',
@@ -299,7 +318,7 @@ const pagesFrFR: MailPagesResource = {
           step2:
             "Ajoutez une instance sous mail.providers dans config.yml comme ci-dessous, puis redémarrez l'application.",
           step3:
-            "Les membres se connectent avec leur propre adresse et mot de passe dans Paramètres personnels › Comptes de messagerie ; aucun secret partagé n'est stocké ici.",
+            "Les membres se connectent avec leur propre adresse et mot de passe dans Paramètres personnels › Mes boîtes mail ; aucun secret partagé n'est stocké ici.",
           prompt:
             'Ajoute un fournisseur de messagerie IMAP / SMTP à cette application NocoBase 3 :\n- Ajoute une instance sous mail.providers dans config.yml avec type: imap-smtp\n- Renseigne host, port et secure pour imap et smtp selon notre service de messagerie, et laisse la vérification des certificats activée\n- Si le serveur SMTP ne conserve pas les messages envoyés, définis sentCopyMode: client et sentFolder\nVérifie ensuite que la configuration passe la validation au démarrage.',
         },
@@ -364,7 +383,7 @@ const pagesFrFR: MailPagesResource = {
         showRunsOf: 'Journaux de synchronisation de {{address}}',
         noMatches: 'Aucun compte ne correspond à ces filtres.',
         empty: "Aucun membre n'a encore connecté de compte.",
-        note: 'Les administrateurs ne peuvent ni autoriser ni supprimer les comptes des membres. Chaque membre reconnecte son compte dans Paramètres personnels › Comptes de messagerie.',
+        note: 'Les administrateurs ne peuvent ni autoriser ni supprimer les comptes des membres. Chaque membre reconnecte son compte dans Paramètres personnels › Mes boîtes mail.',
       },
       logs: {
         accountFilter: 'Compte : {{address}}',
@@ -434,8 +453,35 @@ const pagesFrFR: MailPagesResource = {
         jobsDefault: 'Suit jobs.default',
         vaultBuiltin: "Intégré, dans la base de données de l'application",
         vaultApplication: "Enregistré par l'application",
-        readOnly:
-          "Lecture seule : ces paramètres proviennent de config.yml et des variables d'environnement MAIL_* et s'appliquent après un redémarrage.",
+        automaticSyncIntervalInput:
+          'Intervalle de synchronisation automatique (minutes)',
+        logRetentionInput: 'Conservation des journaux (jours, 0 = sans limite)',
+        saved: 'Paramètres enregistrés',
+      },
+      form: {
+        addTitle: 'Ajouter un fournisseur',
+        editTitle: 'Modifier le fournisseur',
+        save: 'Enregistrer',
+        cancel: 'Annuler',
+        keepSecret: 'Inchangé',
+        advanced: 'Avancé',
+        port: 'Port',
+        encryption: 'Chiffrement',
+        sentCopyServer: 'Enregistrées par le serveur',
+        sentCopyClient: "Enregistrées par l'application",
+        sentFolder: 'Dossier Envoyés',
+        verifyCertificate: 'Vérifier le certificat du serveur',
+        quotaProject: 'Projet de quota',
+        quotaPerUser: 'Unités par utilisateur et par minute',
+        quotaPerProject: 'Unités par projet et par minute',
+        errors: {
+          required: 'Ce champ est obligatoire.',
+          name: 'Commencez par une lettre et utilisez des lettres, des chiffres, _ ou -.',
+          nameTaken: 'Ce nom est déjà utilisé.',
+          port: 'Saisissez un port de 1 à 65535.',
+          positiveInteger: 'Saisissez un nombre entier supérieur à 0.',
+          range: 'Saisissez un nombre entier de {{min}} à {{max}}.',
+        },
       },
     },
   },

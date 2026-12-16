@@ -21,6 +21,10 @@ import type {
   MailMessage,
   MailMessageSummary,
   MailSettingsOverview,
+  MailSettingsProviderView,
+  MailCreateSettingsProviderInput,
+  MailUpdateRuntimeSettingsInput,
+  MailUpdateSettingsProviderInput,
   MailTeamAccountView,
   MailUpdateMessageInput,
   MailMoveMessageInput,
@@ -52,6 +56,11 @@ export type {
   MailSettingValue,
   MailSettingsOverview,
   MailSettingsProviderView,
+  MailSettingsConfiguration,
+  MailProviderServerInput,
+  MailCreateSettingsProviderInput,
+  MailUpdateRuntimeSettingsInput,
+  MailUpdateSettingsProviderInput,
   MailTeamAccountView,
   MailAccountStatus,
   KnownMailAccountStatus,
@@ -355,6 +364,51 @@ export class MailClient {
     return this.client
       .request<DataResponse<MailSettingsOverview>>({
         path: 'mail/settings/overview',
+      })
+      .then((response) => response.data);
+  }
+
+  /** Save a new Provider members can connect through at once; needs `mail.admin/manage`. */
+  public createSettingsProvider(
+    input: MailCreateSettingsProviderInput,
+  ): Promise<MailSettingsProviderView> {
+    return this.post<MailSettingsProviderView>(
+      'mail/settings/providers',
+      input,
+    );
+  }
+
+  /** Change a Provider saved at runtime; needs `mail.admin/manage`. */
+  public updateSettingsProvider(
+    name: string,
+    input: MailUpdateSettingsProviderInput,
+  ): Promise<MailSettingsProviderView> {
+    return this.client
+      .request<DataResponse<MailSettingsProviderView>>({
+        path: `mail/settings/providers/${encodeURIComponent(name)}`,
+        method: 'PATCH',
+        json: input,
+      })
+      .then((response) => response.data);
+  }
+
+  /** Remove a Provider saved at runtime that no account uses; needs `mail.admin/manage`. */
+  public deleteSettingsProvider(name: string): Promise<void> {
+    return this.client.request<void>({
+      path: `mail/settings/providers/${encodeURIComponent(name)}`,
+      method: 'DELETE',
+    });
+  }
+
+  /** Change the synchronization interval, batch size and log retention; needs `mail.admin/manage`. */
+  public updateRuntimeSettings(
+    input: MailUpdateRuntimeSettingsInput,
+  ): Promise<MailSettingsOverview['runtime']> {
+    return this.client
+      .request<DataResponse<MailSettingsOverview['runtime']>>({
+        path: 'mail/settings/runtime',
+        method: 'PATCH',
+        json: input,
       })
       .then((response) => response.data);
   }

@@ -21,6 +21,23 @@ export const RUNTIME_ENVIRONMENT_VARIABLES = {
   jobs: 'MAIL_JOBS',
 } as const;
 
+/** The runtime settings the page edits, with the label of each input and the bounds the server accepts. */
+export const RUNTIME_FORM_FIELDS = [
+  {
+    key: 'automaticSyncIntervalMinutes',
+    label: 'automaticSyncIntervalInput',
+    min: 1,
+    max: 10_080,
+  },
+  { key: 'syncBatchSize', label: 'syncBatchSize', min: 1, max: 200 },
+  { key: 'logRetentionDays', label: 'logRetentionInput', min: 0, max: 3650 },
+] as const;
+
+/** Whether any of those settings can be changed here. */
+export const hasEditableRuntimeSettings = (
+  runtime: MailSettingsOverview['runtime'],
+): boolean => RUNTIME_FORM_FIELDS.some(({ key }) => runtime[key].editable);
+
 /**
  * The address a browser lands on: the server answers a configured absolute URL as is and a path under the
  * application's base path, which this resolves against the page's own origin.

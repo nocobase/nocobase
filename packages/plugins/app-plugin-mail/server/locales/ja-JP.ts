@@ -59,6 +59,19 @@ const jaJP: LocaleResource<typeof enUS> = {
     syncRunNotFound: 'メール同期実行が見つかりませんでした。',
     messageNotFound: 'メールメッセージが見つかりませんでした。',
     authorizationStateRequired: 'メール認証状態が必要です。',
+    settingsChanged:
+      '設定が他の人によって変更されました。再読み込みしてからもう一度お試しください。',
+    settingsStoreDisabled:
+      'このアプリケーションには設定ストアがないため、設定は config.yml でのみ変更できます。',
+    settingsSecretKeys:
+      'ここでシークレットを保存する前に、config.yml で secrets.keys を設定してください。',
+    settingsRejected:
+      '設定が受け付けられませんでした。値を確認してもう一度お試しください。',
+    providerNameTaken: 'この名前はすでに使用されています。',
+    providerInUse: 'このプロバイダーで接続しているアカウントがあります。',
+    providerReadOnly:
+      'このプロバイダーは config.yml で設定されており、そこでのみ変更できます。',
+    providerNotFound: 'このプロバイダーはもう存在しません。',
   },
 };
 

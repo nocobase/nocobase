@@ -50,7 +50,7 @@ describe('Mail pages', () => {
     expect(routes.get('mailSettings')).toMatchObject({
       authz: MAIL_PAGES.settings,
     });
-    // Only someone who may use Mail sees Mail accounts in personal settings.
+    // Only someone who may use Mail sees My mailboxes in personal settings.
     expect(routes.get('mailAccounts')).toMatchObject({
       parent: 'integrations',
       path: '/mail',

@@ -77,7 +77,7 @@ export interface MailAccountsPageProps {
   >;
   /**
    * Renders the accounts inside a page that has its own title and its own tabs for templates, signatures and labels,
-   * such as the plugin's personal Mail accounts page: no page title and no buttons opening those managers.
+   * such as the plugin's personal My mailboxes page: no page title and no buttons opening those managers.
    */
   readonly embedded?: boolean;
 }
@@ -510,7 +510,7 @@ export function MailAccountsView({
             defaultValue:
               'Connect and manage your mail accounts and choose when to start synchronizing messages.',
           })}
-          title={t('nav.devAccounts', { defaultValue: 'Mail accounts' })}
+          title={t('nav.devAccounts', { defaultValue: 'My mailboxes' })}
         />
       )}
       {reauthorizationAccounts.length > 0 ? (
@@ -560,7 +560,7 @@ export function MailAccountsView({
                 size='sm'
                 variant='outline'
               >
-                {t('personal.goToMail', { defaultValue: 'Go to Mail' })}
+                {t('personal.goToMail', { defaultValue: 'Go to Mailboxes' })}
                 <ArrowRight aria-hidden='true' />
               </Button>
             ) : null}
@@ -846,7 +846,7 @@ export function MailAccountsView({
                         variant='outline'
                       >
                         {t('personal.goToMailSettings', {
-                          defaultValue: 'Go to Mailbox connections',
+                          defaultValue: 'Go to mailbox settings',
                         })}
                         <ArrowRight aria-hidden='true' />
                       </Button>

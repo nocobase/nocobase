@@ -13,6 +13,7 @@ import {
   type MailProviderServerSummary,
   type MailProviderSettingsSummary,
   type MailProviderView,
+  type MailSettingsConfiguration,
   type MailSettingSource,
   type MailSettingsOverview,
   type MailSettingValue,
@@ -38,6 +39,12 @@ export interface MailSettingsOverviewInput {
     readonly defaults: Readonly<Record<string, unknown>>;
     readonly overrides: Readonly<Record<string, unknown>>;
   };
+  /** How the settings can be changed at runtime; absent when they cannot. */
+  readonly configuration?: MailSettingsConfiguration;
+  /** Whether the configuration store supplies a path below `mail`. */
+  readonly isStored?: (path: string) => boolean;
+  /** Whether a value saved for a path below `mail` would apply. */
+  readonly isEditable?: (path: string) => boolean;
 }
 
 /**
@@ -59,6 +66,7 @@ export function buildMailSettingsOverview(
       mailSectionEnvironmentMappings,
     ))
       if (mapping.path === path && env[variable]?.trim()) return 'environment';
+    if (input.isStored?.(path)) return 'store';
     if (!input.layers) return 'unknown';
     if (overrides?.[path] !== undefined) return 'config';
     if (
@@ -71,7 +79,11 @@ export function buildMailSettingsOverview(
   const setting = <T>(
     path: keyof MailConfig,
     value: T,
-  ): MailSettingValue<T> => ({ value, source: source(path) });
+  ): MailSettingValue<T> => ({
+    value,
+    source: source(path),
+    ...(input.isEditable?.(path) ? { editable: true } : {}),
+  });
 
   const countsOf = (name: string, type: string) =>
     accountCounts.filter(
@@ -83,6 +95,7 @@ export function buildMailSettingsOverview(
       .reduce((sum, count) => sum + count.count, 0);
 
   return {
+    ...(input.configuration ? { configuration: input.configuration } : {}),
     providers: input.providers.map((provider) => {
       const counts = countsOf(provider.name, provider.type);
       return {
@@ -103,6 +116,10 @@ export function buildMailSettingsOverview(
           .filter((count) => count.status === 'reauthorizationRequired')
           .reduce((sum, count) => sum + count.count, 0),
         enabled: provider.enabled !== false,
+        ...(provider.configured !== false &&
+        input.isStored?.(`providers.${provider.name}`)
+          ? { editable: true }
+          : {}),
         settings: summarizeProviderSettings(
           provider.configured === false
             ? undefined

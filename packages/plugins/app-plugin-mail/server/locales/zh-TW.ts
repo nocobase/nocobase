@@ -47,6 +47,16 @@ const zhTW: LocaleResource<typeof enUS> = {
     syncRunNotFound: '未找到郵件同步執行。',
     messageNotFound: '未找到郵件訊息。',
     authorizationStateRequired: '需要郵件授權狀態。',
+    settingsChanged: '設定剛被其他人修改過，請重新整理後再試。',
+    settingsStoreDisabled:
+      '此應用未啟用設定儲存，只能在 config.yml 中修改設定。',
+    settingsSecretKeys:
+      '請先在 config.yml 中設定 secrets.keys，再於此儲存密鑰。',
+    settingsRejected: '設定未被接受，請檢查填寫的內容後再試。',
+    providerNameTaken: '此名稱已被使用。',
+    providerInUse: '仍有帳號透過此提供者連線。',
+    providerReadOnly: '此提供者來自 config.yml，只能在其中修改。',
+    providerNotFound: '此提供者已不存在。',
   },
 };
 

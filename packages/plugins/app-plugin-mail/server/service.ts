@@ -1,4 +1,5 @@
 import {
+  currentMailValue,
   DEFAULT_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES,
   resolveMailAutomaticSyncIntervalMinutes,
   resolveMailSyncBatchSize,
@@ -62,12 +63,15 @@ export class DefaultMailService implements MailService {
   private readonly submissions: MailSubmissionsService;
   private readonly management: MailManagementService;
   public constructor(dependencies: DefaultMailServiceDependencies) {
-    const syncBatchSize = resolveMailSyncBatchSize(dependencies.syncBatchSize);
-    const defaultAutomaticSyncIntervalMinutes =
+    const syncBatchSize = () =>
+      resolveMailSyncBatchSize(currentMailValue(dependencies.syncBatchSize));
+    syncBatchSize();
+    const defaultAutomaticSyncIntervalMinutes = () =>
       resolveMailAutomaticSyncIntervalMinutes(
-        dependencies.defaultAutomaticSyncIntervalMinutes ??
+        currentMailValue(dependencies.defaultAutomaticSyncIntervalMinutes) ??
           DEFAULT_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES,
       );
+    defaultAutomaticSyncIntervalMinutes();
     const sendMail = new SendMailOperation({
       ...dependencies,
       outbox: dependencies.outbox,

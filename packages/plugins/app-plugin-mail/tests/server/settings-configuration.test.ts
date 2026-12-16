@@ -1,0 +1,327 @@
+import {
+  authenticationToken,
+  type Auth,
+} from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AppAuthorization,
+} from '@nocobase/app-plugin-authorization';
+import { AppConfig, defaultAppConfigs } from '@nocobase/app-server/config';
+import { defineServerPlugins } from '@nocobase/app-server/plugins';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  defineAppRuntime,
+  resolveAppRuntime,
+} from '@nocobase/app-server/runtime';
+import { ApiError } from '@nocobase/app-server/router';
+import {
+  applyConfigStoreChanges,
+  ConfigRevisionConflictError,
+  ConfigStoreError,
+  type ConfigStoreSnapshot,
+} from '@nocobase/config';
+import { ServiceContainer } from '@nocobase/service-provider';
+import { Hono } from 'hono';
+import { describe, expect, it } from 'vitest';
+
+import { mailConfig, type MailConfig } from '../../server/config.js';
+import { mailServiceToken } from '../../server/tokens.js';
+import type { MailService } from '../../server/types.js';
+import type { MailSettingsOverview } from '../../shared/mail.js';
+import { mailApiRoutes, testMailAuthorization } from '../helpers/api-routes.js';
+
+const server = { host: 'mail.example.com', port: 993, secure: true };
+
+const gmail = {
+  name: 'google',
+  type: 'gmail',
+  clientId: 'client-1',
+  clientSecret: 'fixture-client-secret',
+};
+
+/** The settings routes over the application's real configuration and a store kept in memory. */
+async function settings({
+  actions = ['read', 'manage'],
+  accounts = {},
+  store = true,
+}: {
+  readonly actions?: readonly string[];
+  readonly accounts?: Readonly<Record<string, number>>;
+  readonly store?: boolean;
+} = {}) {
+  const runtime = await resolveAppRuntime(
+    defineAppRuntime({
+      createAppConfig: () =>
+        new AppConfig().load({
+          name: 'configuration-file',
+          read: async () => ({
+            kind: 'map',
+            value: {
+              mail: {
+                providers: {
+                  deployed: { type: 'imap-smtp', imap: server, smtp: server },
+                },
+              },
+            },
+          }),
+        }),
+      defaultConfigs: defaultAppConfigs({ mail: mailConfig }),
+      plugins: defineServerPlugins([]),
+      serviceProviders: [],
+      routes: [],
+    }),
+    {
+      id: 'mail-settings-test',
+      appName: 'mail-settings-test',
+      basePath: '',
+      mode: 'embedded',
+      paths: { rootDir: process.cwd() },
+      env: { MAIL_SYNC_BATCH_SIZE: '150' },
+      registerDisposer(): void {},
+    },
+  );
+  const { config } = runtime;
+  let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+  if (store)
+    await config.attachStore({
+      name: 'memory',
+      shared: false,
+      read: async () => snapshot,
+      write: async (changes, { expectedRevision }) => {
+        if (expectedRevision !== snapshot.revision)
+          throw new ConfigRevisionConflictError();
+        snapshot = {
+          revision: String(Number(snapshot.revision) + 1),
+          entries: applyConfigStoreChanges(snapshot.entries, changes),
+        };
+        return snapshot;
+      },
+    });
+  // The application installs the full translation; its statuses are what the routes pass on.
+  config.toApiError = async (error) =>
+    error instanceof ConfigStoreError
+      ? new ApiError({
+          status:
+            error.code === 'CONFIG_REVISION_CONFLICT'
+              ? 'ABORTED'
+              : 'FAILED_PRECONDITION',
+          reason: error.code,
+          domain: 'config',
+          message: error.message,
+        })
+      : undefined;
+
+  const container = new ServiceContainer();
+  container.instance(authenticationToken, {
+    required: () => async (context, next) => {
+      context.set('auth', { user: { id: 'admin' }, session: {} });
+      await next();
+    },
+  } as Auth);
+  container.instance(authorizationToken, {
+    middleware: () => async (context, next) => {
+      context.set(
+        'authz',
+        testMailAuthorization(
+          async ({ resource, action }) =>
+            resource.id === 'mail.admin' && actions.includes(action),
+        ),
+      );
+      await next();
+    },
+  } as unknown as AppAuthorization);
+  container.instance(mailServiceToken, {
+    listProviders: async () =>
+      Object.entries(config.get<MailConfig>('mail')!.providers).map(
+        ([name, provider]) => ({
+          name,
+          type: provider.type,
+          label: provider.type,
+          capabilities: {},
+          configured: true,
+          enabled: provider.enabled !== false,
+        }),
+      ),
+    countAccountsByProvider: async () =>
+      Object.entries(accounts).map(([providerName, count]) => ({
+        providerName,
+        providerType: 'gmail',
+        status: 'active',
+        count,
+      })),
+  } as unknown as MailService);
+  const router = new Hono().route(
+    '/',
+    await mailApiRoutes.createRouter({
+      config,
+      container,
+      publicBasePath: '',
+    } as unknown as AppPluginApplication),
+  );
+  const call = async (method: string, path: string, body?: unknown) => {
+    const response = await router.request(`/mail/settings/${path}`, {
+      method,
+      ...(body === undefined
+        ? {}
+        : {
+            body: JSON.stringify(body),
+            headers: { 'content-type': 'application/json' },
+          }),
+    });
+    const text = await response.text();
+    return {
+      status: response.status,
+      text,
+      body: text ? JSON.parse(text) : undefined,
+    };
+  };
+  const overview = async (): Promise<MailSettingsOverview> =>
+    (await call('GET', 'overview')).body.data;
+  const mail = () => config.get<MailConfig>('mail')!;
+  return { call, overview, mail };
+}
+
+describe('Mail settings saved at runtime', () => {
+  it('adds, changes and removes a Provider at once without ever answering its secret', async () => {
+    const { call, overview, mail } = await settings();
+
+    const created = await call('POST', 'providers', gmail);
+    expect(created.status).toBe(201);
+    expect(created.text).not.toContain(gmail.clientSecret);
+    expect(created.body.data).toMatchObject({
+      name: 'google',
+      editable: true,
+      enabled: true,
+      settings: { clientId: 'client-1', secrets: { clientSecret: true } },
+    });
+    expect(mail().providers.google).toMatchObject({ clientId: 'client-1' });
+
+    const { revision } = (await overview()).configuration!;
+    const updated = await call('PATCH', 'providers/google', {
+      revision,
+      clientId: 'client-2',
+      enabled: false,
+      pushTopicName: 'projects/p/topics/t',
+    });
+    expect(updated.status).toBe(200);
+    expect(mail().providers.google).toEqual({
+      type: 'gmail',
+      clientId: 'client-2',
+      clientSecret: gmail.clientSecret,
+      enabled: false,
+      pushTopicName: 'projects/p/topics/t',
+    });
+
+    const cleared = await call('PATCH', 'providers/google', {
+      revision: (await overview()).configuration!.revision,
+      pushTopicName: null,
+    });
+    expect(cleared.status).toBe(200);
+    expect(mail().providers.google).not.toHaveProperty('pushTopicName');
+
+    expect((await call('DELETE', 'providers/google')).status).toBe(204);
+    expect(mail().providers).not.toHaveProperty('google');
+  });
+
+  it('refuses a taken name, an outdated revision, invalid input and fields of another type', async () => {
+    const { call, mail } = await settings();
+    expect(
+      (await call('POST', 'providers', { ...gmail, name: 'deployed' })).body,
+    ).toMatchObject({ error: { reason: 'MAIL_PROVIDER_NAME_TAKEN' } });
+    for (const invalid of [
+      { ...gmail, name: 'a.b' },
+      { ...gmail, clientSecret: ' ' },
+      { ...gmail, tenant: 'common' },
+      { name: 'imap', type: 'imap-smtp', imap: server },
+    ])
+      expect((await call('POST', 'providers', invalid)).status).toBe(400);
+
+    await call('POST', 'providers', gmail);
+    expect(
+      await call('PATCH', 'providers/google', { revision: '0', clientId: 'x' }),
+    ).toMatchObject({
+      status: 409,
+      body: { error: { reason: 'CONFIG_REVISION_CONFLICT' } },
+    });
+    expect(
+      (
+        await call('PATCH', 'providers/google', {
+          revision: '1',
+          tenant: 'common',
+        })
+      ).status,
+    ).toBe(400);
+    expect(mail().providers.google.clientId).toBe('client-1');
+  });
+
+  it('keeps Providers from config.yml read only and Providers in use in place', async () => {
+    const { call, overview, mail } = await settings({
+      accounts: { google: 2 },
+    });
+    const deployed = (await overview()).providers[0];
+    expect(deployed).toMatchObject({ name: 'deployed' });
+    expect(deployed).not.toHaveProperty('editable');
+    for (const [method, body] of [
+      ['PATCH', { revision: '0', enabled: false }],
+      ['DELETE', undefined],
+    ] as const)
+      expect(await call(method, 'providers/deployed', body)).toMatchObject({
+        status: 400,
+        body: { error: { reason: 'MAIL_PROVIDER_READ_ONLY' } },
+      });
+    expect((await call('DELETE', 'providers/missing')).status).toBe(404);
+
+    await call('POST', 'providers', gmail);
+    expect(await call('DELETE', 'providers/google')).toMatchObject({
+      status: 400,
+      body: { error: { reason: 'MAIL_PROVIDER_IN_USE' } },
+    });
+    expect(mail().providers).toHaveProperty('google');
+  });
+
+  it('changes the runtime settings at once, reporting where each value comes from', async () => {
+    const { call, overview, mail } = await settings();
+    const saved = await call('PATCH', 'runtime', {
+      revision: '0',
+      automaticSyncIntervalMinutes: 15,
+      logRetentionDays: 0,
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data).toMatchObject({
+      automaticSyncIntervalMinutes: {
+        value: 15,
+        source: 'store',
+        editable: true,
+      },
+      logRetentionDays: { value: 0, source: 'store' },
+      syncBatchSize: { value: 150, source: 'environment' },
+    });
+    expect(saved.body.data.syncBatchSize).not.toHaveProperty('editable');
+    expect(mail().automaticSyncIntervalMs).toBe(900_000);
+
+    await call('PATCH', 'runtime', {
+      revision: (await overview()).configuration!.revision,
+      automaticSyncIntervalMinutes: null,
+    });
+    expect(mail().automaticSyncIntervalMs).toBe(300_000);
+  });
+
+  it('lets only people who manage Mail change settings, and nobody without a configuration store', async () => {
+    const reader = await settings({ actions: ['read'] });
+    expect((await reader.overview()).configuration).toEqual({
+      revision: '0',
+      storeEnabled: true,
+      canManage: false,
+    });
+    expect((await reader.call('POST', 'providers', gmail)).status).toBe(403);
+
+    const storeless = await settings({ store: false });
+    expect((await storeless.overview()).configuration).toMatchObject({
+      storeEnabled: false,
+    });
+    expect(await storeless.call('POST', 'providers', gmail)).toMatchObject({
+      status: 400,
+      body: { error: { reason: 'CONFIG_STORE_DISABLED' } },
+    });
+  });
+});

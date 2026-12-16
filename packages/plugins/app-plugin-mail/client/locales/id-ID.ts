@@ -39,11 +39,11 @@ const idID: LocaleResource<typeof enUS> = {
   },
   nav: {
     myAccounts: 'Kotak surat saya',
-    mail: 'Surat',
+    mail: 'Kotak surat',
     unread: '{{count}} pesan yang belum dibaca',
     syncLogs: 'Sinkronisasi log',
     sendLogs: 'Kirim log',
-    devAccounts: 'Akun surat',
+    devAccounts: 'Kotak surat saya',
     devBulkSend: 'Pengiriman massal',
   },
   actions: {
@@ -134,7 +134,7 @@ const idID: LocaleResource<typeof enUS> = {
     retry: 'Coba lagi',
     noAccountsTitle: 'Hubungkan kotak surat pertama Anda',
     connectAccount: 'Hubungkan akun email',
-    title: 'Surat',
+    title: 'Kotak surat',
     allAccounts: 'Semua akun',
     allMail: 'Semua surat',
     search: 'Cari email',
@@ -167,7 +167,7 @@ const idID: LocaleResource<typeof enUS> = {
       forums: 'Forum',
     },
     noAccounts:
-      'Hubungkan akun email dari halaman akun Mail untuk melihat pesan yang disinkronkan.',
+      'Hubungkan kotak surat di Kotak surat saya untuk melihat pesan yang disinkronkan.',
     empty: 'Tidak ada pesan yang cocok dengan tampilan kotak surat ini.',
     selectMessage: 'Pilih pesan untuk membacanya.',
     conversation: 'Pesan {{count}} dalam percakapan ini',
@@ -381,8 +381,8 @@ const idID: LocaleResource<typeof enUS> = {
       'Ditambahkan ke pesan baru yang ditulis dari akun ini. Setiap akun memiliki satu tanda tangan default.',
     imageTooLarge: 'Pilih gambar berukuran 512 KB atau kurang.',
     imageUnsupported: 'Pilih gambar PNG, JPEG, GIF, atau WebP.',
-    goToMail: 'Buka Mail',
-    goToMailSettings: 'Buka Koneksi kotak surat',
+    goToMail: 'Buka Kotak surat',
+    goToMailSettings: 'Buka pengaturan kotak surat',
     goToAccounts: 'Buka Akun',
     signaturesNeedAccount:
       'Tanda tangan dimiliki oleh akun email. Hubungkan akun terlebih dahulu.',
@@ -442,7 +442,7 @@ const idID: LocaleResource<typeof enUS> = {
       pending: 'Pilih folder untuk mulai menyinkronkan',
     },
     providers: {
-      title: 'Tambahkan akun email',
+      title: 'Hubungkan kotak surat',
       description:
         'Pilih jenis akun, lalu otorisasi atau masukkan kredensial kotak surat. Setelah terhubung, pilih folder yang disinkronkan; pesan diimpor mulai dari tanggal sinkronisasi awal. Sinkronisasi awal mungkin memerlukan waktu, tergantung jumlah pesan dan kondisi jaringan. Lihat progres di log sinkronisasi.',
       accountType: 'Jenis akun email',
@@ -469,7 +469,7 @@ const idID: LocaleResource<typeof enUS> = {
       deactivate: 'Nonaktifkan',
       deactivateTitle: 'Nonaktifkan akun email?',
       deactivateDescription:
-        'Akun ini akan berhenti menyinkronkan dan mengirim email dan akan disembunyikan dari pusat Mail. Email yang disinkronkan akan tetap tersedia di manajemen Mail. Anda dapat mengaktifkan kembali akun tersebut nanti.',
+        'Akun ini akan berhenti menyinkronkan dan mengirim email serta disembunyikan dari Kotak surat. Email yang sudah disinkronkan tetap tersedia di Kotak surat tim. Anda dapat mengaktifkan kembali akun ini nanti.',
       deactivateCancel: 'Batal',
       deactivateConfirm: 'Nonaktifkan akun',
       deactivating: 'Menonaktifkan…',
@@ -514,7 +514,7 @@ const idID: LocaleResource<typeof enUS> = {
       close: 'Tutup',
     },
     sendLogs: {
-      eyebrow: 'Surat',
+      eyebrow: 'Kotak surat',
       title: 'Kirim log',
       description: 'Tinjau pengiriman dan hasil pengiriman surat terkini.',
     },
@@ -534,7 +534,7 @@ const idID: LocaleResource<typeof enUS> = {
     title: 'Taman bermain surat',
     description:
       'Latihan pengiriman dan sinkronisasi API terhadap akun yang terhubung. Rute ini dikecualikan dari pembangunan produksi.',
-    accountsTitle: 'Akun surat',
+    accountsTitle: 'Kotak surat saya',
     accountsDescription:
       'Hubungkan dan kelola akun email Anda dan pilih kapan akan mulai menyinkronkan pesan.',
     connectedAccountsTitle: 'Akun terhubung',

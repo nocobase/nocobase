@@ -24,6 +24,10 @@ const mail = vi.hoisted(() => ({
   cancelManagedSyncRun: vi.fn(),
   retryManagedSubmission: vi.fn(),
   cancelManagedSubmission: vi.fn(),
+  createSettingsProvider: vi.fn(),
+  updateSettingsProvider: vi.fn(),
+  deleteSettingsProvider: vi.fn(),
+  updateRuntimeSettings: vi.fn(),
 }));
 
 vi.mock('../../client/runtime.js', () => ({ useMailClient: () => mail }));
@@ -144,35 +148,214 @@ describe('[UI] Mail settings page', () => {
     expect(screen.getByText(`${window.location.origin}/me/mail`)).toBeVisible();
   });
 
-  it('lists the configured Providers with what needs attention, and their configuration read only', async () => {
+  const rowOf = async (name: string): Promise<HTMLElement> =>
+    // Each Provider is also a phone card, which jsdom shows beside the table.
+    (await screen.findAllByRole('button', { name }))
+      .map((button) => button.closest('tr'))
+      .find((row) => row !== null)!;
+  const manage = (providers = overview.providers) =>
+    mail.getSettingsOverview.mockResolvedValue({
+      ...overview,
+      providers,
+      configuration: { revision: '7', storeEnabled: true, canManage: true },
+      runtime: {
+        ...overview.runtime,
+        automaticSyncIntervalMinutes: { ...setting(5), editable: true },
+        logRetentionDays: { ...setting(90), editable: true },
+      },
+    });
+  const openMenu = async (
+    user: ReturnType<typeof userEvent.setup>,
+    name: string,
+  ) =>
+    user.click(
+      within(await rowOf(name)).getByRole('button', {
+        name: `Actions for ${name}`,
+      }),
+    );
+
+  it('lists the configured Providers in a table and narrows them by type, status and search', async () => {
+    const user = userEvent.setup();
     await render();
 
-    const rows = await screen.findAllByRole('listitem');
-    const row = (name: string) =>
-      rows.find((item) => within(item).queryByText(name))!;
-    expect(within(row('company-imap')).queryByText('Needs attention')).toBe(
-      null,
+    expect(await rowOf('intranet-imap')).toHaveTextContent(
+      'TLS certificate verification is turned off',
     );
-    expect(row('intranet-imap')).toHaveTextContent(
-      /Needs attention.*TLS certificate verification is turned off/,
-    );
-    expect(row('gmail')).toHaveTextContent(
+    expect(await rowOf('gmail')).toHaveTextContent(
       '2 accounts need their members to reauthorize.',
     );
-    expect(row('gmail')).toHaveTextContent('No pushTopicName');
-    expect(row('legacy')).toHaveTextContent(
+    expect(await rowOf('legacy')).toHaveTextContent(
       /Disabled.*2 connected accounts have stopped syncing and sending/,
     );
-    expect(screen.queryByRole('button', { name: /^(Add|Edit|Delete)/ })).toBe(
-      null,
-    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'View gmail' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'Search Providers' }),
+      'GMAIL',
+    );
+    expect(screen.queryByRole('button', { name: 'company-imap' })).toBe(null);
+    expect(await rowOf('gmail')).toBeVisible();
+  });
+
+  it('opens Providers read only for people who may not change them', async () => {
+    await render();
+    fireEvent.click(
+      within(await rowOf('gmail')).getByRole('button', { name: 'gmail' }),
+    );
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Client Secret');
     expect(within(dialog).getByText('Set')).toBeVisible();
-    expect(dialog).toHaveTextContent(
-      'https://app.example.com/mail/oauth/callback',
+    expect(within(dialog).queryByRole('textbox')).toBe(null);
+    expect(screen.queryByRole('button', { name: 'Add Provider' })).toBe(null);
+  });
+
+  it('adds a Provider once its fields are valid and shows why the server refused it', async () => {
+    const user = userEvent.setup();
+    manage();
+    mail.createSettingsProvider
+      .mockRejectedValueOnce(new Error('refused'))
+      .mockResolvedValue(provider({ name: 'imap' }));
+    await render();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Add Provider' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Add Provider' });
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    const name = within(dialog).getByRole('textbox', { name: /^Name/ });
+    await user.clear(name);
+    await user.type(name, 'gmail');
+    await user.click(save);
+    expect(dialog).toHaveTextContent('This name is already in use.');
+    expect(mail.createSettingsProvider).not.toHaveBeenCalled();
+
+    await user.clear(name);
+    await user.type(name, 'company');
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /^IMAP server/ }),
+      'imap.acme.com',
+    );
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /^SMTP server/ }),
+      'smtp.acme.com',
+    );
+    await user.click(save);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'refused',
+    );
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    expect(mail.createSettingsProvider).toHaveBeenLastCalledWith({
+      name: 'company',
+      type: 'imap-smtp',
+      imap: {
+        host: 'imap.acme.com',
+        port: 993,
+        secure: true,
+        rejectUnauthorized: true,
+      },
+      smtp: {
+        host: 'smtp.acme.com',
+        port: 465,
+        secure: true,
+        rejectUnauthorized: true,
+      },
+      sentCopyMode: 'server',
+      sentFolder: null,
+    });
+    expect(mail.getSettingsOverview).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the saved secret when a Provider is edited without typing a new one', async () => {
+    const user = userEvent.setup();
+    manage([
+      provider({
+        name: 'gmail',
+        type: 'gmail',
+        connection: 'oauth',
+        editable: true,
+        settings: { clientId: 'id', secrets: { clientSecret: true } },
+      }),
+    ]);
+    mail.updateSettingsProvider.mockResolvedValue(provider({}));
+    await render();
+    await openMenu(user, 'gmail');
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Provider' });
+    const clientId = within(dialog).getByRole('textbox', {
+      name: /^Client ID/,
+    });
+    await user.clear(clientId);
+    await user.type(clientId, 'id-2');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mail.updateSettingsProvider).toHaveBeenCalledWith('gmail', {
+        revision: '7',
+        clientId: 'id-2',
+        pushTopicName: null,
+        quota: {
+          projectId: null,
+          unitsPerUserPerMinute: null,
+          unitsPerProjectPerMinute: null,
+        },
+      }),
+    );
+  });
+
+  it('asks before disabling a Provider in use and never deletes it', async () => {
+    const user = userEvent.setup();
+    manage([provider({ editable: true }), provider({ name: 'deployed' })]);
+    mail.updateSettingsProvider.mockResolvedValue(provider({}));
+    await render();
+
+    await openMenu(user, 'company-imap');
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    const inUse = await screen.findByRole('alertdialog');
+    expect(inUse).toHaveTextContent('2 accounts are still connected.');
+    expect(within(inUse).queryByRole('button', { name: 'Delete' })).toBe(null);
+    await user.click(within(inUse).getByRole('button', { name: 'Cancel' }));
+
+    await openMenu(user, 'company-imap');
+    await user.click(await screen.findByRole('menuitem', { name: 'Disable' }));
+    const disable = await screen.findByRole('alertdialog', {
+      name: 'Disable company-imap?',
+    });
+    expect(mail.updateSettingsProvider).not.toHaveBeenCalled();
+    await user.click(within(disable).getByRole('button', { name: 'Disable' }));
+    await waitFor(() =>
+      expect(mail.updateSettingsProvider).toHaveBeenCalledWith('company-imap', {
+        revision: '7',
+        enabled: false,
+      }),
+    );
+
+    await openMenu(user, 'deployed');
+    expect(await screen.findByRole('menuitem', { name: 'View' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBe(null);
+  });
+
+  it('edits the runtime settings the environment does not set', async () => {
+    const user = userEvent.setup();
+    manage();
+    mail.updateRuntimeSettings.mockResolvedValue(overview.runtime);
+    await render('/?tab=runtime');
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('textbox', { name: 'Messages per sync batch' }),
+    ).toBeDisabled();
+    const interval = within(dialog).getByRole('textbox', {
+      name: 'Automatic synchronization interval (minutes)',
+    });
+    await user.clear(interval);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(dialog).toHaveTextContent('Enter a whole number from 1 to 10080.');
+    await user.type(interval, '15');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+        revision: '7',
+        automaticSyncIntervalMinutes: 15,
+      }),
     );
   });
 

@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { BookOpen, Info } from 'lucide-react';
+import { BookOpen, Pencil } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
@@ -10,7 +10,11 @@ import type {
   MailSettingValue,
 } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
-import { absoluteUrl, RUNTIME_ENVIRONMENT_VARIABLES } from './model.js';
+import {
+  absoluteUrl,
+  hasEditableRuntimeSettings,
+  RUNTIME_ENVIRONMENT_VARIABLES,
+} from './model.js';
 import { SkeletonRows } from '../../components/mail-skeleton-rows.js';
 import { TabError } from '../../components/mail-tab-error.js';
 import { CopyField, SourceBadge } from './shared.js';
@@ -25,14 +29,16 @@ interface RuntimeRow {
 }
 
 /**
- * The runtime configuration, read only, in three groups: each value with where it comes from and, for an environment
- * variable, which one. Nothing here can be edited; the guide says how.
+ * The runtime configuration in three groups: each value with where it comes from and, for an environment variable, which
+ * one. `onEdit` opens the synchronization and log settings; the guide says how to change the rest.
  */
 export function RuntimeTab({
   overview,
+  onEdit,
   onOpenGuide,
 }: {
   readonly overview: MailSettingsResource<MailSettingsOverview>;
+  readonly onEdit?: () => void;
   readonly onOpenGuide: () => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -170,11 +176,28 @@ export function RuntimeTab({
           data-slot='mail-runtime-group'
           key={group}
         >
-          <h2 className='border-b bg-muted/30 px-4 py-3 text-sm font-semibold'>
-            {t(`pages.settings.runtime.groups.${group}`, {
-              defaultValue: group,
-            })}
-          </h2>
+          <header className='flex min-h-12 items-center justify-between gap-3 border-b bg-muted/30 px-4 py-2'>
+            <h2 className='text-sm font-semibold'>
+              {t(`pages.settings.runtime.groups.${group}`, {
+                defaultValue: group,
+              })}
+            </h2>
+            {group === 'sync' &&
+            onEdit &&
+            hasEditableRuntimeSettings(runtime) ? (
+              <Button onClick={onEdit} size='sm' variant='outline'>
+                <Pencil aria-hidden='true' className='size-4' />
+                {t('pages.settings.providers.edit', { defaultValue: 'Edit' })}
+              </Button>
+            ) : (
+              <Button onClick={onOpenGuide} size='sm' variant='outline'>
+                <BookOpen aria-hidden='true' className='size-4' />
+                {t('pages.settings.howToChange', {
+                  defaultValue: 'How to change',
+                })}
+              </Button>
+            )}
+          </header>
           <dl className='divide-y'>
             {rows.map((row) => {
               const setting = runtime[row.key] as MailSettingValue<unknown>;
@@ -218,24 +241,6 @@ export function RuntimeTab({
           </dl>
         </section>
       ))}
-      <footer className='flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between'>
-        <span className='flex items-start gap-2'>
-          <Info aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
-          {t('pages.settings.runtime.readOnly', {
-            defaultValue:
-              'Read only: these settings come from config.yml and MAIL_* environment variables and apply after a restart.',
-          })}
-        </span>
-        <Button
-          className='self-start sm:self-auto'
-          onClick={onOpenGuide}
-          size='sm'
-          variant='outline'
-        >
-          <BookOpen aria-hidden='true' className='size-4' />
-          {t('pages.settings.howToChange', { defaultValue: 'How to change' })}
-        </Button>
-      </footer>
     </div>
   );
 }

@@ -102,8 +102,8 @@ describe('Mail section environment integration', () => {
       { type: 'imap-smtp', imap: endpoint, smtp: { ...endpoint, port: 465 } },
     ]) {
       await expect(preview(entry)).resolves.toMatchObject({
-        takesEffect: 'restart',
-        pendingRestartAll: [],
+        takesEffect: 'now',
+        pendingRestart: [],
       });
     }
     for (const entry of [

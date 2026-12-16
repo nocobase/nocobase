@@ -21,9 +21,11 @@ import {
   type DescribeRouteOptions,
   type ApiResponseObject,
 } from '@nocobase/app-server/router';
+import type { AppConfigAccessor } from '@nocobase/app-server/config';
 import { getRequestLocale, getRequestTranslator } from '@nocobase/i18n/server';
 import { type Context, type MiddlewareHandler, type ErrorHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { toMailSettingsError } from './settings-configuration.js';
 import { MailIdempotencyConflictError } from './operations/send-mail.js';
 import {
   MAIL_ACCESS,
@@ -408,6 +410,7 @@ function toMailApiError(error: unknown, context: Context): unknown {
         context,
         originalMessageLocale(error.reason) ??
           imapMoveLocale(error.reason) ??
+          settingsLocale(error.reason) ??
           (error.reason === 'MAIL_MESSAGE_NOT_FOUND'
             ? 'errors.messageNotFound'
             : error.reason === 'MAIL_SYNC_RUN_NOT_FOUND'
@@ -562,6 +565,18 @@ function imapMoveLocale(reason: string): string | undefined {
   )[reason];
 }
 
+function settingsLocale(reason: string): string | undefined {
+  return (
+    {
+      MAIL_PROVIDER_NAME_TAKEN: 'errors.providerNameTaken',
+      MAIL_PROVIDER_IN_USE: 'errors.providerInUse',
+      MAIL_PROVIDER_READ_ONLY: 'errors.providerReadOnly',
+      MAIL_PROVIDER_NOT_FOUND: 'errors.providerNotFound',
+      MAIL_SETTINGS_READ_ONLY: 'errors.settingsStoreDisabled',
+    } as Record<string, string>
+  )[reason];
+}
+
 /** Bounds the body of a JSON mutation before validation. */
 export const mailJsonBodyLimit = bodyLimit({
   maxSize: MAX_JSON_REQUEST_BYTES,
@@ -585,6 +600,17 @@ export const handleMailApiError: ErrorHandler = (error, context) => {
   return withRetryAfter(apiErrorHandler(apiError, context), apiError);
 };
 
+/** Answers the errors of a route that changes the configuration, its refusals included. */
+export const handleMailSettingsError =
+  (config: AppConfigAccessor): ErrorHandler =>
+  async (error, context) =>
+    handleMailApiError(
+      (await toMailSettingsError(config, error, (key) =>
+        localized(context, key),
+      )) as Error,
+      context,
+    );
+
 /** The request and response schemas of the Mail API. */
 export * from './route-schemas.js';
 /** Mail permission requirements used by the route guards. */
@@ -599,5 +625,14 @@ export {
 } from './config.js';
 /** Builds the settings overview for administrators. */
 export { buildMailSettingsOverview } from './settings-overview.js';
+/** Reads and changes the settings administrators manage at runtime. */
+export {
+  createMailSettingsProvider,
+  deleteMailSettingsProvider,
+  readMailSettingsOverview,
+  readMailSettingsProvider,
+  updateMailRuntimeSettings,
+  updateMailSettingsProvider,
+} from './settings-configuration.js';
 /** The status the Mail settings account list files an account under. */
 export { mailAdminAccountStatus } from '../shared/mail.js';

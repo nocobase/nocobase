@@ -59,6 +59,19 @@ const deDE: LocaleResource<typeof enUS> = {
     syncRunNotFound: 'Der Mail-Synchronisierungslauf wurde nicht gefunden.',
     messageNotFound: 'E-Mail-Nachricht wurde nicht gefunden.',
     authorizationStateRequired: 'E-Mail-Autorisierungsstatus ist erforderlich.',
+    settingsChanged:
+      'Die Konfiguration wurde gerade von jemand anderem geändert. Laden Sie neu und versuchen Sie es erneut.',
+    settingsStoreDisabled:
+      'Diese Anwendung hat keinen Konfigurationsspeicher, daher können Einstellungen nur in config.yml geändert werden.',
+    settingsSecretKeys:
+      'Legen Sie secrets.keys in config.yml fest, bevor Sie hier ein Geheimnis speichern.',
+    settingsRejected:
+      'Die Konfiguration hat diese Einstellungen nicht angenommen. Prüfen Sie die Werte und versuchen Sie es erneut.',
+    providerNameTaken: 'Dieser Name wird bereits verwendet.',
+    providerInUse: 'Über diesen Anbieter sind noch Konten verbunden.',
+    providerReadOnly:
+      'Dieser Anbieter stammt aus config.yml und kann nur dort geändert werden.',
+    providerNotFound: 'Dieser Anbieter existiert nicht mehr.',
   },
 };
 

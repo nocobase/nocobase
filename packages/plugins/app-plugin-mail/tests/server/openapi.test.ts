@@ -165,6 +165,18 @@ const expectedOperations: readonly (readonly [string, string, string])[] = [
   ['get', '/api/mail/settings/syncRuns', 'mailListAdminSyncRuns'],
   ['get', '/api/mail/settings/submissions', 'mailListAdminSubmissions'],
   ['get', '/api/mail/settings/overview', 'mailGetSettingsOverview'],
+  ['post', '/api/mail/settings/providers', 'mailCreateSettingsProvider'],
+  [
+    'patch',
+    '/api/mail/settings/providers/{providerName}',
+    'mailUpdateSettingsProvider',
+  ],
+  [
+    'delete',
+    '/api/mail/settings/providers/{providerName}',
+    'mailDeleteSettingsProvider',
+  ],
+  ['patch', '/api/mail/settings/runtime', 'mailUpdateRuntimeSettings'],
   [
     'post',
     '/api/mail/settings/syncRuns/{syncRunId}/retry',

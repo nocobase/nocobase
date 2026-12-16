@@ -39,11 +39,11 @@ const esES: LocaleResource<typeof enUS> = {
   },
   nav: {
     myAccounts: 'Mis buzones',
-    mail: 'Correo',
+    mail: 'Buzones',
     unread: '{{count}} mensajes no leídos',
     syncLogs: 'Registros de sincronización',
     sendLogs: 'Enviar registros',
-    devAccounts: 'Cuentas de correo',
+    devAccounts: 'Mis buzones',
     devBulkSend: 'Envío masivo',
   },
   actions: {
@@ -135,7 +135,7 @@ const esES: LocaleResource<typeof enUS> = {
     retry: 'Inténtalo de nuevo',
     noAccountsTitle: 'Conecta tu primer buzón',
     connectAccount: 'Conectar cuenta de correo',
-    title: 'Correo',
+    title: 'Buzones',
     allAccounts: 'Todas las cuentas',
     allMail: 'Todo el correo',
     search: 'Buscar correo',
@@ -168,7 +168,7 @@ const esES: LocaleResource<typeof enUS> = {
       forums: 'Foros',
     },
     noAccounts:
-      'Conecte una cuenta de correo desde la página de cuentas de correo para ver los mensajes sincronizados.',
+      'Conecta un buzón en Mis buzones para ver los mensajes sincronizados.',
     empty: 'Ningún mensaje coincide con esta vista de buzón.',
     selectMessage: 'Seleccione un mensaje para leerlo.',
     conversation: 'Mensajes {{count}} en esta conversación',
@@ -382,8 +382,8 @@ const esES: LocaleResource<typeof enUS> = {
       'Se añade a los mensajes nuevos escritos desde esta cuenta. Cada cuenta tiene una firma predeterminada.',
     imageTooLarge: 'Elige una imagen de 512 KB o menos.',
     imageUnsupported: 'Elige una imagen PNG, JPEG, GIF o WebP.',
-    goToMail: 'Ir a Correo',
-    goToMailSettings: 'Ir a Conexiones de buzón',
+    goToMail: 'Ir a Buzones',
+    goToMailSettings: 'Ir a la configuración de buzones',
     goToAccounts: 'Ir a Cuentas',
     signaturesNeedAccount:
       'Una firma pertenece a una cuenta de correo. Conecta primero una cuenta.',
@@ -445,7 +445,7 @@ const esES: LocaleResource<typeof enUS> = {
       pending: 'Elija las carpetas para empezar a sincronizar',
     },
     providers: {
-      title: 'Añadir cuenta de correo',
+      title: 'Conectar un buzón',
       description:
         'Elija un tipo de cuenta y, a continuación, autorícela o introduzca las credenciales del buzón. Después de conectar, elija las carpetas que se sincronizan; los mensajes se importan desde la fecha de sincronización inicial. La sincronización inicial puede tardar según el número de mensajes y la red. Consulte el progreso en los registros de sincronización.',
       accountType: 'Tipo de cuenta de correo',
@@ -472,7 +472,7 @@ const esES: LocaleResource<typeof enUS> = {
       deactivate: 'Desactivar',
       deactivateTitle: '¿Desactivar cuenta de correo?',
       deactivateDescription:
-        'Esta cuenta dejará de sincronizarse y enviar correo y quedará oculta del centro de correo. El correo sincronizado permanecerá disponible en la gestión de correo. Puedes activar la cuenta nuevamente más tarde.',
+        'Esta cuenta dejará de sincronizar y enviar correo y se ocultará en Buzones. El correo sincronizado seguirá disponible en Buzones del equipo. Podrás volver a activar la cuenta más tarde.',
       deactivateCancel: 'Cancelar',
       deactivateConfirm: 'Desactivar cuenta',
       deactivating: 'Desactivando…',
@@ -517,7 +517,7 @@ const esES: LocaleResource<typeof enUS> = {
       close: 'Cerrar',
     },
     sendLogs: {
-      eyebrow: 'Correo',
+      eyebrow: 'Buzones',
       title: 'Enviar registros',
       description:
         'Revisar los envíos y resultados de entrega de correo recientes.',
@@ -539,7 +539,7 @@ const esES: LocaleResource<typeof enUS> = {
     title: 'Patio de juegos de correo',
     description:
       'Ejercite las API de envío y sincronización con una cuenta conectada. Esta ruta está excluida de las construcciones de producción.',
-    accountsTitle: 'Cuentas de correo',
+    accountsTitle: 'Mis buzones',
     accountsDescription:
       'Conecte y administre sus cuentas de correo y elija cuándo comenzar a sincronizar mensajes.',
     connectedAccountsTitle: 'Cuentas conectadas',

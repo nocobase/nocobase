@@ -98,7 +98,9 @@ For IMAP/SMTP, `secure: true` means TLS from connection start; STARTTLS endpoint
 
 The connection form's Username is the shared IMAP and SMTP login name, not the sender's display name. It is optional: an omitted, empty, or whitespace-only value uses the entered mailbox address. A supplied login name is trimmed without changing case or requiring email syntax. Mailbox address and password remain required.
 
-Provider secrets, endpoints and allowed OAuth `scopes` live in `mail.providers`. The top-level `MAIL_*` overrides below do not create per-provider credential environment mappings. Do not assume generic `${NAME}` interpolation in YAML; use the target application's supported server configuration mechanism. Keep actual secrets in private server configuration, out of committed examples and client bundles, and restart after changing configuration.
+Prefer adding Providers on System settings › Mailboxes (`mail.admin/manage`): they are saved in the configuration store, with secrets sealed by `secrets.keys`, and apply at once. The page covers the built-in types; a custom Provider type, OAuth `scopes` and endpoint overrides are written under `mail.providers`. A Provider written in `config.yml` is read only on the page.
+
+Provider secrets, endpoints and allowed OAuth `scopes` live in `mail.providers`. The top-level `MAIL_*` overrides below do not create per-provider credential environment mappings. Do not assume generic `${NAME}` interpolation in YAML; use the target application's supported server configuration mechanism. Keep actual secrets in private server configuration, out of committed examples and client bundles, and restart after changing `config.yml`.
 
 ## Connect and manage accounts
 
@@ -120,7 +122,7 @@ https://mail.example.com/main/mail/oauth/callback
 
 Override through `mail.oauthCallbackUrl` or `MAIL_OAUTH_CALLBACK_URL`. A relative path receives the application prefix; an absolute HTTP(S) URL must already include it and reach the mounted callback. Register the exact resulting URL with the OAuth provider. Fragments are invalid. `oauthCallbackUrl` controls only the provider callback endpoint, not the page shown in the browser after authorization.
 
-Configure the browser destination through `mail.oauthReturnUrl` or `MAIL_OAUTH_RETURN_URL`. It defaults to `/me/mail`, the plugin's own Personal settings › Mail accounts page, which reads the authorization result and reloads the accounts. Configure it only when the application replaces or leaves out that page. A relative return path receives the application public base path, so `/me/mail` under `/main` becomes `/main/me/mail`; an absolute HTTP(S) URL is also supported and is treated as trusted server configuration. Fragments are invalid.
+Configure the browser destination through `mail.oauthReturnUrl` or `MAIL_OAUTH_RETURN_URL`. It defaults to `/me/mail`, the plugin's own Personal settings › My mailboxes page, which reads the authorization result and reloads the accounts. Configure it only when the application replaces or leaves out that page. A relative return path receives the application public base path, so `/me/mail` under `/main` becomes `/main/me/mail`; an absolute HTTP(S) URL is also supported and is treated as trusted server configuration. Fragments are invalid.
 
 Mail warns once at production startup if the effective return destination targets the legacy `/dev/mail/accounts` page, including prefixed and absolute URL forms with query parameters. The warning does not change defaults, block startup, validate arbitrary client route existence, or expose full URLs or secrets. A replacement page needs authentication; reuse the public `MailAccountsPage`. See [Client integration](client-integration.md) for route composition.
 

@@ -7,7 +7,7 @@ function: Application configuration settings page
   {
     "key": "configuration-page.no-entry",
     "title": "An administrator looks for Application configuration in the menus",
-    "expected": "Neither the settings sidebar nor the System settings home lists Application configuration, and Mailbox connections, File storage and Notifications show no button leading to it; opening /settings/config directly still shows the page."
+    "expected": "Neither the settings sidebar nor the System settings home lists Application configuration, and Mailboxes, File storage and Notifications show no button leading to it; opening /settings/config directly still shows the page."
   },
   {
     "key": "configuration-page.appearance",

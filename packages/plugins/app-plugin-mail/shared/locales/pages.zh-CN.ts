@@ -2,22 +2,22 @@ import type { MailPagesResource } from './pages.en-US.js';
 
 const pagesZhCN: MailPagesResource = {
   navigation: {
-    mail: '邮件',
-    mailTeam: '团队邮件',
-    mailAccounts: '邮箱账号',
+    mail: '邮箱',
+    mailTeam: '团队邮箱',
+    mailAccounts: '我的邮箱',
     mailAccountsDescription: '连接你的邮箱，管理签名、模板和标签。',
-    mailSettings: '邮箱接入',
+    mailSettings: '邮箱',
     mailSettingsDescription: '邮件服务商、各账号状态、同步日志和发送日志。',
   },
   access: {
     denied: '你没有查看这些邮件数据的权限。',
     workspace: {
-      title: '邮件工作台',
+      title: '邮箱',
       actions: { use: '使用邮箱', send: '发送邮件' },
     },
-    section: '邮件',
+    section: '邮箱',
     team: {
-      title: '团队邮件',
+      title: '团队邮箱',
       description: '成员已同步的邮件，只读。',
       actions: {
         view: '查看',
@@ -26,10 +26,10 @@ const pagesZhCN: MailPagesResource = {
     },
     settings: {
       sessionRequired: '管理邮件任务需要本人登录。',
-      title: '邮箱接入',
+      title: '邮箱',
       actions: {
         read: '查看',
-        manage: '管理（重试和取消成员的同步与发送）',
+        manage: '管理（服务商、同步设置，以及重试和取消成员的同步与发送）',
       },
     },
   },
@@ -41,13 +41,13 @@ const pagesZhCN: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} 需要重新连接，在此之前不会同步或发送邮件。',
-      reauthorize: '前往邮箱账号重新连接',
+      reauthorize: '前往我的邮箱重新连接',
       needsReauthorization: '需要重新授权',
     },
     accounts: {
-      title: '邮箱账号',
+      title: '我的邮箱',
       description:
-        '连接你的邮箱，即可在邮件中收发邮件。你的邮件仅你本人可见；拥有团队邮件权限的人可以查看，但不能更改。',
+        '连接你的邮箱，即可收发邮件。你的邮件仅你本人可见；拥有团队邮箱权限的人可以查看，但不能更改。',
       reauthorizationNotice:
         '{{addresses}} 的授权已失效，在你使用同一服务商重新连接之前，不会同步或发送邮件。',
       reauthorize: '重新连接',
@@ -125,7 +125,7 @@ const pagesZhCN: MailPagesResource = {
       starredOnly: '仅星标',
       to: '收件人',
       unread: '未读',
-      title: '团队邮件',
+      title: '团队邮箱',
       description:
         '查看成员已同步的邮件，用于工作交接和合规检查。打开邮件不会将其标记为已读，也无法回复。',
       account: '账号',
@@ -147,7 +147,7 @@ const pagesZhCN: MailPagesResource = {
       },
     },
     settings: {
-      title: '邮箱接入',
+      title: '邮箱',
       description:
         '成员可连接的邮件服务商，以及每个账号的连接、同步和发送状态。此处不显示任何邮件内容。',
       refresh: '刷新',
@@ -179,6 +179,7 @@ const pagesZhCN: MailPagesResource = {
         default: '默认值',
         code: '代码',
         unknown: '未知',
+        store: '系统设置',
       },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
@@ -213,24 +214,41 @@ const pagesZhCN: MailPagesResource = {
         noPushTopic: '未设置 pushTopicName，按同步间隔检查新邮件。',
       },
       providers: {
-        attention: '需关注',
         disabled: '已停用',
         accountCount_one: '{{count}} 个账号',
         accountCount_other: '{{count}} 个账号',
-        reauthorization: '{{count}} 个需要重新授权',
-        allHealthy: '全部正常',
         view: '查看',
-        viewNamed: '查看 {{name}}',
-        howTo: '如何添加或修改服务商',
         howToAdd: '如何添加服务商',
         emptyTitle: '还没有可用的邮件服务商',
-        emptyDescription:
-          '成员需要先有服务商，才能在 个人设置 › 邮箱账号 中连接邮箱。服务商在 config.yml 的 mail.providers 下添加，重启应用后生效。',
+        add: '添加服务商',
+        search: '搜索服务商',
+        allTypes: '全部类型',
+        allStatuses: '全部状态',
+        noMatches: '没有符合筛选条件的服务商。',
+        actionsFor: '{{name}} 的操作',
+        edit: '编辑',
+        enable: '启用',
+        disable: '停用',
+        delete: '删除',
+        saved: '已保存 {{name}}',
+        enabledDone: '已启用 {{name}}',
+        disabledDone: '已停用 {{name}}',
+        deleted: '已删除 {{name}}',
+        disableTitle: '停用 {{name}}？',
+        deleteTitle: '删除 {{name}}？',
+        deleteDescription: '删除后，成员无法再通过它连接邮箱。',
+        inUseTitle: '{{name}} 正在使用',
+        disableDescription_one:
+          '{{count}} 个已连接账号将停止同步和发送，重新启用后恢复。',
+        disableDescription_other:
+          '{{count}} 个已连接账号将停止同步和发送，重新启用后恢复。',
+        inUseDescription_one: '还有 {{count}} 个账号连接，需要成员先移除账号。',
+        inUseDescription_other:
+          '还有 {{count}} 个账号连接，需要成员先移除账号。',
       },
       provider: {
         title: '服务商配置',
-        description: '只读。修改请编辑 config.yml 后重启应用。',
-        name: '实例标识',
+        name: '名称',
         type: '类型',
         status: '状态',
         enabled: '已启用',
@@ -261,8 +279,8 @@ const pagesZhCN: MailPagesResource = {
         },
       },
       guide: {
-        title: '如何添加或修改服务商',
-        description: '服务商和运行配置只在 config.yml 中维护，重启应用后生效。',
+        title: '在 config.yml 中配置',
+        description: '写在 config.yml 中的配置，重启应用后生效。',
         configYml: 'config.yml',
         environment: '环境变量',
         prompt: '交给开发 Agent 的提示词',
@@ -271,7 +289,7 @@ const pagesZhCN: MailPagesResource = {
           step2:
             '按下方示例在 config.yml 的 mail.providers 下新增实例，重启应用。',
           step3:
-            '成员在 个人设置 › 邮箱账号 中用自己的邮箱地址和密码连接，这里不保存共享密钥。',
+            '成员在 个人设置 › 我的邮箱 中用自己的邮箱地址和密码连接，这里不保存共享密钥。',
           prompt:
             '在这个 NocoBase 3 应用中接入 IMAP / SMTP 邮件服务商：\n- 在 config.yml 的 mail.providers 下新增实例，type: imap-smtp\n- 按我们邮件服务的实际情况填写 imap、smtp 的 host、port、secure，保持证书校验开启\n- 如果 SMTP 服务器不保存已发送邮件，设置 sentCopyMode: client 和 sentFolder\n改完后检查配置能通过启动校验。',
         },
@@ -331,7 +349,7 @@ const pagesZhCN: MailPagesResource = {
         showRunsOf: '{{address}} 的同步日志',
         noMatches: '没有符合筛选条件的账号。',
         empty: '还没有成员连接账号。',
-        note: '管理员无法授权或移除成员的账号。成员需在 个人设置 › 邮箱账号 中自行重新连接。',
+        note: '管理员无法授权或移除成员的账号。成员需在 个人设置 › 我的邮箱 中自行重新连接。',
       },
       logs: {
         accountFilter: '账号：{{address}}',
@@ -392,8 +410,34 @@ const pagesZhCN: MailPagesResource = {
         jobsDefault: '跟随 jobs.default',
         vaultBuiltin: '内置，保存在应用数据库中',
         vaultApplication: '由应用注册',
-        readOnly:
-          '只读：这些配置来自 config.yml 和 MAIL_* 环境变量，重启后生效。',
+        automaticSyncIntervalInput: '自动同步间隔（分钟）',
+        logRetentionInput: '日志保留（天，0 为永久保留）',
+        saved: '设置已保存',
+      },
+      form: {
+        addTitle: '添加服务商',
+        editTitle: '编辑服务商',
+        save: '保存',
+        cancel: '取消',
+        keepSecret: '保持不变',
+        advanced: '高级',
+        port: '端口',
+        encryption: '加密方式',
+        sentCopyServer: '由邮件服务器保存',
+        sentCopyClient: '由应用保存',
+        sentFolder: '已发送文件夹',
+        verifyCertificate: '校验服务器证书',
+        quotaProject: '配额项目',
+        quotaPerUser: '每用户每分钟单位数',
+        quotaPerProject: '每项目每分钟单位数',
+        errors: {
+          required: '此项必填。',
+          name: '以字母开头，只能使用字母、数字、_ 和 -。',
+          nameTaken: '此名称已被使用。',
+          port: '请输入 1 到 65535 的端口。',
+          positiveInteger: '请输入大于 0 的整数。',
+          range: '请输入 {{min}} 到 {{max}} 的整数。',
+        },
       },
     },
   },

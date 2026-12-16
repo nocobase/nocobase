@@ -39,11 +39,11 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   nav: {
     myAccounts: 'Hộp thư của tôi',
-    mail: 'Thư',
+    mail: 'Hộp thư',
     unread: '{{count}} tin nhắn chưa đọc',
     syncLogs: 'Nhật ký đồng bộ hóa',
     sendLogs: 'Gửi nhật ký',
-    devAccounts: 'Tài khoản thư',
+    devAccounts: 'Hộp thư của tôi',
     devBulkSend: 'Gửi hàng loạt',
   },
   actions: {
@@ -134,7 +134,7 @@ const viVN: LocaleResource<typeof enUS> = {
     retry: 'Thử lại',
     noAccountsTitle: 'Kết nối hộp thư đầu tiên của bạn',
     connectAccount: 'Kết nối tài khoản thư',
-    title: 'Thư',
+    title: 'Hộp thư',
     allAccounts: 'Tất cả tài khoản',
     allMail: 'Tất cả thư',
     search: 'Tìm kiếm thư',
@@ -166,7 +166,7 @@ const viVN: LocaleResource<typeof enUS> = {
       forums: 'Diễn đàn',
     },
     noAccounts:
-      'Kết nối tài khoản thư từ trang Tài khoản thư để xem các thư đã đồng bộ hóa.',
+      'Kết nối hộp thư trong Hộp thư của tôi để xem các thư đã đồng bộ.',
     empty: 'Không có tin nhắn nào phù hợp với chế độ xem hộp thư này.',
     selectMessage: 'Chọn tin nhắn để đọc.',
     conversation: 'Tin nhắn {{count}} trong cuộc trò chuyện này',
@@ -380,8 +380,8 @@ const viVN: LocaleResource<typeof enUS> = {
       'Được thêm vào thư mới viết từ tài khoản này. Mỗi tài khoản có một chữ ký mặc định.',
     imageTooLarge: 'Chọn hình ảnh từ 512 KB trở xuống.',
     imageUnsupported: 'Chọn hình ảnh PNG, JPEG, GIF hoặc WebP.',
-    goToMail: 'Đến Thư',
-    goToMailSettings: 'Đến Kết nối hộp thư',
+    goToMail: 'Đến Hộp thư',
+    goToMailSettings: 'Đến cài đặt hộp thư',
     goToAccounts: 'Đến Tài khoản',
     signaturesNeedAccount:
       'Chữ ký thuộc về một tài khoản thư. Hãy kết nối một tài khoản trước.',
@@ -440,7 +440,7 @@ const viVN: LocaleResource<typeof enUS> = {
       pending: 'Chọn thư mục để bắt đầu đồng bộ',
     },
     providers: {
-      title: 'Thêm tài khoản thư',
+      title: 'Kết nối hộp thư',
       description:
         'Chọn loại tài khoản, sau đó ủy quyền hoặc nhập thông tin đăng nhập hộp thư. Sau khi kết nối, chọn các thư mục đồng bộ; thư được nhập từ ngày đồng bộ ban đầu. Lần đồng bộ đầu tiên có thể mất một lúc, tùy số lượng thư và mạng. Xem tiến độ trong nhật ký đồng bộ.',
       accountType: 'Loại tài khoản thư',
@@ -467,7 +467,7 @@ const viVN: LocaleResource<typeof enUS> = {
       deactivate: 'Vô hiệu hóa',
       deactivateTitle: 'Vô hiệu hóa tài khoản thư?',
       deactivateDescription:
-        'Tài khoản này sẽ ngừng đồng bộ hóa và gửi thư và sẽ bị ẩn khỏi Trung tâm thư. Thư được đồng bộ hóa sẽ vẫn có sẵn trong quản lý Thư. Bạn có thể kích hoạt lại tài khoản sau.',
+        'Tài khoản này sẽ ngừng đồng bộ và gửi thư, đồng thời bị ẩn khỏi Hộp thư. Thư đã đồng bộ vẫn có trong Hộp thư nhóm. Bạn có thể kích hoạt lại tài khoản sau.',
       deactivateCancel: 'Hủy',
       deactivateConfirm: 'Vô hiệu hóa tài khoản',
       deactivating: 'Đang vô hiệu hóa…',
@@ -512,7 +512,7 @@ const viVN: LocaleResource<typeof enUS> = {
       close: 'Đóng',
     },
     sendLogs: {
-      eyebrow: 'Thư',
+      eyebrow: 'Hộp thư',
       title: 'Gửi nhật ký',
       description: 'Xem lại kết quả và kết quả gửi thư gần đây.',
     },
@@ -532,7 +532,7 @@ const viVN: LocaleResource<typeof enUS> = {
     title: 'Sân chơi thư',
     description:
       'Thực hiện API gửi và đồng bộ hóa đối với tài khoản được kết nối. Tuyến đường này được loại trừ khỏi các bản dựng sản xuất.',
-    accountsTitle: 'Tài khoản thư',
+    accountsTitle: 'Hộp thư của tôi',
     accountsDescription:
       'Kết nối và quản lý tài khoản thư của bạn và chọn thời điểm bắt đầu đồng bộ hóa thư.',
     connectedAccountsTitle: 'Tài khoản được kết nối',

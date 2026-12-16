@@ -983,11 +983,13 @@ export interface NormalizedMailAttachment {
  */
 /** Where a setting's value comes from; `unknown` when the configuration cannot tell. */
 export type MailSettingSource =
-  'environment' | 'config' | 'default' | 'code' | 'unknown';
+  'environment' | 'store' | 'config' | 'default' | 'code' | 'unknown';
 
 export interface MailSettingValue<T> {
   readonly value: T;
   readonly source: MailSettingSource;
+  /** Whether a change saved at runtime would apply: the application can store the setting and nothing above overrides it. */
+  readonly editable?: boolean;
 }
 
 /** One Provider members can connect, with how many accounts use it. */
@@ -1005,6 +1007,8 @@ export interface MailSettingsProviderView {
   readonly attentionCount: number;
   /** False for a Provider `mail.providers` disables: members cannot connect it and its accounts do not sync or send. */
   readonly enabled: boolean;
+  /** True for a Provider saved at runtime, which can be changed and removed; one from config.yml is read only. */
+  readonly editable?: boolean;
   /** Its configuration without secrets: the values that are safe to show and whether each secret is set. */
   readonly settings: MailProviderSettingsSummary;
 }
@@ -1039,12 +1043,86 @@ export interface MailProviderSettingsSummary {
   readonly secrets: Readonly<Record<string, boolean>>;
 }
 
+export interface MailSettingsConfiguration {
+  /** The configuration store's revision, sent back with a change so it never overwrites another one. */
+  readonly revision: string;
+  /** False when the application has no configuration store, so every setting comes from its deployment. */
+  readonly storeEnabled: boolean;
+  /** Whether the caller holds `mail.admin/manage`. */
+  readonly canManage: boolean;
+}
+
+/** One IMAP or SMTP server as a Provider is saved with it. */
+export interface MailProviderServerInput {
+  readonly host: string;
+  readonly port: number;
+  /** `true` for implicit TLS, `false` for STARTTLS. */
+  readonly secure: boolean;
+  readonly rejectUnauthorized?: boolean;
+}
+
+/** The fields each built-in Provider type is saved with. */
+export interface MailProviderSettingsInputs {
+  readonly gmail: {
+    readonly clientId: string;
+    readonly clientSecret: string;
+    readonly pushTopicName?: string | null;
+    readonly quota?: {
+      readonly projectId?: string | null;
+      readonly unitsPerUserPerMinute?: number | null;
+      readonly unitsPerProjectPerMinute?: number | null;
+    };
+  };
+  readonly microsoft: {
+    readonly clientId: string;
+    readonly clientSecret: string;
+    readonly tenant?: string | null;
+  };
+  readonly 'imap-smtp': {
+    readonly imap: MailProviderServerInput;
+    readonly smtp: MailProviderServerInput;
+    readonly sentCopyMode?: 'server' | 'client' | null;
+    readonly sentFolder?: string | null;
+  };
+}
+
+export type MailProviderSettingsType = keyof MailProviderSettingsInputs;
+
+/** A Provider to save under `mail.providers`. */
+export type MailCreateSettingsProviderInput = {
+  [Type in MailProviderSettingsType]: {
+    readonly name: string;
+    readonly type: Type;
+    readonly enabled?: boolean;
+  } & MailProviderSettingsInputs[Type];
+}[MailProviderSettingsType];
+
+/** Changes to a saved Provider: only the given fields change, `null` clears an optional one, and a secret left out stays. */
+export type MailUpdateSettingsProviderInput = {
+  readonly revision: string;
+  readonly enabled?: boolean;
+} & Partial<
+  MailProviderSettingsInputs['gmail'] &
+    MailProviderSettingsInputs['microsoft'] &
+    MailProviderSettingsInputs['imap-smtp']
+>;
+
+/** Changes to the runtime settings: only the given fields change, and `null` removes the saved value. */
+export interface MailUpdateRuntimeSettingsInput {
+  readonly revision: string;
+  readonly automaticSyncIntervalMinutes?: number | null;
+  readonly syncBatchSize?: number | null;
+  readonly logRetentionDays?: number | null;
+}
+
 /**
  * The Mail settings page's overview: Providers, account totals and the runtime configuration with where each value
  * comes from. It never carries a secret: the push webhook secret is only reported as configured or not, and Provider
  * credentials are not read at all.
  */
 export interface MailSettingsOverview {
+  /** Whether Providers and runtime settings can be changed here; absent when the server cannot change them. */
+  readonly configuration?: MailSettingsConfiguration;
   readonly providers: readonly MailSettingsProviderView[];
   readonly accounts: {
     readonly total: number;

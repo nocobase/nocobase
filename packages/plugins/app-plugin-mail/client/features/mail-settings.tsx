@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, BookOpen, Plus, RefreshCw } from 'lucide-react';
 import {
   useCallback,
   useState,
@@ -24,12 +24,14 @@ import {
   type MailSettingsProvider,
 } from './settings/model.js';
 import { SubmissionsTab, SyncRunsTab } from './settings/logs-tab.js';
+import { ProviderFormDialog } from './settings/provider-form-dialog.js';
 import { ProviderDialog, ProvidersTab } from './settings/providers-tab.js';
+import { RuntimeFormDialog } from './settings/runtime-form-dialog.js';
 import { RuntimeTab } from './settings/runtime-tab.js';
 
 /**
- * Renders the Mail Settings using the caller's state: Providers and the runtime configuration read only, with how to
- * change them, and every member's accounts and their sync and send logs. Each tab loads and fails on its own; the
+ * Renders the Mail Settings using the caller's state: Providers and the runtime configuration, changed here by those who
+ * may, and every member's accounts and their sync and send logs. Each tab loads and fails on its own; the
  * header's refresh reloads all of them.
  */
 export function MailSettingsView<TExtra extends string>({
@@ -62,6 +64,9 @@ export function MailSettingsView<TExtra extends string>({
     open: false,
     tab: '',
   });
+  // A Provider to edit, or `'new'` to add one.
+  const [editing, setEditing] = useState<MailSettingsProvider | 'new'>();
+  const [editingRuntime, setEditingRuntime] = useState(false);
   const openGuide = (next: MailGuideTab = '') =>
     setGuide({ open: true, tab: next });
 
@@ -118,6 +123,10 @@ export function MailSettingsView<TExtra extends string>({
         })
       : null,
   ].filter((item): item is string => Boolean(item));
+  const configuration = overview.data?.configuration;
+  const canEdit = Boolean(
+    configuration?.storeEnabled && configuration.canManage,
+  );
   const loading = overview.loading || accounts.loading || failures.loading;
 
   return (
@@ -133,10 +142,25 @@ export function MailSettingsView<TExtra extends string>({
               />
               {t('pages.settings.refresh', { defaultValue: 'Refresh' })}
             </Button>
+            {tab !== 'providers' || !overview.data ? null : canEdit ? (
+              <Button onClick={() => setEditing('new')}>
+                <Plus aria-hidden='true' className='size-4' />
+                {t('pages.settings.providers.add', {
+                  defaultValue: 'Add Provider',
+                })}
+              </Button>
+            ) : configuration?.storeEnabled ? null : (
+              <Button onClick={() => openGuide()}>
+                <BookOpen aria-hidden='true' className='size-4' />
+                {t('pages.settings.providers.howToAdd', {
+                  defaultValue: 'How to add a Provider',
+                })}
+              </Button>
+            )}
           </>
         }
         title={t('pages.settings.title', {
-          defaultValue: 'Mailbox connections',
+          defaultValue: 'Mailboxes',
         })}
         description={t('pages.settings.description', {
           defaultValue:
@@ -214,7 +238,7 @@ export function MailSettingsView<TExtra extends string>({
       ) : null}
       <MailPageTabs
         label={t('pages.settings.title', {
-          defaultValue: 'Mailbox connections',
+          defaultValue: 'Mailboxes',
         })}
         onChange={setTab}
         tabs={[
@@ -242,7 +266,8 @@ export function MailSettingsView<TExtra extends string>({
       >
         {tab === 'providers' ? (
           <ProvidersTab
-            onOpenGuide={() => openGuide()}
+            canEdit={canEdit}
+            onEditProvider={setEditing}
             onShowAccounts={(name, status) =>
               open('accounts', { accounts: { provider: name, status } })
             }
@@ -282,12 +307,37 @@ export function MailSettingsView<TExtra extends string>({
         ) : null}
         {tab === 'runtime' ? (
           <RuntimeTab
+            onEdit={canEdit ? () => setEditingRuntime(true) : undefined}
             onOpenGuide={() => openGuide(RUNTIME_GUIDE_TAB)}
             overview={overview}
           />
         ) : null}
         {extraTabs.find(({ key }) => key === tab)?.content}
       </div>
+      {editing && overview.data ? (
+        <ProviderFormDialog
+          callbackUrl={overview.data.runtime.oauthCallbackUrl.value}
+          names={configuredProviders.map((item) => item.name)}
+          onClose={() => setEditing(undefined)}
+          onSaved={() => {
+            setEditing(undefined);
+            overview.reload();
+          }}
+          provider={editing === 'new' ? undefined : editing}
+          revision={configuration?.revision ?? ''}
+        />
+      ) : null}
+      {editingRuntime && overview.data ? (
+        <RuntimeFormDialog
+          onClose={() => setEditingRuntime(false)}
+          onSaved={() => {
+            setEditingRuntime(false);
+            overview.reload();
+          }}
+          revision={configuration?.revision ?? ''}
+          runtime={overview.data.runtime}
+        />
+      ) : null}
       <ProviderDialog
         callbackUrl={overview.data?.runtime.oauthCallbackUrl.value ?? ''}
         onClose={() => setProvider(undefined)}

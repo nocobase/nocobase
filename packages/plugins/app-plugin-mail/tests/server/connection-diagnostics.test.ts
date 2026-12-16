@@ -315,7 +315,7 @@ describe('credential-safe connection diagnostics', () => {
           },
         },
         { startSync: vi.fn() },
-        5,
+        () => 5,
       );
       await expect(
         service.completeAuthorization({

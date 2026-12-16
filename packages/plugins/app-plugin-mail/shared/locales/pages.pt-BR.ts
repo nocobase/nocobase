@@ -2,24 +2,24 @@ import type { MailPagesResource } from './pages.en-US.js';
 
 const pagesPtBR: MailPagesResource = {
   navigation: {
-    mail: 'Correio',
-    mailTeam: 'Correio da equipe',
-    mailAccounts: 'Contas de correio',
+    mail: 'Caixas de correio',
+    mailTeam: 'Caixas de correio da equipe',
+    mailAccounts: 'Minhas caixas de correio',
     mailAccountsDescription:
       'Conecte suas caixas de correio e gerencie assinaturas, modelos e etiquetas.',
-    mailSettings: 'Conexões de caixas de e-mail',
+    mailSettings: 'Caixas de correio',
     mailSettingsDescription:
       'Provedores de e-mail, o status de cada conta e os registros de sincronização e envio.',
   },
   access: {
     denied: 'Você não tem permissão para ver esses dados de e-mail.',
     workspace: {
-      title: 'Espaço de e-mail',
+      title: 'Caixas de correio',
       actions: { use: 'Usar a caixa de correio', send: 'Enviar e-mails' },
     },
-    section: 'Correio',
+    section: 'Caixas de correio',
     team: {
-      title: 'Correio da equipe',
+      title: 'Caixas de correio da equipe',
       description: 'E-mails sincronizados dos membros, somente leitura.',
       actions: {
         view: 'Visualizar',
@@ -29,11 +29,11 @@ const pagesPtBR: MailPagesResource = {
     settings: {
       sessionRequired:
         'É necessário iniciar uma sessão para gerenciar tarefas de e-mail.',
-      title: 'Conexões de caixas de e-mail',
+      title: 'Caixas de correio',
       actions: {
         read: 'Visualizar',
         manage:
-          'Gerenciar (tentar novamente e cancelar sincronizações e envios dos membros)',
+          'Gerenciar (provedores, configurações de sincronização e repetir ou cancelar sincronizações e envios dos membros)',
       },
     },
   },
@@ -45,13 +45,13 @@ const pagesPtBR: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} precisa ser reconectado: até lá, não sincroniza nem envia.',
-      reauthorize: 'Reconectar em Contas de correio',
+      reauthorize: 'Reconectar em Minhas caixas de correio',
       needsReauthorization: 'precisa de reautorização',
     },
     accounts: {
-      title: 'Contas de correio',
+      title: 'Minhas caixas de correio',
       description:
-        'Conecte suas caixas de correio para enviar e receber no Correio. Só você vê seus e-mails; pessoas com acesso ao Correio da equipe podem lê-los sem alterá-los.',
+        'Conecte suas caixas de correio para enviar e receber e-mails. Só você vê seus e-mails; pessoas com acesso às Caixas de correio da equipe podem lê-los sem alterá-los.',
       reauthorizationNotice:
         'A autorização de {{addresses}} não é mais aceita: não sincroniza nem envia até que você a conecte novamente com o mesmo provedor.',
       reauthorize: 'Reconectar',
@@ -130,7 +130,7 @@ const pagesPtBR: MailPagesResource = {
       starredOnly: 'Somente com estrela',
       to: 'Para',
       unread: 'Não lidas',
-      title: 'Correio da equipe',
+      title: 'Caixas de correio da equipe',
       description:
         'Leia os e-mails que os membros sincronizaram, para passagens de trabalho e verificações de conformidade. Abrir uma mensagem não a marca como lida e não é possível responder.',
       account: 'Conta',
@@ -152,7 +152,7 @@ const pagesPtBR: MailPagesResource = {
       },
     },
     settings: {
-      title: 'Conexões de caixas de e-mail',
+      title: 'Caixas de correio',
       description:
         'Os provedores de e-mail que os membros podem conectar e o status de conexão, sincronização e envio de cada conta. Nenhum conteúdo de mensagem é exibido aqui.',
       refresh: 'Atualizar',
@@ -184,6 +184,7 @@ const pagesPtBR: MailPagesResource = {
         default: 'Padrão',
         code: 'Código',
         unknown: 'Desconhecida',
+        store: 'Configurações do sistema',
       },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
@@ -232,26 +233,44 @@ const pagesPtBR: MailPagesResource = {
           'Sem pushTopicName: novos e-mails são verificados no intervalo de sincronização.',
       },
       providers: {
-        attention: 'Requer atenção',
         disabled: 'Desativado',
         accountCount_one: '{{count}} conta',
         accountCount_other: '{{count}} contas',
         accountCount_many: '{{count}} contas',
-        reauthorization: '{{count}} precisam de reautorização',
-        allHealthy: 'Tudo certo',
         view: 'Ver',
-        viewNamed: 'Ver {{name}}',
-        howTo: 'Como adicionar ou alterar provedores',
         howToAdd: 'Como adicionar um provedor',
         emptyTitle: 'Ainda não há provedores de e-mail',
-        emptyDescription:
-          'Os membros precisam de um provedor antes de conectar uma caixa em Configurações pessoais › Contas de correio. Adicione provedores em mail.providers no config.yml e reinicie o aplicativo.',
+        add: 'Adicionar provedor',
+        search: 'Buscar provedores',
+        allTypes: 'Todos os tipos',
+        allStatuses: 'Todos os status',
+        noMatches: 'Nenhum provedor corresponde a estes filtros.',
+        actionsFor: 'Ações de {{name}}',
+        edit: 'Editar',
+        enable: 'Ativar',
+        disable: 'Desativar',
+        delete: 'Excluir',
+        saved: '{{name}} salvo',
+        enabledDone: '{{name}} ativado',
+        disabledDone: '{{name}} desativado',
+        deleted: '{{name}} excluído',
+        disableTitle: 'Desativar {{name}}?',
+        deleteTitle: 'Excluir {{name}}?',
+        deleteDescription:
+          'Os membros não poderão mais conectar caixas de correio por ele.',
+        inUseTitle: '{{name}} está em uso',
+        disableDescription_one:
+          '{{count}} conta conectada deixará de sincronizar e enviar até você ativá-lo novamente.',
+        disableDescription_other:
+          '{{count}} contas conectadas deixarão de sincronizar e enviar até você ativá-lo novamente.',
+        inUseDescription_one:
+          'Ainda há {{count}} conta conectada. O membro precisa removê-la primeiro.',
+        inUseDescription_other:
+          'Ainda há {{count}} contas conectadas. Os membros precisam removê-las primeiro.',
       },
       provider: {
         title: 'Configuração do provedor',
-        description:
-          'Somente leitura. Para alterar, edite o config.yml e reinicie o aplicativo.',
-        name: 'Nome da instância',
+        name: 'Nome',
         type: 'Tipo',
         status: 'Status',
         enabled: 'Ativado',
@@ -283,9 +302,9 @@ const pagesPtBR: MailPagesResource = {
         },
       },
       guide: {
-        title: 'Como adicionar ou alterar provedores',
+        title: 'Configurar no config.yml',
         description:
-          'Os provedores e a configuração de execução são mantidos apenas no config.yml e entram em vigor após reiniciar o aplicativo.',
+          'As configurações escritas no config.yml entram em vigor após reiniciar o aplicativo.',
         configYml: 'config.yml',
         environment: 'Variáveis de ambiente',
         prompt: 'Prompt para um agente de desenvolvimento',
@@ -295,7 +314,7 @@ const pagesPtBR: MailPagesResource = {
           step2:
             'Adicione uma instância em mail.providers no config.yml como no exemplo abaixo e reinicie o aplicativo.',
           step3:
-            'Os membros se conectam com o próprio endereço e senha em Configurações pessoais › Contas de correio; nenhum segredo compartilhado é armazenado aqui.',
+            'Os membros se conectam com o próprio endereço e senha em Configurações pessoais › Minhas caixas de correio; nenhum segredo compartilhado é armazenado aqui.',
           prompt:
             'Adicione um provedor de e-mail IMAP / SMTP a este aplicativo NocoBase 3:\n- Adicione uma instância em mail.providers no config.yml com type: imap-smtp\n- Preencha host, port e secure de imap e smtp do nosso serviço de e-mail e mantenha a verificação de certificados ativada\n- Se o servidor SMTP não guardar os e-mails enviados, defina sentCopyMode: client e sentFolder\nDepois, verifique se a configuração passa na validação de inicialização.',
         },
@@ -360,7 +379,7 @@ const pagesPtBR: MailPagesResource = {
         showRunsOf: 'Registros de sincronização de {{address}}',
         noMatches: 'Nenhuma conta corresponde a estes filtros.',
         empty: 'Nenhum membro conectou uma conta ainda.',
-        note: 'Administradores não podem autorizar nem remover contas de membros. Cada membro reconecta a própria conta em Configurações pessoais › Contas de correio.',
+        note: 'Administradores não podem autorizar nem remover contas de membros. Cada membro reconecta a própria conta em Configurações pessoais › Minhas caixas de correio.',
       },
       logs: {
         accountFilter: 'Conta: {{address}}',
@@ -430,8 +449,35 @@ const pagesPtBR: MailPagesResource = {
         jobsDefault: 'Segue jobs.default',
         vaultBuiltin: 'Integrado, no banco de dados do aplicativo',
         vaultApplication: 'Registrado pelo aplicativo',
-        readOnly:
-          'Somente leitura: estas configurações vêm do config.yml e das variáveis de ambiente MAIL_* e entram em vigor após reiniciar.',
+        automaticSyncIntervalInput:
+          'Intervalo de sincronização automática (minutos)',
+        logRetentionInput: 'Retenção de registros (dias, 0 = para sempre)',
+        saved: 'Configurações salvas',
+      },
+      form: {
+        addTitle: 'Adicionar provedor',
+        editTitle: 'Editar provedor',
+        save: 'Salvar',
+        cancel: 'Cancelar',
+        keepSecret: 'Sem alteração',
+        advanced: 'Avançado',
+        port: 'Porta',
+        encryption: 'Criptografia',
+        sentCopyServer: 'Salvas pelo servidor',
+        sentCopyClient: 'Salvas pelo aplicativo',
+        sentFolder: 'Pasta de enviados',
+        verifyCertificate: 'Verificar o certificado do servidor',
+        quotaProject: 'Projeto de cota',
+        quotaPerUser: 'Unidades por usuário por minuto',
+        quotaPerProject: 'Unidades por projeto por minuto',
+        errors: {
+          required: 'Este campo é obrigatório.',
+          name: 'Comece com uma letra e use letras, dígitos, _ ou -.',
+          nameTaken: 'Este nome já está em uso.',
+          port: 'Informe uma porta de 1 a 65535.',
+          positiveInteger: 'Informe um número inteiro maior que 0.',
+          range: 'Informe um número inteiro de {{min}} a {{max}}.',
+        },
       },
     },
   },

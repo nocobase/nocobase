@@ -2,24 +2,24 @@ import type { MailPagesResource } from './pages.en-US.js';
 
 const pagesDeDE: MailPagesResource = {
   navigation: {
-    mail: 'E-Mail',
-    mailTeam: 'Team-E-Mail',
-    mailAccounts: 'E-Mail-Konten',
+    mail: 'Postfächer',
+    mailTeam: 'Team-Postfächer',
+    mailAccounts: 'Meine Postfächer',
     mailAccountsDescription:
       'Verbinden Sie Ihre Postfächer und verwalten Sie Signaturen, Vorlagen und Etiketten.',
-    mailSettings: 'Postfachverbindungen',
+    mailSettings: 'Postfächer',
     mailSettingsDescription:
       'E-Mail-Anbieter, der Status jedes Kontos sowie Synchronisierungs- und Sendeprotokolle.',
   },
   access: {
     denied: 'Sie dürfen diese E-Mail-Daten nicht ansehen.',
     workspace: {
-      title: 'E-Mail-Arbeitsbereich',
+      title: 'Postfächer',
       actions: { use: 'Postfach verwenden', send: 'E-Mails senden' },
     },
-    section: 'E-Mail',
+    section: 'Postfächer',
     team: {
-      title: 'Team-E-Mail',
+      title: 'Team-Postfächer',
       description: 'Synchronisierte E-Mails der Mitglieder, nur lesend.',
       actions: {
         view: 'Anzeigen',
@@ -29,11 +29,11 @@ const pagesDeDE: MailPagesResource = {
     settings: {
       sessionRequired:
         'Die Verwaltung von E-Mail-Aufträgen erfordert eine Anmeldung.',
-      title: 'Postfachverbindungen',
+      title: 'Postfächer',
       actions: {
         read: 'Anzeigen',
         manage:
-          'Verwalten (Synchronisierungen und Sendungen der Mitglieder wiederholen und abbrechen)',
+          'Verwalten (Anbieter, Synchronisierungseinstellungen sowie Synchronisierungen und Sendungen der Mitglieder wiederholen und abbrechen)',
       },
     },
   },
@@ -45,13 +45,13 @@ const pagesDeDE: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} muss neu verbunden werden: Bis dahin wird nichts synchronisiert oder gesendet.',
-      reauthorize: 'In E-Mail-Konten neu verbinden',
+      reauthorize: 'In „Meine Postfächer“ neu verbinden',
       needsReauthorization: 'erneute Autorisierung erforderlich',
     },
     accounts: {
-      title: 'E-Mail-Konten',
+      title: 'Meine Postfächer',
       description:
-        'Verbinden Sie Ihre Postfächer, um in E-Mail zu senden und zu empfangen. Nur Sie sehen Ihre E-Mails; Personen mit Zugriff auf Team-E-Mail können sie lesen, ohne sie zu ändern.',
+        'Verbinden Sie Ihre Postfächer, um E-Mails zu senden und zu empfangen. Nur Sie sehen Ihre E-Mails; Personen mit Zugriff auf Team-Postfächer können sie lesen, ohne sie zu ändern.',
       reauthorizationNotice:
         'Die Autorisierung von {{addresses}} wird nicht mehr akzeptiert: Es wird nichts synchronisiert oder gesendet, bis Sie das Konto mit demselben Anbieter neu verbinden.',
       reauthorize: 'Neu verbinden',
@@ -130,7 +130,7 @@ const pagesDeDE: MailPagesResource = {
       starredOnly: 'Nur markierte',
       to: 'An',
       unread: 'Ungelesen',
-      title: 'Team-E-Mail',
+      title: 'Team-Postfächer',
       description:
         'Lesen Sie die von Mitgliedern synchronisierten E-Mails für Übergaben und Compliance-Prüfungen. Das Öffnen einer Nachricht markiert sie nicht als gelesen, und Sie können nicht antworten.',
       account: 'Konto',
@@ -152,7 +152,7 @@ const pagesDeDE: MailPagesResource = {
       },
     },
     settings: {
-      title: 'Postfachverbindungen',
+      title: 'Postfächer',
       description:
         'Die E-Mail-Anbieter, die Mitglieder verbinden können, und der Verbindungs-, Synchronisierungs- und Sendestatus jedes Kontos. Hier werden keine Nachrichteninhalte angezeigt.',
       refresh: 'Aktualisieren',
@@ -184,6 +184,7 @@ const pagesDeDE: MailPagesResource = {
         default: 'Standard',
         code: 'Code',
         unknown: 'Unbekannt',
+        store: 'Systemeinstellungen',
       },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
@@ -226,25 +227,43 @@ const pagesDeDE: MailPagesResource = {
           'Kein pushTopicName: Neue E-Mails werden im Synchronisierungsintervall abgerufen.',
       },
       providers: {
-        attention: 'Prüfen',
         disabled: 'Deaktiviert',
         accountCount_one: '{{count}} Konto',
         accountCount_other: '{{count}} Konten',
-        reauthorization: '{{count}} brauchen neue Autorisierung',
-        allHealthy: 'Alle in Ordnung',
         view: 'Anzeigen',
-        viewNamed: '{{name}} anzeigen',
-        howTo: 'Anbieter hinzufügen oder ändern',
         howToAdd: 'Anbieter hinzufügen',
         emptyTitle: 'Noch keine E-Mail-Anbieter',
-        emptyDescription:
-          'Mitglieder brauchen einen Anbieter, bevor sie unter Persönliche Einstellungen › E-Mail-Konten ein Postfach verbinden können. Fügen Sie Anbieter unter mail.providers in config.yml hinzu und starten Sie die Anwendung neu.',
+        add: 'Anbieter hinzufügen',
+        search: 'Anbieter suchen',
+        allTypes: 'Alle Typen',
+        allStatuses: 'Alle Status',
+        noMatches: 'Keine Anbieter entsprechen diesen Filtern.',
+        actionsFor: 'Aktionen für {{name}}',
+        edit: 'Bearbeiten',
+        enable: 'Aktivieren',
+        disable: 'Deaktivieren',
+        delete: 'Löschen',
+        saved: '{{name}} gespeichert',
+        enabledDone: '{{name}} aktiviert',
+        disabledDone: '{{name}} deaktiviert',
+        deleted: '{{name}} gelöscht',
+        disableTitle: '{{name}} deaktivieren?',
+        deleteTitle: '{{name}} löschen?',
+        deleteDescription:
+          'Mitglieder können darüber keine Postfächer mehr verbinden.',
+        inUseTitle: '{{name}} wird verwendet',
+        disableDescription_one:
+          '{{count}} verbundenes Konto synchronisiert und sendet nicht mehr, bis Sie den Anbieter wieder aktivieren.',
+        disableDescription_other:
+          '{{count}} verbundene Konten synchronisieren und senden nicht mehr, bis Sie den Anbieter wieder aktivieren.',
+        inUseDescription_one:
+          '{{count}} Konto ist noch verbunden. Das Mitglied muss es zuerst entfernen.',
+        inUseDescription_other:
+          '{{count}} Konten sind noch verbunden. Die Mitglieder müssen sie zuerst entfernen.',
       },
       provider: {
         title: 'Anbieterkonfiguration',
-        description:
-          'Schreibgeschützt. Bearbeiten Sie zum Ändern config.yml und starten Sie die Anwendung neu.',
-        name: 'Instanzname',
+        name: 'Name',
         type: 'Typ',
         status: 'Status',
         enabled: 'Aktiviert',
@@ -277,9 +296,9 @@ const pagesDeDE: MailPagesResource = {
         },
       },
       guide: {
-        title: 'Anbieter hinzufügen oder ändern',
+        title: 'In config.yml konfigurieren',
         description:
-          'Anbieter und Laufzeitkonfiguration werden nur in config.yml gepflegt und gelten nach einem Neustart der Anwendung.',
+          'Einstellungen in config.yml gelten nach einem Neustart der Anwendung.',
         configYml: 'config.yml',
         environment: 'Umgebungsvariablen',
         prompt: 'Prompt für einen Entwicklungs-Agenten',
@@ -289,7 +308,7 @@ const pagesDeDE: MailPagesResource = {
           step2:
             'Fügen Sie wie unten gezeigt eine Instanz unter mail.providers in config.yml hinzu und starten Sie die Anwendung neu.',
           step3:
-            'Mitglieder verbinden sich unter Persönliche Einstellungen › E-Mail-Konten mit ihrer eigenen Adresse und ihrem Passwort; hier wird kein gemeinsames Secret gespeichert.',
+            'Mitglieder verbinden sich unter Persönliche Einstellungen › Meine Postfächer mit ihrer eigenen Adresse und ihrem Passwort; hier wird kein gemeinsames Secret gespeichert.',
           prompt:
             'Füge dieser NocoBase-3-Anwendung einen IMAP-/SMTP-E-Mail-Anbieter hinzu:\n- Lege unter mail.providers in config.yml eine Instanz mit type: imap-smtp an\n- Trage host, port und secure für imap und smtp unseres Maildienstes ein und lass die Zertifikatsprüfung eingeschaltet\n- Wenn der SMTP-Server gesendete E-Mails nicht speichert, setze sentCopyMode: client und sentFolder\nPrüfe anschließend, dass die Konfiguration die Startvalidierung besteht.',
         },
@@ -354,7 +373,7 @@ const pagesDeDE: MailPagesResource = {
         showRunsOf: 'Synchronisierungsprotokolle von {{address}}',
         noMatches: 'Keine Konten entsprechen diesen Filtern.',
         empty: 'Noch hat kein Mitglied ein Konto verbunden.',
-        note: 'Administratoren können Konten von Mitgliedern weder autorisieren noch entfernen. Ein Mitglied verbindet sein Konto unter Persönliche Einstellungen › E-Mail-Konten selbst neu.',
+        note: 'Administratoren können Konten von Mitgliedern weder autorisieren noch entfernen. Ein Mitglied verbindet sein Konto unter Persönliche Einstellungen › Meine Postfächer selbst neu.',
       },
       logs: {
         accountFilter: 'Konto: {{address}}',
@@ -424,8 +443,35 @@ const pagesDeDE: MailPagesResource = {
         jobsDefault: 'Folgt jobs.default',
         vaultBuiltin: 'Integriert, in der Anwendungsdatenbank',
         vaultApplication: 'Von der Anwendung registriert',
-        readOnly:
-          'Schreibgeschützt: Diese Einstellungen stammen aus config.yml und MAIL_*-Umgebungsvariablen und gelten nach einem Neustart.',
+        automaticSyncIntervalInput:
+          'Intervall der automatischen Synchronisierung (Minuten)',
+        logRetentionInput: 'Protokollaufbewahrung (Tage, 0 = unbegrenzt)',
+        saved: 'Einstellungen gespeichert',
+      },
+      form: {
+        addTitle: 'Anbieter hinzufügen',
+        editTitle: 'Anbieter bearbeiten',
+        save: 'Speichern',
+        cancel: 'Abbrechen',
+        keepSecret: 'Unverändert',
+        advanced: 'Erweitert',
+        port: 'Port',
+        encryption: 'Verschlüsselung',
+        sentCopyServer: 'Vom Mailserver gespeichert',
+        sentCopyClient: 'Von der Anwendung gespeichert',
+        sentFolder: 'Gesendet-Ordner',
+        verifyCertificate: 'Serverzertifikat prüfen',
+        quotaProject: 'Kontingentprojekt',
+        quotaPerUser: 'Einheiten pro Benutzer und Minute',
+        quotaPerProject: 'Einheiten pro Projekt und Minute',
+        errors: {
+          required: 'Dieses Feld ist erforderlich.',
+          name: 'Beginnen Sie mit einem Buchstaben und verwenden Sie Buchstaben, Ziffern, _ oder -.',
+          nameTaken: 'Dieser Name wird bereits verwendet.',
+          port: 'Geben Sie einen Port von 1 bis 65535 ein.',
+          positiveInteger: 'Geben Sie eine ganze Zahl über 0 ein.',
+          range: 'Geben Sie eine ganze Zahl von {{min}} bis {{max}} ein.',
+        },
       },
     },
   },

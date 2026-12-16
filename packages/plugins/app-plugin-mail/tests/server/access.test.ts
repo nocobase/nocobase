@@ -174,6 +174,10 @@ const RESTRICTED: readonly (readonly [
   ['/api/mail/settings/syncRuns/run-2/cancel', post, 'write'],
   ['/api/mail/settings/submissions/submission-2/retry', post, 'write'],
   ['/api/mail/settings/submissions/submission-2/cancel', post, 'write'],
+  ['/api/mail/settings/providers', post, 'write'],
+  ['/api/mail/settings/providers/gmail', { method: 'PATCH' }, 'write'],
+  ['/api/mail/settings/providers/gmail', { method: 'DELETE' }, 'write'],
+  ['/api/mail/settings/runtime', { method: 'PATCH' }, 'write'],
 ];
 
 /** 403, or `allowed` for anything past the permission check, such as a 404 for a message the fake service lacks. */

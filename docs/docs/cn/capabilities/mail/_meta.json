@@ -17,7 +17,7 @@
   {
     "type": "file",
     "name": "configuration",
-    "label": "邮箱接入配置"
+    "label": "邮箱配置"
   },
   {
     "type": "file",

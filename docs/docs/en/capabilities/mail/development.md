@@ -11,12 +11,12 @@ Mail brings its own pages and can be extended from customer and project pages. T
 
 Registering the plugin adds four pages, with no page code in the application:
 
-| Page                                         | Path             | Purpose                                                                  |
-| -------------------------------------------- | ---------------- | ------------------------------------------------------------------------ |
-| Mail                                         | `/mail`          | Message list, reading, composition and replies, with the unread count.   |
-| Team mail                                    | `/mail/team`     | Members' synchronized mail, read only, with optional bulk actions.       |
-| Personal settings › Messages › Mail accounts | `/me/mail`       | Connect mailboxes and manage signatures, templates, labels and activity. |
-| System settings › Messages › Mail            | `/settings/mail` | Providers, every account's status, sync and send logs, runtime settings. |
+| Page                                            | Path             | Purpose                                                                  |
+| ----------------------------------------------- | ---------------- | ------------------------------------------------------------------------ |
+| Mailboxes                                       | `/mail`          | Message list, reading, composition and replies, with the unread count.   |
+| Team mailboxes                                  | `/mail/team`     | Members' synchronized mail, read only, with optional bulk actions.       |
+| Personal settings › Integrations › My mailboxes | `/me/mail`       | Connect mailboxes and manage signatures, templates, labels and activity. |
+| System settings › Communications › Mailboxes    | `/settings/mail` | Providers, every account's status, sync and send logs, runtime settings. |
 
 Each page can be replaced as a whole by its route name (`mail`, `mailTeam`, `mailAccounts`, `mailSettings`) with `routeComponentOverrides`. `MailWorkspacePage`, `MailAccountsPage` and the components in `@nocobase/app-plugin-mail/client/components` stay available for custom pages.
 
@@ -42,11 +42,11 @@ Use `useMailClient()` for client operations and `mailServiceToken` for the serve
 
 ## Configure access
 
-| Permission              | Levels        | Purpose                                                                        |
-| ----------------------- | ------------- | ------------------------------------------------------------------------------ |
-| Mail (`mail.workspace`) | Use           | Personal mail and Mail accounts.                                               |
-| Team mail               | View, Process | Read members' mail; Process adds marking read, starring and archiving in bulk. |
-| Mail settings           | View, Manage  | Account status and logs; Manage adds retrying and cancelling members' tasks.   |
+| Permission                   | Levels        | Purpose                                                                                                                           |
+| ---------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Mailboxes (`mail.workspace`) | Use           | Personal mail and My mailboxes.                                                                                                   |
+| Team mailboxes               | View, Process | Read members' mail; Process adds marking read, starring and archiving in bulk.                                                    |
+| Mail settings                | View, Manage  | Account status and logs; Manage adds changing providers and synchronization settings, and retrying and cancelling members' tasks. |
 
 Grant them on the role permission page. Process and Manage do not include View. Personal account and message operations enforce account ownership. Finished sync and send logs are kept 90 days by default (`mail.logRetentionDays`).
 

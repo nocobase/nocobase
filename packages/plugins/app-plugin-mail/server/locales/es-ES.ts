@@ -59,6 +59,19 @@ const esES: LocaleResource<typeof enUS> = {
     syncRunNotFound: 'No se encontró la ejecución de sincronización de correo.',
     messageNotFound: 'No se encontró el mensaje de correo.',
     authorizationStateRequired: 'Se requiere estado de autorización de correo.',
+    settingsChanged:
+      'Otra persona acaba de cambiar la configuración. Actualiza e inténtalo de nuevo.',
+    settingsStoreDisabled:
+      'Esta aplicación no tiene almacén de configuración, por lo que sus ajustes solo se pueden cambiar en config.yml.',
+    settingsSecretKeys:
+      'Define secrets.keys en config.yml antes de guardar un secreto aquí.',
+    settingsRejected:
+      'La configuración no aceptó estos ajustes. Revisa los valores e inténtalo de nuevo.',
+    providerNameTaken: 'Este nombre ya está en uso.',
+    providerInUse: 'Todavía hay cuentas conectadas a través de este proveedor.',
+    providerReadOnly:
+      'Este proveedor procede de config.yml y solo se puede cambiar allí.',
+    providerNotFound: 'Este proveedor ya no existe.',
   },
 };
 

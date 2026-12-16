@@ -370,7 +370,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         screen.queryByRole('link', { name: 'Connect mail account' }),
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByRole('link', { name: 'Mail accounts' }),
+        screen.queryByRole('link', { name: 'My mailboxes' }),
       ).not.toBeInTheDocument();
       expect(
         document.querySelector('a[href*="/dev/mail/accounts"]'),
@@ -388,7 +388,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       expect(screen.getByRole('button', { name: 'Compose' })).toBeEnabled(),
     );
     expect(
-      screen.queryByRole('link', { name: 'Mail accounts' }),
+      screen.queryByRole('link', { name: 'My mailboxes' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Connect mail account' }),
@@ -417,7 +417,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     const sync = screen.getByRole('button', { name: 'Sync all mailboxes' });
     await waitFor(() => expect(compose).toBeEnabled());
     expect(
-      await screen.findByRole('link', { name: 'Mail accounts' }),
+      await screen.findByRole('link', { name: 'My mailboxes' }),
     ).toHaveAttribute('href', '/mail/accounts');
     expect(
       screen.queryByRole('link', { name: 'Connect mail account' }),
@@ -599,7 +599,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await screen.findByText(first.subject);
     await user.click(screen.getByRole('button', { name: 'Next page' }));
     await screen.findByText(second.subject);
-    const list = screen.getByRole('region', { name: 'Mail' });
+    const list = screen.getByRole('region', { name: 'Mailboxes' });
     list.scrollTop = 137;
     const requests = mail.listMessages.mock.calls.length;
     await user.click(
@@ -611,7 +611,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(
       container.querySelector('[data-slot=mail-conversation-pane]'),
     ).toHaveClass('flex');
-    expect(screen.getByRole('region', { name: 'Mail' })).toBe(list);
+    expect(screen.getByRole('region', { name: 'Mailboxes' })).toBe(list);
     await user.click(
       screen.getByRole('button', { name: 'Back to message list' }),
     );
@@ -624,7 +624,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(
       container.querySelector('[data-slot=mail-conversation-pane]'),
     ).toHaveClass('hidden');
-    expect(screen.getByRole('region', { name: 'Mail' })).toBe(list);
+    expect(screen.getByRole('region', { name: 'Mailboxes' })).toBe(list);
     expect(list.scrollTop).toBe(137);
     expect(screen.getByText('Page 2')).toBeInTheDocument();
     expect(screen.queryByText(second.text)).not.toBeInTheDocument();
@@ -765,7 +765,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     vi.spyOn(navigation, 'getClientRects').mockReturnValue(
       Object.assign([bounds], { item: () => bounds }),
     );
-    const list = screen.getByRole('region', { name: 'Mail' });
+    const list = screen.getByRole('region', { name: 'Mailboxes' });
     list.scrollTop = 137;
     row.focus();
     await user.click(row);
@@ -785,7 +785,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     // Compose can be enabled before the initial message-list effect has settled.
     await waitFor(() => {
       expect(mail.listMessages).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('region', { name: 'Mail' })).toHaveAttribute(
+      expect(screen.getByRole('region', { name: 'Mailboxes' })).toHaveAttribute(
         'aria-busy',
         'false',
       );
@@ -2006,10 +2006,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         expect(mail.listMessages).toHaveBeenLastCalledWith(
           expect.objectContaining({ accountId: 'account-1' }),
         );
-        expect(screen.getByRole('region', { name: 'Mail' })).toHaveAttribute(
-          'aria-busy',
-          'false',
-        );
+        expect(
+          screen.getByRole('region', { name: 'Mailboxes' }),
+        ).toHaveAttribute('aria-busy', 'false');
       });
       await user.click(await screen.findByText('Trash message'));
       await screen.findByRole('heading', { name: 'Trash message' });
@@ -3728,7 +3727,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     ).toHaveTextContent('999+');
   });
 
-  describe('Team mail', () => {
+  describe('Team mailboxes', () => {
     const member = (
       id: string,
       overrides: Partial<MailMessage> = {},

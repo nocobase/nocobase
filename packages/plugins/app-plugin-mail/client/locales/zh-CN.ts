@@ -33,11 +33,11 @@ const zhCN: MailResource = {
   },
   nav: {
     myAccounts: '我的邮箱',
-    mail: '邮件',
+    mail: '邮箱',
     unread: '{{count}} 封未读邮件',
     syncLogs: '同步日志',
     sendLogs: '发送日志',
-    devAccounts: '邮箱账号',
+    devAccounts: '我的邮箱',
     devBulkSend: '批量发送',
   },
   actions: {
@@ -121,7 +121,7 @@ const zhCN: MailResource = {
     retry: '重试',
     noAccountsTitle: '连接你的第一个邮箱',
     connectAccount: '连接邮箱',
-    title: '邮件',
+    title: '邮箱',
     allAccounts: '全部账号',
     allMail: '全部邮件',
     search: '搜索邮件',
@@ -152,7 +152,7 @@ const zhCN: MailResource = {
       updates: '动态',
       forums: '论坛',
     },
-    noAccounts: '请先在邮箱账号页面连接邮箱，再查看已同步邮件。',
+    noAccounts: '请先在“我的邮箱”中连接邮箱，再查看已同步邮件。',
     empty: '未找到符合当前筛选条件的邮件。',
     selectMessage: '请选择一封邮件查看内容。',
     conversation: '此会话共 {{count}} 封邮件',
@@ -361,8 +361,8 @@ const zhCN: MailResource = {
       '用此账号写新邮件时自动添加。每个账号只有一个默认签名。',
     imageTooLarge: '请选择不超过 512 KB 的图片。',
     imageUnsupported: '请选择 PNG、JPEG、GIF 或 WebP 图片。',
-    goToMail: '前往邮件',
-    goToMailSettings: '前往邮箱接入',
+    goToMail: '前往邮箱',
+    goToMailSettings: '前往邮箱设置',
     goToAccounts: '前往账号',
     signaturesNeedAccount: '签名属于邮箱账号，请先连接一个账号。',
     moreActions: '更多操作',
@@ -415,7 +415,7 @@ const zhCN: MailResource = {
       pending: '选择同步文件夹后开始同步',
     },
     providers: {
-      title: '添加邮箱账号',
+      title: '连接邮箱',
       description:
         '先选择账号类型，再完成授权或填写邮箱凭据。连接后选择要同步的文件夹，系统按首次同步起始日期导入邮件。同步可能需要一些时间，具体取决于邮件数量和网络状况。你可以在“活动”中查看进度。',
       accountType: '账号类型',
@@ -440,7 +440,7 @@ const zhCN: MailResource = {
       deactivate: '停用',
       deactivateTitle: '停用邮箱账号？',
       deactivateDescription:
-        '停用后，此账号将停止同步和发件，并在邮件中隐藏。已同步邮件仍可在团队邮件中查看，之后可随时重新启用。',
+        '停用后，此账号将停止同步和发件，并在邮箱中隐藏。已同步邮件仍可在团队邮箱中查看，之后可随时重新启用。',
       deactivateCancel: '取消',
       deactivateConfirm: '确认停用',
       deactivating: '正在停用…',
@@ -483,7 +483,7 @@ const zhCN: MailResource = {
       close: '关闭',
     },
     sendLogs: {
-      eyebrow: '邮件',
+      eyebrow: '邮箱',
       title: '发送日志',
       description: '查看最近的邮件发送提交记录和发送结果。',
     },
@@ -502,7 +502,7 @@ const zhCN: MailResource = {
     eyebrow: '开发工具',
     title: '邮件开发工具',
     description: '使用已连接账号验证发送与同步 API。此路由不会进入生产构建。',
-    accountsTitle: '邮箱账号',
+    accountsTitle: '我的邮箱',
     accountsDescription: '连接和管理你的邮箱账号，并设置邮件同步的起始日期。',
     connectedAccountsTitle: '已连接账号',
     connectedAccountsDescription:
