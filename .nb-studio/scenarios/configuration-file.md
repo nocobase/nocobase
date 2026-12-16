@@ -5,6 +5,16 @@ function: Application configuration file
 ```json
 [
   {
+    "key": "configuration-file.init-commercial-driver",
+    "title": "An operator initializes a configuration without the KingbaseES, Dameng, or OceanBase driver",
+    "expected": "The DRIVER_MISSING error identifies the required package and directs the operator to authenticate at https://pkg-v3.nocobase.com/ before installation."
+  },
+  {
+    "key": "configuration-file.check-commercial-driver",
+    "title": "An operator checks a configuration that requires a missing KingbaseES, Dameng, or OceanBase driver",
+    "expected": "The config check finding identifies the affected connection, the driver package, and the Pro registry at https://pkg-v3.nocobase.com/ alongside the installation instructions."
+  },
+  {
     "key": "configuration-file.missing-section",
     "title": "A developer checks a plugin that requires an unregistered configuration section",
     "expected": "The offline check reports config-section-missing with the plugin name, section and registration instructions for server/config/index.ts."
