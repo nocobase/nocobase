@@ -4,7 +4,7 @@
  * and Coding Agents added by checking models in one drawer (`add-agent.tsx`).
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import {
   act,
   fireEvent,
@@ -62,15 +62,7 @@ function renderPage(
         <NavigationGuardProvider>
           <PageBreadcrumbProvider>
             <Routes>
-              <Route
-                path='/agents'
-                element={
-                  <>
-                    {element}
-                    <Outlet />
-                  </>
-                }
-              >
+              <Route path='/agents' element={element}>
                 <Route path=':agentId' element={<AgentDetailPage />} />
               </Route>
             </Routes>

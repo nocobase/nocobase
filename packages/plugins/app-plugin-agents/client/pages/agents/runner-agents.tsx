@@ -11,7 +11,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { BotIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import { Fragment, useState, type ReactElement } from 'react';
-import { useNavigate } from 'react-router';
+import { Outlet, useNavigate } from 'react-router';
 
 import type { AgentView } from '../../../shared/agents.js';
 import { agentsKeys } from '../../api/keys.js';
@@ -240,6 +240,7 @@ export function RunnerAgentsSection({
           />
         ) : null}
       </section>
+      <Outlet />
     </Layout>
   );
 }
