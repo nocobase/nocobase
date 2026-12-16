@@ -58,6 +58,7 @@
     "@types/react": "18.3.18",
     "@types/react-dom": "^18.0.0",
     "@typescript-eslint/parser": "^6.2.0",
+    "**/@aws-sdk/core/fast-xml-parser": "5.12.1",
     "**/@mongodb-js/zstd": "file:./packages/plugins/@nocobase/plugin-ai/npm-shims/@mongodb-js/zstd",
     "**/node-liblzma": "file:./packages/plugins/@nocobase/plugin-ai/npm-shims/node-liblzma",
     "react-router-dom": "^6.30.1",
