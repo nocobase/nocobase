@@ -42,7 +42,8 @@ const settings = defineApiRoutes<AppPluginApplication>(
         allow('read'),
         describeRoute({
           /* Include operation metadata and response schemas. */
-          'x-agent-read-opt-out': 'Only administrators may inspect the deployment settings.',
+          'x-agent-read-opt-out':
+            'Only administrators may inspect the deployment settings.',
         }),
         (context) => context.json({ data: read() }),
       )

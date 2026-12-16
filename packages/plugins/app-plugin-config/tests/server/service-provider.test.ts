@@ -722,6 +722,14 @@ it('selects sealing by the stored or deployed discriminator on first startup and
     try {
       const loaded = next.application.config;
       expect(loaded.status!().warnings).toEqual([]);
+      expect(loaded.layers!().store).toMatchObject({
+        delivery: {
+          providers: {
+            file: { pin: '[redacted]' },
+            visible: { token: 'alias' },
+          },
+        },
+      });
       expect(loaded.get('delivery.providers')).toMatchObject({
         a: { pin: 'shown', type: 'beta' },
         b: { pin: 'hidden' },

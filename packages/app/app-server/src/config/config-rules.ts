@@ -429,7 +429,7 @@ export function readonlyReason(
   if (
     (dynamic && !entryWritable(rules, dynamic.path, dynamic.variant.by)) ||
     (scoped?.scoped
-      ? !dynamic || !scoped.scoped.writable.includes(scoped.field)
+      ? !dynamic || !scoped.scoped.writable.includes(dynamic.field)
       : !rules.writable.some((pattern) => matchesConfigPath(pattern, path))) ||
     rules.readonly.some((pattern) => matchesConfigPath(pattern, path))
   )

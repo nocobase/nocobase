@@ -144,6 +144,7 @@ export async function validateConfigSections(
         const problem =
           field.required &&
           (missing ||
+            (isConfigMapping(raw) && !Object.keys(raw).length) ||
             (typeof raw === 'string' && !raw.trim()) ||
             (Array.isArray(raw) && !raw.length))
             ? 'is required.'

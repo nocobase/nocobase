@@ -312,6 +312,10 @@ export class AppConfig {
     }
   }
 
+  private get hasScopedVariants(): boolean {
+    return [...this.sections.values()].some((rules) => rules.scopedVariants);
+  }
+
   public registerConfigVariants(
     variants: readonly NormalizedConfigVariant[],
   ): void {
@@ -455,7 +459,9 @@ export class AppConfig {
         ...source,
         values: expose(source.values),
       })),
-      store: expose(store.raw()),
+      store: mask
+        ? this.redact(store.raw(), this.candidate.desired.raw())
+        : expose(store.raw()),
       env: expose(sources.env),
       overrides: expose(
         mergedConfig(new Config(), sources.deployed, sources.env).raw(),
@@ -547,7 +553,19 @@ export class AppConfig {
         rules,
         Boolean(this.store),
         (path) => this.isLocked(path, known),
-        (_path, value) => this.concealsValue(value),
+        (path, value, variant) => {
+          const match = scopedVariantOf(rules, path.slice(section.length + 1));
+          const context = match
+            ? {
+                entries: {
+                  [[section, match.entryPath, match.by].join('.')]: variant,
+                },
+              }
+            : undefined;
+          return (
+            this.isSensitive(path, value, context) || this.concealsValue(value)
+          );
+        },
       ),
     );
   }
@@ -811,7 +829,9 @@ export class AppConfig {
       mergedConfig(this.defaults, candidate.sources.deployed).raw(),
     ]) {
       const leaves = leafEntries(layer);
-      const context = { entries: Object.fromEntries(leaves) };
+      const context = this.hasScopedVariants
+        ? { entries: Object.fromEntries(leaves) }
+        : {};
       for (const [key, value] of leaves) scan(key, value, context);
     }
     this.copiesCache = { candidate, current, copies };
@@ -1298,7 +1318,20 @@ export class AppConfig {
     );
   }
 
-  private redact(values: ConfigMap): ConfigMap {
+  private redact(values: ConfigMap, fallback?: ConfigMap): ConfigMap {
+    // A store row may override a single field of an entry declared by the deployment.
+    const scope = (
+      section: string,
+      relative: string,
+      rules: AppConfigRules | undefined,
+    ) => {
+      const value = configValueAt(values, section);
+      const match = fallback && rules && scopedVariantOf(rules, relative);
+      return match &&
+        configValueAt(value, match.entryPath + '.' + match.by) === undefined
+        ? configValueAt(fallback, section)
+        : value;
+    };
     /**
      * Only explicitly visible leaves survive a secret-looking parent such as `emailAndPassword`.
      * Other keys may themselves be credentials, as in `apiKeys['sk-…']: true`.
@@ -1311,12 +1344,14 @@ export class AppConfig {
       const rules = this.sections.get(section);
       if (
         rules &&
-        isSecret(rules, parts.join('.'), configValueAt(values, section))
+        isSecret(rules, parts.join('.'), scope(section, parts.join('.'), rules))
       )
         return undefined;
       if (!isConfigMapping(value))
-        return this.isVisibleLeaf(key, configValueAt(values, section)) &&
-          !Array.isArray(value)
+        return this.isVisibleLeaf(
+          key,
+          scope(section, parts.join('.'), rules),
+        ) && !Array.isArray(value)
           ? mask(value)
           : undefined;
       const entries = Object.entries(value).flatMap(([part, child]) => {
@@ -1331,7 +1366,7 @@ export class AppConfig {
       if (
         key &&
         rules &&
-        isSecret(rules, parts.join('.'), configValueAt(values, section))
+        isSecret(rules, parts.join('.'), scope(section, parts.join('.'), rules))
       )
         return redacted;
       if (key !== '' && isSecretPath(key))
@@ -1726,7 +1761,7 @@ export class AppConfig {
     // Paths come from the redacted trees: a key below a secret-looking mapping can itself be a credential.
     const shown = this.redact(desiredValues);
     const shownRunning = this.redact(runningValues);
-    const shownStore = this.redact(stored);
+    const shownStore = this.redact(stored, desiredValues);
     const shownBase = this.redact(baseValues);
     const pending = new Set([
       ...this.pendingRestart,

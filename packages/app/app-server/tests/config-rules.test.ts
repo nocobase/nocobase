@@ -1114,6 +1114,32 @@ describe('scoped configuration variants', () => {
       ]),
     );
   });
+  it('keeps plugin fields read-only when the host does not allow selector writes', async () => {
+    const config = await createConfig(
+      {
+        delivery: defineAppConfig({
+          defaults: {},
+          variants,
+          dynamicEntries,
+          writable: ['providers.*.token'],
+        }),
+      },
+      {
+        delivery: {
+          providers: { a: { type: 'alpha', token: 1, server: { pin: 'x7' } } },
+        },
+      },
+    );
+    config.registerConfigVariants([alpha]);
+    expect(config.canWriteToStore('delivery.providers.a.token')).toBe(false);
+    expect(
+      config.items().find((item) => item.path === 'delivery.providers.a.token'),
+    ).toMatchObject({ readonlyReason: 'notWritable' });
+    expect(config.namedEntries()[0].variants.alpha.fields[0].writable).toBe(
+      false,
+    );
+  });
+
   it('skips absent sections and rejects unknown groups, discriminator overrides and conflicting declarations', async () => {
     const config = await createConfig({ delivery });
     config.registerConfigVariants([
