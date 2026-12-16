@@ -156,8 +156,8 @@ function: Notification delivery and inbox
   },
   {
     "key": "notifications.email-manual-link",
-    "title": "A recipient reads an email whose template controls the record link",
-    "expected": "The message contains only the links written into the template, with no extra link at the end.",
+    "title": "A recipient reads a notification whose email template omits the record link",
+    "expected": "The email contains the template text without a link, even when the notification has a destination.",
     "requires": ["mail"]
   },
   {
@@ -169,14 +169,14 @@ function: Notification delivery and inbox
   },
   {
     "key": "notifications.email-route",
-    "title": "A recipient opens an app record from a notification email",
-    "expected": "The plain text ends with a blank line and a single full link that opens the right record under the app's public base path.",
+    "title": "An assignee opens a task from the assignment email",
+    "expected": "The email's Open task link opens the assigned task under the app's public base path.",
     "requires": ["mail"]
   },
   {
     "key": "notifications.email-url",
     "title": "A recipient follows an external link from a notification email",
-    "expected": "The supplied web address appears once in the plain text, even when the message already includes it.",
+    "expected": "The external link appears where the template places it in the text, with no extra link at the end.",
     "requires": ["mail"]
   },
   {

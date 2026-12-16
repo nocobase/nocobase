@@ -4,7 +4,7 @@ This example demonstrates a small business workflow around task assignment and i
 
 Create a task, select an application user as the assignee, and send a notification containing the task summary. The recipient can open the notification, view the task details, and update the task. Successful updates notify related people other than the current editor; when the assignee changes, both the previous and new assignees receive the follow-up notification.
 
-The example uses the built-in `in-app` notification Channel and does not require external email or IM credentials.
+The built-in inbox works without external credentials. To try email, configure an email channel and set `app.publicOrigin` (or `APP_PUBLIC_ORIGIN`) to the public HTTP(S) origin. Turn on email for task notifications in your personal preferences. The assignment and update templates include an “Open task” link only when `channelType === 'email'` and `targetUrl` is available. The inbox and Web Push open the original task route when selected and show the summary without a URL.
 
 ## API
 

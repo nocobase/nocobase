@@ -216,7 +216,7 @@ async function notificationManager(
   return manager;
 }
 
-it('sends a route link through SMTP only when the email template leaves placement automatic', async () => {
+it('sends exactly the text rendered with or without the route link through SMTP', async () => {
   const smtp = await smtpServer();
   const container = new ServiceContainer();
   container.instance(userAdministrationServiceToken, {
@@ -238,11 +238,12 @@ it('sends a route link through SMTP only when the email template leaves placemen
     variables: [],
     sample: {},
     channels: { email: 'required' },
-    content: ({ channelType, data }) => ({
+    content: ({ channelType, data, targetUrl }) => ({
       title: 'Reminder',
-      body: 'Task due.',
-      ...(channelType === 'email' &&
-        data.manual === true && { targetLinkMode: 'manual' as const }),
+      body:
+        channelType === 'email' && data.includeLink && targetUrl
+          ? `Open ${targetUrl} by Friday.`
+          : 'Task due.',
     }),
   });
   const manager = await notificationManager(
@@ -259,10 +260,10 @@ it('sends a route link through SMTP only when the email template leaves placemen
     undefined,
     kinds,
   );
-  for (const manual of [false, true]) {
+  for (const includeLink of [true, false]) {
     const { send } = await manager.notify('tasks.reminder', {
       to: ['alice'],
-      data: { manual },
+      data: { includeLink },
       target: { type: 'route', path: '/tasks/42' },
     });
     await vi.waitFor(async () =>
@@ -277,7 +278,7 @@ it('sends a route link through SMTP only when the email template leaves placemen
       data.split('\r\n\r\n').slice(1).join('\r\n\r\n').trim(),
     ),
   ).toEqual([
-    'Task due.\r\n\r\nhttps://tasks.example.test/main/tasks/42',
+    'Open https://tasks.example.test/main/tasks/42 by Friday.',
     'Task due.',
   ]);
 });

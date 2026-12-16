@@ -49,7 +49,7 @@ await notification.send({
 
 ## Notifying people: kinds and `notify()`
 
-Business code that tells a person something registers a **notification kind** and calls `notify()`; the notification service resolves the configured channels and recipients. Kinds can optionally expose editable per-language application defaults through `applicationTemplate`. The settings editor uses its read, save and sample callbacks; the contributor applies the defaults when preparing the real message. A kind is registered with `notificationTemplateRegistryToken` in a server provider's `boot()`: its id, contributor, category, name, trigger, recipients, locales, variables, `content({ locale, data, channelType })` returning `{ title, body, html?, targetLinkMode? }`, a synthetic `sample`, and, by default, `channels` with a policy per channel type: `required` (always sent, the person cannot turn it off), `on` (sent unless they turn it off) or `off` (sent only when they turn it on).
+Business code that tells a person something registers a **notification kind** and calls `notify()`; the notification service resolves the configured channels and recipients. Kinds can optionally expose editable per-language application defaults through `applicationTemplate`. The settings editor uses its read, save and sample callbacks; the contributor applies the defaults when preparing the real message. A kind is registered with `notificationTemplateRegistryToken` in a server provider's `boot()`: its id, contributor, category, name, trigger, recipients, locales, variables, `content({ locale, data, channelType, targetUrl })` returning `{ title, body, html? }`, a synthetic `sample`, and, by default, `channels` with a policy per channel type: `required` (always sent, the person cannot turn it off), `on` (sent unless they turn it off) or `off` (sent only when they turn it on).
 
 ```ts
 const release = kinds.register({
@@ -64,9 +64,12 @@ const release = kinds.register({
   languagePolicy: 'English',
   variables: [{ name: 'title', description: 'The request title' }],
   channels: { 'in-app': 'required', 'web-push': 'on', email: 'off' },
-  content: ({ data }) => ({
+  content: ({ data, channelType, targetUrl }) => ({
     title: `Approve ${String(data.title)}`,
-    body: 'A request waits for you.',
+    body:
+      channelType === 'email' && targetUrl
+        ? `Review the request at ${targetUrl} today.`
+        : 'A request waits for you.',
   }),
   sample: { title: 'Purchase of 3 laptops' },
 });
@@ -80,7 +83,7 @@ await notification.notify('approval.requested', {
 });
 ```
 
-Set [`applicationTemplate.byChannel`](skills/nocobase-app-plugin-notification/references/template-directory.md#channel-specific-defaults) to `true` to edit and version each channel type and language separately. The contributor stores each edition and applies it during delivery. Existing templates share one edition per language. For email, [resolve the public target URL](skills/nocobase-app-plugin-notification/references/sending-notifications.md) and return `targetLinkMode: 'manual'` to control link placement or omit the link.
+Set [`applicationTemplate.byChannel`](skills/nocobase-app-plugin-notification/references/template-directory.md#channel-specific-defaults) to `true` to edit and version each channel type and language separately. The contributor stores each edition and applies it during delivery. Existing templates share one edition per language. For email, include the [public target URL](skills/nocobase-app-plugin-notification/references/sending-notifications.md) in the text or HTML only when the template calls for a link. Email channels send the rendered content unchanged. The inbox and Web Push use the original target for navigation.
 
 To choose channels per event, register the kind with `channelSelection: 'sender'` and an allowlist such as `channels: ['in-app', 'email']`. Every call must pass `channelTypes`: for example, `notify(id, { to, channelTypes: ['email'] })` selects email, and `[]` selects no delivery. These kinds do not appear in personal preferences. For recipient-managed kinds (the default), declare a channel policy map and omit `channelTypes` so required channels and personal choices apply.
 

@@ -22,7 +22,7 @@ notification:
       type: in-app
 ```
 
-For `notify()`, Email, SMTP and Resend append a missing target URL once to plain text by default. Configure `app.publicOrigin` and `app.publicBasePath` for internal routes. Returning `targetLinkMode: 'manual'` leaves the template in charge of link placement. HTML is always supplied by the kind. Direct `send()` messages are unchanged.
+Email, SMTP and Resend send the subject, plain text and optional HTML that the notification kind renders. Only the template decides whether to include a link. For internal routes, configure `app.publicOrigin` (or `APP_PUBLIC_ORIGIN`) so `notify()` can supply a public `targetUrl` including `app.publicBasePath`. The Channels page warns about missing or invalid origins without blocking test messages.
 
 Each named Channel owns one flat configuration and defaults to enabled. Several Email Channels can reference the same application mailer; each Channel still creates and closes its own sender. The `provider` alias remains supported; if both discriminators are supplied, they must match. YAML values are literal; the host maps environment variables to configuration paths. The separate in-app plugin supplies the inbox in this example. Feishu and DingTalk accept their official HTTPS Webhook hosts and reject redirects.
 

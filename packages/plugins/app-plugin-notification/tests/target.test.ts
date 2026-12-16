@@ -27,6 +27,19 @@ describe('public notification links', () => {
       ).toBeUndefined();
     }
   });
+  it('uses a validated external URL independently of the app origin', () => {
+    const url = 'http://docs.example.test/item?one=1&two=2#notes';
+    expect(resolveNotificationTargetUrl({ type: 'url', url }, {})).toBe(url);
+    for (const unsafe of [
+      'http://localhost:13000/task',
+      'javascript:alert(1)',
+      'https://user@other.example.test',
+    ]) {
+      expect(
+        resolveNotificationTargetUrl({ type: 'url', url: unsafe }, config),
+      ).toBeUndefined();
+    }
+  });
   it.each(['/../other', '/%2E.%2Fother', '/%5cother', '/%ZZ'])(
     'omits unsafe paths in routes and URLs: %s',
     (path) => {

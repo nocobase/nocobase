@@ -403,7 +403,7 @@ describe('kind routes own their permission boundary', () => {
     expect(await sample.json()).toMatchObject({
       data: {
         channelType: 'email',
-        content: { body: 'Read Quarterly report', targetLinkMode: 'manual' },
+        content: { body: 'Read Quarterly report' },
         edition: { revision: 0, overrides: {} },
       },
     });
@@ -416,7 +416,7 @@ describe('kind routes own their permission boundary', () => {
     expect(
       await registry
         .kind(reminder.id)!
-        .render('en-US', { title: 'Budget' }, 'email'),
+        .render('en-US', { title: 'Budget' }, { channelType: 'email' }),
     ).toMatchObject({ body: 'Read Budget' });
     expect((await save('email', 1, {})).status).toBe(200);
     expect(await preview('email')).toMatchObject({

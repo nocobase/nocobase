@@ -12,10 +12,7 @@ import type {
   ValidatedChannelMessage,
 } from '@nocobase/app-plugin-notification';
 import { composeEmail, resolveAccountAddresses } from './audience.js';
-import {
-  notificationPublicOrigin,
-  resolveNotificationTargetUrl,
-} from '@nocobase/app-plugin-notification';
+import { notificationPublicOrigin } from '@nocobase/app-plugin-notification';
 import {
   emailMailbox,
   prepareEmailMessage,
@@ -85,11 +82,7 @@ export class MailSenderChannel implements ChannelInstance<
     content: NotificationContent,
     recipients: readonly EmailRecipient[],
   ): EmailMessage {
-    return composeEmail(
-      content,
-      recipients,
-      resolveNotificationTargetUrl(content.target, this.context),
-    );
+    return composeEmail(content, recipients);
   }
   diagnose(): readonly ChannelIssue[] {
     return notificationPublicOrigin(this.context.publicOrigin)

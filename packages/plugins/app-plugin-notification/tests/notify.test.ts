@@ -184,6 +184,8 @@ function harness(
     registry,
     kinds,
     preferences,
+    publicOrigin: 'https://tasks.example.test',
+    publicBasePath: '/main',
     defaultLocale: () => 'zh-CN',
     ...(options.locales
       ? {
@@ -214,12 +216,18 @@ describe('notify()', () => {
   it('renders each channel and language once and stores all deliveries under one notification', async () => {
     const database = await createNotificationTestDatabase();
     const content = vi.fn(
-      ({ locale, channelType }: { locale: string; channelType?: string }) => ({
+      ({
+        locale,
+        channelType,
+        targetUrl,
+      }: {
+        locale: string;
+        channelType?: string;
+        targetUrl?: string;
+      }) => ({
         title: locale,
-        body:
-          channelType === 'email' ? 'Review the attached details.' : 'Review',
+        body: channelType === 'email' ? `Review ${targetUrl} today.` : 'Review',
         ...(channelType === 'email' && {
-          targetLinkMode: 'manual' as const,
           html: '<p>Review</p>',
         }),
       }),
@@ -228,6 +236,8 @@ describe('notify()', () => {
       database: database.database,
       content,
       locales: { bob: 'en-US' },
+      policies: { 'in-app': 'required', email: 'on', 'web-push': 'on' },
+      devices: { alice: ['phone'] },
     });
     try {
       const target = { type: 'route', path: '/requests/42' } as const;
@@ -235,7 +245,11 @@ describe('notify()', () => {
         to: ['alice', 'bob', 'carol'],
         target,
       });
-      expect(content).toHaveBeenCalledTimes(3);
+      expect(content).toHaveBeenCalledTimes(4);
+      for (const [context] of content.mock.calls)
+        expect(context.targetUrl).toBe(
+          'https://tasks.example.test/main/requests/42',
+        );
       expect(h.composed).toMatchObject([
         { type: 'in-app', content: { title: 'zh-CN', body: 'Review', target } },
         { type: 'in-app', content: { title: 'en-US', body: 'Review', target } },
@@ -243,17 +257,20 @@ describe('notify()', () => {
           type: 'email',
           content: {
             title: 'zh-CN',
-            body: 'Review the attached details.',
+            body: 'Review https://tasks.example.test/main/requests/42 today.',
             html: '<p>Review</p>',
-            targetLinkMode: 'manual',
             target,
           },
+        },
+        {
+          type: 'web-push',
+          content: { title: 'zh-CN', body: 'Review', target },
         },
       ]);
       expect(await h.store.listLogs()).toHaveLength(1);
       expect(
         await h.store.listDeliveries(result.send!.notificationId),
-      ).toHaveLength(5);
+      ).toHaveLength(6);
     } finally {
       await h.manager.close();
       await database.destroy();

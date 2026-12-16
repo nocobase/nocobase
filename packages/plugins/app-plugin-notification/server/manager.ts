@@ -25,6 +25,7 @@ import type {
   NotificationPreferencesView,
 } from '../shared/preferences.js';
 import { NotificationLogs } from './logs.js';
+import { resolveNotificationTargetUrl } from './target-url.js';
 import type { NotificationKindRuntime } from './templates.js';
 import type {
   NotificationTemplateContent,
@@ -752,6 +753,7 @@ export class NotificationManager<
       key: idempotencyKey,
     };
     const localeOf = await this.recipientLocales(kind, userIds);
+    const targetUrl = resolveNotificationTargetUrl(input.target, this.options);
     const renderings = new Map<string, Promise<NotificationTemplateContent>>();
     const render = (
       channelType: string,
@@ -760,7 +762,10 @@ export class NotificationManager<
       const key = JSON.stringify([channelType, locale]);
       let rendering = renderings.get(key);
       if (!rendering) {
-        rendering = kind.render(locale, input.data ?? {}, channelType);
+        rendering = kind.render(locale, input.data ?? {}, {
+          channelType,
+          targetUrl,
+        });
         renderings.set(key, rendering);
       }
       return rendering;

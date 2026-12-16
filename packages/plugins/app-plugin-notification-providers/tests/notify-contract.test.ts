@@ -6,7 +6,6 @@ import {
 import { ServiceContainer } from '@nocobase/service-provider';
 import { expect, it, vi } from 'vitest';
 
-import { resolveNotificationTargetUrl } from '@nocobase/app-plugin-notification';
 import { ResendChannel } from '../server/email/providers/resend.js';
 import { SmtpChannel } from '../server/email/providers/smtp.js';
 import { EmailChannel } from '../server/email/reference.js';
@@ -70,49 +69,52 @@ const route = { type: 'route', path: '/approvals/42?tab=items#total' } as const;
 const recipients = [{ address: 'alice@example.test' }];
 const publicOrigin = 'https://apps.example.test:8443';
 
-it.each([
-  ['/', ''],
-  ['teams/finance/', '/teams/finance'],
-])(
-  'links routes under the public base path %s in all email channels',
-  async (publicBasePath, prefix) => {
-    const context = {
-      channelName: 'mail',
-      container: container(false).services,
-      publicOrigin: publicOrigin + '/',
-      publicBasePath,
-    };
-    const channels = [
-      new EmailChannel(context, { type: 'email' }),
-      new SmtpChannel(context, {
-        type: 'smtp',
-        host: 'mail.example.test',
-        port: 587,
-        from: 'a@example.test',
-      }),
-      new ResendChannel(context, {
-        type: 'resend',
-        apiKey: 'key',
-        from: 'a@example.test',
-      }),
-    ];
-    try {
-      for (const channel of channels) {
-        expect(channel.diagnose()).toEqual([]);
-        const message = channel.compose(
-          { ...content, target: route, html: '<p>Hi</p>' },
-          recipients,
-        );
-        expect(message.text).toBe(
-          content.body + '\n\n' + publicOrigin + prefix + route.path,
-        );
-        expect(message.html).toBe('<p>Hi</p>');
-      }
-    } finally {
-      await Promise.all(channels.map((channel) => channel.close()));
+it('sends the rendered text and HTML unchanged on all email channels with a valid public origin', async () => {
+  const context = {
+    channelName: 'mail',
+    container: container(false).services,
+    publicOrigin: publicOrigin + '/',
+    publicBasePath: '/main',
+  };
+  const channels = [
+    new EmailChannel(context, { type: 'email' }),
+    new SmtpChannel(context, {
+      type: 'smtp',
+      host: 'mail.example.test',
+      port: 587,
+      from: 'a@example.test',
+    }),
+    new ResendChannel(context, {
+      type: 'resend',
+      apiKey: 'key',
+      from: 'a@example.test',
+    }),
+  ];
+  try {
+    for (const channel of channels) {
+      expect(channel.diagnose()).toEqual([]);
+      const message = channel.compose(
+        { ...content, target: route, html: '<p>Hi</p>' },
+        recipients,
+      );
+      expect(message.text).toBe(content.body);
+      expect(message.html).toBe('<p>Hi</p>');
+      const htmlOnly = channel.compose(
+        {
+          ...content,
+          body: '',
+          html: '<p>Details</p>',
+          target: { type: 'url', url: 'https://docs.example.test/task' },
+        },
+        recipients,
+      );
+      expect(htmlOnly.text).toBe('');
+      expect(htmlOnly.html).toBe('<p>Details</p>');
     }
-  },
-);
+  } finally {
+    await Promise.all(channels.map((channel) => channel.close()));
+  }
+});
 
 it.each([
   undefined,
@@ -154,47 +156,6 @@ it.each([
     }
   },
 );
-
-it.each([
-  { type: 'route', path: '/../other' },
-  { type: 'route', path: '/%2e%2E/team-other' },
-  { type: 'route', path: '/..%2Fother' },
-  { type: 'route', path: '//other.example.test' },
-  { type: 'route', path: '/\\other.example.test' },
-  { type: 'url', url: 'javascript:alert(1)' },
-  { type: 'url', url: 'https://user@other.example.test' },
-] as const)('omits unsafe email targets %j', (target) => {
-  expect(
-    resolveNotificationTargetUrl(target, {
-      publicOrigin,
-      publicBasePath: '/team',
-    }),
-  ).toBeUndefined();
-});
-
-it('keeps an explicit URL without an app origin, falls back to the title and avoids duplicate links', async () => {
-  const email = new EmailChannel(
-    { channelName: 'mail', container: container(false).services },
-    { type: 'email' },
-  );
-  const url = 'http://docs.example.test/item?one=1&two=2#notes';
-  const target = { type: 'url', url } as const;
-  try {
-    expect(
-      email.compose({ ...content, body: '', target }, recipients).text,
-    ).toBe(content.title + '\n\n' + url);
-    const longer = url + '-archive';
-    expect(
-      email.compose({ ...content, body: longer, target }, recipients).text,
-    ).toBe(longer + '\n\n' + url);
-    const body = 'Details at ' + url + ' today.';
-    expect(email.compose({ ...content, body, target }, recipients).text).toBe(
-      body,
-    );
-  } finally {
-    await email.close();
-  }
-});
 
 it('reaches nobody by email without the authentication plugin', async () => {
   const { services } = container(false);

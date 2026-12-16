@@ -72,13 +72,15 @@ export interface NotificationTemplateDefinition extends Omit<
     | (() => NotificationTemplateView['channels']);
   /**
    * The message of one send, for `notify()`: required with channel policies. Pure: no I/O or business record lookup,
-   * everything it needs comes in `data`. `locale` is the application's default language when the kind declares it,
+   * use the supplied data and rendering context. `locale` is the application's default language when the kind declares it,
    * otherwise the kind's first locale.
    */
   readonly content?: (input: {
     readonly locale: string;
     readonly data: NotificationKindData;
     readonly channelType?: string;
+    /** Validated public destination, when available. Include it explicitly in text or HTML where appropriate. */
+    readonly targetUrl?: string;
   }) => NotificationTemplateContent | Promise<NotificationTemplateContent>;
   /**
    * Synthetic data for the preview, rendered with `content`. The definition view then renders `content` with each
@@ -110,7 +112,7 @@ export interface NotificationKindRuntime {
   render(
     locale: string,
     data: NotificationKindData,
-    channelType?: string,
+    options?: { readonly channelType?: string; readonly targetUrl?: string },
   ): Promise<NotificationTemplateContent>;
 }
 
@@ -193,7 +195,7 @@ export class NotificationTemplateRegistry {
       view,
       channelSelection: definition.channelSelection ?? 'recipient',
       policies: view.policies ?? [],
-      render: async (locale, data, channelType) =>
+      render: async (locale, data, { channelType, targetUrl } = {}) =>
         projectContent(
           await definition.content!({
             locale: definition.locales.includes(locale)
@@ -201,6 +203,7 @@ export class NotificationTemplateRegistry {
               : definition.locales[0],
             data,
             ...(channelType !== undefined && { channelType }),
+            ...(targetUrl !== undefined && { targetUrl }),
           }),
         ),
     };
@@ -466,10 +469,6 @@ function projectContent(
   return {
     title: value.title,
     body: value.body,
-    ...((value.targetLinkMode === 'manual' ||
-      value.targetLinkMode === 'auto') && {
-      targetLinkMode: value.targetLinkMode,
-    }),
     ...(value.html === undefined ? {} : { html: value.html }),
   };
 }

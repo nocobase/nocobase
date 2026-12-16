@@ -3,8 +3,6 @@ export interface NotificationTemplateContent {
   readonly title: string;
   readonly body: string;
   readonly html?: string;
-  /** Plain-text email appends a missing target link unless the template owns link placement. */
-  readonly targetLinkMode?: 'auto' | 'manual';
 }
 
 /**

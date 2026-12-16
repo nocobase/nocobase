@@ -31,14 +31,9 @@ export function taskReminder(): NotificationKindDefinition {
       }
     );
   }
-  const render = (
-    source: NotificationTemplateContent,
-    title: string,
-    channel?: string,
-  ) => ({
+  const render = (source: NotificationTemplateContent, title: string) => ({
     title: source.title.replaceAll('{{title}}', () => title),
     body: source.body.replaceAll('{{title}}', () => title),
-    ...(channel === 'email' && { targetLinkMode: 'manual' as const }),
   });
   return {
     id: 'example.reminder',
@@ -54,11 +49,7 @@ export function taskReminder(): NotificationKindDefinition {
     channels: { 'in-app': 'required', email: 'on' },
     content: ({ locale, data, channelType }) => {
       const { defaults, overrides } = read(locale, channelType);
-      return render(
-        { ...defaults, ...overrides },
-        String(data.title),
-        channelType,
-      );
+      return render({ ...defaults, ...overrides }, String(data.title));
     },
     applicationTemplate: {
       byChannel: true,
@@ -73,12 +64,8 @@ export function taskReminder(): NotificationKindDefinition {
         });
         return 'saved';
       },
-      sample: (locale, source, channel) =>
-        render(
-          source,
-          locale === 'en-US' ? 'Quarterly report' : '季度报告',
-          channel,
-        ),
+      sample: (locale, source) =>
+        render(source, locale === 'en-US' ? 'Quarterly report' : '季度报告'),
     },
   };
 }
