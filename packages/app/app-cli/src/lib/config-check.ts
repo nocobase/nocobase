@@ -18,6 +18,7 @@ import {
 } from '@nocobase/app-server/database';
 
 import { inspectConfigStore } from './config-store.ts';
+import { withCommercialDatabaseNotice } from './commercial-database.js';
 import type { AppCommandContext, AppCommandRuntime } from '../context.ts';
 import {
   detectConfigInitMode,
@@ -196,7 +197,17 @@ export async function runConfigCheck(
         mode,
         options.retry ?? 'pnpm nocobase config check',
       ).findings;
-      findings.push(...driverFindings);
+      for (const finding of driverFindings) {
+        const { state, dialect, message } = finding;
+        findings.push(
+          state === 'missing' || state === 'not-installed'
+            ? {
+                ...finding,
+                message: withCommercialDatabaseNotice(dialect, message),
+              }
+            : finding,
+        );
+      }
       if (driverFindings.length === 0)
         await prepareRuntimeDatabaseDrivers(runtime.config);
     } catch (error) {
@@ -333,10 +344,12 @@ function loadFailureFindings(
       level: 'error',
       code: 'driver-missing',
       key: `database.connections.${entry.connection}`,
-      message:
+      message: withCommercialDatabaseNotice(
+        entry.dialect,
         mode === 'deployment'
           ? `This build does not include ${entry.packageName}, which the "${entry.connection}" connection needs. Install it in the application sources and build again.`
           : `The "${entry.connection}" connection needs ${entry.packageName}, which is not installed.`,
+      ),
       ...(mode === 'source'
         ? { fix: installCommand(rootDir, entry.packageName) }
         : {}),

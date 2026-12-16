@@ -350,8 +350,11 @@ export function DefaultConversationListItem({
   return (
     <li
       className={cn(
-        'group flex min-w-0 items-center gap-1 rounded-md pr-1 hover:bg-muted',
-        active && 'bg-muted',
+        'group flex min-w-0 items-center gap-1 rounded-md pr-1',
+        // The navigation's own colors for the current and the hovered item.
+        active
+          ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+          : 'hover:bg-sidebar-accent',
       )}
       data-conversation={item.id}
     >

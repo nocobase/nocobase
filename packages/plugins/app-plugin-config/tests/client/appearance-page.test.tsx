@@ -1,4 +1,3 @@
-import type { ConfigItemView } from '@nocobase/app-client/config';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
 import config, { CONFIG_NAMESPACE } from '../../client/index.js';
+import type { ConfigItemView } from '../../client/pages/settings/api.js';
 import AppearancePage from '../../client/pages/settings/appearance.js';
 
 const leaf = (
@@ -13,14 +13,8 @@ const leaf = (
   overrides: Partial<ConfigItemView> = {},
 ): ConfigItemView => ({
   path,
-  type: 'string',
   value: null,
   source: 'defaults',
-  baseSource: { source: 'defaults' },
-  editable: true,
-  apply: 'live',
-  secret: false,
-  status: 'default',
   actions: ['set'],
   ...overrides,
 });
@@ -30,7 +24,6 @@ const APPEARANCE = [
     value: 'Acme',
     source: 'store',
     baseValue: 'NocoBase',
-    status: 'customized',
     actions: ['set', 'reset'],
   }),
   leaf('client.app.logo.light'),
@@ -110,7 +103,7 @@ it('saves every change of the appearance together, by field', async () => {
     name: 'Application title',
   });
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-  // The technical notes of the configuration page stay there.
+  // The form uses labels without configuration paths or technical notes.
   expect(screen.queryByText('client.app.*')).toBeNull();
 
   await userEvent.clear(title);
@@ -121,6 +114,16 @@ it('saves every change of the appearance together, by field', async () => {
       'Acme Cloud',
     ),
   ).toBeVisible();
+  // The save bar sits at the foot of the form column, so it lines up with the cards and stays clear of the preview.
+  const column = screen
+    .getByRole('button', { name: 'Save' })
+    .closest('[data-form-column]');
+  expect(column?.lastElementChild).toHaveAttribute('data-save-bar');
+  expect(
+    within(column as HTMLElement).queryByRole('figure', {
+      name: 'Live preview',
+    }),
+  ).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(
@@ -269,7 +272,6 @@ it('says a language waits for a restart where the application declares it so', a
         value: 'en-US',
         pendingValue: 'zh-CN',
         source: 'store',
-        apply: 'restart',
       }),
     ]),
   }));

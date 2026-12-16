@@ -407,6 +407,7 @@ export class RunnerRealtimeOnlineAgent implements RealtimeOnlineAgent {
           config,
           expectedConfig: current,
           workContext: input?.workContext,
+          linkItems: input?.linkItems,
           business: this.context.business,
         },
       );

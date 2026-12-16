@@ -1,10 +1,21 @@
 /** `/api/config/appearance`; the shapes mirror `server/routes/schemas.ts`. */
-import { useApiClient } from '@nocobase/app-client';
-import type {
-  ConfigItemView,
-  ConfigTakesEffect,
-} from '@nocobase/app-client/config';
+import { ApiClientError, useApiClient } from '@nocobase/app-client';
 import { useMemo } from 'react';
+
+export interface ConfigItemView {
+  readonly path: string;
+  readonly value: unknown;
+  readonly pendingValue?: unknown;
+  readonly source: 'defaults' | 'deployment' | 'store' | 'env' | 'runtime';
+  readonly variable?: string;
+  readonly shadowedBy?: string;
+  readonly storeValue?: unknown;
+  readonly baseValue?: unknown;
+  readonly enum?: readonly unknown[];
+  readonly actions: readonly ('set' | 'reset')[];
+}
+
+export type ConfigTakesEffect = 'now' | 'restart' | 'restartAll' | 'shadowed';
 
 export interface SettingsView {
   readonly revision: string;
@@ -49,4 +60,18 @@ export function useSettingsApi(): SettingsApi {
       },
     };
   }, [client]);
+}
+
+export function readFailure(error: unknown): {
+  readonly reason?: string;
+  readonly paths: string[];
+} {
+  if (!(error instanceof ApiClientError)) return { paths: [] };
+  const payload = error.payload as
+    { error?: { metadata?: { paths?: { path: string }[] } } } | undefined;
+  const paths = payload?.error?.metadata?.paths;
+  return {
+    ...(error.reason ? { reason: error.reason } : {}),
+    paths: Array.isArray(paths) ? paths.map(({ path }) => path) : [],
+  };
 }

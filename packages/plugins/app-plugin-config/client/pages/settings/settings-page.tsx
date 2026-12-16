@@ -51,7 +51,8 @@ export function SettingsPage({
   /** What a setting is called, for the values a save was refused for. */
   readonly titleOf: (path: string) => string;
   readonly t: Translate;
-  readonly children: ReactNode;
+  /** Renders the page's content, placing the save bar, shown while there are changes, where it lines up with the form. */
+  readonly children: (saveBar: ReactNode) => ReactNode;
 }): ReactElement {
   const leaveDialog = useLeaveGuard(editor.changes > 0, t);
   const { view, failure, saved } = editor;
@@ -59,6 +60,28 @@ export function SettingsPage({
     <Button type='button' size='sm' variant='outline' onClick={editor.reload}>
       {t('page.retry')}
     </Button>
+  );
+  const saveBar = editor.changes > 0 && (
+    <div
+      data-save-bar
+      className='sticky bottom-3 z-10 flex items-center justify-end gap-2 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg'
+    >
+      <Button
+        type='button'
+        variant='outline'
+        disabled={editor.saving}
+        onClick={editor.discard}
+      >
+        {t('draft.discard')}
+      </Button>
+      <Button
+        type='button'
+        disabled={editor.saving}
+        onClick={() => void editor.save()}
+      >
+        {editor.saving ? t('save.saving') : t('settings.save')}
+      </Button>
+    </div>
   );
   return (
     <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
@@ -115,29 +138,7 @@ export function SettingsPage({
                   )}
             </Notice>
           )}
-          {children}
-          {editor.changes > 0 && (
-            <div
-              data-save-bar
-              className='sticky bottom-3 z-10 flex items-center justify-end gap-2 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg'
-            >
-              <Button
-                type='button'
-                variant='outline'
-                disabled={editor.saving}
-                onClick={editor.discard}
-              >
-                {t('draft.discard')}
-              </Button>
-              <Button
-                type='button'
-                disabled={editor.saving}
-                onClick={() => void editor.save()}
-              >
-                {editor.saving ? t('save.saving') : t('settings.save')}
-              </Button>
-            </div>
-          )}
+          {children(saveBar)}
         </>
       )}
       {leaveDialog}

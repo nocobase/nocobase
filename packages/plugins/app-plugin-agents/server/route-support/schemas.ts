@@ -2272,6 +2272,9 @@ export const ConversationLinkSchema: z.ZodType<ConversationLink> = z
     id: z.string(),
     conversationId: z.string(),
     kind: z.string(),
+    title: z
+      .union([I18nTextSchema, z.record(z.string(), z.string())])
+      .optional(),
     targetId: z.string(),
     origin: z.enum(CONVERSATION_LINK_ORIGINS),
     createdAt: dateTime,

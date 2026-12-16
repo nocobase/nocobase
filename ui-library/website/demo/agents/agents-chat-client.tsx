@@ -1894,6 +1894,25 @@ export const useChatAgentsAvailable: typeof Chat.useChatAgentsAvailable = () =>
   configuredAgents().some((agent) => agent.mode === 'online');
 
 // The demo's runners report no runtimes to switch to and the person keeps every agent's default effort.
+export const useDefaultChatAgent: typeof Chat.useDefaultChatAgent = (
+  picked = null,
+) => {
+  const panel = useChatPanel();
+  const agents = useChatAgents().data ?? [];
+  const first = agents.find((agent) => agent.mode === 'online') ?? null;
+  return {
+    agent:
+      picked === 'online'
+        ? first
+        : (newConversationAgent(agents, picked, panel.lastAgentId) ?? first),
+    agents,
+    ready: true,
+    loading: false,
+    chatAgentsAvailable: !!first,
+    remember: (id) => panel.rememberAgent?.(id),
+  };
+};
+
 export const useConversationRunners: typeof Chat.useConversationRunners = () =>
   query([]);
 
@@ -2415,4 +2434,11 @@ export {
   AgentSlotOutlet,
   replaceable,
 } from '../../../../packages/plugins/app-plugin-agents/client/ui-slots.js';
-export { useAgentSlot } from '../../../../packages/plugins/app-plugin-agents/client/ui-registry.js';
+export {
+  useAssociationOptions,
+  ConversationAssociationsProvider,
+} from '../../../../packages/plugins/app-plugin-agents/client/chat/associations.js';
+export {
+  useAgentSlot,
+  useAssociationKinds,
+} from '../../../../packages/plugins/app-plugin-agents/client/ui-registry.js';

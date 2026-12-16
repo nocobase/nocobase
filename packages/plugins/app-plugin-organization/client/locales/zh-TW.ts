@@ -53,7 +53,7 @@ const zhTW: OrganizationClientResource = {
   setup: {
     label: '組織架構提示',
     members: '尚未建立組織架構，建立部門後即可安排成員。',
-    action: '前往組織管理',
+    action: '前往部門',
   },
   details: {
     title: '部門詳細資料',

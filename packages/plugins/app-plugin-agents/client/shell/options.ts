@@ -1,4 +1,8 @@
-import { createContext, type Context } from 'react';
+import { BotMessageSquareIcon } from 'lucide-react';
+import { createContext, type ComponentType, type Context } from 'react';
+
+/** An icon the plugin draws for its chat, such as a `lucide-react` icon. */
+export type AgentsIcon = ComponentType<{ className?: string }>;
 
 /** What an application sets on the plugin (`agents({ ... })`). */
 export interface AgentsClientOptions {
@@ -18,6 +22,11 @@ export interface AgentsClientOptions {
     false | { readonly width?: number; readonly defaultOpen?: boolean };
   /** Where one conversation is a page of its own: `<chatPath>/:conversationId`. Defaults to `/chat`. */
   readonly chatPath?: string;
+  /**
+   * The chat's icon: on the header button, the floating button on a phone, an empty conversation and a missing one.
+   * Defaults to `BotMessageSquareIcon` from `lucide-react`.
+   */
+  readonly icon?: AgentsIcon;
 }
 
 export interface ResolvedAgentsOptions {
@@ -26,6 +35,7 @@ export interface ResolvedAgentsOptions {
   readonly panel:
     false | { readonly width: number; readonly defaultOpen: boolean };
   readonly chatPath: string;
+  readonly icon: AgentsIcon;
 }
 
 export const DEFAULT_PANEL_WIDTH = 420;
@@ -48,6 +58,7 @@ export function resolveAgentsOptions(
             defaultOpen: panel?.defaultOpen ?? false,
           },
     chatPath,
+    icon: options.icon ?? BotMessageSquareIcon,
   };
 }
 

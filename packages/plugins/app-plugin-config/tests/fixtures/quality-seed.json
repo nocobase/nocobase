@@ -30,7 +30,7 @@
     {
       "on": ["configEntries", "configMeta", "configNodes"],
       "access": "none",
-      "reason": "The configuration provider reads and writes these tables itself. The configuration API exposes their content as configuration items and node status, read-only to signed-in people, never as records."
+      "reason": "The configuration provider reads and writes these tables itself. Plugins use app.config for runtime settings. Operators inspect configuration items and node status with the local nocobase config CLI."
     }
   ]
 }

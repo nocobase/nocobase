@@ -57,7 +57,7 @@ const jaJP: OrganizationClientResource = {
     label: '組織の構築',
     members:
       '組織はまだ構築されていません。部署を作成するとメンバーを配置できます。',
-    action: '組織管理へ',
+    action: '部署へ',
   },
   details: {
     title: '部署の詳細',

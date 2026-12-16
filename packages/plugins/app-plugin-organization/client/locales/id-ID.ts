@@ -58,7 +58,7 @@ const idID: OrganizationClientResource = {
     label: 'Penyiapan organisasi',
     members:
       'Struktur organisasi belum dibuat. Buat departemen untuk mengatur anggota.',
-    action: 'Buka manajemen organisasi',
+    action: 'Buka Departemen',
   },
   details: {
     title: 'Detail departemen',

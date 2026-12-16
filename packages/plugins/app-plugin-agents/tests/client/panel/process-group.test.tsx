@@ -5,6 +5,7 @@ import {
   TestI18nProvider,
 } from '@nocobase/i18n/testing';
 import {
+  act,
   fireEvent,
   render,
   renderHook,
@@ -36,12 +37,27 @@ import {
   webSources,
 } from '../../../client/panel/process-steps.js';
 import enUS from '../../../client/locales/en-US.js';
+import zhCN from '../../../client/locales/zh-CN.js';
 
 const runtime = await createTestI18nRuntime({
   application: { namespace: '@nocobase/test-app', resources: appResources },
   namespaces: { '@nocobase/app-plugin-agents': enUS },
 });
 // The run's events as the agents API answers them, by run: each read returns what follows `after`.
+const labelRuntime = await createTestI18nRuntime({
+  namespaces: {
+    '@nocobase/app-plugin-agents': {
+      'en-US': () => Promise.resolve({ default: enUS }),
+      'zh-CN': () => Promise.resolve({ default: zhCN }),
+    },
+    '@acme/orders': {
+      'en-US': () =>
+        Promise.resolve({ default: { 'Query orders': 'Query orders' } }),
+      'zh-CN': () =>
+        Promise.resolve({ default: { 'Query orders': '查询订单' } }),
+    },
+  },
+});
 const runEvents = vi.hoisted(() => ({
   byRun: new Map<string, Record<string, unknown>[]>(),
   reads: [] as { runId: string; after: number }[],
@@ -109,7 +125,11 @@ function tool(
   return { ...base, state: 'input-available', input } as AIToolPart;
 }
 
-function mount(parts: Part[], streaming = false): ReturnType<typeof render> {
+function mount(
+  parts: Part[],
+  streaming = false,
+  i18n = runtime,
+): ReturnType<typeof render> {
   const message: AppUIMessage = {
     id: 'reply',
     role: 'assistant',
@@ -122,7 +142,7 @@ function mount(parts: Part[], streaming = false): ReturnType<typeof render> {
     parts,
   };
   const view = (node: ReactNode) => (
-    <TestI18nProvider runtime={runtime}>
+    <TestI18nProvider runtime={i18n}>
       <ol>{node}</ol>
     </TestI18nProvider>
   );
@@ -583,6 +603,32 @@ it('names an application’s tool by its registered label and summary', () => {
     /needs a component, a label or a summary/u,
   );
 });
+
+it.each([
+  ['a translation key', { key: 'Query orders', ns: '@acme/orders' }],
+  [
+    'a function',
+    () => (labelRuntime.getLocale() === 'zh-CN' ? '查询订单' : 'Query orders'),
+  ],
+] as const)(
+  'names a tool by its label alone, given as %s, in the current language',
+  async (_form, label) => {
+    await labelRuntime.changeLanguage('en-US');
+    undos.push(agentsUi.toolRenderers.add({ name: 'orders_query', label }));
+    mount(
+      [tool('orders_query', { customer: 'ACME' }, { output: { count: 12 } })],
+      false,
+      labelRuntime,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Used 1 tool' }));
+    const row = screen.getByText('Query orders').closest('li')!;
+    // Without a summary the label stands alone: never the raw tool name beside it.
+    expect(row).not.toHaveTextContent('orders_query');
+    await act(() => labelRuntime.changeLanguage('zh-CN'));
+    expect(await screen.findByText('查询订单')).toBeVisible();
+    expect(screen.queryByText('Query orders')).toBeNull();
+  },
+);
 
 it('reads a queued turn’s events by its run, and keeps unreported sub-agent steps unknown', async () => {
   runEvents.byRun.set('run-queued', [

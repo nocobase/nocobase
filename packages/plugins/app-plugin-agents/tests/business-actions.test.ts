@@ -412,10 +412,36 @@ describe('business actions from the authorization plugin', () => {
   const exportDeals = 'crm.deals/export';
   const writes = [edit, exportDeals];
   const guarded = { action: view, requiresAny: writes };
+  const all = { action: view, requiresAll: writes };
   const unavailable = ['crm.deals/delete', 'crm.deals/unknown'];
   it.each([
     ['direct write', { action: edit }, [edit], false, 204],
     ['consultation write', { action: edit }, [edit], true, 403],
+    ['missing the first required action', all, [view, exportDeals], false, 403],
+    ['missing the second required action', all, [view, edit], false, 403],
+    [
+      'missing the primary with all additional actions',
+      all,
+      writes,
+      false,
+      403,
+    ],
+    ['every required action', all, [view, ...writes], false, 204],
+    ['required write in a consultation', all, [view, ...writes], true, 403],
+    [
+      'required action without a primary',
+      { requiresAll: writes },
+      [edit],
+      false,
+      403,
+    ],
+    [
+      'missing an alternative',
+      { ...all, requiresAny: unavailable },
+      [view, ...writes],
+      false,
+      403,
+    ],
     ['only the primary action', guarded, [view], false, 403],
     ['missing primary action', guarded, writes, false, 403],
     ['first alternative', guarded, [view, edit], false, 204],

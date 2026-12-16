@@ -1,3 +1,7 @@
+export {
+  useDefaultChatAgent,
+  type DefaultChatAgent,
+} from './chat/default-chat-agent.js';
 export { useSetting } from './hooks/use-access.js';
 export { useResendMessage } from './chat/use-chat.js';
 export type { ResendResult } from './chat/controller.js';
@@ -316,6 +320,7 @@ export { AgentSlotOutlet, replaceable } from './ui-slots.js';
 export {
   useAgentComponentReplacement,
   useAgentSlot,
+  useAssociationKinds,
   usePreferenceSections,
   useRegisteredToolRenderer,
   type AgentComponentName,
@@ -329,3 +334,15 @@ export {
   RestoredPageDraftContext,
 } from './chat/page-draft.js';
 export { AgentsOptionsContext } from './shell/options.js';
+export {
+  useAssociationOptions,
+  ConversationAssociationsProvider,
+  type AssociationSectionProps,
+  type ConversationAssociationOptions,
+  type ConversationAssociationSlot,
+} from './chat/associations.js';
+export type {
+  ConversationLink,
+  ConversationLinkTitle,
+  ConversationLinkView,
+} from '../shared/conversations.js';

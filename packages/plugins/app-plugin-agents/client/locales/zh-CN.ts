@@ -46,8 +46,8 @@ const zhCN: AgentsResource = {
     empty: '没有匹配的操作',
     hidden: '已隐藏的仅限人工操作',
   },
-  myConversations: '我的会话',
-  fileUsage: '会话附件',
+  myConversations: '我的对话',
+  fileUsage: '对话附件',
   modelSuggestions: {
     design:
       '推理最强：方案设计、架构、疑难排查、重要改动的代码评审；也能做常规实现、跨包改动、写方案',
@@ -354,7 +354,7 @@ const zhCN: AgentsResource = {
     legacyChat: {
       title: '升级前的 Chat 对话',
       description:
-        '这些记录产生于 Chat Agent 对话计入上方运行之前，只能按日期和模型查看，无法区分 Agent、使用人或会话。',
+        '这些记录产生于 Chat Agent 对话计入上方运行之前，只能按日期和模型查看，无法区分 Agent、使用人或对话。',
       turns: '轮次',
       origins: {
         panel: '对话面板',
@@ -622,46 +622,6 @@ const zhCN: AgentsResource = {
     next: '下一页',
     page: '第 {{page}} / {{pages}} 页',
     total: '共 {{count}} 项',
-  },
-  configForms: {
-    section: {
-      title: 'AI 智能体',
-      description: '智能体运行和对话保留多久，以及运行器如何连接本应用',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: '运行记录保留天数',
-        description: '已结束的运行保留多久，0 表示永久保留。',
-      },
-      runsRetryBaseDelayMs: {
-        title: '重试延迟（毫秒）',
-        description: '运行失败后第一次重试前等待的时间，之后的重试等待更久。',
-      },
-      archivedRetentionDays: {
-        title: '已归档对话保留天数',
-        description: '已归档的对话保留多久，0 表示永久保留。',
-      },
-      runnersSweepIntervalMs: {
-        title: '运行器检查间隔（毫秒）',
-        description: '多久检查一次停止上报的运行器。',
-      },
-      appId: {
-        title: '应用 ID',
-        description: '运行器注册本应用时使用的标识。',
-      },
-      appName: {
-        title: '应用名称',
-        description: '运行器显示的本应用名称。',
-      },
-      cliName: {
-        title: '命令行名称',
-        description: '运行器运行本应用 CLI 时使用的命令。',
-      },
-      cliPackageKind: {
-        title: '命令行包',
-        description: '运行器从哪里安装命令行。',
-      },
-    },
   },
 };
 

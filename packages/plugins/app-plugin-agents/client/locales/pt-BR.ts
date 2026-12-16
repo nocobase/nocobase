@@ -1817,8 +1817,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     refreshHistory: 'Atualizar histórico',
     title: 'Chat com o Agent',
     ask: 'Perguntar ao agente',
-    launcher: 'Abrir agente',
-    closeLauncher: 'Fechar agente',
+    launcher: 'Abrir chat',
+    closeLauncher: 'Fechar chat',
     close: 'Fechar',
     expand: 'Largura total',
     restoreSize: 'Voltar ao painel lateral',
@@ -1948,7 +1948,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       offline: 'Ambiente de execução offline',
       needsMe: 'Precisa de mim',
       working: 'Em andamento',
-      reply: 'Nova resposta',
       failed: 'Falhou',
       confirm: 'Pergunta para você',
     },
@@ -2640,53 +2639,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     next: 'Próxima',
     page: 'Página {{page}} de {{pages}}',
     total: '{{count}} no total',
-  },
-  configForms: {
-    section: {
-      title: 'Agentes de IA',
-      description:
-        'Por quanto tempo execuções e conversas dos agentes são mantidas e como os runners chegam a este aplicativo',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: 'Retenção de execuções (dias)',
-        description:
-          'Por quanto tempo execuções concluídas são mantidas; 0 mantém para sempre.',
-      },
-      runsRetryBaseDelayMs: {
-        title: 'Atraso de nova tentativa (ms)',
-        description:
-          'A primeira espera antes de tentar de novo uma execução que falhou; as seguintes esperam mais.',
-      },
-      archivedRetentionDays: {
-        title: 'Retenção de conversas arquivadas (dias)',
-        description:
-          'Por quanto tempo conversas arquivadas são mantidas; 0 mantém para sempre.',
-      },
-      runnersSweepIntervalMs: {
-        title: 'Intervalo de verificação de runners (ms)',
-        description:
-          'Com que frequência procurar runners que pararam de reportar.',
-      },
-      appId: {
-        title: 'ID do aplicativo',
-        description:
-          'A identidade com que os runners registram este aplicativo.',
-      },
-      appName: {
-        title: 'Nome do aplicativo',
-        description: 'O nome que os runners mostram para este aplicativo.',
-      },
-      cliName: {
-        title: 'Nome da linha de comando',
-        description:
-          'O comando que os runners usam para a CLI deste aplicativo.',
-      },
-      cliPackageKind: {
-        title: 'Pacote da linha de comando',
-        description: 'De onde os runners instalam a linha de comando.',
-      },
-    },
   },
   cli: shellEnUS.cli,
 };

@@ -48,11 +48,11 @@ const chatZhCN: ChatLocale = {
         '附件的文件名与内容类型不一致，请检查文件格式后重新上传。',
       invalidInline: '附件数据无效或过大，请重新上传或使用更小的文件。',
       fileTooLarge: '单个附件大小超出限制，请使用更小的文件。',
-      inputTooLarge: '会话附件总大小超出限制，请缩小文件或新建会话。',
+      inputTooLarge: '对话附件总大小超出限制，请缩小文件或新建对话。',
       documentTooLarge:
         '附件提取出的文字超出限制，请拆分文档或使用更小的文件。',
-      contextTooLarge: '会话附件的文字总量超出限制，请缩小文件或新建会话。',
-      fileCount: '会话文件输入已超过 100 个，请新建会话。',
+      contextTooLarge: '对话附件的文字总量超出限制，请缩小文件或新建对话。',
+      fileCount: '对话文件输入已超过 100 个，请新建对话。',
       nativeFileCount:
         '附件数量超出文件输入限制，请减少附件，或改用可提取文字的文档。',
       unreadable:

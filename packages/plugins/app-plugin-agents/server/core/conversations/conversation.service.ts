@@ -6,6 +6,8 @@ import {
 import { runnerUIPage } from '../../online/agent/runner/projection.js';
 import { modelFailureDetailsSchema } from '../../../shared/model-failure.js';
 import { NativeMessages } from '../../online/agent/messages/projection.js';
+import type { OnlineAgentService } from '../../online/agent/service.js';
+import { jsonSafe } from '../../online/agent/messages/json.js';
 import { OnlineAgentConfigurator } from '../../online/agent/configuration.js';
 import { outputBlock, TERMINAL_RUN_STATUSES } from '@nocobase/agent-protocol';
 import {
@@ -168,7 +170,10 @@ import {
   type HistoryLine,
 } from './prompt.js';
 import { autoTitle, cleanTitle } from './titles.js';
-import { createConversationLinks } from './links.js';
+import {
+  createConversationLinks,
+  type ConversationLinksInternal,
+} from './links.js';
 import type { AppUIMessage, AppUIJson } from '../../../shared/online-agent.js';
 
 /** Events read per page while turning a run's events into messages. */
@@ -200,6 +205,8 @@ export interface ConversationServiceDeps {
   readonly people: People;
   readonly settings: ChatSettingsService;
   readonly contextKinds: PageContextKinds;
+  /** A native conversation needs the full trusted entry, never synthesized credentials from a user ID. */
+  readonly onlineAgent?: () => OnlineAgentService;
   /** Availability of the built-in model-backed chat capability. */
   readonly nativeAvailable?: () => Promise<boolean>;
   /** The Chat Agents `audience` may talk to now, in the order offered: the chat panel offers online chats only then. */
@@ -431,7 +438,7 @@ function runnerChoiceOf(runner: Runner): ConversationRunner {
 
 export function createConversationService(
   deps: ConversationServiceDeps,
-): ConversationService {
+): ConversationService & { readonly links: ConversationLinksInternal } {
   const { tx, ids, clock } = deps;
   const now = () => clock.now().toISOString();
   /** A message as the API answers it, its files' URLs under the application's base path. */
@@ -1983,8 +1990,8 @@ export function createConversationService(
       throw invalid(
         `content must be 1 to ${MESSAGE_CONTENT_MAX} characters, or empty with files.`,
       );
-    const links = deps.attachments;
-    if (attachmentIds.length > 0 && !links)
+    const attachments = deps.attachments;
+    if (attachmentIds.length > 0 && !attachments)
       throw invalid('This application takes no files in chat.', {
         field: 'attachmentIds',
       });
@@ -2186,8 +2193,8 @@ export function createConversationService(
           ...(realtime?.queue ? { queued: true } : {}),
         },
       });
-      if (links && attachmentIds.length > 0) {
-        const files = await links.attach(
+      if (attachments && attachmentIds.length > 0) {
+        const files = await attachments.attach(
           unit.conn,
           userId,
           { conversationId: id, messageId: message.id },
@@ -2234,6 +2241,12 @@ export function createConversationService(
         }))!,
       };
     });
+    const items =
+      realtime?.linkItems ??
+      request.context?.items ??
+      realtime?.workContext?.items;
+    if (items?.length)
+      links.linkFirstMessage(userId, id, Number(sent.message.seq), items);
     // A Runner-bound caller only needs the committed receipt. No fallible read follows admission.
     if (realtime) return { seq: sent.message.seq, run: sent.run };
     return {
@@ -2243,7 +2256,9 @@ export function createConversationService(
     } satisfies SendMessageResult;
   }
 
-  const service: ConversationService = {
+  const service: ConversationService & {
+    readonly links: ConversationLinksInternal;
+  } = {
     binding,
     shares,
     async modelFailureDetails(userId, id, messageId) {
@@ -2460,7 +2475,35 @@ export function createConversationService(
       } satisfies ConversationPage;
     },
 
-    async create(userId, request, runnerConfig) {
+    async create(owner, request, runnerConfig) {
+      const userId = typeof owner === 'string' ? owner : owner.user.id;
+      const requested = request.agentId ?? request.config?.agentId;
+      if (
+        typeof owner !== 'string' &&
+        requested &&
+        !runnerConfig &&
+        (await findAgent(tx.read(), requested))?.source === 'service'
+      ) {
+        if (!deps.onlineAgent) throw invalid('Chat Agents are unavailable.');
+        if (
+          request.source &&
+          request.source !== 'panel' &&
+          !sources.has(request.source)
+        )
+          throw invalid('Unknown conversation source.');
+        const { config, ...options } = request;
+        const session = await deps.onlineAgent().realtime(owner, {
+          ...config,
+          ...options,
+          agentId: requested,
+          source: request.source ?? 'panel',
+          title:
+            request.title === undefined
+              ? undefined
+              : titleFor(request.title, CONVERSATION_TITLE_MAX),
+        });
+        return detail(userId, session.sessionId);
+      }
       const prepared = request.projectId
         ? await workspace?.prepare(userId)
         : undefined;
@@ -2769,7 +2812,8 @@ export function createConversationService(
       });
     },
 
-    async start(userId, request) {
+    async start(owner, request) {
+      const userId = typeof owner === 'string' ? owner : owner.user.id;
       if (!sources.has(request.source))
         throw invalid(
           `source must be one of ${
@@ -2785,11 +2829,43 @@ export function createConversationService(
         throw invalid(
           `The text is longer than a message may be (${MESSAGE_CONTENT_MAX} characters).`,
         );
-      const conversation = await service.create(userId, {
+      const conversation = await service.create(owner, {
         ...(request.agentId ? { agentId: request.agentId } : {}),
         ...(request.title ? { title: request.title } : {}),
         source: request.source,
       });
+      if (
+        conversation.mode === 'online' &&
+        typeof owner !== 'string' &&
+        deps.onlineAgent
+      ) {
+        const workContext = request.context
+          ? await deps.contextKinds.resolve(tx.read(), userId, request.context)
+          : undefined;
+        const agent = await deps
+          .onlineAgent()
+          .realtime(
+            workContext ? { ...owner, business: jsonSafe(workContext) } : owner,
+            { sessionId: conversation.id },
+          );
+        const seq = await agent.send(
+          [{ role: 'user', content: request.text }],
+          {
+            attachmentIds: [[...(request.attachmentIds ?? [])]],
+            clientId: request.clientId,
+            workContext,
+            linkItems: request.context?.items,
+          },
+        );
+        const message = await messagesRepo(tx.read()).findOne({
+          filter: { conversationId: conversation.id, seq },
+        });
+        return {
+          message: viewOf(message!),
+          run: null,
+          conversation: await detail(userId, conversation.id),
+        };
+      }
       return sendMessage(userId, conversation.id, {
         content: request.text,
         ...(request.attachmentIds

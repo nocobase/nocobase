@@ -711,45 +711,6 @@ const enUS = {
     forbidden: 'You do not have permission to do this.',
     requestFailed: 'The request failed. Please try again.',
   },
-  configForms: {
-    section: {
-      title: 'Knowledge base',
-      description:
-        'Where knowledge base files are stored, how documents are indexed and how unused uploads are cleaned up',
-    },
-    fields: {
-      proposals: {
-        title: 'Proposals',
-        description:
-          'Lets agents and members propose changes for review; off hides proposals without touching documents.',
-      },
-      disk: {
-        title: 'Disk',
-        description:
-          'The file storage disk knowledge base files are stored on.',
-      },
-      indexing: {
-        title: 'Indexing',
-      },
-      jobs: {
-        title: 'Jobs configuration',
-        description:
-          'The jobs configuration indexing runs on; empty follows jobs.default.',
-      },
-      maxFileSize: {
-        title: 'Max file size (bytes)',
-        description: 'The largest file the knowledge base stores.',
-      },
-      cleanupIntervalMinutes: {
-        title: 'Cleanup interval (minutes)',
-        description: 'How often unused uploads are swept.',
-      },
-      cleanupGraceHours: {
-        title: 'Cleanup grace period (hours)',
-        description: 'How old an unused upload must be before it is removed.',
-      },
-    },
-  },
 };
 
 export type KnowledgeClientResource = LocaleResource<typeof enUS>;

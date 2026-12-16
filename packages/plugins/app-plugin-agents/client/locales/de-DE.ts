@@ -1812,8 +1812,8 @@ const deDE: LocaleResource<typeof enUS> = {
     refreshHistory: 'Verlauf aktualisieren',
     title: 'Agent-Chat',
     ask: 'Agenten fragen',
-    launcher: 'Agenten öffnen',
-    closeLauncher: 'Agenten schließen',
+    launcher: 'Chat öffnen',
+    closeLauncher: 'Chat schließen',
     close: 'Schließen',
     expand: 'Volle Breite',
     restoreSize: 'Zurück zum Seitenpanel',
@@ -1941,7 +1941,6 @@ const deDE: LocaleResource<typeof enUS> = {
       offline: 'Laufzeitumgebung offline',
       needsMe: 'Braucht mich',
       working: 'In Bearbeitung',
-      reply: 'Neue Antwort',
       failed: 'Fehlgeschlagen',
       confirm: 'Frage an Sie',
     },
@@ -2640,53 +2639,6 @@ const deDE: LocaleResource<typeof enUS> = {
     next: 'Weiter',
     page: 'Seite {{page}} von {{pages}}',
     total: '{{count}} insgesamt',
-  },
-  configForms: {
-    section: {
-      title: 'KI-Agenten',
-      description:
-        'Wie lange Agentenläufe und Unterhaltungen aufbewahrt werden und wie Runner diese Anwendung erreichen',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: 'Aufbewahrung von Läufen (Tage)',
-        description:
-          'Wie lange abgeschlossene Läufe aufbewahrt werden; 0 bewahrt sie unbegrenzt auf.',
-      },
-      runsRetryBaseDelayMs: {
-        title: 'Wiederholungsverzögerung (ms)',
-        description:
-          'Die erste Wartezeit, bevor ein fehlgeschlagener Lauf wiederholt wird; spätere Versuche warten länger.',
-      },
-      archivedRetentionDays: {
-        title: 'Aufbewahrung archivierter Unterhaltungen (Tage)',
-        description:
-          'Wie lange archivierte Unterhaltungen aufbewahrt werden; 0 bewahrt sie unbegrenzt auf.',
-      },
-      runnersSweepIntervalMs: {
-        title: 'Prüfintervall für Runner (ms)',
-        description:
-          'Wie oft nach Runnern gesucht wird, die nicht mehr melden.',
-      },
-      appId: {
-        title: 'Anwendungs-ID',
-        description:
-          'Die Kennung, unter der Runner diese Anwendung registrieren.',
-      },
-      appName: {
-        title: 'Anwendungsname',
-        description: 'Der Name, den Runner für diese Anwendung anzeigen.',
-      },
-      cliName: {
-        title: 'Name der Befehlszeile',
-        description:
-          'Der Befehl, mit dem Runner die CLI dieser Anwendung ausführen.',
-      },
-      cliPackageKind: {
-        title: 'Paket der Befehlszeile',
-        description: 'Woher Runner die Befehlszeile installieren.',
-      },
-    },
   },
   cli: shellEnUS.cli,
 };

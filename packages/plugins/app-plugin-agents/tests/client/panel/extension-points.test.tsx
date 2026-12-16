@@ -33,7 +33,9 @@ import {
 } from '../../../client/panel/message-item.js';
 import {
   DefaultPanelHeader,
+  DefaultPanelHistoryHeader,
   type PanelHeaderProps,
+  type PanelHistoryHeaderProps,
 } from '../../../client/panel/panel-header.js';
 import {
   DefaultConfirmationCard,
@@ -125,6 +127,35 @@ describe('ChatPanel width', () => {
 });
 
 describe('replaceable components', () => {
+  it('replaces the conversation list’s header, whose own opens the full-page list and closes the panel', async () => {
+    undos.push(
+      agentsUi.components.replace<PanelHistoryHeaderProps>(
+        'PanelHistoryHeader',
+        ({ Default, ...props }) => {
+          expect(Default).toBe(DefaultPanelHistoryHeader);
+          return (
+            <div data-testid='custom-history-header'>
+              <Default {...props} />
+            </div>
+          );
+        },
+      ),
+    );
+    renderPanel('release-plan');
+    const panel = await screen.findByTestId('chat-panel');
+    fireEvent.click(await within(panel).findByTestId('chat-history-button'));
+    const custom = await within(panel).findByTestId('custom-history-header');
+    expect(
+      within(custom)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['New conversation', 'Open full screen', 'Close']);
+    fireEvent.click(
+      within(custom).getByRole('button', { name: 'Open full screen' }),
+    );
+    await waitFor(() => expect(panel).not.toBeVisible());
+  });
+
   it('renders replacements of the header, the composer and the messages with their props and the plugin’s own', async () => {
     const header: PanelHeaderProps[] = [];
     const composer: ComposerProps[] = [];

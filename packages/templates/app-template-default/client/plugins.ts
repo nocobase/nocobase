@@ -61,7 +61,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // Browser push devices under Personal settings › Notifications; push stays off until VAPID keys are set.
   webPush(),
   file(),
-  // System settings › Interface and appearance, and the read-only overview at /settings/config, which no menu links to.
+  // System settings › Interface and appearance.
   config(),
   scheduler(),
   mail({ routes: { mail: false, mailTeam: false } }),

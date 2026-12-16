@@ -17,6 +17,7 @@ import {
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
+  defineConfigVariant,
   envInteger,
   envString,
   type ConfigNodeStatus,
@@ -1465,6 +1466,100 @@ describe('configuration store commands', () => {
     context: Parameters<typeof bindAppCommand>[1],
     argv: readonly string[],
   ) => runAppCommand(bindAppCommand(command, context), [...argv, '--json']);
+
+  it('probes dynamic groups and new names, preserving scoped redaction and deployment locks', async () => {
+    const fixture = await storeApplication(
+      {},
+      'config: {store: {type: memory}, locked: [delivery.providers.fixed]}\ndelivery: {providers: {work: {type: alpha, token: public-label, pin: v7}}}\n',
+      {
+        sections: {
+          delivery: defineAppConfig({
+            defaults: {},
+            writable: ['providers.*.type'],
+            dynamicEntries: { 'providers.*': { keyPattern: '^[a-z-]+$' } },
+            variants: { 'providers.*': { by: 'type', fields: {} } },
+          }),
+        },
+      },
+    );
+    const context = {
+      ...fixture,
+      loadRuntime: async () => {
+        const runtime = await fixture.loadRuntime();
+        runtime.config.registerConfigVariants([
+          defineConfigVariant({
+            section: 'delivery',
+            group: 'providers.*',
+            variant: 'alpha',
+            fields: {
+              token: { secret: false, writable: true },
+              pin: { secret: true, writable: true },
+            },
+          }),
+        ]);
+        return runtime;
+      },
+    };
+    const output = await run(AppConfigGet, context, [
+      'delivery.providers',
+      'delivery.providers.new-name',
+      'delivery.providers.fixed',
+      '--explain',
+    ]);
+    expect(output.stdout + output.stderr).not.toContain('v7');
+    expect(output.json()).toMatchObject({
+      result: {
+        data: {
+          missing: [],
+          revisions: { store: fixture.snapshot().revision },
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              path: 'delivery.providers.work.token',
+              value: 'public-label',
+            }),
+            expect.objectContaining({
+              path: 'delivery.providers.work.pin',
+              value: '[redacted]',
+              secret: true,
+            }),
+          ]),
+          namedEntries: [
+            {
+              path: 'delivery.providers',
+              recommendedTarget: 'store',
+              keyPattern: '^[a-z-]+$',
+              discriminator: 'type',
+              variants: ['alpha'],
+              locked: false,
+            },
+            {
+              path: 'delivery.providers.new-name',
+              recommendedTarget: 'store',
+              locked: false,
+            },
+            {
+              path: 'delivery.providers.fixed',
+              recommendedTarget: 'file',
+              locked: true,
+            },
+          ],
+        },
+      },
+    });
+    const created = await run(AppConfigSet, context, [
+      'delivery.providers.new-name',
+      '--json-value',
+      JSON.stringify({ type: 'alpha', token: 'plain' }),
+    ]);
+    expect(created.json()).toMatchObject({
+      result: { data: { target: 'store', revision: '1' } },
+    });
+    expect(
+      (
+        await run(AppConfigUnset, context, ['delivery.providers.new-name'])
+      ).json(),
+    ).toMatchObject({ result: { data: { target: 'store', revision: '2' } } });
+  });
 
   it('routes named JSON, leaf edits and resets to the store before a deployment entry exists', async () => {
     const context = await storeApplication({}, undefined, {

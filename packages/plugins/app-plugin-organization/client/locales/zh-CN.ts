@@ -53,7 +53,7 @@ const zhCN: OrganizationClientResource = {
   setup: {
     label: '组织架构提示',
     members: '尚未建立组织架构，创建部门后即可安排成员。',
-    action: '前往组织管理',
+    action: '前往部门',
   },
   details: {
     title: '部门详情',
