@@ -64,7 +64,7 @@ const enUS = {
       'Unsaved changes in the current language will be lost when you switch.',
     discardTitle: 'Discard unsaved changes?',
     editForbidden: 'You need the manage permission to change this text.',
-    insertVariable: 'Insert variable:',
+    insertVariable: 'Insert variable',
     keepEditing: 'Keep editing',
     kind: 'Notification kind',
     noChannel: 'No channel set up',

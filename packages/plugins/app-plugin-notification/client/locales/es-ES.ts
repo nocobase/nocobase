@@ -66,7 +66,7 @@ const esES: LocaleResource<typeof enUS> = {
       'Al cambiar de idioma se perderán los cambios no guardados.',
     discardTitle: '¿Descartar los cambios no guardados?',
     editForbidden: 'Necesitas el permiso de gestión para cambiar este texto.',
-    insertVariable: 'Insertar variable:',
+    insertVariable: 'Insertar variable',
     keepEditing: 'Seguir editando',
     kind: 'Tipo de notificación',
     noChannel: 'Sin canal',

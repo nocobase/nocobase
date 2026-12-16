@@ -72,6 +72,8 @@ export interface NotificationTemplateView {
   readonly variables: readonly {
     readonly name: string;
     readonly description: NotificationTemplateText;
+    /** Optional submenu title in the template editor. Ungrouped variables remain directly selectable. */
+    readonly group?: NotificationTemplateText;
   }[];
   readonly channels: readonly NotificationTemplateChannel[];
   /** Each declared channel type has its own defaults and revisions. */

@@ -885,7 +885,7 @@ function KindDetail({
                 </div>
               )}
             </section>
-            {detail.variables.length ? (
+            {!editable && detail.variables.length ? (
               <section className='space-y-2'>
                 <h3 className='text-sm font-semibold'>
                   {t('templates.variables')}

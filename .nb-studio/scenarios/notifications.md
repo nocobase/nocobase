@@ -139,6 +139,11 @@ function: Notification delivery and inbox
     "expected": "After confirming, the custom title and body are removed and the drawer reads Using the built-in text."
   },
   {
+    "key": "notifications.insert-variable",
+    "title": "An administrator personalizes a notification with variables from the Insert variable menu",
+    "expected": "Choosing variables by group and title inserts them at the cursor in the title or body. The saved channel preview shows the sample values in those positions."
+  },
+  {
     "key": "notifications.channel-template",
     "title": "An administrator customizes the English email for a notification kind",
     "expected": "The saved email preview shows the edited text with sample values. The in-app message and emails in other languages keep their original text.",

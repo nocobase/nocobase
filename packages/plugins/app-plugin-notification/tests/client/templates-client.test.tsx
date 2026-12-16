@@ -78,7 +78,11 @@ const editable: NotificationTemplateView = {
   locales: ['en-US', 'zh-CN'],
   variables: [
     ...item.variables,
-    { name: 'document.title', description: 'Document title' },
+    {
+      name: 'document.title',
+      group: example('document', 'Document'),
+      description: example('documentTitle', 'Document title'),
+    },
   ],
 };
 const templates = [item, invitation, editable];
@@ -121,12 +125,16 @@ async function renderPage({
       '@nocobase/example': {
         'en-US': async () => ({
           assigned: 'Task assigned',
+          document: 'Document',
+          documentTitle: 'Document title',
           category: 'Tasks',
           contributor: 'Examples',
           inbox: 'Task inbox',
         }),
         'zh-CN': async () => ({
           assigned: '任务已分配',
+          document: '文档',
+          documentTitle: '文档标题',
           category: '任务',
           contributor: '示例',
           inbox: '任务收件箱',
@@ -284,12 +292,36 @@ describe('notification template directory', () => {
     expect(await drawer.findByDisplayValue('Email title')).toBeVisible();
     const email = drawer.getByRole('textbox', { name: 'Body' });
     expect(email).toHaveValue('');
-    fireEvent.change(email, { target: { value: 'Read {{title}}' } });
-    expect(await drawer.findByText('Read Budget')).toBeVisible();
+    const title = drawer.getByRole<HTMLInputElement>('textbox', {
+      name: 'Title',
+    });
+    const insert = drawer.getByRole('button', { name: 'Insert variable' });
+    expect(drawer.queryByText('{{document.title}}')).toBeNull();
+    expect(drawer.queryByText('Document title')).toBeNull();
+    title.focus();
+    title.setSelectionRange(6, 11);
+    fireEvent.click(insert);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Document' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Document title' }),
+    );
+    expect(title).toHaveValue('Email {{document.title}}');
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title.selectionStart).toBe(title.value.length);
+    fireEvent.change(email, { target: { value: 'Read !' } });
+    email.focus();
+    (email as HTMLTextAreaElement).setSelectionRange(5, 5);
+    fireEvent.click(insert);
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Task title' }),
+    );
+    await waitFor(() => expect(email).toHaveFocus());
+    expect((email as HTMLTextAreaElement).selectionStart).toBe(14);
+    expect(await drawer.findByText('Read Budget!')).toBeVisible();
     expect(calls.bodies).toContainEqual({
       locale: 'en-US',
       channelType: 'email',
-      draft: { title: 'Email title', body: 'Read {{title}}' },
+      draft: { title: 'Email {{document.title}}', body: 'Read {{title}}!' },
     });
     fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -297,7 +329,10 @@ describe('notification template directory', () => {
         locale: 'en-US',
         channelType: 'email',
         revision: 5,
-        overrides: { title: 'Email title', body: 'Read {{title}}' },
+        overrides: {
+          title: 'Email {{document.title}}',
+          body: 'Read {{title}}!',
+        },
       }),
     );
   });

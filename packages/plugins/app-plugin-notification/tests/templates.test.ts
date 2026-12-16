@@ -56,7 +56,15 @@ describe('source-owned template directory', () => {
   it('reflects registration, replacement and removal, rejecting duplicate ids', async () => {
     const registry = new NotificationTemplateRegistry();
     expect(registry.list()).toEqual([]);
-    const remove = registry.register(definition());
+    const group = { ns: 'example', key: 'task', defaultValue: 'Task' };
+    const remove = registry.register(
+      definition({
+        variables: [{ name: 'title', description: 'Task title', group }],
+      }),
+    );
+    expect(registry.get('example.assigned')?.variables[0]?.group).toEqual(
+      group,
+    );
     expect(() => registry.register(definition())).toThrow('already registered');
     expect(registry.get('example.assigned')?.name).toBe('Task assigned');
     remove();

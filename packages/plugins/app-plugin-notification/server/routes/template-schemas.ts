@@ -91,7 +91,11 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
     localeMode: z.enum(['separate', 'combined']),
     languagePolicy: templateTextSchema,
     variables: z.array(
-      z.object({ name: z.string(), description: templateTextSchema }),
+      z.object({
+        name: z.string(),
+        description: templateTextSchema,
+        group: templateTextSchema.optional(),
+      }),
     ),
     channels: z.array(
       z.object({

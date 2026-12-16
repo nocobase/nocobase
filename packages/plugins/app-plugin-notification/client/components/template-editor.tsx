@@ -3,10 +3,20 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type {
   NotificationTemplateEdition,
   NotificationTemplatePreview,
-  NotificationTemplateText,
+  NotificationTemplateView,
 } from '../../shared/templates.js';
 import { useSettingsApi } from '../settings/hooks.js';
 import { failureMessage, useNotificationText } from '../text.js';
+import { ChevronDown } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu.js';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
 import { Spinner } from './ui/spinner.js';
@@ -34,10 +44,7 @@ export function TemplateEditor({
   readonly channelType?: string;
   readonly savedPreview?: NotificationTemplatePreview;
   readonly edition: NotificationTemplateEdition;
-  readonly variables: readonly {
-    readonly name: string;
-    readonly description: NotificationTemplateText;
-  }[];
+  readonly variables: NotificationTemplateView['variables'];
   readonly draft: TemplateDraft;
   readonly onChange: (draft: TemplateDraft) => void;
   readonly disabled?: boolean;
@@ -46,9 +53,21 @@ export function TemplateEditor({
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [focused, setFocused] = useState<'title' | 'body'>('body');
+  const insertionTarget = useRef<HTMLInputElement | HTMLTextAreaElement | null>(
+    null,
+  );
+  type Variable = (typeof variables)[number];
+  const groups = new Map<string, Variable[]>();
+  for (const variable of variables) {
+    const label = variable.group ? text(variable.group) : '';
+    const entries = groups.get(label);
+    if (entries) entries.push(variable);
+    else groups.set(label, [variable]);
+  }
   const unknown = unknownVariables(`${draft.title}\n${draft.body}`, variables);
   const insert = (name: string) => {
     const field = focused === 'title' ? titleRef.current : bodyRef.current;
+    insertionTarget.current = field;
     const value = draft[focused];
     const placeholder = `{{${name}}}`;
     const start = field?.selectionStart ?? value.length;
@@ -63,6 +82,11 @@ export function TemplateEditor({
       field?.setSelectionRange(caret, caret);
     });
   };
+  const item = (variable: Variable) => (
+    <DropdownMenuItem key={variable.name} onClick={() => insert(variable.name)}>
+      {text(variable.description)}
+    </DropdownMenuItem>
+  );
   return (
     <div className='space-y-3'>
       <div className='space-y-1.5'>
@@ -99,29 +123,35 @@ export function TemplateEditor({
         />
       </div>
       {variables.length ? (
-        <div
-          role='group'
-          aria-label={t('templates.insertVariable')}
-          className='flex flex-wrap items-center gap-1.5'
+        <DropdownMenu
+          onOpenChange={(open) => {
+            if (open) insertionTarget.current = null;
+          }}
         >
-          <span className='text-xs text-muted-foreground'>
+          <DropdownMenuTrigger
+            disabled={disabled}
+            render={<Button type='button' size='sm' variant='outline' />}
+          >
             {t('templates.insertVariable')}
-          </span>
-          {variables.map((variable) => (
-            <Button
-              key={variable.name}
-              variant='outline'
-              size='xs'
-              disabled={disabled}
-              title={text(variable.description)}
-              className='border-dashed font-mono'
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => insert(variable.name)}
-            >
-              {`{{${variable.name}}}`}
-            </Button>
-          ))}
-        </div>
+            <ChevronDown aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            finalFocus={() => insertionTarget.current ?? true}
+          >
+            {Array.from(groups, ([label, entries]) =>
+              label ? (
+                <DropdownMenuSub key={label}>
+                  <DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className='max-h-[min(22rem,var(--available-height))] overflow-y-auto'>
+                    {entries.map(item)}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              ) : (
+                entries.map(item)
+              ),
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
       <DraftPreview
         id={id}
