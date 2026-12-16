@@ -110,3 +110,4 @@ export {
   type ConfigStoreRegistry,
 } from './store-config.js';
 export { configStoreHints, type ConfigStoreHints } from './store-hints.js';
+export * from './named-entry-ops.js';
