@@ -1,6 +1,11 @@
 ---
 '@nocobase/app-plugin-config': minor
 '@nocobase/app-client': minor
+'@nocobase/app-cli': patch
+'@nocobase/app-server': patch
+'@nocobase/app-skills': patch
+'@nocobase/app-template-default': patch
+'@nocobase/app-plugin-notification-providers': patch
 '@nocobase/app-plugin-agents': patch
 '@nocobase/app-plugin-file': patch
 '@nocobase/app-plugin-knowledge': patch

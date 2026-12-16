@@ -104,7 +104,7 @@ Read writable configuration in `boot()` or later. The database provider complete
 
 Logging level updates change existing and future loggers. A Host policy with an explicit level takes precedence and the update reports `hostedPolicy` in `shadowed`. Concurrency's default backend can change for new lookups. Existing managers and locks keep their original backend, so switch the default only where callers can move between those lock domains. The Default template keeps concurrency backend options under deployment control.
 
-The runtime's bootstrap `config` section selects `store.type` with `database` (default when `@nocobase/app-plugin-config` is registered and the application has a default database connection), any other store backend registered in `configStoreRegistryToken`, or `none`, and accepts a deployment-owned `locked` list, `notifier.adapter`, `sync.pollIntervalMs` (`APP_CONFIG_SYNC_POLL_MS`, 30000 by default, 0 turns it off) and `node.id` (`APP_CONFIG_NODE_ID`). The Default template registers `@nocobase/app-plugin-config`, which registers the `database` store in `configStoreRegistryToken`, stores values on the default connection, seals sensitive entries with the secrets service, serves the read-only `GET /api/config` and `GET /api/config/status`, and records each instance in its `configNodes` table. Another plugin can register an external configuration store backend in `register()` through `configStoreRegistryToken` (optionally pairing a `createNodeStatusReader` and setting `supportsSecrets: false` on stores that do not seal sensitive values), and the deployment selects it with `config.store.type`. `none` refuses writes with `storeDisabled`; selecting an unregistered store type explicitly falls back to disabled writes with a `CONFIG_STORE_DISABLED` warning listing registered stores. A store write that an environment variable shadows is saved and reported in `shadowed` with the variable, and `takesEffect: shadowed`. `app.config.items()` describes every leaf (source, `baseValue`, `status`, whether it is editable), and `revisions()` returns the store revision with hashes of the deployment and environment layers. Instances learn about another instance's write through `configNotifierToken`, whose adapter comes from `configNotifierRegistryToken`: the built-in `inProcess` adapter reaches one process only, so a cluster plugin registers an adapter that reaches every instance (`registry.register(name, factory, { sharing: 'shared' })`) and the deployment selects it with `config.notifier.adapter`; polling the store revision is the fallback. A Host or cluster plugin registers `restartOrchestratorToken` to let `app.config.requestRestart()` restart instances; without one it fails with `CONFIG_RESTART_UNAVAILABLE`. Before reading the store, startup checks only bootstrap settings; the complete configuration, including validators that read other sections, is checked after the store is read, so a valid saved value can correct an invalid deployment value. Changing `APP_CONFIG_STORE` after installation can make previously saved settings inactive while retaining their data. A later upgrade or store switch can reactivate them.
+The runtime's bootstrap `config` section selects `store.type` with `database` (default when `@nocobase/app-plugin-config` is registered and the application has a default database connection), any other store backend registered in `configStoreRegistryToken`, or `none`, and accepts a deployment-owned `locked` list, `notifier.adapter`, `sync.pollIntervalMs` (`APP_CONFIG_SYNC_POLL_MS`, 30000 by default, 0 turns it off) and `node.id` (`APP_CONFIG_NODE_ID`). The Default template registers `@nocobase/app-plugin-config`, which registers the `database` store in `configStoreRegistryToken`, stores values on the default connection, seals sensitive entries with the secrets service, and records each instance in its `configNodes` table. Another plugin can register an external configuration store backend in `register()` through `configStoreRegistryToken` (optionally pairing a `createNodeStatusReader` and setting `supportsSecrets: false` on stores that do not seal sensitive values), and the deployment selects it with `config.store.type`. `none` refuses writes with `storeDisabled`; selecting an unregistered store type explicitly falls back to disabled writes with a `CONFIG_STORE_DISABLED` warning listing registered stores. A store write that an environment variable shadows is saved and reported in `shadowed` with the variable, and `takesEffect: shadowed`. `app.config.items()` describes every leaf (source, `baseValue`, `status`, whether it is editable), and `revisions()` returns the store revision with hashes of the deployment and environment layers. Instances learn about another instance's write through `configNotifierToken`, whose adapter comes from `configNotifierRegistryToken`: the built-in `inProcess` adapter reaches one process only, so a cluster plugin registers an adapter that reaches every instance (`registry.register(name, factory, { sharing: 'shared' })`) and the deployment selects it with `config.notifier.adapter`; polling the store revision is the fallback. A Host or cluster plugin registers `restartOrchestratorToken` to let `app.config.requestRestart()` restart instances; without one it fails with `CONFIG_RESTART_UNAVAILABLE`. Before reading the store, startup checks only bootstrap settings; the complete configuration, including validators that read other sections, is checked after the store is read, so a valid saved value can correct an invalid deployment value. Changing `APP_CONFIG_STORE` after installation can make previously saved settings inactive while retaining their data. A later upgrade or store switch can reactivate them.
 
 | Runtime provenance | Deployment or Pro equivalent |
 | --- | --- |
@@ -118,47 +118,9 @@ Deployment sources are read in order. The store overlays deployment sources and 
 
 The built-in `caching.providers.*` declaration describes the accepted fields of the `memory` driver. A declaration for that same variant must agree on fields and aliases or configuration validation reports a conflicting variant. Keep the built-in memory shape and use a distinct driver name and declaration for your custom provider.
 
-## Show a section on the configuration page
+## Expose settings in your plugin
 
-`/settings/config` is a read-only view of every top-level section from `GET /api/config`. No menu links to it and other pages do not either. Both are open to every signed-in person, with no permission to grant, so declare a field they must not see as `secret`. Named entry groups (`meta.namedEntries`) get a card whose dialog shows an entry. A section nobody registers appears under Extensions by its key. Registering forms only changes how a section reads there; it is no substitute for the plugin's own settings page.
-
-To add a category, translated titles, field controls or a custom panel, pass a `ConfigFormRegistrations` object to `defineConfigFormsProvider` from `@nocobase/app-client/config`. Its `categories`, `sections` and `variants` arrays are all optional. Give the provider a unique name and include it in the client plugin's `serviceProviders`.
-
-```ts
-import { defineConfigFormsProvider, type ConfigFormRegistrations } from '@nocobase/app-client/config';
-import { defineClientPlugin } from '@nocobase/app-client/plugins';
-
-const packageName = '@acme/app-plugin-reading-list';
-const forms: ConfigFormRegistrations = {
-  sections: [
-    {
-      section: 'readingList',
-      category: 'business',
-      title: { ns: packageName, key: 'config.title' },
-      fields: { pageSize: { title: { ns: packageName, key: 'config.pageSize' } } },
-      // Optional. Load a custom panel only when the section opens.
-      lazy: () => import('./config-section.js'),
-    },
-  ],
-};
-
-export default defineClientPlugin({
-  packageName,
-  serviceProviders: [defineConfigFormsProvider(`${packageName}/config-forms`, forms)],
-});
-```
-
-The provider registers the forms in `boot()`, after all providers have run `register()`, and removes them in `shutdown()`. If the declarations depend on the client application, pass `(app) => forms` in place of the object. The provider evaluates the callback at boot only when the configuration plugin has bound `configFormRegistryToken`. The client needs no import of `@nocobase/app-plugin-config`.
-
-If an existing provider also registers other services, call `registerConfigForms(this.app.container, forms)` in its `boot()` and save the returned function on the provider. Call it in `shutdown()` and clear the reference. Cleanup is safe to repeat. Both helpers skip registration when the configuration plugin is absent.
-
-The page passes `canEdit: false`, so a panel renders no editor. A custom panel receives the section's items and the page's building blocks in `props.ui` (`DefaultSection`, `NamedEntriesCard`, `EntryDialog`, `ItemList`, `ItemRow`). `<ui.DefaultSection />` renders this section, and `<ui.ItemList items={items} />` leaves out the leaves the entry cards show.
-
-A panel that adds actions to the rows of a named entry card, such as a connection test or making an entry the default, passes `renderActions` to `<ui.NamedEntriesCard group={group} renderActions={(entry) => …} />`; each row's entry says whether it waits for a restart (`pending`), is being removed or is protected. Mail, file storage and notification register their sections this way in the open-source plugins.
-
-Each entry in `variants` describes one variant of a named entry group, such as `{ path: 'mail.providers', variant: 'gmail', title: 'Gmail' }`. It can also provide `hint`, `icon`, `summarize`, `fields` and `lazy`. Registrations merge by priority, the application (`config({ categories, sections, variants })` in `client/plugins.ts`) over plugins over the built-in ones. Fields merge by key, and a second form at the same priority throws unless it passes `override: true`. A section the server marks `bootstrap` stays read-only under Startup infrastructure whatever is registered. Only its titles and descriptions apply.
-
-A variant's `component` or `lazy` form receives `ConfigVariantFormProps`: besides `values`, `onChange` and the last check's `errors`, it gets `keepsSecret` (secret fields that keep their stored value when left blank, which the form writes back as `[redacted]`), `shadowed` (fields an environment variable overrides, with the variable's name) and `sealed` (whether a new secret can be saved; without secrets keys the store refuses it), so a custom form can match the built-in one.
+Use [System settings](system-settings.md) to register a page and its permissions. Load the form from the plugin's own authenticated API, return only the permitted fields and send the store revision back with each save. Limit updates to fixed paths chosen by the server. Operators can inspect other sections locally with `pnpm nocobase config list`, `config get <path> --explain` and `config status`.
 
 ## Rename or remove a writable field
 
