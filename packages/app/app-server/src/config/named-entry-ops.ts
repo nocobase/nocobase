@@ -149,7 +149,12 @@ export function inspectNamedEntries(
       stored &&
       !protectedEntry &&
       !inDeployment &&
-      leaves.every((item) => item.source === 'store' && !locked(item.path));
+      leaves.every(
+        (item) =>
+          item.source === 'store' &&
+          item.readonlyReason !== 'locked' &&
+          !locked(item.path),
+      );
     return {
       name,
       path,

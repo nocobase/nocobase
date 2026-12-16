@@ -1,7 +1,6 @@
-import {
-  matchesConfigPath,
-  type AppConfigItem,
-  type ConfigNamedEntryGroup,
+import type {
+  AppConfigItem,
+  NamedEntryInspection,
 } from '@nocobase/app-server/config';
 import { joinBasePath } from '@nocobase/app-server/support';
 import { isDeepStrictEqual } from 'node:util';
@@ -41,10 +40,7 @@ export interface MailSettingsOverviewInput {
    * and whether a saved one would apply. Absent when the configuration cannot tell, and every source is then unknown.
    */
   readonly items?: readonly AppConfigItem[];
-  /** What `mail.providers` takes, by Provider type (`AppConfig.namedEntries()`). */
-  readonly providerGroup?: ConfigNamedEntryGroup;
-  /** The paths `config.locked` keeps from being changed at runtime. */
-  readonly locked?: readonly string[];
+  readonly providerInspections?: readonly NamedEntryInspection[];
   /** How the settings can be changed at runtime; absent when they cannot. */
   readonly configuration?: MailSettingsConfiguration;
   /** The types a Provider can be added as; empty while the deployment locks adding one. */
@@ -181,63 +177,19 @@ const ITEM_SOURCES: Readonly<
   runtime: 'code',
 };
 
-/** The leaves of one `mail.providers` entry. */
-export function mailProviderItems(
-  items: readonly AppConfigItem[],
-  name: string,
-): readonly AppConfigItem[] {
-  const entry = `mail.providers.${name}`;
-  return items.filter(({ path }) => path.startsWith(`${entry}.`));
-}
-
-/** Whether a Provider exists only in the configuration store, so that removing what is saved removes all of it. */
-export function isRuntimeProvider(items: readonly AppConfigItem[]): boolean {
-  return (
-    items.length > 0 &&
-    items.every(
-      (item) => item.source === 'store' && item.baseValue === undefined,
-    )
-  );
-}
-
-/**
- * What may be changed about a Provider. The deployment can lock all of it or only some fields, including ones it does
- * not set, which have no item of their own.
- */
 function providerChanges(
   { name, type }: MailProviderView,
-  {
-    items = [],
-    providerGroup,
-    locked = [],
-    configuration,
-  }: MailSettingsOverviewInput,
+  { configuration, providerInspections }: MailSettingsOverviewInput,
 ): Pick<MailSettingsProviderView, 'editable' | 'deletable' | 'readonlyFields'> {
   if (!configuration?.storeEnabled) return {};
-  const own = mailProviderItems(items, name);
-  const entry = `mail.providers.${name}`;
-  const byPath = new Map(own.map((item) => [item.path, item]));
-  const isLocked = (path: string) =>
-    locked.some(
-      (pattern) =>
-        matchesConfigPath(pattern, path) ||
-        matchesConfigPath(`${pattern}.**`, path),
-    );
-  const fields = BUILT_IN_PROVIDER_TYPES.has(type)
-    ? (providerGroup?.variants[type]?.fields ?? []).map(({ path }) => path)
-    : [];
-  const readonlyFields = fields.filter((field) => {
-    const path = `${entry}.${field}`;
-    const item = byPath.get(path);
-    return item ? !item.editable : isLocked(path);
-  });
+  const entry = providerInspections?.find((item) => item.name === name);
+  if (!entry) return {};
+  const { editable, deletable, readonlyFields } = entry;
   return {
-    ...(readonlyFields.length < fields.length
+    ...(BUILT_IN_PROVIDER_TYPES.has(type) && editable
       ? { editable: true, ...(readonlyFields.length ? { readonlyFields } : {}) }
       : {}),
-    ...(isRuntimeProvider(own) && !own.some(({ path }) => isLocked(path))
-      ? { deletable: true }
-      : {}),
+    ...(deletable ? { deletable: true } : {}),
   };
 }
 

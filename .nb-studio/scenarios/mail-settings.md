@@ -126,6 +126,11 @@ function: Mail settings and operations
     "permission": true
   },
   {
+    "key": "mail-settings.provider-lock",
+    "title": "An administrator tries to delete a saved Provider after deployment locks a setting",
+    "expected": "The Provider stays listed without a Delete action. A deletion submitted from a stale page reports that the configuration path cannot be changed."
+  },
+  {
     "key": "mail-settings.provider-guide",
     "title": "An administrator looks up how to change a setting from config.yml",
     "expected": "How to change opens a dialog with one tab per registered Provider type plus Runtime configuration; each tab gives steps, a config.yml excerpt, environment variables where needed and a prompt for a development agent, each with a Copy button."
