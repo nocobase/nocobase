@@ -293,7 +293,7 @@ export function AgentActionEditor({
       <div
         role='radiogroup'
         aria-label={t('actionEditor.scopeTitle')}
-        className='grid min-w-0 max-w-3xl gap-2.5'
+        className='grid min-w-0 gap-3 md:grid-cols-2'
       >
         <ScopeChoice
           selected={scope === 'caller_business'}

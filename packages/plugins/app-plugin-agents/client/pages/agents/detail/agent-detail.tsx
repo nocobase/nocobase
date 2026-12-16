@@ -7,6 +7,7 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { cn } from 'cn';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 
@@ -561,7 +562,10 @@ function AgentDetailBody({
         {dirty && !readOnly ? (
           <div
             data-testid='agent-detail-save-bar'
-            className='sticky bottom-3 z-10 flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-card px-4 py-2.5 text-card-foreground shadow-sm'
+            className={cn(
+              'sticky bottom-3 z-10 flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-card px-4 py-2.5 text-card-foreground shadow-sm',
+              tab === 'basic' && 'max-w-2xl',
+            )}
           >
             <span
               role='status'
