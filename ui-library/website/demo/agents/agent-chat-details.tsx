@@ -1,3 +1,4 @@
+import { NavigationGuardProvider } from '@nocobase/app-client';
 import {
   ChatProvider,
   useChatPanel,
@@ -137,12 +138,14 @@ function WorkspacePage(): ReactElement {
 export function AgentChatDetailsDemo(): ReactElement {
   return (
     <BrowserRouter basename='/demo/agents/agent-chat-details'>
-      <ChatProvider memoryScope='details-demo'>
-        <Routes>
-          <Route path='/page/*' element={<PageShell />} />
-          <Route path='*' element={<PanelShell />} />
-        </Routes>
-      </ChatProvider>
+      <NavigationGuardProvider>
+        <ChatProvider memoryScope='details-demo'>
+          <Routes>
+            <Route path='/page/*' element={<PageShell />} />
+            <Route path='*' element={<PanelShell />} />
+          </Routes>
+        </ChatProvider>
+      </NavigationGuardProvider>
     </BrowserRouter>
   );
 }

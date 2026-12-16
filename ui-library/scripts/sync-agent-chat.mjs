@@ -118,6 +118,56 @@ function toBlockNamespace(source, file) {
   return next;
 }
 
+// The installed block uses the host application's mobile primitives. Keep these adaptations
+// in generation so refreshing the plugin sources cannot silently drop the phone behavior.
+function mobileOverlays(source, file) {
+  if (file === 'panel-frame.tsx') {
+    return source
+      .replace(
+        'import { resolveAppUrl }',
+        'import { resolveAppUrl, useOverlayBackDismiss }',
+      )
+      .replace(
+        '  if (!mounted) return null;',
+        `  useOverlayBackDismiss({ open: mobile && open, onDismiss: closeChat });
+        useOverlayBackDismiss({ open: mobile && open && panel.view === 'chat', onDismiss: () => setView('history') });
+        if (!mounted) return null;`,
+      )
+      .replace('<Dialog\n', '<Dialog backDismiss={false}\n')
+      .replace(
+        'p-0 sm:max-w-none',
+        'p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-none',
+      );
+  }
+  if (file === 'pane-sheet.tsx') {
+    return (
+      `import { CHAT_MOBILE_QUERY } from '@nocobase/app-plugin-agents/client/chat';
+      import { useMediaQuery } from './use-media-query.js';
+      import { Drawer, DrawerContent } from '#components/ui/drawer';
+    ` +
+      source
+        .replace(
+          '}: SheetPrimitive.Root.Props)',
+          "}: Pick<SheetPrimitive.Root.Props,'open'|'modal'|'children'> & {onOpenChange?: (open:boolean)=>void})",
+        )
+        .replace(
+          '  return <SheetPrimitive.Root',
+          "  if (useMediaQuery(CHAT_MOBILE_QUERY)) return <Drawer swipeDirection='right' {...props} />;\n  return <SheetPrimitive.Root",
+        )
+        .replace(
+          'extends SheetPrimitive.Popup.Props',
+          "extends ComponentProps<'div'>",
+        )
+        .replace(
+          '  const { t } = useChatTranslation();',
+          `  const { t } = useChatTranslation();
+        if (useMediaQuery(CHAT_MOBILE_QUERY)) return <DrawerContent container={container} side='right' className={className} showCloseButton={showCloseButton} {...props}>{children}</DrawerContent>;`,
+        )
+    );
+  }
+  return source;
+}
+
 async function format(source, target) {
   const options = (await prettier.resolveConfig(target)) ?? {};
   return prettier.format(source, { ...options, filepath: target });
@@ -132,7 +182,10 @@ async function generate() {
     const target = path.join(blockRoot, name);
     files.set(
       name,
-      await format(toBlockNamespace(rewrite(source, name, 0), name), target),
+      await format(
+        mobileOverlays(toBlockNamespace(rewrite(source, name, 0), name), name),
+        target,
+      ),
     );
   }
   for (const locale of ['en-US', 'zh-CN']) {

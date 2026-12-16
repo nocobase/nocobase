@@ -49,6 +49,7 @@ export interface SettingsDialogGroup {
 
 export interface SettingsDialogProps {
   readonly open: boolean;
+  readonly backDismiss?: boolean;
   readonly onOpenChange: (open: boolean) => void;
   /** The dialog's title, above the sidebar. */
   readonly title: ReactNode;
@@ -72,6 +73,7 @@ export interface SettingsDialogProps {
 
 export function SettingsDialog({
   open,
+  backDismiss = true,
   onOpenChange,
   title,
   description,
@@ -84,10 +86,10 @@ export function SettingsDialog({
   className,
 }: SettingsDialogProps): ReactElement {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog backDismiss={backDismiss} open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          'flex h-[min(40rem,calc(100dvh-2rem))] gap-0 overflow-hidden p-0 sm:max-w-[calc(100%-2rem)] md:max-w-3xl lg:max-w-4xl',
+          'flex h-[min(40rem,calc(100dvh-2rem))] gap-0 overflow-hidden p-0 max-md:pb-[env(safe-area-inset-bottom)] sm:max-w-[calc(100%-2rem)] md:max-w-3xl lg:max-w-4xl',
           className,
         )}
       >

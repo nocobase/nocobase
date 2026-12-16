@@ -324,3 +324,7 @@ Add these keys to the application namespace. Device approval exports them with i
 | `formFeedback.denied`       | You cannot submit this form with your current access. Your input has been kept.   | 当前权限无法提交此表单。已保留您的输入。     |
 | `formFeedback.required`     | Fill in this field.                                                               | 请填写此字段。                               |
 | `formFeedback.invalidValue` | Check this value.                                                                 | 请检查此值。                                 |
+
+## Drawer
+
+Install `@nocobase/drawer` for a swipeable Base UI surface. Match `swipeDirection` to the closing direction (`left`, `right`, or `down` for the bottom handle). The host supplies `actions.close` (Close / 关闭). Set `backDismiss={false}` when navigation already owns the layer.
