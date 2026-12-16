@@ -68,14 +68,15 @@ describe('DepartmentFilterTree', () => {
     await renderBusiness(<ContractFilter multiple />, fake);
     const tree = await screen.findByRole('tree', { name: 'Departments' });
     expect(
-      within(tree).getByRole('treeitem', { name: 'Sales' }).textContent,
+      within(tree).getByRole('treeitem', { name: 'Company / Sales' })
+        .textContent,
     ).toContain('7');
     expect(
       screen.getByRole('button', { name: /All departments/ }).textContent,
     ).toContain('12');
 
     await userEvent.click(
-      within(tree).getByRole('treeitem', { name: 'Sales' }),
+      within(tree).getByRole('treeitem', { name: 'Company / Sales' }),
     );
     expect(selection()).toEqual({
       departmentIds: [D.sales],
@@ -87,7 +88,7 @@ describe('DepartmentFilterTree', () => {
       includeDescendants: true,
     });
     await userEvent.click(
-      within(tree).getByRole('treeitem', { name: 'Support' }),
+      within(tree).getByRole('treeitem', { name: 'Company / Support' }),
     );
     expect(selection()?.departmentIds).toEqual([D.sales, D.support]);
     expect(screen.getByText('Selected: 2')).toBeTruthy();
@@ -95,8 +96,12 @@ describe('DepartmentFilterTree', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     // Clearing omits the selection; an empty list would match no records.
     expect(selection()).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Expand Sales' }));
-    await userEvent.click(within(tree).getByRole('treeitem', { name: 'East' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Expand Company / Sales' }),
+    );
+    await userEvent.click(
+      within(tree).getByRole('treeitem', { name: 'Company / Sales / East' }),
+    );
     expect(selection()).toEqual({
       departmentIds: [D.east],
       includeDescendants: true,
@@ -107,7 +112,7 @@ describe('DepartmentFilterTree', () => {
     expect(selection()).toBeNull();
   });
 
-  it('loads a tree larger than one page from one revision and shows a hidden parent’s child as a root', async () => {
+  it('loads a tree larger than one page from one revision and shows a hidden parent’s child as a root named by its full path', async () => {
     const fake = new FakeDepartmentSources();
     const teams = fake.addDepartments(230, D.east);
     // East is visible, its parents are not: the user may filter East and below only.
@@ -122,12 +127,21 @@ describe('DepartmentFilterTree', () => {
     };
     await renderBusiness(<ContractFilter />, fake);
     const tree = await screen.findByRole('tree');
-    const east = within(tree).getByRole('treeitem', { name: 'East' });
+    const east = within(tree).getByRole('treeitem', {
+      name: 'Company / Sales / East',
+    });
     expect(east.getAttribute('aria-level')).toBe('1');
-    expect(within(tree).queryByRole('treeitem', { name: 'Sales' })).toBeNull();
+    // The hidden parents are named in East's row, never offered as rows of their own.
+    expect(east.textContent).toBe('Company / Sales / East');
     expect(
-      within(tree).queryByRole('treeitem', { name: 'Company' }),
+      within(tree).queryByRole('treeitem', { name: /^Company( \/ Sales)?$/ }),
     ).toBeNull();
+    // A child sits under East and reads as its own name, with the full path as its accessible name.
+    expect(
+      within(tree).getByRole('treeitem', {
+        name: 'Company / Sales / East / Team 001',
+      }).textContent,
+    ).toBe('Team 001');
     // 231 options take three pages; the mixed first attempt is discarded and restarted from page one.
     const pages = fake
       .requests('contracts.list', 'options')
@@ -156,7 +170,7 @@ describe('DepartmentFilterTree', () => {
       within(tree)
         .getAllByRole('treeitem')
         .map((item) => item.getAttribute('aria-label')),
-    ).toEqual(['Company', 'Sales', 'West']);
+    ).toEqual(['Company', 'Company / Sales', 'Company / Sales / West']);
     await userEvent.clear(screen.getByRole('searchbox'));
     await userEvent.type(screen.getByRole('searchbox'), 'nothing');
     expect(screen.getByText('No matching departments')).toBeTruthy();
@@ -174,28 +188,28 @@ describe('DepartmentFilterTree', () => {
     const tree = await screen.findByRole('tree');
     const item = (name: string) => within(tree).getByRole('treeitem', { name });
     // Sales starts folded below the first level.
-    expect(item('Sales').getAttribute('aria-expanded')).toBe('false');
+    expect(item('Company / Sales').getAttribute('aria-expanded')).toBe('false');
     item('Company').focus();
     await userEvent.keyboard('{ArrowDown}');
-    expect(document.activeElement).toBe(item('Sales'));
+    expect(document.activeElement).toBe(item('Company / Sales'));
     await userEvent.keyboard('{ArrowRight}');
-    expect(item('Sales').getAttribute('aria-expanded')).toBe('true');
+    expect(item('Company / Sales').getAttribute('aria-expanded')).toBe('true');
     await userEvent.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(item('East'));
+    expect(document.activeElement).toBe(item('Company / Sales / East'));
     await userEvent.keyboard('{Enter}');
     expect(selection()?.departmentIds).toEqual([D.east]);
     await userEvent.keyboard('{ArrowLeft}');
-    expect(document.activeElement).toBe(item('Sales'));
+    expect(document.activeElement).toBe(item('Company / Sales'));
     await userEvent.keyboard('{ArrowLeft}');
-    expect(item('Sales').getAttribute('aria-expanded')).toBe('false');
+    expect(item('Company / Sales').getAttribute('aria-expanded')).toBe('false');
     await userEvent.keyboard('{End}');
-    expect(document.activeElement).toBe(item('Support'));
+    expect(document.activeElement).toBe(item('Company / Support'));
 
     // A search hides East: the right arrow goes to the first child still shown.
     await userEvent.type(screen.getByRole('searchbox'), 'West');
-    item('Sales').focus();
+    item('Company / Sales').focus();
     await userEvent.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(item('West'));
+    expect(document.activeElement).toBe(item('Company / Sales / West'));
     await userEvent.keyboard('{Enter}');
     expect(selection()?.departmentIds).toEqual([D.west]);
   });
@@ -227,7 +241,7 @@ describe('DepartmentFilterTree', () => {
     );
     fake.sources.set('contracts.list', { ids: new Set([D.sales]) });
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await screen.findByRole('treeitem', { name: 'Sales' });
+    await screen.findByRole('treeitem', { name: 'Company / Sales' });
     // Regaining focus does not ask again for what was refused.
     act(() => {
       window.dispatchEvent(new Event('focus'));
@@ -283,12 +297,12 @@ describe('DepartmentSelect', () => {
     fake.release();
     await waitFor(() =>
       expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
-        'Region 040Company',
-        'Region 041Company',
-        'Region 042Company',
-        'Region 043Company',
-        'Region 044Company',
-        'Region 045Company',
+        'Company / Region 040',
+        'Company / Region 041',
+        'Company / Region 042',
+        'Company / Region 043',
+        'Company / Region 044',
+        'Company / Region 045',
       ]),
     );
     await userEvent.keyboard('{ArrowDown}{Enter}');
@@ -368,7 +382,9 @@ describe('DepartmentSelect', () => {
     await userEvent.click(
       screen.getByRole('combobox', { name: 'Departments' }),
     );
-    await userEvent.click(await screen.findByRole('option', { name: 'Sales' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Company / Sales' }),
+    );
     await userEvent.click(
       await screen.findByRole('option', { name: /Support/ }),
     );
@@ -406,19 +422,23 @@ describe('DepartmentSelect', () => {
     );
     await userEvent.click(await screen.findByRole('option', { name: /East/ }));
     await userEvent.keyboard('{Escape}');
-    expect(screen.getByTitle('Sales / East').textContent).toBe('East');
+    expect(screen.getByTitle('Company / Sales / East').textContent).toBe(
+      'Company / Sales / East',
+    );
 
     // The same session loses East and West at the same organization revision.
     fake.sources.set('contracts.list', { ids: new Set([D.sales]) });
     act(() => switchIdentity());
     await screen.findByText('Unavailable department');
-    expect(screen.queryByTitle('Sales / East')).toBeNull();
+    expect(screen.queryByTitle('Company / Sales / East')).toBeNull();
     await userEvent.click(
       screen.getByRole('combobox', { name: 'Departments' }),
     );
-    await screen.findByRole('option', { name: 'Sales' });
+    await screen.findByRole('option', { name: 'Company / Sales' });
     expect(screen.queryByRole('option', { name: /East/ })).toBeNull();
-    await userEvent.click(screen.getByRole('option', { name: 'Sales' }));
+    await userEvent.click(
+      screen.getByRole('option', { name: 'Company / Sales' }),
+    );
     // The callback reports no stale department object for East.
     expect(reported.at(-1)).toEqual([undefined, 'Sales']);
   });
@@ -478,13 +498,13 @@ describe('DepartmentSelect', () => {
     const target = screen.getByRole('combobox', { name: 'Target' });
     await userEvent.click(target);
     await userEvent.click(await screen.findByRole('option', { name: /West/ }));
-    expect((target as HTMLInputElement).value).toBe('West');
+    expect((target as HTMLInputElement).value).toBe('Company / Sales / West');
     // Searching for something else is no reason to drop a valid choice.
     await userEvent.click(target);
     await userEvent.type(target, 'Eas');
     await screen.findByRole('option', { name: /East/ });
     await userEvent.keyboard('{Escape}');
-    expect((target as HTMLInputElement).value).toBe('West');
+    expect((target as HTMLInputElement).value).toBe('Company / Sales / West');
     expect(unavailable).toEqual([]);
 
     // The contract moves to West at the same revision: West is no longer a destination.
@@ -558,7 +578,7 @@ describe('DepartmentSelect', () => {
       await userEvent.click(
         await screen.findByRole('option', { name: /West/ }),
       );
-      expect(field().value).toBe('West');
+      expect(field().value).toBe('Company / Sales / West');
     }
     /** Opens the list again and waits for its first page. */
     async function reopen(fake: FakeDepartmentSources): Promise<void> {
@@ -581,7 +601,7 @@ describe('DepartmentSelect', () => {
       await reopen(fake);
       await screen.findByRole('button', { name: 'Load more (1 of 2)' });
       await userEvent.keyboard('{Escape}');
-      expect(field().value).toBe('West');
+      expect(field().value).toBe('Company / Sales / West');
       expect(submit().disabled).toBe(false);
       expect(reports).toEqual([]);
 
@@ -682,7 +702,7 @@ describe('DepartmentSelect', () => {
       await userEvent.click(
         await screen.findByRole('option', { name: /West/ }),
       );
-      expect(field().value).toBe('West');
+      expect(field().value).toBe('Company / Sales / West');
       await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
 
       // Opened again, the new full list answers late; the kept one must not rule West out meanwhile.
@@ -702,7 +722,7 @@ describe('DepartmentSelect', () => {
       });
       await screen.findByRole('option', { name: /West/ });
       await userEvent.keyboard('{Escape}');
-      expect(field().value).toBe('West');
+      expect(field().value).toBe('Company / Sales / West');
       expect(submit().disabled).toBe(false);
       expect(reports).toEqual([]);
     });
@@ -733,7 +753,10 @@ describe('DepartmentSelect', () => {
       await userEvent.click(
         await screen.findByRole('option', { name: /Team 022/ }),
       );
-      expect([westField.value, teamField.value]).toEqual(['West', 'Team 022']);
+      expect([westField.value, teamField.value]).toEqual([
+        'Company / Sales / West',
+        'Company / Sales / Team 022',
+      ]);
 
       // West is no longer a destination; the source still names it for display. 24 targets remain, 20 per page.
       fake.sources.set('contracts.transfer', {
@@ -750,7 +773,7 @@ describe('DepartmentSelect', () => {
       expect(westField.value).toBe('');
       expect(submit('West target').disabled).toBe(true);
       expect(team).toEqual([]);
-      expect(teamField.value).toBe('Team 022');
+      expect(teamField.value).toBe('Company / Sales / Team 022');
       expect(submit('Team target').disabled).toBe(false);
       // Decided from the first page and the names, without loading the second page.
       expect(
@@ -777,7 +800,7 @@ describe('DepartmentSelect', () => {
       await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
       await userEvent.keyboard('{Escape}');
       // The name alone neither keeps nor clears West for good; the write route still checks it.
-      expect(field().value).toBe('West');
+      expect(field().value).toBe('Company / Sales / West');
       expect(reports).toEqual([]);
 
       // Clear evidence still applies: the complete list leaves West out.
@@ -820,9 +843,124 @@ describe('DepartmentSelect', () => {
       });
       await reopen(fake);
       await userEvent.keyboard('{Escape}');
-      await waitFor(() => expect(field().value).toBe('West'));
+      await waitFor(() => expect(field().value).toBe('Company / Sales / West'));
       expect(reports).toEqual([]);
     });
+  });
+
+  it('tells two departments with the same name apart by their full paths, on any page and in saved values', async () => {
+    const fake = new FakeDepartmentSources();
+    // Two Sales teams under regions the source does not offer, with IDs ending alike.
+    const east = '00000000-0000-4000-8000-00000000a003';
+    const south = '00000000-0000-4000-8000-00000001a003';
+    const [eastCenter, southCenter] = fake.addDepartments(
+      2,
+      D.company,
+      'Center',
+    );
+    fake.departments.push(
+      { id: east, name: 'Sales', parentId: eastCenter!, status: 'active' },
+      { id: south, name: 'Sales', parentId: southCenter!, status: 'active' },
+    );
+    fake.sources.set('contracts.transfer', { ids: new Set([east, south]) });
+    const eastPath = 'Company / Center 001 / Sales';
+    const southPath = 'Company / Center 002 / Sales';
+    const changes: string[][] = [];
+    function Form({ saved }: { saved: string[] }): ReactElement {
+      const [single, setSingle] = useState<string | null>(saved[1] ?? null);
+      const [several, setSeveral] = useState<string[]>(saved);
+      return (
+        <>
+          <DepartmentSelect
+            source='contracts.transfer'
+            aria-label='Target'
+            pageSize={1}
+            value={single}
+            onChange={setSingle}
+          />
+          <DepartmentSelect
+            multiple
+            source='contracts.transfer'
+            aria-label='Targets'
+            pageSize={1}
+            value={several}
+            onChange={(ids) => {
+              changes.push(ids);
+              setSeveral(ids);
+            }}
+          />
+        </>
+      );
+    }
+    // Saved values are named before any list loads, whatever the other one's page.
+    const { unmount } = await renderBusiness(
+      <Form saved={[east, south]} />,
+      fake,
+    );
+    const target = () =>
+      screen.getByRole('combobox', { name: 'Target' }) as HTMLInputElement;
+    await waitFor(() => expect(target().value).toBe(southPath));
+    expect(screen.getByTitle(eastPath).textContent).toBe(eastPath);
+    expect(screen.getByTitle(southPath).textContent).toBe(southPath);
+    expect(fake.requests('contracts.transfer', 'options')).toHaveLength(0);
+
+    // Removing one of two leaves the other with its full path.
+    await userEvent.click(
+      within(screen.getByTitle(eastPath)).getByRole('button'),
+    );
+    expect(changes.at(-1)).toEqual([south]);
+    expect(screen.queryByTitle(eastPath)).toBeNull();
+    expect(screen.getByTitle(southPath).textContent).toBe(southPath);
+    unmount();
+
+    // One option per page, from the keyboard alone: the list offers only the two teams, never their regions.
+    await renderBusiness(<Form saved={[]} />, fake);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(target());
+    await userEvent.keyboard('{ArrowDown}');
+    await screen.findByRole('option', { name: eastPath });
+    await userEvent.keyboard('{ArrowDown}');
+    // ArrowDown on the last loaded option loads the next page; the focus stays in the field.
+    await screen.findByRole('option', { name: southPath });
+    expect(document.activeElement).toBe(target());
+    expect(fake.requests('contracts.transfer', 'options')).toHaveLength(2);
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    expect(screen.queryByRole('option', { name: /Center 00\d$/ })).toBeNull();
+    // The next ArrowDown moves on to the second Sales, and Enter chooses it.
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(target().value).toBe(southPath);
+    // Opened again and closed, the value keeps its path.
+    await userEvent.keyboard('{ArrowDown}');
+    await screen.findByRole('option', { name: eastPath });
+    await userEvent.keyboard('{Escape}');
+    expect(target().value).toBe(southPath);
+
+    // Replacing the chosen value with a search: what is typed stays in the field and is what the server is asked,
+    // through the search delay and its answer, and the other Sales can then be chosen.
+    await userEvent.keyboard('{Control>}a{/Control}');
+    expect(target().selectionStart).toBe(0);
+    expect(target().selectionEnd).toBe(southPath.length);
+    for (const [index, key] of [...'Sales'].entries()) {
+      await userEvent.keyboard(key);
+      expect(target().value).toBe('Sales'.slice(0, index + 1));
+    }
+    await waitFor(() =>
+      expect(
+        fake
+          .requests('contracts.transfer', 'options')
+          .some((c) => c.query?.q === 'Sales'),
+      ).toBe(true),
+    );
+    await screen.findByRole('option', { name: eastPath });
+    expect(target().value).toBe('Sales');
+    expect(
+      fake
+        .requests('contracts.transfer', 'options')
+        .map((c) => c.query?.q)
+        .filter((q) => q !== undefined && q !== ''),
+    ).toEqual(['Sales']);
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(target().value).toBe(eastPath);
   });
 
   it('names a saved value the list has not loaded, and marks one the user cannot see', async () => {
@@ -851,7 +989,7 @@ describe('DepartmentSelect', () => {
       expect(
         (screen.getByRole('combobox', { name: 'Target' }) as HTMLInputElement)
           .value,
-      ).toBe('Support'),
+      ).toBe('Company / Support'),
     );
     await screen.findByText('Unavailable department');
     const names = fake.requests('contracts.transfer', 'resolveNames');
@@ -890,7 +1028,7 @@ describe('DepartmentLabel and useDepartmentNames', () => {
             <DepartmentLabel
               source='contracts.listLabels'
               id={id}
-              format={index === 0 ? 'path' : index === 1 ? 'parent' : 'name'}
+              format={index === 0 ? undefined : index === 1 ? 'parent' : 'name'}
             />
           </li>
         ))}
@@ -898,9 +1036,12 @@ describe('DepartmentLabel and useDepartmentNames', () => {
       fake,
     );
     await waitFor(() =>
-      expect(screen.getByTestId('row-0').textContent).toBe('Sales / East'),
+      expect(screen.getByTestId('row-0').textContent).toBe(
+        'Company / Sales / East',
+      ),
     );
-    expect(screen.getByTestId('row-1').textContent).toBe('Sales');
+    // The full path is the default; the parent format is the last two names.
+    expect(screen.getByTestId('row-1').textContent).toBe('Company / Sales');
     expect(screen.getByTestId('row-2').textContent).toBe('East');
     expect(screen.getByTestId('row-3').textContent).toBe('LegacyRevoked');
     for (const index of [4, 5, 6, 7])
@@ -992,7 +1133,11 @@ describe('DepartmentLabel and useDepartmentNames', () => {
         <>
           {ids.map((id) => (
             <p key={id} data-testid={id}>
-              <DepartmentLabel source='contracts.listLabels' id={id} />
+              <DepartmentLabel
+                source='contracts.listLabels'
+                id={id}
+                format='name'
+              />
             </p>
           ))}
           <button type='button' onClick={() => setIds((v) => [...v, D.west])}>
@@ -1066,7 +1211,11 @@ describe('DepartmentLabel and useDepartmentNames', () => {
         <>
           {ids.map((id) => (
             <p key={id} data-testid={id}>
-              <DepartmentLabel source='contracts.listLabels' id={id} />
+              <DepartmentLabel
+                source='contracts.listLabels'
+                id={id}
+                format='name'
+              />
             </p>
           ))}
           <button type='button' onClick={() => setIds((v) => [...v, D.west])}>
@@ -1102,7 +1251,7 @@ describe('DepartmentLabel and useDepartmentNames', () => {
     const { switchIdentity } = await renderBusiness(
       <>
         <p data-testid='label'>
-          <DepartmentLabel source='contracts.list' id={D.east} />
+          <DepartmentLabel source='contracts.list' id={D.east} format='name' />
         </p>
         <DepartmentSelect source='contracts.list' aria-label='Department' />
       </>,
@@ -1159,7 +1308,9 @@ describe('DepartmentLabel and useDepartmentNames', () => {
     }
     await renderBusiness(<Screen />, fake);
     await waitFor(() =>
-      expect(screen.getByLabelText('east').textContent).toBe('Sales/East'),
+      expect(screen.getByLabelText('east').textContent).toBe(
+        'Company/Sales/East',
+      ),
     );
     // East moves to the top; the filter opened afterwards sees a new revision.
     fake.departments.find((d) => d.id === D.east)!.parentId = null;

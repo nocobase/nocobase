@@ -41,20 +41,22 @@ function expand(index: OrganizationIndex, ids: readonly string[]): Set<string> {
   return found;
 }
 
-function label(
-  index: OrganizationIndex,
-  visible: ReadonlySet<string>,
-  row: Department,
-): DepartmentLabelData {
+// The names from the root to this department. Ancestors outside the source still contribute their names, only to tell
+// departments with the same name apart: no ID, status or other field of theirs is returned.
+function label(index: OrganizationIndex, row: Department): DepartmentLabelData {
   const path = [row.name];
   const seen = new Set([row.id]);
-  let parent = row.parentId;
-  while (parent && visible.has(parent) && !seen.has(parent)) {
-    seen.add(parent);
-    const ancestor = index.departments.get(parent);
-    if (!ancestor) break;
+  for (
+    let ancestor = row.parentId
+      ? index.departments.get(row.parentId)
+      : undefined;
+    ancestor && !seen.has(ancestor.id);
+    ancestor = ancestor.parentId
+      ? index.departments.get(ancestor.parentId)
+      : undefined
+  ) {
+    seen.add(ancestor.id);
     path.push(ancestor.name);
-    parent = ancestor.parentId;
   }
   return {
     id: row.id,
@@ -142,7 +144,7 @@ export function createBusinessDepartments(
           const data = matches
             .slice((page - 1) * pageSize, page * pageSize)
             .map((row) => ({
-              ...label(index, ids, row),
+              ...label(index, row),
               status: 'active' as const,
               parentId:
                 row.parentId && ids.has(row.parentId) ? row.parentId : null,
@@ -165,7 +167,7 @@ export function createBusinessDepartments(
           const data = requested.flatMap((id) => {
             const row = named.has(id) && index.departments.get(id);
             return row
-              ? [{ ...label(index, named, row), selectable: ids.has(id) }]
+              ? [{ ...label(index, row), selectable: ids.has(id) }]
               : [];
           });
           return { data, meta: { revision, total: data.length } };

@@ -43,8 +43,14 @@ function: Department components and hooks on business screens
   {
     "key": "department-components.large-tree",
     "title": "A reader filters by a department tree with hundreds of departments",
-    "expected": "The whole visible tree loads once, departments whose parent is hidden appear at the top level without the hidden name, and searching the tree shows matches with their visible path.",
+    "expected": "The whole visible tree loads once, departments whose parent is hidden appear at the top level with their full path naming the hidden ancestors, which are never rows of their own, and searching the tree shows matches with their path.",
     "permission": false
+  },
+  {
+    "key": "department-components.same-name",
+    "title": "A coordinator tells apart two departments with the same name",
+    "expected": "Two Sales departments under different regional centers read as their full paths from the root in the options, search results, the chosen value, the chips and the saved contract labels, even when the other one is on another page, which the keyboard reaches with ArrowDown alone. The regional centers themselves are never offered, and a saved value the account may only view cannot be submitted.",
+    "permission": true
   },
   {
     "key": "department-components.hooks",

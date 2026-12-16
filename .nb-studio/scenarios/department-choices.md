@@ -7,7 +7,7 @@ function: Department choices in business applications
   {
     "key": "department-choices.search",
     "title": "A contract reader searches the available departments",
-    "expected": "Readers with All records or My departments can search the departments offered for contracts and see only visible paths, even without access to Organization settings. A settings reader without the business grant cannot see contract choices.",
+    "expected": "Readers with All records or My departments can search the departments offered for contracts, even without access to Organization settings. Each result, chosen value and saved value reads as the department's full path from the root, so two departments with the same name stay apart, and ancestors outside the offer are named but cannot be chosen. Typing over a chosen value searches for exactly what was typed. A settings reader without the business grant cannot see contract choices.",
     "permission": true
   },
   {

@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactElement,
 } from 'react';
 
@@ -45,6 +46,7 @@ const NO_OPTIONS: readonly DepartmentOption[] = [];
 interface Choice {
   readonly id: string;
   readonly name: string;
+  /** Names from the root, ending in `name`; empty while the value has no name to show. */
   readonly path: readonly string[];
   readonly option?: DepartmentOption;
   /** The value is selected but this user cannot see its name, or it no longer exists. */
@@ -116,10 +118,17 @@ function toIds(value: string | null | readonly string[] | undefined): string[] {
   return typeof value === 'string' ? [value] : [...value];
 }
 
+/** What a choice reads as everywhere: the list, the chosen value, its chip and its accessible name. */
+function choiceLabel(choice: Choice): string {
+  return choice.path.length ? choice.path.join(' / ') : choice.name;
+}
+
 /**
  * Chooses departments from a source in a filter bar, form or dialog. The list searches the server as the user types
  * and loads further pages on request, so it stays usable with any number of departments; only what the source offers
- * can be chosen, and the server checks the choice again when the record is saved.
+ * can be chosen, and the server checks the choice again when the record is saved. Options, chosen values and saved
+ * values all read as the department's full path from the root, so two departments with the same name stay apart
+ * whether or not the other one is on screen; ancestors the source does not offer are named but never offered.
  */
 export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   const {
@@ -296,6 +305,21 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     return { id: value, name: '…', path: [] };
   };
   const selected = ids.map(choice);
+  // The single field's value keeps its identity until what it shows changes. The combobox puts the chosen label back
+  // into the field whenever its value is a new object, so a fresh one on every keystroke would overwrite what the user
+  // is typing to replace it.
+  const kept = useRef<Choice | null>(null);
+  const next = selected[0] ?? null;
+  const prev = kept.current;
+  if (
+    !next ||
+    !prev ||
+    next.id !== prev.id ||
+    choiceLabel(next) !== choiceLabel(prev) ||
+    next.unavailable !== prev.unavailable
+  )
+    kept.current = next;
+  const single = kept.current;
   // Offer only what the current search term answered, never the previous term's options.
   const items = useMemo<Choice[]>(
     () =>
@@ -308,6 +332,22 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     [options.options],
   );
   const waiting = term !== input.trim();
+
+  // The keyboard reaches further pages from the list itself: Tab leaves the field, so the Load more button is for
+  // pointers. ArrowDown on the last loaded option loads the next page and keeps that option highlighted; the next
+  // ArrowDown moves on to the first new option, without the focus ever leaving the field.
+  const highlighted = useRef<string>(undefined);
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (
+      event.key === 'ArrowDown' &&
+      options.hasMore &&
+      items.length > 0 &&
+      highlighted.current === items.at(-1)!.id
+    ) {
+      event.preventDefault();
+      if (!options.isLoadingMore) options.loadMore();
+    }
+  };
 
   const notice = (
     <DepartmentNotice
@@ -326,7 +366,8 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     />
   );
   const footer = options.hasMore ? (
-    <div className='border-t p-1'>
+    // Announces the new count when the keyboard or the button loads another page.
+    <div className='border-t p-1' aria-live='polite'>
       <Button
         type='button'
         variant='ghost'
@@ -346,19 +387,28 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   ) : null;
 
   const item = (department: Choice) => (
-    <ComboboxItem key={department.id} value={department}>
-      <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='flex min-w-0 items-center gap-1.5'>
-          <span className='truncate'>{department.name}</span>
-          {department.option?.isMain ? (
-            <span className='shrink-0 rounded bg-muted px-1 text-[0.6875rem] text-muted-foreground'>
-              {t('business.primary')}
+    <ComboboxItem
+      key={department.id}
+      value={department}
+      // One name for the whole path: the muted ancestors are a separate element.
+      aria-label={
+        department.option?.isMain
+          ? `${choiceLabel(department)} (${t('business.primary')})`
+          : choiceLabel(department)
+      }
+    >
+      <span className='flex min-w-0 flex-1 items-start gap-1.5'>
+        <span className='min-w-0 break-words'>
+          {department.path.length > 1 ? (
+            <span className='text-muted-foreground'>
+              {department.path.slice(0, -1).join(' / ') + ' / '}
             </span>
           ) : null}
+          {department.name}
         </span>
-        {department.path.length > 1 ? (
-          <span className='truncate text-xs text-muted-foreground'>
-            {department.path.slice(0, -1).join(' / ')}
+        {department.option?.isMain ? (
+          <span className='shrink-0 rounded bg-muted px-1 text-[0.6875rem] text-muted-foreground'>
+            {t('business.primary')}
           </span>
         ) : null}
       </span>
@@ -370,11 +420,16 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     filter: null,
     disabled,
     open,
+    // Stay on the last option while more pages can follow, instead of wrapping to the first one.
+    loopFocus: !options.hasMore,
+    onItemHighlighted: (department: Choice | undefined) => {
+      highlighted.current = department?.id;
+    },
     onOpenChange: (next: boolean) => {
       setOpen(next);
       if (!next) setInput('');
     },
-    itemToStringLabel: (department: Choice) => department.name,
+    itemToStringLabel: choiceLabel,
     itemToStringValue: (department: Choice) => department.id,
     isItemEqualToValue: (a: Choice, b: Choice) => a.id === b.id,
     onInputValueChange: (next: string, details: { reason: string }) => {
@@ -403,15 +458,19 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
                 <ComboboxChip
                   key={department.id}
                   className={cn(
+                    'max-w-full min-w-0',
                     department.unavailable && 'text-muted-foreground',
                   )}
-                  title={department.path.join(' / ') || department.name}
+                  title={choiceLabel(department)}
                 >
-                  <span className='max-w-48 truncate'>{department.name}</span>
+                  <span className='min-w-0 truncate'>
+                    {choiceLabel(department)}
+                  </span>
                 </ComboboxChip>
               ))}
               <ComboboxChipsInput
                 id={id}
+                onKeyDown={onKeyDown}
                 aria-label={ariaLabel}
                 aria-invalid={invalid || undefined}
                 aria-describedby={describedBy}
@@ -434,7 +493,7 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   ) : (
     <Combobox<Choice>
       {...root}
-      value={selected[0] ?? null}
+      value={single}
       onValueChange={(next) => {
         defaulted.current = true;
         emit(next ? [next.id] : []);
@@ -442,6 +501,7 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     >
       <ComboboxInput
         id={id}
+        onKeyDown={onKeyDown}
         className='w-full min-w-0'
         showClear={selected.length > 0 && !disabled}
         clearLabel={t('business.clearSelection')}

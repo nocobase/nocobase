@@ -16,7 +16,10 @@ export interface DepartmentNamesQuery {
 export interface DepartmentLabelData {
   id: string;
   name: string;
-  /** Visible, contiguous path ending in this department. */
+  /**
+   * Names from the root to this department, ending in its own name. Ancestors the source does not offer still give
+   * their names here, so departments with the same name can be told apart, but never their IDs or anything else.
+   */
   path: string[];
   status: 'active' | 'revoked';
 }

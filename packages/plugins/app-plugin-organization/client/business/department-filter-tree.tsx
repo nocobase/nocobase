@@ -278,7 +278,7 @@ export function DepartmentFilterTree({
               aria-level={node.depth + 1}
               aria-selected={isSelected}
               aria-expanded={node.children.length ? open : undefined}
-              aria-label={department.name}
+              aria-label={department.path.join(' / ') || department.name}
               tabIndex={id === focusable ? 0 : -1}
               data-department={id}
               onFocus={() => setFocusedId(id)}
@@ -303,7 +303,7 @@ export function DepartmentFilterTree({
                   aria-label={t(
                     open ? 'business.collapse' : 'business.expand',
                     {
-                      name: department.name,
+                      name: department.path.join(' / ') || department.name,
                     },
                   )}
                   disabled={shown !== undefined}
@@ -329,6 +329,13 @@ export function DepartmentFilterTree({
                 className='min-w-0 flex-1 truncate'
                 title={department.path.join(' / ')}
               >
+                {/* A child sits under its parent; a top-level row whose ancestors the source does not offer names
+                    them instead, without making them rows of their own. */}
+                {node.depth === 0 && department.path.length > 1 ? (
+                  <span className='font-normal text-muted-foreground'>
+                    {department.path.slice(0, -1).join(' / ') + ' / '}
+                  </span>
+                ) : null}
                 {department.name}
               </span>
               {count !== undefined ? (
