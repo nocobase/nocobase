@@ -1,5 +1,16 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.6
+
+### Patch Changes
+
+- Updated dependencies [e55d1ca]
+  - @nocobase/app-plugin-agents@2.0.0-beta.33
+  - @nocobase/app-plugin-authorization@1.0.0-beta.49
+  - @nocobase/app-plugin-config@0.1.0-beta.5
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.18
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.33
+
 ## 3.0.0-beta.5
 
 ### Minor Changes

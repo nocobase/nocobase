@@ -1,5 +1,16 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.33
+
+### Minor Changes
+
+- e55d1ca: Enforce Agent action permissions and human-only exclusions on `OnlineAgent` (Chat Agent) credentials, add `actionScope` (`caller_business` | `custom`) with a database migration and API support, add actions-only mode (`showScopes`), inline human-only person icon tooltips, and shared helper loaders to `@nocobase/app-plugin-authorization`, and upgrade Agent editing to a full two-tab child page (`Basic settings` and `Action permissions`) with a sticky save bar reusing the shared permission editor UI.
+
+### Patch Changes
+
+- Updated dependencies [e55d1ca]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.49
+
 ## 2.0.0-beta.32
 
 ### Minor Changes
