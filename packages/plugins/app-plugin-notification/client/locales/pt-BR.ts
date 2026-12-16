@@ -61,6 +61,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     customized: 'Usando texto personalizado',
     discard: 'Descartar alterações',
     discardOnClose: 'Ao fechar, as alterações no texto serão perdidas.',
+    discardOnChannel:
+      'Ao trocar de canal, as alterações não salvas serão perdidas.',
     discardOnLanguage:
       'Ao trocar de idioma, as alterações não salvas serão perdidas.',
     discardTitle: 'Descartar alterações não salvas?',

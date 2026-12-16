@@ -22,6 +22,8 @@ notification:
       type: in-app
 ```
 
+For `notify()`, Email, SMTP and Resend append a missing target URL once to plain text by default. Configure `app.publicOrigin` and `app.publicBasePath` for internal routes. Returning `targetLinkMode: 'manual'` leaves the template in charge of link placement. HTML is always supplied by the kind. Direct `send()` messages are unchanged.
+
 Each named Channel owns one flat configuration and defaults to enabled. Several Email Channels can reference the same application mailer; each Channel still creates and closes its own sender. The `provider` alias remains supported; if both discriminators are supplied, they must match. YAML values are literal; the host maps environment variables to configuration paths. The separate in-app plugin supplies the inbox in this example. Feishu and DingTalk accept their official HTTPS Webhook hosts and reject redirects.
 
 Declare the application's `notification` section with `defineMailChannelsConfig` from `@nocobase/app-plugin-notification-providers/config`. This pure configuration export provides `validateMailChannels` and `MailChannelsConfig` without loading notification delivery code, email transports or provider SDKs, and requires no plugin startup. The same helpers are also exported from `/email` for existing email integrations. The former `@nocobase/app-server/mailer` subpath has been removed; migrate configuration helper imports here and sender creation to `@nocobase/app-server/mailers`.

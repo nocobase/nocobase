@@ -61,6 +61,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     customized: 'カスタムの文面を使用中',
     discard: '変更を破棄',
     discardOnClose: '閉じると、文面の変更は失われます。',
+    discardOnChannel: 'チャネルを切り替えると、未保存の変更は失われます。',
     discardOnLanguage:
       '言語を切り替えると、現在の言語の未保存の変更は失われます。',
     discardTitle: '未保存の変更を破棄しますか？',

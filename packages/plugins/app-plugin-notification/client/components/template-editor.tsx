@@ -21,6 +21,8 @@ import { unknownVariables, type TemplateDraft } from './template-draft.js';
 export function TemplateEditor({
   id,
   locale,
+  channelType,
+  savedPreview,
   edition,
   variables,
   draft,
@@ -29,6 +31,8 @@ export function TemplateEditor({
 }: {
   readonly id: string;
   readonly locale: string;
+  readonly channelType?: string;
+  readonly savedPreview?: NotificationTemplatePreview;
   readonly edition: NotificationTemplateEdition;
   readonly variables: readonly {
     readonly name: string;
@@ -119,7 +123,14 @@ export function TemplateEditor({
           ))}
         </div>
       ) : null}
-      <DraftPreview id={id} locale={locale} draft={draft} unknown={unknown} />
+      <DraftPreview
+        id={id}
+        locale={locale}
+        channelType={channelType}
+        savedPreview={savedPreview}
+        draft={draft}
+        unknown={unknown}
+      />
       <p className='text-xs text-muted-foreground'>
         {t('templates.inheritHint')}
       </p>
@@ -131,11 +142,15 @@ export function TemplateEditor({
 function DraftPreview({
   id,
   locale,
+  channelType,
+  savedPreview,
   draft,
   unknown,
 }: {
   readonly id: string;
   readonly locale: string;
+  readonly channelType?: string;
+  readonly savedPreview?: NotificationTemplatePreview;
   readonly draft: TemplateDraft;
   readonly unknown: readonly string[];
 }): ReactElement {
@@ -146,12 +161,18 @@ function DraftPreview({
     readonly preview?: NotificationTemplatePreview;
     readonly error?: string;
   }>();
-  const key = JSON.stringify([id, locale, draft.title, draft.body]);
+  const key = JSON.stringify([
+    id,
+    locale,
+    channelType,
+    draft.title,
+    draft.body,
+  ]);
   useEffect(() => {
-    if (unknown.length) return;
+    if (savedPreview || unknown.length) return;
     let current = true;
     const timer = setTimeout(() => {
-      api.previewKind(id, locale, draft).then(
+      api.previewKind(id, locale, draft, channelType).then(
         (preview) => {
           if (current) setResult({ key, preview });
         },
@@ -170,8 +191,9 @@ function DraftPreview({
     };
     // `key` names the draft; `unknown` follows from it.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  const pending = !unknown.length && result?.key !== key;
+  }, [key, savedPreview]);
+  const pending = !savedPreview && !unknown.length && result?.key !== key;
+  const content = savedPreview?.content ?? result?.preview?.content;
   return (
     <section aria-label={t('templates.preview')} className='space-y-1.5'>
       <p className='flex items-center gap-2 text-sm font-medium'>
@@ -188,23 +210,19 @@ function DraftPreview({
         >
           {t('templates.unknownVariables', { variables: unknown.join(', ') })}
         </p>
-      ) : result?.error ? (
+      ) : !savedPreview && result?.error ? (
         <p
           role='alert'
           className='rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'
         >
           {result.error}
         </p>
-      ) : result?.preview ? (
+      ) : content ? (
         <div
           className={`space-y-1 rounded-lg bg-muted p-3 text-sm ${pending ? 'opacity-60' : ''}`}
         >
-          <p className='font-semibold break-words'>
-            {result.preview.content.title}
-          </p>
-          <p className='break-words whitespace-pre-wrap'>
-            {result.preview.content.body}
-          </p>
+          <p className='font-semibold break-words'>{content.title}</p>
+          <p className='break-words whitespace-pre-wrap'>{content.body}</p>
         </div>
       ) : (
         <div className='h-16 rounded-lg bg-muted' />

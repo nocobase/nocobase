@@ -2,7 +2,18 @@
 
 To choose channels per event, register the kind with `channelSelection: 'sender'` and an allowlist such as `channels: ['in-app', 'email']`. Every call must pass `channelTypes`: for example, `notify(id, { to, channelTypes: ['email'] })` selects email, and `[]` selects no delivery. These kinds do not appear in personal preferences. For recipient-managed kinds (the default), declare a channel policy map and omit `channelTypes` so required channels and personal choices apply.
 
-For `notify()`, email channels append the target once on a separate line in the plain text. Pass a route without a deployment prefix. Configure `app.publicOrigin` (or `APP_PUBLIC_ORIGIN`) with the HTTP(S) origin so the channel can include `app.publicBasePath` and the route. Without a valid public origin the email still goes out, and System settings › Notifications › Channels explains how to enable route links. A complete HTTP(S) URL works independently of the app origin. Supply any HTML links yourself.
+For `notify()`, the default `targetLinkMode` is `auto`. Email channels append the target once on a separate line in the plain text. Pass a route without a deployment prefix. Configure `app.publicOrigin` (or `APP_PUBLIC_ORIGIN`) with the HTTP(S) origin so the channel can include `app.publicBasePath` and the route. Without a valid public origin the email still goes out, and System settings › Notifications › Channels explains how to enable route links. A complete HTTP(S) URL works independently of the app origin. Supply any HTML links yourself.
+
+For an email template that places a link inside its body or intentionally has no link, return `targetLinkMode: 'manual'` from `content` for `channelType === 'email'`. Keep passing the original `target` to `notify()` so the inbox and browser push can open it. Use the public helper below to populate a template variable such as `document.url`. It returns `undefined` for an unsafe path or a route without a valid public HTTP(S) origin, including localhost. Omit the link in that case. Never infer the origin from request headers.
+
+```ts
+import { resolveNotificationTargetUrl } from '@nocobase/app-plugin-notification';
+
+const url = resolveNotificationTargetUrl(target, {
+  publicOrigin: app.config.get<string>('app.publicOrigin'),
+  publicBasePath: app.config.get<string>('app.publicBasePath'),
+});
+```
 
 Resolve `notificationServiceToken` from the shared application container. Select configured Channel names through `messages`; each value is the complete message for its Provider.
 

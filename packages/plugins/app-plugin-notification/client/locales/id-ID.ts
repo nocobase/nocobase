@@ -61,6 +61,8 @@ const idID: LocaleResource<typeof enUS> = {
     customized: 'Memakai teks kustom',
     discard: 'Buang perubahan',
     discardOnClose: 'Perubahan teks akan hilang jika ditutup.',
+    discardOnChannel:
+      'Perubahan yang belum disimpan akan hilang jika Anda beralih kanal.',
     discardOnLanguage:
       'Perubahan yang belum disimpan akan hilang saat berganti bahasa.',
     discardTitle: 'Buang perubahan yang belum disimpan?',

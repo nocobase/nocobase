@@ -131,12 +131,34 @@ function: Notification delivery and inbox
   {
     "key": "notifications.kind-text-discard",
     "title": "An administrator leaves a notification kind with unsaved text",
-    "expected": "Closing the drawer or switching its language with unsaved text asks to discard the changes first; Keep editing leaves the text as typed."
+    "expected": "Closing the drawer or switching the language or channel prompts the administrator to discard unsaved changes. Keep editing preserves the current draft."
   },
   {
     "key": "notifications.kind-text-restore",
     "title": "An administrator restores the built-in text of a notification kind",
     "expected": "After confirming, the custom title and body are removed and the drawer reads Using the built-in text."
+  },
+  {
+    "key": "notifications.channel-template",
+    "title": "An administrator customizes the English email for a notification kind",
+    "expected": "The saved email preview shows the edited text with sample values. The in-app message and emails in other languages keep their original text.",
+    "permission": true
+  },
+  {
+    "key": "notifications.channel-restore",
+    "title": "An administrator restores one channel’s default message",
+    "expected": "The selected channel and language show the built-in text again. Other custom versions remain available."
+  },
+  {
+    "key": "notifications.channel-conflict",
+    "title": "An administrator avoids overwriting a newer template",
+    "expected": "A stale save for the same channel and language preserves the draft and offers Reload to view the latest saved text."
+  },
+  {
+    "key": "notifications.email-manual-link",
+    "title": "A recipient reads an email whose template controls the record link",
+    "expected": "The message contains only the links written into the template, with no extra link at the end.",
+    "requires": ["mail"]
   },
   {
     "key": "notifications.test-channel",

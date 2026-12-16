@@ -60,6 +60,7 @@ const koKR: LocaleResource<typeof enUS> = {
     customized: '사용자 지정 문구 사용 중',
     discard: '변경 사항 버리기',
     discardOnClose: '닫으면 문구 변경 사항이 사라집니다.',
+    discardOnChannel: '채널을 전환하면 저장하지 않은 변경 사항이 사라집니다.',
     discardOnLanguage:
       '언어를 바꾸면 현재 언어의 저장하지 않은 변경 사항이 사라집니다.',
     discardTitle: '저장하지 않은 변경 사항을 버릴까요?',

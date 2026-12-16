@@ -62,6 +62,8 @@ const frFR: LocaleResource<typeof enUS> = {
     customized: 'Texte personnalisé utilisé',
     discard: 'Abandonner les modifications',
     discardOnClose: 'En fermant, vos modifications du texte seront perdues.',
+    discardOnChannel:
+      'Si vous changez de canal, vos modifications non enregistrées seront perdues.',
     discardOnLanguage:
       'En changeant de langue, les modifications non enregistrées seront perdues.',
     discardTitle: 'Abandonner les modifications non enregistrées ?',

@@ -59,6 +59,7 @@ const enUS = {
     customized: 'Using custom text',
     discard: 'Discard changes',
     discardOnClose: 'Your changes to the text will be lost when you close.',
+    discardOnChannel: 'Switching channels will discard your unsaved changes.',
     discardOnLanguage:
       'Unsaved changes in the current language will be lost when you switch.',
     discardTitle: 'Discard unsaved changes?',

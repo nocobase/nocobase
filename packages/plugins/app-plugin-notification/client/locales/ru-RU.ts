@@ -61,6 +61,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     customized: 'Используется свой текст',
     discard: 'Отменить изменения',
     discardOnClose: 'При закрытии изменения текста будут потеряны.',
+    discardOnChannel:
+      'При смене канала несохранённые изменения будут потеряны.',
     discardOnLanguage:
       'При смене языка несохранённые изменения будут потеряны.',
     discardTitle: 'Отменить несохранённые изменения?',

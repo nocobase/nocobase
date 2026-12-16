@@ -61,6 +61,7 @@ const viVN: LocaleResource<typeof enUS> = {
     customized: 'Đang dùng nội dung tùy chỉnh',
     discard: 'Bỏ thay đổi',
     discardOnClose: 'Đóng lại sẽ mất các thay đổi nội dung.',
+    discardOnChannel: 'Khi chuyển kênh, các thay đổi chưa lưu sẽ bị mất.',
     discardOnLanguage:
       'Chuyển ngôn ngữ sẽ mất thay đổi chưa lưu của ngôn ngữ hiện tại.',
     discardTitle: 'Bỏ các thay đổi chưa lưu?',

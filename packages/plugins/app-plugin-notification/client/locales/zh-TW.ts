@@ -60,6 +60,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     customized: '已使用自訂文案',
     discard: '放棄修改',
     discardOnClose: '關閉後，這次對文案的修改會遺失。',
+    discardOnChannel: '切換管道會捨棄尚未儲存的變更。',
     discardOnLanguage: '切換語言後，目前語言未儲存的修改會遺失。',
     discardTitle: '放棄未儲存的修改？',
     editForbidden: '需要管理權限才能修改文案。',
