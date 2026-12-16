@@ -65,37 +65,28 @@ export const McpSettingsSchema: z.ZodType<McpSettingsView> = z
     readOnly: z.boolean(),
     excludedModules: z.array(z.string()),
     includedSystemModules: z.array(z.string()),
-    endpoint: z
-      .string()
-      .meta({
-        description:
-          'The MCP endpoint path, the base path included, such as `/main/api/mcp`.',
-      }),
-    revision: z
-      .string()
-      .meta({
-        description:
-          'The configuration store revision to send back with a change.',
-      }),
-    storeEnabled: z
-      .boolean()
-      .meta({
-        description:
-          'Whether the configuration store is on, so settings can change here.',
-      }),
+    endpoint: z.string().meta({
+      description:
+        'The MCP endpoint path, the base path included, such as `/main/api/mcp`.',
+    }),
+    revision: z.string().meta({
+      description:
+        'The configuration store revision to send back with a change.',
+    }),
+    storeEnabled: z.boolean().meta({
+      description:
+        'Whether the configuration store is on, so settings can change here.',
+    }),
     canManage: z.boolean(),
     modules: z.array(McpModuleViewSchema),
   })
   .meta({ ref: 'AgentsMcpSettings' });
 
 export const McpSettingsInput: z.ZodType<McpSettingsChange> = z.strictObject({
-  revision: z
-    .string()
-    .optional()
-    .meta({
-      description:
-        'From `GET /api/agents/mcp/settings`; the change fails when someone changed the configuration since.',
-    }),
+  revision: z.string().optional().meta({
+    description:
+      'From `GET /api/agents/mcp/settings`; the change fails when someone changed the configuration since.',
+  }),
   enabled: z.boolean().optional(),
   readOnly: z.boolean().optional(),
   excludedModules: z
@@ -134,11 +125,9 @@ export const McpInfoSchema: z.ZodType<McpInfo> = z
     canUse: z
       .boolean()
       .meta({ description: 'Whether the caller holds `agents.mcp` use.' }),
-    canManage: z
-      .boolean()
-      .meta({
-        description: 'Whether the caller may switch the MCP Server on here.',
-      }),
+    canManage: z.boolean().meta({
+      description: 'Whether the caller may switch the MCP Server on here.',
+    }),
   })
   .meta({ ref: 'AgentsMcpInfo' });
 

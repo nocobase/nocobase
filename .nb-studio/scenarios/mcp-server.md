@@ -1,0 +1,62 @@
+---
+function: MCP Server for external AI clients
+---
+
+```json
+[
+  {
+    "key": "mcp-server.enable",
+    "title": "An administrator turns the MCP Server on in System settings › AI › MCP Server",
+    "expected": "After saving, the page shows Enabled and an MCP client connecting to the endpoint with an API key lists the list_modules, list_actions and invoke_action tools; while off, the endpoint answers 404.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.connect-api-key",
+    "title": "A member with the Use MCP permission connects Claude Code or Cursor with an API key",
+    "expected": "The client connects with either Authorization: Bearer or X-API-Key, lists the modules the member may use and invokes a business action whose result matches what the member sees in the application.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.row-level-isolation",
+    "title": "Two members with different data scopes list the same records through MCP",
+    "expected": "Each member receives only the records their role's row-level rules allow, and an update to a record outside their scope is refused as it is in the application.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.refuse-without-use",
+    "title": "A member without the Use MCP permission, or a client without a credential, calls the endpoint",
+    "expected": "A client without a credential is answered 401 and a member without the permission 403; the account menu does not offer Use in MCP client to that member.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.read-only",
+    "title": "An administrator turns on read-only operations only",
+    "expected": "At once, MCP clients are offered only reading actions and an attempt to change data is refused, while the settings page strikes through the write actions of each module.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.modules",
+    "title": "An administrator closes a business module and opens a system module",
+    "expected": "After saving, MCP clients no longer see or invoke the closed module's actions and now see the opened system module; new business modules are open until closed.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.settings-read-only-access",
+    "title": "A member who may read but not manage the MCP Server settings opens the page",
+    "expected": "The page shows the settings, endpoint and modules with a notice and every control disabled, and offers no save.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.connect-dialog",
+    "title": "A member opens Use in MCP client from the account menu",
+    "expected": "The dialog shows the endpoint, a link to API keys and copyable configuration for Claude Code, Cursor, Claude Desktop and generic clients; when the server is off it says so and offers a manager Enable MCP Server now.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.large-results",
+    "title": "An MCP client asks for a large page of records",
+    "expected": "The page size is lowered to 50 and an answer longer than 64 KB is cut with a notice asking for less.",
+    "permission": true
+  }
+]
+```
