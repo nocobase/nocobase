@@ -23,6 +23,12 @@ function: Roles and permission inspection
     "permission": true
   },
   {
+    "key": "roles.revoke-legacy-action",
+    "title": "An administrator revokes a role permission granted before an upgrade",
+    "expected": "The role shows the existing permission as selected. After the administrator clears it and saves, it stays cleared when reopened and a member relying on that role alone loses access, even if the role also held the current grant. Independent actions and page access stay unchanged.",
+    "permission": true
+  },
+  {
     "key": "roles.high-risk-warning",
     "title": "An administrator reviews the impact of granting a high-risk permission",
     "expected": "In Business operations and System settings, a high-risk permission with a description shows it in the confirmation dialog and beside the selected action after confirmation. The warning disappears when the action is cleared.",

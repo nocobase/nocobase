@@ -3,6 +3,7 @@ import type {
   LocalizedText,
   PermissionGrant,
 } from '../authorization-client.js';
+import { permissionRowId } from './permissions-model.js';
 
 /** A stored action the catalog no longer declares. */
 export interface LapsedGrant {
@@ -33,17 +34,22 @@ export function lapsedGrants(
   source: Pick<AuthorizationOptionsResponse, 'sections'>,
   ownedByTab: (resource: PermissionGrant['resource']) => boolean,
 ): readonly LapsedGrant[] {
+  const aliases = new Set<string>();
   const catalog = new Map<
     string,
     { readonly title: LocalizedText; readonly actions: ReadonlySet<string> }
   >();
   for (const section of source.sections)
     for (const sub of section.subsections) {
-      for (const resource of sub.resources)
+      for (const resource of sub.resources) {
+        for (const action of resource.actions)
+          for (const alias of action.aliases ?? [])
+            aliases.add(permissionRowId(alias.resource, alias.action));
         catalog.set(`${resource.type}:${resource.id}`, {
           title: resource.title,
           actions: new Set(resource.actions.map((action) => action.name)),
         });
+      }
     }
   const lapsed: LapsedGrant[] = [];
   for (const grant of grants) {
@@ -52,7 +58,11 @@ export function lapsedGrants(
       grant.resource.type === 'resource' || grant.resource.type === 'composite';
     if (!known && !unified) continue;
     for (const entry of grant.actions) {
-      if (known?.actions.has(entry.action)) continue;
+      if (
+        known?.actions.has(entry.action) ||
+        aliases.has(permissionRowId(grant.resource, entry.action))
+      )
+        continue;
       lapsed.push({
         id: lapsedId(grant.resource, entry.action),
         label: entry.action,

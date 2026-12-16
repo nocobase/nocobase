@@ -1,4 +1,5 @@
 import type {
+  AuthorizationCheck,
   AuthorizationOptionsResponse,
   PermissionGrant,
 } from '../authorization-client.js';
@@ -42,6 +43,7 @@ export interface PermissionScopeBinding {
 }
 
 export interface PermissionBinding {
+  readonly aliases?: readonly AuthorizationCheck[];
   readonly resource: { readonly type: string; readonly id: string };
   readonly action: string;
   readonly view: boolean;
@@ -81,6 +83,20 @@ function storedAction(
         grant.resource.id === resource.id,
     )
     ?.actions.find((entry) => entry.action === action);
+}
+
+/** Prefer the current policy for display, but keep each stored grant until the action changes. */
+function boundAction(
+  grants: readonly PermissionGrant[],
+  binding: PermissionBinding,
+) {
+  const current = storedAction(grants, binding.resource, binding.action);
+  if (current) return current;
+  for (const alias of binding.aliases ?? []) {
+    const entry = storedAction(grants, alias.resource, alias.action);
+    if (entry) return entry;
+  }
+  return undefined;
 }
 
 function storedScopes(
@@ -152,7 +168,7 @@ export function draftFromGrants(
   const draft: Record<string, { scopes?: Record<string, string> }> = {};
   const filters: Record<string, unknown> = {};
   for (const [id, binding] of workspace.bindings) {
-    const entry = storedAction(grants, binding.resource, binding.action);
+    const entry = boundAction(grants, binding);
     if (!entry) continue;
     const stored = storedScopes(entry);
     const scopes: Record<string, string> = {};
@@ -163,9 +179,7 @@ export function draftFromGrants(
       const view = scope.follows
         ? workspace.bindings.get(scope.follows)
         : undefined;
-      const viewEntry = view
-        ? storedAction(grants, view.resource, view.action)
-        : undefined;
+      const viewEntry = view ? boundAction(grants, view) : undefined;
       if (
         view &&
         viewEntry &&
@@ -225,7 +239,7 @@ export function grantsFromDraft(
     if (cached) return cached;
     resolving.add(id);
     const binding = workspace.bindings.get(id)!;
-    const entry = storedAction(original, binding.resource, binding.action);
+    const entry = boundAction(original, binding);
     const stored = storedScopes(entry);
     const chosen = draft[id]?.scopes ?? {};
     // Keys the catalog does not declare for this action, such as a plugin's own, are kept as stored.
@@ -312,29 +326,32 @@ export function grantsFromDraft(
   };
 
   for (const [id, binding] of workspace.bindings) {
-    const existing = storedAction(original, binding.resource, binding.action);
-    if (!draft[id]) {
-      write(binding.resource, binding.action, undefined);
+    const existing = boundAction(original, binding);
+    const enabled = Boolean(draft[id]);
+    if (!enabled && !existing) continue;
+    const scopes = enabled && binding.scopes.length ? scopesOf(id) : undefined;
+    // Unrelated saves must neither promote a legacy grant nor collapse distinct stored policies.
+    if (
+      enabled &&
+      existing &&
+      (!scopes || same(storedScopes(existing), scopes))
+    )
       continue;
-    }
-    if (!binding.scopes.length) {
-      write(
-        binding.resource,
-        binding.action,
-        existing ?? { action: binding.action },
-      );
-      continue;
-    }
-    const scopes = scopesOf(id);
+
+    // The server unions all spellings. A revoked action or a narrowed scope must not survive through an alias.
+    for (const alias of binding.aliases ?? [])
+      write(alias.resource, alias.action, undefined);
     write(
       binding.resource,
       binding.action,
-      existing && same(storedScopes(existing), scopes)
-        ? existing
-        : {
+      enabled
+        ? {
             action: binding.action,
-            policy: { ...existing?.policy, type: 'composite', scopes },
-          },
+            ...(scopes
+              ? { policy: { ...existing?.policy, type: 'composite', scopes } }
+              : {}),
+          }
+        : undefined,
     );
   }
   for (const [menu, pages] of workspace.menuPages) {

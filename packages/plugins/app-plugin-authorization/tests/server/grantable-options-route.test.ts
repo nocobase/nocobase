@@ -62,6 +62,7 @@ describe('GET /api/authorization/permissionSets/grantableOptions', () => {
         actions: [expect.objectContaining({ name: 'edit' })],
       }),
     ]);
+    expect(resources[0]!.actions[0]).not.toHaveProperty('aliases');
     expect(body.data.subjectTypes).toEqual([]);
     // What the held resource does not read stays out: no record access, collections or resource groups.
     expect(body.data.recordAccess).toEqual([]);

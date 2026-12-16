@@ -1,5 +1,6 @@
 import {
   dataScopeTarget,
+  type AccessCheck,
   type AuthorizationTitle,
   type ResourceActionRisk,
   type ResourceItemAction,
@@ -12,6 +13,8 @@ import type { AuthorizationUiPlacement } from './ui.js';
 import { optionText, type OptionText } from './i18n.js';
 
 export interface AuthorizationOptionsAction {
+  /** Former grants of this action, included only in the role editor. */
+  readonly aliases?: readonly AccessCheck[];
   readonly name: string;
   readonly title: OptionText;
   readonly description?: OptionText;
@@ -285,8 +288,15 @@ export async function authorizationOptions(
               )?.defaultFor;
               if (unified) {
                 const { requires, agentDefault } = unified.actions[action.name];
+                const aliases = options.roleEditor
+                  ? host.resources?.aliasesFor({
+                      resource: { type: 'resource', id: item.id },
+                      action: action.name,
+                    })
+                  : undefined;
                 return {
                   ...actionOption(action),
+                  ...(aliases?.length ? { aliases } : {}),
                   defaultFor,
                   requires,
                   agentDefault,
