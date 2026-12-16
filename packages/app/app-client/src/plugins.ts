@@ -1198,7 +1198,7 @@ function assembleRoutes(
           );
         if (declaresKind)
           throw new Error(
-            `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from "${input.packageName}" cannot also be a module.`,
+            `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from "${input.packageName}" cannot also declare kind; use submenu: true on the category to render it as a submenu.`,
           );
         // A category only groups the menu: it adds no URL segment and no breadcrumb level, so moving a page to another
         // category, or the application hiding one, never changes the page's address.

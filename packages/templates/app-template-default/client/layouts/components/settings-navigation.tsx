@@ -259,7 +259,7 @@ function renderIconOnly(
     }
     if (block.kind === 'group') {
       pushSeparator(`sep-before:${block.node.id}`);
-      const iconEntries = collectIconEntries(block.node.children, resolveTitle);
+      const iconEntries = collectIconEntries(block.node.children);
       if (iconEntries.length > 0) {
         elements.push(
           <SidebarGroup
@@ -286,7 +286,7 @@ function renderIconOnly(
     // If preceded by a group without an explicit divider, separate the run cleanly.
     if (elements.length > 0 && !lastWasDivider)
       pushSeparator(`sep-before:${block.nodes[0].id}`);
-    const iconEntries = collectIconEntries(block.nodes, resolveTitle);
+    const iconEntries = collectIconEntries(block.nodes);
     if (iconEntries.length > 0) {
       elements.push(
         <SidebarGroup key={block.nodes[0].id}>
@@ -311,7 +311,6 @@ function renderIconOnly(
 
 function collectIconEntries(
   nodes: readonly SettingsMenuNode[],
-  resolveTitle: TitleResolver,
 ): { readonly key: string; readonly item: RouteNavigationItem }[] {
   const entries: {
     readonly key: string;
@@ -323,10 +322,10 @@ function collectIconEntries(
     } else if (node.kind === 'submenu') {
       entries.push({
         key: node.id,
-        item: toSubmenuRouteItem(node, resolveTitle),
+        item: toSubmenuRouteItem(node),
       });
     } else if (node.kind === 'group') {
-      entries.push(...collectIconEntries(node.children, resolveTitle));
+      entries.push(...collectIconEntries(node.children));
     }
   }
   return entries;
@@ -334,19 +333,17 @@ function collectIconEntries(
 
 function toSubmenuRouteItem(
   node: SettingsMenuSubmenuNode,
-  resolveTitle: TitleResolver,
 ): RouteNavigationItem {
   const children: RouteNavigationItem[] = [];
   for (const child of node.children) {
     if (child.kind === 'item') {
       children.push(child.item);
     } else if (child.kind === 'submenu') {
-      children.push(toSubmenuRouteItem(child, resolveTitle));
+      children.push(toSubmenuRouteItem(child));
     } else if (child.kind === 'group') {
-      const sectionChildren = collectIconEntries(
-        child.children,
-        resolveTitle,
-      ).map(({ item }) => item);
+      const sectionChildren = collectIconEntries(child.children).map(
+        ({ item }) => item,
+      );
       if (sectionChildren.length > 0) {
         children.push({
           route: syntheticRoute(child.id, child.title, child.titleNamespace),
@@ -402,7 +399,11 @@ function MenuLevelNode({
   onExpandedChange,
 }: SharedNodeProps & { readonly node: SettingsMenuNode }): ReactElement | null {
   if (node.kind === 'divider')
-    return <SidebarSeparator className='my-1 data-horizontal:w-auto' />;
+    return (
+      <li role='presentation'>
+        <SidebarSeparator className='my-1 data-horizontal:w-auto' />
+      </li>
+    );
   if (node.kind === 'item')
     return <NavigationItem item={node.item} selectedKey={selectedKey} />;
   if (node.kind === 'submenu')
@@ -563,7 +564,11 @@ function SubmenuChildNode({
   readonly onNavigate: () => void;
 }): ReactElement | null {
   if (node.kind === 'divider')
-    return <SidebarSeparator className='my-1 data-horizontal:w-auto' />;
+    return (
+      <li role='presentation'>
+        <SidebarSeparator className='my-1 data-horizontal:w-auto' />
+      </li>
+    );
   if (node.kind === 'item')
     return (
       <NavigationSubItem
@@ -616,6 +621,46 @@ function SubmenuChildNode({
     );
   }
   const label = resolveTitle(node);
+  if (node.collapsible) {
+    const expanded = isExpanded(node.id, node.defaultOpen ?? true);
+    return (
+      <Collapsible
+        open={expanded}
+        disabled={searching}
+        onOpenChange={(open) => onExpandedChange(node.id, open)}
+        render={<SidebarMenuSubItem />}
+      >
+        <SidebarMenuSubButton
+          render={<CollapsibleTrigger />}
+          className='w-full text-xs font-medium text-sidebar-foreground/70 data-disabled:cursor-default data-disabled:hover:bg-transparent'
+        >
+          <span className='min-w-0 flex-1 truncate' title={label}>
+            {label}
+          </span>
+          <ChevronRight
+            aria-hidden
+            className='ml-auto transition-transform in-data-panel-open:rotate-90'
+          />
+        </SidebarMenuSubButton>
+        <CollapsibleContent>
+          <SidebarMenuSub>
+            {node.children.map((child) => (
+              <SubmenuChildNode
+                key={child.id}
+                node={child}
+                selectedKey={selectedKey}
+                searching={searching}
+                resolveTitle={resolveTitle}
+                isExpanded={isExpanded}
+                onExpandedChange={onExpandedChange}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </Collapsible>
+    );
+  }
   return (
     <Fragment>
       <li

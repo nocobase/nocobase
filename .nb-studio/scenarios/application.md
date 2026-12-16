@@ -61,8 +61,8 @@ function: Application shell and plugin inventory
   },
   {
     "key": "application.settings-groups",
-    "title": "An administrator folds the settings menu's categories to see them all",
-    "expected": "Every category starts expanded, its heading showing only its name with the arrow at its right end, and clicking a category's heading folds or unfolds it; folded categories stay folded while the user opens other settings pages, and opening a page from a folded category expands it."
+    "title": "An administrator opens and folds submenus in the settings menu",
+    "expected": "Regular settings categories flatten directly into top-level entries, while submenu-marked suites such as AI render as default-collapsed submenu rows with an arrow at the right end; clicking a submenu toggles it, fold state persists while visiting other settings pages, and opening a page inside a folded submenu expands it automatically."
   },
   {
     "key": "application.white-label",
@@ -71,8 +71,8 @@ function: Application shell and plugin inventory
   },
   {
     "key": "application.settings-menu-style",
-    "title": "An operator chooses how the settings menus group their categories",
-    "expected": "With layout.settingsMenuStyle set to collapsible, grouped or submenu, the System settings menu, the personal settings menu and the personal settings dialog all show folding headings, static headings, or category entries with icons over indented pages; with the sidebar collapsed to icons, the entries of different categories are separated by a line, or in submenu each category icon opens its pages in a popover."
+    "title": "An application composes its settings menus with primitives and tolerates legacy settingsMenuStyle",
+    "expected": "Exporting systemSettingsMenu or personalSettingsMenu in client/config/settings-menu.ts composes item, submenu, group, divider, and remaining freely across the System settings menu, personal settings menu, and personal settings dialog with unified .app-navigation row spacing; in the icon-only sidebar, items show tooltips, submenus open their children in a popover, and group or divider boundaries draw separators; legacy layout.settingsMenuStyle values in config.yml are silently ignored without error."
   },
   {
     "key": "application.sidebar-variant",

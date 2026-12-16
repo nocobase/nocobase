@@ -441,6 +441,24 @@ describe('defineSystemSettingsRoutes', () => {
         app,
         {
           packageName: '@example/bad',
+          routes: defineSystemSettingsRoutes([
+            {
+              name: 'categoryWithKind',
+              category: true,
+              kind: 'submenu',
+              navigation: { title: 'Cat' },
+              children: [],
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/cannot also declare kind; use submenu: true/);
+
+    expect(() =>
+      resolveAppClientContributions([
+        app,
+        {
+          packageName: '@example/bad',
           routes: defineAppRoutes([
             {
               name: 'appSubmenu',

@@ -1072,8 +1072,19 @@ describe('configured shell', () => {
           submenu({
             id: 'release',
             title: 'Release',
-            children: [item('settingsLicense'), item('settingsPlugins')],
+            children: [
+              item('settingsLicense'),
+              divider('sep-inner-submenu'),
+              group({
+                id: 'extensions',
+                title: 'Extensions',
+                collapsible: true,
+                children: [item('settingsPlugins')],
+              }),
+            ],
           }),
+          divider('sep-inner-group'),
+          item('settingsAgents'),
         ],
       }),
       divider('sep-2'),
@@ -1095,9 +1106,15 @@ describe('configured shell', () => {
     // Static group heading + collapsible group heading + default-collapsed custom submenu + remaining AI submenu.
     expect(within(menu).getByText('People')).toBeVisible();
     expect(within(menu).getByRole('link', { name: 'Users' })).toBeVisible();
+    // Top-level dividers sit between blocks; nested dividers inside `<ul>` wrap in `<li role="presentation">`.
     expect(
       menu.querySelectorAll('[data-slot="sidebar-separator"]'),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
+    for (const ul of menu.querySelectorAll('ul')) {
+      for (const child of Array.from(ul.children)) {
+        expect(child.tagName).toBe('LI');
+      }
+    }
     const ops = within(menu).getByRole('button', { name: 'Operations' });
     expect(ops).toHaveAttribute('aria-expanded', 'true');
     const release = within(menu).getByRole('button', { name: 'Release' });
@@ -1105,6 +1122,21 @@ describe('configured shell', () => {
     expect(within(menu).queryByRole('link', { name: 'License' })).toBeNull();
     fireEvent.click(release);
     expect(within(menu).getByRole('link', { name: 'License' })).toBeVisible();
+    expect(
+      menu.querySelectorAll('[data-slot="sidebar-separator"]'),
+    ).toHaveLength(4);
+    for (const ul of menu.querySelectorAll('ul')) {
+      for (const child of Array.from(ul.children)) {
+        expect(child.tagName).toBe('LI');
+      }
+    }
+    // Collapsible group nested inside a submenu toggles its children consistently.
+    const extensions = within(menu).getByRole('button', { name: 'Extensions' });
+    expect(extensions).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getByRole('link', { name: 'Plugins' })).toBeVisible();
+    fireEvent.click(extensions);
+    expect(extensions).toHaveAttribute('aria-expanded', 'false');
+    expect(within(menu).queryByRole('link', { name: 'Plugins' })).toBeNull();
     // Collapsing the enclosing group hides its submenu and entries.
     fireEvent.click(ops);
     expect(ops).toHaveAttribute('aria-expanded', 'false');
