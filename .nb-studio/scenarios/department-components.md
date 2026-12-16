@@ -49,7 +49,7 @@ function: Department components and hooks on business screens
   {
     "key": "department-components.same-name",
     "title": "A coordinator tells apart two departments with the same name",
-    "expected": "Two Sales departments under different regional centers read as their full paths from the root in the options, search results, the chosen value, the chips and the saved contract labels, even when the other one is on another page. The regional centers themselves are never offered, and a saved value the account may only view cannot be submitted.",
+    "expected": "Two Sales departments under different regional centers read as their full paths from the root in the options, search results, the chosen value, the chips and the saved contract labels, even when the other one is on another page, which the keyboard reaches with ArrowDown alone. The regional centers themselves are never offered, and a saved value the account may only view cannot be submitted.",
     "permission": true
   },
   {

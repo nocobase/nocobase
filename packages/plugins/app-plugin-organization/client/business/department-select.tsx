@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactElement,
 } from 'react';
 
@@ -317,6 +318,22 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   );
   const waiting = term !== input.trim();
 
+  // The keyboard reaches further pages from the list itself: Tab leaves the field, so the Load more button is for
+  // pointers. ArrowDown on the last loaded option loads the next page and keeps that option highlighted; the next
+  // ArrowDown moves on to the first new option, without the focus ever leaving the field.
+  const highlighted = useRef<string>(undefined);
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (
+      event.key === 'ArrowDown' &&
+      options.hasMore &&
+      items.length > 0 &&
+      highlighted.current === items.at(-1)!.id
+    ) {
+      event.preventDefault();
+      if (!options.isLoadingMore) options.loadMore();
+    }
+  };
+
   const notice = (
     <DepartmentNotice
       loading={
@@ -334,7 +351,8 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     />
   );
   const footer = options.hasMore ? (
-    <div className='border-t p-1'>
+    // Announces the new count when the keyboard or the button loads another page.
+    <div className='border-t p-1' aria-live='polite'>
       <Button
         type='button'
         variant='ghost'
@@ -387,6 +405,11 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     filter: null,
     disabled,
     open,
+    // Stay on the last option while more pages can follow, instead of wrapping to the first one.
+    loopFocus: !options.hasMore,
+    onItemHighlighted: (department: Choice | undefined) => {
+      highlighted.current = department?.id;
+    },
     onOpenChange: (next: boolean) => {
       setOpen(next);
       if (!next) setInput('');
@@ -432,6 +455,7 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
               ))}
               <ComboboxChipsInput
                 id={id}
+                onKeyDown={onKeyDown}
                 aria-label={ariaLabel}
                 aria-invalid={invalid || undefined}
                 aria-describedby={describedBy}
@@ -462,6 +486,7 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     >
       <ComboboxInput
         id={id}
+        onKeyDown={onKeyDown}
         className='w-full min-w-0'
         showClear={selected.length > 0 && !disabled}
         clearLabel={t('business.clearSelection')}

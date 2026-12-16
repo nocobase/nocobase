@@ -913,21 +913,24 @@ describe('DepartmentSelect', () => {
     expect(screen.getByTitle(southPath).textContent).toBe(southPath);
     unmount();
 
-    // One option per page: the list offers only the two teams, never their regions.
+    // One option per page, from the keyboard alone: the list offers only the two teams, never their regions.
     await renderBusiness(<Form saved={[]} />, fake);
-    await userEvent.click(target());
+    await userEvent.tab();
+    expect(document.activeElement).toBe(target());
+    await userEvent.keyboard('{ArrowDown}');
     await screen.findByRole('option', { name: eastPath });
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Load more (1 of 2)' }),
-    );
+    await userEvent.keyboard('{ArrowDown}');
+    // ArrowDown on the last loaded option loads the next page; the focus stays in the field.
     await screen.findByRole('option', { name: southPath });
+    expect(document.activeElement).toBe(target());
+    expect(fake.requests('contracts.transfer', 'options')).toHaveLength(2);
     expect(screen.getAllByRole('option')).toHaveLength(2);
     expect(screen.queryByRole('option', { name: /Center 00\d$/ })).toBeNull();
-    // The keyboard picks the second Sales; closing and opening again keeps its path.
-    act(() => target().focus());
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    // The next ArrowDown moves on to the second Sales, and Enter chooses it.
+    await userEvent.keyboard('{ArrowDown}{Enter}');
     expect(target().value).toBe(southPath);
-    await userEvent.click(target());
+    // Opened again and closed, the value keeps its path.
+    await userEvent.keyboard('{ArrowDown}');
     await screen.findByRole('option', { name: eastPath });
     await userEvent.keyboard('{Escape}');
     expect(target().value).toBe(southPath);
