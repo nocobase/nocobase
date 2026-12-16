@@ -16,7 +16,7 @@ import {
   useChatWorkspace,
 } from '../../../client/panel/workspace-layout.js';
 import enUS from '../../../client/locales/en-US.js';
-import { resetChatDemo } from './fixtures/chat-client.js';
+import { patchConversation, resetChatDemo } from './fixtures/chat-client.js';
 
 vi.mock('../../../client/chat.js', () => import('./fixtures/chat-client.js'));
 vi.mock('@nocobase/app-client', async (original) => ({
@@ -208,6 +208,15 @@ describe('chat workspace layout by its own width', () => {
 
   it('marks an unread reply with one dot after the title, keeping every title aligned', async () => {
     width = 1300;
+    // The agent's finished turn waits for the owner as a new reply; another conversation's run failed.
+    patchConversation('flaky-test', (item) => ({
+      ...item,
+      needsYou: { reason: 'reply', seq: 1 },
+    }));
+    patchConversation('release-plan', (item) => ({
+      ...item,
+      needsYou: { reason: 'failed', seq: 1 },
+    }));
     render(
       <Shell>
         <ChatWorkspace
@@ -235,6 +244,13 @@ describe('chat workspace layout by its own width', () => {
     expect(list).not.toHaveTextContent('New reply');
     // The row's status still says the agent is at work.
     expect(unread).toHaveTextContent('In progress');
+    // What else waits for the owner keeps its warning status.
+    const failed = list.querySelector<HTMLElement>(
+      '[data-conversation="release-plan"]',
+    )!;
+    expect(
+      within(failed).getByTestId('session-status-warning'),
+    ).toHaveTextContent('Failed');
   });
 
   it('searches on the server, switches to archived and back from its foot, and leaves a conversation deleted from its row', async () => {

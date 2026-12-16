@@ -794,8 +794,11 @@ function StatusChip({
         {t('chat.list.offline')}
       </span>
     );
-  // A new reply alone is the unread dot after the title, not a status of its own.
-  if (facts.needsMe && (conversation.needsYou || conversation.read))
+  // A new reply is the unread dot after the title, not a status of its own.
+  const newReply = conversation.needsYou
+    ? conversation.needsYou.reason === 'reply'
+    : !conversation.read;
+  if (facts.needsMe && !newReply)
     return (
       <span
         className={cn(
