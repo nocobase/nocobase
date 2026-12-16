@@ -1,5 +1,16 @@
 # @nocobase/app-cli
 
+## 1.0.0-beta.53
+
+### Patch Changes
+
+- 2a91b6b: Check the installed backup library with `backup capabilities --json` before activating, backing up or restoring PostgreSQL applications. Rebuild older releases with the updated CLI, server and backup library. Reject mismatched tenant schemas before checking keys or changing data.
+
+  Keep the previous configuration when a dormant application fails the check. Docker reports image preparation errors separately and leaves active backups running during the check.
+
+- Updated dependencies [2a91b6b]
+  - @nocobase/backup@0.1.0-beta.3
+
 ## 1.0.0-beta.52
 
 ### Minor Changes

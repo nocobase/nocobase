@@ -1,5 +1,34 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.7
+
+### Patch Changes
+
+- 4b8b17c: Administrators add, edit, disable and delete mail Providers on System settings › Mailboxes, and change the synchronization interval, batch size, log retention, push and the page shown after connecting there, without editing `config.yml` or restarting. Providers are listed in a table with search and filters. Each has a name that can be changed at any time, while accounts keep referring to a generated id. Changes to one written in `config.yml` are saved over it without editing the file, and clearing a field returns to the file's value. What `config.locked` or an environment variable covers stays locked.
+
+  These changes need the new `mail.settings/manage` permission, which the root role holds; grant it to any other role that should configure Mailboxes. `mail.admin/manage` still only retries and cancels members' jobs. `GET /api/mail/settings/overview` no longer accepts an Agent's run token, because it describes the deployment. An application that ejected the `mailGetSettingsOverview` route ejects it again: `buildMailSettingsOverview()` takes the configuration's `items` instead of `env` and `layers`, and `configLayers()` is gone.
+
+  The plugin is now called Mailboxes in every language: Mailboxes and Team mailboxes in the navigation, My mailboxes in personal settings and Mailboxes in system settings. Package name, routes and configuration paths are unchanged.
+
+  `mail.providers`, `mail.automaticSyncIntervalMs`, `mail.syncBatchSize`, `mail.logRetentionDays`, `mail.oauthReturnUrl`, `mail.pushWebhookUrl` and `mail.pushWebhookSecret` now apply live. The new `mail.pushEnabled` (`MAIL_PUSH_ENABLED`, default `true`) turns push off while its address and secret stay configured, and the webhook refuses notifications whenever push is off or has no address. Accounts of a disabled Provider are no longer scheduled for synchronization, which used to fail repeatedly.
+
+- bb9c12a: Remove duplicate vertical padding inside the sidebar footer so it keeps compact vertical spacing while preserving horizontal icon alignment with menu items and centered icon-mode layout.
+- 77a6d37: Use the NocoBase website's favicon. `favicon.ico`, which stretched the mark vertically, now keeps its proportions, and `favicon.svg` is the website's own file: black in light mode and white in dark mode.
+- Updated dependencies [584aa2c]
+- Updated dependencies [597094f]
+- Updated dependencies [4b8b17c]
+- Updated dependencies [a8b2720]
+- Updated dependencies [2a91b6b]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.50
+  - @nocobase/app-plugin-mail@1.0.0-beta.38
+  - @nocobase/app-plugin-notification@2.0.0-beta.21
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.26
+  - @nocobase/app-cli@1.0.0-beta.53
+  - @nocobase/app-plugin-config@0.1.0-beta.5
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.18
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.33
+  - @nocobase/app-plugin-users@2.0.0-beta.31
+
 ## 3.0.0-beta.6
 
 ### Patch Changes

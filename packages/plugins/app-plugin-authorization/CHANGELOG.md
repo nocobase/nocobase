@@ -1,5 +1,11 @@
 # @nocobase/app-plugin-authorization
 
+## 1.0.0-beta.50
+
+### Patch Changes
+
+- 584aa2c: Align Business operations in `PermissionEditor` with the same four-column responsive grid and two-column wide-action spanning used by System settings.
+
 ## 1.0.0-beta.49
 
 ### Minor Changes

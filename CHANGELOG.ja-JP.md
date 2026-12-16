@@ -2,6 +2,24 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-16.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.3)
+
+### 🎉 新機能
+
+- **[メールボックス]** 「システム設定 › メールボックス」でメールプロバイダーの追加・編集・無効化と、同期やプッシュの設定変更ができるようになりました。config.yml の編集や再起動は不要です。メール関連ページの名称は「メールボックス」に統一されました。 ([#12177](https://github.com/nocobase/nocobase/pull/12177))
+- **[通知]** 対応する通知テンプレートをチャネルと言語ごとに編集でき、メールにはテンプレートに記載したリンクだけが含まれます。 ([#12189](https://github.com/nocobase/nocobase/pull/12189))
+
+### 🚀 改善
+
+- **[権限]** 権限エディタの「業務操作」を「システム設定」と同じ 4 列グリッドに揃え、モジュール間の視認性を向上させました。 ([#12176](https://github.com/nocobase/nocobase/pull/12176))
+- **[アプリテンプレート]** サイドバーフッターの重複する上下パディングを削除し、アイコンの配置を保ちつつ余白をコンパクトにしました。 ([#12180](https://github.com/nocobase/nocobase/pull/12180))
+
+### 🐛 不具合修正
+
+- **[バックアップ]** スキーマ単位のバックアップと復元に対応していることを確認できない場合、App Host は稼働中のアプリを停止せずに PostgreSQL のデプロイ、バックアップ、復元を拒否します。 ([#12155](https://github.com/nocobase/nocobase/pull/12155))
+- **[アプリテンプレート]** ブラウザタブのアイコンを NocoBase 公式サイトと統一し、縦横比を修正します。 ([#12172](https://github.com/nocobase/nocobase/pull/12172))
+- **[メールボックス]** メール設定の保存時に、変更がなくても設定が古い場合や保存できない場合は通知し、環境変数で隠れた保存済みの値を正しく置き換え、表示名が既存のものと重複するメールプロバイダーの追加を拒否します。 ([#12188](https://github.com/nocobase/nocobase/pull/12188))
+
 ## [nocobase-v3-beta/2026-12-16.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.2)
 
 ### 🚀 改善
