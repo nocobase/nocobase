@@ -365,9 +365,10 @@ export class NotificationTemplateRegistry {
       locales: [...definition.locales],
       localeMode: definition.localeMode ?? 'separate',
       languagePolicy: text(definition.languagePolicy),
-      variables: definition.variables.map(({ name, description }) => ({
+      variables: definition.variables.map(({ name, description, group }) => ({
         name,
         description: text(description),
+        ...optionalText('group', group),
       })),
       channels: channels.map(
         ({ name, type, label, typeLabel, configured, enabled }) => ({

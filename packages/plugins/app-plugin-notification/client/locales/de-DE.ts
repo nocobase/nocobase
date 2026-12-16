@@ -70,7 +70,7 @@ const deDE: LocaleResource<typeof enUS> = {
     discardTitle: 'Ungespeicherte Änderungen verwerfen?',
     editForbidden:
       'Zum Ändern des Textes ist die Verwaltungsberechtigung nötig.',
-    insertVariable: 'Variable einfügen:',
+    insertVariable: 'Variable einfügen',
     keepEditing: 'Weiter bearbeiten',
     kind: 'Benachrichtigungsart',
     noChannel: 'Kein Kanal',

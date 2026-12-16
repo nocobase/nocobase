@@ -67,7 +67,7 @@ const idID: LocaleResource<typeof enUS> = {
       'Perubahan yang belum disimpan akan hilang saat berganti bahasa.',
     discardTitle: 'Buang perubahan yang belum disimpan?',
     editForbidden: 'Perlu izin kelola untuk mengubah teks ini.',
-    insertVariable: 'Sisipkan variabel:',
+    insertVariable: 'Sisipkan variabel',
     keepEditing: 'Lanjut mengedit',
     kind: 'Jenis notifikasi',
     noChannel: 'Tanpa kanal',

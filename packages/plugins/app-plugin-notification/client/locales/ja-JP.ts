@@ -66,7 +66,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       '言語を切り替えると、現在の言語の未保存の変更は失われます。',
     discardTitle: '未保存の変更を破棄しますか？',
     editForbidden: '文面を変更するには管理権限が必要です。',
-    insertVariable: '変数を挿入：',
+    insertVariable: '変数を挿入',
     keepEditing: '編集を続ける',
     kind: '通知種類',
     noChannel: 'チャネル未設定',

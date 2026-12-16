@@ -62,7 +62,7 @@ const zhCN: NotificationResource = {
     discardOnLanguage: '切换语言后，当前语言未保存的修改会丢失。',
     discardTitle: '放弃未保存的修改？',
     editForbidden: '需要管理权限才能修改文案。',
-    insertVariable: '插入变量：',
+    insertVariable: '插入变量',
     keepEditing: '继续编辑',
     kind: '通知类型',
     noChannel: '未配置渠道',

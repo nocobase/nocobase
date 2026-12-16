@@ -66,7 +66,7 @@ const viVN: LocaleResource<typeof enUS> = {
       'Chuyển ngôn ngữ sẽ mất thay đổi chưa lưu của ngôn ngữ hiện tại.',
     discardTitle: 'Bỏ các thay đổi chưa lưu?',
     editForbidden: 'Cần quyền quản lý để đổi nội dung này.',
-    insertVariable: 'Chèn biến:',
+    insertVariable: 'Chèn biến',
     keepEditing: 'Tiếp tục sửa',
     kind: 'Loại thông báo',
     noChannel: 'Chưa có kênh',

@@ -67,7 +67,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       'При смене языка несохранённые изменения будут потеряны.',
     discardTitle: 'Отменить несохранённые изменения?',
     editForbidden: 'Для изменения текста нужно право управления.',
-    insertVariable: 'Вставить переменную:',
+    insertVariable: 'Вставить переменную',
     keepEditing: 'Продолжить',
     kind: 'Тип уведомления',
     noChannel: 'Нет канала',

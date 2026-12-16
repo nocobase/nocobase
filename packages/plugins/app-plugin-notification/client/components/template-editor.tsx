@@ -3,10 +3,20 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type {
   NotificationTemplateEdition,
   NotificationTemplatePreview,
-  NotificationTemplateText,
+  NotificationTemplateView,
 } from '../../shared/templates.js';
 import { useSettingsApi } from '../settings/hooks.js';
 import { failureMessage, useNotificationText } from '../text.js';
+import { ChevronDown } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu.js';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
 import { Spinner } from './ui/spinner.js';
@@ -34,10 +44,7 @@ export function TemplateEditor({
   readonly channelType?: string;
   readonly savedPreview?: NotificationTemplatePreview;
   readonly edition: NotificationTemplateEdition;
-  readonly variables: readonly {
-    readonly name: string;
-    readonly description: NotificationTemplateText;
-  }[];
+  readonly variables: NotificationTemplateView['variables'];
   readonly draft: TemplateDraft;
   readonly onChange: (draft: TemplateDraft) => void;
   readonly disabled?: boolean;
@@ -45,17 +52,28 @@ export function TemplateEditor({
   const { t, text } = useNotificationText();
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const [focused, setFocused] = useState<'title' | 'body'>('body');
+  const insertionTarget = useRef<HTMLInputElement | HTMLTextAreaElement | null>(
+    null,
+  );
+  type Variable = (typeof variables)[number];
+  const groups = new Map<string, Variable[]>();
+  for (const variable of variables) {
+    const label = variable.group ? text(variable.group) : '';
+    const entries = groups.get(label);
+    if (entries) entries.push(variable);
+    else groups.set(label, [variable]);
+  }
   const unknown = unknownVariables(`${draft.title}\n${draft.body}`, variables);
-  const insert = (name: string) => {
-    const field = focused === 'title' ? titleRef.current : bodyRef.current;
-    const value = draft[focused];
+  const insert = (part: keyof TemplateDraft, name: string) => {
+    const field = part === 'title' ? titleRef.current : bodyRef.current;
+    insertionTarget.current = field;
+    const value = draft[part];
     const placeholder = `{{${name}}}`;
     const start = field?.selectionStart ?? value.length;
     const end = field?.selectionEnd ?? start;
     onChange({
       ...draft,
-      [focused]: value.slice(0, start) + placeholder + value.slice(end),
+      [part]: value.slice(0, start) + placeholder + value.slice(end),
     });
     const caret = start + placeholder.length;
     requestAnimationFrame(() => {
@@ -63,12 +81,61 @@ export function TemplateEditor({
       field?.setSelectionRange(caret, caret);
     });
   };
+  const fieldHeader = (part: keyof TemplateDraft, label: string) => {
+    const item = (variable: Variable) => (
+      <DropdownMenuItem
+        key={variable.name}
+        onClick={() => insert(part, variable.name)}
+      >
+        {text(variable.description)}
+      </DropdownMenuItem>
+    );
+    return (
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <label htmlFor={`${id}-${part}`} className='text-sm font-medium'>
+          {label}
+        </label>
+        {variables.length ? (
+          <DropdownMenu
+            onOpenChange={(open) => {
+              if (open) insertionTarget.current = null;
+            }}
+          >
+            <DropdownMenuTrigger
+              aria-label={`${t('templates.insertVariable')} (${label})`}
+              disabled={disabled}
+              render={<Button type='button' size='xs' variant='outline' />}
+            >
+              {t('templates.insertVariable')}
+              <ChevronDown aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align='end'
+              className='w-max max-w-[min(20rem,var(--available-width))] [overflow-wrap:anywhere]'
+              finalFocus={() => insertionTarget.current ?? true}
+            >
+              {Array.from(groups, ([group, entries]) =>
+                group ? (
+                  <DropdownMenuSub key={group}>
+                    <DropdownMenuSubTrigger>{group}</DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className='max-h-[min(22rem,var(--available-height))] max-w-[min(20rem,var(--available-width))] [overflow-wrap:anywhere]'>
+                      {entries.map(item)}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                ) : (
+                  entries.map(item)
+                ),
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+    );
+  };
   return (
     <div className='space-y-3'>
       <div className='space-y-1.5'>
-        <label htmlFor={`${id}-title`} className='block text-sm font-medium'>
-          {t('templates.messageTitle')}
-        </label>
+        {fieldHeader('title', t('templates.messageTitle'))}
         <Input
           id={`${id}-title`}
           ref={titleRef}
@@ -76,16 +143,13 @@ export function TemplateEditor({
           maxLength={2000}
           disabled={disabled}
           placeholder={edition.defaults.title}
-          onFocus={() => setFocused('title')}
           onChange={(event) =>
             onChange({ ...draft, title: event.target.value })
           }
         />
       </div>
       <div className='space-y-1.5'>
-        <label htmlFor={`${id}-body`} className='block text-sm font-medium'>
-          {t('templates.messageBody')}
-        </label>
+        {fieldHeader('body', t('templates.messageBody'))}
         <Textarea
           id={`${id}-body`}
           ref={bodyRef}
@@ -94,35 +158,9 @@ export function TemplateEditor({
           rows={4}
           disabled={disabled}
           placeholder={edition.defaults.body}
-          onFocus={() => setFocused('body')}
           onChange={(event) => onChange({ ...draft, body: event.target.value })}
         />
       </div>
-      {variables.length ? (
-        <div
-          role='group'
-          aria-label={t('templates.insertVariable')}
-          className='flex flex-wrap items-center gap-1.5'
-        >
-          <span className='text-xs text-muted-foreground'>
-            {t('templates.insertVariable')}
-          </span>
-          {variables.map((variable) => (
-            <Button
-              key={variable.name}
-              variant='outline'
-              size='xs'
-              disabled={disabled}
-              title={text(variable.description)}
-              className='border-dashed font-mono'
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => insert(variable.name)}
-            >
-              {`{{${variable.name}}}`}
-            </Button>
-          ))}
-        </div>
-      ) : null}
       <DraftPreview
         id={id}
         locale={locale}

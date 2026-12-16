@@ -62,7 +62,9 @@ const release = kinds.register({
   businessRule: 'Every submitted request',
   locales: ['en-US'],
   languagePolicy: 'English',
-  variables: [{ name: 'title', description: 'The request title' }],
+  variables: [
+    { name: 'title', description: 'Request title', group: 'Request' },
+  ],
   channels: { 'in-app': 'required', 'web-push': 'on', email: 'off' },
   content: ({ data, channelType, targetUrl }) => ({
     title: `Approve ${String(data.title)}`,
@@ -100,7 +102,7 @@ A channel type reaches users by implementing `resolveUsers(userIds)` and `compos
 The client plugin registers System settings › Messages › Notifications (route `notificationSettings`, `/settings/notifications`) with three tabs, and Personal settings › Messages › Notifications (route `notificationPreferences`, `/me/notifications`):
 
 - **Channels**: read only. Every channel in `notification.channels` with its type name, whether it reaches users, the problems its type reports and its last-24-hour outcomes, and a Test button that is turned off, with the reason, for a disabled channel or a blocking problem. A channel's name opens its configuration (secrets only as set or not set) and a guide to changing `config.yml`, with an example and a development agent prompt for each channel type the installed plugins provide. The retry policy is shown below. A test goes to the administrator only (their inbox, account email, verified phone or enabled devices; a group channel gets one test text) and appears in the delivery log.
-- **Kinds**: the registered kinds by category, one column per message family they declare a policy for, the sends of the last 7 days and a drawer with the trigger, recipients, language policy, channel policies and a synthetic preview. A kind with `applicationTemplate` has its text edited there, per language, with a live preview of the draft, a confirmation before unsaved text is lost and a way back to the built-in text.
+- **Kinds**: the registered kinds by category, one column per message family they declare a policy for, the sends of the last 7 days and a drawer with the trigger, recipients, language policy, channel policies and a synthetic preview. A kind with `applicationTemplate` has its text edited there, per language, with a live preview of the draft, a confirmation before unsaved text is lost and a way back to the built-in text. The Insert variable menu lists each variable by its description. Supply an optional `group` label to collect related variables in a submenu. Both labels support translation references.
 - **Deliveries**: one row per delivery, filtered by outcome (failed, retrying, unknown, pending, accepted), channel, kind, recipient or source id and time, paged by number; the drawer shows every attempt and the retry audit, and a failed delivery can be retried with a required reason.
 
 The page keeps the open tab, the delivery filters and page, and the open kind or delivery in its URL. Failures of the last 24 hours lead the page and badge the delivery log; a test or a retry updates them.

@@ -69,7 +69,7 @@ const frFR: LocaleResource<typeof enUS> = {
     discardTitle: 'Abandonner les modifications non enregistrées ?',
     editForbidden:
       'La permission de gestion est nécessaire pour modifier ce texte.',
-    insertVariable: 'Insérer une variable :',
+    insertVariable: 'Insérer une variable',
     keepEditing: 'Continuer',
     kind: 'Type de notification',
     noChannel: 'Aucun canal',

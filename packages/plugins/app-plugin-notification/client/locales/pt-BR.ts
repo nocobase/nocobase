@@ -67,7 +67,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Ao trocar de idioma, as alterações não salvas serão perdidas.',
     discardTitle: 'Descartar alterações não salvas?',
     editForbidden: 'É preciso permissão de gestão para alterar este texto.',
-    insertVariable: 'Inserir variável:',
+    insertVariable: 'Inserir variável',
     keepEditing: 'Continuar editando',
     kind: 'Tipo de notificação',
     noChannel: 'Sem canal',

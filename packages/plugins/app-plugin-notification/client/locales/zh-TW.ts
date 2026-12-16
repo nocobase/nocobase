@@ -64,7 +64,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     discardOnLanguage: '切換語言後，目前語言未儲存的修改會遺失。',
     discardTitle: '放棄未儲存的修改？',
     editForbidden: '需要管理權限才能修改文案。',
-    insertVariable: '插入變數：',
+    insertVariable: '插入變數',
     keepEditing: '繼續編輯',
     kind: '通知類型',
     noChannel: '未設定管道',

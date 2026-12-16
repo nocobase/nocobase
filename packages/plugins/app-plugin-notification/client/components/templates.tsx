@@ -582,8 +582,11 @@ function KindDetail({
         : new Promise<never>(() => {}),
     JSON.stringify(['preview', id, locale, channelType]),
   );
-  const saved = preview.state === 'ready' ? preview.data : undefined;
-  const edition = saved?.requestedLocale === locale ? saved.edition : undefined;
+  const saved =
+    preview.state === 'ready' && preview.data.requestedLocale === locale
+      ? preview.data
+      : undefined;
+  const edition = saved?.edition;
   const editable = Boolean(edition && canManage);
   const [draft, setDraft] = useState<{
     readonly key: string;
@@ -845,7 +848,7 @@ function KindDetail({
               </div>
               {preview.state === 'error' ? (
                 <LoadState loaded={preview} onRetry={reloadPreview} />
-              ) : !saved || saved.requestedLocale !== locale ? (
+              ) : !saved ? (
                 <LoadState loaded={{ state: 'loading' }} onRetry={reload} />
               ) : editable && edition && current ? (
                 <TemplateEditor
@@ -885,7 +888,7 @@ function KindDetail({
                 </div>
               )}
             </section>
-            {detail.variables.length ? (
+            {saved && !editable && detail.variables.length ? (
               <section className='space-y-2'>
                 <h3 className='text-sm font-semibold'>
                   {t('templates.variables')}

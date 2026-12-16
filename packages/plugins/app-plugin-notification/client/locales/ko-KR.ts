@@ -65,7 +65,7 @@ const koKR: LocaleResource<typeof enUS> = {
       '언어를 바꾸면 현재 언어의 저장하지 않은 변경 사항이 사라집니다.',
     discardTitle: '저장하지 않은 변경 사항을 버릴까요?',
     editForbidden: '문구를 변경하려면 관리 권한이 필요합니다.',
-    insertVariable: '변수 삽입:',
+    insertVariable: '변수 삽입',
     keepEditing: '계속 편집',
     kind: '알림 유형',
     noChannel: '채널 없음',
