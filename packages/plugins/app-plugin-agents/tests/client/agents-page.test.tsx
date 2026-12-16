@@ -2257,22 +2257,29 @@ describe('the Agent page', () => {
     );
   });
 
-  it('preserves unlisted action keys on main tab edits and keeps the baseline expectedRevision across background refreshes', async () => {
+  it('prunes stale or non-grantable action keys on edit while keeping valid portal grants and the baseline expectedRevision across background refreshes', async () => {
     const initial = agent('sonnet', {
       name: 'Claude · Sonnet 5',
       revision: 2,
-      actions: ['legacy.ext/run'],
+      actions: ['legacy.ext/run', 'system/manage', 'site/view'],
     });
     const remote = agent('sonnet', {
       name: 'Updated remotely',
       revision: 3,
-      actions: ['legacy.ext/run'],
+      actions: ['legacy.ext/run', 'system/manage', 'site/view'],
     });
     agents = [initial];
     let currentDetail = initial;
     api.routes['settings/agents/sonnet'] = () => currentDetail;
     api.routes['agents/actions'] = () => [
       { key: 'deals/view', group: 'deals', surface: 'app' },
+      { key: 'site/view', group: 'site', surface: 'portal.site' },
+      {
+        key: 'system/manage',
+        group: 'system',
+        surface: 'settings',
+        grantable: false,
+      },
     ];
     api.routes['agents/chatRoles'] = () => [];
     const client = new QueryClient({
@@ -2298,7 +2305,7 @@ describe('the Agent page', () => {
     await waitFor(() =>
       expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
         expectedRevision: 2,
-        actions: ['legacy.ext/run', 'deals/view'],
+        actions: ['site/view', 'deals/view'],
       }),
     );
   });

@@ -193,9 +193,13 @@ function AgentDetailBody({
   };
 
   const scopeChanged = actionScope !== initialScope;
-  const actionsChanged =
-    actions.length !== baseline.actions.length ||
-    actions.some((key) => !baseline.actions.includes(key));
+  const actionsChanged = useMemo(() => {
+    const initial = new Set(baseline.actions);
+    const current = new Set(actions);
+    if (initial.size !== current.size) return true;
+    for (const key of current) if (!initial.has(key)) return true;
+    return false;
+  }, [baseline.actions, actions]);
   const dirty =
     !readOnly &&
     (scopeChanged ||

@@ -92,9 +92,12 @@ const SharedActionMatrix = lazy(async () => {
       const mainValue = useMemo(
         () =>
           permissionValueFromActions(
-            value.filter((key) => nonPortalActionKeys.has(key)),
+            value.filter(
+              (key) =>
+                model.grantableKeys.has(key) && nonPortalActionKeys.has(key),
+            ),
           ),
-        [value, nonPortalActionKeys],
+        [value, model.grantableKeys, nonPortalActionKeys],
       );
 
       const currentPortal =
@@ -109,7 +112,9 @@ const SharedActionMatrix = lazy(async () => {
           ),
         );
         const portalValue = permissionValueFromActions(
-          value.filter((key) => activeSurfaceKeys.has(key)),
+          value.filter(
+            (key) => model.grantableKeys.has(key) && activeSurfaceKeys.has(key),
+          ),
         );
         return [
           {
@@ -147,7 +152,9 @@ const SharedActionMatrix = lazy(async () => {
                     if (disabled) return;
                     setTemplate('');
                     const kept = value.filter(
-                      (key) => !activeSurfaceKeys.has(key),
+                      (key) =>
+                        model.grantableKeys.has(key) &&
+                        !activeSurfaceKeys.has(key),
                     );
                     onChange(actionsFromPermissionValue(next, kept));
                   }}
@@ -162,7 +169,16 @@ const SharedActionMatrix = lazy(async () => {
             ),
           },
         ];
-      }, [model.portals, currentPortal, value, disabled, onChange, labels, t]);
+      }, [
+        model.portals,
+        model.grantableKeys,
+        currentPortal,
+        value,
+        disabled,
+        onChange,
+        labels,
+        t,
+      ]);
 
       const builtInTabs = useMemo<readonly PermissionEditorTab[]>(() => {
         const tabs: PermissionEditorTab[] = [];
@@ -224,7 +240,10 @@ const SharedActionMatrix = lazy(async () => {
             onChange={(next) => {
               if (disabled) return;
               setTemplate('');
-              const kept = value.filter((key) => !nonPortalActionKeys.has(key));
+              const kept = value.filter(
+                (key) =>
+                  model.grantableKeys.has(key) && !nonPortalActionKeys.has(key),
+              );
               onChange(actionsFromPermissionValue(next, kept));
             }}
             readOnly={disabled}
