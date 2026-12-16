@@ -305,6 +305,21 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
     return { id: value, name: '…', path: [] };
   };
   const selected = ids.map(choice);
+  // The single field's value keeps its identity until what it shows changes. The combobox puts the chosen label back
+  // into the field whenever its value is a new object, so a fresh one on every keystroke would overwrite what the user
+  // is typing to replace it.
+  const kept = useRef<Choice | null>(null);
+  const next = selected[0] ?? null;
+  const prev = kept.current;
+  if (
+    !next ||
+    !prev ||
+    next.id !== prev.id ||
+    choiceLabel(next) !== choiceLabel(prev) ||
+    next.unavailable !== prev.unavailable
+  )
+    kept.current = next;
+  const single = kept.current;
   // Offer only what the current search term answered, never the previous term's options.
   const items = useMemo<Choice[]>(
     () =>
@@ -478,7 +493,7 @@ export function DepartmentSelect(props: DepartmentSelectProps): ReactElement {
   ) : (
     <Combobox<Choice>
       {...root}
-      value={selected[0] ?? null}
+      value={single}
       onValueChange={(next) => {
         defaulted.current = true;
         emit(next ? [next.id] : []);

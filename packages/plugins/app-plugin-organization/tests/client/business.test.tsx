@@ -934,6 +934,33 @@ describe('DepartmentSelect', () => {
     await screen.findByRole('option', { name: eastPath });
     await userEvent.keyboard('{Escape}');
     expect(target().value).toBe(southPath);
+
+    // Replacing the chosen value with a search: what is typed stays in the field and is what the server is asked,
+    // through the search delay and its answer, and the other Sales can then be chosen.
+    await userEvent.keyboard('{Control>}a{/Control}');
+    expect(target().selectionStart).toBe(0);
+    expect(target().selectionEnd).toBe(southPath.length);
+    for (const [index, key] of [...'Sales'].entries()) {
+      await userEvent.keyboard(key);
+      expect(target().value).toBe('Sales'.slice(0, index + 1));
+    }
+    await waitFor(() =>
+      expect(
+        fake
+          .requests('contracts.transfer', 'options')
+          .some((c) => c.query?.q === 'Sales'),
+      ).toBe(true),
+    );
+    await screen.findByRole('option', { name: eastPath });
+    expect(target().value).toBe('Sales');
+    expect(
+      fake
+        .requests('contracts.transfer', 'options')
+        .map((c) => c.query?.q)
+        .filter((q) => q !== undefined && q !== ''),
+    ).toEqual(['Sales']);
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(target().value).toBe(eastPath);
   });
 
   it('names a saved value the list has not loaded, and marks one the user cannot see', async () => {
