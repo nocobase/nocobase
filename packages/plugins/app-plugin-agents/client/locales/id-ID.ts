@@ -9,6 +9,7 @@ const idID: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Buka pengaturan agen',
   actionEditor: {
     title: 'Tindakan agen',
+    scopeTitle: 'Cakupan izin',
     hint: 'Agen hanya dapat menjalankan tindakan terpilih yang juga diizinkan bagi pengguna pemicu.',
     app: 'Tindakan bisnis',
     portals: 'Multiportal',
@@ -23,6 +24,22 @@ const idID: LocaleResource<typeof enUS> = {
     search: 'Cari tindakan',
     default: 'Default',
     empty: 'Tidak ada tindakan yang cocok',
+    scopes: {
+      callerBusiness: {
+        title: 'Ikuti pengguna saat ini (operasi bisnis saja)',
+        description:
+          'Mengikuti izin bisnis pengguna aktif secara dinamis (tidak termasuk pengaturan sistem dan tindakan khusus manusia). Modul bisnis baru bekerja otomatis.',
+      },
+      custom: {
+        title: 'Cakupan khusus',
+        description:
+          'Pilih tindakan persis yang dapat dijalankan agen ini, tetap beririsan dengan izin pengguna aktif. Akses pengaturan sistem diaktifkan di sini.',
+      },
+    },
+    templates: {
+      businessReadOnly: 'Operasi bisnis hanya baca',
+      opsReadOnly: 'Pemecahan masalah hanya baca (Pengaturan sistem)',
+    },
     hidden: 'Tindakan tersembunyi khusus manusia',
   },
   myConversations: 'Percakapan saya',
@@ -236,7 +253,13 @@ const idID: LocaleResource<typeof enUS> = {
       viewFor: 'Lihat {{name}}',
       readOnly:
         'Anda dapat melihat agen ini. Hanya pengelola agen yang dapat mengubahnya.',
+      unsaved: 'Perubahan belum disimpan',
+      unsavedRisky:
+        'Perubahan belum disimpan, termasuk tindakan berisiko tinggi atau sistem',
+      discard: 'Buang perubahan',
       tabs: {
+        basic: 'Pengaturan dasar',
+        permissions: 'Izin tindakan',
         settings: 'Pengaturan',
         actions: 'Tindakan bisnis',
         skills: 'Keterampilan bawaan',
@@ -503,6 +526,7 @@ const idID: LocaleResource<typeof enUS> = {
           goodAt: 'Keahlian',
           effort: 'Upaya penalaran',
           audience: 'Siapa yang bisa chat',
+          actionScope: 'Izin tindakan',
           webSearch: 'Pencarian web',
           permission: 'Izin',
           where: 'Tempat berjalan',
@@ -513,6 +537,7 @@ const idID: LocaleResource<typeof enUS> = {
           goodAt: 'Saran yang ada, atau kosong jika tidak ada',
           effort: 'Bawaan model',
           audience: 'Semua anggota',
+          actionScope: 'Ikuti pengguna saat ini (operasi bisnis saja)',
           webSearch: 'Aktif untuk model yang bisa mencari di web',
           state: 'Langsung aktif',
         },
@@ -523,6 +548,7 @@ const idID: LocaleResource<typeof enUS> = {
           effort: 'Bawaan model',
           where: 'Runtime mana pun yang tersedia',
           audience: 'Semua anggota',
+          actionScope: 'Ikuti pengguna saat ini (operasi bisnis saja)',
           state: 'Langsung aktif',
         },
       },

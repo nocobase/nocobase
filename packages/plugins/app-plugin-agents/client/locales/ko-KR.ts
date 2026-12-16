@@ -9,6 +9,7 @@ const koKR: LocaleResource<typeof enUS> = {
   openAgentSettings: '에이전트 설정 열기',
   actionEditor: {
     title: '에이전트 작업',
+    scopeTitle: '권한 범위',
     hint: '실행하는 사람에게도 권한이 있는 선택된 작업만 수행할 수 있습니다.',
     app: '업무 작업',
     portals: '다중 포털',
@@ -23,6 +24,22 @@ const koKR: LocaleResource<typeof enUS> = {
     search: '작업 검색',
     default: '기본값',
     empty: '일치하는 작업 없음',
+    scopes: {
+      callerBusiness: {
+        title: '현재 사용자 따르기(업무 작업만)',
+        description:
+          '활성 사용자의 업무 권한을 동적으로 따릅니다(시스템 설정 및 사람 전용 작업 제외). 새 업무 모듈도 자동으로 적용됩니다.',
+      },
+      custom: {
+        title: '사용자 지정 범위',
+        description:
+          '이 에이전트가 수행할 수 있는 작업을 직접 선택하며 항상 활성 사용자의 권한과 교집합으로 제한됩니다. 시스템 설정 작업은 여기에서 활성화합니다.',
+      },
+    },
+    templates: {
+      businessReadOnly: '읽기 전용 업무 작업',
+      opsReadOnly: '읽기 전용 문제 해결(시스템 설정)',
+    },
     hidden: '숨겨진 사용자 전용 작업',
   },
   myConversations: '내 대화',
@@ -232,7 +249,13 @@ const koKR: LocaleResource<typeof enUS> = {
       viewFor: '{{name}} 보기',
       readOnly:
         '이 에이전트를 볼 수 있습니다. 에이전트 관리자만 수정할 수 있습니다.',
+      unsaved: '저장되지 않은 변경 사항이 있습니다',
+      unsavedRisky:
+        '저장되지 않은 변경 사항이 있습니다(고위험 또는 시스템 설정 작업 포함)',
+      discard: '변경 사항 취소',
       tabs: {
+        basic: '기본 설정',
+        permissions: '작업 권한',
         settings: '설정',
         actions: '업무 작업',
         skills: '기본 스킬',
@@ -500,6 +523,7 @@ const koKR: LocaleResource<typeof enUS> = {
           goodAt: '잘하는 일',
           effort: '추론 강도',
           audience: '채팅할 수 있는 사람',
+          actionScope: '작업 권한',
           webSearch: '웹 검색',
           permission: '권한',
           where: '실행 위치',
@@ -510,6 +534,7 @@ const koKR: LocaleResource<typeof enUS> = {
           goodAt: '제안 내용, 없으면 비워 둠',
           effort: '모델 기본값',
           audience: '모든 구성원',
+          actionScope: '현재 사용자 따르기(업무 작업만)',
           webSearch: '웹 검색이 가능한 모델은 켜짐',
           state: '바로 사용',
         },
@@ -520,6 +545,7 @@ const koKR: LocaleResource<typeof enUS> = {
           effort: '모델 기본값',
           where: '사용 가능한 아무 실행 환경',
           audience: '모든 구성원',
+          actionScope: '현재 사용자 따르기(업무 작업만)',
           state: '바로 사용',
         },
       },

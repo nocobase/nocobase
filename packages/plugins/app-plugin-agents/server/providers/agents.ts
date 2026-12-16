@@ -47,6 +47,7 @@ import {
   type Agents,
   type AppCliBrandInfo,
 } from '../composition.js';
+import { findAgent } from '../core/agents/index.js';
 import { createChatFileStorage } from '../core/conversations/index.js';
 import { directoryDisk } from '../core/skills/index.js';
 import { createAgentsSecretsStores } from '../secrets-stores.js';
@@ -199,7 +200,12 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
       this.validateSettings();
     this.app.container.singleton(
       onlineAgentCredentialsToken,
-      () => new OnlineAgentCredentials(),
+      (resolver) =>
+        new OnlineAgentCredentials(undefined, (id) =>
+          resolver.has(databaseManagerToken)
+            ? findAgent(resolver.resolve(databaseManagerToken).connection(), id)
+            : Promise.resolve(null),
+        ),
     );
     this.app.container.singleton(agentsToken, (resolver) => {
       const config = this.app.config.get<AgentsConfig>('agents');

@@ -13,8 +13,25 @@ import runWaitEnUS from './runWait.en-US.js';
 
 const pages = {
   actionEditor: {
-    title: 'Agent actions',
-    hint: 'The agent can use selected actions only when the person running it also has permission.',
+    title: 'Action permissions',
+    scopeTitle: 'Permission scope',
+    hint: 'An agent can only perform actions within this scope that the active user also has permission to run.',
+    scopes: {
+      callerBusiness: {
+        title: 'Follow current user (business operations only)',
+        description:
+          'Dynamically follows the active user’s business permissions (excludes System settings and human-only operations). New business modules work automatically.',
+      },
+      custom: {
+        title: 'Custom scope',
+        description:
+          'Choose the exact actions this agent may perform, still intersected with the active user’s permissions. Enable System settings actions here when needed.',
+      },
+    },
+    templates: {
+      businessReadOnly: 'Read-only business operations',
+      opsReadOnly: 'Read-only troubleshooting (System settings)',
+    },
     app: 'Business actions',
     portals: 'Multi-portal',
     settings: 'System settings (Ops)',

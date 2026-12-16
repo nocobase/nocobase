@@ -20,6 +20,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
 import {
+  AGENT_ACTION_SCOPES,
   effortsFor,
   normalizeChatRoles,
   MAX_MODEL_ENTRIES,
@@ -74,6 +75,12 @@ import {
 
 /** What changing an agent accepts. */
 export const AgentPatchSchema: z.ZodType<AgentPatch> = z.strictObject({
+  actionScope: z
+    .enum(AGENT_ACTION_SCOPES)
+    .optional()
+    .describe(
+      'How business actions are bounded: `caller_business` follows the waking user’s non-settings, non-human-only business actions; `custom` intersects `actions` with the waking user’s permissions.',
+    ),
   actions: z
     .array(z.string().min(1))
     .optional()
@@ -144,6 +151,14 @@ export const ChatAgentCreateSchema: z.ZodType<ChatAgentCreateInput> =
               description:
                 'Who may chat with it: null or empty for every signed-in person, else permission set keys.',
             }),
+          actionScope: z.enum(AGENT_ACTION_SCOPES).optional().meta({
+            description:
+              'How business actions are bounded; `caller_business` when absent (or `custom` if `actions` is provided).',
+          }),
+          actions: z.array(z.string().min(1)).optional().meta({
+            description:
+              'Initial permitted action keys when `actionScope` is `custom`.',
+          }),
           enabled: z.boolean().optional().meta({
             description: 'Whether it starts enabled; true when absent.',
           }),
@@ -472,6 +487,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
           ],
           instructions,
           runnerIds: [],
+          actionScope: 'caller_business',
           actions: [...actions],
           access: 'everyone',
           ownerUserId: 'system',
@@ -622,6 +638,9 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
                   : null,
               status,
               modelEntries: [...modelEntries],
+              ...(patch.actionScope === undefined
+                ? {}
+                : { actionScope: patch.actionScope }),
               ...(patch.actions === undefined
                 ? {}
                 : { actions: cleanList(patch.actions) }),
@@ -849,6 +868,11 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
         const now = clock.now().toISOString();
         const name = await newAgentName(conn, tool, model, input.displayModel);
         const { instructions, actions } = currentDefaults();
+        const actionScope =
+          input.actionScope ??
+          (input.actions !== undefined ? 'custom' : 'caller_business');
+        const initialActions =
+          input.actions !== undefined ? cleanList(input.actions) : [...actions];
         await insertAgent(conn, {
           id,
           name,
@@ -864,7 +888,8 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
           modelEntries: [{ tool, model: model || null, effort }],
           instructions,
           runnerIds: [],
-          actions: [...actions],
+          actionScope,
+          actions: initialActions,
           access: 'everyone',
           ownerUserId: 'system',
           maxConcurrentRuns: RUNNER_AGENT_CONCURRENCY,
@@ -929,6 +954,13 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
           const model = service.models.find(
             (option) => option.value === item.model,
           )!;
+          const actionScope =
+            item.actionScope ??
+            (item.actions !== undefined ? 'custom' : 'caller_business');
+          const initialActions =
+            item.actions !== undefined
+              ? cleanList(item.actions)
+              : [...defaultActions];
           const values = {
             name: chatAgentName(service, model),
             description: item.description?.trim() || null,
@@ -950,7 +982,8 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
             ],
             instructions: null,
             runnerIds: [],
-            actions: [...defaultActions],
+            actionScope,
+            actions: initialActions,
             access: 'everyone',
             ownerUserId: 'system',
             maxConcurrentRuns: RUNNER_AGENT_CONCURRENCY,
@@ -967,7 +1000,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
               ...values,
               modelEntries: [...values.modelEntries],
               runnerIds: [],
-              actions: [...defaultActions],
+              actions: [...initialActions],
               chatRoles: normalizeChatRoles(item.chatRoles),
               archivedAt: null,
               deletedAt: null,
@@ -979,7 +1012,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
               ...values,
               modelEntries: [...values.modelEntries],
               runnerIds: [],
-              actions: [...defaultActions],
+              actions: [...initialActions],
               createdAt: now,
             });
             if (item.chatRoles?.length)

@@ -1,11 +1,14 @@
 /**
  * The Agent page: agents filtered by state (enabled by default, disabled shown alongside once toggled on), an
- * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; Chat Agents
+ * enabled or disabled one edited (`detail/agent-detail.tsx`), only readable for who does not manage agents; Chat Agents
  * and Coding Agents added by checking models in one drawer (`add-agent.tsx`).
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import {
   act,
   fireEvent,
+  render,
   renderHook,
   screen,
   waitFor,
@@ -14,7 +17,6 @@ import {
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
 
 import { agentsKeys } from '../../client/api/keys.js';
 
@@ -34,7 +36,6 @@ import {
   toasts,
 } from './fake-client.js';
 import { agent, runner } from './fixtures.js';
-import { renderPage } from './render.js';
 
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
 vi.mock('@nocobase/i18n/client', () => clientMocks.i18n());
@@ -42,8 +43,38 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
+const { NavigationGuardProvider, PageBreadcrumbProvider } =
+  await import('@nocobase/app-client');
 const { AgentsPage } = await import('../../client/pages/agents/index.js');
+const { AgentDetailPage } =
+  await import('../../client/pages/agents/detail/index.js');
 const { useNotify } = await import('../../client/hooks/use-notify.js');
+
+function renderPage(
+  element: React.ReactElement,
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  }),
+) {
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/agents']}>
+        <NavigationGuardProvider>
+          <PageBreadcrumbProvider>
+            <Link to='/agents' data-testid='breadcrumb-agents'>
+              Agents
+            </Link>
+            <Routes>
+              <Route path='/agents' element={element}>
+                <Route path=':agentId' element={<AgentDetailPage />} />
+              </Route>
+            </Routes>
+          </PageBreadcrumbProvider>
+        </NavigationGuardProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
 
 let agents: AgentView[] = [];
 let availableGroups: AvailableModelGroup[] = [];
@@ -117,6 +148,11 @@ describe('the Agent page', () => {
     };
     resetApi({
       'settings/agents': () => agents,
+      'settings/agents/sonnet': () =>
+        agents.find((item) => item.id === 'sonnet'),
+      'settings/agents/kimi': () => agents.find((item) => item.id === 'kimi'),
+      'settings/agents/old': () => agents.find((item) => item.id === 'old'),
+      'settings/agents/flash': () => agents.find((item) => item.id === 'flash'),
       'agents/availableModels': (request) => {
         const tool = request.query.tool as string | undefined;
         const status = request.query.status;
@@ -228,11 +264,11 @@ describe('the Agent page', () => {
   it('edits an enabled agent', async () => {
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const dialog = await screen.findByTestId('agent-dialog');
+    const dialog = await screen.findByTestId('agent-detail-page');
     fireEvent.change(within(dialog).getByTestId('agent-good-at'), {
       target: { value: 'Updated description' },
     });
-    fireEvent.click(within(dialog).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(dialog).getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(
         callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
@@ -254,8 +290,8 @@ describe('the Agent page', () => {
       ).textContent,
     ).toBe('claude-sonnet-5');
     await editAgent('kimi');
-    const dialog = await screen.findByTestId('agent-dialog');
-    expect(within(dialog).getByTestId('agent-dialog-model').textContent).toBe(
+    const dialog = await screen.findByTestId('agent-detail-page');
+    expect(within(dialog).getByTestId('agent-detail-model').textContent).toBe(
       'moonshotai/kimi-k2',
     );
   });
@@ -275,8 +311,8 @@ describe('the Agent page', () => {
   it('shows a Claude agent’s whole model id when editing it', async () => {
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const dialog = await screen.findByTestId('agent-dialog');
-    expect(within(dialog).getByTestId('agent-dialog-model').textContent).toBe(
+    const dialog = await screen.findByTestId('agent-detail-page');
+    expect(within(dialog).getByTestId('agent-detail-model').textContent).toBe(
       'claude-sonnet-5',
     );
   });
@@ -331,13 +367,14 @@ describe('the Agent page', () => {
       fireEvent.change(screen.getByTestId('agent-good-at'), {
         target: { value: saved.description },
       });
-      fireEvent.click(screen.getByTestId('agent-dialog-save'));
+      fireEvent.click(screen.getByTestId('agent-detail-save'));
       await waitFor(() =>
-        expect(screen.queryByTestId('agent-good-at')).not.toBeInTheDocument(),
+        expect(
+          screen.queryByTestId('agent-detail-save-bar'),
+        ).not.toBeInTheDocument(),
       );
       expect(client.isFetching({ queryKey: agentsKeys.agents })).toBe(1);
-      await editAgent('sonnet');
-      expect(await screen.findByTestId('agent-good-at')).toHaveValue(
+      expect(screen.getByTestId('agent-good-at')).toHaveValue(
         saved.description,
       );
       expect(
@@ -356,7 +393,7 @@ describe('the Agent page', () => {
       expect(screen.getByTestId('agent-good-at')).toHaveValue(
         'Unsaved next draft',
       );
-      fireEvent.click(screen.getByTestId('agent-dialog-save'));
+      fireEvent.click(screen.getByTestId('agent-detail-save'));
       await waitFor(() =>
         expect(callsTo('PATCH', 'agents/sonnet')[1]?.json).toMatchObject({
           description: 'Unsaved next draft',
@@ -399,15 +436,16 @@ describe('the Agent page', () => {
       const resolveStale = finishStale;
       const saved = { ...agents[0]!, description: draft, revision: 2 };
       api.routes['PATCH agents/sonnet'] = () => saved;
-      fireEvent.click(screen.getByTestId('agent-dialog-save'));
+      fireEvent.click(screen.getByTestId('agent-detail-save'));
       await waitFor(() =>
-        expect(screen.queryByTestId('agent-good-at')).not.toBeInTheDocument(),
+        expect(
+          screen.queryByTestId('agent-detail-save-bar'),
+        ).not.toBeInTheDocument(),
       );
       await act(async () => {
         resolveStale(stale);
       });
-      await editAgent('sonnet');
-      expect(await screen.findByTestId('agent-good-at')).toHaveValue(draft);
+      expect(screen.getByTestId('agent-good-at')).toHaveValue(draft);
       await act(async () => {
         finishStale([saved]);
       });
@@ -480,11 +518,11 @@ describe('the Agent page', () => {
     agents = agents.map((each) => ({ ...each, canEdit: false }));
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agent-view-sonnet'));
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     expect(
       await within(sheet).findByTestId('agent-summary'),
     ).toBeInTheDocument();
-    expect(within(sheet).queryByTestId('agent-dialog-save')).toBeNull();
+    expect(within(sheet).queryByTestId('agent-detail-save')).toBeNull();
     // Settings only: no business actions, skills or runs pages.
     expect(within(sheet).queryByTestId('agent-tab-actions')).toBeNull();
     expect(within(sheet).queryByTestId('agent-tab-runs')).toBeNull();
@@ -567,8 +605,8 @@ describe('the Agent page', () => {
     api.routes['PATCH agents/flash'] = () => chatAgent('flash');
     renderPage(<AgentsPage />);
     await editAgent('flash');
-    const sheet = await screen.findByTestId('agent-dialog');
-    expect(within(sheet).getByTestId('agent-dialog-source')).toHaveTextContent(
+    const sheet = await screen.findByTestId('agent-detail-page');
+    expect(within(sheet).getByTestId('agent-detail-source')).toHaveTextContent(
       'DeepSeek',
     );
     expect(within(sheet).queryByTestId('agent-tab-actions')).toBeNull();
@@ -578,7 +616,7 @@ describe('the Agent page', () => {
       within(sheet).queryByRole('button', { name: 'agents.settings.delete' }),
     ).toBeNull();
     fireEvent.click(within(sheet).getByTestId('agent-web-search'));
-    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(callsTo('PATCH', 'agents/flash').map((call) => call.json)).toEqual(
         [
@@ -686,10 +724,10 @@ describe('the Agent page', () => {
     api.routes['PATCH agents/sonnet'] = () => agents[0];
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     expect(within(sheet).queryByTestId('agent-web-search')).toBeNull();
     fireEvent.click(within(sheet).getByTestId('agent-permission-plan'));
-    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(
         callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
@@ -1046,7 +1084,7 @@ describe('the Agent page', () => {
     fireEvent.click(
       within(row).getByRole('button', { name: 'DeepSeek · flash' }),
     );
-    expect(await screen.findByTestId('agent-dialog')).toHaveTextContent(
+    expect(await screen.findByTestId('agent-detail-page')).toHaveTextContent(
       'DeepSeek · flash',
     );
   });
@@ -2020,7 +2058,7 @@ describe('the Agent page', () => {
     fireEvent.click(
       within(row).getByRole('button', { name: 'Claude · Sonnet 5' }),
     );
-    expect(await screen.findByTestId('agent-dialog')).toHaveTextContent(
+    expect(await screen.findByTestId('agent-detail-page')).toHaveTextContent(
       'Claude · Sonnet 5',
     );
   });
@@ -2029,11 +2067,11 @@ describe('the Agent page', () => {
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
       target: { value: '' },
     });
-    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(
         callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
@@ -2117,11 +2155,125 @@ describe('the Agent page', () => {
     expect(select).toBeDisabled();
   });
 
-  it('keeps portal grants while replacing operations with safe reads and excludes human-only actions', async () => {
+  it('keeps portal grants while replacing operations with safe reads and shows human-only actions disabled in place', async () => {
     api.routes['agents/actions'] = () => [
+      { key: 'deals/view', group: 'deals', surface: 'app' },
       { key: 'site/view', group: 'site', surface: 'portal.site' },
+      {
+        key: 'system/manage',
+        group: 'system',
+        surface: 'settings',
+        grantable: false,
+        reason: { key: 'Only people manage the system' },
+      },
       { key: 'logs/read', group: 'logs', surface: 'settings' },
       { key: 'logs/manage', group: 'logs', surface: 'settings' },
+    ];
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const form = within(await screen.findByTestId('agent-detail-page'));
+    await userEvent.click(form.getByTestId('agent-tab-permissions'));
+    const matrix = within(await form.findByTestId('agent-action-matrix'));
+    expect(
+      matrix.getByRole('tab', { name: 'settings.permissionEditor.objectsTab' }),
+    ).toBeVisible();
+    await userEvent.click(
+      matrix.getByRole('tab', { name: 'actionEditor.portals' }),
+    );
+    await userEvent.click(
+      await matrix.findByRole('checkbox', { name: 'view' }),
+    );
+    await userEvent.click(
+      matrix.getByRole('tab', {
+        name: 'settings.permissionEditor.settingsTab',
+      }),
+    );
+    // Configurable rows come before all-human-only rows.
+    const settingHeadings = matrix
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(settingHeadings).toEqual(['logs', 'system']);
+    expect(matrix.getByRole('checkbox', { name: 'read' })).not.toBeChecked();
+    const manageBoxes = matrix.getAllByRole('checkbox', { name: 'manage' });
+    expect(manageBoxes).toHaveLength(2);
+    expect(manageBoxes[0]).not.toHaveAttribute('aria-disabled', 'true');
+    expect(manageBoxes[1]).toHaveAttribute('aria-disabled', 'true');
+    const humanOnlyTag = matrix.getByRole('button', {
+      name: 'settings.permissionEditor.humanOnly',
+    });
+    expect(humanOnlyTag.textContent).toBe('');
+    await userEvent.click(humanOnlyTag);
+    const tooltip = await screen.findByText('Only people manage the system', {
+      selector: '[data-slot="tooltip-content"] *',
+    });
+    expect(tooltip.closest('[data-slot="tooltip-content"]')).toBeVisible();
+    await userEvent.click(manageBoxes[0]!);
+    // Apply opsReadOnly preset from KeyQuickBar template menu.
+    await userEvent.click(
+      matrix.getByRole('combobox', {
+        name: 'settings.keyPermissions.template',
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: 'actionEditor.templates.opsReadOnly',
+      }),
+    );
+    expect(manageBoxes[0]).not.toBeChecked();
+    expect(manageBoxes[1]).not.toBeChecked();
+    expect(matrix.getByRole('checkbox', { name: 'read' })).toBeChecked();
+    await userEvent.click(form.getByTestId('agent-detail-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        actions: ['site/view', 'logs/read'],
+      }),
+    );
+  });
+
+  it('switches between caller_business and custom scopes and hides empty portals tab', async () => {
+    api.routes['agents/actions'] = () => [
+      { key: 'deals/view', group: 'deals', surface: 'app' },
+      { key: 'logs/read', group: 'logs', surface: 'settings' },
+    ];
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const page = within(await screen.findByTestId('agent-detail-page'));
+    await userEvent.click(page.getByTestId('agent-tab-permissions'));
+    const matrix = within(await page.findByTestId('agent-action-matrix'));
+    // No portal actions in catalog -> no Multi-portal tab rendered.
+    expect(
+      matrix.queryByRole('tab', { name: 'actionEditor.portals' }),
+    ).toBeNull();
+    // Switch to caller_business -> hides custom matrix and saves actionScope.
+    await userEvent.click(page.getByTestId('agent-scope-caller-business'));
+    expect(page.queryByTestId('agent-action-matrix')).toBeNull();
+    await userEvent.click(page.getByTestId('agent-detail-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        actionScope: 'caller_business',
+      }),
+    );
+  });
+
+  it('prunes stale or non-grantable action keys on edit while keeping valid portal grants and the baseline expectedRevision across background refreshes', async () => {
+    const initial = agent('sonnet', {
+      name: 'Claude · Sonnet 5',
+      revision: 2,
+      actions: ['legacy.ext/run', 'system/manage', 'site/view'],
+    });
+    const remote = agent('sonnet', {
+      name: 'Updated remotely',
+      revision: 3,
+      actions: ['legacy.ext/run', 'system/manage', 'site/view'],
+    });
+    agents = [initial];
+    let currentDetail = initial;
+    api.routes['settings/agents/sonnet'] = () => currentDetail;
+    api.routes['agents/actions'] = () => [
+      { key: 'deals/view', group: 'deals', surface: 'app' },
+      { key: 'site/view', group: 'site', surface: 'portal.site' },
       {
         key: 'system/manage',
         group: 'system',
@@ -2130,42 +2282,118 @@ describe('the Agent page', () => {
       },
     ];
     api.routes['agents/chatRoles'] = () => [];
-    renderPage(<AgentsPage />);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    renderPage(<AgentsPage />, client);
     await editAgent('sonnet');
-    const form = within(await screen.findByTestId('agent-dialog'));
-    expect(form.getByRole('tab', { name: 'actionEditor.app' })).toBeVisible();
-    await userEvent.click(
-      form.getByRole('tab', { name: 'actionEditor.portals' }),
+    const page = within(await screen.findByTestId('agent-detail-page'));
+    await userEvent.click(page.getByTestId('agent-tab-permissions'));
+    const matrix = within(await page.findByTestId('agent-action-matrix'));
+    await userEvent.click(matrix.getByRole('checkbox', { name: 'view' }));
+
+    // A background detail refetch with a newer revision arrives while the user has unsaved edits.
+    currentDetail = remote;
+    await client.invalidateQueries();
+    await waitFor(() =>
+      expect(
+        page.getByRole('heading', { level: 1, name: 'Updated remotely' }),
+      ).toBeVisible(),
     );
-    await userEvent.click(await form.findByRole('checkbox', { name: 'view' }));
-    await userEvent.click(
-      form.getByRole('tab', { name: 'actionEditor.settings' }),
-    );
-    expect(form.getByRole('checkbox', { name: 'read' })).not.toBeChecked();
-    expect(form.getAllByRole('checkbox', { name: 'manage' })).toHaveLength(1);
-    await userEvent.click(form.getByRole('checkbox', { name: 'manage' }));
-    await userEvent.click(form.getByText('actionEditor.preset'));
-    expect(form.getByRole('checkbox', { name: 'manage' })).not.toBeChecked();
-    expect(form.getByRole('checkbox', { name: 'read' })).toBeChecked();
-    await userEvent.click(form.getByRole('button', { name: 'actions.save' }));
+
+    await userEvent.click(page.getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
-        actions: ['site/view', 'logs/read'],
+        expectedRevision: 2,
+        actions: ['site/view', 'deals/view'],
       }),
     );
   });
 
-  it('opens an agent’s settings by clicking its row, and asks before closing with changes', async () => {
+  it('allows checking grantable actions independently when a resource has a human-only view or risky read-* action, and ignores stale non-grantable keys for risky warnings', async () => {
+    agents = [
+      agent('sonnet', {
+        name: 'Claude · Sonnet 5',
+        actionScope: 'caller_business',
+        actions: ['vault/view'],
+      }),
+    ];
+    api.routes['agents/actions'] = () => [
+      {
+        key: 'vault/view',
+        group: 'vault',
+        surface: 'settings',
+        grantable: false,
+        reason: { key: 'Only people inspect vault' },
+      },
+      { key: 'vault/rotate', group: 'vault', surface: 'settings' },
+      {
+        key: 'apps/read-secrets',
+        group: 'apps',
+        surface: 'app',
+        risk: 'high',
+      },
+      { key: 'apps/read-status', group: 'apps', surface: 'app' },
+    ];
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const page = within(await screen.findByTestId('agent-detail-page'));
+    await userEvent.click(page.getByTestId('agent-tab-permissions'));
+
+    // Switching caller_business -> custom with only a stale non-grantable settings key does not warn as risky.
+    await userEvent.click(page.getByTestId('agent-scope-custom'));
+    expect(page.getByTestId('agent-detail-save-bar')).toHaveTextContent(
+      'agents.detail.unsaved',
+    );
+    expect(page.getByTestId('agent-detail-save-bar')).not.toHaveTextContent(
+      'agents.detail.unsavedRisky',
+    );
+
+    const matrix = within(await page.findByTestId('agent-action-matrix'));
+    // Checking apps/read-status is not blocked by the high-risk apps/read-secrets action in the same group.
+    await userEvent.click(
+      matrix.getByRole('checkbox', { name: 'read-status' }),
+    );
+    expect(matrix.getByRole('checkbox', { name: 'read-status' })).toBeChecked();
+    expect(
+      matrix.getByRole('checkbox', { name: 'read-secrets' }),
+    ).not.toBeChecked();
+
+    // Checking vault/rotate is not blocked by the human-only vault/view action in the same group.
+    await userEvent.click(
+      matrix.getByRole('tab', {
+        name: 'settings.permissionEditor.settingsTab',
+      }),
+    );
+    await userEvent.click(matrix.getByRole('checkbox', { name: 'rotate' }));
+    expect(matrix.getByRole('checkbox', { name: 'rotate' })).toBeChecked();
+    await userEvent.click(page.getByTestId('agent-detail-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        actionScope: 'custom',
+        actions: ['apps/read-status', 'vault/rotate'],
+      }),
+    );
+  });
+
+  it('opens an agent’s settings by clicking its row, asks before leaving with changes, and supports discarding changes', async () => {
+    api.routes['agents/chatRoles'] = () => [];
+    api.routes['agents/actions'] = () => [
+      { key: 'deals/view', group: 'deals', surface: 'app' },
+      { key: 'deals/delete', group: 'deals', surface: 'app', risk: 'high' },
+    ];
+    renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByText('Claude · Sonnet 5'));
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
+    expect(within(sheet).queryByTestId('agent-detail-save-bar')).toBeNull();
     fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
       target: { value: 'Something else' },
     });
-    fireEvent.click(
-      within(sheet).getByRole('button', { name: 'actions.cancel' }),
-    );
+    expect(
+      within(sheet).getByTestId('agent-detail-save-bar'),
+    ).toHaveTextContent('agents.detail.unsaved');
+    fireEvent.click(screen.getByTestId('breadcrumb-agents'));
     const confirm = await screen.findByRole('alertdialog');
     fireEvent.click(
       within(confirm).getByRole('button', {
@@ -2175,17 +2403,39 @@ describe('the Agent page', () => {
     expect(within(sheet).getByTestId('agent-good-at')).toHaveValue(
       'Something else',
     );
+    // Adding a high-risk permission switches the sticky save bar to the risky notice once confirmed.
+    await userEvent.click(within(sheet).getByTestId('agent-tab-permissions'));
+    const matrix = within(
+      await within(sheet).findByTestId('agent-action-matrix'),
+    );
+    await userEvent.click(matrix.getByRole('checkbox', { name: /delete/i }));
+    const riskyConfirm = await screen.findByRole('alertdialog');
+    await userEvent.click(
+      within(riskyConfirm).getByRole('button', {
+        name: 'settings.permissionEditor.confirmRiskyAction',
+      }),
+    );
+    expect(
+      within(sheet).getByTestId('agent-detail-save-bar'),
+    ).toHaveTextContent('agents.detail.unsavedRisky');
+    // Discard restores the saved draft and hides the save bar.
+    await userEvent.click(within(sheet).getByTestId('agent-detail-discard'));
+    expect(within(sheet).queryByTestId('agent-detail-save-bar')).toBeNull();
+    await userEvent.click(within(sheet).getByTestId('agent-tab-basic'));
+    expect(within(sheet).getByTestId('agent-good-at')).toHaveValue(
+      'Small changes',
+    );
   });
 
   it('refuses to save an agent whose name was cleared', async () => {
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     fireEvent.change(within(sheet).getByTestId('agent-name'), {
       target: { value: '  ' },
     });
-    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     expect(
       await within(sheet).findByText('agents.settings.nameRequired'),
     ).toBeInTheDocument();
@@ -2204,13 +2454,13 @@ describe('the Agent page', () => {
     };
     const { unmount } = renderPage(<AgentsPage />);
     await editAgent('flash');
-    let sheet = await screen.findByTestId('agent-dialog');
+    let sheet = await screen.findByTestId('agent-detail-page');
     expect(within(sheet).queryByTestId('agent-test-connection')).toBeNull();
     unmount();
     granted.add('agents.services/manage');
     renderPage(<AgentsPage />);
     await editAgent('flash');
-    sheet = await screen.findByTestId('agent-dialog');
+    sheet = await screen.findByTestId('agent-detail-page');
     fireEvent.click(within(sheet).getByTestId('agent-test-connection'));
     expect(
       await within(sheet).findByText(
@@ -2238,7 +2488,7 @@ describe('the Agent page', () => {
     ];
     renderPage(<AgentsPage />);
     await editAgent('flash');
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     await waitFor(() =>
       expect(within(sheet).getByTestId('agent-web-search')).toHaveAttribute(
         'aria-disabled',
@@ -2253,7 +2503,7 @@ describe('the Agent page', () => {
     fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
       target: { value: 'Quick answers' },
     });
-    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(callsTo('PATCH', 'agents/flash')[0]?.json).toEqual(
         expect.objectContaining({

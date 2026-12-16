@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { HEADERS } from '@nocobase/agent-protocol';
-import type { OnlineAgentCredentials } from '../../cli/online-credential.js';
+import type {
+  OnlineAgentCredentialData,
+  OnlineAgentCredentials,
+} from '../../cli/online-credential.js';
 import { callerIdentityOf } from '../../cli/run-credential.js';
+import { chatAgentId } from '../../core/agents/agent.service.js';
 import {
   Bash,
   getCommandNames,
@@ -129,10 +133,41 @@ async function createSandbox(
     const application = deps.cli?.();
     let surface: CommandSurface | undefined;
     if (application) {
-      lease = application.credentials.issue(
-        input.context.user.id,
-        input.executionId ?? randomUUID(),
-      );
+      const explicitAgentId =
+        input.agentId && input.agentId !== 'online' ? input.agentId : undefined;
+      const derivedAgentId =
+        !explicitAgentId && input.context.selectedModel
+          ? chatAgentId(
+              input.context.selectedModel.modelService,
+              input.context.selectedModel.model,
+            )
+          : undefined;
+      const agentId = explicitAgentId ?? derivedAgentId;
+      if (explicitAgentId && !deps.findAgent)
+        throw new Error(
+          `Cannot resolve OnlineAgent "${explicitAgentId}" without findAgent.`,
+        );
+      const agent =
+        agentId && deps.findAgent
+          ? ((await deps.findAgent(agentId)) ?? undefined)
+          : undefined;
+      if (explicitAgentId && !agent)
+        throw new Error(`OnlineAgent "${explicitAgentId}" was not found.`);
+      if (agent?.status === 'disabled')
+        throw new Error(`OnlineAgent "${agent.id}" is disabled.`);
+      const executionId = input.executionId ?? randomUUID();
+      const credentialData: OnlineAgentCredentialData | undefined = agent
+        ? { agentId: agent.id, agent, strictAgent: true }
+        : derivedAgentId
+          ? { agentId: derivedAgentId }
+          : undefined;
+      lease = credentialData
+        ? application.credentials.issue(
+            input.context.user.id,
+            executionId,
+            credentialData,
+          )
+        : application.credentials.issue(input.context.user.id, executionId);
       surface = await loadCommandSurface(application, lease.token);
     }
     return new SandboxExecution(preparation, input, filesystem, surface, lease);

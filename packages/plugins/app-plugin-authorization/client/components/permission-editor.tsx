@@ -14,7 +14,6 @@ import {
   ChevronDownIcon,
   InfoIcon,
   LayoutGridIcon,
-  LockIcon,
   SlidersHorizontalIcon,
   SearchIcon,
   TriangleAlertIcon,
@@ -66,6 +65,8 @@ import {
 } from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { TooltipProvider } from '#components/ui/tooltip';
+import { HumanOnlyTag } from './human-only-tag.js';
 import {
   applyQuickSet,
   applyQuickSetMany,
@@ -1142,6 +1143,7 @@ function wideAction(action: PermissionAction): boolean {
 
 /** The order of actions in a settings row: View, then ordinary, sensitive and high-risk ones, each as declared. */
 function riskRank(action: PermissionAction): number {
+  if (action.managed && action.humanOnly) return 4;
   if (action.view) return 0;
   return action.risk === 'high' ? 3 : action.risk === 'sensitive' ? 2 : 1;
 }
@@ -1486,26 +1488,6 @@ function IdCode({ code }: { readonly code: string }): ReactElement {
 
 /** What the open tab lists: everything, what is on, what is risky, or what needs attention. */
 type PermissionFilter = 'all' | 'enabled' | 'risky' | 'warnings';
-
-/** The lock of an action only a person may take: an inline SVG, so it shows on every platform. */
-function HumanOnlyTag({
-  title,
-  label,
-}: {
-  readonly title: string;
-  readonly label: string;
-}): ReactElement {
-  return (
-    <span
-      data-slot='permission-human-only'
-      title={title}
-      className='inline-flex items-center gap-1 rounded bg-muted px-1.5 text-xs leading-5 text-muted-foreground'
-    >
-      <LockIcon aria-hidden className='size-3' />
-      {label}
-    </span>
-  );
-}
 
 interface PendingRisk {
   readonly message: string;
@@ -2286,6 +2268,12 @@ export function PermissionEditor({
     const settable = object.actions.some(
       (action) => !action.risk && !action.managed,
     );
+    const allHumanOnly =
+      credential &&
+      object.actions.length > 0 &&
+      object.actions.every((action) =>
+        Boolean(action.managed && action.humanOnly),
+      );
     const gap = gaps.find(
       (item: PermissionPageGap) => item.object.id === object.id,
     );
@@ -2323,7 +2311,10 @@ export function PermissionEditor({
               id={titleId}
               tabIndex={-1}
               title={object.description}
-              className='text-sm leading-5 font-semibold break-words outline-none'
+              className={cn(
+                'text-sm leading-5 font-semibold break-words outline-none',
+                allHumanOnly && 'text-muted-foreground',
+              )}
             >
               {object.label}
             </h3>
@@ -2452,6 +2443,14 @@ export function PermissionEditor({
     const settable = page.objects.some((object) =>
       object.actions.some((action) => !action.risk && !action.managed),
     );
+    const allHumanOnly =
+      credential &&
+      page.objects.some((object) => object.actions.length > 0) &&
+      page.objects.every((object) =>
+        object.actions.every((action) =>
+          Boolean(action.managed && action.humanOnly),
+        ),
+      );
     const access = pageAccessState(page);
     // Every action of the page's objects but the one that opens it, in one aligned grid: View, then ordinary, sensitive
     // and high-risk ones. A name two objects share says which object it belongs to.
@@ -2507,7 +2506,10 @@ export function PermissionEditor({
             <h3
               id={titleId}
               title={page.description}
-              className='text-sm leading-5 font-semibold break-words'
+              className={cn(
+                'text-sm leading-5 font-semibold break-words',
+                allHumanOnly && 'text-muted-foreground',
+              )}
             >
               {page.label}
             </h3>
@@ -2911,113 +2913,115 @@ export function PermissionEditor({
   );
 
   return (
-    <div
-      data-slot='permission-editor'
-      className={cn(
-        '@container/permissions min-w-0',
-        framed && 'rounded-lg border bg-card text-card-foreground',
-        className,
-      )}
-    >
-      {(header || unrestricted) && (
-        <div
-          className={cn(
-            'pb-1',
-            framed && 'px-4 pt-3',
-            tabVariant === 'folder' && 'bg-muted/50 pb-3',
-          )}
-        >
-          {header ?? (
-            <h2 className='text-base font-semibold'>
-              {words.unrestrictedTitle}
-            </h2>
-          )}
-          {unrestricted && (
-            <p className='mt-3 text-sm text-muted-foreground'>
-              {words.unrestrictedDescription}
-            </p>
-          )}
-        </div>
-      )}
-      {tab && (
-        <Tabs
-          className='gap-0'
-          value={tab}
-          onValueChange={(next: string) => {
-            setRequestedTab(next);
-            setToast(undefined);
-            setPending(undefined);
-            setFlash(undefined);
-            setQuery('');
-            setFilter('all');
-          }}
-        >
+    <TooltipProvider>
+      <div
+        data-slot='permission-editor'
+        className={cn(
+          '@container/permissions min-w-0',
+          framed && 'rounded-lg border bg-card text-card-foreground',
+          className,
+        )}
+      >
+        {(header || unrestricted) && (
           <div
             className={cn(
-              'overflow-x-auto',
-              framed && 'px-4',
-              tabVariant === 'folder' &&
-                'bg-muted/50 shadow-[inset_0_-1px_var(--border)]',
+              'pb-1',
+              framed && 'px-4 pt-3',
+              tabVariant === 'folder' && 'bg-muted/50 pb-3',
             )}
           >
-            <TabsList
-              variant={tabVariant}
-              activateOnFocus={tabVariant === 'folder'}
+            {header ?? (
+              <h2 className='text-base font-semibold'>
+                {words.unrestrictedTitle}
+              </h2>
+            )}
+            {unrestricted && (
+              <p className='mt-3 text-sm text-muted-foreground'>
+                {words.unrestrictedDescription}
+              </p>
+            )}
+          </div>
+        )}
+        {tab && (
+          <Tabs
+            className='gap-0'
+            value={tab}
+            onValueChange={(next: string) => {
+              setRequestedTab(next);
+              setToast(undefined);
+              setPending(undefined);
+              setFlash(undefined);
+              setQuery('');
+              setFilter('all');
+            }}
+          >
+            <div
               className={cn(
-                tabVariant === 'folder'
-                  ? 'flex w-max group-data-horizontal/tabs:h-9'
-                  : // On a phone the tabs wrap onto a second row, so every area stays in reach without scrolling.
-                    'flex w-full flex-wrap justify-start gap-x-3 gap-y-0 py-0 group-data-horizontal/tabs:h-auto [&>*]:h-10',
+                'overflow-x-auto',
+                framed && 'px-4',
+                tabVariant === 'folder' &&
+                  'bg-muted/50 shadow-[inset_0_-1px_var(--border)]',
               )}
             >
-              {visibleBuiltIns.includes('menus') && (
-                <TabsTrigger value='menus' className={TAB_TRIGGER}>
-                  <LayoutGridIcon aria-hidden />
-                  {words.menusTab}
-                </TabsTrigger>
-              )}
-              {visibleBuiltIns.includes('objects') && (
-                <TabsTrigger value='objects' className={TAB_TRIGGER}>
-                  <BriefcaseBusinessIcon aria-hidden />
-                  {words.objectsTab}
-                </TabsTrigger>
-              )}
-              {visibleBuiltIns.includes('settings') && (
-                <TabsTrigger value='settings' className={TAB_TRIGGER}>
-                  <SlidersHorizontalIcon aria-hidden />
-                  {words.settingsTab}
-                </TabsTrigger>
-              )}
-              {extraTabs.map((extra) => (
-                <TabsTrigger
-                  key={extra.value}
-                  value={extra.value}
-                  className={TAB_TRIGGER}
-                >
-                  {extra.icon ?? <BlocksIcon aria-hidden />}
-                  {extra.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-          <TabsContent key={tab} value={tab}>
-            {extraTabs.some((extra) => extra.value === tab) ? (
-              <div className={cn('min-w-0 py-4', framed && 'px-4')}>
-                {extraTabs.find((extra) => extra.value === tab)?.content}
-              </div>
-            ) : tab === 'menus' && builtInTabs.includes('menus') ? (
-              menusPanel
-            ) : tab === 'settings' &&
-              settings.length &&
-              builtInTabs.includes('settings') ? (
-              settingsPanel
-            ) : tab === 'objects' ? (
-              objectsPanel
-            ) : null}
-          </TabsContent>
-        </Tabs>
-      )}
-      {saveBar}
-    </div>
+              <TabsList
+                variant={tabVariant}
+                activateOnFocus={tabVariant === 'folder'}
+                className={cn(
+                  tabVariant === 'folder'
+                    ? 'flex w-max group-data-horizontal/tabs:h-9'
+                    : // On a phone the tabs wrap onto a second row, so every area stays in reach without scrolling.
+                      'flex w-full flex-wrap justify-start gap-x-3 gap-y-0 py-0 group-data-horizontal/tabs:h-auto [&>*]:h-10',
+                )}
+              >
+                {visibleBuiltIns.includes('menus') && (
+                  <TabsTrigger value='menus' className={TAB_TRIGGER}>
+                    <LayoutGridIcon aria-hidden />
+                    {words.menusTab}
+                  </TabsTrigger>
+                )}
+                {visibleBuiltIns.includes('objects') && (
+                  <TabsTrigger value='objects' className={TAB_TRIGGER}>
+                    <BriefcaseBusinessIcon aria-hidden />
+                    {words.objectsTab}
+                  </TabsTrigger>
+                )}
+                {visibleBuiltIns.includes('settings') && (
+                  <TabsTrigger value='settings' className={TAB_TRIGGER}>
+                    <SlidersHorizontalIcon aria-hidden />
+                    {words.settingsTab}
+                  </TabsTrigger>
+                )}
+                {extraTabs.map((extra) => (
+                  <TabsTrigger
+                    key={extra.value}
+                    value={extra.value}
+                    className={TAB_TRIGGER}
+                  >
+                    {extra.icon ?? <BlocksIcon aria-hidden />}
+                    {extra.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+            <TabsContent key={tab} value={tab}>
+              {extraTabs.some((extra) => extra.value === tab) ? (
+                <div className={cn('min-w-0 py-4', framed && 'px-4')}>
+                  {extraTabs.find((extra) => extra.value === tab)?.content}
+                </div>
+              ) : tab === 'menus' && builtInTabs.includes('menus') ? (
+                menusPanel
+              ) : tab === 'settings' &&
+                settings.length &&
+                builtInTabs.includes('settings') ? (
+                settingsPanel
+              ) : tab === 'objects' ? (
+                objectsPanel
+              ) : null}
+            </TabsContent>
+          </Tabs>
+        )}
+        {saveBar}
+      </div>
+    </TooltipProvider>
   );
 }

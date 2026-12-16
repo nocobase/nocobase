@@ -59,6 +59,15 @@ export const AGENT_STATUSES = ['enabled', 'disabled'] as const;
 
 export type AgentStatus = (typeof AGENT_STATUSES)[number];
 
+/**
+ * How an agent's permitted business actions are bounded:
+ * - `caller_business`: dynamically follows the waking user's non-settings, non-human-only business actions.
+ * - `custom`: intersects the agent's saved `actions` list with the waking user's current permissions.
+ */
+export const AGENT_ACTION_SCOPES = ['caller_business', 'custom'] as const;
+
+export type AgentActionScope = (typeof AGENT_ACTION_SCOPES)[number];
+
 /** How long a tool and model may go unreported by every runner before its agent shows as having no runner. */
 export const AGENT_UNREPORTED_AFTER_MS: number = 14 * 24 * 60 * 60_000;
 
@@ -142,7 +151,9 @@ export interface Agent {
   readonly modelEntries: readonly RunnerModelEntry[];
   /** The application's built-in instructions, the last layer of the brief. */
   readonly instructions: string | null;
-  /** Business action keys the agent may perform, within what the person who woke it may do. */
+  /** How this agent's permitted business actions are bounded (`caller_business` or `custom`). */
+  readonly actionScope: AgentActionScope;
+  /** Business action keys the agent may perform when `actionScope` is `custom`, within what the person who woke it may do. */
   readonly actions: readonly string[];
   readonly maxConcurrentRuns: number;
   readonly maxAttempts: number;
@@ -273,6 +284,7 @@ export interface AvailableAgent {
  * whether it is enabled, with the revision the edit was made against. What it is good at is optional.
  */
 export interface AgentPatch {
+  readonly actionScope?: AgentActionScope;
   readonly actions?: readonly string[];
   /** Its name; the generated one when it is cleared. */
   readonly name?: string;
@@ -299,6 +311,8 @@ export interface ChatAgentCreateInput {
     readonly description?: string | null;
     readonly effort?: string | null;
     readonly chatRoles?: readonly string[] | null;
+    readonly actionScope?: AgentActionScope;
+    readonly actions?: readonly string[];
     readonly enabled?: boolean;
   }[];
 }
@@ -397,6 +411,10 @@ export interface RunnerAgentCreateInput {
   readonly description?: string | null;
   /** Its default reasoning effort, one of its tool's; the tool's default (`medium` when it takes one) when absent. */
   readonly effort?: string | null;
+  /** How its permitted business actions are bounded; `caller_business` when absent (or `custom` if `actions` is passed). */
+  readonly actionScope?: AgentActionScope;
+  /** Initial business action keys when `actionScope` is `custom`. */
+  readonly actions?: readonly string[];
 }
 
 /** Paging for available-model rows. */
@@ -455,6 +473,7 @@ export const AGENT_HISTORY_FIELDS = [
   'chat',
   'toolPolicy',
   'instructions',
+  'actionScope',
   'actions',
   'chatRoles',
 ] as const;

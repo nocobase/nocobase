@@ -22,6 +22,7 @@ import {
   KeyPermissionEditor,
   type KeyPermissionCeiling,
 } from '../../client/settings/key-permission-editor.js';
+import { KeyHiddenPermissions } from '../../client/settings/key-permission-parts.js';
 import { authorizationSettingsToken } from '../../client/tokens.js';
 import { renderSettingsClient } from '../helpers/settings-client.js';
 
@@ -62,7 +63,7 @@ describe('the permission table of a credential', () => {
       'No business objects to configure',
     );
   });
-  it('shows only the tabs asked for, an action only a person may take greyed out with its reason, and lapsed ones', () => {
+  it('shows only the tabs asked for, an action only a person may take greyed out with its reason, and lapsed ones', async () => {
     const props = {
       menus: [],
       objects: [releases],
@@ -80,13 +81,21 @@ describe('the permission table of a credential', () => {
     expect(
       screen.getByRole('tab', { name: 'Business operations' }),
     ).toHaveAttribute('aria-selected', 'true');
-    const humanOnly = screen.getByText('People only');
-    // A lock drawn as SVG, so it shows on every platform.
+    const user = userEvent.setup();
+    const humanOnly = screen.getByRole('button', { name: 'People only' });
+    // Icon-only inline trigger (no repeated text), with a tooltip showing the label and reason.
     expect(humanOnly.querySelector('svg')).not.toBeNull();
-    expect(humanOnly).toHaveAttribute(
-      'title',
+    expect(humanOnly.textContent).toBe('');
+    await user.click(humanOnly);
+    const tooltip = await screen.findByText(
       'Configuring an App is a person’s only',
+      { selector: '[data-slot="tooltip-content"] *' },
     );
+    const tooltipContent = tooltip.closest(
+      '[data-slot="tooltip-content"]',
+    ) as HTMLElement;
+    expect(tooltipContent).toBeVisible();
+    expect(within(tooltipContent).getByText('People only')).toBeVisible();
     const configure = screen.getByRole('checkbox', { name: 'Configure' });
     expect(configure).toHaveAttribute('aria-disabled', 'true');
     expect(configure).not.toBeChecked();
@@ -188,7 +197,7 @@ describe('the permission table of an API key', () => {
     ).toBeNull();
   });
 
-  it('leaves out what only a person may do and lists it, by object, with every page', () => {
+  it('keeps human-only actions disabled in place with their reasons instead of hiding them', () => {
     const binding = (id: string, action: string) => ({
       resource: { type: 'resource', id },
       action,
@@ -236,17 +245,24 @@ describe('the permission table of an API key', () => {
       text: (value) => (typeof value === 'string' ? value : value.key),
       missing: (actions) => `You don't have: ${actions.join(', ')}`,
     });
-    expect(limited.objects[0]?.actions.map((action) => action.id)).toEqual([
-      'orders/view',
+    expect(limited.objects[0]?.actions).toEqual([
+      expect.objectContaining({ id: 'orders/view' }),
+      expect.objectContaining({
+        id: 'orders/edit',
+        managed: true,
+        humanOnly: 'Only a person edits orders',
+      }),
     ]);
     expect(limited.objects[0]?.footnote).toBe("You don't have: Delete");
-    expect(
-      limited.settings[0]?.objects[0]?.actions.map((action) => action.id),
-    ).toEqual(['users/view']);
-    expect(limited.hidden).toEqual([
-      { label: 'Orders', actions: ['Edit'] },
-      { label: 'Users', actions: ['Create users'] },
+    expect(limited.settings[0]?.objects[0]?.actions).toEqual([
+      expect.objectContaining({ id: 'users/view' }),
+      expect.objectContaining({
+        id: 'users/create',
+        managed: true,
+        humanOnly: 'Only a person manages accounts',
+      }),
     ]);
+    expect(limited.hidden).toEqual([]);
   });
 
   it('sets a draft read only, to everything or to nothing, never turning on what is risky or sensitive', () => {
@@ -909,5 +925,184 @@ describe('the role permission editor', () => {
       screen.getByRole('button', { name: 'Turn on “View users”' }),
     );
     expect(screen.queryByText('Opens empty')).not.toBeInTheDocument();
+  });
+
+  it('strips record data scopes when showScopes is false and supports hiding the pages chip in KeyHiddenPermissions', async () => {
+    const user = userEvent.setup();
+    const scopedOrders: PermissionObject = {
+      id: 'orders',
+      label: 'Orders',
+      actions: [
+        {
+          id: 'orders/view',
+          label: 'View',
+          view: true,
+          scopes: [
+            {
+              id: 'order',
+              options: [
+                { value: 'allRecords', label: 'All records' },
+                { value: 'ownRecords', label: 'Own records' },
+              ],
+              defaultValue: 'allRecords',
+            },
+          ],
+        },
+      ],
+    };
+    const workspace: PermissionWorkspace = {
+      menus: [],
+      objects: [scopedOrders],
+      settings: [],
+      bindings: new Map([
+        [
+          'orders/view',
+          {
+            resource: { type: 'resource', id: 'orders' },
+            action: 'view',
+            view: true,
+            scopes: [{ key: 'order', targetType: 'orders' }],
+          },
+        ],
+      ]),
+      menuPages: new Map(),
+      menuDefaults: {},
+    };
+    const withScopes = keyWorkspace(workspace, {
+      ceiling: { unrestricted: true, grants: [] },
+      systemKey: false,
+      showScopes: true,
+      selectedLabel: 'Selected records',
+      shown: undefined,
+      lapsed: new Set(),
+      text: (value) => (typeof value === 'string' ? value : value.key),
+      missing: () => '',
+    });
+    expect(withScopes.objects[0]?.actions[0]?.scopes).toHaveLength(1);
+
+    const actionsOnly = keyWorkspace(workspace, {
+      ceiling: { unrestricted: true, grants: [] },
+      systemKey: false,
+      showScopes: false,
+      selectedLabel: 'Selected records',
+      shown: undefined,
+      lapsed: new Set(),
+      text: (value) => (typeof value === 'string' ? value : value.key),
+      missing: () => '',
+    });
+    expect(actionsOnly.objects[0]?.actions[0]?.scopes).toBeUndefined();
+
+    const readOnlyActionsOnly = keyWorkspace(workspace, {
+      ceiling: undefined,
+      systemKey: false,
+      showScopes: false,
+      selectedLabel: 'Selected records',
+      shown: new Set(['resource:orders/view']),
+      lapsed: new Set(),
+      text: (value) => (typeof value === 'string' ? value : value.key),
+      missing: () => '',
+    });
+    expect(readOnlyActionsOnly.objects[0]?.actions[0]?.scopes).toBeUndefined();
+
+    const { container, rerender } = render(
+      <KeyHiddenPermissions hidden={[]} includePages={false} />,
+    );
+    expect(container.firstChild).toBeNull();
+
+    rerender(
+      <KeyHiddenPermissions
+        hidden={[{ label: 'Deals', actions: ['Delete'] }]}
+        includePages={false}
+        summary='Hidden human-only operations (1)'
+      />,
+    );
+    expect(screen.getByText('Hidden human-only operations (1)')).toBeVisible();
+    await user.click(screen.getByRole('button'));
+    expect(screen.getByText('Deals')).toBeVisible();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('does not let a human-only view action block granting other actions on the same object', async () => {
+    const user = userEvent.setup();
+    const auditLogs: PermissionObject = {
+      id: 'audit',
+      label: 'Audit',
+      actions: [
+        {
+          id: 'audit/view',
+          label: 'View',
+          view: true,
+          humanOnly: 'Only people view audit logs',
+        },
+        { id: 'audit/export', label: 'Export' },
+      ],
+    };
+    const workspace: PermissionWorkspace = {
+      menus: [],
+      objects: [auditLogs],
+      settings: [],
+      bindings: new Map([
+        [
+          'audit/view',
+          {
+            resource: { type: 'resource', id: 'audit' },
+            action: 'view',
+            view: true,
+          },
+        ],
+        [
+          'audit/export',
+          {
+            resource: { type: 'resource', id: 'audit' },
+            action: 'export',
+          },
+        ],
+      ]),
+      menuPages: new Map(),
+      menuDefaults: {},
+    };
+    const limited = keyWorkspace(workspace, {
+      ceiling: { unrestricted: true, grants: [] },
+      systemKey: false,
+      selectedLabel: 'Selected records',
+      shown: undefined,
+      lapsed: new Set(),
+      text: (value) => (typeof value === 'string' ? value : value.key),
+      missing: () => '',
+    });
+    expect(limited.objects[0]?.actions[0]).toMatchObject({
+      id: 'audit/view',
+      managed: true,
+      humanOnly: 'Only people view audit logs',
+    });
+    expect(limited.objects[0]?.actions[0]?.view).toBeUndefined();
+
+    const onChange = vi.fn();
+    render(
+      <PermissionEditor
+        menus={[]}
+        objects={limited.objects}
+        settings={[]}
+        value={{ menus: [], grants: {} }}
+        onChange={onChange}
+        credential
+        builtInTabs={['objects']}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Export' }));
+    expect(onChange).toHaveBeenCalledWith({
+      menus: [],
+      grants: { 'audit/export': {} },
+    });
+
+    // Hovering then clicking the human-only icon keeps its tooltip visible rather than closing it.
+    const humanOnly = screen.getByRole('button', { name: 'People only' });
+    await user.hover(humanOnly);
+    await user.click(humanOnly);
+    expect(
+      await screen.findByText('Only people view audit logs', {
+        selector: '[data-slot="tooltip-content"] *',
+      }),
+    ).toBeVisible();
   });
 });

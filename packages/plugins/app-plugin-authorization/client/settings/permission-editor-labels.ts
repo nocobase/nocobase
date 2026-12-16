@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo } from 'react';
-import type { PermissionEditorLabels } from '#components/permission-editor';
+import type { PermissionEditorLabels } from '../components/permission-editor.js';
 
 /** Every visible string of the permission editor, in the application's language. */
 export function usePermissionEditorLabels(): PermissionEditorLabels {

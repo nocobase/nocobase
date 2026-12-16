@@ -11,6 +11,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { BotIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import { Fragment, useState, type ReactElement } from 'react';
+import { Outlet, useNavigate } from 'react-router';
 
 import type { AgentView } from '../../../shared/agents.js';
 import { agentsKeys } from '../../api/keys.js';
@@ -40,7 +41,6 @@ import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { useSetting } from '../../hooks/use-access.js';
 import { useQuotaExpiry } from '../../hooks/use-quota-expiry.js';
 import { AddAgent } from './add-agent.js';
-import { AgentDialog } from './agent-dialog.js';
 import { AgentRowMenu } from './agent-row-menu.js';
 import { AgentSource, KindBadge } from './agent-kind.js';
 import {
@@ -85,12 +85,15 @@ export function RunnerAgentsSection({
 } = {}): ReactElement {
   const { t } = useTranslation(NAMESPACE);
   const api = useAgentsApi();
+  const navigate = useNavigate();
   const canManage = useSetting('agents.agents', 'manage');
   const [shown, setShown] = useState<'enabled' | 'disabled'>('enabled');
   const [kind, setKind] = useState<KindFilter>('all');
   const [query, setQuery] = useState('');
-  const [editing, setEditing] = useState<AgentView | null>(null);
   const [adding, setAdding] = useState(false);
+  const openAgent = (agent: AgentView) => {
+    void navigate(encodeURIComponent(agent.id));
+  };
   const agents = useQuery({
     queryKey: agentsKeys.agents,
     queryFn: () => api.agents(),
@@ -225,19 +228,19 @@ export function RunnerAgentsSection({
           <AgentTable
             agents={ordered(visible)}
             teamDefaultId={teamDefaultId}
-            onEdit={setEditing}
+            onEdit={openAgent}
           />
         )}
-        <AgentDialog agent={editing} onClose={() => setEditing(null)} />
         {canManage ? (
           <AddAgent
             open={adding}
             onClose={() => setAdding(false)}
             agents={agents.data ?? []}
-            onEdit={setEditing}
+            onEdit={openAgent}
           />
         ) : null}
       </section>
+      <Outlet />
     </Layout>
   );
 }

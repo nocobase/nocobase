@@ -8,6 +8,7 @@ import { Hono } from 'hono';
 import { type ResourceRef } from '@nocobase/authorization/core';
 import { describe, expect, it } from 'vitest';
 
+import { ONLINE_AGENT_CREDENTIAL } from '../server/cli/online-credential.js';
 import { createAgentActionCatalog } from '../server/core/agents/actions.js';
 import {
   AGENTS_VIEW_ACTION,
@@ -57,6 +58,7 @@ function authorization(): AppAuthorization {
   return {
     resources: {
       list: () => resources,
+      get: (id: string) => resources.find((item) => item.id === id),
       getAction: (id: string, action: string) => {
         const actions: Record<string, unknown> | undefined = resources.find(
           (item) => item.id === id,
@@ -145,6 +147,264 @@ describe('business actions from the authorization plugin', () => {
     expect(await gate.allowed({ ...identity, agent: undefined })).toEqual(
       new Set([AGENTS_VIEW_ACTION, RUN_SELF_ACTION]),
     );
+  });
+
+  it('enforces Chat Agent action permissions and blocks human-only actions on OnlineAgent callers', async () => {
+    const gate = createCallerGate();
+    gate.fallback(businessActionGate(authorization()));
+    // OnlineAgent keeps kind 'user' so person-only routes still accept it, while carrying its Chat Agent.
+    expect(
+      await gate.allowed({
+        kind: 'user',
+        userId: 'bob',
+        displayName: 'Bob',
+        agent: {
+          actions: ['crm.deals/view', 'crm.deals/delete', 'secrets/read'],
+        } as never,
+      }),
+    ).toEqual(new Set([AGENTS_VIEW_ACTION, 'crm.deals/view']));
+
+    const policy = runActionPolicy(authorization(), {
+      actions: createAgentActionCatalog(),
+      gate: createCallerGate(),
+    });
+    const app = new Hono()
+      .get(
+        '/deals',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: ['crm.deals/view'] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action: 'crm.deals/view' }) }),
+        (context) => context.body(null, 204),
+      )
+      .post(
+        '/export',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: ['crm.deals/view'] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action: 'crm.deals/export' }) }),
+        (context) => context.body(null, 204),
+      )
+      .get(
+        '/secrets',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: ['secrets/read'] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action: 'secrets/read' }) }),
+        (context) => context.body(null, 204),
+      )
+      .get(
+        '/person-only',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: [] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ identities: ['person'] }) }),
+        (context) => context.body(null, 204),
+      );
+    expect((await app.request('/deals')).status).toBe(204);
+    expect((await app.request('/export', { method: 'POST' })).status).toBe(403);
+    expect((await app.request('/secrets')).status).toBe(403);
+    expect((await app.request('/person-only')).status).toBe(204);
+  });
+
+  it('follows the waking user’s non-settings, non-human-only business actions when actionScope is caller_business', async () => {
+    const gate = createCallerGate();
+    gate.fallback(businessActionGate(authorization()));
+    const agent = { actionScope: 'caller_business' as const, actions: [] };
+
+    // Bob holds crm.deals/view, crm.deals/export, crm.deals/delete (humanOnly),
+    // reports.sales/read (settings), and secrets/read (settings + humanOnly).
+    // Only non-settings, non-human-only business actions are allowed.
+    expect(
+      await gate.allowed({
+        kind: 'run',
+        userId: 'bob',
+        displayName: 'Assistant',
+        agent: agent as never,
+      }),
+    ).toEqual(
+      new Set([
+        AGENTS_VIEW_ACTION,
+        RUN_SELF_ACTION,
+        'crm.deals/view',
+        'crm.deals/export',
+      ]),
+    );
+
+    expect(
+      await gate.allowed({
+        kind: 'user',
+        userId: 'bob',
+        displayName: 'Bob',
+        agent: agent as never,
+      }),
+    ).toEqual(
+      new Set([AGENTS_VIEW_ACTION, 'crm.deals/view', 'crm.deals/export']),
+    );
+
+    const policy = runActionPolicy(authorization(), {
+      actions: createAgentActionCatalog(),
+      gate: createCallerGate(),
+    });
+    const check = async (
+      credentialType: 'run' | typeof ONLINE_AGENT_CREDENTIAL,
+      action: string,
+      child = false,
+    ) => {
+      const app = new Hono().post(
+        '/op',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: credentialType,
+            id: 'cred',
+            userId: 'bob',
+            scheme: 'runToken',
+            data:
+              credentialType === 'run'
+                ? {
+                    run: { run: child ? { parentRunId: 'parent' } : {} },
+                    agent,
+                  }
+                : { agent },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action }) }),
+        (context) => context.body(null, 204),
+      );
+      return (await app.request('/op', { method: 'POST' })).status;
+    };
+
+    expect(await check('run', 'crm.deals/view')).toBe(204);
+    expect(await check('run', 'crm.deals/export')).toBe(204);
+    expect(await check('run', 'crm.deals/export', true)).toBe(403);
+    expect(await check('run', 'crm.deals/view', true)).toBe(204);
+    expect(await check('run', 'reports.sales/read')).toBe(403);
+    expect(await check('run', 'crm.deals/delete')).toBe(403);
+    expect(await check('run', 'secrets/read')).toBe(403);
+
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'crm.deals/export')).toBe(204);
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'reports.sales/read')).toBe(
+      403,
+    );
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'crm.deals/delete')).toBe(403);
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'secrets/read')).toBe(403);
+  });
+
+  it('bounds OnlineAgent credentials without a configured agent, blocks disabled agents, and hides settings metadata', async () => {
+    const gate = createCallerGate();
+    gate.fallback({
+      ...businessActionGate(authorization()),
+      manifestPermissions: async (identity) => ({
+        actions: await businessActionGate(authorization()).allowed(identity),
+        settings: ['reports.sales'],
+      }),
+    });
+
+    // Without a configured agent record, OnlineAgent still cannot reach settings or human-only actions.
+    const unbound = await gate.manifestPermissions!({
+      kind: 'user',
+      onlineAgent: true,
+      userId: 'bob',
+      displayName: 'Bob',
+    });
+    expect(unbound.actions).toEqual(
+      new Set([AGENTS_VIEW_ACTION, 'crm.deals/view', 'crm.deals/export']),
+    );
+    expect(unbound.settings).toEqual([]);
+
+    // A disabled or removed Chat Agent gets no business actions at all.
+    const disabledAgent = {
+      status: 'disabled' as const,
+      actionScope: 'caller_business' as const,
+      actions: ['crm.deals/view'],
+    };
+    expect(
+      await gate.allowed({
+        kind: 'user',
+        onlineAgent: true,
+        userId: 'bob',
+        displayName: 'Bob',
+        agent: disabledAgent as never,
+      }),
+    ).toEqual(new Set([AGENTS_VIEW_ACTION]));
+
+    const policy = runActionPolicy(authorization(), {
+      actions: createAgentActionCatalog(),
+      gate: createCallerGate(),
+    });
+    const check = async (
+      action: string,
+      data?: Record<string, unknown>,
+    ): Promise<number> => {
+      const app = new Hono().post(
+        '/op',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'cred',
+            userId: 'bob',
+            scheme: 'runToken',
+            ...(data ? { data } : {}),
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action }) }),
+        (context) => context.body(null, 204),
+      );
+      return (await app.request('/op', { method: 'POST' })).status;
+    };
+
+    // Unbound OnlineAgent credential: business actions allowed, settings and human-only blocked.
+    expect(await check('crm.deals/view')).toBe(204);
+    expect(await check('reports.sales/read')).toBe(403);
+    expect(await check('crm.deals/delete')).toBe(403);
+    expect(await check('secrets/read')).toBe(403);
+
+    // Disabled agent: every business action is blocked.
+    expect(await check('crm.deals/view', { agent: disabledAgent })).toBe(403);
+
+    // Strict bound credential without a resolved agent fails closed.
+    expect(
+      await check('crm.deals/view', {
+        agentId: 'missing-agent',
+        strictAgent: true,
+      }),
+    ).toBe(403);
   });
 
   const view = 'crm.deals/view';

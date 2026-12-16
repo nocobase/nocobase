@@ -563,7 +563,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     usedOnLabel: '用于',
     pageOpens: '这个角色能进入这个页面',
     pageClosed: '这个角色不能进入这个页面',
-    humanOnly: '仅限人',
+    humanOnly: '仅限人工',
     lapsed: '已失效',
     quoted: '「{{text}}」',
     filterAll: '全部',

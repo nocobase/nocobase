@@ -7,6 +7,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   openAgentSettings: '前往 Agent 設定',
   actionEditor: {
     title: 'Agent 操作授權',
+    scopeTitle: '權限範圍',
     hint: 'Agent 只能執行已勾選且喚醒者也有權限的操作。',
     app: '業務操作',
     portals: '多入口網站',
@@ -20,6 +21,22 @@ const zhTW: LocaleResource<typeof enUS> = {
     search: '搜尋操作',
     default: '預設',
     empty: '沒有相符的操作',
+    scopes: {
+      callerBusiness: {
+        title: '跟隨目前使用者（僅業務操作）',
+        description:
+          '動態跟隨目前對話使用者的業務權限（不包含系統設定與僅限人工操作）；新增業務模組無需逐一修改 Agent。',
+      },
+      custom: {
+        title: '自訂範圍',
+        description:
+          '手動勾選此 Agent 允許呼叫的操作上限，仍與目前使用者權限取交集；如需維運排障，可在此單獨勾選系統設定操作。',
+      },
+    },
+    templates: {
+      businessReadOnly: '唯讀業務操作',
+      opsReadOnly: '排障唯讀（系統設定）',
+    },
     hidden: '已隱藏的僅限人工操作',
   },
   myConversations: '我的會話',
@@ -228,7 +245,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       view: '檢視',
       viewFor: '檢視 {{name}}',
       readOnly: '你可以檢視這個 Agent，只有能管理 Agent 的人可以修改。',
+      unsaved: '有未儲存的變更',
+      unsavedRisky: '有未儲存的變更，包含高風險或系統設定操作',
+      discard: '放棄變更',
       tabs: {
+        basic: '基本設定',
+        permissions: '操作權限',
         settings: '設定',
         actions: '業務操作',
         skills: '預設技能',
@@ -467,6 +489,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           goodAt: '擅長什麼',
           effort: '推理強度',
           audience: '誰可以對話',
+          actionScope: '操作權限',
           webSearch: '聯網搜尋',
           permission: '權限',
           where: '在哪執行',
@@ -477,6 +500,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           goodAt: '用建議文字，沒有就留空',
           effort: '模型預設',
           audience: '所有成員',
+          actionScope: '跟隨目前使用者（僅業務操作）',
           webSearch: '可聯網的模型開啟',
           state: '立即啟用',
         },
@@ -487,6 +511,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           effort: '模型預設',
           where: '任一可用的執行環境',
           audience: '所有成員',
+          actionScope: '跟隨目前使用者（僅業務操作）',
           state: '立即啟用',
         },
       },

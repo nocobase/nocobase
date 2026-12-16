@@ -76,6 +76,7 @@ export function agent(
     model: 'claude-sonnet-5',
     modelEntries: [{ tool: 'claude', model: 'claude-sonnet-5', effort: null }],
     instructions: null,
+    actionScope: 'custom',
     actions: [],
     maxConcurrentRuns: 100,
     maxAttempts: 3,

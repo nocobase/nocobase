@@ -79,6 +79,7 @@ export function keyWorkspace(
   options: {
     readonly ceiling: KeyPermissionCeiling | undefined;
     readonly systemKey: boolean;
+    readonly showScopes?: boolean;
     readonly selectedLabel: string;
     readonly shown: ReadonlySet<string> | undefined;
     readonly lapsed: ReadonlySet<string>;
@@ -90,44 +91,56 @@ export function keyWorkspace(
   readonly settings: readonly PermissionSettingsPage[];
   readonly hidden: readonly KeyHiddenObject[];
 } {
-  const hidden = new Map<string, string[]>();
   const held = new Map<string, KeyPermissionCeilingAction>();
   for (const grant of options.ceiling?.grants ?? [])
     for (const action of grant.actions)
       held.set(`${resourceKey(grant.resource)}/${action.action}`, action);
   const bindingOf = (action: PermissionAction): PermissionBinding | undefined =>
     workspace.bindings.get(action.id);
-  const limit = (
-    object: PermissionObject,
-    label = object.label,
-  ): PermissionObject | undefined => {
+  const limit = (object: PermissionObject): PermissionObject | undefined => {
     const missing: string[] = [];
     const actions = object.actions.flatMap((action): PermissionAction[] => {
       const binding = bindingOf(action);
       if (!binding || binding.resource.type === 'page') return [];
       const key = `${resourceKey(binding.resource)}/${binding.action}`;
+      const stripScopes = (item: PermissionAction): PermissionAction => {
+        if (options.showScopes !== false || !item.scopes) return item;
+        const { scopes: _scopes, ...rest } = item;
+        return rest;
+      };
       // Read-only, a key shows the actions it has.
       if (options.shown) {
         if (!options.shown.has(key)) return [];
-        return [options.lapsed.has(key) ? { ...action, lapsed: true } : action];
+        const base = stripScopes(action);
+        return [options.lapsed.has(key) ? { ...base, lapsed: true } : base];
       }
       const entry = held.get(key);
       if (!entry && !options.ceiling?.unrestricted) {
         missing.push(action.label);
         return [];
       }
-      // No key holds an action only a person may take: it is left out and listed under the table.
+      // No key holds an action only a person may take: keep it visible in place, greyed out with its reason.
       if (entry?.humanOnly || action.humanOnly) {
-        hidden.set(label, [...(hidden.get(label) ?? []), action.label]);
-        return [];
+        const reason = entry?.humanOnly
+          ? options.text(entry.humanOnly)
+          : action.humanOnly;
+        const { risk: _risk, view: _view, ...base } = stripScopes(action);
+        return [
+          {
+            ...base,
+            managed: true,
+            ...(reason ? { humanOnly: reason } : {}),
+          },
+        ];
       }
       // Whichever says higher, the table or the server, so a high-risk action always asks first.
       const risk = higherRisk(action.risk, entry?.risk);
+      const base = stripScopes(action);
       return [
         {
-          ...action,
+          ...base,
           ...(risk ? { risk } : {}),
-          ...(action.scopes
+          ...(options.showScopes !== false && action.scopes
             ? {
                 scopes: action.scopes.map((slot) =>
                   narrowSlot(
@@ -149,22 +162,44 @@ export function keyWorkspace(
       ...(missing.length ? { footnote: options.missing(missing) } : {}),
     };
   };
-  const objects = workspace.objects.flatMap((object) => {
-    const kept = limit(object);
-    return kept ? [kept] : [];
-  });
-  const settings = workspace.settings.flatMap((page) => {
-    const kept = page.objects.flatMap((object) => {
-      const limited = limit(object, page.label);
-      return limited ? [limited] : [];
-    });
-    return kept.length ? [{ ...page, objects: kept }] : [];
-  });
+  const objects = partitionConfigurable(
+    workspace.objects.flatMap((object) => {
+      const kept = limit(object);
+      return kept ? [kept] : [];
+    }),
+    (object) => object.actions.some((action) => !action.managed),
+  );
+  const settings = partitionConfigurable(
+    workspace.settings.flatMap((page) => {
+      const kept = page.objects.flatMap((object) => {
+        const limited = limit(object);
+        return limited ? [limited] : [];
+      });
+      return kept.length ? [{ ...page, objects: kept }] : [];
+    }),
+    (page) =>
+      page.objects.some((object) =>
+        object.actions.some((action) => !action.managed),
+      ),
+  );
   return {
     objects,
     settings,
-    hidden: [...hidden].map(([label, actions]) => ({ label, actions })),
+    hidden: [],
   };
+}
+
+function partitionConfigurable<T>(
+  items: readonly T[],
+  configurable: (item: T) => boolean,
+): T[] {
+  const active: T[] = [];
+  const locked: T[] = [];
+  for (const item of items) {
+    if (configurable(item)) active.push(item);
+    else locked.push(item);
+  }
+  return [...active, ...locked];
 }
 
 /**

@@ -1219,6 +1219,7 @@ const CHAT_DEFAULTS = [
   'goodAt',
   'effort',
   'audience',
+  'actionScope',
   'webSearch',
   'state',
 ] as const;
@@ -1229,6 +1230,7 @@ const CODING_DEFAULTS = [
   'effort',
   'where',
   'audience',
+  'actionScope',
   'state',
 ] as const;
 

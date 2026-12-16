@@ -83,6 +83,7 @@ import {
   availableAgents,
   createAgentActionCatalog,
   createAgentService,
+  findAgent,
   listAgents,
   type AgentActionCatalog,
   type AgentService,
@@ -661,7 +662,11 @@ export function createAgents(deps: AgentsDeps): Agents {
   const onlineAgent = new OnlineAgentService({
     nativeEnabled: modelServicesEnabled,
     configurator,
-    sandboxProvider: createSandboxProvider({ skills, ...deps.sandbox }),
+    sandboxProvider: createSandboxProvider({
+      skills,
+      findAgent: (id) => findAgent(tx.read(), id),
+      ...deps.sandbox,
+    }),
     runner: runnerOnlineAgent,
     uiStreams,
     sessions,

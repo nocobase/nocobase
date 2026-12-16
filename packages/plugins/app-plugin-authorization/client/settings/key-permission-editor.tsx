@@ -167,6 +167,11 @@ export interface KeyPermissionEditorProps {
    * records the giver can see. Without it, chosen records show as a count.
    */
   readonly scopeRecords?: (props: KeyScopeRecordsProps) => ReactNode;
+  /**
+   * Whether to show record-level data scope selectors beside enabled actions (default `true`).
+   * Set `false` for action-only authorization targets (such as Agents) that inherit record scopes from the waking user.
+   */
+  readonly showScopes?: boolean;
   readonly className?: string;
 }
 
@@ -244,6 +249,7 @@ function KeyPermissionTable({
   catalogPath = 'authorization/permissionSets/grantableOptions',
   systemKey = false,
   scopeRecords,
+  showScopes = true,
   className,
 }: KeyPermissionEditorProps): ReactElement {
   const { t, i18n } = useTranslation(AUTHORIZATION_NAMESPACE);
@@ -317,6 +323,7 @@ function KeyPermissionTable({
         ? keyWorkspace(workspace, {
             ceiling,
             systemKey,
+            showScopes,
             selectedLabel: t('settings.keyPermissions.selectedRecords'),
             shown: shownKeys,
             lapsed: lapsedKeys,
@@ -333,6 +340,7 @@ function KeyPermissionTable({
       workspace,
       ceiling,
       systemKey,
+      showScopes,
       shownKeys,
       lapsedKeys,
       text,
@@ -440,7 +448,7 @@ function KeyPermissionTable({
   );
   const withRecords = useCallback(
     (objects: readonly PermissionObject[]): readonly PermissionObject[] =>
-      !systemKey || !workspace || !draft
+      !showScopes || !systemKey || !workspace || !draft
         ? objects
         : objects.map((object) => ({
             ...object,
@@ -487,6 +495,7 @@ function KeyPermissionTable({
             }),
           })),
     [
+      showScopes,
       systemKey,
       workspace,
       draft,

@@ -59,6 +59,7 @@ export const OnlineAgentResendSchema: z.ZodObject<
 import { QuotaReportSchema } from '@nocobase/agent-protocol';
 
 import {
+  AGENT_ACTION_SCOPES,
   AGENT_CHANGE_ACTIONS,
   AGENT_SOURCES,
   AGENT_STATUSES,
@@ -66,6 +67,7 @@ import {
   CHAT_SERVICE_PROBLEMS,
   MODEL_AVAILABILITY_STATUSES,
   type Agent,
+  type AgentActionScope,
   type ChatRole,
   type AgentActionOption,
   type AgentReach,
@@ -1062,6 +1064,10 @@ const agentObject = z.object({
       'The tools and models it works with, in order; a runner takes a run with the first it reports.',
   }),
   instructions: z.string().nullable(),
+  actionScope: z.enum(AGENT_ACTION_SCOPES).meta({
+    description:
+      'How business actions are bounded: `caller_business` follows the waking user’s non-settings, non-human-only business actions; `custom` intersects `actions` with the waking user’s permissions.',
+  }),
   actions: z.array(z.string()),
   maxConcurrentRuns: z.number().int(),
   maxAttempts: z.number().int(),
@@ -1269,6 +1275,8 @@ export const RunnerAgentCreateInputSchema: z.ZodObject<
     displayModel: z.ZodOptional<z.ZodString>;
     description: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     effort: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    actionScope: z.ZodOptional<z.ZodType<AgentActionScope>>;
+    actions: z.ZodOptional<z.ZodArray<z.ZodString>>;
   },
   z.core.$strict
 > = z.strictObject({
@@ -1287,6 +1295,14 @@ export const RunnerAgentCreateInputSchema: z.ZodObject<
   effort: z.string().trim().max(32).nullable().optional().meta({
     description:
       "Its default reasoning effort, one of its tool's; the tool's default when absent.",
+  }),
+  actionScope: z.enum(AGENT_ACTION_SCOPES).optional().meta({
+    description:
+      'How business actions are bounded; `caller_business` when absent (or `custom` if `actions` is provided).',
+  }),
+  actions: z.array(z.string().min(1)).optional().meta({
+    description:
+      'Initial permitted action keys when `actionScope` is `custom`.',
   }),
 }) satisfies z.ZodType<RunnerAgentCreateInput>;
 

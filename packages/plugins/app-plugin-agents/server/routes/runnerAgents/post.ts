@@ -55,8 +55,16 @@ const agentsCreateRunnerAgent: AppApiRouteContribution<AppPluginApplication> =
       }),
       apiValidator('json', RunnerAgentCreateInputSchema),
       async (context) => {
+        const input = context.req.valid('json');
+        if (input.actions?.length) {
+          const keys = new Set(services.actions.keys());
+          if (input.actions.some((key) => !keys.has(key)))
+            throw adminRoutes.forbidden(
+              'This action cannot be granted to an agent.',
+            );
+        }
         const data = await services.agents.createFromAvailable(
-          context.req.valid('json'),
+          input,
           caller(context).userId,
         );
         context.status(201);
