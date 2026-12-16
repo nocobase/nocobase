@@ -76,6 +76,8 @@ export interface NotificationTemplateView {
     readonly description: NotificationTemplateText;
   }[];
   readonly channels: readonly NotificationTemplateChannel[];
+  /** Each declared channel type has its own defaults and revisions. */
+  readonly templateByChannel?: boolean;
   /**
    * The kind's channel policies, when it is sent with `notify()`. Absent for a template its owner sends itself (an
    * invitation to an email address), which is listed for reference only and has no personal preference.
@@ -96,6 +98,7 @@ export interface NotificationTemplateEdition {
 }
 
 export interface NotificationTemplatePreview {
+  readonly channelType?: string;
   readonly edition?: NotificationTemplateEdition;
   readonly synthetic: true;
   readonly requestedLocale: string;

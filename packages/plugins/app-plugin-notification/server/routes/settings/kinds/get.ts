@@ -19,6 +19,7 @@ import {
   tags,
   readAccess,
   kindParams,
+  kindChannelQuery,
   access,
 } from '@nocobase/app-plugin-notification/server/route-kit/settings';
 import {
@@ -50,7 +51,9 @@ const route: AppApiRouteContribution<
       tags,
       summary: 'Get a notification kind',
       operationId: 'notificationsGetKind',
-      description: readAccess,
+      description:
+        'Optionally restricts policies and configured channels to a declared channel type. ' +
+        readAccess,
       responses: {
         200: dataResponse(templateSchema),
         404: apiErrorResponse(
@@ -61,11 +64,14 @@ const route: AppApiRouteContribution<
       },
     }),
     apiValidator('param', kindParams),
+    apiValidator('query', kindChannelQuery),
     (context) =>
       context.json({
         data:
-          kinds().get(context.req.valid('param').kindId) ??
-          kindNotFound(context as Context),
+          kinds().get(
+            context.req.valid('param').kindId,
+            context.req.valid('query').channelType,
+          ) ?? kindNotFound(context as Context),
       }),
   );
   return new Hono().route('/', router);
