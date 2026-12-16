@@ -143,7 +143,7 @@ export function remaining(): SettingsMenuRemainingSpec {
  *   group({
  *     id: 'access',
  *     title: 'Access',
- *     children: [item('users'), item('roles'), item('authentication')],
+ *     children: [item('settingsUsers'), item('settingsRoles')],
  *   }),
  *   divider(),
  *   remaining(),
@@ -315,6 +315,20 @@ export function resolveSettingsMenu(
   return normalizeSettingsMenu(materialize(entries));
 }
 
+/** The first clickable page in a resolved settings menu, used as the `/settings` and `/me` landing target. */
+export function firstSettingsMenuPage(
+  nodes: readonly SettingsMenuNode[],
+): AppClientRegisteredRoute | undefined {
+  for (const node of nodes) {
+    if (node.kind === 'item') return node.item.route;
+    if (node.kind === 'submenu' || node.kind === 'group') {
+      const nested = firstSettingsMenuPage(node.children);
+      if (nested) return nested;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Strips empty `submenu` and `group` containers and removes leading, trailing, and consecutive `divider` nodes so
  * permission filtering or search never leaves broken headings or double lines behind.
@@ -384,6 +398,8 @@ function buildLookup(categories: readonly RouteNavigationItem[]): {
     byKey.set(routeKey(category.route), categoryMatch);
     byId.set(category.route.id, categoryMatch);
     registerName(category.route.name, categoryMatch);
+    if (category.route.category)
+      registerName(category.route.category, categoryMatch);
     for (const child of category.children) {
       const itemMatch: LookupMatch = { kind: 'item', item: child };
       byKey.set(routeKey(child.route), itemMatch);

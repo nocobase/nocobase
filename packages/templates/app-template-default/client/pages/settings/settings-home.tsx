@@ -6,11 +6,13 @@ import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
 
-import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import {
-  buildSettingsNavigation,
-  firstNavigationPage,
-} from '../../routing/route-navigation.js';
+  firstSettingsMenuPage,
+  resolveSettingsMenu,
+  systemSettingsMenu,
+} from '../../config/settings-menu.js';
+import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
+import { buildSettingsNavigation } from '../../routing/route-navigation.js';
 
 /**
  * `/settings` itself: opens the first system settings page the viewer may open, in the order of the settings menu.
@@ -21,7 +23,13 @@ export default function SettingsHomePage(): ReactElement {
   const routes = useRouteTree();
   const { denied, loading } = useRouteAccess();
   const target = useMemo(
-    () => firstNavigationPage(buildSettingsNavigation(routes, denied)),
+    () =>
+      firstSettingsMenuPage(
+        resolveSettingsMenu(
+          buildSettingsNavigation(routes, denied),
+          systemSettingsMenu,
+        ),
+      ),
     [routes, denied],
   );
   if (loading) return <Loading />;

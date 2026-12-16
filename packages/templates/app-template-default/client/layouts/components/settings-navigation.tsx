@@ -349,7 +349,7 @@ function toSubmenuRouteItem(
       ).map(({ item }) => item);
       if (sectionChildren.length > 0) {
         children.push({
-          route: syntheticRoute(child.id, resolveTitle(child)),
+          route: syntheticRoute(child.id, child.title, child.titleNamespace),
           section: true,
           children: sectionChildren,
         });
@@ -357,7 +357,9 @@ function toSubmenuRouteItem(
     }
   }
   return {
-    route: node.route ?? syntheticRoute(node.id, resolveTitle(node), node.icon),
+    route:
+      node.route ??
+      syntheticRoute(node.id, node.title, node.titleNamespace, node.icon),
     children,
   };
 }
@@ -365,6 +367,7 @@ function toSubmenuRouteItem(
 function syntheticRoute(
   id: string,
   title: string,
+  titleNamespace?: string,
   icon?: SettingsMenuSubmenuNode['icon'],
 ): AppClientRegisteredRoute {
   return {
@@ -373,7 +376,7 @@ function syntheticRoute(
     path: '',
     auth: 'required',
     authz: 'skip',
-    packageName: '',
+    packageName: titleNamespace ?? '',
     source: 'application',
     navigation: {
       title,

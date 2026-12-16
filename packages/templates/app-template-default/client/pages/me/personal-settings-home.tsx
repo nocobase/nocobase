@@ -8,12 +8,16 @@ import { PageHeader } from '#components/page-header';
 import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
 import { useSidebar } from '#components/ui/sidebar';
 
-import { NavigationMenu } from '../../layouts/components/navigation-menu.js';
+import {
+  firstSettingsMenuPage,
+  personalSettingsMenu,
+  resolveSettingsMenu,
+} from '../../config/settings-menu.js';
+import { SettingsNavigation } from '../../layouts/components/settings-navigation.js';
 import { PersonalSettingsDialogScope } from '../../routing/personal-settings-dialog-scope.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import {
   buildPersonalSettingsNavigation,
-  firstNavigationPage,
   selectedNavigationId,
 } from '../../routing/route-navigation.js';
 
@@ -33,15 +37,19 @@ export default function PersonalSettingsHomePage(): ReactElement {
     () => buildPersonalSettingsNavigation(routes, denied),
     [routes, denied],
   );
-  const target = firstNavigationPage(items);
+  const menuNodes = useMemo(
+    () => resolveSettingsMenu(items, personalSettingsMenu),
+    [items],
+  );
+  const target = firstSettingsMenuPage(menuNodes);
   if (loading) return <Loading />;
   if (target && isMobile && !inDialog)
     return (
       <PageContainer>
         <PageHeader title={t('settings.personal.title')} />
         <div className='app-navigation -mx-2'>
-          <NavigationMenu
-            items={items}
+          <SettingsNavigation
+            nodes={menuNodes}
             label={t('settings.personal.navigation')}
             selectedKey={selectedNavigationId(routes, pathname, denied, items)}
           />

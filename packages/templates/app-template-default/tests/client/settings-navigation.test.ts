@@ -13,6 +13,7 @@ import { createApplicationRoutes } from '../../client/routes.js';
 import {
   buildDefaultSettingsMenu,
   divider,
+  firstSettingsMenuPage,
   group,
   item,
   normalizeSettingsMenu,
@@ -429,6 +430,27 @@ describe('Settings menu primitives', () => {
         ['aiAgents'],
       ],
     ]);
+  });
+
+  it('resolves category short ids like ai and returns the first page in custom menu order', () => {
+    const routes = resolve(
+      defineSystemSettingsRoutes([
+        {
+          parent: 'ai',
+          name: 'aiAgents',
+          path: '/agents',
+          authz: 'skip',
+          navigation: { title: 'Agents' },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildSettingsNavigation(routes, new Set());
+    const composed = resolveSettingsMenu(categories, () => [
+      item('ai'),
+      remaining(),
+    ]);
+    expect(firstSettingsMenuPage(composed)?.path).toBe('/settings/agents');
   });
 
   it('normalizes standalone divider-only trees to empty', () => {

@@ -1135,22 +1135,33 @@ function assembleRoutes(
       definition: AppClientRouteDefinition,
       nested: boolean,
     ): RouteNode => {
+      const routeName = definition.name;
       if (nested && definition.parent !== undefined)
         throw new Error(
-          `app route "${definition.name}" cannot declare parent inside children.`,
+          `app route "${routeName}" cannot declare parent inside children.`,
         );
       const isGroup = !definition.componentLoader;
       const declaresCategory =
         'category' in definition && definition.category !== undefined;
       const declaresKind =
         'kind' in definition && definition.kind !== undefined;
-      if (!settings && (declaresCategory || declaresKind))
+      const declaresSubmenu =
+        'submenu' in definition && definition.submenu !== undefined;
+      const declaresDefaultOpen =
+        'defaultOpen' in definition && definition.defaultOpen !== undefined;
+      if (
+        !settings &&
+        (declaresCategory ||
+          declaresKind ||
+          declaresSubmenu ||
+          declaresDefaultOpen)
+      )
         throw new Error(
-          `app route "${definition.name}" from "${input.packageName}" cannot declare category or kind; they belong to settings routes.`,
+          `app route "${routeName}" from "${input.packageName}" cannot declare category, kind, submenu or defaultOpen; they belong to settings routes.`,
         );
       if (declaresCategory && definition.category !== true)
         throw new Error(
-          `Settings route "${definition.name}" from "${input.packageName}" must declare category: true or leave it out.`,
+          `Settings route "${routeName}" from "${input.packageName}" must declare category: true or leave it out.`,
         );
       if (
         declaresKind &&
@@ -1158,12 +1169,28 @@ function assembleRoutes(
         definition.kind !== 'submenu'
       )
         throw new Error(
-          `Settings route "${definition.name}" from "${input.packageName}" must declare kind: 'module' or 'submenu', or leave it out.`,
+          `Settings route "${routeName}" from "${input.packageName}" must declare kind: 'module' or 'submenu', or leave it out.`,
+        );
+      if (declaresKind && !isGroup)
+        throw new Error(
+          `Settings page "${routeName}" from "${input.packageName}" cannot declare kind; kind belongs to settings groups.`,
         );
       const isCategory = declaresCategory;
       const isSubmenu = declaresKind && definition.kind === 'submenu';
+      if (declaresSubmenu && (!isGroup || !isCategory))
+        throw new Error(
+          `Settings route "${routeName}" from "${input.packageName}" can declare submenu only on a category: true group.`,
+        );
       const categorySubmenu =
         isCategory && 'submenu' in definition && definition.submenu === true;
+      if (declaresDefaultOpen && !isSubmenu && !categorySubmenu)
+        throw new Error(
+          `Settings route "${routeName}" from "${input.packageName}" can declare defaultOpen only on a submenu group or a category with submenu: true.`,
+        );
+      if (settings && isSubmenu && (nested || definition.parent !== undefined))
+        throw new Error(
+          `${capitalize(SETTINGS_SURFACES[settings].label)} submenu "${routeName}" from "${input.packageName}" must be a group declared at the root, without parent.`,
+        );
       if (settings && isCategory) {
         if (!isGroup || nested || definition.parent !== undefined)
           throw new Error(

@@ -390,11 +390,6 @@ const zhCN: ConfigClientResource = {
           description: '只能通过地址打开',
         },
       },
-      menuStyles: {
-        collapsible: '可折叠分组',
-        grouped: '固定分组',
-        submenu: '子菜单',
-      },
       openModes: { page: '页面', dialog: '对话框' },
       footer: '侧栏页脚',
       footerDescription:
@@ -576,10 +571,6 @@ const zhCN: ConfigClientResource = {
       title: '侧边栏页脚链接',
       description:
         '点击自定义侧边栏页脚标题时打开的 HTTP(S) 链接；须同时设置标题。',
-    },
-    settingsMenuStyle: {
-      title: '设置菜单样式',
-      description: '设置菜单如何对分类进行分组。',
     },
     sidebarVariant: {
       title: '侧边栏样式',

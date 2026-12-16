@@ -380,6 +380,81 @@ describe('defineSystemSettingsRoutes', () => {
     ]);
   });
 
+  it('rejects misplaced kind: submenu, submenu, and defaultOpen declarations', () => {
+    expect(() =>
+      resolveAppClientContributions([
+        app,
+        {
+          packageName: '@example/bad',
+          routes: defineSystemSettingsRoutes([
+            {
+              parent: SYSTEM_SETTINGS_CATEGORIES.system,
+              name: 'nestedSubmenu',
+              kind: 'submenu',
+              navigation: { title: 'Nested' },
+              children: [],
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/must be a group declared at the root, without parent/);
+
+    expect(() =>
+      resolveAppClientContributions([
+        app,
+        {
+          packageName: '@example/bad',
+          routes: defineSystemSettingsRoutes([
+            {
+              parent: SYSTEM_SETTINGS_CATEGORIES.system,
+              name: 'moduleWithSubmenu',
+              kind: 'module',
+              submenu: true,
+              navigation: { title: 'Mod' },
+              children: [],
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/can declare submenu only on a category: true group/);
+
+    expect(() =>
+      resolveAppClientContributions([
+        app,
+        {
+          packageName: '@example/bad',
+          routes: defineSystemSettingsRoutes([
+            {
+              name: 'flatCategoryWithDefaultOpen',
+              category: true,
+              defaultOpen: true,
+              navigation: { title: 'Cat' },
+              children: [],
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/can declare defaultOpen only on a submenu group/);
+
+    expect(() =>
+      resolveAppClientContributions([
+        app,
+        {
+          packageName: '@example/bad',
+          routes: defineAppRoutes([
+            {
+              name: 'appSubmenu',
+              path: '/app-submenu',
+              navigation: { title: 'App' },
+              submenu: true,
+              children: [],
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/belong to settings routes/);
+  });
+
   it('lets a plugin add a category between built-in ones and rejects one that repeats a category', () => {
     const { routes } = resolveAppClientContributions([
       app,
@@ -651,7 +726,7 @@ describe('defineSystemSettingsRoutes', () => {
           ]),
         },
       ]),
-    ).toThrow(/cannot declare category or kind/);
+    ).toThrow(/cannot declare category, kind, submenu or defaultOpen/);
   });
 
   it('mounts a root page at /settings itself and keeps package-scoped modules addressable', () => {

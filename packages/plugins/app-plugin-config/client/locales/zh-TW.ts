@@ -396,11 +396,6 @@ const zhTW: ConfigClientResource = {
           description: '只能透過網址開啟',
         },
       },
-      menuStyles: {
-        collapsible: '可摺疊分組',
-        grouped: '固定分組',
-        submenu: '子選單',
-      },
       openModes: { page: '頁面', dialog: '對話框' },
       footer: '側欄頁尾',
       footerDescription:
@@ -584,10 +579,6 @@ const zhTW: ConfigClientResource = {
       title: '側邊欄頁尾連結',
       description:
         '點擊自訂側邊欄頁尾標題時開啟的 HTTP(S) 網址；須同時設定標題。',
-    },
-    settingsMenuStyle: {
-      title: '設定選單樣式',
-      description: '設定選單如何將分類分組。',
     },
     sidebarVariant: {
       title: '側邊欄樣式',

@@ -481,11 +481,6 @@ const deDE: ConfigClientResource = {
           description: 'Nur über die Adresse erreichbar',
         },
       },
-      menuStyles: {
-        collapsible: 'Einklappbare Gruppen',
-        grouped: 'Feste Gruppen',
-        submenu: 'Untermenüs',
-      },
       openModes: { page: 'Seite', dialog: 'Dialog' },
       footer: 'Fußzeile der Seitenleiste',
       footerDescription:
@@ -692,10 +687,6 @@ const deDE: ConfigClientResource = {
       title: 'Link der Seitenleisten-Fußzeile',
       description:
         'HTTP(S)-URL, die über den eigenen Fußzeilentitel geöffnet wird; erfordert einen Titel.',
-    },
-    settingsMenuStyle: {
-      title: 'Stil des Einstellungsmenüs',
-      description: 'Wie die Einstellungsmenüs ihre Kategorien gruppieren.',
     },
     sidebarVariant: {
       title: 'Seitenleistenstil',
