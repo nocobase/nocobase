@@ -60,6 +60,11 @@ export default class AppConfigGet extends AppCommand {
             `  policy: editable=${item.editable}, apply=${item.apply}, recommendedTarget=${item.recommendedTarget}`,
           );
       }
+      for (const entry of result.namedEntries ?? []) {
+        this.log(
+          `${entry.path}: keyPattern=${entry.keyPattern}, discriminator=${entry.discriminator}, variants=${entry.variants.join(', ')}, locked=${entry.locked}, recommendedTarget=${entry.recommendedTarget}`,
+        );
+      }
       if (result.missing.length > 0)
         this.log(`Missing: ${result.missing.join(', ')}.`);
       for (const warning of result.warnings ?? []) this.warn(warning.message);
