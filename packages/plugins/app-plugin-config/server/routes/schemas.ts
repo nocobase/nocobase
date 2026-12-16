@@ -360,7 +360,6 @@ export const AppearanceInput: z.ZodType<AppearanceInput> = z.strictObject({
   defaultColorScheme: textInput,
   defaultTheme: textInput,
   sidebarVariant: textInput,
-  settingsMenuStyle: textInput,
   systemSettingsEntry: textInput,
   personalSettingsOpenMode: textInput,
   sidebarFooterTitle: textInput,

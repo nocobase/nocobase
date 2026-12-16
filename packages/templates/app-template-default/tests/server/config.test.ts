@@ -363,7 +363,6 @@ describe('application config', () => {
         'client.layout.sidebarFooter.title': 'Acme Cloud',
         'client.layout.sidebarFooter.subtitle': 'Enterprise Platform',
         'client.layout.sidebarFooter.href': 'https://example.com',
-        'client.layout.settingsMenuStyle': 'submenu',
         'client.layout.sidebarVariant': 'floating',
         'i18n.defaultLocale': 'ja-JP',
         'logging.level': 'debug',
@@ -396,6 +395,7 @@ describe('application config', () => {
         'client.systemSettings.enabled',
         'client.app.logo',
         'client.layout.sidebarFooter',
+        'client.layout.settingsMenuStyle',
         'auth.emailAndPassword.enabled',
         'auth.secret',
         'agents.app.id',
@@ -419,7 +419,6 @@ describe('application config', () => {
         'client.app.defaultColorScheme': 'unknown',
         'client.app.logo.light': 'javascript:alert(1)',
         'client.systemSettings.entry': 'unknown',
-        'client.layout.settingsMenuStyle': 'unknown',
         'client.layout.sidebarVariant': 'unknown',
         'client.layout.sidebarFooter.subtitle': 'Without a title',
         'client.layout.sidebarFooter.href': 'javascript:alert(1)',
@@ -519,6 +518,7 @@ describe('application config', () => {
         '    logo: /assets/custom-logo.svg',
         '  layout:',
         '    sidebarFooter: compact',
+        '    settingsMenuStyle: collapsible',
       ].join('\n'),
     );
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
@@ -545,7 +545,7 @@ describe('application config', () => {
       }
       expect(
         runtime.config.canWriteToStore('client.layout.settingsMenuStyle'),
-      ).toBe(true);
+      ).toBe(false);
       expect(
         runtime.config.canWriteToStore('client.layout.sidebarVariant'),
       ).toBe(true);

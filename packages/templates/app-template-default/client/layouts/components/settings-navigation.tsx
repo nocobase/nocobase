@@ -1,6 +1,7 @@
+import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight, Search, X } from 'lucide-react';
-import { Fragment, useId, useRef, type ReactElement } from 'react';
+import { Fragment, useId, useMemo, useRef, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
 import {
@@ -17,82 +18,94 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarSeparator,
   useSidebar,
 } from '#components/ui/sidebar';
 
-import type { SettingsMenuStyle } from '../../config/shell.js';
 import {
-  routeKey,
-  type RouteNavigationItem,
-} from '../../routing/route-navigation.js';
+  buildDefaultSettingsMenu,
+  normalizeSettingsMenu,
+  type SettingsMenuGroupNode,
+  type SettingsMenuNode,
+  type SettingsMenuSubmenuNode,
+} from '../../config/settings-menu.js';
+import type { RouteNavigationItem } from '../../routing/route-navigation.js';
 import { NavigationItem, NavigationSubItem } from './navigation-menu.js';
 import { useSettingsFolds, type SettingsFolds } from './settings-folds.js';
 
 /**
- * The system and personal settings menus, in the page's sidebar and in the personal settings dialog alike: each
- * category over its entries, drawn as `client.layout.settingsMenuStyle` asks.
+ * The system and personal settings menus, in the page's sidebar and in the personal settings dialog alike. Renders
+ * composable menu primitives (`item`, `submenu`, `group`, `divider`) freely:
  *
- * - `collapsible` (shadcn's sidebar-02): a heading that folds its entries, the arrow at its end.
- * - `grouped` (sidebar-01): a static heading, always open.
- * - `submenu` (sidebar-07): the category as an entry with its icon, its entries indented under a guide line.
+ * - `item`: a direct link row at the current level.
+ * - `submenu`: a collapsible row with its icon and an indented list of children (`defaultOpen` defaults to `false`).
+ * - `group`: a titled section, static by default or collapsible when `collapsible: true` (`defaultOpen` defaults to `true`).
+ * - `divider`: a visual separator line; leading, trailing, and duplicate dividers are stripped automatically.
  *
- * Folding categories start open and keep what the viewer chose while they move between settings pages; a page opened
- * from a folded category opens it again. A search (`query`) keeps the entries matching by their own or their
- * category's name, holds every matching category open and cannot fold it, so clearing it brings back exactly what the
- * viewer folded before. In the desktop icon mode the headings hide: the entries of `collapsible` and `grouped`
- * categories stay as icons with a separator between categories, and each `submenu` category is its icon, opening its
- * entries in a popover.
+ * Collapsible containers keep what the viewer toggled across settings pages, and opening a page inside a folded
+ * container opens its ancestors automatically. A search (`query`) keeps entries matching by their own or any ancestor
+ * container's name, holds matching containers open while active, and restores the prior fold state when cleared. In
+ * desktop icon-only mode, `item`s render as icons with tooltips, `submenu`s open their children in a popover, `group`
+ * headings hide behind separators, and `divider`s stay as separators.
  */
 export function SettingsNavigation({
+  nodes: providedNodes,
   items,
   label,
   selectedKey,
-  menuStyle,
   query = '',
   folds,
 }: {
-  /** The categories of `buildSettingsNavigation` or `buildPersonalSettingsNavigation`, each over its modules. */
-  readonly items: readonly RouteNavigationItem[];
+  /** Composed settings menu nodes (`resolveSettingsMenu`). When omitted, derived from `items`. */
+  readonly nodes?: readonly SettingsMenuNode[];
+  /** Convenience fallback: categories from `buildSettingsNavigation` or `buildPersonalSettingsNavigation`. */
+  readonly items?: readonly RouteNavigationItem[];
   readonly label: string;
   readonly selectedKey: string | undefined;
-  readonly menuStyle: SettingsMenuStyle;
   /** What `SettingsSearch` holds; empty shows every entry. */
   readonly query?: string;
-  /** The folded categories, when they must outlive the menu, as in the phone's sheet; otherwise the menu keeps its own. */
+  /** The folded containers, when they must outlive the menu, as in the phone's sheet; otherwise the menu keeps its own. */
   readonly folds?: SettingsFolds;
 }): ReactElement {
   const { t } = useTranslation();
   const { state, isMobile } = useSidebar();
   const iconOnly = state === 'collapsed' && !isMobile;
-  const own = useSettingsFolds(items, selectedKey);
+  const resolvedNodes = useMemo(
+    () => providedNodes ?? buildDefaultSettingsMenu(items ?? []),
+    [providedNodes, items],
+  );
+  const own = useSettingsFolds(resolvedNodes, selectedKey);
   const folded = folds ?? own;
   const needle = iconOnly ? '' : query.trim().toLocaleLowerCase();
-  const title = (item: RouteNavigationItem): string => {
-    const key = item.route.navigation?.title ?? '';
-    return t(key, { ns: item.route.packageName, defaultValue: key });
-  };
-  const groups = items
-    .map((group) => {
-      if (!needle || title(group).toLocaleLowerCase().includes(needle))
-        return { group, children: group.children };
-      return {
-        group,
-        children: group.children.filter((child) =>
-          title(child).toLocaleLowerCase().includes(needle),
-        ),
-      };
-    })
-    .filter(({ children }) => children.length > 0);
   const searching = Boolean(needle);
-  const expanded = (group: RouteNavigationItem) =>
-    searching || !folded.isFolded(group);
-  const onExpandedChange = (group: RouteNavigationItem, open: boolean) => {
-    if (!searching) folded.set(group, !open);
+
+  const resolveTitle = (
+    node: Exclude<SettingsMenuNode, { readonly kind: 'divider' }>,
+  ): string => {
+    if (node.kind === 'item') {
+      const key = node.item.route.navigation?.title ?? '';
+      return t(key, { ns: node.item.route.packageName, defaultValue: key });
+    }
+    return node.titleNamespace
+      ? t(node.title, { ns: node.titleNamespace, defaultValue: node.title })
+      : t(node.title, { defaultValue: node.title });
+  };
+
+  const visibleNodes = searching
+    ? filterSettingsMenu(resolvedNodes, needle, resolveTitle)
+    : resolvedNodes;
+
+  const isExpanded = (id: string, defaultOpen: boolean): boolean =>
+    searching || !folded.isFolded(id, defaultOpen);
+
+  const onExpandedChange = (id: string, open: boolean): void => {
+    if (!searching) folded.set(id, !open);
   };
 
   let content: ReactElement | ReactElement[];
-  if (groups.length === 0)
+  if (visibleNodes.length === 0) {
     content = (
       <p
         className='px-4 py-3 text-center text-xs text-muted-foreground'
@@ -101,133 +114,365 @@ export function SettingsNavigation({
         {t('settings.noMatches', { defaultValue: 'No matching settings' })}
       </p>
     );
-  else if (iconOnly && menuStyle === 'submenu')
-    // Each category is its icon; `NavigationItem` opens a group's entries in a popover in the icon mode.
-    content = (
-      <SidebarGroup>
-        <SidebarGroupContent>
-          <SidebarMenu>
-            {groups.map(({ group }) => (
-              <NavigationItem
-                key={routeKey(group.route)}
-                item={group}
-                selectedKey={selectedKey}
-              />
-            ))}
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
+  } else if (iconOnly) {
+    content = renderIconOnly(visibleNodes, selectedKey, resolveTitle);
+  } else {
+    content = renderExpandedTopLevel(
+      visibleNodes,
+      selectedKey,
+      searching,
+      resolveTitle,
+      isExpanded,
+      onExpandedChange,
     );
-  else if (iconOnly)
-    content = groups.map(({ group, children }, index) => (
-      <Fragment key={routeKey(group.route)}>
-        {/* The primitive's full width plus its side margins would overflow the menu; keep equal margins instead. */}
-        {index > 0 ? (
-          <SidebarSeparator className='data-horizontal:w-auto' />
-        ) : null}
-        <SidebarGroup aria-label={title(group)}>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {children.map((entry) => (
-                <NavigationItem
-                  key={routeKey(entry.route)}
-                  item={entry}
-                  selectedKey={selectedKey}
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </Fragment>
-    ));
-  else if (menuStyle === 'submenu')
-    content = (
-      <SidebarGroup>
-        <SidebarGroupContent>
-          <SidebarMenu>
-            {groups.map(({ group, children }) => (
-              <SubmenuCategory
-                key={routeKey(group.route)}
-                category={group}
-                label={title(group)}
-                entries={children}
-                expanded={expanded(group)}
-                searching={searching}
-                onExpandedChange={(open) => onExpandedChange(group, open)}
-                selectedKey={selectedKey}
-              />
-            ))}
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
-    );
-  else
-    content = groups.map(({ group, children }) => (
-      <HeadedCategory
-        key={routeKey(group.route)}
-        label={title(group)}
-        entries={children}
-        collapsible={menuStyle === 'collapsible'}
-        expanded={expanded(group)}
-        searching={searching}
-        onExpandedChange={(open) => onExpandedChange(group, open)}
-        selectedKey={selectedKey}
-      />
-    ));
+  }
 
   return (
-    <nav aria-label={label} data-navigation='settings' data-menu={menuStyle}>
+    <nav aria-label={label} data-navigation='settings'>
       {content}
     </nav>
   );
 }
 
-interface CategoryProps {
-  readonly label: string;
-  readonly entries: readonly RouteNavigationItem[];
-  readonly expanded: boolean;
-  /** A search holds every matching category open, so its heading is disabled until the search is cleared. */
-  readonly searching: boolean;
-  readonly onExpandedChange: (expanded: boolean) => void;
-  readonly selectedKey: string | undefined;
+type TitleResolver = (
+  node: Exclude<SettingsMenuNode, { readonly kind: 'divider' }>,
+) => string;
+
+function filterSettingsMenu(
+  nodes: readonly SettingsMenuNode[],
+  needle: string,
+  resolveTitle: TitleResolver,
+): SettingsMenuNode[] {
+  const matched: SettingsMenuNode[] = [];
+  for (const node of nodes) {
+    if (node.kind === 'divider') {
+      matched.push(node);
+      continue;
+    }
+    const label = resolveTitle(node).toLocaleLowerCase();
+    if (node.kind === 'item') {
+      if (label.includes(needle)) matched.push(node);
+      continue;
+    }
+    if (label.includes(needle)) {
+      matched.push(node);
+      continue;
+    }
+    const children = filterSettingsMenu(node.children, needle, resolveTitle);
+    if (children.length > 0) matched.push({ ...node, children });
+  }
+  return normalizeSettingsMenu(matched);
 }
 
-/** A `collapsible` or `grouped` category: its heading, then its entries. */
-function HeadedCategory({
-  label,
-  entries,
-  collapsible,
-  expanded,
-  searching,
-  onExpandedChange,
+type TopLevelBlock =
+  | { readonly kind: 'run'; readonly nodes: SettingsMenuNode[] }
+  | { readonly kind: 'group'; readonly node: SettingsMenuGroupNode }
+  | { readonly kind: 'divider'; readonly id: string };
+
+function groupTopLevelBlocks(
+  nodes: readonly SettingsMenuNode[],
+): TopLevelBlock[] {
+  const blocks: TopLevelBlock[] = [];
+  for (const node of nodes) {
+    if (node.kind === 'group') {
+      blocks.push({ kind: 'group', node });
+    } else if (node.kind === 'divider') {
+      blocks.push({ kind: 'divider', id: node.id });
+    } else {
+      const last = blocks.at(-1);
+      if (last?.kind === 'run') last.nodes.push(node);
+      else blocks.push({ kind: 'run', nodes: [node] });
+    }
+  }
+  return blocks;
+}
+
+function renderExpandedTopLevel(
+  nodes: readonly SettingsMenuNode[],
+  selectedKey: string | undefined,
+  searching: boolean,
+  resolveTitle: TitleResolver,
+  isExpanded: (id: string, defaultOpen: boolean) => boolean,
+  onExpandedChange: (id: string, open: boolean) => void,
+): ReactElement[] {
+  const blocks = groupTopLevelBlocks(nodes);
+  return blocks.map((block) => {
+    if (block.kind === 'divider')
+      return (
+        <SidebarSeparator key={block.id} className='data-horizontal:w-auto' />
+      );
+    if (block.kind === 'group')
+      return (
+        <GroupSection
+          key={block.node.id}
+          node={block.node}
+          selectedKey={selectedKey}
+          searching={searching}
+          resolveTitle={resolveTitle}
+          isExpanded={isExpanded}
+          onExpandedChange={onExpandedChange}
+        />
+      );
+    return (
+      <SidebarGroup key={block.nodes[0].id}>
+        <SidebarGroupContent>
+          <SidebarMenu>
+            {block.nodes.map((node) => (
+              <MenuLevelNode
+                key={node.id}
+                node={node}
+                selectedKey={selectedKey}
+                searching={searching}
+                resolveTitle={resolveTitle}
+                isExpanded={isExpanded}
+                onExpandedChange={onExpandedChange}
+              />
+            ))}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    );
+  });
+}
+
+function renderIconOnly(
+  nodes: readonly SettingsMenuNode[],
+  selectedKey: string | undefined,
+  resolveTitle: TitleResolver,
+): ReactElement[] {
+  const blocks = groupTopLevelBlocks(nodes);
+  const elements: ReactElement[] = [];
+  let lastWasDivider = false;
+
+  const pushSeparator = (key: string): void => {
+    if (elements.length === 0 || lastWasDivider) return;
+    elements.push(
+      <SidebarSeparator key={key} className='data-horizontal:w-auto' />,
+    );
+    lastWasDivider = true;
+  };
+
+  for (const block of blocks) {
+    if (block.kind === 'divider') {
+      pushSeparator(block.id);
+      continue;
+    }
+    if (block.kind === 'group') {
+      pushSeparator(`sep-before:${block.node.id}`);
+      const iconEntries = collectIconEntries(block.node.children, resolveTitle);
+      if (iconEntries.length > 0) {
+        elements.push(
+          <SidebarGroup
+            key={block.node.id}
+            aria-label={resolveTitle(block.node)}
+          >
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {iconEntries.map((entry) => (
+                  <NavigationItem
+                    key={entry.key}
+                    item={entry.item}
+                    selectedKey={selectedKey}
+                  />
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>,
+        );
+        lastWasDivider = false;
+      }
+      continue;
+    }
+    // If preceded by a group without an explicit divider, separate the run cleanly.
+    if (elements.length > 0 && !lastWasDivider)
+      pushSeparator(`sep-before:${block.nodes[0].id}`);
+    const iconEntries = collectIconEntries(block.nodes, resolveTitle);
+    if (iconEntries.length > 0) {
+      elements.push(
+        <SidebarGroup key={block.nodes[0].id}>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {iconEntries.map((entry) => (
+                <NavigationItem
+                  key={entry.key}
+                  item={entry.item}
+                  selectedKey={selectedKey}
+                />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>,
+      );
+      lastWasDivider = false;
+    }
+  }
+  return elements;
+}
+
+function collectIconEntries(
+  nodes: readonly SettingsMenuNode[],
+  resolveTitle: TitleResolver,
+): { readonly key: string; readonly item: RouteNavigationItem }[] {
+  const entries: {
+    readonly key: string;
+    readonly item: RouteNavigationItem;
+  }[] = [];
+  for (const node of nodes) {
+    if (node.kind === 'item') {
+      entries.push({ key: node.id, item: node.item });
+    } else if (node.kind === 'submenu') {
+      entries.push({
+        key: node.id,
+        item: toSubmenuRouteItem(node, resolveTitle),
+      });
+    } else if (node.kind === 'group') {
+      entries.push(...collectIconEntries(node.children, resolveTitle));
+    }
+  }
+  return entries;
+}
+
+function toSubmenuRouteItem(
+  node: SettingsMenuSubmenuNode,
+  resolveTitle: TitleResolver,
+): RouteNavigationItem {
+  const children: RouteNavigationItem[] = [];
+  for (const child of node.children) {
+    if (child.kind === 'item') {
+      children.push(child.item);
+    } else if (child.kind === 'submenu') {
+      children.push(toSubmenuRouteItem(child, resolveTitle));
+    } else if (child.kind === 'group') {
+      const sectionChildren = collectIconEntries(
+        child.children,
+        resolveTitle,
+      ).map(({ item }) => item);
+      if (sectionChildren.length > 0) {
+        children.push({
+          route: syntheticRoute(child.id, resolveTitle(child)),
+          section: true,
+          children: sectionChildren,
+        });
+      }
+    }
+  }
+  return {
+    route: node.route ?? syntheticRoute(node.id, resolveTitle(node), node.icon),
+    children,
+  };
+}
+
+function syntheticRoute(
+  id: string,
+  title: string,
+  icon?: SettingsMenuSubmenuNode['icon'],
+): AppClientRegisteredRoute {
+  return {
+    name: id,
+    id,
+    path: '',
+    auth: 'required',
+    authz: 'skip',
+    packageName: '',
+    source: 'application',
+    navigation: {
+      title,
+      ...(icon ? { icon } : {}),
+    },
+  };
+}
+
+interface SharedNodeProps {
+  readonly selectedKey: string | undefined;
+  readonly searching: boolean;
+  readonly resolveTitle: TitleResolver;
+  readonly isExpanded: (id: string, defaultOpen: boolean) => boolean;
+  readonly onExpandedChange: (id: string, open: boolean) => void;
+}
+
+function MenuLevelNode({
+  node,
   selectedKey,
-}: CategoryProps & { readonly collapsible: boolean }): ReactElement {
+  searching,
+  resolveTitle,
+  isExpanded,
+  onExpandedChange,
+}: SharedNodeProps & { readonly node: SettingsMenuNode }): ReactElement | null {
+  if (node.kind === 'divider')
+    return <SidebarSeparator className='my-1 data-horizontal:w-auto' />;
+  if (node.kind === 'item')
+    return <NavigationItem item={node.item} selectedKey={selectedKey} />;
+  if (node.kind === 'submenu')
+    return (
+      <SubmenuItem
+        node={node}
+        selectedKey={selectedKey}
+        searching={searching}
+        resolveTitle={resolveTitle}
+        isExpanded={isExpanded}
+        onExpandedChange={onExpandedChange}
+      />
+    );
+  return (
+    <SidebarMenuItem>
+      <GroupSection
+        node={node}
+        nested
+        selectedKey={selectedKey}
+        searching={searching}
+        resolveTitle={resolveTitle}
+        isExpanded={isExpanded}
+        onExpandedChange={onExpandedChange}
+      />
+    </SidebarMenuItem>
+  );
+}
+
+function GroupSection({
+  node,
+  nested = false,
+  selectedKey,
+  searching,
+  resolveTitle,
+  isExpanded,
+  onExpandedChange,
+}: SharedNodeProps & {
+  readonly node: SettingsMenuGroupNode;
+  readonly nested?: boolean;
+}): ReactElement {
+  const label = resolveTitle(node);
   const menu = (
     <SidebarGroupContent>
       <SidebarMenu>
-        {entries.map((entry) => (
-          <NavigationItem
-            key={routeKey(entry.route)}
-            item={entry}
+        {node.children.map((child) => (
+          <MenuLevelNode
+            key={child.id}
+            node={child}
             selectedKey={selectedKey}
+            searching={searching}
+            resolveTitle={resolveTitle}
+            isExpanded={isExpanded}
+            onExpandedChange={onExpandedChange}
           />
         ))}
       </SidebarMenu>
     </SidebarGroupContent>
   );
-  if (!collapsible)
+  const groupClass = nested ? 'p-0' : undefined;
+  if (!node.collapsible)
     return (
-      <SidebarGroup aria-label={label}>
+      <SidebarGroup aria-label={label} className={groupClass}>
         <SidebarGroupLabel>{label}</SidebarGroupLabel>
         {menu}
       </SidebarGroup>
     );
+  const expanded = isExpanded(node.id, node.defaultOpen ?? true);
   return (
     <Collapsible
       open={expanded}
       disabled={searching}
-      onOpenChange={onExpandedChange}
-      render={<SidebarGroup aria-label={label} />}
+      onOpenChange={(open) => onExpandedChange(node.id, open)}
+      render={<SidebarGroup aria-label={label} className={groupClass} />}
     >
       <SidebarGroupLabel
         render={<CollapsibleTrigger />}
@@ -244,20 +489,19 @@ function HeadedCategory({
   );
 }
 
-/** A `submenu` category: an entry with its icon that folds the indented list of its entries. */
-function SubmenuCategory({
-  category,
-  label,
-  entries,
-  expanded,
-  searching,
-  onExpandedChange,
+function SubmenuItem({
+  node,
   selectedKey,
-}: CategoryProps & {
-  readonly category: RouteNavigationItem;
+  searching,
+  resolveTitle,
+  isExpanded,
+  onExpandedChange,
+}: SharedNodeProps & {
+  readonly node: SettingsMenuSubmenuNode;
 }): ReactElement {
-  const Icon = category.route.navigation?.icon;
-  // A chosen page closes the phone's sheet, as a top-level entry does.
+  const label = resolveTitle(node);
+  const Icon = node.icon;
+  const expanded = isExpanded(node.id, node.defaultOpen ?? false);
   const { isMobile, setOpenMobile } = useSidebar();
   const onNavigate = () => {
     if (isMobile) setOpenMobile(false);
@@ -266,12 +510,12 @@ function SubmenuCategory({
     <Collapsible
       open={expanded}
       disabled={searching}
-      onOpenChange={onExpandedChange}
+      onOpenChange={(open) => onExpandedChange(node.id, open)}
       render={<SidebarMenuItem />}
     >
       <SidebarMenuButton
         render={<CollapsibleTrigger />}
-        className='font-medium data-disabled:cursor-default data-disabled:hover:bg-transparent'
+        className='data-disabled:cursor-default data-disabled:hover:bg-transparent'
       >
         {Icon ? <Icon /> : null}
         {/* The primitive truncates only its last child, which here is the arrow: cut a long name short itself. */}
@@ -285,17 +529,111 @@ function SubmenuCategory({
       </SidebarMenuButton>
       <CollapsibleContent>
         <SidebarMenuSub>
-          {entries.map((entry) => (
-            <NavigationSubItem
-              key={routeKey(entry.route)}
-              item={entry}
+          {node.children.map((child) => (
+            <SubmenuChildNode
+              key={child.id}
+              node={child}
               selectedKey={selectedKey}
+              searching={searching}
+              resolveTitle={resolveTitle}
+              isExpanded={isExpanded}
+              onExpandedChange={onExpandedChange}
               onNavigate={onNavigate}
             />
           ))}
         </SidebarMenuSub>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+function SubmenuChildNode({
+  node,
+  selectedKey,
+  searching,
+  resolveTitle,
+  isExpanded,
+  onExpandedChange,
+  onNavigate,
+}: SharedNodeProps & {
+  readonly node: SettingsMenuNode;
+  readonly onNavigate: () => void;
+}): ReactElement | null {
+  if (node.kind === 'divider')
+    return <SidebarSeparator className='my-1 data-horizontal:w-auto' />;
+  if (node.kind === 'item')
+    return (
+      <NavigationSubItem
+        item={node.item}
+        selectedKey={selectedKey}
+        onNavigate={onNavigate}
+      />
+    );
+  if (node.kind === 'submenu') {
+    const label = resolveTitle(node);
+    const Icon = node.icon;
+    const expanded = isExpanded(node.id, node.defaultOpen ?? false);
+    return (
+      <Collapsible
+        open={expanded}
+        disabled={searching}
+        onOpenChange={(open) => onExpandedChange(node.id, open)}
+        render={<SidebarMenuSubItem />}
+      >
+        <SidebarMenuSubButton
+          render={<CollapsibleTrigger />}
+          className='w-full data-disabled:cursor-default data-disabled:hover:bg-transparent'
+        >
+          {Icon ? <Icon /> : null}
+          <span className='min-w-0 flex-1 truncate' title={label}>
+            {label}
+          </span>
+          <ChevronRight
+            aria-hidden
+            className='ml-auto transition-transform in-data-panel-open:rotate-90'
+          />
+        </SidebarMenuSubButton>
+        <CollapsibleContent>
+          <SidebarMenuSub>
+            {node.children.map((child) => (
+              <SubmenuChildNode
+                key={child.id}
+                node={child}
+                selectedKey={selectedKey}
+                searching={searching}
+                resolveTitle={resolveTitle}
+                isExpanded={isExpanded}
+                onExpandedChange={onExpandedChange}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </Collapsible>
+    );
+  }
+  const label = resolveTitle(node);
+  return (
+    <Fragment>
+      <li
+        role='presentation'
+        className='px-2 pt-2 pb-1 text-xs font-medium text-sidebar-foreground/70'
+      >
+        {label}
+      </li>
+      {node.children.map((child) => (
+        <SubmenuChildNode
+          key={child.id}
+          node={child}
+          selectedKey={selectedKey}
+          searching={searching}
+          resolveTitle={resolveTitle}
+          isExpanded={isExpanded}
+          onExpandedChange={onExpandedChange}
+          onNavigate={onNavigate}
+        />
+      ))}
+    </Fragment>
   );
 }
 

@@ -162,7 +162,7 @@ const FALLBACK_SETTINGS_CATEGORY = {
 const BUILT_IN_SETTINGS_CATEGORIES: Readonly<
   Record<
     'systemSettings' | 'personalSettings',
-    readonly (readonly [string, number, AppClientRouteIcon])[]
+    readonly (readonly [string, number, AppClientRouteIcon, boolean?])[]
   >
 > = Object.freeze({
   systemSettings: Object.freeze([
@@ -170,7 +170,7 @@ const BUILT_IN_SETTINGS_CATEGORIES: Readonly<
     [SYSTEM_SETTINGS_CATEGORIES.account, 100, ShieldCheck],
     [SYSTEM_SETTINGS_CATEGORIES.automation, 200, Workflow],
     [SYSTEM_SETTINGS_CATEGORIES.messages, 300, Bell],
-    [SYSTEM_SETTINGS_CATEGORIES.ai, 400, Bot],
+    [SYSTEM_SETTINGS_CATEGORIES.ai, 400, Bot, true],
     [SYSTEM_SETTINGS_CATEGORIES.data, 500, Database],
     [SYSTEM_SETTINGS_CATEGORIES.system, 600, Settings2],
     [SYSTEM_SETTINGS_CATEGORIES.other, 900, Ellipsis],
@@ -314,10 +314,16 @@ export interface AppClientRouteGroupDefinition {
    */
   readonly category?: true;
   /**
-   * Settings contributions only: a module, one menu entry whose pages are its tabs. Every settings group that is not a
-   * category declares it.
+   * Settings contributions only: a `module` is one menu entry whose pages are its tabs; a `submenu` is a collapsible
+   * sidebar submenu (collapsed by default unless `defaultOpen: true`) holding child entries. Every settings group that
+   * is not a category declares `kind`.
    */
-  readonly kind?: 'module';
+  readonly kind?: 'module' | 'submenu';
+  /**
+   * Settings contributions only: whether a `submenu` group (or category shown as a submenu) starts expanded. Defaults to
+   * `false` (collapsed).
+   */
+  readonly defaultOpen?: boolean;
 }
 
 export type AppClientRouteDefinition =
@@ -339,10 +345,14 @@ export interface AppClientRegisteredRoute {
   readonly source: AppClientContributionSource;
   /** The settings surface of every route declared with a settings define function; omitted on application routes. */
   readonly surface?: AppClientRouteSurface;
-  /** A settings group's role: a `category` of the settings menu, or a `module` whose pages are tabs. */
-  readonly kind?: 'category' | 'module';
+  /** A settings group's role: a `category` of the settings menu, a `module` whose pages are tabs, or a `submenu`. */
+  readonly kind?: 'category' | 'module' | 'submenu';
   /** The id of a settings category, set on category groups: the name pages give in `parent`. */
   readonly category?: string;
+  /** Whether a settings category or group renders as a collapsible submenu in the settings sidebar. */
+  readonly submenu?: boolean;
+  /** Whether a settings submenu starts expanded; defaults to `false`. */
+  readonly defaultOpen?: boolean;
 }
 
 /**
@@ -447,6 +457,10 @@ export interface AppClientSettingsCategoryOverride {
   readonly order?: number;
   /** Leaves the category out of the menu; its pages move to the surface's fallback category. */
   readonly hidden?: boolean;
+  /** Renders the category as a collapsible submenu entry instead of flattening its pages to top-level items. */
+  readonly submenu?: boolean;
+  /** Whether a submenu category starts expanded; defaults to `false`. */
+  readonly defaultOpen?: boolean;
 }
 
 export type AppClientSettingsCategoryOverrides = Readonly<
@@ -1057,6 +1071,10 @@ interface RouteNode {
   children?: RouteNode[];
   /** The category id of a settings category group. */
   category?: string;
+  /** Whether a settings category or group renders as a collapsible submenu. */
+  submenu?: boolean;
+  /** Initial expanded state for a settings submenu. */
+  defaultOpen?: boolean;
   builtIn?: boolean;
   hidden?: boolean;
 }
@@ -1077,7 +1095,9 @@ function assembleRoutes(
   // namespace, which ships their default wording.
   for (const surface of ['systemSettings', 'personalSettings'] as const) {
     if (!inputs.some((input) => input.surface === surface)) continue;
-    for (const [id, order, icon] of BUILT_IN_SETTINGS_CATEGORIES[surface]) {
+    for (const [id, order, icon, submenu] of BUILT_IN_SETTINGS_CATEGORIES[
+      surface
+    ]) {
       const node: RouteNode = {
         definition: Object.freeze({
           name: `${surface}.${id}`,
@@ -1094,6 +1114,7 @@ function assembleRoutes(
         surface,
         children: [],
         category: id,
+        ...(submenu ? { submenu: true, defaultOpen: false } : {}),
         builtIn: true,
       };
       groups.set(categoryKey(surface, id), node);
@@ -1126,11 +1147,16 @@ function assembleRoutes(
         throw new Error(
           `Settings route "${definition.name}" from "${input.packageName}" must declare category: true or leave it out.`,
         );
-      if (declaresKind && definition.kind !== 'module')
+      if (
+        declaresKind &&
+        definition.kind !== 'module' &&
+        definition.kind !== 'submenu'
+      )
         throw new Error(
-          `Settings route "${definition.name}" from "${input.packageName}" must declare kind: 'module' or leave it out.`,
+          `Settings route "${definition.name}" from "${input.packageName}" must declare kind: 'module' or 'submenu', or leave it out.`,
         );
       const isCategory = declaresCategory;
+      const isSubmenu = declaresKind && definition.kind === 'submenu';
       if (settings && isCategory) {
         if (!isGroup || nested || definition.parent !== undefined)
           throw new Error(
@@ -1151,14 +1177,30 @@ function assembleRoutes(
           );
       } else if (settings && isGroup && !declaresKind)
         throw new Error(
-          `${capitalize(SETTINGS_SURFACES[settings].label)} group "${definition.name}" from "${input.packageName}" must declare category: true at the root to add a category, or kind: 'module' to show its pages as tabs.`,
+          `${capitalize(SETTINGS_SURFACES[settings].label)} group "${definition.name}" from "${input.packageName}" must declare category: true at the root to add a category, or kind: 'module' or 'submenu'.`,
         );
       const node: RouteNode = {
-        definition,
+        definition:
+          settings && isSubmenu && isGroup && definition.navigation
+            ? Object.freeze({
+                ...definition,
+                navigation: Object.freeze({
+                  ...definition.navigation,
+                  icon: definition.navigation.icon ?? SETTINGS_CATEGORY_ICON,
+                }),
+              })
+            : definition,
         packageName: input.packageName,
         source: input.source,
         surface: input.surface,
         contributionLayout: input.layout,
+        ...(isSubmenu
+          ? {
+              submenu: true,
+              defaultOpen:
+                'defaultOpen' in definition && definition.defaultOpen === true,
+            }
+          : {}),
         ...(definition.children
           ? { children: definition.children.map((child) => copy(child, true)) }
           : {}),
@@ -1210,7 +1252,12 @@ function assembleRoutes(
     for (const definition of input.definitions) {
       const node = copy(definition, false);
       if (definition.parent === undefined) {
-        if (settings && !node.category && !definition.componentLoader)
+        if (
+          settings &&
+          !node.category &&
+          !node.submenu &&
+          !definition.componentLoader
+        )
           throw new Error(
             `${capitalize(SETTINGS_SURFACES[settings].label)} module "${definition.name}" from "${input.packageName}" must name its category with parent.`,
           );
@@ -1261,6 +1308,9 @@ function assembleRoutes(
         }),
       });
       if (override.hidden) node.hidden = true;
+      if (override.submenu !== undefined) node.submenu = override.submenu;
+      if (override.defaultOpen !== undefined)
+        node.defaultOpen = override.defaultOpen;
     }
   }
   const fallback = (
@@ -1726,10 +1776,23 @@ function resolveRouteTree(
       source,
       ...(context.surface !== 'app' ? { surface: context.surface } : {}),
       ...(node.category !== undefined
-        ? { kind: 'category' as const, category: node.category }
-        : 'kind' in route && route.kind === 'module'
-          ? { kind: 'module' as const }
-          : {}),
+        ? {
+            kind: 'category' as const,
+            category: node.category,
+            ...(node.submenu ? { submenu: true } : {}),
+            ...(node.defaultOpen !== undefined
+              ? { defaultOpen: node.defaultOpen }
+              : {}),
+          }
+        : 'kind' in route && route.kind === 'submenu'
+          ? {
+              kind: 'submenu' as const,
+              submenu: true,
+              defaultOpen: node.defaultOpen ?? false,
+            }
+          : 'kind' in route && route.kind === 'module'
+            ? { kind: 'module' as const }
+            : {}),
       ...(breadcrumb ? { breadcrumb } : {}),
       ...(navigation ? { navigation } : {}),
       ...(presentation ? { presentation } : {}),

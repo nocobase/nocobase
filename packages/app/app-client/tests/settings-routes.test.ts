@@ -277,6 +277,57 @@ describe('defineSystemSettingsRoutes', () => {
     expect(new Set(icons).size).toBe(icons.length);
     // A surface nobody contributes to gets no categories.
     expect(routes.some(isPersonalSettingsRoute)).toBe(false);
+    // Built-in AI category marks itself as a default-collapsed submenu; the others flatten by default.
+    const ai = categories.find((route) => route.category === 'ai');
+    expect(ai).toMatchObject({ submenu: true, defaultOpen: false });
+    expect(
+      categories
+        .filter((route) => route.category !== 'ai')
+        .every((route) => route.submenu === undefined),
+    ).toBe(true);
+  });
+
+  it('supports kind: submenu settings groups and defineSettingsCategories submenu overrides', () => {
+    const { routes } = resolveAppClientContributions([
+      app,
+      {
+        packageName: '@example/suite',
+        routes: defineSystemSettingsRoutes([
+          {
+            name: 'suite',
+            kind: 'submenu',
+            navigation: { title: 'Suite', order: 450 },
+            children: [
+              {
+                name: 'overview',
+                path: '/suite/overview',
+                navigation: { title: 'Overview' },
+                componentLoader: page,
+              },
+            ],
+          },
+        ]),
+      },
+      {
+        packageName: '@example/app',
+        source: 'application',
+        routes: defineSettingsCategories('systemSettings', {
+          ai: { submenu: false },
+          messages: { submenu: true, defaultOpen: true },
+        }),
+      },
+    ]);
+    const suite = routes.find((route) => route.name === 'suite');
+    expect(suite).toMatchObject({
+      kind: 'submenu',
+      submenu: true,
+      defaultOpen: false,
+    });
+    expect(suite?.navigation?.icon).toBeDefined();
+    const ai = routes.find((route) => route.category === 'ai');
+    const messages = routes.find((route) => route.category === 'messages');
+    expect(ai?.submenu).toBeUndefined();
+    expect(messages).toMatchObject({ submenu: true, defaultOpen: true });
   });
 
   it('lets a plugin add a category between built-in ones and rejects one that repeats a category', () => {

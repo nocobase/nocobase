@@ -107,7 +107,6 @@ const FIELDS: Readonly<
     'layout.sidebarFooter.title': field('sidebarFooterTitle'),
     'layout.sidebarFooter.subtitle': field('sidebarFooterSubtitle'),
     'layout.sidebarFooter.href': field('sidebarFooterHref'),
-    'layout.settingsMenuStyle': field('settingsMenuStyle'),
     'layout.sidebarVariant': field('sidebarVariant'),
   },
   api: {
