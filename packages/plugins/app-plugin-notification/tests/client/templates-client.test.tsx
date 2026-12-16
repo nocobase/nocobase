@@ -105,12 +105,14 @@ async function renderPage({
   initial,
   saved = {},
   byChannel = false,
+  previewReady,
 }: {
   list?: unknown;
   locale?: string;
   initial?: string;
   saved?: { title?: string; body?: string };
   byChannel?: boolean;
+  previewReady?: Promise<void>;
 } = {}) {
   const calls: string[] = [];
   const bodies: unknown[] = [];
@@ -147,7 +149,7 @@ async function renderPage({
         new AuthorizationClient(app.container.resolve(apiClientToken)),
       );
     },
-    fetch: answerApi(({ path, method, json }) => {
+    fetch: answerApi(async ({ path, method, json }) => {
       calls.push(
         method === 'POST'
           ? `${method} ${path} ${(json as { locale: string }).locale}`
@@ -162,6 +164,7 @@ async function renderPage({
       if (path === 'notifications/kinds/approval.requested/template')
         return { data: true };
       if (path === 'notifications/kinds/approval.requested/preview') {
+        if (previewReady) await previewReady;
         const { draft, channelType } = json as {
           draft?: { body?: string };
           channelType?: string;
@@ -226,6 +229,7 @@ describe('notification template directory', () => {
     fireEvent.click(card);
     const drawer = await screen.findByRole('dialog');
     expect(await within(drawer).findByText('Sample task')).toBeVisible();
+    expect(within(drawer).getByText('{{title}}')).toBeVisible();
     expect(drawer).toHaveTextContent('Provided by Examples');
     expect(drawer).toHaveTextContent('AlwaysPeople cannot change it');
     expect(within(drawer).getByText('task.assigned')).toBeVisible();
@@ -276,6 +280,21 @@ describe('notification template directory', () => {
     });
   });
 
+  it('keeps the read-only variable list hidden while loading the editor', async () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    await renderPage({
+      initial: editable.id,
+      byChannel: true,
+      previewReady: promise,
+    });
+    const drawer = within(await screen.findByRole('dialog'));
+    await drawer.findByRole('combobox', { name: 'Channel' });
+    expect(drawer.queryByText('{{document.title}}')).toBeNull();
+    resolve();
+    await drawer.findByRole('textbox', { name: 'Title' });
+    expect(drawer.queryByText('{{document.title}}')).toBeNull();
+  });
+
   it('guards unsaved text when switching channels and saves only the selected edition', async () => {
     const calls = await renderPage({ initial: editable.id, byChannel: true });
     const drawer = within(await screen.findByRole('dialog'));
@@ -290,33 +309,41 @@ describe('notification template directory', () => {
     const confirm = within(await screen.findByRole('alertdialog'));
     fireEvent.click(confirm.getByRole('button', { name: 'Discard changes' }));
     expect(await drawer.findByDisplayValue('Email title')).toBeVisible();
-    const email = drawer.getByRole('textbox', { name: 'Body' });
+    const email = drawer.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Body',
+    });
     expect(email).toHaveValue('');
     const title = drawer.getByRole<HTMLInputElement>('textbox', {
       name: 'Title',
     });
-    const insert = drawer.getByRole('button', { name: 'Insert variable' });
     expect(drawer.queryByText('{{document.title}}')).toBeNull();
     expect(drawer.queryByText('Document title')).toBeNull();
     title.focus();
     title.setSelectionRange(6, 11);
-    fireEvent.click(insert);
+    email.focus();
+    fireEvent.click(
+      drawer.getByRole('button', { name: 'Insert variable (Title)' }),
+    );
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Document' }));
     fireEvent.click(
       await screen.findByRole('menuitem', { name: 'Document title' }),
     );
     expect(title).toHaveValue('Email {{document.title}}');
+    expect(email).toHaveValue('');
     await waitFor(() => expect(title).toHaveFocus());
     expect(title.selectionStart).toBe(title.value.length);
     fireEvent.change(email, { target: { value: 'Read !' } });
     email.focus();
-    (email as HTMLTextAreaElement).setSelectionRange(5, 5);
-    fireEvent.click(insert);
+    email.setSelectionRange(5, 5);
+    title.focus();
+    fireEvent.click(
+      drawer.getByRole('button', { name: 'Insert variable (Body)' }),
+    );
     fireEvent.click(
       await screen.findByRole('menuitem', { name: 'Task title' }),
     );
     await waitFor(() => expect(email).toHaveFocus());
-    expect((email as HTMLTextAreaElement).selectionStart).toBe(14);
+    expect(email.selectionStart).toBe(14);
     expect(await drawer.findByText('Read Budget!')).toBeVisible();
     expect(calls.bodies).toContainEqual({
       locale: 'en-US',

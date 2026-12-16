@@ -140,8 +140,8 @@ function: Notification delivery and inbox
   },
   {
     "key": "notifications.insert-variable",
-    "title": "An administrator personalizes a notification with variables from the Insert variable menu",
-    "expected": "Choosing variables by group and title inserts them at the cursor in the title or body. The saved channel preview shows the sample values in those positions."
+    "title": "An administrator inserts variables into a notification title and body",
+    "expected": "Each field’s Insert variable menu places the selected variable at that field’s cursor or replaces its selection, even if the other field had focus. The saved channel preview shows the sample values in those positions."
   },
   {
     "key": "notifications.channel-template",
