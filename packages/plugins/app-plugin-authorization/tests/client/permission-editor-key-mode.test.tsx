@@ -22,6 +22,7 @@ import {
   KeyPermissionEditor,
   type KeyPermissionCeiling,
 } from '../../client/settings/key-permission-editor.js';
+import { KeyHiddenPermissions } from '../../client/settings/key-permission-parts.js';
 import { authorizationSettingsToken } from '../../client/tokens.js';
 import { renderSettingsClient } from '../helpers/settings-client.js';
 
@@ -909,5 +910,100 @@ describe('the role permission editor', () => {
       screen.getByRole('button', { name: 'Turn on “View users”' }),
     );
     expect(screen.queryByText('Opens empty')).not.toBeInTheDocument();
+  });
+
+  it('strips record data scopes when showScopes is false and supports hiding the pages chip in KeyHiddenPermissions', async () => {
+    const user = userEvent.setup();
+    const scopedOrders: PermissionObject = {
+      id: 'orders',
+      label: 'Orders',
+      actions: [
+        {
+          id: 'orders/view',
+          label: 'View',
+          view: true,
+          scopes: [
+            {
+              id: 'order',
+              options: [
+                { value: 'allRecords', label: 'All records' },
+                { value: 'ownRecords', label: 'Own records' },
+              ],
+              defaultValue: 'allRecords',
+            },
+          ],
+        },
+      ],
+    };
+    const workspace: PermissionWorkspace = {
+      menus: [],
+      objects: [scopedOrders],
+      settings: [],
+      bindings: new Map([
+        [
+          'orders/view',
+          {
+            resource: { type: 'resource', id: 'orders' },
+            action: 'view',
+            view: true,
+            scopes: [{ key: 'order', targetType: 'orders' }],
+          },
+        ],
+      ]),
+      menuPages: new Map(),
+      menuDefaults: {},
+    };
+    const withScopes = keyWorkspace(workspace, {
+      ceiling: { unrestricted: true, grants: [] },
+      systemKey: false,
+      showScopes: true,
+      selectedLabel: 'Selected records',
+      shown: undefined,
+      lapsed: new Set(),
+      text: (value) => (typeof value === 'string' ? value : value.key),
+      missing: () => '',
+    });
+    expect(withScopes.objects[0]?.actions[0]?.scopes).toHaveLength(1);
+
+    const actionsOnly = keyWorkspace(workspace, {
+      ceiling: { unrestricted: true, grants: [] },
+      systemKey: false,
+      showScopes: false,
+      selectedLabel: 'Selected records',
+      shown: undefined,
+      lapsed: new Set(),
+      text: (value) => (typeof value === 'string' ? value : value.key),
+      missing: () => '',
+    });
+    expect(actionsOnly.objects[0]?.actions[0]?.scopes).toBeUndefined();
+
+    const readOnlyActionsOnly = keyWorkspace(workspace, {
+      ceiling: undefined,
+      systemKey: false,
+      showScopes: false,
+      selectedLabel: 'Selected records',
+      shown: new Set(['resource:orders/view']),
+      lapsed: new Set(),
+      text: (value) => (typeof value === 'string' ? value : value.key),
+      missing: () => '',
+    });
+    expect(readOnlyActionsOnly.objects[0]?.actions[0]?.scopes).toBeUndefined();
+
+    const { container, rerender } = render(
+      <KeyHiddenPermissions hidden={[]} includePages={false} />,
+    );
+    expect(container.firstChild).toBeNull();
+
+    rerender(
+      <KeyHiddenPermissions
+        hidden={[{ label: 'Deals', actions: ['Delete'] }]}
+        includePages={false}
+        summary='Hidden human-only operations (1)'
+      />,
+    );
+    expect(screen.getByText('Hidden human-only operations (1)')).toBeVisible();
+    await user.click(screen.getByRole('button'));
+    expect(screen.getByText('Deals')).toBeVisible();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 });

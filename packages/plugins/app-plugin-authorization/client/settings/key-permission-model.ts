@@ -79,6 +79,7 @@ export function keyWorkspace(
   options: {
     readonly ceiling: KeyPermissionCeiling | undefined;
     readonly systemKey: boolean;
+    readonly showScopes?: boolean;
     readonly selectedLabel: string;
     readonly shown: ReadonlySet<string> | undefined;
     readonly lapsed: ReadonlySet<string>;
@@ -106,10 +107,16 @@ export function keyWorkspace(
       const binding = bindingOf(action);
       if (!binding || binding.resource.type === 'page') return [];
       const key = `${resourceKey(binding.resource)}/${binding.action}`;
+      const stripScopes = (item: PermissionAction): PermissionAction => {
+        if (options.showScopes !== false || !item.scopes) return item;
+        const { scopes: _scopes, ...rest } = item;
+        return rest;
+      };
       // Read-only, a key shows the actions it has.
       if (options.shown) {
         if (!options.shown.has(key)) return [];
-        return [options.lapsed.has(key) ? { ...action, lapsed: true } : action];
+        const base = stripScopes(action);
+        return [options.lapsed.has(key) ? { ...base, lapsed: true } : base];
       }
       const entry = held.get(key);
       if (!entry && !options.ceiling?.unrestricted) {
@@ -123,11 +130,12 @@ export function keyWorkspace(
       }
       // Whichever says higher, the table or the server, so a high-risk action always asks first.
       const risk = higherRisk(action.risk, entry?.risk);
+      const base = stripScopes(action);
       return [
         {
-          ...action,
+          ...base,
           ...(risk ? { risk } : {}),
-          ...(action.scopes
+          ...(options.showScopes !== false && action.scopes
             ? {
                 scopes: action.scopes.map((slot) =>
                   narrowSlot(

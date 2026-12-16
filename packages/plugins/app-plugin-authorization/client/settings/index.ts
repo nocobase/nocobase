@@ -61,6 +61,16 @@ export const loadKeyPermissionEditor = (): Promise<
   typeof import('./key-permission-editor.js')
 > => import('./key-permission-editor.js');
 
+/** Quick bar and hidden-permissions summary shared by credential and agent permission editors. */
+export const loadKeyPermissionParts = (): Promise<
+  typeof import('./key-permission-parts.js')
+> => import('./key-permission-parts.js');
+
+/** Localized labels hook for `PermissionEditor`, loaded lazily by host plugins. */
+export const loadPermissionEditorLabels = (): Promise<
+  typeof import('./permission-editor-labels.js')
+> => import('./permission-editor-labels.js');
+
 /**
  * The role editor's table, people-only tag and lapsed-grant chip, for extension tabs such as Multi-portal and
  * Multi-app, so they look like Business operations.
