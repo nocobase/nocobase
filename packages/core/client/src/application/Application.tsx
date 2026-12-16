@@ -85,6 +85,8 @@ interface VariableOption {
 
 interface Variable {
   name: string;
+  /** 仅在指定用途的选择器和解析上下文中提供，省略时通用。 */
+  usage?: string;
   useOption: () => { option: VariableOption; visible?: boolean };
   useCtx: () => any | ((param: { variableName: string }) => Promise<any>);
 }
@@ -383,7 +385,11 @@ export class Application extends BaseApplication<
     this.variables.push(variable);
   }
 
-  getVariables() {
-    return this.variables;
+  getVariables(usage?: string) {
+    return this.variables.filter((variable) => !variable.usage || variable.usage === usage);
+  }
+
+  isVariableRestricted(name: string) {
+    return this.variables.some((variable) => variable.name === name && !!variable.usage);
   }
 }

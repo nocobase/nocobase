@@ -40,7 +40,7 @@ export {
  * 兼容 v2 菜单副本里保留的两参调用签名。
  */
 export const useEvaluatedExpression = (expression: string, _context?: unknown) => {
-  return useParsedEvaluatedExpression(expression);
+  return useParsedEvaluatedExpression(expression, 'badge');
 };
 
 /**

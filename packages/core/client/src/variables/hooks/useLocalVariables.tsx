@@ -27,6 +27,7 @@ import { useApp } from '../../application/hooks/useApp';
 interface Props {
   collectionName?: string;
   currentForm?: Form;
+  variableUsage?: string;
 }
 
 const useLocalVariables = (props?: Props) => {
@@ -71,7 +72,7 @@ const useLocalVariables = (props?: Props) => {
 
   const app = useApp();
   const customVariables =
-    app.getVariables?.().map((variable) => {
+    app.getVariables?.(props?.variableUsage).map((variable) => {
       return {
         name: variable.name,
         ctx: variable.useCtx(),

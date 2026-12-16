@@ -61,6 +61,7 @@ class PluginCustomVariablesClient extends Plugin {
 
     this.app.registerVariable({
       name: '$customVariables',
+      usage: 'badge',
       useOption() {
         const { options, refresh, loading, scopeId } = useCustomVariablesOptions();
         const { t } = useTranslation(NAMESPACE);
