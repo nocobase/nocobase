@@ -1,0 +1,237 @@
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+  watch,
+} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { Header } from 'tar';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  createArchive,
+  detectTarBackend,
+  extractArchive,
+  listArchive,
+  readArchiveFiles,
+  resetTarBackendForTests,
+} from '../src/index.ts';
+
+let dir: string;
+let file: string;
+let out: string;
+beforeEach(async () => {
+  dir = await mkdtemp(path.join(os.tmpdir(), 'archive-'));
+  file = path.join(dir, 'test.tgz');
+  out = path.join(dir, 'out');
+  await mkdir(out);
+  resetTarBackendForTests();
+});
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  resetTarBackendForTests();
+  await rm(dir, { force: true, recursive: true });
+});
+
+async function binary(name: string, script: string) {
+  await writeFile(path.join(dir, name), '#!/bin/sh\n' + script, {
+    mode: 0o755,
+  });
+}
+
+it.skipIf(process.platform === 'win32').each(['available', 'broken', 'absent'])(
+  'uses GNU tar with pigz %s and caches the probe',
+  async (state) => {
+    await binary(
+      'tar',
+      `echo "$*" >> "${dir}/args"
+if [ "$1" = "--version" ]; then echo "tar (GNU tar)"; exit; fi
+echo "do not leak" >&2
+exit 9`,
+    );
+    if (state !== 'absent')
+      await binary('pigz', state === 'broken' ? 'exit 127' : 'echo pigz');
+    vi.stubEnv('PATH', dir);
+    const pigz = state === 'available';
+    expect(await detectTarBackend()).toBe(
+      pigz ? 'gnu-tar+pigz' : 'gnu-tar+gzip',
+    );
+    await expect(listArchive(file)).rejects.toMatchObject({
+      code: 'ARCHIVE_FAILED',
+      message: 'tar failed (9) during listing',
+    });
+    expect(
+      (await readFile(path.join(dir, 'args'), 'utf8')).trim().split('\n'),
+    ).toEqual(['--version', expect.stringContaining(pigz ? '-I pigz' : '-z')]);
+  },
+);
+
+it.skipIf(process.platform === 'win32')(
+  'uses distinct bsdtar compressor arguments and parses hard links with spaces',
+  async () => {
+    await binary(
+      'tar',
+      `if [ "$1" = "--version" ]; then echo bsdtar; exit; fi
+echo "$COPYFILE_DISABLE:$TAR_OPTIONS:$PIGZ:$GZIP:$LC_TIME:$*" >> "${dir}/args"
+if [ "$1" = "-tvP" ]; then
+echo "-rw-r--r--  0 501  20  23 Jan  4  2025 a file"
+echo "hrw-r--r--  0 501  20   0 Jan  4 12:30 another file link to a file"
+fi`,
+    );
+    await binary('pigz', 'echo pigz');
+    vi.stubEnv('PATH', dir);
+    for (const name of ['TAR_OPTIONS', 'PIGZ', 'GZIP'])
+      vi.stubEnv(name, 'inherited');
+    await createArchive(file, { cwd: dir, entries: ['tar'] });
+    const seen: string[] = [];
+    await extractArchive(file, out, {
+      validateEntry: (entry) => seen.push(entry.linkpath ?? entry.path),
+    });
+    expect(seen).toEqual(['a file', 'a file']);
+    const calls = (await readFile(path.join(dir, 'args'), 'utf8'))
+      .trim()
+      .split('\n');
+    expect(calls[0]).toContain('1::::C:-c --use-compress-program=pigz -f');
+    expect(calls[0]).toContain('--null --no-recursion -T');
+    expect(calls.slice(1)).toEqual([
+      expect.stringContaining(
+        '-tvP --numeric-owner --use-compress-program=pigz -d',
+      ),
+      expect.stringContaining(
+        '-x --no-same-owner --no-same-permissions --use-compress-program=pigz -d',
+      ),
+    ]);
+  },
+);
+
+it.each([true, false])(
+  'round trips deterministic filtered entries, selective reads and strip (fallback %s)',
+  async (fallback) => {
+    if (fallback) {
+      vi.stubEnv('PATH', dir);
+      expect(await detectTarBackend()).toBe('node-tar');
+    }
+    await mkdir(path.join(dir, 'src'));
+    for (const name of ['x', 'a b', 'skip'])
+      await writeFile(path.join(dir, 'src', name), name);
+    await writeFile(path.join(dir, '-option'), 'opt');
+    const options = {
+      cwd: dir,
+      entries: ['-option', 'src'],
+      filter: (name: string) => !name.endsWith('skip'),
+      atomic: true,
+      mode: 0o600,
+    };
+    await createArchive(file, options);
+    await expect(
+      createArchive(file, { ...options, exclusive: true }),
+    ).rejects.toMatchObject({ code: 'ARCHIVE_FAILED' });
+    if (process.platform !== 'win32')
+      expect((await stat(file)).mode & 0o777).toBe(0o600);
+    const names: string[] = [];
+    await listArchive(file, { onEntry: (entry) => names.push(entry.path) });
+    expect(names).toEqual(['-option', 'src/', 'src/a b', 'src/x']);
+    const { files } = await readArchiveFiles(
+      file,
+      (entry) => entry.path === '-option',
+      { maxFiles: 1, maxEntryBytes: 3 },
+    );
+    expect(files.get('-option')?.toString()).toBe('opt');
+    for (const limits of [{ maxFiles: 1 }, { maxEntryBytes: 2 }])
+      await expect(
+        readArchiveFiles(file, (entry) => entry.type === 'File', limits),
+      ).rejects.toMatchObject({ code: 'ENTRY_TOO_LARGE' });
+    await extractArchive(file, out, { strip: 1, entries: ['src/a b'] });
+    expect(await readdir(out)).toEqual(['a b']);
+  },
+);
+
+it.each([true, false])(
+  'validates the entire listing before writing (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    for (const [name, type, linkpath, code = 'UNSAFE_ENTRY'] of [
+      ['../bad', 'File'],
+      ['/bad', 'File'],
+      ['C:bad', 'File'],
+      ['./.reserved/child', 'File'],
+      ['link', 'SymbolicLink', 'ok'],
+      ['link', 'Link', '../bad'],
+      ['pipe', 'FIFO'],
+      ['./ok', 'File', undefined, 'DUPLICATE_ENTRY'],
+      ['ok/x', 'File', undefined, 'DUPLICATE_ENTRY'],
+      ['ok/', 'Directory', undefined, 'DUPLICATE_ENTRY'],
+    ] as const) {
+      const blocks = [
+        new Header({ path: 'ok', type: 'File', size: 0 }),
+        new Header({ path: name, type, linkpath, size: 0 }),
+      ].map((header) => {
+        header.encode();
+        return header.block!;
+      });
+      await writeFile(
+        file,
+        gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)])),
+      );
+      await expect(
+        extractArchive(file, out, {
+          reservedRootPaths: ['.reserved'],
+          noDuplicates: true,
+        }),
+      ).rejects.toMatchObject({ code });
+      expect(await readdir(out)).toEqual([]);
+    }
+  },
+);
+
+it.skipIf(process.platform === 'win32')(
+  'keeps relative symbolic links when packing uncompressed archives',
+  async () => {
+    await symlink('target', path.join(dir, 'link'));
+    await createArchive(file, {
+      cwd: dir,
+      entries: ['link'],
+      gzip: false,
+      portable: true,
+    });
+    expect(await listArchive(file, { gzip: false })).toMatchObject([
+      { type: 'SymbolicLink', linkpath: 'target' },
+    ]);
+  },
+);
+
+it.skipIf(process.platform === 'win32').each(['abort', 'timeout'])(
+  'terminates the compressor group and waits for close on %s',
+  async (reason) => {
+    await binary(
+      'tar',
+      `if [ "$1" = "--version" ]; then echo "GNU tar"; exit; fi
+trap '' TERM
+/bin/sleep 30 &
+echo "$$" > "${dir}/pid"
+: > "${dir}/ready"
+wait`,
+    );
+    vi.stubEnv('PATH', dir);
+    const controller = new AbortController();
+    const events = watch(dir);
+    const work = listArchive(
+      file,
+      reason === 'abort' ? { signal: controller.signal } : { timeoutMs: 500 },
+    );
+    const failure = work.catch((error: unknown) => error);
+    for await (const event of events) if (event.filename === 'ready') break;
+    if (reason === 'abort') controller.abort();
+    expect(await failure).toMatchObject({
+      code: reason === 'abort' ? 'ARCHIVE_CANCELLED' : 'ARCHIVE_TIMEOUT',
+    });
+    const pid = Number(await readFile(path.join(dir, 'pid'), 'utf8'));
+    expect(() => process.kill(pid, 0)).toThrow();
+  },
+);
