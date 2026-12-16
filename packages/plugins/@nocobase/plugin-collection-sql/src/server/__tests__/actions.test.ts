@@ -7,7 +7,8 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { Database, sqlParser } from '@nocobase/database';
+import { Database } from '@nocobase/database';
+import * as validation from '../sql-collection/query-validation';
 import { SQLModel } from '../sql-collection';
 import { MockServer, createMockServer } from '@nocobase/test';
 
@@ -133,6 +134,7 @@ describe('sql collection', () => {
         try {
           const rejected = await resource.execute({ values: { sql: invalid } });
           expect(rejected.status).toBe(400);
+          expect(rejected.body.errors[0].message).toBe('This SQL query uses a restricted function');
           expect(query.mock.calls.some(([statement]) => String(statement).includes(invalid))).toBe(false);
         } finally {
           query.mockRestore();
@@ -143,6 +145,28 @@ describe('sql collection', () => {
         });
         expect(preview.status).toBe(200);
         expect(preview.body.data.data).toEqual([{ label: `${blocked}()`, total: 7 }]);
+      });
+
+      it.each([
+        ['select (', 'Invalid or unsupported SQL syntax'],
+        ['select total from orders for update', 'Only a single read-only query is allowed'],
+      ])('reports the validation error for %s without echoing SQL', async (statement, message) => {
+        const preview = await agent.resource('sqlCollection').execute({ values: { sql: statement } });
+        expect(preview.status).toBe(400);
+        expect(preview.body.errors[0].message).toBe(message);
+      });
+
+      it('localizes validation errors on preview and save', async () => {
+        const preview = await agent.post('/sqlCollection:execute').set('X-Locale', 'zh-CN').send({ sql: 'select (' });
+        expect(preview.status).toBe(400);
+        expect(preview.body.errors[0].message).toBe('SQL 语法有误或暂不支持');
+        const created = await agent.post('/collections:create').set('X-Locale', 'zh-CN').send({
+          name,
+          template: 'sql',
+          sql: invalid,
+        });
+        expect(created.status).toBe(400);
+        expect(created.body.errors[0].message).toBe('SQL 查询使用了受限函数');
       });
 
       const expressions = postgres
@@ -158,46 +182,82 @@ describe('sql collection', () => {
             'TIMESTAMPDIFF(MINUTE, created_at, paid_at)',
             'TIMESTAMPADD(DAY, 1, created_at)',
           ];
-      it.each(expressions)('previews, saves and queries the original SQL for %s', async (expression) => {
-        const source = postgres
-          ? "select 7 as amount, 'example' as title"
-          : "select 7 as amount, '2026-01-01 10:00:00' as created_at, '2026-01-02 10:30:00' as paid_at";
-        const statement = `select ${expression} as result from (${source}) as orders`;
-        const query = vi.spyOn(db.sequelize, 'query');
-        const ranOriginalSQL = () => query.mock.calls.some(([text]) => String(text).includes(`(${statement})`));
-        try {
-          const preview = await agent.resource('sqlCollection').execute({ values: { sql: statement } });
-          expect(preview.status).toBe(200);
-          expect(preview.body.data.data).toEqual([{ result: expect.anything() }]);
-          expect(ranOriginalSQL()).toBe(true);
+      const source = postgres
+        ? "select 7 as amount, 'example' as title"
+        : "select 7 as amount, '2026-01-01 10:00:00' as created_at, '2026-01-02 10:30:00' as paid_at";
+      const cases = expressions.map((expression) => ({
+        statement: `select ${expression} as result from (${source}) as orders`,
+        rows: 1,
+      }));
+      cases.push({ statement: "select '/*!' as result", rows: 1 });
+      if (postgres) {
+        cases.push(
+          {
+            statement:
+              "select sum(amount) as result from (select 1 as customer_id, 'paid' as status, 2 as amount) as orders group by grouping sets ((customer_id), (status), ())",
+            rows: 3,
+          },
+          {
+            statement:
+              'WITH orders AS (SELECT 1 AS customer_id), items AS (SELECT 1 AS order_id) SELECT customer_id AS result FROM orders INTERSECT SELECT order_id FROM items',
+            rows: 1,
+          },
+          {
+            statement:
+              'WITH orders AS (SELECT 1 AS customer_id), items AS (SELECT 2 AS order_id) SELECT customer_id AS result FROM orders EXCEPT SELECT order_id FROM items',
+            rows: 1,
+          },
+        );
+      } else {
+        cases.push({
+          statement:
+            'select sum(amount) as result from (select 1 as customer_id, 2 as amount union all select 2, 3) as orders group by customer_id with rollup',
+          rows: 3,
+        });
+      }
+      it.each(cases)(
+        'previews, saves and queries the original SQL for $statement',
+        async ({ statement, rows: count }) => {
+          const query = vi.spyOn(db.sequelize, 'query');
+          const ranOriginalSQL = () => query.mock.calls.some(([text]) => String(text).includes(`(${statement})`));
+          try {
+            const preview = await agent.resource('sqlCollection').execute({ values: { sql: statement } });
+            expect(preview.status).toBe(200);
+            expect(preview.body.data.data).toHaveLength(count);
+            expect(preview.body.data.data).toContainEqual({ result: expect.anything() });
+            expect(ranOriginalSQL()).toBe(true);
 
-          const created = await agent.resource('collections').create({
-            values: {
-              name,
-              template: 'sql',
-              sql: statement,
-              fields: [{ name: 'result', type: 'string', interface: 'input' }],
-            },
-          });
-          expect(created.status).toBe(200);
-          const stored = await db.getRepository('collections').findOne({ filterByTk: name });
-          expect(stored.get('sql')).toBe(statement);
+            const created = await agent.resource('collections').create({
+              values: {
+                name,
+                template: 'sql',
+                sql: statement,
+                fields: [{ name: 'result', type: 'string', interface: 'input' }],
+              },
+            });
+            expect(created.status).toBe(200);
+            const stored = await db.getRepository('collections').findOne({ filterByTk: name });
+            expect(stored.get('sql')).toBe(statement);
 
-          query.mockClear();
-          const rows = await agent.resource(name).list();
-          expect(rows.status).toBe(200);
-          expect(rows.body.data).toEqual(preview.body.data.data);
-          expect(ranOriginalSQL()).toBe(true);
-        } finally {
-          query.mockRestore();
-        }
-      });
+            query.mockClear();
+            const rows = await agent.resource(name).list();
+            expect(rows.status).toBe(200);
+            expect(rows.body.data).toEqual(preview.body.data.data);
+            expect(ranOriginalSQL()).toBe(true);
+          } finally {
+            query.mockRestore();
+          }
+        },
+      );
 
       it('rejects blocked functions before creating a collection or any row in a batch', async () => {
         const collections = agent.resource('collections');
         const values = { name, template: 'sql', sql: invalid };
-        expect((await collections.create({ values })).status).toBe(400);
-        expect((await collections.apply({ values })).status).toBe(400);
+        for (const action of ['create', 'apply']) {
+          const response = await collections[action]({ values });
+          expect(response.status).toBe(400);
+          expect(response.body.errors[0].message).toBe('This SQL query uses a restricted function');
+        }
 
         const first = { name: 'firstReport', template: 'sql', sql };
         expect((await collections.create({ values: [first, values] })).status).toBe(400);
@@ -215,6 +275,9 @@ describe('sql collection', () => {
         expect(applied.status).toBe(400);
         const updated = await agent.resource('sqlCollection').update({ filterByTk: name, values: { sql: invalid } });
         expect(updated.status).toBe(400);
+        for (const response of [applied, updated]) {
+          expect(response.body.errors[0].message).toBe('This SQL query uses a restricted function');
+        }
 
         const stored = await db.getRepository('collections').findOne({ filterByTk: name });
         expect(stored.get('sql')).toBe(sql);
@@ -223,14 +286,14 @@ describe('sql collection', () => {
       });
 
       it('skips definition validation for metadata changes and reads of legacy SQL', async () => {
-        const astify = vi.spyOn(sqlParser, 'astify');
+        const check = vi.spyOn(validation, 'checkSQLDefinition');
         try {
           const collections = agent.resource('collections');
           const resource = agent.resource('sqlCollection');
           const created = await collections.apply({ values: { name, template: 'sql', sql, fields } });
           expect(created.status).toBe(200);
-          expect(astify).toHaveBeenCalled();
-          astify.mockClear();
+          expect(check).toHaveBeenCalled();
+          check.mockClear();
 
           // Simulate a definition stored before the function checks were introduced.
           const legacySQL = "select ascii('A') as total";
@@ -244,9 +307,9 @@ describe('sql collection', () => {
           expect(await model.findAll({ raw: true })).toEqual([{ total: 65 }]);
           expect(await model.count()).toBe(1);
           expect(await model.sum('total')).toBe(65);
-          expect(astify).not.toHaveBeenCalled();
+          expect(check).not.toHaveBeenCalled();
         } finally {
-          astify.mockRestore();
+          check.mockRestore();
         }
       });
     },

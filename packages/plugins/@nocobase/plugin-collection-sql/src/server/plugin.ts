@@ -11,24 +11,24 @@ import { Collection, UpdateGuard } from '@nocobase/database';
 import type { ResourcerActionContext } from '@nocobase/resourcer';
 import { Plugin } from '@nocobase/server';
 import { cloneDeep, has } from 'lodash';
-import sqlResourcer from './resources/sql';
+import sqlResourcer, { validateSQL } from './resources/sql';
 import { SQLCollection } from './sql-collection';
-import { checkSQLDefinition } from './sql-collection/query-validation';
 import { hasSQLDefinition } from './utils';
 
 function hasSQLField(values?: Record<string, unknown>) {
   return has(values, 'sql') || has(values, 'options.sql');
 }
 
-function validateCollectionSQL(ctx: ResourcerActionContext, template: unknown, sql: unknown, submittedSQL: unknown) {
+async function validateCollectionSQL(
+  ctx: ResourcerActionContext,
+  template: unknown,
+  sql: unknown,
+  submittedSQL: unknown,
+) {
   if (template !== 'sql' || typeof sql !== 'string' || sql !== submittedSQL) {
     return ctx.throw(400);
   }
-  try {
-    checkSQLDefinition(sql, ctx.db.options.dialect);
-  } catch (e) {
-    ctx.throw(400, ctx.t(e.message));
-  }
+  await validateSQL(ctx, sql);
 }
 
 export class PluginCollectionSQLServer extends Plugin {
@@ -64,7 +64,7 @@ export class PluginCollectionSQLServer extends Plugin {
           const definition = model.build(guard.sanitize(cloneDeep(row)));
           const sql = definition.get('sql');
           if (sql !== undefined || hasSQLField(row)) {
-            validateCollectionSQL(ctx, definition.get('template'), sql, row?.sql);
+            await validateCollectionSQL(ctx, definition.get('template'), sql, row?.sql);
           }
         }
       }
@@ -114,7 +114,7 @@ export class PluginCollectionSQLServer extends Plugin {
       if (!isCreate && !isApply) {
         ctx.throw(403);
       }
-      validateCollectionSQL(ctx, template, sql, submittedSQL);
+      await validateCollectionSQL(ctx, template, sql, submittedSQL);
     });
   }
 }

@@ -13,7 +13,7 @@
   "main": "dist/server/index.js",
   "license": "Apache-2.0",
   "devDependencies": {
-    "pgsql-ast-parser": "12.0.2"
+    "libpg-query": "18.3.0"
   },
   "peerDependencies": {
     "@nocobase/client": "2.x",

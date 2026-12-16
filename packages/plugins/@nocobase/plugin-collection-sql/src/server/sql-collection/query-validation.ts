@@ -8,66 +8,8 @@
  */
 
 import { sqlParser } from '@nocobase/database';
-import { parse as parsePostgres } from 'pgsql-ast-parser';
+import type { FuncCall } from 'libpg-query';
 import { checkSQL } from '../utils';
-
-const queryTypes = new Set(['select', 'with', 'with recursive', 'union', 'union all']);
-
-// Check every expression, including those in CTEs, subqueries and UNION branches.
-const expressionTypes = new Set([
-  ...queryTypes,
-  'expr',
-  'expr_list',
-  'column_ref',
-  'star',
-  'number',
-  'bigint',
-  'bool',
-  'null',
-  'single_quote_string',
-  'double_quote_string',
-  'string',
-  'hex_string',
-  'binary_expr',
-  'unary_expr',
-  'case',
-  'when',
-  'else',
-  'cast',
-  'interval',
-  'date',
-  'time',
-  'timestamp',
-  'extract',
-  'window',
-  'default',
-  'ASC',
-  'DESC',
-  'DISTINCT',
-  'DISTINCT ON',
-  'function',
-  'aggr_func',
-  'window_func',
-  // Additional expression nodes used by pgsql-ast-parser.
-  'call',
-  'ref',
-  'table',
-  'statement',
-  'integer',
-  'numeric',
-  'boolean',
-  'keyword',
-  'binary',
-  'unary',
-  'ternary',
-  'member',
-  'list',
-  'array',
-  'arrayIndex',
-  'array select',
-  'substring',
-  'overlay',
-]);
 
 // The basic keyword checks in checkSQL still apply. These names are checked only on function calls.
 const postgresBlockedFunctions = new Set([
@@ -102,84 +44,134 @@ const mysqlBlockedFunctions = new Set([
   'sys_eval',
 ]);
 
-// node-sql-parser represents the unit in TIMESTAMPADD and TIMESTAMPDIFF as an origin node.
-const timeUnit = /^(?:SQL_TSI_)?(?:MICROSECOND|SECOND|MINUTE|HOUR|DAY|WEEK|MONTH|QUARTER|YEAR)$/i;
+const syntaxError = 'Invalid or unsupported SQL syntax';
+const queryError = 'Only a single read-only query is allowed';
+const functionError = 'This SQL query uses a restricted function';
 
-function isSupportedNode(value: unknown, blocked: ReadonlySet<string>): boolean {
-  if (!value || typeof value !== 'object') {
-    return true;
-  }
-  const node = value as Record<string, unknown>;
-  if (node.type === 'origin') {
-    return typeof node.value === 'string' && timeUnit.test(node.value);
-  }
-  if (node.type != null && !expressionTypes.has(String(node.type))) {
-    return false;
-  }
-  if (node.type === 'call' || node.type === 'function' || node.type === 'aggr_func' || node.type === 'window_func') {
-    // pgsql-ast-parser stores the schema separately. node-sql-parser may include it in the function name.
-    const name = node.type === 'call' ? (node.function as { name?: string })?.name : node.name;
-    const fn =
-      typeof name === 'string' &&
-      name
-        .split('.')
-        .pop()
-        ?.replace(/^["`]|["`]$/g, '')
-        .toLowerCase();
-    if (!fn || blocked.has(fn)) {
-      return false;
-    }
-  }
-  if (node.type === 'select') {
-    // node-sql-parser emits { position: null } even for a plain SELECT.
-    if (node.for || node.locking_read || (node.into && Object.values(node.into).some((item) => item != null))) {
-      return false;
-    }
-  }
-  return Object.values(node).every((child) => isSupportedNode(child, blocked));
-}
+type AstNode = Record<string, unknown>;
 
-function parseQuery(statement: string, postgres: boolean) {
-  try {
-    return sqlParser.astify(statement, { database: postgres ? 'PostgreSQL' : 'MySQL' });
-  } catch (error) {
-    if (!(error instanceof Error) || error.name !== 'SyntaxError') {
-      throw error;
+// Inspect statement boundaries and function calls, including those inside arbitrary expressions.
+function visit(tree: unknown, inspect: (node: AstNode) => void) {
+  const pending = [tree];
+  while (pending.length) {
+    const value = pending.pop();
+    if (!value || typeof value !== 'object') {
+      continue;
     }
-    if (postgres) {
-      // The shared parser cannot parse ordered STRING_AGG, POSITION and some window functions.
-      // Parse the entire original statement and apply the same recursive checks to the resulting tree.
-      const statements = parsePostgres(statement);
-      return statements.length === 1 ? statements[0] : null;
+    if (!Array.isArray(value)) {
+      inspect(value as AstNode);
     }
-    // MySQL's VARIANCE is a synonym for VAR_POP. Only the parser sees this spelling.
-    const normalized = statement.replace(/\bvariance(?=\s*\()/gi, 'VAR_POP');
-    if (normalized === statement) {
-      throw error;
+    for (const child of Object.values(value)) {
+      pending.push(child);
     }
-    return sqlParser.astify(normalized, { database: 'MySQL' });
   }
 }
 
-export function checkSQLDefinition(sql: string, dialect: string) {
-  const statement = checkSQL(sql);
-  if (!['postgres', 'kingbase', 'mysql', 'mariadb', 'oceanbase'].includes(dialect)) {
-    return;
+function checkFunction(name: string | undefined, blocked: ReadonlySet<string>) {
+  if (!name) {
+    throw new Error(syntaxError);
   }
-  const postgres = dialect === 'postgres' || dialect === 'kingbase';
-  try {
-    const ast = parseQuery(statement, postgres);
-    if (
-      ast &&
-      !Array.isArray(ast) &&
-      queryTypes.has(ast.type) &&
-      !/\/\*(?:!|M!)/i.test(statement) &&
-      isSupportedNode(ast, postgres ? postgresBlockedFunctions : mysqlBlockedFunctions)
-    ) {
-      return;
-    }
-  } catch {
+  if (blocked.has(name.toLowerCase())) {
+    throw new Error(functionError);
+  }
+}
+
+async function checkPostgresQuery(statement: string) {
+  // Loading the PostgreSQL parser initializes WebAssembly. Other dialects do not need it.
+  const { parse }: typeof import('libpg-query') = require('libpg-query');
+  const { stmts } = await parse(statement).catch(() => {
     // Parser diagnostics can contain the submitted SQL.
+    throw new Error(syntaxError);
+  });
+  const root = stmts?.[0]?.stmt;
+  if (stmts?.length !== 1 || !root || !('SelectStmt' in root)) {
+    throw new Error(queryError);
   }
-  throw new Error('SQL statements contain dangerous keywords');
+  visit(root, (node) => {
+    // A CTE can contain its own statement. Set-operation branches have unwrapped SelectStmt fields.
+    if (
+      node.intoClause ||
+      node.lockingClause ||
+      Object.keys(node).some((key) => key.endsWith('Stmt') && key !== 'SelectStmt')
+    ) {
+      throw new Error(queryError);
+    }
+    if (node.FuncCall) {
+      const names = (node.FuncCall as FuncCall).funcname;
+      const last = names?.[names.length - 1];
+      checkFunction(last && 'String' in last ? last.String.sval : undefined, postgresBlockedFunctions);
+    }
+  });
+}
+
+// Keep literals, quoted identifiers and ordinary comments intact. Only the parser sees these
+// substitutions for MySQL syntax that the shared parser does not recognize.
+const mysqlTokens =
+  /'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*"|`[^`]*`|(?:#|--(?=\s))[^\r\n]*|\/\*[\s\S]*?\*\/|\bvariance(?=\s*\()|\bwith\s+rollup\s*$/gi;
+
+function parseMySQLQuery(statement: string) {
+  let rollup = false;
+  const input = statement.replace(mysqlTokens, (token) => {
+    if (/^\/\*(?:!|M!)/i.test(token)) {
+      throw new Error('Executable SQL comments are not allowed');
+    }
+    if (/^variance$/i.test(token)) {
+      return 'VAR_POP';
+    }
+    if (/^with\b/i.test(token)) {
+      rollup = true;
+      return '';
+    }
+    return token;
+  });
+  let ast: ReturnType<typeof sqlParser.astify>;
+  try {
+    ast = sqlParser.astify(input, { database: 'MySQL' });
+  } catch {
+    throw new Error(syntaxError);
+  }
+  if (Array.isArray(ast) || ast?.type !== 'select') {
+    throw new Error(queryError);
+  }
+  if (rollup && !ast.groupby?.length) {
+    throw new Error(syntaxError);
+  }
+  return ast;
+}
+
+function checkMySQLQuery(statement: string) {
+  const root = parseMySQLQuery(statement);
+  visit(root, (node) => {
+    // Nested queries appear in ast (CTEs and subqueries) or _next (UNION).
+    for (const query of [node.ast, node._next]) {
+      if (query != null && (query as AstNode).type !== 'select') {
+        throw new Error(queryError);
+      }
+    }
+    if (node.type === 'select') {
+      // node-sql-parser emits { position: null } even for a plain SELECT.
+      if (node.for || node.locking_read || (node.into && Object.values(node.into).some((item) => item != null))) {
+        throw new Error(queryError);
+      }
+    }
+    if (node.type === 'function' || node.type === 'aggr_func' || node.type === 'window_func') {
+      const name =
+        typeof node.name === 'string'
+          ? node.name
+              .split('.')
+              .pop()
+              ?.replace(/^["`]|["`]$/g, '')
+          : undefined;
+      checkFunction(name, mysqlBlockedFunctions);
+    }
+  });
+}
+
+export async function checkSQLDefinition(sql: string, dialect: string) {
+  const statement = checkSQL(sql);
+  if (dialect === 'postgres' || dialect === 'kingbase') {
+    await checkPostgresQuery(statement);
+  } else if (dialect === 'mysql' || dialect === 'mariadb' || dialect === 'oceanbase') {
+    checkMySQLQuery(statement);
+  }
 }
