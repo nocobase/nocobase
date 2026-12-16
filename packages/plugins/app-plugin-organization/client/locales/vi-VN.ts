@@ -57,7 +57,7 @@ const viVN: OrganizationClientResource = {
     label: 'Thiết lập tổ chức',
     members:
       'Cơ cấu tổ chức chưa được thiết lập. Hãy tạo phòng ban để sắp xếp thành viên.',
-    action: 'Đi tới quản lý tổ chức',
+    action: 'Đi tới Phòng ban',
   },
   details: {
     title: 'Chi tiết phòng ban',

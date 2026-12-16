@@ -58,7 +58,7 @@ const esES: OrganizationClientResource = {
     label: 'Configuración de la organización',
     members:
       'La organización aún no está configurada. Cree departamentos para asignar miembros.',
-    action: 'Ir a la gestión de la organización',
+    action: 'Ir a Departamentos',
   },
   details: {
     title: 'Detalles del departamento',

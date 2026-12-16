@@ -57,7 +57,7 @@ const ptBR: OrganizationClientResource = {
     label: 'Configuração da organização',
     members:
       'A organização ainda não foi configurada. Crie departamentos para organizar os membros.',
-    action: 'Ir para a gestão da organização',
+    action: 'Ir para Departamentos',
   },
   details: {
     title: 'Detalhes do departamento',
