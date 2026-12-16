@@ -45,7 +45,7 @@ describe('S3 XML responses', () => {
     };
   }
 
-  it('reads the upload ID and final ETag for a multipart stream', async () => {
+  it('completes a multipart stream of unknown length and reports the final file size', async () => {
     const part = { response: { statusCode: 200, headers: { etag: '"part"' } } };
     const handle = vi
       .fn()
@@ -57,12 +57,13 @@ describe('S3 XML responses', () => {
       .mockResolvedValueOnce(
         xmlResponse('<CompleteMultipartUploadResult><ETag>"final"</ETag></CompleteMultipartUploadResult>'),
       );
-    const size = 5 * 1024 * 1024 + 1;
-    const file = { originalname: 'test.bin', stream: Readable.from([Buffer.alloc(size)]) };
+    const partSize = 5 * 1024 * 1024;
+    const file = { originalname: 'test.bin', stream: Readable.from([Buffer.alloc(partSize), Buffer.alloc(1)]) };
     const done = vi.fn();
     await createStorage(handle).make()._handleFile({}, file, done);
 
-    expect(done).toHaveBeenCalledWith(null, expect.objectContaining({ size, etag: '"final"' }));
+    expect(handle.mock.calls.map(([request]) => request.method)).toEqual(['POST', 'PUT', 'PUT', 'POST']);
+    expect(done).toHaveBeenCalledWith(null, expect.objectContaining({ size: partSize + 1, etag: '"final"' }));
     expect(handle.mock.calls[1][0].query.uploadId).toBe('a&b');
   });
 
@@ -73,7 +74,9 @@ describe('S3 XML responses', () => {
         xmlResponse('<Error><Code>AccessDenied</Code><Message>Copy &amp; read denied</Message></Error>', 403),
       );
     const storage = createStorage(handle);
-    await expect(storage.copy({ path: '', filename: 'a' }, { path: '', filename: 'b' })).rejects.toMatchObject({
+    const source = { title: 'source', path: '', filename: 'a' };
+    const target = { title: 'target', path: '', filename: 'b' };
+    await expect(storage.copy(source, target)).rejects.toMatchObject({
       name: 'AccessDenied',
       message: 'Copy & read denied',
     });

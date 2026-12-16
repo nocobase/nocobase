@@ -25,10 +25,11 @@ import { STORAGE_TYPE_S3 } from '../../constants';
 import { cloudFilenameGetter, ensureUrlEncoded } from '../utils';
 
 class CountingStream extends Transform {
-  size = 0;
+  // The AWS uploader treats a numeric stream.size as the total length before reading any data.
+  bytesProcessed = 0;
 
   _transform(chunk: Buffer, encoding: BufferEncoding, callback: TransformCallback) {
-    this.size += chunk.length;
+    this.bytesProcessed += chunk.length;
     callback(null, chunk);
   }
 }
@@ -142,7 +143,7 @@ export default class extends StorageType {
 
           const result = await upload.done();
           done(null, {
-            size: counter.size,
+            size: counter.bytesProcessed,
             bucket,
             key,
             acl,
