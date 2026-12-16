@@ -1583,7 +1583,7 @@ describe('app plugin register command', () => {
       pluginPolicy: 'deprecated',
     });
     const expectedWarning =
-      '@nocobase/app-plugin-audit-log is deprecated (nocobase.pluginPolicy: deprecated). Do not adopt it for new applications or features.';
+      '@nocobase/app-plugin-audit-log is deprecated (nocobase.pluginPolicy: deprecated). Existing applications can continue using it, but it is not recommended for new applications or features.';
 
     const dryRun = await runCommand(config, 'plugin:register', [
       'audit-log',

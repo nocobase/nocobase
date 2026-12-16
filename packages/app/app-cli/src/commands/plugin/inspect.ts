@@ -152,7 +152,7 @@ export default class PluginInspect extends AppCommand {
     const { issues, plugin } = result;
     if (plugin.pluginPolicy === 'deprecated') {
       this.warn(
-        `${plugin.packageName} is deprecated (nocobase.pluginPolicy: deprecated). Do not adopt it for new applications or features.`,
+        `${plugin.packageName} is deprecated (nocobase.pluginPolicy: deprecated). Existing applications can continue using it, but it is not recommended for new applications or features.`,
       );
     }
     this.log(

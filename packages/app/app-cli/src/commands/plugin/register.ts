@@ -318,7 +318,7 @@ export default class PluginRegister extends AppCommand {
     const manifest = await readManifest(installed.directory);
     if (manifest.nocobase?.pluginPolicy === 'deprecated') {
       this.warn(
-        `${packageName} is deprecated (nocobase.pluginPolicy: deprecated). Do not adopt it for new applications or features.`,
+        `${packageName} is deprecated (nocobase.pluginPolicy: deprecated). Existing applications can continue using it, but it is not recommended for new applications or features.`,
       );
     }
 

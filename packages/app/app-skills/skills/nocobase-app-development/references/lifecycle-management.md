@@ -1,6 +1,6 @@
 # Administrator controls for lifecycle instances
 
-Use this reference when an administrator needs to pause an existing record's process, resume it, reset it to its initial state, or restart it at a supported state. Workflow management pages can inspect executions without enabling these commands. For application-owned approval processes, coordinate any task or review tables with lifecycle reentry in `management.onReenter`; only use `@nocobase/app-plugin-approval`'s adapter when maintaining a legacy application that already depends on that deprecated plugin.
+Use this reference when an administrator needs to pause an existing record's process, resume it, reset it to its initial state, or restart it at a supported state. Workflow management pages can inspect executions without enabling these commands. For application-owned approval processes, coordinate any task or review tables with lifecycle reentry in `management.onReenter`; existing applications that still use the deprecated `@nocobase/app-plugin-approval` plugin can continue using its domain adapter.
 
 ## Define the policy and storage
 
