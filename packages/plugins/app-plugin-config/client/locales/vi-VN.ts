@@ -477,11 +477,6 @@ const viVN: ConfigClientResource = {
           description: 'Chỉ mở bằng địa chỉ',
         },
       },
-      menuStyles: {
-        collapsible: 'Nhóm thu gọn được',
-        grouped: 'Nhóm cố định',
-        submenu: 'Menu con',
-      },
       openModes: { page: 'Trang', dialog: 'Hộp thoại' },
       footer: 'Chân thanh bên',
       footerDescription:
@@ -680,10 +675,6 @@ const viVN: ConfigClientResource = {
       title: 'Liên kết chân thanh bên',
       description:
         'URL HTTP(S) mở ra khi nhấp vào tiêu đề chân thanh bên tùy chỉnh; cần có tiêu đề.',
-    },
-    settingsMenuStyle: {
-      title: 'Kiểu menu cài đặt',
-      description: 'Cách các menu cài đặt nhóm danh mục của chúng.',
     },
     sidebarVariant: {
       title: 'Kiểu thanh bên',

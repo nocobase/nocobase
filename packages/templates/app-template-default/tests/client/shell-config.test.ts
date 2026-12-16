@@ -21,19 +21,9 @@ describe('shell configuration', () => {
       },
       systemSettings: { entry: 'sidebar', enabled: true },
       sidebarFooter: 'default',
-      settingsMenuStyle: 'collapsible',
       sidebarVariant: 'sidebar',
     });
   });
-
-  it.each(['collapsible', 'grouped', 'submenu'] as const)(
-    'reads the settings menu style %s',
-    (style) => {
-      expect(read({ layout: { settingsMenuStyle: style } })).toMatchObject({
-        settingsMenuStyle: style,
-      });
-    },
-  );
 
   it.each(['sidebar', 'floating', 'inset'] as const)(
     'reads the sidebar variant %s',
@@ -92,7 +82,7 @@ describe('shell configuration', () => {
       systemSettings: { entry: 'top', enabled: 'no' },
       layout: {
         sidebarFooter: { subtitle: 'No title' },
-        settingsMenuStyle: 'tree',
+        settingsMenuStyle: 'collapsible',
         sidebarVariant: true,
       },
     });
@@ -103,7 +93,6 @@ describe('shell configuration', () => {
     });
     expect(config.systemSettings).toEqual({ entry: 'sidebar', enabled: true });
     expect(config.sidebarFooter).toBe('default');
-    expect(config.settingsMenuStyle).toBe('collapsible');
     expect(config.sidebarVariant).toBe('sidebar');
   });
 

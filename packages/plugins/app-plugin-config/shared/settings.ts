@@ -13,7 +13,6 @@ export const APPEARANCE_FIELDS = {
   defaultColorScheme: 'client.app.defaultColorScheme',
   defaultTheme: 'client.app.defaultTheme',
   sidebarVariant: 'client.layout.sidebarVariant',
-  settingsMenuStyle: 'client.layout.settingsMenuStyle',
   systemSettingsEntry: 'client.systemSettings.entry',
   personalSettingsOpenMode: 'client.personalSettings.openMode',
   sidebarFooterTitle: 'client.layout.sidebarFooter.title',

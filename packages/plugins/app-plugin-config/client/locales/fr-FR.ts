@@ -499,11 +499,6 @@ const frFR: ConfigClientResource = {
           description: 'Ouvert uniquement par son adresse',
         },
       },
-      menuStyles: {
-        collapsible: 'Groupes repliables',
-        grouped: 'Groupes fixes',
-        submenu: 'Sous-menus',
-      },
       openModes: { page: 'Page', dialog: 'Boîte de dialogue' },
       footer: 'Pied de la barre latérale',
       footerDescription:
@@ -712,11 +707,6 @@ const frFR: ConfigClientResource = {
       title: 'Lien du pied de barre latérale',
       description:
         'URL HTTP(S) ouverte depuis le titre personnalisé du pied de barre latérale ; nécessite un titre.',
-    },
-    settingsMenuStyle: {
-      title: 'Style du menu des paramètres',
-      description:
-        'Comment les menus des paramètres regroupent leurs catégories.',
     },
     sidebarVariant: {
       title: 'Style de la barre latérale',

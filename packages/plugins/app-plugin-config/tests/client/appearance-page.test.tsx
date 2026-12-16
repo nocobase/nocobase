@@ -37,9 +37,6 @@ const APPEARANCE = [
   leaf('client.layout.sidebarVariant', {
     enum: ['sidebar', 'floating', 'inset'],
   }),
-  leaf('client.layout.settingsMenuStyle', {
-    enum: ['collapsible', 'grouped', 'submenu'],
-  }),
 ];
 
 const view = (
@@ -118,7 +115,7 @@ it('saves every change of the appearance together, by field', async () => {
 
   await userEvent.clear(title);
   await userEvent.type(title, 'Acme Cloud');
-  await userEvent.click(screen.getByRole('radio', { name: 'Submenus' }));
+  await userEvent.click(screen.getByRole('radio', { name: 'Floating' }));
   expect(
     within(screen.getByRole('figure', { name: 'Live preview' })).getByText(
       'Acme Cloud',
@@ -135,7 +132,7 @@ it('saves every change of the appearance together, by field', async () => {
       json: {
         revision: '7',
         title: 'Acme Cloud',
-        settingsMenuStyle: 'submenu',
+        sidebarVariant: 'floating',
       },
     },
   ]);

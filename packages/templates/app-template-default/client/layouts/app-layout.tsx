@@ -42,6 +42,11 @@ import {
 import { useSettingsFolds } from './components/settings-folds.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
+  personalSettingsMenu,
+  resolveSettingsMenu,
+  systemSettingsMenu,
+} from '../config/settings-menu.js';
+import {
   buildPersonalSettingsNavigation,
   buildSettingsNavigation,
   matchRouteTree,
@@ -77,8 +82,7 @@ export function AppLayout({
   const { t } = useTranslation();
   const { pathname } = useLocation();
   // `client.systemSettings.entry` and `client.app.watermark` from config.yml, rendered into the page.
-  // `client.layout.settingsMenuStyle` styles the system and personal settings menus alike.
-  const { systemSettings, brand, settingsMenuStyle } = useShellConfig();
+  const { systemSettings, brand } = useShellConfig();
   // The router already gathers settings pages under the Settings group; a layout given the registered routes does too.
   const routes = useMemo(() => withSettingsShell(registered), [registered]);
   const { items, denied, loading } = useRouteNavigation(routes);
@@ -107,6 +111,16 @@ export function AppLayout({
           : buildSettingsNavigation(routes, denied),
     [inSettings, inPersonalSettings, loading, routes, denied],
   );
+  const settingsMenuNodes = useMemo(
+    () =>
+      inSettings
+        ? resolveSettingsMenu(
+            settingsItems,
+            inPersonalSettings ? personalSettingsMenu : systemSettingsMenu,
+          )
+        : [],
+    [inSettings, inPersonalSettings, settingsItems],
+  );
   const settingsEntry = items.filter(
     (item) => item.route.name === SETTINGS_HOME,
   );
@@ -134,11 +148,11 @@ export function AppLayout({
   // What the viewer folded, held here because the phone's sheet unmounts its menu each time it closes; each settings
   // area keeps its own.
   const systemFolds = useSettingsFolds(
-    inSystemSettings ? menuItems : [],
+    inSystemSettings ? settingsMenuNodes : [],
     inSystemSettings ? selectedKey : undefined,
   );
   const personalFolds = useSettingsFolds(
-    inPersonalSettings ? menuItems : [],
+    inPersonalSettings ? settingsMenuNodes : [],
     inPersonalSettings ? selectedKey : undefined,
   );
   const navigationLabel = inPersonalSettings
@@ -158,7 +172,6 @@ export function AppLayout({
           <AppSidebarProvider>
             <AppSidebar
               label={navigationLabel}
-              primitiveRows={inSettings}
               // Settings keep the way back and the search or the person's identity in view above their menu.
               top={
                 inSettings ? (
@@ -195,12 +208,11 @@ export function AppLayout({
             >
               {inSettings ? (
                 <SettingsNavigation
-                  // Each settings area starts with its own folded categories.
+                  // Each settings area starts with its own folded containers.
                   key={inPersonalSettings ? 'personal' : 'system'}
-                  items={menuItems}
+                  nodes={settingsMenuNodes}
                   label={navigationLabel}
                   selectedKey={selectedKey}
-                  menuStyle={settingsMenuStyle}
                   query={inSystemSettings ? settingsQuery : ''}
                   folds={inPersonalSettings ? personalFolds : systemFolds}
                 />

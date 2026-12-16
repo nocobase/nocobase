@@ -13,7 +13,10 @@ import {
   SidebarHeader,
   SidebarSeparator,
 } from '#components/ui/sidebar';
-import { useShellConfig } from '#lib/shell-config';
+import {
+  personalSettingsMenu,
+  resolveSettingsMenu,
+} from '../config/settings-menu.js';
 import PersonalSettingsHomePage from '../pages/me/personal-settings-home.js';
 import { PersonalSettingsDialogScope } from './personal-settings-dialog-scope.js';
 import { PersonalSettingsIdentity } from '../layouts/components/personal-settings-identity.js';
@@ -55,14 +58,16 @@ function DialogBody({ title }: { readonly title: string }) {
   const routes = useRouteTree();
   const access = useRouteAccess();
   const { pathname } = useLocation();
-  // The same menu style as the personal settings pages' sidebar.
-  const { settingsMenuStyle } = useShellConfig();
   const items = useMemo(
     () =>
       access.loading
         ? []
         : buildPersonalSettingsNavigation(routes, access.denied),
     [access, routes],
+  );
+  const menuNodes = useMemo(
+    () => resolveSettingsMenu(items, personalSettingsMenu),
+    [items],
   );
   const personalRoutes = useMemo(
     () => renderRouteTree(routes.filter(isPersonalSettingsShell)),
@@ -87,17 +92,18 @@ function DialogBody({ title }: { readonly title: string }) {
                 </SidebarHeader>
                 {/* The primitive's full width plus its side margins would overflow the column; keep equal margins. */}
                 <SidebarSeparator className='data-horizontal:w-auto' />
-                <SettingsNavigation
-                  items={items}
-                  label={title}
-                  menuStyle={settingsMenuStyle}
-                  selectedKey={selectedNavigationId(
-                    routes,
-                    pathname,
-                    access.denied,
-                    items,
-                  )}
-                />
+                <div className='app-navigation'>
+                  <SettingsNavigation
+                    nodes={menuNodes}
+                    label={title}
+                    selectedKey={selectedNavigationId(
+                      routes,
+                      pathname,
+                      access.denied,
+                      items,
+                    )}
+                  />
+                </div>
               </SidebarExpandedScope>
             </div>
             <section className='relative isolate min-w-0 flex-1 sm:min-h-0 sm:overflow-hidden'>

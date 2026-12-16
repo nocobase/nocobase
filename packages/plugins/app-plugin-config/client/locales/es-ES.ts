@@ -491,11 +491,6 @@ const esES: ConfigClientResource = {
           description: 'Solo se abre desde su dirección',
         },
       },
-      menuStyles: {
-        collapsible: 'Grupos plegables',
-        grouped: 'Grupos fijos',
-        submenu: 'Submenús',
-      },
       openModes: { page: 'Página', dialog: 'Diálogo' },
       footer: 'Pie de la barra lateral',
       footerDescription:
@@ -698,10 +693,6 @@ const esES: ConfigClientResource = {
       title: 'Enlace del pie de la barra lateral',
       description:
         'URL HTTP(S) que se abre desde el título personalizado del pie; requiere un título.',
-    },
-    settingsMenuStyle: {
-      title: 'Estilo del menú de configuración',
-      description: 'Cómo agrupan sus categorías los menús de configuración.',
     },
     sidebarVariant: {
       title: 'Estilo de la barra lateral',

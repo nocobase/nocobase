@@ -277,6 +277,208 @@ describe('defineSystemSettingsRoutes', () => {
     expect(new Set(icons).size).toBe(icons.length);
     // A surface nobody contributes to gets no categories.
     expect(routes.some(isPersonalSettingsRoute)).toBe(false);
+    // Built-in AI category marks itself as a default-collapsed submenu; the others flatten by default.
+    const ai = categories.find((route) => route.category === 'ai');
+    expect(ai).toMatchObject({ submenu: true, defaultOpen: false });
+    expect(
+      categories
+        .filter((route) => route.category !== 'ai')
+        .every((route) => route.submenu === undefined),
+    ).toBe(true);
+  });
+
+  it('supports kind: submenu settings groups with defaultOpen options', () => {
+    const { routes } = resolveAppClientContributions([
+      app,
+      {
+        packageName: '@example/suite',
+        routes: defineSystemSettingsRoutes([
+          {
+            name: 'suite',
+            kind: 'submenu',
+            navigation: { title: 'Suite', order: 450 },
+            children: [
+              {
+                name: 'overview',
+                path: '/suite/overview',
+                navigation: { title: 'Overview' },
+                componentLoader: page,
+              },
+            ],
+          },
+          {
+            name: 'openSuite',
+            kind: 'submenu',
+            defaultOpen: true,
+            navigation: { title: 'Open suite', order: 460 },
+            children: [
+              {
+                name: 'details',
+                path: '/open-suite/details',
+                navigation: { title: 'Details' },
+                componentLoader: page,
+              },
+            ],
+          },
+        ]),
+      },
+    ]);
+    const suite = routes.find((route) => route.name === 'suite');
+    const openSuite = routes.find((route) => route.name === 'openSuite');
+    expect(suite).toMatchObject({
+      kind: 'submenu',
+      submenu: true,
+      defaultOpen: false,
+    });
+    expect(suite?.navigation?.icon).toBeDefined();
+    expect(openSuite).toMatchObject({
+      kind: 'submenu',
+      submenu: true,
+      defaultOpen: true,
+    });
+  });
+
+  it('supports submenu: true on a shared category: true declaration joined by other plugins', () => {
+    const { routes } = resolveAppClientContributions([
+      app,
+      {
+        packageName: '@example/deployment',
+        routes: defineSystemSettingsRoutes([
+          {
+            name: 'deploymentManagement',
+            category: true,
+            submenu: true,
+            navigation: { title: 'deployment.management', order: 550 },
+            children: [],
+          },
+          {
+            parent: 'deploymentManagement',
+            name: 'instances',
+            path: '/instances',
+            navigation: { title: 'Instances' },
+            componentLoader: page,
+          },
+        ]),
+      },
+      {
+        packageName: '@example/multi-app',
+        routes: defineSystemSettingsRoutes([
+          {
+            parent: 'deploymentManagement',
+            name: 'externalApps',
+            path: '/external-apps',
+            navigation: { title: 'External applications' },
+            componentLoader: page,
+          },
+        ]),
+      },
+    ]);
+    const hosting = routes.find(
+      (route) => route.name === 'systemSettings.deploymentManagement',
+    );
+    expect(hosting).toMatchObject({
+      kind: 'category',
+      category: 'deploymentManagement',
+      submenu: true,
+      defaultOpen: false,
+    });
+    expect(hosting?.children?.map((child) => child.name)).toEqual([
+      'instances',
+      'externalApps',
+    ]);
+  });
+
+  it('rejects misplaced kind: submenu, submenu, and defaultOpen declarations', () => {
+    expect(() =>
+      resolveAppClientContributions([
+        app,
+        {
+          packageName: '@example/bad',
+          routes: defineSystemSettingsRoutes([
+            {
+              parent: SYSTEM_SETTINGS_CATEGORIES.system,
+              name: 'nestedSubmenu',
+              kind: 'submenu',
+              navigation: { title: 'Nested' },
+              children: [],
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/must be a group declared at the root, without parent/);
+
+    expect(() =>
+      resolveAppClientContributions([
+        app,
+        {
+          packageName: '@example/bad',
+          routes: defineSystemSettingsRoutes([
+            {
+              parent: SYSTEM_SETTINGS_CATEGORIES.system,
+              name: 'moduleWithSubmenu',
+              kind: 'module',
+              submenu: true,
+              navigation: { title: 'Mod' },
+              children: [],
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/can declare submenu only on a category: true group/);
+
+    expect(() =>
+      resolveAppClientContributions([
+        app,
+        {
+          packageName: '@example/bad',
+          routes: defineSystemSettingsRoutes([
+            {
+              name: 'flatCategoryWithDefaultOpen',
+              category: true,
+              defaultOpen: true,
+              navigation: { title: 'Cat' },
+              children: [],
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/can declare defaultOpen only on a submenu group/);
+
+    expect(() =>
+      resolveAppClientContributions([
+        app,
+        {
+          packageName: '@example/bad',
+          routes: defineSystemSettingsRoutes([
+            {
+              name: 'categoryWithKind',
+              category: true,
+              kind: 'submenu',
+              navigation: { title: 'Cat' },
+              children: [],
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/cannot also declare kind; use submenu: true/);
+
+    expect(() =>
+      resolveAppClientContributions([
+        app,
+        {
+          packageName: '@example/bad',
+          routes: defineAppRoutes([
+            {
+              name: 'appSubmenu',
+              path: '/app-submenu',
+              navigation: { title: 'App' },
+              submenu: true,
+              children: [],
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/belong to settings routes/);
   });
 
   it('lets a plugin add a category between built-in ones and rejects one that repeats a category', () => {
@@ -550,7 +752,7 @@ describe('defineSystemSettingsRoutes', () => {
           ]),
         },
       ]),
-    ).toThrow(/cannot declare category or kind/);
+    ).toThrow(/cannot declare category, kind, submenu or defaultOpen/);
   });
 
   it('mounts a root page at /settings itself and keeps package-scoped modules addressable', () => {

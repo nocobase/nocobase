@@ -5,7 +5,6 @@ const schemes = ['light', 'dark', 'system'];
 const themes: readonly string[] = themePresets.map(({ id }) => id);
 const modes = ['page', 'dialog'];
 const entries = ['sidebar', 'header', 'none'];
-const menuStyles = ['collapsible', 'grouped', 'submenu'];
 const sidebarVariants = ['sidebar', 'floating', 'inset'];
 const imageUrlPattern = /^(?:\/(?![/\\])|https?:\/\/.+|data:image\/.+)/iu;
 const logoVariants = ['light', 'dark', 'mark', 'markDark'] as const;
@@ -37,6 +36,7 @@ interface ClientSettings {
   readonly layout?: {
     readonly sidebarFooter?:
       'default' | 'compact' | false | ClientSidebarFooterText;
+    /** Deprecated legacy field kept silently accepted for existing `config.yml` files. */
     readonly settingsMenuStyle?: string;
     readonly sidebarVariant?: string;
   };
@@ -104,11 +104,6 @@ const fields = {
   'layout.sidebarFooter.href': {
     type: 'string',
     description: 'HTTP(S) link opened from the sidebar footer title.',
-  },
-  'layout.settingsMenuStyle': {
-    type: 'string',
-    description: 'How the settings menus group their categories.',
-    enum: menuStyles,
   },
   'layout.sidebarVariant': {
     type: 'string',
@@ -200,7 +195,6 @@ export default defineAppConfig<ClientSettings>({
       ['app.defaultTheme', app?.defaultTheme, themes],
       ['personalSettings.openMode', personalSettings?.openMode, modes],
       ['systemSettings.entry', systemSettings?.entry, entries],
-      ['layout.settingsMenuStyle', layout?.settingsMenuStyle, menuStyles],
       ['layout.sidebarVariant', layout?.sidebarVariant, sidebarVariants],
     ] as const) {
       if (value !== undefined && !choices.includes(value))

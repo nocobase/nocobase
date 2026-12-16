@@ -482,11 +482,6 @@ const ptBR: ConfigClientResource = {
           description: 'Abre só pelo endereço',
         },
       },
-      menuStyles: {
-        collapsible: 'Grupos recolhíveis',
-        grouped: 'Grupos fixos',
-        submenu: 'Submenus',
-      },
       openModes: { page: 'Página', dialog: 'Caixa de diálogo' },
       footer: 'Rodapé da barra lateral',
       footerDescription:
@@ -688,10 +683,6 @@ const ptBR: ConfigClientResource = {
       title: 'Link do rodapé da barra lateral',
       description:
         'URL HTTP(S) aberta a partir do título personalizado do rodapé; exige um título.',
-    },
-    settingsMenuStyle: {
-      title: 'Estilo do menu de configurações',
-      description: 'Como os menus de configurações agrupam suas categorias.',
     },
     sidebarVariant: {
       title: 'Estilo da barra lateral',

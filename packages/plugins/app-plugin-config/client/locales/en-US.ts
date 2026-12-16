@@ -469,11 +469,6 @@ const enUS = {
           description: 'Open it from its address only',
         },
       },
-      menuStyles: {
-        collapsible: 'Folding groups',
-        grouped: 'Fixed groups',
-        submenu: 'Submenus',
-      },
       openModes: { page: 'Page', dialog: 'Dialog' },
       footer: 'Sidebar footer',
       footerDescription:
@@ -673,10 +668,6 @@ const enUS = {
       title: 'Sidebar footer link',
       description:
         'HTTP(S) URL opened from the custom sidebar footer title; requires a title.',
-    },
-    settingsMenuStyle: {
-      title: 'Settings menu style',
-      description: 'How the settings menus group their categories.',
     },
     sidebarVariant: {
       title: 'Sidebar style',

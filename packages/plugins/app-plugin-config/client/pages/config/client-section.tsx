@@ -43,7 +43,6 @@ const LOGOS = ['light', 'dark', 'mark', 'markDark'] as const;
 const SCHEMES = ['system', 'light', 'dark'] as const;
 const SIDEBARS = ['sidebar', 'floating', 'inset'] as const;
 const ENTRIES = ['sidebar', 'header', 'none'] as const;
-const MENU_STYLES = ['collapsible', 'grouped', 'submenu'] as const;
 const OPEN_MODES = ['page', 'dialog'] as const;
 /** Theme presets the page has words for; any other preset the server lists is offered by its id. */
 const KNOWN_THEMES = new Set(['default', 'compact']);
@@ -57,7 +56,6 @@ const CONTROLLED = new Set([
   'app.defaultColorScheme',
   'app.defaultTheme',
   'layout.sidebarVariant',
-  'layout.settingsMenuStyle',
   'systemSettings.entry',
   'personalSettings.openMode',
   'layout.sidebarFooter.title',
@@ -162,7 +160,6 @@ export function AppearanceForm({
   const theme = field('app.defaultTheme');
   const sidebar = field('layout.sidebarVariant');
   const entry = field('systemSettings.entry');
-  const menuStyle = field('layout.settingsMenuStyle');
   const openMode = field('personalSettings.openMode');
   const footerTitle = field('layout.sidebarFooter.title');
   const footerSubtitle = field('layout.sidebarFooter.subtitle');
@@ -365,18 +362,6 @@ export function AppearanceForm({
             fallback='sidebar'
             t={t}
           />
-          {menuStyle.item && (
-            <Choices
-              field={menuStyle}
-              label={t('catalog.settingsMenuStyle.title')}
-              options={MENU_STYLES.map((value) => ({
-                value,
-                title: t(`clientPanel.layout.menuStyles.${value}`),
-              }))}
-              fallback='collapsible'
-              t={t}
-            />
-          )}
           {openMode.item && (
             <Choices
               field={openMode}

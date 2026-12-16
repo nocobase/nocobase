@@ -228,7 +228,7 @@ function NavigationSection({
 }
 
 function useItemLabel(item: RouteNavigationItem): string {
-  const { t } = useTranslation(item.route.packageName);
+  const { t } = useTranslation(item.route.packageName || undefined);
   const title = item.route.navigation?.title ?? '';
   return t(title, { defaultValue: title });
 }

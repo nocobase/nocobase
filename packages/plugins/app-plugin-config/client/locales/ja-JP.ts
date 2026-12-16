@@ -461,11 +461,6 @@ const jaJP: ConfigClientResource = {
           description: 'アドレスからのみ開く',
         },
       },
-      menuStyles: {
-        collapsible: '折りたたみグループ',
-        grouped: '固定グループ',
-        submenu: 'サブメニュー',
-      },
       openModes: { page: 'ページ', dialog: 'ダイアログ' },
       footer: 'サイドバーのフッター',
       footerDescription:
@@ -666,10 +661,6 @@ const jaJP: ConfigClientResource = {
       title: 'サイドバーフッターのリンク',
       description:
         'カスタムタイトルから開く HTTP(S) URL。タイトルの設定が必要です。',
-    },
-    settingsMenuStyle: {
-      title: '設定メニューのスタイル',
-      description: '設定メニューでのカテゴリのグループ化方法。',
     },
     sidebarVariant: {
       title: 'サイドバーのスタイル',

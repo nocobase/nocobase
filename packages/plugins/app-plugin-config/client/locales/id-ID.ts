@@ -467,11 +467,6 @@ const idID: ConfigClientResource = {
           description: 'Hanya dibuka dari alamatnya',
         },
       },
-      menuStyles: {
-        collapsible: 'Grup yang dapat dilipat',
-        grouped: 'Grup tetap',
-        submenu: 'Submenu',
-      },
       openModes: { page: 'Halaman', dialog: 'Dialog' },
       footer: 'Footer bilah sisi',
       footerDescription:
@@ -675,10 +670,6 @@ const idID: ConfigClientResource = {
       title: 'Tautan footer sidebar',
       description:
         'URL HTTP(S) yang dibuka dari judul khusus footer sidebar; memerlukan judul.',
-    },
-    settingsMenuStyle: {
-      title: 'Gaya menu pengaturan',
-      description: 'Cara menu pengaturan mengelompokkan kategorinya.',
     },
     sidebarVariant: {
       title: 'Gaya sidebar',

@@ -1,53 +1,100 @@
 import { useState } from 'react';
 
-import {
-  routeKey,
-  type RouteNavigationItem,
-} from '../../routing/route-navigation.js';
+import type { SettingsMenuNode } from '../../config/settings-menu.js';
+import { routeKey } from '../../routing/route-navigation.js';
 
-/** Which categories of a settings menu the viewer folded, and how to change it. */
+/** Which collapsible containers (`submenu` or collapsible `group`) of a settings menu are folded, and how to change it. */
 export interface SettingsFolds {
-  readonly isFolded: (group: RouteNavigationItem) => boolean;
-  readonly set: (group: RouteNavigationItem, folded: boolean) => void;
+  readonly isFolded: (id: string, defaultOpen?: boolean) => boolean;
+  readonly set: (id: string, folded: boolean) => void;
 }
 
 /**
- * Which categories the viewer folded. Every category starts open and keeps what the viewer chose across settings pages,
- * except that moving to a page opens its category again. The phone's sheet unmounts the menu whenever it closes, so the
- * application layout holds this, one per settings area, and passes it to `SettingsNavigation`.
+ * Tracks the open/folded state of collapsible settings menu nodes (`submenu` defaults to folded; collapsible `group`
+ * defaults to open). User toggles persist across settings pages, and navigating to a page inside a folded container
+ * opens every ancestor container along its path. Held by the application layout so closing the phone's sheet does not
+ * discard what the viewer toggled.
  */
 export function useSettingsFolds(
-  items: readonly RouteNavigationItem[],
+  nodes: readonly SettingsMenuNode[],
   selectedKey: string | undefined,
 ): SettingsFolds {
+  const defaults = collectDefaultOpen(nodes);
+  const ancestors = ancestorCollapsibleIds(nodes, selectedKey);
   const [state, setState] = useState<{
     readonly selectedKey: string | undefined;
-    readonly folded: ReadonlySet<string>;
-  }>({ selectedKey, folded: new Set() });
-  if (state.selectedKey !== selectedKey) {
-    const opened = items.find((group) => containsSelection(group, selectedKey));
-    const folded = new Set(state.folded);
-    if (opened) folded.delete(routeKey(opened.route));
-    setState({ selectedKey, folded });
+    readonly applied: boolean;
+    readonly openById: ReadonlyMap<string, boolean>;
+  }>(() => ({
+    selectedKey,
+    applied: ancestors.length > 0,
+    openById: new Map(ancestors.map((id) => [id, true])),
+  }));
+
+  if (
+    state.selectedKey !== selectedKey ||
+    (!state.applied && ancestors.length > 0)
+  ) {
+    const openById = new Map(state.openById);
+    for (const id of ancestors) openById.set(id, true);
+    setState({
+      selectedKey,
+      applied: ancestors.length > 0,
+      openById,
+    });
   }
+
   return {
-    isFolded: (group) => state.folded.has(routeKey(group.route)),
-    set: (group, fold) =>
+    isFolded: (id, fallbackDefaultOpen = true) => {
+      const explicit = state.openById.get(id);
+      if (explicit !== undefined) return !explicit;
+      const defaultOpen = defaults.get(id) ?? fallbackDefaultOpen;
+      return !defaultOpen;
+    },
+    set: (id, folded) =>
       setState((current) => {
-        const folded = new Set(current.folded);
-        if (fold) folded.add(routeKey(group.route));
-        else folded.delete(routeKey(group.route));
-        return { ...current, folded };
+        const openById = new Map(current.openById);
+        openById.set(id, !folded);
+        return { ...current, openById };
       }),
   };
 }
 
-function containsSelection(
-  item: RouteNavigationItem,
-  id: string | undefined,
-): boolean {
-  return (
-    routeKey(item.route) === id ||
-    item.children.some((child) => containsSelection(child, id))
-  );
+function collectDefaultOpen(
+  nodes: readonly SettingsMenuNode[],
+  out = new Map<string, boolean>(),
+): Map<string, boolean> {
+  for (const node of nodes) {
+    if (node.kind === 'submenu') {
+      out.set(node.id, node.defaultOpen ?? false);
+      collectDefaultOpen(node.children, out);
+    } else if (node.kind === 'group') {
+      if (node.collapsible) out.set(node.id, node.defaultOpen ?? true);
+      collectDefaultOpen(node.children, out);
+    }
+  }
+  return out;
+}
+
+function ancestorCollapsibleIds(
+  nodes: readonly SettingsMenuNode[],
+  selectedKey: string | undefined,
+): string[] {
+  if (!selectedKey) return [];
+  const path: string[] = [];
+  const visit = (list: readonly SettingsMenuNode[]): boolean => {
+    for (const node of list) {
+      if (node.kind === 'item') {
+        if (routeKey(node.item.route) === selectedKey) return true;
+      } else if (node.kind === 'submenu' || node.kind === 'group') {
+        if (visit(node.children)) {
+          if (node.kind === 'submenu' || node.collapsible) path.push(node.id);
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+  visit(nodes);
+  return path;
 }

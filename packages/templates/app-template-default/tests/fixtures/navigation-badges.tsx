@@ -60,7 +60,11 @@ const items: RouteNavigationItem[] = [
 ];
 const settings: RouteNavigationItem[] = [
   {
-    route: page('settings-category', long, undefined, Inbox),
+    route: {
+      ...page('settings-category', long, undefined, Inbox),
+      submenu: true,
+      defaultOpen: true,
+    },
     children: [{ route: page('settings-page', 'Users'), children: [] }],
   },
 ];
@@ -82,7 +86,6 @@ createRoot(document.getElementById('root')!).render(
               items={settings}
               label='Settings'
               selectedKey='settings-page'
-              menuStyle='submenu'
             />
           </AppSidebar>
         </AppSidebarProvider>
