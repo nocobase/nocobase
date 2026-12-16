@@ -777,22 +777,36 @@ describe('MCP routes', () => {
     const refused = await guarded.request('/mcp', { method: 'POST' });
     expect(await refused.text()).toBe('MCP_CREDENTIAL_FORBIDDEN');
 
-    const scoped = new Hono()
-      .use(async (context, next) => {
-        context.set('auth' as never, { user: { id: 'ada' } } as never);
-        context.set('authz' as never, { identity: { keyScope: {} } } as never);
-        await next();
-      })
-      .post('/mcp', async (context) => {
-        const call = await mcpCallOf(t.mcp as McpService, context);
-        return context.json({ scoped: call?.scoped, headers: call?.headers });
-      });
-    const answer = await scoped.request('http://app.test/mcp', {
-      method: 'POST',
-      headers: { 'x-api-key': 'key-ada', cookie: 'session=abc' },
-    });
-    expect(await answer.json()).toEqual({
-      scoped: true,
+    const callOf = async (permissions: unknown) => {
+      const app = new Hono()
+        .use(async (context, next) => {
+          context.set('auth' as never, { user: { id: 'ada' } } as never);
+          context.set(
+            'authz' as never,
+            { identity: { keyScope: { permissions } } } as never,
+          );
+          await next();
+        })
+        .post('/mcp', async (context) => {
+          const call = await mcpCallOf(t.mcp as McpService, context);
+          return context.json({
+            scoped: call?.scoped ?? false,
+            headers: call?.headers,
+          });
+        });
+      return (
+        await app.request('http://app.test/mcp', {
+          method: 'POST',
+          headers: { 'x-api-key': 'key-ada', cookie: 'session=abc' },
+        })
+      ).json();
+    };
+    // A key with its own permissions is scoped; a key "same as me" narrows nothing.
+    expect(
+      await callOf([{ resource: { type: 'resource', id: 'x' }, actions: [] }]),
+    ).toEqual({ scoped: true, headers: { 'x-api-key': 'key-ada' } });
+    expect(await callOf(null)).toEqual({
+      scoped: false,
       headers: { 'x-api-key': 'key-ada' },
     });
   });

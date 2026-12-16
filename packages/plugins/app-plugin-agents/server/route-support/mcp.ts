@@ -327,7 +327,8 @@ export async function mcpCallOf(
     caller,
     headers,
     origin: new URL(context.req.url).origin,
-    ...(keyScope ? { scoped: true } : {}),
+    // Every key carries a scope; one "same as me" narrows no action (`permissions: null`) and is not scoped.
+    ...(keyScope?.permissions ? { scoped: true } : {}),
     signal: context.req.raw.signal,
   };
 }
