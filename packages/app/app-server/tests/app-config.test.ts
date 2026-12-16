@@ -2633,7 +2633,7 @@ describe('connection credentials', () => {
 
 describe('named entry configuration operations', () => {
   const group = 'delivery.providers';
-  async function setup(withStore = true) {
+  async function setup(withStore = true, supportsSecrets = true) {
     const file = path.join(directory(), 'config.yml');
     writeFileSync(
       file,
@@ -2658,6 +2658,7 @@ describe('named entry configuration operations', () => {
           defineAppConfig({
             defaults: {},
             writable: ['providers.*.type', 'label', 'limit', 'count'],
+            readonly: ['providers.fixed.server.pin'],
             variants: { 'providers.*': { by: 'type', fields: {} } },
             dynamicEntries: {
               'providers.*': { keyPattern: '^[a-z]+$', protected: ['builtin'] },
@@ -2672,6 +2673,7 @@ describe('named entry configuration operations', () => {
         section: 'delivery',
         group: 'providers.*',
         variant: 'alpha',
+        aliases: { code: 'server.pin', port: 'server.port' },
         fields: {
           'server.port': { writable: true, type: 'number' },
           'server.pin': { secret: true, writable: true },
@@ -2681,6 +2683,7 @@ describe('named entry configuration operations', () => {
     ]);
     await config.loadSectionEnvironment({ LABEL: 'env', LIMIT: '5' });
     const store = memoryStore({
+      supportsSecrets,
       initial: {
         'delivery.limit': 3,
         'delivery.providers.work.server.pin': 'saved',
@@ -2691,6 +2694,55 @@ describe('named entry configuration operations', () => {
     await config.attachStore(withStore ? store : undefined);
     return { config, store, ops: namedEntryConfig(config, group) };
   }
+  it('saves aliased secrets as leaves and whole entries with the canonical sealing policy', async () => {
+    const { config, store } = await setup();
+    const path = group + '.new.code';
+    for (const value of ['initial-pin', 'changed-pin']) {
+      await config.update([{ op: 'set', path, value }], {
+        expectedRevision: config.revisions().store,
+      });
+      expect((await store.read()).entries[path]).toBe(value);
+      expect(config.requiresSealing(path, value, await store.read())).toBe(
+        true,
+      );
+      expect(config.desired()).toMatchObject({
+        delivery: { providers: { new: { code: '[redacted]' } } },
+      });
+    }
+    const { config: unsealed } = await setup(true, false);
+    await expect(
+      unsealed.update(
+        [
+          {
+            op: 'set',
+            path: group + '.other',
+            value: { type: 'alpha', code: 'private-pin' },
+          },
+        ],
+        { expectedRevision: '0' },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+  });
+
+  it('enforces canonical locks and readonly rules on aliased leaves and replacements', async () => {
+    const { config, store } = await setup();
+    for (const [path, value, reason] of [
+      ['new.port', 123, 'locked'],
+      ['fresh', { type: 'alpha', port: 123 }, 'locked'],
+      ['fixed', { type: 'alpha', code: 'private-pin' }, 'notWritable'],
+    ] as const) {
+      await expect(
+        config.update([{ op: 'set', path: group + '.' + path, value }], {
+          expectedRevision: '0',
+        }),
+      ).rejects.toMatchObject({
+        code: 'CONFIG_PATH_NOT_WRITABLE',
+        details: [{ reason }],
+      });
+    }
+    expect((await store.read()).revision).toBe('0');
+  });
+
   it('inspects inherited entries and locks even on absent fields and only deletes runtime entries', async () => {
     const { ops, store } = await setup();
     expect(ops.inspectOne('work')).toMatchObject({

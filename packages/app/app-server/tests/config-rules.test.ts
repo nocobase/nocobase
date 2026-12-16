@@ -972,6 +972,34 @@ describe('scoped configuration variants', () => {
       }),
     ).toThrow();
   });
+  it('checks both names of a scoped alias before and after its first write', async () => {
+    const config = await createConfig({ delivery });
+    config.registerConfigVariants([
+      alpha,
+      defineConfigVariant({
+        ...target,
+        variant: 'restricted',
+        fields: { pin: {} },
+        aliases: { code: 'pin' },
+      }),
+    ]);
+    const rules = config.sectionRules().get('delivery')!;
+    const path = 'providers.a.code';
+    for (const entry of [{ type: 'alpha' }, { type: 'alpha', code: 'saved' }]) {
+      const context = { value: { providers: { a: entry } } };
+      expect(readonlyReason(rules, path, context)).toBeUndefined();
+      for (const pattern of ['providers.*.server.pin', path])
+        expect(
+          readonlyReason({ ...rules, readonly: [pattern] }, path, context),
+        ).toBe('notWritable');
+    }
+    expect(
+      readonlyReason(rules, path, {
+        value: { providers: { a: { type: 'restricted' } } },
+      }),
+    ).toBe('notWritable');
+  });
+
   it('keeps validation, policy and metadata local across subsequent section definitions', async () => {
     const config = await createConfig(
       { delivery },

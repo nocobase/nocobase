@@ -45,6 +45,11 @@ function: Runtime configuration and local CLI commands
     "expected": "A direct provider edit is refused. Replacing the mailer removes the stored SMTP host and credentials, and only the Resend fields remain after restart."
   },
   {
+    "key": "configuration-api.variant-alias",
+    "title": "An operator updates a provider setting under its alternative name",
+    "expected": "The store accepts the alternative name for a writable field and masks the saved secret. A field locked or marked read-only under its original name remains protected."
+  },
+  {
     "key": "configuration-api.keep-entry-secret",
     "title": "An administrator updates a channel without reentering its credentials",
     "expected": "Saving the edited channel with [redacted] keeps the existing secret and shows the new settings after restart."

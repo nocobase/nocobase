@@ -15,6 +15,7 @@ import {
   scopedVariantOf,
   entryWritable,
   matchesConfigPath,
+  matchesReadonlyRule,
   own,
   type ConfigRules,
   type DynamicEntry,
@@ -36,12 +37,12 @@ export function acceptsEntryLeaf(
     entryWritable(rules, entry.path, entry.variant.by) &&
     (entry.field === entry.variant.by ||
       (match?.scoped
-        ? match.scoped.writable.includes(entry.field)
+        ? match.scoped.writable.includes(match.field)
         : acceptsVariantField(fields, entry.field) &&
           rules.writable.some((pattern) =>
             matchesConfigPath(pattern, relative),
           ))) &&
-    !rules.readonly.some((pattern) => matchesConfigPath(pattern, relative))
+    !matchesReadonlyRule(rules, relative, match)
   );
 }
 
@@ -82,7 +83,7 @@ export function expandEntryChanges(
   sections: ReadonlyMap<string, ConfigRules>,
   snapshot: ConfigStoreSnapshot,
   current: ConfigMap,
-  locked: (path: string) => boolean,
+  locked: (path: string, selector?: string) => boolean,
 ): { changes: ConfigChange[]; expanded: Set<string> } {
   const result = new Map<string, ConfigChange>();
   const expanded = new Set<string>();
@@ -124,11 +125,13 @@ export function expandEntryChanges(
     roots.add(path);
     const replacement = new Map<string, ConfigChange>();
     const keep = new Set<string>();
+    let nextSelector: string | undefined;
     if (change.op === 'set') {
       if (!isConfigMapping(change.value)) invalid(path);
       const selector = own(change.value, entry.variant.by);
       if (typeof selector !== 'string' || !own(entry.variant.fields, selector))
         invalid(path);
+      nextSelector = selector;
       for (const leaf of leaves(path, change.value)) {
         const field = leaf.path.slice(path.length + 1);
         if (!acceptsEntryLeaf(rules, { ...entry, field }, selector))
@@ -156,8 +159,8 @@ export function expandEntryChanges(
     }
     // An entry replacement must also respect locks on inherited fields it would hide.
     const previous = configValueAt(current, path);
-    const checkLock = (key: string) => {
-      if (locked(key))
+    const checkLock = (key: string, selector?: string) => {
+      if (locked(key, selector))
         throw new ConfigStoreError(
           'CONFIG_PATH_NOT_WRITABLE',
           'The configuration path is locked.',
@@ -174,7 +177,7 @@ export function expandEntryChanges(
       for (const [key] of configEntries(previous, path)) checkLock(key);
     }
     for (const [key, leaf] of replacement) {
-      checkLock(key);
+      checkLock(key, leaf.op === 'set' ? nextSelector : undefined);
       expanded.add(key);
       result.set(key, leaf);
     }
