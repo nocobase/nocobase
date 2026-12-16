@@ -33,6 +33,20 @@ test('loads the AI plugin with a self-contained just-bash runtime', () => {
   assert.deepEqual(scripts, ['index.cjs']);
 });
 
+test('checks the packaged just-bash declarations with the workspace TypeScript compiler', () => {
+  const ts = require('typescript');
+  const entry = path.join(dist, 'node_modules/just-bash/dist/index.d.ts');
+  const program = ts.createProgram([entry], {
+    noEmit: true,
+    skipLibCheck: false,
+    target: ts.ScriptTarget.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeJs,
+    types: ['node'],
+  });
+  const errors = ts.getPreEmitDiagnostics(program).map(({ code, messageText }) => ({ code, messageText }));
+  assert.deepEqual(errors, []);
+});
+
 test('searches and reads the documentation shipped with the plugin', async () => {
   const plugin = { docsFsCache: null };
   const tool = require(docsEntry).createDocsSearchTool(plugin);
