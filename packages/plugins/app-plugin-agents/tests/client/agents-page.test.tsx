@@ -3,9 +3,12 @@
  * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; Chat Agents
  * and Coding Agents added by checking models in one drawer (`add-agent.tsx`).
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import {
   act,
   fireEvent,
+  render,
   renderHook,
   screen,
   waitFor,
@@ -14,7 +17,6 @@ import {
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
 
 import { agentsKeys } from '../../client/api/keys.js';
 
@@ -34,7 +36,6 @@ import {
   toasts,
 } from './fake-client.js';
 import { agent, runner } from './fixtures.js';
-import { renderPage } from './render.js';
 
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
 vi.mock('@nocobase/i18n/client', () => clientMocks.i18n());
@@ -42,8 +43,43 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
+const { NavigationGuardProvider, PageBreadcrumbProvider } =
+  await import('@nocobase/app-client');
 const { AgentsPage } = await import('../../client/pages/agents/index.js');
+const { AgentDetailPage } =
+  await import('../../client/pages/agents/detail/index.js');
 const { useNotify } = await import('../../client/hooks/use-notify.js');
+
+function renderPage(
+  element: React.ReactElement,
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  }),
+) {
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/agents']}>
+        <NavigationGuardProvider>
+          <PageBreadcrumbProvider>
+            <Routes>
+              <Route
+                path='/agents'
+                element={
+                  <>
+                    {element}
+                    <Outlet />
+                  </>
+                }
+              >
+                <Route path=':agentId' element={<AgentDetailPage />} />
+              </Route>
+            </Routes>
+          </PageBreadcrumbProvider>
+        </NavigationGuardProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
 
 let agents: AgentView[] = [];
 let availableGroups: AvailableModelGroup[] = [];
@@ -117,6 +153,11 @@ describe('the Agent page', () => {
     };
     resetApi({
       'settings/agents': () => agents,
+      'settings/agents/sonnet': () =>
+        agents.find((item) => item.id === 'sonnet'),
+      'settings/agents/kimi': () => agents.find((item) => item.id === 'kimi'),
+      'settings/agents/old': () => agents.find((item) => item.id === 'old'),
+      'settings/agents/flash': () => agents.find((item) => item.id === 'flash'),
       'agents/availableModels': (request) => {
         const tool = request.query.tool as string | undefined;
         const status = request.query.status;
@@ -228,11 +269,11 @@ describe('the Agent page', () => {
   it('edits an enabled agent', async () => {
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const dialog = await screen.findByTestId('agent-dialog');
+    const dialog = await screen.findByTestId('agent-detail-page');
     fireEvent.change(within(dialog).getByTestId('agent-good-at'), {
       target: { value: 'Updated description' },
     });
-    fireEvent.click(within(dialog).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(dialog).getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(
         callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
@@ -254,8 +295,8 @@ describe('the Agent page', () => {
       ).textContent,
     ).toBe('claude-sonnet-5');
     await editAgent('kimi');
-    const dialog = await screen.findByTestId('agent-dialog');
-    expect(within(dialog).getByTestId('agent-dialog-model').textContent).toBe(
+    const dialog = await screen.findByTestId('agent-detail-page');
+    expect(within(dialog).getByTestId('agent-detail-model').textContent).toBe(
       'moonshotai/kimi-k2',
     );
   });
@@ -275,8 +316,8 @@ describe('the Agent page', () => {
   it('shows a Claude agent’s whole model id when editing it', async () => {
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const dialog = await screen.findByTestId('agent-dialog');
-    expect(within(dialog).getByTestId('agent-dialog-model').textContent).toBe(
+    const dialog = await screen.findByTestId('agent-detail-page');
+    expect(within(dialog).getByTestId('agent-detail-model').textContent).toBe(
       'claude-sonnet-5',
     );
   });
@@ -331,7 +372,7 @@ describe('the Agent page', () => {
       fireEvent.change(screen.getByTestId('agent-good-at'), {
         target: { value: saved.description },
       });
-      fireEvent.click(screen.getByTestId('agent-dialog-save'));
+      fireEvent.click(screen.getByTestId('agent-detail-save'));
       await waitFor(() =>
         expect(screen.queryByTestId('agent-good-at')).not.toBeInTheDocument(),
       );
@@ -356,7 +397,7 @@ describe('the Agent page', () => {
       expect(screen.getByTestId('agent-good-at')).toHaveValue(
         'Unsaved next draft',
       );
-      fireEvent.click(screen.getByTestId('agent-dialog-save'));
+      fireEvent.click(screen.getByTestId('agent-detail-save'));
       await waitFor(() =>
         expect(callsTo('PATCH', 'agents/sonnet')[1]?.json).toMatchObject({
           description: 'Unsaved next draft',
@@ -399,7 +440,7 @@ describe('the Agent page', () => {
       const resolveStale = finishStale;
       const saved = { ...agents[0]!, description: draft, revision: 2 };
       api.routes['PATCH agents/sonnet'] = () => saved;
-      fireEvent.click(screen.getByTestId('agent-dialog-save'));
+      fireEvent.click(screen.getByTestId('agent-detail-save'));
       await waitFor(() =>
         expect(screen.queryByTestId('agent-good-at')).not.toBeInTheDocument(),
       );
@@ -480,11 +521,11 @@ describe('the Agent page', () => {
     agents = agents.map((each) => ({ ...each, canEdit: false }));
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agent-view-sonnet'));
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     expect(
       await within(sheet).findByTestId('agent-summary'),
     ).toBeInTheDocument();
-    expect(within(sheet).queryByTestId('agent-dialog-save')).toBeNull();
+    expect(within(sheet).queryByTestId('agent-detail-save')).toBeNull();
     // Settings only: no business actions, skills or runs pages.
     expect(within(sheet).queryByTestId('agent-tab-actions')).toBeNull();
     expect(within(sheet).queryByTestId('agent-tab-runs')).toBeNull();
@@ -567,8 +608,8 @@ describe('the Agent page', () => {
     api.routes['PATCH agents/flash'] = () => chatAgent('flash');
     renderPage(<AgentsPage />);
     await editAgent('flash');
-    const sheet = await screen.findByTestId('agent-dialog');
-    expect(within(sheet).getByTestId('agent-dialog-source')).toHaveTextContent(
+    const sheet = await screen.findByTestId('agent-detail-page');
+    expect(within(sheet).getByTestId('agent-detail-source')).toHaveTextContent(
       'DeepSeek',
     );
     expect(within(sheet).queryByTestId('agent-tab-actions')).toBeNull();
@@ -578,7 +619,7 @@ describe('the Agent page', () => {
       within(sheet).queryByRole('button', { name: 'agents.settings.delete' }),
     ).toBeNull();
     fireEvent.click(within(sheet).getByTestId('agent-web-search'));
-    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(callsTo('PATCH', 'agents/flash').map((call) => call.json)).toEqual(
         [
@@ -686,10 +727,10 @@ describe('the Agent page', () => {
     api.routes['PATCH agents/sonnet'] = () => agents[0];
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     expect(within(sheet).queryByTestId('agent-web-search')).toBeNull();
     fireEvent.click(within(sheet).getByTestId('agent-permission-plan'));
-    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(
         callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
@@ -1046,7 +1087,7 @@ describe('the Agent page', () => {
     fireEvent.click(
       within(row).getByRole('button', { name: 'DeepSeek · flash' }),
     );
-    expect(await screen.findByTestId('agent-dialog')).toHaveTextContent(
+    expect(await screen.findByTestId('agent-detail-page')).toHaveTextContent(
       'DeepSeek · flash',
     );
   });
@@ -2020,7 +2061,7 @@ describe('the Agent page', () => {
     fireEvent.click(
       within(row).getByRole('button', { name: 'Claude · Sonnet 5' }),
     );
-    expect(await screen.findByTestId('agent-dialog')).toHaveTextContent(
+    expect(await screen.findByTestId('agent-detail-page')).toHaveTextContent(
       'Claude · Sonnet 5',
     );
   });
@@ -2029,11 +2070,11 @@ describe('the Agent page', () => {
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
       target: { value: '' },
     });
-    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(
         callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
@@ -2119,6 +2160,7 @@ describe('the Agent page', () => {
 
   it('keeps portal grants while replacing operations with safe reads and excludes human-only actions', async () => {
     api.routes['agents/actions'] = () => [
+      { key: 'deals/view', group: 'deals', surface: 'app' },
       { key: 'site/view', group: 'site', surface: 'portal.site' },
       { key: 'logs/read', group: 'logs', surface: 'settings' },
       { key: 'logs/manage', group: 'logs', surface: 'settings' },
@@ -2132,25 +2174,72 @@ describe('the Agent page', () => {
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const form = within(await screen.findByTestId('agent-dialog'));
-    expect(form.getByRole('tab', { name: 'actionEditor.app' })).toBeVisible();
+    const form = within(await screen.findByTestId('agent-detail-page'));
+    await userEvent.click(form.getByTestId('agent-tab-permissions'));
+    const matrix = within(await form.findByTestId('agent-action-matrix'));
+    expect(
+      matrix.getByRole('tab', { name: 'settings.permissionEditor.objectsTab' }),
+    ).toBeVisible();
     await userEvent.click(
-      form.getByRole('tab', { name: 'actionEditor.portals' }),
+      matrix.getByRole('tab', { name: 'actionEditor.portals' }),
     );
-    await userEvent.click(await form.findByRole('checkbox', { name: 'view' }));
     await userEvent.click(
-      form.getByRole('tab', { name: 'actionEditor.settings' }),
+      await matrix.findByRole('checkbox', { name: 'view' }),
     );
-    expect(form.getByRole('checkbox', { name: 'read' })).not.toBeChecked();
-    expect(form.getAllByRole('checkbox', { name: 'manage' })).toHaveLength(1);
-    await userEvent.click(form.getByRole('checkbox', { name: 'manage' }));
-    await userEvent.click(form.getByText('actionEditor.preset'));
-    expect(form.getByRole('checkbox', { name: 'manage' })).not.toBeChecked();
-    expect(form.getByRole('checkbox', { name: 'read' })).toBeChecked();
-    await userEvent.click(form.getByRole('button', { name: 'actions.save' }));
+    await userEvent.click(
+      matrix.getByRole('tab', {
+        name: 'settings.permissionEditor.settingsTab',
+      }),
+    );
+    expect(matrix.getByRole('checkbox', { name: 'read' })).not.toBeChecked();
+    expect(matrix.getAllByRole('checkbox', { name: 'manage' })).toHaveLength(1);
+    await userEvent.click(matrix.getByRole('checkbox', { name: 'manage' }));
+    // Apply opsReadOnly preset from KeyQuickBar template menu.
+    await userEvent.click(
+      matrix.getByRole('combobox', {
+        name: 'settings.keyPermissions.template',
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: 'actionEditor.templates.opsReadOnly',
+      }),
+    );
+    expect(matrix.getByRole('checkbox', { name: 'manage' })).not.toBeChecked();
+    expect(matrix.getByRole('checkbox', { name: 'read' })).toBeChecked();
+    expect(
+      matrix.getByText('actionEditor.hiddenSummary(count=1)'),
+    ).toBeVisible();
+    await userEvent.click(form.getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
         actions: ['site/view', 'logs/read'],
+      }),
+    );
+  });
+
+  it('switches between caller_business and custom scopes and hides empty portals tab', async () => {
+    api.routes['agents/actions'] = () => [
+      { key: 'deals/view', group: 'deals', surface: 'app' },
+      { key: 'logs/read', group: 'logs', surface: 'settings' },
+    ];
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const page = within(await screen.findByTestId('agent-detail-page'));
+    await userEvent.click(page.getByTestId('agent-tab-permissions'));
+    const matrix = within(await page.findByTestId('agent-action-matrix'));
+    // No portal actions in catalog -> no Multi-portal tab rendered.
+    expect(
+      matrix.queryByRole('tab', { name: 'actionEditor.portals' }),
+    ).toBeNull();
+    // Switch to caller_business -> hides custom matrix and saves actionScope.
+    await userEvent.click(page.getByTestId('agent-scope-caller-business'));
+    expect(page.queryByTestId('agent-action-matrix')).toBeNull();
+    await userEvent.click(page.getByTestId('agent-detail-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        actionScope: 'caller_business',
       }),
     );
   });
@@ -2159,7 +2248,7 @@ describe('the Agent page', () => {
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByText('Claude · Sonnet 5'));
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
       target: { value: 'Something else' },
     });
@@ -2181,11 +2270,11 @@ describe('the Agent page', () => {
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     fireEvent.change(within(sheet).getByTestId('agent-name'), {
       target: { value: '  ' },
     });
-    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     expect(
       await within(sheet).findByText('agents.settings.nameRequired'),
     ).toBeInTheDocument();
@@ -2204,13 +2293,13 @@ describe('the Agent page', () => {
     };
     const { unmount } = renderPage(<AgentsPage />);
     await editAgent('flash');
-    let sheet = await screen.findByTestId('agent-dialog');
+    let sheet = await screen.findByTestId('agent-detail-page');
     expect(within(sheet).queryByTestId('agent-test-connection')).toBeNull();
     unmount();
     granted.add('agents.services/manage');
     renderPage(<AgentsPage />);
     await editAgent('flash');
-    sheet = await screen.findByTestId('agent-dialog');
+    sheet = await screen.findByTestId('agent-detail-page');
     fireEvent.click(within(sheet).getByTestId('agent-test-connection'));
     expect(
       await within(sheet).findByText(
@@ -2238,7 +2327,7 @@ describe('the Agent page', () => {
     ];
     renderPage(<AgentsPage />);
     await editAgent('flash');
-    const sheet = await screen.findByTestId('agent-dialog');
+    const sheet = await screen.findByTestId('agent-detail-page');
     await waitFor(() =>
       expect(within(sheet).getByTestId('agent-web-search')).toHaveAttribute(
         'aria-disabled',
@@ -2253,7 +2342,7 @@ describe('the Agent page', () => {
     fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
       target: { value: 'Quick answers' },
     });
-    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     await waitFor(() =>
       expect(callsTo('PATCH', 'agents/flash')[0]?.json).toEqual(
         expect.objectContaining({

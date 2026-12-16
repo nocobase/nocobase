@@ -9,6 +9,7 @@ const frFR: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Ouvrir les paramètres des agents',
   actionEditor: {
     title: 'Actions de l’agent',
+    scopeTitle: 'Portée des permissions',
     hint: 'L’agent peut uniquement exécuter les actions choisies autorisées pour la personne qui le lance.',
     app: 'Actions métier',
     portals: 'Portails',
@@ -23,7 +24,24 @@ const frFR: LocaleResource<typeof enUS> = {
     search: 'Rechercher une action',
     default: 'Par défaut',
     empty: 'Aucune action trouvée',
+    scopes: {
+      callerBusiness: {
+        title: 'Suivre l’utilisateur actuel (opérations métier uniquement)',
+        description:
+          'Suit dynamiquement les permissions métier de l’utilisateur actif (hors paramètres système et actions réservées aux humains). Les nouveaux modules fonctionnent automatiquement.',
+      },
+      custom: {
+        title: 'Portée personnalisée',
+        description:
+          'Choisissez exactement les actions autorisées pour cet agent, toujours croisées avec les permissions de l’utilisateur actif. Les paramètres système s’activent ici.',
+      },
+    },
+    templates: {
+      businessReadOnly: 'Opérations métier en lecture seule',
+      opsReadOnly: 'Diagnostic en lecture seule (Paramètres système)',
+    },
     hidden: 'Actions masquées réservées aux humains',
+    hiddenSummary: 'Opérations réservées aux humains masquées ({{count}})',
   },
   myConversations: 'Mes conversations',
   fileUsage: 'Pièces jointes du chat',
@@ -246,6 +264,8 @@ const frFR: LocaleResource<typeof enUS> = {
       readOnly:
         'Vous pouvez consulter cet agent. Seules les personnes autorisées à gérer les agents peuvent le modifier.',
       tabs: {
+        basic: 'Paramètres de base',
+        permissions: 'Permissions d’action',
         settings: 'Paramètres',
         actions: 'Actions métier',
         skills: 'Compétences par défaut',
@@ -534,6 +554,7 @@ const frFR: LocaleResource<typeof enUS> = {
           goodAt: 'Points forts',
           effort: 'Effort de raisonnement',
           audience: 'Qui peut discuter',
+          actionScope: 'Permissions d’action',
           webSearch: 'Recherche web',
           permission: 'Autorisations',
           where: 'Où il s’exécute',
@@ -544,6 +565,8 @@ const frFR: LocaleResource<typeof enUS> = {
           goodAt: 'La suggestion, ou vide s’il n’y en a pas',
           effort: 'Valeur par défaut du modèle',
           audience: 'Tous les membres',
+          actionScope:
+            'Suivre l’utilisateur actuel (opérations métier uniquement)',
           webSearch: 'Activée pour les modèles capables de chercher sur le web',
           state: 'Activé immédiatement',
         },
@@ -554,6 +577,8 @@ const frFR: LocaleResource<typeof enUS> = {
           effort: 'Valeur par défaut du modèle',
           where: 'Tout environnement d’exécution disponible',
           audience: 'Tous les membres',
+          actionScope:
+            'Suivre l’utilisateur actuel (opérations métier uniquement)',
           state: 'Activé immédiatement',
         },
       },

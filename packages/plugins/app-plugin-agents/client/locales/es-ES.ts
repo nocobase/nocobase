@@ -9,6 +9,7 @@ const esES: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Abrir la configuración de agentes',
   actionEditor: {
     title: 'Acciones del agente',
+    scopeTitle: 'Ámbito de permisos',
     hint: 'El agente solo puede ejecutar acciones seleccionadas que la persona que lo inicia tenga permitidas.',
     app: 'Acciones de negocio',
     portals: 'Portales',
@@ -23,7 +24,24 @@ const esES: LocaleResource<typeof enUS> = {
     search: 'Buscar acciones',
     default: 'Por defecto',
     empty: 'No hay coincidencias',
+    scopes: {
+      callerBusiness: {
+        title: 'Seguir al usuario actual (solo acciones de negocio)',
+        description:
+          'Sigue dinámicamente los permisos de negocio del usuario activo (excluye la configuración del sistema y acciones solo para personas). Los nuevos módulos funcionan automáticamente.',
+      },
+      custom: {
+        title: 'Ámbito personalizado',
+        description:
+          'Elija las acciones exactas que puede realizar este agente, siempre en intersección con los permisos del usuario activo. La configuración del sistema se habilita aquí.',
+      },
+    },
+    templates: {
+      businessReadOnly: 'Acciones de negocio de solo lectura',
+      opsReadOnly: 'Diagnóstico de solo lectura (Configuración del sistema)',
+    },
     hidden: 'Acciones ocultas solo para personas',
+    hiddenSummary: 'Operaciones solo para personas ocultas ({{count}})',
   },
   myConversations: 'Mis conversaciones',
   fileUsage: 'Adjuntos del chat',
@@ -246,6 +264,8 @@ const esES: LocaleResource<typeof enUS> = {
       readOnly:
         'Puedes ver este agente. Solo quienes administran agentes pueden modificarlo.',
       tabs: {
+        basic: 'Configuración básica',
+        permissions: 'Permisos de acción',
         settings: 'Ajustes',
         actions: 'Acciones de negocio',
         skills: 'Habilidades predeterminadas',
@@ -530,6 +550,7 @@ const esES: LocaleResource<typeof enUS> = {
           goodAt: 'Puntos fuertes',
           effort: 'Esfuerzo de razonamiento',
           audience: 'Quién puede chatear',
+          actionScope: 'Permisos de acción',
           webSearch: 'Búsqueda web',
           permission: 'Permisos',
           where: 'Dónde se ejecuta',
@@ -540,6 +561,7 @@ const esES: LocaleResource<typeof enUS> = {
           goodAt: 'La sugerencia, o vacío si no hay ninguna',
           effort: 'Predeterminado del modelo',
           audience: 'Todos los miembros',
+          actionScope: 'Seguir al usuario actual (solo acciones de negocio)',
           webSearch: 'Activada en los modelos que pueden buscar en la web',
           state: 'Habilitado de inmediato',
         },
@@ -550,6 +572,7 @@ const esES: LocaleResource<typeof enUS> = {
           effort: 'Predeterminado del modelo',
           where: 'Cualquier entorno de ejecución disponible',
           audience: 'Todos los miembros',
+          actionScope: 'Seguir al usuario actual (solo acciones de negocio)',
           state: 'Habilitado de inmediato',
         },
       },

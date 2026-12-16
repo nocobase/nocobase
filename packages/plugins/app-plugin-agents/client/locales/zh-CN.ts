@@ -13,8 +13,25 @@ import type { AgentsResource } from './en-US.js';
 const zhCN: AgentsResource = {
   openAgentSettings: panelZhCN.openAgentSettings,
   actionEditor: {
-    title: 'Agent 操作授权',
-    hint: 'Agent 只能执行已勾选且唤醒人也有权限的操作。',
+    title: '操作权限',
+    scopeTitle: '权限范围',
+    hint: 'Agent 只能执行此范围内且当前唤醒用户也有权限的操作，数据范围始终以唤醒用户为准。',
+    scopes: {
+      callerBusiness: {
+        title: '跟随当前用户（仅业务操作）',
+        description:
+          '动态跟随当前对话用户的业务权限（不包含系统设置与仅限人工操作）；新增业务模块无需逐个修改 Agent。',
+      },
+      custom: {
+        title: '自定义范围',
+        description:
+          '手动勾选此 Agent 允许调用的操作上限，仍与当前用户权限取交集；如需运维排障，可在此单独勾选系统设置操作。',
+      },
+    },
+    templates: {
+      businessReadOnly: '只读业务操作',
+      opsReadOnly: '排障只读（系统设置）',
+    },
     app: '业务操作',
     portals: '多门户',
     settings: '系统设置（运维）',
@@ -28,6 +45,7 @@ const zhCN: AgentsResource = {
     default: '默认',
     empty: '没有匹配的操作',
     hidden: '已隐藏的仅限人工操作',
+    hiddenSummary: '已隐藏仅限人工操作（{{count}}）',
   },
   myConversations: '我的会话',
   fileUsage: '会话附件',

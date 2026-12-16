@@ -9,6 +9,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Abrir configurações de agentes',
   actionEditor: {
     title: 'Ações do agente',
+    scopeTitle: 'Escopo de permissões',
     hint: 'O agente só executa ações selecionadas que a pessoa que o iniciou também pode executar.',
     app: 'Ações de negócio',
     portals: 'Portais',
@@ -23,7 +24,24 @@ const ptBR: LocaleResource<typeof enUS> = {
     search: 'Buscar ações',
     default: 'Padrão',
     empty: 'Nenhuma ação encontrada',
+    scopes: {
+      callerBusiness: {
+        title: 'Seguir usuário atual (somente operações de negócio)',
+        description:
+          'Acompanha dinamicamente as permissões de negócio do usuário ativo (exclui configurações do sistema e ações exclusivas de pessoas). Novos módulos funcionam automaticamente.',
+      },
+      custom: {
+        title: 'Escopo personalizado',
+        description:
+          'Escolha exatamente as ações que este agente pode executar, sempre na interseção com as permissões do usuário ativo. Configurações do sistema são habilitadas aqui.',
+      },
+    },
+    templates: {
+      businessReadOnly: 'Operações de negócio somente leitura',
+      opsReadOnly: 'Diagnóstico somente leitura (Configurações do sistema)',
+    },
     hidden: 'Ações ocultas exclusivas para pessoas',
+    hiddenSummary: 'Operações exclusivas de pessoas ocultas ({{count}})',
   },
   myConversations: 'Minhas conversas',
   fileUsage: 'Anexos do chat',
@@ -245,6 +263,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       readOnly:
         'Você pode visualizar este agente. Somente quem gerencia agentes pode alterá-lo.',
       tabs: {
+        basic: 'Configurações básicas',
+        permissions: 'Permissões de ação',
         settings: 'Configurações',
         actions: 'Ações de negócio',
         skills: 'Habilidades padrão',
@@ -527,6 +547,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           goodAt: 'Pontos fortes',
           effort: 'Esforço de raciocínio',
           audience: 'Quem pode conversar',
+          actionScope: 'Permissões de ação',
           webSearch: 'Pesquisa na web',
           permission: 'Permissões',
           where: 'Onde é executado',
@@ -537,6 +558,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           goodAt: 'A sugestão, ou vazio quando não houver',
           effort: 'Padrão do modelo',
           audience: 'Todos os membros',
+          actionScope: 'Seguir usuário atual (somente operações de negócio)',
           webSearch: 'Ligada para modelos que podem pesquisar na web',
           state: 'Habilitado imediatamente',
         },
@@ -547,6 +569,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           effort: 'Padrão do modelo',
           where: 'Qualquer ambiente de execução disponível',
           audience: 'Todos os membros',
+          actionScope: 'Seguir usuário atual (somente operações de negócio)',
           state: 'Habilitado imediatamente',
         },
       },

@@ -203,6 +203,7 @@
       },
       "client": {
         "agents": "client/pages/agents/index.tsx",
+        "agentsDetail": "client/pages/agents/detail/index.tsx",
         "runtimes": "client/pages/runtimes/index.tsx",
         "runtimesConnect": "client/pages/runtimes/connect.tsx",
         "skills": "client/pages/skills/index.tsx",
@@ -350,6 +351,10 @@
     "./client/page-kit/agents": {
       "types": "./client/pages/agents-kit.ts",
       "import": "./client/pages/agents-kit.ts"
+    },
+    "./client/page-kit/agentsDetail": {
+      "types": "./client/pages/agents-detail-kit.ts",
+      "import": "./client/pages/agents-detail-kit.ts"
     },
     "./client/page-kit/runtimes": {
       "types": "./client/pages/runtimes-kit.ts",
@@ -540,6 +545,10 @@
       "./client/page-kit/agents": {
         "types": "./dist/client/pages/agents-kit.d.ts",
         "import": "./client/pages/agents-kit.ts"
+      },
+      "./client/page-kit/agentsDetail": {
+        "types": "./dist/client/pages/agents-detail-kit.d.ts",
+        "import": "./client/pages/agents-detail-kit.ts"
       },
       "./client/page-kit/runtimes": {
         "types": "./dist/client/pages/runtimes-kit.d.ts",

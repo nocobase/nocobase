@@ -9,6 +9,7 @@ const deDE: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Agenteneinstellungen öffnen',
   actionEditor: {
     title: 'Agentenaktionen',
+    scopeTitle: 'Berechtigungsumfang',
     hint: 'Der Agent darf nur ausgewählte Aktionen ausführen, die auch der ausführenden Person erlaubt sind.',
     app: 'Geschäftsaktionen',
     portals: 'Portale',
@@ -23,7 +24,24 @@ const deDE: LocaleResource<typeof enUS> = {
     search: 'Aktionen suchen',
     default: 'Standard',
     empty: 'Keine passenden Aktionen',
+    scopes: {
+      callerBusiness: {
+        title: 'Aktuellem Benutzer folgen (nur Geschäftsaktionen)',
+        description:
+          'Folgt dynamisch den Geschäftsrechten des aktiven Benutzers (ohne Systemeinstellungen und rein manuelle Aktionen). Neue Geschäftsmodule funktionieren automatisch.',
+      },
+      custom: {
+        title: 'Benutzerdefinierter Umfang',
+        description:
+          'Wählen Sie genau die Aktionen aus, die dieser Agent ausführen darf (immer als Schnittmenge mit den Rechten des Benutzers). Systemeinstellungen können hier aktiviert werden.',
+      },
+    },
+    templates: {
+      businessReadOnly: 'Nur-Lese-Geschäftsaktionen',
+      opsReadOnly: 'Nur-Lese-Fehlerbehebung (Systemeinstellungen)',
+    },
     hidden: 'Ausgeblendete Aktionen nur für Personen',
+    hiddenSummary: 'Ausgeblendete rein manuelle Aktionen ({{count}})',
   },
   myConversations: 'Meine Unterhaltungen',
   fileUsage: 'Chat-Anhänge',
@@ -241,6 +259,8 @@ const deDE: LocaleResource<typeof enUS> = {
       readOnly:
         'Sie können diesen Agenten ansehen. Nur Personen mit Verwaltungsrechten für Agenten können ihn ändern.',
       tabs: {
+        basic: 'Grundeinstellungen',
+        permissions: 'Aktionsberechtigungen',
         settings: 'Einstellungen',
         actions: 'Geschäftsaktionen',
         skills: 'Standardfähigkeiten',
@@ -518,6 +538,7 @@ const deDE: LocaleResource<typeof enUS> = {
           goodAt: 'Stärken',
           effort: 'Argumentationsaufwand',
           audience: 'Wer chatten darf',
+          actionScope: 'Aktionsberechtigungen',
           webSearch: 'Websuche',
           permission: 'Berechtigungen',
           where: 'Wo er läuft',
@@ -528,6 +549,7 @@ const deDE: LocaleResource<typeof enUS> = {
           goodAt: 'Der Vorschlag oder leer, wenn es keinen gibt',
           effort: 'Modellstandard',
           audience: 'Alle Mitglieder',
+          actionScope: 'Aktuellem Benutzer folgen (nur Geschäftsaktionen)',
           webSearch: 'Ein für Modelle, die im Web suchen können',
           state: 'Sofort aktiviert',
         },
@@ -538,6 +560,7 @@ const deDE: LocaleResource<typeof enUS> = {
           effort: 'Modellstandard',
           where: 'Beliebige verfügbare Laufzeitumgebung',
           audience: 'Alle Mitglieder',
+          actionScope: 'Aktuellem Benutzer folgen (nur Geschäftsaktionen)',
           state: 'Sofort aktiviert',
         },
       },

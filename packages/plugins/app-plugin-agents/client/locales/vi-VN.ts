@@ -9,6 +9,7 @@ const viVN: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Mở cài đặt Agent',
   actionEditor: {
     title: 'Thao tác của tác tử',
+    scopeTitle: 'Phạm vi quyền',
     hint: 'Tác tử chỉ có thể thực hiện thao tác đã chọn mà người chạy cũng được phép thực hiện.',
     app: 'Nghiệp vụ',
     portals: 'Đa cổng',
@@ -23,7 +24,24 @@ const viVN: LocaleResource<typeof enUS> = {
     search: 'Tìm thao tác',
     default: 'Mặc định',
     empty: 'Không có thao tác phù hợp',
+    scopes: {
+      callerBusiness: {
+        title: 'Theo người dùng hiện tại (chỉ thao tác nghiệp vụ)',
+        description:
+          'Tự động theo quyền nghiệp vụ của người dùng đang gọi (không bao gồm cài đặt hệ thống và thao tác chỉ dành cho người). Mô-đun mới hoạt động tự động.',
+      },
+      custom: {
+        title: 'Phạm vi tùy chỉnh',
+        description:
+          'Chọn chính xác các thao tác tác nhân được phép thực hiện, luôn giao với quyền của người dùng đang gọi. Quyền cài đặt hệ thống được bật tại đây.',
+      },
+    },
+    templates: {
+      businessReadOnly: 'Thao tác nghiệp vụ chỉ đọc',
+      opsReadOnly: 'Chẩn đoán chỉ đọc (Cài đặt hệ thống)',
+    },
     hidden: 'Thao tác ẩn chỉ dành cho người dùng',
+    hiddenSummary: 'Thao tác chỉ dành cho người đã ẩn ({{count}})',
   },
   myConversations: 'Cuộc trò chuyện của tôi',
   fileUsage: 'Tệp đính kèm trò chuyện',
@@ -237,6 +255,8 @@ const viVN: LocaleResource<typeof enUS> = {
       readOnly:
         'Bạn có thể xem tác tử này. Chỉ người quản lý tác tử mới có thể chỉnh sửa.',
       tabs: {
+        basic: 'Cài đặt cơ bản',
+        permissions: 'Quyền thao tác',
         settings: 'Cài đặt',
         actions: 'Thao tác nghiệp vụ',
         skills: 'Kỹ năng mặc định',
@@ -506,6 +526,7 @@ const viVN: LocaleResource<typeof enUS> = {
           goodAt: 'Giỏi việc gì',
           effort: 'Nỗ lực lý luận',
           audience: 'Ai có thể trò chuyện',
+          actionScope: 'Quyền thao tác',
           webSearch: 'Tìm kiếm web',
           permission: 'Quyền',
           where: 'Chạy ở đâu',
@@ -516,6 +537,7 @@ const viVN: LocaleResource<typeof enUS> = {
           goodAt: 'Nội dung gợi ý, hoặc để trống nếu không có',
           effort: 'Mặc định của mô hình',
           audience: 'Tất cả thành viên',
+          actionScope: 'Theo người dùng hiện tại (chỉ thao tác nghiệp vụ)',
           webSearch: 'Bật cho các mô hình có thể tìm kiếm web',
           state: 'Bật ngay',
         },
@@ -526,6 +548,7 @@ const viVN: LocaleResource<typeof enUS> = {
           effort: 'Mặc định của mô hình',
           where: 'Bất kỳ môi trường chạy khả dụng nào',
           audience: 'Tất cả thành viên',
+          actionScope: 'Theo người dùng hiện tại (chỉ thao tác nghiệp vụ)',
           state: 'Bật ngay',
         },
       },

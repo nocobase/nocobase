@@ -9,6 +9,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   openAgentSettings: 'エージェント設定を開く',
   actionEditor: {
     title: 'エージェントの操作権限',
+    scopeTitle: '権限の範囲',
     hint: '選択した操作のうち、実行者にも権限がある操作だけを実行できます。',
     app: '業務操作',
     portals: 'マルチポータル',
@@ -23,7 +24,24 @@ const jaJP: LocaleResource<typeof enUS> = {
     search: '操作を検索',
     default: '既定',
     empty: '一致する操作がありません',
+    scopes: {
+      callerBusiness: {
+        title: '現在のユーザーに従う（業務操作のみ）',
+        description:
+          '実行中のユーザーの業務権限を動的に引き継ぎます（システム設定とユーザー専用操作は除外）。新しい業務モジュールも自動で有効になります。',
+      },
+      custom: {
+        title: 'カスタム範囲',
+        description:
+          'このエージェントが実行できる操作を個別に選択します（実行者の権限との共通範囲に制限）。システム設定の操作はここで有効にします。',
+      },
+    },
+    templates: {
+      businessReadOnly: '業務操作の読み取り専用',
+      opsReadOnly: '読み取り専用の診断（システム設定）',
+    },
     hidden: '非表示のユーザー専用操作',
+    hiddenSummary: '非表示のユーザー専用操作（{{count}}）',
   },
   myConversations: '自分の会話',
   fileUsage: 'チャットの添付ファイル',
@@ -238,6 +256,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       readOnly:
         'このエージェントを閲覧できます。変更できるのはエージェントの管理者だけです。',
       tabs: {
+        basic: '基本設定',
+        permissions: '操作権限',
         settings: '設定',
         actions: '業務アクション',
         skills: 'デフォルトスキル',
@@ -513,6 +533,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           goodAt: '得意なこと',
           effort: '推論努力',
           audience: 'チャットできるユーザー',
+          actionScope: '操作権限',
           webSearch: 'Web 検索',
           permission: '権限',
           where: '実行場所',
@@ -523,6 +544,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           goodAt: '提案された内容。ない場合は空欄',
           effort: 'モデルの既定',
           audience: 'すべてのメンバー',
+          actionScope: '現在のユーザーに従う（業務操作のみ）',
           webSearch: 'Web 検索できるモデルではオン',
           state: 'すぐに有効',
         },
@@ -533,6 +555,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           effort: 'モデルの既定',
           where: '利用可能な任意の実行環境',
           audience: 'すべてのメンバー',
+          actionScope: '現在のユーザーに従う（業務操作のみ）',
           state: 'すぐに有効',
         },
       },
