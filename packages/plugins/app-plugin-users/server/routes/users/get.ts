@@ -35,6 +35,7 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
         ...cliRoute({
           command: 'user get',
           flags: { userId: { name: 'user' } },
+          action: 'users/view',
         }),
         responses: {
           200: dataResponse(ManagedUserSchema),
