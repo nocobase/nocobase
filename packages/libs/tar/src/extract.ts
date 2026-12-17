@@ -279,7 +279,11 @@ export function readArchiveFiles(
       // a gzip process and without a second copy of the stream in a pipe.
       const source = createReadStream(file, { signal });
       if (options.gzip === false) await consume(source);
-      else await pipeline(source, createGunzip(), consume, { signal });
+      else {
+        // Larger output chunks reduce parser calls during large archive scans.
+        const gunzip = createGunzip({ chunkSize: 256 * 1024 });
+        await pipeline(source, gunzip, consume, { signal });
+      }
     }
     const files = new Map<string, Buffer>();
     for (const [entry, chunks] of selected) {
