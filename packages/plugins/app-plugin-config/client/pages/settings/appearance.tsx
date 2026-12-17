@@ -10,17 +10,14 @@ import { useSettingsEditor } from './use-settings-editor.js';
 /** System settings › Application & appearance › Interface and appearance. */
 export default function AppearancePage(): ReactElement {
   const { t } = useConfigTranslation();
-  const editor = useSettingsEditor();
+  const editor = useSettingsEditor({
+    titleOf: (path) => {
+      const key = appearanceTitleKey(path);
+      return key ? t(key) : path;
+    },
+  });
   return (
-    <SettingsPage
-      title={t('sections.client.title')}
-      editor={editor}
-      titleOf={(path) => {
-        const key = appearanceTitleKey(path);
-        return key ? t(key) : path;
-      }}
-      t={t}
-    >
+    <SettingsPage title={t('sections.client.title')} editor={editor} t={t}>
       {(saveBar) => (
         <AppearanceForm
           section='client'

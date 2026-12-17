@@ -18,18 +18,19 @@ const jaJP: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: '未保存',
     reset: 'デフォルトに戻す',
     willReset: '{{value}} に戻ります',
   },
   settings: {
     shorthand:
-      '{{path}} は config.yml で 1 つの値として設定されています。config.yml で変更してください。',
+      'config.yml で{{setting}}が {{value}} に設定されています。config.yml から削除すると、ここで変更できます。',
     leaveDescription: 'まだ保存していない変更は失われます。',
     leave: '破棄して移動',
     loadFailed: '設定を読み込めませんでした。',
-    savedNow: '保存しました。ページを再読み込みすると反映されます。',
-    reloadPage: '再読み込み',
+    saved: '保存しました。',
+    savedReloading:
+      '保存しました。変更を反映するためにページを再読み込みします…',
+    savedRestart: '保存しました。アプリケーションの再起動後に反映されます。',
     pendingRestart:
       '保存した変更の一部は、アプリケーションの再起動後に反映されます。',
     invalid: '次の値を確認してください：{{settings}}',
@@ -50,6 +51,7 @@ const jaJP: ConfigClientResource = {
     basics: { title: '基本情報' },
     brand: {
       title: 'ブランド',
+      logo: 'ロゴ',
       appTitle: 'アプリケーション名',
       favicon: 'ブラウザタブのアイコン',
       imagePlaceholder: '/logo.svg または https://…',
@@ -63,13 +65,13 @@ const jaJP: ConfigClientResource = {
     },
     appearance: {
       title: '配色とテーマ',
-      scheme: '配色',
+      scheme: '既定の配色',
       schemes: {
         system: { title: 'システムに合わせる' },
         light: { title: 'ライト' },
         dark: { title: 'ダーク' },
       },
-      theme: 'テーマ',
+      theme: '既定のテーマ',
       themes: {
         default: { title: 'ゆったり' },
         compact: { title: 'コンパクト' },

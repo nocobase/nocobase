@@ -30,7 +30,7 @@ const page = (
   </AppThemeProvider>
 );
 
-it('offers the language, color mode and theme preset as titled sections', async () => {
+it('offers the language, color scheme and theme as titled sections', async () => {
   await render(page);
   expect(
     screen.getByRole('heading', { level: 1, name: 'Preferences' }),
@@ -40,10 +40,10 @@ it('offers the language, color mode and theme preset as titled sections', async 
     within(language).getByRole('combobox', { name: 'Interface language' }),
   ).toHaveTextContent('English');
   const appearance = screen.getByRole('region', {
-    name: 'Appearance and density',
+    name: 'Color scheme and theme',
   });
   const mode = within(appearance).getByRole('radiogroup', {
-    name: 'Color mode',
+    name: 'Color scheme',
   });
   expect(within(mode).getAllByRole('radio')).toHaveLength(3);
   // System shows which mode it currently gives.
@@ -51,7 +51,7 @@ it('offers the language, color mode and theme preset as titled sections', async 
     'System· Light',
   );
   const preset = within(appearance).getByRole('radiogroup', {
-    name: 'Theme preset',
+    name: 'Theme',
   });
   expect(
     within(preset)
@@ -60,7 +60,7 @@ it('offers the language, color mode and theme preset as titled sections', async 
   ).toEqual(['Compact', 'Spacious']);
 });
 
-it('saves a color mode and preset to the account and applies them', async () => {
+it('saves a color scheme and theme to the account and applies them', async () => {
   const saved: [string, unknown][] = [];
   await render(page, {
     beforeRequest: async (request) => {
@@ -149,25 +149,13 @@ it('gives an account without saved choices the defaults, not the previous accoun
   expect(document.documentElement).not.toHaveClass('dark');
 });
 
-it('finds a language by its own name, its name here or its code', async () => {
+it('lists each language by its own name, as the default language in system settings does', async () => {
   await render(page);
   const user = userEvent.setup();
   await user.click(
     screen.getByRole('combobox', { name: 'Interface language' }),
   );
-  const search = await screen.findByRole('combobox', {
-    name: 'Search languages',
-  });
-  await user.type(search, 'zh-cn');
-  expect(screen.getAllByRole('option')).toHaveLength(1);
-  await user.clear(search);
-  await user.type(search, 'chinese');
-  expect(screen.getByRole('option')).toHaveTextContent('中文Chinese (China)');
-  await user.clear(search);
-  await user.type(search, '中文');
-  expect(screen.getByRole('option')).toHaveTextContent('中文');
-  await user.clear(search);
-  await user.type(search, 'klingon');
-  expect(screen.queryByRole('option')).toBeNull();
-  expect(screen.getByText('No languages found')).toBeVisible();
+  expect(
+    (await screen.findAllByRole('option')).map((option) => option.textContent),
+  ).toEqual(['English', '中文']);
 });

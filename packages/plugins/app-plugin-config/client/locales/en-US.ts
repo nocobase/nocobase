@@ -15,17 +15,19 @@ const enUS = {
     },
   },
   item: {
-    unsaved: 'Unsaved',
     reset: 'Reset to default',
     willReset: 'Resets to {{value}}',
   },
   settings: {
-    shorthand: 'config.yml sets {{path}} as a single value; change it there.',
+    shorthand:
+      '{{setting}} is set to {{value}} in config.yml. Remove it there to change it here.',
     leaveDescription: 'Changes that are not saved yet will be lost.',
     leave: 'Discard and leave',
     loadFailed: 'The settings could not be loaded.',
-    savedNow: 'Saved. Reload the page to see the change.',
-    reloadPage: 'Reload',
+    saved: 'Saved.',
+    savedReloading: 'Saved. Reloading the page to apply the change…',
+    savedRestart:
+      'Saved. The change takes effect after the application restarts.',
     pendingRestart:
       'Some saved changes take effect after the application restarts.',
     invalid: 'Check these values: {{settings}}',
@@ -46,6 +48,7 @@ const enUS = {
     basics: { title: 'Basics' },
     brand: {
       title: 'Brand',
+      logo: 'Logo',
       appTitle: 'Application title',
       favicon: 'Browser tab icon',
       imagePlaceholder: '/logo.svg or https://…',
@@ -59,13 +62,13 @@ const enUS = {
     },
     appearance: {
       title: 'Color scheme and theme',
-      scheme: 'Color scheme',
+      scheme: 'Default color scheme',
       schemes: {
         system: { title: 'Follow the system' },
         light: { title: 'Light' },
         dark: { title: 'Dark' },
       },
-      theme: 'Theme',
+      theme: 'Default theme',
       themes: { default: { title: 'Spacious' }, compact: { title: 'Compact' } },
     },
     layout: {

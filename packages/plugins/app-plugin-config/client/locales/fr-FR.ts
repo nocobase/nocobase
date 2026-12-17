@@ -18,18 +18,20 @@ const frFR: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: 'Non enregistré',
     reset: 'Rétablir la valeur par défaut',
     willReset: 'Sera rétabli à {{value}}',
   },
   settings: {
     shorthand:
-      'config.yml définit {{path}} comme une valeur unique ; modifiez-la dans ce fichier.',
+      'config.yml définit {{setting}} sur {{value}}. Supprimez-le là-bas pour le modifier ici.',
     leaveDescription: 'Les modifications non enregistrées seront perdues.',
     leave: 'Abandonner et quitter',
     loadFailed: 'Impossible de charger les paramètres.',
-    savedNow: 'Enregistré. Rechargez la page pour voir la modification.',
-    reloadPage: 'Recharger',
+    saved: 'Enregistré.',
+    savedReloading:
+      'Enregistré. Rechargement de la page pour appliquer la modification…',
+    savedRestart:
+      'Enregistré. La modification prendra effet au redémarrage de l’application.',
     pendingRestart:
       'Certaines modifications enregistrées prendront effet au redémarrage de l’application.',
     invalid: 'Vérifiez ces valeurs : {{settings}}',
@@ -53,6 +55,7 @@ const frFR: ConfigClientResource = {
     basics: { title: 'Informations générales' },
     brand: {
       title: 'Marque',
+      logo: 'Logo',
       appTitle: 'Titre de l’application',
       favicon: 'Icône de l’onglet',
       imagePlaceholder: '/logo.svg ou https://…',
@@ -66,13 +69,13 @@ const frFR: ConfigClientResource = {
     },
     appearance: {
       title: 'Jeu de couleurs et thème',
-      scheme: 'Jeu de couleurs',
+      scheme: 'Jeu de couleurs par défaut',
       schemes: {
         system: { title: 'Suivre le système' },
         light: { title: 'Clair' },
         dark: { title: 'Sombre' },
       },
-      theme: 'Thème',
+      theme: 'Thème par défaut',
       themes: { default: { title: 'Aéré' }, compact: { title: 'Compact' } },
     },
     layout: {

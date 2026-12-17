@@ -4,6 +4,7 @@ import {
 } from '@nocobase/app-client';
 import { useContext, useMemo } from 'react';
 
+import { allowsCustomSidebarFooter, appEdition } from './edition.js';
 import type {
   SidebarFooterConfig,
   SidebarFooterText,
@@ -56,11 +57,14 @@ export const DEFAULT_LOGO: AppLogo = Object.freeze({
 const ENTRIES: readonly SystemSettingsEntry[] = ['sidebar', 'header', 'none'];
 const VARIANTS: readonly SidebarVariant[] = ['sidebar', 'floating', 'inset'];
 
-export function readShellConfig(config: ConfigReader | undefined): ShellConfig {
+export function readShellConfig(
+  config: ConfigReader | undefined,
+  customFooterAllowed: boolean = allowsCustomSidebarFooter(appEdition),
+): ShellConfig {
   return {
     brand: readAppBranding(config),
     systemSettings: readSystemSettings(config),
-    sidebarFooter: readSidebarFooter(config),
+    sidebarFooter: readSidebarFooter(config, customFooterAllowed),
     sidebarVariant: readSidebarVariant(config),
   };
 }
@@ -116,12 +120,18 @@ export function readSystemSettings(
   };
 }
 
+/**
+ * `client.layout.sidebarFooter`: `default` unless valid. The application's own text is a Professional and Enterprise
+ * feature; elsewhere it gives the NocoBase footer.
+ */
 export function readSidebarFooter(
   config: ConfigReader | undefined,
+  customFooterAllowed: boolean = allowsCustomSidebarFooter(appEdition),
 ): SidebarFooterConfig {
   const value = config?.get<unknown>('layout.sidebarFooter');
   if (value === false || value === 'compact') return value;
   if (
+    customFooterAllowed &&
     isRecord(value) &&
     typeof value.title === 'string' &&
     value.title.trim()
@@ -147,49 +157,6 @@ export function readSidebarVariant(
   return VARIANTS.includes(value as SidebarVariant)
     ? (value as SidebarVariant)
     : 'sidebar';
-}
-
-export type ProductEdition = 'ce' | 'pro' | 'ee';
-
-const EXPLICIT_EDITIONS: Readonly<Record<string, ProductEdition>> = {
-  ce: 'ce',
-  community: 'ce',
-  pro: 'pro',
-  professional: 'pro',
-  ee: 'ee',
-  enterprise: 'ee',
-};
-
-const OFFICIAL_TEMPLATE_PREFIX = '@nocobase/app-template-';
-
-const TEMPLATE_SUFFIX_EDITIONS: Readonly<Record<string, ProductEdition>> = {
-  default: 'ce',
-  pro: 'pro',
-  enterprise: 'ee',
-  'multi-app': 'ee',
-  'sub-app': 'ee',
-  'multi-portal': 'ee',
-};
-
-/**
- * Resolves the NocoBase product edition badge (`ce` / `pro` / `ee`) from an explicit `nocobase.edition` declaration or
- * the recorded official template package. Custom third-party templates without an edition declaration return undefined.
- */
-export function resolveSidebarEdition(
-  declaredEdition: unknown,
-  templatePackage: string | undefined,
-): ProductEdition | undefined {
-  if (typeof declaredEdition === 'string') {
-    const normalized = declaredEdition.trim().toLowerCase();
-    if (Object.hasOwn(EXPLICIT_EDITIONS, normalized)) {
-      return EXPLICIT_EDITIONS[normalized];
-    }
-  }
-  if (!templatePackage?.startsWith(OFFICIAL_TEMPLATE_PREFIX)) return undefined;
-  const suffix = templatePackage.slice(OFFICIAL_TEMPLATE_PREFIX.length);
-  return Object.hasOwn(TEMPLATE_SUFFIX_EDITIONS, suffix)
-    ? TEMPLATE_SUFFIX_EDITIONS[suffix]
-    : undefined;
 }
 
 /** The shell's settings; the defaults where no application is mounted, as in a focused component test. */
@@ -229,3 +196,10 @@ function httpUrl(value: unknown): string | undefined {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+export {
+  allowsCustomSidebarFooter,
+  appEdition,
+  resolveSidebarEdition,
+  type ProductEdition,
+} from './edition.js';

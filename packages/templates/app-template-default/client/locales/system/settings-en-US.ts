@@ -37,13 +37,11 @@ const settings = {
     empty: 'There are no personal settings yet.',
     appearance: {
       title: 'Preferences',
-      description: 'Choose your interface language, color mode and theme.',
+      description: 'Choose your interface language, color scheme and theme.',
       languageSection: 'Language and region',
       language: 'Interface language',
-      searchLanguages: 'Search languages',
-      noLanguages: 'No languages found',
-      appearanceSection: 'Appearance and density',
-      preset: 'Theme preset',
+      appearanceSection: 'Color scheme and theme',
+      preset: 'Theme',
     },
   },
   home: {

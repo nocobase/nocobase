@@ -283,7 +283,7 @@ const systemEnUS = {
 
   appearance: {
     title: 'Theme',
-    mode: 'Color mode',
+    mode: 'Color scheme',
     preset: 'Theme',
     light: 'Light',
     dark: 'Dark',

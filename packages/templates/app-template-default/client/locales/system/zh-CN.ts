@@ -259,7 +259,7 @@ const systemZhCN: SystemResource = {
 
   appearance: {
     title: '主题',
-    mode: '颜色模式',
+    mode: '色彩模式',
     preset: '主题',
     light: '浅色',
     dark: '深色',
