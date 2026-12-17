@@ -51,6 +51,10 @@ export function checkRestrictedFunctions(sql: string, dialect: string) {
   const tokens = postgres
     ? /--[^\r\n]*|\/\*|\$(?:[a-z_]\w*)?\$|e'|[\w$\u0080-\uffff]+|\S/gi
     : /(?:#|--(?=\s|$))[^\r\n]*|\/\*(?:m?!\d*)?|\*\/|[\w$\u0080-\uffff]+|\S/gi;
+  const withDepths = new Set<number>();
+  let depth = 0;
+  let previous = '';
+  let beforePrevious = '';
   let restrictedName = false;
   let match: RegExpExecArray | null;
   while ((match = tokens.exec(sql))) {
@@ -69,25 +73,47 @@ export function checkRestrictedFunctions(sql: string, dialect: string) {
     if (token === '(' && restrictedName) {
       throw new Error('This SQL query uses a restricted function');
     }
-    restrictedName = false;
+    let quotedName: string | undefined;
     if (postgres && token.startsWith('$') && token.endsWith('$') && token.length > 1) {
       const end = sql.indexOf(token, tokens.lastIndex);
       tokens.lastIndex = end < 0 ? sql.length : end + token.length;
-      continue;
-    }
-    if (token.endsWith("'") || token === '"' || (!postgres && token === '`')) {
+      token = "'";
+    } else if (token.endsWith("'") || token === '"' || (!postgres && token === '`')) {
       const quote = sql[tokens.lastIndex - 1];
       const start = tokens.lastIndex;
       // PostgreSQL only treats backslashes as escapes in E'...' strings.
       const backslashEscapes = postgres ? token.length === 2 : quote !== '`';
       tokens.lastIndex = skipQuoted(sql, start, quote, backslashEscapes);
-      if (quote === "'") {
-        continue;
-      }
       // Double quotes can delimit identifiers in both PostgreSQL and MySQL's ANSI mode.
-      token = sql.slice(start, tokens.lastIndex - 1);
+      if (quote !== "'") {
+        quotedName = sql.slice(start, tokens.lastIndex - 1).toLowerCase();
+      }
+      token = quote;
     }
-    restrictedName = blocked.has(token.toLowerCase());
+
+    // A WITH list ends at the SELECT at its own depth. Nested queries have independent lists.
+    token = token.toLowerCase();
+    if (token === 'with' && (!previous || previous === '(')) {
+      withDepths.add(depth);
+    } else if (token === 'select') {
+      withDepths.delete(depth);
+    } else if (token === '(') {
+      depth++;
+    } else if (token === ')') {
+      withDepths.delete(depth);
+      depth--;
+    }
+
+    // WITH name(columns) and FROM (...) AS name(columns) declare columns. Keep scanning their bodies.
+    const cteName =
+      withDepths.has(depth) &&
+      (previous === 'with' ||
+        (beforePrevious === 'with' && previous === 'recursive') ||
+        (beforePrevious === ')' && previous === ','));
+    const tableAlias = beforePrevious === ')' && previous === 'as';
+    restrictedName = blocked.has(quotedName ?? token) && !cteName && !tableAlias;
+    beforePrevious = previous;
+    previous = token;
   }
 }
 

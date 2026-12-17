@@ -20,6 +20,9 @@ it.each(['postgres', 'kingbase'])('checks PostgreSQL function calls in %s', (dia
     'select query_to_xml /* report */ ()',
     'select 1 union all select lo_create()',
     'with totals as (select lo_put() as total) select total from totals',
+    'with nextval(counter) as (select nextval(id) from orders) select counter from nextval',
+    'with nextval(counter) as (select 1) select count(*), nextval(counter) from nextval group by counter',
+    'select * from nextval(counter) as rows(counter)',
     "select string_agg(title, ',' order by query_to_xml()) from orders",
   ]) {
     expect(() => checkSQL(sql, dialect), sql).toThrow(functionError);
@@ -28,6 +31,9 @@ it.each(['postgres', 'kingbase'])('checks PostgreSQL function calls in %s', (dia
   for (const sql of [
     'select 1 as lo_import',
     'select "query_to_xml" from orders',
+    'with recursive "nextval"(counter, total) as (select 1, 2) select counter from "nextval"',
+    'with inputs as (select 1), nextval(counter) as (select * from inputs) select counter from nextval',
+    'select counter from (select 1) as /* alias */ "nextval"(counter)',
     "select 'don''t call lo_import()' as label",
     "select E'example\\' lo_import()' as label",
     'select $$lo_import()$$ as label, $note$query_to_xml()$note$ as note',
@@ -45,6 +51,9 @@ it.each(['mysql', 'mariadb', 'oceanbase'])('checks MySQL function calls in %s', 
     'select GET_LOCK()',
     'select reporting.`release_lock` ()',
     'select count(distinct status, get_lock()) from orders',
+    'with sleep(hours) as (select 1) select sleep(hours) from sleep',
+    'select sleep(hours) from (select 1) as sleep(hours)',
+    'select hours from (select sleep(amount) from orders) as sleep(hours)',
     'select 1 except select reporting.sleep()',
     'select 1 /*! + sleep() */',
     'select 1 /*M! + sleep() */',
@@ -53,6 +62,8 @@ it.each(['mysql', 'mariadb', 'oceanbase'])('checks MySQL function calls in %s', 
   }
   for (const sql of [
     'select `sleep`, sleep_time from orders',
+    'with /* alias */ `sleep`(hours) as (select 8) select hours from `sleep`',
+    'select hours from (with sleep(hours) as (select 8) select hours from sleep) as totals',
     "select 'get_lock()' as label, 'don\\'t call sleep()' as note",
     'select "get_lock()" as label # sleep()',
     'select 1 /* sleep() */',

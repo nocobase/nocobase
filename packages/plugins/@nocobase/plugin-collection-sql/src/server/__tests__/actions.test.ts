@@ -178,11 +178,31 @@ describe('sql collection', () => {
       const source = postgres
         ? "select 7 as amount, 'example' as title"
         : "select 7 as amount, '2026-01-01 10:00:00' as created_at, '2026-01-02 10:30:00' as paid_at";
-      const cases = expressions.map((expression) => ({
-        statement: `select ${expression} as result from (${source}) as orders`,
-        rows: 1,
-      }));
+      const cases: { statement: string; rows: number; column?: string; value?: number }[] = expressions.map(
+        (expression) => ({
+          statement: `select ${expression} as result from (${source}) as orders`,
+          rows: 1,
+        }),
+      );
       cases.push({ statement: "select '/*!' as result", rows: 1 });
+      if (['postgres', 'mysql', 'mariadb'].includes(process.env.DB_DIALECT)) {
+        const alias = postgres ? 'nextval' : 'sleep';
+        const column = postgres ? 'counter' : 'hours';
+        cases.push({
+          statement: `WITH ${alias}(${column}) AS (SELECT 8) SELECT ${column} FROM ${alias}`,
+          rows: 1,
+          column,
+          value: 8,
+        });
+        if (process.env.DB_DIALECT !== 'mariadb') {
+          cases.push({
+            statement: `SELECT ${column} FROM (SELECT 8 AS amount) AS ${alias}(${column})`,
+            rows: 1,
+            column,
+            value: 8,
+          });
+        }
+      }
       if (postgres) {
         cases.push(
           {
@@ -259,14 +279,14 @@ describe('sql collection', () => {
       }
       it.each(cases)(
         'previews, saves and queries the original SQL for $statement',
-        async ({ statement, rows: count }) => {
+        async ({ statement, rows: count, column = 'result', value }) => {
           const query = vi.spyOn(db.sequelize, 'query');
           const ranOriginalSQL = () => query.mock.calls.some(([text]) => String(text).includes(`(${statement})`));
           try {
             const preview = await agent.resource('sqlCollection').execute({ values: { sql: statement } });
             expect(preview.status).toBe(200);
             expect(preview.body.data.data).toHaveLength(count);
-            expect(preview.body.data.data).toContainEqual({ result: expect.anything() });
+            expect(preview.body.data.data).toContainEqual({ [column]: value ?? expect.anything() });
             expect(ranOriginalSQL()).toBe(true);
 
             const created = await agent.resource('collections').create({
@@ -274,7 +294,7 @@ describe('sql collection', () => {
                 name,
                 template: 'sql',
                 sql: statement,
-                fields: [{ name: 'result', type: 'string', interface: 'input' }],
+                fields: [{ name: column, type: 'string', interface: 'input' }],
               },
             });
             expect(created.status).toBe(200);
