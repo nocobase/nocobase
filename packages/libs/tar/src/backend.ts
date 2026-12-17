@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import type { ReadMessage } from './reader.ts';
+import type { Readable } from 'node:stream';
 
 export type TarBackend =
   `${'gnu-tar' | 'bsdtar'}+${'pigz' | 'gzip'}` | 'node-tar';
@@ -83,13 +83,14 @@ export function run(
   signal: AbortSignal,
   {
     line,
-    message,
+    stream,
     command = 'tar',
     output,
     inheritProcessGroup = false,
   }: NativeProcessOptions & {
     line?: (text: string) => void;
-    message?: (value: ReadMessage) => number[] | undefined;
+    /** Consumes stdout with backpressure. The run settles after both finish. */
+    stream?: (output: Readable) => Promise<void>;
     command?: string;
     output?: number;
   } = {},
@@ -99,12 +100,14 @@ export function run(
     const child = spawn(command, args, {
       detached: !inheritProcessGroup,
       env: env(phase === 'creation'),
-      serialization: 'advanced',
-      stdio: message
-        ? ['ignore', 'ignore', 'ignore', 'ipc']
-        : ['ignore', output ?? 'pipe', phase === 'probe' ? 'pipe' : 'ignore'],
+      stdio: [
+        'ignore',
+        output ?? 'pipe',
+        phase === 'probe' ? 'pipe' : 'ignore',
+      ],
     });
     let failure: Error | undefined;
+    let closed = false;
     let escalation: NodeJS.Timeout | undefined;
     function stop(name: NodeJS.Signals) {
       if (!child.pid) return;
@@ -117,26 +120,21 @@ export function run(
       }
     }
     function cancel() {
-      if (escalation) return;
+      if (closed || escalation) return;
+      if (stream) child.stdout?.destroy();
       stop('SIGTERM');
       escalation = setTimeout(() => stop('SIGKILL'), 1000);
     }
     signal.addEventListener('abort', cancel, { once: true });
-    if (message) {
-      child.on('message', (value: ReadMessage) => {
-        if (failure || signal.aborted) return;
-        try {
-          const reply = message(value);
-          if (reply && !signal.aborted) child.send(reply);
-        } catch (error) {
-          failure =
-            error instanceof TarError ? error : new TarError('ARCHIVE_FAILED');
-          cancel();
-        }
+    const consumed =
+      stream &&
+      stream(child.stdout!).catch((error: unknown) => {
+        failure ??=
+          error instanceof TarError ? error : new TarError('ARCHIVE_FAILED');
+        cancel();
       });
-    }
     for (const input of [child.stdout, child.stderr]) {
-      if (!input) continue;
+      if (!input || (stream && input === child.stdout)) continue;
       if (!line) {
         input.resume();
         continue;
@@ -144,7 +142,7 @@ export function run(
       createInterface({ input, crlfDelay: Infinity }).on(
         'line',
         (text: string) => {
-          if (failure) return;
+          if (failure || signal.aborted) return;
           try {
             line(text);
           } catch (error) {
@@ -160,21 +158,34 @@ export function run(
     child.on('error', () => {
       failure ??= new TarError('ARCHIVE_FAILED');
     });
+    // A cancelled tar can exit before its compressor. Finish stopping the
+    // detached group while the pipes are still open, never after close.
+    if (
+      !inheritProcessGroup &&
+      process.platform !== 'win32' &&
+      command === 'tar'
+    )
+      child.once('exit', () => {
+        if (escalation) stop('SIGKILL');
+      });
     child.once('close', (code, exitSignal) => {
+      closed = true;
       signal.removeEventListener('abort', cancel);
       clearTimeout(escalation);
-      // A compressor can outlive its parent even after closing its pipes.
-      if (escalation) stop('SIGKILL');
+      // Parsing may still be finishing the last chunk after the pipe closed.
+      void Promise.resolve(consumed).then(() => settle(code, exitSignal));
+    });
+    function settle(code: number | null, exitSignal: NodeJS.Signals | null) {
       if (failure) reject(failure);
       else if (code !== 0 || signal.aborted)
         reject(
           new TarError(
             'ARCHIVE_FAILED',
-            `tar failed (${exitSignal ?? code}) during ${phase}`,
+            `${command} failed (${exitSignal ?? code}) during ${phase}`,
           ),
         );
       else resolve();
-    });
+    }
   });
 }
 
@@ -227,18 +238,6 @@ export function detectTarBackend(
   options: TarOptions = {},
 ): Promise<TarBackend> {
   return operation(options, backend);
-}
-
-export function readerBackend(
-  kind: TarBackend,
-  gzip = true,
-): 'plain' | 'node-tar' | 'zlib' | 'pigz' | 'gzip' {
-  if (!gzip) return 'plain';
-  if (kind === 'node-tar') return kind;
-  // Node's bundled zlib inflates directly in the reader without a second
-  // process and pipe. Keep the native tools on system-zlib builds.
-  if (process.config.variables.node_shared_zlib === false) return 'zlib';
-  return kind.endsWith('+pigz') ? 'pigz' : 'gzip';
 }
 
 export function compression(

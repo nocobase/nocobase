@@ -144,7 +144,7 @@ export async function inspectArchive(
       bytes += entry.size;
       return path.posix.normalize(entry.path) === 'dist/package.json';
     },
-    { maxFiles: 1, maxEntryBytes: 1024 * 1024 },
+    { includeEntries: false, maxFiles: 1, maxEntryBytes: 1024 * 1024 },
   );
   const text = files.values().next().value?.toString('utf8');
   if (text === undefined)
