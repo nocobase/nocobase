@@ -1,18 +1,18 @@
 {
   "name": "@nocobase/app",
-  "version": "2.2.60",
+  "version": "2.2.61",
   "description": "",
   "license": "Apache-2.0",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "dependencies": {
-    "@nocobase/cli-v1": "2.2.60",
-    "@nocobase/database": "2.2.60",
-    "@nocobase/preset-nocobase": "2.2.60",
-    "@nocobase/server": "2.2.60"
+    "@nocobase/cli-v1": "2.2.61",
+    "@nocobase/database": "2.2.61",
+    "@nocobase/preset-nocobase": "2.2.61",
+    "@nocobase/server": "2.2.61"
   },
   "devDependencies": {
-    "@nocobase/client": "2.2.60"
+    "@nocobase/client": "2.2.61"
   },
   "repository": {
     "type": "git",
