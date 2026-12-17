@@ -27,8 +27,10 @@ const ptBR: ConfigClientResource = {
     leaveDescription: 'As alterações ainda não salvas serão perdidas.',
     leave: 'Descartar e sair',
     loadFailed: 'Não foi possível carregar as configurações.',
-    savedNow: 'Salvo. Recarregue a página para ver a alteração.',
-    reloadPage: 'Recarregar',
+    saved: 'Salvo.',
+    savedReloading: 'Salvo. Recarregando a página para aplicar a alteração…',
+    savedRestart:
+      'Salvo. A alteração entra em vigor depois que o aplicativo reiniciar.',
     pendingRestart:
       'Algumas alterações salvas entram em vigor após reiniciar o aplicativo.',
     invalid: 'Verifique estes valores: {{settings}}',
@@ -65,13 +67,13 @@ const ptBR: ConfigClientResource = {
     },
     appearance: {
       title: 'Esquema de cores e tema',
-      scheme: 'Esquema de cores',
+      scheme: 'Esquema de cores padrão',
       schemes: {
         system: { title: 'Seguir o sistema' },
         light: { title: 'Claro' },
         dark: { title: 'Escuro' },
       },
-      theme: 'Tema',
+      theme: 'Tema padrão',
       themes: {
         default: { title: 'Espaçoso' },
         compact: { title: 'Compacto' },

@@ -28,8 +28,11 @@ const deDE: ConfigClientResource = {
     leaveDescription: 'Noch nicht gespeicherte Änderungen gehen verloren.',
     leave: 'Verwerfen und verlassen',
     loadFailed: 'Die Einstellungen konnten nicht geladen werden.',
-    savedNow: 'Gespeichert. Laden Sie die Seite neu, um die Änderung zu sehen.',
-    reloadPage: 'Neu laden',
+    saved: 'Gespeichert.',
+    savedReloading:
+      'Gespeichert. Die Seite wird neu geladen, um die Änderung zu übernehmen …',
+    savedRestart:
+      'Gespeichert. Die Änderung wird nach dem Neustart der Anwendung wirksam.',
     pendingRestart:
       'Einige gespeicherte Änderungen werden nach einem Neustart der Anwendung wirksam.',
     invalid: 'Prüfen Sie diese Werte: {{settings}}',
@@ -66,13 +69,13 @@ const deDE: ConfigClientResource = {
     },
     appearance: {
       title: 'Farbschema und Design',
-      scheme: 'Farbschema',
+      scheme: 'Standard-Farbschema',
       schemes: {
         system: { title: 'Wie das System' },
         light: { title: 'Hell' },
         dark: { title: 'Dunkel' },
       },
-      theme: 'Design',
+      theme: 'Standard-Design',
       themes: {
         default: { title: 'Großzügig' },
         compact: { title: 'Kompakt' },

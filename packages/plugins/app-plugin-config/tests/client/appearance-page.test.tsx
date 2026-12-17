@@ -2,11 +2,16 @@ import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import config, { CONFIG_NAMESPACE } from '../../client/index.js';
+import { reloadPage } from '../../client/lib/reload.js';
 import type { ConfigItemView } from '../../client/pages/settings/api.js';
 import AppearancePage from '../../client/pages/settings/appearance.js';
+
+vi.mock('../../client/lib/reload.js', () => ({ reloadPage: vi.fn() }));
+
+beforeEach(() => vi.mocked(reloadPage).mockClear());
 
 const leaf = (
   path: string,
@@ -93,7 +98,7 @@ const saves = (api: ReturnType<typeof vi.fn>) =>
     .map(([call]) => call as Call)
     .filter((call) => call.method === 'PATCH');
 
-it('saves every change of the appearance together, by field', async () => {
+it('saves every change of the appearance together, by field, and reloads the page to show them', async () => {
   const api = await open(({ method }) =>
     method === 'GET'
       ? { data: view(APPEARANCE) }
@@ -127,8 +132,13 @@ it('saves every change of the appearance together, by field', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(
-    await screen.findByText('Saved. Reload the page to see the change.'),
+    await screen.findByText('Saved. Reloading the page to apply the change…'),
   ).toBeVisible();
+  // The toast is read before the page reloads.
+  expect(reloadPage).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1), {
+    timeout: 3000,
+  });
   expect(saves(api)).toMatchObject([
     {
       path: 'config/appearance',
@@ -192,7 +202,7 @@ it('keeps the changes when someone saved first, and saves them at the new revisi
   await screen.findByText(/Someone else changed the configuration first/u);
   await vi.waitFor(() => expect(api).toHaveBeenCalledTimes(3));
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await screen.findByText('Saved. Reload the page to see the change.');
+  await screen.findByText('Saved. Reloading the page to apply the change…');
   expect(saves(api)[1]!.json).toEqual({
     revision: '8',
     sidebarVariant: 'inset',
@@ -256,13 +266,66 @@ it('changes the default language to one the application offers', async () => {
   await userEvent.click(select);
   await userEvent.click(await screen.findByRole('option', { name: '中文' }));
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await screen.findByText('Saved. Reload the page to see the change.');
+  await screen.findByText('Saved. Reloading the page to apply the change…');
   expect(saves(api)).toMatchObject([
     {
       path: 'config/appearance',
       json: { revision: '7', defaultLocale: 'zh-CN' },
     },
   ]);
+});
+
+it('says a save waits for a restart, without reloading the page', async () => {
+  const items = [leaf('i18n.defaultLocale', { value: 'en-US' })];
+  await open(({ method }) =>
+    method === 'GET'
+      ? { data: view(items) }
+      : { data: { ...view(items), takesEffect: 'restart' } },
+  );
+  await userEvent.click(
+    await screen.findByRole('combobox', { name: 'Default language' }),
+  );
+  await userEvent.click(await screen.findByRole('option', { name: '中文' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText(
+    'Saved. The change takes effect after the application restarts.',
+  );
+  expect(reloadPage).not.toHaveBeenCalled();
+});
+
+it('chooses the default color scheme and theme from pictures of each', async () => {
+  const items = [
+    leaf('client.app.defaultColorScheme', {
+      enum: ['system', 'light', 'dark'],
+    }),
+    leaf('client.app.defaultTheme', { enum: ['compact', 'default'] }),
+  ];
+  const api = await open(({ method }) =>
+    method === 'GET'
+      ? { data: view(items) }
+      : { data: { ...view(items), takesEffect: 'now' } },
+  );
+  const scheme = await screen.findByRole('radiogroup', {
+    name: 'Default color scheme',
+  });
+  expect(
+    within(scheme).getByRole('radio', { name: 'Follow the system' }),
+  ).toBeChecked();
+  const theme = screen.getByRole('radiogroup', { name: 'Default theme' });
+  expect(
+    within(theme)
+      .getAllByRole('radio')
+      .map((radio) => radio.textContent),
+  ).toEqual(['Compact', 'Spacious']);
+  await userEvent.click(within(scheme).getByRole('radio', { name: 'Dark' }));
+  await userEvent.click(within(theme).getByRole('radio', { name: 'Spacious' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await vi.waitFor(() => expect(saves(api)).toHaveLength(1));
+  expect(saves(api)[0]!.json).toEqual({
+    revision: '7',
+    defaultColorScheme: 'dark',
+    defaultTheme: 'default',
+  });
 });
 
 it('says a language waits for a restart where the application declares it so', async () => {

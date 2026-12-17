@@ -24,8 +24,9 @@ const zhCN: ConfigClientResource = {
     leaveDescription: '尚未保存的改动将会丢失。',
     leave: '放弃并离开',
     loadFailed: '无法加载设置。',
-    savedNow: '已保存，刷新页面后生效。',
-    reloadPage: '刷新页面',
+    saved: '已保存。',
+    savedReloading: '已保存，即将刷新页面使设置生效…',
+    savedRestart: '已保存，应用重启后生效。',
     pendingRestart: '部分已保存的改动在应用重启后生效。',
     invalid: '请检查这些值：{{settings}}',
     conflict: '其他人先修改了配置。你的改动已保留，再次保存即可应用。',
@@ -57,13 +58,13 @@ const zhCN: ConfigClientResource = {
     },
     appearance: {
       title: '色彩模式与主题',
-      scheme: '色彩模式',
+      scheme: '默认色彩模式',
       schemes: {
         system: { title: '跟随系统' },
         light: { title: '浅色' },
         dark: { title: '深色' },
       },
-      theme: '主题',
+      theme: '默认主题',
       themes: { default: { title: '宽松' }, compact: { title: '紧凑' } },
     },
     layout: {

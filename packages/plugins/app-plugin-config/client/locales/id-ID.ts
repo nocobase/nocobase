@@ -28,8 +28,11 @@ const idID: ConfigClientResource = {
     leaveDescription: 'Perubahan yang belum disimpan akan hilang.',
     leave: 'Buang dan keluar',
     loadFailed: 'Pengaturan tidak dapat dimuat.',
-    savedNow: 'Tersimpan. Muat ulang halaman untuk melihat perubahan.',
-    reloadPage: 'Muat ulang',
+    saved: 'Tersimpan.',
+    savedReloading:
+      'Tersimpan. Memuat ulang halaman untuk menerapkan perubahan…',
+    savedRestart:
+      'Tersimpan. Perubahan berlaku setelah aplikasi dimulai ulang.',
     pendingRestart:
       'Beberapa perubahan yang disimpan berlaku setelah aplikasi dimulai ulang.',
     invalid: 'Periksa nilai berikut: {{settings}}',
@@ -63,13 +66,13 @@ const idID: ConfigClientResource = {
     },
     appearance: {
       title: 'Skema warna dan tema',
-      scheme: 'Skema warna',
+      scheme: 'Skema warna bawaan',
       schemes: {
         system: { title: 'Ikuti sistem' },
         light: { title: 'Terang' },
         dark: { title: 'Gelap' },
       },
-      theme: 'Tema',
+      theme: 'Tema bawaan',
       themes: { default: { title: 'Lapang' }, compact: { title: 'Ringkas' } },
     },
     layout: {

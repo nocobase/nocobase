@@ -35,10 +35,10 @@ export function ThemeSettings(): ReactElement {
           onValueChange={(value) => {
             if (isColorMode(value)) setMode(value);
           }}
-          aria-label={t('appearance.mode', { defaultValue: 'Color mode' })}
+          aria-label={t('appearance.mode', { defaultValue: 'Color scheme' })}
         >
           <DropdownMenuLabel>
-            {t('appearance.mode', { defaultValue: 'Color mode' })}
+            {t('appearance.mode', { defaultValue: 'Color scheme' })}
           </DropdownMenuLabel>
           {COLOR_MODES.map((item) => {
             const ModeIcon = COLOR_MODE_ICONS[item];

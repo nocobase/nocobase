@@ -2,32 +2,20 @@ import { Radio as RadioPrimitive } from '@base-ui/react/radio';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
 import { useAppLocale } from '@nocobase/app-plugin-i18n/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Check, Globe, Palette, Search } from 'lucide-react';
-import {
-  useId,
-  useMemo,
-  type ComponentType,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { Check } from 'lucide-react';
+import { useId, type ReactElement, type ReactNode } from 'react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Button } from '#components/ui/button';
-import { Card, CardContent, CardHeader } from '#components/ui/card';
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxTrigger,
-} from '#components/ui/combobox';
-import { InputGroupAddon } from '#components/ui/input-group';
+import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
 import { Label } from '#components/ui/label';
-import { Separator } from '#components/ui/separator';
-import { Spinner } from '#components/ui/spinner';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { cn } from 'cn';
 
 import { useLocaleChange } from '../../layouts/components/use-locale-change.js';
@@ -43,6 +31,9 @@ import { themePresets, type ThemePresetId } from '../../theme/theme-presets.js';
 /**
  * Language and appearance: the same preferences as the account menu's Language and Theme shortcuts, so a change in one
  * shows in the other. They belong to whoever is signed in and follow them to other browsers; no permission applies.
+ *
+ * System settings › Interface and appearance (`@nocobase/app-plugin-config`) sets the defaults these override and draws
+ * its cards, its language select and its color scheme and theme choices the same way: keep the two in step.
  */
 export default function AppearancePage(): ReactElement {
   const { t } = useTranslation();
@@ -54,23 +45,16 @@ export default function AppearancePage(): ReactElement {
       <div className='flex max-w-3xl flex-col gap-4'>
         {locales.length > 1 ? (
           <PreferenceSection
-            icon={Globe}
             title={t('settings.personal.appearance.languageSection')}
           >
             <LanguageField />
           </PreferenceSection>
         ) : null}
         <PreferenceSection
-          icon={Palette}
           title={t('settings.personal.appearance.appearanceSection')}
         >
           <ColorModeField />
-          {themePresets.length > 1 ? (
-            <>
-              <Separator />
-              <PresetField />
-            </>
-          ) : null}
+          {themePresets.length > 1 ? <PresetField /> : null}
         </PreferenceSection>
       </div>
     </PageContainer>
@@ -78,11 +62,9 @@ export default function AppearancePage(): ReactElement {
 }
 
 function PreferenceSection({
-  icon: Icon,
   title,
   children,
 }: {
-  readonly icon: ComponentType<{ className?: string }>;
   readonly title: string;
   readonly children: ReactNode;
 }): ReactElement {
@@ -91,40 +73,14 @@ function PreferenceSection({
     <section aria-labelledby={id}>
       <Card className='gap-0 py-0'>
         <CardHeader className='border-b py-3'>
-          <h2
-            id={id}
-            className='flex items-center gap-2 font-heading text-base font-semibold'
-          >
-            <Icon aria-hidden='true' className='size-4 shrink-0' />
-            {title}
-          </h2>
+          <CardTitle className='text-sm font-semibold'>
+            <h2 id={id}>{title}</h2>
+          </CardTitle>
         </CardHeader>
-        <CardContent className='flex flex-col gap-5 py-4'>
-          {children}
-        </CardContent>
+        <CardContent className='space-y-4 py-4'>{children}</CardContent>
       </Card>
     </section>
   );
-}
-
-/** The language's name in the interface's current language, such as “Chinese (China)”; empty when unknown. */
-function localizedName(code: string, interfaceLocale: string): string {
-  try {
-    return (
-      new Intl.DisplayNames([interfaceLocale], { type: 'language' }).of(code) ??
-      ''
-    );
-  } catch {
-    return '';
-  }
-}
-
-interface LanguageOption {
-  readonly code: string;
-  /** The name in the language itself, so it can be found from any interface language. */
-  readonly native: string;
-  /** The name in the interface's current language, left out when it reads the same. */
-  readonly localized: string;
 }
 
 function LanguageField(): ReactElement {
@@ -132,103 +88,39 @@ function LanguageField(): ReactElement {
   const { locale, locales, switching } = useAppLocale();
   const handleLocaleChange = useLocaleChange();
   const triggerId = useId();
-  const options = useMemo(
-    () =>
-      new Map<string, LanguageOption>(
-        locales.map((definition) => {
-          const localized = localizedName(definition.locale, locale);
-          return [
-            definition.locale,
-            {
-              code: definition.locale,
-              native: definition.label,
-              localized: localized === definition.label ? '' : localized,
-            },
-          ];
-        }),
-      ),
-    [locales, locale],
-  );
-  const current = options.get(locale);
+  const options = locales.map((definition) => ({
+    value: definition.locale,
+    label: definition.label,
+  }));
 
   return (
     <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-      <Label htmlFor={triggerId} className='font-semibold'>
+      <Label htmlFor={triggerId} className='font-medium'>
         {t('settings.personal.appearance.language')}
       </Label>
-      <Combobox
-        items={[...options.keys()]}
+      <Select
+        items={options}
         value={locale}
         disabled={switching}
-        itemToStringLabel={(code: string) => options.get(code)?.native ?? code}
-        filter={(code: string, query: string) => {
-          const option = options.get(code);
-          const text = query.trim().toLowerCase();
-          return (
-            !text ||
-            [code, option?.native, option?.localized].some((value) =>
-              value?.toLowerCase().includes(text),
-            )
-          );
+        onValueChange={(next) => {
+          if (next !== null) handleLocaleChange(next);
         }}
-        onValueChange={(next) => handleLocaleChange(next)}
       >
-        <ComboboxTrigger
+        <SelectTrigger
           id={triggerId}
           aria-busy={switching || undefined}
-          render={
-            <Button
-              variant='outline'
-              className='h-9 w-full justify-between gap-2 font-normal sm:w-72'
-            />
-          }
+          className='w-full sm:w-72'
         >
-          <span className='flex min-w-0 items-baseline gap-2'>
-            <span className='truncate font-medium'>
-              {current?.native ?? locale}
-            </span>
-            {current?.localized ? (
-              <span className='truncate text-xs text-muted-foreground'>
-                {current.localized}
-              </span>
-            ) : null}
-          </span>
-          {switching ? <Spinner className='ms-auto size-4' /> : null}
-        </ComboboxTrigger>
-        <ComboboxContent align='end'>
-          <ComboboxInput
-            aria-label={t('settings.personal.appearance.searchLanguages')}
-            placeholder={t('settings.personal.appearance.searchLanguages')}
-            showTrigger={false}
-          >
-            <InputGroupAddon align='inline-start'>
-              <Search aria-hidden='true' />
-            </InputGroupAddon>
-          </ComboboxInput>
-          <ComboboxEmpty>
-            {t('settings.personal.appearance.noLanguages')}
-          </ComboboxEmpty>
-          <ComboboxList>
-            {(code: string) => {
-              const option = options.get(code);
-              return (
-                <ComboboxItem key={code} value={code} className='py-1.5'>
-                  <span className='flex min-w-0 items-baseline gap-2'>
-                    <span className='font-medium'>
-                      {option?.native ?? code}
-                    </span>
-                    {option?.localized ? (
-                      <span className='truncate text-xs text-muted-foreground'>
-                        {option.localized}
-                      </span>
-                    ) : null}
-                  </span>
-                </ComboboxItem>
-              );
-            }}
-          </ComboboxList>
-        </ComboboxContent>
-      </Combobox>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
@@ -244,7 +136,7 @@ function ColorModeField(): ReactElement {
   return (
     <ChoiceField
       labelId={labelId}
-      label={t('appearance.mode', { defaultValue: 'Color mode' })}
+      label={t('appearance.mode', { defaultValue: 'Color scheme' })}
       value={mode}
       onChange={(value) => {
         if (isColorMode(value)) setMode(value);
@@ -323,10 +215,10 @@ function ChoiceField({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <div className='flex flex-col gap-3'>
-      <span id={labelId} className='text-sm font-semibold'>
+    <div className='space-y-2'>
+      <p id={labelId} className='text-sm font-medium'>
         {label}
-      </span>
+      </p>
       <RadioGroupPrimitive
         aria-labelledby={labelId}
         value={value}
