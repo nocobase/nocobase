@@ -40,6 +40,7 @@ import authentication from '../../plugin.js';
 import type { AuthenticationSettings } from '../../../shared/settings.js';
 import {
   authenticationSettingsAccessToken,
+  authenticationSettingsConfigureAccessToken,
   signInMethodsToken,
 } from '../../tokens.js';
 import { signIn, type TestSession } from '../../testing.js';
@@ -74,6 +75,7 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
   let bob: TestSession;
   // Stands in for the authorization plugin's check; each test decides.
   let allow = true;
+  let allowConfigure = false;
 
   const request = (pathname: string, init: RequestInit = {}) =>
     app.fetch(new Request(new URL(pathname, ORIGIN), init));
@@ -170,6 +172,15 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       await next();
     };
     app.container.singleton(authenticationSettingsAccessToken, () => access);
+    const configure: MiddlewareHandler = async (context, next) => {
+      if (!allowConfigure)
+        return context.json({ error: { status: 'PERMISSION_DENIED' } }, 403);
+      await next();
+    };
+    app.container.singleton(
+      authenticationSettingsConfigureAccessToken,
+      () => configure,
+    );
     await app.start();
     for (const user of [ADA, BOB]) {
       const response = await request('/api/auth/sign-up/email', {
@@ -409,7 +420,47 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     ).toBe(200);
   });
 
-  it('declares both routes in the API document', async () => {
+  it('saves settings only for a configurer of an application that can store them', async () => {
+    const patch = (body: unknown) =>
+      request('/api/authentication/settings', {
+        method: 'PATCH',
+        headers: {
+          cookie: ada.cookie,
+          'content-type': 'application/json',
+          origin: ORIGIN,
+        },
+        body: JSON.stringify(body),
+      });
+    // This application's configuration has no store, so the page shows the settings without controls.
+    const { data } = (await (
+      await request('/api/authentication/settings', {
+        headers: { cookie: ada.cookie },
+      })
+    ).json()) as { data: AuthenticationSettings };
+    expect(data.configuration).toBeUndefined();
+    expect(data.registration.selfSignUp.editable).toBeUndefined();
+
+    const denied = await patch({ revision: '0', selfSignUp: false });
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({
+      error: { status: 'PERMISSION_DENIED' },
+    });
+    allowConfigure = true;
+    try {
+      const unknown = await patch({ revision: '0', secret: 'x' });
+      expect(unknown.status).toBe(400);
+      expect(await unknown.text()).not.toContain('"x"');
+      const readOnly = await patch({ revision: '0', selfSignUp: false });
+      expect(readOnly.status).toBe(400);
+      expect(await readOnly.json()).toMatchObject({
+        error: { reason: 'AUTHENTICATION_SETTINGS_READ_ONLY' },
+      });
+    } finally {
+      allowConfigure = false;
+    }
+  });
+
+  it('declares every route in the API document', async () => {
     expect(
       findUndeclaredApiRoutes(app).filter((route) =>
         route.path.startsWith('/api/authentication'),
@@ -422,6 +473,9 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     expect(
       document.paths?.['/api/authentication/settings']?.get?.operationId,
     ).toBe('authenticationGetSettings');
+    expect(
+      document.paths?.['/api/authentication/settings']?.patch?.operationId,
+    ).toBe('authenticationUpdateSettings');
     expect(
       document.paths?.['/api/authentication/providers']?.get?.operationId,
     ).toBe('authenticationListProviders');

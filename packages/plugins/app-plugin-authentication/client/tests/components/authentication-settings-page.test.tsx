@@ -19,7 +19,11 @@ const i18n = vi.hoisted(() => ({ resource: {} as unknown }));
 const permission = vi.hoisted(() => ({
   check: undefined as undefined | (() => Promise<boolean>),
 }));
-const copied = vi.hoisted(() => ({ text: [] as string[] }));
+const api = vi.hoisted(() => ({
+  request: (() => Promise.reject(new Error('unexpected request'))) as (
+    options: unknown,
+  ) => Promise<unknown>,
+}));
 const declared = vi.hoisted(() => ({
   settings: { signInButtons: ['acme-sso'] } as {
     signInButtons: readonly string[];
@@ -59,11 +63,18 @@ vi.mock('@nocobase/app-client', () => {
         ? declared.settings
         : permission.check,
   };
+  class ApiClientError extends Error {
+    constructor(
+      readonly reason: string,
+      readonly payload: unknown,
+    ) {
+      super(reason);
+    }
+  }
   return {
-    copyText: (text: string) => {
-      copied.text.push(text);
-      return Promise.resolve(true);
-    },
+    ApiClientError,
+    useApiClient: () => api,
+    useNavigationGuard: () => undefined,
     useToaster: () => ({ show: () => 'toast' }),
     useClientApplication: () => ({ services }),
     useService: (token: unknown) => services.resolve(token),
@@ -72,6 +83,7 @@ vi.mock('@nocobase/app-client', () => {
 
 const { MethodsTab, RegistrationTab, PasswordTab } =
   await import('../../pages/authentication-settings-page-content.js');
+const { ApiClientError } = await import('@nocobase/app-client');
 // The shared page frame, marked so a test can tell it from a hand-written one with the same markup.
 vi.mock('../../components/page-container.js', async (importOriginal) => {
   const { PageContainer } =
@@ -172,6 +184,7 @@ const settings = {
         'AUTH_REQUIRE_EMAIL_VERIFICATION',
       ),
     },
+    verificationSender: false,
   },
   password: {
     minLength: {
@@ -188,6 +201,11 @@ const settings = {
     available: false,
     passwordSignIn: true,
     enabled: { value: true, origin: fromFile('auth.passwordReset.enabled') },
+    mailer: {
+      value: null,
+      origin: { path: 'auth.passwordReset.mailer', source: 'default' },
+    },
+    mailers: [{ name: 'system', provider: 'smtp', isDefault: true }],
     customSender: false,
     sender: {
       kind: 'none',
@@ -195,6 +213,25 @@ const settings = {
       origin: fromEnv('mailers.default', 'MAILERS_DEFAULT'),
     },
     publicOrigin: true,
+  },
+  session: {
+    expiresIn: { value: 604_800, origin: fromFile('auth.session.expiresIn') },
+    updateAge: { value: 86_400, origin: fromFile('auth.session.updateAge') },
+    storage: {
+      value: 'database',
+      origin: fromFile('auth.session.storeSessionInDatabase'),
+    },
+    cookieCache: {
+      value: false,
+      origin: fromFile('auth.session.cookieCache.enabled'),
+    },
+  },
+  security: {
+    rateLimit: {
+      enabled: { value: true, origin: fromFile('auth.rateLimit.enabled') },
+      window: { value: 10, origin: fromFile('auth.rateLimit.window') },
+      max: { value: 100, origin: fromFile('auth.rateLimit.max') },
+    },
   },
 } as unknown as AuthenticationSettings;
 
@@ -434,6 +471,52 @@ describe('the sign-in methods in Chinese', () => {
   });
 });
 
+/** The settings as a person who may change them sees them, with `locked` set by the deployment. */
+function editable(
+  locked: readonly string[] = [],
+  configuration: Partial<
+    NonNullable<AuthenticationSettings['configuration']>
+  > = {},
+): AuthenticationSettings {
+  const open = <T extends { origin: ConfigOrigin }>(value: T): T => ({
+    ...value,
+    editable: !locked.includes(value.origin.path),
+  });
+  return {
+    ...settings,
+    configuration: {
+      revision: '3',
+      storeEnabled: true,
+      canConfigure: true,
+      ...configuration,
+    },
+    registration: {
+      ...settings.registration,
+      selfSignUp: open(settings.registration.selfSignUp),
+      autoSignIn: open(settings.registration.autoSignIn),
+      requireEmailVerification: open(
+        settings.registration.requireEmailVerification,
+      ),
+    },
+    password: {
+      ...settings.password,
+      minLength: open(settings.password.minLength),
+      maxLength: open(settings.password.maxLength),
+    },
+    passwordReset: {
+      ...settings.passwordReset,
+      enabled: open(settings.passwordReset.enabled),
+      mailer: open(settings.passwordReset.mailer),
+    },
+  };
+}
+
+function saveBar(): HTMLElement | null {
+  return document.querySelector(
+    '[data-slot="authentication-settings-save-bar"]',
+  );
+}
+
 describe('the registration section', () => {
   it('links to User management only for those who may read users', async () => {
     i18n.resource = enUS;
@@ -461,36 +544,129 @@ describe('the registration section', () => {
     expect(
       (await screen.findByText('Invite in Users')).closest('a'),
     ).toHaveAttribute('href', '/settings/users');
+    permission.check = undefined;
   });
 
-  it('copies its configuration with translated comments, naming every value an environment variable sets', async () => {
-    i18n.resource = zhCN;
-    permission.check = undefined;
-    copied.text = [];
-    show(<RegistrationTab settings={settings} />);
-    fireEvent.click(screen.getByRole('button', { name: /怎么改/u }));
-    // A code block in the theme's colors stays readable in dark mode.
-    expect(screen.getByTestId('config-snippet')).toHaveClass('bg-muted');
-    expect(screen.getByTestId('config-snippet').className).not.toMatch(
-      /zinc|gray|slate|neutral/u,
+  it('shows values as text, and why, to those who may not change them', () => {
+    i18n.resource = enUS;
+    show(<RegistrationTab settings={editable([], { canConfigure: false })} />);
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByText('Allowed')).toBeInTheDocument();
+    expect(
+      screen.getByText(/that needs the Configure permission/u),
+    ).toBeInTheDocument();
+  });
+
+  it('saves only the changed setting with the revision it was read at', async () => {
+    i18n.resource = enUS;
+    const requests: unknown[] = [];
+    const saved = { ...editable(), configuration: { revision: '4' } };
+    api.request = (options) => {
+      requests.push(options);
+      return Promise.resolve({
+        data: { settings: saved, change: { takesEffect: 'now', shadowed: [] } },
+      });
+    };
+    const onSaved = vi.fn();
+    show(<RegistrationTab onSaved={onSaved} settings={editable()} />);
+    expect(saveBar()).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'People can register themselves' }),
     );
-    const snippet = screen.getByTestId('config-snippet').textContent ?? '';
-    expect(snippet).toContain('disableSignUp: true # 仅邀请');
-    expect(snippet).toContain(
-      '# auth.emailAndPassword.requireEmailVerification 由环境变量 AUTH_REQUIRE_EMAIL_VERIFICATION 设置，请在那里修改。',
-    );
-    fireEvent.click(screen.getByRole('button', { name: /复制/u }));
+    expect(saveBar()).toHaveTextContent('Unsaved changes');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await act(() => Promise.resolve());
-    expect(copied.text).toEqual([snippet]);
+
+    expect(requests).toEqual([
+      {
+        path: 'authentication/settings',
+        method: 'PATCH',
+        json: { revision: '3', selfSignUp: false },
+      },
+    ]);
+    expect(onSaved).toHaveBeenCalledWith(saved);
+  });
+
+  it('refuses email verification at once while nothing sends the email', () => {
+    i18n.resource = enUS;
+    api.request = vi.fn();
+    show(<RegistrationTab settings={editable()} />);
+    const verification = screen.getByRole('switch', {
+      name: 'Email verification',
+    });
+    fireEvent.click(verification);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The application can’t send verification emails yet.',
+    );
+    expect(verification).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.request).not.toHaveBeenCalled();
+  });
+
+  it('names the environment variable that keeps a setting from being changed here', () => {
+    i18n.resource = enUS;
+    show(
+      <RegistrationTab
+        settings={editable(['auth.emailAndPassword.requireEmailVerification'])}
+      />,
+    );
+    expect(
+      screen.getByRole('switch', { name: 'Email verification' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    const row = screen
+      .getByText('AUTH_REQUIRE_EMAIL_VERIFICATION')
+      .closest('[data-setting]');
+    expect(row).toHaveAttribute('data-setting', 'requireEmailVerification');
+    expect(row).toHaveTextContent('Can’t be changed here · set by');
   });
 });
 
-describe('the password recovery section', () => {
-  it('names where the mail sender comes from, and labels each check in the reader’s language', () => {
+describe('the password section', () => {
+  // jsdom lays nothing out; the form scrolls to the input it focuses.
+  Element.prototype.scrollIntoView ??= () => undefined;
+
+  it('keeps the minimum length within the maximum before saving', () => {
+    i18n.resource = enUS;
+    api.request = vi.fn();
+    show(<PasswordTab settings={editable()} />);
+    const minimum = screen.getByRole('textbox', { name: 'Minimum length' });
+    fireEvent.change(minimum, { target: { value: '200' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.request).not.toHaveBeenCalled();
+    expect(minimum).toHaveAttribute('aria-invalid', 'true');
+    expect(minimum).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The minimum length can’t be greater than the maximum length.',
+    );
+  });
+
+  it('loads the newer settings and keeps the input when someone else saved first', async () => {
+    i18n.resource = enUS;
+    api.request = () =>
+      Promise.reject(
+        new ApiClientError('CONFIG_REVISION_CONFLICT' as never, {} as never),
+      );
+    const onReload = vi.fn();
+    show(<PasswordTab onReload={onReload} settings={editable()} />);
+    const minimum = screen.getByRole('textbox', { name: 'Minimum length' });
+    fireEvent.change(minimum, { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await act(() => Promise.resolve());
+    expect(onReload).toHaveBeenCalled();
+    expect(minimum).toHaveValue('12');
+    expect(saveBar()).toHaveTextContent('Someone else changed these settings');
+  });
+
+  it('tells, in the reader’s language, where to change settings an application cannot save', () => {
     i18n.resource = zhCN;
     show(<PasswordTab settings={settings} />);
-    expect(screen.getByText('MAILERS_DEFAULT')).toBeInTheDocument();
-    expect(screen.getAllByLabelText('已满足').length).toBeGreaterThan(0);
-    expect(screen.getAllByLabelText('未满足').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(
+      screen.getByText(
+        '应用运行时不能修改这些设置。请在 config.yml 中修改并重启。',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('最短长度')).toBeInTheDocument();
   });
 });

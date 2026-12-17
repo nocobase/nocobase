@@ -154,4 +154,57 @@ describe('password registration outcomes', () => {
       }
     },
   );
+
+  it('applies changed registration and password rules without a restart, keeping signed-in sessions', async () => {
+    const fixture = await createAuthFixture({
+      emailAndPassword: { enabled: true, autoSignIn: true },
+    });
+    try {
+      const first = await fixture.signUp();
+      expect(first.response.status).toBe(200);
+
+      fixture.auth.reconfigure({
+        ...fixture.settings,
+        emailAndPassword: {
+          enabled: true,
+          autoSignIn: true,
+          minPasswordLength: 40,
+        },
+      });
+      const short = await fixture.signUp({
+        email: 'bob@example.com',
+        username: 'bob',
+      });
+      expect(short.response.status).toBe(400);
+      expect(await short.response.json()).toMatchObject({
+        code: 'PASSWORD_TOO_SHORT',
+      });
+
+      fixture.auth.reconfigure({
+        ...fixture.settings,
+        emailAndPassword: {
+          enabled: true,
+          autoSignIn: true,
+          disableSignUp: true,
+        },
+      });
+      expect(
+        (
+          await fixture.signUp({
+            email: 'carol@example.com',
+            username: 'carol',
+          })
+        ).response.ok,
+      ).toBe(false);
+      expect(
+        (
+          await fixture.router.request('/private', {
+            headers: { cookie: first.cookie },
+          })
+        ).status,
+      ).toBe(200);
+    } finally {
+      await fixture.dispose();
+    }
+  });
 });

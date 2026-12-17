@@ -196,6 +196,7 @@
   "devDependencies": {
     "@nocobase/app-client": "workspace:*",
     "@nocobase/app-server": "workspace:*",
+    "@nocobase/config": "workspace:*",
     "@nocobase/db": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/dev-config": "workspace:*",

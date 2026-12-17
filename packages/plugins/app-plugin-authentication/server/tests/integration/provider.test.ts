@@ -93,6 +93,7 @@ describe('authentication provider', () => {
           },
         },
         resetSender: { sender },
+        retiredSenders: [],
       },
     ) as AuthenticationProvider;
 
