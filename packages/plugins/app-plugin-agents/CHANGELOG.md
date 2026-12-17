@@ -1,5 +1,23 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.35
+
+### Patch Changes
+
+- 9e111d3: Keep the default agent for new conversations in sync between the side panel and My conversations, even after a reload.
+- 897f436: Show Antigravity usage and pause new work only for the model group that reaches its quota or configured threshold.
+- Updated dependencies [897f436]
+- Updated dependencies [ed9e0cb]
+- Updated dependencies [10b3e72]
+- Updated dependencies [3965d60]
+  - @nocobase/agent-protocol@0.1.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.23
+  - @nocobase/app-cli@1.0.0-beta.55
+  - @nocobase/app-client@4.0.0-beta.24
+  - @nocobase/app-cli-client@0.1.0-beta.35
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/app-plugin-file@1.0.0-beta.42
+
 ## 2.0.0-beta.34
 
 ### Minor Changes

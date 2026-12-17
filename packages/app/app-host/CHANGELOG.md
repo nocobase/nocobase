@@ -1,5 +1,17 @@
 # @nocobase/app-host
 
+## 0.1.0-beta.36
+
+### Patch Changes
+
+- 3cdf9e2: Restore only the files of a complete backup with `filesOnly`, leaving the App's databases as they are, such as an external database that kept running after the backup was taken. The archive is still verified against those databases first; a files-only backup still cannot restore databases.
+- ed9e0cb: Back up and restore only the configured KingbaseES schema, defaulting to public. Install matching sys_dump, sys_restore and ksql clients on the runtime node. The backup capabilities JSON now includes result.kingbase. Rebuild older applications with the updated CLI, server and backup library before deploying, backing up or restoring them on a new Host.
+- 10b3e72: Speed up release packaging and installation with native tar and optional pigz, check archive entries before extraction, and include pigz in the default runtime image.
+- Updated dependencies [ed9e0cb]
+- Updated dependencies [10b3e72]
+  - @nocobase/app-server@5.0.0-beta.23
+  - @nocobase/tar@0.1.0-beta.0
+
 ## 0.1.0-beta.35
 
 ### Patch Changes

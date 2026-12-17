@@ -2,6 +2,27 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-17.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.2)
+
+### 🎉 新機能
+
+- **[アプリ基盤]** 他のプラグインの CLI トピックにコマンドを、レイアウトに子ページを追加できるようになり、拡張先のプラグインがなくても CLI ヘルプを表示できます。 ([#12212](https://github.com/nocobase/nocobase/pull/12212))
+
+### 🚀 改善
+
+- **[アプリホスティング]** App Host で完全なバックアップからファイルのみを復元し、データベースには触れないようにします。 ([#12193](https://github.com/nocobase/nocobase/pull/12193))
+- **[CLI]** システムの tar と利用可能な場合は pigz でアプリのパッケージ作成とインストールを高速化し、展開前に危険な項目を拒否します。 ([#12210](https://github.com/nocobase/nocobase/pull/12210))
+- **[組織]**
+  - システム設定の組織関連ページを、デフォルトで折りたたまれた「組織」サブメニューにまとめました。 ([#12224](https://github.com/nocobase/nocobase/pull/12224))
+  - 新規アプリで組織プラグインを既定でプリインストール・有効化しないようにし、必要に応じて `@nocobase/app-plugin-organization` をインストール・登録する方式にしました。 ([#12226](https://github.com/nocobase/nocobase/pull/12226))
+
+### 🐛 不具合修正
+
+- **[Agent ランナー]** ACP タスクでクォータの枯渇を通知し、Antigravity ではモデルグループ別に使用量を表示して中断時にもトークン数を保持するようにしました。 ([#12196](https://github.com/nocobase/nocobase/pull/12196))
+- **[バックアップ]** KingbaseES のバックアップと復元を対象テナントのスキーマに限定し、同じデータベースの他のテナントのデータを保護します。 ([#12218](https://github.com/nocobase/nocobase/pull/12218))
+- **[Skills]** `pnpm install` によって `.agents/skills/` 配下に `node_modules` のシンボリックリンクが生成されるのを防ぎ、コーディングエージェント起動時のスキルスキャンによるタイムアウトを解消しました。 ([#12221](https://github.com/nocobase/nocobase/pull/12221))
+- **[Agent]** 「自分の会話」で別のエージェントとの会話を始めると、再読み込み後もサイドパネルの新しい会話でそのエージェントが選択されます。 ([#12222](https://github.com/nocobase/nocobase/pull/12222))
+
 ## [nocobase-v3-beta/2026-12-17.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.1)
 
 ### 🎉 新機能

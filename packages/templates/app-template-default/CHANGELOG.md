@@ -1,5 +1,25 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.9
+
+### Patch Changes
+
+- 10b3e72: Speed up release packaging and installation with native tar and optional pigz, check archive entries before extraction, and include pigz in the default runtime image.
+- e7c9462: Stop preinstalling and enabling Organization in new Default applications: `@nocobase/app-plugin-organization` now declares the `do-not-preinstall` policy and is removed from `@nocobase/app-template-default`'s dependencies and plugin registrations. Applications that need departments, members or department-based access control install and register it on demand with `pnpm nocobase plugin register @nocobase/app-plugin-organization`, and existing applications that already use it keep the dependency and registrations in their own source.
+- Updated dependencies [9e111d3]
+- Updated dependencies [ed9e0cb]
+- Updated dependencies [10b3e72]
+- Updated dependencies [3965d60]
+- Updated dependencies [897f436]
+  - @nocobase/app-plugin-agents@2.0.0-beta.35
+  - @nocobase/app-server@5.0.0-beta.23
+  - @nocobase/app-cli@1.0.0-beta.55
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/app-plugin-file@1.0.0-beta.42
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.33
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.27
+  - @nocobase/app-plugin-config@0.1.0-beta.6
+
 ## 3.0.0-beta.8
 
 ### Minor Changes
