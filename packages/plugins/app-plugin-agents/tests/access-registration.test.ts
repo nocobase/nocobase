@@ -34,7 +34,24 @@ describe('the businesses on the authorization plugin', () => {
           },
         },
       });
+      const client = authz.resources.get('agents.mcpClient')!;
+      expect(client.surface).toBe('app');
+      expect(client.usedOn).toBeUndefined();
+      expect(Object.keys(client.actions)).toEqual(['use']);
+      expect(client.actions.use.humanOnly).toBeUndefined();
+      expect(client.actions.use.title).toMatchObject({
+        key: 'access.businesses.mcpClient.actions.use.all',
+      });
+      const settings = authz.resources.get('agents.mcp')!;
+      expect(Object.keys(settings.actions)).toEqual(['read', 'manage']);
+      expect(settings.actions.read.title).toMatchObject({
+        key: 'access.mcpSettings.read',
+      });
+      expect(settings.actions.manage.title).toMatchObject({
+        key: 'access.mcpSettings.manage',
+      });
       for (const item of [
+        'mcp',
         'agents',
         'prices',
         'runners',

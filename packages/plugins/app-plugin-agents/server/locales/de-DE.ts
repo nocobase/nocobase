@@ -39,6 +39,18 @@ const deDE: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'MCP-Clients',
+        description: 'Externe KI-Clients mit einem API-Schlüssel verbinden.',
+        actions: {
+          use: {
+            title: 'MCP verwenden',
+            description:
+              'Externe KI-Clients über den MCP-Zugriff mit der Anwendung verbinden, beschränkt auf das, was der Aufrufer darf.',
+            all: 'MCP verwenden',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -50,10 +62,9 @@ const deDE: LocaleResource<typeof enUS> = {
         mcp: 'MCP-Zugriff',
       },
     },
-    mcpUse: {
-      title: 'Verwenden',
-      description:
-        'Externe KI-Clients über den MCP-Zugriff mit der Anwendung verbinden, beschränkt auf das, was der Aufrufer darf.',
+    mcpSettings: {
+      read: 'Einstellungen anzeigen',
+      manage: 'Einstellungen verwalten',
     },
     actions: {
       read: 'Anzeigen',

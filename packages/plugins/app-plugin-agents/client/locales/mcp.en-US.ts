@@ -7,7 +7,7 @@ const mcpEnUS = {
       "Expose this application's business APIs to external AI clients over the standard MCP protocol, bound by account authentication, role permissions and row-level rules.",
     status: { enabled: 'Enabled', disabled: 'Disabled', readOnly: 'Read-only' },
     readOnlyAccess:
-      'You can view the MCP access settings (agents.mcp/read) but not change them.',
+      'You can view the MCP settings. To make changes, ask for the “Manage settings” permission.',
     storeDisabled:
       'The configuration store is off, so these settings come from the deployment configuration and cannot be changed here.',
     loadFailed: 'Could not load the MCP access settings',
@@ -24,7 +24,7 @@ const mcpEnUS = {
     endpoint: {
       title: 'MCP endpoint',
       description:
-        'Connect with an API key (Authorization: Bearer <key> or X-API-Key). Members need the "Use MCP" (agents.mcp/use) permission.',
+        'Connect with an API key. Members and scoped keys need “Use MCP” under Business operations.',
       copy: 'Copy endpoint',
       copied: 'Endpoint copied',
       guide: 'Setup guide',
@@ -78,7 +78,7 @@ const mcpEnUS = {
       readOnlyBadge: 'Read-only calls only',
       step2: 'Prepare an API key',
       step2Hint:
-        'Create a dedicated scoped API key under Personal settings › API keys, with only the business scope it needs (avoid a full-access key).',
+        'Create a scoped API key with Use MCP and only the actions your client needs.',
       manageKeys: 'Manage API keys',
       step3: 'Client configuration',
       copySnippet: 'Copy configuration',

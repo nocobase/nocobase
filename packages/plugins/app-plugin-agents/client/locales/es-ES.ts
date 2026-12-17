@@ -2532,6 +2532,18 @@ const esES: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Clientes MCP',
+        description: 'Conecta clientes de IA externos con una clave de API.',
+        actions: {
+          use: {
+            title: 'Usar MCP',
+            description:
+              'Conectar clientes de IA externos a la aplicación a través de su servidor MCP, limitado a lo que puede hacer quien llama.',
+            all: 'Usar MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2543,10 +2555,9 @@ const esES: LocaleResource<typeof enUS> = {
         mcp: 'Servidor MCP',
       },
     },
-    mcpUse: {
-      title: 'Usar',
-      description:
-        'Conectar clientes de IA externos a la aplicación a través de su servidor MCP, limitado a lo que puede hacer quien llama.',
+    mcpSettings: {
+      read: 'Ver configuración',
+      manage: 'Administrar configuración',
     },
     actions: {
       read: 'Ver',
@@ -2663,7 +2674,21 @@ const esES: LocaleResource<typeof enUS> = {
     total: '{{count}} en total',
   },
   cli: shellEnUS.cli,
-  mcp: mcpEnUS.mcp,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      'Tienes el permiso «Ver configuración». Para cambiar la configuración de MCP necesitas «Administrar configuración».',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        'Conéctate con una clave de API. Los miembros y las claves restringidas necesitan el permiso de negocio «Usar MCP».',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint:
+        'Crea una clave de API restringida solo con «Usar MCP» y las acciones que necesite el cliente.',
+    },
+  },
 };
 
 export default esES;
