@@ -19,6 +19,8 @@ export * as modelsRoutes from './route-support/models.js';
 export * as chatRolesRoutes from './route-support/chat-roles.js';
 /** HTTP contracts and helpers for admin operations. */
 export * as adminRoutes from './route-support/admin.js';
+/** HTTP contracts and helpers for the MCP Server and its settings. */
+export * as mcpRoutes from './route-support/mcp.js';
 export {
   agentsGuards,
   canUseAppCli,

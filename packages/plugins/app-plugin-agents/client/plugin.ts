@@ -32,6 +32,10 @@ import {
   CliUserMenuItem,
   CliUserMenuOverlay,
 } from './launchers/cli-user-menu-item.js';
+import {
+  McpUserMenuItem,
+  McpUserMenuOverlay,
+} from './launchers/mcp-user-menu-item.js';
 import locales from './locales/index.js';
 import { agentsSettingsRoutes } from './routes.js';
 import { useAgentAttention } from './shell/attention.js';
@@ -110,8 +114,8 @@ const factory = defineClientPlugin<AgentsClientOptions>({
           },
         ]
       : [],
-  userMenuItems: (options) =>
-    resolveAgentsOptions(options).cliEntry
+  userMenuItems: (options) => [
+    ...(resolveAgentsOptions(options).cliEntry
       ? [
           {
             name: 'agents.cli',
@@ -120,7 +124,14 @@ const factory = defineClientPlugin<AgentsClientOptions>({
             overlay: CliUserMenuOverlay,
           },
         ]
-      : [],
+      : []),
+    {
+      name: 'agents.mcp',
+      order: 110,
+      component: McpUserMenuItem,
+      overlay: McpUserMenuOverlay,
+    },
+  ],
   layoutExtensions: (options) => [
     agentsLayoutExtension(resolveAgentsOptions(options)),
   ],

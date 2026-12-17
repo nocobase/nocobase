@@ -10,6 +10,7 @@ import skillsEnUS from './skills.en-US.js';
 import servicesEnUS from './services.en-US.js';
 import runtimesEnUS from './runtimes.en-US.js';
 import runWaitEnUS from './runWait.en-US.js';
+import mcpEnUS from './mcp.en-US.js';
 
 const pages = {
   actionEditor: {
@@ -649,7 +650,8 @@ const enUS: typeof pages &
   typeof servicesEnUS &
   typeof pricesEnUS &
   typeof skillsEnUS &
-  typeof runWaitEnUS = {
+  typeof runWaitEnUS &
+  typeof mcpEnUS = {
   ...pages,
   openAgentSettings: panelEnUS.openAgentSettings,
   ...runtimesEnUS,
@@ -659,6 +661,7 @@ const enUS: typeof pages &
   ...pricesEnUS,
   ...skillsEnUS,
   ...runWaitEnUS,
+  ...mcpEnUS,
   access: accessEnUS.access,
 };
 
