@@ -87,6 +87,7 @@ LinkActionModel.registerFlow({
             type: 'string',
             'x-decorator': 'FormItem',
             'x-component': TextAreaWithContextSelector,
+            'x-component-props': { plainTextEnvOnly: true },
             description: t('Do not concatenate search params in the URL'),
             'x-reactions': {
               dependencies: ['mode'],
@@ -144,6 +145,7 @@ LinkActionModel.registerFlow({
                       'x-decorator': 'FormItem',
                       'x-component': TextAreaWithContextSelector,
                       'x-component-props': {
+                        plainTextEnvOnly: true,
                         rows: 1,
                       },
                     },

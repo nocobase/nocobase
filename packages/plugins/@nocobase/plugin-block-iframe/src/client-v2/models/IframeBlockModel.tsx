@@ -306,6 +306,7 @@ IframeBlockModel.registerFlow({
             'x-decorator': 'FormItem',
             'x-component': TextAreaWithContextSelector,
             'x-component-props': {
+              plainTextEnvOnly: true,
               placeholder: t('https://www.example.com'),
             },
             description: t('Do not concatenate search params in the URL'),
@@ -385,6 +386,7 @@ IframeBlockModel.registerFlow({
                       'x-decorator': 'FormItem',
                       'x-component': TextAreaWithContextSelector,
                       'x-component-props': {
+                        plainTextEnvOnly: true,
                         placeholder: `{{t("Value")}}`,
                         useTypedConstant: true,
                         changeOnSelect: true,
