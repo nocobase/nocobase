@@ -1,4 +1,3 @@
-import type { EntryData } from 'node-tar';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import {
@@ -49,12 +48,12 @@ function parse(line: string, bsd: boolean): TarEntry {
   return entry;
 }
 
-export function toTarEntry({
+export function fromHeader({
   type,
   path,
   size,
   linkpath,
-}: EntryData): TarEntry {
+}: import('node-tar').EntryData): TarEntry {
   return {
     path,
     size,
@@ -105,7 +104,7 @@ export async function scan(
       platform: 'posix',
       strict: true,
       onEntry(entry) {
-        visit(toTarEntry(entry));
+        visit(fromHeader(entry));
       },
     });
   } finally {

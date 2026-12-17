@@ -4,12 +4,13 @@ import {
   backend,
   compression,
   operation,
+  readerBackend,
   run,
   TarError,
   type NativeProcessOptions,
   type TarOptions,
 } from './backend.ts';
-import { scan, toTarEntry, type TarEntry } from './list.ts';
+import { scan, type TarEntry } from './list.ts';
 
 export interface ExtractOptions extends TarOptions, NativeProcessOptions {
   /** Restricts the safe default types (File, Directory and Link). */
@@ -34,10 +35,18 @@ function safePath(name: string, options: ExtractOptions): string {
     (name.includes('//') || name.includes('\\') || parts.includes('.'))
   )
     throw new TarError('UNSAFE_ENTRY');
-  const output = parts
-    .slice(options.strip ?? 0)
-    .filter((part) => part && part !== '.')
-    .join('/');
+  // Reuse canonical names in the conflict map instead of retaining a second
+  // copy of every path alongside the returned entries.
+  const output =
+    !options.strip &&
+    !name.includes('\\') &&
+    !parts.includes('.') &&
+    !parts.includes('')
+      ? name
+      : parts
+          .slice(options.strip ?? 0)
+          .filter((part) => part && part !== '.')
+          .join('/');
   if (
     /^[a-z]:/i.test(name) ||
     /^[a-z]:/i.test(output) ||
@@ -94,13 +103,16 @@ function validator(options: ExtractOptions, read?: ReadOptions) {
         throw new TarError('DUPLICATE_ENTRY');
       paths.set(output, directory ? 'directory' : 'file');
       for (
-        let i = output.indexOf('/');
-        i >= 0;
-        i = output.indexOf('/', i + 1)
+        let i = output.lastIndexOf('/');
+        i > 0;
+        i = output.lastIndexOf('/', i - 1)
       ) {
         const parent = output.slice(0, i);
-        if (paths.get(parent) === 'file') throw new TarError('DUPLICATE_ENTRY');
-        if (!paths.has(parent)) paths.set(parent, 'parent');
+        const kind = paths.get(parent);
+        if (kind === 'file') throw new TarError('DUPLICATE_ENTRY');
+        // An existing directory already has all its ancestors recorded.
+        if (kind) break;
+        paths.set(parent, 'parent');
       }
     }
     options.validateEntry?.(entry);
@@ -165,10 +177,13 @@ export function extractArchive(
 }
 
 export interface ReadOptions extends Omit<ExtractOptions, 'entries' | 'strip'> {
+  /** Set to false to return an empty entries array while still validating every header. */
+  includeEntries?: boolean;
   /** Limits apply to selected files only. */
   maxEntryBytes?: number;
   maxFiles?: number;
-  /** Inspect relative, in-tree symlinks as metadata only. Never follow them. */
+  /** Inspect relative links as metadata only. Each target is checked lexically
+   * against the archive root. Link chains are neither resolved nor followed. */
   allowSymlinks?: boolean;
   /** Permit repeated directory headers, never conflicting paths. */
   allowRepeatedDirectories?: boolean;
@@ -181,71 +196,49 @@ export function readArchiveFiles(
 ): Promise<{ entries: TarEntry[]; files: Map<string, Buffer> }> {
   return operation(options, async (signal) => {
     const entries: TarEntry[] = [];
-    const files = new Map<string, Buffer>();
+    const selected = new Map<
+      number,
+      { entry: TarEntry; chunks: Uint8Array[] }
+    >();
+    let index = 0;
     const validate = validator({ ...options, noDuplicates: true }, options);
-    function select(entry: TarEntry) {
-      validate(entry);
-      entries.push(entry);
-      if (!selector(entry)) return false;
-      if (entry.type !== 'File') throw new TarError('UNSAFE_ENTRY');
-      if (
-        entry.size > (options.maxEntryBytes ?? Infinity) ||
-        files.size >= (options.maxFiles ?? Infinity)
-      )
-        throw new TarError('ENTRY_TOO_LARGE');
-      return true;
-    }
-
     const kind = await backend(signal, options.inheritProcessGroup);
-    const { Parser, list } = await import('node-tar');
-    if (kind === 'node-tar' || options.gzip === false) {
-      const input = createReadStream(file, { signal });
-      try {
-        await list({
-          input,
-          strict: true,
-          platform: 'posix',
-          async onEntry(entry) {
-            if (select(toTarEntry(entry)))
-              files.set(entry.path, Buffer.from(await entry.bytes()));
-          },
-        });
-      } finally {
-        input.destroy();
-      }
-    } else {
-      // Parse raw headers, independent of tar's locale and quoting. Drain stdout
-      // through compressor exit so a late error invalidates earlier selections.
-      const parser = new Parser({ strict: true, platform: 'posix' });
-      let selected: TarEntry | undefined;
-      const chunks: Uint8Array[] = [];
-      function drain() {
-        for (let event; (event = parser.next());) {
-          if (event.type === 'entry') {
-            const entry = toTarEntry(event.entry);
-            selected = select(entry) ? entry : undefined;
-          } else if (selected && event.type === 'body') {
-            chunks.push(event.data);
-          } else if (selected && event.type === 'entryEnd') {
-            const data = Buffer.concat(chunks);
-            if (data.length !== selected.size)
-              throw new TarError('ARCHIVE_FAILED');
-            files.set(selected.path, data);
-            chunks.length = 0;
-            selected = undefined;
-          }
+    const reader = path.join(
+      import.meta.dirname,
+      'reader' + path.extname(import.meta.filename),
+    );
+    const command = readerBackend(kind, options.gzip);
+    await run('reading', [reader, path.resolve(file), command], signal, {
+      command: process.execPath,
+      inheritProcessGroup: options.inheritProcessGroup,
+      message(batch) {
+        if (!Array.isArray(batch)) {
+          selected.get(batch.index)!.chunks.push(batch.data);
+          return;
         }
-      }
-      await run('listing', ['-dc', '--', path.resolve(file)], signal, {
-        command: kind.endsWith('+pigz') ? 'pigz' : 'gzip',
-        inheritProcessGroup: options.inheritProcessGroup,
-        chunk(data) {
-          parser.push(data);
-          drain();
-        },
-      });
-      parser.end();
-      drain();
+        const keep: number[] = [];
+        for (const [i, entry] of batch.entries()) {
+          validate(entry);
+          const current = index++;
+          if (options.includeEntries !== false) entries.push(entry);
+          if (!selector(entry)) continue;
+          if (entry.type !== 'File') throw new TarError('UNSAFE_ENTRY');
+          if (
+            entry.size > (options.maxEntryBytes ?? Infinity) ||
+            selected.size >= (options.maxFiles ?? Infinity)
+          )
+            throw new TarError('ENTRY_TOO_LARGE');
+          selected.set(current, { entry, chunks: [] });
+          keep.push(i);
+        }
+        return keep;
+      },
+    });
+    const files = new Map<string, Buffer>();
+    for (const { entry, chunks } of selected.values()) {
+      const content = Buffer.concat(chunks);
+      if (content.length !== entry.size) throw new TarError('ARCHIVE_FAILED');
+      files.set(entry.path, content);
     }
     return { entries, files };
   });

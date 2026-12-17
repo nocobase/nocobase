@@ -1,5 +1,6 @@
 ---
-"@nocobase/tar": patch
+'@nocobase/tar': patch
+'@nocobase/app-installer': patch
 ---
 
-Read selected files in a single decompression pass and validate the archive before returning metadata.
+Reduce memory use during release inspection by skipping the full entry list when only selected files are needed.

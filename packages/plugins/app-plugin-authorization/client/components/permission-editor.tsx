@@ -408,7 +408,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   readOnly: 'These permissions are read-only.',
   unrestrictedTitle: 'All permissions (unrestricted)',
   unrestrictedDescription:
-    'This role can open every menu and perform every action on all data. There is nothing to set.',
+    'This role has every permission, including ones added later. Its permissions are read-only.',
   confirmDisable: (actions, dependents) =>
     `Turning off ${list(actions)} also turns off ${list(dependents)}, which ${dependents.length === 1 ? 'needs' : 'need'} it.`,
   confirm: 'Turn off',
@@ -707,8 +707,12 @@ const COLUMN_HEAD =
  * and without a fill, so the group bars below read as the next level.
  */
 const COLUMN_HEAD_PLAIN = 'hidden bg-transparent @min-[40rem]/list:grid';
-const SELECT_BOX =
-  'data-disabled:cursor-not-allowed data-disabled:opacity-50 data-indeterminate:border-primary data-indeterminate:bg-primary/60';
+/**
+ * The boxes of the editor. One that can be changed is white even on a grey group bar; one that cannot is grey and fully
+ * opaque, so a locked checked box never looks like a lighter checked or partly selected one.
+ */
+const LOCKED_BOX =
+  'bg-background data-disabled:cursor-not-allowed data-disabled:opacity-100 data-disabled:border-muted-foreground/30 data-disabled:bg-muted data-disabled:text-muted-foreground data-disabled:data-checked:border-muted-foreground/30 data-disabled:data-checked:bg-muted data-disabled:data-indeterminate:border-muted-foreground/30 data-disabled:data-indeterminate:bg-muted dark:data-disabled:data-checked:bg-muted dark:data-disabled:data-indeterminate:bg-muted';
 
 interface ScopeSummary {
   readonly text: string;
@@ -935,9 +939,10 @@ function OperationItem({
         disabled={locked}
         aria-describedby={description ? `${controlId}-description` : undefined}
         className={cn(
-          'mt-0.5 data-disabled:cursor-not-allowed data-disabled:opacity-50',
+          'mt-0.5',
           action.risk === 'high' &&
             'data-checked:border-destructive data-checked:bg-destructive',
+          LOCKED_BOX,
         )}
         onCheckedChange={(on: boolean) => onToggle(action, on)}
       />
@@ -1104,24 +1109,26 @@ function GroupHeader({
     <div
       data-slot='permission-group-header'
       className={cn(
-        'flex min-w-0 items-center gap-2.5 bg-muted/50 px-3.5 py-2',
+        'flex min-w-0 items-center gap-2.5 bg-muted px-3.5 py-2',
         className,
       )}
     >
       {checkbox}
       <h2 className='flex min-w-0 flex-1'>
+        {/* The group reads as a section label above its modules: smaller, spaced capitals in a muted colour, with the
+            arrow right after the title rather than at the far edge of a wide list. */}
         <button
           type='button'
           aria-expanded={expanded}
           aria-label={toggleLabel}
-          className='flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-sm text-left text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+          className='flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
           onClick={onToggle}
         >
           <span className='min-w-0 break-words'>{title}</span>
           <ChevronDownIcon
             aria-hidden
             className={cn(
-              'size-4 shrink-0 text-muted-foreground transition-transform',
+              'size-4 shrink-0 transition-transform',
               !expanded && '-rotate-90',
             )}
           />
@@ -1263,7 +1270,7 @@ function MenuRows({
             checked={state === 'checked'}
             indeterminate={state === 'mixed'}
             disabled={readOnly || !isMenuToggleable(whole)}
-            className={SELECT_BOX}
+            className={LOCKED_BOX}
             onCheckedChange={(checked: boolean) =>
               onCheck(node, state === 'mixed' ? true : checked)
             }
@@ -1979,72 +1986,83 @@ export function PermissionEditor({
         </AlertDialogContent>
       </AlertDialog>
       {toast && (
+        // The message stays at the top of the scrolling list while the list is in view, so a change made far down it,
+        // such as one kept off for a requirement, is explained where the person is looking, with its fix beside it. In a
+        // framed editor an opaque strip above it hides the rows scrolling underneath.
         <div
-          role='status'
-          data-slot='permission-toast'
-          data-tone={toast.blocked ? 'warning' : 'info'}
+          data-slot='permission-toast-bar'
           className={cn(
-            'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border px-3 py-2 text-sm',
-            toast.blocked
-              ? 'border-amber-500/30 bg-amber-500/10'
-              : 'border-primary/20 bg-primary/5',
+            'sticky z-20 min-w-0 bg-card',
+            framed ? 'top-0 -mt-2 pt-2' : 'top-2 rounded-md',
           )}
         >
-          {toast.blocked ? (
-            <TriangleAlertIcon
-              aria-hidden
-              className='mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400'
-            />
-          ) : (
-            <InfoIcon
-              aria-hidden
-              className='mt-0.5 size-4 shrink-0 text-primary'
-            />
-          )}
-          <div className='grid min-w-0 flex-1 basis-60 gap-0.5'>
-            {toast.messages.map((message) => (
-              <span key={message} className='min-w-0'>
-                {message}
-              </span>
-            ))}
-          </div>
-          <div className='flex shrink-0 flex-wrap items-center gap-1.5'>
-            {!readOnly &&
-              toast.fixes?.map((fix) => {
-                const found = findAction(allObjects, fix);
-                return found ? (
-                  <Button
-                    key={fix}
-                    type='button'
-                    variant='outline'
-                    size='xs'
-                    data-slot='permission-toast-fix'
-                    onClick={() => toggle(found.action, true)}
-                  >
-                    {words.openView(found.action.label)}
-                  </Button>
-                ) : null;
-              })}
-            {toast.undo && !readOnly && (
+          <div
+            role='status'
+            data-slot='permission-toast'
+            data-tone={toast.blocked ? 'warning' : 'info'}
+            className={cn(
+              'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border px-3 py-2 text-sm shadow-md',
+              toast.blocked
+                ? 'border-amber-500/30 bg-amber-500/10'
+                : 'border-primary/20 bg-primary/5',
+            )}
+          >
+            {toast.blocked ? (
+              <TriangleAlertIcon
+                aria-hidden
+                className='mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400'
+              />
+            ) : (
+              <InfoIcon
+                aria-hidden
+                className='mt-0.5 size-4 shrink-0 text-primary'
+              />
+            )}
+            <div className='grid min-w-0 flex-1 basis-60 gap-0.5'>
+              {toast.messages.map((message) => (
+                <span key={message} className='min-w-0'>
+                  {message}
+                </span>
+              ))}
+            </div>
+            <div className='flex shrink-0 flex-wrap items-center gap-1.5'>
+              {!readOnly &&
+                toast.fixes?.map((fix) => {
+                  const found = findAction(allObjects, fix);
+                  return found ? (
+                    <Button
+                      key={fix}
+                      type='button'
+                      variant='outline'
+                      size='xs'
+                      data-slot='permission-toast-fix'
+                      onClick={() => toggle(found.action, true)}
+                    >
+                      {words.openView(found.action.label)}
+                    </Button>
+                  ) : null;
+                })}
+              {toast.undo && !readOnly && (
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='xs'
+                  onClick={() => toast.undo && undo(toast.undo)}
+                >
+                  {words.undo}
+                </Button>
+              )}
               <Button
                 type='button'
-                variant='outline'
-                size='xs'
-                onClick={() => toast.undo && undo(toast.undo)}
+                variant='ghost'
+                size='icon-xs'
+                aria-label={words.dismiss}
+                className='text-muted-foreground'
+                onClick={() => setToast(undefined)}
               >
-                {words.undo}
+                <XIcon aria-hidden />
               </Button>
-            )}
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon-xs'
-              aria-label={words.dismiss}
-              className='text-muted-foreground'
-              onClick={() => setToast(undefined)}
-            >
-              <XIcon aria-hidden />
-            </Button>
+            </div>
           </div>
         </div>
       )}
@@ -2147,11 +2165,13 @@ export function PermissionEditor({
         : filterMenus(menus, query, filter === 'enabled', value);
   const filtering = Boolean(needle) || filter !== 'all';
   const panelClass = cn('grid min-w-0 gap-3 py-4', framed && 'px-4');
+  // An unrestricted role already says its permissions are read-only in the description above the tabs.
+  const readOnlyHint = readOnly && !unrestricted && (
+    <p className='text-xs text-muted-foreground'>{words.readOnly}</p>
+  );
   const menusPanel = (
     <div className={panelClass}>
-      {readOnly && (
-        <p className='text-xs text-muted-foreground'>{words.readOnly}</p>
-      )}
+      {readOnlyHint}
       {menus.length > 0 && toolbar}
       {messages}
       {menus.length && !shownMenus.length ? (
@@ -2302,7 +2322,7 @@ export function PermissionEditor({
             checked={selection === 'all'}
             indeterminate={selection === 'some'}
             disabled={readOnly || !settable}
-            className={cn('mt-0.5', SELECT_BOX)}
+            className={cn('mt-0.5', LOCKED_BOX)}
             onCheckedChange={() =>
               quick(object, quickToggle([object], value.grants, allObjects))
             }
@@ -2498,7 +2518,7 @@ export function PermissionEditor({
             checked={selection === 'all'}
             indeterminate={selection === 'some'}
             disabled={readOnly || !settable}
-            className={cn('mt-0.5', SELECT_BOX)}
+            className={cn('mt-0.5', LOCKED_BOX)}
             onCheckedChange={() =>
               quickMany(
                 page.objects,
@@ -2641,9 +2661,7 @@ export function PermissionEditor({
   };
   const settingsPanel = (
     <div className={panelClass}>
-      {readOnly && (
-        <p className='text-xs text-muted-foreground'>{words.readOnly}</p>
-      )}
+      {readOnlyHint}
       {!credential && (
         <p
           data-slot='permission-settings-summary'
@@ -2702,7 +2720,7 @@ export function PermissionEditor({
                         checked={selection === 'all'}
                         indeterminate={selection === 'some'}
                         disabled={readOnly}
-                        className={SELECT_BOX}
+                        className={LOCKED_BOX}
                         onCheckedChange={() =>
                           quickMany(
                             targets,
@@ -2766,9 +2784,7 @@ export function PermissionEditor({
         </p>
       )}
       {(objects.length > 0 || Boolean(lapsed?.length)) && toolbar}
-      {readOnly && (
-        <p className='text-xs text-muted-foreground'>{words.readOnly}</p>
-      )}
+      {readOnlyHint}
       {messages}
       {shownObjects.length ? (
         <nav
@@ -2798,7 +2814,7 @@ export function PermissionEditor({
                     quickSelection(objects, value.grants, allObjects) === 'some'
                   }
                   disabled={readOnly}
-                  className={SELECT_BOX}
+                  className={LOCKED_BOX}
                   onCheckedChange={() =>
                     quickMany(
                       objects,
@@ -2846,7 +2862,7 @@ export function PermissionEditor({
                         checked={selection === 'all'}
                         indeterminate={selection === 'some'}
                         disabled={readOnly}
-                        className={SELECT_BOX}
+                        className={LOCKED_BOX}
                         onCheckedChange={() =>
                           quickMany(
                             members,

@@ -500,8 +500,9 @@ const settings = {
     everything: 'Everything I can do',
     clear: 'Clear',
     hiddenSummary:
-      'Hidden: people-only actions in {{count}} areas and all page access. No API key can hold them.',
-    hiddenPagesOnly: 'Hidden: all page access. No API key can hold it.',
+      'API keys cannot hold page access or the people-only actions in {{count}} areas, so these permissions are hidden.',
+    hiddenPagesOnly:
+      'API keys cannot hold page access, so page permissions are hidden.',
     hiddenShow: 'Show hidden',
     hiddenHide: 'Hide',
     hiddenPages: 'All page access',
@@ -541,7 +542,7 @@ const settings = {
     managed: 'Managed by the application',
     unrestrictedTitle: 'All permissions (unrestricted)',
     unrestrictedDescription:
-      'This role opens every page and performs every operation on all data, including pages and operations added later. There is nothing to set.',
+      'This role has every permission, including ones added later. Its permissions are read-only.',
     confirmDisable_one:
       'Turning off {{actions}} also turns off {{dependents}}, which needs it.',
     confirmDisable_other:

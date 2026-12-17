@@ -1,3 +1,4 @@
+import { renameSync } from 'node:fs';
 import {
   mkdir,
   mkdtemp,
@@ -13,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { Header } from 'node-tar';
+import * as backend from '../src/backend.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   createArchive,
@@ -34,6 +36,7 @@ beforeEach(async () => {
   resetTarBackendForTests();
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   resetTarBackendForTests();
   await rm(dir, { force: true, recursive: true });
@@ -140,12 +143,13 @@ it.each([true, false])(
     const names: string[] = [];
     await listArchive(file, { onEntry: (entry) => names.push(entry.path) });
     expect(names).toEqual(['-option', 'src/', 'src/a b', 'src/x']);
-    const { files } = await readArchiveFiles(
+    const { files, entries } = await readArchiveFiles(
       file,
-      (entry) => entry.path === '-option',
-      { maxFiles: 1, maxEntryBytes: 3 },
+      (entry) => entry.path === 'src/a b',
+      { maxFiles: 1, maxEntryBytes: 3, includeEntries: false },
     );
-    expect(files.get('-option')?.toString()).toBe('opt');
+    expect(entries).toEqual([]);
+    expect(files.get('src/a b')?.toString()).toBe('a b');
     for (const limits of [{ maxFiles: 1 }, { maxEntryBytes: 2 }])
       await expect(
         readArchiveFiles(file, (entry) => entry.type === 'File', limits),
@@ -154,6 +158,86 @@ it.each([true, false])(
     expect(await readdir(out)).toEqual(['a b']);
   },
 );
+
+it.each([true, false])(
+  'reads selected bytes across chunks without reopening the archive (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    const large = Buffer.alloc(5 * 1024 * 1024 + 1, 42);
+    for (let i = 0; i < large.length; i += 1024) large[i] = i / 1024;
+    large[large.length - 1] = 1;
+    await writeFile(path.join(dir, 'empty'), '');
+    await writeFile(path.join(dir, 'large'), large);
+    await writeFile(path.join(dir, 'last'), 'last');
+    await createArchive(file, {
+      cwd: dir,
+      entries: ['empty', 'large', 'last'],
+    });
+    const { files, entries } = await readArchiveFiles(file, (entry) => {
+      if (entry.path === 'empty') renameSync(file, file + '.moved');
+      return entry.path !== 'last';
+    });
+    expect(entries.map((entry) => entry.path)).toEqual([
+      'empty',
+      'large',
+      'last',
+    ]);
+    expect([...files.keys()]).toEqual(['empty', 'large']);
+    expect(files.get('empty')?.length).toBe(0);
+    expect(files.get('large')?.equals(large)).toBe(true);
+  },
+);
+
+it('rejects an unsafe or conflicting header after the selected file', async () => {
+  const ok = new Header({ path: 'ok', type: 'File', size: 0 });
+  for (const [name, code] of [
+    ['../outside', 'UNSAFE_ENTRY'],
+    ['./ok', 'DUPLICATE_ENTRY'],
+    ['ok//./x/y', 'DUPLICATE_ENTRY'],
+  ]) {
+    await writeHeaders(ok, new Header({ path: name, type: 'File', size: 0 }));
+    await expect(
+      readArchiveFiles(file, (entry) => entry.path === 'ok', {
+        includeEntries: false,
+      }),
+    ).rejects.toMatchObject({ code });
+  }
+});
+
+it.each([true, false])(
+  'checks the gzip trailer even after finding the selected file (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    await writeHeaders(new Header({ path: 'ok', type: 'File', size: 0 }));
+    const bytes = await readFile(file);
+    await writeFile(file, bytes.subarray(0, -6));
+    await expect(readArchiveFiles(file, () => true)).rejects.toMatchObject({
+      code: 'ARCHIVE_FAILED',
+    });
+  },
+);
+
+it('reads a plain archive when gzip is disabled', async () => {
+  await writeFile(path.join(dir, 'data'), 'plain');
+  await createArchive(file, { cwd: dir, entries: ['data'], gzip: false });
+  const { files } = await readArchiveFiles(file, () => true, { gzip: false });
+  expect(files.get('data')?.toString()).toBe('plain');
+});
+
+it('propagates cancellation during selection', async () => {
+  await writeHeaders(new Header({ path: 'ok', type: 'File', size: 0 }));
+  const controller = new AbortController();
+  await expect(
+    readArchiveFiles(
+      file,
+      () => {
+        controller.abort();
+        return true;
+      },
+      { signal: controller.signal },
+    ),
+  ).rejects.toMatchObject({ code: 'ARCHIVE_CANCELLED' });
+});
 
 async function writeHeaders(...headers: Header[]) {
   const blocks = headers.map((header) => {
@@ -282,9 +366,11 @@ wait`,
   },
 );
 
-it.skipIf(process.platform === 'win32').each(['pigz', 'gzip'])(
+it.skipIf(process.platform === 'win32').each(['pigz', 'gzip'] as const)(
   'reads UTF-8 names in one %s pass and waits for the compressor to succeed',
   async (command) => {
+    // Exercise the external tools even when Node ships its own zlib.
+    vi.spyOn(backend, 'readerBackend').mockReturnValue(command);
     const name = 'café/清单.json';
     const header = new Header({ path: name, type: 'File', size: 2 });
     header.encode();
