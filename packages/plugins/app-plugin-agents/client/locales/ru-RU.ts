@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import mcpEnUS from './mcp.en-US.js';
 import shellEnUS from './shell.en-US.js';
 import panelEnUS from './panel.en-US.js';
 import { withPluralForms } from './plural-forms.js';
@@ -2524,7 +2525,13 @@ const ruRU: LocaleResource<typeof enUS> = {
         prices: 'Цены моделей',
         services: 'Сервисы моделей',
         skills: 'Навыки',
+        mcp: 'MCP-сервер',
       },
+    },
+    mcpUse: {
+      title: 'Использование',
+      description:
+        'Подключать внешние ИИ-клиенты к приложению через его MCP-сервер в пределах прав вызывающего.',
     },
     actions: {
       read: 'Просмотр',
@@ -2535,6 +2542,8 @@ const ruRU: LocaleResource<typeof enUS> = {
         'Управление сервисами моделей записывает ключи поставщиков; это может сделать только человек.',
       cliUse:
         'Для установки CLI приложения требуется вошедший пользователь; API-ключи не могут выдавать токены загрузки.',
+      mcpManage:
+        'Изменять то, что открывает MCP-сервер, может только вошедший пользователь; API-ключи этого не могут.',
     },
     keyScopes: {
       agents: {
@@ -2639,6 +2648,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     total: 'Всего: {{count}}',
   },
   cli: shellEnUS.cli,
+  mcp: mcpEnUS.mcp,
 };
 
 export default ruRU;

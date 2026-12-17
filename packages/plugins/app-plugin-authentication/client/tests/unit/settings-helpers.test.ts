@@ -138,6 +138,13 @@ describe('providerEntries', () => {
     { id: 'sso', status: 'notConfigured', providers: [] },
   ] as unknown as AuthenticationSignInMethod[];
 
+  it('keeps the button of a provider that lacks a setting, since the sign-in page still shows it', () => {
+    const incomplete = [
+      { id: 'social', status: 'incomplete', providers: ['github'] },
+    ] as unknown as AuthenticationSignInMethod[];
+    expect(providerEntries(incomplete, ['github']).shown).toEqual(['github']);
+  });
+
   it('shows a configured provider on the sign-in page only when the application declares its button', () => {
     expect(providerEntries(methods, [])).toEqual({
       shown: [],

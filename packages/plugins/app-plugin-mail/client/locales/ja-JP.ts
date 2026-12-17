@@ -22,13 +22,9 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'ページネーション',
-    page: 'ページあたり {{page}} · {{pageSize}}',
     total: '{{count}} レコード',
     pageSize: 'ページあたりの行数',
-    perPage: '{{count}}/ページ',
     selectPage: 'ページ {{page}}',
-    jumpTo: 'ページへ',
-    go: '行く',
     pageOf: '{{page}} / {{pageCount}} ページ',
     firstPage: '最初のページ',
     lastPage: '最後のページ',
@@ -50,7 +46,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     refresh: '更新',
   },
   workspace: {
-    pagination: 'メッセージページ',
+    pagination: '会話のページ',
     pageNumber: 'ページ {{page}}',
     pageRange: '{{start}}-{{end}}/{{total}}',
     noResults: '0 件の結果',
@@ -59,9 +55,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     filter: 'フィルター',
     loadingConversation: '会話を読み込み中…',
     noMatchingAccounts: '一致するアカウントはありません',
-    participantHint: 'この人が送信または受信したメールを表示します。',
-    participantDomainHint:
-      '完全なアドレス、またはドメイン全体を対象にする場合は @ドメイン を入力してください。',
     removeParticipantFilter: '参加者フィルター {{value}} を解除',
     selectMessageHint: '一覧から会話を選ぶか、フィルターで絞り込んでください。',
     batch: {
@@ -125,7 +118,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     keepEditing: '編集を続ける',
     closeDraftTitle: 'このメッセージを閉じますか?',
     discardChanges: '保存されていない変更を破棄します',
-    dismiss: '却下',
     accepted: 'メッセージは配信のためにキューに入れられました。',
     loadedCount: '{{count}}がロードされました',
     mailboxNavigation: 'メールボックスとフォルダー',
@@ -169,6 +161,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     noAccounts:
       '同期されたメッセージを表示するには、マイメールボックスでメールボックスを接続してください。',
     empty: 'このメールボックス ビューに一致するメッセージはありません。',
+    emptyFolder: 'このフォルダーにメールはありません。',
     selectMessage: 'メッセージを選択して読みます。',
     conversation: 'この会話内の {{count}} メッセージ',
     subjectCount: 'この会話内の {{count}} メッセージ',
@@ -183,8 +176,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     archive: 'アーカイブ',
     delete: '削除',
     permanentlyDelete: '完全に削除',
-    permanentlyDeleteConfirm:
-      'このメッセージを完全に削除しますか?この操作は元に戻すことができません。',
+    permanentlyDeleteConfirm: 'このメッセージを完全に削除しますか?',
+    permanentlyDeleteDescription: 'この操作は元に戻すことができません。',
     download: 'ダウンロード',
     downloadOriginal: '元のメッセージをダウンロード',
     downloadOriginalFailed: '元のメッセージをダウンロードできませんでした。',
@@ -249,7 +242,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       removeLink: 'リンクを解除',
       invalidAddress: 'https:// で始まるアドレスを入力してください。',
     },
-    scheduledAt: '後で送信 (オプション)',
+    scheduledAt: '送信日時',
+    scheduledTime: '時刻',
+    scheduledAtPast: '現在より後の送信日時を選択してください。',
     scheduleSendToggle: 'スケジュール送信',
     scheduledAtRequired: '送信時間を選択します。',
     cancel: 'キャンセル',
@@ -298,15 +293,13 @@ const jaJP: LocaleResource<typeof enUS> = {
     template: 'テンプレート',
     defaultSignature: 'デフォルトの署名',
     noSignature: '署名なし',
-    templateReplaceConfirm:
-      'これにより、既存の件名とメッセージ本文が置き換えられます。続く？',
+    templateReplaceConfirm: '既存の件名とメッセージ本文を置き換えますか?',
   },
   templates: {
     list: 'テンプレート',
     loading: 'テンプレートを読み込み中…',
     empty: 'テンプレートはまだありません。',
     emptyHint: 'コンポーザーで再利用するために作成します。',
-    formEyebrow: 'テンプレートのセットアップ',
     new: '新しいテンプレート',
     edit: 'テンプレートの編集',
     name: 'テンプレート名',
@@ -315,8 +308,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     deleteDescription:
       'これにより、テンプレートが完全に削除されます。この操作は元に戻すことができません。',
     deleting: '削除中…',
-    close: '閉じる',
-    deleteAction: '{{name}}を削除',
     add: 'テンプレートの追加',
     save: 'テンプレートの保存',
     cancel: 'キャンセル',
@@ -329,7 +320,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     loading: 'ラベルを読み込み中…',
     empty: 'まだラベルがありません。',
     emptyHint: 'メッセージを視覚的に整理するために作成します。',
-    formEyebrow: 'ラベルの設定',
     new: '新ラベル',
     edit: 'ラベルを編集する',
     name: 'レーベル名',
@@ -346,11 +336,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     deleting: '削除中…',
     delete: 'ラベルの削除',
     editAction: '{{name}}を編集',
-    deleteAction: '{{name}}を削除',
     deleteTitle: 'ラベルを削除しますか?',
     deleteDescription:
       'これにより、ラベルが削除され、すべてのメッセージから削除されます。メッセージは削除されません。',
-    close: '閉じる',
     colors: {
       slate: 'スレート',
       red: 'レッド',
@@ -386,7 +374,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     goToAccounts: 'アカウントへ',
     signaturesNeedAccount:
       '署名はメールアカウントに属します。先にアカウントを接続してください。',
-    moreActions: 'その他の操作',
+    actionsFor: '「{{name}}」の操作',
     showPassword: 'パスワードを表示',
     hidePassword: 'パスワードを隠す',
   },
@@ -398,9 +386,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     authorizationFailure:
       'メールアカウントに接続できませんでした。もう一度やり直してください。',
     initialSync: {
-      title: '初期同期日',
-      description:
-        '新しいアカウントの最初の同期開始日を選択します。各アカウントの保存日はアカウントリストに表示されます。',
       receivedAfter: '後に受信したインポートメッセージ',
       pickDate: '日付を選択してください',
     },
@@ -480,8 +465,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       removeTitle: 'メールアカウントを削除しますか?',
       removeDescription:
         'このアプリに保存されている同期メール、フォルダー、署名、同期レコード、認証データが削除されます。プロバイダーからメールは削除されません。',
-      removeLocalDataNotice:
-        'このアプリケーションのローカルアカウントデータのみが削除されます。',
       removeCancel: 'キャンセル',
       removeConfirm: 'アカウントを削除する',
     },
@@ -491,7 +474,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       loading: '署名を読み込み中…',
       empty: 'まだ署名がありません。',
       emptyHint: '接続されているメールアカウント用に作成します。',
-      formEyebrow: '署名の設定',
       new: '新しい署名',
       edit: '署名の編集',
       cancel: 'キャンセル',
@@ -511,7 +493,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       deleteDescription:
         'これにより、署名が完全に削除されます。この操作は元に戻すことができません。',
       deleting: '削除中…',
-      close: '閉じる',
     },
     sendLogs: {
       eyebrow: 'メールボックス',
@@ -539,8 +520,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     accountsDescription:
       'メール アカウントに接続して管理し、メッセージの同期をいつ開始するかを選択します。',
     connectedAccountsTitle: '接続されたアカウント',
-    connectedAccountsDescription:
-      'メールアカウントとその保存された初期同期日を管理します。',
     connectedAccountsEmptyDescription:
       '[アカウントの接続] を選択して、最初のメールボックスに接続します。',
     associateAccount: 'アカウントを接続する',

@@ -82,6 +82,33 @@ describe('HTML message sizing', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('covers the margins around the content without following content sized by the frame', () => {
+    render(<MailHtmlBody message={message} title='Message' />);
+    const frame = screen.getByTitle<HTMLIFrameElement>('Message');
+    const document = frame.contentDocument!;
+    Object.defineProperty(document, 'URL', { value: 'about:srcdoc' });
+    Object.defineProperty(document, 'readyState', { value: 'interactive' });
+    Object.defineProperty(document.body, 'scrollHeight', { value: 100 });
+    // Like `min-height: 100vh` with a margin: always taller than the frame once the frame is as tall as the content.
+    vi.spyOn(
+      document.documentElement,
+      'getBoundingClientRect',
+    ).mockImplementation(
+      () =>
+        new DOMRect(
+          0,
+          0,
+          600,
+          28 + Math.max(100, Number.parseFloat(frame.style.height) || 0),
+        ),
+    );
+    act(() => vi.advanceTimersToNextFrame());
+    expect(frame.style.height).toBe('128px');
+    act(() => resize());
+    act(() => resize());
+    expect(frame.style.height).toBe('128px');
+  });
+
   it('discards the old height when switching messages and cancels pending measurement', () => {
     const { rerender, unmount } = render(
       <MailHtmlBody message={message} title='Message' />,

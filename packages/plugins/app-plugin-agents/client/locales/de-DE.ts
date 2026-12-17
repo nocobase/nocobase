@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import mcpEnUS from './mcp.en-US.js';
 import shellEnUS from './shell.en-US.js';
 import panelEnUS from './panel.en-US.js';
 import { withPluralForms } from './plural-forms.js';
@@ -2526,7 +2527,13 @@ const deDE: LocaleResource<typeof enUS> = {
         prices: 'Modellpreise',
         services: 'Musterdienste',
         skills: 'Fähigkeiten',
+        mcp: 'MCP-Zugriff',
       },
+    },
+    mcpUse: {
+      title: 'Verwenden',
+      description:
+        'Externe KI-Clients über den MCP-Zugriff mit der Anwendung verbinden, beschränkt auf das, was der Aufrufer darf.',
     },
     actions: {
       read: 'Anzeigen',
@@ -2537,6 +2544,8 @@ const deDE: LocaleResource<typeof enUS> = {
         'Das Verwalten von Modelldiensten schreibt Anbieterschlüssel; nur eine Person darf das tun.',
       cliUse:
         'Das Installieren der Anwendungs-CLI erfordert eine angemeldete Person; API-Schlüssel können keine Download-Tokens ausstellen.',
+      mcpManage:
+        'Um festzulegen, was der MCP-Zugriff freigibt, muss eine angemeldete Person handeln; API-Schlüssel können das nicht.',
     },
     keyScopes: {
       agents: {
@@ -2641,6 +2650,7 @@ const deDE: LocaleResource<typeof enUS> = {
     total: '{{count}} insgesamt',
   },
   cli: shellEnUS.cli,
+  mcp: mcpEnUS.mcp,
 };
 
 export default deDE;

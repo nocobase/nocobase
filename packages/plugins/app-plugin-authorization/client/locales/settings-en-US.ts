@@ -175,6 +175,10 @@ const settings = {
       unrestricted:
         'The key’s holder holds an unrestricted role; the key still keeps only what it includes.',
       noRoles: 'The key’s holder holds no role.',
+      ownSet: 'the key’s own permission set',
+      ownSetTitle: 'Key’s own permission set',
+      ownSetHint:
+        'The key is granted access through a permission set created with it. It is not a role and is not listed under Roles.',
       stepRoleNone: 'No role of the key’s holder allows it.',
       chosen: 'chosen records ({{count}}): {{ids}}',
     },
@@ -280,6 +284,8 @@ const settings = {
       title: 'Low-level debug view',
       hint: 'The data tables underneath and the conditions the database layer applies, for engineers.',
       none: 'No data table is registered.',
+      unrestricted: 'unrestricted role',
+      everything: 'every record and field',
     },
     health: {
       title: 'Configuration health',
@@ -414,6 +420,8 @@ const settings = {
       'Anyone who can create or change roles can give any role, including their own, any permission. The server does not limit them to the permissions they hold, so grant this only to trusted administrators.',
     users:
       'Assigning roles gives users everything those roles allow, including administrator roles. Grant it only to trusted administrators.',
+    deleteUsers:
+      'Deleting users removes their accounts for good: they can no longer sign in, and it cannot be undone. Grant it only to trusted administrators.',
   },
   reviewAndSave: 'Review and save',
   unsavedRisky: 'Unsaved changes · includes high-risk permissions',
@@ -492,8 +500,9 @@ const settings = {
     everything: 'Everything I can do',
     clear: 'Clear',
     hiddenSummary:
-      'Hidden: people-only actions in {{count}} areas and all page access. No API key can hold them.',
-    hiddenPagesOnly: 'Hidden: all page access. No API key can hold it.',
+      'API keys cannot hold page access or the people-only actions in {{count}} areas, so these permissions are hidden.',
+    hiddenPagesOnly:
+      'API keys cannot hold page access, so page permissions are hidden.',
     hiddenShow: 'Show hidden',
     hiddenHide: 'Hide',
     hiddenPages: 'All page access',
@@ -533,7 +542,7 @@ const settings = {
     managed: 'Managed by the application',
     unrestrictedTitle: 'All permissions (unrestricted)',
     unrestrictedDescription:
-      'This role opens every page and performs every operation on all data, including pages and operations added later. There is nothing to set.',
+      'This role has every permission, including ones added later. Its permissions are read-only.',
     confirmDisable_one:
       'Turning off {{actions}} also turns off {{dependents}}, which needs it.',
     confirmDisable_other:

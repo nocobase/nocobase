@@ -15,17 +15,18 @@ const zhTW: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: '未儲存',
     reset: '還原預設',
     willReset: '將還原為 {{value}}',
   },
   settings: {
-    shorthand: '{{path}} 在 config.yml 中以單一值設定，請在該處修改。',
+    shorthand:
+      'config.yml 將{{setting}}設為 {{value}}。刪除 config.yml 中的這一項後，即可在這裡修改。',
     leaveDescription: '尚未儲存的變更將會遺失。',
     leave: '捨棄並離開',
     loadFailed: '無法載入設定。',
-    savedNow: '已儲存，重新整理頁面後生效。',
-    reloadPage: '重新整理頁面',
+    saved: '已儲存。',
+    savedReloading: '已儲存，即將重新整理頁面使設定生效…',
+    savedRestart: '已儲存，應用程式重新啟動後生效。',
     pendingRestart: '部分已儲存的變更在應用程式重新啟動後生效。',
     invalid: '請檢查這些值：{{settings}}',
     conflict: '其他人先修改了設定。你的變更已保留，再次儲存即可套用。',
@@ -44,6 +45,7 @@ const zhTW: ConfigClientResource = {
     basics: { title: '基本資訊' },
     brand: {
       title: '品牌識別',
+      logo: 'Logo',
       appTitle: '應用程式名稱',
       favicon: '瀏覽器分頁圖示',
       imagePlaceholder: '/logo.svg 或 https://…',
@@ -57,13 +59,13 @@ const zhTW: ConfigClientResource = {
     },
     appearance: {
       title: '色彩模式與主題',
-      scheme: '色彩模式',
+      scheme: '預設色彩模式',
       schemes: {
         system: { title: '跟隨系統' },
         light: { title: '淺色' },
         dark: { title: '深色' },
       },
-      theme: '主題',
+      theme: '預設主題',
       themes: { default: { title: '寬鬆' }, compact: { title: '緊湊' } },
     },
     layout: {

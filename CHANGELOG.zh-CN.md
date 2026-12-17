@@ -2,6 +2,27 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-17.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.2)
+
+### 🎉 新特性
+
+- **[应用基础]** 插件可向其他插件的 CLI 主题追加命令、向其布局路由挂载子页面，缺少目标插件时仍可查看 CLI 帮助。 ([#12212](https://github.com/nocobase/nocobase/pull/12212))
+
+### 🚀 优化
+
+- **[应用托管]** App Host 可以只恢复完整备份中的文件，不改动其中的数据库。 ([#12193](https://github.com/nocobase/nocobase/pull/12193))
+- **[命令行]** 应用发布包可使用系统 tar 和可选的 pigz 加速打包和安装，并在解压前拦截不安全的条目。 ([#12210](https://github.com/nocobase/nocobase/pull/12210))
+- **[组织]**
+  - 将系统设置中的组织相关页面收拢为默认折叠的「组织」子菜单。 ([#12224](https://github.com/nocobase/nocobase/pull/12224))
+  - 新建应用不再默认预装并启用组织插件，需要时按需安装并注册 `@nocobase/app-plugin-organization`。 ([#12226](https://github.com/nocobase/nocobase/pull/12226))
+
+### 🐛 修复
+
+- **[Agent 运行器]** ACP 任务现在会提示额度耗尽，Antigravity 按模型组显示额度用量，并在运行中断时保留已消耗的词元数。 ([#12196](https://github.com/nocobase/nocobase/pull/12196))
+- **[备份]** 备份和还原 KingbaseES 租户时只处理该租户的 Schema，同库其他租户的数据保持不变。 ([#12218](https://github.com/nocobase/nocobase/pull/12218))
+- **[Skills]** 避免 `pnpm install` 在 `.agents/skills/` 内生成 `node_modules` 符号链接，解决部分编程 Agent 启动扫描技能目录超时的问题。 ([#12221](https://github.com/nocobase/nocobase/pull/12221))
+- **[Agent]** 在「我的对话」用其他 Agent 新建对话后，侧边面板的新对话会默认选中该 Agent，刷新后也会保留。 ([#12222](https://github.com/nocobase/nocobase/pull/12222))
+
 ## [nocobase-v3-beta/2026-12-17.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.1)
 
 ### 🎉 新特性

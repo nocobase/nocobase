@@ -42,7 +42,7 @@ export interface MailboxSidebarLabels {
   readonly folders: string;
   readonly accounts: string;
   readonly labels: string;
-  /** Appended to an account that must be reconnected, such as "needs reauthorization". */
+  /** Shown under an account that must be reconnected, such as "Needs reauthorization". */
   readonly needsReauthorization?: string;
   readonly folderNames: MailDefaultFolderNames;
   readonly systemFolderNames: MailSystemFolderNames;
@@ -179,7 +179,7 @@ export function MailboxSidebar({
           onClick={onCompose}
           type='button'
         >
-          <PenLine aria-hidden='true' className='size-4' />
+          <PenLine aria-hidden='true' />
           {labels.compose ?? 'Compose'}
         </Button>
       ) : null}
@@ -194,13 +194,12 @@ export function MailboxSidebar({
             { value: '', label: labels.allAccounts },
             ...accounts.map((account) => ({
               value: account.id,
-              label: `${account.address}${
-                labels.needsReauthorization &&
-                (account.status === 'reauthorizationRequired' ||
-                  account.status === 'revoked')
-                  ? ` — ${labels.needsReauthorization}`
-                  : ''
-              }`,
+              label: account.address,
+              description:
+                account.status === 'reauthorizationRequired' ||
+                account.status === 'revoked'
+                  ? labels.needsReauthorization
+                  : undefined,
             })),
           ]}
           searchable
@@ -244,7 +243,7 @@ export function MailboxSidebar({
       {accountId ? (
         accounts.length > 0 ? (
           <>
-            <p className='mt-6 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase'>
+            <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
               {labels.folders}
             </p>
             <nav aria-label={labels.folders} className='mt-2 space-y-1'>
@@ -291,7 +290,7 @@ export function MailboxSidebar({
           ) : null}
           {accounts.length > 0 ? (
             <>
-              <p className='mt-6 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase'>
+              <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
                 {labels.accounts}
               </p>
               <nav aria-label={labels.accounts} className='mt-2 space-y-1'>
@@ -302,7 +301,7 @@ export function MailboxSidebar({
                     <div key={group.accountId}>
                       <Button
                         aria-expanded={expanded}
-                        className='w-full justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium'
+                        className='w-full justify-between gap-2 text-left aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50'
                         onClick={() =>
                           setCollapsedAccountIds((current) => {
                             const next = new Set(current);
@@ -319,7 +318,7 @@ export function MailboxSidebar({
                       >
                         <Chevron
                           aria-hidden='true'
-                          className='size-4 shrink-0 text-muted-foreground'
+                          className='text-muted-foreground'
                         />
                         <span
                           className='min-w-0 flex-1 truncate'
@@ -358,7 +357,7 @@ export function MailboxSidebar({
       )}
       {customLabels.length > 0 ? (
         <>
-          <p className='mt-6 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase'>
+          <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
             {labels.labels}
           </p>
           <nav aria-label={labels.labels} className='mt-2 space-y-1'>
@@ -405,27 +404,26 @@ function SidebarButton({
       aria-label={accountLabel ? `${label} — ${accountLabel}` : undefined}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'h-9 w-full justify-start gap-2 rounded-lg px-2.5 text-left text-sm',
-        active && 'bg-primary/10 font-medium text-primary hover:bg-primary/15',
+        'w-full justify-start gap-2 text-left [&_svg]:text-muted-foreground',
+        active
+          ? 'bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent'
+          : 'font-normal',
       )}
       onClick={onClick}
       type='button'
       variant='ghost'
     >
       {color ? (
-        <MailLabelColorDot color={color} />
+        <span className='flex size-4 shrink-0 items-center justify-center'>
+          <MailLabelColorDot color={color} />
+        </span>
       ) : Icon ? (
-        <Icon aria-hidden='true' className='size-4 shrink-0' />
+        <Icon aria-hidden='true' />
       ) : null}
       <span className='min-w-0 flex-1 truncate'>{label}</span>
       {count ? (
         <span
-          className={cn(
-            'shrink-0 rounded-full px-1.5 text-xs leading-5 font-medium tabular-nums',
-            active
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-muted text-muted-foreground',
-          )}
+          className='shrink-0 text-xs font-normal text-muted-foreground tabular-nums'
           data-slot='mail-folder-count'
         >
           {count > 999 ? '999+' : count}

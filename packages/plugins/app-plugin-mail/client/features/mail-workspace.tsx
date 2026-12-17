@@ -24,6 +24,7 @@ import {
   AtSign,
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
   Mail,
   Mailbox,
   MailOpen,
@@ -50,6 +51,7 @@ import {
   resolveAppUrl,
   useRealtimeRefresh,
   useToaster,
+  type ToastOptions,
   ApiClientError,
 } from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
@@ -64,12 +66,11 @@ import {
   type MailboxSidebarCounts,
   type MailboxSmartView,
 } from '../components/index.js';
-import {
-  groupMailMessageListRows,
-  type MailMessageListRow,
-} from '../lib/mail-message-rows.js';
+import type { MailMessageListRow } from '../../shared/message-rows.js';
 import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
 import { MailLabelTag } from '../components/mail-label-tag.js';
+import { MailReauthorizationNotice } from '../components/mail-reauthorization-notice.js';
+import { Alert, AlertAction, AlertTitle } from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import {
@@ -78,6 +79,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu.js';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../components/ui/empty.js';
+import { Skeleton } from '../components/ui/skeleton.js';
 import {
   InputGroup,
   InputGroupAddon,
@@ -195,7 +205,6 @@ export function MailWorkspaceView({
   const syncRunsRef = useRef<Readonly<Record<string, MailSyncRunView>>>({});
   const syncPollInFlightRef = useRef(false);
   const [error, setError] = useState<string>();
-  const [notice, setNotice] = useState<string>();
   const [reloadVersion, setReloadVersion] = useState(0);
   const accountIdRef = useRef('');
   const [composeAccountId, setComposeAccountId] = useState('');
@@ -208,6 +217,9 @@ export function MailWorkspaceView({
   }>({ listVersion: -1, keys: new Set() });
   const [pendingDelete, setPendingDelete] =
     useState<readonly MailMessageListRow[]>();
+  // The open message waiting for the person to confirm its permanent deletion.
+  const [pendingPermanentDelete, setPendingPermanentDelete] =
+    useState<MailMessage>();
   const [batchBusy, setBatchBusy] = useState(false);
   const [narrow, setNarrow] = useState(false);
 
@@ -271,7 +283,7 @@ export function MailWorkspaceView({
   );
 
   const {
-    messages,
+    rows,
     total,
     nextCursor,
     pageIndex,
@@ -890,22 +902,24 @@ export function MailWorkspaceView({
   };
 
   const deleteWorkspaceMessage = (message: MailMessage): void => {
-    const permanently = inTrash(message);
-    if (
-      permanently &&
-      !window.confirm(
-        t('workspace.permanentlyDeleteConfirm', {
-          defaultValue:
-            'Permanently delete this message? This action cannot be undone.',
-        }),
-      )
-    ) {
-      return;
-    }
-    mutateMessage(deleteRequest(message), true);
+    if (inTrash(message)) setPendingPermanentDelete(message);
+    else mutateMessage(deleteRequest(message), true);
+  };
+  const confirmPermanentDelete = (): void => {
+    if (!pendingPermanentDelete) return;
+    setPendingPermanentDelete(undefined);
+    // Its folders may have changed while the question was open, such as when it was moved out of Trash elsewhere: then
+    // it is no longer what was asked about, and stays.
+    const message =
+      conversation.find(
+        (item) =>
+          item.id === pendingPermanentDelete.id &&
+          item.accountId === pendingPermanentDelete.accountId,
+      ) ?? pendingPermanentDelete;
+    if (inTrash(message)) mutateMessage(deleteRequest(message), true);
+    else requestError(undefined);
   };
 
-  const rows = useMemo(() => groupMailMessageListRows(messages), [messages]);
   const checkedKeys =
     checked.listVersion === listVersion ? checked.keys : EMPTY_KEYS;
   const checkedRows = rows.filter((row) => checkedKeys.has(row.key));
@@ -919,8 +933,8 @@ export function MailWorkspaceView({
   const clearChecked = (): void => setChecked({ listVersion, keys: new Set() });
 
   /**
-   * Runs one action over the given rows with the existing single-message requests, every loaded message of a
-   * conversation included, then says how many succeeded and failed. Changes that remove mail reload the list.
+   * Runs one action over the given rows with the existing single-message requests, every matching message of a
+   * conversation included wherever the page ends, then says how many succeeded and failed. Changes that remove mail reload the list.
    */
   const runRows = (
     action: WorkspaceBatchAction,
@@ -1026,6 +1040,8 @@ export function MailWorkspaceView({
     );
   const rowsInTrash = (targetRows: readonly MailMessageListRow[]): boolean =>
     targetRows.some((row) => row.messages.some((message) => inTrash(message)));
+  const deletingForever =
+    pendingDelete?.length === 1 && rowsInTrash(pendingDelete);
   const confirmDelete = (): void => {
     if (!pendingDelete) return;
     const targetRows = pendingDelete;
@@ -1101,6 +1117,17 @@ export function MailWorkspaceView({
     ? t('workspace.syncAll', { defaultValue: 'Sync all mailboxes' })
     : t('workspace.incrementalRefresh', { defaultValue: 'Sync mailbox' });
 
+  const permanentDeleteText = {
+    title: t('workspace.permanentlyDeleteConfirm', {
+      defaultValue: 'Permanently delete this message?',
+    }),
+    description: t('workspace.permanentlyDeleteDescription', {
+      defaultValue: 'This action cannot be undone.',
+    }),
+    confirmLabel: t('workspace.permanentlyDelete', {
+      defaultValue: 'Permanently delete',
+    }),
+  };
   const closeMailboxNavigation = (): void => {
     setNavigationOpen(false);
     if (navigationOpen) clearSelection();
@@ -1127,7 +1154,7 @@ export function MailWorkspaceView({
         accounts: t('workspace.accounts', { defaultValue: 'Accounts' }),
         labels: t('workspace.labels', { defaultValue: 'Labels' }),
         needsReauthorization: t('pages.workspace.needsReauthorization', {
-          defaultValue: 'needs reauthorization',
+          defaultValue: 'Needs reauthorization',
         }),
         noMatches: t('workspace.noMatchingAccounts', {
           defaultValue: 'No matching accounts',
@@ -1209,7 +1236,7 @@ export function MailWorkspaceView({
         ? t('workspace.starredOnly', { defaultValue: 'Starred' })
         : t('workspace.allMail', { defaultValue: 'All mail' }));
   return (
-    <PageContainer className='flex h-full min-h-0 min-w-0 flex-col space-y-0 gap-6'>
+    <PageContainer className='flex h-full min-h-0 min-w-0 flex-col gap-4 space-y-0 sm:gap-6 sm:space-y-0'>
       <PageHeader
         title={title ?? t('workspace.title', { defaultValue: 'Mailboxes' })}
         description={description}
@@ -1229,7 +1256,7 @@ export function MailWorkspaceView({
             >
               <RefreshCw
                 aria-hidden='true'
-                className={`size-4 ${syncing ? 'animate-spin' : ''}`}
+                className={syncing ? 'animate-spin' : undefined}
               />
               <span>
                 {syncing
@@ -1264,36 +1291,54 @@ export function MailWorkspaceView({
         }
       />
       {reauthorizationAccounts.length > 0 ? (
-        <div
-          role='status'
-          data-slot='mail-reauthorization-notice'
-          className='flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'
-        >
-          <span>
-            {t('pages.workspace.reauthorizationNotice', {
-              addresses: reauthorizationAccounts
-                .map((account) => account.address)
-                .join(', '),
-              defaultValue:
-                '{{addresses}} must be reconnected: it does not synchronize or send until then.',
-            })}
-          </span>
-          {accountsHref ? (
-            <a
-              className='font-medium underline underline-offset-4'
-              href={resolveAppUrl(accountsHref)}
+        <MailReauthorizationNotice
+          action={
+            accountsHref ? (
+              <Button
+                nativeButton={false}
+                render={<a href={resolveAppUrl(accountsHref)} />}
+                role='link'
+                size='sm'
+                variant='outline'
+              >
+                {t('pages.workspace.reauthorize', {
+                  defaultValue: 'Reconnect in My mailboxes',
+                })}
+              </Button>
+            ) : undefined
+          }
+          message={t('pages.workspace.reauthorizationNotice', {
+            addresses: reauthorizationAccounts
+              .map((account) => account.address)
+              .join(', '),
+            defaultValue:
+              '{{addresses}} must be reconnected: it does not synchronize or send until then.',
+          })}
+        />
+      ) : null}
+      {error ? (
+        <Alert variant='destructive'>
+          <CircleAlert aria-hidden='true' />
+          <AlertTitle>{error}</AlertTitle>
+          <AlertAction>
+            <Button
+              onClick={() => {
+                loadAccounts();
+                setReloadVersion((version) => version + 1);
+                syncRefresh.retry();
+              }}
+              size='sm'
+              variant='outline'
             >
-              {t('pages.workspace.reauthorize', {
-                defaultValue: 'Reconnect in My mailboxes',
-              })}
-            </a>
-          ) : null}
-        </div>
+              {t('workspace.retry', { defaultValue: 'Try again' })}
+            </Button>
+          </AlertAction>
+        </Alert>
       ) : null}
       <div
         ref={workspaceRef}
         data-slot='mail-workspace'
-        className='@container/mail flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background'
+        className='@container/mail flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background'
       >
         {/* One line, as high as the list's title bar below: each field says what it is by its icon and placeholder, and
             to assistive technology by its name. A participant that is not an address or @domain says so on a line of
@@ -1305,12 +1350,12 @@ export function MailWorkspaceView({
             <Button
               ref={navigationButtonRef}
               variant='outline'
-              className='h-8 @min-[56rem]/mail:hidden'
+              className='@min-[56rem]/mail:hidden'
               aria-haspopup='dialog'
               aria-expanded={navigationOpen}
               onClick={() => setNavigationOpen(true)}
             >
-              <Mailbox aria-hidden='true' className='size-4' />
+              <Mailbox aria-hidden='true' />
               <span className='sr-only @min-[44rem]/mail:not-sr-only'>
                 {t('workspace.mailboxNavigation', {
                   defaultValue: 'Mailboxes and folders',
@@ -1318,7 +1363,7 @@ export function MailWorkspaceView({
               </span>
             </Button>
           ) : null}
-          <InputGroup className='h-8 min-w-40 flex-1 @min-[44rem]/mail:w-64 @min-[44rem]/mail:flex-none'>
+          <InputGroup className='min-w-40 flex-1 @min-[44rem]/mail:w-64 @min-[44rem]/mail:flex-none'>
             <InputGroupAddon>
               <Search aria-hidden='true' />
             </InputGroupAddon>
@@ -1348,10 +1393,10 @@ export function MailWorkspaceView({
           </InputGroup>
           <Popover>
             <PopoverTrigger
-              render={<Button variant='outline' className='h-8' />}
+              render={<Button variant='outline' />}
               data-slot='mail-filter-trigger'
             >
-              <SlidersHorizontal aria-hidden='true' className='size-4' />
+              <SlidersHorizontal aria-hidden='true' />
               {t('workspace.filter', { defaultValue: 'Filter' })}
               {participant ? (
                 <span
@@ -1367,7 +1412,7 @@ export function MailWorkspaceView({
               >
                 {t('workspace.participant', { defaultValue: 'Participant' })}
               </label>
-              <InputGroup className='h-8'>
+              <InputGroup>
                 <InputGroupAddon>
                   <AtSign aria-hidden='true' />
                 </InputGroupAddon>
@@ -1401,33 +1446,21 @@ export function MailWorkspaceView({
                   })}
                 </FieldError>
               ) : null}
-              <p className='text-xs leading-5 text-muted-foreground'>
-                {t('workspace.participantHint', {
-                  defaultValue:
-                    'Shows mail where this person sent or received the message.',
-                })}
-                <br />
-                {t('workspace.participantDomainHint', {
-                  defaultValue:
-                    'Enter a full address, or @domain for everyone at that domain.',
-                })}
-              </p>
             </PopoverContent>
           </Popover>
           {participant && !participantInvalid ? (
             <span
               data-slot='mail-filter-chip'
-              className='inline-flex h-7 max-w-64 items-center gap-1 rounded-full border bg-muted/50 ps-2.5 pe-1 text-xs'
+              className='inline-flex h-8 max-w-64 items-center gap-1 rounded-lg border bg-muted/50 ps-2.5 pe-1 text-sm'
             >
               <AtSign
                 aria-hidden='true'
-                className='size-3 shrink-0 text-muted-foreground'
+                className='size-4 shrink-0 text-muted-foreground'
               />
               <span className='truncate'>{participant}</span>
               <Button
                 variant='ghost'
                 size='icon-xs'
-                className='size-5 rounded-full'
                 aria-label={t('workspace.removeParticipantFilter', {
                   value: participant,
                   defaultValue: 'Remove participant filter {{value}}',
@@ -1437,95 +1470,64 @@ export function MailWorkspaceView({
                   setParticipant('');
                 }}
               >
-                <X aria-hidden='true' className='size-3' />
+                <X aria-hidden='true' />
               </Button>
             </span>
           ) : null}
           {narrow ? (
             <Button
-              className='ms-auto h-8'
+              className='ms-auto'
               disabled={!canSend || Boolean(composerRequest)}
               onClick={() => openComposer(EMPTY_COMPOSER)}
             >
-              <PenLine aria-hidden='true' className='size-4' />
+              <PenLine aria-hidden='true' />
               {t('workspace.compose', { defaultValue: 'Compose' })}
             </Button>
           ) : null}
         </div>
-        {error ? (
-          <div
-            role='alert'
-            className='flex items-center gap-3 border-b bg-destructive/5 px-4 py-2 text-sm text-destructive'
-          >
-            <span className='flex-1'>{error}</span>
-            <Button
-              onClick={() => {
-                loadAccounts();
-                setReloadVersion((version) => version + 1);
-                syncRefresh.retry();
-              }}
-              variant='ghost'
-            >
-              {t('workspace.retry', { defaultValue: 'Try again' })}
-            </Button>
-          </div>
-        ) : null}
-
-        {notice ? (
-          <div
-            role='status'
-            className='flex items-center gap-3 border-b bg-primary/5 px-4 py-2 text-sm'
-          >
-            <span className='flex-1'>{notice}</span>
-            <Button variant='ghost' onClick={() => setNotice(undefined)}>
-              {t('workspace.dismiss', { defaultValue: 'Dismiss' })}
-            </Button>
-          </div>
-        ) : null}
         {loadingAccounts && accounts.length === 0 ? (
-          <div
-            role='status'
-            className='flex min-h-64 flex-1 items-center justify-center gap-2 text-sm text-muted-foreground'
-          >
-            <RefreshCw aria-hidden='true' className='size-4 animate-spin' />
-            {t('workspace.loading', { defaultValue: 'Loading messages…' })}
+          <div role='status' className='min-h-64 flex-1 overflow-hidden p-4'>
+            <span className='sr-only'>
+              {t('workspace.loading', { defaultValue: 'Loading messages…' })}
+            </span>
+            <div aria-hidden='true' className='space-y-2'>
+              {Array.from({ length: 6 }, (_, index) => (
+                <Skeleton className='h-16 w-full rounded-lg' key={index} />
+              ))}
+            </div>
           </div>
         ) : accounts.length === 0 ? (
-          <div className='grid flex-1 place-items-center p-8'>
-            <div className='max-w-md space-y-4 text-center'>
-              <span className='mx-auto grid size-14 place-items-center rounded-2xl bg-muted'>
-                <Inbox
-                  aria-hidden='true'
-                  className='size-6 text-muted-foreground'
-                />
-              </span>
-              <div>
-                <h2 className='text-lg font-semibold text-foreground'>
-                  {t('workspace.noAccountsTitle', {
-                    defaultValue: 'Connect your first mailbox',
-                  })}
-                </h2>
-                <p className='mt-2 text-sm leading-6 text-muted-foreground'>
-                  {t('workspace.noAccounts', {
-                    defaultValue:
-                      'Connect a mail account to sync messages, search conversations, and send from this workspace.',
-                  })}
-                </p>
-              </div>
-              {accountsHref ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant='icon'>
+                <Inbox aria-hidden='true' />
+              </EmptyMedia>
+              <EmptyTitle>
+                {t('workspace.noAccountsTitle', {
+                  defaultValue: 'Connect your first mailbox',
+                })}
+              </EmptyTitle>
+              <EmptyDescription>
+                {t('workspace.noAccounts', {
+                  defaultValue:
+                    'Connect a mail account to sync messages, search conversations, and send from this workspace.',
+                })}
+              </EmptyDescription>
+            </EmptyHeader>
+            {accountsHref ? (
+              <EmptyContent>
                 <Button
                   render={<a href={resolveAppUrl(accountsHref)} />}
                   nativeButton={false}
                   role='link'
                 >
-                  <PenLine aria-hidden='true' className='size-4' />
                   {t('workspace.connectAccount', {
                     defaultValue: 'Connect mail account',
                   })}
                 </Button>
-              ) : null}
-            </div>
-          </div>
+              </EmptyContent>
+            ) : null}
+          </Empty>
         ) : (
           <div className='grid min-h-0 min-w-0 flex-1 grid-cols-1 overflow-hidden @min-[56rem]/mail:grid-cols-[13rem_20rem_minmax(0,1fr)]'>
             <div
@@ -1625,19 +1627,17 @@ export function MailWorkspaceView({
                         key={kind}
                         variant='ghost'
                         size='icon-sm'
-                        className='size-7'
                         aria-label={label}
                         title={label}
                         disabled={batchBusy}
                         onClick={() => runBatch({ kind })}
                       >
-                        <Icon aria-hidden='true' className='size-4' />
+                        <Icon aria-hidden='true' />
                       </Button>
                     ))}
                     <Button
                       variant='ghost'
                       size='icon-sm'
-                      className='size-7'
                       aria-label={t('workspace.delete', {
                         defaultValue: 'Delete',
                       })}
@@ -1645,7 +1645,7 @@ export function MailWorkspaceView({
                       disabled={batchBusy || !checkedRows.some(rowCanDelete)}
                       onClick={() => setPendingDelete(checkedRows)}
                     >
-                      <Trash2 aria-hidden='true' className='size-4' />
+                      <Trash2 aria-hidden='true' />
                     </Button>
                     {customLabels.length > 0 ? (
                       <DropdownMenu>
@@ -1654,7 +1654,6 @@ export function MailWorkspaceView({
                             <Button
                               variant='ghost'
                               size='icon-sm'
-                              className='size-7'
                               disabled={batchBusy}
                             />
                           }
@@ -1665,7 +1664,7 @@ export function MailWorkspaceView({
                             defaultValue: 'Add label',
                           })}
                         >
-                          <Tag aria-hidden='true' className='size-4' />
+                          <Tag aria-hidden='true' />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align='end' className='w-48'>
                           {customLabels.map((label) => (
@@ -1684,7 +1683,6 @@ export function MailWorkspaceView({
                     <Button
                       variant='ghost'
                       size='icon-sm'
-                      className='size-7'
                       aria-label={t('workspace.batch.clear', {
                         defaultValue: 'Clear selection',
                       })}
@@ -1693,7 +1691,7 @@ export function MailWorkspaceView({
                       })}
                       onClick={clearChecked}
                     >
-                      <X aria-hidden='true' className='size-4' />
+                      <X aria-hidden='true' />
                     </Button>
                   </div>
                 ) : (
@@ -1711,9 +1709,14 @@ export function MailWorkspaceView({
                     defaultValue: 'Loading messages…',
                   }),
                   messages: t('workspace.title', { defaultValue: 'Mailboxes' }),
-                  empty: t('workspace.empty', {
-                    defaultValue: 'No messages match this mailbox view.',
-                  }),
+                  empty:
+                    folderId && !messageQuery.q && !debouncedParticipant
+                      ? t('workspace.emptyFolder', {
+                          defaultValue: 'No messages in this folder.',
+                        })
+                      : t('workspace.empty', {
+                          defaultValue: 'No messages match this mailbox view.',
+                        }),
                   noSubject: t('workspace.noSubject', {
                     defaultValue: '(no subject)',
                   }),
@@ -1742,7 +1745,7 @@ export function MailWorkspaceView({
                   delete: t('workspace.delete', { defaultValue: 'Delete' }),
                 }}
                 loading={loadingMessages}
-                messages={messages}
+                rows={rows}
                 onSelect={selectMessage}
                 showAccount={isAllAccounts}
                 selectedMessageId={selected?.id}
@@ -1780,7 +1783,7 @@ export function MailWorkspaceView({
               />
               <nav
                 aria-label={t('workspace.pagination', {
-                  defaultValue: 'Message pages',
+                  defaultValue: 'Conversation pages',
                 })}
                 className='flex shrink-0 items-center justify-end gap-2 border-t px-3 py-2'
               >
@@ -1793,12 +1796,11 @@ export function MailWorkspaceView({
                         page: pageIndex + 1,
                         defaultValue: `Page ${pageIndex + 1}`,
                       })
-                    : messages.length === 0
+                    : rows.length === 0
                       ? t('workspace.noResults', { defaultValue: '0 results' })
                       : t('workspace.pageRange', {
                           start: pageIndex * messageQuery.pageSize + 1,
-                          end:
-                            pageIndex * messageQuery.pageSize + messages.length,
+                          end: pageIndex * messageQuery.pageSize + rows.length,
                           total,
                           defaultValue: '{{start}}-{{end}} of {{total}}',
                         })}
@@ -1806,7 +1808,8 @@ export function MailWorkspaceView({
                 <div className='flex shrink-0 items-center gap-1'>
                   <Button
                     variant='ghost'
-                    className='size-7 shrink-0 rounded-md border-0 p-0 text-muted-foreground shadow-none'
+                    size='icon-sm'
+                    className='text-muted-foreground'
                     disabled={loadingMessages || pageIndex === 0}
                     aria-label={t('workspace.previousPage', {
                       defaultValue: 'Previous page',
@@ -1817,11 +1820,12 @@ export function MailWorkspaceView({
                     type='button'
                     onClick={() => changeMessagePage(pageIndex - 1)}
                   >
-                    <ChevronLeft aria-hidden='true' className='size-3.5' />
+                    <ChevronLeft aria-hidden='true' />
                   </Button>
                   <Button
                     variant='ghost'
-                    className='size-7 shrink-0 rounded-md border-0 p-0 text-muted-foreground shadow-none'
+                    size='icon-sm'
+                    className='text-muted-foreground'
                     disabled={loadingMessages || !nextCursor}
                     aria-label={t('workspace.nextPage', {
                       defaultValue: 'Next page',
@@ -1832,7 +1836,7 @@ export function MailWorkspaceView({
                     type='button'
                     onClick={() => changeMessagePage(pageIndex + 1)}
                   >
-                    <ChevronRight aria-hidden='true' className='size-3.5' />
+                    <ChevronRight aria-hidden='true' />
                   </Button>
                 </div>
               </nav>
@@ -1856,7 +1860,7 @@ export function MailWorkspaceView({
                   });
                 }}
               >
-                <ChevronLeft aria-hidden='true' className='size-4' />
+                <ChevronLeft aria-hidden='true' />
                 {t('workspace.backToMessages', {
                   defaultValue: 'Back to message list',
                 })}
@@ -2173,29 +2177,49 @@ export function MailWorkspaceView({
                   operationError,
                   details,
                 );
-              const notice =
+              // What needs the person's attention stays until they close it: the recipients to send to again, or a
+              // message that may not have left.
+              const notice: ToastOptions | undefined =
                 result === 'partial'
-                  ? t('workspace.submissionPartial', {
-                      recipients: rejectedRecipients?.join(', '),
-                      defaultValue:
-                        'The provider rejected these recipients: {{recipients}}. Sending requests for the other recipients were accepted. Resend only to the rejected addresses.',
-                    })
-                  : result === 'unknown'
-                    ? t('workspace.submissionUnknown', {
+                  ? {
+                      type: 'warning',
+                      duration: 0,
+                      title: t('workspace.submissionPartial', {
+                        recipients: rejectedRecipients?.join(', '),
                         defaultValue:
-                          'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
-                      })
-                    : result === 'failed'
-                      ? t('workspace.submissionFailed', {
+                          'The provider rejected these recipients: {{recipients}}. Sending requests for the other recipients were accepted. Resend only to the rejected addresses.',
+                      }),
+                    }
+                  : result === 'unknown'
+                    ? {
+                        type: 'warning',
+                        duration: 0,
+                        title: t('workspace.submissionUnknown', {
                           defaultValue:
-                            'One or more messages could not be sent. Check the delivery result before retrying.',
-                        })
+                            'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
+                        }),
+                      }
+                    : result === 'failed'
+                      ? {
+                          type: 'error',
+                          duration: 0,
+                          title: t('workspace.submissionFailed', {
+                            defaultValue:
+                              'One or more messages could not be sent. Check the delivery result before retrying.',
+                          }),
+                        }
                       : result === 'scheduled'
-                        ? t('workspace.scheduledSaved')
+                        ? {
+                            type: 'success',
+                            title: t('workspace.scheduledSaved'),
+                          }
                         : result === 'draft'
-                          ? t('workspace.draftSaved', {
-                              defaultValue: 'Draft saved',
-                            })
+                          ? {
+                              type: 'success',
+                              title: t('workspace.draftSaved', {
+                                defaultValue: 'Draft saved',
+                              }),
+                            }
                           : undefined;
               const operationErrorDescription = operationError
                 ? mailErrorDescription(operationError)
@@ -2206,9 +2230,7 @@ export function MailWorkspaceView({
                       defaultValue: operationErrorDescription.defaultValue,
                     })} (${operationError.code})`
                   : undefined;
-              setNotice(
-                [notice, detail].filter(Boolean).join(' ') || undefined,
-              );
+              if (notice) toaster.show({ ...notice, description: detail });
             }}
           />
         ) : null}
@@ -2216,26 +2238,39 @@ export function MailWorkspaceView({
       <MailConfirmDialog
         open={Boolean(pendingDelete)}
         title={
-          pendingDelete && rowsInTrash(pendingDelete)
-            ? t('workspace.permanentlyDeleteConfirm', {
-                defaultValue:
-                  'Permanently delete this message? This action cannot be undone.',
-              })
+          deletingForever
+            ? permanentDeleteText.title
             : t('workspace.batch.deleteConfirm', {
                 count: pendingDelete?.length ?? 0,
                 defaultValue: 'Delete {{count}} selected conversations?',
               })
         }
-        description={t('workspace.batch.deleteDescription', {
-          defaultValue:
-            'Messages move to Trash; messages already in Trash are deleted permanently.',
-        })}
-        confirmLabel={t('workspace.delete', { defaultValue: 'Delete' })}
+        description={
+          deletingForever
+            ? permanentDeleteText.description
+            : t('workspace.batch.deleteDescription', {
+                defaultValue:
+                  'Messages move to Trash; messages already in Trash are deleted permanently.',
+              })
+        }
+        confirmLabel={
+          deletingForever
+            ? permanentDeleteText.confirmLabel
+            : t('workspace.delete', { defaultValue: 'Delete' })
+        }
         cancelLabel={t('workspace.cancel', { defaultValue: 'Cancel' })}
         destructive
         busy={batchBusy}
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(undefined)}
+      />
+      <MailConfirmDialog
+        open={Boolean(pendingPermanentDelete)}
+        {...permanentDeleteText}
+        cancelLabel={t('workspace.cancel', { defaultValue: 'Cancel' })}
+        destructive
+        onConfirm={confirmPermanentDelete}
+        onCancel={() => setPendingPermanentDelete(undefined)}
       />
     </PageContainer>
   );

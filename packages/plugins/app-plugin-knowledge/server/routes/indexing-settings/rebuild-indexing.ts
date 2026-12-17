@@ -1,5 +1,6 @@
 import { type AuthorizationEnv } from '@nocobase/authorization/core';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -43,6 +44,7 @@ export function knowledgeRebuildIndexingRoute(
       tags,
       summary: 'Rebuild the Knowledge index across all spaces',
       operationId: 'knowledgeRebuildIndexing',
+      ...cliRoute({ command: 'kb indexing rebuild' }),
       description: 'Requires kb.indexing/rebuild.',
       responses: {
         202: dataResponse(KnowledgeIndexingReceiptSchema),

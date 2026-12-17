@@ -46,8 +46,10 @@ import type {
   MailSaveTemplateInput,
   MailResolveDraftConflictInput,
 } from '../shared/mail.js';
+import type { MailMessageListRow } from '../shared/message-rows.js';
 
 export { mailAdminAccountStatus } from '../shared/mail.js';
+export type { MailMessageListRow } from '../shared/message-rows.js';
 export type {
   MailAdminAccountView,
   MailProviderServerSummary,
@@ -717,6 +719,18 @@ export class MailClient {
     return this.client
       .request<ListResponse<MailMessageSummary, CursorMeta>>({
         path: 'mail/messages',
+        query: { ...input },
+      })
+      .then(toCursorPage);
+  }
+
+  /** The list's rows, one per conversation or message outside one, paged and counted by row. */
+  public listConversations(
+    input: MailMessagesQuery = {},
+  ): Promise<MailPage<MailMessageListRow>> {
+    return this.client
+      .request<ListResponse<MailMessageListRow, CursorMeta>>({
+        path: 'mail/conversations',
         query: { ...input },
       })
       .then(toCursorPage);

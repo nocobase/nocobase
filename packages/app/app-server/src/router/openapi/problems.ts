@@ -1,5 +1,8 @@
 import type { OpenAPIV3_1 } from 'openapi-types';
 import type { Application } from '../../application/index.js';
+import { kebabCase, REPOSITORY_ACTIONS } from '../cli/derive.js';
+import { cliToken } from '../cli/service.js';
+import type { CliCommand } from '../cli/types.js';
 import {
   findApiRoutesMissingAgentAccess,
   httpMethods,
@@ -145,6 +148,15 @@ export async function findApiDocumentProblems(
       }
     }
   }
+  problems.push(
+    ...findCliGroupProblems(
+      document,
+      app.container.has(cliToken)
+        ? app.container.resolve(cliToken).commandsOf(document)
+        : [],
+      (name) => !owned || owned.has(name),
+    ),
+  );
   for (const problem of findApiDocumentSchemaProblems(document, schemaPaths)) {
     problems.push({ message: `schema: ${problem}`, fix: openApiFixes.schema });
   }
@@ -196,4 +208,109 @@ function checkOperation(
       fix: openApiFixes.missing,
     });
   }
+}
+
+const CLI_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
+
+/** `users` and `user` name the same resource. */
+const sameNoun = (word: string, group: string): boolean =>
+  word === group || word === `${group}s` || `${word}s` === group;
+
+/** A data endpoint, `POST /api/{exposure}/{action}`: the framework documents it, so it cannot name a command. */
+const isRepositoryEndpoint = (method: string, path: string): boolean => {
+  const segments = path.split('/').filter(Boolean);
+  return (
+    method === 'post' &&
+    segments.length === 3 &&
+    segments[0] === 'api' &&
+    !segments[1].startsWith('{') &&
+    REPOSITORY_ACTIONS.has(segments[2])
+  );
+};
+
+/**
+ * MCP and the CLI group commands by their first word. A route that leaves its command to be derived is named after its
+ * tag (`GET /api/users/{userId}` → `users get`); beside routes of the same tag that name theirs under another word
+ * (`user list`), it forms a group of its own. `commands` are the application's actual commands, so routes kept off the
+ * command line by `cliRoute(false)`, `hidden` or `exclude()` are not reported.
+ */
+function findCliGroupProblems(
+  document: ApiDocument,
+  commands: readonly CliCommand[],
+  selected: (name: string) => boolean,
+): ApiDocumentProblem[] {
+  const operations = new Map<
+    string,
+    { name: string; tag: string; named: boolean; repository: boolean }
+  >();
+  for (const [path, item] of Object.entries(document.paths ?? {})) {
+    for (const method of CLI_METHODS) {
+      const operation = item?.[method];
+      const tag = operation?.tags?.[0];
+      if (!operation?.operationId || !tag) continue;
+      const cli = (
+        operation as typeof operation & {
+          'x-cli'?: false | { command?: string };
+        }
+      )['x-cli'];
+      // As `derive.ts` reads it: a command of no words leaves the name to be derived.
+      const named = (cli ? (cli.command ?? '') : '')
+        .trim()
+        .split(/\s+/u)
+        .some((word) => kebabCase(word) !== '');
+      operations.set(operation.operationId, {
+        name: `${method.toUpperCase()} ${path}`,
+        tag,
+        named,
+        repository: isRepositoryEndpoint(method, path),
+      });
+    }
+  }
+  const tags = new Map<
+    string,
+    { groups: Set<string>; derived: { name: string; words: string[] }[] }
+  >();
+  for (const command of commands) {
+    const operation = command.operationId
+      ? operations.get(command.operationId)
+      : undefined;
+    if (!operation || operation.repository) continue;
+    const entry = tags.get(operation.tag) ?? { groups: new Set(), derived: [] };
+    tags.set(operation.tag, entry);
+    const words = command.id.split(':');
+    if (operation.named) entry.groups.add(words[0]);
+    else entry.derived.push({ name: operation.name, words });
+  }
+  const ids = new Set(commands.map((command) => command.id));
+  const problems: ApiDocumentProblem[] = [];
+  for (const [tag, { groups, derived }] of tags) {
+    const named = [...groups].sort();
+    const listed = named.map((group) => `\`${group}\``).join(', ');
+    for (const { name, words } of derived) {
+      if (named.length === 0 || groups.has(words[0]) || !selected(name))
+        continue;
+      // The first word that names a resource one of the groups covers: `users get` → `user get`,
+      // `agents runs steps list` → `run steps list`; otherwise the tag's first group.
+      let suggested = [named[0], ...words.slice(1)];
+      for (const [at, word] of words.entries()) {
+        const group = named.find((candidate) => sameNoun(word, candidate));
+        if (!group) continue;
+        suggested = [group, ...words.slice(at + 1)];
+        break;
+      }
+      const taken = ids.has(suggested.join(':'))
+        ? ` \`${suggested.join(' ')}\` is already another route's command, so choose a free name under ${listed}.`
+        : '';
+      problems.push({
+        message:
+          `${name}: the other ${tag} routes name their CLI commands under ${listed}, but this one names none, ` +
+          `so the CLI and MCP derive \`${words.join(' ')}\` from the tag and list it as a separate \`${words[0]}\` group.`,
+        fix:
+          `Add ...cliRoute({ command: '${suggested.join(' ')}' }) to this route's describeRoute(...), adjusting the ` +
+          `words if another name under ${listed} fits better, so it is listed beside the other ${tag} commands.` +
+          `${taken} If the route should not be a CLI or MCP command, add ...cliRoute(false) instead.`,
+      });
+    }
+  }
+  return problems;
 }

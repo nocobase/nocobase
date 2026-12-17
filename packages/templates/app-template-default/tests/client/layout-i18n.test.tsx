@@ -40,6 +40,7 @@ import {
 } from '../../client/config/settings-menu.js';
 import { buildSettingsNavigation } from '../../client/routing/route-navigation.js';
 import {
+  allowsCustomSidebarFooter,
   resolveSidebarEdition,
   type ProductEdition,
 } from '../../client/lib/shell-config.js';
@@ -1217,7 +1218,8 @@ describe('configured shell', () => {
     expect(document.querySelector('[data-slot=sidebar-footer]')).toBeNull();
   });
 
-  it('shows the application’s own footer text without the NocoBase link', async () => {
+  // The application's own footer text is a Professional and Enterprise feature; Community keeps the NocoBase footer.
+  it('shows the application’s own footer text where its edition offers it', async () => {
     await setup(<AppLayout routes={[overview]} />, '/', {
       layout: {
         sidebarFooter: {
@@ -1230,6 +1232,12 @@ describe('configured shell', () => {
     const footer = document.querySelector<HTMLElement>(
       '[data-slot=sidebar-footer]',
     )!;
+    if (!allowsCustomSidebarFooter(expectedEdition)) {
+      expect(footer).toHaveAttribute('data-footer', 'default');
+      expect(footer).not.toHaveTextContent('Acme Cloud');
+      expect(within(footer).getByText(expectedEditionLabel)).toBeVisible();
+      return;
+    }
     expect(
       within(footer).getByRole('link', { name: 'Acme Cloud' }),
     ).toHaveAttribute('href', 'https://acme.example');

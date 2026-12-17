@@ -1,14 +1,14 @@
 # Organization
 
-Organization manages departments, department managers and the memberships of existing NocoBase users. Applications created from the Default template install and enable it: `client/plugins.ts` and `server/plugins.ts` each register it once, after Users, and its tables are created when the application starts. It adds System settings › Organization with the Departments and Members pages. The OpenAPI document lists the endpoints under `/api/organization`.
+Organization manages departments, department managers and the memberships of existing NocoBase users. The Default template does not preinstall or enable it: install and register `@nocobase/app-plugin-organization` on demand when an application needs departments, members or department-based access control. Once registered, it adds System settings › Organization with the Departments and Members pages, and the OpenAPI document lists its endpoints under `/api/organization`.
 
-## Adding it to an existing application
+## Adding it to an application
 
-An application created before the template included Organization adds it once:
+Install and register the plugin once from the application root:
 
-1. Run `pnpm add @nocobase/app-plugin-organization` in the application root, or take a template upgrade that brings it.
-2. Import `@nocobase/app-plugin-organization/client` in `client/plugins.ts` and list `organization()` once, after `users()`.
-3. Import `@nocobase/app-plugin-organization/server` in `server/plugins.ts` and list it once, after `authentication`, `authorization` and `users`.
+1. Run `pnpm nocobase plugin register @nocobase/app-plugin-organization`, or install it with `pnpm add @nocobase/app-plugin-organization` and wire the composition roots below.
+2. Ensure `@nocobase/app-plugin-organization/client` is registered once in `client/plugins.ts`, after `users()`.
+3. Ensure `@nocobase/app-plugin-organization/server` is registered once in `server/plugins.ts`, after `authentication`, `authorization` and `users`.
 4. Start the application, or run `pnpm nocobase db apply`. The migrations create the organization tables; existing accounts appear as people without a department, and existing roles and grants stay as they were.
 
 Enabling the plugin grants nothing by itself. In **Roles & permissions**, give a role the Departments and Members pages and the **Organization** permissions: **View departments and members** (`organization` `read`) shows the data and **Manage departments and members** (`organization` `manage`, high risk) changes it.

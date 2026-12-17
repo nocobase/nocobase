@@ -54,7 +54,7 @@ const pagesDeDE: MailPagesResource = {
       reauthorizationNotice:
         '{{addresses}} muss neu verbunden werden: Bis dahin wird nichts synchronisiert oder gesendet.',
       reauthorize: 'In „Meine Postfächer“ neu verbinden',
-      needsReauthorization: 'erneute Autorisierung erforderlich',
+      needsReauthorization: 'Erneute Autorisierung erforderlich',
     },
     accounts: {
       title: 'Meine Postfächer',
@@ -416,7 +416,7 @@ const pagesDeDE: MailPagesResource = {
           'Wie viele Nachrichten auf einmal abgerufen werden. Verringern Sie den Wert, wenn ein Anbieter Anfragen begrenzt.',
         logRetention: 'Protokollaufbewahrung',
         logRetentionEffect:
-          'Wie lange Synchronisierungs- und Sendeprotokolle aufbewahrt werden. E-Mails werden nie gelöscht.',
+          'Wie lange Synchronisierungs- und Sendeprotokolle aufbewahrt werden; 0 bewahrt sie unbegrenzt auf. E-Mails werden nie gelöscht.',
         oauthCallbackUrl: 'OAuth-Weiterleitungs-URL',
         oauthCallbackUrlEffect:
           'Tragen Sie sie in der Google- oder Microsoft-Konsole ein, wenn Sie einen Gmail- oder Microsoft-365-Anbieter hinzufügen.',
@@ -426,14 +426,13 @@ const pagesDeDE: MailPagesResource = {
         minutes: '{{count}} Minuten',
         days: '{{count}} Tage',
         keepForever: 'Unbegrenzt aufbewahrt',
-        automaticSyncIntervalInput:
-          'Intervall der automatischen Synchronisierung (Minuten)',
-        logRetentionInput: 'Protokollaufbewahrung (Tage, 0 = unbegrenzt)',
+        minutesUnit: 'Minuten',
+        messagesUnit: 'Nachrichten',
+        daysUnit: 'Tage',
         saved: 'Einstellungen gespeichert',
         push: 'Neue E-Mails sofort empfangen',
         pushEffect:
           'Gmail und Microsoft 365 melden neue E-Mails sofort statt erst bei der nächsten Prüfung. Erfordert eine öffentliche HTTPS-Adresse.',
-        pushEnable: 'Neue E-Mails sofort empfangen',
         pushAddress: 'Adresse für die Benachrichtigungen',
         pushGmailAddress: 'In Google Cloud einzutragende Adresse',
         pushGmailHint:
@@ -455,6 +454,8 @@ const pagesDeDE: MailPagesResource = {
         addTitle: 'Anbieter hinzufügen',
         editTitle: 'Anbieter bearbeiten',
         save: 'Speichern',
+        discard: 'Änderungen verwerfen',
+        unsaved: 'Nicht gespeicherte Änderungen',
         cancel: 'Abbrechen',
         keepSecret: 'Unverändert',
         advanced: 'Erweitert',

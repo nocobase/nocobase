@@ -1,5 +1,6 @@
 import {
   Bold,
+  Check,
   Eraser,
   FileText,
   ImagePlus,
@@ -125,9 +126,9 @@ const COMMANDS = [
   ['removeFormat', Eraser, 'clearFormatting'],
 ] as const;
 
-/** A list in the editor's toolbar: as compact as its buttons. */
+/** A list in the editor's toolbar: as high and as plain as its buttons. */
 const TOOLBAR_SELECT =
-  'w-auto gap-1 rounded-md border-0 bg-transparent px-2 text-xs data-[size=default]:h-8';
+  'w-auto border-0 bg-transparent px-2 hover:bg-muted dark:bg-transparent';
 
 const FONT_SIZES = [10, 12, 14, 16, 18, 24, 32, 48] as const;
 
@@ -356,7 +357,10 @@ export function MailRichTextEditor({
   };
 
   return (
-    <div className='overflow-hidden rounded-lg border bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50'>
+    <div
+      className='overflow-hidden rounded-lg border border-input dark:bg-input/30'
+      data-slot='rich-text-editor'
+    >
       <div
         aria-label={labels.toolbar}
         className='flex flex-wrap items-center gap-1 border-b bg-muted/20 p-1'
@@ -415,18 +419,18 @@ export function MailRichTextEditor({
               STATEFUL_COMMANDS.has(command) ? active.has(command) : undefined
             }
             className={cn(
-              'size-8 px-0',
               active.has(command) && 'bg-accent text-accent-foreground',
             )}
             disabled={disabled}
             key={command}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => runCommand(command)}
+            size='icon'
             title={labels[label]}
             type='button'
             variant='ghost'
           >
-            <Icon aria-hidden='true' className='size-4' />
+            <Icon aria-hidden='true' />
           </Button>
         ))}
         <MailEditorAddressPopover
@@ -434,7 +438,7 @@ export function MailRichTextEditor({
           addressLabel={labels.linkAddress ?? 'Link address'}
           cancelRemoveLabel={labels.removeLink ?? 'Remove link'}
           disabled={disabled}
-          icon={<Link2 aria-hidden='true' className='size-4' />}
+          icon={<Link2 aria-hidden='true' />}
           initialValue={activeLink?.getAttribute('href') ?? 'https://'}
           insertLabel={labels.insert ?? 'Insert'}
           invalidLabel={
@@ -449,7 +453,7 @@ export function MailRichTextEditor({
         <MailEditorAddressPopover
           addressLabel={labels.imageAddress ?? 'Image address'}
           disabled={disabled}
-          icon={<ImagePlus aria-hidden='true' className='size-4' />}
+          icon={<ImagePlus aria-hidden='true' />}
           initialValue='https://'
           insertLabel={labels.insert ?? 'Insert'}
           invalidLabel={
@@ -479,7 +483,7 @@ export function MailRichTextEditor({
               title={labels.uploadImage ?? 'Upload image'}
               type='button'
               variant='ghost'
-              className='size-8 px-0'
+              size='icon'
               disabled={disabled}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
@@ -490,23 +494,20 @@ export function MailRichTextEditor({
                 imageInputRef.current?.click();
               }}
             >
-              <Upload aria-hidden='true' className='size-4' />
+              <Upload aria-hidden='true' />
             </Button>
           </>
         ) : null}
-        {insertActions ? (
-          <span aria-hidden='true' className='mx-1 h-5 w-px bg-border' />
-        ) : null}
         {insertActions?.signature ? (
           <MailRichTextInsertMenu
-            icon={<PenLine aria-hidden='true' className='size-3.5' />}
+            icon={<PenLine aria-hidden='true' />}
             menu={insertActions.signature}
             disabled={disabled}
           />
         ) : null}
         {insertActions?.template ? (
           <MailRichTextInsertMenu
-            icon={<FileText aria-hidden='true' className='size-3.5' />}
+            icon={<FileText aria-hidden='true' />}
             menu={insertActions.template}
             disabled={disabled}
           />
@@ -615,13 +616,10 @@ function MailEditorAddressPopover({
       <PopoverTrigger
         aria-label={label}
         aria-pressed={active || undefined}
-        className={cn(
-          'size-8 px-0',
-          active && 'bg-accent text-accent-foreground',
-        )}
+        className={cn(active && 'bg-accent text-accent-foreground')}
         disabled={disabled}
         onMouseDown={(event) => event.preventDefault()}
-        render={<Button type='button' variant='ghost' />}
+        render={<Button size='icon' type='button' variant='ghost' />}
         title={label}
       >
         {icon}
@@ -641,7 +639,7 @@ function MailEditorAddressPopover({
             onSubmit(url);
           }}
         >
-          <label className='text-xs font-medium' htmlFor={inputId}>
+          <label className='text-sm font-medium' htmlFor={inputId}>
             {addressLabel}
           </label>
           <Input
@@ -704,8 +702,8 @@ function MailRichTextInsertMenu({
         render={
           <Button
             aria-label={menu.label}
-            className='h-8 px-2 text-xs'
             disabled={disabled}
+            size='icon'
             title={menu.label}
             type='button'
             variant='ghost'
@@ -713,9 +711,8 @@ function MailRichTextInsertMenu({
         }
       >
         {icon}
-        <span>{menu.label}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' className='max-w-72'>
+      <DropdownMenuContent align='start' className='w-auto min-w-40 max-w-72'>
         {menu.options.length === 0 ? (
           <DropdownMenuItem disabled>
             {menu.emptyLabel ?? menu.label}
@@ -726,13 +723,10 @@ function MailRichTextInsertMenu({
               key={option.id}
               onClick={() => menu.onSelect(option.id)}
             >
-              <span
-                aria-hidden='true'
-                className='flex size-4 shrink-0 items-center justify-center text-primary'
-              >
-                {menu.selectedId === option.id ? '✓' : null}
-              </span>
-              <span className='truncate'>{option.label}</span>
+              <span className='min-w-0 flex-1 truncate'>{option.label}</span>
+              {menu.selectedId === option.id ? (
+                <Check aria-hidden='true' className='text-primary' />
+              ) : null}
             </DropdownMenuItem>
           ))
         )}

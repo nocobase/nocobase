@@ -405,7 +405,7 @@ const pagesJaJP: MailPagesResource = {
           '一度に取得するメールの件数です。プロバイダーにリクエストを制限される場合は減らしてください。',
         logRetention: 'ログの保持期間',
         logRetentionEffect:
-          '同期ログと送信ログの保持期間です。メールは削除されません。',
+          '同期ログと送信ログの保持期間です。0 にすると無期限に保持します。メールは削除されません。',
         oauthCallbackUrl: 'OAuth リダイレクト URL',
         oauthCallbackUrlEffect:
           'Gmail または Microsoft 365 のプロバイダーを追加するときに、Google または Microsoft のコンソールに入力します。',
@@ -415,13 +415,13 @@ const pagesJaJP: MailPagesResource = {
         minutes: '{{count}} 分',
         days: '{{count}} 日',
         keepForever: '無期限に保持',
-        automaticSyncIntervalInput: '自動同期の間隔（分）',
-        logRetentionInput: 'ログの保持期間（日、0 は無期限）',
+        minutesUnit: '分',
+        messagesUnit: '通',
+        daysUnit: '日',
         saved: '設定を保存しました',
         push: '新着メールをすぐに受信',
         pushEffect:
           'Gmail と Microsoft 365 が次の確認を待たずに新着メールを通知します。公開された HTTPS アドレスが必要です。',
-        pushEnable: '新着メールをすぐに受信',
         pushAddress: '通知を受け取るアドレス',
         pushGmailAddress: 'Google Cloud に入力するアドレス',
         pushGmailHint:
@@ -442,6 +442,8 @@ const pagesJaJP: MailPagesResource = {
         addTitle: 'プロバイダーを追加',
         editTitle: 'プロバイダーを編集',
         save: '保存',
+        discard: '変更を破棄',
+        unsaved: '保存されていない変更があります',
         cancel: 'キャンセル',
         keepSecret: '変更なし',
         advanced: '詳細設定',

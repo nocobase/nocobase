@@ -78,7 +78,7 @@ Output status, folder-type and Provider error category/reason types have `Known.
 - **Managed accounts:** `listManagedAccounts`, `listManagementAccounts`, `listManagedFolders`, `listManagedSyncRunsPage`, `listManagedSubmissionsPage`.
 - **Identities and signatures:** `listIdentities`, `updateIdentity`, `listSignatures`, `saveSignature`, `deleteSignature`.
 - **Folders, labels and templates:** `listFolders` (synchronized folders; `{ includeUnsynced: true }` adds the others with `synced: false`), `listFolderChoices` (every folder with `synced`; `complete` is false until a synchronization run has read the whole folder list, `failed` means that listing stopped, so start it again with `startSync`, and `initialSyncCompleted` tells whether a sync that keeps the selection runs incrementally), `listLabels`, `createLabel`, `updateLabel`, `deleteLabel`, `listTemplates`, `saveTemplate`, `deleteTemplate`.
-- **Mailbox reads and message actions:** `listMessages`, `listManagedMessages`, `manageMessages`, `listConversationMessages`, `getMessage`, `getManagedMessage`, `retryMessageContent`, `updateMessage`, `updateMessageLabels`, `moveMessage`, `deleteMessage`.
+- **Mailbox reads and message actions:** `listConversations`, `listMessages`, `listManagedMessages`, `manageMessages`, `listConversationMessages`, `getMessage`, `getManagedMessage`, `retryMessageContent`, `updateMessage`, `updateMessageLabels`, `moveMessage`, `deleteMessage`.
 - **Attachments:** `uploadAttachment`, `downloadAttachment`, `downloadManagedAttachment`.
 - **Compose and drafts:** `sendMessage`, `sendBulk`, `saveDraft`, `resolveDraftConflict`.
 - **Synchronization:** `startSync`, `getSyncRun`, `listSyncRunsPage`, `retrySyncRun`, `cancelSyncRun`.

@@ -36,6 +36,9 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 
 import agentsGetCliInfo from './distribution/cli-info.js';
+import agentsGetMcpSettings from './mcp/settings-get.js';
+import agentsUpdateMcpSettings from './mcp/settings-patch.js';
+import agentsGetMcpInfo from './mcp/info-get.js';
 import agentsGetRunnerInstallScript from './distribution/install-script.js';
 import agentsCreateDistDownloadToken from './distribution/create-download-token.js';
 import agentsGetDistManifest from './distribution/manifest.js';
@@ -364,6 +367,9 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   agentsUpdateAgent,
   agentsDeleteAgent,
   agentsPreviewAgentBrief,
+  agentsGetMcpInfo,
+  agentsGetMcpSettings,
+  agentsUpdateMcpSettings,
 ];
 
 export default routes;

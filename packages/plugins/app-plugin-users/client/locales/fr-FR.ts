@@ -168,7 +168,8 @@ const frFR: LocaleResource<typeof enUS> = {
       'Le mot de passe ne respecte pas la politique de mot de passe actuelle.',
     required: 'Renseignez ce champ',
     retry: 'Réessayer',
-    revokeHint: 'Cet utilisateur devra se reconnecter.',
+    revokeHint:
+      'Ce compte sera déconnecté de tous les navigateurs et appareils. L’utilisateur devra se reconnecter pour continuer.',
     revokeRoleHint: 'L’accès accordé par les rôles listés sera retiré.',
     revokeRoleTitle: 'Retirer des rôles à « {{name}} » ?',
     revokeSessions: 'Révoquer les sessions',

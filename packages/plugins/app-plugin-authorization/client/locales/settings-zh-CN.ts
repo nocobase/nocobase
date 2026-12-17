@@ -166,6 +166,10 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       roles: '密钥持有者的角色',
       unrestricted: '密钥持有者拥有不受限的角色；密钥仍只保留它包含的操作。',
       noRoles: '密钥持有者没有任何角色。',
+      ownSet: '密钥专属权限集',
+      ownSetTitle: '密钥专属权限集',
+      ownSetHint:
+        '密钥通过创建时一并生成的专属权限集获得授权。它不是角色，也不会出现在角色列表中。',
       stepRoleNone: '密钥持有者的角色都不允许这项操作。',
       chosen: '选定记录（{{count}} 条）：{{ids}}',
     },
@@ -268,6 +272,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       title: '底层调试视图',
       hint: '底层数据表及数据库层实际应用的条件，供工程师排查。',
       none: '没有注册数据表。',
+      unrestricted: '不受限角色',
+      everything: '全部记录和字段',
     },
     health: {
       title: '配置健康检查',
@@ -395,6 +401,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '能新建或修改角色的人，可以给任何角色（包括自己的角色）授予任何权限。服务端不会把它限制在其自身已有的权限之内，请只授予可信的管理员。',
     users:
       '分配角色会让用户获得这些角色的全部权限，包括管理员角色。请只授予可信的管理员。',
+    deleteUsers:
+      '删除用户会永久移除其账号，对方将无法再登录，且不可撤销。请只授予可信的管理员。',
   },
   reviewAndSave: '检查并保存',
   unsavedRisky: '有未保存的修改 · 含高危权限',
@@ -471,8 +479,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     everything: '我能做的全部',
     clear: '清空',
     hiddenSummary:
-      '已隐藏 {{count}} 类仅限登录人的操作和全部页面访问，任何 API 密钥都不能持有。',
-    hiddenPagesOnly: '已隐藏全部页面访问，任何 API 密钥都不能持有。',
+      'API 密钥不支持页面访问及 {{count}} 类仅限登录用户执行的操作，相关权限已隐藏。',
+    hiddenPagesOnly: 'API 密钥不支持页面访问，相关权限已隐藏。',
     hiddenShow: '查看已隐藏清单',
     hiddenHide: '收起',
     hiddenPages: '全部页面访问',
@@ -512,7 +520,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     managed: '由应用管理',
     unrestrictedTitle: '全部权限（不受限）',
     unrestrictedDescription:
-      '这个角色能进入所有页面、对所有数据执行所有操作，包括以后新增的，不需要设置。',
+      '该角色拥有全部权限，新增权限自动生效，权限配置只读。',
     confirmDisable_one: '关闭{{actions}}也会关闭依赖它的{{dependents}}。',
     confirmDisable_other: '关闭{{actions}}也会关闭依赖它的{{dependents}}。',
     confirm: '关闭',

@@ -5,6 +5,7 @@ export const SETTINGS_PAGES = {
   'agents.runners': 'settings.runtimes',
   'agents.skills': 'settings.skills',
   'agents.prices': 'settings.usage',
+  'agents.mcp': 'settings.mcp',
 } as const;
 
 /** The namespace of every title below, in the plugin's locales. */
@@ -27,7 +28,38 @@ export const SETTINGS_ACTIONS = {
   'agents.runners': ['read', 'manage'],
   'agents.skills': ['read', 'manage'],
   'agents.prices': ['read', 'manage'],
+  'agents.mcp': ['read', 'manage'],
 } as const;
+
+/**
+ * Actions a settings item holds beside its page's `read` and `manage`: `agents.mcp/use` lets a person (or an API key
+ * whose scope includes it) call the application through its MCP Server, as `agents.cli/use` does for the CLI. It sits on
+ * the MCP Server settings item because one resource id carries both, and it names no records.
+ */
+export const SETTINGS_EXTRA_ACTIONS: Readonly<
+  Record<
+    string,
+    Readonly<
+      Record<
+        string,
+        {
+          readonly title: { readonly key: string; readonly ns: string };
+          readonly description: { readonly key: string; readonly ns: string };
+        }
+      >
+    >
+  >
+> = {
+  'agents.mcp': {
+    use: {
+      title: accessText('mcpUse.title'),
+      description: accessText('mcpUse.description'),
+    },
+  },
+};
+
+/** The action that lets a caller use the MCP Server (`/api/mcp`). */
+export const MCP_USE_ACTION = 'agents.mcp/use';
 
 export type SettingsItem = keyof typeof SETTINGS_ACTIONS;
 
@@ -182,6 +214,7 @@ export const HUMAN_ONLY_SETTINGS: Readonly<
   'agents.runners': { manage: accessText('settings.agents.runners') },
   'agents.prices': { manage: accessText('settings.agents.prices') },
   'agents.services': { manage: accessText('humanOnly.servicesManage') },
+  'agents.mcp': { manage: accessText('humanOnly.mcpManage') },
 };
 
 /** Business actions no API key may hold, with the reason shown in the permission editor. */

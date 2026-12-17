@@ -345,7 +345,7 @@ describe('online models', () => {
       mode: 'docked' as const,
       view: 'chat' as const,
       conversationId: 'old',
-      newAgentId: null,
+      newAgentId: 'previous',
     };
     expect(
       panelStateFromSearch(new URLSearchParams('chat=c9'), current),
@@ -355,7 +355,12 @@ describe('online models', () => {
         new URLSearchParams('chat=new&chatMode=expanded'),
         current,
       ),
-    ).toMatchObject({ open: true, mode: 'expanded', conversationId: null });
+    ).toMatchObject({
+      open: true,
+      mode: 'expanded',
+      conversationId: null,
+      newAgentId: null,
+    });
     expect(
       panelStateFromSearch(new URLSearchParams('chat=history'), current),
     ).toMatchObject({ open: true, view: 'history', conversationId: 'old' });

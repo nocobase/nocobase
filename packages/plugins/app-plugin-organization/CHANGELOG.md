@@ -1,5 +1,17 @@
 # @nocobase/app-plugin-organization
 
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- e7c9462: Stop preinstalling and enabling Organization in new Default applications: `@nocobase/app-plugin-organization` now declares the `do-not-preinstall` policy and is removed from `@nocobase/app-template-default`'s dependencies and plugin registrations. Applications that need departments, members or department-based access control install and register it on demand with `pnpm nocobase plugin register @nocobase/app-plugin-organization`, and existing applications that already use it keep the dependency and registrations in their own source.
+- 1a5019a: Collapse System settings › Organization entries into a default-collapsed submenu with a building icon.
+- Updated dependencies [ed9e0cb]
+- Updated dependencies [3965d60]
+  - @nocobase/app-server@5.0.0-beta.23
+  - @nocobase/app-client@4.0.0-beta.24
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+
 ## 0.1.0-beta.0
 
 ### Minor Changes

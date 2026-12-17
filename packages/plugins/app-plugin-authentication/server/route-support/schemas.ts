@@ -68,7 +68,7 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         description: TextSchema.optional(),
         config: z.string().optional(),
         configNote: TextSchema.optional(),
-        status: z.enum(['enabled', 'notConfigured']),
+        status: z.enum(['enabled', 'incomplete', 'notConfigured']),
         origin: ConfigOriginSchema.optional(),
         signInEntry: z.boolean(),
         entryLabel: z
@@ -80,6 +80,9 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         entryTitle: TextSchema.optional(),
         detailsPath: z.string().optional(),
         providers: z.array(z.string()),
+        incompleteProviders: z
+          .array(z.object({ id: z.string(), missing: z.array(z.string()) }))
+          .optional(),
         guide: z.enum(['sso', 'social', 'twoFactor', 'passkey']).optional(),
       }),
     ),

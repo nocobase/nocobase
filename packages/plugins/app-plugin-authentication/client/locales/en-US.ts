@@ -106,11 +106,16 @@ const messages = {
         'Registering with an email that already has an account gives the person no guidance. Turn on sign-in after registration, email verification or an existing-user notice.',
       view: 'View',
     },
-    status: { enabled: 'On', notConfigured: 'Not configured' },
+    status: {
+      enabled: 'On',
+      incomplete: 'Incomplete',
+      notConfigured: 'Not configured',
+    },
     methods: {
       details: 'Details',
       howToEnable: 'How to enable',
       addProvider: 'Add a provider',
+      missingSettings: '{{provider}} is missing {{settings}}',
       migration: 'Database migration',
       noteRedeploy:
         'Turning on a sign-in method means changing code or configuration and redeploying; methods that need new tables (two-factor authentication, passkeys) also need a database migration. This page saves nothing.',

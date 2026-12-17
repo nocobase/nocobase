@@ -70,6 +70,11 @@ function: Personal and system API keys
     "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change history lists the change."
   },
   {
+    "key": "api-keys.system-key-users-summary",
+    "title": "An administrator lets a system key view users",
+    "expected": "In the system key's System settings, selecting View users, the only operation Users offers a key, shows Users and Accounts & permissions as fully checked rather than partly, and no warning about assigning roles appears."
+  },
+  {
     "key": "api-keys.same-as-me-boundary",
     "title": "A member checks what a Same as me key inherits",
     "expected": "Choosing Same as me states that the key follows the member's role actions under all four layers of data rules, never includes page access or people-only actions, and cannot read the user directory without a Custom key that selects View users. The created key reads the plugin list but is refused the user directory, and its detail repeats this boundary.",
@@ -78,7 +83,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.page-exclusion",
     "title": "An administrator limits a key to business actions",
-    "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access or people-only actions and lists both under a folded Hidden note below the table. A request that explicitly grants page access is rejected, including for a page the administrator can open.",
+    "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access, shows people-only actions as grey boxes that cannot be checked, and a note below the table reads \"API keys cannot hold page access, so page permissions are hidden.\" A request that explicitly grants page access is rejected, including for a page the administrator can open.",
     "permission": true
   },
   {

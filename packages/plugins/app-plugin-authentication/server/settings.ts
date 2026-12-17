@@ -103,26 +103,86 @@ function pluginOptions(
     : {};
 }
 
+/** A configured single sign-on or social provider, with the required settings it lacks. */
+export interface ConfiguredProvider {
+  readonly id: string;
+  readonly name: string;
+  readonly type: 'oidc' | 'social';
+  /** The required settings the provider's configuration leaves empty, such as `clientSecret`; empty when complete. */
+  readonly missing: readonly string[];
+}
+
+/** Token endpoint authentication methods that send no client secret. */
+const SECRETLESS_TOKEN_AUTH: ReadonlySet<string> = new Set([
+  'none',
+  'private_key_jwt',
+]);
+
+function filled(config: object, key: string): boolean {
+  const value: unknown = Reflect.get(config, key);
+  const present = (item: unknown): boolean =>
+    typeof item === 'string' ? item.trim() !== '' : item != null;
+  return Array.isArray(value) ? value.some(present) : present(value);
+}
+
+/**
+ * The required settings a provider's configuration leaves empty. Every provider needs a client id (TikTok calls it
+ * `clientKey`) and a client secret, unless its token endpoint authentication sends none (`none`, `private_key_jwt`).
+ * A `genericOAuth()` provider also needs where to sign in: a `discoveryUrl`, or an `authorizationUrl` with a
+ * `tokenUrl` or its own `getToken`. Only presence is checked; no value is read into the result.
+ */
+export function missingProviderSettings(
+  config: unknown,
+  type: 'oidc' | 'social',
+  id: string,
+): string[] {
+  if (!config || typeof config !== 'object') return [];
+  const missing: string[] = [];
+  const clientId = id === 'tiktok' ? 'clientKey' : 'clientId';
+  if (!filled(config, clientId)) missing.push(clientId);
+  const tokenAuth: unknown = Reflect.get(config, 'tokenEndpointAuth');
+  const tokenAuthMethod: unknown =
+    tokenAuth && typeof tokenAuth === 'object'
+      ? Reflect.get(tokenAuth, 'method')
+      : undefined;
+  if (
+    !filled(config, 'clientSecret') &&
+    !(
+      typeof tokenAuthMethod === 'string' &&
+      SECRETLESS_TOKEN_AUTH.has(tokenAuthMethod)
+    )
+  )
+    missing.push('clientSecret');
+  if (type === 'oidc' && !filled(config, 'discoveryUrl')) {
+    if (!filled(config, 'authorizationUrl')) missing.push('discoveryUrl');
+    else if (!filled(config, 'tokenUrl') && !filled(config, 'getToken'))
+      missing.push('tokenUrl');
+  }
+  return missing;
+}
+
 /**
  * The single sign-on (`genericOAuth()`) and social providers the application configures, by id, without the ones a
- * plugin marked internal with `hideProvider()`.
+ * plugin marked internal with `hideProvider()`, each with the required settings it lacks.
  */
 export async function configuredProviders(
   authentication: Auth,
   hidden: ReadonlySet<string> = new Set(),
-): Promise<readonly { id: string; name: string; type: 'oidc' | 'social' }[]> {
+): Promise<readonly ConfiguredProvider[]> {
   const context =
     (await authentication.administrationContext()) as unknown as AuthContext;
-  const providers = new Map<
-    string,
-    { id: string; name: string; type: 'oidc' | 'social' }
-  >();
+  const providers = new Map<string, ConfiguredProvider>();
   const generic = pluginOptions(context.options, 'generic-oauth')?.config;
   if (Array.isArray(generic))
     for (const entry of generic) {
       const id: unknown = Reflect.get(entry as object, 'providerId');
       if (typeof id === 'string' && id)
-        providers.set(id, { id, name: id, type: 'oidc' });
+        providers.set(id, {
+          id,
+          name: id,
+          type: 'oidc',
+          missing: missingProviderSettings(entry, 'oidc', id),
+        });
     }
   for (const provider of context.socialProviders ?? [])
     if (!providers.has(provider.id))
@@ -130,8 +190,32 @@ export async function configuredProviders(
         id: provider.id,
         name: provider.name || provider.id,
         type: 'social',
+        missing: missingProviderSettings(
+          Reflect.get(provider, 'options'),
+          'social',
+          provider.id,
+        ),
       });
   return [...providers.values()].filter((provider) => !hidden.has(provider.id));
+}
+
+/** A provider-backed method's status: on while one provider is complete, `incomplete` while every one lacks a setting. */
+export function providersStatus(
+  providers: readonly ConfiguredProvider[],
+): AuthenticationSignInMethod['status'] {
+  if (!providers.length) return 'notConfigured';
+  return providers.some((provider) => !provider.missing.length)
+    ? 'enabled'
+    : 'incomplete';
+}
+
+function incompleteProviders(
+  providers: readonly ConfiguredProvider[],
+): Pick<AuthenticationSignInMethod, 'incompleteProviders'> {
+  const incomplete = providers
+    .filter((provider) => provider.missing.length)
+    .map((provider) => ({ id: provider.id, missing: provider.missing }));
+  return incomplete.length ? { incompleteProviders: incomplete } : {};
 }
 
 /**
@@ -158,12 +242,12 @@ export async function collectAuthenticationSettings(
     input.authentication,
     input.methods.hiddenProviders(),
   );
-  const oidcProviders = providers
-    .filter((provider) => provider.type === 'oidc')
-    .map((provider) => provider.id);
-  const socialProviders = providers
-    .filter((provider) => provider.type === 'social')
-    .map((provider) => provider.id);
+  const oidcProviders = providers.filter(
+    (provider) => provider.type === 'oidc',
+  );
+  const socialProviders = providers.filter(
+    (provider) => provider.type === 'social',
+  );
 
   const passwordSignIn = options.emailAndPassword?.enabled !== false;
   const username = pluginOptions(options, 'username');
@@ -224,10 +308,11 @@ export async function collectAuthenticationSettings(
         'Feishu, DingTalk, WeCom, Okta, Microsoft Entra ID and more',
       ),
       config: 'genericOAuth()',
-      status: oidcProviders.length ? 'enabled' : 'notConfigured',
+      status: providersStatus(oidcProviders),
       ...(oidcProviders.length ? { origin: originOf('auth.plugins') } : {}),
       signInEntry: true,
-      providers: oidcProviders,
+      providers: oidcProviders.map((provider) => provider.id),
+      ...incompleteProviders(oidcProviders),
       guide: 'sso',
     },
     {
@@ -238,12 +323,13 @@ export async function collectAuthenticationSettings(
         'Google, GitHub, Microsoft and more',
       ),
       config: 'socialProviders',
-      status: socialProviders.length ? 'enabled' : 'notConfigured',
+      status: providersStatus(socialProviders),
       ...(socialProviders.length
         ? { origin: originOf('auth.socialProviders') }
         : {}),
       signInEntry: true,
-      providers: socialProviders,
+      providers: socialProviders.map((provider) => provider.id),
+      ...incompleteProviders(socialProviders),
       guide: 'social',
     },
     {

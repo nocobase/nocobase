@@ -157,7 +157,8 @@ const koKR: LocaleResource<typeof enUS> = {
     passwordPolicy: '비밀번호가 현재 비밀번호 정책을 충족하지 않습니다.',
     required: '이 필드를 입력하세요',
     retry: '다시 시도',
-    revokeHint: '이 사용자는 다시 로그인해야 합니다.',
+    revokeHint:
+      '이 계정은 모든 브라우저와 기기에서 로그아웃됩니다. 계속 사용하려면 다시 로그인해야 합니다.',
     revokeRoleHint: '나열된 역할로 부여된 접근 권한이 제거됩니다.',
     revokeRoleTitle: '"{{name}}"의 역할을 취소할까요?',
     revokeSessions: '세션 취소',

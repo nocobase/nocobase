@@ -18,17 +18,19 @@ const esES: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: 'Sin guardar',
     reset: 'Restablecer valor predeterminado',
     willReset: 'Se restablece a {{value}}',
   },
   settings: {
-    shorthand: 'config.yml define {{path}} como un único valor; cámbielo allí.',
+    shorthand:
+      'config.yml establece {{setting}} en {{value}}. Elimínelo allí para cambiarlo aquí.',
     leaveDescription: 'Se perderán los cambios que aún no se han guardado.',
     leave: 'Descartar y salir',
     loadFailed: 'No se pudo cargar la configuración.',
-    savedNow: 'Guardado. Recargue la página para ver el cambio.',
-    reloadPage: 'Recargar',
+    saved: 'Guardado.',
+    savedReloading: 'Guardado. Recargando la página para aplicar el cambio…',
+    savedRestart:
+      'Guardado. El cambio se aplicará cuando se reinicie la aplicación.',
     pendingRestart:
       'Algunos cambios guardados se aplicarán cuando se reinicie la aplicación.',
     invalid: 'Revise estos valores: {{settings}}',
@@ -49,6 +51,7 @@ const esES: ConfigClientResource = {
     basics: { title: 'Información básica' },
     brand: {
       title: 'Marca',
+      logo: 'Logotipo',
       appTitle: 'Título de la aplicación',
       favicon: 'Icono de la pestaña',
       imagePlaceholder: '/logo.svg o https://…',
@@ -62,13 +65,13 @@ const esES: ConfigClientResource = {
     },
     appearance: {
       title: 'Esquema de color y tema',
-      scheme: 'Esquema de color',
+      scheme: 'Esquema de color predeterminado',
       schemes: {
         system: { title: 'Seguir al sistema' },
         light: { title: 'Claro' },
         dark: { title: 'Oscuro' },
       },
-      theme: 'Tema',
+      theme: 'Tema predeterminado',
       themes: { default: { title: 'Amplio' }, compact: { title: 'Compacto' } },
     },
     layout: {

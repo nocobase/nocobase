@@ -103,6 +103,16 @@ export function ToolQuota({
   let summary: ReactElement;
   if (own.marks.length)
     summary = <QuotaLabel resetsAt={lastReset(own.marks)} reset />;
+  else if (tool === 'antigravity' && blocked > 0)
+    summary = (
+      <AgTag tone='red'>
+        {parts
+          .filter(({ view }) => view.marks.length)
+          .map(({ label }) => label)
+          .join(', ')}{' '}
+        · {t('runtimes.quota.reached')}
+      </AgTag>
+    );
   else if (blocked > 0)
     summary = (
       <AgTag tone='red'>
@@ -124,7 +134,7 @@ export function ToolQuota({
     summary = (
       <span
         data-level={level}
-        className='text-xs text-muted-foreground tabular-nums data-[level=full]:font-medium data-[level=full]:text-destructive data-[level=warn]:font-medium data-[level=warn]:text-amber-700 dark:data-[level=warn]:text-amber-300'
+        className='text-xs text-muted-foreground tabular-nums data-[level=full]:font-medium data-[level=full]:text-destructive data-[level=warn]:font-medium data-[level=warn]:text-chart-4'
       >
         {t('runtimes.quota.percent', { percent: Math.round(highest) })}
       </span>

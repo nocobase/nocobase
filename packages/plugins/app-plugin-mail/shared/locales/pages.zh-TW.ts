@@ -387,7 +387,8 @@ const pagesZhTW: MailPagesResource = {
         syncBatchSizeEffect:
           '每次讀取多少封郵件。如果提供者提示請求過多，就調小一些。',
         logRetention: '日誌保留',
-        logRetentionEffect: '同步日誌和傳送日誌保留多久。不會刪除郵件。',
+        logRetentionEffect:
+          '同步日誌和傳送日誌保留多久，填 0 永久保留。不會刪除郵件。',
         oauthCallbackUrl: 'OAuth 回呼網址',
         oauthCallbackUrlEffect:
           '新增 Gmail 或 Microsoft 365 提供者時，把它填到 Google 或 Microsoft 的主控台。',
@@ -396,18 +397,18 @@ const pagesZhTW: MailPagesResource = {
         minutes: '{{count}} 分鐘',
         days: '{{count}} 天',
         keepForever: '永久保留',
-        automaticSyncIntervalInput: '自動同步間隔（分鐘）',
-        logRetentionInput: '日誌保留（天，0 為永久保留）',
+        minutesUnit: '分鐘',
+        messagesUnit: '封',
+        daysUnit: '天',
         saved: '設定已儲存',
         push: '即時接收新郵件',
         pushEffect:
           'Gmail 和 Microsoft 365 一有新郵件就通知本應用程式，不用等下次檢查。需要公開的 HTTPS 位址。',
-        pushEnable: '即時接收新郵件',
         pushAddress: '接收通知的位址',
         pushGmailAddress: '填到 Google Cloud 的位址',
         pushGmailHint: '儲存前先複製到 Pub/Sub 的推送訂閱中，儲存後不再顯示。',
         pushGmailTopic: '還需編輯 {{name}}，在「進階」中填寫推送主題。',
-        pushRegenerate: '重新產生位址',
+        pushRegenerate: '產生新位址',
         setByEnvironment: '由環境變數 {{name}} 設定',
       },
       change: {
@@ -420,6 +421,8 @@ const pagesZhTW: MailPagesResource = {
         addTitle: '新增提供者',
         editTitle: '編輯提供者',
         save: '儲存',
+        discard: '放棄變更',
+        unsaved: '有未儲存的變更',
         cancel: '取消',
         keepSecret: '保持不變',
         advanced: '進階',

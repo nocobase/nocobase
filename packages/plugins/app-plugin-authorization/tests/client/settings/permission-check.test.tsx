@@ -295,7 +295,35 @@ const count = (state: Fixture, path: string) =>
 
 it('lays out what a member may do as the role editor does, reading each part once', async () => {
   const user = userEvent.setup();
-  const state = fixture();
+  const table = (scope: unknown, allFields: boolean, reason: unknown) => ({
+    effect: 'conditional',
+    conditions: { type: 'database', collection: 'projects', scope, allFields },
+    reasons: [reason],
+  });
+  const state = fixture({
+    batch: (check) =>
+      check.action === 'read'
+        ? table(true, true, {
+            code: 'UNRESTRICTED_ACCESS',
+            message: 'Unrestricted access allows projects.read',
+          })
+        : check.action === 'create'
+          ? table(true, true, sales)
+          : check.action === 'update'
+            ? table(
+                {
+                  root: {
+                    kind: 'condition',
+                    path: ['ownerId'],
+                    operator: '$eq',
+                    value: 'u1',
+                  },
+                },
+                true,
+                sales,
+              )
+            : undefined,
+  });
   await renderWithApp(page(), {
     route: '/permission-check',
     fetch: fetch(state),
@@ -345,6 +373,23 @@ it('lays out what a member may do as the role editor does, reading each part onc
   expect(count(state, 'authorization/inspector/configuredAccess')).toBe(1);
   expect(count(state, 'authorization/inspector/options')).toBe(1);
   expect(count(state, 'authorization/sharingRules')).toBe(1);
+
+  // The debug view tells a table reached whole, by an unrestricted role or a grant, from one a scope limits.
+  const debug = document.querySelector(
+    '[data-slot=permission-check-low-level]',
+  ) as HTMLElement;
+  await user.click(within(debug).getByText(words.lowLevel.title));
+  const lines = await within(debug).findAllByRole('listitem');
+  expect(
+    lines
+      .filter((line) => line.hasAttribute('data-effect'))
+      .map((line) => line.textContent),
+  ).toEqual([
+    `read → ${words.lowLevel.unrestricted} · ${words.lowLevel.everything}`,
+    `create → ${words.lowLevel.everything} · Sales`,
+    'update → conditional · Sales · ownerId = "u1"',
+    'delete → deny',
+  ]);
   expect(state.writes).toEqual([]);
 });
 
@@ -533,7 +578,11 @@ it('checks an API key as a credential: no page access, and its holder’s roles'
       types: [],
       resources: [],
       identity: { subjects: [] },
-      sets: [{ key: 'sales', title: 'Sales', sources: [] }],
+      sets: [
+        { key: 'sales', title: 'Sales', sources: [] },
+        // The key's own set carries the key's name: it is not a role.
+        { key: 'system-key-k1', title: 'Robot', hidden: true, sources: [] },
+      ],
       credential: {
         keyId: 'k1',
         holder: { type: 'user', id: 'robot' },
@@ -571,6 +620,11 @@ it('checks an API key as a credential: no page access, and its holder’s roles'
   expect(await screen.findByText(words.pickKey)).toBeVisible();
   await user.click(await screen.findByRole('button', { name: 'Pick the key' }));
   expect(await screen.findByText(words.key.roles)).toBeVisible();
+  expect(document.querySelector('[data-slot=checked-roles]')?.textContent).toBe(
+    'Sales',
+  );
+  expect(screen.getByText(words.key.ownSetTitle)).toBeVisible();
+  expect(document.body).not.toHaveTextContent('Robot');
   const summary = await screen.findByRole('region', { name: words.summary });
   expect(summary).not.toHaveTextContent(editorWords.menusTab);
   expect(screen.queryByRole('tab', { name: editorWords.menusTab })).toBeNull();
@@ -866,7 +920,11 @@ it('gives a key only the extension tabs for keys, listing no more than the key m
       types: [],
       resources: [],
       identity: { subjects: [] },
-      sets: [{ key: 'sales', title: 'Sales', sources: [] }],
+      sets: [
+        { key: 'sales', title: 'Sales', sources: [] },
+        // The key's own set carries the key's name: it is not a role.
+        { key: 'system-key-k1', title: 'Robot', hidden: true, sources: [] },
+      ],
       credential: {
         keyId: 'k1',
         holder: { type: 'user', id: 'u1' },

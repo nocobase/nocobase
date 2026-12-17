@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import mcpEnUS from './mcp.en-US.js';
 import shellEnUS from './shell.en-US.js';
 import panelEnUS from './panel.en-US.js';
 import { withPluralForms } from './plural-forms.js';
@@ -2468,7 +2469,13 @@ const jaJP: LocaleResource<typeof enUS> = {
         prices: 'モデルの価格',
         services: 'モデルサービス',
         skills: 'スキル',
+        mcp: 'MCP アクセス',
       },
+    },
+    mcpUse: {
+      title: '使用',
+      description:
+        'MCP アクセスを通じて外部の AI クライアントをアプリケーションに接続します。呼び出し元に許可された範囲に限られます。',
     },
     actions: {
       read: '表示',
@@ -2479,6 +2486,8 @@ const jaJP: LocaleResource<typeof enUS> = {
         'モデルサービスの管理ではプロバイダーのキーを書き込みます。人のみが実行できます。',
       cliUse:
         'アプリ CLI のインストールにはサインインした本人が必要です。API キーではダウンロードトークンを発行できません。',
+      mcpManage:
+        'MCP アクセスの公開範囲の変更はサインインしたユーザー本人が行う必要があり、API キーでは行えません。',
     },
     keyScopes: {
       agents: {
@@ -2582,6 +2591,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     total: '全 {{count}} 件',
   },
   cli: shellEnUS.cli,
+  mcp: mcpEnUS.mcp,
 };
 
 export default jaJP;

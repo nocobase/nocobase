@@ -1,4 +1,9 @@
 import { withoutSubmittedDrafts } from '../lib/mail-pending-delivery.js';
+import {
+  mailMessageListRow,
+  mailMessageListRowKey,
+  type MailMessageListRow,
+} from '../../shared/message-rows.js';
 import { ApiClientError } from '@nocobase/app-client';
 import {
   useCallback,
@@ -41,7 +46,7 @@ export function useMailWorkspaceData({
   setError,
   onFocus,
 }: MailWorkspaceDataOptions): MailWorkspaceData {
-  const [messages, setMessages] = useState<readonly MailMessageSummary[]>([]);
+  const [rows, setRows] = useState<readonly MailMessageListRow[]>([]);
   const [total, setTotal] = useState<number>();
   const [nextCursor, setNextCursor] = useState<string>();
   const [pageCursors, setPageCursors] = useState<
@@ -114,10 +119,11 @@ export function useMailWorkspaceData({
             const matches = (item: MailMessageSummary): boolean =>
               item.accountId === updated.accountId && item.id === updated.id;
             // Patch only read state so other edits made while this request ran survive.
-            setMessages((current) =>
-              current.map((item) =>
-                matches(item) ? { ...item, read: updated.read } : item,
-              ),
+            setRows((current) =>
+              patchRowMessages(current, matches, (item) => ({
+                ...item,
+                read: updated.read,
+              })),
             );
             setConversation((current) =>
               current.map((item) =>
@@ -159,7 +165,7 @@ export function useMailWorkspaceData({
       ? ++conversationRequestIdRef.current
       : conversationRequestIdRef.current;
     void Promise.allSettled([
-      mail.listMessages({
+      mail.listConversations({
         ...messageQuery,
         pageToken: pageCursors[pageIndex],
       }),
@@ -183,7 +189,7 @@ export function useMailWorkspaceData({
           return;
         }
         const page = listResult.value;
-        setMessages(withoutSubmittedDrafts(page.items));
+        setRows(withoutSubmittedDraftRows(page.items));
         setTotal(page.total);
         setNextCursor(page.nextCursor);
         if (detailResult.status === 'rejected') {
@@ -205,19 +211,11 @@ export function useMailWorkspaceData({
           refreshSelection &&
           conversationRequestId === conversationRequestIdRef.current
         ) {
-          const updated = page.items.find(
-            (item) =>
-              item.id === selected.id && item.accountId === selected.accountId,
-          );
           // A conversation can gain a different representative after new mail arrives.
-          const representative =
-            updated ??
-            page.items.find(
-              (item) =>
-                selected.conversationId &&
-                item.accountId === selected.accountId &&
-                item.conversationId === selected.conversationId,
-            );
+          const selectedKey = mailMessageListRowKey(selected);
+          const representative = page.items.find(
+            (row) => row.key === selectedKey,
+          )?.message;
           const retainedSelection = detail?.items.length
             ? (representative ?? selected)
             : undefined;
@@ -250,7 +248,7 @@ export function useMailWorkspaceData({
       .then(() => {
         if (messageRequestIdRef.current !== requestId) return undefined;
         setLoadingMessages(true);
-        setMessages([]);
+        setRows([]);
         setTotal(undefined);
         setNextCursor(undefined);
         setPageCursors([undefined]);
@@ -268,13 +266,13 @@ export function useMailWorkspaceData({
         }
         return accountCount === 0
           ? { items: [], nextCursor: undefined, total: 0 }
-          : mail.listMessages(messageQuery);
+          : mail.listConversations(messageQuery);
       })
       .then(
         (page) => {
           if (!page || messageRequestIdRef.current !== requestId) return;
           settledMessageQueryRef.current = messageQuery;
-          setMessages(withoutSubmittedDrafts(page.items));
+          setRows(withoutSubmittedDraftRows(page.items));
           setTotal(page.total);
           setNextCursor(page.nextCursor);
           setSelected(undefined);
@@ -361,10 +359,10 @@ export function useMailWorkspaceData({
     setLoadingMessages(true);
     setError(undefined);
     void mail
-      .listMessages({ ...messageQuery, pageToken: cursor })
+      .listConversations({ ...messageQuery, pageToken: cursor })
       .then((page) => {
         if (messageRequestIdRef.current !== requestId) return;
-        setMessages(withoutSubmittedDrafts(page.items));
+        setRows(withoutSubmittedDraftRows(page.items));
         setTotal(page.total);
         setNextCursor(page.nextCursor);
         setPageCursors((current) => [...current.slice(0, targetIndex), cursor]);
@@ -434,11 +432,11 @@ export function useMailWorkspaceData({
     setConversation((current) =>
       current.map((message) => (message.id === updated.id ? updated : message)),
     );
-    setMessages((current) =>
-      current.map((message) =>
-        message.id === updated.id
-          ? { ...updated, subjectCount: message.subjectCount }
-          : message,
+    setRows((current) =>
+      patchRowMessages(
+        current,
+        (message) => message.id === updated.id,
+        (message) => ({ ...updated, subjectCount: message.subjectCount }),
       ),
     );
     setSelected((current) => (current?.id === updated.id ? updated : current));
@@ -461,7 +459,7 @@ export function useMailWorkspaceData({
   const resetMailbox = useCallback((): void => {
     cancelRequests();
     clearSelection();
-    setMessages([]);
+    setRows([]);
     setTotal(undefined);
     setNextCursor(undefined);
     setPageCursors([undefined]);
@@ -472,7 +470,7 @@ export function useMailWorkspaceData({
   }, [cancelRequests, clearSelection]);
 
   return {
-    messages,
+    rows,
     total,
     nextCursor,
     pageIndex,
@@ -494,7 +492,8 @@ export function useMailWorkspaceData({
 }
 
 interface MailWorkspaceData {
-  readonly messages: readonly MailMessageSummary[];
+  /** The page's rows, one per conversation or message outside one. */
+  readonly rows: readonly MailMessageListRow[];
   readonly total: number | undefined;
   readonly nextCursor: string | undefined;
   readonly pageIndex: number;
@@ -515,6 +514,29 @@ interface MailWorkspaceData {
   readonly clearSelection: () => void;
   readonly resetMailbox: () => void;
   readonly cancelRequests: () => void;
+}
+
+/** The rows without drafts this browser has already submitted for delivery; a draft is always a row of its own. */
+function withoutSubmittedDraftRows(
+  rows: readonly MailMessageListRow[],
+): readonly MailMessageListRow[] {
+  const kept = new Set(withoutSubmittedDrafts(rows.map((row) => row.message)));
+  return rows.filter((row) => kept.has(row.message));
+}
+
+/** Changes the matching messages of the rows and recomputes what those rows show. */
+function patchRowMessages(
+  rows: readonly MailMessageListRow[],
+  matches: (message: MailMessageSummary) => boolean,
+  patch: (message: MailMessageSummary) => MailMessageSummary,
+): readonly MailMessageListRow[] {
+  return rows.map((row) => {
+    if (!row.messages.some(matches)) return row;
+    const [newest, ...older] = row.messages.map((message) =>
+      matches(message) ? patch(message) : message,
+    );
+    return mailMessageListRow([newest, ...older]);
+  });
 }
 
 async function reloadConversation(

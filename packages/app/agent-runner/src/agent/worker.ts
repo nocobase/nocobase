@@ -1046,6 +1046,9 @@ export class RunWorker {
           'sessionUnavailable',
           'The original session id was not reported. Restore the session or explicitly change Agent.',
         );
+      // Antigravity reports a snapshot per prompt. A prior successful turn's depleted window
+      // must not extend the wait on a later turn with a different reset.
+      if (payload.tool.kind === 'antigravity') this.quota = undefined;
       const handle = adapter.start({
         ...(payload.outputBlocks ? { outputBlocks: true } : {}),
         strictSession: payload.session?.strict,

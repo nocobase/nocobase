@@ -1,9 +1,20 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { Inbox } from 'lucide-react';
 import type { MouseEvent, ReactElement, ReactNode } from 'react';
 
 import { cn } from '../lib/utils.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { Checkbox } from './ui/checkbox.js';
+import { Empty, EmptyMedia, EmptyTitle } from './ui/empty.js';
+import { Skeleton } from './ui/skeleton.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './ui/table.js';
 
 /** One column of a `MailDataList`. */
 export interface MailDataListColumn<T> {
@@ -28,7 +39,8 @@ export interface MailDataListSelection<T> {
 
 /**
  * Rows as a table on a wide screen and as one card per row on a phone, so nothing scrolls sideways. Each card shows
- * every column with its heading as the label; a column without a heading, such as the actions, closes the card.
+ * every column that has a value, with its heading as the label; a column without a heading, such as the actions, closes
+ * the card.
  */
 export function MailDataList<T>({
   columns,
@@ -48,7 +60,7 @@ export function MailDataList<T>({
   readonly rowKey: (row: T) => string;
   /** `data-slot` of each row and card, for tests and styling. */
   readonly slot?: string;
-  /** The first page is loading: say so instead of "Nothing to show". Later pages keep their rows, dimmed. */
+  /** The first page is loading: placeholders instead of "Nothing to show". Later pages keep their rows, dimmed. */
   readonly loading?: boolean;
   readonly empty?: ReactNode;
   readonly className?: string;
@@ -69,9 +81,6 @@ export function MailDataList<T>({
         onRowClick(row);
       }
     : undefined;
-  const clickable = onRowClick
-    ? 'cursor-pointer transition-colors hover:bg-muted/40'
-    : undefined;
   const rowCheckbox = (row: T, className?: string): ReactNode =>
     selection ? (
       <Checkbox
@@ -82,89 +91,106 @@ export function MailDataList<T>({
       />
     ) : null;
   const columnCount = columns.length + (selection ? 1 : 0);
-  const placeholder = loading
-    ? t('pages.loading', { defaultValue: 'Loading…' })
-    : (empty ?? t('pages.empty', { defaultValue: 'Nothing to show.' }));
+  const placeholder = loading ? (
+    <div
+      aria-label={t('pages.loading', { defaultValue: 'Loading…' })}
+      className='grid gap-4 px-3 py-4'
+      role='status'
+    >
+      {['w-2/3', 'w-1/2', 'w-3/5'].map((width) => (
+        <Skeleton className={cn('h-4', width)} key={width} />
+      ))}
+    </div>
+  ) : (
+    <Empty
+      className='min-h-24 flex-none flex-row gap-2 rounded-none px-4 py-6 text-pretty'
+      role='status'
+    >
+      <EmptyMedia className='mb-0 size-4 text-muted-foreground'>
+        <Inbox aria-hidden='true' className='size-4' />
+      </EmptyMedia>
+      <EmptyTitle className='text-muted-foreground'>
+        {empty ?? t('pages.empty', { defaultValue: 'Nothing to show.' })}
+      </EmptyTitle>
+    </Empty>
+  );
   return (
     <div
       aria-busy={loading || undefined}
       className={cn(
-        'overflow-hidden rounded-xl border transition-opacity',
+        'overflow-hidden rounded-lg border transition-opacity',
         loading && rows.length > 0 && 'opacity-60',
         className,
       )}
     >
-      <table
-        className={cn(
-          'hidden w-full text-left text-sm md:table',
-          tableClassName,
-        )}
-      >
-        <thead className='border-b bg-muted/40 text-xs text-muted-foreground'>
-          <tr>
-            {selection ? (
-              <th className='w-10 px-4 py-3'>
-                <Checkbox
-                  aria-label={selection.selectAllLabel}
-                  checked={selection.allSelected}
-                  indeterminate={
-                    !selection.allSelected && selection.someSelected
+      <div className='hidden md:block'>
+        <Table className={tableClassName}>
+          <TableHeader>
+            <TableRow>
+              {selection ? (
+                <TableHead className='w-10'>
+                  <Checkbox
+                    aria-label={selection.selectAllLabel}
+                    checked={selection.allSelected}
+                    indeterminate={
+                      !selection.allSelected && selection.someSelected
+                    }
+                    onCheckedChange={selection.onSelectAll}
+                  />
+                </TableHead>
+              ) : null}
+              {columns.map((column) => (
+                <TableHead className={column.className} key={column.key}>
+                  {column.header}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length ? (
+              rows.map((row) => (
+                <TableRow
+                  className={cn(
+                    onRowClick && 'cursor-pointer',
+                    rowClassName?.(row),
+                  )}
+                  {...(slot ? { 'data-slot': slot } : {})}
+                  data-state={
+                    selection?.isSelected(row) ? 'selected' : undefined
                   }
-                  onCheckedChange={selection.onSelectAll}
-                />
-              </th>
-            ) : null}
-            {columns.map((column) => (
-              <th
-                className={cn('px-4 py-3 font-medium', column.className)}
-                key={column.key}
-              >
-                {column.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className='divide-y'>
-          {rows.length ? (
-            rows.map((row) => (
-              <tr
-                className={cn('align-top', clickable, rowClassName?.(row))}
-                data-slot={slot}
-                key={rowKey(row)}
-                onClick={rowClick?.(row)}
-              >
-                {selection ? (
-                  <td className='px-4 py-3'>{rowCheckbox(row)}</td>
-                ) : null}
-                {columns.map((column) => (
-                  <td
-                    className={cn('px-4 py-3', column.className)}
-                    key={column.key}
-                  >
-                    {column.cell(row)}
-                  </td>
-                ))}
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td
-                className='px-4 py-10 text-center text-muted-foreground'
-                colSpan={columnCount}
-              >
-                {placeholder}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+                  key={rowKey(row)}
+                  onClick={rowClick?.(row)}
+                >
+                  {selection ? <TableCell>{rowCheckbox(row)}</TableCell> : null}
+                  {columns.map((column) => (
+                    <TableCell
+                      // Long values wrap, so the table never scrolls sideways for them.
+                      className={cn('whitespace-normal', column.className)}
+                      key={column.key}
+                    >
+                      {column.cell(row)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow className='hover:bg-transparent'>
+                <TableCell className='p-0' colSpan={columnCount}>
+                  {placeholder}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
       <ul className='divide-y md:hidden'>
         {rows.length ? (
           rows.map((row) => (
             <li
               className={cn(
                 'flex gap-3 p-4 text-sm',
-                clickable,
+                onRowClick &&
+                  'cursor-pointer transition-colors hover:bg-muted/50',
                 rowClassName?.(row),
               )}
               data-slot={slot ? `${slot}-card` : undefined}
@@ -176,10 +202,11 @@ export function MailDataList<T>({
                 {columns.map((column) =>
                   column.header ? (
                     <div
-                      className='grid grid-cols-[7rem_1fr] items-start gap-3'
+                      // A value that renders nothing, such as the reason of a run that did not fail, takes no line.
+                      className='grid grid-cols-[7rem_1fr] items-start gap-3 has-[>:last-child:empty]:hidden'
                       key={column.key}
                     >
-                      <span className='text-xs text-muted-foreground'>
+                      <span className='text-xs leading-5 text-muted-foreground'>
                         {column.header}
                       </span>
                       <span className='min-w-0 break-words'>
@@ -187,7 +214,10 @@ export function MailDataList<T>({
                       </span>
                     </div>
                   ) : (
-                    <div className='flex justify-end' key={column.key}>
+                    <div
+                      className='flex justify-end empty:hidden'
+                      key={column.key}
+                    >
                       {column.cell(row)}
                     </div>
                   ),
@@ -196,9 +226,7 @@ export function MailDataList<T>({
             </li>
           ))
         ) : (
-          <li className='px-4 py-10 text-center text-sm text-muted-foreground'>
-            {placeholder}
-          </li>
+          <li>{placeholder}</li>
         )}
       </ul>
     </div>

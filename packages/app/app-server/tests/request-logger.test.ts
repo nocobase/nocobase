@@ -467,6 +467,7 @@ describe('requestLogger', () => {
       'agentRun',
     ],
     [{ 'x-nocobase-client': 'cli', 'x-api-key': 'hidden' }, 'cli'],
+    [{ 'x-nocobase-client': 'mcp', 'x-api-key': 'hidden' }, 'mcp'],
     [{ 'x-api-key': 'hidden', cookie: 'hidden' }, 'apiKey'],
     [{ cookie: 'hidden' }, 'browser'],
     [{}, 'anonymous'],

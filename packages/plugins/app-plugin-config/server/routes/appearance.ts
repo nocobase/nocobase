@@ -5,7 +5,9 @@ import {
 } from '@nocobase/app-plugin-authorization';
 import {
   configItemActions,
+  matchesConfigPath,
   type AppConfigAccessor,
+  type ConfigManifest,
 } from '@nocobase/app-server/config';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -30,6 +32,7 @@ import {
   isAppearanceSetting,
   type AppearanceField,
 } from '../../shared/settings.js';
+
 import {
   AppearanceInput,
   ConfigAppearanceSchema,
@@ -37,11 +40,45 @@ import {
   type ConfigAppearanceView,
 } from './schemas.js';
 
+const FIELD_PATHS: readonly string[] = Object.values(APPEARANCE_FIELDS);
+
+/**
+ * Whether the application lets a configuration path change at runtime, whatever value it holds now: the section's
+ * declared writable paths, less its read-only ones. An edition that does not offer a setting does not declare it.
+ */
+function declaresWritable(manifest: ConfigManifest, path: string): boolean {
+  const [section = '', ...rest] = path.split('.');
+  const rules = manifest.sections[section];
+  const relative = rest.join('.');
+  return (
+    rules !== undefined &&
+    rules.writable.some((pattern) => matchesConfigPath(pattern, relative)) &&
+    !rules.readonly.some((pattern) => matchesConfigPath(pattern, relative))
+  );
+}
+
+/**
+ * The page offers a field the application declares writable, and a parent config.yml sets as one value only when the
+ * application declares one of its fields, which that value then hides.
+ */
+function offeredOnPage(manifest: ConfigManifest, path: string): boolean {
+  if (!isAppearanceSetting(path)) return false;
+  return FIELD_PATHS.includes(path)
+    ? declaresWritable(manifest, path)
+    : FIELD_PATHS.some(
+        (field) =>
+          field.startsWith(`${path}.`) && declaresWritable(manifest, field),
+      );
+}
+
 const tags = ['Config'];
 
 type Config = AppConfigAccessor &
   Required<
-    Pick<AppConfigAccessor, 'items' | 'revisions' | 'status' | 'update'>
+    Pick<
+      AppConfigAccessor,
+      'items' | 'manifest' | 'revisions' | 'status' | 'update'
+    >
   >;
 
 const allow =
@@ -70,13 +107,14 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     /** The settings as the caller may use them: without `manage`, or with the store off, no change is offered. */
     const read = (canManage: boolean): ConfigAppearanceView => {
       const storeEnabled = config.status().store.name !== 'none';
+      const manifest = config.manifest();
       return {
         revision: config.revisions().store,
         storeEnabled,
         canManage,
         items: config
           .items()
-          .filter((item) => isAppearanceSetting(item.path))
+          .filter((item) => offeredOnPage(manifest, item.path))
           .map(({ storeWritable, stored, ...item }) => ({
             ...item,
             actions: configItemActions(
@@ -123,7 +161,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           'x-agent-read-opt-out':
             'Application-wide presentation settings belong to administrators; the built-in Agent does not read them.',
           description:
-            'Returns the application name, logos, color scheme, theme, layout and default language with where each value comes from, the languages the application offers, and the store `revision` to send back with a change. Requires `resource:config.appearance` `read`.',
+            'Returns the application name, logos, color scheme, theme, layout and default language the application lets change at runtime, with where each value comes from, the languages the application offers, and the store `revision` to send back with a change. Requires `resource:config.appearance` `read`.',
           responses: {
             200: dataResponse(ConfigAppearanceSchema),
             ...apiErrorResponses,

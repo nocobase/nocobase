@@ -47,7 +47,13 @@ const frFR: LocaleResource<typeof enUS> = {
         prices: 'Tarifs des modèles',
         services: 'Services modèles',
         skills: 'Compétences',
+        mcp: 'Serveur MCP',
       },
+    },
+    mcpUse: {
+      title: 'Utiliser',
+      description:
+        "Connecter des clients d'IA externes à l'application via son serveur MCP, dans la limite de ce que l'appelant peut faire.",
     },
     actions: {
       read: 'Afficher',
@@ -58,6 +64,8 @@ const frFR: LocaleResource<typeof enUS> = {
         'Gérer les services de modèles écrit des clés de fournisseurs ; seule une personne peut le faire.',
       cliUse:
         'L’installation de la CLI de l’application nécessite une personne connectée ; les clés API ne peuvent pas émettre de jetons de téléchargement.',
+      mcpManage:
+        "Modifier ce qu'expose le serveur MCP nécessite une personne connectée ; les clés d'API ne le peuvent pas.",
     },
     keyScopes: {
       agents: {

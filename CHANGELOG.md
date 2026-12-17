@@ -2,6 +2,27 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-17.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.2)
+
+### 🎉 New Features
+
+- **[App foundation]** Plugins can add commands under another plugin's CLI topic and pages under its layout, and CLI help stays available when a target plugin is missing. ([#12212](https://github.com/nocobase/nocobase/pull/12212))
+
+### 🚀 Improvements
+
+- **[App host]** Restore only the files of a complete backup on an App Host, leaving its databases untouched. ([#12193](https://github.com/nocobase/nocobase/pull/12193))
+- **[CLI]** Application releases pack and install faster with native tar and optional pigz, and unsafe archive entries are rejected before extraction. ([#12210](https://github.com/nocobase/nocobase/pull/12210))
+- **[Organization]**
+  - Collapse Organization settings pages into a default-collapsed Organization submenu in System settings. ([#12224](https://github.com/nocobase/nocobase/pull/12224))
+  - Stop preinstalling and enabling the Organization plugin in new applications; install and register `@nocobase/app-plugin-organization` on demand. ([#12226](https://github.com/nocobase/nocobase/pull/12226))
+
+### 🐛 Bug Fixes
+
+- **[Agent runner]** ACP tasks now report exhausted quotas, and Antigravity shows usage by model group and retains token counts when interrupted. ([#12196](https://github.com/nocobase/nocobase/pull/12196))
+- **[Backup]** Back up and restore one KingbaseES tenant without changing other schemas in the same database. ([#12218](https://github.com/nocobase/nocobase/pull/12218))
+- **[Skills]** Prevent `pnpm install` from creating `node_modules` symlinks inside `.agents/skills/`, avoiding coding-agent startup timeouts when scanning skills. ([#12221](https://github.com/nocobase/nocobase/pull/12221))
+- **[Agents]** New chats in the side panel now default to the agent last used to start a conversation on My conversations, even after a reload. ([#12222](https://github.com/nocobase/nocobase/pull/12222))
+
 ## [nocobase-v3-beta/2026-12-17.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.1)
 
 ### 🎉 New Features

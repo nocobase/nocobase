@@ -46,6 +46,17 @@ export function defineCliPlugin(
       `CLI plugin ${packageName} has no usable topic: "${topic}" is not lower-case kebab-case.`,
     );
   }
+  if (definition.topic !== undefined && definition.extendsTopic !== undefined) {
+    throw new Error(
+      `CLI plugin ${packageName} cannot declare both topic and extendsTopic.`,
+    );
+  }
+  const extendsTopic = definition.extendsTopic?.trim();
+  if (extendsTopic !== undefined && !TOPIC_PATTERN.test(extendsTopic)) {
+    throw new Error(
+      `CLI plugin ${packageName} declares invalid extendsTopic "${definition.extendsTopic}": must be lower-case kebab-case.`,
+    );
+  }
   if (definition.topic !== undefined && definition.topic.trim() !== topic) {
     throw new Error(
       `CLI plugin ${packageName} declares topic "${definition.topic}", but a plugin's topic is its package name ` +
@@ -53,6 +64,7 @@ export function defineCliPlugin(
         `to "${topic}".`,
     );
   }
+  const effectiveTopic = extendsTopic ?? topic;
 
   const buildHooks = normalizeHooks<AppBuildHookStage>(
     packageName,
@@ -73,7 +85,7 @@ export function defineCliPlugin(
   for (const name of Object.keys(definition.devCommands ?? {})) {
     if (definition.commands?.[name] !== undefined) {
       throw new Error(
-        `CLI command "${topic} ${name}" from ${packageName} is declared in both commands and devCommands.`,
+        `CLI command "${effectiveTopic} ${name}" from ${packageName} is declared in both commands and devCommands.`,
       );
     }
   }
@@ -101,7 +113,7 @@ export function defineCliPlugin(
     // names oclif internals rather than the plugin. Rejecting it here names the plugin and the command instead.
     if (typeof command?.run !== 'function') {
       throw new Error(
-        `CLI command "${topic} ${name}" from ${packageName} is not an oclif Command class.`,
+        `CLI command "${effectiveTopic} ${name}" from ${packageName} is not an oclif Command class.`,
       );
     }
   }
@@ -128,12 +140,12 @@ export function defineCliPlugin(
     }
     if (!commands.some(([command]) => command.startsWith(`${name}:`))) {
       throw new Error(
-        `CLI plugin ${packageName} describes topic "${topic} ${name.split(':').join(' ')}", but no command is under it.`,
+        `CLI plugin ${packageName} describes topic "${effectiveTopic} ${name.split(':').join(' ')}", but no command is under it.`,
       );
     }
     if (typeof description !== 'string' || !description.trim()) {
       throw new Error(
-        `CLI topic "${topic} ${name.split(':').join(' ')}" from ${packageName} needs a one-line description.`,
+        `CLI topic "${effectiveTopic} ${name.split(':').join(' ')}" from ${packageName} needs a one-line description.`,
       );
     }
     topics[name] = description.trim();
@@ -142,6 +154,7 @@ export function defineCliPlugin(
   return Object.freeze({
     packageName,
     topic,
+    ...(extendsTopic === undefined ? {} : { extendsTopic }),
     ...(definition.description === undefined
       ? {}
       : { description: definition.description }),

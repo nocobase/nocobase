@@ -7,6 +7,8 @@ import {
   Sun,
   type LucideIcon,
 } from 'lucide-react';
+import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
+import { cn } from 'cn';
 import {
   useId,
   useSyncExternalStore,
@@ -28,10 +30,11 @@ import { Switch } from '#components/ui/switch';
 
 import type { Translate } from '../../lib/format.js';
 import { fieldsOf, type Field, type SettingsFormProps } from './fields.js';
-import { LockNote, ResetButton, Unsaved } from './setting-field.js';
+import { ChoiceCard, ModeThumbnail, PresetPreview } from './choice-cards.js';
+import { LockNote, ResetButton } from './setting-field.js';
 
 const LOGOS = ['light', 'dark', 'mark', 'markDark'] as const;
-const SCHEMES = ['system', 'light', 'dark'] as const;
+const SCHEMES = ['light', 'dark', 'system'] as const;
 const SIDEBARS = ['sidebar', 'floating', 'inset'] as const;
 const ENTRIES = ['sidebar', 'header', 'none'] as const;
 const OPEN_MODES = ['page', 'dialog'] as const;
@@ -203,7 +206,11 @@ export function AppearanceForm({
             </div>
           ) : (
             logoShorthand.item && (
-              <ShorthandNote path={logoShorthand.path} t={t} />
+              <ShorthandNote
+                field={logoShorthand}
+                setting={t('clientPanel.brand.logo')}
+                t={t}
+              />
             )
           )}
           <SwitchField
@@ -215,32 +222,51 @@ export function AppearanceForm({
         </Card>
 
         <Card title={t('clientPanel.appearance.title')}>
-          <Choices
+          <CardChoices
             field={scheme}
             label={t('clientPanel.appearance.scheme')}
-            options={SCHEMES.map((value) => ({
-              value,
-              title: t(`clientPanel.appearance.schemes.${value}.title`),
-              icon: SCHEME_ICONS[value],
-            }))}
             fallback='system'
+            className='sm:grid-cols-3'
             t={t}
-          />
+          >
+            {SCHEMES.map((value) => {
+              const Icon = SCHEME_ICONS[value];
+              return (
+                <ChoiceCard
+                  key={value}
+                  value={value}
+                  preview={<ModeThumbnail mode={value} />}
+                >
+                  <Icon aria-hidden='true' className='size-4 shrink-0' />
+                  <span className='truncate'>
+                    {t(`clientPanel.appearance.schemes.${value}.title`)}
+                  </span>
+                </ChoiceCard>
+              );
+            })}
+          </CardChoices>
           {themes.length > 0 && (
-            <Choices
+            <CardChoices
               field={theme}
               label={t('clientPanel.appearance.theme')}
-              options={themes.map((value) => ({
-                value,
-                title: KNOWN_THEMES.has(value)
-                  ? t(`clientPanel.appearance.themes.${value}.title`)
-                  : value,
-              }))}
               fallback={defaultTheme}
-              swatch
-              compact
+              className='sm:grid-cols-2'
               t={t}
-            />
+            >
+              {themes.map((value) => (
+                <ChoiceCard
+                  key={value}
+                  value={value}
+                  preview={<PresetPreview preset={value} />}
+                >
+                  <span className='truncate'>
+                    {KNOWN_THEMES.has(value)
+                      ? t(`clientPanel.appearance.themes.${value}.title`)
+                      : value}
+                  </span>
+                </ChoiceCard>
+              ))}
+            </CardChoices>
           )}
         </Card>
 
@@ -282,35 +308,40 @@ export function AppearanceForm({
               t={t}
             />
           )}
-          <div className='space-y-2'>
-            <p className='text-sm font-medium'>
-              {t('clientPanel.layout.footer')}
-            </p>
-            {hasFooterFields ? (
-              <div className='grid gap-3 md:grid-cols-3'>
-                <TextField
-                  field={footerTitle}
-                  label={t('clientPanel.layout.footerTitle')}
+          {/* The footer's own text is declared only where the application offers it (Professional and Enterprise). */}
+          {(hasFooterFields || footerShorthand.item) && (
+            <div className='space-y-2'>
+              <p className='text-sm font-medium'>
+                {t('clientPanel.layout.footer')}
+              </p>
+              {hasFooterFields ? (
+                <div className='grid gap-3 md:grid-cols-3'>
+                  <TextField
+                    field={footerTitle}
+                    label={t('clientPanel.layout.footerTitle')}
+                    t={t}
+                  />
+                  <TextField
+                    field={footerSubtitle}
+                    label={t('clientPanel.layout.footerSubtitle')}
+                    t={t}
+                  />
+                  <TextField
+                    field={footerHref}
+                    label={t('clientPanel.layout.footerHref')}
+                    placeholder='https://'
+                    t={t}
+                  />
+                </div>
+              ) : (
+                <ShorthandNote
+                  field={footerShorthand}
+                  setting={t('clientPanel.layout.footer')}
                   t={t}
                 />
-                <TextField
-                  field={footerSubtitle}
-                  label={t('clientPanel.layout.footerSubtitle')}
-                  t={t}
-                />
-                <TextField
-                  field={footerHref}
-                  label={t('clientPanel.layout.footerHref')}
-                  placeholder='https://'
-                  t={t}
-                />
-              </div>
-            ) : (
-              footerShorthand.item && (
-                <ShorthandNote path={footerShorthand.path} t={t} />
-              )
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </Card>
         {saveBar}
       </div>
@@ -337,21 +368,33 @@ function Card({
   );
 }
 
-/** Says a group of fields is set as one value in config.yml, which is where it is changed. */
+/** The value config.yml gives, short enough to read in a sentence: a long address or inline image is cut. */
+function shownValue(value: unknown): string {
+  const shown = typeof value === 'string' ? value : JSON.stringify(value);
+  return shown.length > 48 ? `${shown.slice(0, 47)}…` : shown;
+}
+
+/**
+ * Says config.yml sets a group of fields as one value, which hides them here, and that removing it there brings them
+ * back.
+ */
 function ShorthandNote({
-  path,
+  field,
+  setting,
   t,
 }: {
-  readonly path: string;
+  readonly field: Field;
+  readonly setting: string;
   readonly t: Translate;
 }): ReactElement {
   return (
     <p
-      data-shorthand={path}
+      data-shorthand={field.path}
       className='rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground'
     >
       {t('settings.shorthand', {
-        path,
+        setting,
+        value: shownValue(field.value),
       })}
     </p>
   );
@@ -372,8 +415,10 @@ function TextField({
   readonly image?: boolean;
   readonly boxed?: boolean;
   readonly t: Translate;
-}): ReactElement {
+}): ReactElement | null {
   const id = useId();
+  // A setting the application does not offer has no item, and no control either.
+  if (!field.item) return null;
   const value = text(field.value);
   const src = image ? imageUrl(value) : '';
   return (
@@ -385,7 +430,6 @@ function TextField({
         <label htmlFor={id} className='text-xs font-medium'>
           {label}
         </label>
-        <Unsaved field={field} t={t} />
         <LockNote field={field} t={t} />
       </div>
       <div className='flex items-center gap-2'>
@@ -424,8 +468,10 @@ function SwitchField({
   readonly checked: boolean;
   readonly label: string;
   readonly t: Translate;
-}): ReactElement {
+}): ReactElement | null {
   const id = useId();
+  // A setting the application does not offer has no item, and no control either.
+  if (!field.item) return null;
   return (
     <div
       data-path={field.path}
@@ -436,7 +482,6 @@ function SwitchField({
           <label htmlFor={id} className='text-sm font-medium'>
             {label}
           </label>
-          <Unsaved field={field} t={t} />
           <LockNote field={field} t={t} />
         </div>
       </div>
@@ -458,14 +503,67 @@ interface Choice {
   readonly icon?: LucideIcon;
 }
 
+/** A setting's label with what is said beside it: that it is locked. */
+function ChoiceLabel({
+  field,
+  label,
+  t,
+}: {
+  readonly field: Field;
+  readonly label: string;
+  readonly t: Translate;
+}): ReactElement {
+  return (
+    <div className='flex flex-wrap items-center gap-1.5'>
+      <p className='text-sm font-medium' id={`${field.path}-label`}>
+        {label}
+      </p>
+      <LockNote field={field} t={t} />
+    </div>
+  );
+}
+
+/** Choices drawn as cards with a picture of each, as people's own Preferences page draws them. */
+function CardChoices({
+  field,
+  label,
+  fallback,
+  className,
+  t,
+  children,
+}: {
+  readonly field: Field;
+  readonly label: string;
+  /** What the application uses while the setting is empty. */
+  readonly fallback: string;
+  readonly className?: string;
+  readonly t: Translate;
+  readonly children: ReactNode;
+}): ReactElement | null {
+  // A setting the application does not offer has no item, and no control either.
+  if (!field.item) return null;
+  return (
+    <div data-path={field.path} className='space-y-2'>
+      <ChoiceLabel field={field} label={label} t={t} />
+      <RadioGroupPrimitive
+        aria-labelledby={`${field.path}-label`}
+        value={text(field.value) || fallback}
+        disabled={!field.editable}
+        onValueChange={(next) => typeof next === 'string' && field.set(next)}
+        className={cn('grid grid-cols-1 gap-3', className)}
+      >
+        {children}
+      </RadioGroupPrimitive>
+    </div>
+  );
+}
+
 /** A row of cards of which one is chosen, the way a radio group is. */
 function Choices({
   field,
   label,
   options,
   fallback,
-  compact = false,
-  swatch = false,
   t,
 }: {
   readonly field: Field;
@@ -473,27 +571,20 @@ function Choices({
   readonly options: readonly Choice[];
   /** What the application uses while the setting is empty. */
   readonly fallback: string;
-  readonly compact?: boolean;
-  /** Shows each option as a miniature page in its theme preset's own colors and spacing. */
-  readonly swatch?: boolean;
   readonly t: Translate;
-}): ReactElement {
+}): ReactElement | null {
+  // A setting the application does not offer has no item, and no control either.
+  if (!field.item) return null;
   const selected = text(field.value) || fallback;
   return (
     <div data-path={field.path} className='space-y-2'>
-      <div className='flex flex-wrap items-center gap-1.5'>
-        <p className='text-sm font-medium' id={`${field.path}-label`}>
-          {label}
-        </p>
-        <Unsaved field={field} t={t} />
-        <LockNote field={field} t={t} />
-      </div>
+      <ChoiceLabel field={field} label={label} t={t} />
       <RadioGroup
         aria-labelledby={`${field.path}-label`}
         value={selected}
         disabled={!field.editable}
         onValueChange={(next) => typeof next === 'string' && field.set(next)}
-        className={`grid gap-2 ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'sm:grid-cols-3'}`}
+        className='grid gap-2 sm:grid-cols-3'
       >
         {options.map(({ value, title, description, icon: Icon }) => (
           <FieldLabel
@@ -508,7 +599,6 @@ function Choices({
                 aria-hidden
               />
             )}
-            {swatch && <PresetSwatch preset={value} />}
             <span className='min-w-0'>
               <span className='block text-sm font-medium'>{title}</span>
               {description && (
@@ -692,30 +782,4 @@ function resolveLogo(value: {
     mark: value.mark || base,
     markDark: value.markDark || value.mark || value.dark || base,
   };
-}
-
-/**
- * A theme preset as a small page in its own tokens: an application styles `.theme-preview[data-theme]` with each
- * preset's colors and spacing, as the Default template does for its Preferences page.
- */
-function PresetSwatch({ preset }: { readonly preset: string }): ReactElement {
-  return (
-    <span
-      aria-hidden
-      data-theme={preset}
-      className='theme-preview grid h-12 w-16 shrink-0 grid-cols-[1rem_minmax(0,1fr)] overflow-hidden rounded-md border border-foreground/10 bg-background'
-    >
-      <span className='flex flex-col gap-0.5 border-e bg-card p-0.5'>
-        <span className='h-1 rounded-xs bg-primary' />
-        <span className='h-1 rounded-xs bg-muted' />
-        <span className='h-1 rounded-xs bg-muted' />
-      </span>
-      <span className='flex flex-col gap-(--preview-gap,0.125rem) p-(--preview-pad,0.25rem)'>
-        <span className='h-1.5 w-1/2 rounded-xs bg-foreground/70' />
-        <span className='h-(--preview-row,0.375rem) rounded-xs border bg-card' />
-        <span className='h-(--preview-row,0.375rem) rounded-xs border bg-card' />
-        <span className='h-1.5 w-1/3 self-end rounded-sm bg-primary' />
-      </span>
-    </span>
-  );
 }

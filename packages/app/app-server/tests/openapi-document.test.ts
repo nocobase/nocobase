@@ -9,6 +9,7 @@ import {
   apiDocsToken,
   apiErrorResponses,
   apiValidator,
+  cliToken,
   dataResponse,
   defineApiRoutes,
   defineRootRoutes,
@@ -508,6 +509,83 @@ describe('API document', () => {
           message.includes('declares no business action'),
         ),
       ).toBe(false);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it('reports a route whose derived command splits from the group the rest of its tag names', async () => {
+    const app = createApp();
+    const document = await documentOf(app);
+    type Paths = NonNullable<ApiDocument['paths']>;
+    const cli = (
+      paths: Paths,
+      path: string,
+      method: 'get' | 'post',
+      value: unknown,
+    ) => Object.assign(paths[path]![method]!, { 'x-cli': value });
+    const nameCancel = (command: string) => (paths: Paths) =>
+      cli(paths, '/api/orders/{orderId}/cancel', 'post', { command });
+    const check = async (...edits: ((paths: Paths) => void)[]) => {
+      // A copy per call: the CLI derives a document's commands once.
+      const copy = structuredClone(document);
+      for (const edit of edits) edit(copy.paths!);
+      return (await findApiDocumentProblems(app, { document: copy })).filter(
+        ({ fix }) => fix.startsWith('Add ...cliRoute({ command:'),
+      );
+    };
+    try {
+      // No Shop route names its command: every command is derived alike.
+      expect(await check()).toEqual([]);
+      const split = await check(nameCancel('order cancel'));
+      expect(split.map(({ message }) => message)).toEqual([
+        'GET /api/catalog/items: the other Shop routes name their CLI commands under `order`, but this one names none, so the CLI and MCP derive `shop catalog items list` from the tag and list it as a separate `shop` group.',
+        'GET /api/orders/{orderId}: the other Shop routes name their CLI commands under `order`, but this one names none, so the CLI and MCP derive `shop orders get` from the tag and list it as a separate `shop` group.',
+      ]);
+      expect(split.map(({ fix }) => fix.split(' to this')[0])).toEqual([
+        "Add ...cliRoute({ command: 'order catalog items list' })",
+        "Add ...cliRoute({ command: 'order get' })",
+      ]);
+      expect(split[1]!.fix).toContain('...cliRoute(false)');
+      // A suggestion another route already uses says so.
+      expect(
+        (await check(nameCancel('order get'))).find(({ message }) =>
+          message.startsWith('GET /api/orders/{orderId}:'),
+        )?.fix,
+      ).toContain("`order get` is already another route's command");
+      // A named command in the group the tag derives joins it rather than splitting it.
+      expect(await check(nameCancel('shop cancel'))).toEqual([]);
+      // Routes off the command line are not reported, whichever way they leave it.
+      const named = (paths: Paths) => {
+        nameCancel('order cancel')(paths);
+        cli(paths, '/api/orders/{orderId}', 'get', { command: 'order get' });
+      };
+      expect(
+        await check(named, (paths) =>
+          cli(paths, '/api/catalog/items', 'get', false),
+        ),
+      ).toEqual([]);
+      expect(
+        await check(named, (paths) =>
+          cli(paths, '/api/catalog/items', 'get', { hidden: true }),
+        ),
+      ).toEqual([]);
+      const include = app.container
+        .resolve(cliToken)
+        .exclude({ paths: ['/api/catalog/'] });
+      try {
+        expect(await check(named)).toEqual([]);
+      } finally {
+        include();
+      }
+      // A command of no words is derived, as the CLI reads it.
+      expect(
+        (
+          await check(nameCancel('order cancel'), (paths) =>
+            cli(paths, '/api/catalog/items', 'get', { command: ' - ' }),
+          )
+        ).map(({ message }) => message.split(':')[0]),
+      ).toContain('GET /api/catalog/items');
     } finally {
       await app.shutdown();
     }

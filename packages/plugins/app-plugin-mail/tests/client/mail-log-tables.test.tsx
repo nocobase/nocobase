@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { MailOwnSubmissionsTable } from '../../client/components/mail-log-tables.js';
 import type { MailSubmissionLogView } from '../../client/mail-client.js';
@@ -22,10 +22,11 @@ function submission(
 
 describe('own submissions table', () => {
   it('shows single and scheduled sends as rows and a bulk send as one row that opens to its recipients', () => {
+    const retry = vi.fn();
     render(
       <MailOwnSubmissionsTable
         accountLabel={() => 'me@example.com'}
-        actions={{}}
+        actions={{ onRetry: retry }}
         loading={false}
         submissions={[
           submission('single'),
@@ -39,25 +40,32 @@ describe('own submissions table', () => {
               batchId: 'batch-1',
               subject: 'Newsletter',
               status: index === 2 ? 'failed' : 'accepted',
+              canRetry: index === 2,
             }),
           ),
         ]}
       />,
     );
-    const rows = document.querySelectorAll('[data-slot="mail-submission-row"]');
-    expect(rows).toHaveLength(2);
-    expect(within(rows[1] as HTMLElement).getByText('Scheduled')).toBeTruthy();
-    const batch = document.querySelector(
-      '[data-slot="mail-submission-batch"]',
-    ) as HTMLElement;
+    // The table; a phone shows the same rows as cards.
+    const rows = () => [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-slot="mail-submission-row"]',
+      ),
+    ];
+    expect(rows()).toHaveLength(3);
+    expect(within(rows()[1]).getByText('Scheduled')).toBeTruthy();
+    const batch = rows()[2];
     expect(within(batch).getByText('Newsletter')).toBeTruthy();
     expect(within(batch).getByText('3 (bulk)')).toBeTruthy();
     fireEvent.click(
       within(batch).getByRole('button', { name: 'Show recipients' }),
     );
-    expect(
-      document.querySelectorAll('[data-slot="mail-submission-row"]'),
-    ).toHaveLength(5);
-    expect(screen.getByText('bulk-c@example.com')).toBeTruthy();
+    expect(rows()).toHaveLength(6);
+    const failed = rows()[5];
+    expect(within(failed).getByText('bulk-c@example.com')).toBeTruthy();
+    fireEvent.click(within(failed).getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'bulk-c' }),
+    );
   });
 });

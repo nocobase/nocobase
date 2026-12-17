@@ -47,7 +47,11 @@ export interface AuthenticationSignInMethod {
   readonly config?: string;
   /** A step the method needs besides `config`, such as a database migration, in the reader's language. */
   readonly configNote?: SignInMethodText;
-  readonly status: 'enabled' | 'notConfigured';
+  /**
+   * `incomplete`: single sign-on or social providers are configured, but each lacks a required setting, such as its
+   * client secret, so none can sign anybody in.
+   */
+  readonly status: 'enabled' | 'incomplete' | 'notConfigured';
   readonly origin?: ConfigOrigin;
   readonly signInEntry: boolean;
   /** For a method with a sign-in entry: the name the application configured for that entry. */
@@ -57,6 +61,11 @@ export interface AuthenticationSignInMethod {
   readonly detailsPath?: string;
   /** For single sign-on and social sign-in: the configured provider ids. */
   readonly providers: readonly string[];
+  /** For single sign-on and social sign-in: the configured providers that lack required settings, by setting name. */
+  readonly incompleteProviders?: readonly {
+    readonly id: string;
+    readonly missing: readonly string[];
+  }[];
   /** For a built-in method that is not configured: the guide that explains how to turn it on. */
   readonly guide?: 'sso' | 'social' | 'twoFactor' | 'passkey';
 }
