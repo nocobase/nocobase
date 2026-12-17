@@ -19,7 +19,8 @@ const zhTW: ConfigClientResource = {
     willReset: '將還原為 {{value}}',
   },
   settings: {
-    shorthand: '{{path}} 在 config.yml 中以單一值設定，請在該處修改。',
+    shorthand:
+      'config.yml 將{{setting}}設為 {{value}}。刪除 config.yml 中的這一項後，即可在這裡修改。',
     leaveDescription: '尚未儲存的變更將會遺失。',
     leave: '捨棄並離開',
     loadFailed: '無法載入設定。',
@@ -44,6 +45,7 @@ const zhTW: ConfigClientResource = {
     basics: { title: '基本資訊' },
     brand: {
       title: '品牌識別',
+      logo: 'Logo',
       appTitle: '應用程式名稱',
       favicon: '瀏覽器分頁圖示',
       imagePlaceholder: '/logo.svg 或 https://…',

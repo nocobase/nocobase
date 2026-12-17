@@ -22,7 +22,8 @@ const esES: ConfigClientResource = {
     willReset: 'Se restablece a {{value}}',
   },
   settings: {
-    shorthand: 'config.yml define {{path}} como un único valor; cámbielo allí.',
+    shorthand:
+      'config.yml establece {{setting}} en {{value}}. Elimínelo allí para cambiarlo aquí.',
     leaveDescription: 'Se perderán los cambios que aún no se han guardado.',
     leave: 'Descartar y salir',
     loadFailed: 'No se pudo cargar la configuración.',
@@ -50,6 +51,7 @@ const esES: ConfigClientResource = {
     basics: { title: 'Información básica' },
     brand: {
       title: 'Marca',
+      logo: 'Logotipo',
       appTitle: 'Título de la aplicación',
       favicon: 'Icono de la pestaña',
       imagePlaceholder: '/logo.svg o https://…',

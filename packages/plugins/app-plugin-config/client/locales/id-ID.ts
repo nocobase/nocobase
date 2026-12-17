@@ -23,7 +23,7 @@ const idID: ConfigClientResource = {
   },
   settings: {
     shorthand:
-      'config.yml menetapkan {{path}} sebagai satu nilai; ubah di sana.',
+      'config.yml mengatur {{setting}} ke {{value}}. Hapus di sana untuk mengubahnya di sini.',
     leaveDescription: 'Perubahan yang belum disimpan akan hilang.',
     leave: 'Buang dan keluar',
     loadFailed: 'Pengaturan tidak dapat dimuat.',
@@ -52,6 +52,7 @@ const idID: ConfigClientResource = {
     basics: { title: 'Informasi dasar' },
     brand: {
       title: 'Merek',
+      logo: 'Logo',
       appTitle: 'Judul aplikasi',
       favicon: 'Ikon tab browser',
       imagePlaceholder: '/logo.svg atau https://…',

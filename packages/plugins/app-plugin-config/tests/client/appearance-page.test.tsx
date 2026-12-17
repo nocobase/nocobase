@@ -349,3 +349,20 @@ it('says a language waits for a restart where the application declares it so', a
     screen.getByRole('combobox', { name: 'Default language' }),
   ).toHaveTextContent('中文');
 });
+
+it('says which value in config.yml hides a group of fields, and how to change it here', async () => {
+  await open(() => ({
+    data: view([
+      leaf('client.layout.sidebarFooter', {
+        value: 'compact',
+        source: 'deployment',
+        actions: [],
+      }),
+    ]),
+  }));
+  expect(
+    await screen.findByText(
+      'Sidebar footer is set to compact in config.yml. Remove it there to change it here.',
+    ),
+  ).toBeVisible();
+});

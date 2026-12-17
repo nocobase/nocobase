@@ -22,7 +22,8 @@ const ptBR: ConfigClientResource = {
     willReset: 'Será restaurado para {{value}}',
   },
   settings: {
-    shorthand: 'O config.yml define {{path}} como um único valor; altere-o lá.',
+    shorthand:
+      'O config.yml define {{setting}} como {{value}}. Remova-o de lá para alterá-lo aqui.',
     leaveDescription: 'As alterações ainda não salvas serão perdidas.',
     leave: 'Descartar e sair',
     loadFailed: 'Não foi possível carregar as configurações.',
@@ -53,6 +54,7 @@ const ptBR: ConfigClientResource = {
     basics: { title: 'Informações básicas' },
     brand: {
       title: 'Marca',
+      logo: 'Logotipo',
       appTitle: 'Título do aplicativo',
       favicon: 'Ícone da aba do navegador',
       imagePlaceholder: '/logo.svg ou https://…',

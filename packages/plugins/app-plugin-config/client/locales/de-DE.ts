@@ -23,7 +23,7 @@ const deDE: ConfigClientResource = {
   },
   settings: {
     shorthand:
-      'config.yml legt {{path}} als einzelnen Wert fest; ändern Sie ihn dort.',
+      '{{setting}} ist in config.yml auf {{value}} gesetzt. Entfernen Sie den Eintrag dort, um es hier zu ändern.',
     leaveDescription: 'Noch nicht gespeicherte Änderungen gehen verloren.',
     leave: 'Verwerfen und verlassen',
     loadFailed: 'Die Einstellungen konnten nicht geladen werden.',
@@ -55,6 +55,7 @@ const deDE: ConfigClientResource = {
     basics: { title: 'Allgemein' },
     brand: {
       title: 'Marke',
+      logo: 'Logo',
       appTitle: 'Anwendungstitel',
       favicon: 'Browser-Tab-Symbol',
       imagePlaceholder: '/logo.svg oder https://…',

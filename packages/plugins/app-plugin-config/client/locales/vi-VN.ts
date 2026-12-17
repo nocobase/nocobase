@@ -23,7 +23,7 @@ const viVN: ConfigClientResource = {
   },
   settings: {
     shorthand:
-      'config.yml đặt {{path}} dưới dạng một giá trị duy nhất; hãy thay đổi tại đó.',
+      'config.yml đặt {{setting}} thành {{value}}. Xóa mục này trong config.yml để thay đổi tại đây.',
     leaveDescription: 'Các thay đổi chưa lưu sẽ bị mất.',
     leave: 'Bỏ và rời đi',
     loadFailed: 'Không thể tải cài đặt.',
@@ -51,6 +51,7 @@ const viVN: ConfigClientResource = {
     basics: { title: 'Thông tin cơ bản' },
     brand: {
       title: 'Thương hiệu',
+      logo: 'Logo',
       appTitle: 'Tên ứng dụng',
       favicon: 'Biểu tượng tab trình duyệt',
       imagePlaceholder: '/logo.svg hoặc https://…',

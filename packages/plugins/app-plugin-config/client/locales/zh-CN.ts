@@ -19,7 +19,8 @@ const zhCN: ConfigClientResource = {
     willReset: '将恢复为 {{value}}',
   },
   settings: {
-    shorthand: '{{path}} 在 config.yml 中以单个值设置，请在那里修改。',
+    shorthand:
+      'config.yml 把{{setting}}设为 {{value}}。删除 config.yml 里的这一项后，即可在这里修改。',
     leaveDescription: '尚未保存的改动将会丢失。',
     leave: '放弃并离开',
     loadFailed: '无法加载设置。',
@@ -44,6 +45,7 @@ const zhCN: ConfigClientResource = {
     basics: { title: '基本信息' },
     brand: {
       title: '品牌标识',
+      logo: 'Logo',
       appTitle: '应用名称',
       favicon: '浏览器标签图标',
       imagePlaceholder: '/logo.svg 或 https://…',

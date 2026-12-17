@@ -206,7 +206,11 @@ export function AppearanceForm({
             </div>
           ) : (
             logoShorthand.item && (
-              <ShorthandNote path={logoShorthand.path} t={t} />
+              <ShorthandNote
+                field={logoShorthand}
+                setting={t('clientPanel.brand.logo')}
+                t={t}
+              />
             )
           )}
           <SwitchField
@@ -330,7 +334,11 @@ export function AppearanceForm({
                   />
                 </div>
               ) : (
-                <ShorthandNote path={footerShorthand.path} t={t} />
+                <ShorthandNote
+                  field={footerShorthand}
+                  setting={t('clientPanel.layout.footer')}
+                  t={t}
+                />
               )}
             </div>
           )}
@@ -360,21 +368,33 @@ function Card({
   );
 }
 
-/** Says a group of fields is set as one value in config.yml, which is where it is changed. */
+/** The value config.yml gives, short enough to read in a sentence: a long address or inline image is cut. */
+function shownValue(value: unknown): string {
+  const shown = typeof value === 'string' ? value : JSON.stringify(value);
+  return shown.length > 48 ? `${shown.slice(0, 47)}…` : shown;
+}
+
+/**
+ * Says config.yml sets a group of fields as one value, which hides them here, and that removing it there brings them
+ * back.
+ */
 function ShorthandNote({
-  path,
+  field,
+  setting,
   t,
 }: {
-  readonly path: string;
+  readonly field: Field;
+  readonly setting: string;
   readonly t: Translate;
 }): ReactElement {
   return (
     <p
-      data-shorthand={path}
+      data-shorthand={field.path}
       className='rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground'
     >
       {t('settings.shorthand', {
-        path,
+        setting,
+        value: shownValue(field.value),
       })}
     </p>
   );

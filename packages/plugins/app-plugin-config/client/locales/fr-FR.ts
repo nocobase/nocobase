@@ -23,7 +23,7 @@ const frFR: ConfigClientResource = {
   },
   settings: {
     shorthand:
-      'config.yml définit {{path}} comme une valeur unique ; modifiez-la dans ce fichier.',
+      'config.yml définit {{setting}} sur {{value}}. Supprimez-le là-bas pour le modifier ici.',
     leaveDescription: 'Les modifications non enregistrées seront perdues.',
     leave: 'Abandonner et quitter',
     loadFailed: 'Impossible de charger les paramètres.',
@@ -55,6 +55,7 @@ const frFR: ConfigClientResource = {
     basics: { title: 'Informations générales' },
     brand: {
       title: 'Marque',
+      logo: 'Logo',
       appTitle: 'Titre de l’application',
       favicon: 'Icône de l’onglet',
       imagePlaceholder: '/logo.svg ou https://…',

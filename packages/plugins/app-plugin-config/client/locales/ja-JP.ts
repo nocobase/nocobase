@@ -23,7 +23,7 @@ const jaJP: ConfigClientResource = {
   },
   settings: {
     shorthand:
-      '{{path}} は config.yml で 1 つの値として設定されています。config.yml で変更してください。',
+      'config.yml で{{setting}}が {{value}} に設定されています。config.yml から削除すると、ここで変更できます。',
     leaveDescription: 'まだ保存していない変更は失われます。',
     leave: '破棄して移動',
     loadFailed: '設定を読み込めませんでした。',
@@ -51,6 +51,7 @@ const jaJP: ConfigClientResource = {
     basics: { title: '基本情報' },
     brand: {
       title: 'ブランド',
+      logo: 'ロゴ',
       appTitle: 'アプリケーション名',
       favicon: 'ブラウザタブのアイコン',
       imagePlaceholder: '/logo.svg または https://…',

@@ -19,7 +19,8 @@ const enUS = {
     willReset: 'Resets to {{value}}',
   },
   settings: {
-    shorthand: 'config.yml sets {{path}} as a single value; change it there.',
+    shorthand:
+      '{{setting}} is set to {{value}} in config.yml. Remove it there to change it here.',
     leaveDescription: 'Changes that are not saved yet will be lost.',
     leave: 'Discard and leave',
     loadFailed: 'The settings could not be loaded.',
@@ -47,6 +48,7 @@ const enUS = {
     basics: { title: 'Basics' },
     brand: {
       title: 'Brand',
+      logo: 'Logo',
       appTitle: 'Application title',
       favicon: 'Browser tab icon',
       imagePlaceholder: '/logo.svg or https://…',
