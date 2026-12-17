@@ -181,11 +181,13 @@ const zhCN: OrganizationClientResource = {
   changes: {
     after: '保存后：',
     chooseDepartment: '选择部门…',
+    noDepartmentMatches: '没有匹配的部门',
     edit: '调整部门',
     editFor: '调整{{name}}的部门',
     editTitle: '{{name}}的部门',
+    editAccount: '账号：{{account}}',
     editDescription:
-      '{{account}} · 一行一个部门：选部门、设一个主部门；「移出」删掉这一行。',
+      '成员可加入多个部门，需指定其中一个为主部门。移出部门不会删除成员账号。',
     departmentRow: '部门 {{index}}',
     head: '负责人',
     main: '主部门',

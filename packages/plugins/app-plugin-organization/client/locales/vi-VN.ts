@@ -201,11 +201,13 @@ const viVN: OrganizationClientResource = {
   changes: {
     after: 'Sau khi lưu:',
     chooseDepartment: 'Chọn phòng ban…',
+    noDepartmentMatches: 'Không có phòng ban phù hợp',
     edit: 'Điều chỉnh phòng ban',
     editFor: 'Điều chỉnh phòng ban của {{name}}',
     editTitle: 'Phòng ban của {{name}}',
+    editAccount: 'Tài khoản: {{account}}',
     editDescription:
-      '{{account}} · Mỗi dòng một phòng ban: chọn phòng ban và một phòng ban chính; Gỡ bỏ sẽ xóa dòng.',
+      'Một người có thể thuộc nhiều phòng ban và phải chọn một phòng ban chính. Gỡ bỏ một phòng ban không xóa tài khoản của người đó.',
     departmentRow: 'Phòng ban {{index}}',
     head: 'Trưởng phòng ban',
     main: 'Phòng ban chính',

@@ -204,11 +204,13 @@ const frFR: OrganizationClientResource = {
   changes: {
     after: 'Après l’enregistrement :',
     chooseDepartment: 'Choisir un service…',
+    noDepartmentMatches: 'Aucun service ne correspond',
     edit: 'Modifier les services',
     editFor: 'Modifier les services de {{name}}',
     editTitle: 'Services de {{name}}',
+    editAccount: 'Compte : {{account}}',
     editDescription:
-      '{{account}} · Un service par ligne : choisissez le service et un service principal ; Retirer supprime la ligne.',
+      'Une personne peut appartenir à plusieurs services, dont un doit être son service principal. Retirer un service ne supprime pas le compte de la personne.',
     departmentRow: 'Service {{index}}',
     head: 'Responsable',
     main: 'Service principal',

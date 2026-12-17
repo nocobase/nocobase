@@ -206,11 +206,13 @@ const idID: OrganizationClientResource = {
   changes: {
     after: 'Setelah disimpan:',
     chooseDepartment: 'Pilih departemen…',
+    noDepartmentMatches: 'Tidak ada departemen yang cocok',
     edit: 'Ubah departemen',
     editFor: 'Ubah departemen {{name}}',
     editTitle: 'Departemen {{name}}',
+    editAccount: 'Akun: {{account}}',
     editDescription:
-      '{{account}} · Satu departemen per baris: pilih departemen dan satu departemen utama; Hapus menghilangkan baris.',
+      'Seseorang dapat menjadi anggota beberapa departemen, dan salah satunya harus menjadi departemen utama. Menghapus departemen tidak menghapus akun orang tersebut.',
     departmentRow: 'Departemen {{index}}',
     head: 'Manajer departemen',
     main: 'Departemen utama',

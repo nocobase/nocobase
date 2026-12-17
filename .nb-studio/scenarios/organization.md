@@ -128,6 +128,17 @@ function: Organization departments and members
     "expected": "Change departments warns that the person will have no department; after saving they appear under No department, and a department they headed shows no department manager."
   },
   {
+    "key": "organization.find-department",
+    "title": "A manager searches for a department while changing a person's departments",
+    "expected": "Typing part of a department's name in a Change departments row lists only the departments whose name matches, each shown with its path from the root, departments already chosen in another row are greyed out, and a search that matches nothing says No matching departments.",
+    "permission": true
+  },
+  {
+    "key": "organization.stable-preview",
+    "title": "A manager toggles Department manager and Primary department repeatedly in Change departments",
+    "expected": "The dialog and its rows stay in place while each change preview loads; the previous preview stays visible, dimmed, until the new one replaces it, and the header shows the person's account on its own line above the rule that a person can belong to several departments with one primary and that removing a department keeps their account."
+  },
+  {
     "key": "organization.batch-move",
     "title": "A manager moves the primary department of several checked people",
     "expected": "Change departments in bulk previews each person's new primary department; after saving, each moved person shows the target as primary and the previous primary is either gone or listed under Other departments, as chosen, while people already primary there are reported as skipped."

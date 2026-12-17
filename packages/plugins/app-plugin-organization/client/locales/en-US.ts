@@ -202,11 +202,13 @@ const messages = {
   changes: {
     after: 'After saving:',
     chooseDepartment: 'Choose a department…',
+    noDepartmentMatches: 'No matching departments',
     edit: 'Change departments',
     editFor: 'Change departments of {{name}}',
     editTitle: '{{name}}’s departments',
+    editAccount: 'Account: {{account}}',
     editDescription:
-      '{{account}} · One department per row: choose the department and one primary department; Remove deletes the row.',
+      'People can belong to several departments, one of which must be their primary department. Removing a department does not delete the person’s account.',
     departmentRow: 'Department {{index}}',
     head: 'Department manager',
     main: 'Primary department',

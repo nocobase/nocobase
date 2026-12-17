@@ -197,11 +197,13 @@ const jaJP: OrganizationClientResource = {
   changes: {
     after: '保存後：',
     chooseDepartment: '部署を選択…',
+    noDepartmentMatches: '一致する部署がありません',
     edit: '所属を調整',
     editFor: '{{name}} の所属を調整',
     editTitle: '{{name}} の所属部署',
+    editAccount: 'アカウント：{{account}}',
     editDescription:
-      '{{account}} · 1 行に 1 部署：部署を選び、主所属を 1 つ設定します。「外す」でその行を削除します。',
+      'メンバーは複数の部署に所属でき、そのうち 1 つを主所属に指定する必要があります。部署から外してもメンバーのアカウントは削除されません。',
     departmentRow: '部署 {{index}}',
     head: '部署責任者',
     main: '主所属',

@@ -3,8 +3,11 @@
  * they are its department manager and whether it is their primary department. Rows are added with "Add department"
  * and removed with "Remove"; a lone row is the primary one. A row without a department or a list without a primary
  * department is explained and cannot be saved. While the rows are complete, the server previews the save (`dryRun`)
- * and the dialog lists what it changes and what it warns about; nothing changed means nothing to save.
+ * and the dialog lists what it changes and what it warns about; nothing changed means nothing to save. While a new
+ * preview loads, the previous one stays in place, dimmed, and the dialog hangs from a fixed top edge rather than
+ * being centred, so a preview that grows or shrinks never moves the rows the pointer is on.
  */
+import { cn } from 'cn';
 import { PlusIcon } from 'lucide-react';
 import { useId, useRef, useState, type ReactElement } from 'react';
 
@@ -74,14 +77,21 @@ export function EditDepartmentsDialog({
   // The last person stays shown while the dialog closes, so its content does not change during the exit animation.
   const [shown, setShown] = useState(member);
   const [opened, setOpened] = useState(member !== undefined);
+  // The last settled preview of this opening, kept on screen while the next one loads.
+  const shownPreview = useRef<{
+    readonly data?: UserDepartmentsResult;
+    readonly error?: unknown;
+  }>(undefined);
   if (member && (!opened || member !== shown)) {
     // Start from the person's current departments each time the dialog opens.
     setShown(member);
     setOpened(true);
     setRows(initialRows(member));
     setError(undefined);
+    shownPreview.current = undefined;
   } else if (!member && opened) setOpened(false);
   const person = member ?? shown;
+  const account = person?.user.username ?? person?.user.email ?? '';
 
   const problem = rows.some((row) => !row.departmentId)
     ? t('changes.missingDepartment')
@@ -98,7 +108,10 @@ export function EditDepartmentsDialog({
     `${member?.user.id ?? ''}:${JSON.stringify(payload)}`,
     { enabled: member !== undefined && !problem },
   );
-  const result = problem ? undefined : preview.data;
+  if (member && !problem && !preview.loading)
+    shownPreview.current = { data: preview.data, error: preview.error };
+  const settled = problem ? undefined : shownPreview.current;
+  const result = problem || preview.loading ? undefined : preview.data;
   const used = new Set(rows.map((row) => row.departmentId).filter(Boolean));
 
   const update = (key: number, change: Partial<DepartmentRow>) =>
@@ -142,16 +155,18 @@ export function EditDepartmentsDialog({
         if (!open && !pending) onClose();
       }}
     >
-      <DialogContent className='sm:max-w-2xl'>
+      {/* Hung from the top: a centred dialog would move every row by half of each change in the preview's height. */}
+      <DialogContent className='top-[max(1rem,8dvh)] max-h-[calc(100dvh-max(1rem,8dvh)-1rem)] translate-y-0 sm:max-w-2xl'>
         <DialogHeader>
           <DialogTitle>
             {t('changes.editTitle', { name: person?.user.nickname ?? '' })}
           </DialogTitle>
-          <DialogDescription>
-            {t('changes.editDescription', {
-              account: person?.user.username ?? person?.user.email ?? '',
-            })}
-          </DialogDescription>
+          {account ? (
+            <p className='text-sm text-muted-foreground'>
+              {t('changes.editAccount', { account })}
+            </p>
+          ) : null}
+          <DialogDescription>{t('changes.editDescription')}</DialogDescription>
         </DialogHeader>
         <div className='grid min-w-0 gap-3'>
           {/* Native radios sharing a name: a composite radio group around the rows would take the checkboxes out of the tab order. */}
@@ -237,19 +252,27 @@ export function EditDepartmentsDialog({
             <p role='alert' className='text-sm text-destructive'>
               {problem}
             </p>
-          ) : preview.error && !preview.loading ? (
-            <ChangeError error={preview.error} />
-          ) : result ? (
-            result.changes.length ? (
-              <ChangePreview
-                changes={result.changes}
-                warnings={result.warnings}
-              />
-            ) : (
-              <p className='text-sm text-muted-foreground'>
-                {t('changes.nothing')}
-              </p>
-            )
+          ) : settled ? (
+            <div
+              aria-busy={preview.loading || undefined}
+              className={cn(
+                'transition-opacity',
+                preview.loading && 'opacity-60',
+              )}
+            >
+              {settled.error ? (
+                <ChangeError error={settled.error} />
+              ) : settled.data?.changes.length ? (
+                <ChangePreview
+                  changes={settled.data.changes}
+                  warnings={settled.data.warnings}
+                />
+              ) : settled.data ? (
+                <p className='text-sm text-muted-foreground'>
+                  {t('changes.nothing')}
+                </p>
+              ) : null}
+            </div>
           ) : null}
           {error ? <ChangeError error={error} /> : null}
         </div>
@@ -258,12 +281,7 @@ export function EditDepartmentsDialog({
             {t('actions.cancel')}
           </Button>
           <Button
-            disabled={
-              pending ||
-              Boolean(problem) ||
-              preview.loading ||
-              !result?.changes.length
-            }
+            disabled={pending || !result?.changes.length}
             onClick={() => void save()}
           >
             {pending ? <Spinner /> : null}
