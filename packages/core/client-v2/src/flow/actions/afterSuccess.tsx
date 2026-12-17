@@ -134,7 +134,7 @@ function AfterSuccessRedirectTextArea(props: TextAreaWithContextSelectorProps) {
   const flowCtx = useFlowSettingsContext();
   const metaTree = useMemo(() => () => getMetaTreeWithResponseRecord(flowCtx), [flowCtx]);
 
-  return <TextAreaWithContextSelector {...props} metaTree={metaTree} />;
+  return <TextAreaWithContextSelector {...props} metaTree={metaTree} plainTextEnvOnly />;
 }
 
 export const afterSuccess = defineAction({
