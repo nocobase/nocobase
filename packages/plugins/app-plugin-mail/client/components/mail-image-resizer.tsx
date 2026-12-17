@@ -152,7 +152,7 @@ export function MailImageResizer({
         type='button'
         aria-label={deleteLabel}
         title={deleteLabel}
-        className='pointer-events-auto absolute top-0 right-0 h-auto w-auto rounded bg-background px-2 py-1 text-xs text-destructive shadow-sm hover:bg-background'
+        className='pointer-events-auto absolute top-0 right-0 h-auto w-auto rounded bg-background px-2 py-1 text-xs text-destructive shadow-sm hover:bg-background dark:hover:bg-background'
         onMouseDown={(event) => event.preventDefault()}
         onClick={remove}
         variant='ghost'
@@ -163,7 +163,7 @@ export function MailImageResizer({
         type='button'
         aria-label={label}
         title={label}
-        className='pointer-events-auto absolute -right-2 -bottom-2 h-4 w-4 touch-none cursor-nwse-resize rounded-sm border-2 border-background bg-primary p-0 shadow-sm hover:bg-primary focus-visible:outline-2 focus-visible:outline-ring'
+        className='pointer-events-auto absolute -right-2 -bottom-2 size-4 touch-none cursor-nwse-resize rounded-sm border-2 border-background p-0 shadow-sm active:not-aria-[haspopup]:translate-y-0 focus-visible:outline-2 focus-visible:outline-ring'
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.preventDefault();
@@ -224,7 +224,6 @@ export function MailImageResizer({
           );
           onCommit();
         }}
-        variant='ghost'
       />
     </div>
   );

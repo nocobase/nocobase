@@ -48,6 +48,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.js';
 import {
@@ -351,7 +352,7 @@ export function MailConversationView({
                           labels.collapseMessage ??
                           'Collapse message')
                     }
-                    className='absolute -inset-2 z-0 block h-auto w-auto cursor-pointer rounded-md border-0 bg-transparent p-0 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+                    className='absolute -inset-2 z-0 block h-auto w-auto cursor-pointer rounded-md border-0 bg-transparent p-0 transition-colors hover:bg-muted/50 aria-expanded:bg-transparent aria-expanded:hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
                     onClick={() =>
                       setCollapseState((current) => {
                         const next = new Map(current.messages);
@@ -433,7 +434,7 @@ export function MailConversationView({
                                     })
                                   : actionLabels.editDraft
                               }
-                              className='size-9 p-0 [&_svg]:size-4'
+                              size='icon-sm'
                               onClick={() => actions.editDraft?.(message)}
                               variant='ghost'
                             >
@@ -444,7 +445,7 @@ export function MailConversationView({
                             <MessageActionButton
                               aria-label={actionLabels.reply}
                               title={actionLabels.reply}
-                              className='size-9 p-0 [&_svg]:size-4'
+                              size='icon-sm'
                               onClick={() => actions.reply?.(message)}
                               variant='ghost'
                             >
@@ -455,7 +456,7 @@ export function MailConversationView({
                             <MessageActionButton
                               aria-label={actionLabels.forward}
                               title={actionLabels.forward}
-                              className='size-9 p-0 [&_svg]:size-4'
+                              size='icon-sm'
                               onClick={() => actions.forward?.(message)}
                               variant='ghost'
                             >
@@ -473,7 +474,7 @@ export function MailConversationView({
                                 ? actionLabels.unstar
                                 : actionLabels.star
                             }
-                            className='size-9 p-0 [&_svg]:size-4'
+                            size='icon-sm'
                             onClick={() => actions.toggleStarred(message)}
                             variant='ghost'
                           >
@@ -491,7 +492,7 @@ export function MailConversationView({
                               <MessageActionButton
                                 aria-label={addLabelText}
                                 title={addLabelText}
-                                className='size-9 p-0 [&_svg]:size-4'
+                                size='icon-sm'
                                 variant='ghost'
                               />
                             }
@@ -615,7 +616,8 @@ export function MailConversationView({
                     <MessageActionButton
                       aria-label={editNoteLabel}
                       title={editNoteLabel}
-                      className='size-7 shrink-0 self-center p-0 text-muted-foreground [&_svg]:size-4'
+                      className='self-center text-muted-foreground'
+                      size='icon-sm'
                       onClick={(event) =>
                         openNoteEditor(message, event.currentTarget)
                       }
@@ -687,7 +689,7 @@ export function MailConversationView({
               type='button'
               variant='outline'
             >
-              <Reply aria-hidden='true' className='size-4' />
+              <Reply aria-hidden='true' />
               {actionLabels.reply}
             </Button>
           ) : null}
@@ -701,7 +703,7 @@ export function MailConversationView({
               type='button'
               variant='outline'
             >
-              <Forward aria-hidden='true' className='size-4' />
+              <Forward aria-hidden='true' />
               {actionLabels.forward}
             </Button>
           ) : null}
@@ -714,7 +716,6 @@ export function MailConversationView({
         }}
       >
         <DialogContent
-          className='max-w-lg'
           finalFocus={noteTriggerRef}
           closeLabel={labels.close ?? 'Close'}
         >
@@ -724,7 +725,7 @@ export function MailConversationView({
           <Textarea
             aria-label={labels.note}
             autoFocus
-            className='mt-4 min-h-28'
+            className='min-h-28'
             onChange={(event) => {
               const value = event.target.value;
               setNoteEditor((current) =>
@@ -802,7 +803,7 @@ function MessageMoreActions({
             <MessageActionButton
               aria-label={labels.more ?? 'More actions'}
               title={labels.more ?? 'More actions'}
-              className='size-9 p-0 [&_svg]:size-4'
+              size='icon-sm'
               variant='ghost'
             />
           }
@@ -812,7 +813,7 @@ function MessageMoreActions({
         <DropdownMenuContent
           align='end'
           finalFocus={!(noteOpen || labelsOpen)}
-          className='[&_svg]:size-4 [&_svg]:shrink-0'
+          className='w-auto min-w-40'
         >
           {actions.saveNote ? (
             <DropdownMenuItem onClick={() => onEditNote(moreButtonRef.current)}>
@@ -871,7 +872,7 @@ function MessageMoreActions({
               {actions.saveNote ||
               actions.toggleTodo ||
               (availableLabels.length > 0 && actions.toggleLabel) ? (
-                <div role='separator' className='my-1 h-px bg-border' />
+                <DropdownMenuSeparator />
               ) : null}
               <DropdownMenuItem onClick={() => actions.toggleRead(message)}>
                 {message.read ? (
@@ -894,15 +895,15 @@ function MessageMoreActions({
                 disabled={
                   actions.canDelete ? !actions.canDelete(message) : false
                 }
-                className='text-destructive focus:text-destructive'
                 onClick={() => actions.delete(message)}
+                variant='destructive'
               >
                 <Trash2 aria-hidden='true' />
                 {actionLabels.delete}
               </DropdownMenuItem>
               {deleteDisabledReason ? (
                 <p
-                  className='max-w-64 px-2 py-1 text-xs text-muted-foreground'
+                  className='max-w-64 px-1.5 py-1 text-xs text-muted-foreground'
                   role='status'
                   id={deleteReasonId}
                 >
@@ -921,7 +922,7 @@ function MessageMoreActions({
           <DialogHeader>
             <DialogTitle>{labels.labels}</DialogTitle>
           </DialogHeader>
-          <fieldset className='mt-4 grid gap-2'>
+          <fieldset className='grid gap-2'>
             <legend className='sr-only'>{labels.labels}</legend>
             {availableLabels.map((label) => {
               const assigned = message.labelIds.includes(label.id);

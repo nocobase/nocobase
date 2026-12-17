@@ -434,7 +434,7 @@ export function MailAccountsView({
   };
   const connectButton = (
     <Button onClick={openConnector} type='button' variant='default'>
-      <Link2 aria-hidden='true' className='size-4' />
+      <Link2 aria-hidden='true' />
       {t('dev.associateAccount', {
         defaultValue: 'Connect account',
       })}
@@ -444,7 +444,7 @@ export function MailAccountsView({
     <Button disabled={loading} onClick={refreshAll} variant='outline'>
       <RefreshCw
         aria-hidden='true'
-        className={`size-4 ${loading ? 'animate-spin' : ''}`}
+        className={loading ? 'animate-spin' : undefined}
       />
       {t('actions.refresh', { defaultValue: 'Refresh' })}
     </Button>
@@ -464,7 +464,8 @@ export function MailAccountsView({
       {embedded ? null : (
         <PageHeader
           actions={
-            <>
+            // PageHeader keeps its actions on one row beside the title; five of them need more than one until it is wide.
+            <div className='flex flex-wrap items-center gap-2 sm:max-w-xs sm:justify-end xl:max-w-none'>
               {connectButton}
               <Button
                 onClick={() => {
@@ -476,7 +477,7 @@ export function MailAccountsView({
                 type='button'
                 variant={showTemplates ? 'default' : 'outline'}
               >
-                <FileText aria-hidden='true' className='size-4' />
+                <FileText aria-hidden='true' />
                 {t('dev.templateManagement', {
                   defaultValue: showTemplates ? 'Close templates' : 'Templates',
                 })}
@@ -492,7 +493,7 @@ export function MailAccountsView({
                 type='button'
                 variant={showSignatures ? 'default' : 'outline'}
               >
-                <PenLine aria-hidden='true' className='size-4' />
+                <PenLine aria-hidden='true' />
                 {t('dev.signatureManagement', { defaultValue: 'Signatures' })}
               </Button>
               <Button
@@ -505,11 +506,11 @@ export function MailAccountsView({
                 type='button'
                 variant={showLabels ? 'default' : 'outline'}
               >
-                <Tag aria-hidden='true' className='size-4' />
+                <Tag aria-hidden='true' />
                 {t('dev.labelManagement', { defaultValue: 'Labels' })}
               </Button>
               {refreshButton}
-            </>
+            </div>
           }
           description={t('dev.accountsDescription', {
             defaultValue:
@@ -1097,11 +1098,11 @@ export function MailAccountsView({
               })}
             </DialogDescription>
           </DialogHeader>
-          <p className='mt-5 text-sm font-medium'>
+          <p className='text-sm font-medium wrap-anywhere'>
             {accountToDeactivate?.address}
           </p>
           {error ? (
-            <p role='alert' className='mt-4 text-sm text-destructive'>
+            <p role='alert' className='text-sm text-destructive'>
               {error}
             </p>
           ) : null}
@@ -1167,8 +1168,10 @@ export function MailAccountsView({
           </DialogHeader>
 
           {accountToRemove ? (
-            <div className='mt-5 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm'>
-              <p className='font-medium'>{accountToRemove.address}</p>
+            <div className='rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm'>
+              <p className='font-medium wrap-anywhere'>
+                {accountToRemove.address}
+              </p>
               <p className='mt-1 text-muted-foreground'>
                 {t('settings.accounts.removeLocalDataNotice', {
                   defaultValue:
@@ -1179,7 +1182,7 @@ export function MailAccountsView({
           ) : null}
 
           {error ? (
-            <p className='mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'>
+            <p className='rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'>
               {error}
             </p>
           ) : null}
@@ -1307,7 +1310,7 @@ function AccountActions({
         >
           <MoreHorizontal aria-hidden='true' />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align='end'>
+        <DropdownMenuContent align='end' className='w-auto min-w-40'>
           <DropdownMenuItem
             disabled={busy}
             onClick={() => onToggleStatus(account)}
@@ -1315,9 +1318,9 @@ function AccountActions({
             {toggleStatusLabel}
           </DropdownMenuItem>
           <DropdownMenuItem
-            className='text-destructive focus:text-destructive'
             disabled={busy}
             onClick={() => onRemove(account)}
+            variant='destructive'
           >
             {removeLabel}
           </DropdownMenuItem>

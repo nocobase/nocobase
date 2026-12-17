@@ -366,7 +366,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       name: 'Signature management',
     });
     expect(signatureDrawer).toBeVisible();
-    expect(signatureDrawer).toHaveClass('fixed', 'inset-y-0', 'right-0');
+    expect(signatureDrawer).toHaveAttribute('data-side', 'right');
     const name =
       await within(signatureDrawer).findByLabelText('Signature name');
     const signature = await within(signatureDrawer).findByRole('textbox', {
@@ -741,7 +741,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       name: 'Connect a mailbox',
     });
     expect(accountDialog).toBeVisible();
-    expect(accountDialog).toHaveClass('fixed', 'inset-y-0', 'right-0');
+    expect(accountDialog).toHaveAttribute('data-side', 'right');
     expect(within(accountDialog).getByLabelText('Account type')).toBeVisible();
     expect(
       within(accountDialog).getByLabelText('Import messages received after'),
@@ -813,7 +813,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       name: 'Template management',
     });
     expect(templateDialog).toBeVisible();
-    expect(templateDialog).toHaveClass('fixed', 'inset-y-0', 'right-0');
+    expect(templateDialog).toHaveAttribute('data-side', 'right');
     expect(
       within(templateDialog).getByLabelText('Template name'),
     ).toBeVisible();

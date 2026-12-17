@@ -140,14 +140,14 @@ export function MailSettingsView<TExtra extends string>({
             <Button disabled={loading} onClick={refresh} variant='outline'>
               <RefreshCw
                 aria-hidden='true'
-                className={loading ? 'size-4 animate-spin' : 'size-4'}
+                className={loading ? 'animate-spin' : undefined}
               />
               {t('pages.settings.refresh', { defaultValue: 'Refresh' })}
             </Button>
             {tab !== 'providers' || !overview.data ? null : canEdit ? (
               overview.data.providerTypes?.length ? (
                 <Button onClick={() => setEditing('new')}>
-                  <Plus aria-hidden='true' className='size-4' />
+                  <Plus aria-hidden='true' />
                   {t('pages.settings.providers.add', {
                     defaultValue: 'Add Provider',
                   })}
@@ -155,7 +155,7 @@ export function MailSettingsView<TExtra extends string>({
               ) : null
             ) : configuration?.storeEnabled ? null : (
               <Button onClick={() => openGuide()}>
-                <BookOpen aria-hidden='true' className='size-4' />
+                <BookOpen aria-hidden='true' />
                 {t('pages.settings.providers.howToAdd', {
                   defaultValue: 'How to add a Provider',
                 })}

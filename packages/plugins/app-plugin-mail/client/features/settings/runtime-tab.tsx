@@ -146,12 +146,12 @@ export function RuntimeTab({
             </h2>
             {onEdit && runtimeGroupEditable(runtime, group) ? (
               <Button onClick={() => onEdit(group)} size='sm' variant='outline'>
-                <Pencil aria-hidden='true' className='size-4' />
+                <Pencil aria-hidden='true' />
                 {t('pages.settings.providers.edit', { defaultValue: 'Edit' })}
               </Button>
             ) : onOpenGuide ? (
               <Button onClick={onOpenGuide} size='sm' variant='outline'>
-                <BookOpen aria-hidden='true' className='size-4' />
+                <BookOpen aria-hidden='true' />
                 {t('pages.settings.howToChange', {
                   defaultValue: 'How to change',
                 })}

@@ -161,7 +161,7 @@ export function AccountsTab({
         })}
       </div>
       <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
-        <InputGroup className='h-9 sm:w-72'>
+        <InputGroup className='sm:w-72'>
           <InputGroupAddon>
             <Search aria-hidden='true' />
           </InputGroupAddon>
@@ -298,9 +298,9 @@ export function AccountsTab({
                   defaultValue: 'Sync logs of {{address}}',
                   address: account.address,
                 })}
-                className='h-auto p-0 text-primary hover:bg-transparent hover:underline'
+                className='h-auto p-0'
                 onClick={() => onShowRuns(account)}
-                variant='ghost'
+                variant='link'
               >
                 {t('pages.settings.accounts.showRuns', {
                   defaultValue: 'Sync logs',

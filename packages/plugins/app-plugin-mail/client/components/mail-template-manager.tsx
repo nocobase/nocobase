@@ -231,7 +231,7 @@ export function MailTemplateManager({
                       name: template.name,
                       defaultValue: `Delete ${template.name}`,
                     })}
-                    className='size-8 p-0'
+                    size='icon-sm'
                     disabled={busy}
                     onClick={() => {
                       setDeleteError(undefined);
@@ -240,7 +240,7 @@ export function MailTemplateManager({
                     type='button'
                     variant='ghost'
                   >
-                    <Trash2 aria-hidden='true' className='size-3.5' />
+                    <Trash2 aria-hidden='true' />
                   </Button>
                 }
               >
@@ -382,11 +382,11 @@ export function MailTemplateManager({
               })}
             </DialogDescription>
           </DialogHeader>
-          <p className='mt-4 text-sm font-medium break-words'>
+          <p className='text-sm font-medium wrap-anywhere'>
             {templateToDelete?.name}
           </p>
           {deleteError ? (
-            <p role='alert' className='mt-4 text-sm text-destructive'>
+            <p role='alert' className='text-sm text-destructive'>
               {deleteError}
             </p>
           ) : null}
@@ -405,7 +405,7 @@ export function MailTemplateManager({
               type='button'
               variant='destructive'
             >
-              <Trash2 aria-hidden='true' className='size-4' />
+              <Trash2 aria-hidden='true' />
               {busy
                 ? t('templates.deleting', { defaultValue: 'Deleting…' })
                 : t('templates.delete', { defaultValue: 'Delete template' })}

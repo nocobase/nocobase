@@ -411,13 +411,14 @@ function RowQuickActions({
         <Button
           aria-label={label}
           className={cn(
-            'size-7 p-0 text-muted-foreground [&_svg]:size-3.5',
+            'text-muted-foreground',
             danger && 'hover:text-destructive',
             filled && 'text-amber-500',
           )}
           disabled={running}
           key={key}
           onClick={() => start(run)}
+          size='icon-sm'
           title={label}
           type='button'
           variant='ghost'

@@ -29,7 +29,7 @@ export function MailManagementListItem({
       <Button
         aria-current={selected ? 'true' : undefined}
         aria-label={ariaLabel}
-        className='h-auto min-w-0 flex-1 justify-start gap-3 px-4 py-2.5 text-left text-sm hover:bg-transparent focus-visible:ring-2 focus-visible:ring-inset'
+        className='h-auto min-w-0 flex-1 justify-start gap-3 px-4 py-2.5 text-left text-sm hover:bg-transparent dark:hover:bg-transparent focus-visible:ring-2 focus-visible:ring-inset'
         onClick={onSelect}
         type='button'
         variant='ghost'

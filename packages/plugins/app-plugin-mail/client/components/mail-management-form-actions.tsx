@@ -42,7 +42,7 @@ export function MailManagementFormActions({
       <Button disabled={busy || disabled} onClick={onSubmit} type='button'>
         <SubmitIcon
           aria-hidden='true'
-          className={busy ? 'size-4 animate-spin' : 'size-4'}
+          className={busy ? 'animate-spin' : undefined}
         />
         {busy ? savingLabel : submitLabel}
       </Button>

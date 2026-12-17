@@ -64,9 +64,10 @@ export function MailTablePagination({
             aria-label={t('pagination.pageSize', {
               defaultValue: 'Rows per page',
             })}
-            className='h-8 w-20'
+            className='w-20'
             disabled={disabled}
             onValueChange={(next) => onPageSizeChange(Number(next))}
+            size='sm'
             options={sizes.map((size) => ({
               value: String(size),
               label: String(size),

@@ -112,14 +112,14 @@ export function MailPagination({
       {singlePage ? null : (
         <Button
           variant='outline'
-          className='h-8 min-w-8 px-2'
+          size='icon'
           aria-label={t('workspace.previousPage', {
             defaultValue: 'Previous page',
           })}
           disabled={disabled || page <= 1}
           onClick={() => changePage(page - 1)}
         >
-          <ChevronLeft aria-hidden='true' className='size-4' />
+          <ChevronLeft aria-hidden='true' />
         </Button>
       )}
       {(byToken || singlePage ? [] : pages).map((number, index) => (
@@ -131,7 +131,7 @@ export function MailPagination({
           ) : null}
           <Button
             variant={number === page ? 'default' : 'outline'}
-            className='h-8 min-w-8 px-2'
+            className='min-w-8 px-2'
             aria-label={t('pagination.selectPage', {
               defaultValue: `Page ${number}`,
               page: number,
@@ -147,7 +147,7 @@ export function MailPagination({
       {singlePage ? null : (
         <Button
           variant='outline'
-          className='h-8 min-w-8 px-2'
+          size='icon'
           aria-label={t('workspace.nextPage', { defaultValue: 'Next page' })}
           disabled={
             disabled ||
@@ -157,7 +157,7 @@ export function MailPagination({
           }
           onClick={() => changePage(page + 1)}
         >
-          <ChevronRight aria-hidden='true' className='size-4' />
+          <ChevronRight aria-hidden='true' />
         </Button>
       )}
       {byToken || singlePage ? null : (
@@ -170,7 +170,7 @@ export function MailPagination({
         >
           <Input
             aria-label={t('pagination.jumpTo', { defaultValue: 'Go to page' })}
-            className='h-8 w-16'
+            className='w-16'
             type='number'
             min={1}
             max={lastPage}
@@ -182,7 +182,6 @@ export function MailPagination({
           <Button
             type='submit'
             variant='outline'
-            className='h-8 min-w-8 px-2'
             disabled={disabled || !valid || target === page}
           >
             {t('pagination.go', { defaultValue: 'Go' })}

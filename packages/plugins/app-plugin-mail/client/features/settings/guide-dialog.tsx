@@ -165,10 +165,10 @@ export function MailGuideDialog({
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
-        className='max-w-3xl'
+        className='sm:max-w-3xl'
         closeLabel={t('pages.settings.close', { defaultValue: 'Close' })}
       >
-        <DialogHeader className='pr-10'>
+        <DialogHeader>
           <DialogTitle>
             {t('pages.settings.guide.title', {
               defaultValue: 'How to add or change Providers',
@@ -182,7 +182,7 @@ export function MailGuideDialog({
           </DialogDescription>
         </DialogHeader>
         <Tabs
-          className='mt-4'
+          className='min-w-0'
           onValueChange={(value) => onTabChange(String(value))}
           value={current}
         >

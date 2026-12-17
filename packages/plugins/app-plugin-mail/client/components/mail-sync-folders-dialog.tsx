@@ -71,7 +71,6 @@ export function MailSyncFoldersDialog({
       }}
     >
       <DialogContent
-        className='sm:max-w-lg'
         closeLabel={t('dev.closePanel', { defaultValue: 'Close' })}
       >
         {account ? (
@@ -330,7 +329,7 @@ function SyncFoldersForm({
             })}
           </DialogDescription>
         </DialogHeader>
-        <div className='mt-4'>{errorMessage}</div>
+        {errorMessage}
         <DialogFooter>
           <Button
             disabled={saving}
@@ -428,7 +427,7 @@ function SyncFoldersForm({
               })}
         </DialogDescription>
       </DialogHeader>
-      <div className='mt-4 flex min-w-0 items-center gap-3 rounded-lg border bg-muted/20 px-3 py-2 text-sm'>
+      <div className='flex min-w-0 items-center gap-3 rounded-lg border bg-muted/20 px-3 py-2 text-sm'>
         <Mail
           aria-hidden='true'
           className='size-4 shrink-0 text-muted-foreground'
@@ -440,7 +439,7 @@ function SyncFoldersForm({
           </span>
         ) : null}
       </div>
-      <div className='mt-4 space-y-3'>
+      <div className='min-w-0 space-y-3'>
         <fieldset className='grid gap-2 sm:grid-cols-2'>
           <legend className='sr-only'>
             {t('settings.syncFolders.scope', { defaultValue: 'Sync scope' })}
@@ -509,7 +508,7 @@ function SyncFoldersForm({
                 })}
               </span>
               <Button
-                className='h-7 px-2 text-xs'
+                size='xs'
                 onClick={() =>
                   setSelected(
                     allSelected

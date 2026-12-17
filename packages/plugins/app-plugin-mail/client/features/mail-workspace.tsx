@@ -1209,7 +1209,7 @@ export function MailWorkspaceView({
         ? t('workspace.starredOnly', { defaultValue: 'Starred' })
         : t('workspace.allMail', { defaultValue: 'All mail' }));
   return (
-    <PageContainer className='flex h-full min-h-0 min-w-0 flex-col space-y-0 gap-6'>
+    <PageContainer className='flex h-full min-h-0 min-w-0 flex-col gap-4 space-y-0 sm:gap-6 sm:space-y-0'>
       <PageHeader
         title={title ?? t('workspace.title', { defaultValue: 'Mailboxes' })}
         description={description}
@@ -1229,7 +1229,7 @@ export function MailWorkspaceView({
             >
               <RefreshCw
                 aria-hidden='true'
-                className={`size-4 ${syncing ? 'animate-spin' : ''}`}
+                className={syncing ? 'animate-spin' : undefined}
               />
               <span>
                 {syncing
@@ -1305,12 +1305,12 @@ export function MailWorkspaceView({
             <Button
               ref={navigationButtonRef}
               variant='outline'
-              className='h-8 @min-[56rem]/mail:hidden'
+              className='@min-[56rem]/mail:hidden'
               aria-haspopup='dialog'
               aria-expanded={navigationOpen}
               onClick={() => setNavigationOpen(true)}
             >
-              <Mailbox aria-hidden='true' className='size-4' />
+              <Mailbox aria-hidden='true' />
               <span className='sr-only @min-[44rem]/mail:not-sr-only'>
                 {t('workspace.mailboxNavigation', {
                   defaultValue: 'Mailboxes and folders',
@@ -1318,7 +1318,7 @@ export function MailWorkspaceView({
               </span>
             </Button>
           ) : null}
-          <InputGroup className='h-8 min-w-40 flex-1 @min-[44rem]/mail:w-64 @min-[44rem]/mail:flex-none'>
+          <InputGroup className='min-w-40 flex-1 @min-[44rem]/mail:w-64 @min-[44rem]/mail:flex-none'>
             <InputGroupAddon>
               <Search aria-hidden='true' />
             </InputGroupAddon>
@@ -1348,10 +1348,10 @@ export function MailWorkspaceView({
           </InputGroup>
           <Popover>
             <PopoverTrigger
-              render={<Button variant='outline' className='h-8' />}
+              render={<Button variant='outline' />}
               data-slot='mail-filter-trigger'
             >
-              <SlidersHorizontal aria-hidden='true' className='size-4' />
+              <SlidersHorizontal aria-hidden='true' />
               {t('workspace.filter', { defaultValue: 'Filter' })}
               {participant ? (
                 <span
@@ -1367,7 +1367,7 @@ export function MailWorkspaceView({
               >
                 {t('workspace.participant', { defaultValue: 'Participant' })}
               </label>
-              <InputGroup className='h-8'>
+              <InputGroup>
                 <InputGroupAddon>
                   <AtSign aria-hidden='true' />
                 </InputGroupAddon>
@@ -1437,17 +1437,17 @@ export function MailWorkspaceView({
                   setParticipant('');
                 }}
               >
-                <X aria-hidden='true' className='size-3' />
+                <X aria-hidden='true' />
               </Button>
             </span>
           ) : null}
           {narrow ? (
             <Button
-              className='ms-auto h-8'
+              className='ms-auto'
               disabled={!canSend || Boolean(composerRequest)}
               onClick={() => openComposer(EMPTY_COMPOSER)}
             >
-              <PenLine aria-hidden='true' className='size-4' />
+              <PenLine aria-hidden='true' />
               {t('workspace.compose', { defaultValue: 'Compose' })}
             </Button>
           ) : null}
@@ -1518,7 +1518,7 @@ export function MailWorkspaceView({
                   nativeButton={false}
                   role='link'
                 >
-                  <PenLine aria-hidden='true' className='size-4' />
+                  <PenLine aria-hidden='true' />
                   {t('workspace.connectAccount', {
                     defaultValue: 'Connect mail account',
                   })}
@@ -1625,19 +1625,17 @@ export function MailWorkspaceView({
                         key={kind}
                         variant='ghost'
                         size='icon-sm'
-                        className='size-7'
                         aria-label={label}
                         title={label}
                         disabled={batchBusy}
                         onClick={() => runBatch({ kind })}
                       >
-                        <Icon aria-hidden='true' className='size-4' />
+                        <Icon aria-hidden='true' />
                       </Button>
                     ))}
                     <Button
                       variant='ghost'
                       size='icon-sm'
-                      className='size-7'
                       aria-label={t('workspace.delete', {
                         defaultValue: 'Delete',
                       })}
@@ -1645,7 +1643,7 @@ export function MailWorkspaceView({
                       disabled={batchBusy || !checkedRows.some(rowCanDelete)}
                       onClick={() => setPendingDelete(checkedRows)}
                     >
-                      <Trash2 aria-hidden='true' className='size-4' />
+                      <Trash2 aria-hidden='true' />
                     </Button>
                     {customLabels.length > 0 ? (
                       <DropdownMenu>
@@ -1654,7 +1652,6 @@ export function MailWorkspaceView({
                             <Button
                               variant='ghost'
                               size='icon-sm'
-                              className='size-7'
                               disabled={batchBusy}
                             />
                           }
@@ -1665,7 +1662,7 @@ export function MailWorkspaceView({
                             defaultValue: 'Add label',
                           })}
                         >
-                          <Tag aria-hidden='true' className='size-4' />
+                          <Tag aria-hidden='true' />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align='end' className='w-48'>
                           {customLabels.map((label) => (
@@ -1684,7 +1681,6 @@ export function MailWorkspaceView({
                     <Button
                       variant='ghost'
                       size='icon-sm'
-                      className='size-7'
                       aria-label={t('workspace.batch.clear', {
                         defaultValue: 'Clear selection',
                       })}
@@ -1693,7 +1689,7 @@ export function MailWorkspaceView({
                       })}
                       onClick={clearChecked}
                     >
-                      <X aria-hidden='true' className='size-4' />
+                      <X aria-hidden='true' />
                     </Button>
                   </div>
                 ) : (
@@ -1806,7 +1802,8 @@ export function MailWorkspaceView({
                 <div className='flex shrink-0 items-center gap-1'>
                   <Button
                     variant='ghost'
-                    className='size-7 shrink-0 rounded-md border-0 p-0 text-muted-foreground shadow-none'
+                    size='icon-sm'
+                    className='text-muted-foreground'
                     disabled={loadingMessages || pageIndex === 0}
                     aria-label={t('workspace.previousPage', {
                       defaultValue: 'Previous page',
@@ -1817,11 +1814,12 @@ export function MailWorkspaceView({
                     type='button'
                     onClick={() => changeMessagePage(pageIndex - 1)}
                   >
-                    <ChevronLeft aria-hidden='true' className='size-3.5' />
+                    <ChevronLeft aria-hidden='true' />
                   </Button>
                   <Button
                     variant='ghost'
-                    className='size-7 shrink-0 rounded-md border-0 p-0 text-muted-foreground shadow-none'
+                    size='icon-sm'
+                    className='text-muted-foreground'
                     disabled={loadingMessages || !nextCursor}
                     aria-label={t('workspace.nextPage', {
                       defaultValue: 'Next page',
@@ -1832,7 +1830,7 @@ export function MailWorkspaceView({
                     type='button'
                     onClick={() => changeMessagePage(pageIndex + 1)}
                   >
-                    <ChevronRight aria-hidden='true' className='size-3.5' />
+                    <ChevronRight aria-hidden='true' />
                   </Button>
                 </div>
               </nav>
@@ -1856,7 +1854,7 @@ export function MailWorkspaceView({
                   });
                 }}
               >
-                <ChevronLeft aria-hidden='true' className='size-4' />
+                <ChevronLeft aria-hidden='true' />
                 {t('workspace.backToMessages', {
                   defaultValue: 'Back to message list',
                 })}

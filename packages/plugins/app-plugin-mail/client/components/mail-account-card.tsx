@@ -54,7 +54,7 @@ export function MailAccountCard({
           >
             <RefreshCw
               aria-hidden='true'
-              className={`size-4 ${syncing ? 'animate-spin' : ''}`}
+              className={syncing ? 'animate-spin' : undefined}
             />
             {syncLabel}
           </Button>

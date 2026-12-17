@@ -117,7 +117,7 @@ export function ProvidersTab({
         <TabError message={overview.error} onRetry={overview.reload} />
       ) : null}
       <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
-        <InputGroup className='h-9 sm:w-72'>
+        <InputGroup className='sm:w-72'>
           <InputGroupAddon>
             <Search aria-hidden='true' />
           </InputGroupAddon>
@@ -386,7 +386,7 @@ function ProviderActions({
         >
           <EllipsisVertical aria-hidden='true' />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' className='min-w-40'>
+        <DropdownMenuContent align='end' className='w-auto min-w-40'>
           <DropdownMenuItem onClick={onOpen}>
             {canEdit
               ? t('pages.settings.providers.edit', { defaultValue: 'Edit' })
@@ -412,8 +412,8 @@ function ProviderActions({
               </DropdownMenuItem>
               {provider.deletable ? (
                 <DropdownMenuItem
-                  className='text-destructive focus:text-destructive'
                   onClick={() => setAsking('delete')}
+                  variant='destructive'
                 >
                   {t('pages.settings.providers.delete', {
                     defaultValue: 'Delete',
@@ -546,19 +546,19 @@ export function ProviderDialog({
       open={Boolean(provider)}
     >
       <DialogContent
-        className='max-w-2xl'
+        className='sm:max-w-2xl'
         closeLabel={t('pages.settings.close', { defaultValue: 'Close' })}
       >
         {provider ? (
           <>
-            <DialogHeader className='pr-10'>
+            <DialogHeader>
               <DialogTitle>
                 {t('pages.settings.provider.title', {
                   defaultValue: 'Provider configuration',
                 })}
               </DialogTitle>
             </DialogHeader>
-            <div className='mt-4 space-y-5'>
+            <div className='min-w-0 space-y-5'>
               {notes.some((note) => note.level === 'attention') ? (
                 <ul
                   className='grid gap-1 rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) p-3 text-sm text-(--status-warning)'
@@ -664,11 +664,11 @@ export function ProviderDialog({
             <DialogFooter>
               {onOpenGuide ? (
                 <Button
-                  className='mr-auto'
+                  className='sm:mr-auto'
                   onClick={() => onOpenGuide(provider.type)}
                   variant='outline'
                 >
-                  <BookOpen aria-hidden='true' className='size-4' />
+                  <BookOpen aria-hidden='true' />
                   {t('pages.settings.howToChange', {
                     defaultValue: 'How to change',
                   })}

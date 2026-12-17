@@ -350,7 +350,7 @@ export function MailSignatureManager({
                   <Button
                     aria-controls={accountPanelId}
                     aria-expanded={!collapsed}
-                    className='h-auto w-full justify-between gap-3 border-0 bg-muted/20 px-4 py-2.5 text-left font-normal hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset'
+                    className='h-auto w-full justify-between gap-3 border-0 bg-muted/20 px-4 py-2.5 text-left font-normal hover:bg-muted/40 aria-expanded:bg-muted/20 aria-expanded:hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset'
                     onClick={() => toggleAccount(account.id)}
                     type='button'
                     variant='ghost'
@@ -417,7 +417,7 @@ export function MailSignatureManager({
                                         defaultValue: 'Clear default',
                                       },
                                     )}
-                                    className='h-auto shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/20 focus-visible:ring-2'
+                                    className='h-auto shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/20 focus-visible:ring-2 dark:hover:bg-primary/20'
                                     disabled={busy}
                                     onClick={() =>
                                       toggleDefault(account, signature)
@@ -437,13 +437,13 @@ export function MailSignatureManager({
                                   </Button>
                                 ) : (
                                   <Button
-                                    className='h-auto shrink-0 border-0 px-1 py-1 text-xs font-normal text-muted-foreground underline-offset-4 hover:bg-transparent hover:text-primary hover:underline'
+                                    className='h-auto shrink-0 px-1 py-1 text-xs font-normal text-muted-foreground hover:text-primary'
                                     disabled={busy}
                                     onClick={() =>
                                       toggleDefault(account, signature)
                                     }
                                     type='button'
-                                    variant='ghost'
+                                    variant='link'
                                   >
                                     {t('settings.identities.makeDefault', {
                                       defaultValue: 'Make default',
@@ -454,7 +454,7 @@ export function MailSignatureManager({
                                   aria-label={t('settings.identities.delete', {
                                     defaultValue: 'Delete signature',
                                   })}
-                                  className='size-8 shrink-0 p-0'
+                                  size='icon-sm'
                                   disabled={busy}
                                   onClick={() => {
                                     setDeleteError(undefined);
@@ -463,10 +463,7 @@ export function MailSignatureManager({
                                   type='button'
                                   variant='ghost'
                                 >
-                                  <Trash2
-                                    aria-hidden='true'
-                                    className='size-3.5'
-                                  />
+                                  <Trash2 aria-hidden='true' />
                                 </Button>
                               </>
                             }
@@ -657,11 +654,11 @@ export function MailSignatureManager({
               })}
             </DialogDescription>
           </DialogHeader>
-          <p className='mt-4 text-sm font-medium break-words'>
+          <p className='text-sm font-medium wrap-anywhere'>
             {signatureToDelete?.name}
           </p>
           {deleteError ? (
-            <p role='alert' className='mt-4 text-sm text-destructive'>
+            <p role='alert' className='text-sm text-destructive'>
               {deleteError}
             </p>
           ) : null}
@@ -680,7 +677,7 @@ export function MailSignatureManager({
               type='button'
               variant='destructive'
             >
-              <Trash2 aria-hidden='true' className='size-4' />
+              <Trash2 aria-hidden='true' />
               {busy
                 ? t('settings.identities.deleting', {
                     defaultValue: 'Deleting…',

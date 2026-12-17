@@ -294,7 +294,7 @@ function ActivityTab(): ReactElement {
         >
           <RefreshCw
             aria-hidden='true'
-            className={cn('size-4', current.loading && 'animate-spin')}
+            className={current.loading ? 'animate-spin' : undefined}
           />
           {t('actions.refresh', { defaultValue: 'Refresh' })}
         </Button>

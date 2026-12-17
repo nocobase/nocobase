@@ -248,7 +248,7 @@ export function MailLabelManager({
                         name: label.name,
                         defaultValue: `Delete ${label.name}`,
                       })}
-                      className='size-8 p-0'
+                      size='icon-sm'
                       disabled={busy}
                       onClick={() => {
                         setDeleteError(undefined);
@@ -257,7 +257,7 @@ export function MailLabelManager({
                       type='button'
                       variant='ghost'
                     >
-                      <Trash2 aria-hidden='true' className='size-3.5' />
+                      <Trash2 aria-hidden='true' />
                     </Button>
                   }
                 >
@@ -405,12 +405,12 @@ export function MailLabelManager({
             </DialogDescription>
           </DialogHeader>
           {labelToDelete ? (
-            <div className='mt-4'>
+            <div>
               <MailLabelTag label={labelToDelete} size='md' />
             </div>
           ) : null}
           {deleteError ? (
-            <p role='alert' className='mt-4 text-sm text-destructive'>
+            <p role='alert' className='text-sm text-destructive'>
               {deleteError}
             </p>
           ) : null}
@@ -429,7 +429,7 @@ export function MailLabelManager({
               type='button'
               variant='destructive'
             >
-              <Trash2 aria-hidden='true' className='size-4' />
+              <Trash2 aria-hidden='true' />
               {busy
                 ? t('labels.deleting', { defaultValue: 'Deleting…' })
                 : t('labels.delete', { defaultValue: 'Delete label' })}

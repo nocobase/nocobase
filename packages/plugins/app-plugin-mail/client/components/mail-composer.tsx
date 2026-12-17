@@ -7,6 +7,7 @@ import {
   composerImageSources,
 } from '../lib/mail-editor-images.js';
 import { mailEditorLabels } from '../lib/mail-editor-labels.js';
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { Paperclip, X } from 'lucide-react';
 import {
   type ComponentProps,
@@ -31,14 +32,15 @@ import { MailSlotBoundary } from './mail-slot-boundary.js';
 import { MailRichTextEditor } from './mail-rich-text-editor.js';
 import { MailHtmlBody } from './mail-html-body.js';
 import { Button } from './ui/button.js';
-import { Dialog, DialogPopup, DialogPortal, DialogTitle } from './ui/dialog.js';
+import { Dialog, DialogPortal, DialogTitle } from './ui/dialog.js';
 import { Checkbox } from './ui/checkbox.js';
 
 import { Input } from './ui/input.js';
 import { MailSelect } from './mail-select.js';
 export function MailComposer(props: MailComposerComponentProps): ReactElement {
   const fieldId = useId();
-  const Surface = props.inline ? 'section' : DialogPopup;
+  // Not a DialogContent: the composer docks in a corner without a backdrop, so the mail behind it stays in use.
+  const Surface = props.inline ? 'section' : DialogPrimitive.Popup;
   const Title = props.inline ? 'h2' : DialogTitle;
   const { templateVariables } = props;
   const extensions = useMailExtensions();
@@ -165,7 +167,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                   aria-label={t('workspace.closeComposer', {
                     defaultValue: 'Close composer',
                   })}
-                  className='ml-auto size-8 px-0'
+                  className='ml-auto'
+                  size='icon-sm'
                   disabled={sending || uploading}
                   onClick={() => closeComposer()}
                   variant='ghost'
@@ -280,7 +283,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       aria-controls={`${fieldId}-cc`}
                       aria-expanded={ccVisible}
                       aria-pressed={ccVisible}
-                      className='h-9 px-1.5 text-sm font-normal text-muted-foreground'
+                      className='px-1.5 font-normal text-muted-foreground'
                       onClick={() => setCcVisible((visible) => !visible)}
                       type='button'
                       variant='ghost'
@@ -291,7 +294,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       aria-controls={`${fieldId}-bcc`}
                       aria-expanded={bccVisible}
                       aria-pressed={bccVisible}
-                      className='h-9 px-1.5 text-sm font-normal text-muted-foreground'
+                      className='px-1.5 font-normal text-muted-foreground'
                       onClick={() => setBccVisible((visible) => !visible)}
                       type='button'
                       variant='ghost'
@@ -588,7 +591,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       title={t('workspace.removeQuote', {
                         defaultValue: 'Remove quoted content',
                       })}
-                      className='size-7 rounded-md border-0 p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2'
+                      className='text-muted-foreground'
+                      size='icon-sm'
                       disabled={sending || uploading}
                       onClick={() =>
                         setComposer((current) =>
@@ -604,7 +608,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       type='button'
                       variant='ghost'
                     >
-                      <X aria-hidden='true' className='size-4' />
+                      <X aria-hidden='true' />
                     </Button>
                   </div>
                   <MailHtmlBody
@@ -662,7 +666,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                   type='button'
                   variant='outline'
                 >
-                  <Paperclip aria-hidden='true' className='size-4' />
+                  <Paperclip aria-hidden='true' />
                   {uploading
                     ? t('workspace.uploadingAttachment', {
                         defaultValue: 'Uploading…',
@@ -689,7 +693,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                             fileName: attachment.fileName,
                             defaultValue: 'Remove {{fileName}}',
                           }).replace('{{fileName}}', attachment.fileName)}
-                          className='size-7 px-0'
+                          size='icon-sm'
                           disabled={sending || uploading}
                           onClick={() => {
                             setRetainedAttachments((current) =>
@@ -716,7 +720,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                           type='button'
                           variant='ghost'
                         >
-                          <X aria-hidden='true' className='size-3.5' />
+                          <X aria-hidden='true' />
                         </Button>
                       </li>
                     ))}
@@ -736,7 +740,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                             fileName: attachment.fileName,
                             defaultValue: 'Remove {{fileName}}',
                           }).replace('{{fileName}}', attachment.fileName)}
-                          className='size-7 px-0'
+                          size='icon-sm'
                           disabled={sending || uploading}
                           onClick={() => {
                             setComposeAttachments((current) =>
@@ -763,7 +767,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                           type='button'
                           variant='ghost'
                         >
-                          <X aria-hidden='true' className='size-3.5' />
+                          <X aria-hidden='true' />
                         </Button>
                       </li>
                     ))}

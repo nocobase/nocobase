@@ -21,7 +21,7 @@ export function TabError({
     >
       <span className='min-w-0'>{message}</span>
       <Button onClick={onRetry} size='sm' variant='outline'>
-        <RotateCw aria-hidden='true' className='size-4' />
+        <RotateCw aria-hidden='true' />
         {t('pages.settings.retry', { defaultValue: 'Retry' })}
       </Button>
     </div>

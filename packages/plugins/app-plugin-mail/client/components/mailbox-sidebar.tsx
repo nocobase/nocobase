@@ -179,7 +179,7 @@ export function MailboxSidebar({
           onClick={onCompose}
           type='button'
         >
-          <PenLine aria-hidden='true' className='size-4' />
+          <PenLine aria-hidden='true' />
           {labels.compose ?? 'Compose'}
         </Button>
       ) : null}
@@ -302,7 +302,7 @@ export function MailboxSidebar({
                     <div key={group.accountId}>
                       <Button
                         aria-expanded={expanded}
-                        className='w-full justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium'
+                        className='w-full justify-between gap-2 text-left aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50'
                         onClick={() =>
                           setCollapsedAccountIds((current) => {
                             const next = new Set(current);
@@ -319,7 +319,7 @@ export function MailboxSidebar({
                       >
                         <Chevron
                           aria-hidden='true'
-                          className='size-4 shrink-0 text-muted-foreground'
+                          className='text-muted-foreground'
                         />
                         <span
                           className='min-w-0 flex-1 truncate'
@@ -405,8 +405,9 @@ function SidebarButton({
       aria-label={accountLabel ? `${label} — ${accountLabel}` : undefined}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'h-9 w-full justify-start gap-2 rounded-lg px-2.5 text-left text-sm',
-        active && 'bg-primary/10 font-medium text-primary hover:bg-primary/15',
+        'w-full justify-start gap-2 text-left',
+        active &&
+          'bg-primary/10 font-medium text-primary hover:bg-primary/15 dark:hover:bg-primary/15',
       )}
       onClick={onClick}
       type='button'
@@ -415,7 +416,7 @@ function SidebarButton({
       {color ? (
         <MailLabelColorDot color={color} />
       ) : Icon ? (
-        <Icon aria-hidden='true' className='size-4 shrink-0' />
+        <Icon aria-hidden='true' />
       ) : null}
       <span className='min-w-0 flex-1 truncate'>{label}</span>
       {count ? (

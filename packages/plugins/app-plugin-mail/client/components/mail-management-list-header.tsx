@@ -2,7 +2,12 @@ import { Plus, Search, X } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { Button } from './ui/button.js';
-import { Input } from './ui/input.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from './ui/input-group.js';
 
 /**
  * The head of a signature, template or label list: its icon and title, how many there are, the button that starts a
@@ -56,31 +61,28 @@ export function MailManagementListHeader({
           <Plus aria-hidden='true' />
         </Button>
       </div>
-      <div className='relative'>
-        <Search
-          aria-hidden='true'
-          className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-        />
-        <Input
+      <InputGroup>
+        <InputGroupAddon>
+          <Search aria-hidden='true' />
+        </InputGroupAddon>
+        <InputGroupInput
           aria-label={searchLabel}
-          className='h-8 pr-8 pl-8'
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder={searchLabel}
           value={query}
         />
         {query ? (
-          <Button
-            aria-label={clearSearchLabel}
-            className='absolute top-1/2 right-1 -translate-y-1/2'
-            onClick={() => onQueryChange('')}
-            size='icon-xs'
-            type='button'
-            variant='ghost'
-          >
-            <X aria-hidden='true' />
-          </Button>
+          <InputGroupAddon align='inline-end'>
+            <InputGroupButton
+              aria-label={clearSearchLabel}
+              onClick={() => onQueryChange('')}
+              size='icon-xs'
+            >
+              <X aria-hidden='true' />
+            </InputGroupButton>
+          </InputGroupAddon>
         ) : null}
-      </div>
+      </InputGroup>
     </div>
   );
 }

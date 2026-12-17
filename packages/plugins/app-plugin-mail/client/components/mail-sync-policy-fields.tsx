@@ -67,7 +67,7 @@ export function MailSyncPolicyFields({
           className='w-full justify-start text-left font-normal'
           aria-label={labels.receivedAfter}
         >
-          <CalendarDays className='size-4' aria-hidden='true' />
+          <CalendarDays aria-hidden='true' />
           {selected ? (
             format(selected, 'PPP', { locale })
           ) : (
@@ -78,8 +78,9 @@ export function MailSyncPolicyFields({
             </span>
           )}
         </PopoverTrigger>
-        <PopoverContent align='start' className='w-auto p-2'>
+        <PopoverContent align='start' className='w-auto p-0'>
           <Calendar
+            mode='single'
             locale={locale}
             selected={selected}
             onSelect={(date) => {

@@ -173,7 +173,7 @@ export function MailTeamView({
     place: string,
   ): ReactElement => (
     <div className={cn('grid gap-1', className)}>
-      <InputGroup className='h-9'>
+      <InputGroup>
         <InputGroupAddon>
           <AtSign aria-hidden='true' />
         </InputGroupAddon>
@@ -263,7 +263,7 @@ export function MailTeamView({
   const starredFilter = (className?: string): ReactElement => (
     <label
       className={cn(
-        'flex h-9 items-center gap-2 rounded-md border px-3 text-sm',
+        'flex h-8 items-center gap-2 rounded-lg border px-2.5 text-sm',
         className,
       )}
     >
@@ -429,7 +429,7 @@ export function MailTeamView({
             {accountFilter('w-52')}
             {participantFilter('w-56', 'bar')}
           </div>
-          <InputGroup className='h-9 min-w-0 flex-1 sm:w-52 sm:flex-none'>
+          <InputGroup className='min-w-0 flex-1 sm:w-52 sm:flex-none'>
             <InputGroupAddon>
               <Search aria-hidden='true' />
             </InputGroupAddon>
@@ -459,10 +459,10 @@ export function MailTeamView({
           </InputGroup>
           <Popover>
             <PopoverTrigger
-              render={<Button className='h-9 sm:hidden' variant='outline' />}
+              render={<Button className='sm:hidden' variant='outline' />}
               data-slot='mail-team-filter-trigger'
             >
-              <SlidersHorizontal aria-hidden='true' className='size-4' />
+              <SlidersHorizontal aria-hidden='true' />
               {t('pages.team.filter', { defaultValue: 'Filter' })}
               {chips.length > 0 ? (
                 <span
@@ -482,7 +482,7 @@ export function MailTeamView({
               {starredFilter()}
               {filtered ? (
                 <Button
-                  className='h-9 self-start'
+                  className='self-start'
                   onClick={resetFilters}
                   variant='ghost'
                 >
@@ -498,7 +498,7 @@ export function MailTeamView({
             {folderFilter('w-36')}
             {starredFilter()}
             {filtered ? (
-              <Button className='h-9' onClick={resetFilters} variant='ghost'>
+              <Button onClick={resetFilters} variant='ghost'>
                 {t('pages.team.resetFilters', {
                   defaultValue: 'Reset filters',
                 })}
@@ -527,7 +527,7 @@ export function MailTeamView({
                     size='icon-xs'
                     variant='ghost'
                   >
-                    <X aria-hidden='true' className='size-3' />
+                    <X aria-hidden='true' />
                   </Button>
                 </span>
               ))}

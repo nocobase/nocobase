@@ -100,18 +100,13 @@ export function RuntimeDialog({
       open
     >
       <DialogContent
-        className='max-w-xl'
+        className='sm:max-w-xl'
         closeLabel={t('pages.settings.close', { defaultValue: 'Close' })}
       >
-        <DialogHeader className='pr-10'>
+        <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <form
-          className='mt-5'
-          id={id}
-          noValidate
-          onSubmit={(event) => void submit(event)}
-        >
+        <form id={id} noValidate onSubmit={(event) => void submit(event)}>
           <FieldGroup className='gap-4'>
             {error ? (
               <p

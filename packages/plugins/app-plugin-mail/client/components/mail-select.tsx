@@ -32,7 +32,9 @@ export interface MailSelectProps {
   /** Shown while the value is none of the options. */
   readonly placeholder?: ReactNode;
   readonly disabled?: boolean;
-  /** The trigger's classes: as high as the fields beside it and as wide as its container, unless they say otherwise. */
+  /** The trigger's height, as of a Button: `sm` beside small buttons. A searchable trigger has only the default one. */
+  readonly size?: 'sm' | 'default';
+  /** The trigger's classes; it is as wide as its container unless they say otherwise. */
   readonly className?: string;
   readonly 'aria-label'?: string;
   readonly 'aria-labelledby'?: string;
@@ -58,6 +60,7 @@ export function MailSelect({
   options,
   placeholder,
   disabled,
+  size,
   className,
   title,
   onOpenChange,
@@ -92,8 +95,9 @@ export function MailSelect({
     >
       <SelectTrigger
         {...labelling}
+        size={size}
         title={title}
-        className={cn('w-full font-normal data-[size=default]:h-9', className)}
+        className={cn('w-full font-normal', className)}
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
@@ -127,7 +131,10 @@ function MailSearchableSelect({
   title,
   emptyText,
   ...labelling
-}: Omit<MailSelectProps, 'searchable' | 'onOpenChange'>): ReactElement {
+}: Omit<
+  MailSelectProps,
+  'searchable' | 'onOpenChange' | 'size'
+>): ReactElement {
   const selected = options.find((option) => option.value === value) ?? null;
   const reset = options.find((option) => option.value === '');
   // Closed, the field shows the choice; opened, it is an empty search with the choice as its placeholder, so typing
@@ -154,7 +161,7 @@ function MailSearchableSelect({
     >
       <ComboboxInput
         {...labelling}
-        className={cn('h-9 w-full', className)}
+        className={cn('w-full', className)}
         placeholder={
           chosenText ||
           (typeof placeholder === 'string' ? placeholder : undefined)

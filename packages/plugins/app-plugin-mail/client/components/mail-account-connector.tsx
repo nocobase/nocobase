@@ -7,6 +7,12 @@ import { useMailExtensions } from '../extensions.js';
 import { mailProviderLabel } from '../lib/mail-provider-label.js';
 import { MailSlotBoundary } from './mail-slot-boundary.js';
 import { Button } from './ui/button.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from './ui/input-group.js';
 import { Input } from './ui/input.js';
 import {
   Select,
@@ -126,7 +132,7 @@ export function MailAccountConnector({
       }
       type={usesCredentials ? 'submit' : 'button'}
     >
-      <Link2 aria-hidden='true' className='size-4' />
+      <Link2 aria-hidden='true' />
       {connecting ? labels.connecting : labels.connect}
     </Button>
   );
@@ -155,8 +161,7 @@ export function MailAccountConnector({
           >
             <SelectTrigger
               aria-labelledby={accountTypeLabelId}
-              // As high as the Connect account button beside it.
-              className='w-full font-normal data-[size=default]:h-9'
+              className='w-full font-normal'
             >
               <SelectValue>
                 {(key: string | null) => {
@@ -248,40 +253,38 @@ export function MailAccountConnector({
           </div>
           <div className='grid gap-2 text-sm font-medium'>
             <label htmlFor={passwordId}>{labels.password ?? 'Password'}</label>
-            <div className='relative'>
-              <Input
+            <InputGroup>
+              <InputGroupInput
                 autoComplete='current-password'
-                className='pr-10'
                 id={passwordId}
                 onChange={(event) => setPassword(event.target.value)}
                 type={passwordVisible ? 'text' : 'password'}
                 value={password}
               />
-              <Button
-                aria-label={
-                  passwordVisible
-                    ? (labels.hidePassword ?? 'Hide password')
-                    : (labels.showPassword ?? 'Show password')
-                }
-                aria-pressed={passwordVisible}
-                className='absolute top-1/2 right-1 -translate-y-1/2'
-                onClick={() => setPasswordVisible((visible) => !visible)}
-                size='icon-sm'
-                title={
-                  passwordVisible
-                    ? (labels.hidePassword ?? 'Hide password')
-                    : (labels.showPassword ?? 'Show password')
-                }
-                type='button'
-                variant='ghost'
-              >
-                {passwordVisible ? (
-                  <EyeOff aria-hidden='true' />
-                ) : (
-                  <Eye aria-hidden='true' />
-                )}
-              </Button>
-            </div>
+              <InputGroupAddon align='inline-end'>
+                <InputGroupButton
+                  aria-label={
+                    passwordVisible
+                      ? (labels.hidePassword ?? 'Hide password')
+                      : (labels.showPassword ?? 'Show password')
+                  }
+                  aria-pressed={passwordVisible}
+                  onClick={() => setPasswordVisible((visible) => !visible)}
+                  size='icon-xs'
+                  title={
+                    passwordVisible
+                      ? (labels.hidePassword ?? 'Hide password')
+                      : (labels.showPassword ?? 'Show password')
+                  }
+                >
+                  {passwordVisible ? (
+                    <EyeOff aria-hidden='true' />
+                  ) : (
+                    <Eye aria-hidden='true' />
+                  )}
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
           </div>
           <label className='grid gap-2 text-sm font-medium'>
             <span>{labels.displayName ?? 'Sender name (optional)'}</span>

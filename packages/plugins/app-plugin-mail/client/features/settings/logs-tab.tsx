@@ -189,7 +189,7 @@ function LogFiltersBar({
         />
         {state.account ? (
           <span
-            className='inline-flex h-9 max-w-full items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 pl-3 pr-1 text-sm text-primary'
+            className='inline-flex h-8 max-w-full items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 pl-3 pr-1 text-sm text-primary'
             data-slot='mail-log-account-filter'
           >
             <span className='truncate'>
@@ -202,7 +202,7 @@ function LogFiltersBar({
               aria-label={t('pages.settings.logs.removeAccountFilter', {
                 defaultValue: 'Remove the account filter',
               })}
-              className='text-primary hover:bg-primary/10'
+              className='text-primary hover:bg-primary/10 dark:hover:bg-primary/10'
               onClick={state.clearAccount}
               size='icon-xs'
               variant='ghost'
