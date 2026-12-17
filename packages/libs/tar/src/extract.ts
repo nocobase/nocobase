@@ -75,6 +75,11 @@ function validator(options: ExtractOptions, read?: ReadOptions) {
       (options.allowedTypes && !options.allowedTypes.includes(entry.type))
     )
       throw new TarError('UNSAFE_ENTRY');
+    // A native tar path can be a slice of a whole listing line. Detach it
+    // before both the conflict map and the restore callback retain it.
+    // UTF-16 preserves the original code units, including unpaired surrogates.
+    if (!read && options.noDuplicates)
+      entry.path = Buffer.from(entry.path, 'utf16le').toString('utf16le');
     const output = safePath(entry.path, options);
     if (read && !output && entry.type !== 'Directory')
       throw new TarError('UNSAFE_ENTRY');
