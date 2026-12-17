@@ -399,6 +399,14 @@ if [ -f "${dir}/fail" ]; then exit 2; fi`,
     const calls = () =>
       readFile(path.join(dir, 'calls'), 'utf8').catch(() => '');
     expect(await calls()).toBe(pigz ? 'pigz\n' : '');
+    const controller = new AbortController();
+    const select = () => {
+      controller.abort();
+      return true;
+    };
+    await expect(
+      readArchiveFiles(file, select, { signal: controller.signal }),
+    ).rejects.toMatchObject({ code: 'ARCHIVE_CANCELLED' });
     if (!pigz) return;
     await writeFile(path.join(dir, 'fail'), '');
     await expect(readArchiveFiles(file, () => true)).rejects.toMatchObject({
