@@ -49,7 +49,7 @@ function: MCP access for external AI clients
   {
     "key": "mcp-server.connect-dialog",
     "title": "A member opens Use in MCP client from the account menu",
-    "expected": "The dialog shows the endpoint, a link to API keys and copyable configuration for Claude Code, Cursor, Codex and OpenCode, and a copyable generic prompt with the endpoint and an API key placeholder for any other coding agent; when the server is off it says so and offers a manager Enable MCP access now.",
+    "expected": "The dialog shows the endpoint, a link to API keys and copyable configuration for Claude Code, Cursor, Codex and OpenCode, and a copyable generic prompt that has any other coding agent configure the endpoint with an API key placeholder, tell the person which file and field to fill their key into, and connect only after they have, never asking for the key; when the server is off it says so and offers a manager Enable MCP access now.",
     "permission": true
   },
   {

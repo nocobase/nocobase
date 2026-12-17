@@ -94,11 +94,7 @@ export function mcpClientSnippet(
         }),
       ].join('\n');
     case 'prompt':
-      return text('prompt', {
-        name,
-        url,
-        key: KEY_PLACEHOLDER,
-        env: MCP_CLIENT_KEY_ENV,
-      });
+      // The person fills the key in themselves: the prompt never has the agent ask for it.
+      return text('prompt', { name, url, key: KEY_PLACEHOLDER });
   }
 }

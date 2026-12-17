@@ -104,7 +104,7 @@ const mcpEnUS = {
         opencodeFile:
           '# Write to opencode.json (project) or ~/.config/opencode/opencode.json (global)',
         prompt:
-          'Add an MCP server to your own configuration so you can use this NocoBase application\'s tools:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, stateless; no OAuth)\n- URL: {{url}}\n- Authentication: send the header "Authorization: Bearer {{key}}" with every request. Ask me for the key, then keep it in the {{env}} environment variable instead of writing it into a file others can read.\n\nFollow your own documentation for adding a remote MCP server, then connect and list its tools to confirm it works: you should see list_modules, list_actions and invoke_action.',
+          'Add this NocoBase application as an MCP server in your user-level (personal) configuration, so you can use its tools:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, stateless; no OAuth)\n- URL: {{url}}\n- Authentication: every request sends the header "Authorization: Bearer {{key}}"\n\nSteps:\n1. Follow your own documentation for adding a remote MCP server and write the configuration above to your user-level configuration file, never to a file in a shared project or repository. Keep {{key}} exactly as written.\n2. Tell me the full path of the file you changed, the field that holds the header, and that I should replace {{key}} there with my own API key.\n3. Never ask me for the API key in the chat, and never print or repeat it.\n4. Wait until I tell you I have filled it in. Then reload the configuration if your client needs it, connect and list the server\'s tools to confirm it works: you should see list_modules, list_actions and invoke_action.',
       },
     },
   },

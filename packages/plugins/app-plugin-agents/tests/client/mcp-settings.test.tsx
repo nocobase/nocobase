@@ -18,6 +18,10 @@ vi.mock('@nocobase/app-plugin-authentication/client', () => ({
 
 const { McpSettingsContent } =
   await import('../../client/pages/mcp/settings.js');
+const { mcpClientSnippet } =
+  await import('../../client/launchers/mcp-snippets.js');
+const { default: mcpEnUS } = await import('../../client/locales/mcp.en-US.js');
+const { default: mcpZhCN } = await import('../../client/locales/mcp.zh-CN.js');
 const { agentsQueryClient } = await import('../../client/query.js');
 
 afterEach(() => {
@@ -265,7 +269,7 @@ describe('MCP setup guide', () => {
         '"Authorization": "Bearer {env:NOCOBASE_API_KEY}"',
       ],
       prompt: [
-        `mcp.dialog.snippets.prompt(name=nocobase-app,url=${url},key=<YOUR_API_KEY>,env=NOCOBASE_API_KEY)`,
+        `mcp.dialog.snippets.prompt(name=nocobase-app,url=${url},key=<YOUR_API_KEY>)`,
       ],
     };
     for (const [name, parts] of Object.entries(expected)) {
@@ -279,5 +283,46 @@ describe('MCP setup guide', () => {
       );
     }
     expect(dialog).not.toHaveTextContent(/Claude Desktop|claudeDesktop/u);
+  });
+
+  it('has the generic prompt configure a placeholder and leave the key to the person', () => {
+    const url = 'https://acme.example/main/api/mcp';
+    for (const [locale, wording] of [
+      [
+        mcpEnUS,
+        [
+          'your user-level configuration file',
+          'never to a file in a shared project',
+          'Tell me the full path of the file you changed',
+          'Never ask me for the API key',
+          'Wait until I tell you I have filled it in',
+        ],
+      ],
+      [
+        mcpZhCN,
+        [
+          '用户级配置文件',
+          '不要写进共享项目',
+          '告诉我你修改的配置文件的完整路径',
+          '不要在聊天中向我索要 API Key',
+          '等我告诉你已经填好后',
+        ],
+      ],
+    ] as const) {
+      const prompt = mcpClientSnippet('prompt', url, (key, values = {}) =>
+        Object.entries(values).reduce(
+          (text, [name, value]) => text.replaceAll(`{{${name}}}`, value),
+          (locale.mcp.dialog.snippets as Record<string, string>)[key] ?? key,
+        ),
+      );
+      expect(prompt).toContain(url);
+      expect(prompt).toContain('Authorization: Bearer <YOUR_API_KEY>');
+      expect(prompt).not.toMatch(/\{\{/u);
+      for (const part of wording) expect(prompt).toContain(part);
+      // The person replaces the placeholder before the agent connects.
+      expect(prompt.indexOf('<YOUR_API_KEY>')).toBeLessThan(
+        prompt.indexOf('list_modules'),
+      );
+    }
   });
 });
