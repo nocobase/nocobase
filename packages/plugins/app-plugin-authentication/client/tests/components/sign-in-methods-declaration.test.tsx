@@ -46,14 +46,20 @@ describe('the sign-in methods an application declares', () => {
   });
 
   it.each([
-    ['without a declaration', undefined, 'Contoso AD'],
-    ['declaring it', { signInMethods: ['ldap'] }, 'Contoso AD'],
+    ['without a declaration', undefined, 'sign-in-page-shown', 'Contoso AD'],
+    [
+      'declaring it',
+      { signInMethods: ['ldap'] },
+      'sign-in-page-shown',
+      'Contoso AD',
+    ],
     [
       'declaring none',
       { signInMethods: [] },
-      'Contoso AD (enabled, but your sign-in page doesn’t show it · signInMethods: ldap)',
+      'sign-in-page-hidden',
+      'Contoso AD · enabled, but your sign-in page doesn’t show it · signInMethods: ldap',
     ],
-  ])('reports the LDAP tab %s', async (_case, options, expected) => {
+  ])('reports the LDAP tab %s', async (_case, options, group, expected) => {
     await renderWithApp(<MethodsTab settings={settings} />, {
       plugins: [authentication(options)],
       // The method's own texts, which its plugin's locales would carry.
@@ -64,9 +70,11 @@ describe('the sign-in methods an application declares', () => {
         },
       },
     });
-    const entries = await screen.findByTestId('sign-in-page-entries');
-    expect([...entries.children].map((entry) => entry.textContent)).toContain(
-      expected,
-    );
+    const entries = await screen.findByTestId(group);
+    expect(
+      [...entries.querySelectorAll('[data-testid="sign-in-page-entry"]')].map(
+        (entry) => entry.textContent,
+      ),
+    ).toContain(expected);
   });
 });

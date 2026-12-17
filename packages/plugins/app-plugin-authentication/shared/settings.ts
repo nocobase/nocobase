@@ -118,6 +118,8 @@ export interface AuthenticationSettings {
       readonly origin: ConfigOrigin;
     } & PasswordResetSenderDescription;
     readonly publicOrigin: boolean;
+    /** How long an emailed reset link stays valid, in seconds; separate from how long a sign-in lasts. */
+    readonly tokenExpiresIn: SettingValue<number>;
   };
   readonly session: {
     readonly expiresIn: SettingValue<number>;

@@ -56,7 +56,7 @@ const deDE: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Wie sich Personen anmelden, registrieren, Passwörter wiederherstellen und angemeldet bleiben.',
     description:
-      'Wer sich wie anmelden kann, ob sich Personen registrieren können, wie Passwörter wiederhergestellt werden und wie lange Anmeldungen gelten. Diese Einstellungen liegen in der Anwendungskonfiguration und gelten ab der Bereitstellung; diese Seite zeigt die wirksamen Werte, woher sie stammen und was Aufmerksamkeit braucht. Jeder Abschnitt erklärt, wie man ihn ändert.',
+      'Diese Seite zeigt nur die geltenden Authentifizierungseinstellungen, ihre Herkunft und was Aufmerksamkeit braucht. Nach einer Änderung der Konfiguration die Anwendung neu bereitstellen oder neu starten, damit sie wirksam wird.',
     loadFailed:
       'Die Authentifizierungseinstellungen konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
@@ -79,6 +79,7 @@ const deDE: LocaleResource<typeof enUS> = {
       default: 'Standard',
     },
     columns: {
+      setting: 'Einstellung',
       value: 'Aktueller Wert',
       source: 'Quelle',
       method: 'Methode',
@@ -118,6 +119,7 @@ const deDE: LocaleResource<typeof enUS> = {
       notConfigured: 'Nicht konfiguriert',
     },
     methods: {
+      title: 'Alle Anmeldemethoden',
       details: 'Details',
       howToEnable: 'So aktivieren Sie es',
       addProvider: 'Anbieter hinzufügen',
@@ -161,7 +163,7 @@ const deDE: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Was die Anmeldeseite zeigt',
+      title: 'Inhalt der Anmeldeseite',
       password: 'E-Mail oder Benutzername und Passwort',
       signUp: 'Noch kein Konto? Registrieren',
       forgotPassword: 'Passwort vergessen',
@@ -169,7 +171,8 @@ const deDE: LocaleResource<typeof enUS> = {
       noProviders: 'Schaltflächen für die Anmeldung über Drittanbieter',
       noButton: 'konfiguriert, keine Schaltfläche auf der Anmeldeseite',
       notRendered: 'aktiviert, aber deine Anmeldeseite zeigt es nicht an',
-      hidden: 'nicht angezeigt',
+      shown: 'Angezeigt',
+      notShown: 'Nicht angezeigt',
     },
     registration: {
       title: 'Selbstregistrierung',
@@ -216,6 +219,9 @@ const deDE: LocaleResource<typeof enUS> = {
       publicOrigin: 'Öffentliche Adresse der Anwendung',
       publicOriginMissing:
         'nicht gesetzt, daher können keine Zurücksetzen-Links erstellt werden',
+      tokenExpiresIn: 'Gültigkeit des Links zum Zurücksetzen',
+      tokenExpiresInHint:
+        'Wie lange der Link aus der E-Mail funktioniert; unabhängig davon, wie lange eine Anmeldung gilt.',
       availableNote:
         'Die Anmeldeseite zeigt „Passwort vergessen“, und Personen setzen ihr Passwort über den per E-Mail gesendeten Link zurück.',
       unavailableNote:

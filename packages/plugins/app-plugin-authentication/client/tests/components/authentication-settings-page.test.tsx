@@ -195,6 +195,10 @@ const settings = {
       origin: fromEnv('mailers.default', 'MAILERS_DEFAULT'),
     },
     publicOrigin: true,
+    tokenExpiresIn: {
+      value: 1800,
+      origin: fromFile('auth.emailAndPassword.resetPasswordTokenExpiresIn'),
+    },
   },
 } as unknown as AuthenticationSettings;
 
@@ -285,10 +289,14 @@ describe('the sign-in methods of the Authentication page', () => {
 });
 
 describe('what the sign-in page shows', () => {
-  const entries = () =>
-    [...screen.getByTestId('sign-in-page-entries').children].map(
-      (entry) => entry.textContent,
-    );
+  const group = (testId: string) =>
+    [
+      ...(screen
+        .queryByTestId(testId)
+        ?.querySelectorAll('[data-testid="sign-in-page-entry"]') ?? []),
+    ].map((entry) => entry.textContent);
+  const entries = () => group('sign-in-page-shown');
+  const hidden = () => group('sign-in-page-hidden');
   const platform: AuthenticationSignInMethod = {
     id: 'platform-sso',
     title: {
@@ -317,14 +325,22 @@ describe('what the sign-in page shows', () => {
       'Forgot password',
       'Platform single sign-on',
     ]);
+    // Nothing is left out, so there is no "not shown" group.
+    expect(screen.queryByTestId('sign-in-page-hidden')).toBeNull();
+    // What the sign-in page shows comes before the list of methods behind it.
+    expect(
+      screen
+        .getByTestId('sign-in-page-entries')
+        .compareDocumentPosition(screen.getByTestId('sign-in-method-sso')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('lists the configured providers by whether the sign-in page has their button', () => {
     i18n.resource = enUS;
     show(<MethodsTab settings={settings} />);
-    expect(entries().slice(3)).toEqual([
-      'Sign in with acme-sso',
-      'Sign in with github (configured, no button on the sign-in page)',
+    expect(entries().slice(3)).toEqual(['Sign in with acme-sso']);
+    expect(hidden()).toEqual([
+      'Sign in with github · configured, no button on the sign-in page',
     ]);
   });
 
@@ -384,9 +400,10 @@ describe('what the sign-in page shows', () => {
             }}
           />,
         );
-        expect(entries().slice(3)).toEqual([
-          'Contoso AD (enabled, but your sign-in page doesn’t show it · signInMethods: ldap)',
-          'Platform single sign-on (enabled, but your sign-in page doesn’t show it · signInMethods: platform-sso)',
+        expect(entries().slice(3)).toEqual([]);
+        expect(hidden()).toEqual([
+          'Contoso AD · enabled, but your sign-in page doesn’t show it · signInMethods: ldap',
+          'Platform single sign-on · enabled, but your sign-in page doesn’t show it · signInMethods: platform-sso',
         ]);
       });
     });
@@ -434,19 +451,28 @@ describe('what the sign-in page shows', () => {
     });
   });
 
-  it('says third-party sign-in is not shown when nothing adds an entry', () => {
+  it('groups what the sign-in page leaves out, such as third-party sign-in when nothing adds an entry', () => {
     i18n.resource = enUS;
     show(
       <MethodsTab
         settings={{
           ...settings,
+          signInPage: { password: true, signUp: true, forgotPassword: false },
           methods: [{ ...platform, status: 'notConfigured' }],
         }}
       />,
     );
-    expect(entries().slice(3)).toEqual([
-      'Third-party sign-in buttons (not shown)',
+    expect(entries()).toEqual([
+      'Email or username and password',
+      'No account? Register',
     ]);
+    expect(hidden()).toEqual([
+      'Forgot password',
+      'Third-party sign-in buttons',
+    ]);
+    expect(screen.getByTestId('sign-in-page-hidden')).toHaveTextContent(
+      'Not shown',
+    );
   });
 });
 
@@ -519,5 +545,21 @@ describe('the password recovery section', () => {
     expect(screen.getByText('MAILERS_DEFAULT')).toBeInTheDocument();
     expect(screen.getAllByLabelText('已满足').length).toBeGreaterThan(0);
     expect(screen.getAllByLabelText('未满足').length).toBeGreaterThan(0);
+  });
+
+  it('shows how long a reset link stays valid and where that comes from', () => {
+    i18n.resource = enUS;
+    copied.text = [];
+    show(<PasswordTab settings={settings} />);
+    const row = screen.getByText('Reset link valid for').closest('.grid');
+    expect(row).toHaveTextContent('30 minutes');
+    expect(row).toHaveTextContent('config.yml');
+    expect(row).toHaveTextContent('separate from how long a sign-in lasts');
+    fireEvent.click(
+      screen.getAllByRole('button', { name: /How to change/u })[1]!,
+    );
+    expect(screen.getByTestId('config-snippet')).toHaveTextContent(
+      'resetPasswordTokenExpiresIn: 3600 # seconds, 1 hour',
+    );
   });
 });

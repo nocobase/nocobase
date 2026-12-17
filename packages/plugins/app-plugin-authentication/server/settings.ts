@@ -35,6 +35,8 @@ export interface AuthenticationSettingsInput {
 }
 
 const NAMESPACE = '@nocobase/app-plugin-authentication';
+/** Better Auth's and this plugin's default lifetime of a password reset link, in seconds. */
+const DEFAULT_RESET_TOKEN_EXPIRES_IN = 3600;
 const text = (key: string, defaultValue: string): SignInMethodText => ({
   key: `settings.methods.${key}`,
   ns: NAMESPACE,
@@ -461,6 +463,13 @@ export async function collectAuthenticationSettings(
         ),
       },
       publicOrigin: diagnosis.publicOrigin,
+      tokenExpiresIn: value(
+        'auth.emailAndPassword.resetPasswordTokenExpiresIn',
+        numberOr(
+          options.emailAndPassword?.resetPasswordTokenExpiresIn,
+          DEFAULT_RESET_TOKEN_EXPIRES_IN,
+        ),
+      ),
     },
     session: {
       expiresIn: value(

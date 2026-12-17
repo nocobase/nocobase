@@ -54,7 +54,7 @@ const viVN: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Cách mọi người đăng nhập, đăng ký, khôi phục mật khẩu và duy trì đăng nhập.',
     description:
-      'Ai có thể đăng nhập và đăng nhập bằng cách nào, mọi người có thể tự đăng ký hay không, mật khẩu được khôi phục ra sao và phiên đăng nhập kéo dài bao lâu. Các cài đặt này nằm trong cấu hình ứng dụng và có hiệu lực khi triển khai; trang này hiển thị các giá trị đang áp dụng, nguồn của từng giá trị và những mục cần chú ý. Mỗi phần đều giải thích cách thay đổi.',
+      'Trang này chỉ hiển thị các thiết lập xác thực đang có hiệu lực, nguồn của từng giá trị và những gì cần xử lý. Sau khi thay đổi cấu hình, hãy triển khai lại hoặc khởi động lại ứng dụng để thay đổi có hiệu lực.',
     loadFailed: 'Không thể tải cài đặt xác thực.',
     retry: 'Thử lại',
     howToChange: 'Cách thay đổi',
@@ -76,6 +76,7 @@ const viVN: LocaleResource<typeof enUS> = {
       default: 'Mặc định',
     },
     columns: {
+      setting: 'Thiết lập',
       value: 'Giá trị hiện tại',
       source: 'Nguồn',
       method: 'Phương thức',
@@ -115,6 +116,7 @@ const viVN: LocaleResource<typeof enUS> = {
       notConfigured: 'Chưa cấu hình',
     },
     methods: {
+      title: 'Tất cả phương thức đăng nhập',
       details: 'Chi tiết',
       howToEnable: 'Cách bật',
       addProvider: 'Thêm nhà cung cấp',
@@ -157,7 +159,7 @@ const viVN: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Nội dung trang đăng nhập hiển thị',
+      title: 'Nội dung trang đăng nhập',
       password: 'Email hoặc tên người dùng và mật khẩu',
       signUp: 'Chưa có tài khoản? Đăng ký',
       forgotPassword: 'Quên mật khẩu',
@@ -165,7 +167,8 @@ const viVN: LocaleResource<typeof enUS> = {
       noProviders: 'Nút đăng nhập bằng bên thứ ba',
       noButton: 'đã cấu hình, không có nút trên trang đăng nhập',
       notRendered: 'đã bật, nhưng trang đăng nhập của bạn không hiển thị',
-      hidden: 'không hiển thị',
+      shown: 'Đang hiển thị',
+      notShown: 'Không hiển thị',
     },
     registration: {
       title: 'Tự đăng ký',
@@ -210,6 +213,9 @@ const viVN: LocaleResource<typeof enUS> = {
       sender_none: 'Chưa cấu hình trình gửi thư',
       publicOrigin: 'Địa chỉ công khai của ứng dụng',
       publicOriginMissing: 'chưa đặt nên không thể tạo liên kết đặt lại',
+      tokenExpiresIn: 'Thời hạn liên kết đặt lại',
+      tokenExpiresInHint:
+        'Thời gian liên kết trong email còn dùng được; không liên quan đến thời gian duy trì đăng nhập.',
       availableNote:
         'Trang đăng nhập hiển thị “Quên mật khẩu”, và mọi người đặt lại mật khẩu từ liên kết trong email.',
       unavailableNote:

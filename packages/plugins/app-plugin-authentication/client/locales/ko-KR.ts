@@ -52,7 +52,7 @@ const koKR: LocaleResource<typeof enUS> = {
     navigationDescription:
       '로그인, 가입, 비밀번호 복구, 로그인 유지 방식을 설정합니다.',
     description:
-      '누가 어떻게 로그인할 수 있는지, 직접 가입할 수 있는지, 비밀번호를 어떻게 복구하는지, 로그인을 얼마나 유지하는지 설정합니다. 이 설정은 애플리케이션 구성에 있으며 배포할 때 적용됩니다. 이 페이지에서는 현재 적용된 값과 그 출처, 확인이 필요한 항목을 볼 수 있습니다. 변경 방법은 각 섹션에 설명되어 있습니다.',
+      '이 페이지에서는 현재 적용 중인 인증 설정, 설정 출처, 처리가 필요한 문제를 확인만 할 수 있습니다. 설정을 변경한 후 애플리케이션을 다시 배포하거나 재시작해야 적용됩니다.',
     loadFailed: '인증 설정을 불러오지 못했습니다.',
     retry: '다시 시도',
     howToChange: '변경 방법',
@@ -74,6 +74,7 @@ const koKR: LocaleResource<typeof enUS> = {
       default: '기본값',
     },
     columns: {
+      setting: '설정 항목',
       value: '현재 값',
       source: '출처',
       method: '방식',
@@ -113,6 +114,7 @@ const koKR: LocaleResource<typeof enUS> = {
       notConfigured: '설정 안 됨',
     },
     methods: {
+      title: '모든 로그인 방법',
       details: '자세히',
       howToEnable: '켜는 방법',
       addProvider: '제공자 추가',
@@ -153,7 +155,7 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: '로그인 페이지에 표시되는 내용',
+      title: '로그인 페이지 표시 내용',
       password: '이메일 또는 사용자 이름과 비밀번호',
       signUp: '계정이 없으신가요? 가입',
       forgotPassword: '비밀번호 찾기',
@@ -161,7 +163,8 @@ const koKR: LocaleResource<typeof enUS> = {
       noProviders: '외부 서비스 로그인 버튼',
       noButton: '설정됨, 로그인 페이지에 버튼 없음',
       notRendered: '사용 중이지만 로그인 페이지에 표시되지 않음',
-      hidden: '표시 안 함',
+      shown: '표시됨',
+      notShown: '표시 안 됨',
     },
     registration: {
       title: '직접 가입',
@@ -206,6 +209,9 @@ const koKR: LocaleResource<typeof enUS> = {
       sender_none: '메일 발송이 설정되지 않았습니다',
       publicOrigin: '애플리케이션의 공개 주소',
       publicOriginMissing: '설정되지 않아 초기화 링크를 만들 수 없습니다',
+      tokenExpiresIn: '재설정 링크 유효 기간',
+      tokenExpiresInHint:
+        '메일로 받은 링크를 사용할 수 있는 기간이며, 로그인 유지 기간과는 별개입니다.',
       availableNote:
         '로그인 페이지에 "비밀번호 찾기"가 표시되고, 사용자는 이메일로 받은 링크에서 비밀번호를 재설정합니다.',
       unavailableNote:

@@ -53,7 +53,7 @@ const esES: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Cómo inician sesión, se registran, recuperan su contraseña y mantienen la sesión las personas.',
     description:
-      'Quién puede iniciar sesión y cómo, si las personas pueden registrarse, cómo se recuperan las contraseñas y cuánto duran las sesiones. Estos ajustes residen en la configuración de la aplicación y se aplican al desplegar; esta página muestra los valores efectivos, de dónde procede cada uno y qué requiere atención. Cada sección explica cómo cambiarlo.',
+      'Esta página solo muestra la configuración de autenticación vigente, de dónde viene cada valor y qué requiere atención. Después de cambiar la configuración, vuelve a desplegar o reinicia la aplicación para que surta efecto.',
     loadFailed: 'No se pudo cargar la configuración de autenticación.',
     retry: 'Reintentar',
     howToChange: 'Cómo cambiarlo',
@@ -75,6 +75,7 @@ const esES: LocaleResource<typeof enUS> = {
       default: 'Predeterminado',
     },
     columns: {
+      setting: 'Ajuste',
       value: 'Valor actual',
       source: 'Origen',
       method: 'Método',
@@ -119,6 +120,7 @@ const esES: LocaleResource<typeof enUS> = {
       notConfigured: 'Sin configurar',
     },
     methods: {
+      title: 'Todos los métodos de inicio de sesión',
       details: 'Detalles',
       howToEnable: 'Cómo activarlo',
       addProvider: 'Añadir un proveedor',
@@ -162,7 +164,7 @@ const esES: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Qué muestra la página de inicio de sesión',
+      title: 'Contenido de la página de inicio de sesión',
       password: 'Correo electrónico o nombre de usuario y contraseña',
       signUp: '¿No tienes cuenta? Regístrate',
       forgotPassword: 'He olvidado mi contraseña',
@@ -170,7 +172,8 @@ const esES: LocaleResource<typeof enUS> = {
       noProviders: 'Botones de inicio de sesión de terceros',
       noButton: 'configurado, sin botón en la página de inicio de sesión',
       notRendered: 'activado, pero tu página de inicio de sesión no lo muestra',
-      hidden: 'no se muestra',
+      shown: 'Se muestra',
+      notShown: 'No se muestra',
     },
     registration: {
       title: 'Autorregistro',
@@ -218,6 +221,9 @@ const esES: LocaleResource<typeof enUS> = {
       publicOrigin: 'Dirección pública de la aplicación',
       publicOriginMissing:
         'sin definir, por lo que no se pueden construir los enlaces de restablecimiento',
+      tokenExpiresIn: 'Validez del enlace de restablecimiento',
+      tokenExpiresInHint:
+        'Cuánto tiempo funciona el enlace enviado por correo; es independiente de cuánto dura una sesión.',
       availableNote:
         'La página de inicio de sesión muestra «He olvidado mi contraseña» y las personas restablecen su contraseña desde el enlace recibido por correo.',
       unavailableNote:

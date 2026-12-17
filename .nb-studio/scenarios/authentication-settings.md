@@ -103,12 +103,17 @@ function: Authentication settings
   {
     "key": "authentication-settings.sign-in-page-entries",
     "title": "An administrator checks which sign-in options the sign-in page offers",
-    "expected": "What the sign-in page shows lists each enabled sign-in option that adds a button, such as the platform's own sign-in, and says third-party sign-in buttons are not shown only when the sign-in page has none."
+    "expected": "Sign-in page contents, above the sign-in method list, puts each enabled sign-in option that adds a button, such as the platform's own sign-in, under Shown, and puts entries that are off or configured without a button under Not shown with the reason; third-party sign-in buttons are listed as not shown only when the sign-in page has none."
   },
   {
     "key": "authentication-settings.sign-in-page-declared-methods",
     "title": "An administrator checks whether an enabled sign-in method appears on the sign-in page",
-    "expected": "With LDAP enabled, What the sign-in page shows lists the LDAP tab under its configured name when the application declares it in authentication({ signInMethods }), and as enabled but not shown on the sign-in page when the application declares other methods only."
+    "expected": "With LDAP enabled, Sign-in page contents lists the LDAP tab under its configured name in Shown when the application declares it in authentication({ signInMethods }), and in Not shown as enabled but not shown on the sign-in page when the application declares other methods only."
+  },
+  {
+    "key": "authentication-settings.reset-link-validity",
+    "title": "An administrator checks how long password reset links stay valid",
+    "expected": "With email password recovery turned on, Password & recovery shows Reset link valid for 1 hour from Default, or the configured duration from config.yml once auth.emailAndPassword.resetPasswordTokenExpiresIn is set and the application restarted, apart from how long sign-ins last."
   },
   {
     "key": "authentication-settings.unlink-account",

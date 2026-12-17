@@ -1,5 +1,11 @@
 import { pageAccess } from '@nocobase/authorization/core/access';
-import { TriangleAlertIcon, CheckIcon, XIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  CircleCheckIcon,
+  EyeOffIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useService } from '@nocobase/app-client';
@@ -117,9 +123,97 @@ export function MethodsTab({
   const entryName = (method: AuthenticationSignInMethod): string =>
     signInEntryName(method.entryLabel, locale) ??
     methodText(t, method.entryTitle ?? method.title);
+  const shown: ReactElement[] = [];
+  const hidden: ReactElement[] = [];
+  const entry = (
+    key: string,
+    on: boolean,
+    label: ReactNode,
+    note?: string,
+  ): void => {
+    (on ? shown : hidden).push(
+      <Entry key={key} on={on} note={note}>
+        {label}
+      </Entry>,
+    );
+  };
+  entry('password', page.password, t('settings.signInPage.password'));
+  entry('signUp', page.signUp, t('settings.signInPage.signUp'));
+  entry(
+    'forgotPassword',
+    page.forgotPassword,
+    t('settings.signInPage.forgotPassword'),
+  );
+  for (const method of providers.methods)
+    entry(`method-${method.id}`, true, entryName(method));
+  if (providers.shown.length)
+    entry(
+      'providers',
+      true,
+      t('settings.signInPage.providers', {
+        names: providers.shown.join(', '),
+      }),
+    );
+  for (const method of providers.notRendered)
+    entry(
+      `method-${method.id}`,
+      false,
+      entryName(method),
+      `${t('settings.signInPage.notRendered')} · signInMethods: ${method.id}`,
+    );
+  if (providers.withoutButton.length)
+    entry(
+      'withoutButton',
+      false,
+      t('settings.signInPage.providers', {
+        names: providers.withoutButton.join(', '),
+      }),
+      t('settings.signInPage.noButton'),
+    );
+  if (
+    !providers.shown.length &&
+    !providers.withoutButton.length &&
+    !providers.methods.length &&
+    !providers.notRendered.length
+  )
+    entry('noProviders', false, t('settings.signInPage.noProviders'));
   return (
     <>
-      <Panel>
+      <Panel title={t('settings.signInPage.title')}>
+        <div data-testid='sign-in-page-entries'>
+          <EntryGroup
+            testId='sign-in-page-shown'
+            icon={
+              <CircleCheckIcon
+                className='size-4 text-emerald-600 dark:text-emerald-400'
+                aria-hidden
+              />
+            }
+            label={t('settings.signInPage.shown')}
+          >
+            {shown.length ? (
+              shown
+            ) : (
+              <span className='text-sm text-muted-foreground'>—</span>
+            )}
+          </EntryGroup>
+          {hidden.length ? (
+            <EntryGroup
+              testId='sign-in-page-hidden'
+              icon={
+                <EyeOffIcon
+                  className='size-4 text-muted-foreground'
+                  aria-hidden
+                />
+              }
+              label={t('settings.signInPage.notShown')}
+            >
+              {hidden}
+            </EntryGroup>
+          ) : null}
+        </div>
+      </Panel>
+      <Panel title={t('settings.methods.title')}>
         <div className='hidden gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_8rem_9rem_7rem]'>
           <div>{t('settings.columns.method')}</div>
           <div>{t('settings.columns.config')}</div>
@@ -134,7 +228,7 @@ export function MethodsTab({
             className='grid gap-2 border-t px-4 py-3 first:border-t-0 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_8rem_9rem_7rem] lg:items-center lg:gap-4'
           >
             <div className='min-w-0'>
-              <div className='text-sm font-semibold'>
+              <div className='text-sm font-medium'>
                 {methodText(t, method.title)}
               </div>
               {method.description ? (
@@ -222,52 +316,6 @@ export function MethodsTab({
           </div>
         ))}
       </Panel>
-      <Panel title={t('settings.signInPage.title')}>
-        <div
-          className='flex flex-wrap gap-2 px-4 py-3'
-          data-testid='sign-in-page-entries'
-        >
-          <Entry on={page.password}>{t('settings.signInPage.password')}</Entry>
-          <Entry on={page.signUp}>{t('settings.signInPage.signUp')}</Entry>
-          <Entry on={page.forgotPassword}>
-            {t('settings.signInPage.forgotPassword')}
-          </Entry>
-          {providers.methods.map((method) => (
-            <Entry key={method.id} on>
-              {entryName(method)}
-            </Entry>
-          ))}
-          {providers.notRendered.map((method) => (
-            <Entry
-              key={method.id}
-              on={false}
-              note={`${t('settings.signInPage.notRendered')} · signInMethods: ${method.id}`}
-            >
-              {entryName(method)}
-            </Entry>
-          ))}
-          {providers.shown.length ? (
-            <Entry on>
-              {t('settings.signInPage.providers', {
-                names: providers.shown.join(', '),
-              })}
-            </Entry>
-          ) : null}
-          {providers.withoutButton.length ? (
-            <Entry on={false} note={t('settings.signInPage.noButton')}>
-              {t('settings.signInPage.providers', {
-                names: providers.withoutButton.join(', '),
-              })}
-            </Entry>
-          ) : null}
-          {providers.shown.length ||
-          providers.withoutButton.length ||
-          providers.methods.length ||
-          providers.notRendered.length ? null : (
-            <Entry on={false}>{t('settings.signInPage.noProviders')}</Entry>
-          )}
-        </div>
-      </Panel>
       <ul className='list-disc space-y-1 pl-5 text-sm text-muted-foreground'>
         <li>{t('settings.methods.noteRedeploy')}</li>
         <li>{t('settings.methods.noteUsers')}</li>
@@ -276,27 +324,54 @@ export function MethodsTab({
   );
 }
 
+/** One row of the sign-in page contents: shown or not shown, and its entries. */
+function EntryGroup({
+  testId,
+  icon,
+  label,
+  children,
+}: {
+  readonly testId: string;
+  readonly icon: ReactNode;
+  readonly label: ReactNode;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div
+      data-testid={testId}
+      className='grid gap-2 border-t px-4 py-3 first:border-t-0 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-start sm:gap-4'
+    >
+      <div className='flex items-center gap-1.5 text-sm font-medium sm:pt-1'>
+        {icon}
+        {label}
+      </div>
+      <div className='flex flex-wrap gap-2'>{children}</div>
+    </div>
+  );
+}
+
+/** An entry of the sign-in page: solid while shown, dashed and muted with the reason while configured but not shown. */
 function Entry({
   on,
   note,
   children,
 }: {
   readonly on: boolean;
-  /** Why it is not shown; defaults to "not shown". */
+  /** Why a configured entry is not shown. */
   readonly note?: string;
   readonly children: ReactNode;
 }): ReactElement {
-  const { t } = useAuthenticationTranslation();
   return (
     <span
+      data-testid='sign-in-page-entry'
       className={
         on
-          ? 'rounded-full border px-3 py-0.5 text-sm'
+          ? 'rounded-full border border-emerald-500/30 bg-emerald-500/5 px-3 py-0.5 text-sm'
           : 'rounded-full border border-dashed px-3 py-0.5 text-sm text-muted-foreground'
       }
     >
       {children}
-      {on ? null : ` (${note ?? t('settings.signInPage.hidden')})`}
+      {note ? <span className='text-xs'> · {note}</span> : null}
     </span>
   );
 }
@@ -341,8 +416,8 @@ export function RegistrationTab({
   const usersVisible = usePermission(READ_USERS);
   return (
     <>
-      <Panel>
-        <SettingHeader title={t('settings.registration.title')} />
+      <Panel title={t('settings.registration.title')}>
+        <SettingHeader />
         <SettingRow
           label={t('settings.registration.selfSignUp')}
           hint={t('settings.registration.selfSignUpHint')}
@@ -423,6 +498,7 @@ export function PasswordTab({
   readonly settings: AuthenticationSettings;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
+  const duration = useDuration();
   const { password, passwordReset: reset, app } = settings;
   const sender = reset.sender;
   const senderName =
@@ -435,8 +511,8 @@ export function PasswordTab({
     sender.kind === 'mailer' && sender.mailer ? sender.mailer : 'system';
   return (
     <>
-      <Panel>
-        <SettingHeader title={t('settings.password.title')} />
+      <Panel title={t('settings.password.title')}>
+        <SettingHeader />
         <SettingRow
           label={t('settings.password.length')}
           value={t('settings.password.lengthValue', {
@@ -536,6 +612,12 @@ export function PasswordTab({
               : t('settings.reset.unavailableNote')}
           </p>
         </div>
+        <SettingRow
+          label={t('settings.reset.tokenExpiresIn')}
+          hint={t('settings.reset.tokenExpiresInHint')}
+          value={duration(reset.tokenExpiresIn.value)}
+          origin={reset.tokenExpiresIn.origin}
+        />
         <HowToChange
           snippet={snippet(
             t,
@@ -546,8 +628,15 @@ export function PasswordTab({
               '  passwordReset:',
               '    enabled: true',
               `    mailer: ${mailer}`,
+              '  emailAndPassword:',
+              `    resetPasswordTokenExpiresIn: 3600 # ${t('settings.snippet.seconds', { duration: duration(3600) })}`,
             ].join('\n'),
-            [reset.enabled.origin, app.publicOrigin.origin, sender.origin],
+            [
+              reset.enabled.origin,
+              app.publicOrigin.origin,
+              sender.origin,
+              reset.tokenExpiresIn.origin,
+            ],
           )}
         />
       </Panel>
@@ -593,7 +682,7 @@ function Check({
         )}
       </span>
       <div className='min-w-0 flex-1'>
-        <div className='text-sm font-semibold'>{title}</div>
+        <div className='text-sm font-medium'>{title}</div>
         <div className='text-xs break-words text-muted-foreground'>
           {detail}
         </div>
@@ -618,8 +707,8 @@ export function SessionTab({
   ).length;
   return (
     <>
-      <Panel>
-        <SettingHeader title={t('settings.session.title')} />
+      <Panel title={t('settings.session.title')}>
+        <SettingHeader />
         <SettingRow
           label={t('settings.session.expiresIn')}
           hint={t('settings.session.expiresInHint')}
@@ -669,8 +758,8 @@ export function SessionTab({
           )}
         />
       </Panel>
-      <Panel>
-        <SettingHeader title={t('settings.security.title')} />
+      <Panel title={t('settings.security.title')}>
+        <SettingHeader />
         <SettingRow
           label={t('settings.security.signingKeys')}
           hint={t('settings.security.signingKeysHint')}
@@ -722,14 +811,14 @@ export function SessionTab({
       </Panel>
       <Panel title={t('settings.blocked.title')}>
         <dl className='grid gap-x-4 gap-y-2 px-4 py-3 text-sm sm:grid-cols-[10rem_1fr]'>
-          <dt className='text-muted-foreground'>
-            {t('settings.blocked.disabled')}
-          </dt>
-          <dd>{t('settings.blocked.disabledDescription')}</dd>
-          <dt className='text-muted-foreground'>
-            {t('settings.blocked.service')}
-          </dt>
-          <dd>{t('settings.blocked.serviceDescription')}</dd>
+          <dt className='font-medium'>{t('settings.blocked.disabled')}</dt>
+          <dd className='text-muted-foreground'>
+            {t('settings.blocked.disabledDescription')}
+          </dd>
+          <dt className='font-medium'>{t('settings.blocked.service')}</dt>
+          <dd className='text-muted-foreground'>
+            {t('settings.blocked.serviceDescription')}
+          </dd>
         </dl>
       </Panel>
     </>
