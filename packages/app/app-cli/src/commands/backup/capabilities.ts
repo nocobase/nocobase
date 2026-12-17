@@ -9,12 +9,18 @@ export default class BackupCapabilitiesCommand extends AppCommand {
     await this.parse(BackupCapabilitiesCommand);
     // An older library can still provide create and restore without the capability query.
     const backup = await import('@nocobase/backup');
-    const capabilities = backup.getBackupCapabilities?.() ?? {
-      postgres: { schemaBackup: false, schemaRestore: false },
+    const installed = backup.getBackupCapabilities?.();
+    const unsupported = { schemaBackup: false, schemaRestore: false };
+    const capabilities = {
+      postgres: installed?.postgres ?? unsupported,
+      kingbase: installed?.kingbase ?? unsupported,
     };
     const { schemaBackup, schemaRestore } = capabilities.postgres;
     this.log(
       `PostgreSQL schema backup: ${schemaBackup}, schema restore: ${schemaRestore}`,
+    );
+    this.log(
+      `KingbaseES schema backup: ${capabilities.kingbase.schemaBackup}, schema restore: ${capabilities.kingbase.schemaRestore}`,
     );
     return capabilities;
   }

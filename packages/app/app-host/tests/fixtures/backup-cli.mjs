@@ -79,6 +79,14 @@ switch (command) {
       fail('INVALID_USAGE', 'command backup:capabilities not found');
     if (mode === 'failed') fail('COMMAND_FAILED', 'Private command diagnostic');
     succeed({
+      ...(mode === 'postgres-only'
+        ? {}
+        : {
+            kingbase: {
+              schemaBackup: mode !== 'kb-no-backup',
+              schemaRestore: mode !== 'kb-no-restore',
+            },
+          }),
       postgres: {
         schemaBackup: mode !== 'no-backup',
         schemaRestore: mode === 'invalid' ? 'true' : mode !== 'no-restore',

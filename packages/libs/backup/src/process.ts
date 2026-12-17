@@ -15,7 +15,7 @@ export interface ClientOptions {
 export function connectionEnvironment(): NodeJS.ProcessEnv {
   return Object.fromEntries(
     Object.entries(process.env).filter(
-      ([key]) => !/^(PG|MYSQL|MARIADB)/i.test(key),
+      ([key]) => !/^(PG|KINGBASE_|MYSQL|MARIADB)/i.test(key),
     ),
   );
 }

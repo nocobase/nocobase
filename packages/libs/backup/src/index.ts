@@ -1,5 +1,6 @@
 /** Operations implemented by this copy of the backup engines, independent of an App or database. */
 export interface BackupCapabilities {
+  readonly kingbase: BackupCapabilities['postgres'];
   readonly postgres: {
     readonly schemaBackup: boolean;
     readonly schemaRestore: boolean;
@@ -7,7 +8,10 @@ export interface BackupCapabilities {
 }
 
 export function getBackupCapabilities(): BackupCapabilities {
-  return { postgres: { schemaBackup: true, schemaRestore: true } };
+  return {
+    kingbase: { schemaBackup: true, schemaRestore: true },
+    postgres: { schemaBackup: true, schemaRestore: true },
+  };
 }
 
 export { BackupError } from './errors.js';
@@ -35,6 +39,7 @@ export type {
   DiskManifest,
   FileReference,
   KeyFingerprint,
+  KingbaseBackupConnection,
   MigrationFingerprint,
   MysqlBackupConnection,
   PostgresBackupConnection,
