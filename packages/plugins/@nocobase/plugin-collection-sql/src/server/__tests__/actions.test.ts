@@ -209,11 +209,36 @@ describe('sql collection', () => {
           },
         );
       } else {
-        cases.push({
-          statement:
-            'select sum(amount) as result from (select 1 as customer_id, 2 as amount union all select 2, 3) as orders group by customer_id with rollup',
-          rows: 3,
-        });
+        const rollup =
+          'select sum(amount) as result from (select 1 as customer_id, 2 as amount union all select 2, 3) as orders group by customer_id with rollup';
+        cases.push({ statement: rollup, rows: 3 });
+        if (['mysql', 'mariadb'].includes(process.env.DB_DIALECT)) {
+          cases.push(
+            { statement: `${rollup} limit 2`, rows: 2 },
+            { statement: `${rollup} having sum(amount) > 2`, rows: 2 },
+            { statement: `${rollup} /* subtotal */`, rows: 3 },
+            { statement: `select result from (${rollup}) as totals`, rows: 3 },
+            { statement: `with totals as (${rollup}) select result from totals`, rows: 3 },
+            {
+              statement:
+                "select count(distinct status, code) as result from (select 'paid' as status, 'A' as code) as orders",
+              rows: 1,
+            },
+            {
+              statement:
+                "select j.city as result from (select json_object('city', 'A') as meta) as o join json_table(o.meta, '$' columns(city varchar(20) path '$.city')) as j on true",
+              rows: 1,
+            },
+            {
+              statement:
+                'with orders as (select 1 as customer_id), items as (select 2 as order_id) select customer_id as result from orders except select order_id from items',
+              rows: 1,
+            },
+          );
+          if (process.env.DB_DIALECT === 'mysql') {
+            cases.push({ statement: `${rollup} order by result desc`, rows: 3 });
+          }
+        }
       }
       it.each(cases)(
         'previews, saves and queries the original SQL for $statement',
@@ -247,6 +272,25 @@ describe('sql collection', () => {
           } finally {
             query.mockRestore();
           }
+        },
+      );
+
+      it.runIf(['mysql', 'mariadb'].includes(process.env.DB_DIALECT))(
+        'edits and resubmits a reporting query without rewriting it',
+        async () => {
+          const collections = agent.resource('collections');
+          const report = agent.resource('sqlCollection');
+          // The two dates share a month but differ in year. The stored query must keep YEAR_MONTH.
+          const statement =
+            "select count(distinct status, extract(year_month from created_at)) as total from (select 'paid' as status, '2025-01-01' as created_at union all select 'paid', '2026-01-01') as orders";
+          const created = await collections.apply({ values: { name, template: 'sql', sql, fields } });
+          expect(created.status).toBe(200);
+          const applied = await collections.apply({ values: { name, settings: { sql: statement } } });
+          expect(applied.status).toBe(200);
+          const renamed = await report.update({ filterByTk: name, values: { title: 'Renamed', sql: statement } });
+          expect(renamed.status).toBe(200);
+          expect((await db.getRepository('collections').findOne({ filterByTk: name })).get('sql')).toBe(statement);
+          expect((await agent.resource(name).list()).body.data).toEqual([{ total: 2 }]);
         },
       );
 
@@ -594,7 +638,12 @@ describe('sql collection', () => {
   it('allows an ordinary collection to have a business field named sql', async () => {
     const name = 'queryNotes';
     const created = await agent.resource('collections').create({
-      values: { name, template: 'general', fields: [{ name: 'sql', type: 'string', interface: 'input' }] },
+      values: {
+        name,
+        schema: process.env.DB_SCHEMA,
+        template: 'general',
+        fields: [{ name: 'sql', type: 'string', interface: 'input' }],
+      },
     });
     expect(created.status).toBe(200);
     expect((await db.getRepository('collections').findOne({ filterByTk: name })).get('sql')).toBeUndefined();

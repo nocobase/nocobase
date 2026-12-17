@@ -57,6 +57,7 @@ it.each(['mysql', 'mariadb', 'oceanbase'])('checks MySQL calls and date units in
     'select variance(amount) from orders',
     'select timestampdiff(day, created_at, paid_at), timestampdiff(minute, created_at, paid_at) from orders',
     'select timestampadd(day, 1, created_at) from orders',
+    'select extract(year_month from created_at) as month_key, sum(amount) from orders group by month_key',
   ]) {
     await expect(checkSQLDefinition(sql, dialect), sql).resolves.toBeUndefined();
   }
@@ -70,9 +71,32 @@ it.each(['mysql', 'mariadb', 'oceanbase'])('checks MySQL calls and date units in
     'select variance(get_lock()) from orders',
     'select timestampdiff(day, get_lock(), paid_at) from orders',
     'select get_lock() from orders group by customer_id with rollup',
+    'select count(distinct status, get_lock()) from orders',
+    'select customer_id from orders except select reporting.get_lock() from items',
   ]) {
     await expect(checkSQLDefinition(sql, dialect), sql).rejects.toThrow('This SQL query uses a restricted function');
   }
+});
+
+it.each(['mysql', 'mariadb', 'oceanbase'])('checks the full reporting query in %s definitions', async (dialect) => {
+  const rollup = 'select customer_id, sum(amount) as total from orders group by customer_id with rollup';
+  for (const sql of [
+    `with totals as (${rollup}) select total from totals`,
+    `select total from (${rollup}) as totals`,
+    `${rollup} having sum(amount) > 0 limit 10`,
+    'select extract(year_month from created_at) as period, variance(amount) from orders group by period',
+    'select extract(year_month from created_at) as period, sum(amount) from orders group by period with rollup limit 10',
+    'select count(distinct status, extract(year_month from created_at)) from orders',
+    'select customer_id, count(distinct status, code) as variants from orders group by customer_id',
+    "select o.id, j.city from orders as o join json_table(o.meta, '$' columns(city varchar(20) path '$.city')) as j on true",
+    'select customer_id as id from orders except select order_id as id from items',
+  ]) {
+    await expect(checkSQLDefinition(sql, dialect), sql).resolves.toBeUndefined();
+  }
+  await expect(checkSQLDefinition(`${rollup} having`, dialect)).rejects.toThrow('Invalid or unsupported SQL syntax');
+  await expect(checkSQLDefinition(`${rollup} for update`, dialect)).rejects.toThrow(
+    'Only a single read-only query is allowed',
+  );
 });
 
 it.each(['postgres', 'mysql', 'mariadb', 'oceanbase', 'kingbase'])(

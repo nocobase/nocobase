@@ -107,7 +107,7 @@ async function checkPostgresQuery(statement: string) {
 // Keep literals, quoted identifiers and ordinary comments intact. Only the parser sees these
 // substitutions for MySQL syntax that the shared parser does not recognize.
 const mysqlTokens =
-  /'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*"|`[^`]*`|(?:#|--(?=\s))[^\r\n]*|\/\*[\s\S]*?\*\/|\bvariance(?=\s*\()|\bwith\s+rollup\s*$/gi;
+  /'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*"|`[^`]*`|(?:#|--(?=\s))[^\r\n]*|\/\*[\s\S]*?\*\/|\bvariance(?=\s*\()|\bwith\s+rollup\s*$|\bextract\s*\(\s*year_month(?=\s+from\b)/gi;
 
 function parseMySQLQuery(statement: string) {
   let rollup = false;
@@ -127,7 +127,10 @@ function parseMySQLQuery(statement: string) {
   let ast: ReturnType<typeof sqlParser.astify>;
   try {
     ast = sqlParser.astify(input, { database: 'MySQL' });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === 'SyntaxError') {
+      return null;
+    }
     throw new Error(syntaxError);
   }
   if (Array.isArray(ast) || ast?.type !== 'select') {
@@ -139,8 +142,58 @@ function parseMySQLQuery(statement: string) {
   return ast;
 }
 
-function checkMySQLQuery(statement: string) {
+function checkSetExpression(expression: unknown) {
+  if (
+    !expression ||
+    typeof expression !== 'object' ||
+    !('Select' in expression || 'Query' in expression || 'SetOperation' in expression)
+  ) {
+    throw new Error(queryError);
+  }
+}
+
+// Only retry syntax errors from the shared parser. Validate the complete alternate AST, including
+// nested queries, multi-column DISTINCT arguments, JSON_TABLE expressions and both sides of EXCEPT.
+async function checkMySQLWithDataFusion(statement: string) {
+  // DataFusion recognizes MONTH but not MySQL's compound YEAR_MONTH unit. Keep the operand intact.
+  const input = statement.replace(mysqlTokens, (token) => (/^extract\b/i.test(token) ? 'EXTRACT(MONTH' : token));
+  let statements: ReturnType<typeof import('@guanmingchiu/sqlparser-ts').parse>;
+  try {
+    const { init, parse } = await import('@guanmingchiu/sqlparser-ts');
+    await init();
+    statements = parse(input, 'mysql');
+  } catch {
+    throw new Error(syntaxError);
+  }
+  const [root] = statements;
+  if (statements.length !== 1 || !root || typeof root !== 'object' || !('Query' in root)) {
+    throw new Error(queryError);
+  }
+  visit(root.Query, (node) => {
+    if (node.into || (Array.isArray(node.locks) && node.locks.length)) {
+      throw new Error(queryError);
+    }
+    // Query bodies include CTEs and subqueries. Both operands of a set operation are SetExprs.
+    if ('body' in node) {
+      checkSetExpression(node.body);
+    }
+    if (node.SetOperation) {
+      const { left, right } = node.SetOperation as AstNode;
+      checkSetExpression(left);
+      checkSetExpression(right);
+    }
+    if (node.Function) {
+      const { name } = node.Function as { name: { Identifier?: { value: string } }[] };
+      checkFunction(name?.[name.length - 1]?.Identifier?.value, mysqlBlockedFunctions);
+    }
+  });
+}
+
+async function checkMySQLQuery(statement: string) {
   const root = parseMySQLQuery(statement);
+  if (!root) {
+    return checkMySQLWithDataFusion(statement);
+  }
   visit(root, (node) => {
     // Nested queries appear in ast (CTEs and subqueries) or _next (UNION).
     for (const query of [node.ast, node._next]) {
@@ -172,6 +225,6 @@ export async function checkSQLDefinition(sql: string, dialect: string) {
   if (dialect === 'postgres' || dialect === 'kingbase') {
     await checkPostgresQuery(statement);
   } else if (dialect === 'mysql' || dialect === 'mariadb' || dialect === 'oceanbase') {
-    checkMySQLQuery(statement);
+    await checkMySQLQuery(statement);
   }
 }
