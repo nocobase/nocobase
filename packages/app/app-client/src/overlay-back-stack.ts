@@ -20,6 +20,11 @@ interface Layer {
 export class OverlayBackStack {
   private layers: Layer[] = [];
   private lastGesture = -Infinity;
+  private cleanupTimer: ReturnType<typeof setTimeout> | undefined;
+  // A `go(-n)` sent by this stack whose POP has not been accepted yet. Browsers traverse asynchronously,
+  // so an entry pushed meanwhile can be dropped or land under the traversal; openings wait for it instead.
+  private traversing = false;
+  private waiting: ((location: Location) => void)[] = [];
 
   constructor(
     private readonly navigator: Navigator,
@@ -44,6 +49,9 @@ export class OverlayBackStack {
 
   reset(): void {
     this.layers = [];
+    this.waiting = [];
+    this.traversing = false;
+    clearTimeout(this.cleanupTimer);
   }
 
   register(dismiss: () => void): (() => void) | undefined {
@@ -57,40 +65,74 @@ export class OverlayBackStack {
       )
     )
       return;
-    const location = this.location.current;
-    const depth =
-      (this.layers.at(-1)?.depth ?? overlayEntryDepth(location.state)) + 1;
-    const state = overlayEntryState(location, depth);
-    if (!overlayEntryDepth(state)) return;
-    const layer = { depth, dismiss, closed: false };
-    this.layers.push(layer);
-    const pathname =
-      location.pathname === '/'
-        ? this.basename
-        : this.basename.replace(/\/$/, '') + location.pathname;
-    this.navigator.push(
-      { pathname, search: location.search, hash: location.hash },
-      state,
-    );
+    const layer: Layer = { depth: 0, dismiss, closed: false };
+    let placed = false;
+    const place = (location: Location): void => {
+      placed = true;
+      // A layer closed earlier in this task still owns the current entry: take it over instead of
+      // going back and pushing again, e.g. a menu sheet that opens an edit dialog in one tap.
+      let reused: Layer | undefined;
+      let closed = 0;
+      while (this.layers.at(-1)?.closed) {
+        reused = this.layers.pop();
+        closed++;
+      }
+      if (reused) {
+        layer.depth = reused.depth;
+        this.layers.push(layer);
+        if (closed > 1) this.traverse(1 - closed);
+        return;
+      }
+      const depth =
+        (this.layers.at(-1)?.depth ?? overlayEntryDepth(location.state)) + 1;
+      const state = overlayEntryState(location, depth);
+      if (!overlayEntryDepth(state)) return;
+      layer.depth = depth;
+      this.layers.push(layer);
+      const pathname =
+        location.pathname === '/'
+          ? this.basename
+          : this.basename.replace(/\/$/, '') + location.pathname;
+      this.navigator.push(
+        { pathname, search: location.search, hash: location.hash },
+        state,
+      );
+    };
+    if (this.traversing) this.waiting.push(place);
+    else place(this.location.current);
 
     return () => {
+      if (!placed) {
+        this.waiting = this.waiting.filter((item) => item !== place);
+        return;
+      }
       layer.closed = true;
-      // Closing a parent can unmount its entire subtree. Only traverse the closed suffix once.
-      queueMicrotask(() => this.cleanup());
+      // Closing a parent can unmount its entire subtree. Wait for the rest of the task, so every close
+      // is traversed once and an opening in the same task can reuse the entry.
+      clearTimeout(this.cleanupTimer);
+      this.cleanupTimer = setTimeout(() => this.cleanup(), 0);
     };
   }
 
   cleanup(): void {
-    if (this.pending.current || this.decidingPop.current) return;
+    if (this.pending.current || this.decidingPop.current || this.traversing)
+      return;
     let count = 0;
     while (this.layers.at(-1)?.closed) {
       this.layers.pop();
       count++;
     }
-    if (count) this.navigator.go(-count);
+    if (count) this.traverse(-count);
   }
 
-  accept(depth: number): void {
+  private traverse(delta: number): void {
+    this.traversing = true;
+    this.navigator.go(delta);
+  }
+
+  accept(location: Location): void {
+    this.traversing = false;
+    const depth = overlayEntryDepth(location.state);
     // Consume before requesting dismissal. A locked layer may stay open, without restoring the entry.
     while ((this.layers.at(-1)?.depth ?? 0) > depth) {
       const layer = this.layers.pop();
@@ -98,6 +140,13 @@ export class OverlayBackStack {
       if (!layer.closed) layer.dismiss();
     }
     this.cleanup();
+    if (this.traversing) return;
+    const waiting = this.waiting;
+    this.waiting = [];
+    for (const place of waiting) {
+      if (this.traversing) this.waiting.push(place);
+      else place(location);
+    }
   }
 }
 

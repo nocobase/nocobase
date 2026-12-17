@@ -640,21 +640,33 @@ describe('mobile overlay back stack', () => {
     active = true,
     width = 390,
     allow: () => boolean | Promise<boolean> = () => true,
+    deferGo = false,
   ) {
     vi.stubGlobal('innerWidth', width);
     vi.stubGlobal('navigator', { userActivation: { isActive: active } });
     const guard = vi.fn(allow);
     const go = vi.fn();
+    // Browsers traverse after the current task; the memory router would otherwise notify synchronously.
+    const traversals: (() => void)[] = [];
+    const flushGo = () =>
+      act(() => {
+        for (const traverse of traversals.splice(0)) traverse();
+      });
     function Layers(): ReactElement {
       const [count, setCount] = useState(0);
+      const [second, setSecond] = useState(0);
       const [locked, setLocked] = useState(false);
       const location = useLocation();
       const navigate = useNavigate();
       useNavigationGuard(guard);
       useOverlayBackDismiss({ open: count > 0, onDismiss: () => setCount(0) });
       useOverlayBackDismiss({
-        open: count > 1,
+        open: count > 1 && second === 0,
         backDismiss: !locked,
+        onDismiss: () => setCount(1),
+      });
+      useOverlayBackDismiss({
+        open: count > 1 && second === 1,
         onDismiss: () => setCount(1),
       });
       return (
@@ -664,6 +676,8 @@ describe('mobile overlay back stack', () => {
           </output>
           <button onClick={() => setCount(count + 1)}>Open</button>
           <button onClick={() => setCount(0)}>Close</button>
+          <button onClick={() => setCount(count - 1)}>Close top</button>
+          <button onClick={() => setSecond(1)}>Replace top</button>
           <button onClick={() => setLocked(true)}>Lock</button>
           <button onClick={() => navigate(-1)}>Back</button>
           <button
@@ -683,7 +697,8 @@ describe('mobile overlay back stack', () => {
         const original = navigator.go;
         const spy = vi.spyOn(navigator, 'go').mockImplementation((delta) => {
           go(delta);
-          original(delta);
+          if (deferGo) traversals.push(() => original(delta));
+          else original(delta);
         });
         return () => {
           spy.mockRestore();
@@ -703,7 +718,7 @@ describe('mobile overlay back stack', () => {
         <Host />
       </MemoryRouter>,
     );
-    return { go, guard };
+    return { go, guard, flushGo };
   }
   afterEach(() => vi.unstubAllGlobals());
   const click = (text: string) => fireEvent.click(screen.getByText(text));
@@ -739,6 +754,39 @@ describe('mobile overlay back stack', () => {
     click('Close');
     await screen.findByText('/edit:0:0');
     expect(go).toHaveBeenCalledExactlyOnceWith(-2);
+  });
+  it('keeps a layer that replaces the top in the same tap', async () => {
+    const { go, guard, flushGo } = mount(true, 390, () => true, true);
+    await openTwo();
+    click('Replace top');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await flushGo();
+    expect(screen.getByText('/edit:2:2')).toBeInTheDocument();
+    expect(go).not.toHaveBeenCalled();
+    for (const text of ['/edit:1:1', '/edit:0:0', '/list:0:0']) {
+      click('Back');
+      await flushGo();
+      await screen.findByText(text);
+    }
+    expect(guard).toHaveBeenCalledOnce();
+  });
+  it('waits for a pending cleanup traversal before opening another layer', async () => {
+    const { go, guard, flushGo } = mount(true, 390, () => true, true);
+    await openTwo();
+    click('Close top');
+    await vi.waitFor(() => expect(go).toHaveBeenCalledExactlyOnceWith(-1));
+    await act(async () => {
+      click('Open');
+    });
+    expect(screen.getByText('/edit:2:2')).toBeInTheDocument();
+    await flushGo();
+    await screen.findByText('/edit:2:2');
+    for (const text of ['/edit:1:1', '/edit:0:0', '/list:0:0']) {
+      click('Back');
+      await flushGo();
+      await screen.findByText(text);
+    }
+    expect(guard).toHaveBeenCalledOnce();
   });
   it('keeps an asynchronous leave decision valid when the link closes the layers', async () => {
     const { go } = mount(true, 390, async () => true);

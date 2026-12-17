@@ -19,7 +19,6 @@ import {
 
 import {
   isOverlayEntryChange,
-  overlayEntryDepth,
   NavigationGuardContext,
   runNavigationGuards,
   type NavigationAttempt,
@@ -216,8 +215,7 @@ export function NavigationGuardProvider({
         historyEntries.set(incoming.location.key, index);
         restoringRef.current = false;
         decidingPop.current = false;
-        if (overlay)
-          overlays.accept(overlayEntryDepth(incoming.location.state));
+        if (overlay) overlays.accept(incoming.location);
         else if (accepted.context.location.key !== incoming.location.key)
           overlays.reset();
         setAccepted({ context: incoming, index });
