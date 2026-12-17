@@ -439,7 +439,9 @@ export function ChatProvider({
             ? current.conversationId
             : options.conversationId,
         newAgentId:
-          options.agentId === undefined ? current.newAgentId : options.agentId,
+          options.agentId === undefined && !fresh
+            ? current.newAgentId
+            : (options.agentId ?? null),
         // An agent asked for decides the panel's mode.
         agentMode: options.agentId ? null : (current.agentMode ?? null),
       }));
@@ -711,10 +713,7 @@ export function ChatProvider({
           ...current,
           view: 'chat',
           conversationId,
-          newAgentId:
-            conversationId === null && agentId !== undefined
-              ? agentId
-              : current.newAgentId,
+          newAgentId: conversationId === null ? (agentId ?? null) : null,
           agentMode:
             conversationId === null && agentId
               ? null
