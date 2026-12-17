@@ -103,7 +103,7 @@ const mcpEnUS = {
         codexCli: '# Option 1: add it from the command line',
         codexFile: '# Option 2: write it to ~/.codex/config.toml',
         opencodeFile:
-          '# Write to opencode.json in the project (or ~/.config/opencode/opencode.json for every project)',
+          '# Write to opencode.json (project) or ~/.config/opencode/opencode.json (global)',
         prompt:
           'Add an MCP server to your own configuration so you can use this NocoBase application\'s tools:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, stateless; no OAuth)\n- URL: {{url}}\n- Authentication: send the header "Authorization: Bearer {{key}}" with every request. Ask me for the key, then keep it in the {{env}} environment variable instead of writing it into a file others can read.\n\nFollow your own documentation for adding a remote MCP server, then connect and list its tools to confirm it works: you should see list_modules, list_actions and invoke_action.',
       },

@@ -200,7 +200,8 @@ export function McpConnectDialog({
             </DialogFooter>
           </>
         ) : (
-          <div className='space-y-5'>
+          // min-w-0: a long snippet line scrolls inside its block instead of widening the dialog's grid.
+          <div className='min-w-0 space-y-5'>
             <Step
               number={1}
               title={t('mcp.dialog.step1')}

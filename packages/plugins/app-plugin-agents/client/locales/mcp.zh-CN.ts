@@ -102,7 +102,7 @@ const mcpZhCN: typeof mcpEnUS = {
         codexCli: '# 方式一：命令行直接添加',
         codexFile: '# 方式二：写入 ~/.codex/config.toml',
         opencodeFile:
-          '# 写入项目的 opencode.json（或 ~/.config/opencode/opencode.json，对所有项目生效）',
+          '# 写入 opencode.json（项目级）或 ~/.config/opencode/opencode.json（全局）',
         prompt:
           '请在你自己的配置中添加一个 MCP Server，以便使用这个 NocoBase 应用的工具：\n\n- 名称：{{name}}\n- 传输方式：Streamable HTTP（远程、无状态，不使用 OAuth）\n- 地址：{{url}}\n- 认证：每个请求都带上请求头 "Authorization: Bearer {{key}}"。先向我索要 API Key，并把它放在环境变量 {{env}} 中，不要写进别人能读到的文件。\n\n按你自己的文档添加远程 MCP Server，然后连接并列出它的工具确认可用：应能看到 list_modules、list_actions 和 invoke_action。',
       },
