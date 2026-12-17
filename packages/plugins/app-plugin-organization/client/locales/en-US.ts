@@ -208,7 +208,7 @@ const messages = {
     editTitle: '{{name}}’s departments',
     editAccount: 'Account: {{account}}',
     editDescription:
-      'People can belong to several departments, one of which must be their primary department. Removing a department does not delete the person’s account.',
+      'A member can belong to multiple departments. Choose one primary department. Removing a member from a department keeps their account intact.',
     departmentRow: 'Department {{index}}',
     head: 'Department manager',
     main: 'Primary department',

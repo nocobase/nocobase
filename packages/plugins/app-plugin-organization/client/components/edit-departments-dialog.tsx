@@ -9,7 +9,7 @@
  */
 import { cn } from 'cn';
 import { PlusIcon } from 'lucide-react';
-import { useId, useRef, useState, type ReactElement } from 'react';
+import { useId, useMemo, useRef, useState, type ReactElement } from 'react';
 
 import {
   useLoad,
@@ -21,7 +21,10 @@ import {
 import { useOrganizationTranslation } from '../lib/i18n.js';
 import type { DepartmentNode } from '../lib/tree.js';
 import { ChangeError, ChangePreview } from './change-preview.js';
-import { DepartmentSelect } from './department-options.js';
+import {
+  DepartmentCombobox,
+  departmentChoices,
+} from './department-combobox.js';
 import { Button } from './ui/button.js';
 import { Checkbox } from './ui/checkbox.js';
 import {
@@ -68,6 +71,7 @@ export function EditDepartmentsDialog({
   const { t } = useOrganizationTranslation();
   const api = useOrganizationApi();
   const id = useId();
+  const choices = useMemo(() => departmentChoices(roots), [roots]);
   const [rows, setRows] = useState<readonly Row[]>(() => initialRows(member));
   // Added rows count down from -1, so their keys never meet the 0, 1, 2… of the person's existing rows.
   const [next, setNext] = useState(-1);
@@ -78,17 +82,17 @@ export function EditDepartmentsDialog({
   const [shown, setShown] = useState(member);
   const [opened, setOpened] = useState(member !== undefined);
   // The last settled preview of this opening, kept on screen while the next one loads.
-  const shownPreview = useRef<{
+  const [settled, setSettled] = useState<{
     readonly data?: UserDepartmentsResult;
     readonly error?: unknown;
-  }>(undefined);
+  }>();
   if (member && (!opened || member !== shown)) {
     // Start from the person's current departments each time the dialog opens.
     setShown(member);
     setOpened(true);
     setRows(initialRows(member));
     setError(undefined);
-    shownPreview.current = undefined;
+    setSettled(undefined);
   } else if (!member && opened) setOpened(false);
   const person = member ?? shown;
   const account = person?.user.username ?? person?.user.email ?? '';
@@ -108,9 +112,14 @@ export function EditDepartmentsDialog({
     `${member?.user.id ?? ''}:${JSON.stringify(payload)}`,
     { enabled: member !== undefined && !problem },
   );
-  if (member && !problem && !preview.loading)
-    shownPreview.current = { data: preview.data, error: preview.error };
-  const settled = problem ? undefined : shownPreview.current;
+  if (
+    member &&
+    !problem &&
+    !preview.loading &&
+    (preview.data !== settled?.data || preview.error !== settled?.error)
+  ) {
+    setSettled({ data: preview.data, error: preview.error });
+  }
   const result = problem || preview.loading ? undefined : preview.data;
   const used = new Set(rows.map((row) => row.departmentId).filter(Boolean));
 
@@ -156,13 +165,13 @@ export function EditDepartmentsDialog({
       }}
     >
       {/* Hung from the top: a centred dialog would move every row by half of each change in the preview's height. */}
-      <DialogContent className='top-[max(1rem,8dvh)] max-h-[calc(100dvh-max(1rem,8dvh)-1rem)] translate-y-0 sm:max-w-2xl'>
+      <DialogContent className='top-[max(1rem,8dvh)] max-h-[calc(100dvh-max(1rem,8dvh)-1rem)] translate-y-0 sm:max-w-3xl'>
         <DialogHeader>
           <DialogTitle>
             {t('changes.editTitle', { name: person?.user.nickname ?? '' })}
           </DialogTitle>
           {account ? (
-            <p className='text-sm text-muted-foreground'>
+            <p className='text-sm font-medium wrap-anywhere'>
               {t('changes.editAccount', { account })}
             </p>
           ) : null}
@@ -182,8 +191,8 @@ export function EditDepartmentsDialog({
                 className='flex flex-wrap items-center gap-x-4 gap-y-2 p-2.5'
               >
                 <div className='min-w-48 flex-1'>
-                  <DepartmentSelect
-                    roots={roots}
+                  <DepartmentCombobox
+                    items={choices}
                     value={row.departmentId}
                     disabled={used}
                     label={t('changes.departmentRow', { index: index + 1 })}

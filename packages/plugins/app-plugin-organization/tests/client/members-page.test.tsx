@@ -78,9 +78,9 @@ async function moveCheckedToSupport() {
     screen.getByRole('button', { name: 'Change departments in bulk' }),
   );
   const dialog = await screen.findByRole('dialog');
-  await chooseDepartment(
+  await userEvent.selectOptions(
     within(dialog).getByLabelText('New primary department'),
-    PATHS.support,
+    IDS.support,
   );
   await within(dialog).findByText('moved u1');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -307,7 +307,7 @@ describe('Members page', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Account: ben')).toBeTruthy();
     expect(
-      within(dialog).getByText(/one of which must be their primary department/),
+      within(dialog).getByText(/Choose one primary department/),
     ).toBeTruthy();
     await within(dialog).findByText('Nothing has changed yet.');
     holding = true;
@@ -371,9 +371,9 @@ describe('Members page', () => {
         .getByRole('button', { name: 'Save' })
         .hasAttribute('disabled'),
     ).toBe(true);
-    await chooseDepartment(
+    await userEvent.selectOptions(
       within(dialog).getByLabelText('New primary department'),
-      PATHS.support,
+      IDS.support,
     );
     await userEvent.click(
       within(dialog).getByRole('radio', { name: 'Keep as another department' }),
@@ -528,9 +528,9 @@ describe('Members page', () => {
       screen.getByRole('button', { name: 'Change departments in bulk' }),
     );
     const dialog = await screen.findByRole('dialog');
-    await chooseDepartment(
+    await userEvent.selectOptions(
       within(dialog).getByLabelText('New primary department'),
-      PATHS.support,
+      IDS.support,
     );
     await within(dialog).findByText('moved u1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -774,9 +774,9 @@ describe('Members page', () => {
       screen.getByRole('button', { name: 'Change departments in bulk' }),
     );
     const dialog = await screen.findByRole('dialog');
-    await chooseDepartment(
+    await userEvent.selectOptions(
       within(dialog).getByLabelText('New primary department'),
-      PATHS.support,
+      IDS.support,
     );
     await within(dialog).findByText('moved u2');
     expect(
@@ -884,9 +884,9 @@ describe('Members page', () => {
       screen.getByRole('button', { name: 'Change departments in bulk' }),
     );
     const dialog = await screen.findByRole('dialog');
-    await chooseDepartment(
+    await userEvent.selectOptions(
       within(dialog).getByLabelText('New primary department'),
-      PATHS.east,
+      IDS.east,
     );
     await within(dialog).findByText('moved u1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));

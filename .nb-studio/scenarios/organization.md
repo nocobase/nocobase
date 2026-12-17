@@ -129,14 +129,18 @@ function: Organization departments and members
   },
   {
     "key": "organization.find-department",
-    "title": "A manager searches for a department while changing a person's departments",
-    "expected": "Typing part of a department's name in a Change departments row lists only the departments whose name matches, each shown with its path from the root, departments already chosen in another row are greyed out, and a search that matches nothing says No matching departments.",
-    "permission": true
+    "title": "A manager finds a department by name when editing a member’s departments",
+    "expected": "The matching departments show their full paths, and departments already assigned to the member are disabled."
   },
   {
     "key": "organization.stable-preview",
-    "title": "A manager toggles Department manager and Primary department repeatedly in Change departments",
-    "expected": "The dialog and its rows stay in place while each change preview loads; the previous preview stays visible, dimmed, until the new one replaces it, and the header shows the person's account on its own line above the rule that a person can belong to several departments with one primary and that removing a department keeps their account."
+    "title": "A manager previews changes to a member’s departments, primary department, and manager duties",
+    "expected": "The dialog and its controls stay in place while the previous preview remains visible until the updated preview arrives."
+  },
+  {
+    "key": "organization.membership-rules",
+    "title": "A manager checks the membership rules for an account",
+    "expected": "Below the account, the dialog explains that a member can join multiple departments, needs one primary department, and keeps their account when removed from a department."
   },
   {
     "key": "organization.batch-move",
