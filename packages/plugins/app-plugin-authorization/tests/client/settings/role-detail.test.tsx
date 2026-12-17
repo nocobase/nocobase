@@ -278,6 +278,9 @@ it('turns on the operations a page declares when it is checked and lists where e
     name: editor.selectObject.replace('{{object}}', 'Customers'),
   });
   expect(customers).toHaveAttribute('aria-checked', 'mixed');
+  // A partly checked box shows a dash, never the check of a fully checked one.
+  expect(customers.querySelector('.lucide-minus')).not.toBeNull();
+  expect(customers.querySelector('.lucide-check')).toBeNull();
   expect(
     screen.getByRole('checkbox', { name: 'View customers' }),
   ).toBeChecked();
@@ -285,6 +288,8 @@ it('turns on the operations a page declares when it is checked and lists where e
   // Every operation but high-risk ones in one tap, and off again.
   await user.click(customers);
   expect(customers).toBeChecked();
+  expect(customers.querySelector('.lucide-check')).not.toBeNull();
+  expect(customers.querySelector('.lucide-minus')).toBeNull();
   await user.click(customers);
   expect(customers).not.toBeChecked();
   expect(
