@@ -55,14 +55,18 @@ function connectionConfig(
   preference: NonNullable<AppBackupConfig['connections']>[string] | undefined,
 ): BackupConnection {
   const schemaInput: unknown = Reflect.get(source, 'schema');
-  const schema =
-    source.dialect === 'postgres'
+  const configuredSchema =
+    source.dialect === 'postgres' || source.dialect === 'kingbase'
       ? typeof schemaInput === 'string'
         ? schemaInput
         : Array.isArray(schemaInput) && typeof schemaInput[0] === 'string'
           ? schemaInput[0]
           : 'public'
       : undefined;
+  const schema =
+    source.dialect === 'kingbase'
+      ? configuredSchema?.trim() || 'public'
+      : configuredSchema;
   const common = {
     name,
     schemaManagement: source.schemaManagement ?? 'managed',
@@ -138,7 +142,11 @@ function connectionConfig(
     const filename = text(source, 'filename');
     if (filename) return { ...common, dialect: 'sqlite', filename };
   }
-  if (source.dialect === 'postgres' || source.dialect === 'mysql') {
+  if (
+    source.dialect === 'postgres' ||
+    source.dialect === 'kingbase' ||
+    source.dialect === 'mysql'
+  ) {
     const database = text(source, 'database');
     const username = text(source, 'username');
     if (database && username) {
@@ -171,6 +179,8 @@ function connectionConfig(
         password: text(source, 'password'),
         tls: preference?.tls ?? (ssl ? { mode: standardTls } : undefined),
       };
+      if (source.dialect === 'kingbase')
+        return { ...server, dialect: 'kingbase', schema };
       return source.dialect === 'postgres'
         ? { ...server, dialect: 'postgres', ...(tenant ? { schema } : {}) }
         : {

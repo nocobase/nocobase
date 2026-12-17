@@ -511,6 +511,35 @@ it('rejects exclusions for unknown disks', async () => {
   });
 });
 
+it.each([
+  ['tenant_a', 'tenant_a'],
+  ['', 'public'],
+  [undefined, 'public'],
+])(
+  'scopes KingbaseES backups to the configured schema (%s)',
+  async (schema, expected) => {
+    const { app } = await application();
+    app.config.mergeDefaults({
+      database: {
+        default: 'main',
+        connections: {
+          main: {
+            dialect: 'kingbase',
+            database: 'shared',
+            username: 'tenant',
+            schema,
+          },
+        },
+      },
+    });
+    const target = await resolveAppBackupTarget(app, { tenant: true });
+    expect(target.connections[0]).toMatchObject({
+      dialect: 'kingbase',
+      schema: expected,
+    });
+  },
+);
+
 it('keeps explicit backup TLS and executable overrides for a database', async () => {
   const { app, paths } = await application();
   app.config.mergeDefaults({

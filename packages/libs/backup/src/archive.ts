@@ -29,7 +29,7 @@ export interface OpenBackup {
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const size = z.number().int().nonnegative();
 const name = z.string().min(1);
-const dialect = z.enum(['sqlite', 'postgres', 'mysql']);
+const dialect = z.enum(['sqlite', 'postgres', 'kingbase', 'mysql']);
 const migration = z.strictObject({ packageName: name, name, checksum: name });
 const entrySchema = z.strictObject({ path: name, size, sha256: digest });
 
@@ -37,7 +37,7 @@ const connection = { name, dialect };
 const includedConnection = {
   ...connection,
   server: z.strictObject({
-    type: z.enum(['sqlite', 'postgres', 'mysql', 'mariadb']),
+    type: z.enum(['sqlite', 'postgres', 'kingbase', 'mysql', 'mariadb']),
     version: name,
     majorVersion: z.number().int().positive(),
     charset: name,
@@ -114,6 +114,7 @@ export const dumpExtension: Readonly<
 > = {
   sqlite: 'sqlite',
   postgres: 'pgdump',
+  kingbase: 'sysdump',
   mysql: 'sql',
 };
 
@@ -327,6 +328,7 @@ function validateManifest(manifest: BackupManifest): void {
     if (
       !typeMatches ||
       !pathMatches ||
+      (dialect === 'kingbase' && !server.schema?.trim()) ||
       (dialect === 'mysql' && server.lowerCaseTableNames === undefined) ||
       summary.sha256 !== migrations.sha256 ||
       JSON.stringify(summary.last) !== JSON.stringify(migrations.last)
