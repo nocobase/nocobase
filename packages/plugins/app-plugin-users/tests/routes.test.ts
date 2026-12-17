@@ -1410,6 +1410,23 @@ describe('@nocobase/app-plugin-users API routes', () => {
       manifest.commands.find((command) => command.id === 'user:get')
         ?.operationId,
     ).toBe('usersGetUser');
+    // Each route names its `user …` command itself: one left to the `Users` tag would derive a separate `users` group.
+    const undeclared = Object.entries(document.paths ?? {}).flatMap(
+      ([path, item]) =>
+        Object.entries(item ?? {})
+          .filter(([, operation]) => {
+            const cli = (
+              operation as { 'x-cli'?: false | { command?: string } }
+            )['x-cli'];
+            return cli !== false && !cli?.command?.startsWith('user ');
+          })
+          .map(([method]) => `${method.toUpperCase()} ${path}`),
+    );
+    expect(undeclared).toEqual([]);
+    expect(document.paths?.['/api/users/{userId}']?.get?.['x-cli']).toEqual({
+      command: 'user get',
+      flags: { userId: { name: 'user' } },
+    });
     expect(
       manifest.commands.find((command) => command.id === 'user:preference:list')
         ?.parameters,
