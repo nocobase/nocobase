@@ -53,7 +53,7 @@ const pagesIdID: MailPagesResource = {
       reauthorizationNotice:
         '{{addresses}} harus dihubungkan kembali: sampai saat itu, tidak ada sinkronisasi atau pengiriman.',
       reauthorize: 'Hubungkan kembali di Kotak surat saya',
-      needsReauthorization: 'perlu otorisasi ulang',
+      needsReauthorization: 'Perlu otorisasi ulang',
     },
     accounts: {
       title: 'Kotak surat saya',

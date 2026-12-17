@@ -54,7 +54,7 @@ const pagesDeDE: MailPagesResource = {
       reauthorizationNotice:
         '{{addresses}} muss neu verbunden werden: Bis dahin wird nichts synchronisiert oder gesendet.',
       reauthorize: 'In „Meine Postfächer“ neu verbinden',
-      needsReauthorization: 'erneute Autorisierung erforderlich',
+      needsReauthorization: 'Erneute Autorisierung erforderlich',
     },
     accounts: {
       title: 'Meine Postfächer',

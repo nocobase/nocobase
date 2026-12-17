@@ -54,7 +54,7 @@ const pagesPtBR: MailPagesResource = {
       reauthorizationNotice:
         '{{addresses}} precisa ser reconectado: até lá, não sincroniza nem envia.',
       reauthorize: 'Reconectar em Minhas caixas de correio',
-      needsReauthorization: 'precisa de reautorização',
+      needsReauthorization: 'Precisa de reautorização',
     },
     accounts: {
       title: 'Minhas caixas de correio',

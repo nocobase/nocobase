@@ -22,6 +22,8 @@ export interface MailSelectOption {
   readonly value: string;
   /** What the list and, once chosen, the trigger show. */
   readonly label: ReactNode;
+  /** A second, muted line under the label in a searchable list, such as an account's status; the field never shows it. */
+  readonly description?: ReactNode;
   readonly disabled?: boolean;
 }
 
@@ -174,7 +176,8 @@ function MailSearchableSelect({
         showClear={Boolean(reset && value !== reset.value)}
         title={title}
       />
-      <ComboboxContent>
+      {/* As wide as the field, and wider for long options such as addresses, which neither wrap nor lose their end. */}
+      <ComboboxContent className='w-max min-w-(--anchor-width) max-w-[min(var(--available-width),24rem)]'>
         <ComboboxEmpty className='px-3 py-2 text-left text-sm text-muted-foreground'>
           {emptyText}
         </ComboboxEmpty>
@@ -183,9 +186,17 @@ function MailSearchableSelect({
             <ComboboxItem
               disabled={option.disabled}
               key={option.value}
+              title={optionText(option)}
               value={option}
             >
-              {option.label}
+              <span className='flex min-w-0 flex-1 flex-col'>
+                <span className='truncate'>{option.label}</span>
+                {option.description ? (
+                  <span className='truncate text-xs text-muted-foreground'>
+                    {option.description}
+                  </span>
+                ) : null}
+              </span>
             </ComboboxItem>
           )}
         </ComboboxList>

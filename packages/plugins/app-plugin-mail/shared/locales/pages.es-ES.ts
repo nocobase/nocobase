@@ -54,7 +54,7 @@ const pagesEsES: MailPagesResource = {
       reauthorizationNotice:
         '{{addresses}} debe volver a conectarse: hasta entonces no sincroniza ni envía.',
       reauthorize: 'Volver a conectar en Mis buzones',
-      needsReauthorization: 'requiere reautorización',
+      needsReauthorization: 'Requiere reautorización',
     },
     accounts: {
       title: 'Mis buzones',

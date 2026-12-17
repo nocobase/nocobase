@@ -54,7 +54,7 @@ const pagesFrFR: MailPagesResource = {
       reauthorizationNotice:
         "{{addresses}} doit être reconnecté : d'ici là, aucune synchronisation ni aucun envoi n'a lieu.",
       reauthorize: 'Reconnecter dans Mes boîtes mail',
-      needsReauthorization: 'réautorisation requise',
+      needsReauthorization: 'Réautorisation requise',
     },
     accounts: {
       title: 'Mes boîtes mail',

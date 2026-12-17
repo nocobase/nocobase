@@ -51,7 +51,7 @@ const pagesViVN: MailPagesResource = {
       reauthorizationNotice:
         '{{addresses}} cần được kết nối lại: cho đến lúc đó sẽ không đồng bộ hay gửi thư.',
       reauthorize: 'Kết nối lại trong Hộp thư của tôi',
-      needsReauthorization: 'cần ủy quyền lại',
+      needsReauthorization: 'Cần ủy quyền lại',
     },
     accounts: {
       title: 'Hộp thư của tôi',

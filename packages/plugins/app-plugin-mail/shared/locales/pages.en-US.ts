@@ -57,7 +57,7 @@ const pagesEnUS = {
       reauthorizationNotice:
         '{{addresses}} must be reconnected: it does not synchronize or send until then.',
       reauthorize: 'Reconnect in My mailboxes',
-      needsReauthorization: 'needs reauthorization',
+      needsReauthorization: 'Needs reauthorization',
     },
     accounts: {
       title: 'My mailboxes',

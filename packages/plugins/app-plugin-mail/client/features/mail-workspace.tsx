@@ -1158,7 +1158,7 @@ export function MailWorkspaceView({
         accounts: t('workspace.accounts', { defaultValue: 'Accounts' }),
         labels: t('workspace.labels', { defaultValue: 'Labels' }),
         needsReauthorization: t('pages.workspace.needsReauthorization', {
-          defaultValue: 'needs reauthorization',
+          defaultValue: 'Needs reauthorization',
         }),
         noMatches: t('workspace.noMatchingAccounts', {
           defaultValue: 'No matching accounts',

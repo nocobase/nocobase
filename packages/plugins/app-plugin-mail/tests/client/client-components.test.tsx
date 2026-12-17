@@ -816,7 +816,8 @@ describe('[UI][SEC] mail client components and capability states', () => {
     });
   });
 
-  it('switches mailbox sidebar views and provider folders', () => {
+  it('switches mailbox sidebar views and provider folders', async () => {
+    const user = userEvent.setup();
     const onFolderChange = vi.fn();
     const onLabelChange = vi.fn();
     const onSmartViewChange = vi.fn();
@@ -831,6 +832,14 @@ describe('[UI][SEC] mail client components and capability states', () => {
             address: 'user@example.com',
             scopes: [],
             status: 'active',
+          },
+          {
+            id: 'account-2',
+            userId: 'user-1',
+            provider: { type: 'gmail', name: 'google' },
+            address: 'expired.account@example.com',
+            scopes: [],
+            status: 'reauthorizationRequired',
           },
         ]}
         folders={[
@@ -890,6 +899,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           folders: 'Folders',
           accounts: 'Accounts',
           labels: 'Labels',
+          needsReauthorization: 'Needs reauthorization',
           folderNames: {
             inbox: 'Inbox',
             sent: 'Sent',
@@ -937,6 +947,19 @@ describe('[UI][SEC] mail client components and capability states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Customers' }));
     expect(onFolderChange).toHaveBeenCalledTimes(1);
     expect(onLabelChange).toHaveBeenCalledWith('label-1');
+
+    // An address keeps one line of its own, whole in its title; an account's status is a second line under it.
+    await user.click(screen.getByRole('combobox', { name: 'Account' }));
+    const expired = await screen.findByRole('option', {
+      name: /expired\.account@example\.com/,
+    });
+    expect(expired).toHaveAttribute('title', 'expired.account@example.com');
+    expect(
+      within(expired).getByText('expired.account@example.com'),
+    ).toHaveClass('truncate');
+    expect(within(expired).getByText('Needs reauthorization')).toHaveClass(
+      'text-muted-foreground',
+    );
   });
 
   it.each([

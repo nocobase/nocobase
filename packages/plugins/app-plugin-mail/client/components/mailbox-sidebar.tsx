@@ -42,7 +42,7 @@ export interface MailboxSidebarLabels {
   readonly folders: string;
   readonly accounts: string;
   readonly labels: string;
-  /** Appended to an account that must be reconnected, such as "needs reauthorization". */
+  /** Shown under an account that must be reconnected, such as "Needs reauthorization". */
   readonly needsReauthorization?: string;
   readonly folderNames: MailDefaultFolderNames;
   readonly systemFolderNames: MailSystemFolderNames;
@@ -194,13 +194,12 @@ export function MailboxSidebar({
             { value: '', label: labels.allAccounts },
             ...accounts.map((account) => ({
               value: account.id,
-              label: `${account.address}${
-                labels.needsReauthorization &&
-                (account.status === 'reauthorizationRequired' ||
-                  account.status === 'revoked')
-                  ? ` — ${labels.needsReauthorization}`
-                  : ''
-              }`,
+              label: account.address,
+              description:
+                account.status === 'reauthorizationRequired' ||
+                account.status === 'revoked'
+                  ? labels.needsReauthorization
+                  : undefined,
             })),
           ]}
           searchable
