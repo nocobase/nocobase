@@ -117,6 +117,15 @@ function englishMessage(
   });
 }
 
+/** The text of `key` with the request's language, for an error's `localizedMessage`; `undefined` without one. */
+export function localizedNotificationText(
+  context: Context,
+  key: string,
+  params?: Readonly<Record<string, unknown>>,
+): { readonly locale: string; readonly message: string } | undefined {
+  return localize(context, key, params);
+}
+
 /** The text of `key` in the request's language when the i18n middleware resolved one, else in English. */
 export function notificationText(
   context: Context,

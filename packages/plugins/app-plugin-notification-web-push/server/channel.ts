@@ -8,6 +8,8 @@ import type {
   ChannelSendResult,
   NotificationContent,
   NotificationI18nText,
+  NotificationSettingField,
+  NotificationSettingsGroup,
   ValidatedChannelMessage,
 } from '@nocobase/app-plugin-notification/server';
 import { webPushServiceToken } from './tokens.js';
@@ -35,6 +37,34 @@ const text = (key: string, defaultValue: string): NotificationI18nText => ({
   defaultValue,
 });
 
+/** Settings › Notifications › Runtime settings edits the VAPID key and the contact every push channel uses. */
+export const PUSH_SETTINGS: NotificationSettingsGroup = {
+  key: 'push',
+  title: text('settings.title', 'Browser push'),
+  fields: [
+    {
+      key: 'push.privateKey',
+      label: text('summary.privateKey', 'VAPID private key'),
+      description: text(
+        'settings.privateKeyEffect',
+        'A persistent P-256 key. Changing it makes every browser turn push on again.',
+      ),
+      input: 'secret',
+      generate: 'p256PrivateKey',
+    },
+    {
+      key: 'push.contact',
+      label: text('summary.contact', 'Contact'),
+      description: text(
+        'settings.contactEffect',
+        'A mailto: address or https:// URL push services can use to reach you.',
+      ),
+      input: 'text',
+      placeholder: 'mailto:ops@example.org',
+    },
+  ],
+};
+
 /** The settings page's lines for one application's push setup: what is set, never a key or a proxy credential. */
 export function pushSummary(
   readiness: PushReadiness,
@@ -44,11 +74,6 @@ export function pushSummary(
       label: text('summary.privateKey', 'VAPID private key'),
       value: '••••••',
       status: readiness.privateKey ? 'set' : 'unset',
-    },
-    {
-      label: text('summary.keyStore', 'Subscription encryption'),
-      value: '••••••',
-      status: readiness.keyStore ? 'set' : 'unset',
     },
     {
       label: text('summary.contact', 'Contact'),
@@ -70,6 +95,9 @@ export class WebPushChannel implements ChannelInstance<
 > {
   static readonly type = 'web-push';
   static readonly contributor: string = NAMESPACE;
+  /** A browser push channel is only turned on or off; its keys are application-wide. */
+  static readonly fields: readonly NotificationSettingField[] = [];
+  static readonly settings: NotificationSettingsGroup = PUSH_SETTINGS;
   /** Without an application to read, there is nothing to summarize; `forApplication()` binds one. */
   static summarize(): readonly ChannelConfigSummaryItem[] {
     return [];
@@ -86,10 +114,7 @@ export class WebPushChannel implements ChannelInstance<
   constructor(context: ChannelContext) {
     this.service = context.container.resolve(webPushServiceToken);
   }
-  /**
-   * A missing VAPID key or an unready secrets store turns the test off, each with its own fix; a placeholder contact
-   * only warns.
-   */
+  /** A missing VAPID key turns the test off; a placeholder contact only warns. */
   diagnose(): readonly ChannelIssue[] {
     const readiness = this.service.readiness();
     const issues: ChannelIssue[] = [];
@@ -97,15 +122,7 @@ export class WebPushChannel implements ChannelInstance<
       issues.push({
         message: text(
           'issues.unconfigured',
-          'No VAPID private key is set, so nothing is pushed. Set WEB_PUSH_PRIVATE_KEY (push.privateKey) to a persistent key and restart.',
-        ),
-        blocksTest: true,
-      });
-    if (!readiness.keyStore)
-      issues.push({
-        message: text(
-          'issues.keyStore',
-          'The secrets store is not ready, so browser subscriptions cannot be saved or read. Set SECRETS_KEYS (secrets.keys) and restart.',
+          'No VAPID private key is set, so nothing is pushed. Generate one under Runtime settings › Browser push, or set WEB_PUSH_PRIVATE_KEY, and restart.',
         ),
         blocksTest: true,
       });
@@ -113,7 +130,7 @@ export class WebPushChannel implements ChannelInstance<
       issues.push({
         message: text(
           'issues.placeholderContact',
-          'The push contact still names example.com. Set WEB_PUSH_CONTACT (push.contact) to a mailto: address or https:// URL you monitor.',
+          'The push contact still names example.com. Under Runtime settings › Browser push, set a mailto: address or https:// URL you monitor.',
         ),
       });
     return issues;

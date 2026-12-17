@@ -32,6 +32,22 @@ const zhTW: LocaleResource<typeof enUS> = {
     sdkAppId: 'SDK AppID',
     region: '地域',
   },
+  fields: {
+    replyTo: '回覆地址',
+    mailerEffect:
+      '傳送時使用的郵件服務（系統設定 › 郵件）。留空則使用預設郵件服務。',
+    host: 'SMTP 伺服器',
+    port: '連接埠',
+    secure: '使用 TLS',
+    secureEffect:
+      '連接埠 465 時開啟；587 連接埠保持關閉，會透過 STARTTLS 升級加密。',
+    signingSecretEffect: '機器人開啟簽章驗證時填寫它的簽章密鑰。',
+    aliyun: '阿里雲簡訊',
+    tencent: '騰訊雲簡訊',
+    notificationTemplate: '通知範本 ID',
+    notificationTemplateEffect:
+      '已審核通過、帶有 title 與 body 變數的簡訊範本，用於傳送通知與測試。',
+  },
   issues: {
     emailOrigin:
       '請設定 app.publicOrigin 或 APP_PUBLIC_ORIGIN，以便在郵件中附上指向此應用程式的連結。',

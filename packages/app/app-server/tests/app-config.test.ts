@@ -2780,6 +2780,39 @@ describe('named entry configuration operations', () => {
       'delivery.providers.new.type',
     );
   });
+  it('deletes a stored notification channel despite its derived provider alias', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'notification',
+          defineAppConfig({
+            defaults: {},
+            writable: ['channels.*.type', 'channels.*.host'],
+            variants: {
+              'channels.*': { by: 'type', fields: { smtp: ['host'] } },
+            },
+            dynamicEntries: { 'channels.*': { keyPattern: '^[a-z]+$' } },
+          }).rules!,
+        ],
+      ]),
+    );
+    await config.attachStore(
+      memoryStore({
+        initial: {
+          'notification.channels.ops.type': 'smtp',
+          'notification.channels.ops.host': 'smtp.example.test',
+        },
+      }),
+    );
+    const ops = namedEntryConfig(config, 'notification.channels');
+    expect(ops.inspectOne('ops')).toMatchObject({
+      inDeployment: false,
+      deletable: true,
+    });
+    expect(ops.planDelete('ops').ok).toBe(true);
+  });
   it('omits empty branches on create and compares patches against the raw baseline', async () => {
     const { ops, config } = await setup();
     const create = ops.planCreate('example', {

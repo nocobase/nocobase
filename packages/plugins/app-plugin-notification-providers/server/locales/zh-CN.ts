@@ -30,6 +30,22 @@ const zhCN: NotificationProvidersResource = {
     sdkAppId: 'SDK AppID',
     region: '地域',
   },
+  fields: {
+    replyTo: '回复地址',
+    mailerEffect:
+      '发送时使用的邮件服务（系统设置 › 邮箱）。留空使用默认邮件服务。',
+    host: 'SMTP 服务器',
+    port: '端口',
+    secure: '使用 TLS',
+    secureEffect:
+      '端口 465 时开启；587 端口保持关闭，会通过 STARTTLS 升级加密。',
+    signingSecretEffect: '机器人开启签名校验时填写它的签名密钥。',
+    aliyun: '阿里云短信',
+    tencent: '腾讯云短信',
+    notificationTemplate: '通知模板 ID',
+    notificationTemplateEffect:
+      '已审核通过、带 title 和 body 变量的短信模板，用于发送通知和测试。',
+  },
   issues: {
     emailOrigin:
       '请设置 app.publicOrigin 或 APP_PUBLIC_ORIGIN，以便在邮件中附上指向本应用的链接。',

@@ -121,6 +121,22 @@ export const MAIL_CHANNEL_SECRET_PATHS: readonly string[] = [
   'channels.*.**.tencent.secretKey',
 ];
 
+/** Delivery retries, the job queue and per-person rate limits, which Settings › Notifications › Runtime settings edits. */
+export const MAIL_CHANNEL_RUNTIME_PATHS: readonly string[] = [
+  'retry.maxAttempts',
+  'retry.intervalMs',
+  'jobs',
+  ...[
+    'channelTest',
+    'deliveryRetry',
+    'kindPreview',
+    'preferencesUpdate',
+  ].flatMap((action) => [
+    `rateLimits.${action}.max`,
+    `rateLimits.${action}.windowMs`,
+  ]),
+];
+
 /** Declare the existing notification section without installing any notification plugin. */
 export function defineMailChannelsConfig<T extends MailChannelsConfig>(
   definition: AppConfigDefinition<T>,
@@ -165,6 +181,7 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
           'feishu-webhook': ['enabled', 'webhookUrl', 'secret'],
           'dingtalk-webhook': ['enabled', 'webhookUrl', 'secret'],
           'wecom-webhook': ['enabled', 'webhookUrl', 'secret'],
+          'web-push': ['enabled'],
         },
         aliases: Object.fromEntries(
           [
@@ -175,6 +192,7 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
             'feishu-webhook',
             'dingtalk-webhook',
             'wecom-webhook',
+            'web-push',
           ].map((type) => [type, { provider: 'type' }]),
         ),
       },
@@ -206,7 +224,12 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
       'tencent.sdkAppId',
       'tencent.region',
       'tencent.endpoint',
-    ].map((field) => 'channels.*.' + field),
+    ]
+      .map((field) => 'channels.*.' + field)
+      .concat(
+        MAIL_CHANNEL_RUNTIME_PATHS,
+        definition.writable === true ? ['**'] : definition.writable || [],
+      ),
     apply: 'restart',
     secret: [...MAIL_CHANNEL_SECRET_PATHS, ...(definition.secret ?? [])],
     env: {

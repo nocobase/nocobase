@@ -6,6 +6,16 @@ import {
   NotificationRetryAuditSchema,
 } from './schemas.js';
 import { templateTextSchema } from './template-schemas.js';
+import type {
+  NotificationChannelConfigView,
+  NotificationCreateChannelInput,
+  NotificationRuntimeSettingsView,
+  NotificationSettingFieldView,
+  NotificationSettingsChange,
+  NotificationSettingsConfiguration,
+  NotificationUpdateChannelInput,
+  NotificationUpdateRuntimeSettingsInput,
+} from '../../shared/settings.js';
 
 /** The outcome groups the delivery log filters and counts by. */
 export const DELIVERY_OUTCOMES = [
@@ -46,6 +56,81 @@ const summaryItem = z.object({
   }),
 });
 
+const settingFieldShape = {
+  key: z.string().meta({
+    description:
+      "A channel field's path below its entry, such as `auth.pass`, or a runtime setting's full configuration path.",
+  }),
+  label: z.string(),
+  input: z.enum(['text', 'secret', 'number', 'switch', 'select', 'rateLimit']),
+  required: z.boolean().optional(),
+  description: z.string().optional(),
+  placeholder: z.string().optional(),
+  options: z
+    .array(z.object({ value: z.string(), label: z.string() }))
+    .optional(),
+  advanced: z.boolean().optional(),
+  when: z
+    .object({ field: z.string(), equals: z.string() })
+    .optional()
+    .meta({
+      description: 'Shown only while the field `field` has the value `equals`.',
+    }),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  scale: z.number().optional().meta({
+    description:
+      'How many configuration units one shown unit is: `1000` shows milliseconds as seconds.',
+  }),
+  unit: z.string().optional(),
+  generate: z.enum(['p256PrivateKey']).optional(),
+};
+
+export const settingFieldSchema: z.ZodType<NotificationSettingFieldView> = z
+  .object(settingFieldShape)
+  .meta({ ref: 'NotificationSettingField' });
+
+export const settingsConfigurationSchema: z.ZodType<NotificationSettingsConfiguration> =
+  z
+    .object({
+      revision: z.string().meta({
+        description:
+          'The configuration store revision a change is saved over; send it back with the change.',
+      }),
+      storeEnabled: z.boolean(),
+      canConfigure: z.boolean().meta({
+        description:
+          'Whether the caller holds the `configure` action of the `notification` settings item.',
+      }),
+      channelsWritable: z.boolean().meta({
+        description: 'Whether channels can be added at runtime.',
+      }),
+    })
+    .meta({ ref: 'NotificationSettingsConfiguration' });
+
+export const channelConfigSchema: z.ZodType<NotificationChannelConfigView> = z
+  .object({
+    values: z
+      .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+      .meta({
+        description: "The values of the type's fields that are not secrets.",
+      }),
+    secrets: z.record(z.string(), z.boolean()).meta({
+      description: "Whether each of the type's secret fields is set.",
+    }),
+    editable: z.boolean(),
+    deletable: z.boolean(),
+    readonlyFields: z.array(z.string()),
+    environment: z.record(z.string(), z.string()).meta({
+      description: 'The environment variable behind each field it sets.',
+    }),
+    readonlyReason: z.enum(['storeDisabled', 'locked', 'notWritable']).optional(),
+    source: z.enum(['config', 'store', 'code']),
+    pendingRestart: z.boolean(),
+    pendingRemoval: z.boolean(),
+  })
+  .meta({ ref: 'NotificationChannelConfig' });
+
 export const channelSchema: z.ZodType = z
   .object({
     name: z.string(),
@@ -83,6 +168,12 @@ export const channelSchema: z.ZodType = z
       pending: z.number().int().min(0),
       unknown: z.number().int().min(0),
     }),
+    config: channelConfigSchema
+      .optional()
+      .meta({
+        description:
+          'How the channel can be changed here and what its fields hold; absent when the application cannot tell.',
+      }),
   })
   .meta({ ref: 'NotificationChannel' });
 
@@ -94,6 +185,16 @@ export const channelTypeSchema: z.ZodType = z
         'The message family: `in-app`, `email`, `web-push`, `im` or `sms`.',
     }),
     typeLabel: templateTextSchema.optional(),
+    fields: z
+      .array(settingFieldSchema)
+      .optional()
+      .meta({
+        description:
+          'What is filled in to add or change a channel of the type; absent when it cannot be done here.',
+      }),
+    addable: z.boolean().optional().meta({
+      description: 'Whether a channel of the type can be added here.',
+    }),
   })
   .meta({ ref: 'NotificationChannelType' });
 
@@ -193,3 +294,109 @@ export const preferencesSchema: z.ZodType = z
     ),
   })
   .meta({ ref: 'NotificationPreferences' });
+
+const settingsChangeShape = {
+  takesEffect: z.enum(['now', 'restart', 'restartAll', 'shadowed']).meta({
+    description:
+      'When the saved values are in use: now, after a restart, or not while a higher layer listed in `shadowed` still sets them.',
+  }),
+  hint: z.string().optional(),
+  shadowed: z.array(
+    z.object({ path: z.string(), variable: z.string().optional() }),
+  ),
+};
+
+export const settingsChangeSchema: z.ZodType<NotificationSettingsChange> = z
+  .object(settingsChangeShape)
+  .meta({ ref: 'NotificationSettingsChange' });
+
+const rateLimitValue = z.object({
+  max: z.number().int(),
+  windowMs: z.number().int(),
+});
+
+export const runtimeSettingsSchema: z.ZodType<NotificationRuntimeSettingsView> =
+  z
+    .object({
+      configuration: settingsConfigurationSchema.optional(),
+      groups: z.array(
+        z.object({
+          key: z.string(),
+          title: z.string(),
+          description: z.string().optional(),
+          settings: z.array(
+            z.object({
+              ...settingFieldShape,
+              value: z
+                .union([z.string(), z.number(), z.boolean(), rateLimitValue])
+                .nullable()
+                .meta({
+                  description:
+                    'The value in use, or the one a restart applies; a secret only tells whether it is set.',
+                }),
+              source: z.enum([
+                'default',
+                'config',
+                'store',
+                'environment',
+                'code',
+              ]),
+              variable: z.string().optional(),
+              editable: z.boolean(),
+            }),
+          ),
+        }),
+      ),
+    })
+    .meta({ ref: 'NotificationRuntimeSettings' });
+
+const fieldValues = z.record(
+  z.string().min(1).max(200),
+  z.union([z.string().max(4_000), z.number(), z.boolean()]),
+);
+
+export const createChannelInput: z.ZodType<NotificationCreateChannelInput> =
+  z.strictObject({
+    name: z.string().min(1).max(100).meta({
+      description:
+        'The entry name under `notification.channels`: a letter, then letters, digits, `_` or `-`.',
+    }),
+    type: z.string().min(1).max(100),
+    enabled: z.boolean().optional(),
+    values: fieldValues.meta({
+      description:
+        "The type's fields by key, as `GET /notifications/channels` lists them in `meta.channelTypes`.",
+    }),
+  });
+
+export const updateChannelInput: z.ZodType<NotificationUpdateChannelInput> =
+  z.strictObject({
+    revision: z.string().min(1).max(200),
+    enabled: z.boolean().optional(),
+    values: z
+      .record(
+        z.string().min(1).max(200),
+        z.union([z.string().max(4_000), z.number(), z.boolean()]).nullable(),
+      )
+      .optional()
+      .meta({
+        description:
+          'Only the fields that change. `null` removes a saved value; a secret left out or empty is kept.',
+      }),
+  });
+
+export const updateRuntimeSettingsInput: z.ZodType<NotificationUpdateRuntimeSettingsInput> =
+  z.strictObject({
+    revision: z.string().min(1).max(200),
+    values: z
+      .record(
+        z.string().min(1).max(200),
+        z
+          .union([z.string().max(4_000), z.number(), z.boolean(), rateLimitValue])
+          .nullable(),
+      )
+      .meta({
+        description:
+          'Only the settings that change, by key. `null` returns one to what the deployment or the defaults give.',
+      }),
+  });

@@ -1,34 +1,37 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import * as React from 'react';
-import type { ReactElement } from 'react';
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cn } from 'cn';
 
 import { Button } from './button.js';
 import { XIcon } from 'lucide-react';
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props): ReactElement {
+function Sheet({ ...props }: SheetPrimitive.Root.Props): React.JSX.Element {
   return <SheetPrimitive.Root data-slot='sheet' {...props} />;
 }
 
 function SheetTrigger({
   ...props
-}: SheetPrimitive.Trigger.Props): ReactElement {
+}: SheetPrimitive.Trigger.Props): React.JSX.Element {
   return <SheetPrimitive.Trigger data-slot='sheet-trigger' {...props} />;
 }
 
-function SheetClose({ ...props }: SheetPrimitive.Close.Props): ReactElement {
+function SheetClose({
+  ...props
+}: SheetPrimitive.Close.Props): React.JSX.Element {
   return <SheetPrimitive.Close data-slot='sheet-close' {...props} />;
 }
 
-function SheetPortal({ ...props }: SheetPrimitive.Portal.Props): ReactElement {
+function SheetPortal({
+  ...props
+}: SheetPrimitive.Portal.Props): React.JSX.Element {
   return <SheetPrimitive.Portal data-slot='sheet-portal' {...props} />;
 }
 
 function SheetOverlay({
   className,
   ...props
-}: SheetPrimitive.Backdrop.Props): ReactElement {
+}: SheetPrimitive.Backdrop.Props): React.JSX.Element {
   return (
     <SheetPrimitive.Backdrop
       data-slot='sheet-overlay'
@@ -46,15 +49,19 @@ function SheetContent({
   children,
   side = 'right',
   showCloseButton = true,
+  closeLabel,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
-}): ReactElement {
+  closeLabel?: string;
+}): React.JSX.Element {
   const { t } = useTranslation('@nocobase/app-plugin-notification');
   return (
     <SheetPortal>
-      <SheetOverlay />
+      {/* Base UI leaves out the backdrop of a dialog opened inside another one; render it anyway, so the layer below
+          takes no taps or clicks while this one is open (mobile.md M7.2). */}
+      <SheetOverlay forceRender />
       <SheetPrimitive.Popup
         data-slot='sheet-content'
         data-side={side}
@@ -77,7 +84,9 @@ function SheetContent({
             }
           >
             <XIcon />
-            <span className='sr-only'>{t('common.close')}</span>
+            <span className='sr-only'>
+              {closeLabel ?? t('common.close')}
+            </span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>
@@ -88,7 +97,7 @@ function SheetContent({
 function SheetHeader({
   className,
   ...props
-}: React.ComponentProps<'div'>): ReactElement {
+}: React.ComponentProps<'div'>): React.JSX.Element {
   return (
     <div
       data-slot='sheet-header'
@@ -101,7 +110,7 @@ function SheetHeader({
 function SheetFooter({
   className,
   ...props
-}: React.ComponentProps<'div'>): ReactElement {
+}: React.ComponentProps<'div'>): React.JSX.Element {
   return (
     <div
       data-slot='sheet-footer'
@@ -114,7 +123,7 @@ function SheetFooter({
 function SheetTitle({
   className,
   ...props
-}: SheetPrimitive.Title.Props): ReactElement {
+}: SheetPrimitive.Title.Props): React.JSX.Element {
   return (
     <SheetPrimitive.Title
       data-slot='sheet-title'
@@ -130,7 +139,7 @@ function SheetTitle({
 function SheetDescription({
   className,
   ...props
-}: SheetPrimitive.Description.Props): ReactElement {
+}: SheetPrimitive.Description.Props): React.JSX.Element {
   return (
     <SheetPrimitive.Description
       data-slot='sheet-description'

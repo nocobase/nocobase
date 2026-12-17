@@ -3,15 +3,17 @@ import type { WebPushServerResource } from './en-US.js';
 const ptBR: WebPushServerResource = {
   testNotification: 'Notificação de teste',
   'issues.unconfigured':
-    'Nenhuma chave privada VAPID está definida, então nada é enviado por push. Defina WEB_PUSH_PRIVATE_KEY (push.privateKey) com uma chave persistente e reinicie.',
-  'issues.keyStore':
-    'O armazenamento de segredos não está pronto, então as assinaturas do navegador não podem ser salvas nem lidas. Defina SECRETS_KEYS (secrets.keys) e reinicie.',
+    'Nenhuma chave privada VAPID definida, então nada é enviado. Gere uma em Configurações de execução › Push do navegador, ou defina WEB_PUSH_PRIVATE_KEY, e reinicie.',
   'summary.privateKey': 'Chave privada VAPID',
-  'summary.keyStore': 'Criptografia das assinaturas',
   'summary.contact': 'Contato',
   'summary.proxy': 'Proxy',
+  'settings.title': 'Push do navegador',
+  'settings.privateKeyEffect':
+    'Uma chave P-256 persistente. Alterá-la faz cada navegador ativar o push novamente.',
+  'settings.contactEffect':
+    'Um endereço mailto: ou URL https:// que os serviços de push podem usar para falar com você.',
   'issues.placeholderContact':
-    'O contato de push ainda é example.com. Defina WEB_PUSH_CONTACT (push.contact) com um endereço mailto: ou uma URL https:// que você acompanha.',
+    'O contato de push ainda indica example.com. Em Configurações de execução › Push do navegador, defina um endereço mailto: ou URL https:// que você acompanha.',
 };
 
 export default ptBR;

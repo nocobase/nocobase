@@ -32,6 +32,22 @@ const koKR: LocaleResource<typeof enUS> = {
     sdkAppId: 'SDK AppID',
     region: '리전',
   },
+  fields: {
+    replyTo: '회신 주소',
+    mailerEffect:
+      '발송에 사용할 메일러(설정 › 메일)입니다. 비워 두면 기본 메일러를 사용합니다.',
+    host: 'SMTP 호스트',
+    port: '포트',
+    secure: 'TLS 사용',
+    secureEffect:
+      '포트 465에서는 켜고, STARTTLS로 암호화하는 587에서는 끈 상태로 둡니다.',
+    signingSecretEffect: '로봇에 서명을 켠 경우 로봇의 서명 비밀 키입니다.',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: '알림 템플릿 ID',
+    notificationTemplateEffect:
+      'title 및 body 변수가 있는 승인된 템플릿으로, 알림과 테스트에 사용됩니다.',
+  },
   issues: {
     emailOrigin:
       '이메일에 이 앱으로 연결되는 링크를 포함하려면 app.publicOrigin 또는 APP_PUBLIC_ORIGIN을 설정하세요.',

@@ -76,6 +76,28 @@ export function unredactedDeploymentLayer(
   return baseline(config.layers!({ redacted: false }));
 }
 
+/**
+ * The `provider` leaf `normalizeNotificationChannelAliases` derives from a channel's `type` exists in no source, so it
+ * would read as a code default and make a channel saved in the store look like part of the deployment.
+ */
+function dropDerivedChannelAlias(
+  groupPath: string,
+  items: Map<string, AppConfigItem>,
+): void {
+  if (groupPath !== 'notification.channels') return;
+  const alias = items.get('provider');
+  const type = items.get('type');
+  if (
+    alias &&
+    type &&
+    alias.source === 'defaults' &&
+    !alias.stored &&
+    alias.baseValue === undefined &&
+    type.source !== 'defaults'
+  )
+    items.delete('provider');
+}
+
 export function inspectNamedEntries(
   config: AppConfigAccessor,
   groupPath: string,
@@ -110,6 +132,7 @@ export function inspectNamedEntries(
     entries.set(name, items);
   }
   return Array.from(entries, ([name, items]) => {
+    dropDerivedChannelAlias(groupPath, items);
     const path = groupPath + '.' + name;
     const selector = items.get(group.discriminator);
     const raw = selector?.pendingValue ?? selector?.value;

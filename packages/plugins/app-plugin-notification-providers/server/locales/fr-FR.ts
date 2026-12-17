@@ -32,6 +32,23 @@ const frFR: LocaleResource<typeof enUS> = {
     sdkAppId: 'SDK AppID',
     region: 'Région',
   },
+  fields: {
+    replyTo: 'Adresse de réponse',
+    mailerEffect:
+      'Le service de messagerie de Paramètres › E-mail utilisé pour l’envoi. Vide utilise celui par défaut.',
+    host: 'Hôte SMTP',
+    port: 'Port',
+    secure: 'Utiliser TLS',
+    secureEffect:
+      'Activez-le pour le port 465 ; laissez-le désactivé pour le 587, qui chiffre via STARTTLS.',
+    signingSecretEffect:
+      'Le secret de signature du robot, lorsque la signature est activée.',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: 'ID du modèle de notification',
+    notificationTemplateEffect:
+      'Un modèle approuvé avec les variables title et body, utilisé pour les notifications et les tests.',
+  },
   issues: {
     emailOrigin:
       'Définissez app.publicOrigin ou APP_PUBLIC_ORIGIN pour inclure des liens vers cette application dans les e-mails.',

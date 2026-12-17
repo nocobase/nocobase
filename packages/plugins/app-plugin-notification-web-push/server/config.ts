@@ -97,6 +97,9 @@ export function definePushConfig(
       }),
     },
     defaults: { contact: 'mailto:admin@example.com', ...defaults },
+    // Settings › Notifications › Runtime settings saves these; the service reads them when it starts.
+    writable: ['privateKey', 'contact'],
+    apply: 'restart',
     validate(value, context) {
       if (value.proxyUrl !== undefined) {
         try {

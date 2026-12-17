@@ -1,4 +1,5 @@
 import type { ServiceContainer } from '@nocobase/service-provider';
+import type { NotificationSettingInput } from '../shared/settings.js';
 import type { NotificationTemplateContent } from '../shared/templates.js';
 import type { NotificationTarget } from '../shared/target.js';
 import type {
@@ -127,6 +128,51 @@ export interface ChannelIssue {
   readonly blocksTest?: boolean;
 }
 
+/**
+ * One setting the settings page edits, as a channel type declares it. Its texts are plain strings or translation keys
+ * of the declaring plugin's server locales, resolved in the request's language.
+ */
+export interface NotificationSettingField {
+  /**
+   * A channel field's path below the channel's entry in `notification.channels`, such as `auth.pass`; a runtime
+   * setting's full configuration path, such as `push.contact`. The configuration must declare the path writable for
+   * it to be changed, and treats it as a secret by its own rules whatever `input` says.
+   */
+  readonly key: string;
+  readonly label: string | NotificationI18nText;
+  readonly input: NotificationSettingInput;
+  /** A channel cannot be added without it. A secret is only required when the channel is added. */
+  readonly required?: boolean;
+  readonly description?: string | NotificationI18nText;
+  readonly placeholder?: string;
+  readonly options?: readonly {
+    readonly value: string;
+    readonly label: string | NotificationI18nText;
+  }[];
+  /** The options are the entry names under this configuration path, such as `mailers` or `jobs.backends`. */
+  readonly optionsFrom?: string;
+  /** Shown under the form's Advanced section. */
+  readonly advanced?: boolean;
+  /** Shown only while the form's `field` has this value. */
+  readonly when?: { readonly field: string; readonly equals: string };
+  readonly min?: number;
+  readonly max?: number;
+  /** How many configuration units one shown unit is: `1000` shows milliseconds as seconds. */
+  readonly scale?: number;
+  readonly unit?: string | NotificationI18nText;
+  /** A button fills the field with a new value: `p256PrivateKey` makes a VAPID private key. */
+  readonly generate?: 'p256PrivateKey';
+}
+
+/** Application-wide settings a channel type uses, shown as one group under Runtime settings. */
+export interface NotificationSettingsGroup {
+  readonly key: string;
+  readonly title: string | NotificationI18nText;
+  readonly description?: string | NotificationI18nText;
+  /** Each `key` is a full configuration path, such as `push.privateKey`. */
+  readonly fields: readonly NotificationSettingField[];
+}
+
 /** The constructor and static contract checked by registerChannelType(). */
 export interface ChannelTypeClass<
   TConfig extends ChannelConfig = ChannelConfig,
@@ -144,6 +190,13 @@ export interface ChannelTypeClass<
    * notification settings. Without it the settings page shows only the type.
    */
   summarize?(config: TConfig): readonly ChannelConfigSummaryItem[];
+  /**
+   * What an administrator fills in to add or change a channel of this type on the settings page, besides its name and
+   * whether it is enabled. Without it, channels of the type are shown but not added or changed there.
+   */
+  readonly fields?: readonly NotificationSettingField[];
+  /** Application-wide settings the type uses, changed under the settings page's Runtime settings. */
+  readonly settings?: NotificationSettingsGroup;
   validateConfig?(config: TConfig): void;
   new (
     context: ChannelContext,

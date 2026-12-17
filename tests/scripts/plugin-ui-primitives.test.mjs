@@ -40,7 +40,6 @@ const compactAlertDialog = {
 /** The exact differences a plugin may keep. An entry that no longer matches its file fails too: update or delete it. */
 const exceptions = {
   'app-plugin-foundation/button': smallButtonText,
-  'app-plugin-notification/button': smallButtonText,
   'app-plugin-agents/dialog': compactDialog,
   'app-plugin-authentication/dialog': compactDialog,
   'app-plugin-knowledge/dialog': compactDialog,

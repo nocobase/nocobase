@@ -32,6 +32,23 @@ const esES: LocaleResource<typeof enUS> = {
     sdkAppId: 'SDK AppID',
     region: 'Región',
   },
+  fields: {
+    replyTo: 'Dirección de respuesta',
+    mailerEffect:
+      'El servicio de correo de Configuración › Correo por el que se envía. Vacío usa el predeterminado.',
+    host: 'Servidor SMTP',
+    port: 'Puerto',
+    secure: 'Usar TLS',
+    secureEffect:
+      'Actívalo para el puerto 465; déjalo desactivado para el 587, que cifra con STARTTLS.',
+    signingSecretEffect:
+      'El secreto de firma del robot, cuando tiene la firma activada.',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: 'ID de plantilla de notificación',
+    notificationTemplateEffect:
+      'Una plantilla aprobada con las variables title y body, usada para notificaciones y pruebas.',
+  },
   issues: {
     emailOrigin:
       'Configura app.publicOrigin o APP_PUBLIC_ORIGIN para incluir enlaces a esta aplicación en los correos.',

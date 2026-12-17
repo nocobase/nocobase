@@ -1,3 +1,5 @@
+import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import { EMAIL_CHANNEL_FIELDS } from '../fields.js';
 import {
   validateEmailChannelReference,
   type EmailChannelReferenceConfig,
@@ -16,6 +18,8 @@ import { MailSenderChannel, RESEND_CAPABILITIES } from './sender-channel.js';
 /** A notification channel that sends through a named application mailer, or `mailers.default`. */
 export class EmailChannel extends MailSenderChannel {
   static readonly type = 'email';
+  static readonly fields: readonly NotificationSettingField[] =
+    EMAIL_CHANNEL_FIELDS;
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
   static readonly label: NotificationI18nText = notificationProviderText(
     'providers.email',

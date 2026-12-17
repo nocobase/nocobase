@@ -1,3 +1,5 @@
+import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import { SMTP_CHANNEL_FIELDS } from '../../fields.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type {
   ChannelConfigSummaryItem,
@@ -67,6 +69,8 @@ export interface SmtpChannelConfig extends Omit<
 /** Legacy inline channel. It creates its own sender from the application factory and closes it with itself. */
 export class SmtpChannel extends MailSenderChannel {
   static readonly type = 'smtp';
+  static readonly fields: readonly NotificationSettingField[] =
+    SMTP_CHANNEL_FIELDS;
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
   /** Connection settings with the secret masked. */
   static summarize(

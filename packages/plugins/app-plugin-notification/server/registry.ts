@@ -8,6 +8,8 @@ import type {
   ChannelConfig,
   ChannelConfigSummaryItem,
   ChannelTypeClass,
+  NotificationSettingField,
+  NotificationSettingsGroup,
 } from './channel-type.js';
 import type {
   NotificationChannelConfigInput,
@@ -69,12 +71,16 @@ export class NotificationRegistry implements NotificationExtensionRegistry {
     readonly type: string;
     readonly messageType: string;
     readonly label?: string | NotificationI18nText;
+    readonly fields?: readonly NotificationSettingField[];
   }[] {
     return [
-      ...[...this.channelTypes.values()].map(({ type, messageType, label }) =>
-        label === undefined
-          ? { type, messageType }
-          : { type, messageType, label },
+      ...[...this.channelTypes.values()].map(
+        ({ type, messageType, label, fields }) => ({
+          type,
+          messageType,
+          ...(label === undefined ? {} : { label }),
+          ...(fields ? { fields } : {}),
+        }),
       ),
       ...[...this.providerDefinitions.values()].map(
         ({ type, messageType, label }) =>
@@ -83,6 +89,13 @@ export class NotificationRegistry implements NotificationExtensionRegistry {
             : { type, messageType, label },
       ),
     ];
+  }
+
+  /** The application-wide settings the registered channel types use, in registration order. */
+  listSettings(): readonly NotificationSettingsGroup[] {
+    return [...this.channelTypes.values()].flatMap(({ settings }) =>
+      settings ? [settings] : [],
+    );
   }
 
   /** @deprecated Register a ChannelInstance class with registerChannelType instead. */

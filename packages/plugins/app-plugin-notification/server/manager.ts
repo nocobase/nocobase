@@ -19,6 +19,8 @@ import type {
   ChannelConfigSummaryItem,
   ChannelIssue,
   NotificationContent,
+  NotificationSettingField,
+  NotificationSettingsGroup,
 } from './channel-type.js';
 import type {
   NotificationPreferenceChange,
@@ -102,6 +104,8 @@ export interface NotificationChannelTypeView {
   /** The message family: `in-app`, `email`, `web-push`, `im`, `sms`. */
   readonly channelType: string;
   readonly typeLabel?: string | NotificationI18nText;
+  /** What the settings page edits for a channel of the type; absent when the type declares none. */
+  readonly fields?: readonly NotificationSettingField[];
 }
 
 export interface NotificationDeliverySettingsView {
@@ -985,7 +989,13 @@ export class NotificationManager<
       type: item.type,
       channelType: item.messageType,
       ...(item.label === undefined ? {} : { typeLabel: item.label }),
+      ...(item.fields ? { fields: item.fields } : {}),
     }));
+  }
+
+  /** The application-wide settings the installed channel types use, for the settings page's Runtime settings. */
+  settingsGroups(): readonly NotificationSettingsGroup[] {
+    return this.registry.listSettings();
   }
 
   /** Retry and job settings deliveries use, with their defaults filled in. */

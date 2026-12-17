@@ -5,7 +5,7 @@ const enUS = {
     invalidTemplate: 'Unknown variable or invalid template.',
     templateChanged: 'This template changed. Reload before saving.',
     logNotFound: 'Notification log not found.',
-    kindNotFound: 'Notification kind not found.',
+    kindNotFound: 'Notification template not found.',
     channelNotFound: 'No enabled notification channel is named "{{name}}".',
     channelTestUnsupported:
       'The "{{name}}" channel cannot send a test message.',
@@ -19,14 +19,30 @@ const enUS = {
     preferenceRequired:
       'This notification is always sent on this channel; it cannot be turned off.',
     channelUnavailable:
-      'The "{{name}}" channel is disabled or could not start. Check its configuration in config.yml and the server log.',
+      'The "{{name}}" channel is disabled or could not start. Check its settings and the server log.',
     deliveryChannelUnavailable:
       "This delivery's channel is disabled or could not start, so it cannot be retried now.",
     rateLimited:
       'Too many requests. Try again in {{retryAfterSeconds}} seconds.',
+    settingsReadOnly:
+      "This application's configuration cannot be changed here.",
+    settingInvalid: '"{{field}}" is not a valid value.',
+    settingRequired: 'Fill in "{{field}}".',
+    channelNameTaken: 'A channel named "{{name}}" already exists.',
+    channelNotDeletable:
+      'The "{{name}}" channel comes from config.yml or the application code, so it can only be disabled.',
+    settingsChanged:
+      'The settings changed since you opened them. The latest values are loaded; review them and save again.',
+    settingsStoreDisabled:
+      'Saving settings here is turned off for this application.',
+    settingsSecretsUnavailable:
+      'This value cannot be saved here because the application cannot store secrets yet. Set it in config.yml or an environment variable.',
+    settingsLocked:
+      'This value is set by config.yml or an environment variable, so it cannot be changed here.',
+    settingsRejected: 'The settings could not be saved.',
   },
   audit: {
-    updateKindTemplate: 'Update the text of a notification kind',
+    updateKindTemplate: 'Update the text of a notification template',
   },
   test: {
     title: 'Test notification',
@@ -37,12 +53,44 @@ const enUS = {
     title: 'Notifications',
     read: 'View',
     manage: 'Manage',
+    configure: 'Configure',
   },
   channelIssues: {
     unknownType:
-      'No installed plugin provides this channel type. Install the plugin that provides it, or correct the type in config.yml.',
+      'No installed plugin provides this channel type. Install the plugin that provides it, or correct the type.',
     startFailed:
-      'The channel could not start with its configuration. Check its settings in config.yml and the server log.',
+      'The channel could not start with its configuration. Check its settings and the server log.',
+    restartToStart: 'Saved. The channel starts once the application restarts.',
+    restartToApply: 'Saved changes take effect once the application restarts.',
+    restartToRemove:
+      'Deleted. The channel goes away once the application restarts.',
+  },
+  settings: {
+    runtime: {
+      groups: {
+        delivery: 'Delivery',
+        rateLimits: 'Rate limits',
+      },
+      maxAttempts: 'Attempts per delivery',
+      maxAttemptsEffect:
+        'Including the first one. 1 means a failed delivery is not tried again.',
+      attemptsUnit: 'attempts',
+      retryInterval: 'Time between attempts',
+      retryIntervalEffect:
+        'How long a failed delivery waits before it is tried again.',
+      secondsUnit: 'seconds',
+      jobs: 'Job queue',
+      jobsEffect:
+        'The background job configuration deliveries run on. Empty uses the default one.',
+      rateLimitsEffect:
+        'How often one person may do each of these; past it they are asked to wait.',
+      rateLimits: {
+        channelTest: 'Channel tests',
+        deliveryRetry: 'Delivery retries',
+        kindPreview: 'Template previews',
+        preferencesUpdate: 'Preference changes',
+      },
+    },
   },
 };
 

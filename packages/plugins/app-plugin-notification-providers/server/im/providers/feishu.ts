@@ -1,3 +1,5 @@
+import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import { webhookChannelFields } from '../../fields.js';
 import type {
   ChannelConfigSummaryItem,
   ChannelContext,
@@ -129,6 +131,8 @@ export class FeishuWebhookChannel implements ChannelInstance<
   PreparedImMessage
 > {
   static readonly type = 'feishu-webhook';
+  static readonly fields: readonly NotificationSettingField[] =
+    webhookChannelFields('https://open.feishu.cn/open-apis/bot/v2/hook/…');
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
   /** The webhook's host only: its path and query carry the token. */
   static summarize(
