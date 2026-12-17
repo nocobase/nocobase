@@ -49,7 +49,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.personal-own-only",
     "title": "A member manages only their own personal API keys",
-    "expected": "Personal settings › API keys lists only the member's own keys; opening or revoking another member's key by its id answers not found and leaves that key working. A member whose roles do not include Personal API keys · Create is offered no create button and a direct request is refused with API_KEY_CREATION_FORBIDDEN, while listing and revoking their existing keys still work.",
+    "expected": "Personal settings › Personal API Keys lists only the member's own keys; opening or revoking another member's key by its id answers not found and leaves that key working. A member whose roles do not include Personal API keys · Create is offered no create button and a direct request is refused with API_KEY_CREATION_FORBIDDEN, while listing and revoking their existing keys still work.",
     "permission": true
   },
   {
@@ -61,13 +61,13 @@ function: Personal and system API keys
   {
     "key": "api-keys.system-keys-admin",
     "title": "An administrator manages system API keys",
-    "expected": "With page access and Read, an administrator sees keys and rules. Manage adds creation, rotation, and revocation. New system key opens the creation page and appears as a labeled plus icon on phones. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
+    "expected": "With page access and Read, an administrator sees keys and rules. Manage adds creation, rotation, and revocation. New System Key opens the creation page and appears as a labeled plus icon on phones. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
     "permission": true
   },
   {
     "key": "api-keys.system-key-quick",
     "title": "An administrator sets a system key to read only",
-    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Activity lists the change."
+    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change History lists the change."
   },
   {
     "key": "api-keys.same-as-me-boundary",
@@ -79,6 +79,33 @@ function: Personal and system API keys
     "key": "api-keys.page-exclusion",
     "title": "An administrator limits a key to business actions",
     "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access or people-only actions and lists both under a folded Hidden note below the table. A request that explicitly grants page access is rejected, including for a page the administrator can open.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.naming-entry",
+    "title": "An administrator moves from system keys to their own personal keys",
+    "expected": "System settings shows System API Keys with a note that system keys serve external integrations and a Personal keys ↗ button beside New System Key. The button opens Personal settings with Personal API Keys selected in the menu and as the page title, and New Personal Key as its create button."
+  },
+  {
+    "key": "api-keys.same-as-me-off-guidance",
+    "title": "A member learns why Same as me cannot be chosen",
+    "expected": "With the key rule off, the New Personal Key page disables Same as me. Someone who manages API keys reads the path System Settings → System API Keys → Key Rules with the rule's name and a Go to Key Rules link that opens the rules; a member without that permission is told to contact their administrator.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.list-open-key",
+    "title": "An administrator opens a system key with a short name",
+    "expected": "Clicking anywhere in the name cell of a key named 111, including the empty space beside the name, opens that key's detail page; the link can also be opened in a new tab or reached with the keyboard."
+  },
+  {
+    "key": "api-keys.change-history",
+    "title": "An administrator reviews a system key's change history",
+    "expected": "Change History lists each change with its time, actor and action on one line. A permission change with more than three lines on either side starts folded to its first lines with a count, and Show all changes unfolds only that entry to show every permission before and after."
+  },
+  {
+    "key": "api-keys.member-review",
+    "title": "An administrator reviews members' personal keys",
+    "expected": "Review member keys explains that it shows permission summaries and last use, that only managers revoke and that secrets and permissions stay hidden or fixed. Filtering by Inherits member permissions lists only keys that follow their member, each labeled Inherits member permissions.",
     "permission": true
   }
 ]
