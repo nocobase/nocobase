@@ -43,6 +43,10 @@ const jaJP: ConfigClientResource = {
   sections: { client: { title: 'インターフェースと外観' } },
   clientPanel: {
     preview: {
+      scheme: 'プレビューの配色',
+      sidebar: 'プレビューのサイドバー',
+      expanded: '展開',
+      collapsed: '折りたたみ',
       label: 'ライブプレビュー',
       unsaved: '未保存の変更を含みます',
       settings: 'システム設定',
@@ -50,6 +54,26 @@ const jaJP: ConfigClientResource = {
     },
     basics: { title: '基本情報' },
     brand: {
+      hint: '画像をアップロードするか、/ で始まる public/ のパスまたは https:// のリンクを入力します',
+      hintNoUploads:
+        '/ で始まる public/ のパスまたは https:// のリンクを入力します。アップロードには既定のファイルストレージディスクが必要です。',
+      darkPreview: 'ダーク背景',
+      watermarkRule: '独自のロゴを設定するまでは既定でオン、設定後はオフ',
+      fallbacks: {
+        dark: '未設定（ライトのロゴを使用）',
+        mark: '未設定（ライトのロゴを使用）',
+        markDark: '未設定（ライトのマークを使用）',
+      },
+      image: {
+        upload: 'アップロード',
+        invalid:
+          'ローカルパスは /logo.svg のように / で始めるか、https:// のリンクを使用してください',
+        failed: '画像を読み込めませんでした。アドレスを確認してください。',
+        type: 'PNG、JPEG、WebP、SVG、ICO の画像を使用してください。',
+        size: '画像は 2 MB 以下にしてください。',
+        uploadFailed:
+          '画像をアップロードできませんでした。もう一度お試しください。',
+      },
       title: 'ブランド',
       logo: 'ロゴ',
       appTitle: 'アプリケーション名',
@@ -64,6 +88,7 @@ const jaJP: ConfigClientResource = {
       },
     },
     appearance: {
+      hint: '全員の既定値です。各自が個人設定で変更できます',
       title: '配色とテーマ',
       scheme: '既定の配色',
       schemes: {
@@ -78,6 +103,7 @@ const jaJP: ConfigClientResource = {
       },
     },
     layout: {
+      openModeHint: 'アカウントメニューから個人設定を開く方法',
       title: 'ナビゲーションとレイアウト',
       sidebar: 'サイドバーのスタイル',
       sidebars: {
@@ -89,7 +115,11 @@ const jaJP: ConfigClientResource = {
       entries: {
         sidebar: { title: 'サイドバーの左下' },
         header: { title: 'ヘッダーのアバターの横' },
-        none: { title: '非表示', description: 'アドレスからのみ開く' },
+        none: {
+          title: '非表示',
+          description:
+            '「非表示」では、システム設定はアドレス /settings からのみ開けます',
+        },
       },
       openModes: { page: 'ページ', dialog: 'ダイアログ' },
       footer: 'サイドバーのフッター',

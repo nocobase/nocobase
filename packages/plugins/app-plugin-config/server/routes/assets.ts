@@ -5,7 +5,6 @@ import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
-import type { AppConfigAccessor } from '@nocobase/app-server/config';
 import { driveManagerToken } from '@nocobase/app-server/drive';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -139,7 +138,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       !container.has(authorizationToken)
     )
       return new Hono();
-    const config = app.config as AppConfigAccessor;
+    const { config } = app;
     const authentication = container.resolve(authenticationToken);
     const authorization = container.resolve(authorizationToken);
 

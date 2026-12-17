@@ -1,6 +1,7 @@
-import type { ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
 
 import { useConfigTranslation } from '../../lib/format.js';
+import { useSettingsApi } from './api.js';
 import { AppearanceForm } from './appearance-form.js';
 import { LanguageField } from './language-field.js';
 import { SettingsPage } from './settings-page.js';
@@ -16,6 +17,15 @@ export default function AppearancePage(): ReactElement {
       return key ? t(key) : path;
     },
   });
+  const api = useSettingsApi();
+  const uploadsEnabled = editor.view?.uploadsEnabled ?? false;
+  const uploads = useMemo(
+    () => ({
+      enabled: uploadsEnabled,
+      upload: (file: File) => api.uploadAsset(file),
+    }),
+    [api, uploadsEnabled],
+  );
   return (
     <SettingsPage title={t('sections.client.title')} editor={editor} t={t}>
       {(saveBar) => (
@@ -30,6 +40,7 @@ export default function AppearancePage(): ReactElement {
             />
           }
           saveBar={saveBar}
+          uploads={uploads}
           t={t}
         />
       )}

@@ -1,5 +1,5 @@
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -63,7 +63,10 @@ function Leave() {
   );
 }
 
-async function open(handler: (call: Call) => unknown) {
+async function open(
+  handler: (call: Call) => unknown,
+  clientConfig?: Readonly<Record<string, unknown>>,
+) {
   const api = vi.fn(handler);
   await renderWithApp(
     <>
@@ -74,6 +77,7 @@ async function open(handler: (call: Call) => unknown) {
       plugins: [config()],
       namespace: CONFIG_NAMESPACE,
       fetch: answerApi(api),
+      ...(clientConfig ? { config: clientConfig } : {}),
     },
   );
   return api;
@@ -123,11 +127,12 @@ it('saves every change of the appearance together, by field, and reloads the pag
   await userEvent.clear(title);
   await userEvent.type(title, 'Acme Cloud');
   await userEvent.click(screen.getByRole('radio', { name: 'Floating' }));
+  // The preview's browser tab and its sidebar both carry the new name.
   expect(
-    within(screen.getByRole('figure', { name: 'Live preview' })).getByText(
+    within(screen.getByRole('figure', { name: 'Live preview' })).getAllByText(
       'Acme Cloud',
     ),
-  ).toBeVisible();
+  ).toHaveLength(2);
   // The save bar sits at the foot of the form column, so it lines up with the cards and stays clear of the preview.
   const column = screen
     .getByRole('button', { name: 'Save' })
@@ -372,4 +377,291 @@ it('says which value in config.yml hides a group of fields, and how to change it
       'Sidebar footer is set to compact in config.yml. Remove it there to change it here.',
     ),
   ).toBeVisible();
+});
+
+const BRAND = [
+  leaf('client.app.title', { value: 'Acme' }),
+  leaf('client.app.logo.light', { value: '/logo.svg' }),
+  leaf('client.app.logo.dark'),
+  leaf('client.app.logo.mark'),
+  leaf('client.app.logo.markDark', {
+    value: '/mark-dark.svg',
+    source: 'store',
+    actions: ['set', 'reset'],
+  }),
+  leaf('client.app.favicon'),
+  leaf('client.app.watermark'),
+];
+
+const pictureOf = (label: string) =>
+  screen
+    .getByRole('textbox', { name: label })
+    .closest('[data-path]')!
+    .querySelector('[data-thumbnail]')!;
+
+it('draws each brand image on a ground that shows it, below the mount path, and says what is wrong with an address', async () => {
+  await open(() => ({ data: view(BRAND) }), { app: { basePath: '/main/' } });
+  const light = await screen.findByRole('textbox', {
+    name: 'Logo (light mode)',
+  });
+  // A path is loaded below the mount path, as the sidebar and the browser tab load it.
+  expect(pictureOf('Logo (light mode)').querySelector('img')).toHaveAttribute(
+    'src',
+    '/main/logo.svg',
+  );
+  expect(pictureOf('Logo (light mode)')).toHaveAttribute(
+    'data-thumbnail',
+    'light',
+  );
+  expect(pictureOf('Logo mark (dark mode)')).toHaveAttribute(
+    'data-thumbnail',
+    'dark',
+  );
+  expect(
+    pictureOf('Logo mark (dark mode)').querySelector('img'),
+  ).toHaveAttribute('src', '/main/mark-dark.svg');
+  // An empty setting shows a placeholder picture and says what stands in for it.
+  expect(pictureOf('Logo (dark mode)').querySelector('img')).toBeNull();
+  expect(pictureOf('Logo (dark mode)').querySelector('svg')).not.toBeNull();
+  expect(
+    screen.getByRole('textbox', { name: 'Logo (dark mode)' }),
+  ).toHaveAttribute('placeholder', 'Not set: uses the light logo');
+  expect(screen.getAllByText('Dark preview')).toHaveLength(2);
+  // The browser tab icon sits with the logos, and the preview's tab shows the application's name.
+  expect(
+    within(screen.getByRole('region', { name: 'Brand' })).getByRole('textbox', {
+      name: 'Browser tab icon',
+    }),
+  ).toBeVisible();
+
+  await userEvent.clear(light);
+  await userEvent.type(light, 'logo.svg');
+  expect(
+    screen.getByText(
+      'A local path starts with /, such as /logo.svg, or use an https:// link',
+    ),
+  ).toBeVisible();
+  expect(light).toHaveAttribute('aria-invalid', 'true');
+
+  await userEvent.clear(light);
+  await userEvent.type(light, '/missing.svg');
+  fireEvent.error(pictureOf('Logo (light mode)').querySelector('img')!);
+  expect(
+    await screen.findByText(
+      'The image could not be loaded. Check the address.',
+    ),
+  ).toBeVisible();
+  // The preview falls back to the name, as the sidebar does.
+  const preview = screen.getByRole('figure', { name: 'Live preview' });
+  fireEvent.error(preview.querySelector('[data-preview-logo]')!);
+  expect(preview.querySelector('[data-preview-title]')).toHaveTextContent(
+    'Acme',
+  );
+});
+
+it('uploads an image into the unsaved changes, and saves or discards it with them', async () => {
+  const url =
+    '/api/config/appearance/assets/0f9a4a38-7a4e-4c8f-9a51-6b7f1c2d3e4f.png';
+  const api = await open(({ method, path }) => {
+    if (method === 'GET')
+      return { data: view(BRAND, { uploadsEnabled: true }) };
+    if (path === 'config/appearance/assets')
+      return Response.json({ data: { url } }, { status: 201 });
+    return { data: { ...view(BRAND), takesEffect: 'now' } };
+  });
+  const favicon = await screen.findByRole('textbox', {
+    name: 'Browser tab icon',
+  });
+  const input = favicon
+    .closest('[data-path]')!
+    .querySelector<HTMLInputElement>('input[type=file]')!;
+
+  // A file of another kind is refused before anything is sent.
+  await userEvent.upload(
+    input,
+    new File(['text'], 'notes.txt', { type: 'text/plain' }),
+    { applyAccept: false },
+  );
+  expect(
+    screen.getByText('Use a PNG, JPEG, WebP, SVG or ICO image.'),
+  ).toBeVisible();
+
+  await userEvent.upload(
+    input,
+    new File([new Uint8Array([0x89, 0x50])], 'icon.png', { type: 'image/png' }),
+  );
+  await vi.waitFor(() => expect(favicon).toHaveValue(url));
+  expect(
+    api.mock.calls.filter(([call]) => (call as Call).method === 'POST'),
+  ).toHaveLength(1);
+  // The picture and the preview's browser tab show the new icon at once.
+  expect(pictureOf('Browser tab icon').querySelector('img')).toHaveAttribute(
+    'src',
+    url,
+  );
+  expect(
+    screen
+      .getByRole('figure', { name: 'Live preview' })
+      .querySelector('[data-preview-favicon]'),
+  ).toHaveAttribute('src', url);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(favicon).toHaveValue('');
+
+  await userEvent.upload(
+    input,
+    new File([new Uint8Array([0x89, 0x50])], 'icon.png', { type: 'image/png' }),
+  );
+  await vi.waitFor(() => expect(favicon).toHaveValue(url));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await vi.waitFor(() => expect(saves(api)).toHaveLength(1));
+  expect(saves(api)[0]!.json).toEqual({ revision: '7', favicon: url });
+});
+
+it('keeps paths and links but offers no upload where the application cannot store images', async () => {
+  await open(() => ({ data: view(BRAND, { uploadsEnabled: false }) }));
+  expect(
+    await screen.findByRole('button', { name: 'Upload: Browser tab icon' }),
+  ).toBeDisabled();
+  expect(
+    screen.getByText(
+      'Enter a path starting with / under public/ or an https:// link. Uploading needs a default file storage disk.',
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('textbox', { name: 'Browser tab icon' }),
+  ).toBeEnabled();
+});
+
+it('offers the way back to a default on the label row of every kind of field', async () => {
+  const stored = { source: 'store', actions: ['set', 'reset'] } as const;
+  const api = await open(({ method }) =>
+    method === 'GET'
+      ? {
+          data: view([
+            leaf('client.app.title', { ...stored, value: 'Acme' }),
+            leaf('client.app.logo.light', { ...stored, value: '/a.svg' }),
+            leaf('client.app.watermark', { ...stored, value: false }),
+            leaf('client.layout.sidebarVariant', {
+              ...stored,
+              value: 'inset',
+              enum: ['sidebar', 'floating', 'inset'],
+            }),
+            leaf('client.systemSettings.entry', { ...stored, value: 'none' }),
+          ]),
+        }
+      : { data: { ...view([]), takesEffect: 'now' } },
+  );
+  for (const label of [
+    'Application title',
+    'Logo (light mode)',
+    'Show the brand watermark',
+    'Sidebar style',
+    'System settings entry',
+  ])
+    await userEvent.click(
+      await screen.findByRole('button', { name: `Reset to default: ${label}` }),
+    );
+  // No control keeps a separate icon button beside it.
+  expect(document.querySelector('[data-path] [data-reset] svg')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await vi.waitFor(() => expect(saves(api)).toHaveLength(1));
+  expect(saves(api)[0]!.json).toEqual({
+    revision: '7',
+    title: null,
+    logoLight: null,
+    watermark: null,
+    sidebarVariant: null,
+    systemSettingsEntry: null,
+  });
+});
+
+it('chooses the sidebar style from pictures and the settings entries from compact segments', async () => {
+  const items = [
+    leaf('client.layout.sidebarVariant', {
+      enum: ['sidebar', 'floating', 'inset'],
+    }),
+    leaf('client.systemSettings.entry'),
+    leaf('client.personalSettings.openMode'),
+  ];
+  const api = await open(({ method }) =>
+    method === 'GET'
+      ? { data: view(items) }
+      : { data: { ...view(items), takesEffect: 'now' } },
+  );
+  const style = await screen.findByRole('radiogroup', {
+    name: 'Sidebar style',
+  });
+  for (const radio of within(style).getAllByRole('radio'))
+    expect(radio.querySelector('[data-sidebar-thumbnail]')).not.toBeNull();
+  const entry = screen.getByRole('radiogroup', {
+    name: 'System settings entry',
+  });
+  expect(
+    within(entry).getByRole('radio', { name: 'Sidebar, bottom left' }),
+  ).toBeChecked();
+  expect(
+    screen.getByText(
+      'With Hidden, System settings opens only from its address, /settings',
+    ),
+  ).toBeVisible();
+  await userEvent.click(within(style).getByRole('radio', { name: 'Floating' }));
+  await userEvent.click(within(entry).getByRole('radio', { name: 'Hidden' }));
+  await userEvent.click(
+    within(
+      screen.getByRole('radiogroup', { name: 'Personal settings open mode' }),
+    ).getByRole('radio', { name: 'Dialog' }),
+  );
+  const preview = screen.getByRole('figure', { name: 'Live preview' });
+  expect(preview).toHaveAttribute('data-sidebar', 'floating');
+  expect(preview).toHaveAttribute('data-entry', 'none');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await vi.waitFor(() => expect(saves(api)).toHaveLength(1));
+  expect(saves(api)[0]!.json).toEqual({
+    revision: '7',
+    sidebarVariant: 'floating',
+    systemSettingsEntry: 'none',
+    personalSettingsOpenMode: 'dialog',
+  });
+});
+
+it('previews the brand in either scheme, expanded or collapsed, as the shell shows it', async () => {
+  await open(() => ({
+    data: view([
+      leaf('client.app.title', { value: 'Acme' }),
+      leaf('client.app.defaultColorScheme', {
+        value: 'light',
+        enum: ['system', 'light', 'dark'],
+      }),
+      leaf('client.app.logo.light', { value: '/light.svg' }),
+      leaf('client.app.logo.dark', { value: '/dark.svg' }),
+      leaf('client.app.logo.mark', { value: '/mark.svg' }),
+      leaf('client.app.logo.markDark', { value: '/mark-dark.svg' }),
+      leaf('client.app.favicon', { value: '/favicon.ico' }),
+    ]),
+  }));
+  const card = await screen.findByRole('region', { name: 'Live preview' });
+  const preview = within(card).getByRole('figure', { name: 'Live preview' });
+  const logo = () => preview.querySelector('[data-preview-logo]');
+  expect(preview).toHaveAttribute('data-scheme', 'light');
+  // The whole logo stands alone, without the name beside it.
+  expect(logo()).toHaveAttribute('src', '/light.svg');
+  expect(preview.querySelector('[data-preview-title]')).toBeNull();
+  expect(preview.querySelector('[data-preview-favicon]')).toHaveAttribute(
+    'src',
+    '/favicon.ico',
+  );
+  expect(preview.querySelector('[data-preview-tab-title]')).toHaveTextContent(
+    'Acme',
+  );
+
+  await userEvent.click(within(card).getByRole('button', { name: 'Dark' }));
+  expect(preview).toHaveAttribute('data-scheme', 'dark');
+  expect(logo()).toHaveAttribute('src', '/dark.svg');
+  await userEvent.click(
+    within(card).getByRole('button', { name: 'Collapsed' }),
+  );
+  expect(logo()).toHaveAttribute('src', '/mark-dark.svg');
+  await userEvent.click(within(card).getByRole('button', { name: 'Light' }));
+  expect(logo()).toHaveAttribute('src', '/mark.svg');
 });

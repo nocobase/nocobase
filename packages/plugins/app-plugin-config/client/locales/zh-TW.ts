@@ -37,6 +37,10 @@ const zhTW: ConfigClientResource = {
   sections: { client: { title: '介面與外觀' } },
   clientPanel: {
     preview: {
+      scheme: '預覽配色',
+      sidebar: '預覽側欄',
+      expanded: '展開側欄',
+      collapsed: '摺疊',
       label: '即時預覽',
       unsaved: '包含未儲存的變更',
       settings: '系統設定',
@@ -44,6 +48,24 @@ const zhTW: ConfigClientResource = {
     },
     basics: { title: '基本資訊' },
     brand: {
+      hint: '支援直接上傳圖片，或填寫以 / 開頭的 public/ 路徑及 https:// 連結',
+      hintNoUploads:
+        '填寫以 / 開頭的 public/ 路徑或 https:// 連結。上傳圖片需要設定預設檔案儲存磁碟。',
+      darkPreview: '暗底預覽',
+      watermarkRule: '未設定自訂 Logo 時預設開啟，自訂 Logo 後自動關閉',
+      fallbacks: {
+        dark: '未設定（預設使用淺色 Logo）',
+        mark: '未設定（預設使用淺色 Logo）',
+        markDark: '未設定（預設使用淺色摺疊圖示）',
+      },
+      image: {
+        upload: '上傳',
+        invalid: '本機路徑需以 / 開頭（如 /logo.svg），或使用 https:// 連結',
+        failed: '圖片載入失敗，請檢查位址',
+        type: '請使用 PNG、JPEG、WebP、SVG 或 ICO 圖片',
+        size: '圖片不能超過 2 MB',
+        uploadFailed: '圖片上傳失敗，請重試',
+      },
       title: '品牌識別',
       logo: 'Logo',
       appTitle: '應用程式名稱',
@@ -58,6 +80,7 @@ const zhTW: ConfigClientResource = {
       },
     },
     appearance: {
+      hint: '作為全站預設值，使用者可在個人偏好中覆寫',
       title: '色彩模式與主題',
       scheme: '預設色彩模式',
       schemes: {
@@ -69,6 +92,7 @@ const zhTW: ConfigClientResource = {
       themes: { default: { title: '寬鬆' }, compact: { title: '緊湊' } },
     },
     layout: {
+      openModeHint: '點擊頭像進入個人設定時的顯示方式',
       title: '導覽與版面',
       sidebar: '側欄樣式',
       sidebars: {
@@ -80,7 +104,10 @@ const zhTW: ConfigClientResource = {
       entries: {
         sidebar: { title: '側欄左下角' },
         header: { title: '頂欄頭像旁' },
-        none: { title: '隱藏', description: '只能透過網址開啟' },
+        none: {
+          title: '隱藏',
+          description: '選擇「隱藏」後，只能透過位址 /settings 直接開啟',
+        },
       },
       openModes: { page: '頁面', dialog: '對話框' },
       footer: '側欄頁尾',
