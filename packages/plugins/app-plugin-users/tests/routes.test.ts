@@ -1400,6 +1400,16 @@ describe('@nocobase/app-plugin-users API routes', () => {
       userId: 'admin-1',
       displayName: 'Admin',
     });
+    // Every user command sits under `user`, so the CLI and the MCP Server list them in one group.
+    expect(
+      manifest.commands
+        .map((command) => command.id)
+        .filter((id) => !id.startsWith('user:')),
+    ).toEqual([]);
+    expect(
+      manifest.commands.find((command) => command.id === 'user:get')
+        ?.operationId,
+    ).toBe('usersGetUser');
     expect(
       manifest.commands.find((command) => command.id === 'user:preference:list')
         ?.parameters,

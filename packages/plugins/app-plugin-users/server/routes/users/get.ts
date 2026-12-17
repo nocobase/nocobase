@@ -3,6 +3,7 @@ import {
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
+  cliRoute,
   dataResponse,
   defineApiRoutes,
   describeRoute,
@@ -31,6 +32,10 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'Get a user',
         operationId: 'usersGetUser',
+        ...cliRoute({
+          command: 'user get',
+          flags: { userId: { name: 'user' } },
+        }),
         responses: {
           200: dataResponse(ManagedUserSchema),
           ...apiErrorResponses,
