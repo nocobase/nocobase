@@ -1,5 +1,5 @@
 /** HTTP contracts of the MCP Server's routes: `/api/mcp` and its settings under `/api/agents/mcp`. */
-import type { AuthEnv } from '@nocobase/app-plugin-authentication';
+import type { Auth, AuthEnv } from '@nocobase/app-plugin-authentication';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import type { AppConfigAccessor } from '@nocobase/app-server/config';
 import { apiNotFoundHandler } from '@nocobase/app-server/router';
@@ -302,6 +302,7 @@ export const mcpUse: MiddlewareHandler<AdminEnv> = async (context, next) => {
 export async function mcpCallOf(
   mcp: McpService,
   context: Context,
+  authentication?: Pick<Auth, 'isScopedSession'>,
 ): Promise<McpCall | undefined> {
   const plain = context as unknown as Context<McpEnv>;
   const auth = plain.get('auth');
@@ -325,6 +326,9 @@ export async function mcpCallOf(
     origin: new URL(context.req.url).origin,
     // Every key carries a scope; one "same as me" narrows no action (`permissions: null`) and is not scoped.
     ...(keyScope?.permissions ? { scoped: true } : {}),
+    ...((await authentication?.isScopedSession(auth, context.req.raw))
+      ? { scopedSession: true }
+      : {}),
     signal: context.req.raw.signal,
   };
 }

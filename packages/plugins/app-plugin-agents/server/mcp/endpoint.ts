@@ -1,5 +1,6 @@
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { describeAudit } from '@nocobase/audit';
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { Hono } from 'hono';
 import {
   apiNotFoundHandler,
@@ -45,7 +46,13 @@ const mcpEndpoint: AppApiRouteContribution<AppPluginApplication> =
         // The actions it invokes are audited as themselves.
         describeAudit(false),
         async (context) => {
-          const call = await mcpCallOf(mcp, context);
+          const call = await mcpCallOf(
+            mcp,
+            context,
+            container.has(authenticationToken)
+              ? container.resolve(authenticationToken)
+              : undefined,
+          );
           if (!call) return apiNotFoundHandler(context);
           return mcp.handle(context.req.raw, call);
         },

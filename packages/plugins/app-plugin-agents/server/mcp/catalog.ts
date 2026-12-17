@@ -56,6 +56,8 @@ export interface McpAction {
   readonly method: CliCommand['method'];
   readonly readOnly: boolean;
   readonly destructive: boolean;
+  /** Whether its operation takes no credential at all, so no route guard can refuse a key. */
+  readonly anonymous: boolean;
   readonly command: CliCommand;
   readonly input: ActionInput;
 }
@@ -118,6 +120,12 @@ export const API_KEY_SCHEME = 'apiKeyAuth';
 
 type SecurityRequirements = readonly Readonly<Record<string, unknown>>[];
 
+/** Whether `security` lets a request without any credential in: no requirement, or an empty one. */
+const takesNoCredential = (security: SecurityRequirements | undefined) =>
+  !security ||
+  security.length === 0 ||
+  security.some((requirement) => Object.keys(requirement).length === 0);
+
 /**
  * Whether an API key can authenticate a request with `security`, the operation's requirements or else the document's:
  * a public operation (no requirement, or an empty one) or one that lists the API key scheme. A route only a signed-in
@@ -126,10 +134,9 @@ type SecurityRequirements = readonly Readonly<Record<string, unknown>>[];
 export function acceptsApiKey(
   security: SecurityRequirements | undefined,
 ): boolean {
-  if (!security || security.length === 0) return true;
-  return security.some(
-    (requirement) =>
-      Object.keys(requirement).length === 0 || API_KEY_SCHEME in requirement,
+  return (
+    takesNoCredential(security) ||
+    (security ?? []).some((requirement) => API_KEY_SCHEME in requirement)
   );
 }
 
@@ -198,6 +205,7 @@ export function buildCatalog(
       continue;
     const [module = command.id] = command.id.split(':');
     const readOnly = isReadOnlyCommand(command);
+    const security = operation?.security ?? documentSecurity;
     actions.set(command.id, {
       actionId: command.id,
       module,
@@ -206,6 +214,7 @@ export function buildCatalog(
       method: command.method,
       readOnly,
       destructive: isDestructiveCommand(command),
+      anonymous: takesNoCredential(security),
       command,
       input: actionInputOf(document, command),
     });

@@ -14,7 +14,6 @@ import {
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
 
-import { ApiError } from '@nocobase/app-server/router';
 import type { Context, MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 
@@ -138,50 +137,24 @@ export function agentsGuards(container: Container): {
   const personOrScopedKey = guard(true);
   // A person, or a run by its token (`caller.run`); other scoped keys are refused, as by `person`.
   const personOrRun: MiddlewareHandler<AdminEnv> = every(
-    authentication.required({ scopedKeys: true }),
-    (async (context, next) => {
-      const auth = context.get('auth');
-      if (
-        auth &&
-        !runIdentityOf(auth) &&
-        (await authentication.isScopedSession(auth, context.req.raw))
-      )
-        throw new ProtocolError(
-          'SCOPED_KEY_FORBIDDEN',
-          'This endpoint does not accept scoped API keys or service-account keys.',
-        );
-      await next();
-    }) as MiddlewareHandler<GuardEnv>,
+    authentication.required({
+      scopedKeys: (auth) => runIdentityOf(auth) !== undefined,
+    }),
     authorization.middleware(),
     caller,
   );
 
   // Owner checks remain required when the application admits another issued credential.
   const personOrOnlineAgent: MiddlewareHandler<AdminEnv> = every(
-    authentication.required({ scopedKeys: true }),
-    (async (context, next) => {
-      const auth = context.get('auth');
-      if (
-        auth &&
-        auth.credential?.type !== ONLINE_AGENT_CREDENTIAL &&
-        !(
-          auth.credential &&
+    authentication.required({
+      scopedKeys: async (auth, context) =>
+        auth.credential?.type === ONLINE_AGENT_CREDENTIAL ||
+        (!!auth.credential &&
           (await authentication.credentialRouteDecision(
             context,
             auth.credential,
-          )) === true
-        ) &&
-        (await authentication.isScopedSession(auth, context.req.raw))
-      )
-        throw new ApiError({
-          status: 'PERMISSION_DENIED',
-          reason: 'SCOPED_KEY_FORBIDDEN',
-          domain: 'authentication',
-          message:
-            'This endpoint does not accept scoped API keys or service-account keys.',
-        });
-      await next();
-    }) as MiddlewareHandler<GuardEnv>,
+          )) === true),
+    }),
     authorization.middleware(),
     caller,
   );

@@ -4,7 +4,13 @@ import { emailOTP, magicLink } from 'better-auth/plugins';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AuthOptions } from '../../auth.js';
+import type { Context } from 'hono';
+
+import {
+  ADMISSION_HEADER,
+  ADMISSION_PROBE_HEADER,
+  type AuthOptions,
+} from '../../auth.js';
 import { createUserAdministrationService } from '../../user-administration.js';
 import { createAuthFixture } from './support.js';
 
@@ -249,5 +255,65 @@ describe('service accounts', () => {
     expect((await router.request('/scoped', { headers })).status).toBe(200);
     remove();
     expect((await router.request('/private', { headers })).status).toBe(200);
+  });
+
+  it('tells whether a route admits a scoped session without running it, only to its own process', async () => {
+    const { auth, signUp } = await setup();
+    const { cookie } = await signUp();
+    let scoped = true;
+    const remove = auth.addScopedCredentialCheck(() => scoped);
+    const ran: string[] = [];
+    const router = new Hono();
+    const handler = (name: string) => (context: Context) => {
+      ran.push(name);
+      return context.json({ ok: true });
+    };
+    router.post('/private', auth.required(), handler('private'));
+    router.post(
+      '/scoped',
+      auth.required({ scopedKeys: true }),
+      handler('scoped'),
+    );
+    router.post(
+      '/runs-only',
+      auth.required({
+        scopedKeys: (session) => session.credential?.type === 'run',
+      }),
+      handler('runs-only'),
+    );
+    const dispatch = (request: Request) =>
+      Promise.resolve(router.fetch(request));
+    const probe = (
+      path: string,
+      headers: Record<string, string> = { cookie },
+    ) =>
+      auth.admits(
+        dispatch,
+        new Request(`http://localhost${path}`, { method: 'POST', headers }),
+      );
+
+    expect(await probe('/private')).toBe(false);
+    expect(await probe('/runs-only')).toBe(false);
+    expect(await probe('/scoped')).toBe(true);
+    // An invalid credential is no route's answer; nor is a path no route serves.
+    expect(
+      await probe('/private', { cookie: 'better-auth.session_token=forged' }),
+    ).toBeUndefined();
+    expect(await probe('/missing')).toBeUndefined();
+    scoped = false;
+    expect(await probe('/private')).toBe(true);
+    expect(ran).toEqual([]);
+
+    // A probe header this process did not write is ignored: the request is anonymous.
+    const forged = await router.request('/private', {
+      method: 'POST',
+      headers: {
+        [ADMISSION_PROBE_HEADER]: `${Buffer.alloc(32).toString('base64url')}.${Buffer.from(JSON.stringify({ cookie })).toString('base64url')}`,
+      },
+    });
+    expect(forged.status).toBe(401);
+    expect(forged.headers.get(ADMISSION_HEADER)).toBeNull();
+    expect(ran).toEqual([]);
+    remove();
   });
 });
