@@ -1987,17 +1987,21 @@ export function PermissionEditor({
       </AlertDialog>
       {toast && (
         // The message stays at the top of the scrolling list while the list is in view, so a change made far down it,
-        // such as one kept off for a requirement, is explained where the person is looking, with its fix beside it.
+        // such as one kept off for a requirement, is explained where the person is looking, with its fix beside it. In a
+        // framed editor an opaque strip above it hides the rows scrolling underneath.
         <div
           data-slot='permission-toast-bar'
-          className='sticky top-2 z-20 min-w-0 rounded-md bg-card shadow-md'
+          className={cn(
+            'sticky z-20 min-w-0 bg-card',
+            framed ? 'top-0 -mt-2 pt-2' : 'top-2 rounded-md',
+          )}
         >
           <div
             role='status'
             data-slot='permission-toast'
             data-tone={toast.blocked ? 'warning' : 'info'}
             className={cn(
-              'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border px-3 py-2 text-sm',
+              'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border px-3 py-2 text-sm shadow-md',
               toast.blocked
                 ? 'border-amber-500/30 bg-amber-500/10'
                 : 'border-primary/20 bg-primary/5',
