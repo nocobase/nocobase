@@ -18,7 +18,10 @@ import type { MailLabel, MailMessageSummary } from '../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { cn } from '../lib/utils.js';
 import { formatMailListTime } from '../lib/mail-format.js';
-import type { MailMessageListRow } from '../../shared/message-rows.js';
+import {
+  groupMailMessageListRows,
+  type MailMessageListRow,
+} from '../../shared/message-rows.js';
 
 export type { MailMessageListRow };
 import {
@@ -78,7 +81,12 @@ export interface MailMessageListProps {
   readonly labels: MailMessageListLabels;
   readonly loading?: boolean;
   /** One row per conversation or message outside one, as `listConversations()` answers them. */
-  readonly rows: readonly MailMessageListRow[];
+  readonly rows?: readonly MailMessageListRow[];
+  /**
+   * @deprecated Pass `rows` from `listConversations()`. Messages, newest first, grouped into rows here; a conversation
+   * split across pages of `listMessages()` shows on each of them.
+   */
+  readonly messages?: readonly MailMessageSummary[];
   readonly onSelect: (message: MailMessageSummary) => void;
   readonly selectedMessageId?: string;
   /** Shows the account each row belongs to, as in an all-accounts view. */
@@ -97,7 +105,8 @@ export function MailMessageList({
   availableLabels = [],
   labels,
   loading = false,
-  rows,
+  rows: givenRows,
+  messages,
   onSelect,
   selectedMessageId,
   showAccount = false,
@@ -106,6 +115,7 @@ export function MailMessageList({
   quickActions,
 }: MailMessageListProps): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const rows = givenRows ?? groupMailMessageListRows(messages ?? []);
   const labelsById = new Map(availableLabels.map((label) => [label.id, label]));
   const selectable = Boolean(onCheckedChange);
 
@@ -141,8 +151,7 @@ export function MailMessageList({
       ) : null}
       <div className='divide-y'>
         {rows.map((row) => {
-          const { message } = row;
-          const subjectCount = message.subjectCount ?? 1;
+          const { message, subjectCount } = row;
           const selected = selectedMessageId === message.id;
           const checked = checkedKeys?.has(row.key) ?? false;
           const sender = mailAddressName(message.from);

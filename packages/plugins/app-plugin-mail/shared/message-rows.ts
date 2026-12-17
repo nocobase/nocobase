@@ -8,6 +8,8 @@ export interface MailMessageListRow {
   readonly message: MailMessageSummary;
   /** Every message of the row that matches the list's filters, newest first. */
   readonly messages: readonly MailMessageSummary[];
+  /** The number of messages in the conversation, as `message.subjectCount`; 1 for a row of one message. */
+  readonly subjectCount: number;
 }
 
 /**
@@ -33,6 +35,7 @@ export function mailMessageListRow(
   const counts = messages.flatMap((message) =>
     message.subjectCount === undefined ? [] : [message.subjectCount],
   );
+  const subjectCount = Math.max(messages.length, ...counts);
   return {
     key: mailMessageListRowKey(newest),
     message: {
@@ -43,11 +46,10 @@ export function mailMessageListRow(
       starred: messages.some((message) => message.starred),
       todo: messages.some((message) => message.todo),
       labelIds: [...new Set(messages.flatMap((message) => message.labelIds))],
-      ...(counts.length > 0 || messages.length > 1
-        ? { subjectCount: Math.max(messages.length, ...counts) }
-        : {}),
+      ...(counts.length > 0 || messages.length > 1 ? { subjectCount } : {}),
     },
     messages,
+    subjectCount,
   };
 }
 

@@ -1857,6 +1857,10 @@ export const MailConversationSchema: z.ZodType<MailMessageListRow> = z
       description:
         'Every message of the conversation that matches the filters, newest first.',
     }),
+    subjectCount: z.number().meta({
+      description:
+        'The number of messages in the conversation, as `message.subjectCount`; 1 for a row of one message.',
+    }),
   })
   .meta({
     ref: 'MailConversation',

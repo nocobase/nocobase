@@ -359,9 +359,21 @@ export class MailMessagesStore {
             .orderBy('mailMessages.id', 'desc')
             .execute<MessageRow>();
     const heads = new Set(page.rows.map((row) => row.id));
+    // The query matches accounts and conversations apart; keep only the pairs this page heads.
+    const pageConversations = new Set(
+      conversationHeads.map((row) =>
+        JSON.stringify([row.accountId, row.providerConversationId]),
+      ),
+    );
     const messages = await this.loadMessageSummaries(listing.accountIds, [
       ...page.rows,
-      ...members.filter((row) => !heads.has(row.id)),
+      ...members.filter(
+        (row) =>
+          !heads.has(row.id) &&
+          pageConversations.has(
+            JSON.stringify([row.accountId, row.providerConversationId]),
+          ),
+      ),
     ]);
     const byKey = new Map<string, MailMessageSummary[]>();
     for (const message of messages) {

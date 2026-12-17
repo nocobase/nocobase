@@ -323,6 +323,51 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(open.className).not.toMatch(/translate-(?:x|y)-/);
   });
 
+  it('still groups the messages it is given into one row per conversation', () => {
+    const message = (id: string, read: boolean): MailMessageSummary => ({
+      id,
+      accountId: 'account-1',
+      providerMessageId: id,
+      conversationId: 'thread-1',
+      folderIds: ['INBOX'],
+      labelIds: [],
+      to: [],
+      cc: [],
+      bcc: [],
+      subject: 'Project update',
+      read,
+      starred: false,
+      draft: false,
+      hasAttachments: false,
+      todo: false,
+    });
+    const toggleRead = vi.fn();
+
+    render(
+      <MailMessageList
+        labels={{
+          empty: 'No messages',
+          noSubject: '(no subject)',
+          unknownSender: 'Unknown sender',
+        }}
+        messages={[message('newer', true), message('older', false)]}
+        onSelect={vi.fn()}
+        quickActions={{ toggleRead }}
+      />,
+    );
+
+    expect(
+      screen.getAllByRole('button', { name: 'Project update' }),
+    ).toHaveLength(1);
+    expect(
+      screen.getByLabelText('2 messages in this conversation'),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark read' }));
+    expect(toggleRead).toHaveBeenCalledWith(
+      expect.objectContaining({ subjectCount: 2 }),
+    );
+  });
+
   it('shows list times as the time today, the day this year and the full date before', () => {
     const now = new Date(2026, 8, 8, 15, 0);
     const at = (...parts: [number, number, number, number?, number?]) =>
