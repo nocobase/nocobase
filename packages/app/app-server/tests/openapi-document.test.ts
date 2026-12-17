@@ -513,6 +513,39 @@ describe('API document', () => {
     }
   });
 
+  it('reports a route that leaves its command to the tag while others of the tag name theirs', async () => {
+    const app = createApp();
+    const document = await documentOf(app);
+    try {
+      const shop = document.paths!;
+      const cliProblems = async () =>
+        (await findApiDocumentProblems(app, { document })).filter(
+          ({ message }) => message.includes('names none'),
+        );
+      expect(await cliProblems()).toEqual([]);
+      Object.assign(shop['/api/orders/{orderId}/cancel']!.post!, {
+        'x-cli': { command: 'order cancel' },
+      });
+      const problems = await cliProblems();
+      expect(problems.map(({ message }) => message)).toEqual([
+        'GET /api/orders/{orderId}: the other Shop routes name their CLI commands under `order`, but this one names none, so the CLI and MCP derive `shop orders get` from the tag and list it as a separate `shop` group.',
+        'GET /api/catalog/items: the other Shop routes name their CLI commands under `order`, but this one names none, so the CLI and MCP derive `shop catalog items list` from the tag and list it as a separate `shop` group.',
+      ]);
+      expect(problems.map(({ fix }) => fix.split(' to this')[0])).toEqual([
+        "Add ...cliRoute({ command: 'order get' })",
+        "Add ...cliRoute({ command: 'order catalog items list' })",
+      ]);
+      expect(problems[0]!.fix).toContain('...cliRoute(false)');
+      Object.assign(shop['/api/orders/{orderId}']!.get!, {
+        'x-cli': { command: 'order get' },
+      });
+      Object.assign(shop['/api/catalog/items']!.get!, { 'x-cli': false });
+      expect(await cliProblems()).toEqual([]);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it('describes an API route override instead of the plugin endpoint it replaces', async () => {
     const app = new Application({
       config,

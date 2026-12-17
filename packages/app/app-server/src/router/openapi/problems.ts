@@ -1,5 +1,6 @@
 import type { OpenAPIV3_1 } from 'openapi-types';
 import type { Application } from '../../application/index.js';
+import { deriveCommandWords, kebabCase } from '../cli/derive.js';
 import {
   findApiRoutesMissingAgentAccess,
   httpMethods,
@@ -145,6 +146,9 @@ export async function findApiDocumentProblems(
       }
     }
   }
+  problems.push(
+    ...findCliGroupProblems(document, (name) => !owned || owned.has(name)),
+  );
   for (const problem of findApiDocumentSchemaProblems(document, schemaPaths)) {
     problems.push({ message: `schema: ${problem}`, fix: openApiFixes.schema });
   }
@@ -196,4 +200,77 @@ function checkOperation(
       fix: openApiFixes.missing,
     });
   }
+}
+
+const CLI_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
+
+/** `users` and `user` name the same resource. */
+const sameNoun = (word: string, group: string): boolean =>
+  word === group || word === `${group}s` || `${word}s` === group;
+
+/**
+ * A route that leaves its CLI command to be derived is named after its tag (`GET /api/users/{userId}` → `users get`).
+ * Beside routes of the same tag that name theirs (`user list`), it forms a group of its own in the CLI and MCP.
+ */
+function findCliGroupProblems(
+  document: ApiDocument,
+  selected: (name: string) => boolean,
+): ApiDocumentProblem[] {
+  const collections = new Set(
+    Object.entries(document.paths ?? {})
+      .filter(([, item]) => item?.get)
+      .map(([path]) => path),
+  );
+  const tags = new Map<
+    string,
+    { groups: Set<string>; derived: { name: string; words: string[] }[] }
+  >();
+  for (const [path, item] of Object.entries(document.paths ?? {})) {
+    for (const method of CLI_METHODS) {
+      const operation = item?.[method];
+      if (!operation || typeof operation !== 'object') continue;
+      const cli = (
+        operation as typeof operation & {
+          'x-cli'?: false | { command?: string; hidden?: boolean };
+        }
+      )['x-cli'];
+      const tag = operation.tags?.[0];
+      if (cli === false || cli?.hidden || !tag) continue;
+      const entry = tags.get(tag) ?? { groups: new Set(), derived: [] };
+      tags.set(tag, entry);
+      const group = cli?.command?.trim().split(/\s+/u)[0];
+      if (group) entry.groups.add(kebabCase(group));
+      else
+        entry.derived.push({
+          name: `${method.toUpperCase()} ${path}`,
+          words: deriveCommandWords(method, path, tag, collections),
+        });
+    }
+  }
+  const problems: ApiDocumentProblem[] = [];
+  for (const [tag, { groups, derived }] of tags) {
+    if (groups.size === 0) continue;
+    const named = [...groups].sort();
+    const listed = named.map((group) => `\`${group}\``).join(', ');
+    for (const { name, words } of derived) {
+      if (!selected(name)) continue;
+      const [noun = '', ...rest] = words;
+      // The group a sibling uses for the same resource, else the tag's first one: `users get` → `user get`.
+      const group =
+        named.find((candidate) => sameNoun(noun, candidate)) ?? named[0];
+      if (rest[0] !== undefined && sameNoun(rest[0], group)) rest.shift();
+      const command = [group, ...rest].join(' ');
+      problems.push({
+        message:
+          `${name}: the other ${tag} routes name their CLI commands under ${listed}, but this one names none, ` +
+          `so the CLI and MCP derive \`${words.join(' ')}\` from the tag and list it as a separate \`${noun}\` group.`,
+        fix:
+          `Add ...cliRoute({ command: '${command}' }) to this route's describeRoute(...), adjusting the words if ` +
+          `another name under ${listed} fits better, so it is listed beside the other ${tag} commands. If the route ` +
+          'should not be a CLI or MCP command, add ...cliRoute(false) instead. Within one tag, every route names its ' +
+          'command or none does.',
+      });
+    }
+  }
+  return problems;
 }
