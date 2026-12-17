@@ -32,8 +32,9 @@ export function providerEntries(
   readonly methods: readonly AuthenticationSignInMethod[];
   readonly notRendered: readonly AuthenticationSignInMethod[];
 } {
+  // A provider lacking a setting is still configured, and the sign-in page still shows its button.
   const configured = methods
-    .filter((method) => method.status === 'enabled')
+    .filter((method) => method.status !== 'notConfigured')
     .flatMap((method) => method.providers);
   const buttons = new Set(signInButtons);
   const declared = signInMethods ? new Set(signInMethods) : undefined;

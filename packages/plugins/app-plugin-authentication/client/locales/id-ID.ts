@@ -107,11 +107,16 @@ const idID: LocaleResource<typeof enUS> = {
         'Mendaftar dengan email yang sudah memiliki akun tidak memberi petunjuk apa pun kepada orang tersebut. Aktifkan masuk setelah pendaftaran, verifikasi email, atau pemberitahuan pengguna yang sudah ada.',
       view: 'Lihat',
     },
-    status: { enabled: 'Aktif', notConfigured: 'Belum dikonfigurasi' },
+    status: {
+      enabled: 'Aktif',
+      incomplete: 'Belum lengkap',
+      notConfigured: 'Belum dikonfigurasi',
+    },
     methods: {
       details: 'Detail',
       howToEnable: 'Cara mengaktifkan',
       addProvider: 'Tambahkan penyedia',
+      missingSettings: '{{provider}} belum memiliki {{settings}}',
       migration: 'Migrasi basis data',
       noteRedeploy:
         'Mengaktifkan cara masuk berarti mengubah kode atau konfigurasi lalu deploy ulang; cara yang memerlukan tabel baru (autentikasi dua faktor, passkey) juga memerlukan migrasi database. Halaman ini tidak menyimpan apa pun.',
