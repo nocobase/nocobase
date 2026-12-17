@@ -875,6 +875,7 @@ export default {
         summary: 'List executions',
         description: [
           'Get paginated list of workflow execution records.',
+          'Large JSON fields (`context`, `stack`, `output`) are omitted from list responses. Pass `fields` to select a narrower subset of allowed scalar fields, or `paginate=false` with `pageSize` to skip total count queries.',
           '',
           'Example:',
           '```',
@@ -887,6 +888,13 @@ export default {
             in: 'query',
             description: 'Filter conditions (e.g. `{ workflowId: 1, status: 1 }`)',
             schema: { type: 'object' },
+          },
+          {
+            name: 'fields',
+            in: 'query',
+            description:
+              'Subset of allowed scalar fields to select (`id`, `workflowId`, `key`, `parentExecutionId`, `status`, `reason`, `startedAt`, `expiresAt`, `createdAt`, `updatedAt`, `manually`)',
+            schema: { type: 'array', items: { type: 'string' } },
           },
           {
             name: 'appends',
@@ -905,6 +913,12 @@ export default {
             in: 'query',
             description: 'Sort fields. Prefix with `-` for descending. e.g. `-id`',
             schema: { type: 'string' },
+          },
+          {
+            name: 'paginate',
+            in: 'query',
+            description: 'Set to `false` to skip COUNT queries (can still be bounded by `pageSize`)',
+            schema: { type: 'boolean', default: true },
           },
           {
             name: 'page',

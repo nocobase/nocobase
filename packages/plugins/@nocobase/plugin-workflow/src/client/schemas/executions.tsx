@@ -85,7 +85,7 @@ export const executionSchema = {
           params: {
             pageSize: 20,
             sort: ['-id'],
-            except: ['context', 'output', 'stack'],
+            fields: ['id', 'workflowId', 'createdAt', 'status'],
             filter: {},
           },
         },

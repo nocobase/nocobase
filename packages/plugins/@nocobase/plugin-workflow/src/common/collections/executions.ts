@@ -177,6 +177,7 @@ export default {
     },
   ],
   indexes: [
+    { fields: ['key', 'id'] },
     { fields: ['dispatched', 'id'] },
     { fields: ['status', 'expiresAt'] },
     { fields: ['parentExecutionId', 'status'] },
