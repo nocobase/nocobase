@@ -323,7 +323,7 @@ const enUS = {
       addHint:
         'Choose a type and fill in its settings. The channel starts once the application restarts.',
       nameHint:
-        'How kinds and the delivery log refer to it. It cannot be changed later.',
+        'How notification templates and the delivery log refer to it. It cannot be changed later.',
       enabledHint: 'A disabled channel sends nothing and cannot be tested.',
       saved: '{{name}} saved',
       saveFailed: 'The channel could not be saved.',

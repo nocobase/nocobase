@@ -34,7 +34,9 @@ export interface NotificationSettingFieldView {
   readonly advanced?: boolean;
   /** Shown only while another field of the same form has this value, such as an SMS service's own keys. */
   readonly when?: { readonly field: string; readonly equals: string };
+  /** The smallest value, in the shown unit. */
   readonly min?: number;
+  /** The largest value, in the shown unit. */
   readonly max?: number;
   /** How many configuration units one shown unit is: `1000` shows milliseconds as seconds. */
   readonly scale?: number;
@@ -45,11 +47,7 @@ export interface NotificationSettingFieldView {
 
 /** Where a setting's value comes from. */
 export type NotificationSettingSource =
-  | 'default'
-  | 'config'
-  | 'store'
-  | 'environment'
-  | 'code';
+  'default' | 'config' | 'store' | 'environment' | 'code';
 
 /** Whether channels and runtime settings can be changed here, and what saving goes over. */
 export interface NotificationSettingsConfiguration {

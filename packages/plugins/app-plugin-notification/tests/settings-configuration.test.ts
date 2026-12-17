@@ -294,7 +294,7 @@ describe('notification settings saved at runtime', () => {
         revision: '0',
         values: {
           'notification.retry.maxAttempts': 3,
-          'notification.retry.intervalMs': 30,
+          'notification.retry.intervalMs': 30_000,
           'notification.rateLimits.channelTest': { max: 5, windowMs: 120_000 },
           'push.privateKey': 'generated-key',
         },

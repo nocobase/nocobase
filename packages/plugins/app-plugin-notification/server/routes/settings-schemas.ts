@@ -70,12 +70,9 @@ const settingFieldShape = {
     .array(z.object({ value: z.string(), label: z.string() }))
     .optional(),
   advanced: z.boolean().optional(),
-  when: z
-    .object({ field: z.string(), equals: z.string() })
-    .optional()
-    .meta({
-      description: 'Shown only while the field `field` has the value `equals`.',
-    }),
+  when: z.object({ field: z.string(), equals: z.string() }).optional().meta({
+    description: 'Shown only while the field `field` has the value `equals`.',
+  }),
   min: z.number().optional(),
   max: z.number().optional(),
   scale: z.number().optional().meta({
@@ -124,7 +121,9 @@ export const channelConfigSchema: z.ZodType<NotificationChannelConfigView> = z
     environment: z.record(z.string(), z.string()).meta({
       description: 'The environment variable behind each field it sets.',
     }),
-    readonlyReason: z.enum(['storeDisabled', 'locked', 'notWritable']).optional(),
+    readonlyReason: z
+      .enum(['storeDisabled', 'locked', 'notWritable'])
+      .optional(),
     source: z.enum(['config', 'store', 'code']),
     pendingRestart: z.boolean(),
     pendingRemoval: z.boolean(),
@@ -168,12 +167,10 @@ export const channelSchema: z.ZodType = z
       pending: z.number().int().min(0),
       unknown: z.number().int().min(0),
     }),
-    config: channelConfigSchema
-      .optional()
-      .meta({
-        description:
-          'How the channel can be changed here and what its fields hold; absent when the application cannot tell.',
-      }),
+    config: channelConfigSchema.optional().meta({
+      description:
+        'How the channel can be changed here and what its fields hold; absent when the application cannot tell.',
+    }),
   })
   .meta({ ref: 'NotificationChannel' });
 
@@ -185,13 +182,10 @@ export const channelTypeSchema: z.ZodType = z
         'The message family: `in-app`, `email`, `web-push`, `im` or `sms`.',
     }),
     typeLabel: templateTextSchema.optional(),
-    fields: z
-      .array(settingFieldSchema)
-      .optional()
-      .meta({
-        description:
-          'What is filled in to add or change a channel of the type; absent when it cannot be done here.',
-      }),
+    fields: z.array(settingFieldSchema).optional().meta({
+      description:
+        'What is filled in to add or change a channel of the type; absent when it cannot be done here.',
+    }),
     addable: z.boolean().optional().meta({
       description: 'Whether a channel of the type can be added here.',
     }),
@@ -392,7 +386,12 @@ export const updateRuntimeSettingsInput: z.ZodType<NotificationUpdateRuntimeSett
       .record(
         z.string().min(1).max(200),
         z
-          .union([z.string().max(4_000), z.number(), z.boolean(), rateLimitValue])
+          .union([
+            z.string().max(4_000),
+            z.number(),
+            z.boolean(),
+            rateLimitValue,
+          ])
           .nullable(),
       )
       .meta({

@@ -338,9 +338,12 @@ function fieldValue(
     case 'number': {
       if (typeof value !== 'number' || !Number.isInteger(value))
         return undefined;
-      if (field.min !== undefined && value < field.min) return undefined;
-      if (field.max !== undefined && value > field.max) return undefined;
-      return value * (field.scale ?? 1);
+      const scale = field.scale ?? 1;
+      if (field.min !== undefined && value < field.min * scale)
+        return undefined;
+      if (field.max !== undefined && value > field.max * scale)
+        return undefined;
+      return value;
     }
     case 'rateLimit': {
       if (!value || typeof value !== 'object') return undefined;
@@ -375,8 +378,7 @@ function nested(values: Readonly<Record<string, unknown>>): object {
     let node = root;
     for (const segment of segments.slice(0, -1)) {
       const next = node[segment];
-      node[segment] =
-        next && typeof next === 'object' ? next : {};
+      node[segment] = next && typeof next === 'object' ? next : {};
       node = node[segment] as Record<string, unknown>;
     }
     node[segments.at(-1)!] = value;
@@ -516,9 +518,7 @@ export async function updateNotificationChannel(
   actor: string,
 ): Promise<NotificationSettingsChange> {
   const writable = requireWritable(context, config);
-  const entry = configuredChannels(writable).find(
-    (item) => item.name === name,
-  );
+  const entry = configuredChannels(writable).find((item) => item.name === name);
   if (!entry) throw channelNotFound(context, name);
   const fields = types.find((item) => item.type === entry.type)?.fields ?? [];
   if (!fields.length && Object.keys(values).length)
@@ -747,7 +747,8 @@ export function readRuntimeSettings(
           };
           value = {
             max: typeof max === 'number' ? max : fallback.max,
-            windowMs: typeof windowMs === 'number' ? windowMs : fallback.windowMs,
+            windowMs:
+              typeof windowMs === 'number' ? windowMs : fallback.windowMs,
           };
         } else {
           const current = read(field.key);
@@ -764,7 +765,9 @@ export function readRuntimeSettings(
           source !== 'environment' &&
           leaves.every((path) => {
             const leaf = items.get(path);
-            return leaf ? leaf.editable : !!writable && storeMayWrite(writable, path);
+            return leaf
+              ? leaf.editable
+              : !!writable && storeMayWrite(writable, path);
           });
         return {
           ...fieldView(context, config, field),

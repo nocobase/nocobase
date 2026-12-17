@@ -866,11 +866,17 @@ describe('notification settings page', () => {
       await screen.findByText('Enter a value from 1 to 20.'),
     ).toBeVisible();
     fireEvent.change(attempts, { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('Time between attempts'), {
+      target: { value: '30' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(saved).toEqual({
         revision: '2',
-        values: { 'notification.retry.maxAttempts': 3 },
+        values: {
+          'notification.retry.maxAttempts': 3,
+          'notification.retry.intervalMs': 30_000,
+        },
       }),
     );
   });

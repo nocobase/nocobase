@@ -58,7 +58,7 @@ export function RuntimeTab({
         role='status'
         aria-busy='true'
       >
-        {['w-2/3', 'w-1/2', 'w-3/5', 'w-1/2'].map((width) => (
+        {['w-2/3', 'w-1/2', 'w-3/5', 'w-2/5'].map((width) => (
           <Skeleton className={`h-4 ${width}`} key={width} />
         ))}
       </div>

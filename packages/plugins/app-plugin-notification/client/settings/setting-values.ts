@@ -44,8 +44,8 @@ export function settingDraft(
 const WHOLE = /^\s*\d+\s*$/u;
 
 /**
- * The value a setting is saved as, or `'invalid'` with what is wrong. A number is sent in the unit it is shown in; an
- * empty field is `null`, which removes a saved value.
+ * The value a setting is saved as, or `'invalid'` with what is wrong. A number is typed in the unit it is shown in and
+ * sent in the configuration's unit; an empty field is `null`, which removes a saved value.
  */
 export function settingValue(
   field: NotificationSettingFieldView,
@@ -75,7 +75,7 @@ export function settingValue(
       (field.max !== undefined && value > field.max)
     )
       return { error: 'range' };
-    return { value };
+    return { value: value * (field.scale ?? 1) };
   }
   return { value: draft.trim() ? draft.trim() : null };
 }
