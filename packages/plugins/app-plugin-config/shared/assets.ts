@@ -1,11 +1,10 @@
 /** Brand images uploaded on Interface and appearance: what is accepted, and where they are served. */
 
 /**
- * The route below `/api` that stores an image (`POST`) and, followed by its name, serves it (`GET`). It holds no `assets`
- * segment: the application host points every root-relative page URL with one at the build's own `assets/` directory, which
- * would break the browser tab icon the server writes into the page.
+ * The route below `/api` that stores an image (`POST`) and, followed by its name, serves it (`GET`). Saved settings hold
+ * the paths it returns, so it never moves.
  */
-export const APPEARANCE_ASSET_PATH: string = '/config/appearance/images';
+export const APPEARANCE_ASSET_PATH: string = '/config/appearance/assets';
 
 /** The largest image accepted: 2 MB. */
 export const APPEARANCE_ASSET_MAX_BYTES: number = 2 * 1024 * 1024;

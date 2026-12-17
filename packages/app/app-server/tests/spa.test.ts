@@ -131,6 +131,41 @@ describe('SPA runtime HTML', () => {
     expect(head(brand({}))).toBe(head(injectSpaRuntimeHtml(html)));
   });
 
+  it('makes the configured icon a full URL on the configured public origin', () => {
+    const html = '<head><link rel="icon" href="./assets/favicon.ico" /></head>';
+    const icon = (
+      favicon: string,
+      location: { publicBasePath?: string; publicOrigin?: string },
+    ) =>
+      injectSpaRuntimeHtml(html, {
+        clientConfig: { app: { favicon } },
+        ...location,
+      }).match(/<link rel="icon" href="([^"]*)"/u)?.[1];
+
+    // A proxy rewriting root-relative page URLs that hold an assets segment leaves a full URL alone.
+    expect(
+      icon('/api/config/appearance/assets/a.svg', {
+        publicBasePath: '/crm',
+        publicOrigin: 'https://apps.example.com/',
+      }),
+    ).toBe('https://apps.example.com/crm/api/config/appearance/assets/a.svg');
+    expect(
+      icon('/favicon.svg', {
+        publicBasePath: '',
+        publicOrigin: 'https://apps.example.com',
+      }),
+    ).toBe('https://apps.example.com/favicon.svg');
+    // Without a public origin the path stays under the mount path; URLs and inline images are kept.
+    expect(icon('/favicon.svg', { publicBasePath: '/crm' })).toBe(
+      '/crm/favicon.svg',
+    );
+    expect(
+      icon('data:image/png;base64,AA==', {
+        publicOrigin: 'https://apps.example.com',
+      }),
+    ).toBe('data:image/png;base64,AA==');
+  });
+
   it('makes the shared-link image a full URL on the configured public origin', () => {
     const html =
       '<head><meta property="og:image" content="./assets/logo-mark.png" /><meta name="twitter:image" content="./assets/logo-mark.png" /></head>';
