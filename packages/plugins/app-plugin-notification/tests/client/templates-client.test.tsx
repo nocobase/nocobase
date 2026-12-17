@@ -219,7 +219,7 @@ describe('notification template directory', () => {
     expect(screen.getByRole('rowgroup', { name: 'Accounts' })).toBeVisible();
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual(['Notification kind', 'In-app messages', 'Email', 'Last 7 days']);
+    ).toEqual(['Notification template', 'In-app messages', 'Email', 'Last 7 days']);
     expect(
       within(screen.getByRole('rowgroup', { name: 'Accounts' })).getByText(
         /The sender selects the channels/u,
@@ -389,7 +389,7 @@ describe('notification template directory', () => {
 
   it('searches translated text', async () => {
     await renderPage();
-    const search = await screen.findByLabelText('Search notification kinds');
+    const search = await screen.findByLabelText('Search notification templates');
     fireEvent.change(search, { target: { value: 'missing' } });
     expect(screen.getByText('No templates match these filters.')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));

@@ -81,9 +81,7 @@ function DialogContent({
             }
           >
             <XIcon />
-            <span className='sr-only'>
-              {closeLabel ?? t('common.close')}
-            </span>
+            <span className='sr-only'>{closeLabel ?? t('common.close')}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>

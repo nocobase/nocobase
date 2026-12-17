@@ -245,9 +245,30 @@ describe('API document', () => {
       ['GET /api/notifications/logs', 'notificationsListLogs', tags],
       ['GET /api/notifications/logs/{logId}', 'notificationsGetLog', tags],
       ['GET /api/notifications/channels', 'notificationsListChannels', tags],
+      ['POST /api/notifications/channels', 'notificationsCreateChannel', tags],
       [
         'POST /api/notifications/channels/{name}/test',
         'notificationsTestChannel',
+        tags,
+      ],
+      [
+        'PATCH /api/notifications/channels/{name}',
+        'notificationsUpdateChannel',
+        tags,
+      ],
+      [
+        'DELETE /api/notifications/channels/{name}',
+        'notificationsDeleteChannel',
+        tags,
+      ],
+      [
+        'GET /api/notifications/runtimeSettings',
+        'notificationsGetRuntimeSettings',
+        tags,
+      ],
+      [
+        'PATCH /api/notifications/runtimeSettings',
+        'notificationsUpdateRuntimeSettings',
         tags,
       ],
       ['GET /api/notifications/kinds', 'notificationsListKinds', tags],

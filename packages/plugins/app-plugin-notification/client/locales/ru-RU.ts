@@ -14,7 +14,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     coverage:
       'Уведомления, которые система отправляет сама, и их содержимое. Отправленные напрямую процессами или своим кодом не показаны.',
     filters: 'Фильтр шаблонов',
-    search: 'Поиск шаблонов',
+    search: 'Поиск шаблонов уведомлений',
     category: 'Категория',
     channel: 'Канал',
     all: 'Все',
@@ -30,7 +30,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     singleLocale: 'Отправляется только на языке: {{language}}.',
     status: 'Каналы отправки',
     statusHelp:
-      'Политику каналов задаёт плагин, здесь она только для чтения. «Настроено» значит лишь, что в config.yml есть включённый канал, а не что доставка пройдёт.',
+      'Политику каналов объявляет плагин; здесь она только для чтения. «Настроено» означает лишь, что есть включённый канал этого вида, а не что доставка пройдёт.',
     configured: 'Настроен',
     unconfigured: 'Не настроен',
     enabled: 'Вкл.',
@@ -42,7 +42,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     synthetic: 'Использует вымышленные данные и ничего не отправляет.',
     preview: 'Предпросмотр',
     technical: 'Технические сведения',
-    templateId: 'ID шаблона',
+    templateId: 'ID шаблона уведомления',
     package: 'Пакет',
     channelTypes: {
       inApp: 'Сообщение в приложении',
@@ -69,9 +69,10 @@ const ruRU: LocaleResource<typeof enUS> = {
     editForbidden: 'Для изменения текста нужно право управления.',
     insertVariable: 'Вставить переменную',
     keepEditing: 'Продолжить',
-    kind: 'Тип уведомления',
+    kind: 'Шаблон уведомления',
     noChannel: 'Нет канала',
-    notEditable: 'Текст этого типа задаётся кодом плагина и здесь не меняется.',
+    notEditable:
+      'Текст этого шаблона задан в коде плагина и не может быть изменён здесь.',
     reload: 'Обновить',
     restore: 'Вернуть встроенный текст',
     restoreDescription:
@@ -145,7 +146,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   nav: {
     notifications: 'Уведомления',
     notificationsDescription:
-      'Channels, notification kinds and the delivery log.',
+      'Каналы, шаблоны уведомлений, настройки работы и журнал доставок.',
     preferencesDescription: 'Choose how you receive each kind of notification.',
   },
   authorization: {
@@ -153,15 +154,17 @@ const ruRU: LocaleResource<typeof enUS> = {
     title: 'Уведомления',
     read: 'Просмотр',
     manage: 'Управление',
+    configure: 'Настройка',
   },
   settings: {
     title: 'Уведомления',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
+      'Каналы отправки уведомлений, шаблоны, которые отправляет система, и каждая доставка. Каналы и настройки работы меняются здесь, если приложение это позволяет.',
     tabs: {
       channels: 'Channels',
-      kinds: 'Notification kinds',
+      kinds: 'Шаблоны уведомлений',
       deliveries: 'Delivery log',
+      runtime: 'Настройки работы',
     },
     loading: 'Loading…',
     retryLoad: 'Retry',
@@ -173,11 +176,57 @@ const ruRU: LocaleResource<typeof enUS> = {
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
-    failedBadge: '{{count}} сбоев',
     refresh: 'Обновить',
+    form: {
+      discardTitle: 'Отменить несохранённые изменения?',
+      discardDescription:
+        'Изменения не сохранены. Если продолжить, они будут потеряны.',
+      keepEditing: 'Продолжить редактирование',
+      discard: 'Отменить изменения',
+      save: 'Сохранить',
+      unsaved: 'Есть несохранённые изменения',
+      choose: 'Выберите…',
+      useDefault: 'По умолчанию',
+      keepSecret: 'Без изменений',
+      notSet: 'Не задано',
+      generate: 'Создать',
+      advanced: 'Дополнительно',
+      setByEnvironment: 'Задано переменной окружения {{name}}',
+      errors: {
+        required: 'Обязательное поле.',
+        range: 'Введите значение от {{min}} до {{max}}.',
+        whole: 'Введите целое число.',
+        rateLimit:
+          'Введите не менее 1 запроса и окно от 1 до 86400 секунд целыми числами.',
+        name: 'Начните с буквы и используйте только буквы, цифры, - или _; имя не должно совпадать с другим каналом.',
+        invalid: 'Проверьте это значение.',
+      },
+    },
+    change: {
+      restart: 'Вступит в силу после перезапуска приложения.',
+      shadowed:
+        'Пока не используется: его по-прежнему задаёт переменная окружения {{name}}.',
+      overridden: 'Пока не используется: его по-прежнему задаёт развёртывание.',
+    },
+    runtime: {
+      requests: 'запросов',
+      requestsPer: 'раз за',
+      window: 'окно',
+      seconds: 'секунд',
+      saved: 'Настройки работы сохранены',
+      saveFailed: 'Не удалось сохранить настройки.',
+      readonly: {
+        unavailable: 'Конфигурацию этого приложения нельзя изменить здесь.',
+        storeDisabled:
+          'Сохранение настроек здесь отключено для этого приложения. Измените их в config.yml и перезапустите.',
+        permission: 'Вы можете просматривать эти настройки, но не изменять их.',
+      },
+      generated:
+        'Новый ключ подставлен. После сохранения и перезапуска каждому браузеру нужно снова включить push.',
+      locked: 'Заблокировано развёртыванием.',
+    },
   },
   channels: {
-    builtin: 'Built in · no setup required',
     guideTitle: 'Как добавить или изменить канал',
     promptTitle: 'Запрос для агента разработки',
     copied: 'Prompt copied.',
@@ -202,29 +251,16 @@ const ruRU: LocaleResource<typeof enUS> = {
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
-      name: 'Channel',
-      type: 'Type and configuration',
+      name: 'Имя',
+      type: 'Тип',
       contributor: 'Provided by',
-      last24h: 'Last 24 hours',
+      last24h: 'Доставки за 24 часа',
+      status: 'Статус',
+      actions: 'Действия',
     },
-    reachesUsers: 'Reaches users',
-    groupOnly: 'Group or address only',
-    disabled: 'Disabled',
     failedCount: '{{count}} failed',
     acceptedCount: '{{count}} accepted',
     test: 'Test',
-    fromConfig: 'From config.yml',
-    fromDefault: 'Default',
-    delivery: {
-      title: 'Delivery',
-      retry: 'Retries',
-      noRetry: 'Повтор доставки: без повторов после сбоя',
-      retryValue:
-        'Повтор доставки: до {{count}} попыток после сбоя, каждые {{seconds}} с',
-      retryHint: 'Set with notification.retry in config.yml.',
-      jobs: 'Jobs',
-      jobsHint: 'Deliveries run as background jobs on this configuration.',
-    },
     howTo: 'Channel configuration guide',
     howToHint:
       'Добавьте канал в notification.channels в config.yml и перезапустите приложение. Показаны только типы каналов установленных плагинов; храните секреты в переменных окружения.',
@@ -236,37 +272,25 @@ const ruRU: LocaleResource<typeof enUS> = {
     testSend: 'Send test',
     testSent: 'Тест принят · запись {{id}}. Счётчики за 24 часа обновлены.',
     testFailed: 'The test could not be sent.',
-    acceptedLabel: '· принято',
     attention: 'Требует внимания',
     builtinBadge: 'Встроенный',
     config: {
-      audience: 'Получатели',
-      description:
-        'Из notification.channels.{{name}} в config.yml, только чтение. Изменения вступают в силу после перезапуска.',
-      disabled: 'Отключён (enabled: false)',
       enabled: 'Включён',
       howToChange: 'Как изменить',
       name: 'Имя канала',
       secretHint:
         'Для секретов показано только, заданы ли они, без содержимого.',
       set: 'Задано',
-      settings: 'Настройки',
-      status: 'Статус',
       type: 'Тип',
       unset: 'Не задано',
     },
-    configured: 'Настроенные каналы',
-    configuredHint:
-      'Из notification.channels в config.yml; изменения вступают в силу после перезапуска',
     copy: 'Копировать',
     emptyHint:
-      'Почта, групповые боты, SMS и браузерные push-уведомления добавляются в notification.channels в config.yml и появляются здесь после перезапуска.',
-    emptyTitle: 'Других каналов пока нет',
-    howToAdd: 'Как добавить канал',
-    noFailures: 'Без сбоев',
+      'Каналы почты, групповых ботов, SMS и push в браузере появятся здесь после добавления.',
+    emptyTitle: 'Каналов пока нет',
     pendingCount: 'Ожидают или повторяются {{count}}',
     showDeliveries: 'Открыть журнал отправки',
-    testDisabled: 'Канал отключён в config.yml.',
+    testDisabled: 'Канал отключён.',
     testSending: 'Отправка…',
     testToEmail:
       'Отправляет одно тестовое письмо только на адрес вашей учётной записи. Оно появится в журнале отправки.',
@@ -275,10 +299,52 @@ const ruRU: LocaleResource<typeof enUS> = {
     testToPhone:
       'Отправляет одно тестовое SMS только на ваш подтверждённый номер. Оно появится в журнале отправки.',
     testUnsupported: 'Этот тип канала не поддерживает тест.',
-    unknownCount: 'Результат неизвестен {{count}}',
-    viewConfig: 'Показать настройки: {{channel}}',
     yamlCopied: 'Пример конфигурации скопирован.',
     yamlTitle: 'Пример config.yml',
+    add: 'Добавить канал',
+    search: 'Поиск каналов',
+    allTypes: 'Все типы',
+    allStatuses: 'Все статусы',
+    health: {
+      normal: 'Норма',
+      attention: 'Требует внимания',
+      disabled: 'Отключён',
+    },
+    total: 'Всего: {{count}}',
+    noMatches: 'Нет каналов, подходящих под фильтры.',
+    actionsFor: 'Действия для {{name}}',
+    edit: 'Изменить',
+    view: 'Просмотр',
+    delete: 'Удалить',
+    deleted: '{{name}} удалён',
+    deleteFailed: 'Не удалось удалить канал.',
+    deleteTitle: 'Удалить {{name}}?',
+    deleteDescription:
+      'После перезапуска приложения уведомления через него отправляться не будут. Журнал доставок сохранится.',
+    form: {
+      addTitle: 'Добавить канал',
+      editTitle: 'Изменить канал',
+      viewTitle: 'Сведения о канале',
+      addHint:
+        'Выберите тип и заполните настройки. Канал заработает после перезапуска приложения.',
+      nameHint:
+        'Так на него ссылаются шаблоны и журнал доставок. Изменить потом нельзя.',
+      enabledHint:
+        'Отключённый канал ничего не отправляет, и его нельзя проверить.',
+      saved: '{{name}} сохранён',
+      saveFailed: 'Не удалось сохранить канал.',
+      secretHint: 'После сохранения секреты больше не показываются.',
+      readonly: {
+        builtin: 'Встроенные входящие не требуют настройки.',
+        config: 'Этот канал задан в config.yml, поэтому меняется там.',
+        code: 'Этот канал задан кодом приложения.',
+        permission: 'Вы можете просматривать этот канал, но не изменять его.',
+        storeDisabled:
+          'Сохранение настроек здесь отключено для этого приложения. Измените канал в config.yml и перезапустите.',
+        locked:
+          'Развёртывание блокирует этот канал, поэтому его нельзя изменить здесь.',
+      },
+    },
   },
   kinds: {
     policies: {
@@ -296,7 +362,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     adjustableShort: 'Можно изменить',
     notAdjustableShort: 'Нельзя изменить',
     policyHint:
-      'Всегда: отключить нельзя. Вкл. или выкл. по умолчанию: можно изменить в Личные настройки › Уведомления. Политику каналов задаёт плагин, регистрирующий тип.',
+      'Всегда: отключить нельзя. Включено или выключено по умолчанию: меняется в Личные настройки › Уведомления. Политику каналов объявляет плагин, который регистрирует шаблон.',
     senderSelects:
       'Отправитель выбирает каналы и отправляет напрямую в настроенные',
   },
@@ -319,7 +385,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       accepted: 'Accepted',
     },
     channel: 'Channel',
-    kind: 'Notification kind',
+    kind: 'Шаблон уведомления',
     time: 'Time',
     ranges: {
       '24h': 'Last 24 hours',
@@ -357,7 +423,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
     allChannels: 'Все каналы',
-    allKinds: 'Все типы уведомлений',
+    allKinds: 'Все шаблоны уведомлений',
     clearFilters: 'Сбросить фильтры',
     clearSearch: 'Очистить поиск',
     copied: 'Скопировано.',

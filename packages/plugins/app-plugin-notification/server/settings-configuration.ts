@@ -376,7 +376,7 @@ function nested(values: Readonly<Record<string, unknown>>): object {
     for (const segment of segments.slice(0, -1)) {
       const next = node[segment];
       node[segment] =
-        next && typeof next === 'object' ? next : ({} as Record<string, unknown>);
+        next && typeof next === 'object' ? next : {};
       node = node[segment] as Record<string, unknown>;
     }
     node[segments.at(-1)!] = value;

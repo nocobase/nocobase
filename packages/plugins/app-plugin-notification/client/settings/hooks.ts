@@ -16,6 +16,27 @@ import {
   type NotificationSettingsApi,
 } from './api.js';
 
+/** The channels and what the page needs to show them, as `GET /notifications/channels` answers. */
+export type ChannelsData = Awaited<
+  ReturnType<NotificationSettingsApi['channels']>
+>;
+
+/** Whether channels can be added on the page: the viewer may, the configuration lets them, and a type is addable. */
+export function canAddChannel(data: ChannelsData | undefined): boolean {
+  const configuration = data?.meta.configuration;
+  return Boolean(
+    configuration?.canConfigure &&
+    configuration.storeEnabled &&
+    configuration.channelsWritable &&
+    data?.meta.channelTypes?.some((type) => type.addable),
+  );
+}
+
+/** Whether the page offers the guide to `config.yml` instead: nothing can be saved here at all. */
+export function offersChannelGuide(data: ChannelsData | undefined): boolean {
+  return Boolean(data) && !data?.meta.configuration?.storeEnabled;
+}
+
 export function useSettingsApi(): NotificationSettingsApi {
   const api = useApiClient();
   return useMemo(() => notificationSettingsApi(api), [api]);

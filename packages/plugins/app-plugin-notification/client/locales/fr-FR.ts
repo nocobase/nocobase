@@ -14,7 +14,7 @@ const frFR: LocaleResource<typeof enUS> = {
     coverage:
       'Notifications envoyées automatiquement par le système et leur contenu. Celles envoyées directement par des workflows ou du code personnalisé n’y figurent pas.',
     filters: 'Filtrer les modèles',
-    search: 'Rechercher des modèles',
+    search: 'Rechercher des modèles de notification',
     category: 'Catégorie',
     channel: 'Canal',
     all: 'Tous',
@@ -30,7 +30,7 @@ const frFR: LocaleResource<typeof enUS> = {
     singleLocale: 'Envoyé uniquement en {{language}}.',
     status: "Canaux d'envoi",
     statusHelp:
-      'Le plugin déclare la politique de canaux ; elle est en lecture seule ici. « Configuré » indique seulement que config.yml a un canal actif, pas que l’envoi réussira.',
+      'Le plugin déclare la politique de canal ; elle est en lecture seule ici. « Configuré » signifie seulement qu’un canal actif de ce type existe, pas que l’envoi réussira.',
     configured: 'Configuré',
     unconfigured: 'Non configuré',
     enabled: 'Activé',
@@ -42,7 +42,7 @@ const frFR: LocaleResource<typeof enUS> = {
     synthetic: 'Utilise des données fictives et n’envoie jamais.',
     preview: 'Aperçu',
     technical: 'Détails techniques',
-    templateId: 'ID du modèle',
+    templateId: 'ID du modèle de notification',
     package: 'Paquet',
     channelTypes: {
       inApp: "Message dans l'application",
@@ -71,10 +71,10 @@ const frFR: LocaleResource<typeof enUS> = {
       'La permission de gestion est nécessaire pour modifier ce texte.',
     insertVariable: 'Insérer une variable',
     keepEditing: 'Continuer',
-    kind: 'Type de notification',
+    kind: 'Modèle de notification',
     noChannel: 'Aucun canal',
     notEditable:
-      'Le texte de ce type vient du code du plugin et ne peut pas être modifié ici.',
+      'Le texte de ce modèle provient du code de son plugin et ne peut pas être modifié ici.',
     reload: 'Recharger',
     restore: 'Rétablir le texte intégré',
     restoreDescription:
@@ -149,7 +149,7 @@ const frFR: LocaleResource<typeof enUS> = {
   nav: {
     notifications: 'Notifications',
     notificationsDescription:
-      'Channels, notification kinds and the delivery log.',
+      'Canaux, modèles de notification, paramètres d’exécution et journal d’envois.',
     preferencesDescription: 'Choose how you receive each kind of notification.',
   },
   authorization: {
@@ -157,15 +157,17 @@ const frFR: LocaleResource<typeof enUS> = {
     title: 'Notifications',
     read: 'Consulter',
     manage: 'Gérer',
+    configure: 'Configurer',
   },
   settings: {
     title: 'Notifications',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
+      'Les canaux d’envoi des notifications, les modèles envoyés par le système et chaque envoi. Les canaux et les paramètres d’exécution se modifient ici lorsque l’application le permet.',
     tabs: {
       channels: 'Channels',
-      kinds: 'Notification kinds',
+      kinds: 'Modèles de notification',
       deliveries: 'Delivery log',
+      runtime: 'Paramètres d’exécution',
     },
     loading: 'Loading…',
     retryLoad: 'Retry',
@@ -177,11 +179,59 @@ const frFR: LocaleResource<typeof enUS> = {
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
-    failedBadge: '{{count}} échecs',
     refresh: 'Actualiser',
+    form: {
+      discardTitle: 'Abandonner les modifications non enregistrées ?',
+      discardDescription:
+        'Vos modifications ne sont pas enregistrées. Si vous continuez, elles seront perdues.',
+      keepEditing: 'Continuer la modification',
+      discard: 'Abandonner les modifications',
+      save: 'Enregistrer',
+      unsaved: 'Modifications non enregistrées',
+      choose: 'Choisir…',
+      useDefault: 'Par défaut',
+      keepSecret: 'Inchangé',
+      notSet: 'Non défini',
+      generate: 'Générer',
+      advanced: 'Avancé',
+      setByEnvironment: 'Défini par la variable d’environnement {{name}}',
+      errors: {
+        required: 'Obligatoire.',
+        range: 'Saisissez une valeur de {{min}} à {{max}}.',
+        whole: 'Saisissez un nombre entier.',
+        rateLimit:
+          'Saisissez au moins 1 requête et une fenêtre de 1 à 86400 secondes, en nombres entiers.',
+        name: 'Commencez par une lettre et n’utilisez que des lettres, chiffres, - ou _ ; aucun autre canal ne doit porter ce nom.',
+        invalid: 'Vérifiez cette valeur.',
+      },
+    },
+    change: {
+      restart: 'Prend effet après le redémarrage de l’application.',
+      shadowed:
+        'Pas encore utilisé : la variable d’environnement {{name}} le définit toujours.',
+      overridden: 'Pas encore utilisé : le déploiement le définit toujours.',
+    },
+    runtime: {
+      requests: 'requêtes',
+      requestsPer: 'fois par',
+      window: 'fenêtre',
+      seconds: 'secondes',
+      saved: 'Paramètres d’exécution enregistrés',
+      saveFailed: 'Les paramètres n’ont pas pu être enregistrés.',
+      readonly: {
+        unavailable:
+          'La configuration de cette application ne peut pas être modifiée ici.',
+        storeDisabled:
+          'L’enregistrement des paramètres ici est désactivé pour cette application. Modifiez-les dans config.yml puis redémarrez.',
+        permission:
+          'Vous pouvez consulter ces paramètres, mais pas les modifier.',
+      },
+      generated:
+        'Une nouvelle clé est saisie. Après enregistrement et redémarrage, chaque navigateur doit réactiver le push.',
+      locked: 'Verrouillé par le déploiement.',
+    },
   },
   channels: {
-    builtin: 'Built in · no setup required',
     guideTitle: 'Comment ajouter ou modifier un canal',
     promptTitle: 'Consigne pour un agent de développement',
     copied: 'Prompt copied.',
@@ -208,29 +258,16 @@ const frFR: LocaleResource<typeof enUS> = {
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
-      name: 'Channel',
-      type: 'Type and configuration',
+      name: 'Nom',
+      type: 'Type',
       contributor: 'Provided by',
-      last24h: 'Last 24 hours',
+      last24h: 'Envois des dernières 24 heures',
+      status: 'Statut',
+      actions: 'Actions',
     },
-    reachesUsers: 'Reaches users',
-    groupOnly: 'Group or address only',
-    disabled: 'Disabled',
     failedCount: '{{count}} failed',
     acceptedCount: '{{count}} accepted',
     test: 'Test',
-    fromConfig: 'From config.yml',
-    fromDefault: 'Default',
-    delivery: {
-      title: 'Delivery',
-      retry: 'Retries',
-      noRetry: 'Nouvelle tentative : aucune après un échec',
-      retryValue:
-        'Nouvelle tentative : jusqu’à {{count}} essais après un échec, toutes les {{seconds}} s',
-      retryHint: 'Set with notification.retry in config.yml.',
-      jobs: 'Jobs',
-      jobsHint: 'Deliveries run as background jobs on this configuration.',
-    },
     howTo: 'Channel configuration guide',
     howToHint:
       'Ajoutez un canal sous notification.channels dans config.yml et redémarrez l’application. Seuls les types de canal des plugins installés sont listés ; gardez les secrets dans des variables d’environnement.',
@@ -243,37 +280,25 @@ const frFR: LocaleResource<typeof enUS> = {
     testSent:
       'Test accepté · enregistrement {{id}}. Les compteurs des dernières 24 heures sont à jour.',
     testFailed: 'The test could not be sent.',
-    acceptedLabel: '· acceptées',
     attention: 'À vérifier',
     builtinBadge: 'Intégré',
     config: {
-      audience: 'Destinataires',
-      description:
-        'Issu de notification.channels.{{name}} dans config.yml, en lecture seule. Les modifications s’appliquent après un redémarrage.',
-      disabled: 'Désactivé (enabled: false)',
       enabled: 'Activé',
       howToChange: 'Comment modifier',
       name: 'Nom du canal',
       secretHint:
         'Les secrets indiquent seulement s’ils sont définis, jamais leur contenu.',
       set: 'Défini',
-      settings: 'Paramètres',
-      status: 'Statut',
       type: 'Type',
       unset: 'Non défini',
     },
-    configured: 'Canaux configurés',
-    configuredHint:
-      'Issu de notification.channels dans config.yml ; les modifications s’appliquent après un redémarrage',
     copy: 'Copier',
     emptyHint:
-      'L’e-mail, les bots de groupe, les SMS et les notifications push s’ajoutent sous notification.channels dans config.yml et apparaissent ici après un redémarrage.',
-    emptyTitle: 'Aucun autre canal pour l’instant',
-    howToAdd: 'Comment ajouter un canal',
-    noFailures: 'Aucun échec',
+      'Les canaux e-mail, robot de groupe, SMS et push navigateur apparaissent ici une fois ajoutés.',
+    emptyTitle: 'Aucun canal pour l’instant',
     pendingCount: 'En attente ou nouvel essai {{count}}',
     showDeliveries: 'Voir le journal des envois',
-    testDisabled: 'Le canal est désactivé dans config.yml.',
+    testDisabled: 'Le canal est désactivé.',
     testSending: 'Envoi…',
     testToEmail:
       'Envoie un e-mail de test uniquement à l’adresse de votre compte. Il apparaît dans le journal des envois.',
@@ -282,10 +307,53 @@ const frFR: LocaleResource<typeof enUS> = {
     testToPhone:
       'Envoie un SMS de test uniquement à votre numéro vérifié. Il apparaît dans le journal des envois.',
     testUnsupported: 'Ce type de canal ne peut pas envoyer de test.',
-    unknownCount: 'Résultat inconnu {{count}}',
-    viewConfig: 'Voir la configuration de {{channel}}',
     yamlCopied: 'Exemple de configuration copié.',
     yamlTitle: 'Exemple de config.yml',
+    add: 'Ajouter un canal',
+    search: 'Rechercher des canaux',
+    allTypes: 'Tous les types',
+    allStatuses: 'Tous les statuts',
+    health: {
+      normal: 'Normal',
+      attention: 'À vérifier',
+      disabled: 'Désactivé',
+    },
+    total: '{{count}} au total',
+    noMatches: 'Aucun canal ne correspond à ces filtres.',
+    actionsFor: 'Actions pour {{name}}',
+    edit: 'Modifier',
+    view: 'Voir',
+    delete: 'Supprimer',
+    deleted: '{{name}} supprimé',
+    deleteFailed: 'Le canal n’a pas pu être supprimé.',
+    deleteTitle: 'Supprimer {{name}} ?',
+    deleteDescription:
+      'Après le redémarrage de l’application, plus aucune notification n’est envoyée par ce canal. Son journal d’envois est conservé.',
+    form: {
+      addTitle: 'Ajouter un canal',
+      editTitle: 'Modifier le canal',
+      viewTitle: 'Détails du canal',
+      addHint:
+        'Choisissez un type et renseignez ses paramètres. Le canal démarre au redémarrage de l’application.',
+      nameHint:
+        'Le nom sous lequel les modèles et le journal d’envois le désignent. Il ne peut pas être modifié ensuite.',
+      enabledHint:
+        'Un canal désactivé n’envoie rien et ne peut pas être testé.',
+      saved: '{{name}} enregistré',
+      saveFailed: 'Le canal n’a pas pu être enregistré.',
+      secretHint: 'Les secrets ne sont plus affichés après l’enregistrement.',
+      readonly: {
+        builtin:
+          'La boîte de réception intégrée ne nécessite aucune configuration.',
+        config: 'Ce canal est défini dans config.yml : il se modifie là.',
+        code: 'Ce canal est défini par le code de l’application.',
+        permission: 'Vous pouvez consulter ce canal, mais pas le modifier.',
+        storeDisabled:
+          'L’enregistrement des paramètres ici est désactivé pour cette application. Modifiez ce canal dans config.yml puis redémarrez.',
+        locked:
+          'Le déploiement verrouille ce canal : il ne peut pas être modifié ici.',
+      },
+    },
   },
   kinds: {
     policies: {
@@ -303,7 +371,7 @@ const frFR: LocaleResource<typeof enUS> = {
     adjustableShort: 'Modifiable par chacun',
     notAdjustableShort: 'Non modifiable',
     policyHint:
-      'Toujours : impossible à désactiver. Activé ou désactivé par défaut : modifiable dans Paramètres personnels › Notifications. Le plugin qui enregistre chaque type déclare sa politique de canaux.',
+      'Toujours : impossible à désactiver. Activé ou désactivé par défaut : modifiable dans Paramètres personnels › Notifications. Le plugin qui enregistre chaque modèle déclare sa politique de canal.',
     senderSelects:
       'L’expéditeur choisit les canaux et envoie directement aux canaux configurés',
   },
@@ -326,7 +394,7 @@ const frFR: LocaleResource<typeof enUS> = {
       accepted: 'Accepted',
     },
     channel: 'Channel',
-    kind: 'Notification kind',
+    kind: 'Modèle de notification',
     time: 'Time',
     ranges: {
       '24h': 'Last 24 hours',
@@ -364,7 +432,7 @@ const frFR: LocaleResource<typeof enUS> = {
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
     allChannels: 'Tous les canaux',
-    allKinds: 'Tous les types',
+    allKinds: 'Tous les modèles de notification',
     clearFilters: 'Effacer les filtres',
     clearSearch: 'Effacer la recherche',
     copied: 'Copié.',

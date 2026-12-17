@@ -1,0 +1,641 @@
+import { ApiClientError } from '@nocobase/app-client';
+import { cn } from 'cn';
+import {
+  ChevronRightIcon,
+  CircleAlertIcon,
+  FileTextIcon,
+  InfoIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
+import {
+  useId,
+  useState,
+  type FormEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+
+import {
+  NOTIFICATION_CHANNEL_NAME_PATTERN,
+  type NotificationSettingFieldView,
+  type NotificationSettingsConfiguration,
+} from '../../shared/settings.js';
+import { Button } from '../components/ui/button.js';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '../components/ui/collapsible.js';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog.js';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '../components/ui/field.js';
+import { Input } from '../components/ui/input.js';
+import { Spinner } from '../components/ui/spinner.js';
+import { Switch } from '../components/ui/switch.js';
+import { failedFields, failureMessage, useNotificationText } from '../text.js';
+import type {
+  NotificationChannelTypeInfo,
+  NotificationChannelView,
+} from './api.js';
+import { useChannelTypeDisplay } from './channel-display.js';
+import { useDiscardConfirm, useSavedToast } from './guards.js';
+import { useSettingsApi } from './hooks.js';
+import { OptionSelect, SettingInput } from './setting-fields.js';
+import {
+  settingChanged,
+  settingDraft,
+  settingValue,
+  type SettingDraft,
+} from './setting-values.js';
+import { ChannelTypeIcon } from './shared.js';
+
+interface ChannelForm {
+  readonly type: string;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly values: Readonly<Record<string, SettingDraft>>;
+}
+
+type FieldProblem =
+  'required' | 'range' | 'whole' | 'rateLimit' | 'name' | 'invalid';
+
+/** The fields shown for the form's values: those whose `when` matches. */
+function shownFields(
+  fields: readonly NotificationSettingFieldView[],
+  values: ChannelForm['values'],
+): readonly NotificationSettingFieldView[] {
+  return fields.filter(
+    (field) => !field.when || values[field.when.field] === field.when.equals,
+  );
+}
+
+function initialForm(
+  channel: NotificationChannelView | undefined,
+  type: NotificationChannelTypeInfo | undefined,
+): ChannelForm {
+  const fields = type?.fields ?? [];
+  const saved = channel?.config?.values ?? {};
+  return {
+    type: channel?.type ?? type?.type ?? '',
+    name: channel?.name ?? '',
+    enabled:
+      typeof saved.enabled === 'boolean'
+        ? saved.enabled
+        : (channel?.enabled ?? true),
+    values: Object.fromEntries(
+      fields.map((field) => [field.key, settingDraft(field, saved[field.key])]),
+    ),
+  };
+}
+
+/** What is wrong with the form, by field; a secret is only required when the channel is added. */
+function formProblems(
+  form: ChannelForm,
+  fields: readonly NotificationSettingFieldView[],
+  creating: boolean,
+  names: readonly string[],
+): Readonly<Record<string, FieldProblem>> {
+  const problems: Record<string, FieldProblem> = {};
+  if (creating) {
+    const name = form.name.trim();
+    if (!name) problems.name = 'required';
+    else if (
+      !NOTIFICATION_CHANNEL_NAME_PATTERN.test(name) ||
+      names.includes(name)
+    )
+      problems.name = 'name';
+  }
+  for (const field of shownFields(fields, form.values)) {
+    const draft = form.values[field.key] ?? settingDraft(field, undefined);
+    const result = settingValue(field, draft);
+    if ('error' in result) problems[field.key] = result.error;
+    else if (
+      field.required &&
+      result.value === null &&
+      (creating || field.input !== 'secret')
+    )
+      problems[field.key] = 'required';
+  }
+  return problems;
+}
+
+/**
+ * Adds a channel, or changes or only shows one: its type's fields as the plugin that provides it declares them, with
+ * what should be fixed above them. Secrets are never shown; one left empty keeps its value.
+ */
+export function ChannelFormDialog({
+  channel,
+  types,
+  names,
+  configuration,
+  onClose,
+  onSaved,
+  onConflict,
+  onGuide,
+}: {
+  /** The channel to change or show; absent to add one. */
+  readonly channel?: NotificationChannelView;
+  /** Every channel type the server describes; one is added only when it is `addable`. */
+  readonly types: readonly NotificationChannelTypeInfo[];
+  /** The names in use, which a new channel cannot take. */
+  readonly names: readonly string[];
+  readonly configuration?: NotificationSettingsConfiguration;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+  /** Somebody else saved first: load the channels again. */
+  readonly onConflict: () => void;
+  /** Opens the guide to changing channels in config.yml, when they cannot be changed here. */
+  readonly onGuide?: (type: string) => void;
+}): ReactElement {
+  const { t } = useNotificationText();
+  const api = useSettingsApi();
+  const display = useChannelTypeDisplay();
+  const showSaved = useSavedToast();
+  const formId = useId();
+  const creating = channel === undefined;
+  const addable = types.filter((item) => item.addable);
+  const typeOf = (name: string) => types.find((item) => item.type === name);
+  const editable = creating || channel.config?.editable === true;
+  const [state, setState] = useState(() => {
+    const start = initialForm(
+      channel,
+      creating ? addable[0] : typeOf(channel.type),
+    );
+    return { initial: start, values: start, revision: configuration?.revision };
+  });
+  // Somebody else saved first: go over the channel as it is now and keep what was changed here.
+  if (
+    !creating &&
+    configuration?.revision !== undefined &&
+    state.revision !== configuration.revision
+  ) {
+    const latest = initialForm(channel, typeOf(channel.type));
+    const changed = Object.fromEntries(
+      Object.entries(state.values.values).filter(([key, value]) =>
+        settingChanged(state.initial.values[key] ?? '', value),
+      ),
+    );
+    setState({
+      initial: latest,
+      values: {
+        ...latest,
+        ...(state.values.enabled !== state.initial.enabled
+          ? { enabled: state.values.enabled }
+          : {}),
+        values: { ...latest.values, ...changed },
+      },
+      revision: configuration.revision,
+    });
+  }
+  const { initial, values: form } = state;
+  const type = typeOf(form.type);
+  const fields = type?.fields ?? [];
+  const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const [rejected, setRejected] = useState<readonly string[]>([]);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const discard = useDiscardConfirm(editable && dirty);
+  const problems = formProblems(form, fields, creating, names);
+  const shown = shownFields(fields, form.values);
+  const readonlyFields = new Set(channel?.config?.readonlyFields ?? []);
+  const environment = channel?.config?.environment ?? {};
+  const set = (change: Partial<ChannelForm>) => {
+    setError(undefined);
+    setRejected([]);
+    setState((current) => ({
+      ...current,
+      values: { ...current.values, ...change },
+    }));
+  };
+  const setValue = (key: string, value: SettingDraft) =>
+    set({ values: { ...form.values, [key]: value } });
+  const problemOf = (key: string): FieldProblem | undefined =>
+    (submitted ? problems[key] : undefined) ??
+    (rejected.includes(key) ? 'invalid' : undefined);
+  const close = () => {
+    if (!saving) discard.confirm(onClose);
+  };
+  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (saving || !editable) return;
+    setSubmitted(true);
+    setError(undefined);
+    const wrong = Object.keys(problems);
+    if (wrong.length) {
+      if (shown.some((field) => field.advanced && wrong.includes(field.key)))
+        setAdvancedOpen(true);
+      return;
+    }
+    const payload: Record<string, string | number | boolean | null> = {};
+    for (const field of shown) {
+      const draft = form.values[field.key];
+      if (draft === undefined) continue;
+      if (!creating && !settingChanged(initial.values[field.key] ?? '', draft))
+        continue;
+      const result = settingValue(field, draft);
+      if ('error' in result) continue;
+      const { value } = result;
+      if (field.input === 'secret' && value === null) continue;
+      if (creating && value === null) continue;
+      if (value !== null && typeof value === 'object') continue;
+      payload[field.key] = value;
+    }
+    setSaving(true);
+    try {
+      const change = creating
+        ? await api.createChannel({
+            name: form.name.trim(),
+            type: form.type,
+            ...(form.enabled ? {} : { enabled: false }),
+            values: payload as Record<string, string | number | boolean>,
+          })
+        : await api.updateChannel(channel.name, {
+            revision: configuration?.revision ?? '',
+            ...(form.enabled !== initial.enabled
+              ? { enabled: form.enabled }
+              : {}),
+            values: payload,
+          });
+      showSaved(
+        t('channels.form.saved', {
+          name: creating ? form.name.trim() : channel.name,
+        }),
+        change,
+      );
+      onSaved();
+    } catch (cause) {
+      setError(failureMessage(cause, t('channels.form.saveFailed')));
+      setRejected(failedFields(cause));
+      if (cause instanceof ApiClientError && cause.status === 409) onConflict();
+    } finally {
+      setSaving(false);
+    }
+  };
+  const issues = channel?.enabled ? (channel.issues ?? []) : [];
+  const readonlyNote = editable
+    ? undefined
+    : readonlyReason(channel, configuration, t);
+  const fieldRow = (field: NotificationSettingFieldView): ReactElement => {
+    const id = `${formId}-${field.key}`;
+    const problem = problemOf(field.key);
+    const variable = environment[field.key];
+    const options =
+      field.input === 'select'
+        ? [
+            ...(field.required
+              ? []
+              : [{ value: '', label: t('settings.form.useDefault') }]),
+            ...(field.options ?? []),
+          ]
+        : undefined;
+    const descriptionId = field.description ? `${id}-description` : undefined;
+    const control = (
+      <SettingInput
+        field={field}
+        id={id}
+        value={form.values[field.key] ?? settingDraft(field, undefined)}
+        onChange={(value) => setValue(field.key, value)}
+        disabled={!editable || saving || readonlyFields.has(field.key)}
+        invalid={problem !== undefined}
+        describedBy={descriptionId}
+        secretSet={channel?.config?.secrets[field.key]}
+        options={options}
+      />
+    );
+    return (
+      <Field
+        key={field.key}
+        data-invalid={problem ? true : undefined}
+        className={cn(
+          field.input === 'switch' && 'flex-row items-start gap-3 *:w-auto',
+        )}
+      >
+        {field.input === 'switch' ? (
+          <>
+            {control}
+            <div className='grid gap-1'>
+              <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
+              {field.description ? (
+                <FieldDescription id={descriptionId}>
+                  {field.description}
+                </FieldDescription>
+              ) : null}
+            </div>
+          </>
+        ) : (
+          <>
+            <FieldLabel htmlFor={id}>
+              {field.label}
+              {field.required && (creating || field.input !== 'secret') ? (
+                <span aria-hidden='true' className='text-destructive'>
+                  *
+                </span>
+              ) : null}
+            </FieldLabel>
+            {control}
+            {field.description ? (
+              <FieldDescription id={descriptionId}>
+                {field.description}
+              </FieldDescription>
+            ) : null}
+          </>
+        )}
+        {variable ? (
+          <FieldDescription>
+            {t('settings.form.setByEnvironment', { name: variable })}
+          </FieldDescription>
+        ) : null}
+        {problem ? (
+          <FieldError>
+            {t(`settings.form.errors.${problem}`, {
+              min: field.min,
+              max: field.max,
+            })}
+          </FieldError>
+        ) : null}
+      </Field>
+    );
+  };
+  const basic = shown.filter((field) => !field.advanced);
+  const advanced = shown.filter((field) => field.advanced);
+  const title = creating
+    ? t('channels.form.addTitle')
+    : editable
+      ? t('channels.form.editTitle')
+      : t('channels.form.viewTitle');
+  return (
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+      open
+      disablePointerDismissal={saving}
+    >
+      <DialogContent className='flex flex-col sm:max-w-xl'>
+        <DialogHeader>
+          <DialogTitle className='flex items-center gap-2'>
+            {channel ? (
+              <ChannelTypeIcon channel={channel} className='size-4' />
+            ) : null}
+            {title}
+          </DialogTitle>
+          {channel ? (
+            <DialogDescription>
+              {display.typeName(channel)} ·{' '}
+              <code className='break-all'>{channel.name}</code>
+            </DialogDescription>
+          ) : (
+            <DialogDescription>{t('channels.form.addHint')}</DialogDescription>
+          )}
+        </DialogHeader>
+        <form
+          className='-mx-6 -mb-5 min-h-0 overflow-y-auto px-6 pb-5'
+          id={formId}
+          noValidate
+          onSubmit={(event) => void submit(event)}
+        >
+          <FieldGroup className='gap-4'>
+            {error ? (
+              <p
+                className='flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2.5 text-sm text-destructive'
+                role='alert'
+              >
+                <TriangleAlertIcon
+                  aria-hidden='true'
+                  className='mt-0.5 size-4 shrink-0'
+                />
+                {error}
+              </p>
+            ) : null}
+            {issues.length ? (
+              <ul
+                className='grid gap-1.5 rounded-lg border border-(--status-warning)/30 bg-(--status-warning-background) px-4 py-2.5 text-sm text-(--status-warning)'
+                role='note'
+                aria-label={t('channels.attention')}
+              >
+                {issues.map((issue) => (
+                  <li className='flex items-start gap-2' key={issue.message}>
+                    <CircleAlertIcon
+                      aria-hidden='true'
+                      className='mt-0.5 size-4 shrink-0'
+                    />
+                    {issue.message}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {readonlyNote ? (
+              <p
+                className='flex items-start gap-2 rounded-lg border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground'
+                role='note'
+              >
+                <InfoIcon
+                  aria-hidden='true'
+                  className='mt-0.5 size-4 shrink-0'
+                />
+                {readonlyNote}
+              </p>
+            ) : null}
+            <div className='grid items-start gap-4 sm:grid-cols-2'>
+              <Field>
+                <FieldLabel id={`${formId}-type`}>
+                  {t('channels.config.type')}
+                </FieldLabel>
+                <OptionSelect
+                  aria-labelledby={`${formId}-type`}
+                  disabled={!creating || saving}
+                  onValueChange={(next) => {
+                    const nextType = typeOf(next);
+                    set({
+                      type: next,
+                      values: initialForm(undefined, nextType).values,
+                    });
+                    setSubmitted(false);
+                  }}
+                  options={(creating ? addable : [type ?? channel]).flatMap(
+                    (item) =>
+                      item
+                        ? [{ value: item.type, label: display.typeName(item) }]
+                        : [],
+                  )}
+                  value={form.type}
+                />
+              </Field>
+              <Field data-invalid={problemOf('name') ? true : undefined}>
+                <FieldLabel htmlFor={`${formId}-name`}>
+                  {t('channels.config.name')}
+                  {creating ? (
+                    <span aria-hidden='true' className='text-destructive'>
+                      *
+                    </span>
+                  ) : null}
+                </FieldLabel>
+                <Input
+                  id={`${formId}-name`}
+                  aria-invalid={problemOf('name') ? true : undefined}
+                  aria-describedby={`${formId}-name-description`}
+                  autoComplete='off'
+                  disabled={!creating || saving}
+                  placeholder='ops-email'
+                  value={form.name}
+                  onChange={(event) => set({ name: event.target.value })}
+                />
+                {creating ? (
+                  <FieldDescription id={`${formId}-name-description`}>
+                    {t('channels.form.nameHint')}
+                  </FieldDescription>
+                ) : null}
+                {problemOf('name') ? (
+                  <FieldError>
+                    {t(`settings.form.errors.${problemOf('name')}`)}
+                  </FieldError>
+                ) : null}
+              </Field>
+            </div>
+            <Field className='flex-row items-start gap-3 *:w-auto'>
+              <Switch
+                id={`${formId}-enabled`}
+                checked={form.enabled}
+                disabled={!editable || saving || readonlyFields.has('enabled')}
+                onCheckedChange={(enabled) => set({ enabled })}
+              />
+              <div className='grid gap-1'>
+                <FieldLabel htmlFor={`${formId}-enabled`}>
+                  {t('channels.config.enabled')}
+                </FieldLabel>
+                <FieldDescription>
+                  {t('channels.form.enabledHint')}
+                </FieldDescription>
+              </div>
+            </Field>
+            {basic.map(fieldRow)}
+            {!fields.length && channel ? (
+              <SummaryRows channel={channel} />
+            ) : null}
+            {advanced.length ? (
+              <Collapsible onOpenChange={setAdvancedOpen} open={advancedOpen}>
+                <CollapsibleTrigger className='flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground'>
+                  <ChevronRightIcon
+                    aria-hidden='true'
+                    className={cn(
+                      'size-4 transition-transform',
+                      advancedOpen && 'rotate-90',
+                    )}
+                  />
+                  {t('settings.form.advanced')}
+                </CollapsibleTrigger>
+                <CollapsibleContent className='mt-4 grid gap-4'>
+                  {advanced.map(fieldRow)}
+                </CollapsibleContent>
+              </Collapsible>
+            ) : null}
+            {fields.some((field) => field.input === 'secret') ? (
+              <p className='text-xs text-muted-foreground'>
+                {t(
+                  creating
+                    ? 'channels.form.secretHint'
+                    : 'channels.config.secretHint',
+                )}
+              </p>
+            ) : null}
+          </FieldGroup>
+        </form>
+        <DialogFooter>
+          {onGuide && !editable && channel ? (
+            <Button
+              className='sm:mr-auto'
+              onClick={() => onGuide(channel.type)}
+              variant='outline'
+            >
+              <FileTextIcon aria-hidden='true' />
+              {t('channels.config.howToChange')}
+            </Button>
+          ) : null}
+          {editable ? (
+            <>
+              <Button disabled={saving} onClick={close} variant='outline'>
+                {t('common.cancel')}
+              </Button>
+              <Button disabled={saving} form={formId} type='submit'>
+                {saving ? <Spinner aria-hidden /> : null}
+                {t('settings.form.save')}
+              </Button>
+            </>
+          ) : (
+            <Button onClick={onClose}>{t('common.close')}</Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+      {discard.dialog}
+    </Dialog>
+  );
+}
+
+/** Why a channel cannot be changed here, in a sentence. */
+function readonlyReason(
+  channel: NotificationChannelView | undefined,
+  configuration: NotificationSettingsConfiguration | undefined,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): ReactNode {
+  if (!channel) return undefined;
+  if (channel.channelType === 'in-app')
+    return t('channels.form.readonly.builtin');
+  if (!configuration || !channel.config)
+    return t('channels.form.readonly.config');
+  if (!configuration.canConfigure)
+    return t('channels.form.readonly.permission');
+  const reason = channel.config.readonlyReason;
+  if (reason === 'storeDisabled' || !configuration.storeEnabled)
+    return t('channels.form.readonly.storeDisabled');
+  if (reason === 'locked') return t('channels.form.readonly.locked');
+  return t(
+    channel.config.source === 'code'
+      ? 'channels.form.readonly.code'
+      : 'channels.form.readonly.config',
+  );
+}
+
+/** The settings a channel type without form fields reports, with secrets only as set or not. */
+function SummaryRows({
+  channel,
+}: {
+  readonly channel: NotificationChannelView;
+}): ReactElement | null {
+  const { t, text } = useNotificationText();
+  if (!channel.summary.length) return null;
+  return (
+    <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 rounded-lg border p-4 text-sm'>
+      {channel.summary.map((item) => (
+        <div className='contents' key={text(item.label)}>
+          <dt className='text-muted-foreground'>{text(item.label)}</dt>
+          <dd className='min-w-0'>
+            {item.status === 'unset' ? (
+              <span className='text-(--status-warning)'>
+                {t('channels.config.unset')}
+              </span>
+            ) : item.status === 'set' ? (
+              t('channels.config.set')
+            ) : (
+              <code className='break-all'>{item.value}</code>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

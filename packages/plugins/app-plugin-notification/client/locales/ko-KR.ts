@@ -14,7 +14,7 @@ const koKR: LocaleResource<typeof enUS> = {
     coverage:
       '시스템이 자동으로 보내는 알림과 그 내용입니다. 워크플로나 사용자 코드가 직접 보내는 알림은 포함되지 않습니다.',
     filters: '템플릿 필터',
-    search: '템플릿 검색',
+    search: '알림 템플릿 검색',
     category: '분류',
     channel: '채널',
     all: '전체',
@@ -30,7 +30,7 @@ const koKR: LocaleResource<typeof enUS> = {
     singleLocale: '{{language}}로만 보냅니다.',
     status: '발송 채널',
     statusHelp:
-      '채널 정책은 플러그인이 선언하며 여기서는 읽기 전용입니다. "설정됨"은 config.yml에 사용 가능한 채널이 있다는 뜻일 뿐, 전달을 보장하지 않습니다.',
+      '채널 정책은 플러그인이 선언하며 여기에서는 읽기 전용입니다. "설정됨"은 같은 종류의 활성 채널이 구성되어 있다는 뜻일 뿐 전송 성공을 보장하지 않습니다.',
     configured: '설정됨',
     unconfigured: '설정 안 됨',
     enabled: '켜짐',
@@ -41,7 +41,7 @@ const koKR: LocaleResource<typeof enUS> = {
     synthetic: '가상의 예시 데이터를 사용하며 보내지 않습니다.',
     preview: '미리 보기',
     technical: '기술 정보',
-    templateId: '템플릿 ID',
+    templateId: '알림 템플릿 ID',
     package: '패키지',
     channelTypes: {
       inApp: '앱 내 메시지',
@@ -67,10 +67,10 @@ const koKR: LocaleResource<typeof enUS> = {
     editForbidden: '문구를 변경하려면 관리 권한이 필요합니다.',
     insertVariable: '변수 삽입',
     keepEditing: '계속 편집',
-    kind: '알림 유형',
+    kind: '알림 템플릿',
     noChannel: '채널 없음',
     notEditable:
-      '이 알림 유형의 문구는 플러그인 코드가 제공하므로 여기서 변경할 수 없습니다.',
+      '이 템플릿의 문구는 플러그인 코드에서 제공되어 여기에서 변경할 수 없습니다.',
     reload: '다시 불러오기',
     restore: '기본 문구로 복원',
     restoreDescription:
@@ -140,8 +140,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   nav: {
     notifications: '알림',
-    notificationsDescription:
-      'Channels, notification kinds and the delivery log.',
+    notificationsDescription: '채널, 알림 템플릿, 실행 설정, 전송 기록.',
     preferencesDescription: 'Choose how you receive each kind of notification.',
   },
   authorization: {
@@ -149,15 +148,17 @@ const koKR: LocaleResource<typeof enUS> = {
     title: '알림',
     read: '보기',
     manage: '관리',
+    configure: '구성',
   },
   settings: {
     title: '알림',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
+      '알림을 보내는 채널, 시스템이 보내는 알림 템플릿, 모든 전송 기록입니다. 애플리케이션이 허용하면 채널과 실행 설정을 여기에서 바로 변경할 수 있습니다.',
     tabs: {
       channels: 'Channels',
-      kinds: 'Notification kinds',
+      kinds: '알림 템플릿',
       deliveries: 'Delivery log',
+      runtime: '실행 설정',
     },
     loading: 'Loading…',
     retryLoad: 'Retry',
@@ -168,11 +169,56 @@ const koKR: LocaleResource<typeof enUS> = {
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
-    failedBadge: '{{count}} 실패',
     refresh: '새로 고침',
+    form: {
+      discardTitle: '저장하지 않은 변경 사항을 버릴까요?',
+      discardDescription:
+        '변경 사항이 아직 저장되지 않았습니다. 계속하면 사라집니다.',
+      keepEditing: '계속 편집',
+      discard: '변경 사항 버리기',
+      save: '저장',
+      unsaved: '저장하지 않은 변경 사항',
+      choose: '선택하세요',
+      useDefault: '기본값',
+      keepSecret: '변경 안 함',
+      notSet: '설정 안 됨',
+      generate: '생성',
+      advanced: '고급',
+      setByEnvironment: '환경 변수 {{name}}(으)로 설정됨',
+      errors: {
+        required: '필수 항목입니다.',
+        range: '{{min}}~{{max}} 사이의 값을 입력하세요.',
+        whole: '정수를 입력하세요.',
+        rateLimit: '1 이상의 횟수와 1~86400초의 시간 창을 정수로 입력하세요.',
+        name: '영문자로 시작하고 영문자, 숫자, -, _만 사용하며 다른 채널과 이름이 겹치지 않아야 합니다.',
+        invalid: '이 값을 확인하세요.',
+      },
+    },
+    change: {
+      restart: '애플리케이션을 다시 시작하면 적용됩니다.',
+      shadowed:
+        '아직 사용되지 않음: 환경 변수 {{name}}이(가) 계속 설정하고 있습니다.',
+      overridden: '아직 사용되지 않음: 배포 구성이 계속 설정하고 있습니다.',
+    },
+    runtime: {
+      requests: '횟수',
+      requestsPer: '회 /',
+      window: '시간 창',
+      seconds: '초',
+      saved: '실행 설정을 저장했습니다',
+      saveFailed: '설정을 저장하지 못했습니다.',
+      readonly: {
+        unavailable: '이 애플리케이션의 구성은 여기에서 변경할 수 없습니다.',
+        storeDisabled:
+          '이 애플리케이션에서는 여기에서 설정을 저장할 수 없습니다. config.yml에서 변경한 뒤 다시 시작하세요.',
+        permission: '이 설정을 볼 수는 있지만 변경할 수는 없습니다.',
+      },
+      generated:
+        '새 키를 입력했습니다. 저장하고 다시 시작하면 모든 브라우저에서 푸시를 다시 켜야 합니다.',
+      locked: '배포 구성에서 잠겨 있습니다.',
+    },
   },
   channels: {
-    builtin: 'Built in · no setup required',
     guideTitle: '채널 추가 또는 변경 방법',
     promptTitle: '개발 에이전트용 프롬프트',
     copied: 'Prompt copied.',
@@ -197,28 +243,16 @@ const koKR: LocaleResource<typeof enUS> = {
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
-      name: 'Channel',
-      type: 'Type and configuration',
+      name: '이름',
+      type: '유형',
       contributor: 'Provided by',
-      last24h: 'Last 24 hours',
+      last24h: '최근 24시간 전송',
+      status: '상태',
+      actions: '작업',
     },
-    reachesUsers: 'Reaches users',
-    groupOnly: 'Group or address only',
-    disabled: 'Disabled',
     failedCount: '{{count}} failed',
     acceptedCount: '{{count}} accepted',
     test: 'Test',
-    fromConfig: 'From config.yml',
-    fromDefault: 'Default',
-    delivery: {
-      title: 'Delivery',
-      retry: 'Retries',
-      noRetry: '발송 재시도: 실패 후 재시도 안 함',
-      retryValue: '발송 재시도: 실패 후 최대 {{count}}회, {{seconds}}초 간격',
-      retryHint: 'Set with notification.retry in config.yml.',
-      jobs: 'Jobs',
-      jobsHint: 'Deliveries run as background jobs on this configuration.',
-    },
     howTo: 'Channel configuration guide',
     howToHint:
       'config.yml의 notification.channels에 채널을 추가하고 애플리케이션을 재시작하세요. 설치된 플러그인이 제공하는 채널 유형만 표시합니다. 비밀 값은 환경 변수에 두세요.',
@@ -231,36 +265,24 @@ const koKR: LocaleResource<typeof enUS> = {
     testSent:
       '테스트가 접수되었습니다 · 기록 {{id}}. 최근 24시간 집계가 갱신되었습니다.',
     testFailed: 'The test could not be sent.',
-    acceptedLabel: '· 접수',
     attention: '확인 필요',
     builtinBadge: '기본 제공',
     config: {
-      audience: '발송 대상',
-      description:
-        'config.yml의 notification.channels.{{name}}에서 읽으며 읽기 전용입니다. 변경 사항은 재시작 후 적용됩니다.',
-      disabled: '사용 안 함 (enabled: false)',
       enabled: '사용 중',
       howToChange: '변경 방법',
       name: '채널 이름',
       secretHint: '비밀 값은 설정 여부만 표시하고 내용은 표시하지 않습니다.',
       set: '설정됨',
-      settings: '설정',
-      status: '상태',
       type: '유형',
       unset: '설정 안 됨',
     },
-    configured: '구성된 채널',
-    configuredHint:
-      'config.yml의 notification.channels에서 읽음, 변경 사항은 재시작 후 적용',
     copy: '복사',
     emptyHint:
-      '이메일, 그룹 봇, SMS, 브라우저 푸시는 config.yml의 notification.channels에 추가하며 재시작 후 여기에 표시됩니다.',
-    emptyTitle: '아직 다른 채널이 없습니다',
-    howToAdd: '채널 추가 방법',
-    noFailures: '실패 없음',
+      '이메일, 그룹 봇, SMS, 브라우저 푸시 채널을 추가하면 여기에 표시됩니다.',
+    emptyTitle: '아직 채널이 없습니다',
     pendingCount: '대기/재시도 중 {{count}}',
     showDeliveries: '발송 기록 보기',
-    testDisabled: '이 채널은 config.yml에서 사용 중지되었습니다.',
+    testDisabled: '채널이 비활성화되어 있습니다.',
     testSending: '보내는 중…',
     testToEmail:
       '계정 이메일 주소로만 테스트 이메일 1통을 보내고 발송 기록에 남깁니다.',
@@ -269,10 +291,51 @@ const koKR: LocaleResource<typeof enUS> = {
     testToPhone:
       '인증된 휴대폰 번호로만 테스트 문자 1건을 보내고 발송 기록에 남깁니다.',
     testUnsupported: '이 채널 유형은 테스트를 보낼 수 없습니다.',
-    unknownCount: '결과 알 수 없음 {{count}}',
-    viewConfig: '{{channel}} 구성 보기',
     yamlCopied: '구성 예시를 복사했습니다.',
     yamlTitle: 'config.yml 예시',
+    add: '채널 추가',
+    search: '채널 검색',
+    allTypes: '모든 유형',
+    allStatuses: '모든 상태',
+    health: {
+      normal: '정상',
+      attention: '확인 필요',
+      disabled: '비활성화됨',
+    },
+    total: '총 {{count}}개',
+    noMatches: '필터와 일치하는 채널이 없습니다.',
+    actionsFor: '{{name}} 작업',
+    edit: '편집',
+    view: '보기',
+    delete: '삭제',
+    deleted: '{{name}}을(를) 삭제했습니다',
+    deleteFailed: '채널을 삭제하지 못했습니다.',
+    deleteTitle: '{{name}}을(를) 삭제할까요?',
+    deleteDescription:
+      '애플리케이션을 다시 시작하면 이 채널로 알림이 전송되지 않습니다. 전송 기록은 유지됩니다.',
+    form: {
+      addTitle: '채널 추가',
+      editTitle: '채널 편집',
+      viewTitle: '채널 상세',
+      addHint:
+        '유형을 선택하고 설정을 입력하세요. 채널은 애플리케이션을 다시 시작하면 동작합니다.',
+      nameHint:
+        '알림 템플릿과 전송 기록에서 이 채널을 가리키는 이름입니다. 나중에 바꿀 수 없습니다.',
+      enabledHint:
+        '비활성화된 채널은 아무것도 보내지 않으며 테스트할 수 없습니다.',
+      saved: '{{name}}을(를) 저장했습니다',
+      saveFailed: '채널을 저장하지 못했습니다.',
+      secretHint: '비밀 값은 저장 후 다시 표시되지 않습니다.',
+      readonly: {
+        builtin: '기본 제공 받은편지함은 설정이 필요 없습니다.',
+        config: '이 채널은 config.yml에서 정의되어 그곳에서 변경해야 합니다.',
+        code: '이 채널은 애플리케이션 코드에서 정의되었습니다.',
+        permission: '이 채널을 볼 수는 있지만 변경할 수는 없습니다.',
+        storeDisabled:
+          '이 애플리케이션에서는 여기에서 설정을 저장할 수 없습니다. config.yml에서 이 채널을 변경한 뒤 다시 시작하세요.',
+        locked: '배포 구성에서 이 채널을 잠가 여기에서 변경할 수 없습니다.',
+      },
+    },
   },
   kinds: {
     policies: {
@@ -290,7 +353,7 @@ const koKR: LocaleResource<typeof enUS> = {
     adjustableShort: '사용자가 변경 가능',
     notAdjustableShort: '사용자가 변경 불가',
     policyHint:
-      '항상: 사용자가 끌 수 없습니다. 기본 켜짐/꺼짐: 개인 설정 › 알림에서 변경할 수 있습니다. 채널 정책은 알림 유형을 등록한 플러그인이 선언합니다.',
+      '항상: 끌 수 없습니다. 기본 켜짐/꺼짐: 개인 설정 › 알림에서 바꿀 수 있습니다. 채널 정책은 각 템플릿을 등록한 플러그인이 선언합니다.',
     senderSelects: '발신자가 채널을 선택해 구성된 채널로 바로 발송',
   },
   channelTypes: {
@@ -312,7 +375,7 @@ const koKR: LocaleResource<typeof enUS> = {
       accepted: 'Accepted',
     },
     channel: 'Channel',
-    kind: 'Notification kind',
+    kind: '알림 템플릿',
     time: 'Time',
     ranges: {
       '24h': 'Last 24 hours',
@@ -350,7 +413,7 @@ const koKR: LocaleResource<typeof enUS> = {
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
     allChannels: '모든 채널',
-    allKinds: '모든 알림 유형',
+    allKinds: '모든 알림 템플릿',
     clearFilters: '필터 지우기',
     clearSearch: '검색 지우기',
     copied: '복사했습니다.',

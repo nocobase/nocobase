@@ -177,7 +177,7 @@ describe('notification email configuration migration', () => {
     },
   );
 
-  it('checks dynamic webhook and SMS entries while protecting inbox and jobs', async () => {
+  it('checks dynamic webhook and SMS entries while protecting the inbox', async () => {
     const config = new AppConfig();
     await config.loadAll();
     const factory = defineMailChannelsConfig({
@@ -237,9 +237,11 @@ describe('notification email configuration migration', () => {
     await expect(
       preview('notification.channels.inbox', webhook),
     ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
-    await expect(preview('notification.jobs', 'custom')).rejects.toMatchObject({
-      code: 'CONFIG_PATH_NOT_WRITABLE',
-    });
+    await expect(preview('notification.jobs', 'custom')).resolves.toMatchObject(
+      {
+        takesEffect: 'restart',
+      },
+    );
   });
 
   it('rejects SMTP authentication when its password is missing', async () => {

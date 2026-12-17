@@ -71,6 +71,7 @@ test('checks notification read and manage on settings routes, and preferences on
     '/notifications/kinds/fixture.assigned',
     '/notifications/deliveries',
     '/notifications/logs',
+    '/notifications/runtimeSettings',
   ];
   const test = () =>
     person.fetch('/notifications/channels/fixture/test', json('POST', {}));
@@ -126,9 +127,11 @@ test('checks notification read and manage on settings routes, and preferences on
   ]);
   expect(JSON.stringify(channels)).not.toContain('secret-token');
   expect(channels.meta.delivery.retry).toMatchObject({ maxAttempts: 1 });
+  // The fixture type declares no fields, so it is listed but not added on the page.
   expect(channels.meta.channelTypes).toContainEqual({
     type: 'fixture-user',
     channelType: 'fixture-user',
+    addable: false,
   });
 
   expect((await test()).status).toBe(403);
@@ -142,6 +145,33 @@ test('checks notification read and manage on settings routes, and preferences on
   ).toBe(403);
 
   await grant('notification-managers', ['manage']);
+  // Changing the configuration takes `configure`, which neither reading nor managing grants.
+  for (const [path, method, body] of [
+    [
+      '/notifications/channels',
+      'POST',
+      { name: 'ops', type: 'fixture-user', values: {} },
+    ],
+    [
+      '/notifications/channels/fixture',
+      'PATCH',
+      { revision: '0', enabled: false },
+    ],
+    ['/notifications/channels/fixture', 'DELETE', undefined],
+    ['/notifications/runtimeSettings', 'PATCH', { revision: '0', values: {} }],
+  ] as const)
+    expect({
+      path,
+      method,
+      status: (
+        await person.fetch(
+          path,
+          body === undefined
+            ? { method, headers: { origin: 'http://localhost' } }
+            : json(method, body),
+        )
+      ).status,
+    }).toEqual({ path, method, status: 403 });
   const tested = await test();
   expect(tested.status).toBe(200);
   await vi.waitFor(() =>

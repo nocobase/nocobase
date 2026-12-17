@@ -84,9 +84,7 @@ function SheetContent({
             }
           >
             <XIcon />
-            <span className='sr-only'>
-              {closeLabel ?? t('common.close')}
-            </span>
+            <span className='sr-only'>{closeLabel ?? t('common.close')}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>

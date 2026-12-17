@@ -14,6 +14,7 @@ export const NOTIFICATION_SETTINGS_TABS = [
   'channels',
   'kinds',
   'deliveries',
+  'runtime',
 ] as const;
 type Tab = (typeof NOTIFICATION_SETTINGS_TABS)[number];
 
@@ -51,6 +52,12 @@ interface NotificationSettingsState {
   selectKind: (id: string | null) => void;
   selectDelivery: (id: string | null) => void;
   changeFilter: DeliveriesTabProps['onFilterChange'];
+  /** Whether the dialog adding a channel is open. */
+  adding: boolean;
+  setAdding: (adding: boolean) => void;
+  /** The channel type the `config.yml` guide is open at, `''` for the first; `null` while it is closed. */
+  guide: string | null;
+  openGuide: (guide: string | null) => void;
 }
 
 /** Load channel summaries and kinds, and manage the settings deep links. */
@@ -64,6 +71,8 @@ export function useNotificationSettings(): NotificationSettingsState {
   );
   const [kinds, reloadKinds] = useLoaded(() => api.kinds(), 'kinds');
   const [revision, setRevision] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [guide, setGuide] = useState<string | null>(null);
   const failures =
     loaded.state === 'ready'
       ? loaded.data.data.reduce(
@@ -132,6 +141,10 @@ export function useNotificationSettings(): NotificationSettingsState {
     filter,
     selectedKind,
     selectedDelivery,
+    adding,
+    setAdding,
+    guide,
+    openGuide: setGuide,
     selectKind: (id) => select('kindId', id),
     selectDelivery: (id) => select('delivery', id),
     changeFilter: (change) =>
