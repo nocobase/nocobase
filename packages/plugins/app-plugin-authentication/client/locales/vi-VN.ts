@@ -314,6 +314,7 @@ const viVN: LocaleResource<typeof enUS> = {
         'Không thể đổi các cài đặt này khi ứng dụng đang chạy. Hãy đổi trong config.yml rồi khởi động lại.',
       errors: {
         range: 'Nhập một số nguyên từ {{min}} đến {{max}}.',
+        durationRange: 'Nhập khoảng thời gian từ {{min}} đến {{max}}.',
         minAboveMax: 'Độ dài tối thiểu không được lớn hơn độ dài tối đa.',
         updateAgeAboveExpiry: 'Không được dài hơn thời gian giữ đăng nhập.',
         noVerificationSender:

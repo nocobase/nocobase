@@ -320,6 +320,7 @@ const deDE: LocaleResource<typeof enUS> = {
         'Diese Einstellungen können während des Betriebs nicht geändert werden. Ändern Sie sie in config.yml und starten Sie neu.',
       errors: {
         range: 'Geben Sie eine ganze Zahl von {{min}} bis {{max}} ein.',
+        durationRange: 'Geben Sie eine Dauer von {{min}} bis {{max}} ein.',
         minAboveMax:
           'Die Mindestlänge darf nicht größer als die Höchstlänge sein.',
         updateAgeAboveExpiry: 'Darf nicht länger sein als die Anmeldedauer.',

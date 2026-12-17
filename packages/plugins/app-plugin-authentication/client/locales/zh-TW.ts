@@ -289,6 +289,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '應用程式執行時無法修改這些設定。請在 config.yml 中修改並重新啟動。',
       errors: {
         range: '請輸入 {{min}} 到 {{max}} 之間的整數。',
+        durationRange: '請輸入 {{min}} 到 {{max}} 之間的時長。',
         minAboveMax: '最短長度不能大於最長長度。',
         updateAgeAboveExpiry: '不能長於登入有效期。',
         noVerificationSender:

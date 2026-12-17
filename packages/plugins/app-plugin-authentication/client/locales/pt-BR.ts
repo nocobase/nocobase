@@ -324,6 +324,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Estas configurações não podem ser alteradas com o aplicativo em execução. Altere-as no config.yml e reinicie.',
       errors: {
         range: 'Informe um número inteiro de {{min}} a {{max}}.',
+        durationRange: 'Informe uma duração de {{min}} a {{max}}.',
         minAboveMax: 'O comprimento mínimo não pode ser maior que o máximo.',
         updateAgeAboveExpiry: 'Não pode ser maior que a duração da sessão.',
         noVerificationSender:

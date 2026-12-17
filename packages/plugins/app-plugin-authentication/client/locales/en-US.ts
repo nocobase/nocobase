@@ -311,6 +311,7 @@ const messages = {
         'These settings can’t be changed while the application runs. Change them in config.yml and restart.',
       errors: {
         range: 'Enter a whole number from {{min}} to {{max}}.',
+        durationRange: 'Enter a length of time from {{min}} to {{max}}.',
         minAboveMax:
           'The minimum length can’t be greater than the maximum length.',
         updateAgeAboveExpiry:

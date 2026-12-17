@@ -314,6 +314,7 @@ const idID: LocaleResource<typeof enUS> = {
         'Pengaturan ini tidak bisa diubah saat aplikasi berjalan. Ubah di config.yml lalu mulai ulang.',
       errors: {
         range: 'Masukkan bilangan bulat dari {{min}} sampai {{max}}.',
+        durationRange: 'Masukkan durasi dari {{min}} sampai {{max}}.',
         minAboveMax: 'Panjang minimum tidak boleh lebih dari panjang maksimum.',
         updateAgeAboveExpiry: 'Tidak boleh lebih lama dari durasi sesi masuk.',
         noVerificationSender:

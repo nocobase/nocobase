@@ -81,7 +81,7 @@ vi.mock('@nocobase/app-client', () => {
   };
 });
 
-const { MethodsTab, RegistrationTab, PasswordTab } =
+const { MethodsTab, RegistrationTab, PasswordTab, SessionTab } =
   await import('../../pages/authentication-settings-page-content.js');
 const { ApiClientError } = await import('@nocobase/app-client');
 // The shared page frame, marked so a test can tell it from a hand-written one with the same markup.
@@ -508,6 +508,11 @@ function editable(
       enabled: open(settings.passwordReset.enabled),
       mailer: open(settings.passwordReset.mailer),
     },
+    session: {
+      ...settings.session,
+      expiresIn: open(settings.session.expiresIn),
+      updateAge: open(settings.session.updateAge),
+    },
   };
 }
 
@@ -586,6 +591,54 @@ describe('the registration section', () => {
       },
     ]);
     expect(onSaved).toHaveBeenCalledWith(saved);
+  });
+
+  it('keeps the rows as they are while a save is on its way, with its inputs waiting', async () => {
+    i18n.resource = enUS;
+    let answer: (value: unknown) => void = () => undefined;
+    api.request = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    show(
+      <RegistrationTab
+        settings={editable(['auth.emailAndPassword.requireEmailVerification'])}
+      />,
+    );
+    const lockedNotes = () =>
+      screen.queryAllByText(/Can’t be changed here/u).length;
+    expect(lockedNotes()).toBe(1);
+    const signUp = screen.getByRole('switch', {
+      name: 'People can register themselves',
+    });
+    fireEvent.click(signUp);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await act(() => Promise.resolve());
+
+    expect(signUp).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('switch', { name: 'Signed in right after registering' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(lockedNotes()).toBe(1);
+    expect(
+      screen
+        .getByText('AUTH_REQUIRE_EMAIL_VERIFICATION')
+        .closest('[data-setting]'),
+    ).toHaveAttribute('data-setting', 'requireEmailVerification');
+
+    await act(async () => {
+      answer({
+        data: {
+          settings: editable([
+            'auth.emailAndPassword.requireEmailVerification',
+          ]),
+          change: { takesEffect: 'now', shadowed: [] },
+        },
+      });
+      await Promise.resolve();
+    });
+    expect(signUp).not.toHaveAttribute('aria-disabled', 'true');
+    expect(lockedNotes()).toBe(1);
   });
 
   it('refuses email verification at once while nothing sends the email', () => {
@@ -668,5 +721,53 @@ describe('the password section', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('最短长度')).toBeInTheDocument();
+  });
+});
+
+describe('the session section', () => {
+  Element.prototype.scrollIntoView ??= () => undefined;
+
+  it('states the allowed range of a duration as lengths of time', () => {
+    i18n.resource = enUS;
+    api.request = vi.fn();
+    show(
+      <SessionTab
+        settings={{
+          ...editable(),
+          session: {
+            ...editable().session,
+            cookie: {
+              secure: true,
+              sameSite: 'lax',
+              httpOnly: true,
+              origin: fromFile('auth.session.cookie'),
+            },
+          },
+          security: {
+            ...settings.security,
+            signingKeys: {
+              kind: 'authSecret',
+              origin: fromFile('auth.secret'),
+              versions: [],
+              currentVersion: null,
+              legacySecret: false,
+            },
+            encryptOAuthTokens: {
+              value: false,
+              origin: fromFile('auth.encryptOAuthTokens'),
+            },
+          },
+        }}
+      />,
+    );
+    const expiresIn = screen.getByRole('textbox', {
+      name: 'Stay signed in for',
+    });
+    fireEvent.change(expiresIn, { target: { value: '400' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.request).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^Enter a length of time from 5 minutes to 365 days\.$/u,
+    );
   });
 });

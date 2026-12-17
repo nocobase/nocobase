@@ -284,6 +284,7 @@ const zhCN: AuthenticationResource = {
       noStore: '应用运行时不能修改这些设置。请在 config.yml 中修改并重启。',
       errors: {
         range: '请输入 {{min}} 到 {{max}} 之间的整数。',
+        durationRange: '请输入 {{min}} 到 {{max}} 之间的时长。',
         minAboveMax: '最短长度不能大于最长长度。',
         updateAgeAboveExpiry: '不能长于登录有效期。',
         noVerificationSender:

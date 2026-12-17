@@ -327,6 +327,7 @@ const frFR: LocaleResource<typeof enUS> = {
         'Ces réglages ne peuvent pas être modifiés pendant que l’application tourne. Modifiez-les dans config.yml et redémarrez.',
       errors: {
         range: 'Saisissez un nombre entier de {{min}} à {{max}}.',
+        durationRange: 'Saisissez une durée de {{min}} à {{max}}.',
         minAboveMax:
           'La longueur minimale ne peut pas dépasser la longueur maximale.',
         updateAgeAboveExpiry: 'Ne peut pas dépasser la durée de connexion.',

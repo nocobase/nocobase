@@ -309,6 +309,7 @@ const koKR: LocaleResource<typeof enUS> = {
         '애플리케이션 실행 중에는 이 설정을 바꿀 수 없습니다. config.yml에서 바꾼 뒤 다시 시작하세요.',
       errors: {
         range: '{{min}}부터 {{max}}까지의 정수를 입력하세요.',
+        durationRange: '{{min}}부터 {{max}}까지의 시간을 입력하세요.',
         minAboveMax: '최소 길이는 최대 길이보다 클 수 없습니다.',
         updateAgeAboveExpiry: '로그인 유지 기간보다 길 수 없습니다.',
         noVerificationSender:

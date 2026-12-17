@@ -324,6 +324,7 @@ const esES: LocaleResource<typeof enUS> = {
         'Estos ajustes no se pueden cambiar mientras la aplicación está en marcha. Cámbialos en config.yml y reinicia.',
       errors: {
         range: 'Introduce un número entero entre {{min}} y {{max}}.',
+        durationRange: 'Introduce una duración entre {{min}} y {{max}}.',
         minAboveMax: 'La longitud mínima no puede ser mayor que la máxima.',
         updateAgeAboveExpiry:
           'No puede ser mayor que la duración de la sesión.',

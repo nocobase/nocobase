@@ -329,6 +329,7 @@ const ruRU: LocaleResource<typeof enUS> = {
         'Эти настройки нельзя менять во время работы приложения. Измените их в config.yml и перезапустите.',
       errors: {
         range: 'Введите целое число от {{min}} до {{max}}.',
+        durationRange: 'Введите длительность от {{min}} до {{max}}.',
         minAboveMax: 'Минимальная длина не может быть больше максимальной.',
         updateAgeAboveExpiry: 'Не может быть дольше срока входа.',
         noVerificationSender:

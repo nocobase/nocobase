@@ -313,6 +313,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         'アプリケーションの実行中はこれらの設定を変更できません。config.yml で変更して再起動してください。',
       errors: {
         range: '{{min}} から {{max}} までの整数を入力してください。',
+        durationRange: '{{min}} から {{max}} までの時間を入力してください。',
         minAboveMax: '最小の長さは最大の長さを超えられません。',
         updateAgeAboveExpiry: 'サインインの有効期間より長くはできません。',
         noVerificationSender:

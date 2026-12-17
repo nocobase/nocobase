@@ -51,6 +51,8 @@ export interface SettingsEditor {
   readonly set: (changes: SettingsDraft) => void;
   /** Whether a saved value of this setting would be the one in use. */
   readonly editable: (key: SettingKey) => boolean;
+  /** Whether a save is on its way: inputs wait for it without becoming read-only. */
+  readonly saving: boolean;
   readonly error: (key: SettingKey) => SettingError | undefined;
   readonly id: (key: SettingKey) => string;
 }
@@ -135,8 +137,8 @@ export function SettingsForm({
     values: form.values,
     canEdit,
     set,
-    editable: (key) =>
-      canEdit && settingOf(settings, key).editable === true && !saving,
+    editable: (key) => canEdit && settingOf(settings, key).editable === true,
+    saving,
     // Email verification without a sender is wrong the moment it is turned on; the rest once saving is tried.
     error: (key) =>
       submitted || key === 'requireEmailVerification'
@@ -283,7 +285,7 @@ function inputProps(editor: SettingsEditor, key: SettingKey) {
   return {
     id,
     name: key,
-    disabled: !editor.editable(key),
+    disabled: !editor.editable(key) || editor.saving,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': error ? `${id}-error` : `${id}-description`,
   };
@@ -293,10 +295,13 @@ function FieldMessage({
   editor,
   name,
   values,
+  message = {},
 }: {
   readonly editor: SettingsEditor;
   readonly name: SettingKey;
   readonly values?: Readonly<Record<string, unknown>>;
+  /** The message to show for an error instead of its own, such as a range of durations rather than numbers. */
+  readonly message?: Partial<Record<SettingError, string>>;
 }): ReactElement | null {
   const { t } = useAuthenticationTranslation();
   const error = editor.error(name);
@@ -307,7 +312,7 @@ function FieldMessage({
       id={`${editor.id(name)}-error`}
       role='alert'
     >
-      {t(`settings.form.errors.${error}`, values)}
+      {t(`settings.form.errors.${message[error] ?? error}`, values)}
     </p>
   );
 }
@@ -486,7 +491,12 @@ export function DurationSetting({
       ) : (
         text
       )}
-      <FieldMessage editor={editor} name={name} values={limits} />
+      <FieldMessage
+        editor={editor}
+        message={{ range: 'durationRange' }}
+        name={name}
+        values={limits}
+      />
     </SettingsRow>
   );
 }
