@@ -56,6 +56,16 @@ function: Mobile dialogs and drawers
     "expected": "Back dismisses details, returns to the conversation list, then closes the panel. Dragging details to the right also returns to the conversation."
   },
   {
+    "key": "mobile-overlays.plugin-dialog",
+    "title": "A user closes a dialog opened from a built-in plugin page with Back",
+    "expected": "The dialog closes and the plugin page stays visible; the next Back leaves the page."
+  },
+  {
+    "key": "mobile-overlays.code-scroll",
+    "title": "A user scrolls a wide code block in an Agents conversation",
+    "expected": "The code scrolls sideways while the conversation and its details stay as they were."
+  },
+  {
     "key": "mobile-overlays.keyboard",
     "title": "A user writes a message after dismissing conversation details on an iPhone",
     "expected": "The composer and its send control remain visible above the software keyboard, and the message area still supports horizontal code scrolling and text selection.",
