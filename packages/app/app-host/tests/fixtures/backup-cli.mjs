@@ -127,12 +127,16 @@ switch (command) {
       fail('RESTORE_IMPORT_FAILED', 'The database import failed.', {
         connections: [{ name: 'main', status: 'rolled-back' }],
       });
-    writeFileSync(
-      path.join(storage, 'data.txt'),
-      JSON.parse(readFileSync(file, 'utf8')).data,
-    );
+    const archive = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(path.join(storage, 'data.txt'), archive.data);
+    // Like `@nocobase/backup`, `--files-only` leaves each database in the archive untouched and reports it skipped.
     succeed({
-      connections: filesOnly ? [] : [{ name: 'main', status: 'restored' }],
+      connections: filesOnly
+        ? archive.manifest.connections.map(({ name }) => ({
+            name,
+            status: 'skipped',
+          }))
+        : [{ name: 'main', status: 'restored' }],
       disks: [{ name: 'local', status: 'restored' }],
       missingFiles: [],
     });

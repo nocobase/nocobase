@@ -363,9 +363,11 @@ export class HostBackups {
         `App "${appId}" has no backup "${options.backupId}" on this Host`,
         'BACKUP_NOT_FOUND',
       );
-    if (Boolean(backup.filesOnly) !== Boolean(options.filesOnly))
+    // A files-only archive has no databases to restore. A complete one may restore only its files, leaving the
+    // databases the App uses as they are, such as an external database that kept running after the backup.
+    if (backup.filesOnly && !options.filesOnly)
       throw new HostManagementError(
-        `Backup "${backup.backupId}" requires the same filesOnly setting for creation and restore`,
+        `Backup "${backup.backupId}" was created without databases; restore it with filesOnly`,
         'BACKUP_INCOMPLETE',
       );
     if (!backup.complete)
@@ -399,7 +401,8 @@ export class HostBackups {
         `${runner.backupsDir}/${archiveName(backup.backupId)}`,
         '--sha256',
         sha256,
-        ...(options.filesOnly ? ['--files-only'] : []),
+        // Verified as it was created: a complete archive is checked against the App's databases too.
+        ...(backup.filesOnly ? ['--files-only'] : []),
         '--json',
       ]);
     } finally {

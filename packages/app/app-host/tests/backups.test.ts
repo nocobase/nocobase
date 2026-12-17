@@ -330,6 +330,33 @@ describe('backups on a managed Host', () => {
     ]);
   });
 
+  it('restores only the files of a complete backup, verifying it against the databases first', async () => {
+    await host.applyDeployment(spec('whole-d', withCli));
+    await data('original');
+    const backup = await host.createBackup!('demo', {
+      operationId: 'whole-b',
+      scope,
+    });
+    expect(backup).not.toHaveProperty('filesOnly');
+    await data('later');
+    await commands();
+    const result = await host.restoreBackup!('demo', {
+      scope,
+      backupId: backup.backupId,
+      deployment: spec('whole-r', withCli),
+      operationId: 'whole-r',
+      filesOnly: true,
+    });
+    expect(result.restore).toMatchObject({
+      connections: [{ name: 'main', status: 'skipped' }],
+    });
+    expect(await data()).toBe('original');
+    expect(await commands()).toEqual([
+      'backup verify demo: true',
+      'backup restore --files-only demo: true',
+    ]);
+  });
+
   it('backs an App up with the configuration published since it was deployed, and restores it only with that one', async () => {
     const hold = path.join(root, 'config-hold');
     const deployment = spec('config-d', withCli, {
