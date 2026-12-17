@@ -784,7 +784,8 @@ export function quickSetLevel(
 /**
  * The state of the checkbox that sets objects at once: `all` while every action Enable all turns on is on, `none` while
  * nothing is, `some` otherwise. Risky and managed actions are left out of `all`, so an object whose only off actions
- * are high risk still reads as fully set. Objects with nothing Enable all could turn on only count towards `some`.
+ * are high risk still reads as fully set. Targets with nothing Enable all could turn on, such as a module of high-risk
+ * actions only, read as `all` once every action that can be set is on.
  */
 export function quickSelection(
   targets: readonly PermissionObject[],
@@ -793,12 +794,27 @@ export function quickSelection(
   const actions = targets.flatMap((object) => object.actions);
   if (!actions.some((action) => grants[action.id])) return 'none';
   const settable = actions.filter((action) => !action.risk && !action.managed);
-  const everyObject = targets.every((object) =>
-    object.actions.some((action) => !action.risk && !action.managed),
-  );
-  return everyObject && settable.every((action) => grants[action.id])
+  const counted = settable.length
+    ? settable
+    : actions.filter((action) => !action.managed);
+  return counted.every((action) => grants[action.id]) ? 'all' : 'some';
+}
+
+/**
+ * What a click on the checkbox that sets objects at once does: Enable all while it would turn something on, otherwise
+ * Disable all, so a second click always takes back what is on even when risky actions stay off.
+ */
+export function quickToggle(
+  targets: readonly PermissionObject[],
+  grants: PermissionGrants,
+): PermissionQuickSet {
+  return targets.some((object) =>
+    object.actions.some(
+      (action) => !action.risk && !action.managed && !grants[action.id],
+    ),
+  )
     ? 'all'
-    : 'some';
+    : 'none';
 }
 
 /** One quick setting applied to several objects in turn, such as a whole group. */

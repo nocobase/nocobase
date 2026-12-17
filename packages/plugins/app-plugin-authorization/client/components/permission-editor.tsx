@@ -71,6 +71,7 @@ import {
   applyQuickSet,
   applyQuickSetMany,
   quickSelection,
+  quickToggle,
   quickSetManyRemovals,
   enableDefaults,
   menuActionCount,
@@ -2303,7 +2304,7 @@ export function PermissionEditor({
             disabled={readOnly || !settable}
             className={cn('mt-0.5', SELECT_BOX)}
             onCheckedChange={() =>
-              quick(object, selection === 'all' ? 'none' : 'all')
+              quick(object, quickToggle([object], value.grants))
             }
           />
           <div className='grid min-w-0 content-start gap-0.5'>
@@ -2501,7 +2502,7 @@ export function PermissionEditor({
             onCheckedChange={() =>
               quickMany(
                 page.objects,
-                selection === 'all' ? 'none' : 'all',
+                quickToggle(page.objects, value.grants),
                 page.label,
               )
             }
@@ -2705,7 +2706,7 @@ export function PermissionEditor({
                         onCheckedChange={() =>
                           quickMany(
                             targets,
-                            selection === 'all' ? 'none' : 'all',
+                            quickToggle(targets, value.grants),
                             group,
                           )
                         }
@@ -2799,9 +2800,7 @@ export function PermissionEditor({
                   onCheckedChange={() =>
                     quickMany(
                       objects,
-                      quickSelection(objects, value.grants) === 'all'
-                        ? 'none'
-                        : 'all',
+                      quickToggle(objects, value.grants),
                       words.selectAll,
                     )
                   }
@@ -2849,7 +2848,7 @@ export function PermissionEditor({
                         onCheckedChange={() =>
                           quickMany(
                             members,
-                            selection === 'all' ? 'none' : 'all',
+                            quickToggle(members, value.grants),
                             group,
                           )
                         }

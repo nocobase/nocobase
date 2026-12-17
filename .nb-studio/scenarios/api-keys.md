@@ -70,6 +70,11 @@ function: Personal and system API keys
     "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Activity lists the change."
   },
   {
+    "key": "api-keys.system-key-users-summary",
+    "title": "An administrator lets a system key view users",
+    "expected": "In the system key's System settings, selecting View users, the only operation Users offers a key, shows Users and Accounts & permissions as fully checked rather than partly, and no warning about assigning roles appears."
+  },
+  {
     "key": "api-keys.same-as-me-boundary",
     "title": "A member checks what a Same as me key inherits",
     "expected": "Choosing Same as me states that the key follows the member's role actions under all four layers of data rules, never includes page access or people-only actions, and cannot read the user directory without a Custom key that selects View users. The created key reads the plugin list but is refused the user directory, and its detail repeats this boundary.",
