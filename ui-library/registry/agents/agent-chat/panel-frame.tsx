@@ -111,6 +111,7 @@ export function ConversationPanelFrame({
     return () => element.removeEventListener('keydown', onKeyDown);
   }, [open, mode, setMode, setView, focusComposer, closeChat, mounted, mobile]);
 
+  // The phone panel is two back-gesture layers: the conversation returns to the list, the list closes the panel.
   useOverlayBackDismiss({ open: mobile && open, onDismiss: closeChat });
   useOverlayBackDismiss({
     open: mobile && open && panel.view === 'chat',

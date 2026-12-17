@@ -1,3 +1,4 @@
+import { useOverlayBackDismiss } from '@nocobase/app-client';
 import * as React from 'react';
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { XIcon } from 'lucide-react';
@@ -5,8 +6,12 @@ import { XIcon } from 'lucide-react';
 import { cn } from '../../lib/utils.js';
 import { Button } from './button.js';
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props): React.ReactElement {
-  return <SheetPrimitive.Root data-slot='sheet' {...props} />;
+function Sheet({
+  backDismiss,
+  ...props
+}: SheetPrimitive.Root.Props & { backDismiss?: boolean }): React.ReactElement {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return <SheetPrimitive.Root data-slot='sheet' {...props} {...dismiss} />;
 }
 
 function SheetPortal({
@@ -45,12 +50,12 @@ function SheetContent({
 }): React.ReactElement {
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay forceRender />
       <SheetPrimitive.Popup
         data-slot='sheet-content'
         data-side={side}
         className={cn(
-          'fixed inset-y-0 right-0 h-full w-full border-l z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm',
+          'fixed inset-y-0 right-0 h-full w-full border-l z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 max-md:data-[side=bottom]:pb-[env(safe-area-inset-bottom)] max-md:data-[side=right]:pb-[env(safe-area-inset-bottom)] max-md:data-[side=left]:pb-[env(safe-area-inset-bottom)] data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm',
           className,
         )}
         {...props}
@@ -62,7 +67,7 @@ function SheetContent({
             render={
               <Button
                 aria-label={closeLabel}
-                className='absolute top-3 right-3 size-9 p-0'
+                className='absolute top-3 right-3 size-9 p-0 max-sm:top-1 max-sm:right-1 max-sm:size-[44px]'
                 variant='ghost'
               />
             }
