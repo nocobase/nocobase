@@ -258,6 +258,31 @@ test.describe('phone overlay navigation', () => {
     );
     await page.goBack();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    // One tap closes the action sheet and opens a dialog; the dialog reuses the sheet's entry.
+    const entry = () =>
+      page.evaluate(() => {
+        const state = window.history.state as {
+          idx: number;
+          usr?: { nocobaseOverlayEntry?: { depth: number } };
+        };
+        return [state.idx, state.usr?.nocobaseOverlayEntry?.depth ?? 0];
+      });
+    const [index] = await entry();
+    await page.getByRole('button', { name: 'Actions' }).tap();
+    await expect(
+      page.getByRole('dialog', { name: 'Instance actions' }),
+    ).toBeVisible();
+    await page.getByText('Rename instance').tap();
+    const rename = page.getByRole('dialog', { name: 'Rename instance' });
+    await expect(rename).toBeVisible();
+    await page.getByLabel('New name').fill('Production');
+    await expect.poll(entry).toEqual([index + 1, 1]);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(rename).toBeVisible();
+    await screenshot(page, 'replace-top');
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(entry).toEqual([index, 0]);
     await page.getByRole('button', { name: 'Filters' }).tap();
     await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
     await screenshot(page, 'filters');
