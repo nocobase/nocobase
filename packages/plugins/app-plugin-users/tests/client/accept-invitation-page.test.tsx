@@ -29,6 +29,11 @@ const mocks = vi.hoisted(() => {
       },
     },
     preferenceSet: vi.fn(),
+    // Translates a key in a language; the key itself unless a test gives the language its own text.
+    translate: vi.fn(
+      (_language: string, key: string, _values?: Record<string, unknown>) =>
+        key,
+    ),
     session: {
       get: () => session,
       set: (value: typeof session) => {
@@ -61,10 +66,14 @@ vi.mock('@nocobase/i18n/client', async () => {
   const useCurrent = () =>
     useSyncExternalStore(mocks.locale.subscribe, mocks.locale.get);
   return {
-    useTranslation: () => ({
-      t: (key: string) => key,
-      i18n: { language: useCurrent() },
-    }),
+    useTranslation: () => {
+      const language = useCurrent();
+      return {
+        t: (key: string, values?: Record<string, unknown>) =>
+          mocks.translate(language, key, values),
+        i18n: { language },
+      };
+    },
     useLocale: () => ({
       locale: useCurrent(),
       locales: [
@@ -113,8 +122,14 @@ afterEach(() => {
   mocks.session.set(null);
   mocks.request.mockReset();
   mocks.preferenceSet.mockReset();
+  mocks.translate.mockReset();
+  mocks.translate.mockImplementation((_language, key) => key);
   act(() => mocks.locale.set('en-US'));
 });
+
+// A required field's label ends with its red mark, which is hidden from assistive technology.
+const NAME_LABEL = /^accept\.name\*?$/u;
+const PASSWORD_LABEL = /^accept\.password\*?$/u;
 
 function lookupAndAccept(locale: string | null) {
   mocks.request.mockImplementation(({ path }: { path: string }) =>
@@ -173,10 +188,10 @@ it("opens in the invitation's language and keeps the language on screen as the n
     expect((select as HTMLSelectElement).value).toBe('zh-CN'),
   );
   expect(mocks.preferenceSet).toHaveBeenCalledTimes(2);
-  fireEvent.change(screen.getByLabelText('accept.name'), {
+  fireEvent.change(screen.getByLabelText(NAME_LABEL), {
     target: { value: 'Kei' },
   });
-  fireEvent.change(screen.getByLabelText('accept.password'), {
+  fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
     target: { value: 'kei-password' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
@@ -260,10 +275,10 @@ it('sends an existing account to sign-in with a return path to the pending invit
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.change(await screen.findByLabelText('accept.name'), {
+  fireEvent.change(await screen.findByLabelText(NAME_LABEL), {
     target: { value: 'Nia' },
   });
-  fireEvent.change(screen.getByLabelText('accept.password'), {
+  fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
     target: { value: 'secret-password' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
@@ -325,10 +340,10 @@ it('allows registration from an invitation link without requesting email', async
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.change(await screen.findByLabelText('accept.name'), {
+  fireEvent.change(await screen.findByLabelText(NAME_LABEL), {
     target: { value: 'Recipient' },
   });
-  fireEvent.change(screen.getByLabelText('accept.password'), {
+  fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
     target: { value: 'manual-password' },
   });
   expect(
@@ -367,13 +382,13 @@ it.each(['', '  nia.admin  '])(
         </Routes>
       </MemoryRouter>,
     );
-    fireEvent.change(await screen.findByLabelText('accept.name'), {
+    fireEvent.change(await screen.findByLabelText(NAME_LABEL), {
       target: { value: 'Nia' },
     });
     fireEvent.change(screen.getByLabelText('accept.username'), {
       target: { value: username },
     });
-    fireEvent.change(screen.getByLabelText('accept.password'), {
+    fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
       target: { value: 'secret-password' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
@@ -390,6 +405,106 @@ it.each(['', '  nia.admin  '])(
     });
   },
 );
+
+it('marks name and password as required and shows every problem in the language on screen', async () => {
+  const { ApiClientError } = await import('@nocobase/app-client');
+  const refusal = (reason: string, status: number) =>
+    Object.assign(
+      new ApiClientError(reason, {
+        status,
+        method: 'POST',
+        url: '/api/users/invitations/accept',
+        reason,
+      }),
+      { reason },
+    );
+  mocks.translate.mockImplementation((language, key, values) =>
+    [language === 'zh-CN' ? 'zh' : '', key, values ? values.min : '']
+      .filter(Boolean)
+      .join(':'),
+  );
+  const accept = vi
+    .fn()
+    .mockRejectedValueOnce(refusal('USER_IDENTITY_CONFLICT', 409))
+    .mockRejectedValueOnce(refusal('INVITATION_EXPIRED', 410));
+  mocks.request.mockImplementation(({ path }: { path: string }) =>
+    path.endsWith('/lookup')
+      ? Promise.resolve({
+          data: {
+            email: 'nia@example.com',
+            inviterName: 'Ann',
+            summary: [],
+            expiresAt: '2099-01-01T00:00:00Z',
+          },
+        })
+      : accept(),
+  );
+  render(
+    <MemoryRouter initialEntries={['/invite/token-1']}>
+      <Routes>
+        <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  const name = await screen.findByLabelText(NAME_LABEL);
+  const username = screen.getByLabelText('accept.username');
+  const password = screen.getByLabelText(PASSWORD_LABEL);
+  for (const field of [name, password]) {
+    expect(field).toHaveAttribute('aria-required', 'true');
+    const mark = field.parentElement?.querySelector('label span');
+    expect(mark?.textContent).toBe('*');
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(mark).toHaveClass('text-destructive');
+  }
+  for (const label of ['accept.email', 'accept.username'])
+    expect(screen.getByLabelText(label)).not.toHaveAttribute('aria-required');
+  const switchTo = (language: string) => act(() => mocks.locale.set(language));
+  const submit = () =>
+    fireEvent.click(screen.getByRole('button', { name: /accept\.submit$/u }));
+
+  // A problem found before sending follows a language switch.
+  submit();
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'accept.nameRequired',
+  );
+  switchTo('zh-CN');
+  expect(screen.getByRole('alert').textContent).toBe('zh:accept.nameRequired');
+
+  // So does one with values.
+  fireEvent.change(name, { target: { value: 'Nia' } });
+  fireEvent.change(password, { target: { value: 'short' } });
+  submit();
+  expect(screen.getByRole('alert').textContent).toBe(
+    'zh:accept.passwordTooShort:8',
+  );
+  switchTo('en-US');
+  expect(screen.getByRole('alert').textContent).toBe(
+    'accept.passwordTooShort:8',
+  );
+
+  // And so do the server's refusals, under the username and above the button.
+  fireEvent.change(username, { target: { value: 'taken' } });
+  fireEvent.change(password, { target: { value: 'secret-password' } });
+  submit();
+  await vi.waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toBe(
+      'accept.errors.usernameConflict',
+    ),
+  );
+  switchTo('zh-CN');
+  expect(screen.getByRole('alert').textContent).toBe(
+    'zh:accept.errors.usernameConflict',
+  );
+  fireEvent.change(username, { target: { value: '' } });
+  submit();
+  await vi.waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toBe(
+      'zh:accept.errors.expired',
+    ),
+  );
+  switchTo('en-US');
+  expect(screen.getByRole('alert').textContent).toBe('accept.errors.expired');
+});
 
 it('shows identity conflicts under username and keeps every value for retry', async () => {
   const { ApiClientError } = await import('@nocobase/app-client');
@@ -422,13 +537,13 @@ it('shows identity conflicts under username and keeps every value for retry', as
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.change(await screen.findByLabelText('accept.name'), {
+  fireEvent.change(await screen.findByLabelText(NAME_LABEL), {
     target: { value: 'Nia' },
   });
   fireEvent.change(screen.getByLabelText('accept.username'), {
     target: { value: 'taken' },
   });
-  fireEvent.change(screen.getByLabelText('accept.password'), {
+  fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
     target: { value: 'secret-password' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
@@ -437,14 +552,14 @@ it('shows identity conflicts under username and keeps every value for retry', as
   expect(
     screen.getByLabelText('accept.username').getAttribute('aria-describedby'),
   ).toContain(error.id);
-  expect((screen.getByLabelText('accept.name') as HTMLInputElement).value).toBe(
+  expect((screen.getByLabelText(NAME_LABEL) as HTMLInputElement).value).toBe(
     'Nia',
   );
   expect(
     (screen.getByLabelText('accept.username') as HTMLInputElement).value,
   ).toBe('taken');
   expect(
-    (screen.getByLabelText('accept.password') as HTMLInputElement).value,
+    (screen.getByLabelText(PASSWORD_LABEL) as HTMLInputElement).value,
   ).toBe('secret-password');
   fireEvent.change(screen.getByLabelText('accept.username'), {
     target: { value: 'available' },
@@ -496,7 +611,7 @@ it('checks the username rule before sending and shows the server refusing a user
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.change(await screen.findByLabelText('accept.name'), {
+  fireEvent.change(await screen.findByLabelText(NAME_LABEL), {
     target: { value: 'Nia' },
   });
   const username = screen.getByLabelText('accept.username');
@@ -504,7 +619,7 @@ it('checks the username rule before sending and shows the server refusing a user
     'invite-username-hint',
   );
   fireEvent.change(username, { target: { value: 'zhang-san' } });
-  fireEvent.change(screen.getByLabelText('accept.password'), {
+  fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
     target: { value: 'secret-password' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
@@ -553,10 +668,10 @@ const acceptCalls = () =>
   ) as unknown as [{ json: Record<string, unknown> }][];
 
 async function fillInvitation(name: string) {
-  fireEvent.change(await screen.findByLabelText('accept.name'), {
+  fireEvent.change(await screen.findByLabelText(NAME_LABEL), {
     target: { value: name },
   });
-  fireEvent.change(screen.getByLabelText('accept.password'), {
+  fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
     target: { value: 'secret-password' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
@@ -577,7 +692,7 @@ it('locks the details of the request whose result was lost and retries only that
     'accept.outcomeUnknown',
   );
   // The details stay as they were sent until the first request's result is known.
-  for (const label of ['accept.name', 'accept.username', 'accept.password'])
+  for (const label of [NAME_LABEL, 'accept.username', PASSWORD_LABEL])
     expect(screen.getByLabelText(label)).toHaveProperty('readOnly', true);
   fireEvent.click(screen.getByRole('button', { name: 'management.retry' }));
   await screen.findByText('Joined');
@@ -675,8 +790,8 @@ it('hides account fields for the signed-in invited account', async () => {
   );
   await screen.findByRole('button', { name: 'accept.join' });
   expect(screen.queryByLabelText('accept.username')).toBeNull();
-  expect(screen.queryByLabelText('accept.name')).toBeNull();
-  expect(screen.queryByLabelText('accept.password')).toBeNull();
+  expect(screen.queryByLabelText(NAME_LABEL)).toBeNull();
+  expect(screen.queryByLabelText(PASSWORD_LABEL)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'accept.join' }));
   await act(async () => {});
   expect(mocks.request).toHaveBeenLastCalledWith(
@@ -699,10 +814,10 @@ it('accepts from an ejected copy with its own layout', async () => {
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.change(await screen.findByLabelText('accept.name'), {
+  fireEvent.change(await screen.findByLabelText(NAME_LABEL), {
     target: { value: 'Kei' },
   });
-  fireEvent.change(screen.getByLabelText('accept.password'), {
+  fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
     target: { value: 'kei-password' },
   });
   expect(screen.getByText('Acme terms apply.')).toBeTruthy();

@@ -35,6 +35,24 @@ import {
 
 const MIN_PASSWORD = 8;
 
+/**
+ * A message kept as its translation key and values rather than as text, so a problem already on screen follows the
+ * page's language switch.
+ */
+interface InvitationMessage {
+  readonly key: string;
+  readonly values?: Readonly<Record<string, unknown>>;
+}
+
+/** The red mark after a required field's label; the field itself carries `aria-required`. */
+function RequiredMark(): ReactElement {
+  return (
+    <span aria-hidden='true' className='text-destructive'>
+      *
+    </span>
+  );
+}
+
 /** The invitation page's language switch; renders nothing when the application has one language. */
 export function InvitationLanguageSelect(): ReactElement | null {
   const { t } = useTranslation(USERS_NAMESPACE);
@@ -139,9 +157,9 @@ export function InvitationAcceptForm({
   const login = usePasswordLogin();
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
-  const [usernameProblem, setUsernameProblem] = useState<string>();
+  const [usernameProblem, setUsernameProblem] = useState<InvitationMessage>();
   const [password, setPassword] = useState('');
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<InvitationMessage>();
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<'signedUp' | 'existing' | 'created'>();
   // What was sent when its result was lost: the only thing "Retry" sends until the result is known. The fields stay
@@ -240,15 +258,15 @@ export function InvitationAcceptForm({
       error instanceof ApiClientError &&
       error.reason === 'USER_IDENTITY_CONFLICT'
     )
-      setUsernameProblem(t('accept.errors.usernameConflict'));
+      setUsernameProblem({ key: 'accept.errors.usernameConflict' });
     else if (
       !invitedSession &&
       error instanceof ApiClientError &&
       error.reason === 'INVALID_USERNAME'
     ) {
-      setUsernameProblem(t(USERNAME_MESSAGES.invalid));
+      setUsernameProblem({ key: USERNAME_MESSAGES.invalid });
       document.getElementById('invite-username')?.focus();
-    } else setProblem(t(`accept.errors.${errorKey(error)}`));
+    } else setProblem({ key: `accept.errors.${errorKey(error)}` });
   };
 
   /**
@@ -270,7 +288,7 @@ export function InvitationAcceptForm({
       } catch (error) {
         if (outcomeUnknown(error)) {
           setUncertain(input);
-          setProblem(t('accept.outcomeUnknown'));
+          setProblem({ key: 'accept.outcomeUnknown' });
           return;
         }
         setUncertain(undefined);
@@ -289,7 +307,7 @@ export function InvitationAcceptForm({
       setUncertain(undefined);
       await joined(accepted.existingAccount, input.password);
     } catch (error) {
-      setProblem(t(`accept.errors.${errorKey(error)}`));
+      setProblem({ key: `accept.errors.${errorKey(error)}` });
     } finally {
       setSaving(false);
     }
@@ -300,19 +318,22 @@ export function InvitationAcceptForm({
     // The fields are locked on the request whose result was lost, so submitting is its retry.
     if (uncertain) return void accept(uncertain, true);
     if (!invitedSession && !name.trim())
-      return setProblem(t('accept.nameRequired'));
+      return setProblem({ key: 'accept.nameRequired' });
     const usernameRule =
       !invitedSession && username.trim()
         ? brokenUsernameRule(username.trim())
         : undefined;
     if (usernameRule) {
       setProblem(undefined);
-      setUsernameProblem(t(USERNAME_MESSAGES[usernameRule]));
+      setUsernameProblem({ key: USERNAME_MESSAGES[usernameRule] });
       document.getElementById('invite-username')?.focus();
       return;
     }
     if (!invitedSession && password.length < MIN_PASSWORD)
-      return setProblem(t('accept.passwordTooShort', { min: MIN_PASSWORD }));
+      return setProblem({
+        key: 'accept.passwordTooShort',
+        values: { min: MIN_PASSWORD },
+      });
     const input: AcceptUserInvitationInput = {
       token,
       name: invitedSession
@@ -337,9 +358,13 @@ export function InvitationAcceptForm({
       {!invitedSession ? (
         <>
           <div className='space-y-2'>
-            <Label htmlFor='invite-name'>{t('accept.name')}</Label>
+            <Label htmlFor='invite-name'>
+              {t('accept.name')}
+              <RequiredMark />
+            </Label>
             <Input
               id='invite-name'
+              aria-required='true'
               autoComplete='name'
               autoFocus
               maxLength={100}
@@ -378,14 +403,18 @@ export function InvitationAcceptForm({
                 role='alert'
                 className='text-sm text-destructive'
               >
-                {usernameProblem}
+                {t(usernameProblem.key, usernameProblem.values)}
               </p>
             ) : null}
           </div>
           <div className='space-y-2'>
-            <Label htmlFor='invite-password'>{t('accept.password')}</Label>
+            <Label htmlFor='invite-password'>
+              {t('accept.password')}
+              <RequiredMark />
+            </Label>
             <Input
               id='invite-password'
+              aria-required='true'
               type='password'
               autoComplete='new-password'
               maxLength={128}
@@ -398,7 +427,7 @@ export function InvitationAcceptForm({
       ) : null}
       {problem ? (
         <InvitationProblem>
-          {problem}
+          {t(problem.key, problem.values)}
           {uncertain ? (
             <Button
               type='button'
