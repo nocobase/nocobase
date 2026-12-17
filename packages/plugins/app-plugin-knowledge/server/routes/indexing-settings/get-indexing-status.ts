@@ -1,5 +1,6 @@
 import { type AuthorizationEnv } from '@nocobase/authorization/core';
 import {
+  cliRoute,
   apiErrorResponses,
   dataResponse,
   describeRoute,
@@ -37,6 +38,7 @@ export function knowledgeGetIndexingStatusRoute(
       tags,
       summary: 'Read global Knowledge index progress',
       operationId: 'knowledgeGetIndexingStatus',
+      ...cliRoute({ command: 'kb indexing status' }),
       description: 'Requires kb.indexing/read.',
       responses: {
         200: dataResponse(KnowledgeIndexingStatusSchema),

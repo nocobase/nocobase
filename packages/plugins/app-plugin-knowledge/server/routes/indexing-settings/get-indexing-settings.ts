@@ -1,5 +1,6 @@
 import { type AuthorizationEnv } from '@nocobase/authorization/core';
 import {
+  cliRoute,
   apiErrorResponses,
   dataResponse,
   describeRoute,
@@ -37,6 +38,7 @@ export function knowledgeGetIndexingSettingsRoute(
       tags,
       summary: 'Read global Knowledge index settings',
       operationId: 'knowledgeGetIndexingSettings',
+      ...cliRoute({ command: 'kb indexing settings get' }),
       description: 'Requires kb.indexing/read.',
       responses: {
         200: dataResponse(KnowledgeIndexingSettingsSchema),
