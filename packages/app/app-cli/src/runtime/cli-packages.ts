@@ -33,6 +33,8 @@ export interface CliPackage {
   readonly packageName: string;
   /** The topic its commands mount under, from its name alone. */
   readonly topic: string;
+  /** Another plugin's topic this package extends, if declared in `nocobase.cli.extendsTopic`. */
+  readonly extendsTopic?: string;
   /** Where the package is installed in the application's `node_modules`. */
   readonly directory: string;
   /** `nocobase.cli.entry` as the package wrote it; checked when the entry is loaded, not when it is found. */
@@ -65,7 +67,12 @@ interface PackageManifest {
   readonly devDependencies?: unknown;
   readonly optionalDependencies?: unknown;
   readonly exports?: unknown;
-  readonly nocobase?: { readonly cli?: { readonly entry?: unknown } };
+  readonly nocobase?: {
+    readonly cli?: {
+      readonly entry?: unknown;
+      readonly extendsTopic?: unknown;
+    };
+  };
 }
 
 /** The CLI packages among the application's direct dependencies. Reads JSON only and never throws. */
@@ -98,9 +105,15 @@ export function findCliPackages(location: AppLocation): CliPackages {
     }
     const entry = packageManifest.nocobase?.cli?.entry;
     if (entry === undefined) continue;
+    const rawExtends = packageManifest.nocobase?.cli?.extendsTopic;
+    const extendsTopic =
+      typeof rawExtends === 'string' && rawExtends.trim()
+        ? rawExtends.trim()
+        : undefined;
     installed.push({
       packageName,
       topic,
+      ...(extendsTopic === undefined ? {} : { extendsTopic }),
       directory,
       entry,
       exports: packageManifest.exports,
@@ -135,10 +148,13 @@ export function selectCliPackages(
   const load =
     options.head === undefined || options.wholeTree
       ? candidates
-      : candidates.filter((cliPackage) => cliPackage.topic === options.head);
+      : candidates.filter(
+          (cliPackage) =>
+            (cliPackage.extendsTopic ?? cliPackage.topic) === options.head,
+        );
   const claimed: Record<string, string> = {};
   for (const cliPackage of candidates) {
-    if (!load.includes(cliPackage)) {
+    if (!load.includes(cliPackage) && !cliPackage.extendsTopic) {
       claimed[cliPackage.topic] = cliPackage.packageName;
     }
   }

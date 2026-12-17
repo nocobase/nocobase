@@ -493,4 +493,60 @@ describe('plugin topic root commands', () => {
       }),
     ).toThrow();
   });
+
+  it('merges extendsTopic subcommands regardless of plugin order and rejects collisions', () => {
+    class ProPull extends Fake {}
+    const base = defineCliPlugin({
+      packageName: '@nocobase/app-plugin-approvals',
+      description: 'Approval commands',
+      commands: { check: Fake },
+    });
+    const pro = defineCliPlugin({
+      packageName: '@nocobase/app-plugin-approvals-pro',
+      extendsTopic: 'approvals',
+      topics: { data: 'Data helpers' },
+      commands: { pull: ProPull, 'data:options': Fake },
+    });
+
+    for (const order of [
+      [base, pro],
+      [pro, base],
+    ]) {
+      const assembled = assembleCli({
+        builtinCommands: {},
+        builtinTopics: {},
+        plugins: defineCliPlugins(order),
+      });
+      expect(assembled.commands['approvals:check']).toBe(Fake);
+      expect(assembled.commands['approvals:pull']).toBe(ProPull);
+      expect(assembled.commands['approvals:data:options']).toBe(Fake);
+      expect(assembled.topics['approvals:data']?.description).toBe(
+        'Data helpers',
+      );
+      expect(assembled.commandOrigins['approvals:pull']?.package).toBe(
+        '@nocobase/app-plugin-approvals-pro',
+      );
+    }
+
+    const colliding = defineCliPlugin({
+      packageName: '@nocobase/app-plugin-approvals-pro',
+      extendsTopic: 'approvals',
+      commands: { check: ProPull },
+    });
+    expect(() =>
+      assembleCli({
+        builtinCommands: {},
+        builtinTopics: {},
+        plugins: defineCliPlugins([base, colliding]),
+      }),
+    ).toThrow(/approvals check/);
+
+    expect(() =>
+      assembleCli({
+        builtinCommands: {},
+        builtinTopics: {},
+        plugins: defineCliPlugins([pro]),
+      }),
+    ).toThrow(/extends topic "approvals"/);
+  });
 });

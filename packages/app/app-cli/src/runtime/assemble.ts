@@ -115,7 +115,13 @@ export function assembleCli({
     topicOrigins[APP_TOPIC] = { source: 'app' };
   }
 
-  for (const plugin of plugins?.plugins ?? []) {
+  const allPlugins = plugins?.plugins ?? [];
+  const primaryPlugins = allPlugins.filter((plugin) => !plugin.extendsTopic);
+  const extendingPlugins = allPlugins.filter((plugin) =>
+    Boolean(plugin.extendsTopic),
+  );
+
+  for (const plugin of primaryPlugins) {
     assertTopicAvailable(plugin, topicOwners);
     topicOwners.set(plugin.topic, plugin.packageName);
     const contributed = deployment
@@ -162,6 +168,85 @@ export function assembleCli({
         package: plugin.packageName,
         // A name in both maps runs the development command here and the runtime one in a deployment, so a deployment
         // still has it.
+        developmentOnly:
+          !deployment &&
+          Object.hasOwn(plugin.devCommands, name) &&
+          !Object.hasOwn(plugin.commands, name),
+      };
+    }
+  }
+
+  for (const plugin of extendingPlugins) {
+    const target = plugin.extendsTopic!;
+    const owner = topicOwners.get(target);
+    if (
+      owner === undefined ||
+      owner === 'the built-in commands' ||
+      owner === 'this app'
+    ) {
+      throw new Error(
+        `CLI plugin ${plugin.packageName} extends topic "${target}", which no registered plugin owns.`,
+      );
+    }
+    const contributed = deployment
+      ? plugin.commands
+      : { ...plugin.commands, ...plugin.devCommands };
+    const rootCommand =
+      plugin.rootCommand ?? (deployment ? undefined : plugin.devRootCommand);
+    if (Object.keys(contributed).length === 0 && !rootCommand) {
+      continue;
+    }
+    if (!topics[target]) {
+      topics[target] = {
+        description: plugin.description ?? `Commands contributed by ${owner}.`,
+      };
+      topicOrigins[target] = {
+        source: 'plugin',
+        package: owner,
+      };
+    }
+    for (const [name, description] of Object.entries(plugin.topics ?? {})) {
+      if (!Object.keys(contributed).some((id) => id.startsWith(`${name}:`)))
+        continue;
+      const nestedId = `${target}:${name}`;
+      if (Object.hasOwn(topics, nestedId)) {
+        const existingOwner = topicOrigins[nestedId]?.package ?? owner;
+        throw new Error(
+          `CLI nested topic "${target} ${name.split(':').join(' ')}" is declared by both ${existingOwner} and ${plugin.packageName}.`,
+        );
+      }
+      topics[nestedId] = { description };
+      topicOrigins[nestedId] = {
+        source: 'plugin',
+        package: plugin.packageName,
+      };
+    }
+    if (rootCommand) {
+      if (Object.hasOwn(assembled, target)) {
+        const existingOwner = commandOrigins[target]?.package ?? owner;
+        throw new Error(
+          `CLI root command "${target}" is declared by both ${existingOwner} and ${plugin.packageName}.`,
+        );
+      }
+      assembled[target] = rootCommand;
+      commandOrigins[target] = {
+        source: 'plugin',
+        package: plugin.packageName,
+        developmentOnly: !deployment && Boolean(plugin.devRootCommand),
+      };
+    }
+    for (const [name, command] of Object.entries(contributed)) {
+      const id = `${target}:${name}`;
+      if (Object.hasOwn(assembled, id)) {
+        const existingOwner = commandOrigins[id]?.package ?? owner;
+        throw new Error(
+          `CLI command "${target} ${name}" is declared by both ${existingOwner} and ${plugin.packageName}.`,
+        );
+      }
+      assembled[id] = command;
+      commandOrigins[id] = {
+        source: 'plugin',
+        package: plugin.packageName,
         developmentOnly:
           !deployment &&
           Object.hasOwn(plugin.devCommands, name) &&
