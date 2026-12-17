@@ -388,8 +388,8 @@ const ORGANIZATION_PAGE_DEFINITIONS: readonly OrganizationPageDefinition[] =
   ]);
 
 /**
- * The plugin's routes for `options`: the Organization settings category, ordered 150 among the categories, and both
- * pages in each entry the application chose. The category disappears with its last page.
+ * The plugin's routes for `options`: the Organization settings submenu category, ordered 150 among the categories, and
+ * both pages in each entry the application chose. The category disappears with its last page.
  */
 export function organizationRoutes(
   options?: OrganizationRouteOptions,
@@ -399,7 +399,12 @@ export function organizationRoutes(
       {
         name: ORGANIZATION_SETTINGS_CATEGORY,
         category: true,
-        navigation: { title: 'navigation.organization', order: 150 },
+        submenu: true,
+        navigation: {
+          title: 'navigation.organization',
+          icon: Building2Icon,
+          order: 150,
+        },
         children: [],
       },
     ]),
