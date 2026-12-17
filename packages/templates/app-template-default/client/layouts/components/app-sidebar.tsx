@@ -3,8 +3,10 @@ import { flushSync } from 'react-dom';
 import { useHref, useNavigate } from 'react-router';
 import { PanelLeft, X } from 'lucide-react';
 import {
+  useCallback,
   useEffect,
   useRef,
+  useState,
   type CSSProperties,
   type ReactElement,
   type ReactNode,
@@ -47,14 +49,16 @@ export function AppSidebarProvider({
   readonly children: ReactNode;
 }): ReactElement {
   const [collapsed, setCollapsed] = useSidebarPreference();
+  const fitKeyboard = useShellKeyboardFit();
   useSuppressSidebarShortcut();
   return (
     <SidebarProvider
+      ref={fitKeyboard}
       open={!collapsed}
       onOpenChange={(open) => setCollapsed(!open)}
       // Both themes paint the sidebar with the card color. Beside the desktop `inset` variant the sidebar is the ground
       // the page's card is raised over, so it takes the page background there, and its selection tint follows it.
-      className='h-svh bg-background md:has-data-[variant=inset]:[--sidebar-primary:color-mix(in_srgb,var(--primary)_8%,var(--background))] md:has-data-[variant=inset]:[--sidebar:var(--background)]'
+      className='min-h-0 h-dvh bg-background md:has-data-[variant=inset]:[--sidebar-primary:color-mix(in_srgb,var(--primary)_8%,var(--background))] md:has-data-[variant=inset]:[--sidebar:var(--background)]'
       // shadcn's 16rem in spacing units, so a density preset that changes the unit scales the sidebar together with
       // the items inside it (the provider's documented width override).
       style={
@@ -68,6 +72,61 @@ export function AppSidebarProvider({
       <TooltipProvider delay={0}>{children}</TooltipProvider>
     </SidebarProvider>
   );
+}
+
+/**
+ * Keeps the application shell inside the visual viewport when a mobile browser shrinks only the visual viewport
+ * (and pans it downward) for the soft keyboard, such as iOS Safari / WebKit or browsers ignoring
+ * `interactive-widget=resizes-content`.
+ */
+function useShellKeyboardFit(): (element: HTMLDivElement | null) => void {
+  const elementRef = useRef<HTMLDivElement | null>(null);
+  const [attached, setAttached] = useState(0);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const element = elementRef.current;
+    if (!element || !viewport) return;
+    const { style, dataset } = element;
+    const fit = (): void => {
+      const keyboard =
+        window.matchMedia('(max-width: 767px)').matches &&
+        viewport.scale === 1 &&
+        viewport.height < window.innerHeight - 60;
+      if (keyboard) {
+        style.position = 'fixed';
+        style.top = `${Math.max(0, viewport.offsetTop)}px`;
+        style.left = '0';
+        style.right = '0';
+        style.height = `${Math.max(0, viewport.height)}px`;
+        dataset.keyboard = '';
+      } else {
+        style.position = '';
+        style.top = '';
+        style.left = '';
+        style.right = '';
+        style.height = '';
+        delete dataset.keyboard;
+      }
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+      style.position = '';
+      style.top = '';
+      style.left = '';
+      style.right = '';
+      style.height = '';
+      delete dataset.keyboard;
+    };
+  }, [attached]);
+  return useCallback((next: HTMLDivElement | null) => {
+    if (elementRef.current === next) return;
+    elementRef.current = next;
+    setAttached((count) => count + 1);
+  }, []);
 }
 
 /**
