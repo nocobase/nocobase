@@ -34,6 +34,52 @@ function copies(names, roots) {
   return found;
 }
 
+// The opening tags of the backdrop elements a source renders, `{...}` attribute values included.
+function backdropTags(source) {
+  const tags = [];
+  for (const match of source.matchAll(/<[\w.]*(?:Overlay|Backdrop)\b/gu)) {
+    let depth = 0;
+    let end = match.index;
+    while (end < source.length) {
+      const char = source[end++];
+      if (char === '{') depth++;
+      else if (char === '}') depth--;
+      else if (char === '>' && depth === 0) break;
+    }
+    tags.push(source.slice(match.index, end));
+  }
+  return tags;
+}
+
+// Base UI renders a nested dialog's backdrop only when forced. A conditional or explicit value can leave it off.
+function forcesNestedBackdrop(source) {
+  const tags = backdropTags(source);
+  return (
+    tags.some((tag) => /\sforceRender(?=[\s/>])/u.test(tag)) &&
+    !tags.some((tag) => /\sforceRender\s*=/u.test(tag))
+  );
+}
+
+test('accepts only an unconditional nested backdrop', () => {
+  assert.ok(forcesNestedBackdrop('<DialogOverlay forceRender />'));
+  assert.ok(
+    forcesNestedBackdrop(
+      '<SheetOverlay\n  className={cn(open && "a")}\n  forceRender\n/>',
+    ),
+  );
+  assert.ok(!forcesNestedBackdrop('<AlertDialogOverlay />'));
+  assert.ok(
+    !forcesNestedBackdrop('<AlertDialogOverlay forceRender={nested} />'),
+  );
+  assert.ok(!forcesNestedBackdrop('<DialogOverlay forceRender={false} />'));
+  assert.ok(
+    !forcesNestedBackdrop(
+      '<DialogOverlay forceRender />\n<DialogOverlay forceRender={nested} />',
+    ),
+  );
+  assert.ok(!forcesNestedBackdrop('<DialogOverlay data-forceRender />'));
+});
+
 const primitives = copies(
   ['dialog.tsx', 'sheet.tsx', 'alert-dialog.tsx', 'drawer.tsx'],
   primitiveRoots(),
@@ -63,7 +109,10 @@ for (const { file, source } of primitives) {
   test(`${file} renders its backdrop when nested`, () => {
     // Base UI renders a nested dialog's backdrop only when forced, and on a phone every plugin dialog can open inside
     // the full-screen Agents panel.
-    assert.match(source, /<[\w.]*(?:Overlay|Backdrop)\b[^>]*\bforceRender\b/u);
+    assert.ok(
+      forcesNestedBackdrop(source),
+      'expected an unconditional forceRender',
+    );
   });
 }
 
@@ -82,6 +131,9 @@ for (const { file, source } of routeOverlays) {
   test(`${file} leaves its history entry to the route`, () => {
     // The URL already records the overlay; a second, same-URL entry would need two back gestures to close it.
     assert.match(source, /<Dialog\s+backDismiss=\{false\}/u);
-    assert.match(source, /<DialogOverlay forceRender \/>/u);
+    assert.ok(
+      forcesNestedBackdrop(source),
+      'expected an unconditional forceRender',
+    );
   });
 }

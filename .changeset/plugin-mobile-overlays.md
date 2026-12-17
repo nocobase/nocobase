@@ -15,4 +15,4 @@
 '@nocobase/app-plugin-users': patch
 ---
 
-Close plugin dialogs, sheets and confirmations with the mobile Back gesture, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
