@@ -59,7 +59,11 @@ export async function operation<T>(
 const env = (create: boolean) => ({
   PATH: process.env.PATH,
   LC_TIME: 'C',
-  LC_CTYPE: process.platform === 'darwin' ? 'UTF-8' : 'C.UTF-8',
+  LC_CTYPE: /(?:^|\.)utf-?8(?:@[\w-]+)?$/i.test(process.env.LC_CTYPE ?? '')
+    ? process.env.LC_CTYPE
+    : process.platform === 'darwin'
+      ? 'UTF-8'
+      : 'C.UTF-8',
   ...(create ? { COPYFILE_DISABLE: '1' } : {}),
 });
 

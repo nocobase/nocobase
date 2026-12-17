@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -19,6 +19,7 @@ export interface ExtractOptions extends TarOptions {
   noDuplicates?: boolean;
   /** Exact archive names, before stripping path components. */
   entries?: readonly string[];
+  /** Positive values require unambiguous, slash-separated paths without dot segments. */
   strip?: number;
   validateEntry?: (entry: TarEntry) => void;
 }
@@ -26,6 +27,13 @@ export interface ExtractOptions extends TarOptions {
 function safePath(name: string, options: ExtractOptions): string {
   const parts = name.replaceAll('\\', '/').split('/');
   if (!name || !parts[0] || parts.includes('..') || name.includes('\0'))
+    throw new TarError('UNSAFE_ENTRY');
+  // Backends count empty segments, dots and backslashes differently when
+  // stripping. A single trailing directory slash is unambiguous.
+  if (
+    options.strip &&
+    (name.includes('//') || name.includes('\\') || parts.includes('.'))
+  )
     throw new TarError('UNSAFE_ENTRY');
   const output = parts
     .slice(options.strip ?? 0)
@@ -173,7 +181,7 @@ export function readArchiveFiles(
       );
       for (const entry of selected) {
         const name = path.join(dir, entry.path);
-        const info = await stat(name);
+        const info = await lstat(name);
         if (!info.isFile() || info.size !== entry.size)
           throw new TarError('ARCHIVE_FAILED');
         files.set(entry.path, await readFile(name, { signal }));

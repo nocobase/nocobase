@@ -78,7 +78,7 @@ it.skipIf(process.platform === 'win32')(
     await binary(
       'tar',
       `if [ "$1" = "--version" ]; then echo bsdtar; exit; fi
-echo "$COPYFILE_DISABLE:$TAR_OPTIONS:$PIGZ:$GZIP:$LC_TIME:$*" >> "${dir}/args"
+echo "$COPYFILE_DISABLE:$TAR_OPTIONS:$PIGZ:$GZIP:$LC_TIME:$LC_CTYPE:$*" >> "${dir}/args"
 if [ "$1" = "-tvP" ]; then
 echo "-rw-r--r--  0 501  20  23 Jan  4  2025 a file"
 echo "hrw-r--r--  0 501  20   0 Jan  4 12:30 another file link to a file"
@@ -86,6 +86,7 @@ fi`,
     );
     await binary('pigz', 'echo pigz');
     vi.stubEnv('PATH', dir);
+    vi.stubEnv('LC_CTYPE', 'en_US.utf8');
     for (const name of ['TAR_OPTIONS', 'PIGZ', 'GZIP'])
       vi.stubEnv(name, 'inherited');
     await createArchive(file, { cwd: dir, entries: ['tar'] });
@@ -97,7 +98,9 @@ fi`,
     const calls = (await readFile(path.join(dir, 'args'), 'utf8'))
       .trim()
       .split('\n');
-    expect(calls[0]).toContain('1::::C:-c --use-compress-program=pigz -f');
+    expect(calls[0]).toContain(
+      '1::::C:en_US.utf8:-c --use-compress-program=pigz -f',
+    );
     expect(calls[0]).toContain('--null --no-recursion -T');
     expect(calls.slice(1)).toEqual([
       expect.stringContaining(
@@ -152,6 +155,51 @@ it.each([true, false])(
   },
 );
 
+async function writeHeaders(...headers: Header[]) {
+  const blocks = headers.map((header) => {
+    header.encode();
+    return header.block!;
+  });
+  await writeFile(
+    file,
+    gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)])),
+  );
+}
+
+it.each([true, false])(
+  'rejects ambiguous stripped paths before writing (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    for (const [strip, name, linkpath] of [
+      [2, 'a//b/.nocobase-artifact.json'],
+      [2, 'a//b/file'],
+      [2, 'a//b/C:/evil'],
+      [1, 'a\\b/.nocobase-artifact.json'],
+      [1, './a/b'],
+      [1, 'a/./b'],
+      [1, 'a/link', 'x//y/file'],
+    ] as const) {
+      await writeHeaders(
+        new Header({ path: 'x/y/file', type: 'File', size: 0 }),
+        new Header({
+          path: name,
+          type: linkpath ? 'Link' : 'File',
+          linkpath,
+          size: 0,
+        }),
+      );
+      await expect(
+        extractArchive(file, out, {
+          strip,
+          noDuplicates: true,
+          reservedRootPaths: ['.nocobase-artifact.json'],
+        }),
+      ).rejects.toMatchObject({ code: 'UNSAFE_ENTRY' });
+      expect(await readdir(out)).toEqual([]);
+    }
+  },
+);
+
 it.each([true, false])(
   'validates the entire listing before writing (fallback %s)',
   async (fallback) => {
@@ -168,16 +216,9 @@ it.each([true, false])(
       ['ok/x', 'File', undefined, 'DUPLICATE_ENTRY'],
       ['ok/', 'Directory', undefined, 'DUPLICATE_ENTRY'],
     ] as const) {
-      const blocks = [
+      await writeHeaders(
         new Header({ path: 'ok', type: 'File', size: 0 }),
         new Header({ path: name, type, linkpath, size: 0 }),
-      ].map((header) => {
-        header.encode();
-        return header.block!;
-      });
-      await writeFile(
-        file,
-        gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)])),
       );
       await expect(
         extractArchive(file, out, {

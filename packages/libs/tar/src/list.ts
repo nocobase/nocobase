@@ -70,28 +70,40 @@ export async function scan(
     return;
   }
   const { list } = await import('node-tar');
-  await list({
-    input: createReadStream(file, { signal }),
-    strict: true,
-    onEntry({ type, path, size, linkpath }) {
-      visit({
-        path,
-        size,
-        type:
-          type === 'OldFile'
-            ? 'File'
-            : type === 'File' ||
-                type === 'Directory' ||
-                type === 'Link' ||
-                type === 'SymbolicLink'
-              ? type
-              : 'Other',
-        ...(linkpath ? { linkpath } : {}),
-      });
-    },
-  });
+  const input = createReadStream(file, { signal });
+  try {
+    await list({
+      input,
+      // Preserve raw backslashes for preflight even on Windows.
+      platform: 'posix',
+      strict: true,
+      onEntry({ type, path, size, linkpath }) {
+        visit({
+          path,
+          size,
+          type:
+            type === 'OldFile'
+              ? 'File'
+              : type === 'File' ||
+                  type === 'Directory' ||
+                  type === 'Link' ||
+                  type === 'SymbolicLink'
+                ? type
+                : 'Other',
+          ...(linkpath ? { linkpath } : {}),
+        });
+      },
+    });
+  } finally {
+    input.destroy();
+  }
 }
 
+/**
+ * Native verbose listings reject unparseable entries with UNSAFE_ENTRY,
+ * including device major/minor fields and ambiguous link separators
+ * (" -> " or " link to "). The Node.js backend reads structured headers.
+ */
 export function listArchive(
   file: string,
   options: ListOptions = {},
