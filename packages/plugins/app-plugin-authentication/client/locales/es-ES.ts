@@ -105,12 +105,14 @@ const esES: LocaleResource<typeof enUS> = {
     },
     status: {
       enabled: 'Activado',
+      incomplete: 'Incompleto',
       notConfigured: 'Sin configurar',
     },
     methods: {
       details: 'Detalles',
       howToEnable: 'Cómo activarlo',
       addProvider: 'Añadir un proveedor',
+      missingSettings: 'A {{provider}} le falta {{settings}}',
       migration: 'Migración de base de datos',
       noteRedeploy:
         'Activar un método de inicio de sesión requiere cambiar el código o la configuración y volver a desplegar; los métodos que necesitan tablas nuevas (autenticación en dos pasos, llaves de acceso) también requieren una migración de la base de datos.',

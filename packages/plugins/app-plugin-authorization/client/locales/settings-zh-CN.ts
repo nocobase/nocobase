@@ -166,6 +166,10 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       roles: '密钥持有者的角色',
       unrestricted: '密钥持有者拥有不受限的角色；密钥仍只保留它包含的操作。',
       noRoles: '密钥持有者没有任何角色。',
+      ownSet: '密钥专属权限集',
+      ownSetTitle: '密钥专属权限集',
+      ownSetHint:
+        '密钥通过创建时一并生成的专属权限集获得授权。它不是角色，也不会出现在角色列表中。',
       stepRoleNone: '密钥持有者的角色都不允许这项操作。',
       chosen: '选定记录（{{count}} 条）：{{ids}}',
     },
@@ -268,6 +272,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       title: '底层调试视图',
       hint: '底层数据表及数据库层实际应用的条件，供工程师排查。',
       none: '没有注册数据表。',
+      unrestricted: '不受限角色',
+      everything: '全部记录和字段',
     },
     health: {
       title: '配置健康检查',
@@ -395,6 +401,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '能新建或修改角色的人，可以给任何角色（包括自己的角色）授予任何权限。服务端不会把它限制在其自身已有的权限之内，请只授予可信的管理员。',
     users:
       '分配角色会让用户获得这些角色的全部权限，包括管理员角色。请只授予可信的管理员。',
+    deleteUsers:
+      '删除用户会永久移除其账号，对方将无法再登录，且不可撤销。请只授予可信的管理员。',
   },
   reviewAndSave: '检查并保存',
   unsavedRisky: '有未保存的修改 · 含高危权限',

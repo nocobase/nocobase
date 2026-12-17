@@ -99,12 +99,14 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     status: {
       enabled: '켜짐',
+      incomplete: '미완료',
       notConfigured: '설정 안 됨',
     },
     methods: {
       details: '자세히',
       howToEnable: '켜는 방법',
       addProvider: '제공자 추가',
+      missingSettings: '{{provider}}에 {{settings}}이(가) 없습니다',
       migration: '데이터베이스 마이그레이션',
       noteRedeploy:
         '로그인 방법을 켜려면 코드나 설정을 바꾸고 다시 배포해야 합니다. 새 테이블이 필요한 방법(2단계 인증, 패스키)은 데이터베이스 마이그레이션도 필요합니다.',

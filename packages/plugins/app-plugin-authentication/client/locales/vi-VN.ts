@@ -101,12 +101,14 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     status: {
       enabled: 'Bật',
+      incomplete: 'Chưa hoàn tất',
       notConfigured: 'Chưa cấu hình',
     },
     methods: {
       details: 'Chi tiết',
       howToEnable: 'Cách bật',
       addProvider: 'Thêm nhà cung cấp',
+      missingSettings: '{{provider}} thiếu {{settings}}',
       migration: 'Di chuyển cơ sở dữ liệu',
       noteRedeploy:
         'Bật một phương thức đăng nhập cần sửa mã hoặc cấu hình rồi triển khai lại; các phương thức cần bảng mới (xác thực hai yếu tố, khóa truy cập) còn cần di chuyển cơ sở dữ liệu.',

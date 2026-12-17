@@ -241,6 +241,12 @@ const source = {
                   risk: 'high',
                   requires: ['view'],
                 },
+                {
+                  name: 'delete',
+                  title: 'Delete',
+                  risk: 'high',
+                  requires: ['view'],
+                },
               ],
             },
           ],
@@ -707,9 +713,17 @@ describe('role permission workspace', () => {
       view: true,
     });
     expect(users.actions[0]).not.toHaveProperty('warning');
+    // The risk of assigning roles belongs to that action, never to Users as a whole.
+    expect(users).not.toHaveProperty('notice');
     expect(
       users.actions.find((action) => action.label === 'Assign roles'),
-    ).toMatchObject({ risk: 'high' });
+    ).toMatchObject({ risk: 'high', warning: enUS.settings.escalation.users });
+    expect(
+      users.actions.find((action) => action.label === 'Delete'),
+    ).toMatchObject({
+      risk: 'high',
+      warning: enUS.settings.escalation.deleteUsers,
+    });
     // A page guarded by a page grant opens with one action, stored as that page's access and not as a menu.
     const guide = ws.settings.find((item) =>
       item.objects.some((object) =>

@@ -105,12 +105,14 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     status: {
       enabled: 'Ativado',
+      incomplete: 'Incompleto',
       notConfigured: 'Não configurado',
     },
     methods: {
       details: 'Detalhes',
       howToEnable: 'Como ativar',
       addProvider: 'Adicionar um provedor',
+      missingSettings: 'Falta {{settings}} em {{provider}}',
       migration: 'Migração de banco de dados',
       noteRedeploy:
         'Ativar um método de acesso exige alterar o código ou a configuração e implantar de novo; métodos que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) também exigem uma migração do banco de dados.',

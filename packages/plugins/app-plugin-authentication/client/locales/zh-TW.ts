@@ -89,12 +89,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     status: {
       enabled: '已開啟',
+      incomplete: '待補全',
       notConfigured: '未設定',
     },
     methods: {
       details: '詳情',
       howToEnable: '如何開啟',
       addProvider: '新增提供者',
+      missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '資料庫遷移',
       noteRedeploy:
         '開啟某種登入方式需要修改程式碼或設定並重新部署；需要新資料表的方式（兩步驟驗證、通行金鑰）還要執行資料庫遷移。',

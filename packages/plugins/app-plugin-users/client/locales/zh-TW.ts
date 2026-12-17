@@ -146,7 +146,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     passwordPolicy: '密碼不符合目前的密碼原則。',
     required: '請填寫此欄位',
     retry: '重試',
-    revokeHint: '此使用者需要重新登入。',
+    revokeHint:
+      '此帳號在所有瀏覽器和裝置上的登入都會失效。使用者需要重新登入才能繼續使用。',
     revokeRoleHint: '將移除所列角色授予的存取權。',
     revokeRoleTitle: '撤銷「{{name}}」的角色？',
     revokeSessions: '撤銷工作階段',

@@ -292,6 +292,33 @@ describe('the sign-in methods of the Authentication page', () => {
       'How to enable',
     );
   });
+
+  it('tells a provider lacking a setting apart from one that is on, and names what it lacks', () => {
+    i18n.resource = enUS;
+    show(
+      <MethodsTab
+        settings={{
+          ...settings,
+          methods: [
+            {
+              ...method('social', 'social', ['github']),
+              status: 'incomplete',
+              incompleteProviders: [
+                { id: 'github', missing: ['clientSecret'] },
+              ],
+            },
+          ],
+        }}
+      />,
+    );
+    const row = screen.getByTestId('sign-in-method-social');
+    expect(row).toHaveTextContent('Incomplete');
+    expect(row).not.toHaveTextContent(/\bOn\b/u);
+    expect(row).toHaveTextContent('github is missing clientSecret');
+    const link = row.querySelector('a');
+    expect(link).toHaveTextContent('How to enable');
+    expect(link?.getAttribute('href')).toBe('/sso?type=social');
+  });
 });
 
 describe('what the sign-in page shows', () => {

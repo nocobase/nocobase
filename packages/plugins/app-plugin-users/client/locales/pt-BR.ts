@@ -161,7 +161,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     passwordPolicy: 'A senha não atende à política de senhas atual.',
     required: 'Preencha este campo',
     retry: 'Tentar novamente',
-    revokeHint: 'Este usuário precisará entrar novamente.',
+    revokeHint:
+      'Esta conta será desconectada de todos os navegadores e dispositivos. O usuário precisará entrar novamente para continuar.',
     revokeRoleHint: 'O acesso concedido pelos papéis listados será removido.',
     revokeRoleTitle: 'Revogar papéis de "{{name}}"?',
     revokeSessions: 'Revogar sessões',

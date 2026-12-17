@@ -520,16 +520,18 @@ function UserAccess({
   const configured = useLoad(
     useCallback(() => authz.inspectConfigured(subject), [authz, subject]),
   );
+  // A key's roles are those of the person or account it acts as.
+  const keyed = credential || configured.data?.credential !== undefined;
   const sets = configured.data?.sets;
   const roleTitle = useCallback(
     (key: string): string => {
       const set = sets?.find((item) => item.key === key);
+      // A hidden set is a key's own, not a role: its name is the key's, never a role's.
+      if (keyed && set?.hidden) return t('settings.permissionCheck.key.ownSet');
       return set?.title === undefined ? key : text(set.title);
     },
-    [sets, text],
+    [keyed, sets, text, t],
   );
-  // A key's roles are those of the person or account it acts as.
-  const keyed = credential || configured.data?.credential !== undefined;
   // Everything the overview shows, decided once the overview is first opened and kept for this subject, so going to
   // Check one and back asks nothing again.
   const [overviewOpened, setOverviewOpened] = useState(mode === 'all');
@@ -558,6 +560,8 @@ function UserAccess({
     return <SettingsError error={configured.error} retry={configured.retry} />;
   if (!configured.data) return <SettingsLoading />;
   const access = configured.data;
+  const roles = access.sets?.filter((set) => !set.hidden) ?? [];
+  const ownSet = keyed && access.sets?.some((set) => set.hidden);
   return (
     <div className='flex flex-col gap-6'>
       <section className='flex flex-col gap-2'>
@@ -573,9 +577,9 @@ function UserAccess({
               : t('settings.permissionCheck.unrestricted')}
           </p>
         )}
-        {access.sets?.length ? (
+        {roles.length ? (
           <ul className='flex flex-wrap gap-1.5' data-slot='checked-roles'>
-            {access.sets.map((set) => (
+            {roles.map((set) => (
               <li key={set.key}>
                 <Badge variant='secondary'>{roleTitle(set.key)}</Badge>
               </li>
@@ -589,6 +593,19 @@ function UserAccess({
           </p>
         )}
       </section>
+      {ownSet ? (
+        <section
+          className='flex flex-col gap-2 text-sm'
+          data-slot='checked-key-set'
+        >
+          <h3 className='font-medium'>
+            {t('settings.permissionCheck.key.ownSetTitle')}
+          </h3>
+          <p className='text-muted-foreground'>
+            {t('settings.permissionCheck.key.ownSetHint')}
+          </p>
+        </section>
+      ) : null}
       {access.credential ? (
         <CredentialSummary credential={access.credential} />
       ) : null}

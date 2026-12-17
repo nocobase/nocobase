@@ -99,12 +99,14 @@ const idID: LocaleResource<typeof enUS> = {
     },
     status: {
       enabled: 'Aktif',
+      incomplete: 'Belum lengkap',
       notConfigured: 'Belum dikonfigurasi',
     },
     methods: {
       details: 'Detail',
       howToEnable: 'Cara mengaktifkan',
       addProvider: 'Tambahkan penyedia',
+      missingSettings: '{{provider}} belum memiliki {{settings}}',
       migration: 'Migrasi basis data',
       noteRedeploy:
         'Mengaktifkan metode masuk berarti mengubah kode atau konfigurasi lalu menerapkan ulang; metode yang butuh tabel baru (autentikasi dua faktor, passkey) juga butuh migrasi basis data.',

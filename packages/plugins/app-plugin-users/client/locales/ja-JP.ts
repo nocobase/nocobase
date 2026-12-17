@@ -161,7 +161,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     passwordPolicy: 'パスワードが現在のパスワードポリシーを満たしていません。',
     required: 'この項目を入力してください',
     retry: '再試行',
-    revokeHint: 'このユーザーは再度サインインする必要があります。',
+    revokeHint:
+      'このアカウントはすべてのブラウザーとデバイスでサインアウトされます。引き続き利用するには再度サインインする必要があります。',
     revokeRoleHint:
       '表示されているロールによって付与されたアクセス権が削除されます。',
     revokeRoleTitle: '「{{name}}」からロールを取り消しますか？',

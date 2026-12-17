@@ -119,8 +119,20 @@ const SETTINGS_TITLES: Readonly<Record<string, string>> = {
 
 /** Objects whose actions change what others may do: their notice explains why, once any action is on. */
 const ESCALATION_NOTICES: Readonly<Record<string, string>> = {
-  'resource:users': 'settings.escalation.users',
   'resource:authorization.roles': 'settings.escalation.roles',
+};
+
+/**
+ * High-risk actions whose risk is their own rather than their object's: each warning shows under its action while it is
+ * on and in the confirmation before turning it on, so viewing users never reads as assigning roles.
+ */
+const ACTION_WARNINGS: Readonly<
+  Record<string, Readonly<Record<string, string>>>
+> = {
+  'resource:users': {
+    assignRole: 'settings.escalation.users',
+    delete: 'settings.escalation.deleteUsers',
+  },
 };
 
 const BASIC_ACTIONS = new Set([
@@ -414,10 +426,12 @@ export function permissionWorkspace(
       const description =
         entry.actionDescriptions?.[action.name] ?? action.description;
       const risk = entry.risks?.[action.name] ?? action.risk;
+      const warning = ACTION_WARNINGS[resourceKey(resource)]?.[action.name];
       actions.push({
         id,
         label: text(action.title),
         ...actionDescription(description, risk),
+        ...(warning ? { warning: t(warning) } : {}),
         ...(isView ? { view: true } : {}),
         ...(!BASIC_ACTIONS.has(action.name) ? { business: true } : {}),
         ...(slots.length ? { scopes: slots } : {}),

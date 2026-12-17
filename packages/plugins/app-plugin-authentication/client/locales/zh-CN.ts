@@ -87,12 +87,14 @@ const zhCN: AuthenticationResource = {
     },
     status: {
       enabled: '已开启',
+      incomplete: '待补全',
       notConfigured: '未配置',
     },
     methods: {
       details: '详情',
       howToEnable: '如何开启',
       addProvider: '添加提供方',
+      missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '数据库迁移',
       noteRedeploy:
         '开启某种登录方式需要改代码或配置并重新部署；需要新数据表的方式（两步验证、通行密钥）还要做数据库迁移。',

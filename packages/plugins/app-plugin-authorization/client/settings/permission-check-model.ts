@@ -140,6 +140,30 @@ export function describeScopeFilter(
   return describe(node, false);
 }
 
+/**
+ * How much of its data table a decision reaches when nothing limits it: `unrestricted` for an unrestricted role, such
+ * as the system administrator's, `everything` for grants that reach every record and every field. A decision limited
+ * in records or fields, or no database decision at all, is `undefined`. The server still answers both as
+ * `conditional`, because every database decision binds a policy; this only reads what that policy allows.
+ */
+export function unlimitedReach(
+  decision: AuthorizationDecision,
+): 'unrestricted' | 'everything' | undefined {
+  const conditions = decision.conditions;
+  if (
+    decision.effect !== 'conditional' ||
+    conditions?.type !== 'database' ||
+    conditions.scope !== true ||
+    conditions.allFields !== true
+  )
+    return undefined;
+  return decision.reasons.some(
+    (reason) => reason.code === 'UNRESTRICTED_ACCESS',
+  )
+    ? 'unrestricted'
+    : 'everything';
+}
+
 /** The data tables a conditional decision limits and how, for each check on a data table it is made of. */
 export function scopeDetails(
   decision: AuthorizationDecision,

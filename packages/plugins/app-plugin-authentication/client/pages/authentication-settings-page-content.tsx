@@ -158,6 +158,23 @@ export function MethodsTab({
                   {method.providers.join(', ')}
                 </div>
               ) : null}
+              {method.incompleteProviders?.map((provider) => (
+                <div
+                  key={provider.id}
+                  className='mt-1 flex items-start gap-1 text-xs text-amber-700 dark:text-amber-300'
+                >
+                  <TriangleAlertIcon
+                    className='mt-0.5 size-3 shrink-0'
+                    aria-hidden
+                  />
+                  <span>
+                    {t('settings.methods.missingSettings', {
+                      provider: provider.id,
+                      settings: provider.missing.join(', '),
+                    })}
+                  </span>
+                </div>
+              ))}
             </div>
             <div className='min-w-0'>
               {method.config ? (
@@ -173,7 +190,10 @@ export function MethodsTab({
             </div>
             <div className='flex flex-wrap items-center gap-2 lg:contents'>
               <div>
-                <StatusBadge on={method.status === 'enabled'}>
+                <StatusBadge
+                  on={method.status === 'enabled'}
+                  tone={method.status === 'incomplete' ? 'warning' : 'muted'}
+                >
                   {t(`settings.status.${method.status}`)}
                 </StatusBadge>
               </div>
@@ -204,9 +224,9 @@ export function MethodsTab({
                   render={<Link to={GUIDE_PATHS[method.guide]} />}
                   nativeButton={false}
                 >
-                  {method.status === 'notConfigured'
-                    ? t('settings.methods.howToEnable')
-                    : t('settings.methods.addProvider')}
+                  {method.status === 'enabled'
+                    ? t('settings.methods.addProvider')
+                    : t('settings.methods.howToEnable')}
                 </Button>
               ) : null}
             </div>

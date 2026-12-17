@@ -107,12 +107,14 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     status: {
       enabled: 'Activé',
+      incomplete: 'Incomplet',
       notConfigured: 'Non configuré',
     },
     methods: {
       details: 'Détails',
       howToEnable: 'Comment activer',
       addProvider: 'Ajouter un fournisseur',
+      missingSettings: '{{provider}} : {{settings}} manquant',
       migration: 'Migration de base de données',
       noteRedeploy:
         'Activer une méthode de connexion demande de modifier le code ou la configuration puis de redéployer ; les méthodes qui ajoutent des tables (authentification à deux facteurs, clés d’accès) demandent aussi une migration de la base de données.',

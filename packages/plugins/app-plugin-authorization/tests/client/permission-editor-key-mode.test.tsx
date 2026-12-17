@@ -719,6 +719,124 @@ describe('the role permission editor', () => {
     expect(screen.getByRole('region', { name: 'Schedules' })).toBeVisible();
   });
 
+  it('reads a group with only risky actions left off as full, and clears it on the second click', async () => {
+    const user = userEvent.setup();
+    const page = (id: string, label: string): PermissionObject => ({
+      id: `page:${id}`,
+      label,
+      actions: [{ id: `${id}/open`, label: 'Open page', view: true }],
+    });
+    const rules: PermissionSettingsPage = {
+      id: 'rules',
+      label: 'Restriction rules',
+      group: 'Accounts & permissions',
+      objects: [
+        page('rules', 'Restriction rules'),
+        {
+          id: 'resource:rules',
+          label: 'Restriction rules',
+          actions: [
+            { id: 'rules/view', label: 'View rules', risk: 'sensitive' },
+            { id: 'rules/edit', label: 'Edit rules', risk: 'high' },
+          ],
+        },
+      ],
+    };
+    const people: PermissionSettingsPage = {
+      id: 'people',
+      label: 'People',
+      group: 'Accounts & permissions',
+      objects: [page('people', 'People')],
+    };
+    const other: PermissionSettingsPage = {
+      id: 'other',
+      label: 'Other page',
+      group: 'Other',
+      objects: [page('other', 'Other page')],
+    };
+    render(
+      <Editor
+        initial={{ menus: [], grants: {} }}
+        settings={[rules, people, other]}
+      />,
+    );
+    const group = screen.getByRole('checkbox', {
+      name: 'All operations in Accounts & permissions',
+    });
+    await user.click(group);
+    // Enable all leaves the risky rules to their own confirmation, and the group then reads as full.
+    expect(group).toBeChecked();
+    expect(group).not.toHaveAttribute('aria-checked', 'mixed');
+    expect(
+      screen.getByRole('checkbox', { name: 'Edit rules' }),
+    ).not.toBeChecked();
+    // A risky one turned on by hand is taken back with the rest.
+    await user.click(screen.getByRole('checkbox', { name: 'View rules' }));
+    await user.click(group);
+    expect(group).not.toBeChecked();
+    for (const name of ['View rules', 'Edit rules'])
+      expect(screen.getByRole('checkbox', { name })).not.toBeChecked();
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'All operations on Restriction rules',
+      }),
+    ).not.toBeChecked();
+  });
+
+  it('explains the risk of the high-risk user action turned on, not of another one', async () => {
+    const user = userEvent.setup();
+    const assignWarning = 'Assigning roles gives users everything.';
+    const deleteWarning = 'Deleting users cannot be undone.';
+    const usersPage: PermissionSettingsPage = {
+      id: 'users',
+      label: 'Users',
+      group: 'Accounts & permissions',
+      objects: [
+        {
+          id: 'page:users',
+          label: 'Users',
+          actions: [{ id: 'users/open', label: 'Open page', view: true }],
+        },
+        {
+          id: 'resource:users',
+          label: 'Users',
+          actions: [
+            {
+              id: 'users/view',
+              label: 'View users',
+              view: true,
+              risk: 'sensitive',
+            },
+            {
+              id: 'users/assign',
+              label: 'Assign roles',
+              risk: 'high',
+              warning: assignWarning,
+            },
+            {
+              id: 'users/delete',
+              label: 'Delete users',
+              risk: 'high',
+              warning: deleteWarning,
+            },
+          ],
+        },
+      ],
+    };
+    render(
+      <Editor initial={{ menus: [], grants: {} }} settings={[usersPage]} />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'View users' }));
+    expect(screen.queryByText(assignWarning)).toBeNull();
+    await user.click(screen.getByRole('checkbox', { name: 'Delete users' }));
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveTextContent(deleteWarning);
+    expect(confirm).not.toHaveTextContent(assignWarning);
+    await user.click(within(confirm).getByRole('button', { name: 'Turn on' }));
+    expect(screen.getByText(deleteWarning)).toHaveClass('text-destructive');
+    expect(screen.queryByText(assignWarning)).toBeNull();
+  });
+
   it('groups business objects only when more than one group is named, with the rest under Other', () => {
     const object = (id: string, group?: string): PermissionObject => ({
       id,

@@ -104,12 +104,14 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     status: {
       enabled: 'An',
+      incomplete: 'Unvollständig',
       notConfigured: 'Nicht konfiguriert',
     },
     methods: {
       details: 'Details',
       howToEnable: 'So aktivieren Sie es',
       addProvider: 'Anbieter hinzufügen',
+      missingSettings: '{{provider}}: {{settings}} fehlt',
       migration: 'Datenbankmigration',
       noteRedeploy:
         'Um eine Anmeldemethode einzuschalten, ändern Sie Code oder Konfiguration und stellen neu bereit; Methoden mit neuen Tabellen (Zwei-Faktor-Authentifizierung, Passkeys) brauchen zusätzlich eine Datenbankmigration.',

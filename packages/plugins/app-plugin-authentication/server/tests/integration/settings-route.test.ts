@@ -53,6 +53,7 @@ const SENTINELS = {
   resendKey: 'SENTINEL-resend-api-key',
   githubSecret: 'SENTINEL-github-client-secret',
   githubId: 'SENTINEL-github-client-id',
+  googleId: 'SENTINEL-google-client-id',
   oidcSecret: 'SENTINEL-oidc-client-secret',
   oidcId: 'SENTINEL-oidc-client-id',
 };
@@ -116,6 +117,8 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
             clientId: SENTINELS.githubId,
             clientSecret: SENTINELS.githubSecret,
           },
+          // Registered without its client secret: listed, but reported as lacking it.
+          google: { clientId: SENTINELS.googleId },
         },
         plugins: [
           genericOAuth({
@@ -288,8 +291,10 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     });
     expect(methods.social).toMatchObject({
       status: 'enabled',
-      providers: ['github'],
+      providers: ['github', 'google'],
+      incompleteProviders: [{ id: 'google', missing: ['clientSecret'] }],
     });
+    expect(methods.sso?.incompleteProviders).toBeUndefined();
     expect(methods.twoFactor?.status).toBe('notConfigured');
     // Code stays code; the migration it also needs is a translatable note.
     expect(methods.twoFactor).toMatchObject({
@@ -364,12 +369,13 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       expect(JSON.stringify(settings)).not.toContain('acme-sso');
       expect(await read<unknown[]>('/api/authentication/providers')).toEqual([
         { id: 'github', name: 'GitHub' },
+        { id: 'google', name: 'Google' },
       ]);
     } finally {
       show();
     }
     expect(await read<unknown[]>('/api/authentication/providers')).toHaveLength(
-      2,
+      3,
     );
   });
 
@@ -386,8 +392,9 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       data: [
         { id: 'acme-sso', name: 'acme-sso' },
         { id: 'github', name: 'GitHub' },
+        { id: 'google', name: 'Google' },
       ],
-      meta: { total: 2 },
+      meta: { total: 3 },
     });
   });
 

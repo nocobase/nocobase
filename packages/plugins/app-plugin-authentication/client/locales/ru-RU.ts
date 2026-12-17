@@ -107,12 +107,14 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
     status: {
       enabled: 'Включено',
+      incomplete: 'Не завершено',
       notConfigured: 'Не настроено',
     },
     methods: {
       details: 'Подробнее',
       howToEnable: 'Как включить',
       addProvider: 'Добавить провайдера',
+      missingSettings: '{{provider}}: не задано {{settings}}',
       migration: 'Миграция базы данных',
       noteRedeploy:
         'Чтобы включить способ входа, измените код или конфигурацию и разверните приложение заново; способам с новыми таблицами (двухфакторная аутентификация, ключи доступа) нужна ещё миграция базы данных.',

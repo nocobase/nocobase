@@ -14,6 +14,7 @@ import {
   scopeLayers,
   untitledPages,
   unexposedResources,
+  unlimitedReach,
 } from '../../../client/settings/permission-check-model.js';
 import type { PermissionWorkspace } from '../../../client/settings/permissions-model.js';
 
@@ -509,4 +510,23 @@ it('finds pages named only by their path and resources no tab lists', () => {
       (resource) => resource.id === 'portal',
     ).map((resource) => resource.id),
   ).toEqual(['legacy']);
+});
+
+it('tells unrestricted and unlimited database decisions from ones a scope or the fields limit', () => {
+  const database = (
+    scope: unknown,
+    allFields: boolean,
+    code = 'GRANT_MATCHED',
+  ) => ({
+    effect: 'conditional' as const,
+    conditions: { type: 'database', scope, allFields },
+    reasons: [{ code, message: code }],
+  });
+  expect(unlimitedReach(database(true, true, 'UNRESTRICTED_ACCESS'))).toBe(
+    'unrestricted',
+  );
+  expect(unlimitedReach(database(true, true))).toBe('everything');
+  expect(unlimitedReach(database(true, false))).toBeUndefined();
+  expect(unlimitedReach(database({ root: {} }, true))).toBeUndefined();
+  expect(unlimitedReach({ effect: 'permit', reasons: [] })).toBeUndefined();
 });

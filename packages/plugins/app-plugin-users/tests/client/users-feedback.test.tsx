@@ -155,6 +155,16 @@ it.each(['disable', 'enable', 'revokeSessions'] as const)(
       }),
     );
     const dialog = await screen.findByRole('alertdialog');
+    // Revoking sessions says it signs the account out everywhere, not only that it signs in again.
+    expect(
+      within(dialog).getByText(
+        {
+          disable: enUS.management.disableHint,
+          enable: enUS.management.enableHint,
+          revokeSessions: enUS.management.revokeHint,
+        }[action],
+      ),
+    ).toBeVisible();
     await userEvent.click(
       within(dialog).getByRole('button', {
         name: enUS.management[action],
@@ -242,7 +252,8 @@ it('keeps a failed account action in its dialog with no success toast', async ()
   expect(screen.queryByText('internal details')).not.toBeInTheDocument();
 });
 
-it('explains a refused precondition by its reason and forgets it when the dialog reopens', async () => {
+it('explains a refused precondition by its reason, offers no repeat of the refused request and forgets it when the dialog reopens', async () => {
+  let disableRequests = 0;
   await renderWithApp(<UsersPage />, {
     route: '/settings/users',
     namespace,
@@ -252,7 +263,8 @@ it('explains a refused precondition by its reason and forgets it when the dialog
       if (path === 'authorization/permissions')
         return { data: { unrestricted: true, permissions: [] } };
       if (path === 'users/options') return options;
-      if (path === 'users/alice/disable')
+      if (path === 'users/alice/disable') {
+        disableRequests += 1;
         return Response.json(
           {
             error: {
@@ -265,6 +277,7 @@ it('explains a refused precondition by its reason and forgets it when the dialog
           },
           { status: 400 },
         );
+      }
       return { data: [userRow], meta: { total: 1 } };
     }),
   });
@@ -287,6 +300,17 @@ it('explains a refused precondition by its reason and forgets it when the dialog
   expect(
     within(dialog).queryByText(enUS.management.invalidRequest),
   ).not.toBeInTheDocument();
+  // Nothing in the dialog can change the refusal, so confirming again is off rather than resending the same request.
+  const confirm = within(dialog).getByRole('button', {
+    name: 'Disable',
+    exact: true,
+  });
+  expect(confirm).toBeDisabled();
+  await userEvent.click(confirm);
+  expect(disableRequests).toBe(1);
+  expect(
+    within(dialog).getByText(enUS.management.errors.lastAssignment),
+  ).toBeVisible();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   await waitFor(() =>
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
@@ -295,6 +319,9 @@ it('explains a refused precondition by its reason and forgets it when the dialog
   expect(
     within(dialog).queryByText(enUS.management.errors.lastAssignment),
   ).not.toBeInTheDocument();
+  expect(
+    within(dialog).getByRole('button', { name: 'Disable', exact: true }),
+  ).toBeEnabled();
 });
 
 it('resets a password from the row menu and offers Delete only when deletion is configured', async () => {

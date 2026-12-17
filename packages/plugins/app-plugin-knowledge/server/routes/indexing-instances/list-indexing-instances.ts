@@ -1,5 +1,6 @@
 import { type AuthorizationEnv } from '@nocobase/authorization/core';
 import {
+  cliRoute,
   apiErrorResponses,
   describeRoute,
   listResponse,
@@ -38,6 +39,7 @@ export function knowledgeListIndexingInstancesRoute(
       tags,
       summary: 'List configured Knowledge index instances',
       operationId: 'knowledgeListIndexingInstances',
+      ...cliRoute({ command: 'kb indexing instance list' }),
       description: 'Requires kb.indexing/read.',
       responses: {
         200: listResponse(
