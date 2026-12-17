@@ -158,7 +158,10 @@ function grantLines(value: unknown): string[] {
   );
 }
 
-/** Loads and displays the selected key’s activity history. */
+/** Up to this many lines on each side, a permission change shows in full; a longer one starts folded. */
+const FOLDED_LINES = 3;
+
+/** Loads and displays the selected key’s change history. */
 export function SystemKeyActivity({
   identityId,
   revision,
@@ -166,7 +169,6 @@ export function SystemKeyActivity({
   readonly identityId: string;
   readonly revision: number;
 }): ReactElement {
-  const { t, i18n } = useTranslation(API_KEYS_NAMESPACE);
   const admin = useApiKeysAdminApi();
   const [events, setEvents] = useState<SystemKeyEvent[]>();
   const [error, setError] = useState<unknown>();
@@ -188,59 +190,105 @@ export function SystemKeyActivity({
   if (!events) return <Skeleton className='h-32 w-full' />;
   return (
     <ol className='grid min-w-0 gap-0' data-slot='system-key-activity'>
-      {events.map((event) => {
-        const before = grantLines(event.details?.before);
-        const after = grantLines(event.details?.after);
-        return (
-          <li
-            key={event.id}
-            className='grid min-w-0 gap-1 border-t py-2 text-sm first:border-t-0 sm:grid-cols-[10rem_8rem_1fr] sm:gap-3'
-          >
-            <span className='text-muted-foreground'>
-              {formatDate(event.createdAt, i18n.language)}{' '}
-              {new Date(event.createdAt).toLocaleTimeString(i18n.language, {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </span>
-            <span>{event.actor?.name ?? t('system.activity.system')}</span>
-            <span className='min-w-0'>
-              <span className='font-medium'>
-                {t(`system.activity.${event.action}`)}
-              </span>
-              {event.action === 'permissions' ? (
-                <span className='mt-1 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2'>
-                  <span>
-                    <span className='block font-medium text-foreground'>
-                      {t('system.activity.before')}
-                    </span>
-                    {before.length
-                      ? before.map((line) => (
-                          <span key={line} className='block'>
-                            {line}
-                          </span>
-                        ))
-                      : t('system.activity.nothing')}
-                  </span>
-                  <span>
-                    <span className='block font-medium text-foreground'>
-                      {t('system.activity.after')}
-                    </span>
-                    {after.length
-                      ? after.map((line) => (
-                          <span key={line} className='block'>
-                            {line}
-                          </span>
-                        ))
-                      : t('system.activity.nothing')}
-                  </span>
-                </span>
-              ) : null}
-            </span>
-          </li>
-        );
-      })}
+      {events.map((event) => (
+        <ActivityEntry key={event.id} event={event} />
+      ))}
     </ol>
+  );
+}
+
+/**
+ * One change: when, who and what on a line, and a permission change’s before and after across the full width below.
+ * A long change starts folded to its first lines; each entry unfolds on its own.
+ */
+function ActivityEntry({
+  event,
+}: {
+  readonly event: SystemKeyEvent;
+}): ReactElement {
+  const { t, i18n } = useTranslation(API_KEYS_NAMESPACE);
+  const [expanded, setExpanded] = useState(false);
+  const changed = event.action === 'permissions';
+  const before = changed ? grantLines(event.details?.before) : [];
+  const after = changed ? grantLines(event.details?.after) : [];
+  const foldable = before.length > FOLDED_LINES || after.length > FOLDED_LINES;
+  const folded = foldable && !expanded;
+  const side = (label: string, lines: readonly string[]) => (
+    <div className='min-w-0'>
+      <div className='font-medium text-foreground'>{label}</div>
+      {lines.length === 0 ? (
+        <div>{t('system.activity.nothing')}</div>
+      ) : (
+        <>
+          {(folded ? lines.slice(0, FOLDED_LINES) : lines).map((line) => (
+            <div key={line} className='break-words'>
+              {line}
+            </div>
+          ))}
+          {folded && lines.length > FOLDED_LINES ? (
+            <div>
+              {t('system.activity.more', {
+                count: lines.length - FOLDED_LINES,
+              })}
+            </div>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+  return (
+    <li
+      data-slot='system-key-activity-entry'
+      className='grid min-w-0 gap-1.5 border-t py-2.5 text-sm first:border-t-0'
+    >
+      <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+        <span className='text-muted-foreground'>
+          {formatDate(event.createdAt, i18n.language)}{' '}
+          {new Date(event.createdAt).toLocaleTimeString(i18n.language, {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </span>
+        <span aria-hidden className='text-muted-foreground'>
+          ·
+        </span>
+        <span>{event.actor?.name ?? t('system.activity.system')}</span>
+        <span aria-hidden className='text-muted-foreground'>
+          ·
+        </span>
+        <span className='font-medium'>
+          {t(`system.activity.${event.action}`)}
+        </span>
+        {folded ? (
+          <span className='text-xs text-muted-foreground'>
+            {t('system.activity.summary', {
+              before: before.length,
+              after: after.length,
+            })}
+          </span>
+        ) : null}
+        {foldable ? (
+          <Button
+            type='button'
+            variant='link'
+            size='xs'
+            className='ml-auto h-auto px-0'
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded
+              ? t('system.activity.collapse')
+              : t('system.activity.showAll')}
+          </Button>
+        ) : null}
+      </div>
+      {changed ? (
+        <div className='grid min-w-0 gap-3 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground sm:grid-cols-2'>
+          {side(t('system.activity.before'), before)}
+          {side(t('system.activity.after'), after)}
+        </div>
+      ) : null}
+    </li>
   );
 }
 

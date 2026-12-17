@@ -2,8 +2,8 @@ import auditLabels from '../../locales/en-US.js';
 // Every visible string of the API keys pages, and the titles the server registers in this namespace.
 const messages = {
   navigation: {
-    personal: 'API keys',
-    system: 'API keys',
+    personal: 'Personal API Keys',
+    system: 'System API Keys',
   },
   permissions: {
     apiKeys: 'API keys',
@@ -43,13 +43,13 @@ const messages = {
     notFound: 'This key does not exist, or it is not yours.',
   },
   personal: {
-    title: 'API keys',
+    title: 'Personal API Keys',
     description:
       'A personal key calls the API as you, and never does more than you can do today. When you leave or are disabled, your keys stop working. For an integration that should outlive any member, ask an administrator for a system key.',
-    myKeys: 'My keys',
+    myKeys: 'Personal keys',
     count_one: '{{count}} key',
     count_other: '{{count}} keys',
-    newKey: 'New key',
+    newKey: 'New Personal Key',
     empty: 'You have no API keys yet.',
     emptyCannotCreate:
       'You have no API keys, and your role does not let you create one.',
@@ -80,12 +80,14 @@ const messages = {
     rotated: 'New value for “{{name}}”',
   },
   system: {
-    title: 'API keys',
-    description: 'Manage system keys for external integrations.',
+    title: 'System API Keys',
+    description:
+      'System keys are for external integrations and independent of member accounts. To call APIs as yourself, use Personal API Keys.',
+    personalKeys: 'Personal keys',
     more: 'More actions',
     memberReview: 'Review member keys',
     keyRules: 'Key rules',
-    newKey: 'New system key',
+    newKey: 'New System Key',
     search: 'Search keys',
     empty: 'No system keys yet.',
     columns: {
@@ -104,7 +106,7 @@ const messages = {
     failed: 'Could not save the change.',
     disableTitle: 'Disable “{{name}}”?',
     disableDescription:
-      'Calls with this key fail at once until it is enabled again. Its permissions and activity stay.',
+      'Calls with this key fail at once until it is enabled again. Its permissions and change history stay.',
     disableManaged:
       'Calls with this key fail at once, and {{title}} is told it was disabled.',
     deleteTitle: 'Delete “{{name}}”?',
@@ -113,8 +115,8 @@ const messages = {
     deleteManaged:
       'The key, its service account and its permissions are removed, and {{title}} is told. This cannot be undone.',
     create: {
-      title: 'New system key',
-      breadcrumb: 'New system key',
+      title: 'New System Key',
+      breadcrumb: 'New System Key',
       namePlaceholder: 'For example: ERP sync',
       descriptionPlaceholder: 'Optional: what calls it, and why',
       owner: 'Owner',
@@ -134,16 +136,16 @@ const messages = {
       edit: 'Edit',
       check: 'Permission check',
       permissions: 'Permissions',
-      activity: 'Activity',
+      activity: 'Change History',
       save: 'Save',
       saved: 'Permissions saved',
       discard: 'Discard changes',
       saveHint:
-        'Changes apply at once and are recorded in the activity, before and after.',
+        'Changes take effect immediately after saving. You can view the permissions before and after in Change History.',
       managed:
         'Managed by {{title}}: its permissions and rotation change there. Here you can view, disable or delete it.',
       rotateDescription:
-        'The key gets a new value and the old one stops working at once. Its identity, name, permissions and activity stay.',
+        'The key gets a new value and the old one stops working at once. Its identity, name, permissions and change history stay.',
     },
     activity: {
       create: 'Created',
@@ -158,15 +160,20 @@ const messages = {
       before: 'Before',
       after: 'After',
       nothing: 'Nothing',
+      showAll: 'Show all changes',
+      collapse: 'Collapse',
+      more: '+{{count}} more',
+      summary: '{{before}} before · {{after}} after',
     },
   },
   members: {
-    hint: 'Every member’s own keys. You see what each can do, never the key itself, and cannot change their permissions; revoke one that is too broad or unused.',
+    hint: "View permission summaries and last-used times for all members' personal keys. Users with management permissions can revoke keys. Key secrets are hidden and permissions cannot be modified.",
+    inheritsMember: 'Inherits member permissions',
     search: 'Search keys or members',
     filter: 'Show',
     filters: {
       all: 'All',
-      sameAsMember: 'Same as member',
+      sameAsMember: 'Inherits member permissions',
       idle: 'Unused for {{count}} days',
     },
     columns: {
@@ -187,7 +194,7 @@ const messages = {
     sameAsMe: {
       title: 'Personal key permissions',
       description:
-        'Anyone with such a key may be able to sign in as its owner. When this option is off, members must choose permissions for each new personal key.',
+        'Anyone with such a key may be able to sign in as its owner. When this option is off, members must choose permissions for each new personal key. When it is on, members can choose Same as me when creating a personal key.',
       allow: 'Allow members to create keys with all their permissions',
     },
     maxDays: {
@@ -218,8 +225,8 @@ const messages = {
     none: 'Nothing found.',
   },
   create: {
-    title: 'New personal key',
-    breadcrumb: 'New key',
+    title: 'New Personal Key',
+    breadcrumb: 'New Personal Key',
     name: 'Name',
     namePlaceholder: 'For example: report sync',
     description: 'Description',
@@ -236,7 +243,10 @@ const messages = {
     sameAsMeNever:
       'Never includes page access or people-only actions such as managing accounts, roles, data rules, API keys or model service keys. To read the user directory, create a Custom key and select View users.',
     sameAsMeOff:
-      'Turned off by your administrator: a key must say what it may do.',
+      'Disabled by your administrator: personal keys must specify explicit permissions. Contact your administrator if you need this option.',
+    sameAsMeOffManager:
+      'Disabled: personal keys must specify explicit permissions. To enable this, go to System Settings → System API Keys → Key Rules and turn on "Allow members to create keys with all their permissions".',
+    goToKeyRules: 'Go to Key Rules',
     sameAsMeWarning:
       'A key with the same permissions as you can obtain your sign-in: if it leaks, your account is taken over, and it gains whatever permissions you get later. Use it only in a trusted script on your own machine.',
     expiry: 'Expires in',

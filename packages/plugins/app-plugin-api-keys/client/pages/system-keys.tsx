@@ -69,6 +69,14 @@ export default function SystemKeysPage(): ReactElement {
                 <span className='max-sm:sr-only'>{t('system.newKey')}</span>
               </Button>
             )}
+            <Button
+              variant='outline'
+              nativeButton={false}
+              render={<Link to='/me/api-keys' />}
+            >
+              {t('system.personalKeys')}
+              <ArrowUpRightIcon aria-hidden data-icon='inline-end' />
+            </Button>
             <Popover open={moreOpen} onOpenChange={setMoreOpen}>
               <PopoverTrigger
                 render={
@@ -110,7 +118,7 @@ export default function SystemKeysPage(): ReactElement {
         }
       />
       <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
-        <div className='flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
+        <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3'>
           <Input
             value={search}
             placeholder={t('system.search')}
@@ -121,13 +129,6 @@ export default function SystemKeysPage(): ReactElement {
               setPage(1);
             }}
           />
-          <Link
-            to='/me/api-keys'
-            className='inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline'
-          >
-            {t('personal.myKeys')}
-            <ArrowUpRightIcon aria-hidden className='size-3.5' />
-          </Link>
         </div>
         {error ? (
           <div className='p-4'>
@@ -161,26 +162,32 @@ export default function SystemKeysPage(): ReactElement {
                 className='grid min-w-0 gap-2 border-t px-4 py-3 text-sm md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)] md:items-center md:gap-3'
               >
                 <div role='cell' className='min-w-0'>
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <Link
-                      to={encodeURIComponent(key.identityId)}
-                      className='font-medium break-words hover:underline'
-                    >
-                      {key.name}
-                    </Link>
-                    {key.managedBy ? (
-                      <Badge variant='secondary'>
-                        {t('system.managedTag', { title: key.managedBy.title })}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <div className='text-xs text-muted-foreground'>
-                    {key.owner
-                      ? t('system.ownedBy', { name: key.owner.name })
-                      : t('system.noOwner')}
-                    {' · '}
-                    <code className='font-mono'>{key.start ?? '—'}…</code>
-                  </div>
+                  {/* The whole cell opens the key, so a short name is as easy to hit as a long one. */}
+                  <Link
+                    to={encodeURIComponent(key.identityId)}
+                    data-slot='system-key-open'
+                    className='group -my-1.5 flex min-h-9 w-full min-w-0 flex-col justify-center rounded-md py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                  >
+                    <span className='flex flex-wrap items-center gap-2'>
+                      <span className='font-medium break-words group-hover:underline'>
+                        {key.name}
+                      </span>
+                      {key.managedBy ? (
+                        <Badge variant='secondary'>
+                          {t('system.managedTag', {
+                            title: key.managedBy.title,
+                          })}
+                        </Badge>
+                      ) : null}
+                    </span>
+                    <span className='text-xs text-muted-foreground'>
+                      {key.owner
+                        ? t('system.ownedBy', { name: key.owner.name })
+                        : t('system.noOwner')}
+                      {' · '}
+                      <code className='font-mono'>{key.start ?? '—'}…</code>
+                    </span>
+                  </Link>
                 </div>
                 <div
                   role='cell'

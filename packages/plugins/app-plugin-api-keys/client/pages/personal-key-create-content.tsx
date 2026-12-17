@@ -1,6 +1,10 @@
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { useTranslation } from '@nocobase/i18n/client';
+import { ArrowUpRightIcon, InfoIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
+import { Link } from 'react-router';
 import { Button } from '#components/ui/button';
 import { Label } from '#components/ui/label';
 import type { CreatedApiKey } from '../../shared/scopes.js';
@@ -44,6 +48,38 @@ export function CreatedKey({
         </Button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Why Same as me cannot be chosen. Someone who manages API keys is told which key rule turns it on, with a link to the
+ * rules; anyone else is told to ask an administrator.
+ */
+export function SameAsMeOffNotice(): ReactElement {
+  const { t } = useTranslation(API_KEYS_NAMESPACE);
+  const { can: mayManage } = useCan(actionAccess('apiKeys', 'manage'));
+  return (
+    <div
+      data-slot='api-key-same-as-me-off'
+      className='flex min-w-0 items-start gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground'
+    >
+      <InfoIcon aria-hidden className='mt-0.5 size-3.5 shrink-0' />
+      <p className='min-w-0'>
+        {mayManage ? t('create.sameAsMeOffManager') : t('create.sameAsMeOff')}
+        {mayManage ? (
+          <>
+            {' '}
+            <Link
+              to='/settings/api-keys/rules'
+              className='inline-flex items-center gap-0.5 font-medium text-primary hover:underline'
+            >
+              {t('create.goToKeyRules')}
+              <ArrowUpRightIcon aria-hidden className='size-3' />
+            </Link>
+          </>
+        ) : null}
+      </p>
+    </div>
   );
 }
 

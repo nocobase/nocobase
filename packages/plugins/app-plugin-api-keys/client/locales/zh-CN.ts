@@ -6,8 +6,8 @@ import type enUS from './en-US.js';
 const zhCN: LocaleResource<typeof enUS> = {
   ...auditLabels,
   navigation: {
-    personal: 'API 密钥',
-    system: 'API 密钥',
+    personal: '个人 API 密钥',
+    system: '系统 API 密钥',
   },
   permissions: {
     apiKeys: 'API 密钥',
@@ -47,13 +47,13 @@ const zhCN: LocaleResource<typeof enUS> = {
     notFound: '密钥不存在，或不属于你。',
   },
   personal: {
-    title: 'API 密钥',
+    title: '个人 API 密钥',
     description:
       '个人密钥以你本人的身份调用接口，权限不会超过你当前的权限。你离开团队或被禁用时，你的密钥全部失效。对接外部系统、需要长期运行的，请让管理员在系统设置里建系统密钥。',
-    myKeys: '我的密钥',
+    myKeys: '个人密钥',
     count_one: '{{count}} 个',
     count_other: '{{count}} 个',
-    newKey: '新建密钥',
+    newKey: '新建个人密钥',
     empty: '你还没有 API 密钥。',
     emptyCannotCreate: '你没有 API 密钥，你的角色也不能创建。',
     cannotCreate: '你的角色不能创建密钥，但仍可以查看和撤销已有的密钥。',
@@ -80,8 +80,10 @@ const zhCN: LocaleResource<typeof enUS> = {
     rotated: '「{{name}}」的新密钥',
   },
   system: {
-    title: 'API 密钥',
-    description: '管理外部集成使用的系统密钥。',
+    title: '系统 API 密钥',
+    description:
+      '系统密钥用于外部系统集成，独立于成员账号；如需以个人身份调用接口，请前往「个人 API 密钥」。',
+    personalKeys: '个人密钥',
     more: '更多操作',
     memberReview: '成员密钥审查',
     keyRules: '密钥规则',
@@ -104,7 +106,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     failed: '保存失败。',
     disableTitle: '停用「{{name}}」？',
     disableDescription:
-      '停用后立即无法调用，重新启用后恢复。权限和活动记录保留。',
+      '停用后立即无法调用，重新启用后恢复。权限和变更记录保留。',
     disableManaged: '停用后立即无法调用，并会通知 {{title}}。',
     deleteTitle: '删除「{{name}}」？',
     deleteDescription:
@@ -132,15 +134,15 @@ const zhCN: LocaleResource<typeof enUS> = {
       edit: '编辑',
       check: '权限检查',
       permissions: '权限',
-      activity: '活动记录',
+      activity: '变更记录',
       save: '保存',
       saved: '权限已保存',
       discard: '放弃修改',
-      saveHint: '修改立即生效，并在活动记录中记下改前改后。',
+      saveHint: '权限保存后立即生效。可在「变更记录」中查看修改前后的权限。',
       managed:
         '由 {{title}} 托管：权限和轮换在托管方调整。这里可以查看、停用和删除。',
       rotateDescription:
-        '密钥会换成新的值，旧值立即失效。身份、名称、权限和活动记录都不变。',
+        '密钥会换成新的值，旧值立即失效。身份、名称、权限和变更记录都不变。',
     },
     activity: {
       create: '创建',
@@ -155,15 +157,20 @@ const zhCN: LocaleResource<typeof enUS> = {
       before: '修改前',
       after: '修改后',
       nothing: '无',
+      showAll: '展开全部变更明细',
+      collapse: '收起',
+      more: '另有 {{count}} 条',
+      summary: '修改前 {{before}} 条 · 修改后 {{after}} 条',
     },
   },
   members: {
-    hint: '所有成员的个人密钥。你能看到每把密钥能做什么，但看不到密钥本身，也不能修改它们的权限；对权限过宽或长期未用的密钥可以撤销。',
+    hint: '可查看所有成员的个人密钥权限摘要和最后使用时间。有管理权限的用户可撤销密钥。密钥明文不可见，权限不可修改。',
+    inheritsMember: '跟随成员权限',
     search: '搜索密钥或成员',
     filter: '显示',
     filters: {
       all: '全部',
-      sameAsMember: '与成员相同',
+      sameAsMember: '跟随成员权限',
       idle: '{{count}} 天未使用',
     },
     columns: {
@@ -184,7 +191,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     sameAsMe: {
       title: '个人密钥的权限范围',
       description:
-        '持有这类密钥的人可能以该成员的身份登录系统。关闭此选项后，成员新建个人密钥时必须指定权限范围。',
+        '持有这类密钥的人可能以该成员的身份登录系统。关闭此选项后，成员新建个人密钥时必须指定权限范围；开启后，新建个人密钥时可选择「与我相同」。',
       allow: '允许成员创建拥有本人全部权限的密钥',
     },
     maxDays: {
@@ -216,7 +223,7 @@ const zhCN: LocaleResource<typeof enUS> = {
   },
   create: {
     title: '新建个人密钥',
-    breadcrumb: '新建',
+    breadcrumb: '新建个人密钥',
     name: '名称',
     namePlaceholder: '例如：报表同步',
     description: '说明',
@@ -232,7 +239,11 @@ const zhCN: LocaleResource<typeof enUS> = {
       '自动同步你的角色允许的操作（不含仅限登录人的操作和读取用户目录），以及全部 4 层数据规则，与你本人一致。',
     sameAsMeNever:
       '永不包含任何页面访问，也不能调用账号管理、角色、数据规则、API 密钥、模型服务密钥等仅限登录人的操作。要读取用户目录，请创建自定义密钥并手动勾选「查看用户」。',
-    sameAsMeOff: '管理员已关闭：密钥必须选择具体权限。',
+    sameAsMeOff:
+      '管理员已关闭此选项，个人密钥必须选择具体权限。如需使用，请联系管理员。',
+    sameAsMeOffManager:
+      '已关闭，个人密钥必须选择具体权限。如需开启，请前往「系统设置 → 系统 API 密钥 → 密钥规则」，打开「允许成员创建拥有本人全部权限的密钥」。',
+    goToKeyRules: '前往密钥规则',
     sameAsMeWarning:
       '「与我相同」的密钥能换出你的登录状态，泄露等于账号被盗；你以后获得的新权限也会自动带上。只在可信的本机脚本里用。',
     expiry: '有效期',

@@ -29,17 +29,22 @@ import { KeySecret } from './key-secret.js';
 /** The days left under which an expiry is called out. */
 const EXPIRES_SOON_DAYS = 7;
 
-/** "Same as me", or how many permissions a key has, on how many objects and records. */
+/**
+ * "Same as me", or how many permissions a key has, on how many objects and records. Someone reviewing another
+ * person's keys passes `sameAsMeLabel`, since "me" is not them.
+ */
 export function KeyScopeSummary({
   permissions,
+  sameAsMeLabel,
 }: {
   readonly permissions: KeyPermissions | null;
+  readonly sameAsMeLabel?: string;
 }): ReactElement {
   const { t } = useTranslation(API_KEYS_NAMESPACE);
   if (!permissions)
     return (
       <Badge className='bg-amber-500/15 text-amber-800 dark:text-amber-300'>
-        {t('common.sameAsMe')}
+        {sameAsMeLabel ?? t('common.sameAsMe')}
       </Badge>
     );
   const counts = permissionCounts(permissions);

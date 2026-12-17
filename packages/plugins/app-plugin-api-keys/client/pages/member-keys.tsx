@@ -131,7 +131,10 @@ export default function MemberKeysPage(): ReactElement {
                   role='cell'
                   className='flex min-w-0 flex-wrap items-center gap-2'
                 >
-                  <KeyScopeSummary permissions={key.permissions ?? null} />
+                  <KeyScopeSummary
+                    permissions={key.permissions ?? null}
+                    sameAsMeLabel={t('members.inheritsMember')}
+                  />
                 </div>
                 <div role='cell'>
                   <LastUsed value={key.lastUsedAt} />

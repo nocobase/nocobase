@@ -27,6 +27,7 @@ import {
   Field,
   CreatedKey,
   Choice,
+  SameAsMeOffNotice,
 } from '@nocobase/app-plugin-api-keys/client/page-parts/personal-key-create';
 
 const NEVER = 'never' as const;
@@ -182,13 +183,10 @@ function CreateForm({
               checked={mode === 'sameAsMe'}
               disabled={!grantable.allowSameAsMe}
               title={t('create.sameAsMe')}
-              hint={
-                grantable.allowSameAsMe
-                  ? t('create.sameAsMeHint')
-                  : t('create.sameAsMeOff')
-              }
+              hint={t('create.sameAsMeHint')}
               onSelect={() => setMode('sameAsMe')}
             />
+            {grantable.allowSameAsMe ? null : <SameAsMeOffNotice />}
           </div>
         </Field>
         <Field label={t('create.expiry')}>
