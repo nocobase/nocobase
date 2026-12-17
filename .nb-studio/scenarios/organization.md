@@ -6,8 +6,8 @@ function: Organization departments and members
 [
   {
     "key": "organization.default-enabled",
-    "title": "An administrator opens Organization in a new application created from the Default template",
-    "expected": "System settings shows Organization with Departments and Members, the department tree is empty with a prompt to create the root, every existing account is listed under No department, and Users offers no Delete action.",
+    "title": "An administrator installs and registers Organization in a new application created from the Default template",
+    "expected": "A newly created Default application does not preinstall or enable Organization; after installing and registering @nocobase/app-plugin-organization, System settings shows Organization with Departments and Members, the department tree is empty with a prompt to create the root, every existing account is listed under No department, and Users offers no Delete action.",
     "permission": true
   },
   {

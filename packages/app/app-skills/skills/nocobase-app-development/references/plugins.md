@@ -15,6 +15,7 @@ Read this before registering, updating, customizing or removing a plugin, and be
 | Roles, permissions, "user A may only see their own records", field-level or row-level access | `@nocobase/app-plugin-authorization`                                                          |
 | Sign-in, registration, sessions, password reset                                              | `@nocobase/app-plugin-authentication`                                                         |
 | User listing, account state, password reset, and application-owned role assignment           | `@nocobase/app-plugin-users`                                                                  |
+| Departments, members, department heads, department roles and My departments record scopes    | `@nocobase/app-plugin-organization` (not preinstalled; install it and sync Skills first)      |
 | File upload and metadata through Repository                                                  | `@nocobase/app-plugin-file`                                                                   |
 | Translated text and language switching                                                       | `@nocobase/app-plugin-i18n`                                                                   |
 
