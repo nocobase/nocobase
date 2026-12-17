@@ -1,5 +1,59 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.8
+
+### Minor Changes
+
+- e7729f6: Add the Organization plugin for departments, members, department heads, department role assignments and the My departments record scopes, and enable it in the Default template. Deleting an account now also ends its department memberships and clears it as a department head.
+- 7a3c815: Replace the fixed category-grouped settings sidebar and three-way `settingsMenuStyle` switcher with composable `item`, `submenu`, `group`, and `divider` primitives in `client/config/settings-menu.ts` (deprecating `defineSettingsCategories()`). By default, single-page settings entries flatten directly to top-level items while multi-page suites such as AI render as default-collapsed submenus that expand automatically when active or matched by search; legacy `client.layout.settingsMenuStyle` values in existing `config.yml` files are silently accepted without error.
+
+### Patch Changes
+
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- Updated dependencies [0934a71]
+- Updated dependencies [e4b260b]
+- Updated dependencies [5b4ae76]
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [4c6ce56]
+- Updated dependencies [56e12f7]
+- Updated dependencies [998cdd5]
+- Updated dependencies [a98ba37]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [05117b1]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [7da3c4e]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/app-plugin-agents@2.0.0-beta.34
+  - @nocobase/app-plugin-config@0.1.0-beta.6
+  - @nocobase/audit@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-cli@1.0.0-beta.54
+  - @nocobase/app-plugin-mail@1.0.0-beta.39
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.27
+  - @nocobase/app-plugin-file@1.0.0-beta.42
+  - @nocobase/app-plugin-notification@2.0.0-beta.22
+  - @nocobase/app-plugin-users@2.0.0-beta.32
+  - @nocobase/app-plugin-authorization@1.0.0-beta.51
+  - @nocobase/app-plugin-organization@0.1.0-beta.0
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/repository-input@0.1.0-beta.5
+  - @nocobase/db@1.0.0-beta.35
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.33
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.18
+
 ## 3.0.0-beta.7
 
 ### Patch Changes

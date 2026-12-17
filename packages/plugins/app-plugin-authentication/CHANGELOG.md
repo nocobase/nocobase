@@ -1,5 +1,27 @@
 # @nocobase/app-plugin-authentication
 
+## 2.0.0-beta.35
+
+### Minor Changes
+
+- e7729f6: Add batched person lookups, historical names, filtered directory pages and counts, and transactional hooks for single and bulk account removal.
+
+### Patch Changes
+
+- Updated dependencies [5b4ae76]
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/audit@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-client@4.0.0-beta.23
+  - @nocobase/db@1.0.0-beta.35
+
 ## 2.0.0-beta.34
 
 ### Patch Changes

@@ -1,5 +1,22 @@
 # @nocobase/app-plugin-notification-providers
 
+## 1.0.0-beta.27
+
+### Patch Changes
+
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [05117b1]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [eb4004e]
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-plugin-notification@2.0.0-beta.22
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+
 ## 1.0.0-beta.26
 
 ### Minor Changes

@@ -1,5 +1,18 @@
 # @nocobase/audit
 
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- 5b4ae76: Keep business identifiers named `key` visible in audit snapshots and mask access and signing keys by default.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [eb4004e]
+  - @nocobase/app-server@5.0.0-beta.22
+
 ## 0.1.0-beta.3
 
 ### Minor Changes
