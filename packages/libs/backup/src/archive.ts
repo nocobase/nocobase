@@ -11,11 +11,17 @@ import {
   writeFile,
   type FileHandle,
 } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { devNull, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pipeline } from 'node:stream/promises';
-import { createArchive, extractArchive, TarError } from '@nocobase/tar';
+import { createGunzip } from 'node:zlib';
+import {
+  createArchive,
+  detectTarBackend,
+  extractArchive,
+  TarError,
+} from '@nocobase/tar';
 import { z } from 'zod';
 import { asBackupError, BackupError, checkAbort } from './errors.js';
 import { assertArchivePath, assertName, isMissing } from './paths.js';
@@ -245,6 +251,15 @@ async function unpack(
     const header = Buffer.alloc(2);
     await handle.read(header, 0, header.length, 0);
     if (header.readUInt16BE() !== 0x1f8b) throw new TarError('ARCHIVE_FAILED');
+    // node-tar may stop at the tar end marker without validating the gzip trailer.
+    if ((await detectTarBackend({ signal })) === 'node-tar') {
+      await pipeline(
+        createReadStream(snapshot),
+        createGunzip(),
+        createWriteStream(devNull),
+        { signal },
+      );
+    }
 
     await mkdir(directory, { mode: 0o700 });
     const paths = new Set<string>();
@@ -270,6 +285,8 @@ async function unpack(
         paths.add(path);
       },
     });
+    // GNU tar can report success for a stream shorter than one header.
+    if (!paths.size) throw new TarError('ARCHIVE_FAILED');
     const directories = new Set<string>();
     for (const path of paths) {
       checkAbort(signal);
