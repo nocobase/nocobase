@@ -66,10 +66,7 @@ import {
   type MailboxSidebarCounts,
   type MailboxSmartView,
 } from '../components/index.js';
-import {
-  groupMailMessageListRows,
-  type MailMessageListRow,
-} from '../lib/mail-message-rows.js';
+import type { MailMessageListRow } from '../../shared/message-rows.js';
 import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
 import { MailLabelTag } from '../components/mail-label-tag.js';
 import { MailReauthorizationNotice } from '../components/mail-reauthorization-notice.js';
@@ -286,7 +283,7 @@ export function MailWorkspaceView({
   );
 
   const {
-    messages,
+    rows,
     total,
     nextCursor,
     pageIndex,
@@ -923,7 +920,6 @@ export function MailWorkspaceView({
     else requestError(undefined);
   };
 
-  const rows = useMemo(() => groupMailMessageListRows(messages), [messages]);
   const checkedKeys =
     checked.listVersion === listVersion ? checked.keys : EMPTY_KEYS;
   const checkedRows = rows.filter((row) => checkedKeys.has(row.key));
@@ -937,8 +933,8 @@ export function MailWorkspaceView({
   const clearChecked = (): void => setChecked({ listVersion, keys: new Set() });
 
   /**
-   * Runs one action over the given rows with the existing single-message requests, every loaded message of a
-   * conversation included, then says how many succeeded and failed. Changes that remove mail reload the list.
+   * Runs one action over the given rows with the existing single-message requests, every matching message of a
+   * conversation included wherever the page ends, then says how many succeeded and failed. Changes that remove mail reload the list.
    */
   const runRows = (
     action: WorkspaceBatchAction,
@@ -1749,7 +1745,7 @@ export function MailWorkspaceView({
                   delete: t('workspace.delete', { defaultValue: 'Delete' }),
                 }}
                 loading={loadingMessages}
-                messages={messages}
+                rows={rows}
                 onSelect={selectMessage}
                 showAccount={isAllAccounts}
                 selectedMessageId={selected?.id}
@@ -1787,7 +1783,7 @@ export function MailWorkspaceView({
               />
               <nav
                 aria-label={t('workspace.pagination', {
-                  defaultValue: 'Message pages',
+                  defaultValue: 'Conversation pages',
                 })}
                 className='flex shrink-0 items-center justify-end gap-2 border-t px-3 py-2'
               >
@@ -1800,12 +1796,11 @@ export function MailWorkspaceView({
                         page: pageIndex + 1,
                         defaultValue: `Page ${pageIndex + 1}`,
                       })
-                    : messages.length === 0
+                    : rows.length === 0
                       ? t('workspace.noResults', { defaultValue: '0 results' })
                       : t('workspace.pageRange', {
                           start: pageIndex * messageQuery.pageSize + 1,
-                          end:
-                            pageIndex * messageQuery.pageSize + messages.length,
+                          end: pageIndex * messageQuery.pageSize + rows.length,
                           total,
                           defaultValue: '{{start}}-{{end}} of {{total}}',
                         })}

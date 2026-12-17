@@ -46,7 +46,7 @@ const idID: LocaleResource<typeof enUS> = {
     refresh: 'Segarkan',
   },
   workspace: {
-    pagination: 'Halaman pesan',
+    pagination: 'Halaman percakapan',
     pageNumber: 'Halaman {{page}}',
     pageRange: '{{start}}-{{end}} dari {{total}}',
     noResults: '0 hasil',

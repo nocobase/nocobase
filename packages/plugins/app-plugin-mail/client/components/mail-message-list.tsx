@@ -18,10 +18,7 @@ import type { MailLabel, MailMessageSummary } from '../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { cn } from '../lib/utils.js';
 import { formatMailListTime } from '../lib/mail-format.js';
-import {
-  groupMailMessageListRows,
-  type MailMessageListRow,
-} from '../lib/mail-message-rows.js';
+import type { MailMessageListRow } from '../../shared/message-rows.js';
 
 export type { MailMessageListRow };
 import {
@@ -54,7 +51,7 @@ export interface MailMessageListLabels {
 }
 
 /**
- * What a row offers on hover and focus; each receives the row's conversation as one or more loaded messages. An action
+ * What a row offers on hover and focus; each receives the row with every matching message of its conversation. An action
  * that returns a promise disables the row's actions until it settles, so a second click sends no second request.
  */
 export interface MailMessageListQuickActions {
@@ -80,12 +77,13 @@ export interface MailMessageListProps {
   readonly availableLabels?: readonly MailLabel[];
   readonly labels: MailMessageListLabels;
   readonly loading?: boolean;
-  readonly messages: readonly MailMessageSummary[];
+  /** One row per conversation or message outside one, as `listConversations()` answers them. */
+  readonly rows: readonly MailMessageListRow[];
   readonly onSelect: (message: MailMessageSummary) => void;
   readonly selectedMessageId?: string;
   /** Shows the account each row belongs to, as in an all-accounts view. */
   readonly showAccount?: boolean;
-  /** Keys (`mailMessageListRowKey`) of the rows checked for a batch action; with `onCheckedChange`, rows get a checkbox. */
+  /** Keys of the rows checked for a batch action; with `onCheckedChange`, rows get a checkbox. */
   readonly checkedKeys?: ReadonlySet<string>;
   readonly onCheckedChange?: (
     row: MailMessageListRow,
@@ -99,7 +97,7 @@ export function MailMessageList({
   availableLabels = [],
   labels,
   loading = false,
-  messages,
+  rows,
   onSelect,
   selectedMessageId,
   showAccount = false,
@@ -108,7 +106,6 @@ export function MailMessageList({
   quickActions,
 }: MailMessageListProps): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
-  const rows = groupMailMessageListRows(messages);
   const labelsById = new Map(availableLabels.map((label) => [label.id, label]));
   const selectable = Boolean(onCheckedChange);
 
@@ -144,7 +141,8 @@ export function MailMessageList({
       ) : null}
       <div className='divide-y'>
         {rows.map((row) => {
-          const { message, subjectCount } = row;
+          const { message } = row;
+          const subjectCount = message.subjectCount ?? 1;
           const selected = selectedMessageId === message.id;
           const checked = checkedKeys?.has(row.key) ?? false;
           const sender = mailAddressName(message.from);

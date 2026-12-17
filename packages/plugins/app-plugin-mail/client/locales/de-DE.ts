@@ -47,7 +47,7 @@ const deDE: LocaleResource<typeof enUS> = {
     refresh: 'Aktualisieren',
   },
   workspace: {
-    pagination: 'Nachrichtenseiten',
+    pagination: 'Unterhaltungsseiten',
     pageNumber: 'Seite {{page}}',
     pageRange: '{{start}}-{{end}} von {{total}}',
     noResults: '0 Ergebnisse',

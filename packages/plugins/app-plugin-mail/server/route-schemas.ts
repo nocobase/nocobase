@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { mailboxError, mailboxNameError } from '../shared/addresses.js';
 import { parseMailParticipant } from '../shared/participant.js';
+import type { MailMessageListRow } from '../shared/message-rows.js';
 
 import {
   MAIL_LABEL_COLORS,
@@ -1845,6 +1846,24 @@ export const MailMessageSummarySchema: z.ZodType<MailMessageSummary> = z
     description: 'A message in a list, without its body.',
   });
 
+export const MailConversationSchema: z.ZodType<MailMessageListRow> = z
+  .object({
+    key: z.string().meta({
+      description:
+        '`{accountId}:conversation:{conversationId}`, or `{accountId}:message:{messageId}` for a draft or a message outside a conversation.',
+    }),
+    message: MailMessageSummarySchema,
+    messages: z.array(MailMessageSummarySchema).meta({
+      description:
+        'Every message of the conversation that matches the filters, newest first.',
+    }),
+  })
+  .meta({
+    ref: 'MailConversation',
+    description:
+      'A row of the mail list: a conversation, or a draft or message outside one. `message` is its newest matching message, read only when every matching message is read, starred, with attachments or a to-do when any is, and with the labels of them all.',
+  });
+
 export const MailMessageSchema: z.ZodType<MailMessage> = z
   .object({
     ...messageSummaryFields,
@@ -1947,6 +1966,23 @@ export const MailCursorListMeta: z.ZodType<{
       .meta({ description: 'The number of matching messages.' }),
   })
   .meta({ ref: 'MailCursorListMeta' });
+
+/** `meta` of the cursor-paged conversation list. */
+export const MailConversationListMeta: z.ZodType<{
+  nextPageToken?: string;
+  total?: number;
+}> = z
+  .object({
+    nextPageToken: z.string().optional().meta({
+      description:
+        'Pass as `pageToken` for the next page; absent on the last page.',
+    }),
+    total: z.number().int().optional().meta({
+      description:
+        'The number of matching conversations, each draft and message outside a conversation counting as one.',
+    }),
+  })
+  .meta({ ref: 'MailConversationListMeta' });
 
 /** `meta` of a settings log, paged by `pageToken` so rows written or deleted between two pages shift nothing. */
 export const MailLogCursorListMeta: z.ZodType<{

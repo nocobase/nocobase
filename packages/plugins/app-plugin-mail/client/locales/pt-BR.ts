@@ -47,7 +47,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     refresh: 'Atualizar',
   },
   workspace: {
-    pagination: 'Páginas de mensagens',
+    pagination: 'Páginas de conversas',
     pageNumber: 'Página {{page}}',
     pageRange: '{{start}}-{{end}} de {{total}}',
     noResults: '0 resultados',

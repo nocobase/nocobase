@@ -46,7 +46,7 @@ const frFR: LocaleResource<typeof enUS> = {
     refresh: 'Actualiser',
   },
   workspace: {
-    pagination: 'Pages de messages',
+    pagination: 'Pages de conversations',
     pageNumber: 'Page {{page}}',
     pageRange: '{{start}}-{{end}} de {{total}}',
     noResults: '0 résultats',

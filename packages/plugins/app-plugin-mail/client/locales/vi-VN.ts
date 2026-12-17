@@ -46,7 +46,7 @@ const viVN: LocaleResource<typeof enUS> = {
     refresh: 'Làm mới',
   },
   workspace: {
-    pagination: 'Trang tin nhắn',
+    pagination: 'Trang cuộc hội thoại',
     pageNumber: 'Trang {{page}}',
     pageRange: '{{start}}-{{end}} của {{total}}',
     noResults: '0 kết quả',

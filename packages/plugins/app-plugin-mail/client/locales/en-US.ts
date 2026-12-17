@@ -43,7 +43,7 @@ const ownEnUS = {
     refresh: 'Refresh',
   },
   workspace: {
-    pagination: 'Message pages',
+    pagination: 'Conversation pages',
     pageNumber: 'Page {{page}}',
     pageRange: '{{start}}-{{end}} of {{total}}',
     noResults: '0 results',

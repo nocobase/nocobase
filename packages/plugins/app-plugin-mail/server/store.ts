@@ -33,6 +33,7 @@ import {
   type MailSyncRun,
   type MailTemplate,
 } from '../shared/mail.js';
+import type { MailMessageListRow } from '../shared/message-rows.js';
 import {
   type MailAuthorizationTransaction,
   type MailCreateSyncRunInput,
@@ -479,6 +480,13 @@ export class DatabaseMailStore implements MailStore {
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
     return this.messages.listAllMessages(input);
+  }
+
+  public async listConversations(
+    userId: string,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>> {
+    return this.messages.listConversations(userId, input);
   }
 
   public async getMessage(

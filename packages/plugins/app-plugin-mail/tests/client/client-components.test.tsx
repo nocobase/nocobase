@@ -21,6 +21,7 @@ import {
   MailSyncPolicyFields,
 } from '../../client/components/index.js';
 import { formatMailListTime } from '../../client/lib/mail-format.js';
+import { mailMessageListRow } from '../../shared/message-rows.js';
 import type {
   MailAccountView,
   MailMessageSummary,
@@ -306,7 +307,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           noSubject: '(no subject)',
           unknownSender: 'Unknown sender',
         }}
-        messages={[message]}
+        rows={[mailMessageListRow([message])]}
         onSelect={vi.fn()}
       />,
     );
@@ -369,7 +370,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           star: 'Star',
           archive: 'Archive',
         }}
-        messages={[message]}
+        rows={[mailMessageListRow([message])]}
         onSelect={onSelect}
         selectedMessageId='message-1'
         checkedKeys={new Set()}
@@ -451,7 +452,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           noSubject: '(no subject)',
           unknownSender: 'Unknown sender',
         }}
-        messages={[message]}
+        rows={[mailMessageListRow([message])]}
         onSelect={vi.fn()}
       />,
     );
