@@ -1,4 +1,5 @@
 // shadcn base-nova source adapted for declaration-emitting ESM builds.
+import { useOverlayBackDismiss } from '@nocobase/app-client';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { X } from 'lucide-react';
 import type { ComponentProps, ReactElement } from 'react';
@@ -6,8 +7,12 @@ import type { ComponentProps, ReactElement } from 'react';
 import { cn } from '../../lib/utils.js';
 import { Button } from './button.js';
 
-export function Dialog(props: DialogPrimitive.Root.Props): ReactElement {
-  return <DialogPrimitive.Root data-slot='dialog' {...props} />;
+export function Dialog({
+  backDismiss,
+  ...props
+}: DialogPrimitive.Root.Props & { backDismiss?: boolean }): ReactElement {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return <DialogPrimitive.Root data-slot='dialog' {...props} {...dismiss} />;
 }
 
 export function DialogPortal(
@@ -51,7 +56,7 @@ export function DialogContent({
 }): ReactElement {
   return (
     <DialogPortal>
-      <DialogBackdrop />
+      <DialogBackdrop forceRender />
       <DialogPopup
         data-slot='dialog-content'
         className={cn(
@@ -66,7 +71,7 @@ export function DialogContent({
           render={
             <Button
               aria-label={closeLabel}
-              className='absolute top-4 right-4 size-9 p-0'
+              className='absolute top-4 right-4 size-9 p-0 max-sm:top-1 max-sm:right-1 max-sm:size-[44px]'
               variant='ghost'
             />
           }

@@ -340,7 +340,7 @@ function SettingsForm({
           if (!open) setSharing(null);
         }}
       >
-        <AlertDialogContent nested>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t('runtimes.share.title', { name: runner.name })}

@@ -1,3 +1,4 @@
+import { useOverlayBackDismiss } from '@nocobase/app-client';
 import * as React from 'react';
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
 import { cn } from 'cn';
@@ -5,9 +6,19 @@ import { cn } from 'cn';
 import { Button } from './button.js';
 
 function AlertDialog({
+  backDismiss,
   ...props
-}: AlertDialogPrimitive.Root.Props): React.JSX.Element {
-  return <AlertDialogPrimitive.Root data-slot='alert-dialog' {...props} />;
+}: AlertDialogPrimitive.Root.Props & {
+  backDismiss?: boolean;
+}): React.JSX.Element {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return (
+    <AlertDialogPrimitive.Root
+      data-slot='alert-dialog'
+      {...props}
+      {...dismiss}
+    />
+  );
 }
 
 function AlertDialogTrigger({
@@ -51,7 +62,7 @@ function AlertDialogContent({
 }): React.JSX.Element {
   return (
     <AlertDialogPortal>
-      <AlertDialogOverlay />
+      <AlertDialogOverlay forceRender />
       <AlertDialogPrimitive.Popup
         data-slot='alert-dialog-content'
         data-size={size}

@@ -1,6 +1,3 @@
-import { CHAT_MOBILE_QUERY } from '@nocobase/app-plugin-agents/client/chat';
-import { useMediaQuery } from './use-media-query.js';
-import { Drawer, DrawerContent } from '#components/ui/drawer';
 /**
  * shadcn's `sheet`, adapted to open inside a pane rather than over the window: the content portals into `container`
  * (a `relative` element such as the conversation pane), its backdrop and popup are `absolute` within it, the backdrop
@@ -12,8 +9,11 @@ import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { XIcon } from 'lucide-react';
 import type { ComponentProps, ReactElement, RefObject } from 'react';
 import { cn } from 'cn';
+import { CHAT_MOBILE_QUERY } from '@nocobase/app-plugin-agents/client/chat';
 import { Button } from '#components/ui/button';
+import { Drawer, DrawerContent } from '#components/ui/drawer';
 import { useChatTranslation } from './chat-i18n.js';
+import { useMediaQuery } from './use-media-query.js';
 
 export function PaneSheet({
   modal = 'trap-focus',
@@ -21,6 +21,7 @@ export function PaneSheet({
 }: Pick<SheetPrimitive.Root.Props, 'open' | 'modal' | 'children'> & {
   onOpenChange?: (open: boolean) => void;
 }): ReactElement {
+  // On a phone the details follow the finger: a swipe to the right closes them, and the system back gesture does too.
   if (useMediaQuery(CHAT_MOBILE_QUERY))
     return <Drawer swipeDirection='right' {...props} />;
   return <SheetPrimitive.Root data-slot='sheet' modal={modal} {...props} />;
