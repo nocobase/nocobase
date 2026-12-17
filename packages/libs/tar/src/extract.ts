@@ -1,16 +1,18 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, type ReadStream } from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { createGunzip } from 'node:zlib';
+import { Parser } from 'node-tar';
 import {
   backend,
   compression,
   operation,
-  readerBackend,
   run,
   TarError,
   type NativeProcessOptions,
   type TarOptions,
 } from './backend.ts';
-import { scan, type TarEntry } from './list.ts';
+import { fromHeader, scan, type TarEntry } from './list.ts';
 
 export interface ExtractOptions extends TarOptions, NativeProcessOptions {
   /** Restricts the safe default types (File, Directory and Link). */
@@ -196,46 +198,74 @@ export function readArchiveFiles(
 ): Promise<{ entries: TarEntry[]; files: Map<string, Buffer> }> {
   return operation(options, async (signal) => {
     const entries: TarEntry[] = [];
-    const selected = new Map<
-      number,
-      { entry: TarEntry; chunks: Uint8Array[] }
-    >();
-    let index = 0;
+    const selected = new Map<TarEntry, Buffer[]>();
     const validate = validator({ ...options, noDuplicates: true }, options);
     const kind = await backend(signal, options.inheritProcessGroup);
-    const reader = path.join(
-      import.meta.dirname,
-      'reader' + path.extname(import.meta.filename),
-    );
-    const command = readerBackend(kind, options.gzip);
-    await run('reading', [reader, path.resolve(file), command], signal, {
-      command: process.execPath,
-      inheritProcessGroup: options.inheritProcessGroup,
-      message(batch) {
-        if (!Array.isArray(batch)) {
-          selected.get(batch.index)!.chunks.push(batch.data);
-          return;
-        }
-        const keep: number[] = [];
-        for (const [i, entry] of batch.entries()) {
-          validate(entry);
-          const current = index++;
-          if (options.includeEntries !== false) entries.push(entry);
-          if (!selector(entry)) continue;
-          if (entry.type !== 'File') throw new TarError('UNSAFE_ENTRY');
-          if (
-            entry.size > (options.maxEntryBytes ?? Infinity) ||
-            selected.size >= (options.maxFiles ?? Infinity)
-          )
-            throw new TarError('ENTRY_TOO_LARGE');
-          selected.set(current, { entry, chunks: [] });
-          keep.push(i);
-        }
-        return keep;
+    // Validate and select each header as it is parsed. Only selected bodies
+    // are copied; every other body is skipped without an event.
+    let current: Buffer[] | undefined;
+    const parser = new Parser({
+      strict: true,
+      platform: 'posix',
+      filter(_, header) {
+        const entry = fromHeader(header);
+        validate(entry);
+        if (options.includeEntries !== false) entries.push(entry);
+        current = undefined;
+        if (!selector(entry)) return false;
+        if (entry.type !== 'File') throw new TarError('UNSAFE_ENTRY');
+        if (
+          entry.size > (options.maxEntryBytes ?? Infinity) ||
+          selected.size >= (options.maxFiles ?? Infinity)
+        )
+          throw new TarError('ENTRY_TOO_LARGE');
+        selected.set(entry, (current = []));
+        return true;
       },
     });
+    function parse() {
+      for (let event; (event = parser.next());) {
+        // A body is a view into the input chunk. Copy it so the chunk can go.
+        if (event.type === 'body') current?.push(Buffer.from(event.data));
+      }
+    }
+    async function consume(input: AsyncIterable<Buffer>, source?: ReadStream) {
+      let inflated = 0;
+      for await (const chunk of input) {
+        // Keep node-tar's default expansion limit without native tools.
+        inflated += chunk.length;
+        if (source && inflated > 1000 * source.bytesRead)
+          throw new TarError('ARCHIVE_FAILED');
+        parser.push(chunk);
+        parse();
+      }
+      parser.end();
+      parse();
+    }
+    if (options.gzip !== false && kind.endsWith('+pigz')) {
+      // pigz inflates outside the application process. Read its output
+      // with backpressure to the end so a corrupt trailer still fails.
+      await run('reading', ['-dc', '--', path.resolve(file)], signal, {
+        command: 'pigz',
+        inheritProcessGroup: options.inheritProcessGroup,
+        stream: (output) => consume(output),
+      });
+    } else {
+      // Without pigz, Node's zlib inflates in the thread pool, faster than
+      // a gzip process and without a second copy of the stream in a pipe.
+      const source = createReadStream(file, { signal });
+      if (options.gzip === false) await consume(source);
+      else
+        await pipeline(
+          source,
+          createGunzip(),
+          (input: AsyncIterable<Buffer>) =>
+            consume(input, kind === 'node-tar' ? source : undefined),
+          { signal },
+        );
+    }
     const files = new Map<string, Buffer>();
-    for (const { entry, chunks } of selected.values()) {
+    for (const [entry, chunks] of selected) {
       const content = Buffer.concat(chunks);
       if (content.length !== entry.size) throw new TarError('ARCHIVE_FAILED');
       files.set(entry.path, content);

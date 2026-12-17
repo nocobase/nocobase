@@ -14,7 +14,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { Header } from 'node-tar';
-import * as backend from '../src/backend.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   createArchive,
@@ -366,11 +365,9 @@ wait`,
   },
 );
 
-it.skipIf(process.platform === 'win32').each(['pigz', 'gzip'] as const)(
-  'reads UTF-8 names in one %s pass and waits for the compressor to succeed',
-  async (command) => {
-    // Exercise the external tools even when Node ships its own zlib.
-    vi.spyOn(backend, 'readerBackend').mockReturnValue(command);
+it.skipIf(process.platform === 'win32').each([true, false])(
+  'reads UTF-8 names in one pass and waits for pigz to succeed (pigz %s)',
+  async (pigz) => {
     const name = 'café/清单.json';
     const header = new Header({ path: name, type: 'File', size: 2 });
     header.encode();
@@ -384,20 +381,25 @@ it.skipIf(process.platform === 'win32').each(['pigz', 'gzip'] as const)(
       'tar',
       'if [ "$1" = "--version" ]; then echo "GNU tar"; else exit 1; fi',
     );
-    await binary(
-      command,
-      `if [ "$1" = "--version" ]; then echo ${command}; exit; fi
-echo pass >> "${dir}/calls"
+    // Without pigz Node inflates in process; a gzip process is never started.
+    for (const command of pigz ? ['pigz', 'gzip'] : ['gzip'])
+      await binary(
+        command,
+        `if [ "$1" = "--version" ]; then echo ${command}; exit; fi
+echo ${command} >> "${dir}/calls"
 PATH=/usr/bin:/bin gzip "$@" || exit 1
 if [ -f "${dir}/fail" ]; then exit 2; fi`,
-    );
+      );
     vi.stubEnv('PATH', dir);
     const { files } = await readArchiveFiles(
       file,
       (entry) => entry.path === name,
     );
     expect(files.get(name)?.toString()).toBe('{}');
-    expect(await readFile(path.join(dir, 'calls'), 'utf8')).toBe('pass\n');
+    const calls = () =>
+      readFile(path.join(dir, 'calls'), 'utf8').catch(() => '');
+    expect(await calls()).toBe(pigz ? 'pigz\n' : '');
+    if (!pigz) return;
     await writeFile(path.join(dir, 'fail'), '');
     await expect(readArchiveFiles(file, () => true)).rejects.toMatchObject({
       code: 'ARCHIVE_FAILED',
