@@ -1,9 +1,10 @@
 /**
- * Keeps an element above a phone's soft keyboard. Mobile keyboards often shrink only the visual viewport and leave
- * the layout's height as it was, so a composer at the bottom of a full-height view would sit under the keyboard. On a
- * phone (below 768px, not zoomed) the element is cut to end where the visible area ends and carries `data-keyboard`
- * while it is, so what sits at its bottom can drop the home indicator's inset the keyboard already covers; elsewhere it
- * keeps the height its layout gives it.
+ * Keeps a fixed overlay element inside the visible viewport when a phone's soft keyboard opens. Mobile browsers that
+ * shrink only the visual viewport (such as iOS Safari / WebKit) may also pan it downward (`visualViewport.offsetTop > 0`),
+ * which pushes fixed top headers off-screen while leaving the bottom composer covered. On a phone (below 768px, not
+ * zoomed) when only the visual viewport shrinks, the element is pinned to `[offsetTop, offsetTop + height]`, drops its
+ * bottom safe-area inset that the keyboard already covers, and carries `data-keyboard`; elsewhere (including browsers
+ * that resize the layout viewport via `interactive-widget=resizes-content`) it keeps the height its layout gives it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -19,12 +20,21 @@ export function useKeyboardFit(): (element: HTMLElement | null) => void {
       const keyboard =
         window.matchMedia('(max-width: 767px)').matches &&
         viewport.scale === 1 &&
-        viewport.height < window.innerHeight;
-      style.height = keyboard
-        ? `${Math.max(0, viewport.offsetTop + viewport.height - element.getBoundingClientRect().top)}px`
-        : '';
-      if (keyboard) dataset.keyboard = '';
-      else delete dataset.keyboard;
+        viewport.height < window.innerHeight - 60;
+      if (keyboard) {
+        const height = `${Math.max(0, viewport.height)}px`;
+        style.top = `${Math.max(0, viewport.offsetTop)}px`;
+        style.height = height;
+        style.maxHeight = height;
+        style.paddingBottom = '0px';
+        dataset.keyboard = '';
+      } else {
+        style.top = '';
+        style.height = '';
+        style.maxHeight = '';
+        style.paddingBottom = '';
+        delete dataset.keyboard;
+      }
     };
     fit();
     viewport.addEventListener('resize', fit);
@@ -32,7 +42,10 @@ export function useKeyboardFit(): (element: HTMLElement | null) => void {
     return () => {
       viewport.removeEventListener('resize', fit);
       viewport.removeEventListener('scroll', fit);
+      style.top = '';
       style.height = '';
+      style.maxHeight = '';
+      style.paddingBottom = '';
       delete dataset.keyboard;
     };
   }, [attached]);
