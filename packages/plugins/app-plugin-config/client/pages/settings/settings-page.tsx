@@ -107,7 +107,11 @@ export function SettingsPage({
   return (
     <section
       className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'
-      onFocus={(event) => revealAbove(bar.current, event.target)}
+      onFocus={(event) => {
+        // React carries focus events up through portals; an open list's options are not the page's controls.
+        if (event.currentTarget.contains(event.target))
+          revealAbove(bar.current, event.target);
+      }}
     >
       <h1 className='font-heading text-2xl font-semibold tracking-tight'>
         {title}

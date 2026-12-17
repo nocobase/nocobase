@@ -1,5 +1,5 @@
-import { useToaster } from '@nocobase/app-client';
-import { useMemo, useState } from 'react';
+import { errorToastOptions, useToaster } from '@nocobase/app-client';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { APPEARANCE_FIELDS } from '../../../shared/settings.js';
 import { useConfigTranslation, useLoad } from '../../lib/format.js';
@@ -14,7 +14,7 @@ import {
 } from './api.js';
 
 /** How long the toast that announces a reload stays before the page reloads, long enough to be read. */
-export const RELOAD_DELAY = 2000;
+const RELOAD_DELAY = 2000;
 
 export interface SettingsEditor {
   readonly view: SettingsView | undefined;
@@ -56,6 +56,9 @@ export function useSettingsEditor({
     readonly view: SettingsView;
   }>();
   const [saving, setSaving] = useState(false);
+  // A page left before the reload is due does not reload the one opened next.
+  const reloadTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(reloadTimer.current), []);
   const view = answer && answer.over === load.data ? answer.view : load.data;
   const items = useMemo(() => view?.items.map(lockShadowed) ?? [], [view]);
   const changes = Object.keys(drafts).length;
@@ -86,7 +89,11 @@ export function useSettingsEditor({
       const { reason, paths } = readFailure(error);
       if (reason === 'CONFIG_REVISION_CONFLICT') {
         // The changes stay and apply to the settings as they are now, once the person saves again.
-        toaster.show({ type: 'error', title: t('settings.conflict') });
+        toaster.show({
+          type: 'error',
+          title: t('settings.conflict'),
+          ...errorToastOptions(error),
+        });
         load.reload();
       } else if (reason === 'CONFIG_INVALID')
         toaster.show({
@@ -94,8 +101,14 @@ export function useSettingsEditor({
           title: t('settings.invalid', {
             settings: paths.map(titleOf).join(', '),
           }),
+          ...errorToastOptions(error),
         });
-      else toaster.show({ type: 'error', title: t('save.failed') });
+      else
+        toaster.show({
+          type: 'error',
+          title: t('save.failed'),
+          ...errorToastOptions(error),
+        });
     } finally {
       setSaving(false);
     }
@@ -109,7 +122,7 @@ export function useSettingsEditor({
         title: t('settings.savedReloading'),
         duration: 0,
       });
-      setTimeout(reloadPage, RELOAD_DELAY);
+      reloadTimer.current = setTimeout(reloadPage, RELOAD_DELAY);
       return;
     }
     toaster.show({

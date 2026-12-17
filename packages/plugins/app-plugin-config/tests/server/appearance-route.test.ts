@@ -55,8 +55,24 @@ const ITEMS = [
   leaf('logging.level'),
 ];
 
+/** What the application declares it lets change at runtime: no sidebar footer text here. */
+const DECLARED = {
+  client: {
+    writable: ['app.title', 'app.logo.light', 'app.logo.dark'],
+    readonly: [] as string[],
+  },
+  i18n: { writable: ['defaultLocale'], readonly: [] as string[] },
+};
+
 /** The routes for a caller holding `grants`, over a configuration that records what it is asked to write. */
-async function routes(grants: readonly Grant[], store = 'database') {
+async function routes(
+  grants: readonly Grant[],
+  store = 'database',
+  sections: Record<
+    string,
+    { writable: string[]; readonly: string[] }
+  > = DECLARED,
+) {
   const container = new ServiceContainer();
   const held = new Set(
     grants.map((grant) => JSON.stringify(appearanceAccess(grant))),
@@ -103,17 +119,7 @@ async function routes(grants: readonly Grant[], store = 'database') {
     container,
     config: {
       items: () => ITEMS,
-      // What the application declares it lets change at runtime: no sidebar footer text here.
-      manifest: () => ({
-        schemaVersion: 1,
-        sections: {
-          client: {
-            writable: ['app.title', 'app.logo.light', 'app.logo.dark'],
-            readonly: [],
-          },
-          i18n: { writable: ['defaultLocale'], readonly: [] },
-        },
-      }),
+      manifest: () => ({ schemaVersion: 1, sections }),
       status: () => ({ store: { name: store } }),
       revisions: () => ({ store: '7' }),
       isStored: (path: string) =>
@@ -174,6 +180,20 @@ describe('appearance route', () => {
       ['client.app.title', ['set', 'reset']],
       ['client.app.logo', []],
       ['i18n.defaultLocale', ['set']],
+    ]);
+  });
+
+  it('follows the application’s writable and read-only patterns', async () => {
+    const { call } = await routes(['read', 'manage'], 'database', {
+      client: { writable: ['**'], readonly: ['app.title'] },
+      i18n: { writable: ['**'], readonly: [] },
+    });
+    const { data } = (await call('/config/appearance')).body;
+    expect(data.items.map((item: { path: string }) => item.path)).toEqual([
+      'client.app.logo',
+      'client.layout.sidebarFooter.title',
+      'client.layout.sidebarFooter',
+      'i18n.defaultLocale',
     ]);
   });
 

@@ -161,7 +161,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           'x-agent-read-opt-out':
             'Application-wide presentation settings belong to administrators; the built-in Agent does not read them.',
           description:
-            'Returns the application name, logos, color scheme, theme, layout and default language with where each value comes from, the languages the application offers, and the store `revision` to send back with a change. Requires `resource:config.appearance` `read`.',
+            'Returns the application name, logos, color scheme, theme, layout and default language the application lets change at runtime, with where each value comes from, the languages the application offers, and the store `revision` to send back with a change. Requires `resource:config.appearance` `read`.',
           responses: {
             200: dataResponse(ConfigAppearanceSchema),
             ...apiErrorResponses,

@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
+import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
 import { useLocaleChange } from '../../layouts/components/use-locale-change.js';
@@ -112,6 +113,7 @@ function LanguageField(): ReactElement {
           className='w-full sm:w-72'
         >
           <SelectValue />
+          {switching ? <Spinner className='ms-auto size-4' /> : null}
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (

@@ -415,8 +415,10 @@ function TextField({
   readonly image?: boolean;
   readonly boxed?: boolean;
   readonly t: Translate;
-}): ReactElement {
+}): ReactElement | null {
   const id = useId();
+  // A setting the application does not offer has no item, and no control either.
+  if (!field.item) return null;
   const value = text(field.value);
   const src = image ? imageUrl(value) : '';
   return (
@@ -466,8 +468,10 @@ function SwitchField({
   readonly checked: boolean;
   readonly label: string;
   readonly t: Translate;
-}): ReactElement {
+}): ReactElement | null {
   const id = useId();
+  // A setting the application does not offer has no item, and no control either.
+  if (!field.item) return null;
   return (
     <div
       data-path={field.path}
@@ -535,7 +539,9 @@ function CardChoices({
   readonly className?: string;
   readonly t: Translate;
   readonly children: ReactNode;
-}): ReactElement {
+}): ReactElement | null {
+  // A setting the application does not offer has no item, and no control either.
+  if (!field.item) return null;
   return (
     <div data-path={field.path} className='space-y-2'>
       <ChoiceLabel field={field} label={label} t={t} />
@@ -566,7 +572,9 @@ function Choices({
   /** What the application uses while the setting is empty. */
   readonly fallback: string;
   readonly t: Translate;
-}): ReactElement {
+}): ReactElement | null {
+  // A setting the application does not offer has no item, and no control either.
+  if (!field.item) return null;
   const selected = text(field.value) || fallback;
   return (
     <div data-path={field.path} className='space-y-2'>
