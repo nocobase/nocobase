@@ -74,9 +74,14 @@ function: Roles and permission inspection
     "expected": "For an operation within a data scope, the scope is listed under its registered title with the role scope, default access, sharing rules and restriction rules that shape it, and the raw table conditions stay in the folded low-level debug view."
   },
   {
+    "key": "roles.check-low-level",
+    "title": "An administrator reads which data tables a subject reaches in full in the low-level debug view",
+    "expected": "For the system administrator every data table operation reads as unrestricted role with every record and field, a role granting a table whole reads every record and field, and an operation a data scope limits still reads conditional with its conditions."
+  },
+  {
     "key": "roles.check-api-key",
     "title": "An administrator checks what a system or personal API key may do",
-    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder, marks people-only operations as unavailable, and checking one of them says only a person may do it, with the role and data rule steps marked not checked; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
+    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder and shows a system key's own permission set under its own heading instead of as a role, marks people-only operations as unavailable, and checking one of them says only a person may do it, with the role and data rule steps marked not checked; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
     "permission": true
   },
   {

@@ -246,6 +246,10 @@ export const ConfiguredAccessSchema: z.ZodObject = z
       z.object({
         key: z.string(),
         title: TitleSchema.optional(),
+        hidden: z.boolean().optional().meta({
+          description:
+            'Present when the set is its owner’s implementation detail, such as a system key’s own Permission Set, rather than a role listed in the management surface.',
+        }),
         sources: z.array(ReferenceSchema).meta({
           description:
             'The assignments of the principal or its subjects that bring this set.',

@@ -166,6 +166,10 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       roles: '密钥持有者的角色',
       unrestricted: '密钥持有者拥有不受限的角色；密钥仍只保留它包含的操作。',
       noRoles: '密钥持有者没有任何角色。',
+      ownSet: '密钥专属权限集',
+      ownSetTitle: '密钥专属权限集',
+      ownSetHint:
+        '密钥通过创建时一并生成的专属权限集获得授权。它不是角色，也不会出现在角色列表中。',
       stepRoleNone: '密钥持有者的角色都不允许这项操作。',
       chosen: '选定记录（{{count}} 条）：{{ids}}',
     },
@@ -268,6 +272,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       title: '底层调试视图',
       hint: '底层数据表及数据库层实际应用的条件，供工程师排查。',
       none: '没有注册数据表。',
+      unrestricted: '不受限角色',
+      everything: '全部记录和字段',
     },
     health: {
       title: '配置健康检查',

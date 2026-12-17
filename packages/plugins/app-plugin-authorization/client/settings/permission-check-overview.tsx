@@ -38,6 +38,7 @@ import {
   isAllowed,
   matchedSources,
   scopeDetails,
+  unlimitedReach,
   type ConsistencyIssue,
 } from './permission-check-model.js';
 import { ScopeBadge } from './permission-check-scope.js';
@@ -680,6 +681,7 @@ function TableDecisions({
                       action,
                     ),
                   );
+                  const reach = decision && unlimitedReach(decision);
                   const conditions = decision
                     ? scopeDetails(decision, operatorNames)
                         .flatMap((detail) =>
@@ -696,10 +698,15 @@ function TableDecisions({
                     <li
                       key={action}
                       data-effect={decision?.effect}
+                      data-reach={reach}
                       className='break-all text-muted-foreground'
                     >
                       <span className='text-foreground'>{action}</span> →{' '}
-                      {decision?.effect ?? '—'}
+                      {reach === 'unrestricted'
+                        ? `${t('settings.permissionCheck.lowLevel.unrestricted')} · ${t('settings.permissionCheck.lowLevel.everything')}`
+                        : reach === 'everything'
+                          ? t('settings.permissionCheck.lowLevel.everything')
+                          : (decision?.effect ?? '—')}
                       {roles.length ? ` · ${roles.join(', ')}` : ''}
                       {conditions ? ` · ${conditions}` : ''}
                     </li>
