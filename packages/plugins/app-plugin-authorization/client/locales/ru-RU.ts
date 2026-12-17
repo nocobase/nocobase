@@ -11,6 +11,11 @@ const ruRU: LocaleResource<typeof enUS> = {
   ...components,
   settings: {
     ...settings,
+    members: {
+      ...settings.members,
+      onlyTypes: 'Эту роль можно назначить только: {{types}}.',
+      typeNotAllowed: 'Эту роль нельзя назначить: {{type}}.',
+    },
     review: {
       ...settings.review,
       description_few: settings.review.description_other,
