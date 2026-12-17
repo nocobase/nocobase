@@ -6,6 +6,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CHAT_PANEL_STORAGE_KEY } from '../../client/chat/panel-state.js';
 import type { ChatAgent } from '../../shared/conversations.js';
 import { clientMocks, resetApi } from './fake-client.js';
 
@@ -156,6 +157,64 @@ function wrapper(scope: string) {
 }
 
 describe('ChatProvider agent memory', () => {
+  it('uses the latest page choice for a fresh panel draft, including after a reload', () => {
+    const client = chat.agentsQueryClient();
+    const mount = () => {
+      client.setQueryData(chat.chatKeys.agents, {
+        agents: [ONLINE, CODER, WRITER],
+        chatAgentsAvailable: true,
+      });
+      return renderHook(
+        () => {
+          const panel = chat.useChatPanel();
+          return { panel, choice: chat.useDefaultChatAgent(panel.newAgentId) };
+        },
+        { wrapper: wrapper('alice') },
+      );
+    };
+    const first = mount();
+    act(() => first.result.current.panel.openChat({ agentId: CODER.id }));
+    act(() => {
+      first.result.current.choice.remember(CODER.id);
+      first.result.current.panel.selectConversation('sent', undefined, {
+        preserveComposer: true,
+      });
+      first.result.current.panel.closeChat();
+    });
+    // The full page starts another conversation while the panel is closed.
+    act(() => first.result.current.choice.remember(ONLINE.id));
+    act(() => first.result.current.panel.openChat());
+    act(() => first.result.current.panel.selectConversation(null));
+    expect(first.result.current.choice.agent?.id).toBe(ONLINE.id);
+    const owner = first.result.current.panel.memoryKey;
+    first.unmount();
+
+    // A tab saved by an earlier version still carries the previous pick.
+    window.sessionStorage.setItem(
+      CHAT_PANEL_STORAGE_KEY,
+      JSON.stringify({ owner, open: true, newAgentId: CODER.id }),
+    );
+    const again = mount();
+    expect(again.result.current.panel.open).toBe(true);
+    expect(again.result.current.choice.agent?.id).toBe(ONLINE.id);
+    act(() => again.result.current.panel.selectConversation(null, CODER.id));
+    act(() => again.result.current.panel.openChat());
+    expect(again.result.current.choice.agent?.id).toBe(CODER.id);
+    act(() => again.result.current.panel.selectConversation(null));
+    expect(again.result.current.choice.agent?.id).toBe(ONLINE.id);
+    act(() =>
+      again.result.current.panel.openChat({
+        conversationId: null,
+        agentId: CODER.id,
+      }),
+    );
+    expect(again.result.current.choice.agent?.id).toBe(CODER.id);
+    act(() => again.result.current.panel.openChat({ conversationId: null }));
+    expect(again.result.current.choice.agent?.id).toBe(ONLINE.id);
+    again.unmount();
+    client.clear();
+  });
+
   it('shares a selection with a closed panel and falls back to the first Chat Agent', () => {
     const client = chat.agentsQueryClient();
     client.setQueryData(chat.chatKeys.agents, {

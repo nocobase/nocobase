@@ -289,8 +289,8 @@ function: Agent conversations
   },
   {
     "key": "agent-chat.shared-choice",
-    "title": "A member continues with the same agent from a page and the chat panel",
-    "expected": "After the member starts a new conversation, both launchers show the last chosen agent when it is still available unless the member explicitly picks another agent."
+    "title": "A member continues with the same agent across the chat panel and My conversations",
+    "expected": "Both views default to the agent the member most recently used to start a conversation, even after a reload, as long as that agent is still available. A manual selection takes precedence for the current draft."
   }
 ]
 ```

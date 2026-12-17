@@ -16,7 +16,7 @@ export interface ChatPanelState {
   readonly view: ChatPanelView;
   /** Null: a new conversation, created on the server by its first message. */
   readonly conversationId: string | null;
-  /** The agent a new conversation goes to; null: the person's default (or the system default). */
+  /** An explicit pick for this draft only. A fresh composer uses the person's shared agent preference. */
   readonly newAgentId: string | null;
   /** The kind of agent the person switched the panel to; null or left out: chosen from the agents (`resolveChatAgentMode`). */
   readonly agentMode?: ConversationMode | null;
@@ -157,7 +157,8 @@ export function readPanelState(
       mode: value.mode === 'expanded' ? 'expanded' : 'docked',
       view: value.view === 'history' ? 'history' : 'chat',
       conversationId: text(value.conversationId),
-      newAgentId: text(value.newAgentId),
+      // Older panels also saved the previous conversation's pick here.
+      newAgentId: null,
       agentMode:
         value.agentMode === 'online' || value.agentMode === 'runner'
           ? value.agentMode
@@ -177,7 +178,11 @@ export function writePanelState(
   try {
     storageOf(storage)?.setItem(
       CHAT_PANEL_STORAGE_KEY,
-      JSON.stringify(owner === null ? state : { ...state, owner }),
+      JSON.stringify({
+        ...state,
+        newAgentId: undefined,
+        owner: owner ?? undefined,
+      }),
     );
   } catch {
     // Not remembered; the panel still works for this visit.
@@ -204,15 +209,14 @@ export function panelStateFromSearch(
     search.get(CHAT_MODE_PARAM) === 'expanded' ? 'expanded' : current.mode;
   if (value === 'history')
     return { ...current, open: true, mode, view: 'history' };
-  if (value === 'new')
-    return {
-      ...current,
-      open: true,
-      mode,
-      view: 'chat',
-      conversationId: null,
-    };
-  return { ...current, open: true, mode, view: 'chat', conversationId: value };
+  return {
+    ...current,
+    open: true,
+    mode,
+    view: 'chat',
+    conversationId: value === 'new' ? null : value,
+    newAgentId: null,
+  };
 }
 
 /** The search string without the panel's own parameters, once they have been applied. */
