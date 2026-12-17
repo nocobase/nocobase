@@ -289,6 +289,26 @@ describe('Members page', () => {
     );
   });
 
+  it('restores the selected path on blur after clearing the input with the list closed', async () => {
+    render();
+    await userEvent.click(
+      within(await row('Ada')).getByRole('button', {
+        name: 'Change departments of Ada',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const field = within(dialog).getByRole<HTMLInputElement>('combobox', {
+      name: 'Department 1',
+    });
+    field.focus();
+    await userEvent.keyboard('{Control>}a{/Control}{Backspace}');
+    expect(field.value).toBe('');
+    expect(field.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.tab();
+    expect(field.value).toBe(PATHS.sales);
+    expect(within(dialog).getByText('Nothing has changed yet.')).toBeTruthy();
+  });
+
   it('names the account apart from the rules and keeps the last preview on screen while the next one loads', async () => {
     // Previews are answered at once until the test starts holding them back.
     const hold = held();

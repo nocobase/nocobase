@@ -133,6 +133,11 @@ function: Organization departments and members
     "expected": "The matching departments show their full paths, and departments already assigned to the member are disabled."
   },
   {
+    "key": "organization.keep-department",
+    "title": "A manager abandons a department search without changing a member’s assignment",
+    "expected": "When the manager leaves the field without choosing a replacement, the selected department’s full path reappears and matches the department saved for the member."
+  },
+  {
     "key": "organization.stable-preview",
     "title": "A manager previews changes to a member’s departments, primary department, and manager duties",
     "expected": "The dialog and its controls stay in place while the previous preview remains visible until the updated preview arrives."

@@ -3,7 +3,7 @@
  * its path from the root, with the ones `disabled` names grayed out. Typing keeps the departments whose own name
  * contains the words typed, so a parent's name does not bring along its whole branch.
  */
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 import { useOrganizationTranslation } from '../lib/i18n.js';
 import type { DepartmentNode } from '../lib/tree.js';
@@ -53,10 +53,19 @@ export function DepartmentCombobox({
 }): ReactElement {
   const { t } = useOrganizationTranslation();
   const selected = items.find((item) => item.id === value) ?? null;
+  // An empty search is still an edit. Only Remove changes the membership without a replacement.
+  const [query, setQuery] = useState<string>();
   return (
     <Combobox<Choice>
       items={items}
       value={selected}
+      inputValue={query ?? (selected ? choiceLabel(selected) : '')}
+      onInputValueChange={(text, details) => {
+        if (details.reason === 'input-change') setQuery(text);
+      }}
+      onOpenChange={(open) => {
+        if (!open) setQuery(undefined);
+      }}
       onValueChange={(next, details) => {
         if (next) onChange(next.id);
         // The field never empties a row's department; that is what Remove is for. Escape on the closed list would
@@ -78,6 +87,7 @@ export function DepartmentCombobox({
         className='w-full min-w-0'
         aria-label={label}
         onFocus={(event) => event.currentTarget.select()}
+        onBlur={() => setQuery(undefined)}
         placeholder={t('changes.chooseDepartment')}
       />
       <ComboboxContent>
