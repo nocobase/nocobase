@@ -12,7 +12,6 @@ import { getValuesByPath } from '@nocobase/utils/client';
 import _ from 'lodash';
 import React, { createContext, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useAPIClient } from '../api-client';
-import { useApp } from '../application/hooks/useApp';
 import type { CollectionFieldOptions_deprecated } from '../collection-manager';
 import { useCollectionManager_deprecated } from '../collection-manager';
 import { getDataSourceHeaders } from '../data-source/utils';
@@ -97,7 +96,6 @@ const getAssociationSourceId = (
  */
 const VariablesProvider = ({ children, filterVariables }: any) => {
   const ctxRef = useRef<Record<string, any>>({});
-  const app = useApp();
   const api = useAPIClient();
   const { getCollectionJoinField, getCollection } = useCollectionManager_deprecated();
   const compile = useCompile();
@@ -144,10 +142,6 @@ const VariablesProvider = ({ children, filterVariables }: any) => {
           : getCollectionJoinField(fieldPathOfVariable, dataSource)?.target;
 
       if (!(variableName in current)) {
-        // 旧配置可能在已不支持的场景引用变量。按空值处理，避免请求数据或中断整个表达式。
-        if (app.isVariableRestricted?.(variableName)) {
-          return { value: null };
-        }
         throw new Error(`VariablesProvider: ${variableName} is not found`);
       }
 
@@ -248,7 +242,7 @@ const VariablesProvider = ({ children, filterVariables }: any) => {
         collectionName: collectionNameOfVariable,
       };
     },
-    [app, getCollectionJoinField],
+    [getCollectionJoinField],
   );
 
   /**

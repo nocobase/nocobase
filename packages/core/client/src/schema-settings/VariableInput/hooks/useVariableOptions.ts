@@ -31,9 +31,8 @@ interface Props {
   /**
    * 消费该变量的字段
    */
-  collectionField?: CollectionFieldOptions_deprecated;
-  form?: Form;
-  variableUsage?: string;
+  collectionField: CollectionFieldOptions_deprecated;
+  form: Form;
   /**
    * `useRecord ` 返回的值
    */
@@ -62,12 +61,11 @@ export const useVariableOptions = ({
   noDisabled,
   targetFieldSchema,
   record,
-  variableUsage,
 }: Props) => {
   const app = useApp();
   const customVariables =
     app
-      ?.getVariables?.(variableUsage)
+      ?.getVariables?.()
       .map((variable) => {
         const { visible = true, option } = variable.useOption();
         return {

@@ -34,7 +34,7 @@ type BadgeOptions = Record<string, any> | undefined;
 type BadgeTranslate = (key: string, options?: Record<string, any>) => any;
 
 export const BadgeVariableTextArea = (props) => {
-  const variables = useVariableOptions({ variableUsage: 'badge' });
+  const variables = useVariableOptions({} as any);
   return <Variable.TextArea {...props} scope={variables} />;
 };
 

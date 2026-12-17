@@ -270,7 +270,7 @@ const PageContent = memo((props: PageContentProps) => {
 });
 
 const TabBadge: FC<{ tabRoute: NocoBaseDesktopRoute; style?: React.CSSProperties }> = (props) => {
-  const badgeCount = useEvaluatedExpression(props.tabRoute.options?.badge?.count, 'badge');
+  const badgeCount = useEvaluatedExpression(props.tabRoute.options?.badge?.count);
 
   if (!shouldDisplayRouteBadge(badgeCount, props.tabRoute.options?.badge?.showZero)) return null;
 

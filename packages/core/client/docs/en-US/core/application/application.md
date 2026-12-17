@@ -382,8 +382,6 @@ interface VariableOption {
 interface Variable {
   /** Unique identifier of the variable */
   name: string;
-  /** Restrict the variable to a specific use, such as 'badge'. Omit for general use. */
-  usage?: string;
   /** Variable configuration options */
   useOption: () => ({ option: VariableOption; visible?: boolean });
   /** Variable context */
@@ -457,25 +455,25 @@ app.registerVariable({
 
 ### app.getVariables()
 
-Get the variables available for a given use.
+Get all registered variables.
 
 - Type
 
 ```tsx | pure
 class Application {
-  getVariables(usage?: string): Variable[];
+  getVariables(): Variable[];
 }
 ```
 
 - Details
 
-`app.getVariables()` returns only general-purpose variables. Passing a usage also includes variables registered for that usage. For example, `app.getVariables('badge')` returns both general-purpose and badge-only variables.
+Returns a list of all registered variables in the application. Typically used for debugging or displaying all available variables in variable selectors.
 
 - Example
 
 ```tsx | pure
-const badgeVariables = app.getVariables('badge');
-console.log(badgeVariables.map(v => v.name));
+const variables = app.getVariables();
+console.log('Registered variables:', variables.map(v => v.name));
 ```
 
 ## Hooks

@@ -382,8 +382,6 @@ interface VariableOption {
 interface Variable {
   /** 变量的唯一标识 */
   name: string;
-  /** 限定变量的用途，比如 'badge'。省略时可用于所有场景。 */
-  usage?: string;
   /** 变量配置选项 */
   useOption: () => ({ option: VariableOption; visible?: boolean });
   /** 变量上下文 */
@@ -457,25 +455,25 @@ app.registerVariable({
 
 ### app.getVariables()
 
-按用途获取可用的变量。
+获取所有已注册的变量。
 
 - 类型
 
 ```tsx | pure
 class Application {
-  getVariables(usage?: string): Variable[];
+  getVariables(): Variable[];
 }
 ```
 
 - 详细信息
 
-`app.getVariables()` 只返回通用变量。传入用途后，结果还会包含专为该用途注册的变量。比如，`app.getVariables('badge')` 会同时返回通用变量和徽章专用变量。
+返回应用中所有已注册的变量列表。通常用于调试或在变量选择器中展示所有可用变量。
 
 - 示例
 
 ```tsx | pure
-const badgeVariables = app.getVariables('badge');
-console.log(badgeVariables.map(v => v.name));
+const variables = app.getVariables();
+console.log('已注册的变量:', variables.map(v => v.name));
 ```
 
 ## Hooks
