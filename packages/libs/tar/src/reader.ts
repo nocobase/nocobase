@@ -10,6 +10,11 @@ import { fromHeader, type TarEntry } from './list.ts';
 
 export type ReadMessage = TarEntry[] | { index: number; data: Uint8Array };
 
+// Keep the two in-flight batches small. Even a tiny body slice can pin
+// the inflater's entire output buffer until the parent replies.
+const batchBytes = 512 * 1024;
+const inflateChunkSize = 128 * 1024;
+
 async function select(headers: TarEntry[]): Promise<number[]> {
   const reply = once(process, 'message');
   process.send!(headers);
@@ -69,7 +74,7 @@ async function readHeaders(
     parser.push(chunk);
     parse();
     total += chunk.length;
-    if (total >= 2 * 1024 * 1024 || headers.length >= 512) {
+    if (total >= batchBytes || headers.length >= 512) {
       await pending;
       pending = deliver(headers, bodies, index);
       headers = [];
@@ -104,11 +109,14 @@ if (command === 'zlib' || command === 'node-tar') {
   // Drain the gzip stream even after the tar end marker. Stopping the
   // inflater there would silently accept a corrupt or missing trailer.
   const source = createReadStream(file, { highWaterMark: 1024 * 1024 });
-  await pipeline(source, createGunzip({ chunkSize: 1024 * 1024 }), (input) =>
-    readHeaders(
-      input as AsyncIterable<Buffer>,
-      command === 'node-tar' ? source : undefined,
-    ),
+  await pipeline(
+    source,
+    createGunzip({ chunkSize: inflateChunkSize }),
+    (input) =>
+      readHeaders(
+        input as AsyncIterable<Buffer>,
+        command === 'node-tar' ? source : undefined,
+      ),
   );
 } else if (command === 'plain') {
   await readHeaders(createReadStream(file));
