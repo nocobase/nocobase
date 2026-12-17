@@ -1,11 +1,10 @@
 import { createReadStream } from 'node:fs';
-import { lstat, mkdtemp, readFile, rm } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import {
   backend,
   compression,
   operation,
+  readerBackend,
   run,
   TarError,
   type NativeProcessOptions,
@@ -157,40 +156,46 @@ export function readArchiveFiles(
 ): Promise<{ entries: TarEntry[]; files: Map<string, Buffer> }> {
   return operation(options, async (signal) => {
     const entries: TarEntry[] = [];
-    const selected: TarEntry[] = [];
+    const selected = new Map<number, Uint8Array[]>();
     const validate = validator({ ...options, noDuplicates: true });
-    await scan(file, options, signal, (entry) => {
-      validate(entry);
-      entries.push(entry);
-      if (!selector(entry)) return;
-      if (entry.type !== 'File') throw new TarError('UNSAFE_ENTRY');
-      if (
-        entry.size > (options.maxEntryBytes ?? Infinity) ||
-        selected.length >= (options.maxFiles ?? Infinity)
-      )
-        throw new TarError('ENTRY_TOO_LARGE');
-      selected.push(entry);
+    const kind = await backend(signal, options.inheritProcessGroup);
+    const reader = path.join(
+      import.meta.dirname,
+      'reader' + path.extname(import.meta.filename),
+    );
+    const command = readerBackend(kind, options.gzip);
+    await run('reading', [reader, path.resolve(file), command], signal, {
+      command: process.execPath,
+      inheritProcessGroup: options.inheritProcessGroup,
+      message(batch) {
+        if (!Array.isArray(batch)) {
+          selected.get(batch.index)!.push(batch.data);
+          return;
+        }
+        const keep: number[] = [];
+        for (const [i, entry] of batch.entries()) {
+          validate(entry);
+          entries.push(entry);
+          if (!selector(entry)) continue;
+          if (entry.type !== 'File') throw new TarError('UNSAFE_ENTRY');
+          if (
+            entry.size > (options.maxEntryBytes ?? Infinity) ||
+            selected.size >= (options.maxFiles ?? Infinity)
+          )
+            throw new TarError('ENTRY_TOO_LARGE');
+          selected.set(entries.length - 1, []);
+          keep.push(i);
+        }
+        return keep;
+      },
     });
     const files = new Map<string, Buffer>();
-    if (!selected.length) return { entries, files };
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'tar-read-'));
-    try {
-      await extractChecked(
-        file,
-        dir,
-        { ...options, entries: selected.map((entry) => entry.path) },
-        signal,
-      );
-      for (const entry of selected) {
-        const name = path.join(dir, entry.path);
-        const info = await lstat(name);
-        if (!info.isFile() || info.size !== entry.size)
-          throw new TarError('ARCHIVE_FAILED');
-        files.set(entry.path, await readFile(name, { signal }));
-      }
-      return { entries, files };
-    } finally {
-      await rm(dir, { force: true, recursive: true });
+    for (const [index, chunks] of selected) {
+      const entry = entries[index];
+      const content = Buffer.concat(chunks);
+      if (content.length !== entry.size) throw new TarError('ARCHIVE_FAILED');
+      files.set(entry.path, content);
     }
+    return { entries, files };
   });
 }

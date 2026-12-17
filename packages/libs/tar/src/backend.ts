@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import type { ReadMessage } from './reader.ts';
 
 export type TarBackend =
   `${'gnu-tar' | 'bsdtar'}+${'pigz' | 'gzip'}` | 'node-tar';
@@ -72,7 +73,7 @@ export interface NativeProcessOptions {
   inheritProcessGroup?: boolean;
 }
 
-type Phase = 'probe' | 'listing' | 'extraction' | 'creation';
+type Phase = 'reading' | 'probe' | 'listing' | 'extraction' | 'creation';
 
 // Only a version probe may fail over. Never include archive-controlled stderr
 // or paths in the error returned to a deployment.
@@ -82,11 +83,13 @@ export function run(
   signal: AbortSignal,
   {
     line,
+    message,
     command = 'tar',
     output,
     inheritProcessGroup = false,
   }: NativeProcessOptions & {
     line?: (text: string) => void;
+    message?: (value: ReadMessage) => number[] | undefined;
     command?: string;
     output?: number;
   } = {},
@@ -96,18 +99,18 @@ export function run(
     const child = spawn(command, args, {
       detached: !inheritProcessGroup,
       env: env(phase === 'creation'),
-      stdio: [
-        'ignore',
-        output ?? 'pipe',
-        phase === 'probe' ? 'pipe' : 'ignore',
-      ],
+      serialization: 'advanced',
+      stdio: message
+        ? ['ignore', 'ignore', 'ignore', 'ipc']
+        : ['ignore', output ?? 'pipe', phase === 'probe' ? 'pipe' : 'ignore'],
     });
     let failure: Error | undefined;
     let escalation: NodeJS.Timeout | undefined;
     function stop(name: NodeJS.Signals) {
       if (!child.pid) return;
       try {
-        if (inheritProcessGroup) child.kill(name);
+        if (inheritProcessGroup || process.platform === 'win32')
+          child.kill(name);
         else process.kill(-child.pid, name);
       } catch {
         /* Already exited. */
@@ -119,6 +122,19 @@ export function run(
       escalation = setTimeout(() => stop('SIGKILL'), 1000);
     }
     signal.addEventListener('abort', cancel, { once: true });
+    if (message) {
+      child.on('message', (value: ReadMessage) => {
+        if (failure || signal.aborted) return;
+        try {
+          const reply = message(value);
+          if (reply && !signal.aborted) child.send(reply);
+        } catch (error) {
+          failure =
+            error instanceof TarError ? error : new TarError('ARCHIVE_FAILED');
+          cancel();
+        }
+      });
+    }
     for (const input of [child.stdout, child.stderr]) {
       if (!input) continue;
       if (!line) {
@@ -142,7 +158,7 @@ export function run(
       );
     }
     child.on('error', () => {
-      failure = new TarError('ARCHIVE_FAILED');
+      failure ??= new TarError('ARCHIVE_FAILED');
     });
     child.once('close', (code, exitSignal) => {
       signal.removeEventListener('abort', cancel);
@@ -211,6 +227,18 @@ export function detectTarBackend(
   options: TarOptions = {},
 ): Promise<TarBackend> {
   return operation(options, backend);
+}
+
+export function readerBackend(
+  kind: TarBackend,
+  gzip = true,
+): 'plain' | 'node-tar' | 'zlib' | 'pigz' | 'gzip' {
+  if (!gzip) return 'plain';
+  if (kind === 'node-tar') return kind;
+  // Node's bundled zlib inflates directly in the reader without a second
+  // process and pipe. Keep the native tools on system-zlib builds.
+  if (process.config.variables.node_shared_zlib === false) return 'zlib';
+  return kind.endsWith('+pigz') ? 'pigz' : 'gzip';
 }
 
 export function compression(

@@ -1,3 +1,4 @@
+import { renameSync } from 'node:fs';
 import {
   mkdir,
   mkdtemp,
@@ -154,6 +155,83 @@ it.each([true, false])(
     expect(await readdir(out)).toEqual(['a b']);
   },
 );
+
+it.each([true, false])(
+  'reads selected bytes across chunks without reopening the archive (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    const large = Buffer.alloc(5 * 1024 * 1024 + 1, 42);
+    for (let i = 0; i < large.length; i += 1024) large[i] = i / 1024;
+    large[large.length - 1] = 1;
+    await writeFile(path.join(dir, 'empty'), '');
+    await writeFile(path.join(dir, 'large'), large);
+    await writeFile(path.join(dir, 'last'), 'last');
+    await createArchive(file, {
+      cwd: dir,
+      entries: ['empty', 'large', 'last'],
+    });
+    const { files, entries } = await readArchiveFiles(file, (entry) => {
+      if (entry.path === 'empty') renameSync(file, file + '.moved');
+      return entry.path !== 'last';
+    });
+    expect(entries.map((entry) => entry.path)).toEqual([
+      'empty',
+      'large',
+      'last',
+    ]);
+    expect([...files.keys()]).toEqual(['empty', 'large']);
+    expect(files.get('empty')?.length).toBe(0);
+    expect(files.get('large')?.equals(large)).toBe(true);
+  },
+);
+
+it('rejects an unsafe or conflicting header after the selected file', async () => {
+  const ok = new Header({ path: 'ok', type: 'File', size: 0 });
+  for (const [name, code] of [
+    ['../outside', 'UNSAFE_ENTRY'],
+    ['./ok', 'DUPLICATE_ENTRY'],
+  ]) {
+    await writeHeaders(ok, new Header({ path: name, type: 'File', size: 0 }));
+    await expect(
+      readArchiveFiles(file, (entry) => entry.path === 'ok'),
+    ).rejects.toMatchObject({ code });
+  }
+});
+
+it.each([true, false])(
+  'checks the gzip trailer even after finding the selected file (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    await writeHeaders(new Header({ path: 'ok', type: 'File', size: 0 }));
+    const bytes = await readFile(file);
+    await writeFile(file, bytes.subarray(0, -6));
+    await expect(readArchiveFiles(file, () => true)).rejects.toMatchObject({
+      code: 'ARCHIVE_FAILED',
+    });
+  },
+);
+
+it('reads a plain archive when gzip is disabled', async () => {
+  await writeFile(path.join(dir, 'data'), 'plain');
+  await createArchive(file, { cwd: dir, entries: ['data'], gzip: false });
+  const { files } = await readArchiveFiles(file, () => true, { gzip: false });
+  expect(files.get('data')?.toString()).toBe('plain');
+});
+
+it('propagates cancellation during selection', async () => {
+  await writeHeaders(new Header({ path: 'ok', type: 'File', size: 0 }));
+  const controller = new AbortController();
+  await expect(
+    readArchiveFiles(
+      file,
+      () => {
+        controller.abort();
+        return true;
+      },
+      { signal: controller.signal },
+    ),
+  ).rejects.toMatchObject({ code: 'ARCHIVE_CANCELLED' });
+});
 
 async function writeHeaders(...headers: Header[]) {
   const blocks = headers.map((header) => {
