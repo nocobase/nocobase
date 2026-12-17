@@ -8,6 +8,9 @@
   "description.zh-CN": "创建各种技能的 AI 员工，与人类协同，搭建系统，处理业务。",
   "version": "2.4.0-alpha.25",
   "main": "dist/server/index.js",
+  "scripts": {
+    "test:dist": "node --test src/server/__tests__/docs-search.dist.cjs"
+  },
   "homepage": "https://nocode.docs.nocobase.com/handbook/action-ai",
   "homepage.ru-RU": "https://docs-ru.nocobase.com/handbook/action-ai",
   "homepage.zh-CN": "https://docs-cn.nocobase.com/handbook/action-ai",
@@ -53,8 +56,9 @@
     "echarts": "^5.5.0",
     "echarts-for-react": "3.0.2",
     "elkjs": "^0.10.0",
+    "esbuild": "~0.27.0",
     "jsonrepair": "3.13.1",
-    "just-bash": "^3.4.2",
+    "just-bash": "3.6.4",
     "langchain": "1.2.39",
     "nodejs-snowflake": "^2.0.1",
     "react-markdown": "^10.1.0",
