@@ -18,7 +18,6 @@ const jaJP: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: '未保存',
     reset: 'デフォルトに戻す',
     willReset: '{{value}} に戻ります',
   },

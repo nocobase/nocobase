@@ -18,7 +18,6 @@ const ptBR: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: 'Não salvo',
     reset: 'Restaurar padrão',
     willReset: 'Será restaurado para {{value}}',
   },

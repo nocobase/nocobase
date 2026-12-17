@@ -15,7 +15,6 @@ const zhTW: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: '未儲存',
     reset: '還原預設',
     willReset: '將還原為 {{value}}',
   },

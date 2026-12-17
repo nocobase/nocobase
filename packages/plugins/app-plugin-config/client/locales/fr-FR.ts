@@ -18,7 +18,6 @@ const frFR: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: 'Non enregistré',
     reset: 'Rétablir la valeur par défaut',
     willReset: 'Sera rétabli à {{value}}',
   },

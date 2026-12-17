@@ -18,7 +18,6 @@ const deDE: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: 'Nicht gespeichert',
     reset: 'Auf Standard zurücksetzen',
     willReset: 'Wird auf {{value}} zurückgesetzt',
   },

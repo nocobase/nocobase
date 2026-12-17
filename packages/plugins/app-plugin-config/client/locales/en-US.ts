@@ -15,7 +15,6 @@ const enUS = {
     },
   },
   item: {
-    unsaved: 'Unsaved',
     reset: 'Reset to default',
     willReset: 'Resets to {{value}}',
   },

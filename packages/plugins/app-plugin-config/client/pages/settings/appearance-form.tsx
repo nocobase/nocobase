@@ -31,7 +31,7 @@ import { Switch } from '#components/ui/switch';
 import type { Translate } from '../../lib/format.js';
 import { fieldsOf, type Field, type SettingsFormProps } from './fields.js';
 import { ChoiceCard, ModeThumbnail, PresetPreview } from './choice-cards.js';
-import { LockNote, ResetButton, Unsaved } from './setting-field.js';
+import { LockNote, ResetButton } from './setting-field.js';
 
 const LOGOS = ['light', 'dark', 'mark', 'markDark'] as const;
 const SCHEMES = ['light', 'dark', 'system'] as const;
@@ -407,7 +407,6 @@ function TextField({
         <label htmlFor={id} className='text-xs font-medium'>
           {label}
         </label>
-        <Unsaved field={field} t={t} />
         <LockNote field={field} t={t} />
       </div>
       <div className='flex items-center gap-2'>
@@ -458,7 +457,6 @@ function SwitchField({
           <label htmlFor={id} className='text-sm font-medium'>
             {label}
           </label>
-          <Unsaved field={field} t={t} />
           <LockNote field={field} t={t} />
         </div>
       </div>
@@ -480,7 +478,7 @@ interface Choice {
   readonly icon?: LucideIcon;
 }
 
-/** A setting's label with what is said beside it: that it is unsaved or locked. */
+/** A setting's label with what is said beside it: that it is locked. */
 function ChoiceLabel({
   field,
   label,
@@ -495,7 +493,6 @@ function ChoiceLabel({
       <p className='text-sm font-medium' id={`${field.path}-label`}>
         {label}
       </p>
-      <Unsaved field={field} t={t} />
       <LockNote field={field} t={t} />
     </div>
   );

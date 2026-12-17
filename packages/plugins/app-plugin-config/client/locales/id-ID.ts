@@ -18,7 +18,6 @@ const idID: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: 'Belum disimpan',
     reset: 'Kembalikan ke default',
     willReset: 'Dikembalikan ke {{value}}',
   },

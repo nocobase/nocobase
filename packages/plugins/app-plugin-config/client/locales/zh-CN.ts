@@ -15,7 +15,6 @@ const zhCN: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: '未保存',
     reset: '恢复默认',
     willReset: '将恢复为 {{value}}',
   },

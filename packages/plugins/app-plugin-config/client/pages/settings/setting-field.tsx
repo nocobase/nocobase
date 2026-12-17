@@ -1,4 +1,4 @@
-/** What a setting's control shows beside it: that it is locked or unsaved, and the way back to its default. */
+/** What a setting's control shows beside it: that it is locked, and the way back to its default. */
 import { Lock, RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -30,18 +30,6 @@ export function LockNote({
         : t('panel.readOnly')}
     </StatusBadge>
   );
-}
-
-export function Unsaved({
-  field,
-  t,
-}: {
-  readonly field: Field;
-  readonly t: Translate;
-}): ReactNode {
-  return field.draft ? (
-    <StatusBadge tone='info'>{t('item.unsaved')}</StatusBadge>
-  ) : null;
 }
 
 /** Returns a changed setting to the value the deployment or the defaults give. */

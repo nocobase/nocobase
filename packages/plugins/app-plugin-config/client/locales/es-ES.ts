@@ -18,7 +18,6 @@ const esES: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: 'Sin guardar',
     reset: 'Restablecer valor predeterminado',
     willReset: 'Se restablece a {{value}}',
   },

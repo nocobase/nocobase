@@ -18,7 +18,6 @@ const viVN: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: 'Chưa lưu',
     reset: 'Khôi phục mặc định',
     willReset: 'Sẽ khôi phục thành {{value}}',
   },
