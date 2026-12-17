@@ -6,6 +6,7 @@ import type {
   MailMessage,
   MailProviderView,
 } from '../../../shared/mail.js';
+import { groupMailMessageListRows } from '../../../shared/message-rows.js';
 
 export interface FixtureRequest {
   readonly method: string;
@@ -197,13 +198,17 @@ export async function installMailApi(page: Page): Promise<{
       });
     if (endpoint === 'me/mail/templates')
       return json({ data: [], meta: { total: 0 } });
-    if (endpoint === 'mail/messages') {
+    if (endpoint === 'mail/messages' || endpoint === 'mail/conversations') {
       const start = url.searchParams.get('pageToken') === 'page-2' ? 50 : 0;
       const accountId = url.searchParams.get('accountId') ?? 'alpha';
+      const messages = Array.from({ length: 50 }, (_, index) =>
+        detail(start + index, accountId),
+      );
       return json({
-        data: Array.from({ length: 50 }, (_, index) =>
-          detail(start + index, accountId),
-        ),
+        data:
+          endpoint === 'mail/conversations'
+            ? groupMailMessageListRows(messages)
+            : messages,
         meta: {
           total: 100,
           ...(start === 0 ? { nextPageToken: 'page-2' } : {}),

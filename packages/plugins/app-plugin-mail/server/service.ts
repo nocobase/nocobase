@@ -48,6 +48,7 @@ import {
   type MailSyncRunView,
   type MailUploadAttachmentInput,
 } from '../shared/mail.js';
+import type { MailMessageListRow } from '../shared/message-rows.js';
 import { type MailService } from './contracts/service.js';
 
 /** Stable application-facing facade for the internal mail services. */
@@ -496,6 +497,13 @@ export class DefaultMailService implements MailService {
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
     return this.messages.listMessages(context, input);
+  }
+
+  public listConversations(
+    context: MailOperationContext,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>> {
+    return this.messages.listConversations(context, input);
   }
 
   public retryMessageContent(

@@ -4,6 +4,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { MailMessageSummary } from '../mail-client.js';
 import { cn } from '../lib/utils.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
+import { StatusBadge } from './status-badge.js';
+import { Badge } from './ui/badge.js';
 
 export function MailScheduledStatus({
   message,
@@ -22,6 +24,16 @@ export function MailScheduledStatus({
   const banner = variant === 'banner';
   const pending = delivery.status === 'pending';
   const failed = delivery.status === 'failed';
+  const label = pending
+    ? t(
+        banner
+          ? 'workspace.scheduledPending'
+          : 'workspace.scheduledPendingCompact',
+        { defaultValue: 'Scheduled' },
+      )
+    : t(`status.submission.${delivery.status}`, {
+        defaultValue: delivery.status,
+      });
   const scheduledAt = delivery.scheduledAt
     ? new Date(delivery.scheduledAt)
     : undefined;
@@ -30,42 +42,40 @@ export function MailScheduledStatus({
       className={cn(
         'relative flex flex-wrap items-center gap-x-3 gap-y-2',
         banner
-          ? 'mb-4 rounded-md border border-primary/20 bg-primary/10 px-3 py-2 text-sm'
+          ? 'mb-4 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-sm'
           : 'mt-2 text-xs',
-        banner && failed && 'border-destructive/20 bg-destructive/10',
+        banner && failed && 'border-destructive/20 bg-destructive/5',
       )}
     >
       <div
         className='flex min-w-0 flex-1 flex-wrap items-center gap-2'
         role='status'
       >
-        <span
-          className={cn(
-            'inline-flex shrink-0 items-center gap-1.5 font-medium',
-            pending ? 'text-primary' : 'text-muted-foreground',
-            failed && 'text-destructive',
-            !banner && 'rounded bg-primary/10 px-1.5 py-0.5',
-            !banner && !pending && 'bg-muted',
-            !banner && failed && 'bg-destructive/10',
-          )}
-        >
-          <Clock
-            aria-hidden='true'
-            className={banner ? 'size-4' : 'size-3.5'}
-          />
-          {pending
-            ? t(
-                banner
-                  ? 'workspace.scheduledPending'
-                  : 'workspace.scheduledPendingCompact',
-                {
-                  defaultValue: 'Scheduled',
-                },
-              )
-            : t(`status.submission.${delivery.status}`, {
-                defaultValue: delivery.status,
-              })}
-        </span>
+        {banner ? (
+          <span
+            className={cn(
+              'inline-flex shrink-0 items-center gap-2 font-medium',
+              pending
+                ? 'text-primary'
+                : failed
+                  ? 'text-destructive'
+                  : 'text-muted-foreground',
+            )}
+          >
+            <Clock aria-hidden='true' className='size-4' />
+            {label}
+          </span>
+        ) : failed ? (
+          <Badge variant='destructive'>
+            <Clock aria-hidden='true' />
+            {label}
+          </Badge>
+        ) : (
+          <StatusBadge tone={pending ? 'info' : 'neutral'}>
+            <Clock aria-hidden='true' />
+            {label}
+          </StatusBadge>
+        )}
         {scheduledAt ? (
           <time
             className={

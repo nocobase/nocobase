@@ -22,6 +22,8 @@ export interface MailSelectOption {
   readonly value: string;
   /** What the list and, once chosen, the trigger show. */
   readonly label: ReactNode;
+  /** A second, muted line under the label in a searchable list, such as an account's status; the field never shows it. */
+  readonly description?: ReactNode;
   readonly disabled?: boolean;
 }
 
@@ -32,7 +34,9 @@ export interface MailSelectProps {
   /** Shown while the value is none of the options. */
   readonly placeholder?: ReactNode;
   readonly disabled?: boolean;
-  /** The trigger's classes: as high as the fields beside it and as wide as its container, unless they say otherwise. */
+  /** The trigger's height, as of a Button: `sm` beside small buttons. A searchable trigger has only the default one. */
+  readonly size?: 'sm' | 'default';
+  /** The trigger's classes; it is as wide as its container unless they say otherwise. */
   readonly className?: string;
   readonly 'aria-label'?: string;
   readonly 'aria-labelledby'?: string;
@@ -58,6 +62,7 @@ export function MailSelect({
   options,
   placeholder,
   disabled,
+  size,
   className,
   title,
   onOpenChange,
@@ -92,8 +97,14 @@ export function MailSelect({
     >
       <SelectTrigger
         {...labelling}
+        size={size}
         title={title}
-        className={cn('w-full font-normal data-[size=default]:h-9', className)}
+        className={cn(
+          'w-full font-normal',
+          // An option whose value is empty, such as "All folders", is a choice like the others.
+          chosen && 'data-placeholder:text-foreground',
+          className,
+        )}
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
@@ -127,7 +138,10 @@ function MailSearchableSelect({
   title,
   emptyText,
   ...labelling
-}: Omit<MailSelectProps, 'searchable' | 'onOpenChange'>): ReactElement {
+}: Omit<
+  MailSelectProps,
+  'searchable' | 'onOpenChange' | 'size'
+>): ReactElement {
   const selected = options.find((option) => option.value === value) ?? null;
   const reset = options.find((option) => option.value === '');
   // Closed, the field shows the choice; opened, it is an empty search with the choice as its placeholder, so typing
@@ -154,7 +168,7 @@ function MailSearchableSelect({
     >
       <ComboboxInput
         {...labelling}
-        className={cn('h-9 w-full', className)}
+        className={cn('w-full', className)}
         placeholder={
           chosenText ||
           (typeof placeholder === 'string' ? placeholder : undefined)
@@ -162,7 +176,8 @@ function MailSearchableSelect({
         showClear={Boolean(reset && value !== reset.value)}
         title={title}
       />
-      <ComboboxContent>
+      {/* As wide as the field, and wider for long options such as addresses, which neither wrap nor lose their end. */}
+      <ComboboxContent className='w-max min-w-(--anchor-width) max-w-[min(var(--available-width),24rem)]'>
         <ComboboxEmpty className='px-3 py-2 text-left text-sm text-muted-foreground'>
           {emptyText}
         </ComboboxEmpty>
@@ -171,9 +186,17 @@ function MailSearchableSelect({
             <ComboboxItem
               disabled={option.disabled}
               key={option.value}
+              title={optionText(option)}
               value={option}
             >
-              {option.label}
+              <span className='flex min-w-0 flex-1 flex-col'>
+                <span className='truncate'>{option.label}</span>
+                {option.description ? (
+                  <span className='truncate text-xs text-muted-foreground'>
+                    {option.description}
+                  </span>
+                ) : null}
+              </span>
             </ComboboxItem>
           )}
         </ComboboxList>

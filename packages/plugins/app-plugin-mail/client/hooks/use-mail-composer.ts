@@ -44,6 +44,7 @@ import {
   type MailSignature,
   type MailTemplate,
 } from '../mail-client.js';
+import { isPastSchedule } from '../lib/mail-schedule.js';
 import {
   hasDataImages,
   inlineDataImages,
@@ -165,7 +166,8 @@ export function useMailComposer({
     initialRecovery?.signatureId ?? '',
   );
   const [sending, setSending] = useState(false);
-
+  // A send without a subject waiting for the person to confirm it, in the mode it was asked for.
+  const [pendingSend, setPendingSend] = useState<'normal' | 'bulk'>();
   const [autoSaving, setAutoSaving] = useState(false);
   const [draftSaveStatus, setDraftSaveStatus] = useState<
     'idle' | 'saving' | 'saved' | 'failed'
@@ -525,8 +527,13 @@ export function useMailComposer({
     onClose();
   };
 
-  const sendComposer = (mode: 'normal' | 'bulk' = 'normal'): void => {
+  const submitComposer = (
+    mode: 'normal' | 'bulk',
+    emptySubjectConfirmed: boolean,
+  ): void => {
     if (
+      // Set at once when a send or the closing starts, so a second click before the next render sends nothing again.
+      endingRef.current ||
       !composer ||
       !composerAccountId ||
       !identityId ||
@@ -581,6 +588,14 @@ export function useMailComposer({
       );
       return;
     }
+    if (isPastSchedule(composer.scheduledAt)) {
+      setError(
+        t('workspace.scheduledAtPast', {
+          defaultValue: 'Choose a send time in the future.',
+        }),
+      );
+      return;
+    }
     const seenRecipients = new Set<string>();
     const recipients = to.filter((recipient) => {
       const address = recipient.address.toLowerCase();
@@ -607,15 +622,10 @@ export function useMailComposer({
         return;
       }
     }
-    if (
-      !composer.subject.trim() &&
-      !window.confirm(
-        t('workspace.emptySubjectConfirm', {
-          defaultValue: 'Send this message without a subject?',
-        }),
-      )
-    )
+    if (!composer.subject.trim() && !emptySubjectConfirmed) {
+      setPendingSend(mode);
       return;
+    }
     endingRef.current = true;
     setSending(true);
     setError(undefined);
@@ -816,6 +826,16 @@ export function useMailComposer({
       )
       .finally(() => setSending(false));
   };
+
+  const sendComposer = (mode: 'normal' | 'bulk' = 'normal'): void =>
+    submitComposer(mode, false);
+  // The message is checked again as it is now: an autosave may have finished while the question was open.
+  const confirmEmptySubject = (): void => {
+    if (!pendingSend) return;
+    setPendingSend(undefined);
+    submitComposer(pendingSend, true);
+  };
+  const cancelEmptySubject = (): void => setPendingSend(undefined);
 
   const uploadComposerAttachments = (files: FileList | null): void => {
     if (!files?.length || uploading) return;
@@ -1118,6 +1138,9 @@ export function useMailComposer({
     closeComposer,
     saveComposer,
     sendComposer,
+    emptySubjectPending: pendingSend !== undefined,
+    confirmEmptySubject,
+    cancelEmptySubject,
     uploadComposerAttachments,
     uploadInlineImage,
     composerHasRequiredContent,
@@ -1195,7 +1218,11 @@ export interface MailComposerController {
   readonly composerCanDraft: boolean;
   readonly closeComposer: (force?: boolean) => void;
   readonly saveComposer: (closeAfterSave?: boolean) => void;
+  /** Sends the message, after `confirmEmptySubject` when it has no subject. */
   readonly sendComposer: (mode?: 'normal' | 'bulk') => void;
+  readonly emptySubjectPending: boolean;
+  readonly confirmEmptySubject: () => void;
+  readonly cancelEmptySubject: () => void;
   readonly uploadInlineImage: (
     file: File,
   ) => Promise<{ cid: string; src: string }>;

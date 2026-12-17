@@ -54,7 +54,7 @@ const pagesEsES: MailPagesResource = {
       reauthorizationNotice:
         '{{addresses}} debe volver a conectarse: hasta entonces no sincroniza ni envía.',
       reauthorize: 'Volver a conectar en Mis buzones',
-      needsReauthorization: 'requiere reautorización',
+      needsReauthorization: 'Requiere reautorización',
     },
     accounts: {
       title: 'Mis buzones',
@@ -426,7 +426,7 @@ const pagesEsES: MailPagesResource = {
           'Cuántos mensajes se obtienen cada vez. Redúcelo si un proveedor limita las solicitudes.',
         logRetention: 'Conservación de registros',
         logRetentionEffect:
-          'Cuánto se conservan los registros. El correo nunca se elimina.',
+          'Cuánto se conservan los registros; con 0, para siempre. El correo nunca se elimina.',
         oauthCallbackUrl: 'URL de redirección de OAuth',
         oauthCallbackUrlEffect:
           'Introdúcela en la consola de Google o Microsoft al añadir un proveedor de Gmail o Microsoft 365.',
@@ -436,14 +436,13 @@ const pagesEsES: MailPagesResource = {
         minutes: '{{count}} minutos',
         days: '{{count}} días',
         keepForever: 'Se conservan siempre',
-        automaticSyncIntervalInput:
-          'Intervalo de sincronización automática (minutos)',
-        logRetentionInput: 'Conservación de registros (días, 0 = para siempre)',
+        minutesUnit: 'minutos',
+        messagesUnit: 'mensajes',
+        daysUnit: 'días',
         saved: 'Ajustes guardados',
         push: 'Recibir el correo nuevo al instante',
         pushEffect:
           'Gmail y Microsoft 365 avisan del correo nuevo sin esperar a la siguiente comprobación. Requiere una dirección HTTPS pública.',
-        pushEnable: 'Recibir el correo nuevo al instante',
         pushAddress: 'Dirección que recibe los avisos',
         pushGmailAddress: 'Dirección que debes introducir en Google Cloud',
         pushGmailHint:
@@ -466,6 +465,8 @@ const pagesEsES: MailPagesResource = {
         addTitle: 'Añadir proveedor',
         editTitle: 'Editar proveedor',
         save: 'Guardar',
+        discard: 'Descartar cambios',
+        unsaved: 'Cambios sin guardar',
         cancel: 'Cancelar',
         keepSecret: 'Sin cambios',
         advanced: 'Avanzado',

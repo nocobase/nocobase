@@ -51,7 +51,7 @@ const pagesViVN: MailPagesResource = {
       reauthorizationNotice:
         '{{addresses}} cần được kết nối lại: cho đến lúc đó sẽ không đồng bộ hay gửi thư.',
       reauthorize: 'Kết nối lại trong Hộp thư của tôi',
-      needsReauthorization: 'cần ủy quyền lại',
+      needsReauthorization: 'Cần ủy quyền lại',
     },
     accounts: {
       title: 'Hộp thư của tôi',
@@ -404,7 +404,7 @@ const pagesViVN: MailPagesResource = {
           'Số thư lấy về mỗi lần. Hãy giảm nếu nhà cung cấp giới hạn yêu cầu.',
         logRetention: 'Thời gian lưu nhật ký',
         logRetentionEffect:
-          'Thời gian lưu nhật ký đồng bộ và gửi. Thư không bao giờ bị xóa.',
+          'Thời gian lưu nhật ký đồng bộ và gửi; nhập 0 để lưu vĩnh viễn. Thư không bao giờ bị xóa.',
         oauthCallbackUrl: 'URL chuyển hướng OAuth',
         oauthCallbackUrlEffect:
           'Nhập vào bảng điều khiển Google hoặc Microsoft khi thêm nhà cung cấp Gmail hoặc Microsoft 365.',
@@ -413,13 +413,13 @@ const pagesViVN: MailPagesResource = {
         minutes: '{{count}} phút',
         days: '{{count}} ngày',
         keepForever: 'Lưu vĩnh viễn',
-        automaticSyncIntervalInput: 'Khoảng thời gian tự động đồng bộ (phút)',
-        logRetentionInput: 'Lưu nhật ký (ngày, 0 là vĩnh viễn)',
+        minutesUnit: 'phút',
+        messagesUnit: 'thư',
+        daysUnit: 'ngày',
         saved: 'Đã lưu cài đặt',
         push: 'Nhận thư mới tức thì',
         pushEffect:
           'Gmail và Microsoft 365 báo ngay khi có thư mới, không cần chờ lần kiểm tra sau. Cần địa chỉ HTTPS công khai.',
-        pushEnable: 'Nhận thư mới tức thì',
         pushAddress: 'Địa chỉ nhận thông báo',
         pushGmailAddress: 'Địa chỉ cần nhập vào Google Cloud',
         pushGmailHint:
@@ -440,6 +440,8 @@ const pagesViVN: MailPagesResource = {
         addTitle: 'Thêm nhà cung cấp',
         editTitle: 'Chỉnh sửa nhà cung cấp',
         save: 'Lưu',
+        discard: 'Bỏ thay đổi',
+        unsaved: 'Có thay đổi chưa lưu',
         cancel: 'Hủy',
         keepSecret: 'Không thay đổi',
         advanced: 'Nâng cao',

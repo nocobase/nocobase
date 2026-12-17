@@ -22,13 +22,9 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Phân trang',
-    page: 'Trang {{page}} · {{pageSize}} mỗi trang',
     total: 'Bản ghi {{count}}',
     pageSize: 'Hàng trên mỗi trang',
-    perPage: '{{count}} trên mỗi trang',
     selectPage: 'Trang {{page}}',
-    jumpTo: 'Tới trang',
-    go: 'Đi',
     pageOf: 'Trang {{page}} / {{pageCount}}',
     firstPage: 'Trang đầu',
     lastPage: 'Trang cuối',
@@ -50,7 +46,7 @@ const viVN: LocaleResource<typeof enUS> = {
     refresh: 'Làm mới',
   },
   workspace: {
-    pagination: 'Trang tin nhắn',
+    pagination: 'Trang cuộc hội thoại',
     pageNumber: 'Trang {{page}}',
     pageRange: '{{start}}-{{end}} của {{total}}',
     noResults: '0 kết quả',
@@ -59,9 +55,6 @@ const viVN: LocaleResource<typeof enUS> = {
     filter: 'Bộ lọc',
     loadingConversation: 'Đang tải cuộc hội thoại…',
     noMatchingAccounts: 'Không có tài khoản phù hợp',
-    participantHint: 'Hiển thị thư người này đã gửi hoặc nhận.',
-    participantDomainHint:
-      'Nhập địa chỉ đầy đủ, hoặc @tênmiền cho mọi người thuộc tên miền đó.',
     removeParticipantFilter: 'Xóa bộ lọc người tham gia {{value}}',
     selectMessageHint:
       'Chọn một cuộc hội thoại trong danh sách, hoặc dùng Bộ lọc để thu hẹp.',
@@ -125,7 +118,6 @@ const viVN: LocaleResource<typeof enUS> = {
     keepEditing: 'Tiếp tục chỉnh sửa',
     closeDraftTitle: 'Đóng tin nhắn này?',
     discardChanges: 'Loại bỏ những thay đổi chưa được lưu',
-    dismiss: 'Loại bỏ',
     accepted: 'Tin nhắn được xếp hàng chờ gửi.',
     loadedCount: 'Đã tải {{count}}',
     mailboxNavigation: 'Hộp thư và thư mục',
@@ -168,6 +160,7 @@ const viVN: LocaleResource<typeof enUS> = {
     noAccounts:
       'Kết nối hộp thư trong Hộp thư của tôi để xem các thư đã đồng bộ.',
     empty: 'Không có tin nhắn nào phù hợp với chế độ xem hộp thư này.',
+    emptyFolder: 'Không có thư nào trong thư mục này.',
     selectMessage: 'Chọn tin nhắn để đọc.',
     conversation: 'Tin nhắn {{count}} trong cuộc trò chuyện này',
     subjectCount: 'Tin nhắn {{count}} trong cuộc trò chuyện này',
@@ -182,8 +175,8 @@ const viVN: LocaleResource<typeof enUS> = {
     archive: 'Lưu trữ',
     delete: 'Xóa',
     permanentlyDelete: 'Xóa vĩnh viễn',
-    permanentlyDeleteConfirm:
-      'Xóa vĩnh viễn tin nhắn này? Không thể hoàn tác hành động này.',
+    permanentlyDeleteConfirm: 'Xóa vĩnh viễn tin nhắn này?',
+    permanentlyDeleteDescription: 'Không thể hoàn tác hành động này.',
     download: 'Tải xuống',
     downloadOriginal: 'Tải xuống thư gốc',
     downloadOriginalFailed: 'Không thể tải xuống thư gốc.',
@@ -248,7 +241,9 @@ const viVN: LocaleResource<typeof enUS> = {
       removeLink: 'Xóa liên kết',
       invalidAddress: 'Nhập địa chỉ bắt đầu bằng https://.',
     },
-    scheduledAt: 'Gửi sau (tùy chọn)',
+    scheduledAt: 'Thời gian gửi',
+    scheduledTime: 'Giờ',
+    scheduledAtPast: 'Chọn thời gian gửi trong tương lai.',
     scheduleSendToggle: 'Lịch gửi',
     scheduledAtRequired: 'Chọn thời gian gửi.',
     cancel: 'Hủy',
@@ -297,15 +292,13 @@ const viVN: LocaleResource<typeof enUS> = {
     template: 'Mẫu',
     defaultSignature: 'Chữ ký mặc định',
     noSignature: 'Không có chữ ký',
-    templateReplaceConfirm:
-      'Điều này thay thế chủ đề và nội dung thư hiện có. Tiếp tục?',
+    templateReplaceConfirm: 'Thay thế chủ đề và nội dung thư hiện có?',
   },
   templates: {
     list: 'Mẫu',
     loading: 'Đang tải mẫu…',
     empty: 'Chưa có mẫu nào.',
     emptyHint: 'Tạo mẫu để sử dụng lại trong trình soạn thư.',
-    formEyebrow: 'Thiết lập mẫu',
     new: 'Mẫu mới',
     edit: 'Chỉnh sửa mẫu',
     name: 'Tên mẫu',
@@ -314,8 +307,6 @@ const viVN: LocaleResource<typeof enUS> = {
     deleteDescription:
       'Thao tác này sẽ xóa vĩnh viễn mẫu. Không thể hoàn tác hành động này.',
     deleting: 'Đang xóa…',
-    close: 'Đóng',
-    deleteAction: 'Xóa {{name}}',
     add: 'Thêm mẫu',
     save: 'Lưu mẫu',
     cancel: 'Hủy',
@@ -328,7 +319,6 @@ const viVN: LocaleResource<typeof enUS> = {
     loading: 'Đang tải nhãn…',
     empty: 'Chưa có nhãn.',
     emptyHint: 'Tạo một cái để sắp xếp các thông điệp một cách trực quan.',
-    formEyebrow: 'Thiết lập nhãn',
     new: 'Nhãn mới',
     edit: 'Chỉnh sửa nhãn',
     name: 'Tên nhãn',
@@ -345,11 +335,9 @@ const viVN: LocaleResource<typeof enUS> = {
     deleting: 'Đang xóa…',
     delete: 'Xóa nhãn',
     editAction: 'Chỉnh sửa {{name}}',
-    deleteAction: 'Xóa {{name}}',
     deleteTitle: 'Xóa nhãn?',
     deleteDescription:
       'Thao tác này sẽ xóa nhãn và xóa nhãn khỏi tất cả thư. Các tin nhắn sẽ không bị xóa.',
-    close: 'Đóng',
     colors: {
       slate: 'Đá phiến',
       red: 'Đỏ',
@@ -385,7 +373,7 @@ const viVN: LocaleResource<typeof enUS> = {
     goToAccounts: 'Đến Tài khoản',
     signaturesNeedAccount:
       'Chữ ký thuộc về một tài khoản thư. Hãy kết nối một tài khoản trước.',
-    moreActions: 'Thao tác khác',
+    actionsFor: 'Thao tác với {{name}}',
     showPassword: 'Hiện mật khẩu',
     hidePassword: 'Ẩn mật khẩu',
   },
@@ -396,9 +384,6 @@ const viVN: LocaleResource<typeof enUS> = {
       'Đã kết nối tài khoản. Hãy chọn các thư mục đồng bộ để bắt đầu nhập thư. Lần đồng bộ đầu tiên có thể mất một lúc; xem tiến độ trong nhật ký đồng bộ.',
     authorizationFailure: 'Không thể kết nối tài khoản thư. Hãy thử lại.',
     initialSync: {
-      title: 'Ngày đồng bộ hóa lần đầu',
-      description:
-        'Chọn ngày bắt đầu đồng bộ hóa ban đầu cho các tài khoản mới. Ngày lưu của mỗi tài khoản được hiển thị trong danh sách tài khoản.',
       receivedAfter: 'Nhập tin nhắn nhận được sau',
       pickDate: 'Chọn một ngày',
     },
@@ -478,8 +463,6 @@ const viVN: LocaleResource<typeof enUS> = {
       removeTitle: 'Xóa tài khoản thư?',
       removeDescription:
         'Thao tác này sẽ xóa thư, thư mục, chữ ký, bản ghi đồng bộ hóa và dữ liệu ủy quyền được lưu trữ trong ứng dụng này. Nó sẽ không xóa thư từ nhà cung cấp của bạn.',
-      removeLocalDataNotice:
-        'Chỉ dữ liệu tài khoản cục bộ của ứng dụng này mới bị xóa.',
       removeCancel: 'Hủy',
       removeConfirm: 'Xóa tài khoản',
     },
@@ -489,7 +472,6 @@ const viVN: LocaleResource<typeof enUS> = {
       loading: 'Đang tải chữ ký…',
       empty: 'Chưa có chữ ký.',
       emptyHint: 'Tạo một tài khoản cho tài khoản thư được kết nối.',
-      formEyebrow: 'Thiết lập chữ ký',
       new: 'Chữ ký mới',
       edit: 'Chỉnh sửa chữ ký',
       cancel: 'Hủy',
@@ -509,7 +491,6 @@ const viVN: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Thao tác này sẽ xóa vĩnh viễn chữ ký. Không thể hoàn tác hành động này.',
       deleting: 'Đang xóa…',
-      close: 'Đóng',
     },
     sendLogs: {
       eyebrow: 'Hộp thư',
@@ -536,8 +517,6 @@ const viVN: LocaleResource<typeof enUS> = {
     accountsDescription:
       'Kết nối và quản lý tài khoản thư của bạn và chọn thời điểm bắt đầu đồng bộ hóa thư.',
     connectedAccountsTitle: 'Tài khoản được kết nối',
-    connectedAccountsDescription:
-      'Quản lý tài khoản thư và ngày đồng bộ hóa ban đầu đã lưu của chúng.',
     connectedAccountsEmptyDescription:
       'Chọn Kết nối tài khoản để kết nối hộp thư đầu tiên của bạn.',
     associateAccount: 'Kết nối tài khoản',

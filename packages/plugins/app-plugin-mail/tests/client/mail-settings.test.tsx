@@ -1,3 +1,4 @@
+import { ApiClientError } from '@nocobase/app-client';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -445,44 +446,112 @@ describe('[UI] Mail settings page', () => {
     expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBe(null);
   });
 
-  const editGroup = async (
-    user: ReturnType<typeof userEvent.setup>,
-    title: string,
-  ) =>
-    user.click(
-      within(
-        (await screen.findByRole('heading', { name: title })).parentElement!,
-      ).getByRole('button', { name: 'Edit' }),
-    );
-
-  it('turns push on with a generated secret and shows the address Gmail needs', async () => {
-    const user = userEvent.setup();
+  const runtimePage = async (
+    runtime: Partial<MailSettingsOverview['runtime']> = {},
+  ) => {
     manage();
+    const data = await mail.getSettingsOverview();
+    mail.getSettingsOverview.mockReset();
+    mail.getSettingsOverview.mockResolvedValue({
+      ...data,
+      runtime: { ...data.runtime, ...runtime },
+    });
     mail.updateRuntimeSettings.mockResolvedValue({
-      ...overview.runtime,
+      ...data.runtime,
+      ...runtime,
       ...applied,
     });
-    await render('/?tab=runtime');
-    expect(await screen.findAllByText('Off')).not.toHaveLength(0);
-    expect(screen.queryByText(/jobs/u)).toBe(null);
-    await editGroup(user, 'Instant new mail');
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('checkbox'));
-    const address = within(dialog).getByRole('textbox');
-    expect(address).toHaveValue('https://app.example.com/mail/webhooks');
+    const page = await render('/?tab=runtime');
+    await screen.findByRole('textbox', { name: 'Automatic sync interval' });
+    return { ...page, user: userEvent.setup(), data };
+  };
+  const field = (name: string) => screen.getByRole('textbox', { name });
+  const pushSwitch = () =>
+    screen.getByRole('switch', { name: 'Receive new mail instantly' });
+  const pushAddress = () => field('Address that receives the notifications');
+  const gmailAddress = () =>
+    screen.queryByText(/\/gmail\/gmail\/[0-9a-f]{48}$/u);
+  const save = () => screen.getByRole('button', { name: 'Save' });
+  const unsaved = () => screen.queryByText('Unsaved changes');
 
-    await user.clear(address);
-    await user.type(address, 'http://app.example.com');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(dialog).toHaveTextContent(
+  it('saves the changed runtime settings of every group at once, after the wrong ones are corrected', async () => {
+    const { user } = await runtimePage();
+    expect(unsaved()).toBe(null);
+    const batch = field('Messages per sync batch');
+    expect(batch).toBeDisabled();
+    expect(batch.closest('dd')).toHaveTextContent('MAIL_SYNC_BATCH_SIZE');
+
+    const interval = field('Automatic sync interval');
+    const retention = field('Log retention');
+    const page = field('Page after connecting');
+    await user.clear(interval);
+    await user.clear(retention);
+    await user.type(retention, '0');
+    expect(retention.closest('dd')).toHaveTextContent('Kept forever');
+    await user.clear(page);
+    await user.type(page, 'inbox');
+    await user.click(save());
+    expect(interval).toHaveFocus();
+    expect(interval).toBeInvalid();
+    expect(interval.closest('dd')).toHaveTextContent(
+      'Enter a whole number from 1 to 10080.',
+    );
+    expect(page.closest('dd')).toHaveTextContent('Enter a path');
+    expect(mail.updateRuntimeSettings).not.toHaveBeenCalled();
+
+    await user.type(interval, '15');
+    await user.clear(page);
+    await user.type(page, '/main/inbox{Enter}');
+    await waitFor(() =>
+      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+        revision: '7',
+        automaticSyncIntervalMinutes: 15,
+        logRetentionDays: 0,
+        oauthReturnUrl: '/main/inbox',
+      }),
+    );
+    // What the server answered is shown, not what was typed.
+    await waitFor(() => expect(unsaved()).toBe(null));
+    expect(field('Automatic sync interval')).toHaveValue('5');
+  });
+
+  it('turns push on with a generated secret and shows the address Gmail needs while it is valid and not saved', async () => {
+    const { user } = await runtimePage();
+    expect(pushSwitch()).not.toBeChecked();
+    await user.click(pushSwitch());
+    expect(unsaved()).toBeVisible();
+    expect(pushAddress()).toHaveValue('https://app.example.com/mail/webhooks');
+    const discarded = gmailAddress()!.textContent;
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(pushSwitch()).not.toBeChecked();
+    expect(gmailAddress()).toBe(null);
+    expect(unsaved()).toBe(null);
+
+    await user.click(pushSwitch());
+    expect(gmailAddress()!.textContent).not.toBe(discarded);
+    await user.clear(pushAddress());
+    await user.type(pushAddress(), 'http://app.example.com');
+    // Nothing to copy until the address is one Gmail can reach.
+    expect(gmailAddress()).toBe(null);
+    await user.click(save());
+    expect(pushAddress()).toHaveFocus();
+    expect(pushAddress().closest('dd')).toHaveTextContent(
       'Enter a public address starting with https://.',
     );
-    await user.clear(address);
-    await user.type(address, 'https://mail.acme.com/hooks');
-    const endpoint = within(dialog).getByText(
-      /^https:\/\/mail\.acme\.com\/hooks\/gmail\/gmail\//u,
-    ).textContent!;
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await user.clear(pushAddress());
+    await user.type(pushAddress(), 'https://mail.acme.com/hooks');
+    const endpoint = gmailAddress()!.textContent!;
+    expect(endpoint).toContain('https://mail.acme.com/hooks/gmail/gmail/');
+    const push = { value: true, source: 'store' as const, editable: true };
+    mail.updateRuntimeSettings.mockResolvedValue({
+      ...overview.runtime,
+      pushEnabled: push,
+      pushWebhookUrl: { ...push, value: 'https://mail.acme.com/hooks' },
+      pushWebhookSecretConfigured: push,
+      ...applied,
+    });
+    mail.getSettingsOverview.mockReturnValue(new Promise(() => {}));
+    await user.click(save());
     await waitFor(() =>
       expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
         revision: '7',
@@ -491,112 +560,56 @@ describe('[UI] Mail settings page', () => {
         pushWebhookSecret: endpoint.split('/').at(-1),
       }),
     );
-    expect(endpoint.split('/').at(-1)).toMatch(/^[0-9a-f]{48}$/u);
+    await waitFor(() => expect(gmailAddress()).toBe(null));
+    expect(pushSwitch()).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'Generate a new address' }),
+    ).toBeEnabled();
   });
 
-  it('turns push off with its switch, keeping the address and secret', async () => {
-    const user = userEvent.setup();
-    manage();
-    const data = await mail.getSettingsOverview();
-    mail.getSettingsOverview.mockResolvedValue({
-      ...data,
-      runtime: {
-        ...data.runtime,
-        // Set by the deployment, which does not keep the switch from working.
-        pushWebhookUrl: {
-          value: 'https://mail.acme.com/hooks',
-          source: 'environment',
-        },
+  it.each([
+    // Set by the deployment, which does not keep the switch from working.
+    [true, 'https://mail.acme.com/hooks'],
+    // An address nobody touched stays as the deployment wrote it.
+    [false, 'https://mail.acme.com/hooks/'],
+  ])(
+    'switches push from %j without sending its address and secret',
+    async (on, address) => {
+      const { user } = await runtimePage({
+        pushEnabled: { value: on, source: 'store', editable: true },
+        pushWebhookUrl: { value: address, source: 'environment' },
         pushWebhookSecretConfigured: { value: true, source: 'environment' },
-      },
-    });
-    mail.updateRuntimeSettings.mockResolvedValue({
-      ...overview.runtime,
-      ...applied,
-    });
-    await render('/?tab=runtime');
-    expect(await screen.findByText('On')).toBeVisible();
-    await editGroup(user, 'Instant new mail');
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('checkbox'));
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
-        revision: '7',
-        pushEnabled: false,
-      }),
-    );
-  });
-
-  it('leaves an untouched push address as the deployment wrote it', async () => {
-    const user = userEvent.setup();
-    manage();
-    const data = await mail.getSettingsOverview();
-    mail.getSettingsOverview.mockResolvedValue({
-      ...data,
-      runtime: {
-        ...data.runtime,
-        pushEnabled: { value: false, source: 'store', editable: true },
-        pushWebhookUrl: {
-          value: 'https://mail.acme.com/hooks/',
-          source: 'config',
-        },
-        pushWebhookSecretConfigured: { value: true, source: 'config' },
-      },
-    });
-    mail.updateRuntimeSettings.mockResolvedValue({
-      ...overview.runtime,
-      ...applied,
-    });
-    await render('/?tab=runtime');
-    await editGroup(user, 'Instant new mail');
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('checkbox'));
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
-        revision: '7',
-        pushEnabled: true,
-      }),
-    );
-  });
+      });
+      await user.click(pushSwitch());
+      await user.click(save());
+      await waitFor(() =>
+        expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+          revision: '7',
+          pushEnabled: !on,
+        }),
+      );
+    },
+  );
 
   it('changes the push address while the environment keeps push on', async () => {
-    const user = userEvent.setup();
-    manage();
-    const data = await mail.getSettingsOverview();
-    mail.getSettingsOverview.mockResolvedValue({
-      ...data,
-      runtime: {
-        ...data.runtime,
-        pushEnabled: { value: true, source: 'environment' },
-        pushWebhookUrl: {
-          value: 'https://mail.acme.com/hooks',
-          source: 'store',
-          editable: true,
-        },
-        pushWebhookSecretConfigured: {
-          value: true,
-          source: 'store',
-          editable: true,
-        },
+    const { user } = await runtimePage({
+      pushEnabled: { value: true, source: 'environment' },
+      pushWebhookUrl: {
+        value: 'https://mail.acme.com/hooks',
+        source: 'store',
+        editable: true,
+      },
+      pushWebhookSecretConfigured: {
+        value: true,
+        source: 'store',
+        editable: true,
       },
     });
-    mail.updateRuntimeSettings.mockResolvedValue({
-      ...overview.runtime,
-      ...applied,
-    });
-    await render('/?tab=runtime');
-    await editGroup(user, 'Instant new mail');
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('checkbox')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    const address = within(dialog).getByRole('textbox');
-    await user.clear(address);
-    await user.type(address, 'https://new.acme.com/hooks');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(pushSwitch()).toBeChecked();
+    expect(pushSwitch()).toHaveAttribute('aria-disabled', 'true');
+    await user.clear(pushAddress());
+    await user.type(pushAddress(), 'https://new.acme.com/hooks');
+    await user.click(save());
     await waitFor(() =>
       expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
         revision: '7',
@@ -606,37 +619,22 @@ describe('[UI] Mail settings page', () => {
   });
 
   it.each([
-    // The address the form suggests is saved without being typed.
+    // The suggested address is saved without being typed.
     [true, { pushWebhookUrl: 'https://app.example.com/mail/webhooks' }],
     // One the deployment locks is never sent.
     [false, {}],
   ])(
     'completes push the environment keeps on, with its address editable: %j',
     async (editable, sent) => {
-      const user = userEvent.setup();
-      manage();
-      const data = await mail.getSettingsOverview();
-      mail.getSettingsOverview.mockResolvedValue({
-        ...data,
-        runtime: {
-          ...data.runtime,
-          pushEnabled: { value: true, source: 'environment' },
-          pushWebhookUrl: { ...setting(null), editable },
-          pushWebhookSecretConfigured: { ...setting(false), editable: true },
-        },
+      const { user } = await runtimePage({
+        pushEnabled: { value: true, source: 'environment' },
+        pushWebhookUrl: { ...setting(null), editable },
       });
-      mail.updateRuntimeSettings.mockResolvedValue({
-        ...overview.runtime,
-        ...applied,
-      });
-      await render('/?tab=runtime');
-      // Nothing was typed, so Cancel asks nothing.
-      await editGroup(user, 'Instant new mail');
-      await user.click(await screen.findByRole('button', { name: 'Cancel' }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
-      await editGroup(user, 'Instant new mail');
-      const dialog = await screen.findByRole('dialog');
-      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      expect(unsaved()).toBe(null);
+      await user.click(
+        screen.getByRole('button', { name: 'Generate a new address' }),
+      );
+      await user.click(save());
       await waitFor(() =>
         expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
           revision: '7',
@@ -648,18 +646,14 @@ describe('[UI] Mail settings page', () => {
   );
 
   it('says when the emptied page after connecting returns to config.yml', async () => {
-    const user = userEvent.setup();
-    manage();
+    const { user, toasts, data } = await runtimePage();
     mail.updateRuntimeSettings.mockResolvedValue({
-      ...overview.runtime,
+      ...data.runtime,
       oauthReturnUrl: { value: '/main/from-file', source: 'config' },
       ...applied,
     });
-    const { toasts } = await render('/?tab=runtime');
-    await editGroup(user, 'Connecting Gmail and Microsoft 365');
-    const dialog = await screen.findByRole('dialog');
-    await user.clear(within(dialog).getByRole('textbox'));
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await user.clear(field('Page after connecting'));
+    await user.click(save());
     await waitFor(() =>
       expect(toasts()).toMatchObject([
         {
@@ -668,35 +662,83 @@ describe('[UI] Mail settings page', () => {
         },
       ]),
     );
+    expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+      revision: '7',
+      oauthReturnUrl: null,
+    });
   });
 
-  it('edits the runtime settings the environment does not set', async () => {
-    const user = userEvent.setup();
-    manage();
-    mail.updateRuntimeSettings.mockResolvedValue({
-      ...overview.runtime,
-      ...applied,
-    });
-    await render('/?tab=runtime');
-    await editGroup(user, 'Synchronization and logs');
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByRole('textbox', { name: 'Messages per sync batch' }),
-    ).toBeDisabled();
-    const interval = within(dialog).getByRole('textbox', {
-      name: 'Automatic synchronization interval (minutes)',
-    });
+  it('keeps the changes when someone else saved first, and saves them again over the newest settings', async () => {
+    const { user, data } = await runtimePage();
+    const interval = field('Automatic sync interval');
     await user.clear(interval);
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(dialog).toHaveTextContent('Enter a whole number from 1 to 10080.');
     await user.type(interval, '15');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    mail.updateRuntimeSettings.mockRejectedValueOnce(
+      new ApiClientError('conflict', {
+        status: 409,
+        method: 'PATCH',
+        url: '/api/mail/settings/runtime',
+        payload: {
+          error: { localizedMessage: { message: 'Changed by someone else.' } },
+        },
+      }),
+    );
+    mail.getSettingsOverview.mockResolvedValue({
+      ...data,
+      configuration: { ...data.configuration, revision: '8' },
+      runtime: {
+        ...data.runtime,
+        logRetentionDays: { ...setting(30), editable: true },
+      },
+    });
+    await user.click(save());
+    await waitFor(() => expect(field('Log retention')).toHaveValue('30'));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Changed by someone else.',
+    );
+    expect(interval).toHaveValue('15');
+    await user.click(save());
     await waitFor(() =>
-      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
-        revision: '7',
+      expect(mail.updateRuntimeSettings).toHaveBeenLastCalledWith({
+        revision: '8',
         automaticSyncIntervalMinutes: 15,
       }),
     );
+  });
+
+  it('asks before another tab drops unsaved runtime settings', async () => {
+    const { user } = await runtimePage();
+    const interval = field('Automatic sync interval');
+    await user.type(interval, '0');
+    const accounts = () => screen.getByRole('tab', { name: /^Accounts/ });
+    await user.click(accounts());
+    const question = await screen.findByRole('alertdialog');
+    await user.click(
+      within(question).getByRole('button', { name: 'Keep editing' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBe(null));
+    expect(interval).toHaveValue('50');
+
+    await user.click(accounts());
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Discard changes',
+      }),
+    );
+    await waitFor(() =>
+      expect(accounts()).toHaveAttribute('aria-selected', 'true'),
+    );
+    expect(screen.queryByRole('alertdialog')).toBe(null);
+  });
+
+  it('shows the runtime settings as text where they cannot be changed', async () => {
+    await render('/?tab=runtime');
+    expect(await screen.findByText('5 minutes')).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBe(null);
+    expect(screen.queryByRole('switch')).toBe(null);
+    expect(
+      screen.getAllByRole('button', { name: 'How to change' }),
+    ).not.toHaveLength(0);
   });
 
   it('opens the sync logs of an account as a removable filter that a different member drops', async () => {

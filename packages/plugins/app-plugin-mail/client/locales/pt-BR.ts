@@ -23,13 +23,9 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Paginação',
-    page: 'Página {{page}} · {{pageSize}} por página',
     total: 'Registros {{count}}',
     pageSize: 'Linhas por página',
-    perPage: '{{count}} por página',
     selectPage: 'Página {{page}}',
-    jumpTo: 'Vá para a página',
-    go: 'Vá',
     pageOf: 'Página {{page}} de {{pageCount}}',
     firstPage: 'Primeira página',
     lastPage: 'Última página',
@@ -51,7 +47,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     refresh: 'Atualizar',
   },
   workspace: {
-    pagination: 'Páginas de mensagens',
+    pagination: 'Páginas de conversas',
     pageNumber: 'Página {{page}}',
     pageRange: '{{start}}-{{end}} de {{total}}',
     noResults: '0 resultados',
@@ -60,9 +56,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     filter: 'Filtro',
     loadingConversation: 'Carregando conversa…',
     noMatchingAccounts: 'Nenhuma conta correspondente',
-    participantHint: 'Mostra os e-mails que esta pessoa enviou ou recebeu.',
-    participantDomainHint:
-      'Digite um endereço completo, ou @domínio para todas as pessoas desse domínio.',
     removeParticipantFilter: 'Remover filtro de participante {{value}}',
     selectMessageHint:
       'Escolha uma conversa na lista ou use Filtro para restringir.',
@@ -126,7 +119,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     keepEditing: 'Continue editando',
     closeDraftTitle: 'Fechar esta mensagem?',
     discardChanges: 'Descartar alterações não salvas',
-    dismiss: 'Demitir',
     accepted: 'Mensagem na fila para entrega.',
     loadedCount: '{{count}} carregado',
     mailboxNavigation: 'Caixas de correio e pastas',
@@ -171,6 +163,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Conecte uma caixa em Minhas caixas de correio para ver as mensagens sincronizadas.',
     empty:
       'Nenhuma mensagem corresponde a esta visualização de caixa de correio.',
+    emptyFolder: 'Não há mensagens nesta pasta.',
     selectMessage: 'Selecione uma mensagem para lê-la.',
     conversation: 'Mensagens {{count}} nesta conversa',
     subjectCount: 'Mensagens {{count}} nesta conversa',
@@ -185,8 +178,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     archive: 'Arquivar',
     delete: 'Excluir',
     permanentlyDelete: 'Excluir permanentemente',
-    permanentlyDeleteConfirm:
-      'Excluir esta mensagem permanentemente? Esta ação não pode ser desfeita.',
+    permanentlyDeleteConfirm: 'Excluir esta mensagem permanentemente?',
+    permanentlyDeleteDescription: 'Esta ação não pode ser desfeita.',
     download: 'Baixar',
     downloadOriginal: 'Baixar original',
     downloadOriginalFailed: 'Não foi possível baixar a mensagem original.',
@@ -251,7 +244,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       removeLink: 'Remover link',
       invalidAddress: 'Informe um endereço que comece com https://.',
     },
-    scheduledAt: 'Enviar mais tarde (opcional)',
+    scheduledAt: 'Horário de envio',
+    scheduledTime: 'Hora',
+    scheduledAtPast: 'Escolha um horário de envio no futuro.',
     scheduleSendToggle: 'Agendar envio',
     scheduledAtRequired: 'Escolha um horário de envio.',
     cancel: 'Cancelar',
@@ -301,14 +296,13 @@ const ptBR: LocaleResource<typeof enUS> = {
     defaultSignature: 'Assinatura padrão',
     noSignature: 'Sem assinatura',
     templateReplaceConfirm:
-      'Isto substitui o assunto e o corpo da mensagem existentes. Continuar?',
+      'Substituir o assunto e o corpo da mensagem existentes?',
   },
   templates: {
     list: 'Modelos',
     loading: 'Carregando modelos…',
     empty: 'Ainda não há modelos.',
     emptyHint: 'Crie um modelo para reutilizá-lo no editor de email.',
-    formEyebrow: 'Configuração do modelo',
     new: 'Novo modelo',
     edit: 'Editar modelo',
     name: 'Nome do modelo',
@@ -317,8 +311,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     deleteDescription:
       'Isso exclui permanentemente o modelo. Esta ação não pode ser desfeita.',
     deleting: 'Excluindo…',
-    close: 'Fechar',
-    deleteAction: 'Excluir {{name}}',
     add: 'Adicionar modelo',
     save: 'Salvar modelo',
     cancel: 'Cancelar',
@@ -331,7 +323,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     loading: 'Carregando etiquetas…',
     empty: 'Ainda sem rótulos.',
     emptyHint: 'Crie um para organizar as mensagens visualmente.',
-    formEyebrow: 'Configuração de etiqueta',
     new: 'Novo rótulo',
     edit: 'Editar rótulo',
     name: 'Nome da etiqueta',
@@ -348,11 +339,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     deleting: 'Excluindo…',
     delete: 'Excluir etiqueta',
     editAction: 'Editar {{name}}',
-    deleteAction: 'Excluir {{name}}',
     deleteTitle: 'Excluir rótulo?',
     deleteDescription:
       'Isso exclui o rótulo e o remove de todas as mensagens. As mensagens não serão excluídas.',
-    close: 'Fechar',
     colors: {
       slate: 'Ardósia',
       red: 'Vermelho',
@@ -388,7 +377,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     goToAccounts: 'Ir para Contas',
     signaturesNeedAccount:
       'Uma assinatura pertence a uma conta de e-mail. Conecte uma conta primeiro.',
-    moreActions: 'Mais ações',
+    actionsFor: 'Ações de {{name}}',
     showPassword: 'Mostrar senha',
     hidePassword: 'Ocultar senha',
   },
@@ -400,9 +389,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     authorizationFailure:
       'A conta de email não pôde ser conectada. Tente novamente.',
     initialSync: {
-      title: 'Data de sincronização inicial',
-      description:
-        'Escolha a data de início da sincronização inicial para novas contas. A data salva de cada conta é mostrada na lista de contas.',
       receivedAfter: 'Importar mensagens recebidas após',
       pickDate: 'Escolha uma data',
     },
@@ -484,8 +470,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       removeTitle: 'Remover conta de e-mail?',
       removeDescription:
         'Isso excluirá e-mails sincronizados, pastas, assinaturas, registros de sincronização e dados de autorização armazenados neste aplicativo. Isso não excluirá e-mails do seu provedor.',
-      removeLocalDataNotice:
-        'Somente os dados da conta local deste aplicativo serão removidos.',
       removeCancel: 'Cancelar',
       removeConfirm: 'Remover conta',
     },
@@ -495,7 +479,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       loading: 'Carregando assinaturas…',
       empty: 'Ainda não há assinaturas.',
       emptyHint: 'Crie um para uma conta de e-mail conectada.',
-      formEyebrow: 'Configuração de assinatura',
       new: 'Nova assinatura',
       edit: 'Editar assinatura',
       cancel: 'Cancelar',
@@ -515,7 +498,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Isso exclui permanentemente a assinatura. Esta ação não pode ser desfeita.',
       deleting: 'Excluindo…',
-      close: 'Fechar',
     },
     sendLogs: {
       eyebrow: 'Caixas de correio',
@@ -544,8 +526,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     accountsDescription:
       'Conecte e gerencie suas contas de e-mail e escolha quando iniciar a sincronização de mensagens.',
     connectedAccountsTitle: 'Contas conectadas',
-    connectedAccountsDescription:
-      'Gerenciar contas de e-mail e suas datas de sincronização iniciais salvas.',
     connectedAccountsEmptyDescription:
       'Selecione Conectar conta para conectar sua primeira caixa de correio.',
     associateAccount: 'Conectar conta',

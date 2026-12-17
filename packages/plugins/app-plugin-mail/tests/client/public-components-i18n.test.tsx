@@ -1,6 +1,6 @@
 import { I18nRuntime } from '@nocobase/i18n';
 import { I18nProvider, NamespaceScope } from '@nocobase/i18n/client';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../client/runtime.js', () => {
@@ -9,11 +9,34 @@ vi.mock('../../client/runtime.js', () => {
 });
 
 import {
+  MailConversationView,
   MailLabelManager,
   MailTemplateManager,
 } from '@nocobase/app-plugin-mail/client/components';
+import type { MailMessage } from '../../client/mail-client.js';
 import locales from '../../client/locales/index.js';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
+
+const message: MailMessage = {
+  id: 'message-1',
+  accountId: 'account-1',
+  providerMessageId: 'message-1',
+  folderIds: [],
+  labelIds: [],
+  to: [],
+  cc: [],
+  bcc: [],
+  replyTo: [],
+  references: [],
+  subject: 'Project update',
+  text: 'Hello',
+  read: true,
+  starred: false,
+  draft: false,
+  todo: false,
+  hasAttachments: false,
+  attachments: [],
+};
 
 describe('public Mail components outside the plugin namespace', () => {
   it.each(['en-US', 'zh-CN'] as const)(
@@ -31,6 +54,30 @@ describe('public Mail components outside the plugin namespace', () => {
           <NamespaceScope ns='@test/host'>
             <MailLabelManager />
             <MailTemplateManager />
+            <MailConversationView
+              actions={{
+                delete: vi.fn(),
+                saveNote: vi.fn(),
+                toggleRead: vi.fn(),
+                toggleStarred: vi.fn(),
+              }}
+              labels={{
+                attachmentCount: String,
+                conversation: String,
+                loadMore: '',
+                noSubject: '',
+                selectMessage: '',
+                unknownSender: '',
+                labels: '',
+                note: 'Host note',
+                notePlaceholder: '',
+                saveNote: '',
+                todo: '',
+                more: 'Host more',
+              }}
+              messages={[message]}
+              onLoadMore={vi.fn()}
+            />
           </NamespaceScope>
         </I18nProvider>,
       );
@@ -52,6 +99,14 @@ describe('public Mail components outside the plugin namespace', () => {
       ).toBeVisible();
       expect(
         screen.getByRole('button', { name: messages.workspace.editor.image }),
+      ).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Host more' }));
+      fireEvent.click(
+        await screen.findByRole('menuitem', { name: 'Host note' }),
+      );
+      const dialog = await screen.findByRole('dialog', { name: 'Host note' });
+      expect(
+        within(dialog).getByRole('button', { name: messages.dev.closePanel }),
       ).toBeVisible();
     },
   );

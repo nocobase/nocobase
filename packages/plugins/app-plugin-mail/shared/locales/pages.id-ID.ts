@@ -53,7 +53,7 @@ const pagesIdID: MailPagesResource = {
       reauthorizationNotice:
         '{{addresses}} harus dihubungkan kembali: sampai saat itu, tidak ada sinkronisasi atau pengiriman.',
       reauthorize: 'Hubungkan kembali di Kotak surat saya',
-      needsReauthorization: 'perlu otorisasi ulang',
+      needsReauthorization: 'Perlu otorisasi ulang',
     },
     accounts: {
       title: 'Kotak surat saya',
@@ -410,7 +410,7 @@ const pagesIdID: MailPagesResource = {
           'Jumlah pesan yang diambil sekali jalan. Kurangi jika penyedia membatasi permintaan.',
         logRetention: 'Retensi log',
         logRetentionEffect:
-          'Berapa lama log sinkronisasi dan pengiriman disimpan. Email tidak pernah dihapus.',
+          'Berapa lama log sinkronisasi dan pengiriman disimpan; 0 berarti selamanya. Email tidak pernah dihapus.',
         oauthCallbackUrl: 'URL pengalihan OAuth',
         oauthCallbackUrlEffect:
           'Masukkan di konsol Google atau Microsoft saat menambahkan penyedia Gmail atau Microsoft 365.',
@@ -420,13 +420,13 @@ const pagesIdID: MailPagesResource = {
         minutes: '{{count}} menit',
         days: '{{count}} hari',
         keepForever: 'Disimpan selamanya',
-        automaticSyncIntervalInput: 'Interval sinkronisasi otomatis (menit)',
-        logRetentionInput: 'Penyimpanan log (hari, 0 = selamanya)',
+        minutesUnit: 'menit',
+        messagesUnit: 'pesan',
+        daysUnit: 'hari',
         saved: 'Pengaturan disimpan',
         push: 'Terima email baru seketika',
         pushEffect:
           'Gmail dan Microsoft 365 langsung memberi tahu email baru tanpa menunggu pemeriksaan berikutnya. Memerlukan alamat HTTPS publik.',
-        pushEnable: 'Terima email baru seketika',
         pushAddress: 'Alamat penerima pemberitahuan',
         pushGmailAddress: 'Alamat untuk dimasukkan di Google Cloud',
         pushGmailHint:
@@ -448,6 +448,8 @@ const pagesIdID: MailPagesResource = {
         addTitle: 'Tambah penyedia',
         editTitle: 'Edit penyedia',
         save: 'Simpan',
+        discard: 'Buang perubahan',
+        unsaved: 'Perubahan belum disimpan',
         cancel: 'Batal',
         keepSecret: 'Tidak berubah',
         advanced: 'Lanjutan',

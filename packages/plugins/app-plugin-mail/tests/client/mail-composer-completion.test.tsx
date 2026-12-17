@@ -32,6 +32,7 @@ import { MailWorkspaceComposer } from '../../client/components/mail-workspace-co
 import { MailComposer } from '../../client/components/mail-composer.js';
 import { useMailComposer } from '../../client/hooks/use-mail-composer.js';
 import { readPendingDeliveries } from '../../client/lib/mail-pending-delivery.js';
+import { defaultScheduleTime } from '../../client/lib/mail-schedule.js';
 import locales from '../../client/locales/index.js';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 
@@ -584,6 +585,42 @@ describe('Mail composer completion through the actual hook', () => {
       submissions: [response],
     });
     expect(mail.sendMessage.mock.calls[0]![0].scheduledAt).toBe(scheduledAt);
+  });
+
+  it('shows a saved send time in its fields and refuses to send at one that has passed', async () => {
+    const user = userEvent.setup();
+    const composerProps = props({
+      request: {
+        ...request(),
+        value: { ...request().value, scheduledAt: '2020-03-04T10:30' },
+      },
+    });
+    render(<MailComposer {...composerProps} />, { wrapper: Wrapper });
+    expect(screen.getByLabelText('Time')).toHaveValue('10:30');
+    expect(
+      screen.getByRole('button', { name: 'Send time March 4th, 2020' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose a send time in the future.',
+    );
+    const send = screen.getByRole('button', { name: 'Schedule send' });
+    await waitFor(() => expect(send).toBeEnabled());
+    await user.click(send);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose a send time in the future.',
+    );
+    expect(mail.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('offers the next half hour with today as the send day, within the day', () => {
+    const day = (hour: number, minute: number): Date =>
+      new Date(2026, 4, 6, hour, minute);
+    expect(defaultScheduleTime(day(0, 0), day(14, 10))).toBe('14:30');
+    expect(defaultScheduleTime(day(0, 0), day(14, 30))).toBe('15:00');
+    expect(defaultScheduleTime(day(0, 0), day(23, 40))).toBe('23:59');
+    expect(defaultScheduleTime(new Date(2026, 4, 7), day(14, 10))).toBe(
+      '09:00',
+    );
   });
 
   it.each(['accepted', 'failed', 'unknown', 'partial'] as const)(

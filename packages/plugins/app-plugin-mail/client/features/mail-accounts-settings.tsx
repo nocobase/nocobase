@@ -32,11 +32,21 @@ import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
 import { Button } from '../components/ui/button.js';
 import { Card } from '../components/ui/card.js';
+import { MailFormError } from '../components/mail-form-error.js';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../components/ui/empty.js';
+import { Skeleton } from '../components/ui/skeleton.js';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { SkeletonRows } from '../components/mail-skeleton-rows.js';
 import { TabError } from '../components/mail-tab-error.js';
 import { useMailLeaveGuard } from '../hooks/use-mail-discard-confirm.js';
-import { cn } from '../lib/utils.js';
-import { RefreshCw } from 'lucide-react';
+import { PenLine, RefreshCw } from 'lucide-react';
 import {
   mailErrorMessage,
   type MailAccountView,
@@ -168,33 +178,35 @@ function SignaturesTab({
   if (loading) return <SkeletonRows rows={3} />;
   if (accounts.length === 0)
     return (
-      <Card className='p-8 text-center shadow-sm'>
-        <p className='font-medium'>
-          {t('settings.accounts.emptyTitle', {
-            defaultValue: 'No accounts connected',
-          })}
-        </p>
-        <p className='mt-1 text-sm text-muted-foreground'>
-          {t('personal.signaturesNeedAccount', {
-            defaultValue:
-              'A signature belongs to a mail account. Connect an account first.',
-          })}
-        </p>
-        <Button className='mt-4' onClick={onOpenAccounts} type='button'>
-          {t('personal.goToAccounts', { defaultValue: 'Go to Accounts' })}
-        </Button>
+      <Card>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <PenLine aria-hidden='true' />
+            </EmptyMedia>
+            <EmptyTitle>
+              {t('settings.accounts.emptyTitle', {
+                defaultValue: 'No accounts connected',
+              })}
+            </EmptyTitle>
+            <EmptyDescription>
+              {t('personal.signaturesNeedAccount', {
+                defaultValue:
+                  'A signature belongs to a mail account. Connect an account first.',
+              })}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={onOpenAccounts} type='button' variant='outline'>
+              {t('personal.goToAccounts', { defaultValue: 'Go to Accounts' })}
+            </Button>
+          </EmptyContent>
+        </Empty>
       </Card>
     );
   return (
     <div className='space-y-4'>
-      {error ? (
-        <p
-          className='rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive'
-          role='alert'
-        >
-          {error}
-        </p>
-      ) : null}
+      <MailFormError message={error} />
       <MailSignatureManager
         accounts={accounts}
         onDirtyChange={onDirtyChange}
@@ -251,103 +263,83 @@ function ActivityTab(): ReactElement {
   // Until the accounts arrive an address is not known yet, which a dash would misreport as missing.
   const accountLabel = (accountId: string): ReactNode =>
     accountsLoading ? (
-      <span
-        aria-hidden='true'
-        className='inline-block h-3.5 w-36 animate-pulse rounded bg-muted align-middle'
-      />
+      <Skeleton className='h-3.5 w-36' />
     ) : (
       (accountLabels.get(accountId) ?? '—')
     );
   const current = kind === 'sends' ? submissions : runs;
   return (
-    <Card className='overflow-hidden shadow-sm'>
+    <Card className='overflow-hidden'>
       <div className='flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
-        <div
-          aria-label={t('pages.accounts.tabs.activity', {
-            defaultValue: 'Activity',
-          })}
-          className='inline-flex rounded-lg bg-muted p-0.5'
-          role='group'
+        <Tabs
+          onValueChange={(value) => setKind(value as typeof kind)}
+          value={kind}
         >
-          {(['sends', 'syncs'] as const).map((value) => (
-            <button
-              aria-pressed={kind === value}
-              className={cn(
-                'h-7 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                kind === value
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'hover:text-foreground',
-              )}
-              key={value}
-              onClick={() => setKind(value)}
-              type='button'
-            >
-              {t(`pages.activity.${value}`, { defaultValue: value })}
-            </button>
-          ))}
-        </div>
+          <TabsList
+            activateOnFocus
+            aria-label={t('pages.accounts.tabs.activity', {
+              defaultValue: 'Activity',
+            })}
+          >
+            {(['sends', 'syncs'] as const).map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {t(`pages.activity.${value}`, { defaultValue: value })}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         <Button
           disabled={current.loading}
           onClick={current.reload}
-          size='sm'
           variant='outline'
         >
           <RefreshCw
             aria-hidden='true'
-            className={cn('size-4', current.loading && 'animate-spin')}
+            className={current.loading ? 'animate-spin' : undefined}
           />
           {t('actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </div>
       {current.error || actionError ? (
-        <p className='px-4 pt-3 text-sm text-destructive' role='alert'>
-          {actionError ?? current.error}
-        </p>
+        <div className='border-b px-4 py-3'>
+          <MailFormError message={actionError ?? current.error} />
+        </div>
       ) : null}
-      {/* The page shown stays in place, dimmed, while the next one loads. */}
-      <div
-        aria-busy={current.loading}
-        className={cn(
-          'transition-opacity',
-          current.loading && current.items.length > 0 && 'opacity-60',
-        )}
-      >
-        {kind === 'sends' ? (
-          <MailOwnSubmissionsTable
-            accountLabel={accountLabel}
-            actions={
-              canSend
-                ? {
-                    busyId,
-                    onRetry: (submission: MailSubmissionLogView) =>
-                      act(submission.id, () =>
-                        mail.retrySubmission(submission.id),
-                      ),
-                    onCancel: (submission: MailSubmissionLogView) =>
-                      act(submission.id, () =>
-                        mail.cancelSubmission(submission.id),
-                      ),
-                  }
-                : {}
-            }
-            loading={submissions.loading}
-            submissions={submissions.items}
-          />
-        ) : (
-          <MailSyncRunsTable
-            accountLabel={accountLabel}
-            actions={{
-              busyId,
-              onRetry: (run: MailSyncRunView) =>
-                act(run.id, () => mail.retrySyncRun(run.id)),
-              onCancel: (run: MailSyncRunView) =>
-                act(run.id, () => mail.cancelSyncRun(run.id)),
-            }}
-            loading={runs.loading}
-            runs={runs.items}
-          />
-        )}
-      </div>
+      {kind === 'sends' ? (
+        <MailOwnSubmissionsTable
+          accountLabel={accountLabel}
+          actions={
+            canSend
+              ? {
+                  busyId,
+                  onRetry: (submission: MailSubmissionLogView) =>
+                    act(submission.id, () =>
+                      mail.retrySubmission(submission.id),
+                    ),
+                  onCancel: (submission: MailSubmissionLogView) =>
+                    act(submission.id, () =>
+                      mail.cancelSubmission(submission.id),
+                    ),
+                }
+              : {}
+          }
+          loading={submissions.loading}
+          submissions={submissions.items}
+        />
+      ) : (
+        <MailSyncRunsTable
+          accountLabel={accountLabel}
+          actions={{
+            busyId,
+            onRetry: (run: MailSyncRunView) =>
+              act(run.id, () => mail.retrySyncRun(run.id)),
+            onCancel: (run: MailSyncRunView) =>
+              act(run.id, () => mail.cancelSyncRun(run.id)),
+          }}
+          loading={runs.loading}
+          runs={runs.items}
+        />
+      )}
       <MailLogPagination
         loading={current.loading}
         onPageChange={current.setPage}

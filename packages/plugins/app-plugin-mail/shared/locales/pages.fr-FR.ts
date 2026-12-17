@@ -54,7 +54,7 @@ const pagesFrFR: MailPagesResource = {
       reauthorizationNotice:
         "{{addresses}} doit être reconnecté : d'ici là, aucune synchronisation ni aucun envoi n'a lieu.",
       reauthorize: 'Reconnecter dans Mes boîtes mail',
-      needsReauthorization: 'réautorisation requise',
+      needsReauthorization: 'Réautorisation requise',
     },
     accounts: {
       title: 'Mes boîtes mail',
@@ -430,7 +430,7 @@ const pagesFrFR: MailPagesResource = {
           'Nombre de messages récupérés à la fois. Réduisez-le si un fournisseur limite vos requêtes.',
         logRetention: 'Conservation des journaux',
         logRetentionEffect:
-          'Durée de conservation des journaux. Les e-mails ne sont jamais supprimés.',
+          'Durée de conservation des journaux ; 0 les conserve indéfiniment. Les e-mails ne sont jamais supprimés.',
         oauthCallbackUrl: 'URL de redirection OAuth',
         oauthCallbackUrlEffect:
           "À saisir dans la console Google ou Microsoft lors de l'ajout d'un fournisseur Gmail ou Microsoft 365.",
@@ -440,14 +440,13 @@ const pagesFrFR: MailPagesResource = {
         minutes: '{{count}} minutes',
         days: '{{count}} jours',
         keepForever: 'Conservés indéfiniment',
-        automaticSyncIntervalInput:
-          'Intervalle de synchronisation automatique (minutes)',
-        logRetentionInput: 'Conservation des journaux (jours, 0 = sans limite)',
+        minutesUnit: 'minutes',
+        messagesUnit: 'messages',
+        daysUnit: 'jours',
         saved: 'Paramètres enregistrés',
         push: 'Recevoir les nouveaux e-mails instantanément',
         pushEffect:
           'Gmail et Microsoft 365 signalent les nouveaux e-mails sans attendre la prochaine vérification. Nécessite une adresse HTTPS publique.',
-        pushEnable: 'Recevoir les nouveaux e-mails instantanément',
         pushAddress: 'Adresse qui reçoit les notifications',
         pushGmailAddress: 'Adresse à saisir dans Google Cloud',
         pushGmailHint:
@@ -470,6 +469,8 @@ const pagesFrFR: MailPagesResource = {
         addTitle: 'Ajouter un fournisseur',
         editTitle: 'Modifier le fournisseur',
         save: 'Enregistrer',
+        discard: 'Abandonner les modifications',
+        unsaved: 'Modifications non enregistrées',
         cancel: 'Annuler',
         keepSecret: 'Inchangé',
         advanced: 'Avancé',

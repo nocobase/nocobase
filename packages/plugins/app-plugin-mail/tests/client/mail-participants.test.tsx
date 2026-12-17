@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MailMessageList } from '../../client/components/mail-message-list.js';
 import { MailConversationView } from '../../client/components/mail-conversation-view.js';
 import type { MailMessage } from '../../client/mail-client.js';
+import { mailMessageListRow } from '../../shared/message-rows.js';
 
 const labels = {
   empty: 'No messages',
@@ -45,7 +46,7 @@ describe('mail participant display', () => {
     render(
       <MailMessageList
         labels={labels}
-        messages={[message]}
+        rows={[mailMessageListRow([message])]}
         onSelect={vi.fn()}
         showAccount
         accountNames={new Map([['account', 'alice@example.com']])}
@@ -66,15 +67,17 @@ describe('mail participant display', () => {
     render(
       <MailMessageList
         labels={labels}
-        messages={[
-          {
-            ...message,
-            from: { name: ' ', address: 'alice@example.com' },
-            to: [
-              { address: 'bob@example.com' },
-              { name: 'Carol', address: 'carol@example.com' },
-            ],
-          },
+        rows={[
+          mailMessageListRow([
+            {
+              ...message,
+              from: { name: ' ', address: 'alice@example.com' },
+              to: [
+                { address: 'bob@example.com' },
+                { name: 'Carol', address: 'carol@example.com' },
+              ],
+            },
+          ]),
         ]}
         onSelect={vi.fn()}
       />,
