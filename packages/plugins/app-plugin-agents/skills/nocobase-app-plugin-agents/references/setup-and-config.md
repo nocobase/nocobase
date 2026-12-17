@@ -54,7 +54,7 @@ Customize in layers, the least that does the job: options (`agents({ headerActio
 
 ## MCP Server
 
-`/api/mcp` serves the App's business API to external AI clients (Claude Code, Cursor, Claude Desktop) over stateless Streamable HTTP with three tools: `list_modules`, `list_actions`, `invoke_action`. It is off by default; turn it on in System settings › AI › MCP Server or in `config.yml`:
+`/api/mcp` serves the App's business API to external AI clients (Claude Code, Cursor, Codex, OpenCode) over stateless Streamable HTTP with three tools: `list_modules`, `list_actions`, `invoke_action`. It is off by default; turn it on in System settings › AI › MCP Server or in `config.yml`:
 
 ```yaml
 agents:

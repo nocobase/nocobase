@@ -5,6 +5,8 @@ export type McpModuleCategory = 'business' | 'system';
 export interface McpActionSummary {
   readonly actionId: string;
   readonly summary: string;
+  /** The longer explanation, when the command has one. */
+  readonly description?: string;
   readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   readonly readOnly: boolean;
   readonly destructive: boolean;

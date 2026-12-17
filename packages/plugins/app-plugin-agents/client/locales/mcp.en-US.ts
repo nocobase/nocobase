@@ -42,18 +42,12 @@ const mcpEnUS = {
       selectAll: 'Select all',
       clearSystem: 'Clear system',
       business: 'Business modules',
-      businessHint:
-        'All open by default; uncheck to block (new modules are open automatically).',
       system: 'System & administration modules',
-      systemHint:
-        'Open by default like business modules; they reach the platform and its administration, so uncheck any a client should not use.',
       groupOpen: '{{open}} / {{total}} open',
       blocked: 'Blocked',
       actionCount: '{{count}} available',
       viewActions: 'View actions',
       hideActions: 'Hide actions',
-      actionsPreview:
-        'This module contains these actions (preview only: control is per module; narrow it further with a scoped API key):',
       noMatch: 'No module matches.',
       empty: 'No module offers actions yet.',
       read: 'READ',
@@ -90,23 +84,28 @@ const mcpEnUS = {
       step3: 'Client configuration',
       copySnippet: 'Copy configuration',
       snippetCopied: 'Configuration copied',
+      copyPrompt: 'Copy prompt',
+      promptCopied: 'Prompt copied',
       tools: 'Tools available after connecting:',
       tabs: {
         claudeCode: 'Claude Code',
         cursor: 'Cursor',
-        claudeDesktop: 'Claude Desktop',
-        generic: 'Generic HTTP',
+        codex: 'Codex',
+        opencode: 'OpenCode',
+        prompt: 'Generic prompt',
       },
       snippets: {
         claudeCodeCli: '# Option 1: add it from the command line (recommended)',
         claudeCodeFile: '# Option 2: write it to the project .mcp.json',
         cursor:
           '// Write to .cursor/mcp.json (project) or ~/.cursor/mcp.json (global)',
-        claudeDesktop:
-          '// Add to the Claude Desktop configuration file claude_desktop_config.json',
-        genericHeaders: 'Authentication headers (either one):',
-        genericClients:
-          'Works with Dify, n8n, MCP Inspector and any standard MCP Streamable HTTP client.',
+        keyEnv: '# Keep the API key in the {{env}} environment variable',
+        codexCli: '# Option 1: add it from the command line',
+        codexFile: '# Option 2: write it to ~/.codex/config.toml',
+        opencodeFile:
+          '# Write to opencode.json in the project (or ~/.config/opencode/opencode.json for every project)',
+        prompt:
+          'Add an MCP server to your own configuration so you can use this NocoBase application\'s tools:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, stateless; no OAuth)\n- URL: {{url}}\n- Authentication: send the header "Authorization: Bearer {{key}}" with every request. Ask me for the key, then keep it in the {{env}} environment variable instead of writing it into a file others can read.\n\nFollow your own documentation for adding a remote MCP server, then connect and list its tools to confirm it works: you should see list_modules, list_actions and invoke_action.',
       },
     },
   },

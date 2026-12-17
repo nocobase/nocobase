@@ -23,6 +23,7 @@ import {
 
 import { cn } from 'cn';
 import type {
+  McpActionSummary,
   McpModuleView,
   McpSettingsChange,
   McpSettingsView,
@@ -35,6 +36,12 @@ import { Card } from '../../components/ui/card.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
 import { Input } from '../../components/ui/input.js';
 import { Switch } from '../../components/ui/switch.js';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '../../components/ui/tooltip.js';
 import { useNotify } from '../../hooks/use-notify.js';
 import {
   CopyButton,
@@ -446,7 +453,6 @@ function ModulesCard({
             <ModuleGroup
               testId='agents-mcp-group-business'
               title={t('mcp.modules.business')}
-              hint={t('mcp.modules.businessHint')}
               count={t('mcp.modules.groupOpen', {
                 open: business.filter((module) => isChecked(draft, module))
                   .length,
@@ -462,7 +468,6 @@ function ModulesCard({
             <ModuleGroup
               testId='agents-mcp-group-system'
               title={t('mcp.modules.system')}
-              hint={t('mcp.modules.systemHint')}
               count={t('mcp.modules.groupOpen', {
                 open: system.filter((module) => isChecked(draft, module))
                   .length,
@@ -491,7 +496,6 @@ function ModulesCard({
 function ModuleGroup({
   testId,
   title,
-  hint,
   count,
   open,
   onOpenChange,
@@ -502,7 +506,6 @@ function ModuleGroup({
 }: {
   readonly testId: string;
   readonly title: string;
-  readonly hint: string;
   readonly count: string;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -521,10 +524,7 @@ function ModuleGroup({
         onClick={() => onOpenChange(!open)}
       >
         <Chevron className='size-4 shrink-0 text-muted-foreground' />
-        <span className='text-sm font-semibold'>{title}</span>
-        <span className='min-w-0 flex-1 truncate text-xs text-muted-foreground'>
-          {hint}
-        </span>
+        <span className='flex-1 text-sm font-semibold'>{title}</span>
         <span className='shrink-0 text-xs text-muted-foreground'>{count}</span>
       </button>
       {open && modules.length > 0 ? (
@@ -581,9 +581,6 @@ function ModuleRow({
               {module.module}
             </code>
           </span>
-          <span className='mt-0.5 block truncate text-xs text-muted-foreground'>
-            {module.description}
-          </span>
         </label>
         {checked ? null : <AgTag tone='grey'>{t('mcp.modules.blocked')}</AgTag>}
         <span className='shrink-0 text-xs text-muted-foreground'>
@@ -602,45 +599,67 @@ function ModuleRow({
         </Button>
       </div>
       {expanded ? (
-        <div className='space-y-2 bg-muted/30 px-10 pb-3'>
-          <p className='text-xs text-muted-foreground'>
-            {t('mcp.modules.actionsPreview')}
-          </p>
-          <div className='flex flex-wrap gap-1.5'>
-            {module.actions.map((action) => {
-              const blocked = readOnly && !action.readOnly;
-              return (
-                <span
+        <div className='bg-muted/30 px-10 pb-3'>
+          <TooltipProvider>
+            <div className='flex flex-wrap gap-1.5'>
+              {module.actions.map((action) => (
+                <ActionChip
                   key={action.actionId}
-                  title={action.summary}
-                  data-blocked={blocked || undefined}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 rounded-md border bg-card px-1.5 py-0.5',
-                    blocked && 'opacity-60',
-                  )}
-                >
-                  <AgTag
-                    tone={action.readOnly ? 'green' : 'amber'}
-                    className='px-1 text-[10px]'
-                  >
-                    {action.readOnly
-                      ? t('mcp.modules.read')
-                      : t('mcp.modules.write')}
-                  </AgTag>
-                  <code
-                    className={cn(
-                      'font-mono text-xs',
-                      blocked && 'line-through',
-                    )}
-                  >
-                    {action.actionId}
-                  </code>
-                </span>
-              );
-            })}
-          </div>
+                  action={action}
+                  blocked={readOnly && !action.readOnly}
+                />
+              ))}
+            </div>
+          </TooltipProvider>
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** An action of an expanded module; hovering or focusing it shows what the action does. */
+function ActionChip({
+  action,
+  blocked,
+}: {
+  readonly action: McpActionSummary;
+  readonly blocked: boolean;
+}): ReactElement {
+  const { t } = useTranslation(NS);
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type='button'
+            data-testid={`agents-mcp-action-${action.actionId}`}
+            data-blocked={blocked || undefined}
+            className={cn(
+              'inline-flex cursor-default items-center gap-1.5 rounded-md border bg-card px-1.5 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              blocked && 'opacity-60',
+            )}
+          />
+        }
+      >
+        <AgTag
+          tone={action.readOnly ? 'green' : 'amber'}
+          className='px-1 text-[10px]'
+        >
+          {action.readOnly ? t('mcp.modules.read') : t('mcp.modules.write')}
+        </AgTag>
+        <code className={cn('font-mono text-xs', blocked && 'line-through')}>
+          {action.actionId}
+        </code>
+      </TooltipTrigger>
+      <TooltipContent
+        data-testid='agents-mcp-action-tooltip'
+        className='flex-col items-start'
+      >
+        <span>{action.summary}</span>
+        {action.description && action.description !== action.summary ? (
+          <span className='opacity-80'>{action.description}</span>
+        ) : null}
+      </TooltipContent>
+    </Tooltip>
   );
 }

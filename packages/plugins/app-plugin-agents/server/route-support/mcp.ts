@@ -36,6 +36,7 @@ export const McpActionSummarySchema: z.ZodType<McpActionSummary> = z
       .string()
       .meta({ description: 'The command id, such as `issue:comment:add`.' }),
     summary: z.string(),
+    description: z.string().optional(),
     method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
     readOnly: z
       .boolean()
@@ -151,6 +152,7 @@ export async function mcpSettingsView(
     list.push({
       actionId: action.actionId,
       summary: action.summary,
+      ...(action.description ? { description: action.description } : {}),
       method: action.method,
       readOnly: action.readOnly,
       destructive: action.destructive,

@@ -38,6 +38,7 @@ import {
   MCP_CLIENT_TABS as TABS,
   mcpClientSnippet,
   type ClientTab,
+  type SnippetText,
 } from './mcp-snippets.js';
 
 /** A copy button that turns into a check for two seconds. */
@@ -142,7 +143,8 @@ export function McpConnectDialog({
   const save = useSaveMcpSettings();
   const [tab, setTab] = useState<ClientTab>('claudeCode');
   const url = mcpEndpointUrl(info.endpoint);
-  const comment = (key: string) => t(`mcp.dialog.snippets.${key}`);
+  const text: SnippetText = (key, values) =>
+    t(`mcp.dialog.snippets.${key}`, values);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -257,26 +259,43 @@ export function McpConnectDialog({
               >
                 <TabsList>
                   {TABS.map((name) => (
-                    <TabsTrigger key={name} value={name}>
+                    <TabsTrigger
+                      key={name}
+                      value={name}
+                      data-testid={`agents-mcp-tab-${name}`}
+                    >
                       {t(`mcp.dialog.tabs.${name}`)}
                     </TabsTrigger>
                   ))}
                 </TabsList>
                 {TABS.map((name) => {
-                  const snippet = mcpClientSnippet(name, url, comment);
+                  const snippet = mcpClientSnippet(name, url, text);
                   return (
                     <TabsContent key={name} value={name} className='mt-3'>
                       <div className='flex items-start gap-2 rounded-lg border bg-muted p-2 pl-3'>
                         <pre
                           data-testid={`agents-mcp-snippet-${name}`}
-                          className='min-w-0 flex-1 overflow-x-auto py-1 font-mono text-xs whitespace-pre'
+                          className={
+                            name === 'prompt'
+                              ? 'min-w-0 flex-1 py-1 text-xs whitespace-pre-wrap'
+                              : 'min-w-0 flex-1 overflow-x-auto py-1 font-mono text-xs whitespace-pre'
+                          }
                         >
                           {snippet}
                         </pre>
                         <CopyButton
                           value={snippet}
-                          label={t('mcp.dialog.copySnippet')}
-                          copiedLabel={t('mcp.dialog.snippetCopied')}
+                          testId={`agents-mcp-copy-${name}`}
+                          label={t(
+                            name === 'prompt'
+                              ? 'mcp.dialog.copyPrompt'
+                              : 'mcp.dialog.copySnippet',
+                          )}
+                          copiedLabel={t(
+                            name === 'prompt'
+                              ? 'mcp.dialog.promptCopied'
+                              : 'mcp.dialog.snippetCopied',
+                          )}
                         />
                       </div>
                     </TabsContent>

@@ -42,17 +42,12 @@ const mcpZhCN: typeof mcpEnUS = {
       selectAll: '全选',
       clearSystem: '清空系统模块',
       business: '业务模块',
-      businessHint: '默认全部开放，取消勾选即屏蔽（新模块自动可用）',
       system: '系统与管理模块',
-      systemHint:
-        '与业务模块一样默认开放；涉及平台底座与管理能力，不希望外部客户端使用的请取消勾选',
       groupOpen: '已开放 {{open}} / {{total}}',
       blocked: '已屏蔽',
       actionCount: '{{count}} 个可用动作',
       viewActions: '查看动作',
       hideActions: '收起动作',
-      actionsPreview:
-        '模块包含以下动作（仅预览；控制粒度为模块级，细分权限请通过 Scoped API Key 控制）：',
       noMatch: '未找到匹配的模块',
       empty: '暂无提供动作的模块。',
       read: 'READ',
@@ -88,23 +83,28 @@ const mcpZhCN: typeof mcpEnUS = {
       step3: '客户端配置示例',
       copySnippet: '复制配置',
       snippetCopied: '已复制客户端配置片段',
+      copyPrompt: '复制提示词',
+      promptCopied: '已复制提示词',
       tools: '连接后可用工具：',
       tabs: {
         claudeCode: 'Claude Code',
         cursor: 'Cursor',
-        claudeDesktop: 'Claude Desktop',
-        generic: '通用 HTTP',
+        codex: 'Codex',
+        opencode: 'OpenCode',
+        prompt: '通用提示词',
       },
       snippets: {
         claudeCodeCli: '# 方式一：命令行直接添加（推荐）',
         claudeCodeFile: '# 方式二：写入项目 .mcp.json',
         cursor:
           '// 写入 .cursor/mcp.json（项目级）或 ~/.cursor/mcp.json（全局）',
-        claudeDesktop:
-          '// 在 Claude Desktop 配置文件 claude_desktop_config.json 中添加',
-        genericHeaders: 'Authentication Headers（二选一）：',
-        genericClients:
-          '适用客户端：Dify / n8n / MCP Inspector / 任意标准 MCP Streamable HTTP 客户端',
+        keyEnv: '# 把 API Key 放在环境变量 {{env}} 中',
+        codexCli: '# 方式一：命令行直接添加',
+        codexFile: '# 方式二：写入 ~/.codex/config.toml',
+        opencodeFile:
+          '# 写入项目的 opencode.json（或 ~/.config/opencode/opencode.json，对所有项目生效）',
+        prompt:
+          '请在你自己的配置中添加一个 MCP Server，以便使用这个 NocoBase 应用的工具：\n\n- 名称：{{name}}\n- 传输方式：Streamable HTTP（远程、无状态，不使用 OAuth）\n- 地址：{{url}}\n- 认证：每个请求都带上请求头 "Authorization: Bearer {{key}}"。先向我索要 API Key，并把它放在环境变量 {{env}} 中，不要写进别人能读到的文件。\n\n按你自己的文档添加远程 MCP Server，然后连接并列出它的工具确认可用：应能看到 list_modules、list_actions 和 invoke_action。',
       },
     },
   },
