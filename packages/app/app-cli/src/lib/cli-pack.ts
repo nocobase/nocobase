@@ -780,10 +780,13 @@ export async function packCli(options: CliPackOptions): Promise<CliPackResult> {
       const file = path.join(versionDir, name);
       // macOS tar writes LIBARCHIVE.xattr headers that GNU tar warns about for every file. These packages need
       // contents, executable modes and links, not the build machine's extended attributes or ownership.
-      const { create } = await import('tar');
-      create({ cwd: tree, file, gzip: true, portable: true, sync: true }, [
-        bin,
-      ]);
+      const { createArchive } = await import('@nocobase/tar');
+      await createArchive(file, {
+        cwd: tree,
+        entries: [bin],
+        gzip: true,
+        portable: true,
+      });
       targets[target] = {
         file: `${version}/${name}`,
         sha256: await sha256Of(file),

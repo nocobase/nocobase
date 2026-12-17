@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { create } from 'tar';
+import { createArchive } from '@nocobase/tar';
 import { InstallerError } from './errors.ts';
 
 interface Manifest {
@@ -43,9 +43,12 @@ export async function createOfflineBundle(
       });
     }
     await visit(root, installer);
-    await create({ cwd: temp, file: out, gzip: true, portable: true }, [
-      'installer',
-    ]);
+    await createArchive(out, {
+      cwd: temp,
+      entries: ['installer'],
+      gzip: true,
+      portable: true,
+    });
   } catch (cause) {
     throw new InstallerError(
       'BUNDLE_FAILED',
