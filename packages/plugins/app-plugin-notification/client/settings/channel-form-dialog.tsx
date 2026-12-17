@@ -624,7 +624,10 @@ function readonlyReason(
     return from('channels.form.readonly.permission');
   const reason = channel.config.readonlyReason;
   if (reason === 'storeDisabled' || !configuration.storeEnabled)
-    return from('channels.form.readonly.storeDisabled');
+    // That sentence already names config.yml; say so only when the channel comes from somewhere else.
+    return channel.config.source === 'config'
+      ? t('channels.form.readonly.storeDisabled')
+      : from('channels.form.readonly.storeDisabled');
   if (reason === 'locked') return from('channels.form.readonly.locked');
   return t(
     channel.config.source === 'code'

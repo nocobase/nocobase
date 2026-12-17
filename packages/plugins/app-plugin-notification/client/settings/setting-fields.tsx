@@ -194,7 +194,8 @@ export function SettingInput({
       placeholder={
         secret
           ? secretSet
-            ? t('settings.form.keepSecret')
+            ? // "Unchanged" only means something to someone who can type a new one.
+              t(disabled ? 'channels.config.set' : 'settings.form.keepSecret')
             : (field.placeholder ?? t('settings.form.notSet'))
           : field.placeholder
       }

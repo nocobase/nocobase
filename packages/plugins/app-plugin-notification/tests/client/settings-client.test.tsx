@@ -869,6 +869,11 @@ describe('notification settings page', () => {
     expect(
       within(dialog).getByText('Set by the environment variable SMTP_PASSWORD'),
     ).toBeVisible();
+    // A saved secret reads Set: there is nothing to keep unchanged here.
+    expect(within(dialog).getByLabelText(/Password/u)).toHaveAttribute(
+      'placeholder',
+      'Set',
+    );
     // Nothing can be filled in, so no field is marked required.
     expect(within(dialog).getByText('SMTP host').textContent).toBe('SMTP host');
     expect(within(dialog).queryByText('*')).toBeNull();
