@@ -156,7 +156,7 @@ export default defineAppRoutes([
 
 Relative links resolve from the current route. Test direct navigation, refresh, browser back and forward, parent layout preservation, menu selection, denied access, and each intended Outlet.
 
-A root App route may declare `parent` to be appended to an existing navigation group: a group name in the same package, or `package-name:group-name` for one another package declares. Only root entries may declare it; its path is relative to the target group. Avoid accidental name and normalized-path collisions; parameter names do not make structurally identical dynamic paths distinct.
+A root App route may declare `parent` to be appended to a navigation group or a layout route with both `componentLoader` and `children`. Use the route name within the same package or `package-name:route-name` across packages. Only root entries may declare `parent`. The child path is relative to the target, and a layout must render an `Outlet` for the child. Avoid accidental name and normalized-path collisions; parameter names do not make structurally identical dynamic paths distinct.
 
 ## Implement page Tabs through child routes
 

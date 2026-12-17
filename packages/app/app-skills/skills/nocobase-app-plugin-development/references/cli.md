@@ -20,6 +20,8 @@ Use plugin CLI commands for work a person or CI invokes explicitly, such as vali
 
 Topics share one flat namespace. A plugin's topic is its package name without the scope and `app-plugin-` prefix — `@nocobase/app-plugin-demo` mounts under `demo` — so it needs no declaration. The scope is not part of the topic: `@acme/app-plugin-reports` and `@other/app-plugin-reports` both claim `reports`, and CLI assembly rejects that collision. Check existing plugin topics before choosing a package name; the optional `topic` field cannot rename the derived topic. The built-in topics avoid every official plugin name; a plugin whose name is a built-in topic or top-level command (`RESERVED_TOPICS` in `packages/app/app-cli/src/runtime/builtin.ts`) fails assembly. Command keys are lower-case kebab-case and may use colon-separated nesting: `artifact:build` becomes `nocobase demo artifact build`.
 
+To contribute commands under another plugin's topic, set `extendsTopic` in `defineCliPlugin` and omit `topic`. For example, `extendsTopic: 'approvals'` exposes a `pull` command as `nocobase approvals pull` without claiming the extension's own topic. For packages discovered through `nocobase.cli.entry`, set the same `nocobase.cli.extendsTopic` in `package.json` so the CLI selects the extension with its target. Run `nocobase --help` to load all entries and catch mismatches. If no plugin owns the target, the CLI warns and skips the extension. Duplicate commands still fail assembly.
+
 <!-- command-authoring:start -->
 
 ## Write the command

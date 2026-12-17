@@ -87,6 +87,12 @@ export interface AppCliPluginDefinition {
    * plugin: they avoid every plugin name, and each plugin owns exactly one.
    */
   readonly topic?: string;
+  /**
+   * Another plugin's top-level topic to contribute sub-commands into instead of claiming a new topic. Used by
+   * companion or commercial extension plugins (e.g. `@nocobase/app-plugin-approvals-pro` extending `approvals`).
+   * Mutually exclusive with `topic`.
+   */
+  readonly extendsTopic?: string;
   /** One line shown next to the topic in `--help`. */
   readonly description?: string;
   /**
@@ -124,6 +130,7 @@ export interface AppCliPluginDefinition {
 export interface AppCliPlugin {
   readonly packageName: string;
   readonly topic: string;
+  readonly extendsTopic?: string;
   readonly description?: string;
   /** Descriptions of the topics nested under `topic`, keyed without it. */
   readonly topics?: Readonly<Record<string, string>>;

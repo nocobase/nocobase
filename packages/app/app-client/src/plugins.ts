@@ -1245,9 +1245,10 @@ function assembleRoutes(
           : {}),
       };
       all.push(node);
-      if (isGroup) {
+      const isLayout = !isGroup && definition.children !== undefined;
+      if (isGroup || isLayout) {
         const id =
-          settings && isCategory
+          isGroup && settings && isCategory
             ? categoryKey(
                 settings,
                 normalizeContributionName(
@@ -1260,13 +1261,13 @@ function assembleRoutes(
         const previous = groups.get(id);
         if (previous)
           throw new Error(
-            settings && isCategory
+            isGroup && settings && isCategory
               ? previous.builtIn
                 ? `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from plugin "${input.packageName}" is built in; join it with parent instead.`
                 : `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from plugin "${input.packageName}" is already registered by "${previous.packageName}".`
               : `Client route group "${id}" from plugin "${input.packageName}" is already registered by "${previous.packageName}".`,
           );
-        if (settings && isCategory) {
+        if (isGroup && settings && isCategory) {
           node.category = definition.name.trim();
           // Named after its surface like the built-in ones, so one package may declare a category of the same id in
           // both settings surfaces.
