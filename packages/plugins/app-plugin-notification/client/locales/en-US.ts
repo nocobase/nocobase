@@ -59,11 +59,12 @@ const enUS = {
     customized: 'Using custom text',
     discard: 'Discard changes',
     discardOnClose: 'Your changes to the text will be lost when you close.',
+    discardOnChannel: 'Switching channels will discard your unsaved changes.',
     discardOnLanguage:
       'Unsaved changes in the current language will be lost when you switch.',
     discardTitle: 'Discard unsaved changes?',
     editForbidden: 'You need the manage permission to change this text.',
-    insertVariable: 'Insert variable:',
+    insertVariable: 'Insert variable',
     keepEditing: 'Keep editing',
     kind: 'Notification kind',
     noChannel: 'No channel set up',
@@ -407,151 +408,6 @@ const enUS = {
     pageOf: 'Page {{page}} of {{pageCount}}',
     rowsPerPage: 'Rows per page',
     selectedCount: '{{selected}} of {{total}} row(s) selected.',
-  },
-  configForms: {
-    section: {
-      title: 'Notification channels',
-      description:
-        'The channels notifications go out on; the in-app inbox is built in',
-      channels: 'Notification channels',
-    },
-    builtIn: {
-      title: 'Built-in channels',
-      description: 'Always available. They cannot be changed or removed here.',
-      protected: 'Built in and protected',
-      plugin: 'Provided by a plugin and configured in its own section',
-      view: 'View',
-    },
-    variants: {
-      email: {
-        title: 'Email',
-        description: 'Sends through a system mail sender',
-        hint: 'Choose a sender from System mail senders (mailers). Senders are added and changed in that section; this channel only refers to one.',
-      },
-      smtp: {
-        title: 'SMTP',
-        description: 'An SMTP server of its own',
-        hint: 'For a channel with its own SMTP server. When several features send mail, prefer an Email channel with a shared mail sender.',
-      },
-      resend: {
-        title: 'Resend',
-        description: 'The Resend email API',
-        hint: 'Create an API key in the Resend dashboard and verify the domain of the From address.',
-      },
-      sms: {
-        title: 'SMS',
-        description: 'Alibaba Cloud or Tencent Cloud SMS',
-        hint: 'Choose the service, then fill in its credentials under aliyun or tencent. Each notification kind needs an approved template: set templates.<kind>.templateId, and templates.<kind>.params.<name> to fill the template’s parameters.',
-      },
-      'feishu-webhook': {
-        title: 'Feishu webhook',
-        description: 'A Feishu group bot',
-        hint: 'Add a custom bot to the Feishu group and paste its webhook URL. Set the signing secret when signature verification is on.',
-      },
-      'dingtalk-webhook': {
-        title: 'DingTalk webhook',
-        description: 'A DingTalk group robot',
-        hint: 'Add a custom robot to the DingTalk group and paste its webhook URL. Set the signing secret when the robot uses signing.',
-      },
-      'wecom-webhook': {
-        title: 'WeCom webhook',
-        description: 'A WeCom group robot',
-        hint: 'Add a group robot in WeCom and paste its webhook URL, which starts with https://qyapi.weixin.qq.com/.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Enabled',
-        description: 'Notifications are sent on this channel.',
-      },
-      mailer: {
-        title: 'Mail sender',
-        description:
-          'The entry of System mail senders this channel sends through.',
-      },
-      from: {
-        title: 'From',
-        description: 'The sender, such as NocoBase <noreply@example.com>.',
-      },
-      replyTo: {
-        title: 'Reply-to',
-      },
-      host: {
-        title: 'SMTP host',
-      },
-      port: {
-        title: 'SMTP port',
-      },
-      secure: {
-        title: 'Direct TLS',
-        description: 'Connect with TLS from the start, usually on port 465.',
-      },
-      authUser: {
-        title: 'Username',
-      },
-      authPass: {
-        title: 'Password',
-        description:
-          'Stored encrypted. When editing, leave it empty to keep the current one.',
-      },
-      apiKey: {
-        title: 'API key',
-        description:
-          'Stored encrypted. When editing, leave it empty to keep the current one.',
-      },
-      service: {
-        title: 'SMS service',
-        description: 'aliyun or tencent; fill in the matching credentials.',
-      },
-      signName: {
-        title: 'Signature',
-        description: 'The approved SMS signature.',
-      },
-      templateId: {
-        title: 'Template ID',
-        description: 'The approved template for this notification kind.',
-      },
-      templateParam: {
-        title: 'Template parameter',
-        description: 'Fills a template parameter from the notification.',
-      },
-      aliyunAccessKeyId: {
-        title: 'Alibaba Cloud AccessKey ID',
-      },
-      aliyunAccessKeySecret: {
-        title: 'Alibaba Cloud AccessKey secret',
-      },
-      aliyunEndpoint: {
-        title: 'Alibaba Cloud endpoint',
-      },
-      aliyunRegionId: {
-        title: 'Alibaba Cloud region',
-      },
-      tencentSecretId: {
-        title: 'Tencent Cloud SecretId',
-      },
-      tencentSecretKey: {
-        title: 'Tencent Cloud SecretKey',
-      },
-      tencentSdkAppId: {
-        title: 'SMS SdkAppId',
-        description: 'The SMS application ID from the Tencent Cloud console.',
-      },
-      tencentEndpoint: {
-        title: 'Tencent Cloud endpoint',
-      },
-      tencentRegion: {
-        title: 'Tencent Cloud region',
-      },
-      webhookUrl: {
-        title: 'Webhook URL',
-        description: 'Stored encrypted, since it carries the bot’s token.',
-      },
-      secret: {
-        title: 'Signing secret',
-        description: 'Only when the bot verifies signatures.',
-      },
-    },
   },
 };
 

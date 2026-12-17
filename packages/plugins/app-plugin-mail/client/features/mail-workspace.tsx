@@ -1211,7 +1211,7 @@ export function MailWorkspaceView({
   return (
     <PageContainer className='flex h-full min-h-0 min-w-0 flex-col space-y-0 gap-6'>
       <PageHeader
-        title={title ?? t('workspace.title', { defaultValue: 'Mail' })}
+        title={title ?? t('workspace.title', { defaultValue: 'Mailboxes' })}
         description={description}
         actions={
           <div className='flex flex-wrap items-center justify-end gap-2'>
@@ -1246,7 +1246,7 @@ export function MailWorkspaceView({
                 role='link'
                 variant='outline'
               >
-                {t('nav.devAccounts', { defaultValue: 'Mail accounts' })}
+                {t('nav.devAccounts', { defaultValue: 'My mailboxes' })}
               </Button>
             ) : null}
             {headerActions}
@@ -1284,7 +1284,7 @@ export function MailWorkspaceView({
               href={resolveAppUrl(accountsHref)}
             >
               {t('pages.workspace.reauthorize', {
-                defaultValue: 'Reconnect in Mail accounts',
+                defaultValue: 'Reconnect in My mailboxes',
               })}
             </a>
           ) : null}
@@ -1710,7 +1710,7 @@ export function MailWorkspaceView({
                   loading: t('workspace.loading', {
                     defaultValue: 'Loading messages…',
                   }),
-                  messages: t('workspace.title', { defaultValue: 'Mail' }),
+                  messages: t('workspace.title', { defaultValue: 'Mailboxes' }),
                   empty: t('workspace.empty', {
                     defaultValue: 'No messages match this mailbox view.',
                   }),

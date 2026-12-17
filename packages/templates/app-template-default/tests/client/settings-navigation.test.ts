@@ -11,6 +11,17 @@ import usersRoutes from '@nocobase/app-plugin-users/client/routes';
 import shell from '../../client/pages/settings/shell-routes.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import {
+  buildDefaultSettingsMenu,
+  divider,
+  firstSettingsMenuPage,
+  group,
+  item,
+  normalizeSettingsMenu,
+  remaining,
+  resolveSettingsMenu,
+  submenu,
+} from '../../client/config/settings-menu.js';
+import {
   buildRouteNavigation,
   buildSettingsCatalog,
   buildSettingsNavigation,
@@ -298,4 +309,192 @@ it('places database browsing in System and hides its card when access is denied'
   ]);
   // The empty System category is hidden; Accounts and permissions stays.
   expect(catalog(routes, new Set([routeKey(page)]))).toEqual([account]);
+});
+
+describe('Settings menu primitives', () => {
+  it('flattens regular categories and keeps submenu categories collapsed by default', () => {
+    const routes = resolve(
+      defineSystemSettingsRoutes([
+        {
+          parent: 'ai',
+          name: 'aiAgents',
+          path: '/agents',
+          authz: 'skip',
+          navigation: { title: 'Agents' },
+          componentLoader,
+        },
+        {
+          parent: 'ai',
+          name: 'aiModels',
+          path: '/models',
+          authz: 'skip',
+          navigation: { title: 'Models' },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildSettingsNavigation(routes, new Set());
+    const nodes = buildDefaultSettingsMenu(categories);
+    expect(
+      nodes.map((node) =>
+        node.kind === 'item'
+          ? ['item', node.item.route.name]
+          : node.kind === 'submenu'
+            ? [
+                'submenu',
+                node.route?.name,
+                node.defaultOpen,
+                node.children.map((child) =>
+                  child.kind === 'item' ? child.item.route.name : child.kind,
+                ),
+              ]
+            : [node.kind],
+      ),
+    ).toEqual([
+      ['item', 'settingsUsers'],
+      ['item', 'settingsRoles'],
+      ['submenu', 'systemSettings.ai', false, ['aiAgents', 'aiModels']],
+    ]);
+  });
+
+  it('composes custom groups, submenus, dividers, and remaining() while trimming empty containers and orphan dividers', () => {
+    const routes = resolve(
+      defineSystemSettingsRoutes([
+        {
+          parent: 'ai',
+          name: 'aiAgents',
+          path: '/agents',
+          authz: 'skip',
+          navigation: { title: 'Agents' },
+          componentLoader,
+        },
+        {
+          parent: 'system',
+          name: 'systemPlugins',
+          path: '/plugins',
+          authz: 'skip',
+          navigation: { title: 'Plugins' },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildSettingsNavigation(routes, new Set());
+    const composed = resolveSettingsMenu(categories, () => [
+      divider('leading'),
+      group({
+        id: 'empty-group',
+        title: 'Hidden',
+        children: [item('nonexistent'), divider('inside-empty')],
+      }),
+      divider('after-empty'),
+      group({
+        id: 'access',
+        title: 'Access',
+        collapsible: true,
+        children: [item('settingsUsers'), item('settingsUsers')],
+      }),
+      divider('mid-1'),
+      divider('mid-2'),
+      submenu({
+        id: 'custom-sub',
+        title: 'Ops',
+        children: [item('systemPlugins')],
+      }),
+      divider('before-remaining'),
+      remaining(),
+      divider('trailing'),
+    ]);
+    expect(
+      composed.map((node) =>
+        node.kind === 'divider'
+          ? ['divider']
+          : node.kind === 'item'
+            ? ['item', node.item.route.name]
+            : [
+                node.kind,
+                node.id,
+                node.children.map((child) =>
+                  child.kind === 'item' ? child.item.route.name : child.kind,
+                ),
+              ],
+      ),
+    ).toEqual([
+      ['group', 'access', ['settingsUsers']],
+      ['divider'],
+      ['submenu', 'custom-sub', ['systemPlugins']],
+      ['divider'],
+      ['item', 'settingsRoles'],
+      [
+        'submenu',
+        '@nocobase/app-client:/settings:@nocobase/app-client:systemSettings.ai',
+        ['aiAgents'],
+      ],
+    ]);
+  });
+
+  it('resolves category short ids like ai, supports flatten/defaultOpen options, and returns the first page in custom menu order', () => {
+    const routes = resolve(
+      defineSystemSettingsRoutes([
+        {
+          parent: 'ai',
+          name: 'aiAgents',
+          path: '/agents',
+          authz: 'skip',
+          navigation: { title: 'Agents' },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildSettingsNavigation(routes, new Set());
+    const composed = resolveSettingsMenu(categories, () => [
+      item('ai', { defaultOpen: true }),
+      remaining(),
+    ]);
+    expect(composed[0]).toMatchObject({ kind: 'submenu', defaultOpen: true });
+    expect(firstSettingsMenuPage(composed)?.path).toBe('/settings/agents');
+
+    const flattened = resolveSettingsMenu(categories, () => [
+      item('ai', { flatten: true }),
+      remaining(),
+    ]);
+    expect(flattened[0]).toMatchObject({ kind: 'item' });
+    if (flattened[0]?.kind === 'item')
+      expect(flattened[0].item.route.name).toBe('aiAgents');
+  });
+
+  it('resolves tabbed kind: module entries by module name and id regardless of which tab the viewer may open', () => {
+    const routes = resolve();
+    const fullMenu = resolveSettingsMenu(
+      buildSettingsNavigation(routes, new Set()),
+      () => [item('permissionManagement'), remaining()],
+    );
+    expect(firstSettingsMenuPage(fullMenu)?.path).toBe('/settings/roles');
+
+    const rolesDenied = new Set([routeKey(find(routes, 'settingsRoles'))]);
+    const restrictedMenu = resolveSettingsMenu(
+      buildSettingsNavigation(routes, rolesDenied),
+      () => [
+        item('@nocobase/app-plugin-authorization:permissionManagement'),
+        remaining(),
+      ],
+    );
+    expect(firstSettingsMenuPage(restrictedMenu)?.path).toBe(
+      '/settings/default-access',
+    );
+  });
+
+  it('normalizes standalone divider-only trees to empty', () => {
+    expect(
+      normalizeSettingsMenu([
+        { kind: 'divider', id: 'd1' },
+        {
+          kind: 'group',
+          id: 'g1',
+          title: 'G1',
+          children: [{ kind: 'divider', id: 'd2' }],
+        },
+        { kind: 'divider', id: 'd3' },
+      ]),
+    ).toEqual([]);
+  });
 });

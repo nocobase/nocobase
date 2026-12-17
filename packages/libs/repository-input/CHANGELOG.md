@@ -1,5 +1,11 @@
 # @nocobase/repository-input
 
+## 0.1.0-beta.5
+
+### Minor Changes
+
+- e7729f6: Support membership filters in repository queries and access policies so large identifier sets can be matched without a separate equality check for every identifier.
+
 ## 0.1.0-beta.4
 
 ### Patch Changes

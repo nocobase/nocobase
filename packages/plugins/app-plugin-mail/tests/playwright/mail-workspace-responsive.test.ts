@@ -158,7 +158,7 @@ const navButton = (page: Page): Locator =>
 const drawer = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Mailboxes and folders', exact: true });
 const list = (page: Page): Locator =>
-  pane(page, 'list').getByRole('region', { name: 'Mail', exact: true });
+  pane(page, 'list').getByRole('region', { name: 'Mailboxes', exact: true });
 const select = async (page: Page, index: number): Promise<void> => {
   await pane(page, 'list')
     .getByRole('button', {
@@ -755,7 +755,7 @@ test('wide three-column layout retains built-in compose, sync, links and applica
     0,
   );
   await expect(
-    page.getByRole('link', { name: 'Mail accounts', exact: true }),
+    page.getByRole('link', { name: 'My mailboxes', exact: true }),
   ).toHaveAttribute('href', '/main/mail/accounts');
   await page
     .getByRole('button', { name: 'Application action', exact: true })

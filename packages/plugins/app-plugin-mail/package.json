@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-mail",
   "displayName": "Mail App Plugin",
   "description": "Provides mail sending and resumable mailbox synchronization architecture.",
-  "version": "1.0.0-beta.37",
+  "version": "1.0.0-beta.39",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -71,12 +71,12 @@
   "nocobase": {
     "pluginPolicy": "preinstall-and-enable",
     "title": {
-      "en-US": "Mail",
-      "zh-CN": "邮件"
+      "en-US": "Mailboxes",
+      "zh-CN": "邮箱"
     },
     "description": {
-      "en-US": "Team mail and personal mailboxes",
-      "zh-CN": "团队邮件和个人邮箱"
+      "en-US": "Team and personal mailboxes",
+      "zh-CN": "团队邮箱和个人邮箱"
     },
     "appConfig": {
       "namespace": "mail",
@@ -87,6 +87,7 @@
         "MAIL_OAUTH_RETURN_URL",
         "MAIL_AUTOMATIC_SYNC_INTERVAL_MS",
         "MAIL_SYNC_BATCH_SIZE",
+        "MAIL_PUSH_ENABLED",
         "MAIL_PUSH_WEBHOOK_URL",
         "MAIL_PUSH_WEBHOOK_SECRET",
         "MAIL_JOBS",
@@ -149,6 +150,10 @@
         "mailRetrySubmission": "server/routes/submissions/retry-submission.ts",
         "mailCancelSubmission": "server/routes/submissions/cancel-submission.ts",
         "mailGetSettingsOverview": "server/routes/settings/get-settings-overview.ts",
+        "mailCreateSettingsProvider": "server/routes/settings/create-settings-provider.ts",
+        "mailUpdateSettingsProvider": "server/routes/settings/update-settings-provider.ts",
+        "mailDeleteSettingsProvider": "server/routes/settings/delete-settings-provider.ts",
+        "mailUpdateRuntimeSettings": "server/routes/settings/update-runtime-settings.ts",
         "mailListAdminAccounts": "server/routes/settings/list-admin-accounts.ts",
         "mailListAdminSyncRuns": "server/routes/settings/list-admin-sync-runs.ts",
         "mailRetryAdminSyncRun": "server/routes/settings/retry-admin-sync-run.ts",
@@ -234,6 +239,7 @@
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
     "@nocobase/authorization": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",

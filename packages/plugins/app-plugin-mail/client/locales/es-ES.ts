@@ -39,11 +39,11 @@ const esES: LocaleResource<typeof enUS> = {
   },
   nav: {
     myAccounts: 'Mis buzones',
-    mail: 'Correo',
+    mail: 'Buzones',
     unread: '{{count}} mensajes no leídos',
     syncLogs: 'Registros de sincronización',
     sendLogs: 'Enviar registros',
-    devAccounts: 'Cuentas de correo',
+    devAccounts: 'Mis buzones',
     devBulkSend: 'Envío masivo',
   },
   actions: {
@@ -135,7 +135,7 @@ const esES: LocaleResource<typeof enUS> = {
     retry: 'Inténtalo de nuevo',
     noAccountsTitle: 'Conecta tu primer buzón',
     connectAccount: 'Conectar cuenta de correo',
-    title: 'Correo',
+    title: 'Buzones',
     allAccounts: 'Todas las cuentas',
     allMail: 'Todo el correo',
     search: 'Buscar correo',
@@ -168,7 +168,7 @@ const esES: LocaleResource<typeof enUS> = {
       forums: 'Foros',
     },
     noAccounts:
-      'Conecte una cuenta de correo desde la página de cuentas de correo para ver los mensajes sincronizados.',
+      'Conecta un buzón en Mis buzones para ver los mensajes sincronizados.',
     empty: 'Ningún mensaje coincide con esta vista de buzón.',
     selectMessage: 'Seleccione un mensaje para leerlo.',
     conversation: 'Mensajes {{count}} en esta conversación',
@@ -382,8 +382,8 @@ const esES: LocaleResource<typeof enUS> = {
       'Se añade a los mensajes nuevos escritos desde esta cuenta. Cada cuenta tiene una firma predeterminada.',
     imageTooLarge: 'Elige una imagen de 512 KB o menos.',
     imageUnsupported: 'Elige una imagen PNG, JPEG, GIF o WebP.',
-    goToMail: 'Ir a Correo',
-    goToMailSettings: 'Ir a Conexiones de buzón',
+    goToMail: 'Ir a Buzones',
+    goToMailSettings: 'Ir a la configuración de buzones',
     goToAccounts: 'Ir a Cuentas',
     signaturesNeedAccount:
       'Una firma pertenece a una cuenta de correo. Conecta primero una cuenta.',
@@ -445,7 +445,7 @@ const esES: LocaleResource<typeof enUS> = {
       pending: 'Elija las carpetas para empezar a sincronizar',
     },
     providers: {
-      title: 'Añadir cuenta de correo',
+      title: 'Conectar un buzón',
       description:
         'Elija un tipo de cuenta y, a continuación, autorícela o introduzca las credenciales del buzón. Después de conectar, elija las carpetas que se sincronizan; los mensajes se importan desde la fecha de sincronización inicial. La sincronización inicial puede tardar según el número de mensajes y la red. Consulte el progreso en los registros de sincronización.',
       accountType: 'Tipo de cuenta de correo',
@@ -472,7 +472,7 @@ const esES: LocaleResource<typeof enUS> = {
       deactivate: 'Desactivar',
       deactivateTitle: '¿Desactivar cuenta de correo?',
       deactivateDescription:
-        'Esta cuenta dejará de sincronizarse y enviar correo y quedará oculta del centro de correo. El correo sincronizado permanecerá disponible en la gestión de correo. Puedes activar la cuenta nuevamente más tarde.',
+        'Esta cuenta dejará de sincronizar y enviar correo y se ocultará en Buzones. El correo sincronizado seguirá disponible en Buzones del equipo. Podrás volver a activar la cuenta más tarde.',
       deactivateCancel: 'Cancelar',
       deactivateConfirm: 'Desactivar cuenta',
       deactivating: 'Desactivando…',
@@ -517,7 +517,7 @@ const esES: LocaleResource<typeof enUS> = {
       close: 'Cerrar',
     },
     sendLogs: {
-      eyebrow: 'Correo',
+      eyebrow: 'Buzones',
       title: 'Enviar registros',
       description:
         'Revisar los envíos y resultados de entrega de correo recientes.',
@@ -539,7 +539,7 @@ const esES: LocaleResource<typeof enUS> = {
     title: 'Patio de juegos de correo',
     description:
       'Ejercite las API de envío y sincronización con una cuenta conectada. Esta ruta está excluida de las construcciones de producción.',
-    accountsTitle: 'Cuentas de correo',
+    accountsTitle: 'Mis buzones',
     accountsDescription:
       'Conecte y administre sus cuentas de correo y elija cuándo comenzar a sincronizar mensajes.',
     connectedAccountsTitle: 'Cuentas conectadas',
@@ -738,132 +738,6 @@ const esES: LocaleResource<typeof enUS> = {
       'El proveedor de correo rechazó la operación. Verifique la configuración del proveedor y el código de error a continuación.',
     unknown:
       'La operación de correo falló por un motivo inesperado. Comparta el siguiente código de error con el administrador de correo.',
-  },
-  configForms: {
-    section: {
-      title: 'Buzones',
-      description:
-        'Proveedores de correo con los que los miembros conectan sus buzones y cómo se sincroniza el correo',
-      providers: 'Proveedores de correo',
-    },
-    callback: {
-      title: 'URL de redirección OAuth',
-      description:
-        'Registra esta URL en Google Cloud Console o Microsoft Entra ID antes de añadir un proveedor de Gmail o Microsoft 365.',
-    },
-    variants: {
-      gmail: {
-        title: 'Gmail',
-        description: 'Gmail o Google Workspace, mediante Google OAuth',
-        hint: 'Crea en Google Cloud Console un cliente OAuth de tipo aplicación web y añade la URL de redirección OAuth que aparece sobre los proveedores a sus URI de redirección autorizados. Después copia aquí su ID y su secreto de cliente.',
-      },
-      microsoft: {
-        title: 'Microsoft 365',
-        description: 'Exchange Online, mediante Microsoft Entra ID',
-        hint: 'Registra una aplicación en Microsoft Entra ID, añade la URL de redirección OAuth que aparece sobre los proveedores como URI de redirección web, crea un secreto de cliente y copia aquí el ID de la aplicación (cliente) y el secreto.',
-      },
-      'imap-smtp': {
-        title: 'IMAP / SMTP',
-        description:
-          'Cualquier servicio de correo con IMAP y SMTP, como un servidor de empresa',
-        hint: 'Aquí solo se guardan las direcciones de los servidores, así que no hace falta ningún secreto. Cada miembro indica su dirección y su contraseña o contraseña de aplicación al conectar un buzón.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Activado',
-        description:
-          'Los miembros pueden conectar buzones nuevos con este proveedor.',
-      },
-      clientId: {
-        title: 'ID de cliente',
-      },
-      clientSecret: {
-        title: 'Secreto de cliente',
-        description:
-          'Se guarda cifrado. Al editar, déjalo vacío para conservar el actual.',
-      },
-      scopes: {
-        title: 'Ámbitos',
-        description:
-          'Ámbitos OAuth que se solicitan en lugar de los predeterminados.',
-      },
-      pushTopicName: {
-        title: 'Tema de Pub/Sub',
-        description:
-          'El tema de Google Cloud Pub/Sub para la sincronización en tiempo real, como projects/<project>/topics/<topic>. Configura también la URL del webhook de envío.',
-      },
-      tenant: {
-        title: 'Inquilino',
-        description:
-          'common, organizations o el ID de tu directorio (inquilino).',
-      },
-      imapHost: {
-        title: 'Servidor IMAP',
-      },
-      imapPort: {
-        title: 'Puerto IMAP',
-      },
-      imapSecure: {
-        title: 'IMAP con TLS',
-        description:
-          'Conecta con TLS desde el principio, normalmente en el puerto 993.',
-      },
-      smtpHost: {
-        title: 'Servidor SMTP',
-      },
-      smtpPort: {
-        title: 'Puerto SMTP',
-      },
-      smtpSecure: {
-        title: 'SMTP con TLS',
-        description:
-          'Conecta con TLS desde el principio, normalmente en el puerto 465.',
-      },
-      sentCopyMode: {
-        title: 'Copia de enviados',
-        description:
-          'server: el servidor de correo guarda lo enviado. client: la aplicación guarda una copia en la carpeta Enviados, para servidores que no lo hacen.',
-      },
-      automaticSyncIntervalMs: {
-        title: 'Intervalo de sincronización automática (ms)',
-        description:
-          'Cada cuánto se sincronizan los buzones conectados; al menos 60000.',
-      },
-      syncBatchSize: {
-        title: 'Mensajes por lote de sincronización',
-        description: 'De 1 a 200.',
-      },
-      logRetentionDays: {
-        title: 'Conservación de registros (días)',
-        description:
-          'Cuánto se conservan las sincronizaciones y envíos terminados; 0 los conserva para siempre.',
-      },
-      oauthCallbackUrl: {
-        title: 'Ruta de redirección OAuth',
-        description:
-          'Adónde vuelven Google y Microsoft tras la autorización. Se define en config.yml o con MAIL_OAUTH_CALLBACK_URL.',
-      },
-      oauthReturnUrl: {
-        title: 'Página tras la autorización',
-        description: 'Adónde llegan los miembros tras conectar un buzón.',
-      },
-      pushWebhookUrl: {
-        title: 'URL del webhook de envío',
-        description:
-          'La URL pública a la que llegan las notificaciones de envío de Gmail.',
-      },
-      pushWebhookSecret: {
-        title: 'Secreto del webhook de envío',
-        description:
-          'Comprueba que las notificaciones vienen de tu suscripción de Pub/Sub.',
-      },
-      jobs: {
-        title: 'Configuración de tareas',
-        description:
-          'La configuración de tareas en la que se ejecutan la sincronización y los envíos programados; vacía, sigue jobs.default.',
-      },
-    },
   },
 };
 

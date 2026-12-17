@@ -63,7 +63,6 @@ describe('what a deployment loads', () => {
     expect(optionalPeers.sort()).toEqual([
       '@nocobase/dev-config',
       'prettier',
-      'tar',
       'tsc-alias',
       'tsx',
       'typescript',

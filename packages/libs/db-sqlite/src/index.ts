@@ -93,6 +93,14 @@ export const sqliteDriver: DatabaseDriverDefinition<
       enumGroupKey: ({ client, field }) =>
         client.raw('?? collate binary', [field]),
       compileFilterCondition: ({ query, node, field, name, boolean }) => {
+        if (node.operator === '$in') {
+          const column = field?.type === 'enum' ? '(?? collate binary)' : '??';
+          query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](
+            `${column} in (select value from json_each(?))`,
+            [name, JSON.stringify(node.value)],
+          );
+          return { handled: true };
+        }
         if (
           field?.db?.preciseAggregate &&
           node.value != null &&

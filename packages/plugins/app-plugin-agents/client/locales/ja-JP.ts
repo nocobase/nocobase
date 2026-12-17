@@ -1773,8 +1773,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     refreshHistory: '履歴を更新',
     title: 'Agent チャット',
     ask: 'エージェントに質問',
-    launcher: 'エージェントを開く',
-    closeLauncher: 'エージェントを閉じる',
+    launcher: 'チャットを開く',
+    closeLauncher: 'チャットを閉じる',
     close: '閉じる',
     expand: '全幅',
     restoreSize: 'サイドパネルに戻す',
@@ -1900,7 +1900,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       offline: '実行環境がオフライン',
       needsMe: '自分の対応が必要',
       working: '進行中',
-      reply: '新しい返信',
       failed: '失敗',
       confirm: 'あなたへの質問',
     },
@@ -2590,49 +2589,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     next: '次へ',
     page: '{{page}} / {{pages}} ページ',
     total: '全 {{count}} 件',
-  },
-  configForms: {
-    section: {
-      title: 'AI エージェント',
-      description:
-        'エージェントの実行と会話の保存期間、ランナーがこのアプリケーションに接続する方法',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: '実行記録の保存期間（日）',
-        description: '終了した実行を保存する日数。0 は無期限です。',
-      },
-      runsRetryBaseDelayMs: {
-        title: '再試行の待ち時間（ミリ秒）',
-        description:
-          '失敗した実行を最初に再試行するまでの待ち時間。以降はより長く待ちます。',
-      },
-      archivedRetentionDays: {
-        title: 'アーカイブ済み会話の保存期間（日）',
-        description: 'アーカイブした会話を保存する日数。0 は無期限です。',
-      },
-      runnersSweepIntervalMs: {
-        title: 'ランナーの確認間隔（ミリ秒）',
-        description: '報告が止まったランナーを確認する間隔。',
-      },
-      appId: {
-        title: 'アプリケーション ID',
-        description: 'ランナーがこのアプリケーションを登録するときの識別子。',
-      },
-      appName: {
-        title: 'アプリケーション名',
-        description: 'ランナーに表示されるこのアプリケーションの名前。',
-      },
-      cliName: {
-        title: 'コマンドライン名',
-        description:
-          'ランナーがこのアプリケーションの CLI を実行するコマンド。',
-      },
-      cliPackageKind: {
-        title: 'コマンドラインのパッケージ',
-        description: 'ランナーがコマンドラインをインストールする場所。',
-      },
-    },
   },
   cli: shellEnUS.cli,
   mcp: mcpEnUS.mcp,

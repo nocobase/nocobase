@@ -1,6 +1,8 @@
 # Serve runtime settings from a plugin's own routes
 
-Apart from the application's appearance and default language, the configuration plugin offers no route that changes a setting. The plugin that owns a section serves its own settings routes, page and permission, and calls the capability on `app.config`, which every provider and route contribution receives:
+Own the settings page, its page grant, a resource with action permissions and the routes that read and change the settings. Return only the fields the caller can view. For example, Mailboxes manages mail providers and runtime settings at `/settings/mail`. Interface and appearance handles the application shell and default language at `/settings/appearance`.
+
+Use the following methods on the server's `app.config` accessor.
 
 | Method                                                 | Use                                                                                                                |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
@@ -31,13 +33,18 @@ const settings = defineApiRoutes<AppPluginApplication>(
       )
       .use(
         '/readingList/settings',
-        authentication.required({ scopedKeys: true }),
+        authentication.required(),
+        requireSignInSession(),
         authorization.middleware(),
       )
       .get(
         '/readingList/settings',
         allow('read'),
-        describeRoute({/* … */}),
+        describeRoute({
+          /* Include operation metadata and response schemas. */
+          'x-agent-read-opt-out':
+            'Only administrators may inspect the deployment settings.',
+        }),
         (context) => context.json({ data: read() }),
       )
       .patch(
@@ -83,3 +90,38 @@ const settings = defineApiRoutes<AppPluginApplication>(
 ## Restart
 
 `requestRestart({ scope: 'auto' })` restarts every instance when a waiting setting needs it and one at a time otherwise. Without an orchestrator it fails with `CONFIG_RESTART_UNAVAILABLE`: tell the administrator to restart the application. `CONFIG_RESTART_NOT_NEEDED` means nothing waits.
+
+## Plan a named entry change
+
+Use the named-entry operations exported by `@nocobase/app-server/config` on the standard server accessor. Keep the group path fixed in the route. Validate the entry name and allowed fields for the selected variant, then check domain permissions, uniqueness and dependencies before planning a write.
+
+```ts
+import {
+  commitNamedEntryChanges,
+  namedEntryConfig,
+  planLeafPatch,
+} from '@nocobase/app-server/config';
+
+const providers = namedEntryConfig(app.config, 'delivery.providers');
+const existing = providers.inspectOne(name);
+const provider = existing
+  ? providers.planPatch(name, validatedPatch)
+  : providers.planCreate(name, validatedEntry);
+const settings = planLeafPatch(app.config, 'delivery', validatedSettings);
+const result = await commitNamedEntryChanges(
+  app.config,
+  {
+    changes: [...provider.changes, ...settings.changes],
+    shadowed: [...provider.shadowed, ...settings.shadowed],
+  },
+  { expectedRevision: revision, actor },
+);
+```
+
+Use `inspect()` to list entry policies, including locked optional fields, pending restarts and whether deletion is allowed. A create-only route should reject an existing name with its own domain error before calling `planCreate()`. For deletion, map a failed `planDelete(name)` to a domain error using its `reason`. Pass a successful plan to `providers.commit(plan, { expectedRevision: revision, actor })`.
+
+To change the discriminator (such as `type`) of an existing entry, submit a complete replacement with `{ op: 'set', path: entryPath, value: fullEntry }`. A leaf-by-leaf `planPatch()` cannot change the discriminator and rejects fields unique to the new variant. The store recalculates which fields need sealing for the new variant and updates their sealed state.
+
+Patches skip unchanged values and masked secrets. Send `null` to remove an override. Returning to the deployment value also removes the stored copy. Never save an empty string as a reset marker. Commit even an empty plan to check the revision and store availability. Return the resulting revision, `takesEffect`, `hint` and permitted shadowing details. Keep the raw deployment layer, patches and plans server-side.
+
+By default, set `'x-agent-read-opt-out'` on configuration reads with a reason explaining the administrative data they expose. Require an authenticated interactive session with `requireSignInSession()` from `@nocobase/app-plugin-api-keys/server` for writes. Check the plugin's action permission before validating input. Use `describeAudit(false)` from `@nocobase/audit` on configuration mutations because the configuration service already records a value-free audit event.

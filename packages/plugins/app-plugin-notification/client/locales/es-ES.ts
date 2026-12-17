@@ -61,11 +61,12 @@ const esES: LocaleResource<typeof enUS> = {
     customized: 'Usando texto personalizado',
     discard: 'Descartar cambios',
     discardOnClose: 'Si cierras, se perderán los cambios en el texto.',
+    discardOnChannel: 'Si cambias de canal, perderás los cambios sin guardar.',
     discardOnLanguage:
       'Al cambiar de idioma se perderán los cambios no guardados.',
     discardTitle: '¿Descartar los cambios no guardados?',
     editForbidden: 'Necesitas el permiso de gestión para cambiar este texto.',
-    insertVariable: 'Insertar variable:',
+    insertVariable: 'Insertar variable',
     keepEditing: 'Seguir editando',
     kind: 'Tipo de notificación',
     noChannel: 'Sin canal',
@@ -416,155 +417,6 @@ const esES: LocaleResource<typeof enUS> = {
     pageOf: 'Página {{page}} de {{pageCount}}',
     rowsPerPage: 'Filas por página',
     selectedCount: '{{selected}} de {{total}} fila(s) seleccionadas.',
-  },
-  configForms: {
-    section: {
-      title: 'Canales de notificación',
-      description:
-        'Los canales por los que salen las notificaciones; la bandeja de la aplicación viene incluida',
-      channels: 'Canales de notificación',
-    },
-    builtIn: {
-      title: 'Canales incluidos',
-      description: 'Siempre disponibles. No se pueden cambiar ni quitar aquí.',
-      protected: 'Incluido y protegido',
-      plugin: 'Lo aporta un plugin y se configura en su propia sección',
-      view: 'Ver',
-    },
-    variants: {
-      email: {
-        title: 'Correo',
-        description: 'Envía mediante un remitente de correo del sistema',
-        hint: 'Elige un remitente de Remitentes de correo del sistema (mailers). Los remitentes se añaden y cambian en esa sección; este canal solo hace referencia a uno.',
-      },
-      smtp: {
-        title: 'SMTP',
-        description: 'Un servidor SMTP propio',
-        hint: 'Para un canal con su propio servidor SMTP. Si varias funciones envían correo, mejor un canal de correo con un remitente compartido.',
-      },
-      resend: {
-        title: 'Resend',
-        description: 'La API de correo de Resend',
-        hint: 'Crea una clave de API en el panel de Resend y verifica el dominio de la dirección del remitente.',
-      },
-      sms: {
-        title: 'SMS',
-        description: 'SMS de Alibaba Cloud o Tencent Cloud',
-        hint: 'Elige el servicio y completa sus credenciales en aliyun o tencent. Cada tipo de notificación necesita una plantilla aprobada: define templates.<kind>.templateId y templates.<kind>.params.<name> para sus parámetros.',
-      },
-      'feishu-webhook': {
-        title: 'Webhook de Feishu',
-        description: 'Un bot de grupo de Feishu',
-        hint: 'Añade un bot personalizado al grupo de Feishu y pega su URL de webhook. Define el secreto de firma si la verificación de firma está activa.',
-      },
-      'dingtalk-webhook': {
-        title: 'Webhook de DingTalk',
-        description: 'Un robot de grupo de DingTalk',
-        hint: 'Añade un robot personalizado al grupo de DingTalk y pega su URL de webhook. Define el secreto de firma si el robot firma.',
-      },
-      'wecom-webhook': {
-        title: 'Webhook de WeCom',
-        description: 'Un robot de grupo de WeCom',
-        hint: 'Añade un robot de grupo en WeCom y pega su URL de webhook, que empieza por https://qyapi.weixin.qq.com/.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Activado',
-        description: 'Las notificaciones se envían por este canal.',
-      },
-      mailer: {
-        title: 'Remitente de correo',
-        description:
-          'La entrada de remitentes de correo del sistema que usa este canal.',
-      },
-      from: {
-        title: 'Remitente',
-        description: 'Por ejemplo, NocoBase <noreply@example.com>.',
-      },
-      replyTo: {
-        title: 'Responder a',
-      },
-      host: {
-        title: 'Servidor SMTP',
-      },
-      port: {
-        title: 'Puerto SMTP',
-      },
-      secure: {
-        title: 'TLS directo',
-        description:
-          'Conecta con TLS desde el principio, normalmente en el puerto 465.',
-      },
-      authUser: {
-        title: 'Usuario',
-      },
-      authPass: {
-        title: 'Contraseña',
-        description:
-          'Se guarda cifrada. Al editar, déjala vacía para conservar la actual.',
-      },
-      apiKey: {
-        title: 'Clave de API',
-        description:
-          'Se guarda cifrada. Al editar, déjala vacía para conservar la actual.',
-      },
-      service: {
-        title: 'Servicio de SMS',
-        description:
-          'aliyun o tencent; completa las credenciales correspondientes.',
-      },
-      signName: {
-        title: 'Firma',
-        description: 'La firma de SMS aprobada.',
-      },
-      templateId: {
-        title: 'ID de plantilla',
-        description: 'La plantilla aprobada para este tipo de notificación.',
-      },
-      templateParam: {
-        title: 'Parámetro de plantilla',
-        description:
-          'Rellena un parámetro de la plantilla con un valor de la notificación.',
-      },
-      aliyunAccessKeyId: {
-        title: 'AccessKey ID de Alibaba Cloud',
-      },
-      aliyunAccessKeySecret: {
-        title: 'Secreto de AccessKey de Alibaba Cloud',
-      },
-      aliyunEndpoint: {
-        title: 'Endpoint de Alibaba Cloud',
-      },
-      aliyunRegionId: {
-        title: 'Región de Alibaba Cloud',
-      },
-      tencentSecretId: {
-        title: 'SecretId de Tencent Cloud',
-      },
-      tencentSecretKey: {
-        title: 'SecretKey de Tencent Cloud',
-      },
-      tencentSdkAppId: {
-        title: 'SdkAppId de SMS',
-        description:
-          'El ID de la aplicación de SMS en la consola de Tencent Cloud.',
-      },
-      tencentEndpoint: {
-        title: 'Endpoint de Tencent Cloud',
-      },
-      tencentRegion: {
-        title: 'Región de Tencent Cloud',
-      },
-      webhookUrl: {
-        title: 'URL del webhook',
-        description: 'Se guarda cifrada porque contiene el token del bot.',
-      },
-      secret: {
-        title: 'Secreto de firma',
-        description: 'Solo si el bot verifica firmas.',
-      },
-    },
   },
 };
 

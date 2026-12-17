@@ -1824,8 +1824,8 @@ const esES: LocaleResource<typeof enUS> = {
     refreshHistory: 'Actualizar historial',
     title: 'Chat con el Agent',
     ask: 'Preguntar al agente',
-    launcher: 'Abrir agente',
-    closeLauncher: 'Cerrar agente',
+    launcher: 'Abrir chat',
+    closeLauncher: 'Cerrar chat',
     close: 'Cerrar',
     expand: 'Ancho completo',
     restoreSize: 'Volver al panel lateral',
@@ -1956,7 +1956,6 @@ const esES: LocaleResource<typeof enUS> = {
       offline: 'Entorno de ejecución sin conexión',
       needsMe: 'Me necesita',
       working: 'En curso',
-      reply: 'Nueva respuesta',
       failed: 'Fallido',
       confirm: 'Pregunta para ti',
     },
@@ -2662,52 +2661,6 @@ const esES: LocaleResource<typeof enUS> = {
     next: 'Siguiente',
     page: 'Página {{page}} de {{pages}}',
     total: '{{count}} en total',
-  },
-  configForms: {
-    section: {
-      title: 'Agentes de IA',
-      description:
-        'Cuánto se conservan las ejecuciones y conversaciones de los agentes y cómo llegan los runners a esta aplicación',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: 'Conservación de ejecuciones (días)',
-        description:
-          'Cuánto se conservan las ejecuciones terminadas; 0 las conserva para siempre.',
-      },
-      runsRetryBaseDelayMs: {
-        title: 'Espera de reintento (ms)',
-        description:
-          'La primera espera antes de reintentar una ejecución fallida; los reintentos siguientes esperan más.',
-      },
-      archivedRetentionDays: {
-        title: 'Conservación de conversaciones archivadas (días)',
-        description:
-          'Cuánto se conservan las conversaciones archivadas; 0 las conserva para siempre.',
-      },
-      runnersSweepIntervalMs: {
-        title: 'Intervalo de comprobación de runners (ms)',
-        description: 'Cada cuánto se buscan runners que dejaron de informar.',
-      },
-      appId: {
-        title: 'ID de la aplicación',
-        description:
-          'La identidad con la que los runners registran esta aplicación.',
-      },
-      appName: {
-        title: 'Nombre de la aplicación',
-        description: 'El nombre que los runners muestran para esta aplicación.',
-      },
-      cliName: {
-        title: 'Nombre de la línea de comandos',
-        description:
-          'El comando que usan los runners para la CLI de esta aplicación.',
-      },
-      cliPackageKind: {
-        title: 'Paquete de la línea de comandos',
-        description: 'Desde dónde instalan los runners la línea de comandos.',
-      },
-    },
   },
   cli: shellEnUS.cli,
   mcp: mcpEnUS.mcp,

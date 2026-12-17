@@ -78,7 +78,11 @@ const editable: NotificationTemplateView = {
   locales: ['en-US', 'zh-CN'],
   variables: [
     ...item.variables,
-    { name: 'document.title', description: 'Document title' },
+    {
+      name: 'document.title',
+      group: example('document', 'Document'),
+      description: example('documentTitle', 'Document title'),
+    },
   ],
 };
 const templates = [item, invitation, editable];
@@ -100,11 +104,15 @@ async function renderPage({
   locale,
   initial,
   saved = {},
+  byChannel = false,
+  previewReady,
 }: {
   list?: unknown;
   locale?: string;
   initial?: string;
   saved?: { title?: string; body?: string };
+  byChannel?: boolean;
+  previewReady?: Promise<void>;
 } = {}) {
   const calls: string[] = [];
   const bodies: unknown[] = [];
@@ -119,12 +127,16 @@ async function renderPage({
       '@nocobase/example': {
         'en-US': async () => ({
           assigned: 'Task assigned',
+          document: 'Document',
+          documentTitle: 'Document title',
           category: 'Tasks',
           contributor: 'Examples',
           inbox: 'Task inbox',
         }),
         'zh-CN': async () => ({
           assigned: '任务已分配',
+          document: '文档',
+          documentTitle: '文档标题',
           category: '任务',
           contributor: '示例',
           inbox: '任务收件箱',
@@ -137,7 +149,7 @@ async function renderPage({
         new AuthorizationClient(app.container.resolve(apiClientToken)),
       );
     },
-    fetch: answerApi(({ path, method, json }) => {
+    fetch: answerApi(async ({ path, method, json }) => {
       calls.push(
         method === 'POST'
           ? `${method} ${path} ${(json as { locale: string }).locale}`
@@ -147,16 +159,26 @@ async function renderPage({
       if (path === 'authorization/permissions')
         return { data: { unrestricted: true, permissions: [] } };
       if (path === 'notifications/kinds') return list;
+      if (byChannel && path === 'notifications/kinds/approval.requested')
+        return { data: { ...editable, templateByChannel: true } };
       if (path === 'notifications/kinds/approval.requested/template')
         return { data: true };
       if (path === 'notifications/kinds/approval.requested/preview') {
-        const draft = (json as { draft?: { body?: string } }).draft;
+        if (previewReady) await previewReady;
+        const { draft, channelType } = json as {
+          draft?: { body?: string };
+          channelType?: string;
+        };
         return {
           data: {
             synthetic: true,
             requestedLocale: (json as { locale: string }).locale,
             effectiveLocale: (json as { locale: string }).locale,
-            edition: edition(saved),
+            channelType,
+            edition:
+              channelType === 'email'
+                ? { ...edition({ title: 'Email title' }), revision: 5 }
+                : edition(saved),
             definition: { title: 'Review {{title}}', body: 'Please review' },
             content: {
               title: 'Review Budget',
@@ -207,6 +229,7 @@ describe('notification template directory', () => {
     fireEvent.click(card);
     const drawer = await screen.findByRole('dialog');
     expect(await within(drawer).findByText('Sample task')).toBeVisible();
+    expect(within(drawer).getByText('{{title}}')).toBeVisible();
     expect(drawer).toHaveTextContent('Provided by Examples');
     expect(drawer).toHaveTextContent('AlwaysPeople cannot change it');
     expect(within(drawer).getByText('task.assigned')).toBeVisible();
@@ -255,6 +278,90 @@ describe('notification template directory', () => {
       locale: 'en-US',
       draft: { title: '', body: 'Check {{title}}' },
     });
+  });
+
+  it('keeps the read-only variable list hidden while loading the editor', async () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    await renderPage({
+      initial: editable.id,
+      byChannel: true,
+      previewReady: promise,
+    });
+    const drawer = within(await screen.findByRole('dialog'));
+    await drawer.findByRole('combobox', { name: 'Channel' });
+    expect(drawer.queryByText('{{document.title}}')).toBeNull();
+    resolve();
+    await drawer.findByRole('textbox', { name: 'Title' });
+    expect(drawer.queryByText('{{document.title}}')).toBeNull();
+  });
+
+  it('guards unsaved text when switching channels and saves only the selected edition', async () => {
+    const calls = await renderPage({ initial: editable.id, byChannel: true });
+    const drawer = within(await screen.findByRole('dialog'));
+    const body = await drawer.findByRole('textbox', { name: 'Body' });
+    const channel = drawer.getByRole('combobox', { name: 'Channel' });
+    expect(channel).toHaveTextContent('In-app messages');
+    fireEvent.change(body, { target: { value: 'Inbox draft' } });
+    fireEvent.click(channel);
+    const option = await screen.findByRole('option', { name: 'Email' });
+    fireEvent.pointerDown(option, { pointerType: 'mouse' });
+    fireEvent.click(option);
+    const confirm = within(await screen.findByRole('alertdialog'));
+    fireEvent.click(confirm.getByRole('button', { name: 'Discard changes' }));
+    expect(await drawer.findByDisplayValue('Email title')).toBeVisible();
+    const email = drawer.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Body',
+    });
+    expect(email).toHaveValue('');
+    const title = drawer.getByRole<HTMLInputElement>('textbox', {
+      name: 'Title',
+    });
+    expect(drawer.queryByText('{{document.title}}')).toBeNull();
+    expect(drawer.queryByText('Document title')).toBeNull();
+    title.focus();
+    title.setSelectionRange(6, 11);
+    email.focus();
+    fireEvent.click(
+      drawer.getByRole('button', { name: 'Insert variable (Title)' }),
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Document' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Document title' }),
+    );
+    expect(title).toHaveValue('Email {{document.title}}');
+    expect(email).toHaveValue('');
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title.selectionStart).toBe(title.value.length);
+    fireEvent.change(email, { target: { value: 'Read !' } });
+    email.focus();
+    email.setSelectionRange(5, 5);
+    title.focus();
+    fireEvent.click(
+      drawer.getByRole('button', { name: 'Insert variable (Body)' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Task title' }),
+    );
+    await waitFor(() => expect(email).toHaveFocus());
+    expect(email.selectionStart).toBe(14);
+    expect(await drawer.findByText('Read Budget!')).toBeVisible();
+    expect(calls.bodies).toContainEqual({
+      locale: 'en-US',
+      channelType: 'email',
+      draft: { title: 'Email {{document.title}}', body: 'Read {{title}}!' },
+    });
+    fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls.bodies).toContainEqual({
+        locale: 'en-US',
+        channelType: 'email',
+        revision: 5,
+        overrides: {
+          title: 'Email {{document.title}}',
+          body: 'Read {{title}}!',
+        },
+      }),
+    );
   });
 
   it('restores the built-in text after confirming', async () => {

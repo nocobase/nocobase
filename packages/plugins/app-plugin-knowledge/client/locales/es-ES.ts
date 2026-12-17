@@ -749,47 +749,6 @@ const esES: LocaleResource<typeof enUS> = {
     forbidden: 'No tiene permiso para hacer esto.',
     requestFailed: 'La solicitud falló. Por favor inténtalo de nuevo.',
   },
-  configForms: {
-    section: {
-      title: 'Base de conocimiento',
-      description:
-        'Dónde se guardan los archivos de la base de conocimiento, cómo se indexan los documentos y cómo se limpian las subidas sin usar',
-    },
-    fields: {
-      proposals: {
-        title: 'Propuestas',
-        description:
-          'Permite a agentes y miembros proponer cambios para revisión; desactivado oculta las propuestas sin tocar los documentos.',
-      },
-      disk: {
-        title: 'Disco',
-        description:
-          'El disco de almacenamiento donde se guardan los archivos de la base de conocimiento.',
-      },
-      indexing: {
-        title: 'Indexación',
-      },
-      jobs: {
-        title: 'Configuración de tareas',
-        description:
-          'La configuración de tareas en la que se ejecuta la indexación; vacía, sigue jobs.default.',
-      },
-      maxFileSize: {
-        title: 'Tamaño máximo de archivo (bytes)',
-        description:
-          'El archivo más grande que guarda la base de conocimiento.',
-      },
-      cleanupIntervalMinutes: {
-        title: 'Intervalo de limpieza (minutos)',
-        description: 'Cada cuánto se limpian las subidas sin usar.',
-      },
-      cleanupGraceHours: {
-        title: 'Periodo de gracia de limpieza (horas)',
-        description:
-          'Qué antigüedad debe tener una subida sin usar para eliminarla.',
-      },
-    },
-  },
 };
 
 export default esES;

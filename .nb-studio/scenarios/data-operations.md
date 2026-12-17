@@ -29,6 +29,12 @@ function: Application data operations
     "permission": true
   },
   {
+    "key": "data-operations.membership",
+    "title": "A user filters accessible records by a set of identifiers or enum values",
+    "expected": "The page and total include each accessible match once. Enum values that differ in case or trailing spaces stay distinct. An empty set returns no records, and filtering on a restricted field is denied.",
+    "permission": true
+  },
+  {
     "key": "data-operations.association",
     "title": "A user links a record to a related record",
     "expected": "The reopened record displays the selected relationship.",

@@ -550,14 +550,7 @@ describe('database resource authorization', () => {
       conditions: {
         scope: ast(
           and([
-            {
-              kind: 'group',
-              logic: 'or',
-              items: [
-                condition('id', '$eq', 'order-1'),
-                condition('id', '$eq', 'order-2'),
-              ],
-            },
+            condition('id', '$in', ['order-1', 'order-2']),
             condition('ownerId', '$eq', 'alice'),
           ]),
         ),

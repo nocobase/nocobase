@@ -17,12 +17,10 @@ import {
   chatFeedback,
   chatIsRunning,
   useChatScroll,
-  newConversationAgent,
+  useDefaultChatAgent,
   ONLINE_AGENT_ID,
   timelineOrder,
   useAgentText,
-  useChatAgents,
-  useChatAgentsAvailable,
   useChatModels,
   useConversationModel,
   useChatPanel,
@@ -41,6 +39,7 @@ import {
   useAgentSlot,
   type OnlineAgentResendOptions,
   type ChatTimelineItem,
+  AgentsOptionsContext,
 } from '../chat.js';
 import type {
   ConversationDetail,
@@ -52,7 +51,7 @@ import {
   type ModelRef,
   type ReasoningLevel,
 } from '../../shared/models.js';
-import { BotMessageSquareIcon, GlobeIcon, PaperclipIcon } from 'lucide-react';
+import { GlobeIcon, PaperclipIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { ClientApplicationContext } from '@nocobase/app-client';
 import { pageAccess } from '@nocobase/app-client/plugins';
@@ -156,7 +155,7 @@ export function ConversationView({
         <Empty className='min-h-48 border border-dashed'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
-              <BotMessageSquareIcon />
+              <ChatIcon />
             </EmptyMedia>
             <EmptyTitle>{t('chat.notFound')}</EmptyTitle>
             <EmptyDescription>{t('chat.notFoundDescription')}</EmptyDescription>
@@ -248,8 +247,13 @@ function ConversationBody({
   const panel = useChatPanel();
   const extensions = useContext(ChatExtensionsContext);
   const actions = useConversationActions();
-  const agents = useChatAgents(panel.open);
-  const chatAgentsAvailable = useChatAgentsAvailable(panel.open);
+  const {
+    agent,
+    agents,
+    ready: agentsReady,
+    chatAgentsAvailable,
+    remember,
+  } = useDefaultChatAgent(panel.newAgentId, panel.open);
   const nativeConversation =
     conversation?.mode === 'online' && Boolean(conversation.execution);
   // The chat panel offers Chat Agents: each model in this list is one, named as the agent.
@@ -386,31 +390,13 @@ function ConversationBody({
     conversationId ?? '',
     revision,
   );
-  // A new conversation goes to the agent asked for, the last used or a default, else the first Chat Agent; the
-  // picker offers every agent, and the one chosen decides what the conversation can do. A model picked without its
-  // Chat Agent (`ONLINE_AGENT_ID`) goes to a Chat Agent, with that model.
-  const firstChatAgent =
-    chatAgentsAvailable === false
-      ? undefined
-      : agents.data?.find((agent) => agent.mode === 'online');
-  const target = conversation
-    ? null
-    : panel.newAgentId === ONLINE_AGENT_ID
-      ? (firstChatAgent ?? null)
-      : (newConversationAgent(
-          agents.data,
-          panel.newAgentId,
-          panel.lastAgentId ?? null,
-        ) ??
-        firstChatAgent ??
-        null);
+  const target = conversation ? null : agent;
   // A new chat with a Chat Agent goes to the model it stands for.
   const chatTarget = target?.mode === 'online';
   // The Coding Agent a new conversation goes to, or an existing one's, as the catalog offers it (its efforts and,
   // for a new conversation, its runtimes).
   const codingAgent = runnerConversation
-    ? (agents.data?.find((agent) => agent.id === runnerConversation.agent.id) ??
-      null)
+    ? (agents.find((agent) => agent.id === runnerConversation.agent.id) ?? null)
     : target && target.mode !== 'online'
       ? target
       : null;
@@ -459,7 +445,7 @@ function ConversationBody({
   const chosenRunnerGone =
     !conversation &&
     chosenRunner !== null &&
-    agents.isSuccess &&
+    agentsReady &&
     !newRunners.some((runner) => runner.id === chosenRunner.id);
   // A pending switch to a runtime the conversation may no longer switch to.
   const pendingRunnerGone =
@@ -607,13 +593,13 @@ function ConversationBody({
   const text = useAgentText();
   const names = useMemo(() => {
     const byId = new Map<string, string>();
-    for (const agent of agents.data ?? []) byId.set(agent.id, text.name(agent));
+    for (const agent of agents) byId.set(agent.id, text.name(agent));
     for (const agent of [conversation?.agent, conversation?.fallbackFrom]) {
       const name = agent ? text.name(agent) : null;
       if (agent && name) byId.set(agent.id, name);
     }
     return byId;
-  }, [agents.data, conversation?.agent, conversation?.fallbackFrom, text]);
+  }, [agents, conversation?.agent, conversation?.fallbackFrom, text]);
   const ownName = conversation ? text.name(conversation.agent) : null;
   const agentName = (agentId: string | undefined): string =>
     (agentId ? names.get(agentId) : undefined) ??
@@ -1276,7 +1262,7 @@ function ConversationBody({
   ) : (
     // Before the first message: who the conversation goes to.
     <NewChatChoice
-      agents={agents.data ?? []}
+      agents={agents}
       chatAgentsAvailable={chatAgentsAvailable === true}
       agent={target}
       services={catalog.data ?? []}
@@ -1397,10 +1383,9 @@ function ConversationBody({
             <div className='flex-1' />
           ) : empty ? (
             <div className='flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center'>
-              <BotMessageSquareIcon
-                className='size-8 text-muted-foreground'
-                aria-hidden='true'
-              />
+              <span aria-hidden='true' className='contents'>
+                <ChatIcon className='size-8 text-muted-foreground' />
+              </span>
               <p className='text-sm font-medium'>
                 {t('chat.emptyTitle', { name: currentName })}
               </p>
@@ -1533,7 +1518,7 @@ function ConversationBody({
             const accepted = send({ content, context, attachments });
             if (accepted) {
               // The next new conversation starts with the agent this one went to.
-              if (target) panel.rememberAgent?.(target.id);
+              if (target) remember(target.id);
               focusComposer();
             }
             return accepted;
@@ -1603,8 +1588,8 @@ function ConversationBody({
               </>
             ) : runnerNotice ? (
               runnerNotice
-            ) : target === null && agents.isSuccess ? (
-              (agents.data?.length ?? 0) > 0 ? (
+            ) : target === null && agentsReady ? (
+              agents.length > 0 ? (
                 <p
                   className='text-xs text-muted-foreground'
                   data-testid='chat-choose-agent'
@@ -1649,4 +1634,14 @@ function NoAgentNotice(): ReactElement {
       ) : null}
     </p>
   );
+}
+
+/** The chat's icon, `agents({ icon })`. */
+function ChatIcon({
+  className,
+}: {
+  readonly className?: string;
+}): ReactElement {
+  const { icon: Icon } = useContext(AgentsOptionsContext);
+  return <Icon className={className} />;
 }

@@ -1076,7 +1076,12 @@ it.each([
     );
     const panel = await screen.findByTestId('chat-panel');
     const header = await within(panel).findByTestId('conversation-header');
-    await within(header).findByTestId('chat-agent');
+    // Only a Runner conversation names its agent under the title; the composer names an online one's.
+    if (runner) await within(header).findByTestId('chat-agent');
+    else {
+      await within(header).findByText('Plan the onboarding release');
+      expect(within(header).queryByTestId('chat-agent')).toBeNull();
+    }
     if (runner) {
       const chip = within(header).getByTestId('conversation-runner');
       expect(chip).toHaveTextContent('Dev machine');

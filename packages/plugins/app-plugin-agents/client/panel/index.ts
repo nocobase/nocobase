@@ -42,7 +42,10 @@ export { Composer, DefaultComposer, type ComposerProps } from './composer.js';
 export {
   PanelHeader,
   DefaultPanelHeader,
+  PanelHistoryHeader,
+  DefaultPanelHistoryHeader,
   type PanelHeaderProps,
+  type PanelHistoryHeaderProps,
 } from './panel-header.js';
 export {
   ToolCard,
@@ -59,3 +62,14 @@ export {
 } from './linked-chat-panel.js';
 export { ChatWorkspace, type ChatWorkspaceProps } from './workspace.js';
 export { useChatTranslation } from './chat-i18n.js';
+export {
+  ConversationAssociationsProvider,
+  type AssociationSectionProps,
+  type ConversationAssociationOptions,
+  type ConversationAssociationSlot,
+} from '../chat/associations.js';
+export type {
+  ConversationLink,
+  ConversationLinkTitle,
+  ConversationLinkView,
+} from '../../shared/conversations.js';

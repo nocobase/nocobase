@@ -6,14 +6,14 @@ function: Application setup and operations
 [
   {
     "key": "application-tools.cli-action-choice",
-    "title": "A caller finds commands allowed by alternative business actions",
-    "expected": "The CLI offers the command to a caller who holds the common action and either additional action, and lists the missing permissions for a caller with only the common action.",
+    "title": "A caller finds commands they have permission to run",
+    "expected": "The CLI offers the command only when the caller holds the primary action, every required action, and at least one listed alternative if any are specified. Otherwise, the manifest identifies the missing permission or alternatives.",
     "permission": true
   },
   {
     "key": "application-tools.agent-direct-action",
     "title": "An agent calls a business operation directly",
-    "expected": "The agent can use either granted alternative alongside the required action. A view-only agent or a read-only consultation receives a permission error on writes.",
+    "expected": "The operation succeeds with every required action and either listed alternative. An agent missing any required action, an agent with neither alternative, or a read-only consultation attempting a write receives a permission error.",
     "permission": true
   },
   {

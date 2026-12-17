@@ -2,6 +2,51 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-17.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.1)
+
+### 🎉 新機能
+
+- **[組織]** 部門とメンバーを管理し、部門にロールを割り当て、ユーザーの所属部門に応じてアクセスできるレコードを制御できるようになりました。 ([#12195](https://github.com/nocobase/nocobase/pull/12195))
+- **[設定]** サーバープラグインで独自の検証ルールと機密項目を持つプロバイダーを追加し、CLI で利用可能な種類と書き込み先を確認できます。 ([#12201](https://github.com/nocobase/nocobase/pull/12201))
+- **[Agent]** アプリは閲覧可能なページのレコードを新しい会話に自動で関連付け、リンクの開き方を設定し、パネルの既定のエージェントまたは指定したチャットエージェント ID で会話を開始できます。 ([#12205](https://github.com/nocobase/nocobase/pull/12205))
+
+### 🚀 改善
+
+- **[アプリテンプレート]** 設定サイドバーをデフォルトでフラット表示にし、AI を初期状態で折りたたまれたサブメニューとしてまとめ、3 択の設定メニュースタイル切替を構成可能なメニュープリミティブ（`item`、`submenu`、`group`、`divider`）に置き換えるとともに、行間をメインナビゲーションと統一しました。 ([#12187](https://github.com/nocobase/nocobase/pull/12187))
+- **[通知]** 通知のタイトルと本文のそれぞれにある「変数を挿入」メニューから、グループと名前で変数を選んで挿入できます。 ([#12191](https://github.com/nocobase/nocobase/pull/12191))
+- **[Skills]** 非推奨プラグインに対して `nocobase plugin register` と `plugin inspect` で警告を表示し、エージェントが非推奨の承認・タスクセンタープラグインを新規導入しないようにしました。 ([#12192](https://github.com/nocobase/nocobase/pull/12192))
+- **[設定]** 共通のアプリケーション設定画面と参照 API を廃止したため、外観とメールボックスはシステム設定で管理し、設定値とノードの状態はローカル CLI で確認してください。 ([#12197](https://github.com/nocobase/nocobase/pull/12197))
+- **[CLI]** CLI コマンドに複数の必須権限を指定できるようになり、すべての権限を持つ利用者にのみコマンドが表示され、エージェントが直接呼び出す際にも同じ権限が必要になります。 ([#12204](https://github.com/nocobase/nocobase/pull/12204))
+- **[Agent]** チャットパネルは再読み込み後も前の状態に戻り、パネルの会話一覧から全画面の一覧を開けるようになり、未読の会話はタイトルの後ろの点だけで示されます。アプリはチャットのアイコンと言語に合わせたツール名を設定できます。 ([#12206](https://github.com/nocobase/nocobase/pull/12206))
+
+### 🐛 不具合修正
+
+- **[アプリホスティング]** App Host の既定の 404 応答に管理ルートが表示されなくなり、商用データベースドライバーが見つからない場合は CLI に Pro のプライベートレジストリの URL が表示されます。 ([#12198](https://github.com/nocobase/nocobase/pull/12198))
+- **[監査]** 監査ログに権限セットの識別子が表示され、アクセスキーと署名キーは既定でマスクされます。 ([#12199](https://github.com/nocobase/nocobase/pull/12199))
+- **[データベース]** PostgreSQL でリレーションまたは明示的なインデックスが主キーや一意制約と同じ列を使用すると、マイグレーションに失敗する問題を修正しました。 ([#12200](https://github.com/nocobase/nocobase/pull/12200))
+- **[設定]**
+  - 幅の広い画面で、「インターフェースと外観」ページの保存バーがフォームに揃い、ライブプレビューの下まで伸びなくなりました。 ([#12202](https://github.com/nocobase/nocobase/pull/12202))
+  - プロバイダー設定を別名で保存してもフィールドのロックが適用され、種類の変更で機密扱いになる値について CLI が警告するようになりました。 ([#12208](https://github.com/nocobase/nocobase/pull/12208))
+- **[組織]** メンバーページの組織未作成時のボタンを「部署へ」に変更し、開くページの名前と揃えました。 ([#12203](https://github.com/nocobase/nocobase/pull/12203))
+
+## [nocobase-v3-beta/2026-12-16.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.3)
+
+### 🎉 新機能
+
+- **[メールボックス]** 「システム設定 › メールボックス」でメールプロバイダーの追加・編集・無効化と、同期やプッシュの設定変更ができるようになりました。config.yml の編集や再起動は不要です。メール関連ページの名称は「メールボックス」に統一されました。 ([#12177](https://github.com/nocobase/nocobase/pull/12177))
+- **[通知]** 対応する通知テンプレートをチャネルと言語ごとに編集でき、メールにはテンプレートに記載したリンクだけが含まれます。 ([#12189](https://github.com/nocobase/nocobase/pull/12189))
+
+### 🚀 改善
+
+- **[権限]** 権限エディタの「業務操作」を「システム設定」と同じ 4 列グリッドに揃え、モジュール間の視認性を向上させました。 ([#12176](https://github.com/nocobase/nocobase/pull/12176))
+- **[アプリテンプレート]** サイドバーフッターの重複する上下パディングを削除し、アイコンの配置を保ちつつ余白をコンパクトにしました。 ([#12180](https://github.com/nocobase/nocobase/pull/12180))
+
+### 🐛 不具合修正
+
+- **[バックアップ]** スキーマ単位のバックアップと復元に対応していることを確認できない場合、App Host は稼働中のアプリを停止せずに PostgreSQL のデプロイ、バックアップ、復元を拒否します。 ([#12155](https://github.com/nocobase/nocobase/pull/12155))
+- **[アプリテンプレート]** ブラウザタブのアイコンを NocoBase 公式サイトと統一し、縦横比を修正します。 ([#12172](https://github.com/nocobase/nocobase/pull/12172))
+- **[メールボックス]** メール設定の保存時に、変更がなくても設定が古い場合や保存できない場合は通知し、環境変数で隠れた保存済みの値を正しく置き換え、表示名が既存のものと重複するメールプロバイダーの追加を拒否します。 ([#12188](https://github.com/nocobase/nocobase/pull/12188))
+
 ## [nocobase-v3-beta/2026-12-16.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.2)
 
 ### 🚀 改善

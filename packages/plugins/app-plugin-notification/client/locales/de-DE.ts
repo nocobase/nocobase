@@ -63,12 +63,14 @@ const deDE: LocaleResource<typeof enUS> = {
     customized: 'Eigener Text',
     discard: 'Änderungen verwerfen',
     discardOnClose: 'Beim Schließen gehen Ihre Textänderungen verloren.',
+    discardOnChannel:
+      'Beim Wechsel des Kanals gehen nicht gespeicherte Änderungen verloren.',
     discardOnLanguage:
       'Beim Wechseln gehen ungespeicherte Änderungen der aktuellen Sprache verloren.',
     discardTitle: 'Ungespeicherte Änderungen verwerfen?',
     editForbidden:
       'Zum Ändern des Textes ist die Verwaltungsberechtigung nötig.',
-    insertVariable: 'Variable einfügen:',
+    insertVariable: 'Variable einfügen',
     keepEditing: 'Weiter bearbeiten',
     kind: 'Benachrichtigungsart',
     noChannel: 'Kein Kanal',
@@ -422,156 +424,6 @@ const deDE: LocaleResource<typeof enUS> = {
     pageOf: 'Seite {{page}} von {{pageCount}}',
     rowsPerPage: 'Zeilen pro Seite',
     selectedCount: '{{selected}} von {{total}} Zeile(n) ausgewählt.',
-  },
-  configForms: {
-    section: {
-      title: 'Benachrichtigungskanäle',
-      description:
-        'Die Kanäle, über die Benachrichtigungen versendet werden; der In-App-Posteingang ist eingebaut',
-      channels: 'Benachrichtigungskanäle',
-    },
-    builtIn: {
-      title: 'Eingebaute Kanäle',
-      description:
-        'Immer verfügbar. Sie lassen sich hier weder ändern noch entfernen.',
-      protected: 'Eingebaut und geschützt',
-      plugin:
-        'Von einem Plugin bereitgestellt und in dessen eigenem Abschnitt konfiguriert',
-      view: 'Anzeigen',
-    },
-    variants: {
-      email: {
-        title: 'E-Mail',
-        description: 'Versendet über einen System-Mailabsender',
-        hint: 'Wählen Sie einen Absender aus den System-Mailabsendern (mailers). Absender werden dort hinzugefügt und geändert; dieser Kanal verweist nur auf einen.',
-      },
-      smtp: {
-        title: 'SMTP',
-        description: 'Ein eigener SMTP-Server',
-        hint: 'Für einen Kanal mit eigenem SMTP-Server. Wenn mehrere Funktionen Mails senden, besser ein E-Mail-Kanal mit gemeinsamem Absender.',
-      },
-      resend: {
-        title: 'Resend',
-        description: 'Die E-Mail-API von Resend',
-        hint: 'Erstellen Sie im Resend-Dashboard einen API-Schlüssel und verifizieren Sie die Domain der Absenderadresse.',
-      },
-      sms: {
-        title: 'SMS',
-        description: 'SMS von Alibaba Cloud oder Tencent Cloud',
-        hint: 'Wählen Sie den Dienst und tragen Sie dessen Zugangsdaten unter aliyun oder tencent ein. Jede Benachrichtigungsart braucht eine genehmigte Vorlage: Setzen Sie templates.<kind>.templateId und templates.<kind>.params.<name> für ihre Parameter.',
-      },
-      'feishu-webhook': {
-        title: 'Feishu-Webhook',
-        description: 'Ein Feishu-Gruppenbot',
-        hint: 'Fügen Sie der Feishu-Gruppe einen eigenen Bot hinzu und fügen Sie seine Webhook-URL ein. Bei aktiver Signaturprüfung auch das Signaturgeheimnis setzen.',
-      },
-      'dingtalk-webhook': {
-        title: 'DingTalk-Webhook',
-        description: 'Ein DingTalk-Gruppenroboter',
-        hint: 'Fügen Sie der DingTalk-Gruppe einen eigenen Roboter hinzu und fügen Sie seine Webhook-URL ein. Wenn der Roboter signiert, auch das Signaturgeheimnis setzen.',
-      },
-      'wecom-webhook': {
-        title: 'WeCom-Webhook',
-        description: 'Ein WeCom-Gruppenroboter',
-        hint: 'Fügen Sie in WeCom einen Gruppenroboter hinzu und fügen Sie seine Webhook-URL ein, die mit https://qyapi.weixin.qq.com/ beginnt.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Aktiviert',
-        description: 'Benachrichtigungen werden über diesen Kanal versendet.',
-      },
-      mailer: {
-        title: 'Mailabsender',
-        description:
-          'Der Eintrag der System-Mailabsender, über den dieser Kanal sendet.',
-      },
-      from: {
-        title: 'Von',
-        description: 'Etwa NocoBase <noreply@example.com>.',
-      },
-      replyTo: {
-        title: 'Antwortadresse',
-      },
-      host: {
-        title: 'SMTP-Host',
-      },
-      port: {
-        title: 'SMTP-Port',
-      },
-      secure: {
-        title: 'Direktes TLS',
-        description: 'Verbindet von Anfang an mit TLS, meist über Port 465.',
-      },
-      authUser: {
-        title: 'Benutzername',
-      },
-      authPass: {
-        title: 'Passwort',
-        description:
-          'Wird verschlüsselt gespeichert. Beim Bearbeiten leer lassen, um das aktuelle zu behalten.',
-      },
-      apiKey: {
-        title: 'API-Schlüssel',
-        description:
-          'Wird verschlüsselt gespeichert. Beim Bearbeiten leer lassen, um den aktuellen zu behalten.',
-      },
-      service: {
-        title: 'SMS-Dienst',
-        description:
-          'aliyun oder tencent; die passenden Zugangsdaten eintragen.',
-      },
-      signName: {
-        title: 'Signatur',
-        description: 'Die genehmigte SMS-Signatur.',
-      },
-      templateId: {
-        title: 'Vorlagen-ID',
-        description: 'Die genehmigte Vorlage für diese Benachrichtigungsart.',
-      },
-      templateParam: {
-        title: 'Vorlagenparameter',
-        description:
-          'Füllt einen Vorlagenparameter mit einem Wert der Benachrichtigung.',
-      },
-      aliyunAccessKeyId: {
-        title: 'Alibaba Cloud AccessKey-ID',
-      },
-      aliyunAccessKeySecret: {
-        title: 'Alibaba Cloud AccessKey-Secret',
-      },
-      aliyunEndpoint: {
-        title: 'Alibaba Cloud Endpoint',
-      },
-      aliyunRegionId: {
-        title: 'Alibaba Cloud Region',
-      },
-      tencentSecretId: {
-        title: 'Tencent Cloud SecretId',
-      },
-      tencentSecretKey: {
-        title: 'Tencent Cloud SecretKey',
-      },
-      tencentSdkAppId: {
-        title: 'SMS-SdkAppId',
-        description: 'Die ID der SMS-Anwendung in der Tencent-Cloud-Konsole.',
-      },
-      tencentEndpoint: {
-        title: 'Tencent Cloud Endpoint',
-      },
-      tencentRegion: {
-        title: 'Tencent Cloud Region',
-      },
-      webhookUrl: {
-        title: 'Webhook-URL',
-        description:
-          'Wird verschlüsselt gespeichert, da sie das Token des Bots enthält.',
-      },
-      secret: {
-        title: 'Signaturgeheimnis',
-        description: 'Nur wenn der Bot Signaturen prüft.',
-      },
-    },
   },
 };
 

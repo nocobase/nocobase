@@ -131,7 +131,7 @@ function: Notification delivery and inbox
   {
     "key": "notifications.kind-text-discard",
     "title": "An administrator leaves a notification kind with unsaved text",
-    "expected": "Closing the drawer or switching its language with unsaved text asks to discard the changes first; Keep editing leaves the text as typed."
+    "expected": "Closing the drawer or switching the language or channel prompts the administrator to discard unsaved changes. Keep editing preserves the current draft."
   },
   {
     "key": "notifications.kind-text-restore",
@@ -139,11 +139,61 @@ function: Notification delivery and inbox
     "expected": "After confirming, the custom title and body are removed and the drawer reads Using the built-in text."
   },
   {
+    "key": "notifications.insert-variable",
+    "title": "An administrator inserts variables into a notification title and body",
+    "expected": "Each field’s Insert variable menu places the selected variable at that field’s cursor or replaces its selection, even if the other field had focus. The saved channel preview shows the sample values in those positions."
+  },
+  {
+    "key": "notifications.channel-template",
+    "title": "An administrator customizes the English email for a notification kind",
+    "expected": "The saved email preview shows the edited text with sample values. The in-app message and emails in other languages keep their original text.",
+    "permission": true
+  },
+  {
+    "key": "notifications.channel-restore",
+    "title": "An administrator restores one channel’s default message",
+    "expected": "The selected channel and language show the built-in text again. Other custom versions remain available."
+  },
+  {
+    "key": "notifications.channel-conflict",
+    "title": "An administrator avoids overwriting a newer template",
+    "expected": "A stale save for the same channel and language preserves the draft and offers Reload to view the latest saved text."
+  },
+  {
+    "key": "notifications.email-manual-link",
+    "title": "A recipient reads a notification whose email template omits the record link",
+    "expected": "The email contains the template text without a link, even when the notification has a destination.",
+    "requires": ["mail"]
+  },
+  {
     "key": "notifications.test-channel",
     "title": "An administrator sends a test notification",
     "expected": "The test dialog says who receives the test and cannot be closed while sending; afterwards the channel's last-24-hour counts and the delivery log include the test.",
     "permission": true,
     "requires": ["mail"]
+  },
+  {
+    "key": "notifications.email-route",
+    "title": "An assignee opens a task from the assignment email",
+    "expected": "The email's Open task link opens the assigned task under the app's public base path.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "notifications.email-url",
+    "title": "A recipient follows an external link from a notification email",
+    "expected": "The external link appears where the template places it in the text, with no extra link at the end.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "notifications.email-missing-origin",
+    "title": "A recipient receives a notification when the app has no valid public origin",
+    "expected": "The email arrives with its message intact and no link to the internal route.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "notifications.email-origin-warning",
+    "title": "An administrator finds out why emails lack links to the app",
+    "expected": "The email channel recommends setting app.publicOrigin or APP_PUBLIC_ORIGIN and its Test button remains available."
   },
   {
     "key": "notifications.email-burst",

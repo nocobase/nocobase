@@ -9,7 +9,7 @@ description: Let a plugin change its own settings at runtime through app.config,
 
 The plugin changes two sections itself, because no other plugin owns them: `client` and `i18n`, on one page, Interface and appearance (`/settings/appearance`, `/api/config/appearance`), in the Application & appearance category of System settings. Grant a role the page (`settings.appearance`) with `read` on `config.appearance` and, to change the settings, `manage`. Do not build another page for these settings.
 
-Everything else it only reads: `GET /api/config` lists every setting with its source, `GET /api/config/status` reports every instance, and the read-only page at `/settings/config` shows both. No menu links to that page, so do not link to it from another page. That page and both `GET` routes are open to every signed-in person, with no permission to grant, and the routes reject scoped API keys, service-account keys and the built-in Agent's run credential. Declare a field that must not be shown to them as `secret`.
+For other sections, use the owning plugin's settings page or run `pnpm nocobase config list --json` and `pnpm nocobase config get <path> --explain --json` locally. Declare sensitive fields as `secret`. Check running instances with `pnpm nocobase config status --json`.
 
 Never read or write `configEntries`, `configMeta` or `configNodes` directly. Leave bootstrap settings and changes that require redeployment to the deployment owner. For `defineAppConfig` declarations and the general `pnpm nocobase config` workflow, see `references/configuration.md` in `nocobase-app-plugin-development` and `references/cli.md` in `nocobase-app-development`.
 
@@ -24,7 +24,7 @@ Never read or write `configEntries`, `configMeta` or `configNodes` directly. Lea
 
 Give each instance a distinct `config.node.id` (`APP_CONFIG_NODE_ID`) or leave it unset to generate one. Each instance sends a heartbeat every minute. After three minutes without one it counts as offline. A clean shutdown removes the node and stale records expire after a day.
 
-A changed store revision triggers a notification. The default `inProcess` notifier reaches only its own process, so multiple online instances produce `CONFIG_NOTIFIER_LOCAL` in the status response. Other processes rely on revision polling every `config.sync.pollIntervalMs` milliseconds (`APP_CONFIG_SYNC_POLL_MS`, default `30000`). Setting it to `0` disables this fallback.
+A changed store revision triggers a notification. The default `inProcess` notifier reaches only its own process, so multiple online instances produce `CONFIG_NOTIFIER_LOCAL` in the output of `config status`. Other processes rely on revision polling every `config.sync.pollIntervalMs` milliseconds (`APP_CONFIG_SYNC_POLL_MS`, default `30000`). Setting it to `0` disables this fallback.
 
 For prompt cross-process delivery, resolve `configNotifierRegistryToken` in a provider's `register()`, call `registry.register(name, factory, { sharing: 'shared' })` for an adapter that reaches every instance, and select its name with `config.notifier.adapter`. Publish change notifications without values. For coordinated restarts, the Host or cluster plugin supplies `restartOrchestratorToken`. Import both tokens from `@nocobase/app-server/config`. Check each online node for the current revision, errors and pending restarts after a change.
 

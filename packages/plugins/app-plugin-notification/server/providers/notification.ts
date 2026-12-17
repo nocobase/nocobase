@@ -28,6 +28,7 @@ import type {
 
 export interface NotificationProviderApplicationConfig {
   readonly app: {
+    readonly publicOrigin?: string;
     readonly publicBasePath: string;
   };
   readonly notification?: NotificationConfigInput;
@@ -103,6 +104,8 @@ export class NotificationProvider<
             module: 'notification',
           }),
         config: configuration(),
+        publicOrigin: this.app.config.get<string>('app.publicOrigin'),
+        publicBasePath: this.app.config.get<string>('app.publicBasePath'),
         registry,
         kinds,
         ...(container.has(i18nToken)

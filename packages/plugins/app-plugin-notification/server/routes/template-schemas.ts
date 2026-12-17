@@ -17,9 +17,18 @@ export const templateQuery: z.ZodObject<{
   category: z.string().max(200).optional(),
   channel: z.string().max(200).optional(),
 });
+export const kindChannelQuery: z.ZodObject<{
+  channelType: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  channelType: z.string().min(1).max(64).optional().meta({
+    description:
+      'A channel type declared by this kind, such as email. Channel-specific editions default to the first declared type.',
+  }),
+});
 export const previewInput: z.ZodObject<
   {
     locale: z.ZodString;
+    channelType: z.ZodOptional<z.ZodString>;
     draft: z.ZodOptional<
       z.ZodObject<
         {
@@ -32,6 +41,7 @@ export const previewInput: z.ZodObject<
   },
   z.core.$strict
 > = z.strictObject({
+  ...kindChannelQuery.shape,
   locale: z.string().min(1).max(50),
   draft: z
     .strictObject({
@@ -74,10 +84,18 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
     recipients: templateTextSchema,
     businessRule: templateTextSchema,
     locales: z.array(z.string()),
+    templateByChannel: z.boolean().optional().meta({
+      description:
+        'Each declared channel type has its own application defaults and revision per locale.',
+    }),
     localeMode: z.enum(['separate', 'combined']),
     languagePolicy: templateTextSchema,
     variables: z.array(
-      z.object({ name: z.string(), description: templateTextSchema }),
+      z.object({
+        name: z.string(),
+        description: templateTextSchema,
+        group: templateTextSchema.optional(),
+      }),
     ),
     channels: z.array(
       z.object({
@@ -117,6 +135,10 @@ export const previewSchema: z.ZodType<NotificationTemplatePreview> = z
       })
       .optional(),
     synthetic: z.literal(true),
+    channelType: z
+      .string()
+      .optional()
+      .meta({ description: 'Channel type used for this preview.' }),
     requestedLocale: z.string(),
     effectiveLocale: z.string(),
     content: templateContentSchema,

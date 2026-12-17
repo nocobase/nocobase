@@ -1,18 +1,26 @@
+import type {
+  AppConfigItem,
+  NamedEntryInspection,
+} from '@nocobase/app-server/config';
 import { joinBasePath } from '@nocobase/app-server/support';
 import { isDeepStrictEqual } from 'node:util';
 
 import {
   DEFAULT_MAIL_CONFIG,
-  mailSectionEnvironmentMappings,
+  DEFAULT_MAIL_OAUTH_RETURN_PATH,
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailOAuthCallbackUrl,
   type MailConfig,
 } from './config.js';
 import { type MailProviderAccountCount } from './contracts/persistence.js';
+import { BUILT_IN_PROVIDER_TYPES } from './provider-settings.js';
 import {
   type MailProviderServerSummary,
   type MailProviderSettingsSummary,
   type MailProviderView,
+  type MailSettingsConfiguration,
+  type MailSettingsProviderType,
+  type MailSettingsProviderView,
   type MailSettingSource,
   type MailSettingsOverview,
   type MailSettingValue,
@@ -27,17 +35,16 @@ export interface MailSettingsOverviewInput {
   readonly origin: string;
   readonly publicBasePath: string;
   readonly credentialVault: 'builtin' | 'application';
-  /** The process environment, to tell a value set by an `MAIL_*` variable apart. */
-  readonly env?: Readonly<Record<string, string | undefined>>;
   /**
-   * The configuration's layers as the application merged them (`AppConfig.layers()`): what its code declares and what
-   * its configuration files and environment supply. Absent when the configuration cannot tell them apart, and every
-   * value not set by an environment variable is then reported with an unknown source.
+   * Every configuration leaf as the configuration itself reports it (`AppConfig.items()`): where its value comes from
+   * and whether a saved one would apply. Absent when the configuration cannot tell, and every source is then unknown.
    */
-  readonly layers?: {
-    readonly defaults: Readonly<Record<string, unknown>>;
-    readonly overrides: Readonly<Record<string, unknown>>;
-  };
+  readonly items?: readonly AppConfigItem[];
+  readonly providerInspections?: readonly NamedEntryInspection[];
+  /** How the settings can be changed at runtime; absent when they cannot. */
+  readonly configuration?: MailSettingsConfiguration;
+  /** The types a Provider can be added as; empty while the deployment locks adding one. */
+  readonly providerTypes?: readonly MailSettingsProviderType[];
 }
 
 /**
@@ -49,29 +56,28 @@ export function buildMailSettingsOverview(
   input: MailSettingsOverviewInput,
 ): MailSettingsOverview {
   const { config, accountCounts } = input;
-  const env = input.env ?? {};
-  const overrides = mailSection(input.layers?.overrides);
-  const declared = mailSection(input.layers?.defaults);
-  // Decided by where the key is written, never by comparing values: `logRetentionDays: 90` in config.yml is configured
-  // even though it equals the default.
-  const source = (path: keyof MailConfig): MailSettingSource => {
-    for (const [variable, mapping] of Object.entries(
-      mailSectionEnvironmentMappings,
-    ))
-      if (mapping.path === path && env[variable]?.trim()) return 'environment';
-    if (!input.layers) return 'unknown';
-    if (overrides?.[path] !== undefined) return 'config';
-    if (
-      declared?.[path] !== undefined &&
-      !isDeepStrictEqual(declared[path], DEFAULT_MAIL_CONFIG[path])
-    )
-      return 'code';
-    return 'default';
-  };
+  const items = new Map(input.items?.map((item) => [item.path, item]));
   const setting = <T>(
     path: keyof MailConfig,
     value: T,
-  ): MailSettingValue<T> => ({ value, source: source(path) });
+  ): MailSettingValue<T> => {
+    const item = items.get(`mail.${path}`);
+    return {
+      value,
+      source: !input.items
+        ? 'unknown'
+        : // A value the code gives is only the default while it is Mail's own.
+          !item || item.source === 'defaults'
+          ? isDeepStrictEqual(config[path], DEFAULT_MAIL_CONFIG[path])
+            ? 'default'
+            : 'code'
+          : ITEM_SOURCES[item.source],
+      ...(item?.source === 'env' && item.variable
+        ? { variable: item.variable }
+        : {}),
+      ...(item?.editable ? { editable: true } : {}),
+    };
+  };
 
   const countsOf = (name: string, type: string) =>
     accountCounts.filter(
@@ -83,11 +89,14 @@ export function buildMailSettingsOverview(
       .reduce((sum, count) => sum + count.count, 0);
 
   return {
+    ...(input.configuration ? { configuration: input.configuration } : {}),
+    ...(input.providerTypes ? { providerTypes: input.providerTypes } : {}),
     providers: input.providers.map((provider) => {
       const counts = countsOf(provider.name, provider.type);
       return {
         name: provider.name,
         type: provider.type,
+        ...(provider.title ? { title: provider.title } : {}),
         label: provider.label,
         ...(provider.connection ? { connection: provider.connection } : {}),
         capabilities: Object.fromEntries(
@@ -103,6 +112,9 @@ export function buildMailSettingsOverview(
           .filter((count) => count.status === 'reauthorizationRequired')
           .reduce((sum, count) => sum + count.count, 0),
         enabled: provider.enabled !== false,
+        ...(provider.configured === false
+          ? {}
+          : providerChanges(provider, input)),
         settings: summarizeProviderSettings(
           provider.configured === false
             ? undefined
@@ -133,10 +145,11 @@ export function buildMailSettingsOverview(
       oauthReturnUrl: setting(
         'oauthReturnUrl',
         appUrl(
-          config.oauthReturnUrl ?? DEFAULT_MAIL_CONFIG.oauthReturnUrl ?? '/',
+          config.oauthReturnUrl?.trim() || DEFAULT_MAIL_OAUTH_RETURN_PATH,
           input.publicBasePath,
         ),
       ),
+      pushEnabled: setting('pushEnabled', config.pushEnabled !== false),
       pushWebhookUrl: setting(
         'pushWebhookUrl',
         config.pushWebhookUrl?.trim() || null,
@@ -152,6 +165,31 @@ export function buildMailSettingsOverview(
         source: input.credentialVault === 'application' ? 'code' : 'default',
       },
     },
+  };
+}
+
+const ITEM_SOURCES: Readonly<
+  Record<Exclude<AppConfigItem['source'], 'defaults'>, MailSettingSource>
+> = {
+  env: 'environment',
+  store: 'store',
+  deployment: 'config',
+  runtime: 'code',
+};
+
+function providerChanges(
+  { name, type }: MailProviderView,
+  { configuration, providerInspections }: MailSettingsOverviewInput,
+): Pick<MailSettingsProviderView, 'editable' | 'deletable' | 'readonlyFields'> {
+  if (!configuration?.storeEnabled) return {};
+  const entry = providerInspections?.find((item) => item.name === name);
+  if (!entry) return {};
+  const { editable, deletable, readonlyFields } = entry;
+  return {
+    ...(BUILT_IN_PROVIDER_TYPES.has(type) && editable
+      ? { editable: true, ...(readonlyFields.length ? { readonlyFields } : {}) }
+      : {}),
+    ...(deletable ? { deletable: true } : {}),
   };
 }
 
@@ -185,7 +223,9 @@ export function summarizeProviderSettings(
   const quotaSummary = quota
     ? defined({
         projectId:
-          typeof quota.projectId === 'string' ? quota.projectId : undefined,
+          typeof quota.projectId === 'string' && quota.projectId.trim()
+            ? quota.projectId
+            : undefined,
         unitsPerUserPerMinute: number(quota.unitsPerUserPerMinute),
         unitsPerProjectPerMinute: number(quota.unitsPerProjectPerMinute),
       })
@@ -243,18 +283,6 @@ function defined<T extends Record<string, unknown>>(value: T): Partial<T> {
   return Object.fromEntries(
     Object.entries(value).filter(([, item]) => item !== undefined),
   ) as Partial<T>;
-}
-
-/** The `mail` section of one configuration layer, when it has one. */
-function mailSection(
-  layer: Readonly<Record<string, unknown>> | undefined,
-): Readonly<Record<string, unknown>> | undefined {
-  const section = layer?.mail;
-  return typeof section === 'object' &&
-    section !== null &&
-    !Array.isArray(section)
-    ? (section as Readonly<Record<string, unknown>>)
-    : undefined;
 }
 
 /** An app-local path below the public base path; an absolute URL as it is. */

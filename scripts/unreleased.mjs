@@ -367,7 +367,7 @@ async function prepare(options) {
   );
   // Build with normal dependency resolution before using the empty isolated registry.
   console.log('Building publishable workspace packages...');
-  run('pnpm', ['-r', '--filter', '!@nocobase/docs', '--if-present', 'build'], {
+  run('pnpm', ['-r', '--if-present', 'build'], {
     env: { ...process.env, NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD: '1' },
   });
   const env = registryEnv(state);

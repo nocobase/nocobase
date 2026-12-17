@@ -143,6 +143,12 @@ class BaseOperators implements EmptyFilterOperators {
 }
 
 class StringOperators extends BaseOperators implements StringFilterOperators {
+  in(
+    values: FilterOperand<readonly FilterOperand<string>[]>,
+  ): FilterConditionNode {
+    return condition(this.path, this.group, '$in', values);
+  }
+
   includes(
     value: FilterOperand<string>,
     options?: StringFilterOptions,
@@ -198,6 +204,12 @@ class StringOperators extends BaseOperators implements StringFilterOperators {
 }
 
 class NumberOperators extends BaseOperators implements NumberFilterOperators {
+  in(
+    values: FilterOperand<readonly FilterOperand<number | string>[]>,
+  ): FilterConditionNode {
+    return condition(this.path, this.group, '$in', values);
+  }
+
   eq(value: FilterOperand<number | string | null>): FilterConditionNode {
     return condition(this.path, this.group, '$eq', value);
   }

@@ -21,8 +21,7 @@ const {
   cleanTitle,
   CONVERSATION_TITLE_MAX,
   PANEL_CHAT_SOURCES,
-  isReasoningLevel,
-  CHAT_AGENT_SCOPE,
+  chatAgentOptions,
   invalid,
   tags,
   ConversationDetailSchema,
@@ -52,7 +51,7 @@ const agentsCreateConversation: AppApiRouteContribution<AppPluginApplication> =
           },
         }),
         description:
-          'Creates an OnlineAgent session without sending input. Configuration defaults are resolved once; original model columns remain authoritative. 403 when the agent (named, or the default it goes to) is limited to roles the caller has none of.',
+          'Creates an OnlineAgent session without sending input. Pass a Chat Agent ID to use its native model and defaults, or online with selectedModel. A conflicting selectedModel or a project on a Chat Agent returns 400. Configuration defaults are resolved once; original model columns remain authoritative. 403 when the agent (named, or the default it goes to) is limited to roles the caller has none of.',
         responses: {
           201: dataResponse(ConversationDetailSchema, 'Created.'),
           400: conversationConflict('No chat agent is available'),
@@ -81,17 +80,14 @@ const agentsCreateConversation: AppApiRouteContribution<AppPluginApplication> =
                 !conversations.sources.has(request.source)
               )
                 throw invalid('Unknown conversation source.');
-              if (
-                request.projectId &&
-                (request.agentId ?? request.config?.agentId ?? 'online') ===
-                  'online'
-              )
+              const requested = request.agentId ?? request.config?.agentId;
+              const online = !requested || requested === 'online';
+              if (request.projectId && online)
                 throw invalid(
                   'Only Runner conversations can select a project.',
                 );
-              const requested = request.agentId ?? request.config?.agentId;
-              if (requested) await mayChatWith(context, requested);
-              else {
+              const named = await mayChatWith(context, requested);
+              if (!requested) {
                 // The default it will go to: the caller's own, else the team's.
                 const own = await chat.preferences(me(context));
                 await mayChatWith(
@@ -100,51 +96,35 @@ const agentsCreateConversation: AppApiRouteContribution<AppPluginApplication> =
                 );
               }
               const source = request.source ?? 'panel';
-              const online =
-                (request.agentId ?? request.config?.agentId ?? 'online') ===
-                'online';
-              // A chat-panel chat answers with a Chat Agent: its model, thinking level, web search and the default
-              // skills. An application's own chats (other sources) and a chat whose scope gives its models pick their
-              // models themselves, as they continue.
-              const chatAgent =
-                online &&
-                PANEL_CHAT_SOURCES.has(source) &&
-                !(await services.onlineAgent.scopesModel(
-                  trusted(context),
-                  { ...request.config, source },
-                  'http',
-                ))
+              // A named Chat Agent chooses its own model even outside the panel. Other application
+              // sources and model-scoped chats retain their own selection.
+              const direct = named?.source === 'service' && named.chat;
+              const chatAgent = direct
+                ? await chatAgentFor(context, direct)
+                : online &&
+                    PANEL_CHAT_SOURCES.has(source) &&
+                    !(await services.onlineAgent.scopesModel(
+                      trusted(context),
+                      { ...request.config, source },
+                      'http',
+                    ))
                   ? await chatAgentFor(context, request.selectedModel)
                   : null;
-              const chatConfig = chatAgent?.chat
-                ? {
-                    ...(request.config?.thinking === undefined &&
-                    isReasoningLevel(chatAgent.chat.effort)
-                      ? { thinking: chatAgent.chat.effort }
-                      : {}),
-                    ...(chatAgent.chat.webSearch ? {} : { webSearch: false }),
-                    // The team's default skills, through a scope: a request cannot name skills itself.
-                    extraScope: [CHAT_AGENT_SCOPE],
-                  }
-                : {};
+              const options = {
+                ...request.config,
+                ...(request.agentId ? { agentId: request.agentId } : {}),
+                selectedModel: request.selectedModel,
+                projectId: request.projectId,
+                effort: request.effort,
+                source,
+                title: title?.text || undefined,
+                showInChatList: request.showInChatList,
+              };
               const agent = await services.onlineAgent.realtime(
                 trusted(context),
-                {
-                  ...request.config,
-                  ...chatConfig,
-                  ...(request.agentId ? { agentId: request.agentId } : {}),
-                  selectedModel: chatAgent?.chat
-                    ? {
-                        modelService: chatAgent.chat.modelService,
-                        model: chatAgent.chat.model,
-                      }
-                    : request.selectedModel,
-                  projectId: request.projectId,
-                  effort: request.effort,
-                  source: request.source ?? 'panel',
-                  title: title?.text || undefined,
-                  showInChatList: request.showInChatList,
-                },
+                chatAgent?.chat
+                  ? chatAgentOptions(options, chatAgent.chat)
+                  : options,
                 'http',
               );
               return conversations.get(me(context), agent.sessionId);

@@ -68,7 +68,13 @@ const route: AppApiRouteContribution<
       }),
       resolveTargets: (_result, context) => {
         const saved = context.get(TEMPLATE_AUDIT_KEY as never) as
-          { kind: string; locale: string; revision: number } | undefined;
+          | {
+              kind: string;
+              locale: string;
+              revision: number;
+              channelType?: string;
+            }
+          | undefined;
         return saved
           ? { targets: [{ collection: 'notificationKinds', key: saved }] }
           : undefined;
@@ -80,7 +86,7 @@ const route: AppApiRouteContribution<
       summary:
         'Update application defaults for a notification kind and language',
       operationId: 'notificationsUpdateKindTemplate',
-      description: `Saves the application's title and body for one language; the signed-in user is passed to the kind's owner as who saved them. ${manageAccess}`,
+      description: `Saves the application's title and body for one language and optionally one declared channel type. The signed-in user is passed to the kind's owner as who saved them. ${manageAccess}`,
       responses: {
         200: dataResponse(z.literal(true)),
         409: apiErrorResponse(409, 'The default changed since it was read.'),
@@ -90,11 +96,17 @@ const route: AppApiRouteContribution<
     apiValidator('param', kindParams),
     apiValidator('json', templateUpdateInput),
     async (context) => {
-      const { locale, revision, overrides } = context.req.valid('json');
+      const { locale, revision, overrides, channelType } =
+        context.req.valid('json');
       const kind = context.req.valid('param').kindId;
       context.set(
         TEMPLATE_AUDIT_KEY as never,
-        { kind, locale, revision } as never,
+        {
+          kind,
+          locale,
+          revision,
+          ...(channelType !== undefined && { channelType }),
+        } as never,
       );
       const result = await kinds().saveTemplate(
         kind,
@@ -102,6 +114,7 @@ const route: AppApiRouteContribution<
         overrides,
         revision,
         { userId: context.get('auth')!.user.id },
+        channelType,
       );
       if (result === 'unavailable') return kindNotFound(context as Context);
       if (result !== 'saved')

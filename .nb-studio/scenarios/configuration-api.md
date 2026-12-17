@@ -1,5 +1,5 @@
 ---
-function: Runtime configuration API and store commands
+function: Runtime configuration and local CLI commands
 ---
 
 ```json
@@ -7,8 +7,7 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.discover-groups",
     "title": "An administrator discovers available configuration options in a new application",
-    "expected": "The configuration response includes empty mail providers, supported disk types, read-only backends and database connections, and indicates whether credentials can be saved. View-only users see all groups as read-only.",
-    "permission": true
+    "expected": "`nocobase config manifest --json` lists the declared rules and variants, including provider and disk options. `nocobase config list --json` identifies which current values the store can change."
   },
   {
     "key": "configuration-api.default-disk",
@@ -23,7 +22,7 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.disk-credentials",
     "title": "An administrator updates an S3 disk without reentering the access keys",
-    "expected": "The edited disk keeps its credentials when the administrator submits [redacted], and the configuration response never shows either key."
+    "expected": "The edited disk keeps its credentials when the operator supplies [redacted]. Neither access key appears in `nocobase config get drive --json`."
   },
   {
     "key": "configuration-api.role-disk",
@@ -38,13 +37,17 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.named-entries",
     "title": "An administrator adds a mailer, a notification channel, and a mail provider without editing deployment files",
-    "expected": "The preview leaves the revision unchanged. After saving and restarting, the configured names appear with credentials masked and the selected default mailer is enabled.",
-    "permission": true
+    "expected": "A dry run leaves the revision unchanged. After the store write and restart, `nocobase config get` shows the configured names and selected default mailer with credentials masked."
   },
   {
     "key": "configuration-api.replace-entry",
     "title": "An administrator switches a named mailer from SMTP to Resend",
     "expected": "A direct provider edit is refused. Replacing the mailer removes the stored SMTP host and credentials, and only the Resend fields remain after restart."
+  },
+  {
+    "key": "configuration-api.variant-alias",
+    "title": "An operator updates a provider setting under its alternative name",
+    "expected": "The store accepts the alternative name for a writable field and masks the saved secret. A field locked or marked read-only under its original name remains protected."
   },
   {
     "key": "configuration-api.keep-entry-secret",
@@ -59,7 +62,7 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.reset-entry",
     "title": "An operator removes all runtime overrides for a named entry",
-    "expected": "After restart, a store-only entry disappears and a deployed entry uses its file or environment values again. The built-in inbox cannot be removed."
+    "expected": "After `nocobase config unset <path> --entry --target store` and a restart, a store-only entry disappears and a deployed entry uses its file or environment values again. The built-in inbox stays protected."
   },
   {
     "key": "configuration-api.cli-sign-in",
@@ -94,7 +97,7 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.logging-types",
     "title": "An administrator identifies which unset logging options can be edited",
-    "expected": "The configuration list shows the console and file switches as editable booleans and the retention and size limits as editable numbers, even when their values are null."
+    "expected": "`nocobase config manifest --section logging` identifies boolean switches and numeric limits. `nocobase config list --section logging --json` shows whether the store can change each value."
   },
   {
     "key": "configuration-api.restart-settings",
@@ -104,28 +107,28 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.list-items",
     "title": "An administrator reviews the application configuration and where each value comes from",
-    "expected": "`GET /api/config` lists every value with its source, deployment source name or environment variable, default value and status; secrets read [redacted] and read-only values give a reason."
+    "expected": "`nocobase config list --json` shows each value with its source, status and available store actions. Deployment files and environment variables are identified by name when available. Secret values appear as [redacted]."
   },
   {
     "key": "configuration-api.channel-credentials",
     "title": "An administrator reads and exports the configuration of notification channels with custom names",
-    "expected": "For channels under any name, including one with a dot such as ops.cn, no webhook URL, signing secret, mail password, API key or SMS access key appears in plain text: `GET /api/config` and `nocobase config get` show them as [redacted], and `nocobase config store export` carries them only sealed, or lists them as omitted when no secrets keys are available."
+    "expected": "For channels with custom names such as ops.cn, `nocobase config get notification --json` masks webhook URLs, signing secrets, mail passwords and API keys. `nocobase config store export` seals those values or lists them as omitted when keys are unavailable."
   },
   {
     "key": "configuration-api.permissions",
     "permission": true,
-    "title": "Every signed-in person can read the configuration over the API",
-    "expected": "Any signed-in user reads the configuration with secrets redacted; a scoped API key or a service account's key gets 403 and a signed-out request gets 401. `PATCH /api/config` and `POST /api/config/restart` answer 404 for everyone."
+    "title": "A caller checks whether the former configuration endpoints are still available",
+    "expected": "`GET /api/config`, `GET /api/config/status`, `PATCH /api/config` and `POST /api/config/restart` return 404 for anonymous visitors, signed-in users and API keys. No configuration values or node details are returned."
   },
   {
     "key": "configuration-api.change-live",
     "title": "An operator changes the log level of a running application after a dry run",
-    "expected": "`config set logging.level=debug --target store --dry-run` changes nothing; without `--dry-run` it reports takesEffect now, the instance logs at the new level and `GET /api/config` shows the item customized with its default."
+    "expected": "`nocobase config set logging.level=debug --target store --dry-run` leaves the revision unchanged. The write reports takesEffect now, the instance logs at the new level and `nocobase config list --status customized --json` shows the new level and its base value."
   },
   {
     "key": "configuration-api.shadowed-by-env",
     "title": "An administrator stores a value that an environment variable controls",
-    "expected": "The write is saved but reports takesEffect shadowed with the variable name; the item keeps the environment value, shows lockedByEnv and lists the stored value."
+    "expected": "The write reports takesEffect shadowed and names the variable. `nocobase config get <path> --json` shows the environment value, lockedByEnv status and the stored override."
   },
   {
     "key": "configuration-api.idempotent-write",
@@ -140,17 +143,17 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.restart",
     "title": "An administrator checks which settings wait for a restart",
-    "expected": "`GET /api/config` shows the value still in use with the value after the restart beside it, and `/api/config/status` lists the instances waiting for the restart; after each instance restarts, nothing waits any more."
+    "expected": "`nocobase config get <path> --explain` shows the saved setting and its apply policy. `nocobase config status --json` lists the instances waiting for a restart. After they restart, the path disappears from their pending lists."
   },
   {
     "key": "configuration-api.cluster-sync",
     "title": "An administrator changes a live setting while several instances share the database",
-    "expected": "Every instance applies the value after the notification or within the poll interval, and `/api/config/status` shows all online instances on the latest revision."
+    "expected": "Every instance applies the value after the notification or within the poll interval. `nocobase config status --json` shows all online instances on the latest store revision."
   },
   {
     "key": "configuration-api.cluster-diverged",
     "title": "An operator checks whether instances run with the same deployment configuration",
-    "expected": "`/api/config/status` reports deploymentRevisionDiverged or envRevisionDiverged when an instance reads a different file or environment, and warns when several instances use a notifier that reaches only one process."
+    "expected": "`nocobase config status --json` reports deploymentRevisionDiverged or envRevisionDiverged when instances use different files or environments and warns when multiple instances rely on a local notifier."
   },
   {
     "key": "configuration-api.cli-store-write",

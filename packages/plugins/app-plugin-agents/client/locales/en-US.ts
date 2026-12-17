@@ -639,49 +639,6 @@ const pages = {
     page: 'Page {{page}} of {{pages}}',
     total: '{{count}} in total',
   },
-  configForms: {
-    section: {
-      title: 'AI agents',
-      description:
-        'How long agent runs and conversations are kept, and how runners reach this application',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: 'Run retention (days)',
-        description: 'How long finished runs are kept; 0 keeps them forever.',
-      },
-      runsRetryBaseDelayMs: {
-        title: 'Retry delay (ms)',
-        description:
-          'The first wait before a failed run is retried; later retries wait longer.',
-      },
-      archivedRetentionDays: {
-        title: 'Archived conversation retention (days)',
-        description:
-          'How long archived conversations are kept; 0 keeps them forever.',
-      },
-      runnersSweepIntervalMs: {
-        title: 'Runner check interval (ms)',
-        description: 'How often runners that stopped reporting are looked for.',
-      },
-      appId: {
-        title: 'Application ID',
-        description: 'The identity runners register this application under.',
-      },
-      appName: {
-        title: 'Application name',
-        description: 'The name runners show for this application.',
-      },
-      cliName: {
-        title: 'Command line name',
-        description: 'The command runners use to run this application’s CLI.',
-      },
-      cliPackageKind: {
-        title: 'Command line package',
-        description: 'Where runners install the command line from.',
-      },
-    },
-  },
 };
 
 /** The pages' texts with the permission titles the server registers (`shared/locales`). */

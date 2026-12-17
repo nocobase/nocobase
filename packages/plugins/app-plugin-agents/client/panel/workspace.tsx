@@ -470,11 +470,14 @@ function WorkspaceConversation({
           expanded={expanded}
           onClose={onClose}
           metadata={
-            detail ? (
+            !detail ? null : detail.mode === 'online' ? (
+              // The composer's agent menu already names an online conversation's agent.
+              (metadata?.(detail) ?? null)
+            ) : (
               <ConversationMetadata conversation={detail}>
                 {metadata?.(detail)}
               </ConversationMetadata>
-            ) : null
+            )
           }
           summary={
             detail && !(beside && details) ? (

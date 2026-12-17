@@ -16,6 +16,7 @@ import {
   isSecret,
   isVisibleConfigLeaf,
   resolveConfigStoreType,
+  type ConfigNamedEntryGroup,
   type AppConfigRules,
   type AppConfigItem,
   type AppConfigProvenance,
@@ -151,6 +152,7 @@ export const configWriteFlags: ConfigWriteFlags = {
 };
 
 export interface ConfigSnapshot {
+  readonly namedEntries?: readonly ConfigNamedEntryGroup[];
   readonly store: ReturnType<AppCommandRuntime['config']['status']>['store'];
   readonly storeRevision?: string;
   readonly defaults: ConfigMap;
@@ -342,6 +344,7 @@ function snapshot(
     provenance: config.provenance(),
     warnings,
     items: config.items(),
+    namedEntries: config.namedEntries(),
     layers: config.layers(),
     hiddenLayers: [...deployment.map(({ values }) => values), store, env],
   };
@@ -370,19 +373,24 @@ const SENSITIVE =
 
 export function sensitivePath(
   key: string,
-  config: Pick<ConfigSnapshot, 'rules'> | undefined,
+  config:
+    | (Pick<ConfigSnapshot, 'rules'> &
+        Partial<Pick<ConfigSnapshot, 'effective'>>)
+    | undefined,
   value?: ConfigValue,
 ): boolean {
   const [section, ...parts] = key.split('.');
   const rules = config?.rules.get(section);
   const relative = parts.join('.');
-  if (rules !== undefined && isSecret(rules, relative)) return true;
+  const sectionValue = config?.effective && valueAt(config.effective, section);
+  if (rules !== undefined && isSecret(rules, relative, sectionValue))
+    return true;
   // A malformed object in a scalar field must never make its raw keys visible.
   if (
     rules &&
     !isMapping(value) &&
     !Array.isArray(value) &&
-    isVisibleConfigLeaf(rules, relative)
+    isVisibleConfigLeaf(rules, relative, sectionValue)
   )
     return false;
   return [section, ...parts].some(
@@ -391,11 +399,11 @@ export function sensitivePath(
 }
 
 export function variableFor(
-  config: ConfigSnapshot | undefined,
+  config: Partial<Pick<ConfigSnapshot, 'variables'>> | undefined,
   key: string,
   includeDescendants = false,
 ): string | undefined {
-  if (!config) return undefined;
+  if (!config?.variables) return undefined;
   for (const [mapped, variable] of config.variables) {
     if (
       mapped === key ||

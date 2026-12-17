@@ -363,9 +363,11 @@ export function MailSignatureManager({
                         <span className='block truncate text-xs font-medium'>
                           {account.address}
                         </span>
-                        <span className='block truncate text-[11px] text-muted-foreground'>
-                          {account.displayName || account.provider.name}
-                        </span>
+                        {account.displayName ? (
+                          <span className='block truncate text-[11px] text-muted-foreground'>
+                            {account.displayName}
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                     <span className='flex shrink-0 items-center gap-2'>

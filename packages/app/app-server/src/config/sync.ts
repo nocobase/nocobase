@@ -180,7 +180,7 @@ export interface ConfigStatusWarning {
   readonly message: string;
 }
 
-/** The cluster-wide configuration state built from the node status table, for the status API and `config status`. */
+/** The cluster-wide configuration state built from the node status table, for synchronization and `config status`. */
 export interface ConfigClusterStatus {
   readonly storeRevision: string;
   readonly notifier: {

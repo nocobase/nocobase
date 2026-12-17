@@ -156,6 +156,33 @@ function wrapper(scope: string) {
 }
 
 describe('ChatProvider agent memory', () => {
+  it('shares a selection with a closed panel and falls back to the first Chat Agent', () => {
+    const client = chat.agentsQueryClient();
+    client.setQueryData(chat.chatKeys.agents, {
+      agents: [{ ...ONLINE, isSystemDefault: false }, CODER],
+      chatAgentsAvailable: true,
+    });
+    const view = renderHook(
+      (picked: string | null) => chat.useDefaultChatAgent(picked),
+      {
+        wrapper: wrapper('alice'),
+        initialProps: null as string | null,
+      },
+    );
+    expect(view.result.current.agent?.id).toBe(ONLINE.id);
+    act(() => view.result.current.remember(CODER.id));
+    expect(view.result.current.agent?.id).toBe(CODER.id);
+    view.rerender(ONLINE.id);
+    expect(view.result.current.agent?.id).toBe(ONLINE.id);
+    view.unmount();
+    const panel = renderHook(() => chat.useChatPanel(), {
+      wrapper: wrapper('alice'),
+    });
+    expect(panel.result.current.lastAgentId).toBe(CODER.id);
+    panel.unmount();
+    client.clear();
+  });
+
   it('remembers the agent last used for the person, and the mode switched to', () => {
     const first = renderHook(() => chat.useChatPanel(), {
       wrapper: wrapper('alice'),

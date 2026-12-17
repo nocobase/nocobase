@@ -1,5 +1,14 @@
 # @nocobase/db-oracle
 
+## 0.1.0-beta.8
+
+### Patch Changes
+
+- e7729f6: Support membership filters in repository queries and access policies so large identifier sets can be matched without a separate equality check for every identifier.
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+  - @nocobase/db@1.0.0-beta.35
+
 ## 0.1.0-beta.7
 
 ### Minor Changes

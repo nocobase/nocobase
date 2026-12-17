@@ -30,8 +30,8 @@
   },
   "dependencies": {
     "@nocobase/cli-envelope": "workspace:^",
+    "@nocobase/tar": "workspace:^",
     "@oclif/core": "catalog:",
-    "tar": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
@@ -43,6 +43,7 @@
     "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "publint": "catalog:",
+    "tar": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

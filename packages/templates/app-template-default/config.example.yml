@@ -106,10 +106,6 @@ client:
     #   title: Acme Cloud
     #   subtitle: Internal platform v3.2
     #   href: https://example.com # optional; makes the title a link
-    # How the system and personal settings menus group their categories: collapsible (headings that fold, the
-    # default), grouped (static headings, always open) or submenu (each category an entry with its icon over an
-    # indented list; in the icon-only sidebar each category opens its entries in a popover).
-    settingsMenuStyle: collapsible
     # The sidebar's container: sidebar (against the edge, the default), floating (a floating card) or inset (set into
     # the sidebar's ground, with the page as a raised card beside it).
     sidebarVariant: sidebar
@@ -338,9 +334,9 @@ snowflake:
 #       #   cert: replace-with-the-client-certificate-pem
 #       #   key: replace-with-the-client-private-key-pem
 
-# Mail is registered by default with its own pages: Mail and Team mail in the navigation,
-# Personal settings › Mail accounts and System settings › Mail. Configure mailbox provider
-# instances before connecting accounts. Finished sync and send logs are kept 90 days
+# Mail is registered by default with its own pages: Mailboxes and Team mailboxes in the navigation,
+# Personal settings › My mailboxes and System settings › Mailboxes. Administrators add mail providers in
+# System settings, and can change one written here there too. Finished sync and send logs are kept 90 days
 # (logRetentionDays, 0 keeps them).
 # See .agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md.
 mail:

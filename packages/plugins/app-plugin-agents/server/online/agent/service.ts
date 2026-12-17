@@ -1,3 +1,6 @@
+import type { ChatAgentModel } from '../../../shared/agents.js';
+import { chatAgentOptions } from './chat-agent-scope.js';
+import type { ConversationLinksInternal } from '../../core/conversations/links.js';
 import type { OnlineTurnRecorder } from '../../core/runs/online-turns.js';
 import {
   registerWebSearchTool,
@@ -40,6 +43,11 @@ export class OnlineAgentService {
   constructor(
     private deps: {
       sessions: OnlineAgentSessionManager;
+      chatAgent?: (
+        context: OnlineAgentContext,
+        agentId: string,
+      ) => Promise<ChatAgentModel | null>;
+      linkFirstMessage?: ConversationLinksInternal['linkFirstMessage'];
       runner?: OnlineAgentBackend;
       nativeEnabled?: boolean;
       configurator?: OnlineAgentConfigurator;
@@ -156,6 +164,15 @@ export class OnlineAgentService {
         { ...options, sessionId: options.sessionId },
         boundary,
       );
+    }
+    // HTTP has already checked the caller and expanded a named Chat Agent at the route.
+    if (
+      boundary !== 'http' &&
+      options.agentId &&
+      options.agentId !== 'online'
+    ) {
+      const chat = await this.deps.chatAgent?.(context, options.agentId);
+      if (chat) options = chatAgentOptions(options, chat);
     }
     const initial = await this.initial(context, options, boundary);
     if (

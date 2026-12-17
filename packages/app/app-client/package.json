@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-client",
-  "version": "4.0.0-beta.22",
+  "version": "4.0.0-beta.23",
   "description": "React runtime for NocoBase applications.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -13,8 +13,8 @@
       "import": "./src/index.ts"
     },
     "./config": {
-      "types": "./src/config-forms.ts",
-      "import": "./src/config-forms.ts"
+      "types": "./src/config.ts",
+      "import": "./src/config.ts"
     },
     "./plugins": {
       "types": "./src/plugins.ts",
@@ -40,8 +40,8 @@
         "import": "./dist/index.js"
       },
       "./config": {
-        "types": "./dist/config-forms.d.ts",
-        "import": "./dist/config-forms.js"
+        "types": "./dist/config.d.ts",
+        "import": "./dist/config.js"
       },
       "./plugins": {
         "types": "./dist/plugins.d.ts",

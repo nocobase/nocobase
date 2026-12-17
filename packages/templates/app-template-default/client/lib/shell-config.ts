@@ -5,7 +5,6 @@ import {
 import { useContext, useMemo } from 'react';
 
 import type {
-  SettingsMenuStyle,
   SidebarFooterConfig,
   SidebarFooterText,
   SystemSettingsConfig,
@@ -23,7 +22,6 @@ export interface ShellConfig {
   readonly brand: AppBranding;
   readonly systemSettings: SystemSettingsConfig;
   readonly sidebarFooter: SidebarFooterConfig;
-  readonly settingsMenuStyle: SettingsMenuStyle;
   readonly sidebarVariant: SidebarVariant;
 }
 
@@ -56,11 +54,6 @@ export const DEFAULT_LOGO: AppLogo = Object.freeze({
 });
 
 const ENTRIES: readonly SystemSettingsEntry[] = ['sidebar', 'header', 'none'];
-const MENU_STYLES: readonly SettingsMenuStyle[] = [
-  'collapsible',
-  'grouped',
-  'submenu',
-];
 const VARIANTS: readonly SidebarVariant[] = ['sidebar', 'floating', 'inset'];
 
 export function readShellConfig(config: ConfigReader | undefined): ShellConfig {
@@ -68,7 +61,6 @@ export function readShellConfig(config: ConfigReader | undefined): ShellConfig {
     brand: readAppBranding(config),
     systemSettings: readSystemSettings(config),
     sidebarFooter: readSidebarFooter(config),
-    settingsMenuStyle: readSettingsMenuStyle(config),
     sidebarVariant: readSidebarVariant(config),
   };
 }
@@ -145,16 +137,6 @@ export function readSidebarFooter(
     return text;
   }
   return 'default';
-}
-
-/** `client.layout.settingsMenuStyle`: how the settings menus group their categories, `collapsible` unless valid. */
-export function readSettingsMenuStyle(
-  config: ConfigReader | undefined,
-): SettingsMenuStyle {
-  const value = config?.get<unknown>('layout.settingsMenuStyle');
-  return MENU_STYLES.includes(value as SettingsMenuStyle)
-    ? (value as SettingsMenuStyle)
-    : 'collapsible';
 }
 
 /** `client.layout.sidebarVariant`: the sidebar's container, `sidebar` unless valid. */

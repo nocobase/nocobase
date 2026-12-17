@@ -30,6 +30,9 @@ export class MailProvidersService {
             {
               type: definition.type,
               name: config.name,
+              ...(typeof config.title === 'string' && config.title.trim()
+                ? { title: config.title.trim() }
+                : {}),
               label: definition.label,
               capabilities: definition.capabilities,
               ...(definition.connection

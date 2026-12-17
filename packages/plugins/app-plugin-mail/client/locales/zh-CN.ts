@@ -33,11 +33,11 @@ const zhCN: MailResource = {
   },
   nav: {
     myAccounts: '我的邮箱',
-    mail: '邮件',
+    mail: '邮箱',
     unread: '{{count}} 封未读邮件',
     syncLogs: '同步日志',
     sendLogs: '发送日志',
-    devAccounts: '邮箱账号',
+    devAccounts: '我的邮箱',
     devBulkSend: '批量发送',
   },
   actions: {
@@ -121,7 +121,7 @@ const zhCN: MailResource = {
     retry: '重试',
     noAccountsTitle: '连接你的第一个邮箱',
     connectAccount: '连接邮箱',
-    title: '邮件',
+    title: '邮箱',
     allAccounts: '全部账号',
     allMail: '全部邮件',
     search: '搜索邮件',
@@ -152,7 +152,7 @@ const zhCN: MailResource = {
       updates: '动态',
       forums: '论坛',
     },
-    noAccounts: '请先在邮箱账号页面连接邮箱，再查看已同步邮件。',
+    noAccounts: '请先在“我的邮箱”中连接邮箱，再查看已同步邮件。',
     empty: '未找到符合当前筛选条件的邮件。',
     selectMessage: '请选择一封邮件查看内容。',
     conversation: '此会话共 {{count}} 封邮件',
@@ -361,8 +361,8 @@ const zhCN: MailResource = {
       '用此账号写新邮件时自动添加。每个账号只有一个默认签名。',
     imageTooLarge: '请选择不超过 512 KB 的图片。',
     imageUnsupported: '请选择 PNG、JPEG、GIF 或 WebP 图片。',
-    goToMail: '前往邮件',
-    goToMailSettings: '前往邮箱接入',
+    goToMail: '前往邮箱',
+    goToMailSettings: '前往邮箱设置',
     goToAccounts: '前往账号',
     signaturesNeedAccount: '签名属于邮箱账号，请先连接一个账号。',
     moreActions: '更多操作',
@@ -415,7 +415,7 @@ const zhCN: MailResource = {
       pending: '选择同步文件夹后开始同步',
     },
     providers: {
-      title: '添加邮箱账号',
+      title: '连接邮箱',
       description:
         '先选择账号类型，再完成授权或填写邮箱凭据。连接后选择要同步的文件夹，系统按首次同步起始日期导入邮件。同步可能需要一些时间，具体取决于邮件数量和网络状况。你可以在“活动”中查看进度。',
       accountType: '账号类型',
@@ -440,7 +440,7 @@ const zhCN: MailResource = {
       deactivate: '停用',
       deactivateTitle: '停用邮箱账号？',
       deactivateDescription:
-        '停用后，此账号将停止同步和发件，并在邮件中隐藏。已同步邮件仍可在团队邮件中查看，之后可随时重新启用。',
+        '停用后，此账号将停止同步和发件，并在邮箱中隐藏。已同步邮件仍可在团队邮箱中查看，之后可随时重新启用。',
       deactivateCancel: '取消',
       deactivateConfirm: '确认停用',
       deactivating: '正在停用…',
@@ -483,7 +483,7 @@ const zhCN: MailResource = {
       close: '关闭',
     },
     sendLogs: {
-      eyebrow: '邮件',
+      eyebrow: '邮箱',
       title: '发送日志',
       description: '查看最近的邮件发送提交记录和发送结果。',
     },
@@ -502,7 +502,7 @@ const zhCN: MailResource = {
     eyebrow: '开发工具',
     title: '邮件开发工具',
     description: '使用已连接账号验证发送与同步 API。此路由不会进入生产构建。',
-    accountsTitle: '邮箱账号',
+    accountsTitle: '我的邮箱',
     accountsDescription: '连接和管理你的邮箱账号，并设置邮件同步的起始日期。',
     connectedAccountsTitle: '已连接账号',
     connectedAccountsDescription:
@@ -680,119 +680,6 @@ const zhCN: MailResource = {
     timeout: '邮件服务响应超时。重试前请先确认邮箱中的操作状态。',
     provider: '邮件服务商拒绝了此操作，请检查服务配置以及下方错误码。',
     unknown: '邮件操作因未知原因失败，请将下方错误码提供给邮件管理员排查。',
-  },
-  configForms: {
-    section: {
-      title: '邮箱',
-      description: '成员连接邮箱所用的邮件服务商，以及邮件同步方式',
-      providers: '邮件服务商',
-    },
-    callback: {
-      title: 'OAuth 回调地址',
-      description:
-        '添加 Gmail 或 Microsoft 365 服务商前，先把这个地址登记到 Google Cloud Console 或 Microsoft Entra ID。',
-    },
-    variants: {
-      gmail: {
-        title: 'Gmail',
-        description: '通过 Google OAuth 连接 Gmail 或 Google Workspace',
-        hint: '在 Google Cloud Console 创建“Web 应用”类型的 OAuth 客户端，把服务商上方显示的 OAuth 回调地址加入“已获授权的重定向 URI”，再把客户端 ID 和客户端密钥填到这里。',
-      },
-      microsoft: {
-        title: 'Microsoft 365',
-        description: '通过 Microsoft Entra ID 连接 Exchange Online',
-        hint: '在 Microsoft Entra ID 注册应用，把服务商上方显示的 OAuth 回调地址添加为 Web 重定向 URI 并创建客户端密钥，再把应用（客户端）ID 和密钥填到这里。',
-      },
-      'imap-smtp': {
-        title: 'IMAP / SMTP',
-        description: '任何支持 IMAP 和 SMTP 的邮件服务，例如企业邮箱',
-        hint: '这里只保存服务器地址，不需要密钥。成员连接邮箱时自行填写邮箱地址和密码或授权码。',
-      },
-    },
-    fields: {
-      enabled: {
-        title: '启用',
-        description: '成员可以通过这个服务商连接新的邮箱。',
-      },
-      clientId: {
-        title: '客户端 ID',
-      },
-      clientSecret: {
-        title: '客户端密钥',
-        description: '加密保存。编辑时留空即保留当前密钥。',
-      },
-      scopes: {
-        title: '授权范围',
-        description: '代替默认值申请的 OAuth 授权范围。',
-      },
-      pushTopicName: {
-        title: 'Pub/Sub 主题',
-        description:
-          '用于实时同步的 Google Cloud Pub/Sub 主题，如 projects/<project>/topics/<topic>。同时需要设置推送 Webhook 地址。',
-      },
-      tenant: {
-        title: '租户',
-        description: 'common、organizations 或你的目录（租户）ID。',
-      },
-      imapHost: {
-        title: 'IMAP 主机',
-      },
-      imapPort: {
-        title: 'IMAP 端口',
-      },
-      imapSecure: {
-        title: 'IMAP 直连 TLS',
-        description: '一开始就用 TLS 连接，通常是 993 端口。',
-      },
-      smtpHost: {
-        title: 'SMTP 主机',
-      },
-      smtpPort: {
-        title: 'SMTP 端口',
-      },
-      smtpSecure: {
-        title: 'SMTP 直连 TLS',
-        description: '一开始就用 TLS 连接，通常是 465 端口。',
-      },
-      sentCopyMode: {
-        title: '已发送副本',
-        description:
-          'server：邮件服务器保留已发送邮件。client：服务器不保留时，由应用把副本存到“已发送”文件夹。',
-      },
-      automaticSyncIntervalMs: {
-        title: '自动同步间隔（毫秒）',
-        description: '已连接邮箱多久同步一次，至少 60000。',
-      },
-      syncBatchSize: {
-        title: '每批同步邮件数',
-        description: '1 到 200。',
-      },
-      logRetentionDays: {
-        title: '日志保留天数',
-        description: '已完成的同步和发送记录保留多久，0 表示永久保留。',
-      },
-      oauthCallbackUrl: {
-        title: 'OAuth 回调路径',
-        description:
-          'Google 和 Microsoft 授权后返回的地址。在 config.yml 或 MAIL_OAUTH_CALLBACK_URL 中设置。',
-      },
-      oauthReturnUrl: {
-        title: '授权完成后的页面',
-        description: '成员连接邮箱后进入的页面。',
-      },
-      pushWebhookUrl: {
-        title: '推送 Webhook 地址',
-        description: '接收 Gmail 推送通知的公网地址。',
-      },
-      pushWebhookSecret: {
-        title: '推送 Webhook 密钥',
-        description: '用于确认推送通知来自你的 Pub/Sub 订阅。',
-      },
-      jobs: {
-        title: '任务配置',
-        description: '同步和定时发送使用的任务配置，留空则使用 jobs.default。',
-      },
-    },
   },
 };
 

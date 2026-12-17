@@ -1,12 +1,9 @@
-import { useTranslation } from '@nocobase/i18n/client';
 import { Mail, Server } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { CopyButton } from '../../components/mail-copy-button.js';
 import { useMailExtensions } from '../../extensions.js';
 import { cn } from '../../lib/utils.js';
-import type { MailSettingSource } from '../../mail-client.js';
-import { MAIL_PLUGIN_NS } from '../../namespace.js';
 
 /** A value shown in code with a copy button beside it, wrapping on a narrow screen. */
 export function CopyField({
@@ -22,38 +19,6 @@ export function CopyField({
         {value}
       </code>
       <CopyButton label={label} value={value} />
-    </span>
-  );
-}
-
-/** Where a value comes from; an environment variable is named. */
-export function SourceBadge({
-  source,
-  variable,
-}: {
-  readonly source: MailSettingSource;
-  readonly variable?: string;
-}): ReactElement {
-  const { t } = useTranslation(MAIL_PLUGIN_NS);
-  const label = t(`pages.settings.sources.${source}`, {
-    defaultValue: source,
-  });
-  return (
-    <span
-      className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-xs',
-        source === 'environment'
-          ? 'border-primary/30 bg-primary/10 text-primary'
-          : source === 'default'
-            ? 'border-transparent bg-muted text-muted-foreground'
-            : 'border-border text-muted-foreground',
-      )}
-      data-slot='mail-setting-source'
-    >
-      {label}
-      {source === 'environment' && variable ? (
-        <code className='break-all font-mono'>{variable}</code>
-      ) : null}
     </span>
   );
 }

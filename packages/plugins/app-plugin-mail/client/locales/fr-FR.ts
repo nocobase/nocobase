@@ -38,12 +38,12 @@ const frFR: LocaleResource<typeof enUS> = {
     page: 'Page {{page}} · {{pageSize}} par page',
   },
   nav: {
-    myAccounts: 'Mes boîtes aux lettres',
-    mail: 'Courrier',
+    myAccounts: 'Mes boîtes mail',
+    mail: 'Boîtes mail',
     unread: 'Messages non lus {{count}}',
     syncLogs: 'Journaux de synchronisation',
     sendLogs: 'Envoyer les journaux',
-    devAccounts: 'Comptes de messagerie',
+    devAccounts: 'Mes boîtes mail',
     devBulkSend: 'Envoi groupé',
   },
   actions: {
@@ -134,7 +134,7 @@ const frFR: LocaleResource<typeof enUS> = {
     retry: 'Réessayez',
     noAccountsTitle: 'Connectez votre première boîte aux lettres',
     connectAccount: 'Connecter le compte de messagerie',
-    title: 'Courrier',
+    title: 'Boîtes mail',
     allAccounts: 'Tous les comptes',
     allMail: 'Tout le courrier',
     search: 'Rechercher du courrier',
@@ -166,7 +166,7 @@ const frFR: LocaleResource<typeof enUS> = {
       forums: 'Forums',
     },
     noAccounts:
-      'Connectez un compte de messagerie à partir de la page Comptes de messagerie pour afficher les messages synchronisés.',
+      'Connectez une boîte mail dans Mes boîtes mail pour afficher les messages synchronisés.',
     empty: 'Aucun message ne correspond à cette vue de boîte aux lettres.',
     selectMessage: 'Sélectionnez un message pour le lire.',
     conversation: 'Messages {{count}} dans cette conversation',
@@ -382,8 +382,8 @@ const frFR: LocaleResource<typeof enUS> = {
       'Ajoutée aux nouveaux messages rédigés depuis ce compte. Chaque compte a une seule signature par défaut.',
     imageTooLarge: 'Choisissez une image de 512 Ko au maximum.',
     imageUnsupported: 'Choisissez une image PNG, JPEG, GIF ou WebP.',
-    goToMail: 'Aller à Messagerie',
-    goToMailSettings: 'Aller à Connexions de boîtes mail',
+    goToMail: 'Aller à Boîtes mail',
+    goToMailSettings: 'Aller aux paramètres des boîtes mail',
     goToAccounts: 'Aller à Comptes',
     signaturesNeedAccount:
       'Une signature appartient à un compte de messagerie. Connectez d’abord un compte.',
@@ -446,7 +446,7 @@ const frFR: LocaleResource<typeof enUS> = {
       pending: 'Choisissez les dossiers pour lancer la synchronisation',
     },
     providers: {
-      title: 'Ajouter un compte de messagerie',
+      title: 'Connecter une boîte mail',
       description:
         'Choisissez un type de compte, puis autorisez-le ou saisissez les identifiants de la boîte aux lettres. Après la connexion, choisissez les dossiers à synchroniser ; les messages sont importés à partir de la date de synchronisation initiale. La synchronisation initiale peut prendre du temps selon le nombre de messages et le réseau. Suivez la progression dans les journaux de synchronisation.',
       accountType: 'Type de compte de messagerie',
@@ -473,7 +473,7 @@ const frFR: LocaleResource<typeof enUS> = {
       deactivate: 'Désactiver',
       deactivateTitle: 'Désactiver le compte de messagerie ?',
       deactivateDescription:
-        "Ce compte cessera de synchroniser et d'envoyer du courrier et sera masqué du centre de messagerie. Le courrier synchronisé restera disponible dans la gestion du courrier. Vous pourrez réactiver le compte plus tard.",
+        "Ce compte cessera de synchroniser et d'envoyer du courrier et sera masqué dans Boîtes mail. Le courrier synchronisé restera disponible dans Boîtes mail de l'équipe. Vous pourrez réactiver le compte plus tard.",
       deactivateCancel: 'Annuler',
       deactivateConfirm: 'Désactiver le compte',
       deactivating: 'Désactivation…',
@@ -518,7 +518,7 @@ const frFR: LocaleResource<typeof enUS> = {
       close: 'Fermer',
     },
     sendLogs: {
-      eyebrow: 'Courrier',
+      eyebrow: 'Boîtes mail',
       title: 'Envoyer les journaux',
       description:
         'Examinez les soumissions et les résultats récents de la livraison du courrier.',
@@ -540,7 +540,7 @@ const frFR: LocaleResource<typeof enUS> = {
     title: 'Terrain de jeu du courrier',
     description:
       "Exercez les API d'envoi et de synchronisation sur un compte connecté. Cette route est exclue des versions de production.",
-    accountsTitle: 'Comptes de messagerie',
+    accountsTitle: 'Mes boîtes mail',
     accountsDescription:
       'Connectez-vous et gérez vos comptes de messagerie et choisissez quand commencer la synchronisation des messages.',
     connectedAccountsTitle: 'Comptes connectés',
@@ -740,133 +740,6 @@ const frFR: LocaleResource<typeof enUS> = {
       "Le fournisseur de messagerie a rejeté l'opération. Vérifiez les paramètres du fournisseur et le code d'erreur ci-dessous.",
     unknown:
       "L'opération de messagerie a échoué pour une raison inattendue. Partagez le code d'erreur ci-dessous avec l'administrateur de messagerie.",
-  },
-  configForms: {
-    section: {
-      title: 'Boîtes aux lettres',
-      description:
-        'Les fournisseurs de messagerie par lesquels les membres connectent leurs boîtes, et la synchronisation du courrier',
-      providers: 'Fournisseurs de messagerie',
-    },
-    callback: {
-      title: 'URL de redirection OAuth',
-      description:
-        'Enregistrez cette URL dans Google Cloud Console ou Microsoft Entra ID avant d’ajouter un fournisseur Gmail ou Microsoft 365.',
-    },
-    variants: {
-      gmail: {
-        title: 'Gmail',
-        description: 'Gmail ou Google Workspace, via Google OAuth',
-        hint: 'Créez dans Google Cloud Console un client OAuth de type application Web et ajoutez l’URL de redirection OAuth affichée au-dessus des fournisseurs à ses URI de redirection autorisés. Copiez ensuite ici son ID client et son code secret.',
-      },
-      microsoft: {
-        title: 'Microsoft 365',
-        description: 'Exchange Online, via Microsoft Entra ID',
-        hint: 'Inscrivez une application dans Microsoft Entra ID, ajoutez l’URL de redirection OAuth affichée au-dessus des fournisseurs comme URI de redirection Web, créez un secret client, puis copiez ici l’ID d’application (client) et le secret.',
-      },
-      'imap-smtp': {
-        title: 'IMAP / SMTP',
-        description:
-          'Tout service de messagerie IMAP et SMTP, comme un serveur d’entreprise',
-        hint: 'Seules les adresses des serveurs sont enregistrées ici : aucun secret n’est nécessaire. Chaque membre saisit son adresse et son mot de passe ou mot de passe d’application en connectant une boîte.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Activé',
-        description:
-          'Les membres peuvent connecter de nouvelles boîtes via ce fournisseur.',
-      },
-      clientId: {
-        title: 'ID client',
-      },
-      clientSecret: {
-        title: 'Secret client',
-        description:
-          'Stocké chiffré. En modification, laissez vide pour garder le secret actuel.',
-      },
-      scopes: {
-        title: 'Portées',
-        description:
-          'Les portées OAuth demandées à la place de celles par défaut.',
-      },
-      pushTopicName: {
-        title: 'Sujet Pub/Sub',
-        description:
-          'Le sujet Google Cloud Pub/Sub de la synchronisation en temps réel, comme projects/<project>/topics/<topic>. Définissez aussi l’URL du webhook de notification.',
-      },
-      tenant: {
-        title: 'Locataire',
-        description:
-          'common, organizations ou l’ID de votre annuaire (locataire).',
-      },
-      imapHost: {
-        title: 'Hôte IMAP',
-      },
-      imapPort: {
-        title: 'Port IMAP',
-      },
-      imapSecure: {
-        title: 'IMAP en TLS',
-        description:
-          'Se connecte en TLS dès le départ, généralement sur le port 993.',
-      },
-      smtpHost: {
-        title: 'Hôte SMTP',
-      },
-      smtpPort: {
-        title: 'Port SMTP',
-      },
-      smtpSecure: {
-        title: 'SMTP en TLS',
-        description:
-          'Se connecte en TLS dès le départ, généralement sur le port 465.',
-      },
-      sentCopyMode: {
-        title: 'Copie des envois',
-        description:
-          'server : le serveur de messagerie conserve les envois. client : l’application enregistre une copie dans Envoyés, pour les serveurs qui ne le font pas.',
-      },
-      automaticSyncIntervalMs: {
-        title: 'Intervalle de synchronisation automatique (ms)',
-        description:
-          'La fréquence de synchronisation des boîtes connectées ; au moins 60000.',
-      },
-      syncBatchSize: {
-        title: 'Messages par lot de synchronisation',
-        description: 'De 1 à 200.',
-      },
-      logRetentionDays: {
-        title: 'Conservation des journaux (jours)',
-        description:
-          'Durée de conservation des synchronisations et envois terminés ; 0 les garde indéfiniment.',
-      },
-      oauthCallbackUrl: {
-        title: 'Chemin de redirection OAuth',
-        description:
-          'Là où Google et Microsoft reviennent après l’autorisation. À définir dans config.yml ou avec MAIL_OAUTH_CALLBACK_URL.',
-      },
-      oauthReturnUrl: {
-        title: 'Page après l’autorisation',
-        description:
-          'Là où arrivent les membres après avoir connecté une boîte.',
-      },
-      pushWebhookUrl: {
-        title: 'URL du webhook de notification',
-        description:
-          'L’URL publique qui reçoit les notifications push de Gmail.',
-      },
-      pushWebhookSecret: {
-        title: 'Secret du webhook de notification',
-        description:
-          'Vérifie que les notifications viennent de votre abonnement Pub/Sub.',
-      },
-      jobs: {
-        title: 'Configuration des tâches',
-        description:
-          'La configuration de tâches sur laquelle tournent la synchronisation et les envois planifiés ; vide, elle suit jobs.default.',
-      },
-    },
   },
 };
 

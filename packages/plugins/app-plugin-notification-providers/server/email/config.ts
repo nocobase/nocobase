@@ -106,8 +106,8 @@ function normalizeChannel(channel: object): object {
 }
 
 /**
- * The credentials of every channel, whatever its name: `GET /api/config`, `nocobase config get` and exports show them as
- * `[redacted]`. A webhook URL is a credential, because its path or query carries the robot's token. `*.**` matches a
+ * `app.config.items()` and `nocobase config get` redact credentials for every channel. Store exports seal or omit them.
+ * A webhook URL is a credential, because its path or query carries the robot's token. `*.**` matches a
  * channel name of one or more segments, since a name such as `ops.cn` is split at its dot.
  */
 export const MAIL_CHANNEL_SECRET_PATHS: readonly string[] = [

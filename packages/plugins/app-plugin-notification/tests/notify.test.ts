@@ -22,6 +22,7 @@ import { DatabaseNotificationStore } from '../server/store.js';
 import {
   NotificationTemplateRegistry,
   type NotificationChannelPolicy,
+  type NotificationKindDefinition,
 } from '../server/templates.js';
 import { notificationUserLocalesToken } from '../server/tokens.js';
 import { ServiceContainer } from '@nocobase/service-provider';
@@ -67,6 +68,7 @@ class MemoryPreferenceStore implements NotificationPreferenceStore {
 function harness(
   options: {
     readonly emailOnly?: boolean;
+    readonly content?: NotificationKindDefinition['content'];
     readonly senderManaged?: boolean;
     readonly policies?: Record<string, NotificationChannelPolicy>;
     readonly database?: DatabaseManager;
@@ -158,10 +160,12 @@ function harness(
           channels: ['in-app', 'email', 'web-push'],
         }
       : { channels: policies }),
-    content: ({ locale, data }) => ({
-      title: `${locale}: ${String(data.title)}`,
-      body: 'Please review.',
-    }),
+    content:
+      options.content ??
+      (({ locale, data }) => ({
+        title: `${locale}: ${String(data.title)}`,
+        body: 'Please review.',
+      })),
     sample: { title: 'Sample' },
   });
   const preferences = new MemoryPreferenceStore();
@@ -180,6 +184,8 @@ function harness(
     registry,
     kinds,
     preferences,
+    publicOrigin: 'https://tasks.example.test',
+    publicBasePath: '/main',
     defaultLocale: () => 'zh-CN',
     ...(options.locales
       ? {
@@ -207,6 +213,70 @@ function harness(
 }
 
 describe('notify()', () => {
+  it('renders each channel and language once and stores all deliveries under one notification', async () => {
+    const database = await createNotificationTestDatabase();
+    const content = vi.fn(
+      ({
+        locale,
+        channelType,
+        targetUrl,
+      }: {
+        locale: string;
+        channelType?: string;
+        targetUrl?: string;
+      }) => ({
+        title: locale,
+        body: channelType === 'email' ? `Review ${targetUrl} today.` : 'Review',
+        ...(channelType === 'email' && {
+          html: '<p>Review</p>',
+        }),
+      }),
+    );
+    const h = harness({
+      database: database.database,
+      content,
+      locales: { bob: 'en-US' },
+      policies: { 'in-app': 'required', email: 'on', 'web-push': 'on' },
+      devices: { alice: ['phone'] },
+    });
+    try {
+      const target = { type: 'route', path: '/requests/42' } as const;
+      const result = await h.manager.notify('approval.requested', {
+        to: ['alice', 'bob', 'carol'],
+        target,
+      });
+      expect(content).toHaveBeenCalledTimes(4);
+      for (const [context] of content.mock.calls)
+        expect(context.targetUrl).toBe(
+          'https://tasks.example.test/main/requests/42',
+        );
+      expect(h.composed).toMatchObject([
+        { type: 'in-app', content: { title: 'zh-CN', body: 'Review', target } },
+        { type: 'in-app', content: { title: 'en-US', body: 'Review', target } },
+        {
+          type: 'email',
+          content: {
+            title: 'zh-CN',
+            body: 'Review https://tasks.example.test/main/requests/42 today.',
+            html: '<p>Review</p>',
+            target,
+          },
+        },
+        {
+          type: 'web-push',
+          content: { title: 'zh-CN', body: 'Review', target },
+        },
+      ]);
+      expect(await h.store.listLogs()).toHaveLength(1);
+      expect(
+        await h.store.listDeliveries(result.send!.notificationId),
+      ).toHaveLength(6);
+    } finally {
+      await h.manager.close();
+      await database.destroy();
+    }
+  });
+
   it('sends each person on the channels the kind and their preferences select, as one send', async () => {
     const h = harness();
     try {

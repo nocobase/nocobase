@@ -17,13 +17,18 @@ import {
   authenticationToken,
   type AuthEnv,
 } from '@nocobase/app-plugin-authentication';
-import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
+import {
+  NotificationTemplateRegistry,
+  notificationTemplateRegistryToken,
+  notificationServiceToken,
+} from '@nocobase/app-plugin-notification/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   findUndeclaredApiRoutes,
   generateApiDocument,
 } from '@nocobase/app-server/router';
 
+import { TaskTemplateProvider } from '../server/templates.js';
 import { taskInvalidationToken } from '../server/task-realtime.js';
 import plugin from '../server/index.js';
 import { apiRoutes } from '../server/routes/index.js';
@@ -91,6 +96,37 @@ describeMigration('202609220001_create_notification_example_tasks', {
   down: async ({ expectCollection }) => {
     await expectCollection('notificationExampleTasks').not.toExist();
   },
+});
+
+it('includes the task link only in email when a public URL is available', async () => {
+  const container = new ServiceContainer();
+  const registry = new NotificationTemplateRegistry();
+  container.instance(notificationTemplateRegistryToken, registry);
+  const provider = new TaskTemplateProvider({
+    container,
+  } as AppPluginApplication);
+  await provider.boot();
+  disposers.push(() => provider.shutdown());
+  const targetUrl = 'https://example.test/main/notification-example/tasks/42';
+  const data = { title: 'Budget', description: 'Check totals', status: 'open' };
+  const summary = 'Task: Budget\nDescription: Check totals\nStatus: open';
+  for (const event of ['assigned', 'updated']) {
+    const kind = registry.kind(`notification-example.task-${event}`)!;
+    for (const channelType of ['in-app', 'web-push', 'email']) {
+      const { body } = await kind.render('en-US', data, {
+        channelType,
+        targetUrl,
+      });
+      expect(body).toBe(
+        channelType === 'email'
+          ? `${summary}\nOpen task: ${targetUrl}`
+          : summary,
+      );
+    }
+    expect(
+      (await kind.render('en-US', data, { channelType: 'email' })).body,
+    ).toBe(summary);
+  }
 });
 
 it('sends task summaries to the related people', async () => {

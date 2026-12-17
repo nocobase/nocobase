@@ -37,14 +37,19 @@ const manifest: CliManifest = {
 };
 
 describe('CLI experience', () => {
-  it('documents the alternative actions from the manifest', () => {
+  it('documents required and alternative actions from the manifest', () => {
     configureAppCli(TEST_CLI);
     const parsed = CliCommandSchema.parse({
       ...command,
       action: 'issues/view',
+      requiresAll: ['projects/view', 'teams/view'],
       requiresAny: ['issues/edit', 'issues/manage'],
     });
-    expect(commandDocs(parsed, 'acme')).toContain(
+    const docs = commandDocs(parsed, 'acme');
+    expect(docs).toContain(
+      'The caller must hold all of projects/view, teams/view.',
+    );
+    expect(docs).toContain(
       'The caller must hold one of issues/edit, issues/manage.',
     );
   });

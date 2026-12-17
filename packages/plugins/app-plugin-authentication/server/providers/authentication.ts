@@ -57,6 +57,7 @@ import {
   authenticationAuthorizationToken,
   authenticationSettingsAccessToken,
   signInMethodsToken,
+  beforeUserRemovalToken,
   userAdministrationServiceToken,
 } from '../tokens.js';
 import { createSignInMethodRegistry } from '../sign-in-methods.js';
@@ -159,11 +160,13 @@ export class AuthenticationProvider<
             container.resolve(secretsServiceToken).ready,
         }),
     );
+    this.app.container.instance(beforeUserRemovalToken, new Set());
     this.app.container.singleton(
       userAdministrationServiceToken,
       (container) => {
         const database = container.resolve(databaseManagerToken);
         return createUserAdministrationService({
+          beforeRemove: container.resolve(beforeUserRemovalToken),
           auth: container.resolve(authenticationToken),
           connection: database.connection(),
           ...(container.has(realtimeServiceToken)

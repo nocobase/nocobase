@@ -1,6 +1,6 @@
 # Client integration
 
-Set `workspaceRoutes: false` to omit the Mail and Team mail business pages.
+Set `workspaceRoutes: false` to omit the Mail and Team mailboxes business pages.
 
 See the [public API inventory](public-api.md) for the exact package entries, exported Client methods, component props and Server extension contracts.
 
@@ -10,9 +10,9 @@ Register the Mail Client plugin before rendering its UI. Use `MailWorkspacePage`
 
 Use the application's client services and permission context. `useMailClient()` resolves the application-owned client in React; `app.services.resolve(mailClientToken)` does so elsewhere. Use the Mail translation namespace for application-owned copy that reuses Mail translation keys. Follow the target application's routing and theme conventions for new pages.
 
-The plugin registers four pages: `mail` (`/mail`, the workspace, with the unread count in the navigation), `mailTeam` (`/mail/team`, Team mail), `mailAccounts` (`/me/mail`, Personal settings › Integrations › Mail accounts) and `mailSettings` (`/settings/mail`, System settings › Communications › Mailbox connections). The three restricted pages use `MAIL_PAGES` for navigation and `MAIL_ACCESS` for action checks. The personal page requires only authentication. Its Activity tab needs workspace use. An application moves or hides the two navigation entries with `mail({ routes: { mail: { order, parent }, mailTeam: false } })`, and replaces a page as a whole by its route name with `routeComponentOverrides`. Do not register application pages that duplicate them.
+The plugin registers four pages: `mail` (`/mail`, the workspace, with the unread count in the navigation), `mailTeam` (`/mail/team`, Team mailboxes), `mailAccounts` (`/me/mail`, Personal settings › Integrations › My mailboxes) and `mailSettings` (`/settings/mail`, System settings › Communications › Mailboxes). The three restricted pages use `MAIL_PAGES` for navigation and `MAIL_ACCESS` for action checks. The personal page requires only authentication. Its Activity tab needs workspace use. An application moves or hides the two navigation entries with `mail({ routes: { mail: { order, parent }, mailTeam: false } })`, and replaces a page as a whole by its route name with `routeComponentOverrides`. Do not register application pages that duplicate them.
 
-`mail.oauthReturnUrl` defaults to `/me/mail`, the plugin's Mail accounts page, which reads the `mailAuthorization` result and reloads the accounts. Configure it only when the application replaces or leaves out that page; see [OAuth callback and return page](configuration-and-accounts.md#oauth-callback-and-return-page).
+`mail.oauthReturnUrl` defaults to `/me/mail`, the plugin's My mailboxes page, which reads the `mailAuthorization` result and reloads the accounts. Configure it only when the application replaces or leaves out that page; see [OAuth callback and return page](configuration-and-accounts.md#oauth-callback-and-return-page).
 
 ### Extension points
 
@@ -49,7 +49,7 @@ mail.composer.onComplete.add((result, rejected, error, details) =>
 />
 ```
 
-Import `resolveAppUrl` from `@nocobase/app-client` for application-owned links. `accountsHref` excludes the deployment prefix. With no usable accounts the workspace displays Connect mail account; with accounts it retains Mail accounts in the header. If the property is omitted, neither link is invented. `headerActions` appends React content after the built-in controls, alongside the registered `workspaceActions`.
+Import `resolveAppUrl` from `@nocobase/app-client` for application-owned links. `accountsHref` excludes the deployment prefix. With no usable accounts the workspace displays Connect mail account; with accounts it retains My mailboxes in the header. If the property is omitted, neither link is invented. `headerActions` appends React content after the built-in controls, alongside the registered `workspaceActions`.
 
 ## Business records and templates
 

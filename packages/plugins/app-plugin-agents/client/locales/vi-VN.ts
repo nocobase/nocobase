@@ -1761,8 +1761,8 @@ const viVN: LocaleResource<typeof enUS> = {
     refreshHistory: 'Làm mới lịch sử',
     title: 'Trò chuyện với Agent',
     ask: 'Hỏi tác tử',
-    launcher: 'Mở tác tử',
-    closeLauncher: 'Đóng tác tử',
+    launcher: 'Mở trò chuyện',
+    closeLauncher: 'Đóng trò chuyện',
     close: 'Đóng',
     expand: 'Toàn chiều rộng',
     restoreSize: 'Quay lại bảng bên',
@@ -1887,7 +1887,6 @@ const viVN: LocaleResource<typeof enUS> = {
       offline: 'Môi trường chạy ngoại tuyến',
       needsMe: 'Cần tôi',
       working: 'Đang thực hiện',
-      reply: 'Phản hồi mới',
       failed: 'Thất bại',
       confirm: 'Câu hỏi cho bạn',
     },
@@ -2577,50 +2576,6 @@ const viVN: LocaleResource<typeof enUS> = {
     next: 'Sau',
     page: 'Trang {{page}}/{{pages}}',
     total: 'Tổng {{count}}',
-  },
-  configForms: {
-    section: {
-      title: 'Tác tử AI',
-      description:
-        'Giữ lượt chạy và cuộc trò chuyện của tác tử trong bao lâu, và cách runner kết nối ứng dụng này',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: 'Giữ lượt chạy (ngày)',
-        description:
-          'Giữ các lượt chạy đã kết thúc trong bao lâu; 0 là giữ mãi.',
-      },
-      runsRetryBaseDelayMs: {
-        title: 'Độ trễ thử lại (ms)',
-        description:
-          'Thời gian chờ đầu tiên trước khi thử lại lượt chạy lỗi; các lần sau chờ lâu hơn.',
-      },
-      archivedRetentionDays: {
-        title: 'Giữ cuộc trò chuyện đã lưu trữ (ngày)',
-        description:
-          'Giữ các cuộc trò chuyện đã lưu trữ trong bao lâu; 0 là giữ mãi.',
-      },
-      runnersSweepIntervalMs: {
-        title: 'Khoảng kiểm tra runner (ms)',
-        description: 'Bao lâu tìm một lần các runner đã ngừng báo cáo.',
-      },
-      appId: {
-        title: 'ID ứng dụng',
-        description: 'Định danh runner dùng để đăng ký ứng dụng này.',
-      },
-      appName: {
-        title: 'Tên ứng dụng',
-        description: 'Tên runner hiển thị cho ứng dụng này.',
-      },
-      cliName: {
-        title: 'Tên dòng lệnh',
-        description: 'Lệnh runner dùng để chạy CLI của ứng dụng này.',
-      },
-      cliPackageKind: {
-        title: 'Gói dòng lệnh',
-        description: 'Nơi runner cài đặt dòng lệnh.',
-      },
-    },
   },
   cli: shellEnUS.cli,
   mcp: mcpEnUS.mcp,

@@ -150,6 +150,7 @@ const agentsSendConversationMessage: AppApiRouteContribution<AppPluginApplicatio
           messageId: request.message.id,
           selectedModel: request.selectedModel,
           workContext,
+          linkItems: request.context?.items,
         });
         const stream = await agent.receive();
         if (!stream)

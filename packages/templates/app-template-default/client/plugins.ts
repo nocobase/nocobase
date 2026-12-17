@@ -16,6 +16,7 @@ import { pagePermissionTitles } from './pages/settings/page-permission-titles.js
 import { permissionPageCatalog } from './pages/settings/permission-catalog.js';
 import databaseExplorer from '@nocobase/app-plugin-database-explorer/client';
 import users from '@nocobase/app-plugin-users/client';
+import organization from '@nocobase/app-plugin-organization/client';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/client';
 import i18n from '@nocobase/app-plugin-i18n/client';
 import notification from '@nocobase/app-plugin-notification/client';
@@ -49,6 +50,8 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   restrictionRules(),
   databaseExplorer(),
   users(),
+  // System settings › Organization: departments and members, and the My departments data scopes for roles.
+  organization(),
   apiKeys(),
   i18n(),
   auditLabels(),
@@ -58,7 +61,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // Browser push devices under Personal settings › Notifications; push stays off until VAPID keys are set.
   webPush(),
   file(),
-  // System settings › Interface and appearance, and the read-only overview at /settings/config, which no menu links to.
+  // System settings › Interface and appearance.
   config(),
   scheduler(),
   mail({ routes: { mail: false, mailTeam: false } }),

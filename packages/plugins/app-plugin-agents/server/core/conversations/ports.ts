@@ -23,6 +23,7 @@ import type {
   ConversationUsage,
   ConversationRunner,
   ConversationLink,
+  ConversationLinkTitle,
   ConversationLinkView,
   ConversationNotice,
   ConversationDetail,
@@ -36,12 +37,14 @@ import type {
   SendMessageResult,
   StartConversationRequest,
   ResolvedPageContext,
+  PageContextRef,
 } from '../../../shared/conversations.js';
 import type { Run } from '../../../shared/runs.js';
 import type { Tx } from '../../kernel/tx.js';
 import type { NewInput, SubjectBinding } from '../runs/index.js';
 import type { PageContextKinds } from './page-context.js';
 import type {
+  OnlineAgentContext,
   OnlineAgentConfig,
   OnlineAgentJson,
 } from '../../online/agent/types.js';
@@ -106,7 +109,9 @@ export type ConversationRules = (
 export interface ConversationLinkKind {
   /** `CONVERSATION_LINK_KIND_PATTERN`; a key is registered once. */
   readonly key: string;
-  readonly title?: I18nText;
+  readonly title?: ConversationLinkTitle;
+  /** Opt in to tying visible records on the first user message. Requires resolve. */
+  readonly autoLinkFromContext?: boolean;
   /**
    * How each of `targetIds` looks to `userId`, leaving out the ones they may not see. Database reads on `conn` only: it
    * is also read in the claim's transaction, for the "Linked work" section of each turn. Without it the owner may tie
@@ -228,7 +233,7 @@ export interface ConversationService {
   list(userId: string, query: ConversationListQuery): Promise<ConversationPage>;
   /** Starts no run; the first message does. */
   create(
-    userId: string,
+    owner: string | OnlineAgentContext,
     request: CreateConversationRequest,
     runnerConfig?: OnlineAgentConfig,
   ): Promise<ConversationDetail>;
@@ -260,6 +265,7 @@ export interface ConversationService {
       config: OnlineAgentConfig;
       expectedConfig: OnlineAgentConfig;
       workContext?: ResolvedPageContext;
+      linkItems?: readonly PageContextRef[];
       business?: OnlineAgentJson;
       /** Join the run already answering: the runner steers it into the turn or takes it as the next one. */
       queue?: boolean;
@@ -272,7 +278,7 @@ export interface ConversationService {
   withdraw(userId: string, id: string, messageId: string): Promise<void>;
   /** A new conversation and its first message (`StartConversationRequest`): the application pages' buttons. */
   start(
-    userId: string,
+    owner: string | OnlineAgentContext,
     request: StartConversationRequest,
   ): Promise<SendMessageResult>;
   markRead(userId: string, id: string): Promise<ConversationDetail>;

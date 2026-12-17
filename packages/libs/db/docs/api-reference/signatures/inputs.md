@@ -670,6 +670,7 @@ export type FilterOperator =
   | '$notIncludes'
   | '$startsWith'
   | '$endsWith'
+  | '$in'
   | '$eq'
   | '$ne'
   | '$gt'
@@ -965,6 +966,9 @@ Import: `import type { NumberFilterOperators } from '@nocobase/db'`.
 
 ```ts
 export interface NumberFilterOperators extends EmptyFilterOperators {
+  in(
+    values: FilterOperand<readonly FilterOperand<number | string>[]>,
+  ): FilterConditionNode;
   eq(value: FilterOperand<number | string | null>): FilterConditionNode;
   ne(value: FilterOperand<number | string | null>): FilterConditionNode;
   gt(value: FilterOperand<number | string>): FilterConditionNode;
@@ -2159,6 +2163,9 @@ Import: `import type { StringFilterOperators } from '@nocobase/db'`.
 
 ```ts
 export interface StringFilterOperators extends EmptyFilterOperators {
+  in(
+    values: FilterOperand<readonly FilterOperand<string>[]>,
+  ): FilterConditionNode;
   includes(
     value: FilterOperand<string>,
     options?: StringFilterOptions,
@@ -2207,7 +2214,7 @@ export interface StringFilterOptions {
 Import: `import type { TextFilterOperators } from '@nocobase/db'`.
 
 ```ts
-export type TextFilterOperators = StringFilterOperators;
+export type TextFilterOperators = Omit<StringFilterOperators, 'in'>;
 ```
 
 Related declarations: [StringFilterOperators](./inputs.md#stringfilteroperators).

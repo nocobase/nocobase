@@ -1,16 +1,15 @@
-import type {
-  ConfigDraft,
-  ConfigDraftChange,
-  ConfigItemView,
-  ConfigTakesEffect,
-} from '@nocobase/app-client/config';
 import { useMemo, useState } from 'react';
 
 import { APPEARANCE_FIELDS } from '../../../shared/settings.js';
-import { readFailure } from '../../lib/api.js';
 import { useLoad } from '../../lib/format.js';
-import type { SettingsFormProps } from '../config/fields.js';
-import { useSettingsApi, type SettingsView } from './api.js';
+import type { ConfigDraft, SettingsFormProps } from './fields.js';
+import {
+  readFailure,
+  type ConfigItemView,
+  type ConfigTakesEffect,
+  useSettingsApi,
+  type SettingsView,
+} from './api.js';
 
 /** Why a save was refused: someone saved first, values the server does not accept, or anything else. */
 export type SaveFailure =
@@ -59,21 +58,12 @@ export function useSettingsEditor(): SettingsEditor {
   const items = useMemo(() => view?.items.map(lockShadowed) ?? [], [view]);
   const changes = Object.keys(drafts).length;
 
-  const onDraft = (path: string, change: ConfigDraftChange | undefined) => {
+  const onDraft = (path: string, change: ConfigDraft | undefined) => {
     setSaved(undefined);
     setFailure(undefined);
     setDrafts((current) => {
       const { [path]: _previous, ...rest } = current;
-      const item = items.find((entry) => entry.path === path);
-      if (!change || !item) return rest;
-      return {
-        ...rest,
-        [path]: {
-          ...change,
-          originSecret: item.secret,
-          originType: item.type,
-        },
-      };
+      return change ? { ...rest, [path]: change } : rest;
     });
   };
 
@@ -100,7 +90,7 @@ export function useSettingsEditor(): SettingsEditor {
         setFailure({ kind: 'conflict' });
         load.reload();
       } else if (reason === 'CONFIG_INVALID')
-        setFailure({ kind: 'invalid', paths: paths.map(({ path }) => path) });
+        setFailure({ kind: 'invalid', paths });
       else setFailure({ kind: 'failed' });
     } finally {
       setSaving(false);

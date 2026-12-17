@@ -6,7 +6,7 @@ The plugin is separate from notification delivery. Use the notification provider
 
 ## Built-in providers
 
-Gmail, Microsoft 365, and generic IMAP/SMTP providers are registered automatically. Register `mail` in the application, register its application configuration, and configure stable provider instances under `mail.providers`.
+Gmail, Microsoft 365, and generic IMAP/SMTP providers are registered automatically. Register `mail` in the application and register its application configuration. Administrators then add providers on System settings › Mailboxes, which saves them in the configuration store of `@nocobase/app-plugin-config` and applies them at once. A deployment may instead write stable provider instances under `mail.providers` as the starting point: administrators can still change and disable those on the page, which saves the changes over them without editing the file.
 
 `pnpm nocobase plugin register mail` adds the dependency, Client/Server composition entries, and the Mail Skill. It does not edit the application-owned configuration composition. Add the configuration explicitly:
 
@@ -24,7 +24,7 @@ import mail from './mail.js';
 // Add `mail: ReturnType<typeof mail>;` to the default config type and `mail,` to defaultAppConfigs({ ... }).
 ```
 
-Register that factory under the `mail` key in the application's `defaultAppConfigs()` composition. The plugin uses built-in defaults when the namespace is absent, but no external Mail provider is available until the application configures one. Keep provider credentials in private server configuration. `mailConfig` declares all eight `MAIL_*` overrides as section-relative environment rules; composing it makes them effective and discoverable with `pnpm nocobase config env`. The legacy `mailEnvironmentMappings` export retains fully prefixed paths for application-level environment providers; do not pass it as a section's `env`.
+Register that factory under the `mail` key in the application's `defaultAppConfigs()` composition. The plugin uses built-in defaults when the namespace is absent, but no external Mail provider is available until the application configures one. Keep provider credentials written there in private server configuration. `mailConfig` declares all nine `MAIL_*` overrides as section-relative environment rules; composing it makes them effective and discoverable with `pnpm nocobase config env`. The legacy `mailEnvironmentMappings` export retains fully prefixed paths for application-level environment providers; do not pass it as a section's `env`.
 
 For Gmail, `mail.providers.<name>.quota` can override per-user and per-project quota pacing using the allocation shown in Google Cloud; otherwise the plugin uses conservative defaults with headroom. Account creation requires an initial-sync date, and the account screen defaults it to one calendar month ago. Direct initial-sync requests must also provide a date boundary. See the Mail Skill references for configuration and quota details.
 
@@ -40,6 +40,8 @@ Composer completion preserves its existing three arguments and adds optional `Ma
 
 Other Server plugins may register custom providers through `mailProviderRegistryToken` and `MailProviderDefinition`. `createMailProviderRegistry()` creates a standalone registry for tests or isolated integrations; applications should extend the registry supplied by Mail Core. Provider capability records may contain capabilities unknown to this Mail version; Mail does not use unknown keys to enable built-in operations, and treats missing known capabilities as unsupported. Client UIs should tolerate unknown capability keys. A custom `MailCredentialVault` may be registered through `mailCredentialVaultToken` before Mail Core initializes when an application needs its own credential storage.
 
+Register the definition in your server provider's `boot()`, and configure its Providers under `mail.providers` in `config.yml`. System settings › Mailboxes lists them with their accounts but does not add or edit them; it does so for the built-in types only. See [Add a provider type](skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md#add-a-provider-type).
+
 `MailClient` is the preferred integration with Mail's HTTP API. The [HTTP API reference](skills/nocobase-app-plugin-mail/references/http-api.md) lists the `/api/me/mail` and `/api/mail` paths, request and response shapes, error codes, permission resources, realtime event, OAuth callback, and Provider webhook contracts. OAuth callbacks and Provider webhooks are protocol endpoints rather than general application APIs. A running application also serves the `/api/mail` routes in its OpenAPI document, at `/api/swagger/docs` (Swagger UI) and `/api/swagger` (JSON), for a signed-in user or an API key.
 
 The command line uses the same actions as the HTTP routes. The Default template reads `mail.workspace/use`, `mail.workspace/send`, `mail.team/view`, `mail.team/process` and `mail.admin/read` from the authorization resource catalog. A run also needs the action in its agent configuration. Personal settings and administrative writes stay off the command line.
@@ -52,29 +54,30 @@ Set `workspaceRoutes: false` to omit both business pages. The existing mail navi
 
 The client plugin registers four pages, each replaceable as a whole by route name with the application's `routeComponentOverrides`:
 
-| Route name     | Path             | Where                                                  | Requires                         |
-| -------------- | ---------------- | ------------------------------------------------------ | -------------------------------- |
-| `mail`         | `/mail`          | Navigation **Mail**, with the unread count             | `page` `mail.workspace` `access` |
-| `mailTeam`     | `/mail/team`     | Navigation **Team mail**                               | `page` `mail.team` `access`      |
-| `mailAccounts` | `/me/mail`       | Personal settings › Integrations › Mail accounts       | signed in                        |
-| `mailSettings` | `/settings/mail` | System settings › Communications › Mailbox connections | `page` `settings.mail` `access`  |
+| Route name     | Path             | Where                                           | Requires                         |
+| -------------- | ---------------- | ----------------------------------------------- | -------------------------------- |
+| `mail`         | `/mail`          | Navigation **Mailboxes**, with the unread count | `page` `mail.workspace` `access` |
+| `mailTeam`     | `/mail/team`     | Navigation **Team mailboxes**                   | `page` `mail.team` `access`      |
+| `mailAccounts` | `/me/mail`       | Personal settings › Integrations › My mailboxes | signed in                        |
+| `mailSettings` | `/settings/mail` | System settings › Communications › Mailboxes    | `page` `settings.mail` `access`  |
 
-`mail({ routes: { mail: { order, parent }, mailTeam: false } })` moves a navigation entry or leaves it out of the menu; the page and its permission remain. The workspace links to the personal Mail accounts page to connect or reconnect an account, and marks accounts whose authorization has lapsed. Team mail lists every member's synchronized mail by member, account, address or `@domain` and keyword; opening a message never marks it read and offers no reply. The Mail settings page shows Providers and their capabilities, every account's status, every sync and send log, and the runtime configuration with where each value comes from; it never shows a subject, body or secret.
+`mail({ routes: { mail: { order, parent }, mailTeam: false } })` moves a navigation entry or leaves it out of the menu; the page and its permission remain. The workspace links to the personal My mailboxes page to connect or reconnect an account, and marks accounts whose authorization has lapsed. Team mailboxes lists every member's synchronized mail by member, account, address or `@domain` and keyword; opening a message never marks it read and offers no reply. The Mailboxes settings page manages Providers and shows every account's status, every sync and send log, and the runtime configuration with where each value comes from; it never shows a subject, body or secret.
 
-`mail.oauthReturnUrl` defaults to the personal Mail accounts page (`/me/mail`), so a person returns there after connecting Gmail or Microsoft 365. An application that leaves out or moves that page configures `mail.oauthReturnUrl` to its own. `MailWorkspacePage` and `MailAccountsPage` remain exported for applications composing their own pages; their props, including `accountsHref`, `headerActions` and `templateVariables`, still work and are combined with what is registered through the extension points below. Production startup warns once when the effective return URL targets the legacy `/dev/mail/accounts` destination.
+`mail.oauthReturnUrl` defaults to the personal My mailboxes page (`/me/mail`), so a person returns there after connecting Gmail or Microsoft 365. An application that leaves out or moves that page configures `mail.oauthReturnUrl` to its own. `MailWorkspacePage` and `MailAccountsPage` remain exported for applications composing their own pages; their props, including `accountsHref`, `headerActions` and `templateVariables`, still work and are combined with what is registered through the extension points below. Production startup warns once when the effective return URL targets the legacy `/dev/mail/accounts` destination.
 
 ## Permissions
 
 Page permissions control navigation. Each API checks its own action before validating input. Personal settings under `/api/me/mail` use the authenticated user's identity and require a sign-in session for writes. Users can connect accounts and manage folders, identities, signatures, templates and labels without a workspace grant.
 
-| Resource         | Action    | Allows                                                                         |
-| ---------------- | --------- | ------------------------------------------------------------------------------ |
-| `mail.workspace` | `use`     | Read and organize one's own mail, edit drafts and view activity                |
-| `mail.workspace` | `send`    | Send, schedule, retry or cancel one's own deliveries                           |
-| `mail.team`      | `view`    | Read members' synchronized mail without marking it read                        |
-| `mail.team`      | `process` | Mark read, star, archive or move members' messages in bulk                     |
-| `mail.admin`     | `read`    | View providers, account status, sync and delivery logs without message content |
-| `mail.admin`     | `manage`  | Retry or cancel any member's jobs from a sign-in session                       |
+| Resource         | Action    | Allows                                                                                                  |
+| ---------------- | --------- | ------------------------------------------------------------------------------------------------------- |
+| `mail.workspace` | `use`     | Read and organize one's own mail, edit drafts and view activity                                         |
+| `mail.workspace` | `send`    | Send, schedule, retry or cancel one's own deliveries                                                    |
+| `mail.team`      | `view`    | Read members' synchronized mail without marking it read                                                 |
+| `mail.team`      | `process` | Mark read, star, archive or move members' messages in bulk                                              |
+| `mail.admin`     | `read`    | View providers, account status, sync and delivery logs without message content                          |
+| `mail.admin`     | `manage`  | Retry or cancel any member's jobs, from a sign-in session                                               |
+| `mail.settings`  | `manage`  | Change Providers, with their secrets and server addresses, and runtime settings, from a sign-in session |
 
 Grant the corresponding read action along with a page. Write actions do not imply read access. Only workspace use and team view are selected by default for agents.
 
@@ -117,7 +120,7 @@ Each slot entry renders inside its own error boundary. A custom `MailCredentialV
 
 ## Logs and retention
 
-`mail.logRetentionDays` (`MAIL_LOG_RETENTION_DAYS`, default 90) keeps finished sync runs and sends for that many days; `0` keeps them. The maintenance loop deletes at most 1,000 expired rows per table and instance each hour, and never deletes pending, scheduled, running or submitting work. `GET /api/mail/settings/syncRuns` and `GET /api/mail/settings/submissions` filter by member, account, result and time, and `GET /api/mail/settings/overview` returns Providers, including disabled ones, with capabilities, account counts and their configuration, and the runtime configuration with each value's source; secrets are reported only as set or not. The settings page shows both read only and explains how to change them in `config.yml`.
+`mail.logRetentionDays` (`MAIL_LOG_RETENTION_DAYS`, default 90) keeps finished sync runs and sends for that many days; `0` keeps them. The maintenance loop deletes at most 1,000 expired rows per table and instance each hour, and never deletes pending, scheduled, running or submitting work. `GET /api/mail/settings/syncRuns` and `GET /api/mail/settings/submissions` filter by member, account, result and time, and `GET /api/mail/settings/overview` returns Providers, including disabled ones, with capabilities, account counts and their configuration, and the runtime configuration with each value's source; secrets are reported only as set or not, and the built-in Agent's run token is refused. With `mail.settings/manage`, which administrators hold by default, the settings page adds, changes, disables and removes the Providers saved there and changes the synchronization interval, batch size, log retention, push and the page shown after connecting, all without a restart. Turning push on generates its secret and shows the complete address for Google Cloud once; turning it off (`mail.pushEnabled: false`, `MAIL_PUSH_ENABLED`) keeps both and refuses notifications at once. Clearing a saved value returns to the one in `config.yml`. A value set by an environment variable or covered by `config.locked` is locked, and the OAuth redirect URL is shown to copy. `mail.jobs` and the credential vault are deployment decisions and are not on the page. A Provider accounts still use, or one the deployment configures, cannot be removed, only disabled. Accounts of a disabled Provider do not synchronize or send.
 
 ## Exact participant filtering
 
@@ -190,6 +193,6 @@ const state = useMailAccountsSettings('accounts', {
 return <MailAccountsSettingsView t={t} state={state} />;
 ```
 
-Use a stable, unique key for each added tab. The resulting `?tab=policy` URL opens that tab directly. In `mailSettings`, use `useMailSettings(t, 'providers', { extraTabs })` the same way. To start with a keyword in the Mail workspace or Team mail, pass it to `useMailWorkspaceSearch('Renewals')` or `useMailTeam(t, 'Renewals')` in the respective ejected page. Users can edit or clear the search as usual.
+Use a stable, unique key for each added tab. The resulting `?tab=policy` URL opens that tab directly. In `mailSettings`, use `useMailSettings(t, 'providers', { extraTabs })` the same way. To start with a keyword in the Mail workspace or Team mailboxes, pass it to `useMailWorkspaceSearch('Renewals')` or `useMailTeam(t, 'Renewals')` in the respective ejected page. Users can edit or clear the search as usual.
 
 Server copies import their validators and helpers from `@nocobase/app-plugin-mail/server/route-kit`. Keep the method, path, session guard and Mail permission check when editing a copy. OAuth and provider push callbacks remain root routes with their own credentials.

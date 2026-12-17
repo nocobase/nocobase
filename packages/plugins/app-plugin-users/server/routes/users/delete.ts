@@ -9,6 +9,8 @@ import {
   emptyResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { i18nToken } from '@nocobase/app-server/i18n';
+import { getRequestLocale, resolveRequestLocale } from '@nocobase/i18n/server';
 import { Hono } from 'hono';
 import {
   actorOf,
@@ -59,12 +61,18 @@ const usersDeleteUser: AppApiRouteContribution<AppPluginApplication> =
       apiValidator('query', DeleteUserQuery),
       async (context) => {
         const { userId } = context.req.valid('param');
+        // The account removal hooks record their changes in the deleting person's language.
+        const locale =
+          getRequestLocale(context) ??
+          (container.has(i18nToken)
+            ? await resolveRequestLocale(container.resolve(i18nToken), context)
+            : undefined);
         await submitUserChange(
           container,
           context,
           context.req.valid('query'),
           async (users) => {
-            await users.remove(userId, actorOf(context));
+            await users.remove(userId, actorOf(context), locale);
             return null;
           },
         );

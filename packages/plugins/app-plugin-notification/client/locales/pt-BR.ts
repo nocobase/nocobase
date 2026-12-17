@@ -61,11 +61,13 @@ const ptBR: LocaleResource<typeof enUS> = {
     customized: 'Usando texto personalizado',
     discard: 'Descartar alterações',
     discardOnClose: 'Ao fechar, as alterações no texto serão perdidas.',
+    discardOnChannel:
+      'Ao trocar de canal, as alterações não salvas serão perdidas.',
     discardOnLanguage:
       'Ao trocar de idioma, as alterações não salvas serão perdidas.',
     discardTitle: 'Descartar alterações não salvas?',
     editForbidden: 'É preciso permissão de gestão para alterar este texto.',
-    insertVariable: 'Inserir variável:',
+    insertVariable: 'Inserir variável',
     keepEditing: 'Continuar editando',
     kind: 'Tipo de notificação',
     noChannel: 'Sem canal',
@@ -417,155 +419,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     pageOf: 'Página {{page}} de {{pageCount}}',
     rowsPerPage: 'Linhas por página',
     selectedCount: '{{selected}} de {{total}} linha(s) selecionada(s).',
-  },
-  configForms: {
-    section: {
-      title: 'Canais de notificação',
-      description:
-        'Os canais por onde as notificações saem; a caixa de entrada do app é integrada',
-      channels: 'Canais de notificação',
-    },
-    builtIn: {
-      title: 'Canais integrados',
-      description:
-        'Sempre disponíveis. Não podem ser alterados nem removidos aqui.',
-      protected: 'Integrado e protegido',
-      plugin: 'Fornecido por um plugin e configurado na seção dele',
-      view: 'Ver',
-    },
-    variants: {
-      email: {
-        title: 'E-mail',
-        description: 'Envia por um remetente de e-mail do sistema',
-        hint: 'Escolha um remetente em Remetentes de e-mail do sistema (mailers). Os remetentes são adicionados e alterados naquela seção; este canal só faz referência a um.',
-      },
-      smtp: {
-        title: 'SMTP',
-        description: 'Um servidor SMTP próprio',
-        hint: 'Para um canal com servidor SMTP próprio. Quando várias funções enviam e-mail, prefira um canal de e-mail com remetente compartilhado.',
-      },
-      resend: {
-        title: 'Resend',
-        description: 'A API de e-mail da Resend',
-        hint: 'Crie uma chave de API no painel da Resend e verifique o domínio do endereço do remetente.',
-      },
-      sms: {
-        title: 'SMS',
-        description: 'SMS da Alibaba Cloud ou da Tencent Cloud',
-        hint: 'Escolha o serviço e preencha as credenciais em aliyun ou tencent. Cada tipo de notificação precisa de um modelo aprovado: defina templates.<kind>.templateId e templates.<kind>.params.<name> para os parâmetros.',
-      },
-      'feishu-webhook': {
-        title: 'Webhook do Feishu',
-        description: 'Um bot de grupo do Feishu',
-        hint: 'Adicione um bot personalizado ao grupo do Feishu e cole a URL do webhook. Defina o segredo de assinatura se a verificação estiver ativa.',
-      },
-      'dingtalk-webhook': {
-        title: 'Webhook do DingTalk',
-        description: 'Um robô de grupo do DingTalk',
-        hint: 'Adicione um robô personalizado ao grupo do DingTalk e cole a URL do webhook. Defina o segredo de assinatura se o robô assinar.',
-      },
-      'wecom-webhook': {
-        title: 'Webhook do WeCom',
-        description: 'Um robô de grupo do WeCom',
-        hint: 'Adicione um robô de grupo no WeCom e cole a URL do webhook, que começa com https://qyapi.weixin.qq.com/.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Ativado',
-        description: 'As notificações são enviadas por este canal.',
-      },
-      mailer: {
-        title: 'Remetente de e-mail',
-        description:
-          'A entrada de remetentes de e-mail do sistema que este canal usa.',
-      },
-      from: {
-        title: 'De',
-        description: 'Por exemplo, NocoBase <noreply@example.com>.',
-      },
-      replyTo: {
-        title: 'Responder para',
-      },
-      host: {
-        title: 'Host SMTP',
-      },
-      port: {
-        title: 'Porta SMTP',
-      },
-      secure: {
-        title: 'TLS direto',
-        description:
-          'Conecta com TLS desde o início, normalmente na porta 465.',
-      },
-      authUser: {
-        title: 'Usuário',
-      },
-      authPass: {
-        title: 'Senha',
-        description:
-          'Guardada criptografada. Ao editar, deixe vazio para manter a atual.',
-      },
-      apiKey: {
-        title: 'Chave de API',
-        description:
-          'Guardada criptografada. Ao editar, deixe vazio para manter a atual.',
-      },
-      service: {
-        title: 'Serviço de SMS',
-        description:
-          'aliyun ou tencent; preencha as credenciais correspondentes.',
-      },
-      signName: {
-        title: 'Assinatura',
-        description: 'A assinatura de SMS aprovada.',
-      },
-      templateId: {
-        title: 'ID do modelo',
-        description: 'O modelo aprovado para este tipo de notificação.',
-      },
-      templateParam: {
-        title: 'Parâmetro do modelo',
-        description:
-          'Preenche um parâmetro do modelo com um valor da notificação.',
-      },
-      aliyunAccessKeyId: {
-        title: 'AccessKey ID da Alibaba Cloud',
-      },
-      aliyunAccessKeySecret: {
-        title: 'Segredo do AccessKey da Alibaba Cloud',
-      },
-      aliyunEndpoint: {
-        title: 'Endpoint da Alibaba Cloud',
-      },
-      aliyunRegionId: {
-        title: 'Região da Alibaba Cloud',
-      },
-      tencentSecretId: {
-        title: 'SecretId da Tencent Cloud',
-      },
-      tencentSecretKey: {
-        title: 'SecretKey da Tencent Cloud',
-      },
-      tencentSdkAppId: {
-        title: 'SdkAppId de SMS',
-        description: 'O ID do aplicativo de SMS no console da Tencent Cloud.',
-      },
-      tencentEndpoint: {
-        title: 'Endpoint da Tencent Cloud',
-      },
-      tencentRegion: {
-        title: 'Região da Tencent Cloud',
-      },
-      webhookUrl: {
-        title: 'URL do webhook',
-        description: 'Guardada criptografada, pois contém o token do bot.',
-      },
-      secret: {
-        title: 'Segredo de assinatura',
-        description: 'Só quando o bot verifica assinaturas.',
-      },
-    },
   },
 };
 

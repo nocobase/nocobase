@@ -49,7 +49,8 @@ server entry) or `@nocobase/app-plugin-authentication/server`:
 - `AuthEnv` types a Hono router whose routes read `context.get('auth')`.
 - `userAdministrationServiceToken` resolves `UserAdministrationService`:
   `list`, `get`, `create`, `update`, `disable`, `enable`, `resetPassword`,
-  `revokeSessions`, `withConnection`; errors are `UserAdministrationError`.
+  `revokeSessions`, `remove`, `removeMany`, `withConnection`, `findPeopleByIds`, `historicalPersonNames`, `listPeople` and `countPeople`. See [trusted directory reads](references/user-lifecycle-and-deployment.md#reading-a-person-directory) for authorization and field limits.
+- Register transactional cleanup through [beforeUserRemovalToken](references/user-lifecycle-and-deployment.md#joining-account-removal).
 - `AuthConfig` is Better Auth's `BetterAuthOptions`, the type of the application's `server/config/auth.ts`. User initialization configuration lives separately under `users.initialAdmin`.
 - `createAuthentication`, `databaseAdapter`, `createAuthStorage` build an
   instance outside the application runtime, mainly in tests.

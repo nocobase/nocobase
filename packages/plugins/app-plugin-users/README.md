@@ -24,6 +24,8 @@ Grant `pageAccess('settings.users')` for the navigation entry and `actionAccess(
 
 `shared/access.ts` defines the page and all ten actions. The settings resource binds to Authentication's `user` collection. Choose a record scope for each bound action, for example `.grant(USERS_ACTIONS.view, { scope: 'allRecords' })`. A role without a positive scope relies on the application's data rules. Scope checks run before pagination and again inside account changes. A combined profile and role update must reach the account under both policies.
 
+When Organization is enabled, **My department** follows the viewer's primary department and includes only people with the same primary department. An unassigned viewer matches nobody through this scope. Only trusted server code can set this attribute. The directory uses `setPrimaryDepartmentToken` from `@nocobase/app-plugin-users/server/tokens` with its transaction connection, the affected person IDs and the department ID or `null`. The writer skips service accounts and deleted accounts.
+
 The role and data rule editors always offer My account (`users.self`). My department (`users.myDepartment`) requires at least one person with a department ID. Non-protected accounts (`users.nonProtected`) requires at least one protected person or executive. Deleted accounts and service accounts do not count. Without directory data, both options stay hidden. These checks affect the choices in the editor only. Existing rules still resolve by key.
 
 ## Upgrading existing grants

@@ -6,7 +6,7 @@ import { MailOutboxRelay } from './runtime/outbox-relay.js';
 import { MailImapIdle } from './runtime/imap-idle.js';
 import { mailPushTiming, type MailPushTiming } from './runtime/push-timing.js';
 import type { ImapSmtpMailProviderConfig } from './adapters/imap-smtp/config.js';
-import type { MailAccount } from '../shared/mail.js';
+import type { MailAccount, MailProviderIdentity } from '../shared/mail.js';
 import { MailPushSubscriptions } from './runtime/push-subscriptions.js';
 import { MailSyncScheduler } from './operations/schedule-sync.js';
 import { randomUUID } from 'node:crypto';
@@ -20,8 +20,10 @@ import { mailLogError, writeMailLog, type MailLogger } from './logging.js';
 import { SendMailOperation } from './operations/send-mail.js';
 import { SyncMailboxOperation } from './operations/sync-mailbox.js';
 import {
+  currentMailValue,
   DEFAULT_MAIL_AUTOMATIC_SYNC_INTERVAL_MS,
   resolveMailSyncBatchSize,
+  type MailLiveValue,
 } from './config.js';
 import type { MailMessageChangeNotifier } from './realtime.js';
 import type { MailOutboxPublisher } from './service.js';
@@ -54,17 +56,19 @@ export interface MailRuntimeOptions {
   readonly executor: JobExecutor;
   readonly logger?: MailRuntimeLogger;
   readonly relayIntervalMs?: number;
-  readonly automaticSyncIntervalMs?: number;
-  readonly syncBatchSize?: number;
+  readonly automaticSyncIntervalMs?: MailLiveValue<number>;
+  readonly syncBatchSize?: MailLiveValue<number>;
   readonly outboundAttachments?: MailOutboundAttachmentStorage;
   readonly credentials?: MailCredentialVault;
   readonly resolveImapConfig?: (
     account: MailAccount,
   ) => ImapSmtpMailProviderConfig;
-  readonly pushWebhookUrl?: string;
-  readonly pushWebhookSecret?: string;
+  readonly pushWebhookUrl?: MailLiveValue<string | undefined>;
+  readonly pushWebhookSecret?: MailLiveValue<string | undefined>;
   /** Days finished sync runs and submissions are kept; `0` or omitted keeps them. */
-  readonly logRetentionDays?: number;
+  readonly logRetentionDays?: MailLiveValue<number>;
+  /** Whether an account's Provider is configured and enabled; accounts of any other Provider are left alone. */
+  readonly isProviderAvailable?: (provider: MailProviderIdentity) => boolean;
   readonly messageChangeNotifier?: MailMessageChangeNotifier;
 }
 
@@ -97,9 +101,8 @@ export class MailRuntime implements MailOutboxPublisher, MailRuntimeService {
       });
     }
     this.removals = new MailAccountRemovals(options);
-    this.scheduler = new MailSyncScheduler(
-      options.store,
-      resolveMailSyncBatchSize(options.syncBatchSize),
+    this.scheduler = new MailSyncScheduler(options.store, () =>
+      resolveMailSyncBatchSize(currentMailValue(options.syncBatchSize)),
     );
     this.subscriptions = new MailPushSubscriptions(options);
     this.operation = new SyncMailboxOperation(options);
@@ -229,7 +232,9 @@ export class MailRuntime implements MailOutboxPublisher, MailRuntimeService {
 
   private async sweepAccounts(): Promise<number> {
     let created = 0;
-    const accounts = await this.options.store.listAllAccounts();
+    const accounts = (await this.options.store.listAllAccounts()).filter(
+      (account) => this.options.isProviderAvailable?.(account.provider) ?? true,
+    );
     this.imapIdle?.reconcile(accounts);
     for (const account of accounts) {
       if (account.status !== 'active') continue;
@@ -250,7 +255,7 @@ export class MailRuntime implements MailOutboxPublisher, MailRuntimeService {
         if (
           !isAutomaticSyncDue(
             lastSyncedAt,
-            this.options.automaticSyncIntervalMs,
+            currentMailValue(this.options.automaticSyncIntervalMs),
           )
         ) {
           continue;
@@ -300,7 +305,7 @@ export class MailRuntime implements MailOutboxPublisher, MailRuntimeService {
    * one long statement. Every instance may run it; a row deleted twice is simply not found the second time.
    */
   public async deleteExpiredLogs(now: number = Date.now()): Promise<number> {
-    const days = this.options.logRetentionDays ?? 0;
+    const days = currentMailValue(this.options.logRetentionDays) ?? 0;
     if (days <= 0 || now - this.lastLogCleanupAt < MAIL_LOG_CLEANUP_INTERVAL_MS)
       return 0;
     this.lastLogCleanupAt = now;

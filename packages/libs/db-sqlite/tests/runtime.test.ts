@@ -1,4 +1,7 @@
-import { baseConnectionConfigFields } from '@nocobase/db';
+import {
+  baseConnectionConfigFields,
+  createDatabaseManager,
+} from '@nocobase/db';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,6 +27,54 @@ function createRuntime() {
 }
 
 describe('sqlite runtime strategy', () => {
+  it('uses exact enum equality within a group when the driver declines membership', async () => {
+    const db = createDatabaseManager({
+      connections: { main: sqlite({ filename: ':memory:' }) },
+    });
+    try {
+      const connection = db.connection();
+      const { schema, repository } = connection.runtime;
+      vi.spyOn(schema!, 'columnType').mockImplementation(({ column }) =>
+        column.type === 'enum' ? 'text collate nocase' : undefined,
+      );
+      const compile = repository!.compileFilterCondition!;
+      vi.spyOn(repository!, 'compileFilterCondition').mockImplementation(
+        (ctx) =>
+          ctx.node.operator === '$in' ? { handled: false } : compile(ctx),
+      );
+      await connection.builder.createCollection('articles', (c) => {
+        c.string('code').primary();
+        c.enum('status', { values: ['draft', 'DRAFT', "a'b"] });
+      });
+      const articles = connection.repository('articles');
+      await articles.createMany({
+        values: [
+          { code: '1', status: 'draft' },
+          { code: '2', status: 'DRAFT' },
+          { code: '3', status: "a'b" },
+        ],
+      });
+      expect(
+        await articles.findMany({
+          filter: (f) =>
+            f.and([
+              f.string('code').ne('3'),
+              f.string('status').in(['draft', "a'b"]),
+            ]),
+          select: (s) => s.fields('code'),
+        }),
+      ).toEqual([{ code: '1' }]);
+      expect(
+        await articles.count({
+          filter: (f) =>
+            f.or([f.string('code').eq('3'), f.string('status').in(['DRAFT'])]),
+        }),
+      ).toBe(2);
+    } finally {
+      await db.destroy();
+    }
+  });
+
   it('installs SQLite decimal and integer functions on pooled connections', () => {
     const afterCreate = vi.fn();
     const pool = sqlite.driver.configurePool?.(

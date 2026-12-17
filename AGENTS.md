@@ -8,6 +8,10 @@ For plugin development, read `packages/app/app-skills/skills/nocobase-app-plugin
 
 Do not add content to the repository root `README.md`. Record repository development rules in `AGENTS.md` and put detailed usage documentation in dedicated documentation files. Do not refill an empty root README as part of documenting a change.
 
+## Documentation Site
+
+The documentation published at `docs.nocobase.com` lives in the `nocobase/website-v3` repository under `doc/`. This repository has no root `docs/` directory: do not create one or write user documentation here. When a change needs its user documentation updated, change it in `nocobase/website-v3`, following that repository's `AGENTS.md`.
+
 ## Application Access URLs
 
 When reporting a running application's address or opening it for the user, use its application entry URL. In normal full-stack development, the Hono server proxies Vite, so the user-facing URL uses the server port (`APP_SERVER_PORT`, default 13000), including the application's base path. Vite's port (normally 5173) serves the frontend development process and is not the user-facing application entry. This applies to every application, including the template.
@@ -99,7 +103,6 @@ The workflow files under `.github/workflows/` still carry Chinese comments writt
 | [.agents/rules/package-dependencies.md](.agents/rules/package-dependencies.md)                     | Adding or moving any dependency, identity-sensitive packages, `pnpm peers:check` or `pnpm deps:check` failures                              |
 | [.agents/rules/http-api.md](.agents/rules/http-api.md)                                             | Adding or changing an `/api` route, API documentation, `pnpm openapi:check` failures                                                        |
 | [.agents/rules/cli-json-output.md](.agents/rules/cli-json-output.md)                               | Adding or changing `--json` output of a command-line tool                                                                                   |
-| [.agents/rules/docs-site.md](.agents/rules/docs-site.md)                                           | Changing anything under `docs/`                                                                                                             |
 | [.agents/rules/typescript-libraries.md](.agents/rules/typescript-libraries.md)                     | Changing the exported API of a library package that emits declarations                                                                      |
 
 For application themes and UI styling, also read `packages/app/app-skills/skills/nocobase-app-development/references/frontend/references/theme.md` from the repository root.

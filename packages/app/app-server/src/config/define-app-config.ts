@@ -1,9 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
 
+import type { ConfigVariantField } from './config-variants.js';
 import type { EnvironmentMapping } from '@nocobase/config/providers/env';
 
 import type { AppRuntimeContext } from '../runtime/definition.js';
 import {
+  scopedVariantOf,
   dynamicEntryOf,
   isSecret,
   matchesConfigPath,
@@ -88,7 +90,10 @@ export interface AppConfigRules extends ConfigRules {
 export function configFieldFor(
   rules: AppConfigRules,
   path: string,
-): AppConfigField | undefined {
+  sectionValue?: unknown,
+): ConfigVariantField | undefined {
+  const match = scopedVariantOf(rules, path, sectionValue);
+  if (match?.scoped) return own(match.scoped.fields, match.field);
   if (!rules.fields) return undefined;
   const exact = own(rules.fields, path);
   if (exact) return exact;
@@ -106,11 +111,12 @@ export function configFieldFor(
 export function isVisibleConfigLeaf(
   rules: AppConfigRules,
   path: string,
+  sectionValue?: unknown,
 ): boolean {
   return (
-    (configFieldFor(rules, path)?.secret === false ||
+    (configFieldFor(rules, path, sectionValue)?.secret === false ||
       rules.public.some((pattern) => matchesConfigPath(pattern, path))) &&
-    !isSecret(rules, path)
+    !isSecret(rules, path, sectionValue)
   );
 }
 
@@ -192,6 +198,9 @@ export function normalizeAppConfigRules(
     ...(input?.dynamicEntries
       ? { dynamicEntries: Object.freeze({ ...input.dynamicEntries }) }
       : {}),
+    ...(input?.scopedVariants && {
+      scopedVariants: Object.freeze({ ...input.scopedVariants }),
+    }),
     variants: Object.freeze({ ...input?.variants }),
     variantConflicts: Object.freeze(union(input?.variantConflicts)),
   });
@@ -227,7 +236,20 @@ export function mergeAppConfigRules(
       conflicts.push(path);
     }
   }
+  const scopedVariants = { ...existing.scopedVariants };
+  for (const [group, additions] of Object.entries(
+    incoming.scopedVariants ?? {},
+  )) {
+    const merged = { ...scopedVariants[group] };
+    for (const [name, variant] of Object.entries(additions)) {
+      if (own(merged, name) && !isDeepStrictEqual(merged[name], variant))
+        conflicts.push(group);
+      else merged[name] = variant;
+    }
+    scopedVariants[group] = Object.freeze(merged);
+  }
   return normalizeAppConfigRules({
+    ...(Object.keys(scopedVariants).length && { scopedVariants }),
     validators: [...existing.validators, ...incoming.validators],
     public: union(existing.public, incoming.public),
     env: { ...existing.env, ...incoming.env },

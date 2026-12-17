@@ -19,7 +19,7 @@ type SyncSchedulingStore = Pick<
 export class MailSyncScheduler {
   public constructor(
     private readonly store: SyncSchedulingStore,
-    private readonly batchSize: number,
+    private readonly batchSize: () => number,
   ) {}
 
   public async request(
@@ -66,7 +66,7 @@ export class MailSyncScheduler {
       mode,
       policy: {
         receivedAfter,
-        batchSize: this.batchSize,
+        batchSize: this.batchSize(),
         ...(account.syncFolderIds
           ? { syncFolderIds: account.syncFolderIds }
           : {}),
@@ -89,7 +89,7 @@ export class MailSyncScheduler {
       mode: 'initial',
       policy: {
         receivedAfter,
-        batchSize: this.batchSize,
+        batchSize: this.batchSize(),
         ...(syncFolderIds ? { syncFolderIds } : {}),
       },
     });

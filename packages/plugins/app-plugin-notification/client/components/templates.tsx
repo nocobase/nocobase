@@ -502,6 +502,43 @@ function DiscardDialog({
   );
 }
 
+function TemplateChoice({
+  label,
+  value,
+  options,
+  display,
+  disabled,
+  onChange,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly options: readonly string[];
+  readonly display: (value: string) => string;
+  readonly disabled: boolean;
+  readonly onChange: (value: string) => void;
+}): ReactElement {
+  return (
+    <Select
+      disabled={disabled}
+      value={value}
+      onValueChange={(next) => {
+        if (next && next !== value) onChange(next);
+      }}
+    >
+      <SelectTrigger size='sm' aria-label={label} className='max-w-full'>
+        <SelectValue>{display(value)}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option} value={option}>
+            {display(option)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 /** One kind: when and to whom it is sent, its channels, its text with a preview, and its variables. */
 function KindDetail({
   id,
@@ -524,6 +561,13 @@ function KindDetail({
   const [loaded, reload] = useLoaded(() => api.kind(id), `kind:${id}`);
   const detail = loaded.state === 'ready' ? loaded.data : undefined;
   const [chosenLocale, setChosenLocale] = useState('');
+  const [chosenChannel, setChosenChannel] = useState<string>();
+  const templateChannels = detail?.templateByChannel
+    ? detail.policies
+    : undefined;
+  const channelType = templateChannels
+    ? (chosenChannel ?? templateChannels[0]?.type)
+    : undefined;
   // Until the administrator picks a language, the text follows the interface language.
   const locale = !detail
     ? ''
@@ -532,17 +576,23 @@ function KindDetail({
       : chosenLocale || pickPreviewLocale(detail.locales, language);
   // Nothing to preview until the kind, and so its language, is known.
   const [preview, reloadPreview] = useLoaded(
-    () => (locale ? api.previewKind(id, locale) : new Promise<never>(() => {})),
-    `preview:${id}:${locale}`,
+    () =>
+      locale
+        ? api.previewKind(id, locale, undefined, channelType)
+        : new Promise<never>(() => {}),
+    JSON.stringify(['preview', id, locale, channelType]),
   );
-  const saved = preview.state === 'ready' ? preview.data : undefined;
-  const edition = saved?.requestedLocale === locale ? saved.edition : undefined;
+  const saved =
+    preview.state === 'ready' && preview.data.requestedLocale === locale
+      ? preview.data
+      : undefined;
+  const edition = saved?.edition;
   const editable = Boolean(edition && canManage);
   const [draft, setDraft] = useState<{
     readonly key: string;
     readonly value: TemplateDraft;
   }>();
-  const draftKey = edition ? `${locale}:${edition.revision}` : '';
+  const draftKey = JSON.stringify([channelType, locale, edition?.revision]);
   const current: TemplateDraft | undefined = edition
     ? draft?.key === draftKey
       ? draft.value
@@ -555,7 +605,8 @@ function KindDetail({
       current.body !== (edition.overrides.body ?? '')),
   );
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
-  const [pendingLocale, setPendingLocale] = useState<string | null>(null);
+  type Selection = { locale: string } | { channelType: string };
+  const [pending, setPending] = useState<Selection | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<{
@@ -571,10 +622,16 @@ function KindDetail({
     detail && current
       ? unknownVariables(`${current.title}\n${current.body}`, detail.variables)
       : [];
-  const switchLocale = (value: string) => {
-    if (value === locale) return;
-    if (dirty) setPendingLocale(value);
-    else setChosenLocale(value);
+  const select = (next: Selection) => {
+    setDraft(undefined);
+    setSaveError(null);
+    if ('locale' in next) setChosenLocale(next.locale);
+    else setChosenChannel(next.channelType);
+    setPending(null);
+  };
+  const switchTemplate = (next: Selection) => {
+    if (dirty) setPending(next);
+    else select(next);
   };
   const save = async (overrides: TemplateDraft, restoring: boolean) => {
     if (!edition) return;
@@ -583,6 +640,7 @@ function KindDetail({
     try {
       await api.saveKindTemplate(id, {
         locale,
+        channelType,
         revision: edition.revision,
         overrides: {
           ...(overrides.title.trim() ? { title: overrides.title } : {}),
@@ -762,41 +820,43 @@ function KindDetail({
             <section className='space-y-3'>
               <div className='flex flex-wrap items-center justify-between gap-2'>
                 <h3 className='text-sm font-semibold'>{t('templates.text')}</h3>
-                {detail.localeMode === 'separate' &&
-                detail.locales.length > 1 ? (
-                  <Select
-                    value={locale}
-                    onValueChange={(value) => {
-                      if (value) switchLocale(value);
-                    }}
-                  >
-                    <SelectTrigger
-                      size='sm'
-                      aria-label={t('templates.language')}
-                    >
-                      <SelectValue>
-                        {languageName(locale, language)}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {detail.locales.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {languageName(value, language)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : null}
+                <div className='flex min-w-0 flex-wrap gap-2'>
+                  {channelType && templateChannels ? (
+                    <TemplateChoice
+                      label={t('templates.channel')}
+                      value={channelType}
+                      options={templateChannels.map(({ type }) => type)}
+                      display={display.familyName}
+                      disabled={saving}
+                      onChange={(value) =>
+                        switchTemplate({ channelType: value })
+                      }
+                    />
+                  ) : null}
+                  {detail.localeMode === 'separate' &&
+                  detail.locales.length > 1 ? (
+                    <TemplateChoice
+                      label={t('templates.language')}
+                      value={locale}
+                      options={detail.locales}
+                      display={(code) => languageName(code, language)}
+                      disabled={saving}
+                      onChange={(value) => switchTemplate({ locale: value })}
+                    />
+                  ) : null}
+                </div>
               </div>
               {preview.state === 'error' ? (
                 <LoadState loaded={preview} onRetry={reloadPreview} />
-              ) : !saved || saved.requestedLocale !== locale ? (
+              ) : !saved ? (
                 <LoadState loaded={{ state: 'loading' }} onRetry={reload} />
               ) : editable && edition && current ? (
                 <TemplateEditor
                   id={id}
                   locale={locale}
+                  channelType={channelType}
                   edition={edition}
+                  savedPreview={dirty ? undefined : saved}
                   variables={detail.variables}
                   draft={current}
                   disabled={saving}
@@ -828,7 +888,7 @@ function KindDetail({
                 </div>
               )}
             </section>
-            {detail.variables.length ? (
+            {saved && !editable && detail.variables.length ? (
               <section className='space-y-2'>
                 <h3 className='text-sm font-semibold'>
                   {t('templates.variables')}
@@ -929,13 +989,15 @@ function KindDetail({
         </div>
       ) : null}
       <DiscardDialog
-        open={pendingLocale !== null}
-        description={t('templates.discardOnLanguage')}
-        onCancel={() => setPendingLocale(null)}
+        open={pending !== null}
+        description={t(
+          pending && 'channelType' in pending
+            ? 'templates.discardOnChannel'
+            : 'templates.discardOnLanguage',
+        )}
+        onCancel={() => setPending(null)}
         onDiscard={() => {
-          setDraft(undefined);
-          if (pendingLocale) setChosenLocale(pendingLocale);
-          setPendingLocale(null);
+          if (pending) select(pending);
         }}
       />
       <AlertDialog
@@ -948,6 +1010,11 @@ function KindDetail({
           <AlertDialogHeader>
             <AlertDialogTitle>{t('templates.restoreTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
+              {channelType ? (
+                <strong className='block'>
+                  {display.familyName(channelType)}
+                </strong>
+              ) : null}
               {t('templates.restoreDescription', {
                 language: languageName(locale, language),
               })}

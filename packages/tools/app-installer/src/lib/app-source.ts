@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { extract } from 'tar';
+import { extractArchive } from '@nocobase/tar';
 import { parse, stringify } from 'yaml';
 import { EXIT_INVALID, InstallerError, isInstallerError } from './errors.ts';
 import type { Layout } from './layout.ts';
@@ -145,12 +145,8 @@ export async function buildApp(options: {
         'APP_INVALID',
         'npm pack returned no application tarball.',
       );
-    extract({
-      file: path.join(temporary, filename),
-      cwd: temporary,
+    await extractArchive(path.join(temporary, filename), temporary, {
       strip: 1,
-      strict: true,
-      sync: true,
     });
     const manifest = JSON.parse(
       await readFile(path.join(temporary, 'package.json'), 'utf8'),

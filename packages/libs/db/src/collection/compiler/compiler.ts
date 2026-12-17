@@ -269,12 +269,20 @@ export class CollectionCompiler {
   ): TableSchemaDefinition {
     const tableName = this.effectiveTableName(name, definition);
     const normalized = this.normalizeCollectionDefinition(definition);
-    const indexes = deduplicatePhysicalIndexes(
-      tableName,
-      normalized.indexes.map((index) =>
-        this.compileIndex(tableName, index, normalized.fields, definition),
+    const constraints = normalized.constraints.map((constraint) =>
+      this.compileConstraint(
+        tableName,
+        constraint,
+        normalized.fields,
+        definition,
+        context,
       ),
     );
+    const indexes = normalized.indexes
+      .map((index) =>
+        this.compileIndex(tableName, index, normalized.fields, definition),
+      )
+      .filter(distinctIndex(tableName, constraints));
 
     return {
       name: tableName,
@@ -283,15 +291,7 @@ export class CollectionCompiler {
         this.compileFieldColumns(field, definition),
       ),
       indexes,
-      constraints: normalized.constraints.map((constraint) =>
-        this.compileConstraint(
-          tableName,
-          constraint,
-          normalized.fields,
-          definition,
-          context,
-        ),
-      ),
+      constraints,
     };
   }
 
@@ -311,12 +311,9 @@ export class CollectionCompiler {
         ? this.compileViewQuery(definition.view.as, context)
         : undefined,
       raw: definition.view?.asRaw,
-      indexes: deduplicatePhysicalIndexes(
-        tableName,
-        definition.indexes?.map((index) =>
-          this.compileIndex(tableName, index, fields, definition),
-        ) ?? [],
-      ),
+      indexes: (definition.indexes ?? [])
+        .map((index) => this.compileIndex(tableName, index, fields, definition))
+        .filter(distinctIndex(tableName)),
     };
   }
 
@@ -388,11 +385,15 @@ export class CollectionCompiler {
     const operations: TableAlterSchemaOperation[] = [];
 
     for (const field of addFields) {
-      operations.push(
-        ...this.compileFieldColumns(field, availableCollection).map(
-          (column) => ({ type: 'addColumn' as const, column }),
-        ),
-      );
+      for (const column of this.compileFieldColumns(
+        field,
+        availableCollection,
+      )) {
+        // Non-incrementing primary keys are added as named table constraints below.
+        if (column.primaryKey && !column.autoIncrement)
+          delete column.primaryKey;
+        operations.push({ type: 'addColumn', column });
+      }
     }
 
     for (const field of addFields) {
@@ -410,28 +411,6 @@ export class CollectionCompiler {
           index: this.compileIndex(
             tableName,
             { fields: [field.name] },
-            availableFields,
-            availableCollection,
-          ),
-        });
-      }
-      if (field.primaryKey) {
-        operations.push({
-          type: 'addConstraint',
-          constraint: this.compileConstraint(
-            tableName,
-            { type: 'primary', fields: [field.name] },
-            availableFields,
-            availableCollection,
-          ),
-        });
-      }
-      if (field.unique) {
-        operations.push({
-          type: 'addConstraint',
-          constraint: this.compileConstraint(
-            tableName,
-            { type: 'unique', fields: [field.name] },
             availableFields,
             availableCollection,
           ),
@@ -554,7 +533,10 @@ export class CollectionCompiler {
       operations.push({ type: 'dropIndex', name: index });
     }
 
-    for (const constraint of changes.addConstraints ?? []) {
+    for (const constraint of normalizeConstraints(
+      addFields,
+      changes.addConstraints,
+    )) {
       operations.push({
         type: 'addConstraint',
         constraint: this.compileConstraint(
@@ -592,10 +574,39 @@ export class CollectionCompiler {
       });
     }
 
+    const constraints = operations.flatMap((operation) =>
+      operation.type === 'addConstraint' ? [operation.constraint] : [],
+    );
+    if (operations.some((operation) => operation.type === 'addIndex')) {
+      // Field flags (primaryKey, unique) declare constraints that are not
+      // listed in current.constraints, so normalize them as createCollection
+      // does before reserving their index names.
+      for (const constraint of normalizeConstraints(
+        existingFields,
+        current?.constraints,
+      )) {
+        if (constraint.type !== 'primary' && constraint.type !== 'unique')
+          continue;
+        const compiled = this.compileConstraint(
+          tableName,
+          constraint,
+          existingFields,
+          current,
+          context,
+        );
+        if (compiled.name && changes.dropConstraints?.includes(compiled.name))
+          continue;
+        constraints.push(compiled);
+      }
+    }
+    const keepIndex = distinctIndex(tableName, constraints);
     return {
       type: 'alterTable',
       tableName,
-      operations: deduplicateAlterIndexOperations(tableName, operations),
+      operations: operations.filter(
+        (operation) =>
+          operation.type !== 'addIndex' || keepIndex(operation.index),
+      ),
     };
   }
 
@@ -606,41 +617,9 @@ export class CollectionCompiler {
   > {
     const fields = [...(definition.fields ?? [])];
     const indexes = [...(definition.indexes ?? [])];
-    const constraints = [...(definition.constraints ?? [])].filter(
-      (constraint) => {
-        if (constraint.type !== 'primary') {
-          return true;
-        }
-        return !constraint.fields.every((fieldName) => {
-          const field = fields.find((item) => item.name === fieldName);
-          return field?.autoIncrement || field?.type === 'increments';
-        });
-      },
-    );
+    const constraints = normalizeConstraints(fields, definition.constraints);
 
     for (const field of fields) {
-      if (
-        field.primaryKey &&
-        !field.autoIncrement &&
-        field.type !== 'increments' &&
-        !constraints.some(
-          (constraint) =>
-            constraint.type === 'primary' &&
-            constraint.fields.includes(field.name),
-        )
-      ) {
-        constraints.push({ type: 'primary', fields: [field.name] });
-      }
-      if (
-        field.unique &&
-        !constraints.some(
-          (constraint) =>
-            constraint.type === 'unique' &&
-            constraint.fields.includes(field.name),
-        )
-      ) {
-        constraints.push({ type: 'unique', fields: [field.name] });
-      }
       const relation = relationField(field);
       if (relation?.type === 'belongsTo') {
         const relationColumn = relation.foreignKey
@@ -1033,55 +1012,78 @@ function pruneUndefined<T extends Record<string, unknown>>(value: T): T {
   return value;
 }
 
-function deduplicatePhysicalIndexes(
-  tableName: string,
-  indexes: readonly PhysicalIndexDefinition[],
-): PhysicalIndexDefinition[] {
-  const seen = new Map<string, PhysicalIndexDefinition>();
-  const result: PhysicalIndexDefinition[] = [];
-  for (const index of indexes) {
-    if (!index.name) {
-      result.push(index);
-      continue;
+// Fluent field methods set flags and register constraints. Keep the explicit
+// declaration (including any name and options) when both are present.
+function normalizeConstraints(
+  fields: AnyFieldDefinition[],
+  declared: ConstraintDefinition[] = [],
+): ConstraintDefinition[] {
+  const constraints = [...declared].filter((constraint) => {
+    if (constraint.type !== 'primary') {
+      return true;
     }
+    return !constraint.fields.every((fieldName) => {
+      const field = fields.find((item) => item.name === fieldName);
+      return field?.autoIncrement || field?.type === 'increments';
+    });
+  });
+
+  for (const field of fields) {
+    if (
+      field.primaryKey &&
+      !field.autoIncrement &&
+      field.type !== 'increments' &&
+      !constraints.some(
+        (constraint) =>
+          constraint.type === 'primary' &&
+          constraint.fields.includes(field.name),
+      )
+    ) {
+      constraints.push({ type: 'primary', fields: [field.name] });
+    }
+    if (
+      field.unique &&
+      !constraints.some(
+        (constraint) =>
+          constraint.type === 'unique' &&
+          constraint.fields.includes(field.name),
+      )
+    ) {
+      constraints.push({ type: 'unique', fields: [field.name] });
+    }
+  }
+  return constraints;
+}
+
+function distinctIndex(
+  tableName: string,
+  constraints: readonly PhysicalConstraintDefinition[] = [],
+): (index: PhysicalIndexDefinition) => boolean {
+  const seen = new Map<string, PhysicalIndexDefinition>();
+  // PostgreSQL creates a same-named index for each primary or unique constraint.
+  // Reserve those names first, even when an ALTER adds the index before its key.
+  for (const constraint of constraints) {
+    if (!constraint.name) continue;
+    if (constraint.type === 'primary' || constraint.type === 'unique') {
+      seen.set(constraint.name, {
+        columns: constraint.columns,
+        predicate:
+          constraint.type === 'unique' ? constraint.predicate : undefined,
+      });
+    }
+  }
+  return (index) => {
+    if (!index.name) return true;
     const previous = seen.get(index.name);
     if (!previous) {
       seen.set(index.name, index);
-      result.push(index);
-      continue;
+      return true;
     }
-
-    if (samePhysicalIndex(previous, index)) {
-      continue;
-    }
-
+    if (samePhysicalIndex(previous, index)) return false;
     throw new Error(
       `Collection "${tableName}" defines conflicting physical indexes with the same name "${index.name}".`,
     );
-  }
-  return result;
-}
-
-function deduplicateAlterIndexOperations(
-  tableName: string,
-  operations: readonly TableAlterSchemaOperation[],
-): TableAlterSchemaOperation[] {
-  const seen = new Map<string, PhysicalIndexDefinition>();
-  return operations.filter((operation) => {
-    if (operation.type !== 'addIndex' || !operation.index.name) return true;
-
-    const previous = seen.get(operation.index.name);
-    if (!previous) {
-      seen.set(operation.index.name, operation.index);
-      return true;
-    }
-
-    if (samePhysicalIndex(previous, operation.index)) return false;
-
-    throw new Error(
-      `Collection "${tableName}" defines conflicting physical indexes with the same name "${operation.index.name}".`,
-    );
-  });
+  };
 }
 
 function samePhysicalIndex(

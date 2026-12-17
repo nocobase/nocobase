@@ -81,6 +81,8 @@ it('shows a reached ceiling and keeps settings read only without management perm
     'runtimes.quota.ceilingReached',
   );
   expect(screen.getByRole('status').getAttribute('data-tone')).toBe('amber');
+  // A tag is the standard badge, in its tone's colors.
+  expect(screen.getByRole('status').getAttribute('data-slot')).toBe('badge');
   expect(screen.getByRole('status').getAttribute('title')).toBe(
     'runtimes.quota.ceilingPaused',
   );

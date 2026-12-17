@@ -22,7 +22,7 @@ function: Audit logs
   {
     "key": "audit.sensitive-values",
     "title": "An operator reads a captured request without exposing credentials",
-    "expected": "With body capture on, fields such as password, accessToken, privateKey, pin and code read ******, any value containing a Bearer or Basic credential or a JSON Web Token reads ******, URLs lose their user, query and webhook token, and business fields such as statusCode, countryCode, orderCode and state keep their values. Custom redact fields and paths hide their values whatever their letter case."
+    "expected": "With body capture on, audit entries for creating and editing a permission set show its key in both the request and response. Fields such as password, accessToken, apiKey, secretKey, privateKey, accessKey, signingKey, pin, and code read ******. Values containing a Bearer or Basic credential or a JSON Web Token read ******. URLs omit user information, query strings, and webhook tokens. Business fields such as statusCode, countryCode, orderCode, and state keep their values. Custom field and path rules mask matching values, including key, regardless of case."
   },
   {
     "key": "audit.failed-request",

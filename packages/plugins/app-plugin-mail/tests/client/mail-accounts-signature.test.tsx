@@ -680,7 +680,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     await findAccountTable();
     fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
     const drawer = await screen.findByRole('dialog', {
-      name: 'Add mail account',
+      name: 'Connect a mailbox',
     });
     fireEvent.click(
       within(drawer).getByRole('combobox', { name: 'Account type' }),
@@ -738,7 +738,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
     const accountDialog = await screen.findByRole('dialog', {
-      name: 'Add mail account',
+      name: 'Connect a mailbox',
     });
     expect(accountDialog).toBeVisible();
     expect(accountDialog).toHaveClass('fixed', 'inset-y-0', 'right-0');
@@ -1881,7 +1881,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
   });
 });
 
-/** The personal Mail accounts page as an application composes it. */
+/** The personal My mailboxes page as an application composes it. */
 function SettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-mail');
   const state = useMailAccountsSettings();

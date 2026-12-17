@@ -60,11 +60,12 @@ const koKR: LocaleResource<typeof enUS> = {
     customized: '사용자 지정 문구 사용 중',
     discard: '변경 사항 버리기',
     discardOnClose: '닫으면 문구 변경 사항이 사라집니다.',
+    discardOnChannel: '채널을 전환하면 저장하지 않은 변경 사항이 사라집니다.',
     discardOnLanguage:
       '언어를 바꾸면 현재 언어의 저장하지 않은 변경 사항이 사라집니다.',
     discardTitle: '저장하지 않은 변경 사항을 버릴까요?',
     editForbidden: '문구를 변경하려면 관리 권한이 필요합니다.',
-    insertVariable: '변수 삽입:',
+    insertVariable: '변수 삽입',
     keepEditing: '계속 편집',
     kind: '알림 유형',
     noChannel: '채널 없음',
@@ -404,150 +405,6 @@ const koKR: LocaleResource<typeof enUS> = {
     pageOf: '{{pageCount}}페이지 중 {{page}}페이지',
     rowsPerPage: '페이지당 행 수',
     selectedCount: '{{total}}행 중 {{selected}}행 선택됨.',
-  },
-  configForms: {
-    section: {
-      title: '알림 채널',
-      description: '알림을 보내는 채널. 앱 내 받은편지함은 기본 제공됩니다',
-      channels: '알림 채널',
-    },
-    builtIn: {
-      title: '기본 제공 채널',
-      description:
-        '항상 사용할 수 있으며, 여기서 변경하거나 삭제할 수 없습니다.',
-      protected: '기본 제공 및 보호됨',
-      plugin: '플러그인이 제공하며 해당 섹션에서 설정합니다',
-      view: '보기',
-    },
-    variants: {
-      email: {
-        title: '이메일',
-        description: '시스템 메일 발신자로 보냄',
-        hint: '시스템 메일 발신자(mailers)에서 발신자를 고르세요. 발신자는 그 섹션에서 추가하고 변경하며, 이 채널은 그중 하나를 참조할 뿐입니다.',
-      },
-      smtp: {
-        title: 'SMTP',
-        description: '자체 SMTP 서버',
-        hint: '자체 SMTP 서버를 쓰는 채널용입니다. 여러 기능이 메일을 보낸다면 공유 메일 발신자를 참조하는 이메일 채널을 권장합니다.',
-      },
-      resend: {
-        title: 'Resend',
-        description: 'Resend 이메일 API',
-        hint: 'Resend 대시보드에서 API 키를 만들고 보내는 주소의 도메인을 인증하세요.',
-      },
-      sms: {
-        title: 'SMS',
-        description: 'Alibaba Cloud 또는 Tencent Cloud SMS',
-        hint: '서비스를 고른 뒤 aliyun 또는 tencent 아래에 자격 증명을 입력하세요. 알림 종류마다 승인된 템플릿이 필요합니다. templates.<kind>.templateId를 설정하고 templates.<kind>.params.<name>으로 템플릿 매개변수를 채우세요.',
-      },
-      'feishu-webhook': {
-        title: 'Feishu 웹훅',
-        description: 'Feishu 그룹 봇',
-        hint: 'Feishu 그룹에 사용자 지정 봇을 추가하고 웹훅 URL을 붙여 넣으세요. 서명 검증이 켜져 있으면 서명 시크릿도 설정하세요.',
-      },
-      'dingtalk-webhook': {
-        title: 'DingTalk 웹훅',
-        description: 'DingTalk 그룹 로봇',
-        hint: 'DingTalk 그룹에 사용자 지정 로봇을 추가하고 웹훅 URL을 붙여 넣으세요. 로봇이 서명을 쓰면 서명 시크릿도 설정하세요.',
-      },
-      'wecom-webhook': {
-        title: 'WeCom 웹훅',
-        description: 'WeCom 그룹 로봇',
-        hint: 'WeCom에서 그룹 로봇을 추가하고 https://qyapi.weixin.qq.com/으로 시작하는 웹훅 URL을 붙여 넣으세요.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: '사용',
-        description: '이 채널로 알림을 보냅니다.',
-      },
-      mailer: {
-        title: '메일 발신자',
-        description: '이 채널이 사용하는 시스템 메일 발신자 항목.',
-      },
-      from: {
-        title: '보낸 사람',
-        description: '예: NocoBase <noreply@example.com>.',
-      },
-      replyTo: {
-        title: '회신 주소',
-      },
-      host: {
-        title: 'SMTP 호스트',
-      },
-      port: {
-        title: 'SMTP 포트',
-      },
-      secure: {
-        title: '처음부터 TLS',
-        description: '처음부터 TLS로 연결합니다. 보통 465 포트입니다.',
-      },
-      authUser: {
-        title: '사용자 이름',
-      },
-      authPass: {
-        title: '비밀번호',
-        description:
-          '암호화해 저장합니다. 편집 시 비워 두면 현재 값을 유지합니다.',
-      },
-      apiKey: {
-        title: 'API 키',
-        description:
-          '암호화해 저장합니다. 편집 시 비워 두면 현재 값을 유지합니다.',
-      },
-      service: {
-        title: 'SMS 서비스',
-        description: 'aliyun 또는 tencent. 해당 자격 증명을 입력하세요.',
-      },
-      signName: {
-        title: '서명',
-        description: '승인된 SMS 서명.',
-      },
-      templateId: {
-        title: '템플릿 ID',
-        description: '이 알림 종류에 쓰는 승인된 템플릿.',
-      },
-      templateParam: {
-        title: '템플릿 매개변수',
-        description: '알림의 값으로 템플릿 매개변수를 채웁니다.',
-      },
-      aliyunAccessKeyId: {
-        title: 'Alibaba Cloud AccessKey ID',
-      },
-      aliyunAccessKeySecret: {
-        title: 'Alibaba Cloud AccessKey 시크릿',
-      },
-      aliyunEndpoint: {
-        title: 'Alibaba Cloud 엔드포인트',
-      },
-      aliyunRegionId: {
-        title: 'Alibaba Cloud 리전',
-      },
-      tencentSecretId: {
-        title: 'Tencent Cloud SecretId',
-      },
-      tencentSecretKey: {
-        title: 'Tencent Cloud SecretKey',
-      },
-      tencentSdkAppId: {
-        title: 'SMS SdkAppId',
-        description: 'Tencent Cloud 콘솔의 SMS 애플리케이션 ID.',
-      },
-      tencentEndpoint: {
-        title: 'Tencent Cloud 엔드포인트',
-      },
-      tencentRegion: {
-        title: 'Tencent Cloud 리전',
-      },
-      webhookUrl: {
-        title: '웹훅 URL',
-        description: '봇 토큰이 들어 있어 암호화해 저장합니다.',
-      },
-      secret: {
-        title: '서명 시크릿',
-        description: '봇이 서명을 검증할 때만 필요합니다.',
-      },
-    },
   },
 };
 

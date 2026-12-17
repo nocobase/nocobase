@@ -31,6 +31,8 @@ const enUS = {
     region: 'Region',
   },
   issues: {
+    emailOrigin:
+      'Set app.publicOrigin or APP_PUBLIC_ORIGIN to include links to this app in emails.',
     dingtalkSecret:
       "No signing secret is set. A DingTalk robot with signing turned on rejects every message without it: set secret to the robot's signing secret, or protect the robot with keywords or an IP allowlist instead.",
     smsNoPhoneDirectory:

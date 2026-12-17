@@ -11,6 +11,18 @@ import { randomUUID } from 'node:crypto';
 
 import type { Auth, UserKind } from './auth.js';
 
+import {
+  type DirectoryPerson,
+  type PersonName,
+  type PersonFilter,
+  type PersonPage,
+  type ListPeopleInput,
+  countPeople,
+  listPeople,
+  readPeople,
+  positiveInteger,
+} from './person-directory.js';
+
 export interface AdministratedUser {
   readonly id: string;
   readonly name: string;
@@ -72,8 +84,28 @@ export interface UpdateAdministratedUserInput {
   readonly email?: string;
 }
 
+export interface UserRemoval {
+  readonly connection: DatabaseConnection;
+  readonly user: Pick<AdministratedUser, 'id' | 'name' | 'kind'>;
+  readonly actorId: string;
+  readonly locale?: string;
+}
+
+/** Runs once per live account under its row lock. Throw to abort the transaction. */
+export type UserRemovalHook = (removal: UserRemoval) => Promise<void>;
+
 export interface UserAdministrationService {
   withConnection(connection: DatabaseConnection): UserAdministrationService;
+  /** Trusted server reads. Callers must authorize the directory or history operation. */
+  findPeopleByIds(
+    userIds: readonly string[],
+  ): Promise<readonly DirectoryPerson[]>;
+  /** History only: IDs and names of people and service accounts, including soft-deleted actors. */
+  historicalPersonNames(
+    userIds: readonly string[],
+  ): Promise<readonly PersonName[]>;
+  listPeople(input?: ListPeopleInput): Promise<PersonPage>;
+  countPeople(input?: PersonFilter): Promise<number>;
   /** People by default; `kind` lists service accounts instead, or both. */
   list(
     input?: ListAdministratedUsersInput,
@@ -106,7 +138,13 @@ export interface UserAdministrationService {
   /** The password lengths `create` and `resetPassword` accept, for a form to state them before submitting. */
   passwordPolicy?(): Promise<{ minLength: number; maxLength: number }>;
   revokeSessions(userId: string): Promise<void>;
-  remove(userId: string, actorId: string): Promise<void>;
+  remove(userId: string, actorId: string, locale?: string): Promise<void>;
+  /** Trusted callers authorize every target before submitting this atomic batch. */
+  removeMany(
+    userIds: readonly string[],
+    actorId: string,
+    locale?: string,
+  ): Promise<void>;
 }
 
 export class UserAdministrationError extends Error {
@@ -131,6 +169,7 @@ export interface CreateUserAdministrationServiceOptions {
   readonly auth: Auth;
   readonly connection: DatabaseConnection;
   readonly realtime?: RealtimeService;
+  readonly beforeRemove?: ReadonlySet<UserRemovalHook>;
 }
 
 export function createUserAdministrationService(
@@ -150,6 +189,26 @@ class DefaultUserAdministrationService implements UserAdministrationService {
       connection,
       auth: this.options.auth.forConnection(connection),
     });
+  }
+
+  findPeopleByIds(
+    userIds: readonly string[],
+  ): Promise<readonly DirectoryPerson[]> {
+    return readPeople(this.options.connection, userIds, 'current');
+  }
+
+  historicalPersonNames(
+    userIds: readonly string[],
+  ): Promise<readonly PersonName[]> {
+    return readPeople(this.options.connection, userIds, 'history');
+  }
+
+  listPeople(input: ListPeopleInput = {}): Promise<PersonPage> {
+    return listPeople(this.options.connection, input);
+  }
+
+  countPeople(input: PersonFilter = {}): Promise<number> {
+    return countPeople(this.options.connection, input);
   }
 
   async list(
@@ -416,30 +475,64 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     await this.options.realtime?.disconnectUser(userId);
   }
 
-  async remove(userId: string, actorId: string): Promise<void> {
-    if (userId === actorId)
+  remove(userId: string, actorId: string, locale?: string): Promise<void> {
+    return this.removeMany([userId], actorId, locale);
+  }
+
+  async removeMany(
+    userIds: readonly string[],
+    actorId: string,
+    locale?: string,
+  ): Promise<void> {
+    const ids = [...new Set(userIds)].sort();
+    if (!ids.length) return;
+    if (ids.includes(actorId))
       throw new TypeError('You cannot delete your own account.');
-    await lockUserForAdministration(this.options.connection, userId);
-    // A user deleted already, whose cleanup was interrupted, has the rest done again: every step below is safe to repeat.
-    const row = await this.options.connection.query
-      .selectFrom('user')
-      .select(['id', 'deletedAt'])
-      .where('id', '=', userId)
-      .executeTakeFirst<{ id: string; deletedAt: unknown }>();
-    if (!row) return;
-    const context = await this.options.auth.administrationContext();
-    if (row.deletedAt === null || row.deletedAt === undefined)
-      await context.internalAdapter.updateUser(userId, {
-        disabledAt: new Date(),
-        deletedAt: new Date(),
-        deletedBy: actorId,
-      });
-    await context.internalAdapter.deleteUserSessions(userId);
-    await this.options.connection.query
-      .deleteFrom('account')
-      .where('userId', '=', userId)
-      .execute();
-    await this.options.realtime?.disconnectUser(userId);
+    // A savepoint when called by user management. Better Auth and realtime
+    // effects wait for the outer commit, including when a later target fails.
+    await this.options.connection.transaction((connection) =>
+      this.options.auth.withTransaction(connection, async (auth) => {
+        // Take all account locks before a hook can acquire a shared resource
+        // that a concurrent single-account removal also needs.
+        for (const id of ids) await auth.lockUser(id);
+        for (const id of ids) {
+          const row = await connection.query
+            .selectFrom('user')
+            .select(['id', 'name', 'kind', 'deletedAt'])
+            .where('id', '=', id)
+            .executeTakeFirst<UserRemoval['user'] & { deletedAt: unknown }>();
+          if (!row) continue;
+          if (row.id === actorId)
+            throw new TypeError('You cannot delete your own account.');
+          if (row.deletedAt == null) {
+            const user = { id: row.id, name: row.name, kind: row.kind };
+            for (const hook of this.options.beforeRemove ?? [])
+              await hook({ connection, user, actorId, locale });
+            const now = new Date();
+            const updated = await auth.betterAuth(({ internalAdapter }) =>
+              internalAdapter.updateUser<Record<string, unknown>>(row.id, {
+                disabledAt: now,
+                deletedAt: now,
+                deletedBy: actorId,
+              }),
+            );
+            if (!updated || updated.deletedAt == null)
+              throw new Error('User deletion was declined.');
+          }
+          // Retry interrupted cleanup without repeating the removal hooks.
+          await auth.betterAuth(({ internalAdapter }) =>
+            internalAdapter.deleteUserSessions(row.id),
+          );
+          await connection.query
+            .deleteFrom('account')
+            .where('userId', '=', row.id)
+            .execute();
+          connection.afterCommit(async () => {
+            await this.options.realtime?.disconnectUser(row.id);
+          });
+        }
+      }),
+    );
   }
 
   private async requireUser(userId: string): Promise<AdministratedUser> {
@@ -549,10 +642,6 @@ function dateValue(value: unknown, label: string): Date {
   if (!date) throw new Error(`Invalid ${label}`);
   if (Number.isNaN(date.getTime())) throw new Error(`Invalid ${label}`);
   return date;
-}
-
-function positiveInteger(value: number | undefined, fallback: number): number {
-  return Number.isInteger(value) && (value ?? 0) > 0 ? value! : fallback;
 }
 
 function requiredText(value: string, label: string): string {

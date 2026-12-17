@@ -78,6 +78,7 @@ const YAML: Readonly<Record<string, string>> = {
   logRetentionDays: 90
   # oauthCallbackUrl: /mail/oauth/callback
   # oauthReturnUrl: /me/mail
+  # pushEnabled: true
   # pushWebhookUrl: https://app.example.com/main/mail/webhooks
   # pushWebhookSecret: set MAIL_PUSH_WEBHOOK_SECRET instead
   # jobs: default`,
@@ -90,6 +91,7 @@ ${RUNTIME_ENVIRONMENT_VARIABLES.syncBatchSize}=100
 ${RUNTIME_ENVIRONMENT_VARIABLES.logRetentionDays}=90
 ${RUNTIME_ENVIRONMENT_VARIABLES.oauthCallbackUrl}=/mail/oauth/callback
 ${RUNTIME_ENVIRONMENT_VARIABLES.oauthReturnUrl}=/me/mail
+${RUNTIME_ENVIRONMENT_VARIABLES.pushEnabled}=true
 ${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookUrl}=https://app.example.com/main/mail/webhooks
 # 32 to 128 letters, digits, _ or -: replace with a random string
 ${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookSecretConfigured}=replace-with-a-random-string-of-32-to-128-characters

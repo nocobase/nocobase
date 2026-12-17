@@ -27,6 +27,7 @@ const environment = {
   MAIL_OAUTH_RETURN_URL: '/mail/accounts',
   MAIL_AUTOMATIC_SYNC_INTERVAL_MS: '120000',
   MAIL_SYNC_BATCH_SIZE: '150',
+  MAIL_PUSH_ENABLED: 'false',
   MAIL_PUSH_WEBHOOK_URL: 'https://example.test/hooks/mail',
   MAIL_PUSH_WEBHOOK_SECRET: 'fixture-private-webhook-secret',
   MAIL_JOBS: 'mailTasks',
@@ -81,7 +82,10 @@ describe('Mail section environment integration', () => {
         throw new Error('Unexpected write');
       },
     });
-    const preview = (value: object | string, path = 'mail.providers.primary') =>
+    const preview = (
+      value: object | string | boolean | number,
+      path = 'mail.providers.primary',
+    ) =>
       config.update([{ op: 'set', path, value }], {
         dryRun: true,
         expectedRevision: '0',
@@ -102,8 +106,8 @@ describe('Mail section environment integration', () => {
       { type: 'imap-smtp', imap: endpoint, smtp: { ...endpoint, port: 465 } },
     ]) {
       await expect(preview(entry)).resolves.toMatchObject({
-        takesEffect: 'restart',
-        pendingRestartAll: [],
+        takesEffect: 'now',
+        pendingRestart: [],
       });
     }
     for (const entry of [
@@ -117,13 +121,51 @@ describe('Mail section environment integration', () => {
         code: expect.stringMatching(/^CONFIG_/u),
       });
     }
+    // Every wrong field is named, so whoever wrote it knows what to correct.
+    const problems = async (
+      value: object | string | boolean | number,
+      path?: string,
+    ) => {
+      const error: unknown = await preview(value, path).then(
+        () => undefined,
+        (cause: unknown) => cause,
+      );
+      return (error as { issues: readonly { path: string }[] }).issues.map(
+        (issue) => issue.path,
+      );
+    };
+    expect(
+      await problems({
+        type: 'imap-smtp',
+        imap: { ...endpoint, host: ' ' },
+        smtp: { ...endpoint, port: 0 },
+        sentCopyMode: 'both',
+      }),
+    ).toEqual(
+      ['imap.host', 'smtp.port', 'sentCopyMode'].map(
+        (field) => `mail.providers.primary.${field}`,
+      ),
+    );
+    expect(
+      await problems({ type: 'gmail', clientId: 'fixture-client' }),
+    ).toEqual(['mail.providers.primary.clientSecret']);
     for (const field of [
-      'jobs',
-      'oauthCallbackUrl',
-      'oauthReturnUrl',
       'pushWebhookUrl',
       'pushWebhookSecret',
-    ]) {
+      'oauthReturnUrl',
+    ])
+      for (const value of [false, 0, ''])
+        await expect(preview(value, 'mail.' + field)).rejects.toMatchObject({
+          code: expect.stringMatching(/^CONFIG_/u),
+        });
+    expect(await problems(false, 'mail.pushWebhookUrl')).toEqual([
+      'mail.pushWebhookUrl',
+    ]);
+    const types = new Map(config.items().map((item) => [item.path, item.type]));
+    expect(types.get('mail.pushWebhookUrl')).toBe('string');
+    expect(types.get('mail.pushWebhookSecret')).toBe('string');
+    expect(types.get('mail.pushEnabled')).toBe('boolean');
+    for (const field of ['jobs', 'oauthCallbackUrl']) {
       await expect(preview('test', 'mail.' + field)).rejects.toMatchObject({
         code: 'CONFIG_PATH_NOT_WRITABLE',
       });
@@ -134,7 +176,7 @@ describe('Mail section environment integration', () => {
       ).toBe(true);
   });
 
-  it('composes the actual factory, parses all eight variables and retains providers above file defaults', async () => {
+  it('composes the actual factory, parses every variable and retains providers above file defaults', async () => {
     const providers = {
       google: {
         type: 'gmail',
@@ -152,6 +194,7 @@ describe('Mail section environment integration', () => {
       oauthReturnUrl: environment.MAIL_OAUTH_RETURN_URL,
       automaticSyncIntervalMs: 120000,
       syncBatchSize: 150,
+      pushEnabled: false,
       pushWebhookUrl: environment.MAIL_PUSH_WEBHOOK_URL,
       pushWebhookSecret: environment.MAIL_PUSH_WEBHOOK_SECRET,
       jobs: environment.MAIL_JOBS,
@@ -187,7 +230,7 @@ describe('Mail section environment integration', () => {
     const variables = manifest.variables.filter((entry) =>
       entry.name.startsWith('MAIL_'),
     );
-    expect(variables).toHaveLength(8);
+    expect(variables).toHaveLength(Object.keys(environment).length);
     expect(variables.every((entry) => entry.required === false)).toBe(true);
     expect(
       variables.find((entry) => entry.name === 'MAIL_PUSH_WEBHOOK_SECRET'),

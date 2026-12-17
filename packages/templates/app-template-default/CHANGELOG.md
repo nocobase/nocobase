@@ -1,5 +1,88 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.8
+
+### Minor Changes
+
+- e7729f6: Add the Organization plugin for departments, members, department heads, department role assignments and the My departments record scopes, and enable it in the Default template. Deleting an account now also ends its department memberships and clears it as a department head.
+- 7a3c815: Replace the fixed category-grouped settings sidebar and three-way `settingsMenuStyle` switcher with composable `item`, `submenu`, `group`, and `divider` primitives in `client/config/settings-menu.ts` (deprecating `defineSettingsCategories()`). By default, single-page settings entries flatten directly to top-level items while multi-page suites such as AI render as default-collapsed submenus that expand automatically when active or matched by search; legacy `client.layout.settingsMenuStyle` values in existing `config.yml` files are silently accepted without error.
+
+### Patch Changes
+
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- Updated dependencies [0934a71]
+- Updated dependencies [e4b260b]
+- Updated dependencies [5b4ae76]
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [4c6ce56]
+- Updated dependencies [56e12f7]
+- Updated dependencies [998cdd5]
+- Updated dependencies [a98ba37]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [05117b1]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [7da3c4e]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/app-plugin-agents@2.0.0-beta.34
+  - @nocobase/app-plugin-config@0.1.0-beta.6
+  - @nocobase/audit@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-cli@1.0.0-beta.54
+  - @nocobase/app-plugin-mail@1.0.0-beta.39
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.27
+  - @nocobase/app-plugin-file@1.0.0-beta.42
+  - @nocobase/app-plugin-notification@2.0.0-beta.22
+  - @nocobase/app-plugin-users@2.0.0-beta.32
+  - @nocobase/app-plugin-authorization@1.0.0-beta.51
+  - @nocobase/app-plugin-organization@0.1.0-beta.0
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/repository-input@0.1.0-beta.5
+  - @nocobase/db@1.0.0-beta.35
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.33
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.18
+
+## 3.0.0-beta.7
+
+### Patch Changes
+
+- 4b8b17c: Administrators add, edit, disable and delete mail Providers on System settings › Mailboxes, and change the synchronization interval, batch size, log retention, push and the page shown after connecting there, without editing `config.yml` or restarting. Providers are listed in a table with search and filters. Each has a name that can be changed at any time, while accounts keep referring to a generated id. Changes to one written in `config.yml` are saved over it without editing the file, and clearing a field returns to the file's value. What `config.locked` or an environment variable covers stays locked.
+
+  These changes need the new `mail.settings/manage` permission, which the root role holds; grant it to any other role that should configure Mailboxes. `mail.admin/manage` still only retries and cancels members' jobs. `GET /api/mail/settings/overview` no longer accepts an Agent's run token, because it describes the deployment. An application that ejected the `mailGetSettingsOverview` route ejects it again: `buildMailSettingsOverview()` takes the configuration's `items` instead of `env` and `layers`, and `configLayers()` is gone.
+
+  The plugin is now called Mailboxes in every language: Mailboxes and Team mailboxes in the navigation, My mailboxes in personal settings and Mailboxes in system settings. Package name, routes and configuration paths are unchanged.
+
+  `mail.providers`, `mail.automaticSyncIntervalMs`, `mail.syncBatchSize`, `mail.logRetentionDays`, `mail.oauthReturnUrl`, `mail.pushWebhookUrl` and `mail.pushWebhookSecret` now apply live. The new `mail.pushEnabled` (`MAIL_PUSH_ENABLED`, default `true`) turns push off while its address and secret stay configured, and the webhook refuses notifications whenever push is off or has no address. Accounts of a disabled Provider are no longer scheduled for synchronization, which used to fail repeatedly.
+
+- bb9c12a: Remove duplicate vertical padding inside the sidebar footer so it keeps compact vertical spacing while preserving horizontal icon alignment with menu items and centered icon-mode layout.
+- 77a6d37: Use the NocoBase website's favicon. `favicon.ico`, which stretched the mark vertically, now keeps its proportions, and `favicon.svg` is the website's own file: black in light mode and white in dark mode.
+- Updated dependencies [584aa2c]
+- Updated dependencies [597094f]
+- Updated dependencies [4b8b17c]
+- Updated dependencies [a8b2720]
+- Updated dependencies [2a91b6b]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.50
+  - @nocobase/app-plugin-mail@1.0.0-beta.38
+  - @nocobase/app-plugin-notification@2.0.0-beta.21
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.26
+  - @nocobase/app-cli@1.0.0-beta.53
+  - @nocobase/app-plugin-config@0.1.0-beta.5
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.18
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.33
+  - @nocobase/app-plugin-users@2.0.0-beta.31
+
 ## 3.0.0-beta.6
 
 ### Patch Changes

@@ -36,11 +36,11 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   nav: {
     myAccounts: '我的信箱',
-    mail: '郵件',
+    mail: '信箱',
     unread: '{{count}} 未讀訊息',
     syncLogs: '同步日誌',
     sendLogs: '傳送日誌',
-    devAccounts: '信箱帳號',
+    devAccounts: '我的信箱',
     devBulkSend: '批次傳送',
   },
   actions: {
@@ -121,7 +121,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     retry: '再試一次',
     noAccountsTitle: '連線您的第一個信箱',
     connectAccount: '連線信箱帳號',
-    title: '郵件',
+    title: '信箱',
     allAccounts: '所有帳號',
     allMail: '所有郵件',
     search: '搜尋郵件',
@@ -152,7 +152,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       updates: '更新',
       forums: '論壇',
     },
-    noAccounts: '從郵件帳號頁面連線郵件帳號以檢視同步訊息。',
+    noAccounts: '請先在「我的信箱」中連線信箱，再檢視已同步郵件。',
     empty: '沒有郵件與此郵箱檢視相符。',
     selectMessage: '選擇一則訊息進行閱讀。',
     conversation: '{{count}} 訊息',
@@ -360,8 +360,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       '用此帳號撰寫新郵件時自動加入。每個帳號只有一個預設簽名。',
     imageTooLarge: '請選擇不超過 512 KB 的圖片。',
     imageUnsupported: '請選擇 PNG、JPEG、GIF 或 WebP 圖片。',
-    goToMail: '前往郵件',
-    goToMailSettings: '前往信箱接入',
+    goToMail: '前往信箱',
+    goToMailSettings: '前往信箱設定',
     goToAccounts: '前往帳號',
     signaturesNeedAccount: '簽名屬於信箱帳號，請先連接一個帳號。',
     moreActions: '更多操作',
@@ -414,7 +414,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       pending: '選擇同步資料夾後開始同步',
     },
     providers: {
-      title: '新增信箱帳號',
+      title: '連線信箱',
       description:
         '先選擇信箱帳號類型，再完成授權或填寫信箱憑證。連接後選擇要同步的資料夾，系統依首次同步起始日期匯入郵件。同步可能需要一些時間，取決於郵件數量與網路狀況。你可以在「同步記錄」中查看進度。',
       accountType: '郵件帳號型別',
@@ -439,7 +439,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       deactivate: '停用',
       deactivateTitle: '停用郵件帳號？',
       deactivateDescription:
-        '此帳號將停止同步和傳送郵件，並且將在郵件中隱藏。同步郵件將在團隊郵件中保持可用。您可以稍後再次啟用該帳號。',
+        '停用後，此帳號將停止同步和傳送郵件，並在信箱中隱藏。已同步郵件仍可在團隊信箱中檢視，之後可隨時重新啟用。',
       deactivateCancel: '取消',
       deactivateConfirm: '停用帳號',
       deactivating: '停用…',
@@ -482,7 +482,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       close: '關閉',
     },
     sendLogs: {
-      eyebrow: '郵件',
+      eyebrow: '信箱',
       title: '傳送日誌',
       description: '檢視最近的郵件投遞提交和結果。',
     },
@@ -500,7 +500,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     eyebrow: '開發工具',
     title: '郵件遊樂場',
     description: '針對連線的帳號執行傳送和同步 API。該路線不包括在生產版本中。',
-    accountsTitle: '信箱帳號',
+    accountsTitle: '我的信箱',
     accountsDescription: '連線和管理您的郵件帳號並選擇何時開始同步訊息。',
     connectedAccountsTitle: '關聯帳號',
     connectedAccountsDescription: '管理信箱帳號及其儲存的初始同步日期。',
@@ -673,119 +673,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     timeout: '郵件服務未及時回應。重試前檢查郵箱狀態。',
     provider: '郵件提供者拒絕了該操作。檢查提供者設定和下面的錯誤程式碼。',
     unknown: '郵件操作因意外原因失敗。與郵件管理員分享以下錯誤程式碼。',
-  },
-  configForms: {
-    section: {
-      title: '信箱',
-      description: '成員連接信箱所用的郵件服務商，以及郵件同步方式',
-      providers: '郵件服務商',
-    },
-    callback: {
-      title: 'OAuth 回呼網址',
-      description:
-        '新增 Gmail 或 Microsoft 365 服務商前，先把這個網址登記到 Google Cloud Console 或 Microsoft Entra ID。',
-    },
-    variants: {
-      gmail: {
-        title: 'Gmail',
-        description: '透過 Google OAuth 連接 Gmail 或 Google Workspace',
-        hint: '在 Google Cloud Console 建立「網頁應用程式」類型的 OAuth 用戶端，把服務商上方顯示的 OAuth 回呼網址加入「已授權的重新導向 URI」，再把用戶端 ID 和用戶端密鑰填到這裡。',
-      },
-      microsoft: {
-        title: 'Microsoft 365',
-        description: '透過 Microsoft Entra ID 連接 Exchange Online',
-        hint: '在 Microsoft Entra ID 註冊應用程式，把服務商上方顯示的 OAuth 回呼網址新增為 Web 重新導向 URI 並建立用戶端密鑰，再把應用程式（用戶端）ID 和密鑰填到這裡。',
-      },
-      'imap-smtp': {
-        title: 'IMAP / SMTP',
-        description: '任何支援 IMAP 和 SMTP 的郵件服務，例如企業信箱',
-        hint: '這裡只儲存伺服器位址，不需要密鑰。成員連接信箱時自行填寫信箱位址和密碼或應用程式密碼。',
-      },
-    },
-    fields: {
-      enabled: {
-        title: '啟用',
-        description: '成員可以透過這個服務商連接新的信箱。',
-      },
-      clientId: {
-        title: '用戶端 ID',
-      },
-      clientSecret: {
-        title: '用戶端密鑰',
-        description: '加密儲存。編輯時留空即保留目前的密鑰。',
-      },
-      scopes: {
-        title: '授權範圍',
-        description: '取代預設值申請的 OAuth 授權範圍。',
-      },
-      pushTopicName: {
-        title: 'Pub/Sub 主題',
-        description:
-          '用於即時同步的 Google Cloud Pub/Sub 主題，如 projects/<project>/topics/<topic>。同時需要設定推送 Webhook 網址。',
-      },
-      tenant: {
-        title: '租用戶',
-        description: 'common、organizations 或你的目錄（租用戶）ID。',
-      },
-      imapHost: {
-        title: 'IMAP 主機',
-      },
-      imapPort: {
-        title: 'IMAP 連接埠',
-      },
-      imapSecure: {
-        title: 'IMAP 直連 TLS',
-        description: '一開始就用 TLS 連線，通常是 993 連接埠。',
-      },
-      smtpHost: {
-        title: 'SMTP 主機',
-      },
-      smtpPort: {
-        title: 'SMTP 連接埠',
-      },
-      smtpSecure: {
-        title: 'SMTP 直連 TLS',
-        description: '一開始就用 TLS 連線，通常是 465 連接埠。',
-      },
-      sentCopyMode: {
-        title: '寄件備份',
-        description:
-          'server：郵件伺服器保留寄件。client：伺服器不保留時，由應用程式把備份存到「寄件備份」資料夾。',
-      },
-      automaticSyncIntervalMs: {
-        title: '自動同步間隔（毫秒）',
-        description: '已連接信箱多久同步一次，至少 60000。',
-      },
-      syncBatchSize: {
-        title: '每批同步郵件數',
-        description: '1 到 200。',
-      },
-      logRetentionDays: {
-        title: '日誌保留天數',
-        description: '已完成的同步和寄送記錄保留多久，0 表示永久保留。',
-      },
-      oauthCallbackUrl: {
-        title: 'OAuth 回呼路徑',
-        description:
-          'Google 和 Microsoft 授權後返回的網址。在 config.yml 或 MAIL_OAUTH_CALLBACK_URL 中設定。',
-      },
-      oauthReturnUrl: {
-        title: '授權完成後的頁面',
-        description: '成員連接信箱後進入的頁面。',
-      },
-      pushWebhookUrl: {
-        title: '推送 Webhook 網址',
-        description: '接收 Gmail 推送通知的公開網址。',
-      },
-      pushWebhookSecret: {
-        title: '推送 Webhook 密鑰',
-        description: '用於確認推送通知來自你的 Pub/Sub 訂閱。',
-      },
-      jobs: {
-        title: '工作設定',
-        description: '同步和排程寄送使用的工作設定，留空則使用 jobs.default。',
-      },
-    },
   },
 };
 

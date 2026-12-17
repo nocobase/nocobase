@@ -33,6 +33,8 @@ const viVN: LocaleResource<typeof enUS> = {
     region: 'Khu vực',
   },
   issues: {
+    emailOrigin:
+      'Đặt app.publicOrigin hoặc APP_PUBLIC_ORIGIN để thêm liên kết đến ứng dụng này vào email.',
     dingtalkSecret:
       'Chưa đặt khóa ký. Robot DingTalk bật ký sẽ từ chối mọi tin nhắn không có khóa: hãy đặt secret là khóa ký của robot, hoặc bảo vệ robot bằng từ khóa hay danh sách IP được phép.',
     smsNoPhoneDirectory:

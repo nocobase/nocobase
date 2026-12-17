@@ -38,12 +38,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     page: 'ページあたり {{page}} · {{pageSize}}',
   },
   nav: {
-    myAccounts: '私のメールボックス',
-    mail: 'メール',
+    myAccounts: 'マイメールボックス',
+    mail: 'メールボックス',
     unread: '{{count}} 未読メッセージ',
     syncLogs: 'ログを同期する',
     sendLogs: 'ログを送信する',
-    devAccounts: 'メールアカウント',
+    devAccounts: 'マイメールボックス',
     devBulkSend: '一括送信',
   },
   actions: {
@@ -134,7 +134,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     retry: 'もう一度お試しください',
     noAccountsTitle: '最初のメールボックスを接続する',
     connectAccount: 'メールアカウントを接続する',
-    title: 'メール',
+    title: 'メールボックス',
     allAccounts: 'すべてのアカウント',
     allMail: 'すべてのメール',
     search: 'メール検索',
@@ -167,7 +167,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       forums: 'フォーラム',
     },
     noAccounts:
-      '同期されたメッセージを表示するには、[メール アカウント] ページからメール アカウントに接続します。',
+      '同期されたメッセージを表示するには、マイメールボックスでメールボックスを接続してください。',
     empty: 'このメールボックス ビューに一致するメッセージはありません。',
     selectMessage: 'メッセージを選択して読みます。',
     conversation: 'この会話内の {{count}} メッセージ',
@@ -381,8 +381,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     imageTooLarge: '512 KB 以下の画像を選択してください。',
     imageUnsupported:
       'PNG、JPEG、GIF、WebP のいずれかの画像を選択してください。',
-    goToMail: 'メールへ',
-    goToMailSettings: 'メールボックス接続へ',
+    goToMail: 'メールボックスへ',
+    goToMailSettings: 'メールボックス設定へ',
     goToAccounts: 'アカウントへ',
     signaturesNeedAccount:
       '署名はメールアカウントに属します。先にアカウントを接続してください。',
@@ -442,7 +442,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       pending: 'フォルダーを選択して同期を開始',
     },
     providers: {
-      title: 'メールアカウントの追加',
+      title: 'メールボックスを接続',
       description:
         'アカウントの種類を選択し、認証するかメールボックスの認証情報を入力します。接続後に同期するフォルダーを選択すると、初回同期の開始日以降のメールが取り込まれます。初回同期はメール数やネットワーク状況により時間がかかる場合があります。進捗は同期ログで確認できます。',
       accountType: 'メールアカウントの種類',
@@ -469,7 +469,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       deactivate: '無効化',
       deactivateTitle: 'メールアカウントを無効にしますか?',
       deactivateDescription:
-        'このアカウントはメールの同期と送信を停止し、メール センターから非表示になります。同期されたメールは引き続きメール管理で利用できます。アカウントは後で再度アクティブ化できます。',
+        'このアカウントはメールの同期と送信を停止し、メールボックスに表示されなくなります。同期済みのメールは引き続きチームメールボックスで閲覧できます。アカウントは後で再度有効にできます。',
       deactivateCancel: 'キャンセル',
       deactivateConfirm: 'アカウントを無効化する',
       deactivating: '無効化中…',
@@ -514,7 +514,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       close: '閉じる',
     },
     sendLogs: {
-      eyebrow: 'メール',
+      eyebrow: 'メールボックス',
       title: 'ログを送信する',
       description: '最近のメール配信の送信と結果を確認します。',
     },
@@ -535,7 +535,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     title: 'メールプレイグラウンド',
     description:
       '接続されたアカウントに対して送信 API と同期 API を実行します。このルートは実稼働ビルドから除外されます。',
-    accountsTitle: 'メールアカウント',
+    accountsTitle: 'マイメールボックス',
     accountsDescription:
       'メール アカウントに接続して管理し、メッセージの同期をいつ開始するかを選択します。',
     connectedAccountsTitle: '接続されたアカウント',
@@ -732,126 +732,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       'メールプロバイダーが操作を拒否しました。プロバイダーの設定と以下のエラーコードを確認してください。',
     unknown:
       '予期しない理由によりメール操作が失敗しました。以下のエラー コードをメール管理者と共有してください。',
-  },
-  configForms: {
-    section: {
-      title: 'メールボックス',
-      description:
-        'メンバーがメールボックスを接続するメールプロバイダーと、メールの同期方法',
-      providers: 'メールプロバイダー',
-    },
-    callback: {
-      title: 'OAuth リダイレクト URL',
-      description:
-        'Gmail または Microsoft 365 のプロバイダーを追加する前に、この URL を Google Cloud Console または Microsoft Entra ID に登録してください。',
-    },
-    variants: {
-      gmail: {
-        title: 'Gmail',
-        description: 'Google OAuth で Gmail または Google Workspace に接続',
-        hint: 'Google Cloud Console で種類が「ウェブ アプリケーション」の OAuth クライアントを作成し、プロバイダーの上に表示されている OAuth リダイレクト URL を「承認済みのリダイレクト URI」に追加してから、クライアント ID とクライアント シークレットをここに入力します。',
-      },
-      microsoft: {
-        title: 'Microsoft 365',
-        description: 'Microsoft Entra ID で Exchange Online に接続',
-        hint: 'Microsoft Entra ID にアプリケーションを登録し、プロバイダーの上に表示されている OAuth リダイレクト URL を Web リダイレクト URI に追加してクライアント シークレットを作成し、アプリケーション（クライアント）ID とシークレットをここに入力します。',
-      },
-      'imap-smtp': {
-        title: 'IMAP / SMTP',
-        description:
-          '社内メールサーバーなど、IMAP と SMTP に対応したメールサービス',
-        hint: 'ここに保存するのはサーバーのアドレスだけなので、シークレットは不要です。メンバーはメールボックスを接続するときに自分のアドレスとパスワードまたはアプリ パスワードを入力します。',
-      },
-    },
-    fields: {
-      enabled: {
-        title: '有効',
-        description:
-          'メンバーはこのプロバイダーで新しいメールボックスを接続できます。',
-      },
-      clientId: {
-        title: 'クライアント ID',
-      },
-      clientSecret: {
-        title: 'クライアント シークレット',
-        description:
-          '暗号化して保存します。編集時に空のままにすると現在のシークレットを保持します。',
-      },
-      scopes: {
-        title: 'スコープ',
-        description: '既定の代わりに要求する OAuth スコープ。',
-      },
-      pushTopicName: {
-        title: 'Pub/Sub トピック',
-        description:
-          'リアルタイム同期に使う Google Cloud Pub/Sub トピック（例: projects/<project>/topics/<topic>）。プッシュ Webhook URL も設定してください。',
-      },
-      tenant: {
-        title: 'テナント',
-        description:
-          'common、organizations、またはディレクトリ（テナント）ID。',
-      },
-      imapHost: {
-        title: 'IMAP ホスト',
-      },
-      imapPort: {
-        title: 'IMAP ポート',
-      },
-      imapSecure: {
-        title: 'IMAP で最初から TLS',
-        description: '最初から TLS で接続します。通常はポート 993 です。',
-      },
-      smtpHost: {
-        title: 'SMTP ホスト',
-      },
-      smtpPort: {
-        title: 'SMTP ポート',
-      },
-      smtpSecure: {
-        title: 'SMTP で最初から TLS',
-        description: '最初から TLS で接続します。通常はポート 465 です。',
-      },
-      sentCopyMode: {
-        title: '送信済みのコピー',
-        description:
-          'server: メールサーバーが送信済みメールを保存します。client: サーバーが保存しない場合に、アプリケーションが送信済みフォルダーへコピーを保存します。',
-      },
-      automaticSyncIntervalMs: {
-        title: '自動同期の間隔（ミリ秒）',
-        description: '接続済みメールボックスを同期する間隔。60000 以上。',
-      },
-      syncBatchSize: {
-        title: '同期 1 回あたりのメール数',
-        description: '1〜200。',
-      },
-      logRetentionDays: {
-        title: 'ログの保存期間（日）',
-        description: '完了した同期と送信の記録を保存する日数。0 は無期限です。',
-      },
-      oauthCallbackUrl: {
-        title: 'OAuth リダイレクト URL のパス',
-        description:
-          'Google と Microsoft が承認後に戻る先。config.yml または MAIL_OAUTH_CALLBACK_URL で設定します。',
-      },
-      oauthReturnUrl: {
-        title: '承認後のページ',
-        description: 'メールボックスを接続したメンバーが移動するページ。',
-      },
-      pushWebhookUrl: {
-        title: 'プッシュ Webhook URL',
-        description: 'Gmail のプッシュ通知を受け取る公開 URL。',
-      },
-      pushWebhookSecret: {
-        title: 'プッシュ Webhook シークレット',
-        description:
-          'プッシュ通知が自分の Pub/Sub サブスクリプションから来たことを確認します。',
-      },
-      jobs: {
-        title: 'ジョブ設定',
-        description:
-          '同期と予約送信に使うジョブ設定。空なら jobs.default に従います。',
-      },
-    },
   },
 };
 

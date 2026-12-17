@@ -1,5 +1,4 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { cn } from 'cn';
 import { PanelLeft, X } from 'lucide-react';
 import {
   useEffect,
@@ -94,14 +93,8 @@ export function AppSidebar({
   top,
   footer,
   label,
-  primitiveRows = false,
 }: {
   readonly children: ReactNode;
-  /**
-   * Keeps the sidebar primitive's own row sizes in the navigation, as the settings menus do, instead of the application
-   * menu's roomier rows (`.app-navigation` in `styles.css`).
-   */
-  readonly primitiveRows?: boolean;
   /** Rows kept in view above the scrolling navigation, such as the settings' way back and search, set off by a line. */
   readonly top?: ReactNode;
   readonly footer?: ReactNode;
@@ -145,12 +138,7 @@ export function AppSidebar({
         </>
       ) : null}
       {/* The primitive hides the icon mode's overflow; a long menu still scrolls there. */}
-      <SidebarContent
-        className={cn(
-          !primitiveRows && 'app-navigation',
-          'group-data-[collapsible=icon]:overflow-y-auto',
-        )}
-      >
+      <SidebarContent className='app-navigation group-data-[collapsible=icon]:overflow-y-auto'>
         {children}
       </SidebarContent>
       {footer}

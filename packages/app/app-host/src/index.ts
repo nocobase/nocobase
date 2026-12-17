@@ -946,26 +946,7 @@ function parseAppPath(path: string): { candidates: string[] } | null {
 }
 
 function notFoundResponse(): Response {
-  return jsonResponse(
-    {
-      error: 'Not found',
-      routes: [
-        'GET /',
-        'GET /__health',
-        'GET /__apps',
-        'POST /__apps/rescan',
-        'POST /__apps/evict-idle',
-        'GET /__apps/:id',
-        'POST /__apps/:id/activate',
-        'POST /__apps/:id/deploy',
-        'POST /__apps/:id/evict',
-        'POST /__apps/:id/reload',
-        'DELETE /__apps/:id',
-        'GET /:app',
-      ],
-    },
-    { status: 404 },
-  );
+  return jsonResponse({ error: 'Not found' }, { status: 404 });
 }
 
 function methodNotAllowed(allow: string): Response {

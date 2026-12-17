@@ -3,10 +3,11 @@ import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { cn } from 'cn';
 
 import { TONE_CLASS, type Tone } from './ag-tag-tones.js';
+import { Badge } from './ui/badge.js';
 
 export type { Tone } from './ag-tag-tones.js';
 
-/** A rounded pill in a light tint of its hue; a status adds a leading dot. */
+/** The standard `Badge` in a light tint of its hue; a status adds a leading dot. */
 export function AgTag({
   tone,
   dot = false,
@@ -19,10 +20,11 @@ export function AgTag({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <span
+    <Badge
+      variant='secondary'
       data-tone={tone}
       className={cn(
-        'inline-flex w-fit shrink-0 items-center gap-1 rounded-full px-2 py-0 text-xs leading-4 font-medium whitespace-nowrap [&_svg]:size-3 [&_svg]:shrink-0',
+        '[&_svg]:size-3 [&_svg]:shrink-0',
         TONE_CLASS[tone],
         className,
       )}
@@ -35,6 +37,6 @@ export function AgTag({
         />
       ) : null}
       {children}
-    </span>
+    </Badge>
   );
 }

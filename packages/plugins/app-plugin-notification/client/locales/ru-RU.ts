@@ -61,11 +61,13 @@ const ruRU: LocaleResource<typeof enUS> = {
     customized: 'Используется свой текст',
     discard: 'Отменить изменения',
     discardOnClose: 'При закрытии изменения текста будут потеряны.',
+    discardOnChannel:
+      'При смене канала несохранённые изменения будут потеряны.',
     discardOnLanguage:
       'При смене языка несохранённые изменения будут потеряны.',
     discardTitle: 'Отменить несохранённые изменения?',
     editForbidden: 'Для изменения текста нужно право управления.',
-    insertVariable: 'Вставить переменную:',
+    insertVariable: 'Вставить переменную',
     keepEditing: 'Продолжить',
     kind: 'Тип уведомления',
     noChannel: 'Нет канала',
@@ -411,153 +413,6 @@ const ruRU: LocaleResource<typeof enUS> = {
     pageOf: 'Страница {{page}} из {{pageCount}}',
     rowsPerPage: 'Строк на странице',
     selectedCount: 'Выбрано строк: {{selected}} из {{total}}.',
-  },
-  configForms: {
-    section: {
-      title: 'Каналы уведомлений',
-      description:
-        'Каналы, по которым уходят уведомления; входящие в приложении встроены',
-      channels: 'Каналы уведомлений',
-    },
-    builtIn: {
-      title: 'Встроенные каналы',
-      description: 'Доступны всегда. Здесь их нельзя изменить или удалить.',
-      protected: 'Встроенный и защищённый',
-      plugin: 'Предоставлен плагином и настраивается в его разделе',
-      view: 'Просмотр',
-    },
-    variants: {
-      email: {
-        title: 'Почта',
-        description: 'Отправка через системного отправителя почты',
-        hint: 'Выберите отправителя из раздела «Системные отправители почты» (mailers). Отправители добавляются и меняются там; этот канал лишь ссылается на одного из них.',
-      },
-      smtp: {
-        title: 'SMTP',
-        description: 'Собственный SMTP-сервер',
-        hint: 'Для канала со своим SMTP-сервером. Если почту отправляют несколько функций, лучше канал «Почта» с общим отправителем.',
-      },
-      resend: {
-        title: 'Resend',
-        description: 'API почты Resend',
-        hint: 'Создайте API-ключ в панели Resend и подтвердите домен адреса отправителя.',
-      },
-      sms: {
-        title: 'SMS',
-        description: 'SMS Alibaba Cloud или Tencent Cloud',
-        hint: 'Выберите сервис и заполните его учётные данные в aliyun или tencent. Для каждого вида уведомлений нужен одобренный шаблон: задайте templates.<kind>.templateId и templates.<kind>.params.<name> для параметров шаблона.',
-      },
-      'feishu-webhook': {
-        title: 'Вебхук Feishu',
-        description: 'Групповой бот Feishu',
-        hint: 'Добавьте пользовательского бота в группу Feishu и вставьте его URL вебхука. Если включена проверка подписи, задайте секрет подписи.',
-      },
-      'dingtalk-webhook': {
-        title: 'Вебхук DingTalk',
-        description: 'Групповой робот DingTalk',
-        hint: 'Добавьте пользовательского робота в группу DingTalk и вставьте его URL вебхука. Если робот подписывает запросы, задайте секрет подписи.',
-      },
-      'wecom-webhook': {
-        title: 'Вебхук WeCom',
-        description: 'Групповой робот WeCom',
-        hint: 'Добавьте группового робота в WeCom и вставьте URL вебхука, начинающийся с https://qyapi.weixin.qq.com/.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Включён',
-        description: 'Уведомления отправляются по этому каналу.',
-      },
-      mailer: {
-        title: 'Отправитель почты',
-        description:
-          'Запись системных отправителей почты, через которую отправляет канал.',
-      },
-      from: {
-        title: 'От кого',
-        description: 'Например, NocoBase <noreply@example.com>.',
-      },
-      replyTo: {
-        title: 'Адрес для ответа',
-      },
-      host: {
-        title: 'SMTP-хост',
-      },
-      port: {
-        title: 'SMTP-порт',
-      },
-      secure: {
-        title: 'Сразу TLS',
-        description: 'Подключаться по TLS с самого начала, обычно на порт 465.',
-      },
-      authUser: {
-        title: 'Имя пользователя',
-      },
-      authPass: {
-        title: 'Пароль',
-        description:
-          'Хранится в зашифрованном виде. При изменении оставьте пустым, чтобы сохранить текущий.',
-      },
-      apiKey: {
-        title: 'API-ключ',
-        description:
-          'Хранится в зашифрованном виде. При изменении оставьте пустым, чтобы сохранить текущий.',
-      },
-      service: {
-        title: 'SMS-сервис',
-        description:
-          'aliyun или tencent; заполните соответствующие учётные данные.',
-      },
-      signName: {
-        title: 'Подпись',
-        description: 'Одобренная подпись SMS.',
-      },
-      templateId: {
-        title: 'ID шаблона',
-        description: 'Одобренный шаблон для этого вида уведомлений.',
-      },
-      templateParam: {
-        title: 'Параметр шаблона',
-        description: 'Заполняет параметр шаблона значением из уведомления.',
-      },
-      aliyunAccessKeyId: {
-        title: 'AccessKey ID Alibaba Cloud',
-      },
-      aliyunAccessKeySecret: {
-        title: 'Секрет AccessKey Alibaba Cloud',
-      },
-      aliyunEndpoint: {
-        title: 'Endpoint Alibaba Cloud',
-      },
-      aliyunRegionId: {
-        title: 'Регион Alibaba Cloud',
-      },
-      tencentSecretId: {
-        title: 'SecretId Tencent Cloud',
-      },
-      tencentSecretKey: {
-        title: 'SecretKey Tencent Cloud',
-      },
-      tencentSdkAppId: {
-        title: 'SMS SdkAppId',
-        description: 'ID SMS-приложения из консоли Tencent Cloud.',
-      },
-      tencentEndpoint: {
-        title: 'Endpoint Tencent Cloud',
-      },
-      tencentRegion: {
-        title: 'Регион Tencent Cloud',
-      },
-      webhookUrl: {
-        title: 'URL вебхука',
-        description:
-          'Хранится в зашифрованном виде, так как содержит токен бота.',
-      },
-      secret: {
-        title: 'Секрет подписи',
-        description: 'Только если бот проверяет подпись.',
-      },
-    },
   },
 };
 

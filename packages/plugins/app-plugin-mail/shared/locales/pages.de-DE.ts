@@ -2,24 +2,24 @@ import type { MailPagesResource } from './pages.en-US.js';
 
 const pagesDeDE: MailPagesResource = {
   navigation: {
-    mail: 'E-Mail',
-    mailTeam: 'Team-E-Mail',
-    mailAccounts: 'E-Mail-Konten',
+    mail: 'Postfächer',
+    mailTeam: 'Team-Postfächer',
+    mailAccounts: 'Meine Postfächer',
     mailAccountsDescription:
       'Verbinden Sie Ihre Postfächer und verwalten Sie Signaturen, Vorlagen und Etiketten.',
-    mailSettings: 'Postfachverbindungen',
+    mailSettings: 'Postfächer',
     mailSettingsDescription:
       'E-Mail-Anbieter, der Status jedes Kontos sowie Synchronisierungs- und Sendeprotokolle.',
   },
   access: {
     denied: 'Sie dürfen diese E-Mail-Daten nicht ansehen.',
     workspace: {
-      title: 'E-Mail-Arbeitsbereich',
+      title: 'Postfächer',
       actions: { use: 'Postfach verwenden', send: 'E-Mails senden' },
     },
-    section: 'E-Mail',
+    section: 'Postfächer',
     team: {
-      title: 'Team-E-Mail',
+      title: 'Team-Postfächer',
       description: 'Synchronisierte E-Mails der Mitglieder, nur lesend.',
       actions: {
         view: 'Anzeigen',
@@ -29,11 +29,19 @@ const pagesDeDE: MailPagesResource = {
     settings: {
       sessionRequired:
         'Die Verwaltung von E-Mail-Aufträgen erfordert eine Anmeldung.',
-      title: 'Postfachverbindungen',
+      title: 'Postfächer',
       actions: {
         read: 'Anzeigen',
         manage:
           'Verwalten (Synchronisierungen und Sendungen der Mitglieder wiederholen und abbrechen)',
+      },
+    },
+    configuration: {
+      sessionRequired:
+        'Das Ändern der Postfach-Konfiguration erfordert eine Anmeldung.',
+      title: 'Postfach-Konfiguration',
+      actions: {
+        manage: 'Provider und Laufzeiteinstellungen ändern',
       },
     },
   },
@@ -45,13 +53,13 @@ const pagesDeDE: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} muss neu verbunden werden: Bis dahin wird nichts synchronisiert oder gesendet.',
-      reauthorize: 'In E-Mail-Konten neu verbinden',
+      reauthorize: 'In „Meine Postfächer“ neu verbinden',
       needsReauthorization: 'erneute Autorisierung erforderlich',
     },
     accounts: {
-      title: 'E-Mail-Konten',
+      title: 'Meine Postfächer',
       description:
-        'Verbinden Sie Ihre Postfächer, um in E-Mail zu senden und zu empfangen. Nur Sie sehen Ihre E-Mails; Personen mit Zugriff auf Team-E-Mail können sie lesen, ohne sie zu ändern.',
+        'Verbinden Sie Ihre Postfächer, um E-Mails zu senden und zu empfangen. Nur Sie sehen Ihre E-Mails; Personen mit Zugriff auf Team-Postfächer können sie lesen, ohne sie zu ändern.',
       reauthorizationNotice:
         'Die Autorisierung von {{addresses}} wird nicht mehr akzeptiert: Es wird nichts synchronisiert oder gesendet, bis Sie das Konto mit demselben Anbieter neu verbinden.',
       reauthorize: 'Neu verbinden',
@@ -130,7 +138,7 @@ const pagesDeDE: MailPagesResource = {
       starredOnly: 'Nur markierte',
       to: 'An',
       unread: 'Ungelesen',
-      title: 'Team-E-Mail',
+      title: 'Team-Postfächer',
       description:
         'Lesen Sie die von Mitgliedern synchronisierten E-Mails für Übergaben und Compliance-Prüfungen. Das Öffnen einer Nachricht markiert sie nicht als gelesen, und Sie können nicht antworten.',
       account: 'Konto',
@@ -152,7 +160,7 @@ const pagesDeDE: MailPagesResource = {
       },
     },
     settings: {
-      title: 'Postfachverbindungen',
+      title: 'Postfächer',
       description:
         'Die E-Mail-Anbieter, die Mitglieder verbinden können, und der Verbindungs-, Synchronisierungs- und Sendestatus jedes Kontos. Hier werden keine Nachrichteninhalte angezeigt.',
       refresh: 'Aktualisieren',
@@ -177,13 +185,6 @@ const pagesDeDE: MailPagesResource = {
         syncRuns: 'Synchronisierungsprotokolle',
         submissions: 'Sendeprotokolle',
         runtime: 'Laufzeitkonfiguration',
-      },
-      sources: {
-        environment: 'Umgebungsvariable',
-        config: 'config.yml',
-        default: 'Standard',
-        code: 'Code',
-        unknown: 'Unbekannt',
       },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
@@ -226,29 +227,46 @@ const pagesDeDE: MailPagesResource = {
           'Kein pushTopicName: Neue E-Mails werden im Synchronisierungsintervall abgerufen.',
       },
       providers: {
-        attention: 'Prüfen',
         disabled: 'Deaktiviert',
         accountCount_one: '{{count}} Konto',
         accountCount_other: '{{count}} Konten',
-        reauthorization: '{{count}} brauchen neue Autorisierung',
-        allHealthy: 'Alle in Ordnung',
         view: 'Anzeigen',
-        viewNamed: '{{name}} anzeigen',
-        howTo: 'Anbieter hinzufügen oder ändern',
         howToAdd: 'Anbieter hinzufügen',
         emptyTitle: 'Noch keine E-Mail-Anbieter',
-        emptyDescription:
-          'Mitglieder brauchen einen Anbieter, bevor sie unter Persönliche Einstellungen › E-Mail-Konten ein Postfach verbinden können. Fügen Sie Anbieter unter mail.providers in config.yml hinzu und starten Sie die Anwendung neu.',
+        add: 'Anbieter hinzufügen',
+        search: 'Anbieter suchen',
+        allTypes: 'Alle Typen',
+        allStatuses: 'Alle Status',
+        noMatches: 'Keine Anbieter entsprechen diesen Filtern.',
+        actionsFor: 'Aktionen für {{name}}',
+        edit: 'Bearbeiten',
+        enable: 'Aktivieren',
+        disable: 'Deaktivieren',
+        delete: 'Löschen',
+        saved: '{{name}} gespeichert',
+        enabledDone: '{{name}} aktiviert',
+        disabledDone: '{{name}} deaktiviert',
+        deleted: '{{name}} gelöscht',
+        disableTitle: '{{name}} deaktivieren?',
+        deleteTitle: '{{name}} löschen?',
+        deleteDescription:
+          'Mitglieder können darüber keine Postfächer mehr verbinden.',
+        inUseTitle: '{{name}} wird verwendet',
+        disableDescription_one:
+          '{{count}} verbundenes Konto synchronisiert und sendet nicht mehr, bis Sie den Anbieter wieder aktivieren.',
+        disableDescription_other:
+          '{{count}} verbundene Konten synchronisieren und senden nicht mehr, bis Sie den Anbieter wieder aktivieren.',
+        inUseDescription_one:
+          '{{count}} Konto ist noch verbunden. Das Mitglied muss es zuerst entfernen.',
+        inUseDescription_other:
+          '{{count}} Konten sind noch verbunden. Die Mitglieder müssen sie zuerst entfernen.',
       },
       provider: {
         title: 'Anbieterkonfiguration',
-        description:
-          'Schreibgeschützt. Bearbeiten Sie zum Ändern config.yml und starten Sie die Anwendung neu.',
-        name: 'Instanzname',
+        name: 'Name',
         type: 'Typ',
         status: 'Status',
         enabled: 'Aktiviert',
-        source: 'Quelle',
         accounts: 'Verbundene Konten',
         settings: 'Einstellungen',
         capabilities: 'Funktionen',
@@ -277,9 +295,9 @@ const pagesDeDE: MailPagesResource = {
         },
       },
       guide: {
-        title: 'Anbieter hinzufügen oder ändern',
+        title: 'In config.yml konfigurieren',
         description:
-          'Anbieter und Laufzeitkonfiguration werden nur in config.yml gepflegt und gelten nach einem Neustart der Anwendung.',
+          'Einstellungen in config.yml gelten nach einem Neustart der Anwendung.',
         configYml: 'config.yml',
         environment: 'Umgebungsvariablen',
         prompt: 'Prompt für einen Entwicklungs-Agenten',
@@ -289,7 +307,7 @@ const pagesDeDE: MailPagesResource = {
           step2:
             'Fügen Sie wie unten gezeigt eine Instanz unter mail.providers in config.yml hinzu und starten Sie die Anwendung neu.',
           step3:
-            'Mitglieder verbinden sich unter Persönliche Einstellungen › E-Mail-Konten mit ihrer eigenen Adresse und ihrem Passwort; hier wird kein gemeinsames Secret gespeichert.',
+            'Mitglieder verbinden sich unter Persönliche Einstellungen › Meine Postfächer mit ihrer eigenen Adresse und ihrem Passwort; hier wird kein gemeinsames Secret gespeichert.',
           prompt:
             'Füge dieser NocoBase-3-Anwendung einen IMAP-/SMTP-E-Mail-Anbieter hinzu:\n- Lege unter mail.providers in config.yml eine Instanz mit type: imap-smtp an\n- Trage host, port und secure für imap und smtp unseres Maildienstes ein und lass die Zertifikatsprüfung eingeschaltet\n- Wenn der SMTP-Server gesendete E-Mails nicht speichert, setze sentCopyMode: client und sentFolder\nPrüfe anschließend, dass die Konfiguration die Startvalidierung besteht.',
         },
@@ -354,7 +372,7 @@ const pagesDeDE: MailPagesResource = {
         showRunsOf: 'Synchronisierungsprotokolle von {{address}}',
         noMatches: 'Keine Konten entsprechen diesen Filtern.',
         empty: 'Noch hat kein Mitglied ein Konto verbunden.',
-        note: 'Administratoren können Konten von Mitgliedern weder autorisieren noch entfernen. Ein Mitglied verbindet sein Konto unter Persönliche Einstellungen › E-Mail-Konten selbst neu.',
+        note: 'Administratoren können Konten von Mitgliedern weder autorisieren noch entfernen. Ein Mitglied verbindet sein Konto unter Persönliche Einstellungen › Meine Postfächer selbst neu.',
       },
       logs: {
         accountFilter: 'Konto: {{address}}',
@@ -387,45 +405,79 @@ const pagesDeDE: MailPagesResource = {
       runtime: {
         groups: {
           sync: 'Synchronisierung und Protokolle',
-          oauth: 'OAuth und Weiterleitungen',
-          push: 'Echtzeit-Push und Auftragswarteschlange',
+          oauth: 'Gmail und Microsoft 365 verbinden',
+          push: 'Neue E-Mails sofort empfangen',
         },
         automaticSyncInterval: 'Automatisches Synchronisierungsintervall',
         automaticSyncIntervalEffect:
-          'Wie oft Konten ohne Push-Benachrichtigungen auf neue E-Mails geprüft werden.',
+          'Wie oft jedes Postfach auf neue E-Mails geprüft wird.',
         syncBatchSize: 'Nachrichten pro Synchronisierungsstapel',
         syncBatchSizeEffect:
-          'Größere Stapel schließen die erste Synchronisierung schneller ab, erreichen aber leichter die Ratenlimits des Anbieters.',
+          'Wie viele Nachrichten auf einmal abgerufen werden. Verringern Sie den Wert, wenn ein Anbieter Anfragen begrenzt.',
         logRetention: 'Protokollaufbewahrung',
         logRetentionEffect:
-          'Abgeschlossene Synchronisierungen und Sendevorgänge, die älter sind, werden automatisch gelöscht.',
+          'Wie lange Synchronisierungs- und Sendeprotokolle aufbewahrt werden. E-Mails werden nie gelöscht.',
         oauthCallbackUrl: 'OAuth-Weiterleitungs-URL',
         oauthCallbackUrlEffect:
-          'In der Entwicklerkonsole von Google oder Microsoft registrieren.',
-        oauthReturnUrl: 'Seite nach der Autorisierung',
+          'Tragen Sie sie in der Google- oder Microsoft-Konsole ein, wenn Sie einen Gmail- oder Microsoft-365-Anbieter hinzufügen.',
+        oauthReturnUrl: 'Seite nach dem Verbinden',
         oauthReturnUrlEffect:
-          'Wohin man nach dem Verbinden eines OAuth-Kontos zurückkehrt.',
-        pushWebhook: 'Push-Webhook',
-        pushWebhookEffect:
-          'Ohne ihn werden auch Gmail und Microsoft 365 im Synchronisierungsintervall abgerufen.',
-        pushSecret: 'Push-Secret',
-        pushSecretEffect:
-          'Das gemeinsame Secret zur Prüfung von Push-Anfragen; sein Wert wird nie angezeigt.',
-        jobs: 'Hintergrundaufträge',
-        jobsEffect:
-          'Bereitstellungen mit mehreren Instanzen benötigen eine gemeinsame Warteschlange.',
-        credentialVault: 'Speicherort der Zugangsdaten',
-        credentialVaultEffect:
-          'Wo OAuth-Tokens und Passwörter verbundener Konten gespeichert werden.',
+          'Wohin Mitglieder nach dem Verbinden eines Postfachs gelangen.',
         minutes: '{{count}} Minuten',
         days: '{{count}} Tage',
         keepForever: 'Unbegrenzt aufbewahrt',
-        notConfigured: 'Nicht konfiguriert',
-        jobsDefault: 'Folgt jobs.default',
-        vaultBuiltin: 'Integriert, in der Anwendungsdatenbank',
-        vaultApplication: 'Von der Anwendung registriert',
-        readOnly:
-          'Schreibgeschützt: Diese Einstellungen stammen aus config.yml und MAIL_*-Umgebungsvariablen und gelten nach einem Neustart.',
+        automaticSyncIntervalInput:
+          'Intervall der automatischen Synchronisierung (Minuten)',
+        logRetentionInput: 'Protokollaufbewahrung (Tage, 0 = unbegrenzt)',
+        saved: 'Einstellungen gespeichert',
+        push: 'Neue E-Mails sofort empfangen',
+        pushEffect:
+          'Gmail und Microsoft 365 melden neue E-Mails sofort statt erst bei der nächsten Prüfung. Erfordert eine öffentliche HTTPS-Adresse.',
+        pushEnable: 'Neue E-Mails sofort empfangen',
+        pushAddress: 'Adresse für die Benachrichtigungen',
+        pushGmailAddress: 'In Google Cloud einzutragende Adresse',
+        pushGmailHint:
+          'Kopieren Sie sie vor dem Speichern in Ihr Pub/Sub-Push-Abonnement; sie wird nicht erneut angezeigt.',
+        pushGmailTopic:
+          '{{name}} benötigt außerdem ein Push-Thema unter „Erweitert“ beim Bearbeiten.',
+        pushRegenerate: 'Neue Adresse erzeugen',
+        setByEnvironment: 'Durch die Umgebungsvariable {{name}} festgelegt',
+      },
+      change: {
+        reverted:
+          'Geleerte Felder verwenden den bei der Bereitstellung festgelegten Wert.',
+        shadowed:
+          'Noch nicht wirksam: Die Umgebungsvariable {{name}} hat Vorrang.',
+        overridden: 'Noch nicht wirksam: Die Bereitstellung hat Vorrang.',
+        restart: 'Wird nach einem Neustart der Anwendung wirksam.',
+      },
+      form: {
+        addTitle: 'Anbieter hinzufügen',
+        editTitle: 'Anbieter bearbeiten',
+        save: 'Speichern',
+        cancel: 'Abbrechen',
+        keepSecret: 'Unverändert',
+        advanced: 'Erweitert',
+        port: 'Port',
+        encryption: 'Verschlüsselung',
+        sentCopyServer: 'Vom Mailserver gespeichert',
+        sentCopyClient: 'Von der Anwendung gespeichert',
+        sentFolder: 'Gesendet-Ordner',
+        verifyCertificate: 'Serverzertifikat prüfen',
+        quotaProject: 'Kontingentprojekt',
+        quotaPerUser: 'Einheiten pro Benutzer und Minute',
+        quotaPerProject: 'Einheiten pro Projekt und Minute',
+        errors: {
+          required: 'Dieses Feld ist erforderlich.',
+          nameTaken: 'Dieser Name wird bereits verwendet.',
+          port: 'Geben Sie einen Port von 1 bis 65535 ein.',
+          positiveInteger: 'Geben Sie eine ganze Zahl über 0 ein.',
+          range: 'Geben Sie eine ganze Zahl von {{min}} bis {{max}} ein.',
+          https:
+            'Geben Sie eine öffentliche Adresse ein, die mit https:// beginnt.',
+          returnPage:
+            'Geben Sie einen Pfad wie /main/me/mail oder eine vollständige Adresse ein.',
+        },
       },
     },
   },

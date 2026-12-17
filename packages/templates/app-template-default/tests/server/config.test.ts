@@ -144,7 +144,7 @@ describe('application config', () => {
       ]) {
         expect(groups.get(path)).toMatchObject({
           writable: true,
-          apply: 'restart',
+          apply: path === 'mail.providers' ? 'live' : 'restart',
         });
       }
       const disks = groups.get('drive.disks')!;
@@ -363,12 +363,17 @@ describe('application config', () => {
         'client.layout.sidebarFooter.title': 'Acme Cloud',
         'client.layout.sidebarFooter.subtitle': 'Enterprise Platform',
         'client.layout.sidebarFooter.href': 'https://example.com',
-        'client.layout.settingsMenuStyle': 'submenu',
         'client.layout.sidebarVariant': 'floating',
         'i18n.defaultLocale': 'ja-JP',
         'logging.level': 'debug',
         'agents.runs.retentionDays': 0,
         'agents.conversations.archivedRetentionDays': 5,
+        'mail.automaticSyncIntervalMs': 60000,
+        'mail.syncBatchSize': 200,
+        'mail.logRetentionDays': 0,
+        'mail.oauthReturnUrl': '/mail/connected',
+        'mail.pushEnabled': false,
+        'mail.pushWebhookUrl': 'https://app.example.com/main/mail/webhooks',
       };
       const restart = {
         'logging.file.retentionDays': 20,
@@ -384,9 +389,6 @@ describe('application config', () => {
         'auth.emailAndPassword.disableSignUp': true,
         'agents.runs.retryBaseDelayMs': 0,
         'agents.runners.sweepIntervalMs': 10000,
-        'mail.automaticSyncIntervalMs': 60000,
-        'mail.syncBatchSize': 200,
-        'mail.logRetentionDays': 0,
       };
       expect((await preview(live)).applied).toEqual(Object.keys(live).sort());
       expect((await preview(restart)).pendingRestart).toEqual(
@@ -396,6 +398,7 @@ describe('application config', () => {
         'client.systemSettings.enabled',
         'client.app.logo',
         'client.layout.sidebarFooter',
+        'client.layout.settingsMenuStyle',
         'auth.emailAndPassword.enabled',
         'auth.secret',
         'agents.app.id',
@@ -419,7 +422,6 @@ describe('application config', () => {
         'client.app.defaultColorScheme': 'unknown',
         'client.app.logo.light': 'javascript:alert(1)',
         'client.systemSettings.entry': 'unknown',
-        'client.layout.settingsMenuStyle': 'unknown',
         'client.layout.sidebarVariant': 'unknown',
         'client.layout.sidebarFooter.subtitle': 'Without a title',
         'client.layout.sidebarFooter.href': 'javascript:alert(1)',
@@ -519,6 +521,7 @@ describe('application config', () => {
         '    logo: /assets/custom-logo.svg',
         '  layout:',
         '    sidebarFooter: compact',
+        '    settingsMenuStyle: collapsible',
       ].join('\n'),
     );
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
@@ -545,7 +548,7 @@ describe('application config', () => {
       }
       expect(
         runtime.config.canWriteToStore('client.layout.settingsMenuStyle'),
-      ).toBe(true);
+      ).toBe(false);
       expect(
         runtime.config.canWriteToStore('client.layout.sidebarVariant'),
       ).toBe(true);
