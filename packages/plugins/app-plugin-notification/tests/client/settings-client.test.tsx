@@ -728,6 +728,20 @@ describe('notification settings page', () => {
       },
     });
 
+    // Saving without a change closes the dialog without a request.
+    fireEvent.click(
+      within(await openMenu('mail')).getByRole('menuitem', { name: 'Edit' }),
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Edit channel' }),
+      ).getByRole('button', { name: 'Save' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Edit channel' })).toBeNull(),
+    );
+    expect(answers).toHaveLength(1);
+
     fireEvent.click(
       within(await openMenu('mail')).getByRole('menuitem', { name: 'Edit' }),
     );

@@ -255,6 +255,15 @@ export function ChannelFormDialog({
       if (value !== null && typeof value === 'object') continue;
       payload[field.key] = value;
     }
+    // Nothing changed: there is nothing to save or restart for.
+    if (
+      !creating &&
+      form.enabled === initial.enabled &&
+      Object.keys(payload).length === 0
+    ) {
+      onClose();
+      return;
+    }
     setSaving(true);
     try {
       const change = creating
