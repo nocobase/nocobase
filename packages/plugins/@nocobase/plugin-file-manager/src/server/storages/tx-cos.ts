@@ -45,7 +45,8 @@ class TxCosStorage {
       Protocol: config.Protocol,
       Timeout: config.Timeout,
       KeepAlive: config.KeepAlive,
-      ForcePathStyle: config.ForcePathStyle,
+      // SDK v3 uses bucket hostnames. Let it reject custom path-style URLs to avoid dropping the bucket from the path.
+      ForcePathStyle: config.Domain ? config.ForcePathStyle : false,
       CompatibilityMode: config.CompatibilityMode,
       UseAccelerate: config.UseAccelerate,
     });
