@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const zhCN: ConfigClientResource = {
   access: {
-    settings: { appearance: '界面与外观' },
+    settings: { appearance: '外观' },
     actions: { read: '查看', manage: '修改' },
   },
   common: { loading: '加载中' },
@@ -34,9 +34,13 @@ const zhCN: ConfigClientResource = {
   },
   draft: { discard: '放弃' },
   save: { saving: '保存中…', failed: '无法保存修改。' },
-  sections: { client: { title: '界面与外观' } },
+  sections: { client: { title: '外观' } },
   clientPanel: {
     preview: {
+      scheme: '预览配色',
+      sidebar: '预览侧栏',
+      expanded: '展开侧栏',
+      collapsed: '折叠',
       label: '实时预览',
       unsaved: '包含未保存的修改',
       settings: '系统设置',
@@ -44,6 +48,24 @@ const zhCN: ConfigClientResource = {
     },
     basics: { title: '基本信息' },
     brand: {
+      hint: '支持直接上传图片，或填写以 / 开头的 public/ 路径及 https:// 链接',
+      hintNoUploads:
+        '填写以 / 开头的 public/ 路径或 https:// 链接。上传图片需要配置默认文件存储磁盘。',
+      darkPreview: '暗底预览',
+      watermarkRule: '未配置自定义 Logo 时默认开启，自定义 Logo 后自动关闭',
+      fallbacks: {
+        dark: '未设置（默认使用浅色 Logo）',
+        mark: '未设置（默认使用浅色 Logo）',
+        markDark: '未设置（默认使用浅色折叠图标）',
+      },
+      image: {
+        upload: '上传',
+        invalid: '本地路径需以 / 开头（如 /logo.svg），或使用 https:// 链接',
+        failed: '图片加载失败，请检查地址',
+        type: '请使用 PNG、JPEG、WebP、SVG 或 ICO 图片',
+        size: '图片不能超过 2 MB',
+        uploadFailed: '图片上传失败，请重试',
+      },
       title: '品牌标识',
       logo: 'Logo',
       appTitle: '应用名称',
@@ -58,6 +80,7 @@ const zhCN: ConfigClientResource = {
       },
     },
     appearance: {
+      hint: '作为全站默认值，用户可在个人偏好中覆盖',
       title: '色彩模式与主题',
       scheme: '默认色彩模式',
       schemes: {
@@ -69,6 +92,7 @@ const zhCN: ConfigClientResource = {
       themes: { default: { title: '宽松' }, compact: { title: '紧凑' } },
     },
     layout: {
+      openModeHint: '点击头像进入个人设置时的展示形式',
       title: '导航与布局',
       sidebar: '侧栏样式',
       sidebars: {
@@ -80,7 +104,10 @@ const zhCN: ConfigClientResource = {
       entries: {
         sidebar: { title: '侧栏左下角' },
         header: { title: '顶栏头像旁' },
-        none: { title: '隐藏', description: '只能通过地址打开' },
+        none: {
+          title: '隐藏',
+          description: '选择「隐藏」后，只能通过地址 /settings 直接打开',
+        },
       },
       openModes: { page: '页面', dialog: '对话框' },
       footer: '侧栏页脚',

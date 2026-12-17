@@ -47,6 +47,10 @@ const deDE: ConfigClientResource = {
   sections: { client: { title: 'Oberfläche und Erscheinungsbild' } },
   clientPanel: {
     preview: {
+      scheme: 'Farbschema der Vorschau',
+      sidebar: 'Seitenleiste der Vorschau',
+      expanded: 'Ausgeklappt',
+      collapsed: 'Eingeklappt',
       label: 'Live-Vorschau',
       unsaved: 'Enthält ungespeicherte Änderungen',
       settings: 'Systemeinstellungen',
@@ -54,6 +58,27 @@ const deDE: ConfigClientResource = {
     },
     basics: { title: 'Allgemein' },
     brand: {
+      hint: 'Laden Sie ein Bild hoch oder geben Sie einen mit / beginnenden Pfad unter public/ oder einen https://-Link ein',
+      hintNoUploads:
+        'Geben Sie einen mit / beginnenden Pfad unter public/ oder einen https://-Link ein. Zum Hochladen ist ein Standard-Speicherdatenträger nötig.',
+      darkPreview: 'Dunkle Vorschau',
+      watermarkRule:
+        'Standardmäßig an, bis Sie ein eigenes Logo festlegen, dann aus',
+      fallbacks: {
+        dark: 'Nicht gesetzt: verwendet das helle Logo',
+        mark: 'Nicht gesetzt: verwendet das helle Logo',
+        markDark: 'Nicht gesetzt: verwendet das helle Zeichen',
+      },
+      image: {
+        upload: 'Hochladen',
+        invalid:
+          'Ein lokaler Pfad beginnt mit /, etwa /logo.svg, oder verwenden Sie einen https://-Link',
+        failed: 'Das Bild konnte nicht geladen werden. Prüfen Sie die Adresse.',
+        type: 'Verwenden Sie ein PNG-, JPEG-, WebP-, SVG- oder ICO-Bild.',
+        size: 'Das Bild darf höchstens 2 MB groß sein.',
+        uploadFailed:
+          'Das Bild konnte nicht hochgeladen werden. Versuchen Sie es erneut.',
+      },
       title: 'Marke',
       logo: 'Logo',
       appTitle: 'Anwendungstitel',
@@ -68,6 +93,7 @@ const deDE: ConfigClientResource = {
       },
     },
     appearance: {
+      hint: 'Standard für alle; jede Person kann sie in den Einstellungen überschreiben',
       title: 'Farbschema und Design',
       scheme: 'Standard-Farbschema',
       schemes: {
@@ -82,6 +108,8 @@ const deDE: ConfigClientResource = {
       },
     },
     layout: {
+      openModeHint:
+        'Wie persönliche Einstellungen über das Kontomenü geöffnet werden',
       title: 'Navigation und Layout',
       sidebar: 'Seitenleistenstil',
       sidebars: {
@@ -95,7 +123,8 @@ const deDE: ConfigClientResource = {
         header: { title: 'Kopfzeile, neben dem Avatar' },
         none: {
           title: 'Ausgeblendet',
-          description: 'Nur über die Adresse erreichbar',
+          description:
+            'Mit „Ausgeblendet“ öffnen sich die Systemeinstellungen nur über ihre Adresse /settings',
         },
       },
       openModes: { page: 'Seite', dialog: 'Dialog' },

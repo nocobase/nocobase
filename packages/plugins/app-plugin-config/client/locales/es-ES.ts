@@ -43,6 +43,10 @@ const esES: ConfigClientResource = {
   sections: { client: { title: 'Interfaz y apariencia' } },
   clientPanel: {
     preview: {
+      scheme: 'Esquema de color de la vista previa',
+      sidebar: 'Barra lateral de la vista previa',
+      expanded: 'Expandida',
+      collapsed: 'Contraída',
       label: 'Vista previa en directo',
       unsaved: 'Incluye cambios sin guardar',
       settings: 'Configuración del sistema',
@@ -50,6 +54,26 @@ const esES: ConfigClientResource = {
     },
     basics: { title: 'Información básica' },
     brand: {
+      hint: 'Suba una imagen o escriba una ruta que empiece por / dentro de public/ o un enlace https://',
+      hintNoUploads:
+        'Escriba una ruta que empiece por / dentro de public/ o un enlace https://. Para subir imágenes se necesita un disco de almacenamiento predeterminado.',
+      darkPreview: 'Vista oscura',
+      watermarkRule:
+        'Activada por defecto hasta que defina un logotipo propio; después, desactivada',
+      fallbacks: {
+        dark: 'Sin definir: usa el logotipo claro',
+        mark: 'Sin definir: usa el logotipo claro',
+        markDark: 'Sin definir: usa la marca clara',
+      },
+      image: {
+        upload: 'Subir',
+        invalid:
+          'Una ruta local empieza por /, como /logo.svg, o use un enlace https://',
+        failed: 'No se pudo cargar la imagen. Compruebe la dirección.',
+        type: 'Use una imagen PNG, JPEG, WebP, SVG o ICO.',
+        size: 'La imagen puede tener como máximo 2 MB.',
+        uploadFailed: 'No se pudo subir la imagen. Inténtelo de nuevo.',
+      },
       title: 'Marca',
       logo: 'Logotipo',
       appTitle: 'Título de la aplicación',
@@ -64,6 +88,7 @@ const esES: ConfigClientResource = {
       },
     },
     appearance: {
+      hint: 'Valores predeterminados para todos; cada persona puede cambiarlos en Preferencias',
       title: 'Esquema de color y tema',
       scheme: 'Esquema de color predeterminado',
       schemes: {
@@ -75,6 +100,8 @@ const esES: ConfigClientResource = {
       themes: { default: { title: 'Amplio' }, compact: { title: 'Compacto' } },
     },
     layout: {
+      openModeHint:
+        'Cómo se abre la configuración personal desde el menú de la cuenta',
       title: 'Navegación y diseño',
       sidebar: 'Estilo de la barra lateral',
       sidebars: {
@@ -88,7 +115,8 @@ const esES: ConfigClientResource = {
         header: { title: 'Cabecera, junto al avatar' },
         none: {
           title: 'Oculto',
-          description: 'Solo se abre desde su dirección',
+          description:
+            'Con Oculto, la configuración del sistema solo se abre desde su dirección, /settings',
         },
       },
       openModes: { page: 'Página', dialog: 'Diálogo' },

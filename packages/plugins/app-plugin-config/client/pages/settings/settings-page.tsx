@@ -97,7 +97,8 @@ export function SettingsPage({
       </Button>
       <Button
         type='button'
-        disabled={editor.saving}
+        // An image still uploading would otherwise be left out of what is saved.
+        disabled={editor.saving || editor.uploading > 0}
         onClick={() => void editor.save()}
       >
         {editor.saving ? t('save.saving') : t('settings.save')}

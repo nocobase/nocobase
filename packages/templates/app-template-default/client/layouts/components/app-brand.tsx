@@ -1,9 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { resolveAssetUrl } from '@nocobase/app-client';
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
+import { brandImageSrc } from '#lib/brand-image';
 import { useShellConfig } from '#lib/shell-config';
 
 export interface AppBrandProps {
@@ -90,7 +90,7 @@ export function ThemedLogo({
         alt={alt}
         className={className}
         onError={fail(light)}
-        src={resolveAssetUrl(light)}
+        src={brandImageSrc(light)}
       />
     );
   return (
@@ -102,7 +102,7 @@ export function ThemedLogo({
           alt={alt}
           className={cn(className, 'dark:hidden')}
           onError={fail(light)}
-          src={resolveAssetUrl(light)}
+          src={brandImageSrc(light)}
         />
       )}
       {failed.has(dark) ? (
@@ -112,7 +112,7 @@ export function ThemedLogo({
           alt={alt}
           className={cn(className, 'hidden dark:block')}
           onError={fail(dark)}
-          src={resolveAssetUrl(dark)}
+          src={brandImageSrc(dark)}
         />
       )}
     </>

@@ -33,6 +33,7 @@ import {
   type AppearanceField,
 } from '../../shared/settings.js';
 
+import { appearanceDisk } from './assets.js';
 import {
   AppearanceInput,
   ConfigAppearanceSchema,
@@ -112,6 +113,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         revision: config.revisions().store,
         storeEnabled,
         canManage,
+        uploadsEnabled: appearanceDisk(container) !== undefined,
         items: config
           .items()
           .filter((item) => offeredOnPage(manifest, item.path))
