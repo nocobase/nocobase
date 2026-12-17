@@ -38,8 +38,15 @@ const ITEMS = [
   leaf('client.app.title', { stored: true, source: 'store' }),
   leaf('client.app.logo', { storeWritable: false, editable: false }),
   leaf('client.systemSettings.enabled', { storeWritable: false }),
-  // A value config.yml holds for a field the application does not offer, such as Community's sidebar footer text.
+  // Values config.yml holds for a setting the application does not offer, as Community's sidebar footer text: a field,
+  // and a parent set as one value.
   leaf('client.layout.sidebarFooter.title', {
+    storeWritable: false,
+    editable: false,
+    readonlyReason: 'notWritable',
+  }),
+  leaf('client.layout.sidebarFooter', {
+    value: 'compact',
     storeWritable: false,
     editable: false,
     readonlyReason: 'notWritable',
@@ -96,6 +103,17 @@ async function routes(grants: readonly Grant[], store = 'database') {
     container,
     config: {
       items: () => ITEMS,
+      // What the application declares it lets change at runtime: no sidebar footer text here.
+      manifest: () => ({
+        schemaVersion: 1,
+        sections: {
+          client: {
+            writable: ['app.title', 'app.logo.light', 'app.logo.dark'],
+            readonly: [],
+          },
+          i18n: { writable: ['defaultLocale'], readonly: [] },
+        },
+      }),
       status: () => ({ store: { name: store } }),
       revisions: () => ({ store: '7' }),
       isStored: (path: string) =>
