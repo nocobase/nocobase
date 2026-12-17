@@ -815,7 +815,7 @@ describe('runtimes page', () => {
   describe('quota in the list', () => {
     const soon = () => new Date(Date.now() + 3_600_000).toISOString();
     const usage = (
-      tool: 'claude' | 'codex' | 'opencode',
+      tool: 'claude' | 'codex' | 'opencode' | 'antigravity',
       window: string,
       usedPercent: number,
       extra: { target?: string; resetsAt?: string | null } = {},
@@ -848,6 +848,32 @@ describe('runtimes page', () => {
       { kind: 'opencode' as const, authenticated: true },
       { kind: 'gemini' as const, authenticated: true },
     ];
+
+    it('shows the Antigravity ceiling on the affected group only', async () => {
+      runners[0] = {
+        ...runners[0]!,
+        tools: [{ kind: 'antigravity', authenticated: true }],
+        enabledTools: ['antigravity'],
+        quotaLimits: { antigravity: 80 },
+        quotaUsage: [
+          usage('antigravity', 'five_hour', 82, { target: 'gemini' }),
+          usage('antigravity', 'seven_day', 40, { target: '3p' }),
+        ],
+      };
+      renderPage(<RuntimesPage />);
+      expect(
+        await screen.findByTestId('tool-quota-antigravity'),
+      ).toHaveAccessibleName(/Gemini.*82|Claude .*GPT.*40/u);
+      const sheet = await openSheet();
+      const group = within(sheet).getByText('Gemini').closest('tr')!;
+      expect(group).toHaveTextContent('runtimes.quota.ceilingReached');
+      expect(
+        within(sheet).getByText('Claude / GPT').closest('tr'),
+      ).not.toHaveTextContent('runtimes.quota.ceilingReached');
+      expect(
+        within(sheet).getAllByText('runtimes.quota.ceilingReached'),
+      ).toHaveLength(1);
+    });
 
     it('shows the highest share used beside each enabled tool, as the sheet shows it, and nothing without quota data', async () => {
       runners[0] = {

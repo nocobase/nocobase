@@ -105,6 +105,42 @@ function: Agent runtime administration
     "expected": "Opening a runtime adds ?runtime=<id> to the address; opening that address shows the runtime's sheet directly, and the browser's Back closes it."
   },
   {
+    "key": "agent-runtimes.antigravity-windows",
+    "title": "An operator checks Antigravity usage by model group",
+    "expected": "The runtime shows separate five-hour and weekly usage bars for Gemini and Claude / GPT after each group has run.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.antigravity-threshold",
+    "title": "An operator pauses new work for a model group at its usage threshold",
+    "expected": "Only the group at the threshold shows a pause, and new work for the other group can still start.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.antigravity-reset",
+    "title": "A member resumes work after an Antigravity quota reset",
+    "expected": "The pause clears at the last applicable reset and the original runtime can take the waiting work again.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.acp-quota",
+    "title": "A member finds a way to continue a task after an ACP tool runs out of quota",
+    "expected": "The task explains the quota wait and offers to switch runtimes or agents, even if the reset time is unknown.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.acp-rate-limit",
+    "title": "A member uses the same runtime after a temporary ACP rate limit",
+    "expected": "A temporary rate limit or a lack of model capacity leaves the runtime free of quota exhaustion warnings and able to accept new work.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.interrupted-usage",
+    "title": "An operator reviews token usage for an interrupted Antigravity run",
+    "expected": "Usage history includes the tokens consumed before the interruption and counts reasoning only once in the output total.",
+    "requires": ["runner"]
+  },
+  {
     "key": "agent-runtimes.quota-ceiling",
     "title": "Two administrators set different tools' pause thresholds at once",
     "expected": "Each Apply shows a banner naming the tool and its threshold, and after a reload both tools keep the thresholds that were saved; a save that raced another is refused with a message instead of overwriting it.",

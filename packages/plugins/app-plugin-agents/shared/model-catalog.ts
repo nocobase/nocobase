@@ -410,6 +410,10 @@ export function quotaTargetLabel(
   scope: 'tool' | 'provider' | 'model',
   target: string,
 ): string {
+  if (tool === 'antigravity') {
+    if (target === 'gemini') return 'Gemini';
+    if (target === '3p') return 'Claude / GPT';
+  }
   return scope === 'tool'
     ? TOOL_LABELS[tool]
     : scope === 'provider'
