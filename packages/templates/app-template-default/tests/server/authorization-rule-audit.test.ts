@@ -122,7 +122,12 @@ it('audits forwarded settings writes and records a default-access receipt only o
         expect(await replayed.json()).toEqual(await created.json());
       }
       expect(await countRules()).toBe(1);
-      const updateInput = mutation('PATCH', { key: 'renamed-rule' });
+      const updateInput = mutation('PATCH', {
+        key: 'renamed-rule',
+        ...(route === 'sharingRules'
+          ? { subjects: [{ type: 'user', id: admin.user.id }] }
+          : {}),
+      });
       const update = await admin.fetch(`${url}/${key}`, updateInput);
       expect(update.status).toBe(200);
       const deleteInput = mutation('DELETE');

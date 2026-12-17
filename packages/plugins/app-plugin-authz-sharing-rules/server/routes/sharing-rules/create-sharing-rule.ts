@@ -20,8 +20,10 @@ import {
 import {
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
+  validateRuleFields,
   rethrowRuleConflict,
   SubjectRuleBody,
+  SubjectsInput,
 } from '@nocobase/app-plugin-authorization/server/extension';
 import { Hono } from 'hono';
 import {
@@ -66,13 +68,13 @@ const authorizationCreateSharingRule: AppApiRouteContribution<AppPluginApplicati
         summary: 'Create a sharing rule',
         operationId: 'authorizationCreateSharingRule',
         description:
-          'A sharing rule gives the listed subjects extra records for each action, in addition to their grants; it never selects all records. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `create`.',
+          'A sharing rule gives the listed subjects extra records for each action, in addition to their grants; it never selects all records. Include at least one recipient in `subjects` on every write. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `create`.',
         responses: {
           201: dataResponse(RuleSchema, 'The created rule.'),
           ...apiErrorResponses,
           400: apiErrorResponse(
             400,
-            'The registered model does not accept a resource, action, data scope or record access the rule names (`INVALID_AUTHORIZATION_INPUT`).',
+            'Missing or empty subjects (`INVALID_INPUT`), or the registered model does not accept a resource, action, data scope or record access the rule names (`INVALID_AUTHORIZATION_INPUT`).',
           ),
           409: apiErrorResponse(
             409,
@@ -80,9 +82,15 @@ const authorizationCreateSharingRule: AppApiRouteContribution<AppPluginApplicati
           ),
         },
       }),
-      apiValidator('json', SubjectRuleBody),
+      apiValidator(
+        'json',
+        SubjectRuleBody.extend({
+          subjects: SubjectsInput.min(1, 'Choose at least one recipient.'),
+        }),
+      ),
       async (context) => {
         const rule = await checkRule(host, context.req.valid('json'));
+        await validateRuleFields(host, rule);
         await assertRuleKeyAvailable((key) => api.get(key), rule.key);
         return context.json(
           {
