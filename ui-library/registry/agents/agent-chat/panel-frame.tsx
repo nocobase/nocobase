@@ -55,7 +55,7 @@ export function ConversationPanelFrame({
   const [chosenWidth, setChosenWidth] = useState(() => readPanelWidth(width));
   const asideRef = useRef<HTMLElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  // On a phone the panel ends where the soft keyboard begins, so its composer stays above it.
+  // On a phone the panel covers only what the soft keyboard leaves visible, so its header and composer both stay in view.
   const fitKeyboard = useKeyboardFit();
   const dialogElement = useCallback(
     (element: HTMLDivElement | null) => {
@@ -143,8 +143,8 @@ export function ConversationPanelFrame({
           id={CHAT_PANEL_ID}
           {...marker}
           showCloseButton={false}
-          // Pinned to the top rather than centred: the keyboard fit shortens it from the bottom, so its composer ends
-          // where the keyboard begins.
+          // Pinned to the top rather than centred: while only the visual viewport shrinks, the keyboard fit moves its
+          // top to the visible area's and ends it where the keyboard begins.
           className='top-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-none'
           data-testid='chat-panel'
           data-mode='mobile'
