@@ -198,6 +198,26 @@ it('rejects an unsafe or conflicting header after the selected file', async () =
   }
 });
 
+it.each([true, false])(
+  'checks the gzip trailer even after finding the selected file (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    await writeHeaders(new Header({ path: 'ok', type: 'File', size: 0 }));
+    const bytes = await readFile(file);
+    await writeFile(file, bytes.subarray(0, -6));
+    await expect(readArchiveFiles(file, () => true)).rejects.toMatchObject({
+      code: 'ARCHIVE_FAILED',
+    });
+  },
+);
+
+it('reads a plain archive when gzip is disabled', async () => {
+  await writeFile(path.join(dir, 'data'), 'plain');
+  await createArchive(file, { cwd: dir, entries: ['data'], gzip: false });
+  const { files } = await readArchiveFiles(file, () => true, { gzip: false });
+  expect(files.get('data')?.toString()).toBe('plain');
+});
+
 it('propagates cancellation during selection', async () => {
   await writeHeaders(new Header({ path: 'ok', type: 'File', size: 0 }));
   const controller = new AbortController();

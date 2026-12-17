@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import { list, Parser } from 'node-tar';
+import { Parser } from 'node-tar';
 import { fromHeader, type TarEntry } from './list.ts';
 
 export type ReadMessage = TarEntry[] | { index: number; data: Uint8Array };
@@ -24,7 +24,10 @@ async function sendBody(index: number, data: Uint8Array) {
   });
 }
 
-async function readHeaders(input: AsyncIterable<Buffer>) {
+async function readHeaders(
+  input: AsyncIterable<Buffer>,
+  compressed?: import('node:fs').ReadStream,
+) {
   const parser = new Parser({ strict: true, platform: 'posix' });
   // Amortize the round trip over a bounded window. Body slices reference
   // the input chunks only until the parent selects from this batch.
@@ -49,6 +52,7 @@ async function readHeaders(input: AsyncIterable<Buffer>) {
   let headers: TarEntry[] = [];
   let bodies: [number, Uint8Array][] = [];
   let total = 0;
+  let inflated = 0;
   function parse() {
     for (let event; (event = parser.next());) {
       if (event.type === 'entry') {
@@ -58,6 +62,10 @@ async function readHeaders(input: AsyncIterable<Buffer>) {
     }
   }
   for await (const chunk of input) {
+    // Keep node-tar's default expansion limit on the fallback path.
+    inflated += chunk.length;
+    if (compressed && inflated > 1000 * compressed.bytesRead)
+      throw new Error('Archive expansion limit exceeded');
     parser.push(chunk);
     parse();
     total += chunk.length;
@@ -92,24 +100,18 @@ async function readNative(file: string, command: string) {
 }
 
 const [, , file, command] = process.argv;
-if (command === 'zlib') {
-  await pipeline(
-    createReadStream(file, { highWaterMark: 1024 * 1024 }),
-    createGunzip({ chunkSize: 1024 * 1024 }),
-    readHeaders,
+if (command === 'zlib' || command === 'node-tar') {
+  // Drain the gzip stream even after the tar end marker. Stopping the
+  // inflater there would silently accept a corrupt or missing trailer.
+  const source = createReadStream(file, { highWaterMark: 1024 * 1024 });
+  await pipeline(source, createGunzip({ chunkSize: 1024 * 1024 }), (input) =>
+    readHeaders(
+      input as AsyncIterable<Buffer>,
+      command === 'node-tar' ? source : undefined,
+    ),
   );
-} else if (command === 'node-tar') {
-  let index = -1;
-  await list({
-    input: createReadStream(file),
-    strict: true,
-    platform: 'posix',
-    async onEntry(entry) {
-      index++;
-      if ((await select([fromHeader(entry)])).length)
-        await sendBody(index, await entry.bytes());
-    },
-  });
+} else if (command === 'plain') {
+  await readHeaders(createReadStream(file));
 } else if (command === 'pigz' || command === 'gzip') {
   await readNative(file, command);
 } else {

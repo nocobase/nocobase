@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import type { ReadMessage } from './reader.ts';
 import { createInterface } from 'node:readline';
+import type { ReadMessage } from './reader.ts';
 
 export type TarBackend =
   `${'gnu-tar' | 'bsdtar'}+${'pigz' | 'gzip'}` | 'node-tar';
@@ -227,6 +227,18 @@ export function detectTarBackend(
   options: TarOptions = {},
 ): Promise<TarBackend> {
   return operation(options, backend);
+}
+
+export function readerBackend(
+  kind: TarBackend,
+  gzip = true,
+): 'plain' | 'node-tar' | 'zlib' | 'pigz' | 'gzip' {
+  if (!gzip) return 'plain';
+  if (kind === 'node-tar') return kind;
+  // Node's bundled zlib inflates directly in the reader without a second
+  // process and pipe. Keep the native tools on system-zlib builds.
+  if (process.config.variables.node_shared_zlib === false) return 'zlib';
+  return kind.endsWith('+pigz') ? 'pigz' : 'gzip';
 }
 
 export function compression(

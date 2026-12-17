@@ -4,6 +4,7 @@ import {
   backend,
   compression,
   operation,
+  readerBackend,
   run,
   TarError,
   type NativeProcessOptions,
@@ -162,16 +163,7 @@ export function readArchiveFiles(
       import.meta.dirname,
       'reader' + path.extname(import.meta.filename),
     );
-    // Node's bundled zlib can inflate directly in the reader without a
-    // second process and pipe. Keep the native tools on system-zlib builds.
-    const command =
-      kind === 'node-tar' || options.gzip === false
-        ? 'node-tar'
-        : process.config.variables.node_shared_zlib === false
-          ? 'zlib'
-          : kind.endsWith('+pigz')
-            ? 'pigz'
-            : 'gzip';
+    const command = readerBackend(kind, options.gzip);
     await run('reading', [reader, path.resolve(file), command], signal, {
       command: process.execPath,
       inheritProcessGroup: options.inheritProcessGroup,
