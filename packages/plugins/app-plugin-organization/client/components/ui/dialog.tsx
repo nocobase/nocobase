@@ -79,7 +79,7 @@ function DialogContent({
             render={
               <Button
                 variant='ghost'
-                className='absolute top-2 right-2 max-sm:top-1 max-sm:right-1 max-sm:size-[44px]'
+                className='absolute top-2 end-2 max-sm:top-1 max-sm:end-1 max-sm:size-[44px]'
                 size='icon-sm'
               />
             }
