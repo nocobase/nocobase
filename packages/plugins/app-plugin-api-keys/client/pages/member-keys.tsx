@@ -6,14 +6,13 @@ import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import {
+  ApiKeysSettingsFrame,
   ConfirmDialog,
   ErrorAlert,
   KeyExpiry,
   KeyScopeSummary,
   LastUsed,
 } from '@nocobase/app-plugin-api-keys/client/key-components';
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 
 import { useMemberKeys } from '@nocobase/app-plugin-api-keys/client/page-parts/member-keys';
 
@@ -37,8 +36,25 @@ export default function MemberKeysPage(): ReactElement {
     idleDays,
   } = useMemberKeys(t);
   return (
-    <PageContainer>
-      <PageHeader title={t('system.memberReview')} />
+    <ApiKeysSettingsFrame
+      tab='members'
+      after={
+        <ConfirmDialog
+          open={revoking !== undefined}
+          title={t('members.revokeTitle', {
+            name: revoking?.name ?? '',
+            member: revoking?.member.name ?? '',
+          })}
+          description={t('members.revokeDescription', {
+            member: revoking?.member.name ?? '',
+          })}
+          action={t('personal.revoke')}
+          destructive
+          onCancel={() => setRevoking(undefined)}
+          onConfirm={revokeKey}
+        />
+      }
+    >
       <p className='text-sm text-muted-foreground'>{t('members.hint')}</p>
       <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
         <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3'>
@@ -182,20 +198,6 @@ export default function MemberKeysPage(): ReactElement {
           </div>
         )}
       </section>
-      <ConfirmDialog
-        open={revoking !== undefined}
-        title={t('members.revokeTitle', {
-          name: revoking?.name ?? '',
-          member: revoking?.member.name ?? '',
-        })}
-        description={t('members.revokeDescription', {
-          member: revoking?.member.name ?? '',
-        })}
-        action={t('personal.revoke')}
-        destructive
-        onCancel={() => setRevoking(undefined)}
-        onConfirm={revokeKey}
-      />
-    </PageContainer>
+    </ApiKeysSettingsFrame>
   );
 }

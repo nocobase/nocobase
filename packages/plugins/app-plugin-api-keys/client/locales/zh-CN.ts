@@ -7,13 +7,13 @@ const zhCN: LocaleResource<typeof enUS> = {
   ...auditLabels,
   navigation: {
     personal: '个人 API 密钥',
-    system: '系统 API 密钥',
+    system: 'API 密钥',
   },
   permissions: {
     apiKeys: 'API 密钥',
     personalApiKeys: '个人 API 密钥',
-    read: '进入页面（查看系统密钥和成员的个人密钥）',
-    manage: '管理系统密钥',
+    read: '查看系统密钥、成员密钥和密钥规则',
+    manage: '管理系统密钥、撤销成员密钥和修改规则',
     create: '创建个人 API 密钥',
     humanOnly: '密钥不能管理密钥，只能由人来做。',
   },
@@ -80,9 +80,12 @@ const zhCN: LocaleResource<typeof enUS> = {
     rotated: '「{{name}}」的新密钥',
   },
   system: {
-    title: '系统 API 密钥',
+    title: 'API 密钥',
     description:
-      '系统密钥用于外部系统集成，独立于成员账号；如需以个人身份调用接口，请前往「个人 API 密钥」。',
+      '管理系统密钥、审查成员个人密钥并配置密钥规则；如需以个人身份调用接口，请前往「个人 API 密钥」。',
+    tabs: {
+      system: '系统密钥',
+    },
     personalKeys: '个人密钥',
     more: '更多操作',
     memberReview: '成员密钥审查',
@@ -242,7 +245,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     sameAsMeOff:
       '管理员已关闭此选项，个人密钥必须选择具体权限。如需使用，请联系管理员。',
     sameAsMeOffManager:
-      '已关闭，个人密钥必须选择具体权限。如需开启，请前往「系统设置 → 系统 API 密钥 → 密钥规则」，打开「允许成员创建拥有本人全部权限的密钥」。',
+      '已关闭，个人密钥必须选择具体权限。如需开启，请前往「系统设置 → API 密钥 → 密钥规则」，打开「允许成员创建拥有本人全部权限的密钥」。',
     goToKeyRules: '前往密钥规则',
     sameAsMeWarning:
       '「与我相同」的密钥能换出你的登录状态，泄露等于账号被盗；你以后获得的新权限也会自动带上。只在可信的本机脚本里用。',

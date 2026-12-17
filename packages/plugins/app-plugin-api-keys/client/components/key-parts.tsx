@@ -31,14 +31,17 @@ const EXPIRES_SOON_DAYS = 7;
 
 /**
  * "Same as me", or how many permissions a key has, on how many objects and records. Someone reviewing another
- * person's keys passes `sameAsMeLabel`, since "me" is not them.
+ * person's keys passes `sameAsMeLabel`, since "me" is not them. System keys pass `showCustomBadge={false}`, since
+ * they always carry explicit permissions and have no "Same as me" mode.
  */
 export function KeyScopeSummary({
   permissions,
   sameAsMeLabel,
+  showCustomBadge = true,
 }: {
   readonly permissions: KeyPermissions | null;
   readonly sameAsMeLabel?: string;
+  readonly showCustomBadge?: boolean;
 }): ReactElement {
   const { t } = useTranslation(API_KEYS_NAMESPACE);
   if (!permissions)
@@ -50,7 +53,9 @@ export function KeyScopeSummary({
   const counts = permissionCounts(permissions);
   return (
     <span className='inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-      <Badge variant='secondary'>{t('common.custom')}</Badge>
+      {showCustomBadge ? (
+        <Badge variant='secondary'>{t('common.custom')}</Badge>
+      ) : null}
       <span className='text-muted-foreground'>
         {t('common.permissionsCount', { count: counts.actions })}{' '}
         {t('common.objectsCount', { count: counts.resources })}

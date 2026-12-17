@@ -13,7 +13,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.create",
     "title": "A member creates a personal API key",
-    "expected": "A member with personal key creation permission can issue a key for their own allowed operations without access to System settings. New key shows an accessible plus icon on phones and includes its label on desktop.",
+    "expected": "A member with personal key creation permission can issue a key for their own allowed operations without access to System settings. New personal key shows an accessible plus icon on phones and includes its label on desktop.",
     "permission": true
   },
   {
@@ -49,7 +49,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.personal-own-only",
     "title": "A member manages only their own personal API keys",
-    "expected": "Personal settings › Personal API Keys lists only the member's own keys; opening or revoking another member's key by its id answers not found and leaves that key working. A member whose roles do not include Personal API keys · Create is offered no create button and a direct request is refused with API_KEY_CREATION_FORBIDDEN, while listing and revoking their existing keys still work.",
+    "expected": "Personal settings › Personal API keys lists only the member's own keys; opening or revoking another member's key by its id answers not found and leaves that key working. A member whose roles do not include Personal API keys · Create is offered no create button and a direct request is refused with API_KEY_CREATION_FORBIDDEN, while listing and revoking their existing keys still work.",
     "permission": true
   },
   {
@@ -61,13 +61,13 @@ function: Personal and system API keys
   {
     "key": "api-keys.system-keys-admin",
     "title": "An administrator manages system API keys",
-    "expected": "With page access and Read, an administrator sees keys and rules. Manage adds creation, rotation, and revocation. New System Key opens the creation page and appears as a labeled plus icon on phones. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
+    "expected": "With page access and Read, an administrator sees System keys, Review member keys and Key rules tabs. Manage adds creation, rotation, revocation and rule edits. New system key opens the creation page and appears as a labeled plus icon on phones. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
     "permission": true
   },
   {
     "key": "api-keys.system-key-quick",
     "title": "An administrator sets a system key to read only",
-    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change History lists the change."
+    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change history lists the change."
   },
   {
     "key": "api-keys.same-as-me-boundary",
@@ -83,13 +83,13 @@ function: Personal and system API keys
   },
   {
     "key": "api-keys.naming-entry",
-    "title": "An administrator moves from system keys to their own personal keys",
-    "expected": "System settings shows System API Keys with a note that system keys serve external integrations and a Personal keys ↗ button beside New System Key. The button opens Personal settings with Personal API Keys selected in the menu and as the page title, and New Personal Key as its create button."
+    "title": "An administrator moves from API keys settings to their own personal keys",
+    "expected": "System settings shows API keys with top tabs for System keys, Review member keys and Key rules, a description covering system keys, member review, key rules and personal keys, and a Personal keys ↗ button beside New system key. Role permissions keep the module name API keys. The Personal keys button opens Personal settings with Personal API keys selected in the menu and as the page title, and New personal key as its create button."
   },
   {
     "key": "api-keys.same-as-me-off-guidance",
     "title": "A member learns why Same as me cannot be chosen",
-    "expected": "With the key rule off, the New Personal Key page disables Same as me. Someone who manages API keys reads the path System Settings → System API Keys → Key Rules with the rule's name and a Go to Key Rules link that opens the rules; a member without that permission is told to contact their administrator.",
+    "expected": "With the key rule off, the New personal key page disables Same as me. Someone with page access, read and manage permissions for API keys reads the path System settings → API keys → Key rules with the rule's name and a Go to Key rules link that opens the rules tab; anyone without all three permissions is told to contact their administrator.",
     "permission": true
   },
   {
@@ -100,7 +100,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.change-history",
     "title": "An administrator reviews a system key's change history",
-    "expected": "Change History lists each change with its time, actor and action on one line. A permission change with more than three lines on either side starts folded to its first lines with a count, and Show all changes unfolds only that entry to show every permission before and after."
+    "expected": "Change history lists each change with its time, actor and action on one line, including record scope and selected-record limits. A permission change with more than three lines on either side starts folded with added, removed and changed entries sorted first plus a count, and Show all changes unfolds only that entry to show every permission before and after."
   },
   {
     "key": "api-keys.member-review",

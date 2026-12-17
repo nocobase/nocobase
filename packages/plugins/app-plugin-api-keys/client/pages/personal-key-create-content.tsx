@@ -1,6 +1,6 @@
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { actionAccess } from '@nocobase/authorization/core/access';
+import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowUpRightIcon, InfoIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
@@ -52,21 +52,29 @@ export function CreatedKey({
 }
 
 /**
- * Why Same as me cannot be chosen. Someone who manages API keys is told which key rule turns it on, with a link to the
- * rules; anyone else is told to ask an administrator.
+ * Why Same as me cannot be chosen. Someone who can open System settings › API keys, read rules and change them is told
+ * which key rule turns it on, with a link to Key rules; anyone else is told to ask an administrator.
  */
-export function SameAsMeOffNotice(): ReactElement {
+export function SameAsMeOffNotice(): ReactElement | null {
   const { t } = useTranslation(API_KEYS_NAMESPACE);
-  const { can: mayManage } = useCan(actionAccess('apiKeys', 'manage'));
+  const pageCheck = useCan(pageAccess('settings.apiKeys'));
+  const readCheck = useCan(actionAccess('apiKeys', 'read'));
+  const manageCheck = useCan(actionAccess('apiKeys', 'manage'));
+  if (pageCheck.isPending || readCheck.isPending || manageCheck.isPending)
+    return null;
+  const mayManageRules = pageCheck.can && readCheck.can && manageCheck.can;
   return (
     <div
+      id='api-key-same-as-me-off'
       data-slot='api-key-same-as-me-off'
       className='flex min-w-0 items-start gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground'
     >
       <InfoIcon aria-hidden className='mt-0.5 size-3.5 shrink-0' />
       <p className='min-w-0'>
-        {mayManage ? t('create.sameAsMeOffManager') : t('create.sameAsMeOff')}
-        {mayManage ? (
+        {mayManageRules
+          ? t('create.sameAsMeOffManager')
+          : t('create.sameAsMeOff')}
+        {mayManageRules ? (
           <>
             {' '}
             <Link
@@ -111,12 +119,14 @@ export function Field({
 export function Choice({
   checked,
   disabled = false,
+  describedBy,
   title,
   hint,
   onSelect,
 }: {
   readonly checked: boolean;
   readonly disabled?: boolean;
+  readonly describedBy?: string;
   readonly title: string;
   readonly hint: string;
   readonly onSelect: () => void;
@@ -126,6 +136,7 @@ export function Choice({
       type='button'
       role='radio'
       aria-checked={checked}
+      aria-describedby={describedBy}
       disabled={disabled}
       onClick={onSelect}
       className={`flex min-w-0 items-start gap-3 rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60 ${checked ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'}`}

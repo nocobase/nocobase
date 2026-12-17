@@ -1,25 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  ArrowUpRightIcon,
-  EllipsisIcon,
-  PlusIcon,
-  SlidersHorizontalIcon,
-  UsersIcon,
-} from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
 import { Link, Outlet } from 'react-router';
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '#components/ui/popover';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import {
+  ApiKeysSettingsFrame,
   ErrorAlert,
   KeyExpiry,
   KeyScopeSummary,
@@ -47,76 +35,26 @@ export default function SystemKeysPage(): ReactElement {
     reload,
     pages,
     shown,
-    moreOpen,
-    setMoreOpen,
   } = useSystemKeys();
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('system.title')}
-        description={t('system.description')}
-        actions={
-          <>
-            {mayManage && (
-              <Button
-                className={PHONE_PLUS}
-                nativeButton={false}
-                render={<Link to='create' />}
-                aria-label={t('system.newKey')}
-              >
-                <PlusIcon aria-hidden data-icon='inline-start' />
-                {/* A phone shows the plus alone, beside the page's title. */}
-                <span className='max-sm:sr-only'>{t('system.newKey')}</span>
-              </Button>
-            )}
-            <Button
-              variant='outline'
-              nativeButton={false}
-              render={<Link to='/me/api-keys' />}
-            >
-              {t('system.personalKeys')}
-              <ArrowUpRightIcon aria-hidden data-icon='inline-end' />
-            </Button>
-            <Popover open={moreOpen} onOpenChange={setMoreOpen}>
-              <PopoverTrigger
-                render={
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='icon'
-                    aria-label={t('system.more')}
-                    title={t('system.more')}
-                  />
-                }
-              >
-                <EllipsisIcon aria-hidden />
-              </PopoverTrigger>
-              <PopoverContent align='end' className='w-auto min-w-36 gap-0 p-1'>
-                <Button
-                  variant='ghost'
-                  className='justify-start'
-                  nativeButton={false}
-                  render={<Link to='members' />}
-                  onClick={() => setMoreOpen(false)}
-                >
-                  <UsersIcon aria-hidden />
-                  {t('system.memberReview')}
-                </Button>
-                <Button
-                  variant='ghost'
-                  className='justify-start'
-                  nativeButton={false}
-                  render={<Link to='rules' />}
-                  onClick={() => setMoreOpen(false)}
-                >
-                  <SlidersHorizontalIcon aria-hidden />
-                  {t('system.keyRules')}
-                </Button>
-              </PopoverContent>
-            </Popover>
-          </>
-        }
-      />
+    <ApiKeysSettingsFrame
+      tab='system'
+      actions={
+        mayManage ? (
+          <Button
+            className={PHONE_PLUS}
+            nativeButton={false}
+            render={<Link to='create' />}
+            aria-label={t('system.newKey')}
+          >
+            <PlusIcon aria-hidden data-icon='inline-start' />
+            {/* A phone shows the plus alone, beside the page's title. */}
+            <span className='max-sm:sr-only'>{t('system.newKey')}</span>
+          </Button>
+        ) : null
+      }
+      after={<Outlet context={{ reload } satisfies SystemKeysOutletContext} />}
+    >
       <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
         <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3'>
           <Input
@@ -193,7 +131,10 @@ export default function SystemKeysPage(): ReactElement {
                   role='cell'
                   className='flex min-w-0 flex-wrap items-center gap-2'
                 >
-                  <KeyScopeSummary permissions={key.permissions} />
+                  <KeyScopeSummary
+                    permissions={key.permissions}
+                    showCustomBadge={false}
+                  />
                 </div>
                 <div role='cell' className='flex flex-wrap items-center gap-2'>
                   {key.enabled ? (
@@ -238,7 +179,6 @@ export default function SystemKeysPage(): ReactElement {
           </div>
         )}
       </section>
-      <Outlet context={{ reload } satisfies SystemKeysOutletContext} />
-    </PageContainer>
+    </ApiKeysSettingsFrame>
   );
 }

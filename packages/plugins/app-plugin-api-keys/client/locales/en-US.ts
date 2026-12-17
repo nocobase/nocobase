@@ -2,14 +2,14 @@ import auditLabels from '../../locales/en-US.js';
 // Every visible string of the API keys pages, and the titles the server registers in this namespace.
 const messages = {
   navigation: {
-    personal: 'Personal API Keys',
-    system: 'System API Keys',
+    personal: 'Personal API keys',
+    system: 'API keys',
   },
   permissions: {
     apiKeys: 'API keys',
     personalApiKeys: 'Personal API keys',
-    read: 'Open page (view system keys and members’ personal keys)',
-    manage: 'Manage system keys',
+    read: 'View system keys, member keys and key rules',
+    manage: 'Manage system keys, revoke member keys and edit rules',
     create: 'Create personal API keys',
     humanOnly: 'Keys never manage keys: only a person may do this.',
   },
@@ -43,13 +43,13 @@ const messages = {
     notFound: 'This key does not exist, or it is not yours.',
   },
   personal: {
-    title: 'Personal API Keys',
+    title: 'Personal API keys',
     description:
       'A personal key calls the API as you, and never does more than you can do today. When you leave or are disabled, your keys stop working. For an integration that should outlive any member, ask an administrator for a system key.',
     myKeys: 'Personal keys',
     count_one: '{{count}} key',
     count_other: '{{count}} keys',
-    newKey: 'New Personal Key',
+    newKey: 'New personal key',
     empty: 'You have no API keys yet.',
     emptyCannotCreate:
       'You have no API keys, and your role does not let you create one.',
@@ -80,14 +80,17 @@ const messages = {
     rotated: 'New value for “{{name}}”',
   },
   system: {
-    title: 'System API Keys',
+    title: 'API keys',
     description:
-      'System keys are for external integrations and independent of member accounts. To call APIs as yourself, use Personal API Keys.',
+      'Manage system keys for external integrations, review member keys and configure key rules. To call APIs as yourself, use Personal API keys.',
+    tabs: {
+      system: 'System keys',
+    },
     personalKeys: 'Personal keys',
     more: 'More actions',
     memberReview: 'Review member keys',
     keyRules: 'Key rules',
-    newKey: 'New System Key',
+    newKey: 'New system key',
     search: 'Search keys',
     empty: 'No system keys yet.',
     columns: {
@@ -115,8 +118,8 @@ const messages = {
     deleteManaged:
       'The key, its service account and its permissions are removed, and {{title}} is told. This cannot be undone.',
     create: {
-      title: 'New System Key',
-      breadcrumb: 'New System Key',
+      title: 'New system key',
+      breadcrumb: 'New system key',
       namePlaceholder: 'For example: ERP sync',
       descriptionPlaceholder: 'Optional: what calls it, and why',
       owner: 'Owner',
@@ -136,12 +139,12 @@ const messages = {
       edit: 'Edit',
       check: 'Permission check',
       permissions: 'Permissions',
-      activity: 'Change History',
+      activity: 'Change history',
       save: 'Save',
       saved: 'Permissions saved',
       discard: 'Discard changes',
       saveHint:
-        'Changes take effect immediately after saving. You can view the permissions before and after in Change History.',
+        'Changes take effect immediately after saving. You can view the permissions before and after in Change history.',
       managed:
         'Managed by {{title}}: its permissions and rotation change there. Here you can view, disable or delete it.',
       rotateDescription:
@@ -225,8 +228,8 @@ const messages = {
     none: 'Nothing found.',
   },
   create: {
-    title: 'New Personal Key',
-    breadcrumb: 'New Personal Key',
+    title: 'New personal key',
+    breadcrumb: 'New personal key',
     name: 'Name',
     namePlaceholder: 'For example: report sync',
     description: 'Description',
@@ -245,8 +248,8 @@ const messages = {
     sameAsMeOff:
       'Disabled by your administrator: personal keys must specify explicit permissions. Contact your administrator if you need this option.',
     sameAsMeOffManager:
-      'Disabled: personal keys must specify explicit permissions. To enable this, go to System Settings → System API Keys → Key Rules and turn on "Allow members to create keys with all their permissions".',
-    goToKeyRules: 'Go to Key Rules',
+      'Disabled: personal keys must specify explicit permissions. To enable this, go to System settings → API keys → Key rules and turn on "Allow members to create keys with all their permissions".',
+    goToKeyRules: 'Go to Key rules',
     sameAsMeWarning:
       'A key with the same permissions as you can obtain your sign-in: if it leaks, your account is taken over, and it gains whatever permissions you get later. Use it only in a trusted script on your own machine.',
     expiry: 'Expires in',

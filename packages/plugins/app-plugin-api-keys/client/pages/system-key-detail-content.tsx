@@ -32,6 +32,10 @@ import {
   type SystemKeyEvent,
 } from '../lib/admin-api.js';
 import { formatDate } from '../lib/format.js';
+import {
+  diffPermissionEntries,
+  type DiffPermissionHistoryEntry,
+} from '../lib/permission-history.js';
 import { API_KEYS_NAMESPACE } from '../namespace.js';
 
 /** Shows the key’s grants and permits scoped edits when editable. */
@@ -145,19 +149,6 @@ export function SystemKeyPermissions({
   );
 }
 
-/** "orders: read, update" for each grant. */
-function grantLines(value: unknown): string[] {
-  const grants =
-    value && typeof value === 'object'
-      ? (value as { grants?: unknown }).grants
-      : undefined;
-  if (!Array.isArray(grants)) return [];
-  return grants.map(
-    (grant: { resource?: { id?: string }; actions?: { action?: string }[] }) =>
-      `${grant.resource?.id ?? ''}: ${(grant.actions ?? []).map((entry) => entry.action).join(', ')}`,
-  );
-}
-
 /** Up to this many lines on each side, a permission change shows in full; a longer one starts folded. */
 const FOLDED_LINES = 3;
 
@@ -209,20 +200,42 @@ function ActivityEntry({
   const { t, i18n } = useTranslation(API_KEYS_NAMESPACE);
   const [expanded, setExpanded] = useState(false);
   const changed = event.action === 'permissions';
-  const before = changed ? grantLines(event.details?.before) : [];
-  const after = changed ? grantLines(event.details?.after) : [];
+  const diff = changed
+    ? diffPermissionEntries(event.details?.before, event.details?.after)
+    : { before: [], after: [] };
+  const { before, after } = diff;
   const foldable = before.length > FOLDED_LINES || after.length > FOLDED_LINES;
   const folded = foldable && !expanded;
-  const side = (label: string, lines: readonly string[]) => (
+  const lineTone = (kind: DiffPermissionHistoryEntry['kind']): string => {
+    if (kind === 'removed') return 'text-destructive';
+    if (kind === 'added' || kind === 'changed')
+      return 'font-medium text-foreground';
+    return '';
+  };
+  const linePrefix = (kind: DiffPermissionHistoryEntry['kind']): string => {
+    if (kind === 'removed') return '− ';
+    if (kind === 'added') return '+ ';
+    if (kind === 'changed') return '~ ';
+    return '';
+  };
+  const side = (
+    label: string,
+    lines: readonly DiffPermissionHistoryEntry[],
+  ) => (
     <div className='min-w-0'>
       <div className='font-medium text-foreground'>{label}</div>
       {lines.length === 0 ? (
         <div>{t('system.activity.nothing')}</div>
       ) : (
         <>
-          {(folded ? lines.slice(0, FOLDED_LINES) : lines).map((line) => (
-            <div key={line} className='break-words'>
-              {line}
+          {(folded ? lines.slice(0, FOLDED_LINES) : lines).map((entry) => (
+            <div
+              key={entry.key}
+              data-diff={entry.kind}
+              className={`break-words ${lineTone(entry.kind)}`}
+            >
+              {linePrefix(entry.kind)}
+              {entry.text}
             </div>
           ))}
           {folded && lines.length > FOLDED_LINES ? (
@@ -304,11 +317,6 @@ export function SystemKeyEditDialog({
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement {
-  const { t } = useTranslation(API_KEYS_NAMESPACE);
-  const admin = useApiKeysAdminApi();
-  const toaster = useToaster();
-  const [name, setName] = useState(systemKey.name ?? '');
-  const [description, setDescription] = useState(systemKey.description ?? '');
   return (
     <AlertDialog
       open={open}
@@ -316,52 +324,75 @@ export function SystemKeyEditDialog({
         if (!next) onClose();
       }}
     >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('system.detail.edit')}</AlertDialogTitle>
-        </AlertDialogHeader>
-        <div className='grid gap-3'>
-          <div className='grid gap-1.5'>
-            <Label htmlFor='edit-key-name'>{t('create.name')}</Label>
-            <Input
-              id='edit-key-name'
-              value={name}
-              maxLength={100}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <div className='grid gap-1.5'>
-            <Label htmlFor='edit-key-description'>
-              {t('create.description')}
-            </Label>
-            <Textarea
-              id='edit-key-description'
-              value={description}
-              rows={2}
-              maxLength={500}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={!name.trim()}
-            onClick={() => {
-              void admin
-                .updateSystemKey(systemKey.identityId, {
-                  name: name.trim(),
-                  description: description.trim() || null,
-                })
-                .then(onSaved, () =>
-                  toaster.show({ type: 'error', title: t('system.failed') }),
-                );
-            }}
-          >
-            {t('system.detail.save')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
+      {open ? (
+        <SystemKeyEditDialogBody
+          key={`${systemKey.identityId}:${systemKey.name ?? ''}:${systemKey.description ?? ''}`}
+          systemKey={systemKey}
+          onSaved={onSaved}
+        />
+      ) : null}
     </AlertDialog>
+  );
+}
+
+function SystemKeyEditDialogBody({
+  systemKey,
+  onSaved,
+}: {
+  readonly systemKey: SystemKey;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation(API_KEYS_NAMESPACE);
+  const admin = useApiKeysAdminApi();
+  const toaster = useToaster();
+  const [name, setName] = useState(systemKey.name ?? '');
+  const [description, setDescription] = useState(systemKey.description ?? '');
+  return (
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{t('system.detail.edit')}</AlertDialogTitle>
+      </AlertDialogHeader>
+      <div className='grid gap-3'>
+        <div className='grid gap-1.5'>
+          <Label htmlFor='edit-key-name'>{t('create.name')}</Label>
+          <Input
+            id='edit-key-name'
+            value={name}
+            maxLength={100}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
+        <div className='grid gap-1.5'>
+          <Label htmlFor='edit-key-description'>
+            {t('create.description')}
+          </Label>
+          <Textarea
+            id='edit-key-description'
+            value={description}
+            rows={2}
+            maxLength={500}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+        </div>
+      </div>
+      <AlertDialogFooter>
+        <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+        <AlertDialogAction
+          disabled={!name.trim()}
+          onClick={() => {
+            void admin
+              .updateSystemKey(systemKey.identityId, {
+                name: name.trim(),
+                description: description.trim() || null,
+              })
+              .then(onSaved, () =>
+                toaster.show({ type: 'error', title: t('system.failed') }),
+              );
+          }}
+        >
+          {t('system.detail.save')}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
   );
 }
