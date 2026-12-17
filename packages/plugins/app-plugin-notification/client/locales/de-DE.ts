@@ -195,6 +195,17 @@ const deDE: LocaleResource<typeof enUS> = {
       generate: 'Erzeugen',
       advanced: 'Erweitert',
       setByEnvironment: 'Durch die Umgebungsvariable {{name}} gesetzt',
+      source: {
+        config: 'In config.yml gesetzt',
+        store: 'Auf dieser Seite gespeichert',
+        default: 'Standardwert',
+        code: 'Durch den Code der Anwendung gesetzt',
+      },
+      channelSource: {
+        config: 'Dieser Kanal ist in config.yml definiert.',
+        store: 'Dieser Kanal wurde auf dieser Seite hinzugefügt.',
+        code: 'Dieser Kanal ist im Code der Anwendung definiert.',
+      },
       errors: {
         required: 'Pflichtfeld.',
         range: 'Geben Sie einen Wert von {{min}} bis {{max}} ein.',

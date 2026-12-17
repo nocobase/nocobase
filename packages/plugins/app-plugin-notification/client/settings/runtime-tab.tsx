@@ -143,6 +143,11 @@ function RuntimeEditor({
         return [[setting.key, result.value] as const];
       }),
     );
+    // Only a blank secret was typed, which keeps the saved one: nothing to save.
+    if (Object.keys(values).length === 0) {
+      discard();
+      return;
+    }
     setSaving(true);
     try {
       const change = await api.updateRuntimeSettings({
@@ -285,9 +290,11 @@ function RuntimeEditor({
                             name: setting.variable ?? '',
                           })}
                         </span>
-                      ) : canEdit && !setting.editable ? (
+                      ) : !canEdit || !setting.editable ? (
+                        // Read-only: say where the value comes from.
                         <span className='text-muted-foreground'>
-                          {t('settings.runtime.locked')}
+                          {canEdit ? `${t('settings.runtime.locked')} ` : ''}
+                          {t(`settings.form.source.${setting.source}`)}
                         </span>
                       ) : null}
                     </dd>

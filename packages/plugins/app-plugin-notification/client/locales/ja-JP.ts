@@ -188,6 +188,17 @@ const jaJP: LocaleResource<typeof enUS> = {
       generate: '生成',
       advanced: '詳細設定',
       setByEnvironment: '環境変数 {{name}} で設定されています',
+      source: {
+        config: 'config.yml で設定',
+        store: 'このページで保存',
+        default: '既定値',
+        code: 'アプリケーションのコードで設定',
+      },
+      channelSource: {
+        config: 'このチャネルは config.yml で定義されています。',
+        store: 'このチャネルはこのページで追加されました。',
+        code: 'このチャネルはアプリケーションのコードで定義されています。',
+      },
       errors: {
         required: '必須です。',
         range: '{{min}}〜{{max}} の値を入力してください。',

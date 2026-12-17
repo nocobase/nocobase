@@ -780,6 +780,110 @@ describe('notification settings page', () => {
     });
   });
 
+  it('shows a channel and the runtime settings read only, saying where each value comes from', async () => {
+    const calls: Call[] = [];
+    await renderSettings(
+      ['read'],
+      [
+        channel({
+          issues: [{ message: 'No sender is verified.', blocksTest: false }],
+          config: {
+            values: { host: 'smtp.example.com', from: 'ops@example.com' },
+            secrets: { 'auth.pass': true },
+            editable: false,
+            deletable: false,
+            readonlyFields: [],
+            environment: { 'auth.pass': 'SMTP_PASSWORD' },
+            source: 'config',
+            pendingRestart: false,
+            pendingRemoval: false,
+          },
+        }),
+      ],
+      calls,
+      {
+        configuration: () => ({
+          revision: '1',
+          storeEnabled: false,
+          canConfigure: false,
+          channelsWritable: false,
+        }),
+        answer: (call) =>
+          call.path === 'notifications/runtimeSettings'
+            ? {
+                data: {
+                  configuration: {
+                    revision: '1',
+                    storeEnabled: false,
+                    canConfigure: false,
+                    channelsWritable: false,
+                  },
+                  groups: [
+                    {
+                      key: 'delivery',
+                      title: 'Delivery',
+                      settings: [
+                        {
+                          key: 'notification.retry.maxAttempts',
+                          label: 'Attempts per delivery',
+                          input: 'number',
+                          value: 3,
+                          source: 'default',
+                          editable: false,
+                        },
+                        {
+                          key: 'notification.retry.intervalMs',
+                          label: 'Time between attempts',
+                          input: 'number',
+                          scale: 1000,
+                          value: 10000,
+                          source: 'config',
+                          editable: false,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              }
+            : undefined,
+      },
+    );
+    fireEvent.click(
+      within(await openMenu('mail')).getByRole('menuitem', { name: 'View' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Channel details',
+    });
+    // Focus goes to Close in the footer, so the form does not scroll its problems and read-only note out of view.
+    const close = dialog.querySelector<HTMLElement>(
+      '[data-slot="dialog-footer"] button:last-child',
+    )!;
+    expect(close).toHaveTextContent('Close');
+    await waitFor(() => expect(close).toHaveFocus());
+    expect(within(dialog).getByText('No sender is verified.')).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        'You can view this channel but not change it. This channel is defined in config.yml.',
+      ),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText('Set by the environment variable SMTP_PASSWORD'),
+    ).toBeVisible();
+    // Nothing can be filled in, so no field is marked required.
+    expect(within(dialog).getByText('SMTP host').textContent).toBe('SMTP host');
+    expect(within(dialog).queryByText('*')).toBeNull();
+    fireEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Runtime settings' }));
+    expect(
+      await screen.findByLabelText('Attempts per delivery'),
+    ).toBeDisabled();
+    expect(screen.getByText('Default value')).toBeVisible();
+    expect(screen.getByText('Set in config.yml')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
   it('saves only the changed runtime settings from a bar that shows once something changed', async () => {
     const calls: Call[] = [];
     let saved: unknown;
@@ -845,6 +949,14 @@ describe('notification settings page', () => {
                   title: 'Browser push',
                   settings: [
                     {
+                      key: 'push.privateKey',
+                      label: 'VAPID private key',
+                      input: 'secret',
+                      value: true,
+                      source: 'store',
+                      editable: true,
+                    },
+                    {
                       key: 'push.contact',
                       label: 'Contact',
                       input: 'text',
@@ -873,6 +985,15 @@ describe('notification settings page', () => {
       screen.getByText('Set by the environment variable WEB_PUSH_CONTACT'),
     ).toBeVisible();
     expect(screen.queryByText('Unsaved changes')).toBeNull();
+    // Blanks in a secret keep the saved one: saving sends nothing.
+    fireEvent.change(screen.getByLabelText('VAPID private key'), {
+      target: { value: '   ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Unsaved changes')).toBeNull(),
+    );
+    expect(saved).toBeUndefined();
     fireEvent.change(attempts, { target: { value: '30' } });
     expect(screen.getByText('Unsaved changes')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

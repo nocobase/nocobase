@@ -179,6 +179,17 @@ const zhCN: NotificationResource = {
       generate: '生成',
       advanced: '高级',
       setByEnvironment: '由环境变量 {{name}} 设置',
+      source: {
+        config: '在 config.yml 中设置',
+        store: '在此页面保存',
+        default: '默认值',
+        code: '由应用代码设置',
+      },
+      channelSource: {
+        config: '该渠道定义在 config.yml 中。',
+        store: '该渠道是在此页面添加的。',
+        code: '该渠道由应用代码定义。',
+      },
       errors: {
         required: '必填。',
         range: '请输入 {{min}} 到 {{max}} 之间的值。',

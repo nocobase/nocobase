@@ -186,6 +186,17 @@ const enUS = {
       generate: 'Generate',
       advanced: 'Advanced',
       setByEnvironment: 'Set by the environment variable {{name}}',
+      source: {
+        config: 'Set in config.yml',
+        store: 'Saved on this page',
+        default: 'Default value',
+        code: "Set by the application's code",
+      },
+      channelSource: {
+        config: 'This channel is defined in config.yml.',
+        store: 'This channel was added on this page.',
+        code: "This channel is defined by the application's code.",
+      },
       errors: {
         required: 'Required.',
         range: 'Enter a value from {{min}} to {{max}}.',

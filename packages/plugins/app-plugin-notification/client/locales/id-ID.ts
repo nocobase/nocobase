@@ -191,6 +191,17 @@ const idID: LocaleResource<typeof enUS> = {
       generate: 'Buat',
       advanced: 'Lanjutan',
       setByEnvironment: 'Diatur oleh variabel lingkungan {{name}}',
+      source: {
+        config: 'Diatur di config.yml',
+        store: 'Disimpan di halaman ini',
+        default: 'Nilai bawaan',
+        code: 'Diatur oleh kode aplikasi',
+      },
+      channelSource: {
+        config: 'Kanal ini didefinisikan di config.yml.',
+        store: 'Kanal ini ditambahkan di halaman ini.',
+        code: 'Kanal ini didefinisikan oleh kode aplikasi.',
+      },
       errors: {
         required: 'Wajib diisi.',
         range: 'Masukkan nilai dari {{min}} sampai {{max}}.',

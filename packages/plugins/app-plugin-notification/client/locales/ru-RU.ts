@@ -192,6 +192,17 @@ const ruRU: LocaleResource<typeof enUS> = {
       generate: 'Создать',
       advanced: 'Дополнительно',
       setByEnvironment: 'Задано переменной окружения {{name}}',
+      source: {
+        config: 'Задано в config.yml',
+        store: 'Сохранено на этой странице',
+        default: 'Значение по умолчанию',
+        code: 'Задано кодом приложения',
+      },
+      channelSource: {
+        config: 'Этот канал определён в config.yml.',
+        store: 'Этот канал добавлен на этой странице.',
+        code: 'Этот канал определён кодом приложения.',
+      },
       errors: {
         required: 'Обязательное поле.',
         range: 'Введите значение от {{min}} до {{max}}.',

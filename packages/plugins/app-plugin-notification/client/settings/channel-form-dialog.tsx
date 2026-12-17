@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   useId,
+  useRef,
   useState,
   type FormEvent,
   type ReactElement,
@@ -164,6 +165,9 @@ export function ChannelFormDialog({
   const display = useChannelTypeDisplay();
   const showSaved = useSavedToast();
   const formId = useId();
+  // Read-only, every input is disabled and the first focusable control is far down the form; focusing it would
+  // scroll the problems and the read-only note out of view, so focus Close instead.
+  const closeRef = useRef<HTMLButtonElement>(null);
   const creating = channel === undefined;
   const addable = types.filter((item) => item.addable);
   const typeOf = (name: string) => types.find((item) => item.type === name);
@@ -350,7 +354,9 @@ export function ChannelFormDialog({
           <>
             <FieldLabel htmlFor={id}>
               {field.label}
-              {field.required && (creating || field.input !== 'secret') ? (
+              {editable &&
+              field.required &&
+              (creating || field.input !== 'secret') ? (
                 <span aria-hidden='true' className='text-destructive'>
                   *
                 </span>
@@ -395,7 +401,10 @@ export function ChannelFormDialog({
       open
       disablePointerDismissal={saving}
     >
-      <DialogContent className='flex flex-col sm:max-w-xl'>
+      <DialogContent
+        className='flex flex-col sm:max-w-xl'
+        initialFocus={editable ? true : closeRef}
+      >
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2'>
             {channel ? (
@@ -586,7 +595,9 @@ export function ChannelFormDialog({
               </Button>
             </>
           ) : (
-            <Button onClick={onClose}>{t('common.close')}</Button>
+            <Button onClick={onClose} ref={closeRef}>
+              {t('common.close')}
+            </Button>
           )}
         </DialogFooter>
       </DialogContent>
@@ -606,12 +617,15 @@ function readonlyReason(
     return t('channels.form.readonly.builtin');
   if (!configuration || !channel.config)
     return t('channels.form.readonly.config');
+  // Where the channel comes from, after a reason that does not say so itself.
+  const from = (reason: string): string =>
+    `${t(reason)} ${t(`settings.form.channelSource.${channel.config?.source ?? 'config'}`)}`;
   if (!configuration.canConfigure)
-    return t('channels.form.readonly.permission');
+    return from('channels.form.readonly.permission');
   const reason = channel.config.readonlyReason;
   if (reason === 'storeDisabled' || !configuration.storeEnabled)
-    return t('channels.form.readonly.storeDisabled');
-  if (reason === 'locked') return t('channels.form.readonly.locked');
+    return from('channels.form.readonly.storeDisabled');
+  if (reason === 'locked') return from('channels.form.readonly.locked');
   return t(
     channel.config.source === 'code'
       ? 'channels.form.readonly.code'

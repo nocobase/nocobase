@@ -193,6 +193,17 @@ const esES: LocaleResource<typeof enUS> = {
       generate: 'Generar',
       advanced: 'Avanzado',
       setByEnvironment: 'Definido por la variable de entorno {{name}}',
+      source: {
+        config: 'Definido en config.yml',
+        store: 'Guardado en esta página',
+        default: 'Valor predeterminado',
+        code: 'Definido por el código de la aplicación',
+      },
+      channelSource: {
+        config: 'Este canal está definido en config.yml.',
+        store: 'Este canal se añadió en esta página.',
+        code: 'Este canal está definido por el código de la aplicación.',
+      },
       errors: {
         required: 'Obligatorio.',
         range: 'Introduzca un valor de {{min}} a {{max}}.',

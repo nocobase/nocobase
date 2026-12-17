@@ -193,6 +193,17 @@ const ptBR: LocaleResource<typeof enUS> = {
       generate: 'Gerar',
       advanced: 'Avançado',
       setByEnvironment: 'Definido pela variável de ambiente {{name}}',
+      source: {
+        config: 'Definido em config.yml',
+        store: 'Salvo nesta página',
+        default: 'Valor padrão',
+        code: 'Definido pelo código do aplicativo',
+      },
+      channelSource: {
+        config: 'Este canal é definido em config.yml.',
+        store: 'Este canal foi adicionado nesta página.',
+        code: 'Este canal é definido pelo código do aplicativo.',
+      },
       errors: {
         required: 'Obrigatório.',
         range: 'Informe um valor de {{min}} a {{max}}.',

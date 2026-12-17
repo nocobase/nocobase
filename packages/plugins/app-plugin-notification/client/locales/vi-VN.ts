@@ -192,6 +192,17 @@ const viVN: LocaleResource<typeof enUS> = {
       generate: 'Tạo',
       advanced: 'Nâng cao',
       setByEnvironment: 'Được đặt bởi biến môi trường {{name}}',
+      source: {
+        config: 'Đặt trong config.yml',
+        store: 'Đã lưu trên trang này',
+        default: 'Giá trị mặc định',
+        code: 'Được đặt bởi mã của ứng dụng',
+      },
+      channelSource: {
+        config: 'Kênh này được định nghĩa trong config.yml.',
+        store: 'Kênh này được thêm trên trang này.',
+        code: 'Kênh này được định nghĩa bởi mã của ứng dụng.',
+      },
       errors: {
         required: 'Bắt buộc.',
         range: 'Nhập giá trị từ {{min}} đến {{max}}.',

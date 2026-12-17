@@ -181,6 +181,17 @@ const zhTW: LocaleResource<typeof enUS> = {
       generate: '產生',
       advanced: '進階',
       setByEnvironment: '由環境變數 {{name}} 設定',
+      source: {
+        config: '在 config.yml 中設定',
+        store: '在此頁面儲存',
+        default: '預設值',
+        code: '由應用程式程式碼設定',
+      },
+      channelSource: {
+        config: '此管道定義在 config.yml 中。',
+        store: '此管道是在此頁面新增的。',
+        code: '此管道由應用程式程式碼定義。',
+      },
       errors: {
         required: '必填。',
         range: '請輸入 {{min}} 到 {{max}} 之間的值。',

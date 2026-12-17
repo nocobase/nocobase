@@ -185,6 +185,17 @@ const koKR: LocaleResource<typeof enUS> = {
       generate: '생성',
       advanced: '고급',
       setByEnvironment: '환경 변수 {{name}}(으)로 설정됨',
+      source: {
+        config: 'config.yml에서 설정됨',
+        store: '이 페이지에서 저장됨',
+        default: '기본값',
+        code: '애플리케이션 코드로 설정됨',
+      },
+      channelSource: {
+        config: '이 채널은 config.yml에 정의되어 있습니다.',
+        store: '이 채널은 이 페이지에서 추가되었습니다.',
+        code: '이 채널은 애플리케이션 코드로 정의되어 있습니다.',
+      },
       errors: {
         required: '필수 항목입니다.',
         range: '{{min}}~{{max}} 사이의 값을 입력하세요.',
