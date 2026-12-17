@@ -120,19 +120,23 @@ export default function PersonalKeysPage(): ReactElement {
                     className='grid min-w-0 gap-2 border-t px-4 py-3 text-sm md:grid-cols-[minmax(10rem,1.3fr)_minmax(12rem,1.6fr)_8rem_8rem_10rem] md:items-center md:gap-3'
                   >
                     <div role='cell' className='min-w-0'>
+                      {/* The whole cell opens the key, so a short name is as easy to hit as a long one. */}
                       <Link
                         to={encodeURIComponent(key.id)}
-                        className='font-medium break-words hover:underline'
+                        data-slot='api-key-open'
+                        className='group -mx-2 -my-1.5 flex min-h-9 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring'
                       >
-                        {key.name}
+                        <span className='font-medium break-words group-hover:underline'>
+                          {key.name}
+                        </span>
+                        <span className='text-xs text-muted-foreground'>
+                          <code className='font-mono'>{key.start ?? '—'}…</code>
+                          {' · '}
+                          {t('common.createdOn', {
+                            date: formatDate(key.createdAt, i18n.language),
+                          })}
+                        </span>
                       </Link>
-                      <div className='text-xs text-muted-foreground'>
-                        <code className='font-mono'>{key.start ?? '—'}…</code>
-                        {' · '}
-                        {t('common.createdOn', {
-                          date: formatDate(key.createdAt, i18n.language),
-                        })}
-                      </div>
                     </div>
                     <div role='cell' className='min-w-0'>
                       <KeyScopeSummary permissions={key.permissions ?? null} />

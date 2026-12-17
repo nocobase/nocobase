@@ -35,26 +35,14 @@ Set `apiKeys.systemApiKeyRoutes: false` to omit the `/api/systemApiKeys` managem
 
 Set `apiKeys.keyAdministrationRoutes: false` to omit the member key and rule administration endpoints under `/api/apiKeys/members` and `/api/apiKeys/rules`. They are enabled by default. Previously saved rules still apply and take precedence over application configuration.
 
-- Server plugin: default export of `@nocobase/app-plugin-api-keys/server`.
-  Contributes the `apikey` table migration and nothing else.
-- `apiKey(options?)`, plus `API_KEY_TABLE_NAME`, `API_KEY_ERROR_CODES` and the
-  option types, from the same entry. Use these rather than adding
-  `@better-auth/api-key` to the App: the migration here matches the schema this
-  version declares, and taking both from one package keeps them in step.
-- Client registration factory: `@nocobase/app-plugin-api-keys/client`. It
-  contributes no pages.
-- `apiKeyClient`, re-exported from `@better-auth/api-key/client` by the same
-  entry.
-- `ApiKeySummary` and the expiry helpers, for the App's own key management
-  page. Such a page reads `useAuthenticationClient().apiKey`, typed through the
-  authentication plugin's `AuthClientPluginRegistry`, and is declared among the
-  App's own routes.
-- HTTP API: `POST /api/auth/api-key/create`, `GET /api/auth/api-key/list`,
-  `GET /api/auth/api-key/get`, `POST /api/auth/api-key/update`, and
-  `POST /api/auth/api-key/delete`. All five act only on the caller's own keys.
+- Server plugin: default export of `@nocobase/app-plugin-api-keys/server`. Contributes the API key database migrations, services (`scopedApiKeysToken`, `systemApiKeysToken`, `memberApiKeysToken`, `idleApiKeysToken`), authorization resources (`apiKeys`, `personalApiKeys`), and HTTP routes under `/api/apiKeys` and `/api/systemApiKeys`.
+- `apiKey(options?)`, plus `API_KEY_TABLE_NAME`, `API_KEY_ERROR_CODES` and the option types, from the same entry. Use these rather than adding `@better-auth/api-key` to the App: the migration here matches the schema this version declares, and taking both from one package keeps them in step.
+- Client registration factory: `@nocobase/app-plugin-api-keys/client`. Registers Personal settings › Personal API keys (`/me/api-keys`, `create`, `:keyId`) and System settings › API keys (`/settings/api-keys` with System keys, Review member keys at `members`, Key rules at `rules`, `create`, and `:identityId`), plus Permission check subjects for system and personal keys. Pass `apiKeys({ routes: false })` to omit the built-in pages, or override individual pages via `routeComponentOverrides` using `API_KEY_ROUTES`.
+- `apiKeyClient`, re-exported from `@better-auth/api-key/client` by the same entry.
+- `ApiKeySummary` and the expiry helpers, for apps that build custom key pages on `useAuthenticationClient().apiKey` (typed through the authentication plugin's `AuthClientPluginRegistry`).
+- Better Auth endpoints: `POST /api/auth/api-key/create`, `GET /api/auth/api-key/list`, `GET /api/auth/api-key/get`, `POST /api/auth/api-key/update`, and `POST /api/auth/api-key/delete`. All five act only on the caller's own keys and require a signed-in session.
 
-The plugin contributes no NocoBase route of its own. The endpoints above are
-Better Auth's, mounted by Authentication's `/api/auth/*` handler. Its server registers the access check that lets a valid key read the App's API document, and, through the authentication plugin's `signInMethodsToken`, the API keys row on System settings › Authentication: `On` while `apiKey()` is among `auth.plugins`, `Not configured` otherwise. Removing the plugin removes the row.
+Its server also registers the access check that lets a valid key read the App's API document, and, through the authentication plugin's `signInMethodsToken`, the API keys row on System settings › Authentication: `On` while `apiKey()` is among `auth.plugins`, `Not configured` otherwise. Removing the plugin removes the row.
 
 ## Register it
 

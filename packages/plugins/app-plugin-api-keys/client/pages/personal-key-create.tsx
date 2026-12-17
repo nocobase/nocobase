@@ -27,6 +27,7 @@ import {
   Field,
   CreatedKey,
   Choice,
+  SameAsMeOffNotice,
 } from '@nocobase/app-plugin-api-keys/client/page-parts/personal-key-create';
 
 const NEVER = 'never' as const;
@@ -167,28 +168,30 @@ function CreateForm({
           />
         </Field>
         <Field label={t('create.scope')}>
-          <div
-            role='radiogroup'
-            aria-label={t('create.scope')}
-            className='grid max-w-2xl gap-2'
-          >
-            <Choice
-              checked={mode === 'custom'}
-              title={t('create.custom')}
-              hint={t('create.customHint')}
-              onSelect={() => setMode('custom')}
-            />
-            <Choice
-              checked={mode === 'sameAsMe'}
-              disabled={!grantable.allowSameAsMe}
-              title={t('create.sameAsMe')}
-              hint={
-                grantable.allowSameAsMe
-                  ? t('create.sameAsMeHint')
-                  : t('create.sameAsMeOff')
-              }
-              onSelect={() => setMode('sameAsMe')}
-            />
+          <div className='grid max-w-2xl gap-2'>
+            <div
+              role='radiogroup'
+              aria-label={t('create.scope')}
+              className='grid gap-2'
+            >
+              <Choice
+                checked={mode === 'custom'}
+                title={t('create.custom')}
+                hint={t('create.customHint')}
+                onSelect={() => setMode('custom')}
+              />
+              <Choice
+                checked={mode === 'sameAsMe'}
+                disabled={!grantable.allowSameAsMe}
+                describedBy={
+                  grantable.allowSameAsMe ? undefined : 'api-key-same-as-me-off'
+                }
+                title={t('create.sameAsMe')}
+                hint={t('create.sameAsMeHint')}
+                onSelect={() => setMode('sameAsMe')}
+              />
+            </div>
+            {grantable.allowSameAsMe ? null : <SameAsMeOffNotice />}
           </div>
         </Field>
         <Field label={t('create.expiry')}>
