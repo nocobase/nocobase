@@ -103,8 +103,8 @@ describe('storage:tx-cos engine', () => {
     ]);
   });
 
-  it('should upload with stream and return size', async () => {
-    const storage = new TXCOSStorage({
+  function createStorage(options: Record<string, unknown> = {}) {
+    return new TXCOSStorage({
       ...TXCOSStorage.defaults(),
       baseUrl: 'https://example.com',
       path: 'test/path',
@@ -114,9 +114,31 @@ describe('storage:tx-cos engine', () => {
         SecretId: 'secret-id',
         SecretKey: 'secret-key',
         Bucket: 'bucket-123456',
+        ...options,
       },
-    } as any);
+    });
+  }
 
+  it.each([
+    { options: { ForcePathStyle: true }, host: 'bucket-123456.cos.ap-shanghai.myqcloud.com' },
+    { options: { Domain: 'files.example.com' }, host: 'files.example.com' },
+  ])('signs downloads using the bucket hostname $host', async ({ options, host }) => {
+    const storage = createStorage(options);
+    const file = { title: 'test', path: 'test/path', filename: 'file.txt' };
+    const url = new URL(await storage.getFileURL(file, false, { download: true }));
+
+    expect(url.hostname).toBe(host);
+    expect(url.pathname).toBe('/test/path/file.txt');
+    expect(url.searchParams.get('q-header-list')).toContain('host');
+  });
+
+  it('rejects custom path-style endpoints before accessing the wrong path', () => {
+    const storage = createStorage({ Domain: 'cos.example.com', ForcePathStyle: true });
+    expect(() => storage.make()).toThrow('ForcePathStyle');
+  });
+
+  it('should upload with stream and return size', async () => {
+    const storage = createStorage();
     const engine = storage.make() as any;
     const putObject = vi.fn((params, cb) => {
       const chunks = [];
