@@ -2517,6 +2517,18 @@ const ruRU: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Клиенты MCP',
+        description: 'Подключайте внешние ИИ-клиенты с помощью ключа API.',
+        actions: {
+          use: {
+            title: 'Использовать MCP',
+            description:
+              'Подключать внешние ИИ-клиенты к приложению через его MCP-сервер в пределах прав вызывающего.',
+            all: 'Использовать MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2528,10 +2540,9 @@ const ruRU: LocaleResource<typeof enUS> = {
         mcp: 'MCP-сервер',
       },
     },
-    mcpUse: {
-      title: 'Использование',
-      description:
-        'Подключать внешние ИИ-клиенты к приложению через его MCP-сервер в пределах прав вызывающего.',
+    mcpSettings: {
+      read: 'Просмотр настроек',
+      manage: 'Управление настройками',
     },
     actions: {
       read: 'Просмотр',
@@ -2648,7 +2659,21 @@ const ruRU: LocaleResource<typeof enUS> = {
     total: 'Всего: {{count}}',
   },
   cli: shellEnUS.cli,
-  mcp: mcpEnUS.mcp,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      'У вас есть право «Просмотр настроек». Для изменения настроек MCP нужно право «Управление настройками».',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        'Для подключения используйте ключ API. Участникам и ключам с ограниченной областью действия нужно бизнес-право «Использовать MCP».',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint:
+        'Создайте ограниченный ключ API с правом «Использовать MCP» и только необходимыми клиенту действиями.',
+    },
+  },
 };
 
 export default ruRU;

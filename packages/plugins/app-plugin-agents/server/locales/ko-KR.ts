@@ -35,6 +35,18 @@ const koKR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'MCP 클라이언트',
+        description: 'API 키로 외부 AI 클라이언트를 연결합니다.',
+        actions: {
+          use: {
+            title: 'MCP 사용',
+            description:
+              'MCP 서버를 통해 외부 AI 클라이언트를 애플리케이션에 연결합니다. 호출자에게 허용된 범위로 제한됩니다.',
+            all: 'MCP 사용',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -46,11 +58,7 @@ const koKR: LocaleResource<typeof enUS> = {
         mcp: 'MCP 서버',
       },
     },
-    mcpUse: {
-      title: '사용',
-      description:
-        'MCP 서버를 통해 외부 AI 클라이언트를 애플리케이션에 연결합니다. 호출자에게 허용된 범위로 제한됩니다.',
-    },
+    mcpSettings: { read: '설정 보기', manage: '설정 관리' },
     actions: {
       read: '보기',
       manage: '관리',

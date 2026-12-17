@@ -1,4 +1,4 @@
-import { resolveAppUrl } from '@nocobase/app-client';
+import { resolveAppUrl, useOverlayBackDismiss } from '@nocobase/app-client';
 import {
   CHAT_DOCK_QUERY,
   CHAT_MOBILE_QUERY,
@@ -111,12 +111,19 @@ export function ConversationPanelFrame({
     return () => element.removeEventListener('keydown', onKeyDown);
   }, [open, mode, setMode, setView, focusComposer, closeChat, mounted, mobile]);
 
+  // The phone panel is two back-gesture layers: the conversation returns to the list, the list closes the panel.
+  useOverlayBackDismiss({ open: mobile && open, onDismiss: closeChat });
+  useOverlayBackDismiss({
+    open: mobile && open && panel.view === 'chat',
+    onDismiss: () => setView('history'),
+  });
   if (!mounted) return null;
   const marker = { [CHAT_PANEL_ATTRIBUTE]: '' };
 
   if (mobile)
     return (
       <Dialog
+        backDismiss={false}
         open={open}
         onOpenChange={(next) => {
           if (!next) closeChat();
@@ -138,7 +145,7 @@ export function ConversationPanelFrame({
           showCloseButton={false}
           // Pinned to the top rather than centred: the keyboard fit shortens it from the bottom, so its composer ends
           // where the keyboard begins.
-          className='top-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 sm:max-w-none'
+          className='top-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-none'
           data-testid='chat-panel'
           data-mode='mobile'
         >

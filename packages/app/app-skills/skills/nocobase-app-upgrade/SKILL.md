@@ -212,6 +212,10 @@ A template upgrade is not a theme reset. Preserve application-owned visual custo
 
 When the right answer is unclear, stop and ask about the concrete conflict and options. Keep the unresolved files and recovery checkpoint, leave `defaultTemplateVersion` at BASE, and do not report a completed upgrade. The user is the only one who knows why their code is the way it is. Resume the same upgrade after the decision; never silently discard a business customization.
 
+### Mobile overlays
+
+When the target introduces `useOverlayBackDismiss`, upgrade `@nocobase/app-client` together with the template. Reconcile application-owned and installed Registry copies of dialog, alert dialog, sheet, drawer, route overlays, personal settings, file preview, filters and chat. Preserve custom handlers, translated labels and nested backdrops. Remove duplicate history pushes, keep URL-driven dialogs opted out and retain submission locks. Install the target's Base UI drawer and reconcile its dependencies instead of adding the upstream vaul drawer. Follow [the overlay guide](../nocobase-app-development/references/frontend/references/overlay.md). At phone width verify Back preserves drafts, manual closes leave no extra stop, and dragging navigation, filters and conversation details dismisses only the intended drawer. Check desktop Escape and outside clicks too.
+
 ## 7. Reconcile what is not ordinary source
 
 `package.json`, generated configuration, synchronized Skills, and the plugin composition roots have their own rules — see [edge cases](references/edge-cases.md). For each user-confirmed `@nocobase/*` removal, run `pnpm nocobase package remove @nocobase/example` while the dependency is still declared, so the package manager updates the manifest and lockfile and the CLI cleans its Skills and plugin registrations. Do not delete only its manifest key; the edge-case reference covers older CLI versions and already-removed dependencies.

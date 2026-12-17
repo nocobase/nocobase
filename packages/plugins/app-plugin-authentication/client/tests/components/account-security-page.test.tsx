@@ -39,7 +39,11 @@ vi.mock('@nocobase/i18n/client', () => ({
   useTranslation: () => ({ t: translate }),
   useLocale: () => ({ locale: 'en-US' }),
 }));
-vi.mock('@nocobase/app-client', () => ({
+vi.mock('@nocobase/app-client', async (importOriginal) => ({
+  // The dialogs this page opens register with the Back gesture; outside a router the hook does nothing.
+  useOverlayBackDismiss: (
+    await importOriginal<typeof import('@nocobase/app-client')>()
+  ).useOverlayBackDismiss,
   useToaster: () => ({ show: () => 'toast' }),
   useClientApplication: () => ({
     config: {

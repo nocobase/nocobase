@@ -174,7 +174,7 @@ export function QuotaClearDialog({
       }}
     >
       {/* Opened from the runtime sheet, so its backdrop must be forced to cover the sheet. */}
-      <AlertDialogContent nested>
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {t('runtimes.quota.confirmTitle', { target: name ?? '' })}

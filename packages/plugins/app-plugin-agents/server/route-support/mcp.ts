@@ -17,7 +17,7 @@ import { isModuleOpen } from '../mcp/catalog.js';
 import { MCP_CONFIG_PATHS } from '../mcp/config.js';
 import type { McpCall, McpService } from '../mcp/service.js';
 import { agentsApiError } from '../kernel/http.js';
-import type { SettingsAction } from '../../shared/access.js';
+import { MCP_USE_ACTION } from '../../shared/access.js';
 import type { AdminEnv } from './admin.js';
 
 export { tags } from './openapi.js';
@@ -117,9 +117,9 @@ export const McpInfoSchema: z.ZodType<McpInfo> = z
     enabled: z.boolean(),
     readOnly: z.boolean(),
     endpoint: z.string(),
-    canUse: z
-      .boolean()
-      .meta({ description: 'Whether the caller holds `agents.mcp` use.' }),
+    canUse: z.boolean().meta({
+      description: 'Whether the caller holds `agents.mcpClient/use`.',
+    }),
     canManage: z.boolean().meta({
       description: 'Whether the caller may switch the MCP Server on here.',
     }),
@@ -224,8 +224,7 @@ export function mcpInfoOf(
   };
 }
 
-/** `agents.mcp/use`, an action of the settings item beside its page's `read` and `manage` (`SETTINGS_EXTRA_ACTIONS`). */
-export const MCP_USE: SettingsAction = 'use' as SettingsAction;
+export { MCP_USE_ACTION };
 
 /**
  * Headers copied from the MCP request onto each action it invokes: the API key, the language and the origin. Never a
@@ -279,7 +278,7 @@ type McpEnv = AdminEnv & {
   Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
 };
 
-/** After the person guard: refuses an issued credential (a run's token) and a caller without `agents.mcp` use. */
+/** After the person guard: refuses an issued credential (a run's token) and a caller without `agents.mcpClient/use`. */
 export const mcpUse: MiddlewareHandler<AdminEnv> = async (context, next) => {
   const plain = context as unknown as Context<McpEnv>;
   if (plain.get('auth')?.credential)
@@ -289,11 +288,11 @@ export const mcpUse: MiddlewareHandler<AdminEnv> = async (context, next) => {
       message:
         'The MCP Server accepts a signed-in person or an API key, not an issued credential.',
     });
-  if (!(await context.get('caller').can('agents.mcp', MCP_USE)))
+  if ((await context.get('caller').scope(MCP_USE_ACTION)) !== 'all')
     throw agentsApiError({
       status: 'PERMISSION_DENIED',
       reason: 'MCP_FORBIDDEN',
-      message: 'This needs agents.mcp use permission.',
+      message: 'This needs agents.mcpClient/use permission.',
     });
   await next();
 };

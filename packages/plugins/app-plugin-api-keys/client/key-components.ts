@@ -7,6 +7,10 @@ export {
   LastUsed,
   RotatedKeyDialog,
 } from './components/key-parts.js';
+export {
+  ApiKeysSettingsFrame,
+  type ApiKeysSettingsTab,
+} from './components/settings-frame.js';
 export { KeyCreateActions } from './components/key-create-actions.js';
 export { KeyOptionPicker } from './components/key-option-picker.js';
 export { KeySecret } from './components/key-secret.js';

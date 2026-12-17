@@ -170,6 +170,7 @@ export const clientMocks = {
       NavigationGuardContext: actual.NavigationGuardContext,
       NavigationGuardProvider: actual.NavigationGuardProvider,
       useNavigationGuard: actual.useNavigationGuard,
+      useOverlayBackDismiss: actual.useOverlayBackDismiss,
       PageBreadcrumbProvider: actual.PageBreadcrumbProvider,
       usePageBreadcrumb: actual.usePageBreadcrumb,
       usePageBreadcrumbLevels: actual.usePageBreadcrumbLevels,

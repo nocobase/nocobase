@@ -35,6 +35,18 @@ const jaJP: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'MCP クライアント',
+        description: 'API キーで外部の AI クライアントを接続します。',
+        actions: {
+          use: {
+            title: 'MCP を使用',
+            description:
+              'MCP アクセスを通じて外部の AI クライアントをアプリケーションに接続します。呼び出し元に許可された範囲に限られます。',
+            all: 'MCP を使用',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -46,11 +58,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         mcp: 'MCP アクセス',
       },
     },
-    mcpUse: {
-      title: '使用',
-      description:
-        'MCP アクセスを通じて外部の AI クライアントをアプリケーションに接続します。呼び出し元に許可された範囲に限られます。',
-    },
+    mcpSettings: { read: '設定を表示', manage: '設定を管理' },
     actions: {
       read: '表示',
       manage: '管理する',
