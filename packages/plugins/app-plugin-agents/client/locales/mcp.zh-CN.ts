@@ -1,18 +1,19 @@
 import type mcpEnUS from './mcp.en-US.js';
 
-/** 系统设置 › AI › MCP Server 与账号菜单「在 MCP 客户端中使用」弹窗。 */
+/** 系统设置 › MCP 与账号菜单「在 MCP 客户端中使用」弹窗。 */
 const mcpZhCN: typeof mcpEnUS = {
   mcp: {
-    title: 'MCP Server',
+    title: 'MCP 访问',
+    menu: 'MCP',
     description:
       '将当前应用的业务接口以标准 MCP 协议安全开放给外部 AI 客户端，统一受账号认证、角色权限与行级规则约束。',
     status: { enabled: '已启用', disabled: '未启用', readOnly: '仅只读模式' },
     readOnlyAccess:
       '当前账号仅具备「查看 MCP 设置（agents.mcp/read）」权限，所有配置项处于只读状态。',
     storeDisabled: '配置存储未开启，这些设置来自部署配置，无法在此修改。',
-    loadFailed: '无法加载 MCP Server 设置',
+    loadFailed: '无法加载 MCP 访问设置',
     enable: {
-      title: '启用 MCP Server',
+      title: '启用 MCP 访问',
       description:
         '关闭时 {{path}} 端点不对外提供服务（返回 404）；你可以先在下方勾选好开放模块后再开启。',
     },
@@ -39,8 +40,6 @@ const mcpZhCN: typeof mcpEnUS = {
       readOnlyBanner:
         '当前已开启「仅允许只读操作」，下方每个模块的可用动作数已自动过滤掉写操作。',
       search: '搜索模块名称或标识…',
-      selectAll: '全选',
-      clearSystem: '清空系统模块',
       business: '业务模块',
       system: '系统与管理模块',
       groupOpen: '已开放 {{open}} / {{total}}',
@@ -57,7 +56,7 @@ const mcpZhCN: typeof mcpEnUS = {
       '安全提示：若需针对某外部客户端做更细粒度的动作限制（如仅允许查看工单、不允许修改），请在「API 密钥」中签发最小权限 Scoped API Key。',
     unsaved: {
       badge: '未保存',
-      message: 'MCP Server 配置有未保存的更改',
+      message: 'MCP 访问配置有未保存的更改',
       reset: '重置',
       save: '保存配置',
       saved: '配置已保存并即时生效',
@@ -68,12 +67,12 @@ const mcpZhCN: typeof mcpEnUS = {
       title: '在 MCP 客户端中使用 {{appName}}',
       description:
         '使用你的账号 API Key 将当前应用接入外部 AI 客户端，可访问范围受本人角色权限与密钥作用域约束。',
-      disabledTitle: 'MCP Server 尚未启用',
+      disabledTitle: 'MCP 访问尚未启用',
       disabledDescription:
-        '当前应用还未开启对外 MCP Server，开启后外部客户端即可通过标准 Streamable HTTP 端点接入。',
+        '当前应用还未开启 MCP 访问，开启后外部客户端即可通过标准 Streamable HTTP 端点接入。',
       later: '稍后再说',
-      enableNow: '立即开启 MCP Server',
-      enabled: '已启用 MCP Server',
+      enableNow: '立即开启 MCP 访问',
+      enabled: '已启用 MCP 访问',
       step1: 'MCP 端点地址',
       readOnlyBadge: '仅允许只读调用',
       step2: '准备 API Key',

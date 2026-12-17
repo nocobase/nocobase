@@ -1,5 +1,5 @@
 /**
- * System settings › AI › MCP Server: whether `/api/mcp` answers, whether it only reads, and which modules it exposes.
+ * System settings › MCP (MCP access): whether `/api/mcp` answers, whether it only reads, and which modules it exposes.
  * Every module, business or system, is open unless unchecked (`excludedModules`); a change is a draft until saved,
  * which applies it at once through the configuration store.
  */
@@ -7,8 +7,6 @@ import { ApiClientError, useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   BookOpenIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
   InfoIcon,
   SearchIcon,
   TriangleAlertIcon,
@@ -30,6 +28,13 @@ import type {
 } from '../../../shared/mcp.js';
 import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
 import { AgTag } from '../../components/ag-tag.js';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionHeader,
+  AccordionItem,
+  AccordionTrigger,
+} from '../../components/ui/accordion.js';
 import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
 import { Card } from '../../components/ui/card.js';
@@ -342,6 +347,8 @@ function SettingRow({
   );
 }
 
+type GroupId = McpModuleView['category'];
+
 function ModulesCard({
   modules,
   draft,
@@ -355,29 +362,63 @@ function ModulesCard({
 }): ReactElement {
   const { t } = useTranslation(NS);
   const [query, setQuery] = useState('');
-  const business = modules.filter((module) => module.category === 'business');
-  const system = modules.filter((module) => module.category === 'system');
   const open = modules.filter((module) => isChecked(draft, module)).length;
-  const needle = query.trim().toLowerCase();
-  const matches = (module: McpModuleView) =>
-    !needle ||
-    [module.module, module.name, module.description].some((value) =>
-      value.toLowerCase().includes(needle),
-    );
-  // A switched-off system module starts visible: its group opens when the form loads with one.
-  const [systemOpen, setSystemOpen] = useState(
-    system.some((module) => !isChecked(draft, module)),
-  );
-  const [businessOpen, setBusinessOpen] = useState(true);
+  const matcher = (text: string) => {
+    const needle = text.trim().toLowerCase();
+    return (module: McpModuleView) =>
+      !needle ||
+      [module.module, module.name, module.description].some((value) =>
+        value.toLowerCase().includes(needle),
+      );
+  };
+  const searching = query.trim() !== '';
+  const groups = (
+    [
+      ['business', t('mcp.modules.business')],
+      ['system', t('mcp.modules.system')],
+    ] as const
+  ).map(([id, title]) => {
+    const all = modules.filter((module) => module.category === id);
+    return { id, title, all, shown: all.filter(matcher(query)) };
+  });
+  // Business starts open; a switched-off system module opens its group when the form loads with one.
+  const [expanded, setExpanded] = useState<GroupId[]>(() => [
+    'business',
+    ...(modules.some(
+      (module) => module.category === 'system' && !isChecked(draft, module),
+    )
+      ? (['system'] as const)
+      : []),
+  ]);
 
+  const search = (text: string) => {
+    setQuery(text);
+    // Typing opens every group with a match; the person may still fold one while the search stays.
+    if (text.trim())
+      setExpanded(
+        groups
+          .filter((group) => group.all.some(matcher(text)))
+          .map((group) => group.id),
+      );
+  };
   const toggle = (module: McpModuleView, on: boolean) =>
     onChange({
       ...draft,
       excludedModules: toggled(draft.excludedModules, module.module, !on),
     });
+  const toggleGroup = (group: readonly McpModuleView[], on: boolean) => {
+    const ids = new Set(group.map((module) => module.module));
+    onChange({
+      ...draft,
+      excludedModules: on
+        ? draft.excludedModules.filter((id) => !ids.has(id))
+        : [...new Set([...draft.excludedModules, ...ids])].sort(),
+    });
+  };
 
-  const shownBusiness = business.filter(matches);
-  const shownSystem = system.filter(matches);
+  const visible = groups.filter(
+    (group) => group.all.length > 0 && (!searching || group.shown.length > 0),
+  );
   return (
     <Card className='gap-0 py-0' data-testid='agents-mcp-modules'>
       <div className='flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4'>
@@ -400,148 +441,85 @@ function ModulesCard({
             </AlertDescription>
           </Alert>
         ) : null}
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='relative w-full max-w-xs'>
-            <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
-            <Input
-              data-testid='agents-mcp-module-search'
-              className='pl-8'
-              value={query}
-              placeholder={t('mcp.modules.search')}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </div>
-          {editable ? (
-            <div className='flex items-center gap-1'>
-              <Button
-                variant='ghost'
-                size='sm'
-                className='text-muted-foreground'
-                data-testid='agents-mcp-select-all'
-                onClick={() => onChange({ ...draft, excludedModules: [] })}
-              >
-                {t('mcp.modules.selectAll')}
-              </Button>
-              <Button
-                variant='ghost'
-                size='sm'
-                className='text-muted-foreground'
-                data-testid='agents-mcp-clear-system'
-                onClick={() =>
-                  onChange({
-                    ...draft,
-                    excludedModules: [
-                      ...new Set([
-                        ...draft.excludedModules,
-                        ...system.map((module) => module.module),
-                      ]),
-                    ].sort(),
-                  })
-                }
-              >
-                {t('mcp.modules.clearSystem')}
-              </Button>
-            </div>
-          ) : null}
+        <div className='relative w-full max-w-xs'>
+          <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
+          <Input
+            data-testid='agents-mcp-module-search'
+            className='pl-8'
+            value={query}
+            placeholder={t('mcp.modules.search')}
+            onChange={(event) => search(event.target.value)}
+          />
         </div>
         {modules.length === 0 ? (
           <p className='py-6 text-center text-sm text-muted-foreground'>
             {t('mcp.modules.empty')}
           </p>
+        ) : visible.length === 0 ? (
+          <p className='py-4 text-center text-sm text-muted-foreground'>
+            {t('mcp.modules.noMatch')}
+          </p>
         ) : (
-          <>
-            <ModuleGroup
-              testId='agents-mcp-group-business'
-              title={t('mcp.modules.business')}
-              count={t('mcp.modules.groupOpen', {
-                open: business.filter((module) => isChecked(draft, module))
-                  .length,
-                total: business.length,
-              })}
-              open={businessOpen || Boolean(needle)}
-              onOpenChange={setBusinessOpen}
-              modules={shownBusiness}
-              draft={draft}
-              editable={editable}
-              onToggle={toggle}
-            />
-            <ModuleGroup
-              testId='agents-mcp-group-system'
-              title={t('mcp.modules.system')}
-              count={t('mcp.modules.groupOpen', {
-                open: system.filter((module) => isChecked(draft, module))
-                  .length,
-                total: system.length,
-              })}
-              open={systemOpen || Boolean(needle)}
-              onOpenChange={setSystemOpen}
-              modules={shownSystem}
-              draft={draft}
-              editable={editable}
-              onToggle={toggle}
-            />
-            {needle && shownBusiness.length + shownSystem.length === 0 ? (
-              <p className='py-4 text-center text-sm text-muted-foreground'>
-                {t('mcp.modules.noMatch')}
-              </p>
-            ) : null}
-          </>
+          <Accordion
+            multiple
+            value={expanded}
+            onValueChange={(value) => setExpanded(value as GroupId[])}
+            className='gap-3'
+          >
+            {visible.map((group) => {
+              const checked = group.all.filter((module) =>
+                isChecked(draft, module),
+              ).length;
+              return (
+                <AccordionItem
+                  key={group.id}
+                  value={group.id}
+                  data-testid={`agents-mcp-group-${group.id}`}
+                  className='overflow-hidden rounded-lg border not-last:border-b'
+                >
+                  {/* The group's checkbox sits beside the trigger, never inside it, so checking never folds. */}
+                  <AccordionHeader className='items-center gap-3 bg-muted/60 px-3'>
+                    <Checkbox
+                      data-testid={`agents-mcp-group-${group.id}-checkbox`}
+                      aria-label={group.title}
+                      checked={checked === group.all.length}
+                      indeterminate={checked > 0 && checked < group.all.length}
+                      // While searching some modules are hidden; switching the whole group would change them unseen.
+                      disabled={!editable || searching}
+                      onCheckedChange={(on) => toggleGroup(group.all, on)}
+                    />
+                    <AccordionTrigger className='gap-3 rounded-none py-2.5'>
+                      <span className='flex-1 text-sm font-semibold'>
+                        {group.title}
+                      </span>
+                      <span className='shrink-0 text-xs font-normal text-muted-foreground'>
+                        {t('mcp.modules.groupOpen', {
+                          open: checked,
+                          total: group.all.length,
+                        })}
+                      </span>
+                    </AccordionTrigger>
+                  </AccordionHeader>
+                  <AccordionContent className='divide-y border-t'>
+                    {group.shown.map((module) => (
+                      <ModuleRow
+                        key={module.module}
+                        module={module}
+                        checked={isChecked(draft, module)}
+                        readOnly={draft.readOnly}
+                        editable={editable}
+                        onToggle={(on) => toggle(module, on)}
+                      />
+                    ))}
+                  </AccordionContent>
+                </AccordionItem>
+              );
+            })}
+          </Accordion>
         )}
         <p className='text-xs text-muted-foreground'>{t('mcp.securityHint')}</p>
       </div>
     </Card>
-  );
-}
-
-function ModuleGroup({
-  testId,
-  title,
-  count,
-  open,
-  onOpenChange,
-  modules,
-  draft,
-  editable,
-  onToggle,
-}: {
-  readonly testId: string;
-  readonly title: string;
-  readonly count: string;
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
-  readonly modules: readonly McpModuleView[];
-  readonly draft: Draft;
-  readonly editable: boolean;
-  readonly onToggle: (module: McpModuleView, on: boolean) => void;
-}): ReactElement {
-  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
-  return (
-    <div className='overflow-hidden rounded-lg border' data-testid={testId}>
-      <button
-        type='button'
-        aria-expanded={open}
-        className='flex w-full items-center gap-2 bg-muted/60 px-3 py-2.5 text-left'
-        onClick={() => onOpenChange(!open)}
-      >
-        <Chevron className='size-4 shrink-0 text-muted-foreground' />
-        <span className='flex-1 text-sm font-semibold'>{title}</span>
-        <span className='shrink-0 text-xs text-muted-foreground'>{count}</span>
-      </button>
-      {open && modules.length > 0 ? (
-        <div className='divide-y border-t'>
-          {modules.map((module) => (
-            <ModuleRow
-              key={module.module}
-              module={module}
-              checked={isChecked(draft, module)}
-              readOnly={draft.readOnly}
-              editable={editable}
-              onToggle={(on) => onToggle(module, on)}
-            />
-          ))}
-        </div>
-      ) : null}
-    </div>
   );
 }
 

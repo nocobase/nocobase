@@ -137,7 +137,7 @@ export const modelsRoute: AppClientRoutePageDefinition = {
 };
 
 /**
- * `/mcp`: the MCP Server's settings — whether `/api/mcp` answers, whether it only reads, and which modules it exposes.
+ * `/mcp`: the MCP access settings — whether `/api/mcp` answers, whether it only reads, and which modules it exposes.
  * Who reads `agents.mcp` sees them; who manages it changes them.
  */
 export const mcpRoute: AppClientRoutePageDefinition = {
@@ -148,12 +148,16 @@ export const mcpRoute: AppClientRoutePageDefinition = {
   componentLoader: () => import('./pages/mcp/index.js'),
 };
 
+/** The System settings category of MCP access, `parent: 'mcp'` for another page that belongs beside it. */
+export const MCP_SETTINGS_CATEGORY = 'mcp';
+
 /** Where the settings pages link an agent: the agents page beside them (`/settings/agents`). */
 const SETTINGS_MOUNT = settingsMount(`${SYSTEM_SETTINGS_ROUTE_PATH}/agents`);
 
 /**
- * The agent management pages as System settings pages in the built-in AI category: `/settings/agents`,
- * `/settings/runtimes`, `/settings/skills`, `/settings/models`, `/settings/usage` and `/settings/mcp`, titled in this plugin's
+ * The agent management pages as System settings pages in the built-in AI category (`/settings/agents`,
+ * `/settings/runtimes`, `/settings/skills`, `/settings/models`, `/settings/usage`) and MCP access (`/settings/mcp`) in
+ * the `mcp` category after it, titled in this plugin's
  * namespace. The plugin registers them whatever its options; replace one with the application's
  * `routeComponentOverrides` (`@nocobase/app-plugin-agents:agents`, `:models`, `:runtimes`, `:skills`, `:usage`, `:mcp`).
  */
@@ -164,7 +168,25 @@ export const agentsSettingsRoutes: AppClientSystemSettingsRoutesContribution =
     settingsPage(runtimesRoute, 'runtimes', Server, 300),
     settingsPage(skillsRoute, 'skills', Sparkles, 400),
     settingsPage(usageRoute, 'usage', ChartColumn, 500),
-    settingsPage(mcpRoute, 'mcp', Plug, 600),
+    // A category of its own, after AI: the settings menu shows its page as a top-level "MCP" entry, and MCP servers the
+    // application connects to can join it later.
+    {
+      name: MCP_SETTINGS_CATEGORY,
+      category: true,
+      navigation: { title: 'mcp.menu', icon: Plug, order: 450 },
+      children: [],
+    },
+    {
+      ...settingsPage(mcpRoute, 'mcp', Plug, 100),
+      parent: MCP_SETTINGS_CATEGORY,
+      // The menu says "MCP"; the page, its breadcrumb and permission say "MCP access".
+      navigation: {
+        title: 'mcp.menu',
+        icon: Plug,
+        order: 100,
+        description: 'mcp.description',
+      },
+    },
   ]);
 
 /**

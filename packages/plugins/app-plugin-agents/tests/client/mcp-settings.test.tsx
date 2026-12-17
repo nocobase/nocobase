@@ -59,6 +59,22 @@ const settings: McpSettingsView = {
       ],
     },
     {
+      module: 'inbox',
+      name: 'Inbox',
+      description: 'List the messages in the inbox',
+      category: 'business',
+      open: true,
+      actions: [
+        {
+          actionId: 'inbox:messages:list',
+          summary: 'List the messages in the inbox',
+          method: 'GET',
+          readOnly: true,
+          destructive: false,
+        },
+      ],
+    },
+    {
       module: 'user',
       name: 'Users',
       description: 'Get a user',
@@ -81,9 +97,9 @@ const Layout = ({ children }: { readonly children: ReactNode }) => (
   <>{children}</>
 );
 
-async function renderSettings() {
+async function renderSettings(overrides: Partial<McpSettingsView> = {}) {
   resetApi({
-    'agents/mcp/settings': () => settings,
+    'agents/mcp/settings': () => ({ ...settings, ...overrides }),
     'agents/mcp/info': () => ({
       appName: 'Acme',
       enabled: true,
@@ -97,7 +113,7 @@ async function renderSettings() {
   return screen.findByTestId('agents-mcp-modules');
 }
 
-describe('MCP Server settings', () => {
+describe('MCP access settings', () => {
   it('lists modules without hints or descriptions and explains each action on hover', async () => {
     const user = userEvent.setup();
     const card = await renderSettings();
@@ -105,7 +121,7 @@ describe('MCP Server settings', () => {
     expect(
       within(business).getByRole('button', { expanded: true }),
     ).toHaveTextContent(
-      /^mcp\.modules\.businessmcp\.modules\.groupOpen\(open=1,total=1\)$/u,
+      /^mcp\.modules\.businessmcp\.modules\.groupOpen\(open=2,total=2\)$/u,
     );
     const mail = within(card).getByTestId('agents-mcp-module-mail');
     expect(mail).not.toHaveTextContent('List the messages; Send a message');
@@ -130,6 +146,86 @@ describe('MCP Server settings', () => {
         expect(screen.queryByTestId('agents-mcp-action-tooltip')).toBeNull(),
       );
     }
+  });
+
+  it('opens both groups at once and checks a group without folding it', async () => {
+    const user = userEvent.setup();
+    const card = await renderSettings();
+    expect(within(card).queryByTestId('agents-mcp-select-all')).toBeNull();
+    expect(within(card).queryByTestId('agents-mcp-clear-system')).toBeNull();
+    const business = within(card).getByTestId('agents-mcp-group-business');
+    const system = within(card).getByTestId('agents-mcp-group-system');
+    const trigger = (group: HTMLElement) =>
+      within(group).getByRole('button', { name: /groupOpen/u });
+    expect(trigger(business)).toHaveAttribute('aria-expanded', 'true');
+    expect(trigger(system)).toHaveAttribute('aria-expanded', 'false');
+    await user.click(trigger(system));
+    expect(trigger(business)).toHaveAttribute('aria-expanded', 'true');
+    expect(trigger(system)).toHaveAttribute('aria-expanded', 'true');
+    expect(within(system).getByTestId('agents-mcp-module-user')).toBeVisible();
+
+    const groupBox = within(business).getByTestId(
+      'agents-mcp-group-business-checkbox',
+    );
+    expect(groupBox).toHaveAttribute('aria-checked', 'true');
+    await user.click(
+      within(business).getByRole('checkbox', { name: /^Inbox/u }),
+    );
+    expect(groupBox).toHaveAttribute('aria-checked', 'mixed');
+    expect(trigger(business)).toHaveTextContent('groupOpen(open=1,total=2)');
+    await user.click(groupBox);
+    expect(groupBox).toHaveAttribute('aria-checked', 'true');
+    await user.click(groupBox);
+    expect(groupBox).toHaveAttribute('aria-checked', 'false');
+    for (const name of [/^Mail/u, /^Inbox/u])
+      expect(within(business).getByRole('checkbox', { name })).toHaveAttribute(
+        'aria-checked',
+        'false',
+      );
+    // Checking and unchecking the group left both groups open.
+    expect(trigger(business)).toHaveAttribute('aria-expanded', 'true');
+    expect(trigger(system)).toHaveAttribute('aria-expanded', 'true');
+    expect(within(card).getByTestId('agents-mcp-open-count')).toHaveTextContent(
+      'mcp.modules.open(open=1,total=3)',
+    );
+  });
+
+  it('opens the groups a search matches and locks their group checkboxes meanwhile', async () => {
+    const user = userEvent.setup();
+    const card = await renderSettings();
+    await user.type(
+      within(card).getByTestId('agents-mcp-module-search'),
+      'user',
+    );
+    expect(within(card).queryByTestId('agents-mcp-group-business')).toBeNull();
+    const system = within(card).getByTestId('agents-mcp-group-system');
+    expect(
+      within(system).getByRole('button', { name: /groupOpen/u }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    expect(within(system).getByTestId('agents-mcp-module-user')).toBeVisible();
+    expect(
+      within(system).getByTestId('agents-mcp-group-system-checkbox'),
+    ).toHaveAttribute('aria-disabled', 'true');
+    await user.clear(within(card).getByTestId('agents-mcp-module-search'));
+    expect(
+      within(card).getByTestId('agents-mcp-group-system-checkbox'),
+    ).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('lets a member who may only read fold and unfold the groups, but not check anything', async () => {
+    const user = userEvent.setup();
+    const card = await renderSettings({ canManage: false });
+    const system = within(card).getByTestId('agents-mcp-group-system');
+    for (const box of within(card).getAllByRole('checkbox'))
+      expect(box).toHaveAttribute('aria-disabled', 'true');
+    const trigger = within(system).getByRole('button', {
+      name: /groupOpen/u,
+    });
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(within(system).getByTestId('agents-mcp-module-user')).toBeVisible();
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 });
 

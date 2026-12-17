@@ -1,13 +1,13 @@
 ---
-function: MCP Server for external AI clients
+function: MCP access for external AI clients
 ---
 
 ```json
 [
   {
     "key": "mcp-server.enable",
-    "title": "An administrator turns the MCP Server on in System settings › AI › MCP Server",
-    "expected": "After saving, the page shows Enabled and an MCP client connecting to the endpoint with an API key lists the list_modules, list_actions and invoke_action tools; while off, the endpoint answers 404.",
+    "title": "An administrator turns on MCP access from the MCP entry of System settings",
+    "expected": "The System settings menu shows MCP as a top-level entry that opens the MCP access page; after Enable MCP access is saved, the page shows Enabled and an MCP client connecting to the endpoint with an API key lists the list_modules, list_actions and invoke_action tools; while off, the endpoint answers 404.",
     "permission": true
   },
   {
@@ -37,19 +37,19 @@ function: MCP Server for external AI clients
   {
     "key": "mcp-server.modules",
     "title": "An administrator closes a business module and a system module",
-    "expected": "Business and system modules are all checked when the server is first turned on; after unchecking one of each and saving, MCP clients no longer see or invoke either module's actions, and new modules are open until closed. Each group title shows only its name and open count, a module row shows no description, and hovering an action in View actions shows what it does.",
+    "expected": "Business and system modules are all checked when the server is first turned on; after unchecking one of each and saving, MCP clients no longer see or invoke either module's actions, and new modules are open until closed. Both groups can be open at once; each group's checkbox shows all, some or none checked and switches only that group without folding it, a search opens the matching groups and locks their group checkboxes, a module row shows no description, and hovering an action in View actions shows what it does.",
     "permission": true
   },
   {
     "key": "mcp-server.settings-read-only-access",
-    "title": "A member who may read but not manage the MCP Server settings opens the page",
-    "expected": "The page shows the settings, endpoint and modules with a notice and every control disabled, and offers no save.",
+    "title": "A member who may read but not manage the MCP access settings opens the page",
+    "expected": "The page shows the settings, endpoint and modules with a notice and every control and checkbox disabled, still lets the member fold and unfold the module groups, and offers no save.",
     "permission": true
   },
   {
     "key": "mcp-server.connect-dialog",
     "title": "A member opens Use in MCP client from the account menu",
-    "expected": "The dialog shows the endpoint, a link to API keys and copyable configuration for Claude Code, Cursor, Codex and OpenCode, and a copyable generic prompt with the endpoint and an API key placeholder for any other coding agent; when the server is off it says so and offers a manager Enable MCP Server now.",
+    "expected": "The dialog shows the endpoint, a link to API keys and copyable configuration for Claude Code, Cursor, Codex and OpenCode, and a copyable generic prompt with the endpoint and an API key placeholder for any other coding agent; when the server is off it says so and offers a manager Enable MCP access now.",
     "permission": true
   },
   {

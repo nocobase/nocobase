@@ -1,17 +1,18 @@
-/** System settings › AI › MCP Server (`client/pages/mcp/`) and the account menu's "Use in MCP client" dialog. */
+/** System settings › MCP (`client/pages/mcp/`) and the account menu's "Use in MCP client" dialog. */
 const mcpEnUS = {
   mcp: {
-    title: 'MCP Server',
+    title: 'MCP access',
+    menu: 'MCP',
     description:
       "Expose this application's business APIs to external AI clients over the standard MCP protocol, bound by account authentication, role permissions and row-level rules.",
     status: { enabled: 'Enabled', disabled: 'Disabled', readOnly: 'Read-only' },
     readOnlyAccess:
-      'You can view the MCP Server settings (agents.mcp/read) but not change them.',
+      'You can view the MCP access settings (agents.mcp/read) but not change them.',
     storeDisabled:
       'The configuration store is off, so these settings come from the deployment configuration and cannot be changed here.',
-    loadFailed: 'Could not load the MCP Server settings',
+    loadFailed: 'Could not load the MCP access settings',
     enable: {
-      title: 'Enable MCP Server',
+      title: 'Enable MCP access',
       description:
         'While off, the {{path}} endpoint answers 404. You can choose the modules below before turning it on.',
     },
@@ -39,8 +40,6 @@ const mcpEnUS = {
       readOnlyBanner:
         'Read-only operations only is on: each module’s action count below leaves out write actions.',
       search: 'Search modules by name or id…',
-      selectAll: 'Select all',
-      clearSystem: 'Clear system',
       business: 'Business modules',
       system: 'System & administration modules',
       groupOpen: '{{open}} / {{total}} open',
@@ -57,7 +56,7 @@ const mcpEnUS = {
       'Security tip: to restrict one external client further (say, view tickets but not change them), issue it a least-privilege scoped API key under API keys.',
     unsaved: {
       badge: 'Unsaved',
-      message: 'The MCP Server settings have unsaved changes',
+      message: 'The MCP access settings have unsaved changes',
       reset: 'Reset',
       save: 'Save',
       saved: 'Saved; the change applies at once.',
@@ -69,12 +68,12 @@ const mcpEnUS = {
       title: 'Use {{appName}} in an MCP client',
       description:
         "Connect this application to an external AI client with your API key; it reaches only what your role permissions and the key's scope allow.",
-      disabledTitle: 'MCP Server is not enabled',
+      disabledTitle: 'MCP access is not enabled',
       disabledDescription:
-        'This application has not turned on its MCP Server yet. Once it is on, external clients connect through the standard Streamable HTTP endpoint.',
+        'This application has not turned on MCP access yet. Once it is on, external clients connect through the standard Streamable HTTP endpoint.',
       later: 'Later',
-      enableNow: 'Enable MCP Server now',
-      enabled: 'MCP Server enabled',
+      enableNow: 'Enable MCP access now',
+      enabled: 'MCP access enabled',
       step1: 'MCP endpoint',
       readOnlyBadge: 'Read-only calls only',
       step2: 'Prepare an API key',

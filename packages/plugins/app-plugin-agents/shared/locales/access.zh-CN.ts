@@ -39,20 +39,20 @@ const accessZhCN: AccessLocale = {
         runners: '运行环境',
         skills: '技能',
         prices: '用量',
-        mcp: 'MCP Server',
+        mcp: 'MCP 访问',
       },
     },
     mcpUse: {
       title: '使用',
       description:
-        '通过 MCP Server 将外部 AI 客户端接入当前应用，可用范围不超过调用者本人的权限。',
+        '通过 MCP 访问将外部 AI 客户端接入当前应用，可用范围不超过调用者本人的权限。',
     },
     actions: { read: '查看', manage: '管理' },
     humanOnly: {
       servicesManage: '管理模型服务会写入服务商密钥，只能由人操作。',
       cliUse: '安装应用 CLI 需要登录用户本人操作，API 密钥无法签发下载凭证。',
       mcpManage:
-        '修改 MCP Server 的开放范围需要登录用户本人操作，API 密钥无法执行。',
+        '修改 MCP 访问的开放范围需要登录用户本人操作，API 密钥无法执行。',
     },
     keyScopes: {
       agents: {

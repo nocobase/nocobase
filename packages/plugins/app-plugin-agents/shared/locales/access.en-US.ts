@@ -103,13 +103,13 @@ const accessEnUS: AccessLocale = {
         runners: 'Runtimes',
         skills: 'Skills',
         prices: 'Usage',
-        mcp: 'MCP Server',
+        mcp: 'MCP access',
       },
     },
     mcpUse: {
       title: 'Use',
       description:
-        'Connect external AI clients to the application through its MCP Server, limited to what the caller may do.',
+        'Connect external AI clients to the application through MCP access, limited to what the caller may do.',
     },
     actions: { read: 'View', manage: 'Manage' },
     humanOnly: {
@@ -118,7 +118,7 @@ const accessEnUS: AccessLocale = {
       cliUse:
         'Installing the application CLI requires a signed-in person; API keys cannot mint download tokens.',
       mcpManage:
-        'Changing what the MCP Server exposes requires a signed-in person; API keys cannot do it.',
+        'Changing what MCP access exposes requires a signed-in person; API keys cannot do it.',
     },
     keyScopes: {
       agents: {
