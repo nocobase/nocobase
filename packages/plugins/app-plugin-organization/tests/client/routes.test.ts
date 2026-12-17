@@ -6,6 +6,7 @@ import {
 } from '@nocobase/app-client';
 import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import { renderWithApp } from '@nocobase/app-testing/client';
+import { Building2Icon } from 'lucide-react';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
@@ -74,11 +75,16 @@ const pageAccess = (id: string) => ({
 
 describe('organization routes', () => {
   // An extension replaces both pages by these ids, so their ids, paths, order and permission are a public contract.
-  it('keeps both pages in System settings › Organization by default, ordered 150, each behind its own page access', () => {
+  it('keeps both pages in a collapsed System settings › Organization submenu by default, ordered 150, each behind its own page access', () => {
     const all = flatten(resolve().routes);
     expect(
       all.find((route) => route.category === 'organization'),
-    ).toMatchObject({ kind: 'category', navigation: { order: 150 } });
+    ).toMatchObject({
+      kind: 'category',
+      submenu: true,
+      defaultOpen: false,
+      navigation: { icon: Building2Icon, order: 150 },
+    });
     expect(
       all.find((route) => route.id === ORGANIZATION_ROUTES.departments),
     ).toMatchObject({
