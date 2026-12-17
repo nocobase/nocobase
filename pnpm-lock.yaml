@@ -6947,9 +6947,6 @@ importers:
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.3
-      tar:
-        specifier: 'catalog:'
-        version: 7.5.22
       tsc-alias:
         specifier: ^1.9.2
         version: 1.9.2
