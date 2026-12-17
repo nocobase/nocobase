@@ -8,11 +8,12 @@ import {
   operation,
   run,
   TarError,
+  type NativeProcessOptions,
   type TarOptions,
 } from './backend.ts';
 import { scan, type TarEntry } from './list.ts';
 
-export interface ExtractOptions extends TarOptions {
+export interface ExtractOptions extends TarOptions, NativeProcessOptions {
   /** Restricts the safe default types (File, Directory and Link). */
   allowedTypes?: readonly TarEntry['type'][];
   reservedRootPaths?: readonly string[];
@@ -92,7 +93,7 @@ async function extractChecked(
   options: ExtractOptions,
   signal: AbortSignal,
 ) {
-  const kind = await backend(signal);
+  const kind = await backend(signal, options.inheritProcessGroup);
   const entries = options.entries && [...options.entries];
   if (entries?.length === 0) return;
   if (kind === 'node-tar') {
@@ -127,6 +128,7 @@ async function extractChecked(
       ...(entries ? ['--no-recursion', '--', ...entries] : []),
     ],
     signal,
+    { inheritProcessGroup: options.inheritProcessGroup },
   );
 }
 

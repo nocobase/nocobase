@@ -26,7 +26,8 @@ function runArtifactWorker(
         : './artifact-worker.js',
       import.meta.url,
     );
-    // The worker forwards SIGTERM to the archive's separate process group.
+    // Give tar and its compressor the worker's own process group so even a
+    // blocked worker cannot leave either writing into a discarded staging dir.
     const grouped = mode === 'extract' && process.platform !== 'win32';
     const child = fork(
       worker,
@@ -69,20 +70,11 @@ function runArtifactWorker(
     signal?.addEventListener('abort', abort, { once: true });
     // Cover cancellation during process creation/listener registration.
     if (signal?.aborted) abort();
-    child.on(
-      'message',
-      (message: { result?: string; error?: string; cancelling?: boolean }) => {
-        // An acknowledged cancellation needs time to escalate and reap tar.
-        // A stalled worker that cannot acknowledge still gets the original deadline.
-        if (killTimer && message.cancelling) {
-          clearTimeout(killTimer);
-          killTimer = setTimeout(() => stop('SIGKILL'), 2 * KILL_GRACE_MS);
-        }
-        if (killTimer) return;
-        if (message.error) terminate(new Error(message.error));
-        else result = message.result;
-      },
-    );
+    child.on('message', (message: { result?: string; error?: string }) => {
+      if (killTimer) return;
+      if (message.error) terminate(new Error(message.error));
+      else result = message.result;
+    });
     child.on('error', (error) => {
       terminate(error);
     });

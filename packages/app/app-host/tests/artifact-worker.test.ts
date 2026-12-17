@@ -1,4 +1,4 @@
-import { fork } from 'node:child_process';
+import { fork, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   mkdir,
@@ -214,6 +214,90 @@ if (process.argv[2] === '--version') {
       ),
     });
     expect(() => process.kill(pid, 0)).toThrow();
+  },
+);
+
+it.skipIf(process.platform === 'win32')(
+  'kills tar and its writer when the extraction worker cannot acknowledge cancellation',
+  async () => {
+    const { dir, file, destination } = await archive('file.txt');
+    await writeFile(
+      path.join(dir, 'tar'),
+      `#!/bin/sh
+case "$1" in
+  --version) echo 'GNU tar'; exit ;;
+  -tvP) exit ;;
+esac
+trap '' TERM
+pigz &
+wait
+`,
+      { mode: 0o755 },
+    );
+    await writeFile(
+      path.join(dir, 'pigz'),
+      `#!${process.execPath}
+if (process.argv[2] === '--version') {
+  console.log('pigz');
+} else {
+  const fs = require('node:fs');
+  process.on('SIGTERM', () => {});
+  const write = () => fs.appendFileSync('${destination}/partial', 'x');
+  write();
+  setInterval(write, 10);
+  fs.writeFileSync('${dir}/pids', process.ppid + ',' + process.pid);
+  fs.renameSync('${dir}/pids', '${dir}/ready');
+}
+`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv('PATH', dir);
+    const events = watch(dir);
+    const controller = new AbortController();
+    const work = artifactWorker('extract', file, destination, {
+      signal: controller.signal,
+    });
+    for await (const event of events) if (event.filename === 'ready') break;
+    const worker = vi.mocked(fork).mock.results[0]!.value as ReturnType<
+      typeof fork
+    >;
+    const pids = await readFile(path.join(dir, 'ready'), 'utf8');
+    const states = (ids: string) => {
+      const ps = spawnSync('/bin/ps', ['-o', 'stat=', '-p', ids], {
+        encoding: 'utf8',
+      });
+      if (ps.error) throw ps.error;
+      return ps.stdout.trim().split(/\s+/).filter(Boolean);
+    };
+    try {
+      worker.kill('SIGSTOP');
+      await vi.waitFor(() =>
+        expect(states(String(worker.pid))).toEqual([
+          expect.stringMatching(/^T/),
+        ]),
+      );
+      expect(states(pids)).toHaveLength(2);
+      controller.abort(new Error('cancelled'));
+      await expect(work).rejects.toThrow('cancelled');
+      expect(worker.signalCode).toBe('SIGKILL');
+      // A container's init may leave zombies. Only live processes can write.
+      await vi.waitFor(() => {
+        expect(states(pids).filter((state) => !state.startsWith('Z'))).toEqual(
+          [],
+        );
+      });
+    } catch (error) {
+      controller.abort();
+      await work.catch(() => {});
+      for (const pid of pids.split(',')) {
+        try {
+          process.kill(Number(pid), 'SIGKILL');
+        } catch {
+          /* Already gone. */
+        }
+      }
+      throw error;
+    }
   },
 );
 

@@ -6,6 +6,7 @@ import {
   operation,
   run,
   TarError,
+  type NativeProcessOptions,
   type TarOptions,
 } from './backend.ts';
 
@@ -49,11 +50,11 @@ function parse(line: string, bsd: boolean): TarEntry {
 
 export async function scan(
   file: string,
-  options: TarOptions,
+  options: TarOptions & NativeProcessOptions,
   signal: AbortSignal,
   visit: (entry: TarEntry) => void,
 ): Promise<void> {
-  const kind = await backend(signal);
+  const kind = await backend(signal, options.inheritProcessGroup);
   if (kind !== 'node-tar') {
     await run(
       'listing',
@@ -65,7 +66,10 @@ export async function scan(
         path.resolve(file),
       ],
       signal,
-      { line: (line) => visit(parse(line, kind.startsWith('bsd'))) },
+      {
+        inheritProcessGroup: options.inheritProcessGroup,
+        line: (line) => visit(parse(line, kind.startsWith('bsd'))),
+      },
     );
     return;
   }

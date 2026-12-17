@@ -25,6 +25,11 @@ function: Application deployment builds
     "expected": "The installer rejects the archive before writing any of its contents and the active release stays unchanged."
   },
   {
+    "key": "app-build.cancel-stalled-extraction",
+    "title": "An operator cancels a deployment while the extraction worker is unresponsive",
+    "expected": "Cancellation stops all archive writes before the host releases the staging directory for cleanup."
+  },
+  {
     "key": "app-build.remote-manifest",
     "title": "An operator checks a release with conflicting manifests before remote installation",
     "expected": "Remote installation stops before uploading the archive to the target server."

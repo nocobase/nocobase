@@ -8,13 +8,15 @@ const controller = new AbortController();
 if (mode === 'extract') {
   process.once('SIGTERM', () => {
     controller.abort();
-    process.send?.({ cancelling: true });
   });
 }
 let finished = false;
 process.once('disconnect', () => {
-  if (mode === 'extract') controller.abort();
-  else if (!finished) process.exit(1);
+  if (finished) return;
+  // If the Host disappears there is nobody left to escalate cancellation.
+  if (mode === 'extract' && process.platform !== 'win32')
+    process.kill(-process.pid, 'SIGKILL');
+  process.exit(1);
 });
 
 async function main(): Promise<void> {
@@ -23,13 +25,14 @@ async function main(): Promise<void> {
     const hash = createHash('sha256');
     for await (const chunk of createReadStream(archive))
       hash.update(chunk as Buffer);
-    process.send?.({ result: hash.digest('hex') });
+    if (process.connected) process.send?.({ result: hash.digest('hex') });
   } else if (mode === 'extract' && destination) {
     await extractArchive(archive, destination, {
+      inheritProcessGroup: true,
       reservedRootPaths: ['.nocobase-artifact.json'],
       signal: controller.signal,
     });
-    process.send?.({ result: '' });
+    if (process.connected) process.send?.({ result: '' });
   } else throw new Error('Invalid artifact worker operation');
 }
 main()

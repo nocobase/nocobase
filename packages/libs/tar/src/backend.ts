@@ -67,6 +67,11 @@ const env = (create: boolean) => ({
   ...(create ? { COPYFILE_DISABLE: '1' } : {}),
 });
 
+export interface NativeProcessOptions {
+  /** Only for a dedicated worker whose supervisor terminates the entire process group. */
+  inheritProcessGroup?: boolean;
+}
+
 type Phase = 'probe' | 'listing' | 'extraction' | 'creation';
 
 // Only a version probe may fail over. Never include archive-controlled stderr
@@ -79,7 +84,8 @@ export function run(
     line,
     command = 'tar',
     output,
-  }: {
+    inheritProcessGroup = false,
+  }: NativeProcessOptions & {
     line?: (text: string) => void;
     command?: string;
     output?: number;
@@ -88,7 +94,7 @@ export function run(
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
-      detached: true,
+      detached: !inheritProcessGroup,
       env: env(phase === 'creation'),
       stdio: [
         'ignore',
@@ -101,7 +107,8 @@ export function run(
     function stop(name: NodeJS.Signals) {
       if (!child.pid) return;
       try {
-        process.kill(-child.pid, name);
+        if (inheritProcessGroup) child.kill(name);
+        else process.kill(-child.pid, name);
       } catch {
         /* Already exited. */
       }
@@ -155,11 +162,16 @@ export function run(
   });
 }
 
-async function version(command: string, signal: AbortSignal): Promise<string> {
+async function version(
+  command: string,
+  signal: AbortSignal,
+  inheritProcessGroup: boolean,
+): Promise<string> {
   let output = '';
   try {
     await run('probe', ['--version'], signal, {
       command,
+      inheritProcessGroup,
       line(text) {
         output += text;
       },
@@ -177,17 +189,20 @@ export function resetTarBackendForTests(): void {
   cached = undefined;
 }
 
-export async function backend(signal: AbortSignal): Promise<TarBackend> {
+export async function backend(
+  signal: AbortSignal,
+  inheritProcessGroup = false,
+): Promise<TarBackend> {
   if (cached) return cached;
   if (process.platform === 'win32') return 'node-tar';
-  const tar = await version('tar', signal);
+  const tar = await version('tar', signal, inheritProcessGroup);
   const kind = tar.includes('GNU tar')
     ? 'gnu-tar'
     : tar.includes('bsdtar')
       ? 'bsdtar'
       : undefined;
   if (!kind) return (cached = 'node-tar');
-  const pigz = await version('pigz', signal);
+  const pigz = await version('pigz', signal, inheritProcessGroup);
   cached = `${kind}+${pigz ? 'pigz' : 'gzip'}`;
   return cached;
 }
