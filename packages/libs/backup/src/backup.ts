@@ -106,7 +106,8 @@ function database(connection: BackupConnection): BoundEngine {
         schema !== undefined &&
         (!schema.trim() ||
           /^(pg_|information_schema$)|[\r\n\0]/iu.test(schema) ||
-          (connection.dialect === 'kingbase' && /^sys_/iu.test(schema)) ||
+          (connection.dialect === 'kingbase' &&
+            /^(sys_catalog|sys_hm|sysaudit|sysmac|\$user)$/iu.test(schema)) ||
           Buffer.byteLength(schema) > 63)
       )
         throw new BackupError(

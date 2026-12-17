@@ -328,6 +328,7 @@ function validateManifest(manifest: BackupManifest): void {
     if (
       !typeMatches ||
       !pathMatches ||
+      (dialect === 'kingbase' && !server.schema?.trim()) ||
       (dialect === 'mysql' && server.lowerCaseTableNames === undefined) ||
       summary.sha256 !== migrations.sha256 ||
       JSON.stringify(summary.last) !== JSON.stringify(migrations.last)

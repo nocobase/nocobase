@@ -452,17 +452,20 @@ exec ${shell(client)} "$@"`,
       const entry = manifest.connections[0]!;
       if (entry.mode !== 'dump') throw new Error('Expected dump');
       entry.server.schema = 'lab_b';
-      await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
       execFileSync('tar', ['-xzf', archive, '-C', root, 'index.jsonl']);
-      execFileSync('tar', [
-        '-czf',
-        mislabeled,
-        '-C',
-        root,
-        'manifest.json',
-        'index.jsonl',
-        dump.path,
-      ]);
+      const packManifest = async () => {
+        await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
+        execFileSync('tar', [
+          '-czf',
+          mislabeled,
+          '-C',
+          root,
+          'manifest.json',
+          'index.jsonl',
+          dump.path,
+        ]);
+      };
+      await packManifest();
       await expect(
         restoreBackup(
           mislabeled,
@@ -473,6 +476,13 @@ exec ${shell(client)} "$@"`,
         code: 'BACKUP_DATABASE_INTEGRITY',
         message: expect.stringContaining('declared backup schema'),
       });
+      if (kingbase) {
+        delete entry.server.schema;
+        await packManifest();
+        await expect(
+          restoreBackup(mislabeled, target, { tmpDir: root }),
+        ).rejects.toMatchObject({ code: 'BACKUP_INVALID_MANIFEST' });
+      }
       expect(await query('SELECT content FROM "lab_*".uploads', name)).toEqual([
         { content: 'after' },
       ]);
