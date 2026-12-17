@@ -217,6 +217,7 @@ export function readArchiveFiles(
       filter(_, header) {
         const entry = fromHeader(header);
         validate(entry);
+        signal.throwIfAborted();
         checked = true;
         if (options.includeEntries !== false) entries.push(entry);
         current = undefined;
@@ -232,7 +233,10 @@ export function readArchiveFiles(
       },
     });
     function parse() {
-      for (let event; (event = parser.next());) {
+      for (;;) {
+        signal.throwIfAborted();
+        const event = parser.next();
+        if (!event) return;
         if (event.type === 'entry') {
           // node-tar skips filter for unsupported types, but still emits the header.
           if (!checked) {
@@ -245,16 +249,17 @@ export function readArchiveFiles(
         if (event.type === 'body') current?.push(Buffer.from(event.data));
       }
     }
-    async function consume(
-      input: AsyncIterable<Buffer>,
-      compressedBytes?: () => number,
-    ) {
+    // A highly compressible prefix can exceed the ratio on its own. Both
+    // decoders use the complete archive size, independent of read-ahead.
+    const limit =
+      options.gzip === false ? Infinity : 1000 * (await stat(file)).size;
+    async function consume(input: AsyncIterable<Buffer>) {
       let inflated = 0;
       for await (const chunk of input) {
+        signal.throwIfAborted();
         // Count even the padding after the parser has seen the end of the archive.
         inflated += chunk.length;
-        if (compressedBytes && inflated > 1000 * compressedBytes())
-          throw new TarError('ARCHIVE_FAILED');
+        if (inflated > limit) throw new TarError('ARCHIVE_FAILED');
         parser.push(chunk);
         parse();
       }
@@ -264,25 +269,17 @@ export function readArchiveFiles(
     if (options.gzip !== false && kind.endsWith('+pigz')) {
       // pigz inflates outside the application process. Read its output
       // with backpressure to the end so a corrupt trailer still fails.
-      const { size } = await stat(file);
       await run('reading', ['-dc', '--', path.resolve(file)], signal, {
         command: 'pigz',
         inheritProcessGroup: options.inheritProcessGroup,
-        stream: (output) => consume(output, () => size),
+        stream: consume,
       });
     } else {
       // Without pigz, Node's zlib inflates in the thread pool, faster than
       // a gzip process and without a second copy of the stream in a pipe.
       const source = createReadStream(file, { signal });
       if (options.gzip === false) await consume(source);
-      else
-        await pipeline(
-          source,
-          createGunzip(),
-          (input: AsyncIterable<Buffer>) =>
-            consume(input, () => source.bytesRead),
-          { signal },
-        );
+      else await pipeline(source, createGunzip(), consume, { signal });
     }
     const files = new Map<string, Buffer>();
     for (const [entry, chunks] of selected) {

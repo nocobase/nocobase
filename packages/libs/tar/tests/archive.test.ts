@@ -12,7 +12,7 @@ import {
 } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { Header } from 'node-tar';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
@@ -203,6 +203,32 @@ it('rejects an unsafe or conflicting header after the selected file', async () =
   }
 });
 
+it('allows a highly compressible first file within the whole archive limit', async () => {
+  // Concatenate gzip members to avoid allocating the entire 64 MiB fixture.
+  const size = 64 * 1024 * 1024;
+  const large = new Header({ path: 'large', type: 'File', size });
+  large.encode();
+  const last = new Header({ path: 'last', type: 'File', size: 2 });
+  last.encode();
+  const zeros = gzipSync(Buffer.alloc(size / 8));
+  const prefix = Buffer.concat([
+    gzipSync(large.block!),
+    ...Array<Buffer>(8).fill(zeros),
+  ]);
+  expect(prefix.length).toBeLessThan(64 * 1024);
+  const tail = gzipSync(
+    Buffer.concat([last.block!, Buffer.from('ok'), Buffer.alloc(1534)]),
+    { level: 0 },
+  );
+  await writeFile(file, Buffer.concat([prefix, tail]));
+  vi.stubEnv('PATH', dir);
+  const { files } = await readArchiveFiles(
+    file,
+    (entry) => entry.path === 'last',
+  );
+  expect(files.get('last')?.toString()).toBe('ok');
+});
+
 it.skipIf(process.platform === 'win32').each(['pigz', 'zlib'])(
   'rejects unsupported headers and excessive padding after a selected file with %s',
   async (decoder) => {
@@ -225,6 +251,8 @@ it.skipIf(process.platform === 'win32').each(['pigz', 'zlib'])(
       readArchiveFiles(file, (entry) => entry.path === 'ok', {
         includeEntries: false,
       });
+    const skipped = new Header({ path: 'skip', type: 'File', size: 0 });
+    skipped.encode();
     for (const flag of ['V', 'M', 'I', 'Z']) {
       // Header.encode cannot emit unknown flags. Set the raw type and
       // recalculate the tar checksum with the checksum field blanked.
@@ -237,7 +265,9 @@ it.skipIf(process.platform === 'win32').each(['pigz', 'zlib'])(
       block.write(sum.toString(8).padStart(6, '0') + '\0 ', 148);
       await writeFile(
         file,
-        gzipSync(Buffer.concat([first, block, Buffer.alloc(1024)])),
+        gzipSync(
+          Buffer.concat([first, skipped.block!, block, Buffer.alloc(1024)]),
+        ),
       );
       await expect(read()).rejects.toMatchObject({ code: 'UNSAFE_ENTRY' });
     }
@@ -270,20 +300,51 @@ it('reads a plain archive when gzip is disabled', async () => {
   expect(files.get('data')?.toString()).toBe('plain');
 });
 
-it('propagates cancellation during selection', async () => {
-  await writeHeaders(new Header({ path: 'ok', type: 'File', size: 0 }));
-  const controller = new AbortController();
-  await expect(
-    readArchiveFiles(
-      file,
-      () => {
-        controller.abort();
-        return true;
-      },
-      { signal: controller.signal },
-    ),
-  ).rejects.toMatchObject({ code: 'ARCHIVE_CANCELLED' });
-});
+it.each(
+  process.platform === 'win32' ? ['zlib', 'plain'] : ['pigz', 'zlib', 'plain'],
+)(
+  'stops validation and selection within a buffered chunk on cancellation with %s',
+  async (decoder) => {
+    if (decoder === 'pigz') {
+      await binary('tar', 'echo "GNU tar"');
+      await binary('pigz', 'PATH=/usr/bin:/bin exec gzip "$@"');
+    }
+    vi.stubEnv('PATH', dir);
+    await writeHeaders(
+      new Header({ path: 'first', type: 'File', size: 0 }),
+      new Header({ path: 'second', type: 'File', size: 0 }),
+    );
+    if (decoder === 'plain')
+      await writeFile(file, gunzipSync(await readFile(file)));
+    for (const abortAt of ['validate', 'select']) {
+      const controller = new AbortController();
+      const seen: string[] = [];
+      await expect(
+        readArchiveFiles(
+          file,
+          (entry) => {
+            seen.push('select ' + entry.path);
+            controller.abort();
+            return true;
+          },
+          {
+            gzip: decoder !== 'plain',
+            signal: controller.signal,
+            validateEntry(entry) {
+              seen.push('validate ' + entry.path);
+              if (abortAt === 'validate') controller.abort();
+            },
+          },
+        ),
+      ).rejects.toMatchObject({ code: 'ARCHIVE_CANCELLED' });
+      expect(seen).toEqual(
+        abortAt === 'validate'
+          ? ['validate first']
+          : ['validate first', 'select first'],
+      );
+    }
+  },
+);
 
 async function writeHeaders(...headers: Header[]) {
   const blocks = headers.map((header) => {
@@ -446,18 +507,11 @@ if [ -f "${dir}/fail" ]; then exit 2; fi`,
     const calls = () =>
       readFile(path.join(dir, 'calls'), 'utf8').catch(() => '');
     expect(await calls()).toBe(pigz ? 'pigz\n' : '');
-    const controller = new AbortController();
-    const select = () => {
-      controller.abort();
-      return true;
-    };
-    await expect(
-      readArchiveFiles(file, select, { signal: controller.signal }),
-    ).rejects.toMatchObject({ code: 'ARCHIVE_CANCELLED' });
     if (!pigz) return;
     await writeFile(path.join(dir, 'fail'), '');
     await expect(readArchiveFiles(file, () => true)).rejects.toMatchObject({
       code: 'ARCHIVE_FAILED',
+      message: 'pigz failed (2) during reading',
     });
   },
 );

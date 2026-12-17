@@ -107,6 +107,7 @@ export function run(
       ],
     });
     let failure: Error | undefined;
+    let closed = false;
     let escalation: NodeJS.Timeout | undefined;
     function stop(name: NodeJS.Signals) {
       if (!child.pid) return;
@@ -119,7 +120,8 @@ export function run(
       }
     }
     function cancel() {
-      if (escalation) return;
+      if (closed || escalation) return;
+      if (stream) child.stdout?.destroy();
       stop('SIGTERM');
       escalation = setTimeout(() => stop('SIGKILL'), 1000);
     }
@@ -129,7 +131,6 @@ export function run(
       stream(child.stdout!).catch((error: unknown) => {
         failure ??=
           error instanceof TarError ? error : new TarError('ARCHIVE_FAILED');
-        child.stdout!.destroy();
         cancel();
       });
     for (const input of [child.stdout, child.stderr]) {
@@ -141,7 +142,7 @@ export function run(
       createInterface({ input, crlfDelay: Infinity }).on(
         'line',
         (text: string) => {
-          if (failure) return;
+          if (failure || signal.aborted) return;
           try {
             line(text);
           } catch (error) {
@@ -157,21 +158,30 @@ export function run(
     child.on('error', () => {
       failure ??= new TarError('ARCHIVE_FAILED');
     });
+    // A cancelled tar can exit before its compressor. Finish stopping the
+    // detached group while the pipes are still open, never after close.
+    if (
+      !inheritProcessGroup &&
+      process.platform !== 'win32' &&
+      command === 'tar'
+    )
+      child.once('exit', () => {
+        if (escalation) stop('SIGKILL');
+      });
     child.once('close', (code, exitSignal) => {
+      closed = true;
+      signal.removeEventListener('abort', cancel);
+      clearTimeout(escalation);
       // Parsing may still be finishing the last chunk after the pipe closed.
       void Promise.resolve(consumed).then(() => settle(code, exitSignal));
     });
     function settle(code: number | null, exitSignal: NodeJS.Signals | null) {
-      signal.removeEventListener('abort', cancel);
-      clearTimeout(escalation);
-      // A compressor can outlive its parent even after closing its pipes.
-      if (escalation) stop('SIGKILL');
       if (failure) reject(failure);
       else if (code !== 0 || signal.aborted)
         reject(
           new TarError(
             'ARCHIVE_FAILED',
-            `tar failed (${exitSignal ?? code}) during ${phase}`,
+            `${command} failed (${exitSignal ?? code}) during ${phase}`,
           ),
         );
       else resolve();
