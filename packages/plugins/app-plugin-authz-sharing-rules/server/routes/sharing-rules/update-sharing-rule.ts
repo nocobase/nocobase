@@ -70,7 +70,7 @@ const authorizationUpdateSharingRule: AppApiRouteContribution<AppPluginApplicati
         summary: 'Update a sharing rule',
         operationId: 'authorizationUpdateSharingRule',
         description:
-          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. Include at least one recipient in `subjects` on every write. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `edit`.',
+          'Every update requires the full `subjects` list with at least one recipient, even when renaming the rule. Omitted fields other than `subjects` keep their previous values. Set `title` or `reason` to `null` to clear it. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `edit`.',
         responses: {
           200: dataResponse(RuleSchema),
           ...apiErrorResponses,
