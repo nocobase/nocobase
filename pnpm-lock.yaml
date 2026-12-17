@@ -6547,9 +6547,6 @@ importers:
       '@nocobase/app-plugin-notification-web-push':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-notification-web-push
-      '@nocobase/app-plugin-organization':
-        specifier: workspace:*
-        version: link:../../plugins/app-plugin-organization
       '@nocobase/app-plugin-scheduler':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-scheduler

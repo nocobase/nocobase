@@ -158,7 +158,7 @@ When the template changes list-return behavior, read [list navigation upgrades](
 
 When the template changes loading, empty, filtered or failed list feedback, follow [list feedback source upgrades](references/list-feedback-upgrade.md). Reconcile copied components, request owners, translations and business empty content together, and verify both new and upgraded applications with retained permissions and records.
 
-When TARGET adds `@nocobase/app-plugin-organization` to the Default template, follow [Organization first install](references/organization-upgrade.md): register it once on each side, apply its migrations and verify that existing accounts and role assignments are unchanged.
+When an application adopts `@nocobase/app-plugin-organization` (or upgrades across a version that registered it), follow [Organization first install](references/organization-upgrade.md): register it once on each side, apply its migrations and verify that existing accounts and role assignments are unchanged. Existing applications that already register `@nocobase/app-plugin-organization` keep it in their own `dependencies`, `client/plugins.ts` and `server/plugins.ts` when upgrading to a Default template that no longer preinstalls it.
 
 When TARGET preinstalls `@nocobase/app-plugin-table-views`, follow [table settings upgrades](references/table-settings-upgrade.md): add it to `devDependencies` only, leave it unregistered and the application's DataTable copy as it is; its DataTable props are merged only when the customer turns table settings on.
 
