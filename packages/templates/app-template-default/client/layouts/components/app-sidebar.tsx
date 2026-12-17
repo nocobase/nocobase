@@ -4,6 +4,7 @@ import { useHref, useNavigate } from 'react-router';
 import { PanelLeft, X } from 'lucide-react';
 import {
   useEffect,
+  useRef,
   type CSSProperties,
   type ReactElement,
   type ReactNode,
@@ -106,6 +107,7 @@ export function AppSidebar({
   const { t } = useTranslation();
   const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
   const navigate = useNavigate();
+  const drawerActions = useRef<{ close(): void; unmount(): void } | null>(null);
   const base = useHref('/').replace(/\/$/, '');
   const { sidebarVariant } = useShellConfig();
   // A sheet left open on a phone must not reappear when the window narrows again after widening.
@@ -154,10 +156,12 @@ export function AppSidebar({
   });
 
   if (isMobile)
-    return openMobile ? (
+    return (
+      // Stays mounted so Base UI can animate opening and closing; a followed link unmounts it at once instead.
       <Drawer
         swipeDirection='left'
         backDismiss={false}
+        actionsRef={drawerActions}
         open={openMobile}
         onOpenChange={setOpenMobile}
       >
@@ -189,7 +193,10 @@ export function AppSidebar({
               search: link.search,
               hash: link.hash,
             };
-            flushSync(() => setOpenMobile(false));
+            flushSync(() => {
+              setOpenMobile(false);
+              drawerActions.current?.unmount();
+            });
             void navigate(to);
           }}
           data-sidebar='sidebar'
@@ -213,8 +220,6 @@ export function AppSidebar({
           <div className='flex h-full w-full flex-col'>{content}</div>
         </DrawerContent>
       </Drawer>
-    ) : (
-      <></>
     );
 
   return (
