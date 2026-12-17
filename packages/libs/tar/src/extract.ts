@@ -1,4 +1,5 @@
-import { createReadStream, type ReadStream } from 'node:fs';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
@@ -203,6 +204,7 @@ export function readArchiveFiles(
     const kind = await backend(signal, options.inheritProcessGroup);
     // Validate and select each header as it is parsed. Only selected bodies
     // are copied; every other body is skipped without an event.
+    let checked = false;
     let current: Buffer[] | undefined;
     const parser = new Parser({
       strict: true,
@@ -210,6 +212,7 @@ export function readArchiveFiles(
       filter(_, header) {
         const entry = fromHeader(header);
         validate(entry);
+        checked = true;
         if (options.includeEntries !== false) entries.push(entry);
         current = undefined;
         if (!selector(entry)) return false;
@@ -225,16 +228,27 @@ export function readArchiveFiles(
     });
     function parse() {
       for (let event; (event = parser.next());) {
+        if (event.type === 'entry') {
+          // node-tar skips filter for unsupported types, but still emits the header.
+          if (!checked) {
+            current = undefined;
+            validate(fromHeader(event.entry));
+          }
+          checked = false;
+        }
         // A body is a view into the input chunk. Copy it so the chunk can go.
         if (event.type === 'body') current?.push(Buffer.from(event.data));
       }
     }
-    async function consume(input: AsyncIterable<Buffer>, source?: ReadStream) {
+    async function consume(
+      input: AsyncIterable<Buffer>,
+      compressedBytes?: () => number,
+    ) {
       let inflated = 0;
       for await (const chunk of input) {
-        // Keep node-tar's default expansion limit without native tools.
+        // Count even the padding after the parser has seen the end of the archive.
         inflated += chunk.length;
-        if (source && inflated > 1000 * source.bytesRead)
+        if (compressedBytes && inflated > 1000 * compressedBytes())
           throw new TarError('ARCHIVE_FAILED');
         parser.push(chunk);
         parse();
@@ -245,10 +259,11 @@ export function readArchiveFiles(
     if (options.gzip !== false && kind.endsWith('+pigz')) {
       // pigz inflates outside the application process. Read its output
       // with backpressure to the end so a corrupt trailer still fails.
+      const { size } = await stat(file);
       await run('reading', ['-dc', '--', path.resolve(file)], signal, {
         command: 'pigz',
         inheritProcessGroup: options.inheritProcessGroup,
-        stream: (output) => consume(output),
+        stream: (output) => consume(output, () => size),
       });
     } else {
       // Without pigz, Node's zlib inflates in the thread pool, faster than
@@ -260,7 +275,7 @@ export function readArchiveFiles(
           source,
           createGunzip(),
           (input: AsyncIterable<Buffer>) =>
-            consume(input, kind === 'node-tar' ? source : undefined),
+            consume(input, () => source.bytesRead),
           { signal },
         );
     }

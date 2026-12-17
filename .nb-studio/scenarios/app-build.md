@@ -21,8 +21,13 @@ function: Application deployment builds
   },
   {
     "key": "app-build.reject-unsafe-archive",
-    "title": "An operator installs a release containing an unsafe archive entry after a valid manifest",
+    "title": "An operator installs a release containing an unsafe path or unsupported entry type after a valid manifest",
     "expected": "The installer rejects the archive before upload or extraction and the active release stays unchanged."
+  },
+  {
+    "key": "app-build.reject-excessive-expansion",
+    "title": "An operator installs a release whose trailing padding expands the archive beyond 1,000 times its compressed size",
+    "expected": "The installer rejects the entire release before upload and the active release stays unchanged."
   },
   {
     "key": "app-build.cancel-stalled-extraction",

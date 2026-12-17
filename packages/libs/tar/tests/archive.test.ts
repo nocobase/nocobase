@@ -203,6 +203,53 @@ it('rejects an unsafe or conflicting header after the selected file', async () =
   }
 });
 
+it.skipIf(process.platform === 'win32').each(['pigz', 'zlib'])(
+  'rejects unsupported headers and excessive padding after a selected file with %s',
+  async (decoder) => {
+    await binary('tar', 'echo "GNU tar"');
+    if (decoder === 'pigz')
+      await binary('pigz', 'PATH=/usr/bin:/bin exec gzip "$@"');
+    vi.stubEnv('PATH', dir);
+    expect(await detectTarBackend()).toBe(
+      decoder === 'pigz' ? 'gnu-tar+pigz' : 'gnu-tar+gzip',
+    );
+
+    const ok = new Header({ path: 'ok', type: 'File', size: 2 });
+    ok.encode();
+    const first = Buffer.concat([
+      ok.block!,
+      Buffer.from('ok'),
+      Buffer.alloc(510),
+    ]);
+    const read = () =>
+      readArchiveFiles(file, (entry) => entry.path === 'ok', {
+        includeEntries: false,
+      });
+    for (const flag of ['V', 'M', 'I', 'Z']) {
+      // Header.encode cannot emit unknown flags. Set the raw type and
+      // recalculate the tar checksum with the checksum field blanked.
+      const header = new Header({ path: 'dist/.env', type: 'File', size: 0 });
+      header.encode();
+      const block = Buffer.from(header.block!);
+      block.write(flag, 156);
+      block.fill(32, 148, 156);
+      const sum = block.reduce((total, byte) => total + byte, 0);
+      block.write(sum.toString(8).padStart(6, '0') + '\0 ', 148);
+      await writeFile(
+        file,
+        gzipSync(Buffer.concat([first, block, Buffer.alloc(1024)])),
+      );
+      await expect(read()).rejects.toMatchObject({ code: 'UNSAFE_ENTRY' });
+    }
+
+    const padded = Buffer.concat([first, Buffer.alloc(8 * 1024 * 1024)]);
+    const compressed = gzipSync(padded);
+    expect(padded.length).toBeGreaterThan(1000 * compressed.length);
+    await writeFile(file, compressed);
+    await expect(read()).rejects.toMatchObject({ code: 'ARCHIVE_FAILED' });
+  },
+);
+
 it.each([true, false])(
   'checks the gzip trailer even after finding the selected file (fallback %s)',
   async (fallback) => {
