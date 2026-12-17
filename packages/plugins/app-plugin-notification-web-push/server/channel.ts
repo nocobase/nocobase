@@ -45,20 +45,12 @@ export const PUSH_SETTINGS: NotificationSettingsGroup = {
     {
       key: 'push.privateKey',
       label: text('summary.privateKey', 'VAPID private key'),
-      description: text(
-        'settings.privateKeyEffect',
-        'A persistent P-256 key. Changing it makes every browser turn push on again.',
-      ),
       input: 'secret',
       generate: 'p256PrivateKey',
     },
     {
       key: 'push.contact',
       label: text('summary.contact', 'Contact'),
-      description: text(
-        'settings.contactEffect',
-        'A mailto: address or https:// URL push services can use to reach you.',
-      ),
       input: 'text',
       placeholder: 'mailto:ops@example.org',
     },

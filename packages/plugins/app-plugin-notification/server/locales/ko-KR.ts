@@ -71,18 +71,10 @@ const koKR: NotificationServerResource = {
         rateLimits: '요청 한도',
       },
       maxAttempts: '전송당 시도 횟수',
-      maxAttemptsEffect:
-        '첫 시도를 포함합니다. 1이면 실패한 전송을 다시 시도하지 않습니다.',
       attemptsUnit: '회',
       retryInterval: '시도 간격',
-      retryIntervalEffect:
-        '실패한 전송이 다시 시도되기까지 기다리는 시간입니다.',
       secondsUnit: '초',
       jobs: '작업 큐',
-      jobsEffect:
-        '전송을 실행하는 백그라운드 작업 구성입니다. 비워 두면 기본 구성을 사용합니다.',
-      rateLimitsEffect:
-        '한 사람이 각 작업을 할 수 있는 빈도입니다. 넘으면 잠시 기다려야 합니다.',
       rateLimits: {
         channelTest: '채널 테스트',
         deliveryRetry: '전송 재시도',

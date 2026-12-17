@@ -72,17 +72,10 @@ const jaJP: NotificationServerResource = {
         rateLimits: 'レート制限',
       },
       maxAttempts: '配信ごとの試行回数',
-      maxAttemptsEffect:
-        '初回を含みます。1 の場合、失敗した配信は再試行されません。',
       attemptsUnit: '回',
       retryInterval: '試行の間隔',
-      retryIntervalEffect: '失敗した配信を再試行するまで待つ時間です。',
       secondsUnit: '秒',
       jobs: 'ジョブキュー',
-      jobsEffect:
-        '配信を実行するバックグラウンドジョブの設定です。空欄の場合は既定の設定を使います。',
-      rateLimitsEffect:
-        '1 人がそれぞれの操作を行える頻度です。超えると待つよう求められます。',
       rateLimits: {
         channelTest: 'チャネルのテスト',
         deliveryRetry: '配信の再試行',

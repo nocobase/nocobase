@@ -24,10 +24,6 @@ export const EMAIL_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
   {
     key: 'mailer',
     label: text('summary.mailer', 'Mailer'),
-    description: text(
-      'fields.mailerEffect',
-      'The mailer under Settings › Mail it sends through. Empty uses the default mailer.',
-    ),
     input: 'select',
     optionsFrom: 'mailers',
   },
@@ -53,10 +49,6 @@ export const SMTP_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
   {
     key: 'secure',
     label: text('fields.secure', 'Use TLS'),
-    description: text(
-      'fields.secureEffect',
-      'Turn on for port 465; leave off for 587, which upgrades with STARTTLS.',
-    ),
     input: 'switch',
   },
   {
@@ -99,10 +91,6 @@ export function webhookChannelFields(
     {
       key: 'secret',
       label: text('summary.signingSecret', 'Signing secret'),
-      description: text(
-        'fields.signingSecretEffect',
-        "The robot's signing secret, when signing is turned on for it.",
-      ),
       input: 'secret',
     },
   ];
@@ -131,10 +119,6 @@ export const SMS_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
   {
     key: 'templates.notification.templateId',
     label: text('fields.notificationTemplate', 'Notification template ID'),
-    description: text(
-      'fields.notificationTemplateEffect',
-      'An approved template with title and body variables, used for notifications and tests.',
-    ),
     input: 'text',
     required: true,
   },

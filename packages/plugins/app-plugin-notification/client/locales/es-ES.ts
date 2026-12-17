@@ -4,15 +4,12 @@ import type enUS from './en-US.js';
 
 const esES: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint: 'Vacía un campo para volver a su texto integrado.',
     messageTitle: 'Título',
     messageBody: 'Cuerpo',
     save: 'Guardar',
     invalidTemplate: 'Plantilla no válida o variable desconocida.',
     templateChanged: 'La plantilla ha cambiado. Vuelve a cargarla.',
     title: 'Plantillas de notificación',
-    coverage:
-      'Notificaciones que el sistema envía automáticamente y su contenido. No se incluyen las que envían directamente flujos de trabajo o código propio.',
     filters: 'Filtrar plantillas',
     search: 'Buscar plantillas de notificación',
     category: 'Categoría',
@@ -29,8 +26,6 @@ const esES: LocaleResource<typeof enUS> = {
       'Un mismo mensaje incluye todos los idiomas ({{languages}}). Todos los destinatarios reciben el mismo contenido.',
     singleLocale: 'Se envía solo en {{language}}.',
     status: 'Canales de envío',
-    statusHelp:
-      'El plugin declara la política de canales; aquí es de solo lectura. "Configurado" solo significa que hay un canal activo de ese tipo, no que la entrega vaya a funcionar.',
     configured: 'Configurado',
     unconfigured: 'Sin configurar',
     enabled: 'Activado',
@@ -158,8 +153,6 @@ const esES: LocaleResource<typeof enUS> = {
   },
   settings: {
     title: 'Notificaciones',
-    description:
-      'Los canales por los que salen las notificaciones, las plantillas que envía el sistema y cada entrega. Los canales y la configuración de ejecución se cambian aquí cuando la aplicación lo permite.',
     tabs: {
       channels: 'Channels',
       kinds: 'Plantillas de notificación',
@@ -292,8 +285,6 @@ const esES: LocaleResource<typeof enUS> = {
       enabled: 'Activado',
       howToChange: 'Cómo cambiarlo',
       name: 'Nombre del canal',
-      secretHint:
-        'Los secretos solo indican si están definidos, nunca su contenido.',
       set: 'Definido',
       type: 'Tipo',
       unset: 'Sin definir',
@@ -339,14 +330,8 @@ const esES: LocaleResource<typeof enUS> = {
       addTitle: 'Añadir canal',
       editTitle: 'Editar canal',
       viewTitle: 'Detalles del canal',
-      addHint:
-        'Elija un tipo y rellene su configuración. El canal se inicia cuando se reinicie la aplicación.',
-      nameHint:
-        'Cómo lo nombran las plantillas y el registro de entregas. No se puede cambiar después.',
-      enabledHint: 'Un canal desactivado no envía nada y no se puede probar.',
       saved: '{{name}} guardado',
       saveFailed: 'No se pudo guardar el canal.',
-      secretHint: 'Los secretos no se vuelven a mostrar tras guardar.',
       readonly: {
         builtin: 'La bandeja integrada no necesita configuración.',
         config:
@@ -375,8 +360,6 @@ const esES: LocaleResource<typeof enUS> = {
     personCanChange: 'each person can change it',
     adjustableShort: 'Ajustable por cada persona',
     notAdjustableShort: 'No ajustable',
-    policyHint:
-      'Siempre: no se puede desactivar. Activado o desactivado por defecto: se cambia en Configuración personal › Notificaciones. El plugin que registra cada plantilla declara su política de canales.',
     senderSelects:
       'El remitente elige los canales y envía directamente a los configurados',
   },

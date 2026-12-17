@@ -72,18 +72,10 @@ const idID: NotificationServerResource = {
         rateLimits: 'Batas frekuensi',
       },
       maxAttempts: 'Percobaan per pengiriman',
-      maxAttemptsEffect:
-        'Termasuk yang pertama. 1 berarti pengiriman gagal tidak dicoba lagi.',
       attemptsUnit: 'kali',
       retryInterval: 'Jeda antar percobaan',
-      retryIntervalEffect:
-        'Berapa lama pengiriman gagal menunggu sebelum dicoba lagi.',
       secondsUnit: 'detik',
       jobs: 'Antrean tugas',
-      jobsEffect:
-        'Konfigurasi tugas latar tempat pengiriman berjalan. Kosong memakai yang bawaan.',
-      rateLimitsEffect:
-        'Seberapa sering satu orang boleh melakukan tiap tindakan ini; lewat dari itu harus menunggu.',
       rateLimits: {
         channelTest: 'Uji kanal',
         deliveryRetry: 'Pengiriman ulang',

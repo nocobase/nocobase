@@ -4,15 +4,12 @@ import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint: '필드를 비우면 기본 문구로 돌아갑니다.',
     messageTitle: '제목',
     messageBody: '본문',
     save: '저장',
     invalidTemplate: '잘못된 템플릿 또는 알 수 없는 변수입니다.',
     templateChanged: '템플릿이 변경되었습니다. 다시 불러오세요.',
     title: '알림 템플릿',
-    coverage:
-      '시스템이 자동으로 보내는 알림과 그 내용입니다. 워크플로나 사용자 코드가 직접 보내는 알림은 포함되지 않습니다.',
     filters: '템플릿 필터',
     search: '알림 템플릿 검색',
     category: '분류',
@@ -29,8 +26,6 @@ const koKR: LocaleResource<typeof enUS> = {
       '하나의 알림에 모든 언어({{languages}})가 포함됩니다. 모든 수신자가 같은 내용을 받습니다.',
     singleLocale: '{{language}}로만 보냅니다.',
     status: '발송 채널',
-    statusHelp:
-      '채널 정책은 플러그인이 선언하며 여기에서는 읽기 전용입니다. "설정됨"은 같은 종류의 활성 채널이 구성되어 있다는 뜻일 뿐 전송 성공을 보장하지 않습니다.',
     configured: '설정됨',
     unconfigured: '설정 안 됨',
     enabled: '켜짐',
@@ -152,8 +147,6 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   settings: {
     title: '알림',
-    description:
-      '알림을 보내는 채널, 시스템이 보내는 알림 템플릿, 모든 전송 기록입니다. 애플리케이션이 허용하면 채널과 실행 설정을 여기에서 바로 변경할 수 있습니다.',
     tabs: {
       channels: 'Channels',
       kinds: '알림 템플릿',
@@ -282,7 +275,6 @@ const koKR: LocaleResource<typeof enUS> = {
       enabled: '사용 중',
       howToChange: '변경 방법',
       name: '채널 이름',
-      secretHint: '비밀 값은 설정 여부만 표시하고 내용은 표시하지 않습니다.',
       set: '설정됨',
       type: '유형',
       unset: '설정 안 됨',
@@ -328,15 +320,8 @@ const koKR: LocaleResource<typeof enUS> = {
       addTitle: '채널 추가',
       editTitle: '채널 편집',
       viewTitle: '채널 상세',
-      addHint:
-        '유형을 선택하고 설정을 입력하세요. 채널은 애플리케이션을 다시 시작하면 동작합니다.',
-      nameHint:
-        '알림 템플릿과 전송 기록에서 이 채널을 가리키는 이름입니다. 나중에 바꿀 수 없습니다.',
-      enabledHint:
-        '비활성화된 채널은 아무것도 보내지 않으며 테스트할 수 없습니다.',
       saved: '{{name}}을(를) 저장했습니다',
       saveFailed: '채널을 저장하지 못했습니다.',
-      secretHint: '비밀 값은 저장 후 다시 표시되지 않습니다.',
       readonly: {
         builtin: '기본 제공 받은편지함은 설정이 필요 없습니다.',
         config: '이 채널은 config.yml에서 정의되어 그곳에서 변경해야 합니다.',
@@ -363,8 +348,6 @@ const koKR: LocaleResource<typeof enUS> = {
     personCanChange: 'each person can change it',
     adjustableShort: '사용자가 변경 가능',
     notAdjustableShort: '사용자가 변경 불가',
-    policyHint:
-      '항상: 끌 수 없습니다. 기본 켜짐/꺼짐: 개인 설정 › 알림에서 바꿀 수 있습니다. 채널 정책은 각 템플릿을 등록한 플러그인이 선언합니다.',
     senderSelects: '발신자가 채널을 선택해 구성된 채널로 바로 발송',
   },
   channelTypes: {

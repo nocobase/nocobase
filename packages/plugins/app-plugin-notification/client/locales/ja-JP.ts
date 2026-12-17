@@ -4,15 +4,12 @@ import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint: '欄を空にすると組み込みの文面に戻ります。',
     messageTitle: 'タイトル',
     messageBody: '本文',
     save: '保存',
     invalidTemplate: 'テンプレートの形式または変数が正しくありません。',
     templateChanged: 'テンプレートが変更されました。再読み込みしてください。',
     title: '通知テンプレート',
-    coverage:
-      'システムが自動で送る通知とその内容です。ワークフローや独自コードが直接送る通知は含まれません。',
     filters: 'テンプレートを絞り込む',
     search: '通知テンプレートを検索',
     category: 'カテゴリ',
@@ -29,8 +26,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       '1 通の通知にすべての言語（{{languages}}）が含まれます。受信者全員が同じ内容を受け取ります。',
     singleLocale: '{{language}}のみで送信されます。',
     status: '送信チャネル',
-    statusHelp:
-      'チャネルのポリシーはプラグインが宣言し、ここでは読み取り専用です。「設定済み」は同じ種類の有効なチャネルがあることを示すだけで、配信の成功を保証しません。',
     configured: '設定済み',
     unconfigured: '未設定',
     enabled: 'オン',
@@ -155,8 +150,6 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   settings: {
     title: '通知',
-    description:
-      '通知を送るチャネル、システムが送る通知テンプレート、すべての配信です。アプリケーションが許可していれば、チャネルと実行設定はここで変更できます。',
     tabs: {
       channels: 'チャネル',
       kinds: '通知テンプレート',
@@ -287,8 +280,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       enabled: '有効',
       howToChange: '変更方法',
       name: 'チャネル名',
-      secretHint:
-        'シークレットは設定済みかどうかのみ表示し、内容は表示しません。',
       set: '設定済み',
       type: '種類',
       unset: '未設定',
@@ -334,14 +325,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       addTitle: 'チャネルを追加',
       editTitle: 'チャネルを編集',
       viewTitle: 'チャネルの詳細',
-      addHint:
-        'タイプを選んで設定を入力します。チャネルはアプリケーションの再起動後に動き始めます。',
-      nameHint:
-        '通知テンプレートと配信ログがこのチャネルを指す名前です。後から変更できません。',
-      enabledHint: '無効なチャネルは何も送信せず、テストもできません。',
       saved: '{{name}} を保存しました',
       saveFailed: 'チャネルを保存できませんでした。',
-      secretHint: 'シークレットは保存後に再表示されません。',
       readonly: {
         builtin: '組み込みの受信箱は設定不要です。',
         config:
@@ -370,8 +355,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     personCanChange: 'ユーザーが変更可能',
     adjustableShort: 'ユーザーが変更可',
     notAdjustableShort: 'ユーザーは変更不可',
-    policyHint:
-      '常に送信：オフにできません。既定でオン／オフ：個人設定 › 通知 で変更できます。チャネルのポリシーは各テンプレートを登録するプラグインが宣言します。',
     senderSelects: '送信側がチャネルを選び、設定済みチャネルに直接送信',
   },
   channelTypes: {

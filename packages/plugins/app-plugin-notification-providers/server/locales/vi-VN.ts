@@ -34,19 +34,12 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   fields: {
     replyTo: 'Địa chỉ trả lời',
-    mailerEffect:
-      'Dịch vụ thư trong Cài đặt › Thư dùng để gửi. Để trống sẽ dùng dịch vụ mặc định.',
     host: 'Máy chủ SMTP',
     port: 'Cổng',
     secure: 'Dùng TLS',
-    secureEffect:
-      'Bật với cổng 465; tắt với cổng 587, cổng này mã hóa qua STARTTLS.',
-    signingSecretEffect: 'Khóa ký của robot, khi robot bật xác thực chữ ký.',
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: 'ID mẫu thông báo',
-    notificationTemplateEffect:
-      'Mẫu đã được duyệt có biến title và body, dùng cho thông báo và kiểm tra.',
   },
   issues: {
     emailOrigin:

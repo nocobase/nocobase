@@ -600,10 +600,6 @@ export const NOTIFICATION_RUNTIME_SETTINGS: readonly NotificationSettingsGroup[]
         {
           key: 'notification.retry.maxAttempts',
           label: coreText('maxAttempts', 'Attempts per delivery'),
-          description: coreText(
-            'maxAttemptsEffect',
-            'Including the first one. 1 means a failed delivery is not tried again.',
-          ),
           input: 'number',
           min: 1,
           max: 20,
@@ -612,10 +608,6 @@ export const NOTIFICATION_RUNTIME_SETTINGS: readonly NotificationSettingsGroup[]
         {
           key: 'notification.retry.intervalMs',
           label: coreText('retryInterval', 'Time between attempts'),
-          description: coreText(
-            'retryIntervalEffect',
-            'How long a failed delivery waits before it is tried again.',
-          ),
           input: 'number',
           min: 0,
           max: 86_400,
@@ -625,10 +617,6 @@ export const NOTIFICATION_RUNTIME_SETTINGS: readonly NotificationSettingsGroup[]
         {
           key: 'notification.jobs',
           label: coreText('jobs', 'Job queue'),
-          description: coreText(
-            'jobsEffect',
-            'The background job configuration deliveries run on. Empty uses the default one.',
-          ),
           input: 'select',
           optionsFrom: 'jobs.backends',
         },
@@ -637,10 +625,6 @@ export const NOTIFICATION_RUNTIME_SETTINGS: readonly NotificationSettingsGroup[]
     {
       key: 'rateLimits',
       title: coreText('groups.rateLimits', 'Rate limits'),
-      description: coreText(
-        'rateLimitsEffect',
-        'How often one person may do each of these; past it they are asked to wait.',
-      ),
       fields: (
         Object.keys(RATE_LIMIT_TITLES) as NotificationRateLimitedAction[]
       ).map((action) => ({

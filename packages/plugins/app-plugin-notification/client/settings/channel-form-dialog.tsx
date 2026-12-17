@@ -417,9 +417,7 @@ export function ChannelFormDialog({
               {display.typeName(channel)} ·{' '}
               <code className='break-all'>{channel.name}</code>
             </DialogDescription>
-          ) : (
-            <DialogDescription>{t('channels.form.addHint')}</DialogDescription>
-          )}
+          ) : null}
         </DialogHeader>
         <form
           className='-mx-6 -mb-5 min-h-0 overflow-y-auto px-6 pb-5'
@@ -506,18 +504,12 @@ export function ChannelFormDialog({
                 <Input
                   id={`${formId}-name`}
                   aria-invalid={problemOf('name') ? true : undefined}
-                  aria-describedby={`${formId}-name-description`}
                   autoComplete='off'
                   disabled={!creating || saving}
                   placeholder='ops-email'
                   value={form.name}
                   onChange={(event) => set({ name: event.target.value })}
                 />
-                {creating ? (
-                  <FieldDescription id={`${formId}-name-description`}>
-                    {t('channels.form.nameHint')}
-                  </FieldDescription>
-                ) : null}
                 {problemOf('name') ? (
                   <FieldError>
                     {t(`settings.form.errors.${problemOf('name')}`)}
@@ -532,14 +524,9 @@ export function ChannelFormDialog({
                 disabled={!editable || saving || readonlyFields.has('enabled')}
                 onCheckedChange={(enabled) => set({ enabled })}
               />
-              <div className='grid gap-1'>
-                <FieldLabel htmlFor={`${formId}-enabled`}>
-                  {t('channels.config.enabled')}
-                </FieldLabel>
-                <FieldDescription>
-                  {t('channels.form.enabledHint')}
-                </FieldDescription>
-              </div>
+              <FieldLabel htmlFor={`${formId}-enabled`}>
+                {t('channels.config.enabled')}
+              </FieldLabel>
             </Field>
             {basic.map(fieldRow)}
             {!fields.length && channel ? (
@@ -561,15 +548,6 @@ export function ChannelFormDialog({
                   {advanced.map(fieldRow)}
                 </CollapsibleContent>
               </Collapsible>
-            ) : null}
-            {fields.some((field) => field.input === 'secret') ? (
-              <p className='text-xs text-muted-foreground'>
-                {t(
-                  creating
-                    ? 'channels.form.secretHint'
-                    : 'channels.config.secretHint',
-                )}
-              </p>
             ) : null}
           </FieldGroup>
         </form>

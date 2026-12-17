@@ -8,10 +8,6 @@ const enUS = {
   'summary.contact': 'Contact',
   'summary.proxy': 'Proxy',
   'settings.title': 'Browser push',
-  'settings.privateKeyEffect':
-    'A persistent P-256 key. Changing it makes every browser turn push on again.',
-  'settings.contactEffect':
-    'A mailto: address or https:// URL push services can use to reach you.',
   'issues.placeholderContact':
     'The push contact still names example.com. Under Runtime settings › Browser push, set a mailto: address or https:// URL you monitor.',
 };

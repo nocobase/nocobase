@@ -73,18 +73,10 @@ const ptBR: NotificationServerResource = {
         rateLimits: 'Limites de frequência',
       },
       maxAttempts: 'Tentativas por entrega',
-      maxAttemptsEffect:
-        'Incluindo a primeira. 1 significa que uma entrega com falha não é tentada novamente.',
       attemptsUnit: 'tentativas',
       retryInterval: 'Tempo entre tentativas',
-      retryIntervalEffect:
-        'Quanto tempo uma entrega com falha espera antes de ser tentada de novo.',
       secondsUnit: 'segundos',
       jobs: 'Fila de tarefas',
-      jobsEffect:
-        'A configuração de tarefas em segundo plano em que as entregas rodam. Vazio usa a padrão.',
-      rateLimitsEffect:
-        'Com que frequência uma pessoa pode fazer cada uma destas ações; acima disso, ela precisa esperar.',
       rateLimits: {
         channelTest: 'Testes de canal',
         deliveryRetry: 'Novas tentativas de entrega',

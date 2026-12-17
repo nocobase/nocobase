@@ -34,20 +34,12 @@ const idID: LocaleResource<typeof enUS> = {
   },
   fields: {
     replyTo: 'Alamat balasan',
-    mailerEffect:
-      'Layanan email di Pengaturan › Email yang dipakai untuk mengirim. Kosong memakai layanan bawaan.',
     host: 'Host SMTP',
     port: 'Port',
     secure: 'Gunakan TLS',
-    secureEffect:
-      'Aktifkan untuk port 465; biarkan mati untuk 587, yang mengenkripsi lewat STARTTLS.',
-    signingSecretEffect:
-      'Rahasia tanda tangan robot, bila penandatanganan diaktifkan.',
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: 'ID template notifikasi',
-    notificationTemplateEffect:
-      'Template yang disetujui dengan variabel title dan body, dipakai untuk notifikasi dan pengujian.',
   },
   issues: {
     emailOrigin:

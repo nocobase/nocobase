@@ -129,7 +129,11 @@ export function SettingInput({
             label: option.label,
           }))
         }
-        placeholder={t('settings.form.choose')}
+        // A choice that may be left empty reads as its default until one is picked.
+        placeholder={
+          options?.find((option) => option.value === '')?.label ??
+          t('settings.form.choose')
+        }
       />
     );
   if (field.input === 'rateLimit') {

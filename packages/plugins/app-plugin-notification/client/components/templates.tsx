@@ -181,7 +181,6 @@ export function NotificationKinds({
   };
   return (
     <div className='min-w-0 space-y-4'>
-      <p className='text-sm text-muted-foreground'>{t('templates.coverage')}</p>
       {loaded.state !== 'ready' ? (
         <LoadState loaded={loaded} onRetry={reload} />
       ) : (
@@ -403,11 +402,6 @@ export function NotificationKinds({
               )}
             />
           )}
-          {families.length ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('kinds.policyHint')}
-            </p>
-          ) : null}
         </>
       )}
       <Sheet
@@ -813,9 +807,6 @@ function KindDetail({
                   );
                 })}
               </ul>
-              <p className='text-xs text-muted-foreground'>
-                {t('templates.statusHelp')}
-              </p>
             </section>
             <section className='space-y-3'>
               <div className='flex flex-wrap items-center justify-between gap-2'>

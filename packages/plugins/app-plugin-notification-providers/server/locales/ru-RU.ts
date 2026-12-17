@@ -34,20 +34,12 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   fields: {
     replyTo: 'Адрес для ответа',
-    mailerEffect:
-      'Почтовый сервис из Настройки › Почта, через который идёт отправка. Пусто — сервис по умолчанию.',
     host: 'SMTP-сервер',
     port: 'Порт',
     secure: 'Использовать TLS',
-    secureEffect:
-      'Включите для порта 465; для 587, который шифрует через STARTTLS, оставьте выключенным.',
-    signingSecretEffect:
-      'Секрет подписи робота, если для него включена подпись.',
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: 'ID шаблона уведомлений',
-    notificationTemplateEffect:
-      'Одобренный шаблон с переменными title и body для уведомлений и тестов.',
   },
   issues: {
     emailOrigin:

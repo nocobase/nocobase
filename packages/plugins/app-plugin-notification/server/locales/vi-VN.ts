@@ -70,18 +70,10 @@ const viVN: NotificationServerResource = {
         rateLimits: 'Giới hạn tần suất',
       },
       maxAttempts: 'Số lần thử mỗi lượt gửi',
-      maxAttemptsEffect:
-        'Bao gồm lần đầu. 1 nghĩa là lượt gửi thất bại không được thử lại.',
       attemptsUnit: 'lần',
       retryInterval: 'Khoảng cách giữa các lần thử',
-      retryIntervalEffect:
-        'Thời gian một lượt gửi thất bại chờ trước khi thử lại.',
       secondsUnit: 'giây',
       jobs: 'Hàng đợi tác vụ',
-      jobsEffect:
-        'Cấu hình tác vụ nền để chạy việc gửi. Để trống sẽ dùng cấu hình mặc định.',
-      rateLimitsEffect:
-        'Tần suất một người có thể thực hiện mỗi thao tác; vượt quá sẽ phải chờ.',
       rateLimits: {
         channelTest: 'Kiểm tra kênh',
         deliveryRetry: 'Gửi lại',

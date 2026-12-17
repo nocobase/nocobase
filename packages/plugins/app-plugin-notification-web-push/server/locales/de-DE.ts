@@ -8,10 +8,6 @@ const deDE: WebPushServerResource = {
   'summary.contact': 'Kontakt',
   'summary.proxy': 'Proxy',
   'settings.title': 'Browser-Push',
-  'settings.privateKeyEffect':
-    'Ein dauerhafter P-256-Schlüssel. Wird er geändert, muss jeder Browser Push erneut aktivieren.',
-  'settings.contactEffect':
-    'Eine mailto:-Adresse oder https://-URL, über die Push-Dienste Sie erreichen.',
   'issues.placeholderContact':
     'Der Push-Kontakt nennt noch example.com. Setzen Sie unter Laufzeiteinstellungen › Browser-Push eine mailto:-Adresse oder https://-URL, die Sie lesen.',
 };

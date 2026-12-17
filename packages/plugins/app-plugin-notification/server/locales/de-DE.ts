@@ -75,18 +75,10 @@ const deDE: NotificationServerResource = {
         rateLimits: 'Ratenbegrenzungen',
       },
       maxAttempts: 'Versuche pro Zustellung',
-      maxAttemptsEffect:
-        'Einschließlich des ersten. 1 bedeutet, dass eine fehlgeschlagene Zustellung nicht erneut versucht wird.',
       attemptsUnit: 'Versuche',
       retryInterval: 'Zeit zwischen Versuchen',
-      retryIntervalEffect:
-        'Wie lange eine fehlgeschlagene Zustellung bis zum nächsten Versuch wartet.',
       secondsUnit: 'Sekunden',
       jobs: 'Job-Warteschlange',
-      jobsEffect:
-        'Die Hintergrundjob-Konfiguration für Zustellungen. Leer verwendet die Standardkonfiguration.',
-      rateLimitsEffect:
-        'Wie oft eine Person dies jeweils tun darf; darüber hinaus muss sie warten.',
       rateLimits: {
         channelTest: 'Kanaltests',
         deliveryRetry: 'Erneute Zustellungen',

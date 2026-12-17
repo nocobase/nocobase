@@ -4,16 +4,12 @@ import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint:
-      'Leeren Sie ein Feld, um wieder den integrierten Text zu nutzen.',
     messageTitle: 'Titel',
     messageBody: 'Text',
     save: 'Speichern',
     invalidTemplate: 'Ungültige Vorlage oder unbekannte Variable.',
     templateChanged: 'Die Vorlage wurde geändert. Bitte neu laden.',
     title: 'Benachrichtigungsvorlagen',
-    coverage:
-      'Benachrichtigungen, die das System automatisch sendet, und ihr Inhalt. Direkt von Workflows oder eigenem Code gesendete fehlen hier.',
     filters: 'Vorlagen filtern',
     search: 'Benachrichtigungsvorlagen suchen',
     category: 'Kategorie',
@@ -30,8 +26,6 @@ const deDE: LocaleResource<typeof enUS> = {
       'Eine Nachricht enthält alle Sprachen ({{languages}}). Alle Empfänger erhalten denselben Inhalt.',
     singleLocale: 'Wird nur auf {{language}} gesendet.',
     status: 'Versandkanäle',
-    statusHelp:
-      'Das Plugin legt die Kanalrichtlinie fest; hier ist sie schreibgeschützt. „Eingerichtet“ heißt nur, dass ein aktivierter Kanal dieser Art konfiguriert ist, nicht dass die Zustellung gelingt.',
     configured: 'Eingerichtet',
     unconfigured: 'Nicht eingerichtet',
     enabled: 'An',
@@ -161,8 +155,6 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   settings: {
     title: 'Benachrichtigungen',
-    description:
-      'Die Kanäle, über die Benachrichtigungen gesendet werden, die Vorlagen, die das System sendet, und jede Zustellung. Kanäle und Laufzeiteinstellungen werden hier geändert, wenn die Anwendung es erlaubt.',
     tabs: {
       channels: 'Channels',
       kinds: 'Benachrichtigungsvorlagen',
@@ -298,8 +290,6 @@ const deDE: LocaleResource<typeof enUS> = {
       enabled: 'Aktiviert',
       howToChange: 'So ändern',
       name: 'Kanalname',
-      secretHint:
-        'Geheimnisse zeigen nur, ob sie gesetzt sind, nie ihren Inhalt.',
       set: 'Gesetzt',
       type: 'Typ',
       unset: 'Nicht gesetzt',
@@ -345,15 +335,8 @@ const deDE: LocaleResource<typeof enUS> = {
       addTitle: 'Kanal hinzufügen',
       editTitle: 'Kanal bearbeiten',
       viewTitle: 'Kanaldetails',
-      addHint:
-        'Wählen Sie einen Typ und füllen Sie seine Einstellungen aus. Der Kanal startet nach einem Neustart der Anwendung.',
-      nameHint:
-        'So verweisen Vorlagen und das Zustellprotokoll darauf. Er kann später nicht geändert werden.',
-      enabledHint:
-        'Ein deaktivierter Kanal sendet nichts und kann nicht getestet werden.',
       saved: '{{name}} gespeichert',
       saveFailed: 'Der Kanal konnte nicht gespeichert werden.',
-      secretHint: 'Geheimnisse werden nach dem Speichern nicht mehr angezeigt.',
       readonly: {
         builtin: 'Der integrierte Posteingang braucht keine Einrichtung.',
         config:
@@ -382,8 +365,6 @@ const deDE: LocaleResource<typeof enUS> = {
     personCanChange: 'each person can change it',
     adjustableShort: 'Änderbar',
     notAdjustableShort: 'Nicht änderbar',
-    policyHint:
-      'Immer: lässt sich nicht abschalten. Standardmäßig an oder aus: änderbar unter Persönliche Einstellungen › Benachrichtigungen. Das Plugin, das eine Vorlage registriert, legt ihre Kanalrichtlinie fest.',
     senderSelects:
       'Der Absender wählt die Kanäle und sendet direkt an konfigurierte Kanäle',
   },

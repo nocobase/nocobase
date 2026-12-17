@@ -34,20 +34,12 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   fields: {
     replyTo: '返信先アドレス',
-    mailerEffect:
-      '送信に使うメーラー（設定 › メール）。空欄の場合は既定のメーラーを使います。',
     host: 'SMTP ホスト',
     port: 'ポート',
     secure: 'TLS を使用',
-    secureEffect:
-      'ポート 465 ではオンに、587 ではオフのままにします（STARTTLS で暗号化されます）。',
-    signingSecretEffect:
-      'ロボットで署名を有効にしている場合の署名シークレットです。',
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: '通知テンプレート ID',
-    notificationTemplateEffect:
-      'title と body の変数を持つ承認済みテンプレート。通知とテスト送信に使います。',
   },
   issues: {
     emailOrigin:

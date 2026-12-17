@@ -8,10 +8,6 @@ const zhTW: WebPushServerResource = {
   'summary.contact': '聯絡方式',
   'summary.proxy': '代理',
   'settings.title': '瀏覽器推播',
-  'settings.privateKeyEffect':
-    '固定的 P-256 私鑰。更換後，所有瀏覽器都需要重新開啟推播。',
-  'settings.contactEffect':
-    '推播服務可用來聯絡你的 mailto: 地址或 https:// 網址。',
   'issues.placeholderContact':
     '推播聯絡方式仍為 example.com。請在「執行設定 › 瀏覽器推播」中設為你會查看的 mailto: 地址或 https:// 網址。',
 };

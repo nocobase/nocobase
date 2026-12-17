@@ -4,15 +4,12 @@ import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint: '清空某個欄位會恢復該項的內建文案。',
     messageTitle: '標題',
     messageBody: '內文',
     save: '儲存',
     invalidTemplate: '範本格式錯誤或包含未知變數。',
     templateChanged: '範本已變更，請重新載入。',
     title: '通知範本',
-    coverage:
-      '系統會自動發送的通知及其內容。工作流程或自訂程式碼直接發出的通知不在此列。',
     filters: '篩選範本',
     search: '搜尋通知範本',
     category: '分類',
@@ -29,8 +26,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       '一則通知包含所有語言（{{languages}}），每位收件人收到的內容都相同。',
     singleLocale: '僅以{{language}}傳送。',
     status: '傳送管道',
-    statusHelp:
-      '管道策略由外掛宣告，這裡唯讀。「已設定」只表示已設定可用的同類管道，不代表一定能送達。',
     configured: '已設定',
     unconfigured: '未設定',
     enabled: '已開啟',
@@ -149,8 +144,6 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   settings: {
     title: '通知',
-    description:
-      '通知使用的管道、系統傳送的通知範本以及每一次投遞。應用允許時，可直接在這裡新增和修改管道及執行設定。',
     tabs: {
       channels: '管道',
       kinds: '通知範本',
@@ -272,7 +265,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       enabled: '已啟用',
       howToChange: '如何修改',
       name: '管道名稱',
-      secretHint: '金鑰只顯示是否已設定，不顯示內容。',
       set: '已設定',
       type: '類型',
       unset: '未設定',
@@ -313,12 +305,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       addTitle: '新增管道',
       editTitle: '編輯管道',
       viewTitle: '管道詳情',
-      addHint: '選擇類型並填寫設定。應用重新啟動後管道開始運作。',
-      nameHint: '通知範本和投遞紀錄用它指代此管道，儲存後不能修改。',
-      enabledHint: '停用的管道不傳送任何訊息，也不能測試。',
       saved: '{{name}} 已儲存',
       saveFailed: '管道未能儲存。',
-      secretHint: '密鑰儲存後不再顯示。',
       readonly: {
         builtin: '內建站內信無需設定。',
         config: '此管道在 config.yml 中定義，需要在那裡修改。',
@@ -345,8 +333,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     personCanChange: '使用者可調整',
     adjustableShort: '使用者可調整',
     notAdjustableShort: '使用者不能調整',
-    policyHint:
-      '必發：使用者不能關閉；預設開 / 預設關：使用者可以在 個人設定 › 通知 中調整。管道策略由註冊通知範本的外掛宣告。',
     senderSelects: '由發送方選擇管道，直接發往設定的管道',
   },
   channelTypes: {

@@ -75,18 +75,10 @@ const frFR: NotificationServerResource = {
         rateLimits: 'Limites de fréquence',
       },
       maxAttempts: 'Tentatives par envoi',
-      maxAttemptsEffect:
-        'Y compris la première. 1 signifie qu’un envoi échoué n’est pas retenté.',
       attemptsUnit: 'tentatives',
       retryInterval: 'Délai entre tentatives',
-      retryIntervalEffect:
-        'Le temps qu’un envoi échoué attend avant d’être retenté.',
       secondsUnit: 'secondes',
       jobs: 'File de tâches',
-      jobsEffect:
-        'La configuration de tâches en arrière-plan qui exécute les envois. Vide utilise celle par défaut.',
-      rateLimitsEffect:
-        'À quelle fréquence une personne peut faire chacune de ces actions ; au-delà, elle doit patienter.',
       rateLimits: {
         channelTest: 'Tests de canal',
         deliveryRetry: 'Nouvelles tentatives d’envoi',

@@ -72,18 +72,10 @@ const enUS = {
         rateLimits: 'Rate limits',
       },
       maxAttempts: 'Attempts per delivery',
-      maxAttemptsEffect:
-        'Including the first one. 1 means a failed delivery is not tried again.',
       attemptsUnit: 'attempts',
       retryInterval: 'Time between attempts',
-      retryIntervalEffect:
-        'How long a failed delivery waits before it is tried again.',
       secondsUnit: 'seconds',
       jobs: 'Job queue',
-      jobsEffect:
-        'The background job configuration deliveries run on. Empty uses the default one.',
-      rateLimitsEffect:
-        'How often one person may do each of these; past it they are asked to wait.',
       rateLimits: {
         channelTest: 'Channel tests',
         deliveryRetry: 'Delivery retries',

@@ -4,15 +4,12 @@ import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint: 'Kosongkan kolom untuk memakai teks bawaan lagi.',
     messageTitle: 'Judul',
     messageBody: 'Isi',
     save: 'Simpan',
     invalidTemplate: 'Templat tidak valid atau variabel tidak dikenal.',
     templateChanged: 'Templat telah berubah. Muat ulang.',
     title: 'Template notifikasi',
-    coverage:
-      'Notifikasi yang dikirim sistem secara otomatis beserta isinya. Notifikasi yang dikirim langsung oleh alur kerja atau kode kustom tidak tercantum.',
     filters: 'Filter templat',
     search: 'Cari template notifikasi',
     category: 'Kategori',
@@ -29,8 +26,6 @@ const idID: LocaleResource<typeof enUS> = {
       'Satu pesan berisi semua bahasa ({{languages}}). Setiap penerima mendapat isi yang sama.',
     singleLocale: 'Hanya dikirim dalam {{language}}.',
     status: 'Saluran pengiriman',
-    statusHelp:
-      'Plugin menetapkan kebijakan kanal; di sini hanya baca. "Sudah diatur" hanya berarti ada kanal aktif sejenis, bukan jaminan pengiriman berhasil.',
     configured: 'Sudah diatur',
     unconfigured: 'Belum diatur',
     enabled: 'Aktif',
@@ -157,8 +152,6 @@ const idID: LocaleResource<typeof enUS> = {
   },
   settings: {
     title: 'Notifikasi',
-    description:
-      'Kanal pengiriman notifikasi, template yang dikirim sistem, dan setiap pengiriman. Kanal dan pengaturan runtime diubah di sini bila aplikasi mengizinkan.',
     tabs: {
       channels: 'Channels',
       kinds: 'Template notifikasi',
@@ -290,8 +283,6 @@ const idID: LocaleResource<typeof enUS> = {
       enabled: 'Aktif',
       howToChange: 'Cara mengubah',
       name: 'Nama kanal',
-      secretHint:
-        'Rahasia hanya menunjukkan sudah diatur atau belum, tanpa isinya.',
       set: 'Sudah diatur',
       type: 'Jenis',
       unset: 'Belum diatur',
@@ -337,15 +328,8 @@ const idID: LocaleResource<typeof enUS> = {
       addTitle: 'Tambah kanal',
       editTitle: 'Edit kanal',
       viewTitle: 'Detail kanal',
-      addHint:
-        'Pilih jenis dan isi pengaturannya. Kanal mulai bekerja setelah aplikasi dimulai ulang.',
-      nameHint:
-        'Nama yang dipakai template dan log pengiriman. Tidak bisa diubah nanti.',
-      enabledHint:
-        'Kanal nonaktif tidak mengirim apa pun dan tidak bisa diuji.',
       saved: '{{name}} disimpan',
       saveFailed: 'Kanal tidak dapat disimpan.',
-      secretHint: 'Rahasia tidak ditampilkan lagi setelah disimpan.',
       readonly: {
         builtin: 'Kotak masuk bawaan tidak perlu disiapkan.',
         config: 'Kanal ini didefinisikan di config.yml, jadi diubah di sana.',
@@ -374,8 +358,6 @@ const idID: LocaleResource<typeof enUS> = {
     personCanChange: 'each person can change it',
     adjustableShort: 'Dapat diubah pengguna',
     notAdjustableShort: 'Tidak dapat diubah',
-    policyHint:
-      'Selalu: tidak bisa dimatikan. Aktif atau nonaktif secara bawaan: dapat diubah di Pengaturan pribadi › Notifikasi. Plugin yang mendaftarkan tiap template menetapkan kebijakan kanalnya.',
     senderSelects:
       'Pengirim memilih kanal dan mengirim langsung ke kanal terkonfigurasi',
   },

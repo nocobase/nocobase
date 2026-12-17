@@ -2,15 +2,12 @@ import type { NotificationResource } from './en-US.js';
 
 const zhCN: NotificationResource = {
   templates: {
-    inheritHint: '清空某个字段会恢复该项的内置文案。',
     messageTitle: '标题',
     messageBody: '正文',
     save: '保存',
     invalidTemplate: '模板含有未知变量或格式错误。',
     templateChanged: '模板已更改，请重新加载后保存。',
     title: '通知模板',
-    coverage:
-      '系统会自动发送的通知及其内容。工作流或自定义代码直接发出的通知不在此列。',
     filters: '筛选模板',
     search: '搜索通知模板',
     category: '分类',
@@ -27,8 +24,6 @@ const zhCN: NotificationResource = {
       '一封通知包含所有语言（{{languages}}），每位收件人收到的内容都相同。',
     singleLocale: '仅以{{language}}发送。',
     status: '发送渠道',
-    statusHelp:
-      '渠道策略由插件声明，这里只读。「已设置」只表示已配置可用的同类渠道，不代表一定能送达。',
     configured: '已设置',
     unconfigured: '未设置',
     enabled: '已开启',
@@ -147,8 +142,6 @@ const zhCN: NotificationResource = {
   },
   settings: {
     title: '通知',
-    description:
-      '通知使用的渠道、系统发送的通知模板以及每一次投递。应用允许时，可直接在这里添加和修改渠道及运行配置。',
     tabs: {
       channels: '渠道',
       kinds: '通知模板',
@@ -270,7 +263,6 @@ const zhCN: NotificationResource = {
       enabled: '已启用',
       howToChange: '如何修改',
       name: '渠道名',
-      secretHint: '密钥只显示是否已设置，不显示内容。',
       set: '已设置',
       type: '类型',
       unset: '未设置',
@@ -311,12 +303,8 @@ const zhCN: NotificationResource = {
       addTitle: '添加渠道',
       editTitle: '编辑渠道',
       viewTitle: '渠道详情',
-      addHint: '选择类型并填写配置。应用重启后渠道开始工作。',
-      nameHint: '通知模板和投递记录用它指代该渠道，保存后不能修改。',
-      enabledHint: '停用的渠道不发送任何消息，也不能测试。',
       saved: '{{name}} 已保存',
       saveFailed: '渠道未能保存。',
-      secretHint: '密钥保存后不再显示。',
       readonly: {
         builtin: '内置站内信无需配置。',
         config: '该渠道在 config.yml 中定义，需要在那里修改。',
@@ -343,8 +331,6 @@ const zhCN: NotificationResource = {
     personCanChange: '用户可调整',
     adjustableShort: '用户可调整',
     notAdjustableShort: '用户不能调整',
-    policyHint:
-      '必发：用户不能关闭；默认开 / 默认关：用户可以在 个人设置 › 通知 中调整。渠道策略由注册通知模板的插件声明。',
     senderSelects: '由发送方选择渠道，直接发往配置的渠道',
   },
   channelTypes: {

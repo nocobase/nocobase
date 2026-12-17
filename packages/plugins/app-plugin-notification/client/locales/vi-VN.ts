@@ -4,15 +4,12 @@ import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint: 'Để trống một trường để dùng lại nội dung tích hợp.',
     messageTitle: 'Tiêu đề',
     messageBody: 'Nội dung',
     save: 'Lưu',
     invalidTemplate: 'Mẫu không hợp lệ hoặc có biến không xác định.',
     templateChanged: 'Mẫu đã thay đổi. Hãy tải lại.',
     title: 'Mẫu thông báo',
-    coverage:
-      'Thông báo hệ thống tự động gửi và nội dung của chúng. Thông báo do quy trình hoặc mã tùy chỉnh gửi trực tiếp không có ở đây.',
     filters: 'Lọc mẫu',
     search: 'Tìm mẫu thông báo',
     category: 'Danh mục',
@@ -29,8 +26,6 @@ const viVN: LocaleResource<typeof enUS> = {
       'Một thông báo chứa tất cả ngôn ngữ ({{languages}}). Mọi người nhận đều nhận được cùng một nội dung.',
     singleLocale: 'Chỉ gửi bằng {{language}}.',
     status: 'Kênh gửi',
-    statusHelp:
-      'Plugin khai báo chính sách kênh; tại đây chỉ đọc. "Đã thiết lập" chỉ có nghĩa là có kênh cùng loại đang bật, không bảo đảm gửi thành công.',
     configured: 'Đã thiết lập',
     unconfigured: 'Chưa thiết lập',
     enabled: 'Bật',
@@ -158,8 +153,6 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   settings: {
     title: 'Thông báo',
-    description:
-      'Các kênh gửi thông báo, các mẫu hệ thống gửi và mọi lượt gửi. Kênh và cấu hình vận hành được thay đổi tại đây khi ứng dụng cho phép.',
     tabs: {
       channels: 'Channels',
       kinds: 'Mẫu thông báo',
@@ -291,8 +284,6 @@ const viVN: LocaleResource<typeof enUS> = {
       enabled: 'Đang bật',
       howToChange: 'Cách thay đổi',
       name: 'Tên kênh',
-      secretHint:
-        'Bí mật chỉ hiển thị đã đặt hay chưa, không hiển thị nội dung.',
       set: 'Đã đặt',
       type: 'Loại',
       unset: 'Chưa đặt',
@@ -338,14 +329,8 @@ const viVN: LocaleResource<typeof enUS> = {
       addTitle: 'Thêm kênh',
       editTitle: 'Sửa kênh',
       viewTitle: 'Chi tiết kênh',
-      addHint:
-        'Chọn loại và điền cấu hình. Kênh bắt đầu hoạt động sau khi khởi động lại ứng dụng.',
-      nameHint:
-        'Tên mà mẫu và nhật ký gửi dùng để chỉ kênh này. Không thể đổi sau.',
-      enabledHint: 'Kênh đã tắt không gửi gì và không thể kiểm tra.',
       saved: 'Đã lưu {{name}}',
       saveFailed: 'Không thể lưu kênh.',
-      secretHint: 'Bí mật sẽ không hiển thị lại sau khi lưu.',
       readonly: {
         builtin: 'Hộp thư tích hợp không cần cấu hình.',
         config: 'Kênh này được định nghĩa trong config.yml nên cần sửa ở đó.',
@@ -372,8 +357,6 @@ const viVN: LocaleResource<typeof enUS> = {
     personCanChange: 'each person can change it',
     adjustableShort: 'Người dùng có thể đổi',
     notAdjustableShort: 'Người dùng không thể đổi',
-    policyHint:
-      'Luôn gửi: không thể tắt. Bật hoặc tắt mặc định: có thể đổi trong Cài đặt cá nhân › Thông báo. Plugin đăng ký từng mẫu khai báo chính sách kênh của nó.',
     senderSelects: 'Bên gửi chọn kênh và gửi thẳng đến kênh đã cấu hình',
   },
   channelTypes: {

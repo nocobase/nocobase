@@ -34,20 +34,12 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   fields: {
     replyTo: 'Endereço de resposta',
-    mailerEffect:
-      'O serviço de e-mail em Configurações › E-mail usado no envio. Vazio usa o padrão.',
     host: 'Servidor SMTP',
     port: 'Porta',
     secure: 'Usar TLS',
-    secureEffect:
-      'Ative para a porta 465; deixe desativado para a 587, que criptografa via STARTTLS.',
-    signingSecretEffect:
-      'O segredo de assinatura do robô, quando a assinatura está ativada.',
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: 'ID do modelo de notificação',
-    notificationTemplateEffect:
-      'Um modelo aprovado com as variáveis title e body, usado para notificações e testes.',
   },
   issues: {
     emailOrigin:

@@ -8,10 +8,6 @@ const frFR: WebPushServerResource = {
   'summary.contact': 'Contact',
   'summary.proxy': 'Proxy',
   'settings.title': 'Push navigateur',
-  'settings.privateKeyEffect':
-    'Une clé P-256 persistante. La changer oblige chaque navigateur à réactiver le push.',
-  'settings.contactEffect':
-    'Une adresse mailto: ou une URL https:// par laquelle les services push peuvent vous joindre.',
   'issues.placeholderContact':
     'Le contact push indique encore example.com. Dans Paramètres d’exécution › Push navigateur, indiquez une adresse mailto: ou une URL https:// que vous consultez.',
 };

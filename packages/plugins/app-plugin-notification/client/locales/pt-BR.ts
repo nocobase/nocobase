@@ -4,15 +4,12 @@ import type enUS from './en-US.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint: 'Esvazie um campo para voltar ao texto integrado.',
     messageTitle: 'Título',
     messageBody: 'Corpo',
     save: 'Salvar',
     invalidTemplate: 'Modelo inválido ou variável desconhecida.',
     templateChanged: 'O modelo mudou. Recarregue antes de salvar.',
     title: 'Modelos de notificação',
-    coverage:
-      'Notificações que o sistema envia automaticamente e seu conteúdo. As enviadas diretamente por fluxos de trabalho ou código próprio não aparecem.',
     filters: 'Filtrar modelos',
     search: 'Pesquisar modelos de notificação',
     category: 'Categoria',
@@ -29,8 +26,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Uma única mensagem contém todos os idiomas ({{languages}}). Todos os destinatários recebem o mesmo conteúdo.',
     singleLocale: 'Enviado somente em {{language}}.',
     status: 'Canais de envio',
-    statusHelp:
-      'O plugin declara a política de canais; aqui é somente leitura. "Configurado" só significa que há um canal ativo desse tipo, não que a entrega vai funcionar.',
     configured: 'Configurado',
     unconfigured: 'Não configurado',
     enabled: 'Ativado',
@@ -159,8 +154,6 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   settings: {
     title: 'Notificações',
-    description:
-      'Os canais pelos quais as notificações saem, os modelos que o sistema envia e cada entrega. Canais e configurações de execução são alterados aqui quando o aplicativo permite.',
     tabs: {
       channels: 'Channels',
       kinds: 'Modelos de notificação',
@@ -293,8 +286,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       enabled: 'Ativado',
       howToChange: 'Como alterar',
       name: 'Nome do canal',
-      secretHint:
-        'Segredos mostram apenas se estão definidos, nunca o conteúdo.',
       set: 'Definido',
       type: 'Tipo',
       unset: 'Não definido',
@@ -340,14 +331,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       addTitle: 'Adicionar canal',
       editTitle: 'Editar canal',
       viewTitle: 'Detalhes do canal',
-      addHint:
-        'Escolha um tipo e preencha as configurações. O canal começa quando o aplicativo reiniciar.',
-      nameHint:
-        'Como os modelos e o registro de entregas se referem a ele. Não pode ser alterado depois.',
-      enabledHint: 'Um canal desativado não envia nada e não pode ser testado.',
       saved: '{{name}} salvo',
       saveFailed: 'Não foi possível salvar o canal.',
-      secretHint: 'Os segredos não são exibidos novamente após salvar.',
       readonly: {
         builtin: 'A caixa de entrada integrada não precisa de configuração.',
         config: 'Este canal é definido no config.yml, então é alterado lá.',
@@ -375,8 +360,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     personCanChange: 'each person can change it',
     adjustableShort: 'Cada pessoa pode alterar',
     notAdjustableShort: 'Não pode ser alterado',
-    policyHint:
-      'Sempre: não pode ser desativado. Ativado ou desativado por padrão: pode ser alterado em Configurações pessoais › Notificações. O plugin que registra cada modelo declara sua política de canais.',
     senderSelects:
       'O remetente escolhe os canais e envia direto aos configurados',
   },

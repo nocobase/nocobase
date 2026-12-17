@@ -75,18 +75,10 @@ const esES: NotificationServerResource = {
         rateLimits: 'Límites de frecuencia',
       },
       maxAttempts: 'Intentos por entrega',
-      maxAttemptsEffect:
-        'Incluye el primero. 1 significa que una entrega fallida no se reintenta.',
       attemptsUnit: 'intentos',
       retryInterval: 'Tiempo entre intentos',
-      retryIntervalEffect:
-        'Cuánto espera una entrega fallida antes de reintentarse.',
       secondsUnit: 'segundos',
       jobs: 'Cola de trabajos',
-      jobsEffect:
-        'La configuración de trabajos en segundo plano donde se ejecutan las entregas. Vacío usa la predeterminada.',
-      rateLimitsEffect:
-        'Con qué frecuencia una persona puede hacer cada una de estas acciones; al superarla debe esperar.',
       rateLimits: {
         channelTest: 'Pruebas de canal',
         deliveryRetry: 'Reintentos de entrega',

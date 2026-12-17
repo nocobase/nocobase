@@ -2,15 +2,12 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
   templates: {
-    inheritHint: 'Clear a field to use its built-in text again.',
     messageTitle: 'Title',
     messageBody: 'Body',
     save: 'Save',
     invalidTemplate: 'Unknown variable or invalid template.',
     templateChanged: 'This template changed. Reload before saving.',
     title: 'Notification templates',
-    coverage:
-      'Notifications the system sends automatically, and what they look like. Notifications sent directly by workflows or custom code are not listed.',
     filters: 'Filter templates',
     search: 'Search notification templates',
     category: 'Category',
@@ -27,8 +24,6 @@ const enUS = {
       'One message contains all languages ({{languages}}). Every recipient receives the same content.',
     singleLocale: 'Sent in {{language}} only.',
     status: 'Delivery channels',
-    statusHelp:
-      'The plugin declares the channel policy; it is read only here. "Set up" only means an enabled channel of the family is configured, not that delivery will succeed.',
     configured: 'Set up',
     unconfigured: 'Not set up',
     enabled: 'On',
@@ -153,8 +148,6 @@ const enUS = {
   },
   settings: {
     title: 'Notifications',
-    description:
-      'The channels notifications go out on, the templates the system sends, and every delivery. Channels and runtime settings are changed here when the application allows it.',
     tabs: {
       channels: 'Channels',
       kinds: 'Notification templates',
@@ -284,8 +277,6 @@ const enUS = {
       enabled: 'Enabled',
       howToChange: 'How to change',
       name: 'Channel name',
-      secretHint:
-        'Secrets show only whether they are set, never their content.',
       set: 'Set',
       type: 'Type',
       unset: 'Not set',
@@ -331,14 +322,8 @@ const enUS = {
       addTitle: 'Add channel',
       editTitle: 'Edit channel',
       viewTitle: 'Channel details',
-      addHint:
-        'Choose a type and fill in its settings. The channel starts once the application restarts.',
-      nameHint:
-        'How notification templates and the delivery log refer to it. It cannot be changed later.',
-      enabledHint: 'A disabled channel sends nothing and cannot be tested.',
       saved: '{{name}} saved',
       saveFailed: 'The channel could not be saved.',
-      secretHint: 'Secrets are not shown again after saving.',
       readonly: {
         builtin: 'The built-in inbox needs no setup.',
         config:
@@ -367,8 +352,6 @@ const enUS = {
     personCanChange: 'each person can change it',
     adjustableShort: 'People can change it',
     notAdjustableShort: 'People cannot change it',
-    policyHint:
-      'Always: people cannot turn it off. On or off by default: people can change it under Personal settings › Notifications. The plugin that registers each template declares its channel policy.',
     senderSelects:
       'The sender selects the channels and sends to configured channels directly',
   },

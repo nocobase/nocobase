@@ -48,7 +48,7 @@ export function NotificationSettingsPage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('settings.title')}
-        description={t('settings.description')}
+        description={t('nav.notificationsDescription')}
         actions={
           <>
             <Button variant='outline' onClick={refresh}>
