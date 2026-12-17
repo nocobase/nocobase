@@ -143,4 +143,16 @@ describe('custom request components', () => {
       },
     });
   });
+
+  it('restricts environment variables to plain text only in the request URL', () => {
+    const { url, headers, params, data } = customRequestUiSchema;
+    expect(url).toHaveProperty('x-component-props.plainTextEnvOnly', true);
+    for (const field of [
+      headers.items.properties.space.properties.value,
+      params.items.properties.space.properties.value,
+      data,
+    ]) {
+      expect(field).not.toHaveProperty('x-component-props.plainTextEnvOnly', true);
+    }
+  });
 });
