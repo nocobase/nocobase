@@ -83,8 +83,10 @@ describe('in-memory state file', () => {
     const first = memoryService(storage);
     first.producer('restart');
     await first.setup();
+    const delayMs = 1000;
     await first.producer('restart').publish('x', 'waiting');
-    await first.producer('restart').publish('x', 'delayed', { delay: 300 });
+    const publishedAt = Date.now();
+    await first.producer('restart').publish('x', 'delayed', { delay: delayMs });
     await first.shutdown();
     const document = JSON.parse(
       readFileSync(statePath(storage, 'restart'), 'utf8'),
@@ -99,7 +101,9 @@ describe('in-memory state file', () => {
       '"waiting"',
       '"delayed"',
     ]);
-    expect(document.jobs[1].delayedUntil).toBeGreaterThan(Date.now());
+    expect(document.jobs[1].delayedUntil).toBeGreaterThanOrEqual(
+      publishedAt + delayMs,
+    );
 
     // Another key with the same namespace reads the same file.
     const second = createQueueService(
