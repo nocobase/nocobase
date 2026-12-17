@@ -82,7 +82,7 @@ const messages = {
   system: {
     title: 'API keys',
     description:
-      'Manage system keys for external integrations, review member keys and configure key rules. To call APIs as yourself, use Personal API keys.',
+      'Manage system keys, member review and key rules. Use Personal API keys for your own calls.',
     tabs: {
       system: 'System keys',
     },
@@ -167,6 +167,20 @@ const messages = {
       collapse: 'Collapse',
       more: '+{{count}} more',
       summary: '{{before}} before · {{after}} after',
+      addedCount: '+{{count}} added',
+      removedCount: '−{{count}} removed',
+      changedCount: '~{{count}} changed',
+      expiryDays_one: 'Expires in {{count}} day',
+      expiryDays_other: 'Expires in {{count}} days',
+      expiryNever: 'Never expires',
+      initialPermissions: 'Initial permissions',
+      nameChanged: 'Name: {{before}} → {{after}}',
+      descriptionChanged: 'Description: {{before}} → {{after}}',
+      ownerAssigned: 'Owner assigned',
+      ownerRemoved: 'Owner removed',
+      ownerReassigned: 'Owner changed',
+      rotatedPrefix: 'New key prefix:',
+      disabledIdle: 'Disabled automatically after {{days}} idle days',
     },
   },
   members: {

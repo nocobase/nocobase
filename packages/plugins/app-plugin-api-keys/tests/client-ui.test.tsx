@@ -18,7 +18,15 @@ const mocks = vi.hoisted(() => ({
   canChecks: new Map<string, { can: boolean; isPending: boolean }>(),
   events: [] as {
     readonly id: string;
-    readonly action: 'create' | 'permissions';
+    readonly action:
+      | 'create'
+      | 'update'
+      | 'permissions'
+      | 'rotate'
+      | 'disable'
+      | 'enable'
+      | 'delete'
+      | 'adopt';
     readonly actor: { readonly id: string; readonly name: string } | null;
     readonly details: Readonly<Record<string, unknown>> | null;
     readonly createdAt: string;
@@ -246,7 +254,9 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
         screen.getAllByRole('button', { name: 'Show all changes' }),
       ).toHaveLength(2),
     );
-    // The newly added 5th resource is surfaced immediately in the folded top 3 lines.
+    // The newly added 5th resource is surfaced immediately in the folded top 3 lines alongside delta counts.
+    expect(screen.getByText('+1 added')).toBeInTheDocument();
+    expect(screen.getByText('−3 removed')).toBeInTheDocument();
     expect(screen.getByText(/\+ z-added: manage/)).toBeInTheDocument();
     expect(screen.queryByText(/^d: read$/)).toBeNull();
 
@@ -262,5 +272,84 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       screen.getAllByRole('button', { name: 'Show all changes' }),
     ).toHaveLength(1);
     expect(screen.getAllByText('d: read').length).toBeGreaterThan(0);
+  });
+
+  it('renders structured details for lifecycle events in Change history', async () => {
+    const user = userEvent.setup();
+    mocks.events = [
+      {
+        id: 'evt-disable',
+        action: 'disable',
+        actor: null,
+        createdAt: '2026-12-17T03:15:00.000Z',
+        details: { reason: 'idle', idleDays: 60 },
+      },
+      {
+        id: 'evt-rotate',
+        action: 'rotate',
+        actor: { id: 'u1', name: 'Super Admin' },
+        createdAt: '2026-12-17T03:14:00.000Z',
+        details: { start: 'nb_rot9' },
+      },
+      {
+        id: 'evt-update',
+        action: 'update',
+        actor: { id: 'u1', name: 'Super Admin' },
+        createdAt: '2026-12-17T03:13:00.000Z',
+        details: {
+          before: { name: 'ERP', description: null, ownerId: 'u1' },
+          after: { name: 'ERP sync', description: 'Nightly', ownerId: 'u2' },
+        },
+      },
+      {
+        id: 'evt-create',
+        action: 'create',
+        actor: { id: 'u1', name: 'Super Admin' },
+        createdAt: '2026-12-17T03:12:00.000Z',
+        details: {
+          expiresInDays: 90,
+          permissions: {
+            grants: [
+              {
+                resource: { type: 'resource', id: 'a' },
+                actions: [{ action: 'read' }],
+              },
+              {
+                resource: { type: 'resource', id: 'b' },
+                actions: [{ action: 'read' }],
+              },
+              {
+                resource: { type: 'resource', id: 'c' },
+                actions: [{ action: 'read' }],
+              },
+              {
+                resource: { type: 'resource', id: 'd' },
+                actions: [{ action: 'read' }],
+              },
+            ],
+          },
+        },
+      },
+    ];
+
+    await renderUi(<SystemKeyActivity identityId='sys-1' revision={0} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('Disabled automatically after 60 idle days'),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText('nb_rot9…')).toBeInTheDocument();
+    expect(screen.getByText('Name: ERP → ERP sync')).toBeInTheDocument();
+    expect(
+      screen.getByText('Description: Nothing → Nightly'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Owner changed')).toBeInTheDocument();
+    expect(screen.getByText('Expires in 90 days')).toBeInTheDocument();
+    expect(screen.getByText('+1 more')).toBeInTheDocument();
+    expect(screen.queryByText('d: read')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Show all changes' }));
+    expect(screen.getByText('d: read')).toBeInTheDocument();
   });
 });

@@ -34,6 +34,8 @@ import {
 import { formatDate } from '../lib/format.js';
 import {
   diffPermissionEntries,
+  parseActivityDetails,
+  type ActivityDetailItem,
   type DiffPermissionHistoryEntry,
 } from '../lib/permission-history.js';
 import { API_KEYS_NAMESPACE } from '../namespace.js';
@@ -189,8 +191,9 @@ export function SystemKeyActivity({
 }
 
 /**
- * One change: when, who and what on a line, and a permission change’s before and after across the full width below.
- * A long change starts folded to its first lines; each entry unfolds on its own.
+ * One change: when, who and what on a line, with details below — diff-first before/after columns for permission
+ * changes, and structured metadata (expiry, initial permissions, field edits, rotated prefix, idle-disable reason) for
+ * lifecycle events. Long permission lists start folded; each entry unfolds on its own.
  */
 function ActivityEntry({
   event,
@@ -202,10 +205,46 @@ function ActivityEntry({
   const changed = event.action === 'permissions';
   const diff = changed
     ? diffPermissionEntries(event.details?.before, event.details?.after)
-    : { before: [], after: [] };
-  const { before, after } = diff;
-  const foldable = before.length > FOLDED_LINES || after.length > FOLDED_LINES;
+    : {
+        before: [],
+        after: [],
+        counts: { added: 0, removed: 0, changed: 0 },
+      };
+  const { before, after, counts } = diff;
+  const details = changed
+    ? []
+    : parseActivityDetails(event.action, event.details);
+  const initialPermissions = details.find(
+    (
+      item,
+    ): item is Extract<ActivityDetailItem, { kind: 'initialPermissions' }> =>
+      item.kind === 'initialPermissions',
+  );
+  const foldable = changed
+    ? before.length > FOLDED_LINES || after.length > FOLDED_LINES
+    : (initialPermissions?.entries.length ?? 0) > FOLDED_LINES;
   const folded = foldable && !expanded;
+  const deltaParts = [
+    counts.added > 0
+      ? t('system.activity.addedCount', { count: counts.added })
+      : null,
+    counts.removed > 0
+      ? t('system.activity.removedCount', { count: counts.removed })
+      : null,
+    counts.changed > 0
+      ? t('system.activity.changedCount', { count: counts.changed })
+      : null,
+  ].filter((part): part is string => part !== null);
+  const summaryText = changed
+    ? deltaParts.length > 0
+      ? deltaParts.join(' · ')
+      : folded
+        ? t('system.activity.summary', {
+            before: before.length,
+            after: after.length,
+          })
+        : null
+    : null;
   const lineTone = (kind: DiffPermissionHistoryEntry['kind']): string => {
     if (kind === 'removed') return 'text-destructive';
     if (kind === 'added' || kind === 'changed')
@@ -249,6 +288,94 @@ function ActivityEntry({
       )}
     </div>
   );
+  const renderDetail = (item: ActivityDetailItem, index: number) => {
+    switch (item.kind) {
+      case 'expiry':
+        return (
+          <div key={`expiry-${index}`}>
+            {item.days === null
+              ? t('system.activity.expiryNever')
+              : t('system.activity.expiryDays', { count: item.days })}
+          </div>
+        );
+      case 'managedBy':
+        return (
+          <div key={`managed-${index}`}>
+            {t('system.managedTag', { title: item.title })}
+          </div>
+        );
+      case 'initialPermissions': {
+        const shownEntries = folded
+          ? item.entries.slice(0, FOLDED_LINES)
+          : item.entries;
+        return (
+          <div key={`initial-${index}`} className='min-w-0'>
+            <div className='font-medium text-foreground'>
+              {t('system.activity.initialPermissions')}
+            </div>
+            {shownEntries.map((entry) => (
+              <div key={entry.key} className='break-words'>
+                {entry.text}
+              </div>
+            ))}
+            {folded && item.entries.length > FOLDED_LINES ? (
+              <div>
+                {t('system.activity.more', {
+                  count: item.entries.length - FOLDED_LINES,
+                })}
+              </div>
+            ) : null}
+          </div>
+        );
+      }
+      case 'nameChanged':
+        return (
+          <div key={`name-${index}`} className='break-words'>
+            {t('system.activity.nameChanged', {
+              before: item.before || t('system.activity.nothing'),
+              after: item.after || t('system.activity.nothing'),
+            })}
+          </div>
+        );
+      case 'descriptionChanged':
+        return (
+          <div key={`desc-${index}`} className='break-words'>
+            {t('system.activity.descriptionChanged', {
+              before: item.before ?? t('system.activity.nothing'),
+              after: item.after ?? t('system.activity.nothing'),
+            })}
+          </div>
+        );
+      case 'ownerChanged':
+        return (
+          <div key={`owner-${index}`}>
+            {item.change === 'assigned'
+              ? t('system.activity.ownerAssigned')
+              : item.change === 'removed'
+                ? t('system.activity.ownerRemoved')
+                : t('system.activity.ownerReassigned')}
+          </div>
+        );
+      case 'rotatedPrefix':
+        return (
+          <div
+            key={`rotate-${index}`}
+            className='flex flex-wrap items-center gap-1.5'
+          >
+            <span>{t('system.activity.rotatedPrefix')}</span>
+            <code className='rounded bg-muted px-1 font-mono'>
+              {item.start}…
+            </code>
+          </div>
+        );
+      case 'disabledIdle':
+        return (
+          <div key={`idle-${index}`}>
+            {t('system.activity.disabledIdle', { days: item.days })}
+          </div>
+        );
+    }
+  };
   return (
     <li
       data-slot='system-key-activity-entry'
@@ -272,13 +399,8 @@ function ActivityEntry({
         <span className='font-medium'>
           {t(`system.activity.${event.action}`)}
         </span>
-        {folded ? (
-          <span className='text-xs text-muted-foreground'>
-            {t('system.activity.summary', {
-              before: before.length,
-              after: after.length,
-            })}
-          </span>
+        {summaryText ? (
+          <span className='text-xs text-muted-foreground'>{summaryText}</span>
         ) : null}
         {foldable ? (
           <Button
@@ -299,6 +421,10 @@ function ActivityEntry({
         <div className='grid min-w-0 gap-3 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground sm:grid-cols-2'>
           {side(t('system.activity.before'), before)}
           {side(t('system.activity.after'), after)}
+        </div>
+      ) : details.length > 0 ? (
+        <div className='grid min-w-0 gap-1 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground'>
+          {details.map(renderDetail)}
         </div>
       ) : null}
     </li>

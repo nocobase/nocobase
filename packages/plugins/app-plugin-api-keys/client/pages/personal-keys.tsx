@@ -124,7 +124,7 @@ export default function PersonalKeysPage(): ReactElement {
                       <Link
                         to={encodeURIComponent(key.id)}
                         data-slot='api-key-open'
-                        className='group -my-1.5 flex min-h-9 w-full min-w-0 flex-col justify-center rounded-md py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                        className='group -mx-2 -my-1.5 flex min-h-9 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring'
                       >
                         <span className='font-medium break-words group-hover:underline'>
                           {key.name}

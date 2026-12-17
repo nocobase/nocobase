@@ -19,9 +19,6 @@ import {
   useSystemKeys,
 } from '@nocobase/app-plugin-api-keys/client/page-parts/system-keys';
 export type { SystemKeysOutletContext } from '@nocobase/app-plugin-api-keys/client/page-parts/system-keys';
-/** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
-const PHONE_PLUS =
-  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
 export default function SystemKeysPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-api-keys');
   const {
@@ -41,15 +38,9 @@ export default function SystemKeysPage(): ReactElement {
       tab='system'
       actions={
         mayManage ? (
-          <Button
-            className={PHONE_PLUS}
-            nativeButton={false}
-            render={<Link to='create' />}
-            aria-label={t('system.newKey')}
-          >
+          <Button nativeButton={false} render={<Link to='create' />}>
             <PlusIcon aria-hidden data-icon='inline-start' />
-            {/* A phone shows the plus alone, beside the page's title. */}
-            <span className='max-sm:sr-only'>{t('system.newKey')}</span>
+            {t('system.newKey')}
           </Button>
         ) : null
       }
@@ -104,7 +95,7 @@ export default function SystemKeysPage(): ReactElement {
                   <Link
                     to={encodeURIComponent(key.identityId)}
                     data-slot='system-key-open'
-                    className='group -my-1.5 flex min-h-9 w-full min-w-0 flex-col justify-center rounded-md py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                    className='group -mx-2 -my-1.5 flex min-h-9 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring'
                   >
                     <span className='flex flex-wrap items-center gap-2'>
                       <span className='font-medium break-words group-hover:underline'>

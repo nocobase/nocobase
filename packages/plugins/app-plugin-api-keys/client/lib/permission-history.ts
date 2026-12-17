@@ -8,6 +8,36 @@ export interface DiffPermissionHistoryEntry extends PermissionHistoryEntry {
   readonly kind: 'added' | 'removed' | 'changed' | 'unchanged';
 }
 
+export interface PermissionDiffCounts {
+  readonly added: number;
+  readonly removed: number;
+  readonly changed: number;
+}
+
+export type ActivityDetailItem =
+  | { readonly kind: 'expiry'; readonly days: number | null }
+  | { readonly kind: 'managedBy'; readonly title: string }
+  | {
+      readonly kind: 'initialPermissions';
+      readonly entries: readonly PermissionHistoryEntry[];
+    }
+  | {
+      readonly kind: 'nameChanged';
+      readonly before: string;
+      readonly after: string;
+    }
+  | {
+      readonly kind: 'descriptionChanged';
+      readonly before: string | null;
+      readonly after: string | null;
+    }
+  | {
+      readonly kind: 'ownerChanged';
+      readonly change: 'assigned' | 'removed' | 'reassigned';
+    }
+  | { readonly kind: 'rotatedPrefix'; readonly start: string }
+  | { readonly kind: 'disabledIdle'; readonly days: number };
+
 function formatScopeValue(value: unknown): string | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value === 'string') return value;
@@ -102,6 +132,7 @@ export function diffPermissionEntries(
 ): {
   readonly before: readonly DiffPermissionHistoryEntry[];
   readonly after: readonly DiffPermissionHistoryEntry[];
+  readonly counts: PermissionDiffCounts;
 } {
   const beforeList = permissionEntries(beforeValue);
   const afterList = permissionEntries(afterValue);
@@ -134,8 +165,107 @@ export function diffPermissionEntries(
     ...list.filter((entry) => entry.kind === 'unchanged'),
   ];
 
+  const counts: PermissionDiffCounts = {
+    added: afterTagged.filter((entry) => entry.kind === 'added').length,
+    removed: beforeTagged.filter((entry) => entry.kind === 'removed').length,
+    changed: afterTagged.filter((entry) => entry.kind === 'changed').length,
+  };
+
   return {
     before: changesFirst(beforeTagged),
     after: changesFirst(afterTagged),
+    counts,
   };
+}
+
+function nonEmptyString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Extracts user-visible detail items for non-permission system key events (`create`, `update`, `rotate`, `disable`)
+ * from the stored `apiKeyEvents.details` payload.
+ */
+export function parseActivityDetails(
+  action: string,
+  details: Readonly<Record<string, unknown>> | null | undefined,
+): ActivityDetailItem[] {
+  if (!details || typeof details !== 'object') return [];
+  const items: ActivityDetailItem[] = [];
+  if (action === 'create') {
+    if (
+      typeof details.expiresInDays === 'number' &&
+      details.expiresInDays > 0
+    ) {
+      items.push({ kind: 'expiry', days: details.expiresInDays });
+    } else if (details.expiresInDays === null) {
+      items.push({ kind: 'expiry', days: null });
+    }
+    const managedBy = details.managedBy as { title?: unknown } | undefined;
+    const managedTitle = nonEmptyString(managedBy?.title);
+    if (managedTitle) {
+      items.push({ kind: 'managedBy', title: managedTitle });
+    }
+    const entries = permissionEntries(details.permissions);
+    if (entries.length > 0) {
+      items.push({ kind: 'initialPermissions', entries });
+    }
+    return items;
+  }
+  if (action === 'update') {
+    const before =
+      details.before && typeof details.before === 'object'
+        ? (details.before as Record<string, unknown>)
+        : undefined;
+    const after =
+      details.after && typeof details.after === 'object'
+        ? (details.after as Record<string, unknown>)
+        : undefined;
+    if (!before || !after) return items;
+    const beforeName = typeof before.name === 'string' ? before.name : '';
+    const afterName = typeof after.name === 'string' ? after.name : '';
+    if (beforeName !== afterName) {
+      items.push({ kind: 'nameChanged', before: beforeName, after: afterName });
+    }
+    const beforeDesc = nonEmptyString(before.description);
+    const afterDesc = nonEmptyString(after.description);
+    if (beforeDesc !== afterDesc) {
+      items.push({
+        kind: 'descriptionChanged',
+        before: beforeDesc,
+        after: afterDesc,
+      });
+    }
+    const beforeOwner = nonEmptyString(before.ownerId);
+    const afterOwner = nonEmptyString(after.ownerId);
+    if (beforeOwner !== afterOwner) {
+      items.push({
+        kind: 'ownerChanged',
+        change: !beforeOwner
+          ? 'assigned'
+          : !afterOwner
+            ? 'removed'
+            : 'reassigned',
+      });
+    }
+    return items;
+  }
+  if (action === 'rotate') {
+    const start = nonEmptyString(details.start);
+    if (start) items.push({ kind: 'rotatedPrefix', start });
+    return items;
+  }
+  if (action === 'disable') {
+    if (
+      details.reason === 'idle' &&
+      typeof details.idleDays === 'number' &&
+      details.idleDays > 0
+    ) {
+      items.push({ kind: 'disabledIdle', days: details.idleDays });
+    }
+    return items;
+  }
+  return items;
 }

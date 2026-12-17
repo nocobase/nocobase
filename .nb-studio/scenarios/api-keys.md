@@ -61,7 +61,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.system-keys-admin",
     "title": "An administrator manages system API keys",
-    "expected": "With page access and Read, an administrator sees System keys, Review member keys and Key rules tabs. Manage adds creation, rotation, revocation and rule edits. New system key opens the creation page and appears as a labeled plus icon on phones. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
+    "expected": "With page access and Read, an administrator sees System keys, Review member keys and Key rules tabs. Manage adds creation, rotation, revocation and rule edits. New system key opens the creation page alongside the Personal keys button. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
     "permission": true
   },
   {
@@ -100,7 +100,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.change-history",
     "title": "An administrator reviews a system key's change history",
-    "expected": "Change history lists each change with its time, actor and action on one line, including record scope and selected-record limits. A permission change with more than three lines on either side starts folded with added, removed and changed entries sorted first plus a count, and Show all changes unfolds only that entry to show every permission before and after."
+    "expected": "Change history lists each change with its time, actor and action on one line, including lifecycle details (expiry and initial permissions on create, edited fields, rotated prefix and idle-disable reason) plus permission delta counts, record scope and selected-record limits. A permission change or initial grant list with more than three lines starts folded with added, removed and changed entries sorted first plus a count, and Show all changes unfolds only that entry."
   },
   {
     "key": "api-keys.member-review",

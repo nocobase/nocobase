@@ -82,7 +82,7 @@ const zhCN: LocaleResource<typeof enUS> = {
   system: {
     title: 'API 密钥',
     description:
-      '管理系统密钥、审查成员个人密钥并配置密钥规则；如需以个人身份调用接口，请前往「个人 API 密钥」。',
+      '管理系统密钥、审查成员密钥并配置密钥规则；以个人身份调用 API 请使用「个人 API 密钥」。',
     tabs: {
       system: '系统密钥',
     },
@@ -164,6 +164,20 @@ const zhCN: LocaleResource<typeof enUS> = {
       collapse: '收起',
       more: '另有 {{count}} 条',
       summary: '修改前 {{before}} 条 · 修改后 {{after}} 条',
+      addedCount: '新增 {{count}} 项',
+      removedCount: '移除 {{count}} 项',
+      changedCount: '变更 {{count}} 项',
+      expiryDays_one: '有效期 {{count}} 天',
+      expiryDays_other: '有效期 {{count}} 天',
+      expiryNever: '永不过期',
+      initialPermissions: '初始权限',
+      nameChanged: '名称：{{before}} → {{after}}',
+      descriptionChanged: '说明：{{before}} → {{after}}',
+      ownerAssigned: '已指定负责人',
+      ownerRemoved: '已移除负责人',
+      ownerReassigned: '已变更负责人',
+      rotatedPrefix: '新密钥前缀：',
+      disabledIdle: '因闲置 {{days}} 天自动停用',
     },
   },
   members: {

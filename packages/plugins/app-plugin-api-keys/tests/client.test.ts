@@ -20,6 +20,7 @@ import enUS from '../client/locales/en-US.js';
 import zhCN from '../client/locales/zh-CN.js';
 import {
   diffPermissionEntries,
+  parseActivityDetails,
   permissionEntries,
 } from '../client/lib/permission-history.js';
 
@@ -309,5 +310,58 @@ describe('@nocobase/app-plugin-api-keys Client', () => {
       ['objects:rel.apps', 'changed'],
     ]);
     expect(diff.after[0]?.text).toBe('orders: view (order=2 records)');
+    expect(diff.counts).toEqual({ added: 1, removed: 0, changed: 2 });
+  });
+
+  it('parses structured details for create, update, rotate and idle-disable events', () => {
+    expect(
+      parseActivityDetails('create', {
+        expiresInDays: 90,
+        managedBy: { kind: 'agent', id: 'a1', title: 'Release Bot' },
+        permissions: {
+          grants: [
+            {
+              resource: { type: 'resource', id: 'orders' },
+              actions: [{ action: 'read' }],
+            },
+          ],
+        },
+      }),
+    ).toEqual([
+      { kind: 'expiry', days: 90 },
+      { kind: 'managedBy', title: 'Release Bot' },
+      {
+        kind: 'initialPermissions',
+        entries: [{ key: 'grant:resource:orders', text: 'orders: read' }],
+      },
+    ]);
+
+    expect(
+      parseActivityDetails('update', {
+        before: { name: 'Old', description: null, ownerId: null },
+        after: { name: 'New', description: 'ERP sync', ownerId: 'u-1' },
+      }),
+    ).toEqual([
+      { kind: 'nameChanged', before: 'Old', after: 'New' },
+      { kind: 'descriptionChanged', before: null, after: 'ERP sync' },
+      { kind: 'ownerChanged', change: 'assigned' },
+    ]);
+
+    expect(
+      parseActivityDetails('update', {
+        before: { name: 'Same', description: 'Same', ownerId: 'u-1' },
+        after: { name: 'Same', description: 'Same', ownerId: null },
+      }),
+    ).toEqual([{ kind: 'ownerChanged', change: 'removed' }]);
+
+    expect(parseActivityDetails('rotate', { start: 'nb_new1' })).toEqual([
+      { kind: 'rotatedPrefix', start: 'nb_new1' },
+    ]);
+
+    expect(
+      parseActivityDetails('disable', { reason: 'idle', idleDays: 30 }),
+    ).toEqual([{ kind: 'disabledIdle', days: 30 }]);
+
+    expect(parseActivityDetails('disable', null)).toEqual([]);
   });
 });
