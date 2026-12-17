@@ -7,9 +7,11 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { checkRestrictedFunctions } from './restricted-functions';
+
 export const hasSQLDefinition = (sql: unknown) => sql !== undefined && sql !== null && sql !== '';
 
-export const checkSQL = (sql: string) => {
+export const checkSQL = (sql: string, dialect: string) => {
   const dangerKeywords = [
     // PostgreSQL
     'pg_',
@@ -41,5 +43,5 @@ export const checkSQL = (sql: string) => {
   if (dangerKeywords.some((keyword) => sql.toLowerCase().includes(keyword.toLowerCase()))) {
     throw new Error('SQL statements contain dangerous keywords');
   }
-  return sql;
+  checkRestrictedFunctions(sql, dialect);
 };

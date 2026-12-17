@@ -2,8 +2,5 @@
   "Please enter a SQL statement": "Please enter a SQL statement",
   "Only supports SELECT statements or WITH clauses": "Only supports SELECT statements or WITH clauses",
   "SQL statements contain dangerous keywords": "SQL statements contain dangerous keywords",
-  "Invalid or unsupported SQL syntax": "Invalid or unsupported SQL syntax",
-  "Only a single read-only query is allowed": "Only a single read-only query is allowed",
-  "This SQL query uses a restricted function": "This SQL query uses a restricted function",
-  "Executable SQL comments are not allowed": "Executable SQL comments are not allowed"
+  "This SQL query uses a restricted function": "This SQL query uses a restricted function"
 }

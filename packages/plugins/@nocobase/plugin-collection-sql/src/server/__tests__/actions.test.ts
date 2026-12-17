@@ -8,7 +8,7 @@
  */
 
 import { Database } from '@nocobase/database';
-import * as validation from '../sql-collection/query-validation';
+import * as validation from '../utils';
 import { SQLModel } from '../sql-collection';
 import { MockServer, createMockServer } from '@nocobase/test';
 
@@ -132,10 +132,12 @@ describe('sql collection', () => {
         const resource = agent.resource('sqlCollection');
         const query = vi.spyOn(db.sequelize, 'query');
         try {
-          const rejected = await resource.execute({ values: { sql: invalid } });
-          expect(rejected.status).toBe(400);
-          expect(rejected.body.errors[0].message).toBe('This SQL query uses a restricted function');
-          expect(query.mock.calls.some(([statement]) => String(statement).includes(invalid))).toBe(false);
+          for (const statement of postgres ? [invalid, 'select lo_import() as total'] : [invalid]) {
+            const rejected = await resource.execute({ values: { sql: statement } });
+            expect(rejected.status).toBe(400);
+            expect(rejected.body.errors[0].message).toBe('This SQL query uses a restricted function');
+            expect(query.mock.calls.some(([text]) => String(text).includes(statement))).toBe(false);
+          }
         } finally {
           query.mockRestore();
         }
@@ -147,19 +149,10 @@ describe('sql collection', () => {
         expect(preview.body.data.data).toEqual([{ label: `${blocked}()`, total: 7 }]);
       });
 
-      it.each([
-        ['select (', 'Invalid or unsupported SQL syntax'],
-        ['select total from orders for update', 'Only a single read-only query is allowed'],
-      ])('reports the validation error for %s without echoing SQL', async (statement, message) => {
-        const preview = await agent.resource('sqlCollection').execute({ values: { sql: statement } });
-        expect(preview.status).toBe(400);
-        expect(preview.body.errors[0].message).toBe(message);
-      });
-
       it('localizes validation errors on preview and save', async () => {
-        const preview = await agent.post('/sqlCollection:execute').set('X-Locale', 'zh-CN').send({ sql: 'select (' });
+        const preview = await agent.post('/sqlCollection:execute').set('X-Locale', 'zh-CN').send({ sql: invalid });
         expect(preview.status).toBe(400);
-        expect(preview.body.errors[0].message).toBe('SQL 语法有误或暂不支持');
+        expect(preview.body.errors[0].message).toBe('SQL 查询使用了受限函数');
         const created = await agent.post('/collections:create').set('X-Locale', 'zh-CN').send({
           name,
           template: 'sql',
@@ -213,7 +206,31 @@ describe('sql collection', () => {
           'select sum(amount) as result from (select 1 as customer_id, 2 as amount union all select 2, 3) as orders group by customer_id with rollup';
         cases.push({ statement: rollup, rows: 3 });
         if (['mysql', 'mariadb'].includes(process.env.DB_DIALECT)) {
+          const units = [
+            'YEAR_MONTH',
+            'DAY_HOUR',
+            'DAY_MINUTE',
+            'DAY_SECOND',
+            'DAY_MICROSECOND',
+            'HOUR_MINUTE',
+            'HOUR_SECOND',
+            'HOUR_MICROSECOND',
+            'MINUTE_SECOND',
+            'MINUTE_MICROSECOND',
+            'SECOND_MICROSECOND',
+          ];
           cases.push(
+            ...units.map((unit) => ({
+              statement: `select count(distinct status, extract(${unit} from created_at)) as result from (select 'paid' as status, '2026-01-01 10:15:00' as created_at) as orders`,
+              rows: 1,
+            })),
+            {
+              statement:
+                "select count(*) as result from (select '2026-01-01 10:15:00' as created_at union all select '2026-01-01 11:30:00') as orders group by extract(hour_minute from created_at) with rollup limit 10",
+              rows: 3,
+            },
+            { statement: `select 0 as result union all ${rollup}`, rows: 4 },
+            { statement: `select amount as result from (select 1 as amount) as items union all ${rollup}`, rows: 4 },
             { statement: `${rollup} limit 2`, rows: 2 },
             { statement: `${rollup} having sum(amount) > 2`, rows: 2 },
             { statement: `${rollup} /* subtotal */`, rows: 3 },
@@ -330,7 +347,7 @@ describe('sql collection', () => {
       });
 
       it('skips definition validation for metadata changes and reads of legacy SQL', async () => {
-        const check = vi.spyOn(validation, 'checkSQLDefinition');
+        const check = vi.spyOn(validation, 'checkSQL');
         try {
           const collections = agent.resource('collections');
           const resource = agent.resource('sqlCollection');

@@ -9,11 +9,9 @@
 
 import { Context, Next } from '@nocobase/actions';
 import { Transaction } from '@nocobase/database';
-import type { ResourcerActionContext } from '@nocobase/resourcer';
 import { cloneDeep, has, isPlainObject, pick, toPath } from 'lodash';
 import { SQLCollection, SQLModel } from '../sql-collection';
-import { checkSQLDefinition } from '../sql-collection/query-validation';
-import { hasSQLDefinition } from '../utils';
+import { checkSQL, hasSQLDefinition } from '../utils';
 
 type CollectionValues = {
   fields?: { name: string; key?: string }[];
@@ -76,23 +74,19 @@ const updateCollection = async (ctx: Context, transaction: Transaction, values: 
   return { collection, upRes };
 };
 
-export async function validateSQL(ctx: ResourcerActionContext, sql: unknown) {
-  if (typeof sql !== 'string' || !sql.trim()) {
-    return ctx.throw(400, ctx.t('Please enter a SQL statement', { ns: 'collection-sql' }));
-  }
-  try {
-    await checkSQLDefinition(sql, ctx.db.options.dialect);
-  } catch (e) {
-    ctx.throw(400, ctx.t(e.message, { ns: 'collection-sql' }));
-  }
-}
-
 export default {
   name: 'sqlCollection',
   actions: {
     execute: async (ctx: Context, next: Next) => {
       const { sql } = ctx.action.params.values || {};
-      await validateSQL(ctx, sql);
+      if (!sql) {
+        ctx.throw(400, ctx.t('Please enter a SQL statement', { ns: 'collection-sql' }));
+      }
+      try {
+        checkSQL(sql, ctx.db.options.dialect);
+      } catch (e) {
+        ctx.throw(400, ctx.t(e.message, { ns: 'collection-sql' }));
+      }
       const tmpCollection = new SQLCollection({ name: 'tmp', sql }, { database: ctx.db });
       const model = tmpCollection.model as typeof SQLModel;
       // The result is for preview only, add limit clause to avoid too many results
@@ -145,7 +139,14 @@ export default {
       const values = ctx.action.params.values || {};
       const { sql } = values;
       if (sql !== undefined) {
-        await validateSQL(ctx, sql);
+        if (typeof sql !== 'string') {
+          ctx.throw(400);
+        }
+        try {
+          checkSQL(sql, ctx.db.options.dialect);
+        } catch (e) {
+          ctx.throw(400, ctx.t(e.message, { ns: 'collection-sql' }));
+        }
       }
       const transaction = await ctx.app.db.sequelize.transaction();
       try {

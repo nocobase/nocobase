@@ -5415,11 +5415,6 @@
   dependencies:
     fast-deep-equal "^3.1.3"
 
-"@guanmingchiu/sqlparser-ts@0.64.0":
-  version "0.64.0"
-  resolved "https://registry.npmjs.org/@guanmingchiu/sqlparser-ts/-/sqlparser-ts-0.64.0.tgz#208834776b8f10adc916a13c9e3b56ae2ebe7d43"
-  integrity sha512-5o3FKIM0P7mG3UVnEGDBMPJRKtnBeSPRQeQY7ac6y9TNdAtTqCleXpJ/1TiYLZXmOrebtSBekZofKhkHTOFx4Q==
-
 "@hapi/hoek@^11.0.2":
   version "11.0.4"
   resolved "https://registry.npmmirror.com/@hapi/hoek/-/hoek-11.0.4.tgz#42a7f244fd3dd777792bfb74b8c6340ae9182f37"
@@ -7650,11 +7645,6 @@
     "@otplib/core" "^12.0.1"
     "@otplib/plugin-crypto" "^12.0.1"
     "@otplib/plugin-thirty-two" "^12.0.1"
-
-"@pgsql/types@^18.0.0":
-  version "18.0.0"
-  resolved "https://registry.npmjs.org/@pgsql/types/-/types-18.0.0.tgz#552fbc5e6a725a5ac4c4dba26398bb62bccdd10f"
-  integrity sha512-jtAY4JU7jdVYZ/Vv3zlZqVP+FRWZokyCLKPPCnAApiaJAElpyyiMC3HRiquBu29kSrVs+rkqZD50SUIb/zyEGw==
 
 "@pkgjs/parseargs@^0.11.0":
   version "0.11.0"
@@ -23320,13 +23310,6 @@ libnpmpublish@^4.0.0:
     npm-registry-fetch "^11.0.0"
     semver "^7.1.3"
     ssri "^8.0.1"
-
-libpg-query@18.3.0:
-  version "18.3.0"
-  resolved "https://registry.npmjs.org/libpg-query/-/libpg-query-18.3.0.tgz#3fc559958acd641b1c7e0e91d3245737a122b686"
-  integrity sha512-JHoTTsuDC85VBQj74iUo61+k74dNU/ef/s3nTPnld7wX+jPUq8oNrAPi1g+CNtj0TK8YoRTQn9ROPGN4/RGVsQ==
-  dependencies:
-    "@pgsql/types" "^18.0.0"
 
 libphonenumber-js@^1.10.53:
   version "1.12.8"
