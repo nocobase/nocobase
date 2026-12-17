@@ -1,3 +1,4 @@
+import type { EntryData } from 'node-tar';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import {
@@ -48,6 +49,28 @@ function parse(line: string, bsd: boolean): TarEntry {
   return entry;
 }
 
+export function toTarEntry({
+  type,
+  path,
+  size,
+  linkpath,
+}: EntryData): TarEntry {
+  return {
+    path,
+    size,
+    type:
+      type === 'OldFile'
+        ? 'File'
+        : type === 'File' ||
+            type === 'Directory' ||
+            type === 'Link' ||
+            type === 'SymbolicLink'
+          ? type
+          : 'Other',
+    ...(linkpath ? { linkpath } : {}),
+  };
+}
+
 export async function scan(
   file: string,
   options: TarOptions & NativeProcessOptions,
@@ -81,21 +104,8 @@ export async function scan(
       // Preserve raw backslashes for preflight even on Windows.
       platform: 'posix',
       strict: true,
-      onEntry({ type, path, size, linkpath }) {
-        visit({
-          path,
-          size,
-          type:
-            type === 'OldFile'
-              ? 'File'
-              : type === 'File' ||
-                  type === 'Directory' ||
-                  type === 'Link' ||
-                  type === 'SymbolicLink'
-                ? type
-                : 'Other',
-          ...(linkpath ? { linkpath } : {}),
-        });
+      onEntry(entry) {
+        visit(toTarEntry(entry));
       },
     });
   } finally {

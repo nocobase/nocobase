@@ -21,8 +21,8 @@ function: Application deployment builds
   },
   {
     "key": "app-build.reject-unsafe-archive",
-    "title": "An operator installs a release containing an unsafe archive entry",
-    "expected": "The installer rejects the archive before writing any of its contents and the active release stays unchanged."
+    "title": "An operator installs a release containing an unsafe archive entry after a valid manifest",
+    "expected": "The installer rejects the archive before upload or extraction and the active release stays unchanged."
   },
   {
     "key": "app-build.cancel-stalled-extraction",

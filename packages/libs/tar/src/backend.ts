@@ -82,11 +82,13 @@ export function run(
   signal: AbortSignal,
   {
     line,
+    chunk,
     command = 'tar',
     output,
     inheritProcessGroup = false,
   }: NativeProcessOptions & {
     line?: (text: string) => void;
+    chunk?: (data: Buffer) => void;
     command?: string;
     output?: number;
   } = {},
@@ -119,27 +121,30 @@ export function run(
       escalation = setTimeout(() => stop('SIGKILL'), 1000);
     }
     signal.addEventListener('abort', cancel, { once: true });
+    function consume<T>(callback: (value: T) => void, value: T) {
+      if (failure || signal.aborted) return;
+      try {
+        callback(value);
+      } catch (error) {
+        failure =
+          error instanceof TarError ? error : new TarError('ARCHIVE_FAILED');
+        cancel();
+      }
+    }
     for (const input of [child.stdout, child.stderr]) {
       if (!input) continue;
-      if (!line) {
-        input.resume();
-        continue;
-      }
-      createInterface({ input, crlfDelay: Infinity }).on(
-        'line',
-        (text: string) => {
-          if (failure) return;
-          try {
-            line(text);
-          } catch (error) {
-            failure =
-              error instanceof TarError
-                ? error
-                : new TarError('ARCHIVE_FAILED');
-            cancel();
-          }
-        },
-      );
+      if (chunk && input === child.stdout) {
+        input.on('data', (data: Buffer) => consume(chunk, data));
+        input.on('error', () => {
+          failure ??= new TarError('ARCHIVE_FAILED');
+          cancel();
+        });
+      } else if (line) {
+        createInterface({ input, crlfDelay: Infinity }).on(
+          'line',
+          (text: string) => consume(line, text),
+        );
+      } else input.resume();
     }
     child.on('error', () => {
       failure = new TarError('ARCHIVE_FAILED');
@@ -154,7 +159,7 @@ export function run(
         reject(
           new TarError(
             'ARCHIVE_FAILED',
-            `tar failed (${exitSignal ?? code}) during ${phase}`,
+            `${command} failed (${exitSignal ?? code}) during ${phase}`,
           ),
         );
       else resolve();

@@ -226,6 +226,11 @@ it.each([true, false])(
           noDuplicates: true,
         }),
       ).rejects.toMatchObject({ code });
+      await expect(
+        readArchiveFiles(file, (entry) => entry.path === 'ok', {
+          reservedRootPaths: ['.reserved'],
+        }),
+      ).rejects.toMatchObject({ code });
       expect(await readdir(out)).toEqual([]);
     }
   },
@@ -274,5 +279,86 @@ wait`,
     });
     const pid = Number(await readFile(path.join(dir, 'pid'), 'utf8'));
     expect(() => process.kill(pid, 0)).toThrow();
+  },
+);
+
+it.skipIf(process.platform === 'win32').each(['pigz', 'gzip'])(
+  'reads UTF-8 names in one %s pass and waits for the compressor to succeed',
+  async (command) => {
+    const name = 'café/清单.json';
+    const header = new Header({ path: name, type: 'File', size: 2 });
+    header.encode();
+    await writeFile(
+      file,
+      gzipSync(
+        Buffer.concat([header.block!, Buffer.from('{}'), Buffer.alloc(1534)]),
+      ),
+    );
+    await binary(
+      'tar',
+      'if [ "$1" = "--version" ]; then echo "GNU tar"; else exit 1; fi',
+    );
+    await binary(
+      command,
+      `if [ "$1" = "--version" ]; then echo ${command}; exit; fi
+echo pass >> "${dir}/calls"
+PATH=/usr/bin:/bin gzip "$@" || exit 1
+if [ -f "${dir}/fail" ]; then exit 2; fi`,
+    );
+    vi.stubEnv('PATH', dir);
+    const { files } = await readArchiveFiles(
+      file,
+      (entry) => entry.path === name,
+    );
+    expect(files.get(name)?.toString()).toBe('{}');
+    expect(await readFile(path.join(dir, 'calls'), 'utf8')).toBe('pass\n');
+    await writeFile(path.join(dir, 'fail'), '');
+    await expect(readArchiveFiles(file, () => true)).rejects.toMatchObject({
+      code: 'ARCHIVE_FAILED',
+    });
+  },
+);
+
+it.each([true, false])(
+  'only permits legacy links and repeated directories for opt-in inspection (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    const directory = new Header({ path: 'deps/', type: 'Directory', size: 0 });
+    const link = (linkpath: string) =>
+      new Header({ path: 'deps/pkg', type: 'SymbolicLink', linkpath, size: 0 });
+    const manifest = new Header({ path: 'manifest', type: 'File', size: 0 });
+    const select = (entry: { path: string }) => entry.path === 'manifest';
+    const options = {
+      allowRepeatedDirectories: true,
+      allowSymlinks: true,
+      noDuplicates: true,
+    };
+    await writeHeaders(manifest, directory, directory, link('../manifest'));
+    await expect(readArchiveFiles(file, select)).rejects.toMatchObject({
+      code: 'DUPLICATE_ENTRY',
+    });
+    const { entries, files } = await readArchiveFiles(file, select, options);
+    expect(entries.at(-1)?.linkpath).toBe('../manifest');
+    expect([...files.keys()]).toEqual(['manifest']);
+    await expect(
+      readArchiveFiles(file, (entry) => entry.type === 'SymbolicLink', options),
+    ).rejects.toMatchObject({ code: 'UNSAFE_ENTRY' });
+    await writeHeaders(manifest, link('../manifest'));
+    await expect(extractArchive(file, out, options)).rejects.toMatchObject({
+      code: 'UNSAFE_ENTRY',
+    });
+    expect(await readdir(out)).toEqual([]);
+    await writeHeaders(manifest, link('../../outside'));
+    await expect(readArchiveFiles(file, select, options)).rejects.toMatchObject(
+      { code: 'UNSAFE_ENTRY' },
+    );
+    await writeHeaders(
+      manifest,
+      link('../manifest'),
+      new Header({ path: 'deps/pkg/child', type: 'File', size: 0 }),
+    );
+    await expect(readArchiveFiles(file, select, options)).rejects.toMatchObject(
+      { code: 'DUPLICATE_ENTRY' },
+    );
   },
 );
