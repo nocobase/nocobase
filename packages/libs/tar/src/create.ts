@@ -17,7 +17,7 @@ import {
   run,
   TarError,
   type TarOptions,
-} from './backend.ts';
+} from './backend.js';
 
 export interface CreateOptions extends TarOptions {
   cwd: string;

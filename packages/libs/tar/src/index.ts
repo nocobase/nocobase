@@ -4,12 +4,12 @@ export {
   resetTarBackendForTests,
   type TarBackend,
   type TarOptions,
-} from './backend.ts';
-export { listArchive, type TarEntry, type ListOptions } from './list.ts';
+} from './backend.js';
+export { listArchive, type TarEntry, type ListOptions } from './list.js';
 export {
   extractArchive,
   readArchiveFiles,
   type ExtractOptions,
   type ReadOptions,
-} from './extract.ts';
-export { createArchive, type CreateOptions } from './create.ts';
+} from './extract.js';
+export { createArchive, type CreateOptions } from './create.js';

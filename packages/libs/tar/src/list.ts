@@ -8,7 +8,7 @@ import {
   TarError,
   type NativeProcessOptions,
   type TarOptions,
-} from './backend.ts';
+} from './backend.js';
 
 export interface TarEntry {
   path: string;
