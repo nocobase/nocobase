@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const zhCN: ConfigClientResource = {
   access: {
-    settings: { appearance: '界面与外观' },
+    settings: { appearance: '外观' },
     actions: { read: '查看', manage: '修改' },
   },
   common: { loading: '加载中' },
@@ -34,7 +34,7 @@ const zhCN: ConfigClientResource = {
   },
   draft: { discard: '放弃' },
   save: { saving: '保存中…', failed: '无法保存修改。' },
-  sections: { client: { title: '界面与外观' } },
+  sections: { client: { title: '外观' } },
   clientPanel: {
     preview: {
       scheme: '预览配色',

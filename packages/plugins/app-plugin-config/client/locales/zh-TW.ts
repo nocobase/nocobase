@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const zhTW: ConfigClientResource = {
   access: {
-    settings: { appearance: '介面與外觀' },
+    settings: { appearance: '外觀' },
     actions: { read: '檢視', manage: '修改' },
   },
   common: { loading: '載入中' },
@@ -34,7 +34,7 @@ const zhTW: ConfigClientResource = {
   },
   draft: { discard: '捨棄' },
   save: { saving: '儲存中…', failed: '無法儲存變更。' },
-  sections: { client: { title: '介面與外觀' } },
+  sections: { client: { title: '外觀' } },
   clientPanel: {
     preview: {
       scheme: '預覽配色',
