@@ -44,6 +44,11 @@ export default {
         'x-read-pretty': true,
       },
     },
+    // Binding the workflow association refreshes indexes using only the fields already defined.
+    {
+      type: 'string',
+      name: 'key',
+    },
     {
       type: 'belongsTo',
       name: 'workflow',
@@ -62,10 +67,6 @@ export default {
         },
         'x-read-pretty': true,
       },
-    },
-    {
-      type: 'string',
-      name: 'key',
     },
     {
       type: 'string',
@@ -177,6 +178,7 @@ export default {
     },
   ],
   indexes: [
+    { fields: ['key', 'id'] },
     { fields: ['dispatched', 'id'] },
     { fields: ['status', 'expiresAt'] },
     { fields: ['parentExecutionId', 'status'] },
