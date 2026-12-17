@@ -175,6 +175,10 @@ const settings = {
       unrestricted:
         'The key’s holder holds an unrestricted role; the key still keeps only what it includes.',
       noRoles: 'The key’s holder holds no role.',
+      ownSet: 'the key’s own permission set',
+      ownSetTitle: 'Key’s own permission set',
+      ownSetHint:
+        'The key is granted access through a permission set created with it. It is not a role and is not listed under Roles.',
       stepRoleNone: 'No role of the key’s holder allows it.',
       chosen: 'chosen records ({{count}}): {{ids}}',
     },
@@ -280,6 +284,8 @@ const settings = {
       title: 'Low-level debug view',
       hint: 'The data tables underneath and the conditions the database layer applies, for engineers.',
       none: 'No data table is registered.',
+      unrestricted: 'unrestricted role',
+      everything: 'every record and field',
     },
     health: {
       title: 'Configuration health',
