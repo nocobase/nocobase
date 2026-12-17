@@ -89,6 +89,8 @@ export interface ConfigAppearanceView {
   readonly revision: string;
   readonly storeEnabled: boolean;
   readonly canManage: boolean;
+  /** Whether brand images can be uploaded: the application has a default disk to store them on. */
+  readonly uploadsEnabled: boolean;
   readonly items: readonly ConfigItemView[];
   /** The languages the application offers, each named in its own language. */
   readonly locales: readonly {
@@ -114,6 +116,10 @@ const appearanceShape = {
   canManage: z.boolean().meta({
     description: 'Whether the caller may change these settings.',
   }),
+  uploadsEnabled: z.boolean().meta({
+    description:
+      'Whether brand images can be uploaded, which needs a default disk to store them on. A path or a URL can be set either way.',
+  }),
   items: z.array(ConfigItemSchema),
   locales: z
     .array(z.object({ locale: z.string(), label: z.string() }))
@@ -134,6 +140,17 @@ export const ConfigAppearanceUpdateSchema: z.ZodType<ConfigAppearanceUpdateView>
       hint: z.string(),
     })
     .meta({ ref: 'ConfigAppearanceUpdate' });
+
+/** An uploaded brand image. */
+export const ConfigAppearanceAssetSchema: z.ZodType<{ readonly url: string }> =
+  z
+    .object({
+      url: z.string().meta({
+        description:
+          'The image as a path from the application mount point, such as `/api/config/appearance/assets/<uuid>.png`, to save as a logo or the browser tab icon.',
+      }),
+    })
+    .meta({ ref: 'ConfigAppearanceAsset' });
 
 // The application's own configuration declares which values it accepts and checks them on every write.
 const textInput = z.string().max(100_000).nullable().optional();
