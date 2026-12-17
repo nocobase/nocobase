@@ -7,8 +7,6 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { checkRestrictedFunctions } from './restricted-functions';
-
 export const hasSQLDefinition = (sql: unknown) => sql !== undefined && sql !== null && sql !== '';
 
 export const checkSQL = (sql: string, dialect: string) => {
@@ -30,6 +28,33 @@ export const checkSQL = (sql: string, dialect: string) => {
     'sqlite3_load_extension',
     'load_extension',
   ];
+  if (dialect === 'postgres' || dialect === 'kingbase') {
+    dangerKeywords.push(
+      'query_to_xml',
+      'query_to_xmlschema',
+      'query_to_xml_and_xmlschema',
+      'lo_import',
+      'lo_export',
+      'lo_create',
+      'lo_creat',
+      'lo_from_bytea',
+      'lo_put',
+      'lo_unlink',
+      'lo_truncate',
+      'lo_truncate64',
+      'lowrite',
+      'nextval',
+      'setval',
+      'dblink',
+      'dblink_exec',
+      'dblink_send_query',
+      'dblink_connect',
+      'dblink_connect_u',
+    );
+  } else if (['mysql', 'mariadb', 'oceanbase'].includes(dialect)) {
+    dangerKeywords.push('sleep', 'get_lock', 'release_lock', 'release_all_locks', 'sys_exec', 'sys_eval');
+  }
+
   sql = sql.trim();
   if (sql.endsWith(';')) {
     sql = sql.slice(0, -1);
@@ -40,8 +65,8 @@ export const checkSQL = (sql: string, dialect: string) => {
   if (!/^select/i.test(sql) && !/^with([\s\S]+)select([\s\S]+)/i.test(sql)) {
     throw new Error('Only supports SELECT statements or WITH clauses');
   }
-  if (dangerKeywords.some((keyword) => sql.toLowerCase().includes(keyword.toLowerCase()))) {
+  const lowerSQL = sql.toLowerCase();
+  if (dangerKeywords.some((keyword) => lowerSQL.includes(keyword.toLowerCase()))) {
     throw new Error('SQL statements contain dangerous keywords');
   }
-  checkRestrictedFunctions(sql, dialect);
 };

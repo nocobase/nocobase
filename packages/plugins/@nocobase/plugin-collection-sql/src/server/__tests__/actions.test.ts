@@ -126,40 +126,47 @@ describe('sql collection', () => {
       const postgres = ['postgres', 'kingbase'].includes(process.env.DB_DIALECT);
       const blocked = postgres ? 'query_to_xml' : 'get_lock';
       const invalid = `select ${blocked}() as total`;
+      const keywordError = 'SQL statements contain dangerous keywords';
       const fields = [{ name: 'total', type: 'integer', interface: 'integer' }];
 
-      it('checks function calls before running preview SQL and allows the same text in a literal', async () => {
+      it('rejects blocked keywords anywhere in the SQL before running a preview', async () => {
         const resource = agent.resource('sqlCollection');
+        const alias = postgres ? 'nextval' : 'sleep';
+        const column = postgres ? 'counter' : 'hours';
+        const statements = [
+          invalid,
+          `select '${blocked}' as label`,
+          `select 1 /* ${blocked} */`,
+          `WITH ${alias}(${column}) AS (SELECT 8) SELECT ${column} FROM ${alias}`,
+          `SELECT ${column} FROM (SELECT 8 AS amount) AS ${alias}(${column})`,
+        ];
+        if (postgres) {
+          statements.push('select lo_import() as total');
+        }
         const query = vi.spyOn(db.sequelize, 'query');
         try {
-          for (const statement of postgres ? [invalid, 'select lo_import() as total'] : [invalid]) {
+          for (const statement of statements) {
             const rejected = await resource.execute({ values: { sql: statement } });
-            expect(rejected.status).toBe(400);
-            expect(rejected.body.errors[0].message).toBe('This SQL query uses a restricted function');
+            expect(rejected.status, statement).toBe(400);
+            expect(rejected.body.errors[0].message).toBe(keywordError);
             expect(query.mock.calls.some(([text]) => String(text).includes(statement))).toBe(false);
           }
         } finally {
           query.mockRestore();
         }
-
-        const preview = await resource.execute({
-          values: { sql: `select '${blocked}()' as label, abs(-7) as total` },
-        });
-        expect(preview.status).toBe(200);
-        expect(preview.body.data.data).toEqual([{ label: `${blocked}()`, total: 7 }]);
       });
 
       it('localizes validation errors on preview and save', async () => {
         const preview = await agent.post('/sqlCollection:execute').set('X-Locale', 'zh-CN').send({ sql: invalid });
         expect(preview.status).toBe(400);
-        expect(preview.body.errors[0].message).toBe('SQL 查询使用了受限函数');
+        expect(preview.body.errors[0].message).toBe('SQL 语句包含危险关键字');
         const created = await agent.post('/collections:create').set('X-Locale', 'zh-CN').send({
           name,
           template: 'sql',
           sql: invalid,
         });
         expect(created.status).toBe(400);
-        expect(created.body.errors[0].message).toBe('SQL 查询使用了受限函数');
+        expect(created.body.errors[0].message).toBe('SQL 语句包含危险关键字');
       });
 
       const expressions = postgres
@@ -186,7 +193,7 @@ describe('sql collection', () => {
       );
       cases.push({ statement: "select '/*!' as result", rows: 1 });
       if (['postgres', 'mysql', 'mariadb'].includes(process.env.DB_DIALECT)) {
-        const alias = postgres ? 'nextval' : 'sleep';
+        const alias = 'daily_totals';
         const column = postgres ? 'counter' : 'hours';
         cases.push({
           statement: `WITH ${alias}(${column}) AS (SELECT 8) SELECT ${column} FROM ${alias}`,
@@ -331,13 +338,13 @@ describe('sql collection', () => {
         },
       );
 
-      it('rejects blocked functions before creating a collection or any row in a batch', async () => {
+      it('rejects blocked keywords before creating a collection or any row in a batch', async () => {
         const collections = agent.resource('collections');
         const values = { name, template: 'sql', sql: invalid };
         for (const action of ['create', 'apply']) {
           const response = await collections[action]({ values });
           expect(response.status).toBe(400);
-          expect(response.body.errors[0].message).toBe('This SQL query uses a restricted function');
+          expect(response.body.errors[0].message).toBe(keywordError);
         }
 
         const first = { name: 'firstReport', template: 'sql', sql };
@@ -357,7 +364,7 @@ describe('sql collection', () => {
         const updated = await agent.resource('sqlCollection').update({ filterByTk: name, values: { sql: invalid } });
         expect(updated.status).toBe(400);
         for (const response of [applied, updated]) {
-          expect(response.body.errors[0].message).toBe('This SQL query uses a restricted function');
+          expect(response.body.errors[0].message).toBe(keywordError);
         }
 
         const stored = await db.getRepository('collections').findOne({ filterByTk: name });
@@ -376,8 +383,8 @@ describe('sql collection', () => {
           expect(check).toHaveBeenCalled();
           check.mockClear();
 
-          // Simulate a definition stored before the function checks were introduced.
-          const legacySQL = "select ascii('A') as total";
+          // Simulate a definition stored before the keyword list was extended.
+          const legacySQL = `select ascii('A') as total /* ${blocked} */`;
           await db.getRepository('collections').update({ filterByTk: name, values: { sql: legacySQL } });
           expect((await collections.apply({ values: { name, title: 'Totals' } })).status).toBe(200);
           expect((await resource.update({ filterByTk: name, values: { title: 'Report' } })).status).toBe(200);
@@ -389,6 +396,11 @@ describe('sql collection', () => {
           expect(await model.count()).toBe(1);
           expect(await model.sum('total')).toBe(65);
           expect(check).not.toHaveBeenCalled();
+
+          const resubmitted = await resource.update({ filterByTk: name, values: { sql: legacySQL } });
+          expect(resubmitted.status).toBe(400);
+          expect(resubmitted.body.errors[0].message).toBe(keywordError);
+          expect(model.sql).toBe(legacySQL);
         } finally {
           check.mockRestore();
         }
