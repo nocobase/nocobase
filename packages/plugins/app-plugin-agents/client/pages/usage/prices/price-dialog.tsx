@@ -389,7 +389,7 @@ function PriceForm({
           if (!saving) setConfirming(open);
         }}
       >
-        <AlertDialogContent nested>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t('prices.price.unpriceTitle', { model: name })}

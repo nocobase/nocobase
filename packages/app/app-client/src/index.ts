@@ -211,6 +211,7 @@ export type {
   SystemSettingsCategory,
 } from './plugins.js';
 
+export { useOverlayBackDismiss } from './overlay-back-stack.js';
 export { NavigationGuardProvider } from './navigation-guard-provider.js';
 export {
   isOverlayEntryChange,

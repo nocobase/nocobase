@@ -139,7 +139,7 @@
         "iframeHeight": 760
       },
       "dependencies": [
-        "@nocobase/app-client@^4.0.0-beta.2",
+        "@nocobase/app-client@^4.0.0-beta.23",
         "@ai-sdk/react@4.0.131",
         "ai@7.0.128",
         "@nocobase/app-plugin-agents@^2.0.0-beta.25",
@@ -390,10 +390,12 @@
       },
       "dependencies": [
         "@base-ui/react@^1.7.0",
+        "@nocobase/app-client@^4.0.0-beta.23",
         "@tanstack/react-query@^5.90.21"
       ],
       "registryDependencies": [
         "@nocobase/agent-chat",
+        "@nocobase/drawer",
         "button",
         "input",
         "skeleton",

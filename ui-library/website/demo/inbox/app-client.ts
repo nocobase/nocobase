@@ -1,3 +1,5 @@
+export { NavigationGuardProvider } from '../../../../packages/app/app-client/src/navigation-guard-provider.js';
+export { useOverlayBackDismiss } from '../../../../packages/app/app-client/src/overlay-back-stack.js';
 export { apiClientToken } from '../../../../packages/app/app-client/src/application.js';
 export { ClientApplicationContext } from '../../../../packages/app/app-client/src/application-context.js';
 export { useSubmission } from '../../../../packages/app/app-client/src/submission.js';

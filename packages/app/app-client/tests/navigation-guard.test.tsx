@@ -21,8 +21,9 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useOverlayBackDismiss } from '../src/overlay-back-stack.js';
 import { NavigationGuardProvider } from '../src/navigation-guard-provider.js';
 import {
   isOverlayEntryChange,
@@ -632,4 +633,186 @@ describe('host navigation guards', () => {
     await screen.findByRole('textbox', { name: 'Draft' });
     expect(decide).toHaveBeenCalledOnce();
   });
+});
+
+describe('mobile overlay back stack', () => {
+  function mount(
+    active = true,
+    width = 390,
+    allow: () => boolean | Promise<boolean> = () => true,
+    deferGo = false,
+  ) {
+    vi.stubGlobal('innerWidth', width);
+    vi.stubGlobal('navigator', { userActivation: { isActive: active } });
+    const guard = vi.fn(allow);
+    const go = vi.fn();
+    // Browsers traverse after the current task; the memory router would otherwise notify synchronously.
+    const traversals: (() => void)[] = [];
+    const flushGo = () =>
+      act(() => {
+        for (const traverse of traversals.splice(0)) traverse();
+      });
+    function Layers(): ReactElement {
+      const [count, setCount] = useState(0);
+      const [second, setSecond] = useState(0);
+      const [locked, setLocked] = useState(false);
+      const location = useLocation();
+      const navigate = useNavigate();
+      useNavigationGuard(guard);
+      useOverlayBackDismiss({ open: count > 0, onDismiss: () => setCount(0) });
+      useOverlayBackDismiss({
+        open: count > 1 && second === 0,
+        backDismiss: !locked,
+        onDismiss: () => setCount(1),
+      });
+      useOverlayBackDismiss({
+        open: count > 1 && second === 1,
+        onDismiss: () => setCount(1),
+      });
+      return (
+        <>
+          <output>
+            {location.pathname}:{overlayEntryDepth(location.state)}:{count}
+          </output>
+          <button onClick={() => setCount(count + 1)}>Open</button>
+          <button onClick={() => setCount(0)}>Close</button>
+          <button onClick={() => setCount(count - 1)}>Close top</button>
+          <button onClick={() => setSecond(1)}>Replace top</button>
+          <button onClick={() => setLocked(true)}>Lock</button>
+          <button onClick={() => navigate(-1)}>Back</button>
+          <button
+            onClick={() => {
+              setCount(0);
+              void navigate('/next');
+            }}
+          >
+            Leave
+          </button>
+        </>
+      );
+    }
+    function Host(): ReactElement {
+      const { navigator } = useContext(UNSAFE_NavigationContext);
+      useLayoutEffect(() => {
+        const original = navigator.go;
+        const spy = vi.spyOn(navigator, 'go').mockImplementation((delta) => {
+          go(delta);
+          if (deferGo) traversals.push(() => original(delta));
+          else original(delta);
+        });
+        return () => {
+          spy.mockRestore();
+        };
+      }, [navigator]);
+      return (
+        <NavigationGuardProvider>
+          <Layers />
+        </NavigationGuardProvider>
+      );
+    }
+    render(
+      <MemoryRouter
+        basename='/main'
+        initialEntries={['/main/list', '/main/edit?x=1#draft']}
+      >
+        <Host />
+      </MemoryRouter>,
+    );
+    return { go, guard, flushGo };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+  const click = (text: string) => fireEvent.click(screen.getByText(text));
+  async function openTwo() {
+    click('Open');
+    await screen.findByText('/edit:1:1');
+    click('Open');
+    await screen.findByText('/edit:2:2');
+  }
+  it('dismisses only the top layer without consulting the editor', async () => {
+    const { guard } = mount();
+    await openTwo();
+    click('Back');
+    await screen.findByText('/edit:1:1');
+    click('Back');
+    await screen.findByText('/edit:0:0');
+    expect(guard).not.toHaveBeenCalled();
+    click('Back');
+    await screen.findByText('/list:0:0');
+    expect(guard).toHaveBeenCalledOnce();
+  });
+  it('consumes a locked entry without bouncing forward', async () => {
+    const { go } = mount();
+    await openTwo();
+    click('Lock');
+    click('Back');
+    await screen.findByText('/edit:1:2');
+    expect(go).not.toHaveBeenCalled();
+  });
+  it('combines manual closes into one traversal', async () => {
+    const { go } = mount();
+    await openTwo();
+    click('Close');
+    await screen.findByText('/edit:0:0');
+    expect(go).toHaveBeenCalledExactlyOnceWith(-2);
+  });
+  it('keeps a layer that replaces the top in the same tap', async () => {
+    const { go, guard, flushGo } = mount(true, 390, () => true, true);
+    await openTwo();
+    click('Replace top');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await flushGo();
+    expect(screen.getByText('/edit:2:2')).toBeInTheDocument();
+    expect(go).not.toHaveBeenCalled();
+    for (const text of ['/edit:1:1', '/edit:0:0', '/list:0:0']) {
+      click('Back');
+      await flushGo();
+      await screen.findByText(text);
+    }
+    expect(guard).toHaveBeenCalledOnce();
+  });
+  it('waits for a pending cleanup traversal before opening another layer', async () => {
+    const { go, guard, flushGo } = mount(true, 390, () => true, true);
+    await openTwo();
+    click('Close top');
+    await vi.waitFor(() => expect(go).toHaveBeenCalledExactlyOnceWith(-1));
+    await act(async () => {
+      click('Open');
+    });
+    expect(screen.getByText('/edit:2:2')).toBeInTheDocument();
+    await flushGo();
+    await screen.findByText('/edit:2:2');
+    for (const text of ['/edit:1:1', '/edit:0:0', '/list:0:0']) {
+      click('Back');
+      await flushGo();
+      await screen.findByText(text);
+    }
+    expect(guard).toHaveBeenCalledOnce();
+  });
+  it('keeps an asynchronous leave decision valid when the link closes the layers', async () => {
+    const { go } = mount(true, 390, async () => true);
+    await openTwo();
+    click('Leave');
+    await screen.findByText('/next:0:0');
+    expect(go).not.toHaveBeenCalled();
+  });
+  it('cancels cleanup when leaving', async () => {
+    const { go } = mount();
+    await openTwo();
+    click('Leave');
+    await screen.findByText('/next:0:0');
+    expect(go).not.toHaveBeenCalled();
+  });
+  it.each([
+    [false, 390],
+    [true, 768],
+  ] as const)(
+    'skips inactive or desktop openings (%s, %s)',
+    async (active, width) => {
+      mount(active, width);
+      await act(async () => {
+        click('Open');
+      });
+      expect(screen.getByText('/edit:0:1')).toBeInTheDocument();
+    },
+  );
 });
