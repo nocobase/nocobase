@@ -157,7 +157,8 @@ const messages = {
     passwordPolicy: 'Password does not meet the current password policy.',
     required: 'Enter a value for this field',
     retry: 'Retry',
-    revokeHint: 'This user will need to sign in again.',
+    revokeHint:
+      'This account will be signed out on every browser and device. The user must sign in again to continue.',
     revokeRoleHint: 'Access granted by the listed roles will be removed.',
     revokeRoleTitle: 'Revoke roles from "{{name}}"?',
     revokeSessions: 'Revoke sessions',

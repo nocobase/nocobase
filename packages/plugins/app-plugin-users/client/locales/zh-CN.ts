@@ -144,7 +144,8 @@ const zhCN: UsersResource = {
     passwordPolicy: '密码不符合当前密码策略。',
     required: '请填写此字段',
     retry: '重试',
-    revokeHint: '该用户需要重新登录。',
+    revokeHint:
+      '该账号在所有浏览器和设备上的登录都会失效。用户需要重新登录才能继续使用。',
     revokeRoleHint: '将移除所列角色授予的访问权限。',
     revokeRoleTitle: '撤销“{{name}}”的角色？',
     revokeSessions: '撤销会话',

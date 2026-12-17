@@ -246,6 +246,9 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
     }
   };
   const keys = CONFIRM_KEYS[action];
+  // Only Reset password takes input. Once the server definitely refuses any other action, such as disabling the last
+  // administrator, confirming again would send the same request to the same refusal, so the dialog offers only Cancel.
+  const refused = action !== 'resetPassword' && finalRefusal(error);
   return (
     <>
       <RowActions
@@ -308,6 +311,7 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
             : 'destructive'
         }
         busy={busy}
+        confirmDisabled={refused}
         onCancel={close}
         onConfirm={() => void run()}
       >
@@ -380,6 +384,15 @@ function settledRefusal(error: unknown): boolean {
     !['OPERATION_EXPIRED', 'OPERATION_CONFLICT', 'REQUEST_TIMEOUT'].includes(
       error.reason ?? '',
     )
+  );
+}
+
+/** A definite refusal that repeating the same request cannot change; a rate limit passes with time, so it is not one. */
+function finalRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiClientError &&
+    settledRefusal(error) &&
+    error.status !== 429
   );
 }
 

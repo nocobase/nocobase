@@ -160,7 +160,8 @@ const viVN: LocaleResource<typeof enUS> = {
     passwordPolicy: 'Mật khẩu không đáp ứng chính sách mật khẩu hiện tại.',
     required: 'Hãy nhập giá trị cho trường này',
     retry: 'Thử lại',
-    revokeHint: 'Người dùng này sẽ cần đăng nhập lại.',
+    revokeHint:
+      'Tài khoản này sẽ bị đăng xuất trên mọi trình duyệt và thiết bị. Người dùng cần đăng nhập lại để tiếp tục.',
     revokeRoleHint:
       'Quyền truy cập do các vai trò được liệt kê cấp sẽ bị gỡ bỏ.',
     revokeRoleTitle: 'Thu hồi vai trò của "{{name}}"?',
