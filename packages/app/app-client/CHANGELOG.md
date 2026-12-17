@@ -1,5 +1,11 @@
 # @nocobase/app-client
 
+## 4.0.0-beta.24
+
+### Patch Changes
+
+- 3965d60: CLI plugins can add commands to another plugin's topic with `extendsTopic`. The CLI reports mismatched manifest and entry declarations and skips extensions with a warning when their target plugin is missing, keeping help and other commands available. Client plugins can use `parent` to add children to layout routes that declare both `componentLoader` and `children`.
+
 ## 4.0.0-beta.23
 
 ### Minor Changes

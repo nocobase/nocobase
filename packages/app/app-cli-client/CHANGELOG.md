@@ -1,5 +1,12 @@
 # @nocobase/app-cli-client
 
+## 0.1.0-beta.35
+
+### Patch Changes
+
+- Updated dependencies [897f436]
+  - @nocobase/agent-protocol@0.1.0-beta.29
+
 ## 0.1.0-beta.34
 
 ### Patch Changes

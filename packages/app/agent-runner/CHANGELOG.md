@@ -1,5 +1,14 @@
 # @nocobase/agent-runner
 
+## 0.1.0-beta.47
+
+### Patch Changes
+
+- 897f436: Report Antigravity quota windows for the active model group, distinguish exhausted ACP accounts from temporary throttling, and retain token usage on interrupted turns.
+- Updated dependencies [897f436]
+  - @nocobase/agent-protocol@0.1.0-beta.29
+  - @nocobase/app-cli-client@0.1.0-beta.35
+
 ## 0.1.0-beta.46
 
 ### Patch Changes
