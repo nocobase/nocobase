@@ -80,7 +80,7 @@ export function createArchive(
       );
       try {
         if (kind === 'node-tar') {
-          const { create } = await import('tar');
+          const { create } = await import('node-tar');
           // Prefix @ operands to avoid node-tar treating them as archives to inline.
           const stream = create(
             {

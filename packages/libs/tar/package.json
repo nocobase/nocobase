@@ -48,6 +48,6 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "tar": "^8.1.9"
+    "node-tar": "npm:tar@8.1.9"
   }
 }

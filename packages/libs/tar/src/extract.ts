@@ -88,7 +88,7 @@ async function extractChecked(
   const entries = options.entries && [...options.entries];
   if (entries?.length === 0) return;
   if (kind === 'node-tar') {
-    const { extract } = await import('tar');
+    const { extract } = await import('node-tar');
     const selected = entries && new Set(entries);
     await extract({
       input: createReadStream(file, { signal }),

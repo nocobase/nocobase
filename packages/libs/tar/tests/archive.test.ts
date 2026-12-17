@@ -12,7 +12,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { Header } from 'tar';
+import { Header } from 'node-tar';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   createArchive,

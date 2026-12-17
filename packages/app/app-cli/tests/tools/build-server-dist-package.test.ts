@@ -520,6 +520,24 @@ describe('server package generation', () => {
   });
 });
 
+it('preserves the npm package behind a vendored dependency alias', () => {
+  const { root, library } = createWorkspace();
+  const manifestPath = path.join(library, 'package.json');
+  const alias = 'npm:tar@8.1.9';
+  writeJson(manifestPath, {
+    ...readJson(manifestPath),
+    dependencies: { 'node-tar': alias },
+  });
+  writeJson(path.join(library, 'node_modules/node-tar/package.json'), {
+    name: 'tar',
+    version: '8.1.9',
+  });
+  expect(generate(root).status).toBe(0);
+  expect(
+    readJson(path.join(root, 'dist/package.json')).dependencies,
+  ).toMatchObject({ 'node-tar': alias });
+});
+
 it('keeps an official tarball source instead of its unpublished registry version', () => {
   const { root, library } = createWorkspace();
   const manifestPath = path.join(library, 'package.json');

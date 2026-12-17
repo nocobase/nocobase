@@ -69,7 +69,7 @@ export async function scan(
     );
     return;
   }
-  const { list } = await import('tar');
+  const { list } = await import('node-tar');
   await list({
     input: createReadStream(file, { signal }),
     strict: true,

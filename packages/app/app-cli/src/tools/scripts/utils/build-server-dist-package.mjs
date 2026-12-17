@@ -336,9 +336,10 @@ const addExternalPackage = (
   const declared =
     getDeclaredVersion(sourcePackage, packageName) ??
     getDeclaredVersion(rootPackage, packageName);
-  // A tarball may contain a version unavailable on npm (for example, the official SheetJS releases).
+  // A bare version loses the package name of an npm alias and can resolve
+  // an unrelated package. Tarball URLs likewise identify their own source.
   const version =
-    declared && /^https?:\/\//u.test(declared)
+    declared && /^(?:npm:|https?:\/\/)/u.test(declared)
       ? declared
       : (getInstalledVersion(packageName, sourcePackageDir) ??
         getInstalledVersion(packageName) ??

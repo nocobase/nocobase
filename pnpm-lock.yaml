@@ -3668,9 +3668,9 @@ importers:
 
   packages/libs/tar:
     dependencies:
-      tar:
-        specifier: ^8.1.9
-        version: 8.1.9
+      node-tar:
+        specifier: npm:tar@8.1.9
+        version: tar@8.1.9
     devDependencies:
       '@nocobase/dev-config':
         specifier: workspace:*
