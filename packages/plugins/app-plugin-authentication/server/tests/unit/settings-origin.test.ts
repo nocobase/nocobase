@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { createOriginResolver } from '../../settings.js';
+import {
+  createOriginResolver,
+  missingProviderSettings,
+  providersStatus,
+} from '../../settings.js';
 import {
   describeResetSender,
   settingsEnvironment,
@@ -93,5 +97,105 @@ describe('describeResetSender', () => {
       mailer: 'system',
     });
     expect(describeResetSender({}, {})).toEqual({ kind: 'legacyChannel' });
+  });
+});
+
+describe('missingProviderSettings', () => {
+  it('names the client id or secret a social provider leaves empty', () => {
+    expect(
+      missingProviderSettings(
+        { clientId: 'id', clientSecret: 's' },
+        'social',
+        'github',
+      ),
+    ).toEqual([]);
+    expect(
+      missingProviderSettings({ clientId: 'id' }, 'social', 'github'),
+    ).toEqual(['clientSecret']);
+    expect(
+      missingProviderSettings(
+        { clientId: ' ', clientSecret: '' },
+        'social',
+        'google',
+      ),
+    ).toEqual(['clientId', 'clientSecret']);
+    expect(
+      missingProviderSettings({ clientId: ['', 'id'] }, 'social', 'google'),
+    ).toEqual(['clientSecret']);
+    expect(
+      missingProviderSettings({ clientSecret: 's' }, 'social', 'tiktok'),
+    ).toEqual(['clientKey']);
+  });
+
+  it('accepts no client secret where the token endpoint authentication sends none', () => {
+    expect(
+      missingProviderSettings(
+        { clientId: 'id', tokenEndpointAuth: { method: 'none' } },
+        'social',
+        'vercel',
+      ),
+    ).toEqual([]);
+    expect(
+      missingProviderSettings(
+        {
+          clientId: 'id',
+          discoveryUrl:
+            'https://sso.example.com/.well-known/openid-configuration',
+          tokenEndpointAuth: { method: 'private_key_jwt' },
+        },
+        'oidc',
+        'acme',
+      ),
+    ).toEqual([]);
+  });
+
+  it('asks a generic OAuth provider where to sign in', () => {
+    expect(
+      missingProviderSettings(
+        { clientId: 'id', clientSecret: 's' },
+        'oidc',
+        'acme',
+      ),
+    ).toEqual(['discoveryUrl']);
+    expect(
+      missingProviderSettings(
+        {
+          clientId: 'id',
+          clientSecret: 's',
+          authorizationUrl: 'https://a.example.com',
+        },
+        'oidc',
+        'acme',
+      ),
+    ).toEqual(['tokenUrl']);
+    expect(
+      missingProviderSettings(
+        {
+          clientId: 'id',
+          clientSecret: 's',
+          authorizationUrl: 'https://a.example.com',
+          tokenUrl: 'https://a.example.com/token',
+        },
+        'oidc',
+        'acme',
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('providersStatus', () => {
+  const provider = (missing: string[]) => ({
+    id: 'github',
+    name: 'GitHub',
+    type: 'social' as const,
+    missing,
+  });
+
+  it('is on while one provider is complete and incomplete while none is', () => {
+    expect(providersStatus([])).toBe('notConfigured');
+    expect(providersStatus([provider(['clientSecret'])])).toBe('incomplete');
+    expect(providersStatus([provider(['clientSecret']), provider([])])).toBe(
+      'enabled',
+    );
   });
 });

@@ -1,5 +1,18 @@
 # @nocobase/app-client
 
+## 4.0.0-beta.24
+
+### Patch Changes
+
+- 3965d60: CLI plugins can add commands to another plugin's topic with `extendsTopic`. The CLI reports mismatched manifest and entry declarations and skips extensions with a warning when their target plugin is missing, keeping help and other commands available. Client plugins can use `parent` to add children to layout routes that declare both `componentLoader` and `children`.
+
+## 4.0.0-beta.23
+
+### Minor Changes
+
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- 7a3c815: Replace the fixed category-grouped settings sidebar and three-way `settingsMenuStyle` switcher with composable `item`, `submenu`, `group`, and `divider` primitives in `client/config/settings-menu.ts` (deprecating `defineSettingsCategories()`). By default, single-page settings entries flatten directly to top-level items while multi-page suites such as AI render as default-collapsed submenus that expand automatically when active or matched by search; legacy `client.layout.settingsMenuStyle` values in existing `config.yml` files are silently accepted without error.
+
 ## 4.0.0-beta.22
 
 ### Minor Changes

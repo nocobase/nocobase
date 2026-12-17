@@ -1,5 +1,11 @@
 # @nocobase/agent-protocol
 
+## 0.1.0-beta.29
+
+### Patch Changes
+
+- 897f436: Report Antigravity quota windows for the active model group, distinguish exhausted ACP accounts from temporary throttling, and retain token usage on interrupted turns.
+
 ## 0.1.0-beta.28
 
 ### Minor Changes

@@ -23,13 +23,9 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Paginierung',
-    page: 'Seite {{page}} · {{pageSize}} pro Seite',
     total: '{{count}}-Datensätze',
     pageSize: 'Zeilen pro Seite',
-    perPage: '{{count}} pro Seite',
     selectPage: 'Seite {{page}}',
-    jumpTo: 'Gehe zur Seite',
-    go: 'Geh',
     pageOf: 'Seite {{page}} von {{pageCount}}',
     firstPage: 'Erste Seite',
     lastPage: 'Letzte Seite',
@@ -51,7 +47,7 @@ const deDE: LocaleResource<typeof enUS> = {
     refresh: 'Aktualisieren',
   },
   workspace: {
-    pagination: 'Nachrichtenseiten',
+    pagination: 'Unterhaltungsseiten',
     pageNumber: 'Seite {{page}}',
     pageRange: '{{start}}-{{end}} von {{total}}',
     noResults: '0 Ergebnisse',
@@ -60,10 +56,6 @@ const deDE: LocaleResource<typeof enUS> = {
     filter: 'Filter',
     loadingConversation: 'Unterhaltung wird geladen…',
     noMatchingAccounts: 'Keine passenden Konten',
-    participantHint:
-      'Zeigt E-Mails, die diese Person gesendet oder empfangen hat.',
-    participantDomainHint:
-      'Geben Sie eine vollständige Adresse ein oder @domain für alle Personen dieser Domain.',
     removeParticipantFilter: 'Teilnehmerfilter {{value}} entfernen',
     selectMessageHint:
       'Wählen Sie eine Unterhaltung aus der Liste oder grenzen Sie sie mit „Filter“ ein.',
@@ -129,7 +121,6 @@ const deDE: LocaleResource<typeof enUS> = {
     keepEditing: 'Bearbeiten Sie weiter',
     closeDraftTitle: 'Diese Nachricht schließen?',
     discardChanges: 'Nicht gespeicherte Änderungen verwerfen',
-    dismiss: 'Abweisen',
     accepted: 'Nachricht steht zur Zustellung in der Warteschlange.',
     loadedCount: '{{count}} geladen',
     mailboxNavigation: 'Postfächer und Ordner',
@@ -173,6 +164,7 @@ const deDE: LocaleResource<typeof enUS> = {
     noAccounts:
       'Verbinden Sie unter „Meine Postfächer“ ein Postfach, um synchronisierte Nachrichten anzuzeigen.',
     empty: 'Keine Nachrichten stimmen mit dieser Postfachansicht überein.',
+    emptyFolder: 'Keine Nachrichten in diesem Ordner.',
     selectMessage: 'Wählen Sie eine Nachricht aus, um sie zu lesen.',
     conversation: '{{count}}-Nachrichten in dieser Konversation',
     subjectCount: '{{count}}-Nachrichten in dieser Konversation',
@@ -187,8 +179,9 @@ const deDE: LocaleResource<typeof enUS> = {
     archive: 'Archivieren',
     delete: 'Löschen',
     permanentlyDelete: 'Endgültig löschen',
-    permanentlyDeleteConfirm:
-      'Diese Nachricht dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.',
+    permanentlyDeleteConfirm: 'Diese Nachricht dauerhaft löschen?',
+    permanentlyDeleteDescription:
+      'Diese Aktion kann nicht rückgängig gemacht werden.',
     download: 'Herunterladen',
     downloadOriginal: 'Original herunterladen',
     downloadOriginalFailed:
@@ -254,7 +247,9 @@ const deDE: LocaleResource<typeof enUS> = {
       removeLink: 'Link entfernen',
       invalidAddress: 'Geben Sie eine Adresse ein, die mit https:// beginnt.',
     },
-    scheduledAt: 'Später senden (optional)',
+    scheduledAt: 'Sendezeit',
+    scheduledTime: 'Uhrzeit',
+    scheduledAtPast: 'Wählen Sie eine Sendezeit in der Zukunft.',
     scheduleSendToggle: 'Senden planen',
     scheduledAtRequired: 'Wählen Sie eine Sendezeit.',
     cancel: 'Abbrechen',
@@ -304,15 +299,13 @@ const deDE: LocaleResource<typeof enUS> = {
     template: 'Vorlage',
     defaultSignature: 'Standardsignatur',
     noSignature: 'Keine Unterschrift',
-    templateReplaceConfirm:
-      'Dies ersetzt den vorhandenen Betreff und Nachrichtentext. Weitermachen?',
+    templateReplaceConfirm: 'Vorhandenen Betreff und Nachrichtentext ersetzen?',
   },
   templates: {
     list: 'Vorlagen',
     loading: 'Vorlagen werden geladen…',
     empty: 'Noch keine Vorlagen.',
     emptyHint: 'Erstellen Sie eine, um sie im Composer wiederzuverwenden.',
-    formEyebrow: 'Vorlageneinrichtung',
     new: 'Neue Vorlage',
     edit: 'Vorlage bearbeiten',
     name: 'Vorlagenname',
@@ -321,8 +314,6 @@ const deDE: LocaleResource<typeof enUS> = {
     deleteDescription:
       'Dadurch wird die Vorlage dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.',
     deleting: 'Löschen…',
-    close: 'Schließen',
-    deleteAction: '{{name}} löschen',
     add: 'Vorlage hinzufügen',
     save: 'Vorlage speichern',
     cancel: 'Abbrechen',
@@ -335,7 +326,6 @@ const deDE: LocaleResource<typeof enUS> = {
     loading: 'Etiketten werden geladen…',
     empty: 'Noch keine Etiketten.',
     emptyHint: 'Erstellen Sie eines, um Nachrichten visuell zu organisieren.',
-    formEyebrow: 'Label-Setup',
     new: 'Neues Etikett',
     edit: 'Beschriftung bearbeiten',
     name: 'Labelname',
@@ -352,11 +342,9 @@ const deDE: LocaleResource<typeof enUS> = {
     deleting: 'Löschen…',
     delete: 'Label löschen',
     editAction: '{{name}} bearbeiten',
-    deleteAction: '{{name}} löschen',
     deleteTitle: 'Label löschen?',
     deleteDescription:
       'Dadurch wird das Label gelöscht und aus allen Nachrichten entfernt. Die Nachrichten werden nicht gelöscht.',
-    close: 'Schließen',
     colors: {
       slate: 'Schiefer',
       red: 'Rot',
@@ -392,7 +380,7 @@ const deDE: LocaleResource<typeof enUS> = {
     goToAccounts: 'Zu Konten',
     signaturesNeedAccount:
       'Eine Signatur gehört zu einem Mailkonto. Verbinden Sie zuerst ein Konto.',
-    moreActions: 'Weitere Aktionen',
+    actionsFor: 'Aktionen für {{name}}',
     showPassword: 'Passwort anzeigen',
     hidePassword: 'Passwort verbergen',
   },
@@ -404,9 +392,6 @@ const deDE: LocaleResource<typeof enUS> = {
     authorizationFailure:
       'Das E-Mail-Konto konnte nicht verbunden werden. Versuchen Sie es erneut.',
     initialSync: {
-      title: 'Erstes Synchronisierungsdatum',
-      description:
-        'Wählen Sie das anfängliche Startdatum der Synchronisierung für neue Konten. Das Speicherdatum jedes Kontos wird in der Kontoliste angezeigt.',
       receivedAfter: 'Nachher empfangene Nachrichten importieren',
       pickDate: 'Wählen Sie ein Datum',
     },
@@ -487,8 +472,6 @@ const deDE: LocaleResource<typeof enUS> = {
       removeTitle: 'E-Mail-Konto entfernen?',
       removeDescription:
         'Dadurch werden synchronisierte E-Mails, Ordner, Signaturen, Synchronisierungsdatensätze und Autorisierungsdaten gelöscht, die in dieser App gespeichert sind. Es werden keine E-Mails von Ihrem Provider gelöscht.',
-      removeLocalDataNotice:
-        'Nur die lokalen Kontodaten dieser Anwendung werden entfernt.',
       removeCancel: 'Abbrechen',
       removeConfirm: 'Konto entfernen',
     },
@@ -498,7 +481,6 @@ const deDE: LocaleResource<typeof enUS> = {
       loading: 'Signaturen werden geladen…',
       empty: 'Noch keine Unterschriften.',
       emptyHint: 'Erstellen Sie eines für ein verbundenes E-Mail-Konto.',
-      formEyebrow: 'Signatur-Setup',
       new: 'Neue Signatur',
       edit: 'Signatur bearbeiten',
       cancel: 'Abbrechen',
@@ -518,7 +500,6 @@ const deDE: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Dadurch wird die Signatur dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.',
       deleting: 'Löschen…',
-      close: 'Schließen',
     },
     sendLogs: {
       eyebrow: 'Postfächer',
@@ -547,8 +528,6 @@ const deDE: LocaleResource<typeof enUS> = {
     accountsDescription:
       'Verbinden und verwalten Sie Ihre E-Mail-Konten und wählen Sie aus, wann mit der Synchronisierung von Nachrichten begonnen werden soll.',
     connectedAccountsTitle: 'Verbundene Konten',
-    connectedAccountsDescription:
-      'E-Mail-Konten und deren gespeicherte Erstsynchronisierungsdaten verwalten.',
     connectedAccountsEmptyDescription:
       'Wählen Sie „Konto verbinden“, um Ihr erstes Postfach zu verbinden.',
     associateAccount: 'Konto verbinden',

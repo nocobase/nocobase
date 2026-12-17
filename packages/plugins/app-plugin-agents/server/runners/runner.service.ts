@@ -20,6 +20,7 @@ import {
  */
 import type { Agent } from '../../shared/agents.js';
 import {
+  matchesQuotaTarget,
   mergeQuotaLimits,
   quotaBlocks,
   runnerTakesAgent,
@@ -996,14 +997,7 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
               : window.target;
         // The lease, not an untrusted report, decides which provider/model may be affected.
         const normalized = model ? normalizeModel(tool, model) : '';
-        if (
-          scope !== 'tool' &&
-          (!normalized ||
-            (scope === 'provider'
-              ? normalized.split('/')[0] !== target
-              : normalized !== target))
-        )
-          continue;
+        if (!matchesQuotaTarget(tool, normalized, scope, target)) continue;
         if ((tool === 'opencode' || tool === 'pi') && scope !== 'provider')
           continue;
         const same = (m: UnavailableModel) =>

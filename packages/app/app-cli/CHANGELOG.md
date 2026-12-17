@@ -1,5 +1,40 @@
 # @nocobase/app-cli
 
+## 1.0.0-beta.55
+
+### Patch Changes
+
+- ed9e0cb: Back up and restore only the configured KingbaseES schema, defaulting to public. Install matching sys_dump, sys_restore and ksql clients on the runtime node. The backup capabilities JSON now includes result.kingbase. Rebuild older applications with the updated CLI, server and backup library before deploying, backing up or restoring them on a new Host.
+- 10b3e72: Speed up release packaging and installation with native tar and optional pigz, check archive entries before extraction, and include pigz in the default runtime image.
+- 3965d60: CLI plugins can add commands to another plugin's topic with `extendsTopic`. The CLI reports mismatched manifest and entry declarations and skips extensions with a warning when their target plugin is missing, keeping help and other commands available. Client plugins can use `parent` to add children to layout routes that declare both `componentLoader` and `children`.
+- Updated dependencies [ed9e0cb]
+- Updated dependencies [10b3e72]
+  - @nocobase/backup@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.23
+  - @nocobase/tar@0.1.0-beta.0
+
+## 1.0.0-beta.54
+
+### Minor Changes
+
+- eb4004e: Allow server plugins to declare configuration variants with isolated validation, redaction and storage policies. Add named entry helpers for settings routes and expose variant fields and write targets in configuration manifest and explain output.
+
+### Patch Changes
+
+- 56e12f7: Check secrets against the proposed provider type in `config set` so the CLI warns about shell history and catches environment variable names before saving. Document how to replace an entire entry when switching types in settings routes.
+- 4c6ce56: Show the NocoBase Pro registry URL in `config init` and `config check` when the KingbaseES, Dameng, or OceanBase driver is missing.
+- 998cdd5: Mark `@nocobase/app-plugin-approval` and `@nocobase/app-plugin-task-center` as deprecated in the application development Skill (existing applications can continue using them, while new applications are no longer guided to probe or install them). Emit deprecation warnings from `nocobase plugin register` and `nocobase plugin inspect` when a plugin declares `nocobase.pluginPolicy: "deprecated"`, and include optional `plugin.pluginPolicy` in `plugin inspect --json` output.
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/db@1.0.0-beta.35
+
 ## 1.0.0-beta.53
 
 ### Patch Changes

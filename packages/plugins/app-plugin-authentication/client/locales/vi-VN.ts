@@ -109,11 +109,16 @@ const viVN: LocaleResource<typeof enUS> = {
         'Đăng ký bằng email đã có tài khoản sẽ không đưa ra hướng dẫn nào cho người dùng. Hãy bật đăng nhập sau khi đăng ký, xác minh email hoặc thông báo cho người dùng hiện có.',
       view: 'Xem',
     },
-    status: { enabled: 'Bật', notConfigured: 'Chưa cấu hình' },
+    status: {
+      enabled: 'Bật',
+      incomplete: 'Chưa hoàn tất',
+      notConfigured: 'Chưa cấu hình',
+    },
     methods: {
       details: 'Chi tiết',
       howToEnable: 'Cách bật',
       addProvider: 'Thêm nhà cung cấp',
+      missingSettings: '{{provider}} thiếu {{settings}}',
       migration: 'Di chuyển cơ sở dữ liệu',
       noteRedeploy:
         'Bật một cách đăng nhập nghĩa là thay đổi mã hoặc cấu hình rồi triển khai lại; các cách cần bảng mới (xác thực hai yếu tố, khóa truy cập) còn cần di chuyển cơ sở dữ liệu. Trang này không lưu gì cả.',

@@ -1,5 +1,13 @@
 # @nocobase/app-installer
 
+## 0.1.0-beta.13
+
+### Patch Changes
+
+- 10b3e72: Speed up release packaging and installation with native tar and optional pigz, check archive entries before extraction, and include pigz in the default runtime image.
+- Updated dependencies [10b3e72]
+  - @nocobase/tar@0.1.0-beta.0
+
 ## 0.1.0-beta.12
 
 ### Patch Changes

@@ -309,10 +309,10 @@ test('a library many packages depend on selects its dependents and the generated
 
 test('a template change selects the template, its path consumers and the smoke tests it needs', () => {
   const defaults = plan('packages/templates/app-template-default/README.MD');
-  // The reading list example compiles and tests against the template's DataTable.
+  // The reading list example inside app-skills compiles and tests against the template's DataTable.
   assert.deepEqual(defaults.packages, [
-    '@example/app-plugin-reading-list',
     '@nocobase/app-plugin-file',
+    '@nocobase/app-skills',
     '@nocobase/app-template-default',
     '@nocobase/ui-library',
   ]);
@@ -430,6 +430,11 @@ test('the workspace is read without installing dependencies', () => {
   const directories = [...workspace.values()].map(({ directory }) => directory);
   assert.ok(directories.includes('packages/libs/i18n'));
   assert.ok(directories.includes('ui-library'));
+  assert.equal(
+    directories.some((directory) => /(^|\/)skills\//.test(directory)),
+    false,
+    'skill directories must not be workspace members because pnpm install would create node_modules symlinks under .agents/skills/',
+  );
   assert.ok(
     workspace.get('@nocobase/app-plugin-knowledge').dependencies.size > 0,
   );

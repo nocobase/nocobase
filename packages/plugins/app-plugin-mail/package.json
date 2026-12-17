@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-mail",
   "displayName": "Mail App Plugin",
   "description": "Provides mail sending and resumable mailbox synchronization architecture.",
-  "version": "1.0.0-beta.38",
+  "version": "1.0.0-beta.39",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -128,6 +128,7 @@
         "mailUploadAttachment": "server/routes/attachments/upload-attachment.ts",
         "mailDownloadAttachment": "server/routes/attachments/download-attachment.ts",
         "mailListMessages": "server/routes/messages/list-messages.ts",
+        "mailListConversations": "server/routes/messages/list-conversations.ts",
         "mailCountUnreadMessages": "server/routes/messages/count-unread-messages.ts",
         "mailSendMessage": "server/routes/messages/send-message.ts",
         "mailSendBulkMessages": "server/routes/messages/send-bulk-messages.ts",

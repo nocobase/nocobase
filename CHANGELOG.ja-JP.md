@@ -2,6 +2,54 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-17.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.2)
+
+### 🎉 新機能
+
+- **[アプリ基盤]** 他のプラグインの CLI トピックにコマンドを、レイアウトに子ページを追加できるようになり、拡張先のプラグインがなくても CLI ヘルプを表示できます。 ([#12212](https://github.com/nocobase/nocobase/pull/12212))
+
+### 🚀 改善
+
+- **[アプリホスティング]** App Host で完全なバックアップからファイルのみを復元し、データベースには触れないようにします。 ([#12193](https://github.com/nocobase/nocobase/pull/12193))
+- **[CLI]** システムの tar と利用可能な場合は pigz でアプリのパッケージ作成とインストールを高速化し、展開前に危険な項目を拒否します。 ([#12210](https://github.com/nocobase/nocobase/pull/12210))
+- **[組織]**
+  - システム設定の組織関連ページを、デフォルトで折りたたまれた「組織」サブメニューにまとめました。 ([#12224](https://github.com/nocobase/nocobase/pull/12224))
+  - 新規アプリで組織プラグインを既定でプリインストール・有効化しないようにし、必要に応じて `@nocobase/app-plugin-organization` をインストール・登録する方式にしました。 ([#12226](https://github.com/nocobase/nocobase/pull/12226))
+
+### 🐛 不具合修正
+
+- **[Agent ランナー]** ACP タスクでクォータの枯渇を通知し、Antigravity ではモデルグループ別に使用量を表示して中断時にもトークン数を保持するようにしました。 ([#12196](https://github.com/nocobase/nocobase/pull/12196))
+- **[バックアップ]** KingbaseES のバックアップと復元を対象テナントのスキーマに限定し、同じデータベースの他のテナントのデータを保護します。 ([#12218](https://github.com/nocobase/nocobase/pull/12218))
+- **[Skills]** `pnpm install` によって `.agents/skills/` 配下に `node_modules` のシンボリックリンクが生成されるのを防ぎ、コーディングエージェント起動時のスキルスキャンによるタイムアウトを解消しました。 ([#12221](https://github.com/nocobase/nocobase/pull/12221))
+- **[Agent]** 「自分の会話」で別のエージェントとの会話を始めると、再読み込み後もサイドパネルの新しい会話でそのエージェントが選択されます。 ([#12222](https://github.com/nocobase/nocobase/pull/12222))
+
+## [nocobase-v3-beta/2026-12-17.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.1)
+
+### 🎉 新機能
+
+- **[組織]** 部門とメンバーを管理し、部門にロールを割り当て、ユーザーの所属部門に応じてアクセスできるレコードを制御できるようになりました。 ([#12195](https://github.com/nocobase/nocobase/pull/12195))
+- **[設定]** サーバープラグインで独自の検証ルールと機密項目を持つプロバイダーを追加し、CLI で利用可能な種類と書き込み先を確認できます。 ([#12201](https://github.com/nocobase/nocobase/pull/12201))
+- **[Agent]** アプリは閲覧可能なページのレコードを新しい会話に自動で関連付け、リンクの開き方を設定し、パネルの既定のエージェントまたは指定したチャットエージェント ID で会話を開始できます。 ([#12205](https://github.com/nocobase/nocobase/pull/12205))
+
+### 🚀 改善
+
+- **[アプリテンプレート]** 設定サイドバーをデフォルトでフラット表示にし、AI を初期状態で折りたたまれたサブメニューとしてまとめ、3 択の設定メニュースタイル切替を構成可能なメニュープリミティブ（`item`、`submenu`、`group`、`divider`）に置き換えるとともに、行間をメインナビゲーションと統一しました。 ([#12187](https://github.com/nocobase/nocobase/pull/12187))
+- **[通知]** 通知のタイトルと本文のそれぞれにある「変数を挿入」メニューから、グループと名前で変数を選んで挿入できます。 ([#12191](https://github.com/nocobase/nocobase/pull/12191))
+- **[Skills]** 非推奨プラグインに対して `nocobase plugin register` と `plugin inspect` で警告を表示し、エージェントが非推奨の承認・タスクセンタープラグインを新規導入しないようにしました。 ([#12192](https://github.com/nocobase/nocobase/pull/12192))
+- **[設定]** 共通のアプリケーション設定画面と参照 API を廃止したため、外観とメールボックスはシステム設定で管理し、設定値とノードの状態はローカル CLI で確認してください。 ([#12197](https://github.com/nocobase/nocobase/pull/12197))
+- **[CLI]** CLI コマンドに複数の必須権限を指定できるようになり、すべての権限を持つ利用者にのみコマンドが表示され、エージェントが直接呼び出す際にも同じ権限が必要になります。 ([#12204](https://github.com/nocobase/nocobase/pull/12204))
+- **[Agent]** チャットパネルは再読み込み後も前の状態に戻り、パネルの会話一覧から全画面の一覧を開けるようになり、未読の会話はタイトルの後ろの点だけで示されます。アプリはチャットのアイコンと言語に合わせたツール名を設定できます。 ([#12206](https://github.com/nocobase/nocobase/pull/12206))
+
+### 🐛 不具合修正
+
+- **[アプリホスティング]** App Host の既定の 404 応答に管理ルートが表示されなくなり、商用データベースドライバーが見つからない場合は CLI に Pro のプライベートレジストリの URL が表示されます。 ([#12198](https://github.com/nocobase/nocobase/pull/12198))
+- **[監査]** 監査ログに権限セットの識別子が表示され、アクセスキーと署名キーは既定でマスクされます。 ([#12199](https://github.com/nocobase/nocobase/pull/12199))
+- **[データベース]** PostgreSQL でリレーションまたは明示的なインデックスが主キーや一意制約と同じ列を使用すると、マイグレーションに失敗する問題を修正しました。 ([#12200](https://github.com/nocobase/nocobase/pull/12200))
+- **[設定]**
+  - 幅の広い画面で、「インターフェースと外観」ページの保存バーがフォームに揃い、ライブプレビューの下まで伸びなくなりました。 ([#12202](https://github.com/nocobase/nocobase/pull/12202))
+  - プロバイダー設定を別名で保存してもフィールドのロックが適用され、種類の変更で機密扱いになる値について CLI が警告するようになりました。 ([#12208](https://github.com/nocobase/nocobase/pull/12208))
+- **[組織]** メンバーページの組織未作成時のボタンを「部署へ」に変更し、開くページの名前と揃えました。 ([#12203](https://github.com/nocobase/nocobase/pull/12203))
+
 ## [nocobase-v3-beta/2026-12-16.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.3)
 
 ### 🎉 新機能

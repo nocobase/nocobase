@@ -31,10 +31,11 @@ import type {
 const dialect =
   process.env.BACKUP_TEST_DIALECT ?? process.env.NOCOBASE_TEST_DB_DIALECT;
 const native = Boolean(process.env.BACKUP_TEST_DIALECT);
-const pgTest = dialect === 'postgres';
+const kingbase = dialect === 'kingbase' && native;
+const pgTest = dialect === 'postgres' || kingbase;
 const mariaTest = dialect === 'mariadb';
 const enabled = pgTest || dialect === 'mysql' || mariaTest;
-const env = pgTest ? 'POSTGRES' : 'MYSQL';
+const env = kingbase ? 'KINGBASE' : pgTest ? 'POSTGRES' : 'MYSQL';
 const host = process.env[env + '_HOST'] ?? '127.0.0.1';
 const port = Number(process.env[env + '_PORT']);
 const username = process.env.BACKUP_TEST_USER ?? (pgTest ? 'nocobase' : 'root');
@@ -86,7 +87,7 @@ async function query(sql: string, database?: string): Promise<unknown> {
       port,
       user: username,
       password,
-      database: database ?? 'postgres',
+      database: database ?? (kingbase ? 'test' : 'postgres'),
     });
     try {
       await client.connect();
@@ -127,7 +128,7 @@ function server(
   schemaManagement: BackupConnection['schemaManagement'] = 'managed',
 ): BackupConnection {
   return {
-    dialect: pgTest ? 'postgres' : 'mysql',
+    dialect: kingbase ? 'kingbase' : pgTest ? 'postgres' : 'mysql',
     name,
     schemaManagement,
     database,
@@ -197,7 +198,15 @@ describe.skipIf(!enabled)('server backup round trip', () => {
     const saved = await createBackup(target, { output: archive, tmpDir: root });
     expect(saved.manifest.connections[0]).toMatchObject({
       mode: 'dump',
-      server: { type: pgTest ? 'postgres' : mariaTest ? 'mariadb' : 'mysql' },
+      server: {
+        type: kingbase
+          ? 'kingbase'
+          : pgTest
+            ? 'postgres'
+            : mariaTest
+              ? 'mariadb'
+              : 'mysql',
+      },
     });
     expect(await verifyBackup(archive, { target, tmpDir: root })).toMatchObject(
       { ok: true },
@@ -324,9 +333,14 @@ exec ${shell(client)} "$@"`,
   it.skipIf(!pgTest)(
     'restores the public tenant schema without replacing a sibling',
     async () => {
-      if (connection.dialect !== 'postgres')
-        throw new Error('Expected PostgreSQL');
-      target.connections = [{ ...connection, schema: 'public' }];
+      if (
+        connection.dialect !== 'postgres' &&
+        connection.dialect !== 'kingbase'
+      )
+        throw new Error('Expected PostgreSQL or KingbaseES');
+      target.connections = [
+        { ...connection, schema: kingbase ? ' ' : 'public' },
+      ];
       await query(
         `CREATE SCHEMA sibling;
       CREATE TABLE sibling.uploads (id int);
@@ -359,8 +373,11 @@ exec ${shell(client)} "$@"`,
   it.skipIf(!pgTest)(
     'backs up and restores only the tenant schema while a sibling remains online',
     async () => {
-      if (connection.dialect !== 'postgres')
-        throw new Error('Expected PostgreSQL');
+      if (
+        connection.dialect !== 'postgres' &&
+        connection.dialect !== 'kingbase'
+      )
+        throw new Error('Expected PostgreSQL or KingbaseES');
       const tenant = { ...connection, schema: 'lab_*' };
       target.connections = [tenant];
       target.keyFingerprints = [{ version: '1', fingerprint: 'a'.repeat(64) }];
@@ -368,6 +385,7 @@ exec ${shell(client)} "$@"`,
         `CREATE SCHEMA "lab_*";
       CREATE SCHEMA lab_b;
       CREATE TABLE "lab_*".uploads (id serial PRIMARY KEY, disk text, path text, content text);
+      CREATE TABLE lab_b.uploads (disk text, path text);
       CREATE TABLE lab_b.private_rows (value text);
       INSERT INTO lab_b.private_rows VALUES ('sibling-only');
       INSERT INTO "lab_*".uploads(content) VALUES ('before')`,
@@ -382,7 +400,7 @@ exec ${shell(client)} "$@"`,
       expect(dump.server.schema).toBe(tenant.schema);
       execFileSync('tar', ['-xzf', archive, '-C', root, dump.path]);
       const sql = execFileSync(
-        target.tools?.pgRestore ?? 'pg_restore',
+        kingbase ? 'sys_restore' : (target.tools?.pgRestore ?? 'pg_restore'),
         ['-f', '-', join(root, dump.path)],
         { encoding: 'utf8' },
       );
@@ -391,7 +409,7 @@ exec ${shell(client)} "$@"`,
       await query(
         `UPDATE "lab_*".uploads SET content = 'after';
       CREATE TABLE "lab_*".later(id int);
-      UPDATE lab_b.private_rows SET value = 'live'`,
+      INSERT INTO lab_b.private_rows VALUES ('live')`,
         name,
       );
       const sibling = {
@@ -401,7 +419,9 @@ exec ${shell(client)} "$@"`,
       };
       const mismatch = {
         code: 'RESTORE_SERVER_MISMATCH',
-        message: expect.stringContaining('PostgreSQL backup schema'),
+        message: expect.stringContaining(
+          kingbase ? 'KingbaseES backup schema' : 'PostgreSQL backup schema',
+        ),
       };
       expect(
         await verifyBackup(archive, { target: sibling, tmpDir: root }),
@@ -412,6 +432,19 @@ exec ${shell(client)} "$@"`,
       await expect(
         restoreBackup(archive, sibling, { tmpDir: root }),
       ).rejects.toMatchObject(mismatch);
+      const siblingArchive = join(root, 'sibling.tgz');
+      await createBackup(sibling, { output: siblingArchive, tmpDir: root });
+      await expect(
+        restoreBackup(siblingArchive, target, { tmpDir: root }),
+      ).rejects.toMatchObject(mismatch);
+      // The mismatch must be found before even connecting to the target.
+      await expect(
+        restoreBackup(
+          siblingArchive,
+          { ...target, connections: [{ ...tenant, port: 1 }] },
+          { tmpDir: root },
+        ),
+      ).rejects.toMatchObject(mismatch);
       // A manifest naming the target must not turn a dump with no matching
       // objects into a successful, destructive empty restore.
       const mislabeled = join(root, 'mislabeled.tgz');
@@ -419,17 +452,20 @@ exec ${shell(client)} "$@"`,
       const entry = manifest.connections[0]!;
       if (entry.mode !== 'dump') throw new Error('Expected dump');
       entry.server.schema = 'lab_b';
-      await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
       execFileSync('tar', ['-xzf', archive, '-C', root, 'index.jsonl']);
-      execFileSync('tar', [
-        '-czf',
-        mislabeled,
-        '-C',
-        root,
-        'manifest.json',
-        'index.jsonl',
-        dump.path,
-      ]);
+      const packManifest = async () => {
+        await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
+        execFileSync('tar', [
+          '-czf',
+          mislabeled,
+          '-C',
+          root,
+          'manifest.json',
+          'index.jsonl',
+          dump.path,
+        ]);
+      };
+      await packManifest();
       await expect(
         restoreBackup(
           mislabeled,
@@ -440,12 +476,19 @@ exec ${shell(client)} "$@"`,
         code: 'BACKUP_DATABASE_INTEGRITY',
         message: expect.stringContaining('declared backup schema'),
       });
+      if (kingbase) {
+        delete entry.server.schema;
+        await packManifest();
+        await expect(
+          restoreBackup(mislabeled, target, { tmpDir: root }),
+        ).rejects.toMatchObject({ code: 'BACKUP_INVALID_MANIFEST' });
+      }
       expect(await query('SELECT content FROM "lab_*".uploads', name)).toEqual([
         { content: 'after' },
       ]);
-      expect(await query('SELECT * FROM lab_b.private_rows', name)).toEqual([
-        { value: 'live' },
-      ]);
+      expect(
+        await query('SELECT * FROM lab_b.private_rows ORDER BY value', name),
+      ).toEqual([{ value: 'live' }, { value: 'sibling-only' }]);
       const other = new pg.Client({
         host,
         port,
@@ -459,8 +502,9 @@ exec ${shell(client)} "$@"`,
         await assertBackupDatabasesIdle(target.connections);
         await restoreBackup(archive, target, { tmpDir: root });
         expect(
-          (await other.query('SELECT * FROM lab_b.private_rows')).rows,
-        ).toEqual([{ value: 'live' }]);
+          (await other.query('SELECT * FROM lab_b.private_rows ORDER BY value'))
+            .rows,
+        ).toEqual([{ value: 'live' }, { value: 'sibling-only' }]);
       } finally {
         await other.end();
       }
@@ -517,13 +561,16 @@ exec ${shell(client)} "$@"`,
       sqliteCurrent.exec('UPDATE test SET value = 2');
       sqliteCurrent.close();
 
-      const psql = target.tools?.psql ?? 'psql';
+      const psql = kingbase ? 'ksql' : (target.tools?.psql ?? 'psql');
       const marker = shell(join(root, 'failed'));
       const failOnce = await wrapper(
         join(root, 'fail-once'),
         `${shell(psql)} "$@"\nif [ ! -e ${marker} ]; then touch ${marker}; exit 1; fi`,
       );
-      target.tools = { ...target.tools, psql: failOnce };
+      target.tools = {
+        ...target.tools,
+        [kingbase ? 'ksql' : 'psql']: failOnce,
+      };
       await expect(
         restoreBackup(archive, target, { tmpDir: root }),
       ).rejects.toMatchObject({
@@ -547,7 +594,7 @@ exec ${shell(client)} "$@"`,
         { value: 8 },
       ]);
 
-      target.tools = { ...target.tools, psql };
+      target.tools = { ...target.tools, [kingbase ? 'ksql' : 'psql']: psql };
       await restoreBackup(archive, target, { tmpDir: root });
       const restored = new Sqlite(sqliteFile);
       expect(restored.prepare('SELECT value FROM test').pluck().get()).toBe(1);

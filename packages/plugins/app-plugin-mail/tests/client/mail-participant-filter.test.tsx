@@ -10,7 +10,11 @@ import {
 } from '@nocobase/app-plugin-mail/client/mail-workspace';
 import { useTranslation } from '@nocobase/i18n/client';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
-import type { MailMessage } from '../../client/mail-client.js';
+import type {
+  MailMessage,
+  MailMessageListRow,
+} from '../../client/mail-client.js';
+import { mailMessageListRow } from '../../shared/message-rows.js';
 import locales from '../../client/locales/index.js';
 
 function message(id: string): MailMessage {
@@ -36,11 +40,15 @@ function message(id: string): MailMessage {
   };
 }
 
+function row(id: string): MailMessageListRow {
+  return mailMessageListRow([message(id)]);
+}
+
 async function setup(locale = 'en-US', page = <MailWorkspacePage />) {
   const list = vi
     .fn<(query: URLSearchParams) => unknown | Promise<unknown>>()
     .mockResolvedValue({
-      data: [message('first')],
+      data: [row('first')],
       meta: { total: 2, nextPageToken: 'page-2' },
     });
   const detail = vi
@@ -51,10 +59,9 @@ async function setup(locale = 'en-US', page = <MailWorkspacePage />) {
     namespace: MAIL_PLUGIN_NS,
     locale,
     fetch: answerApi(({ path, query }) => {
-      // The sidebar's counts read one-row pages; they are not the list.
-      if (path === 'mail/messages' && query.pageSize === '1')
-        return { data: [], meta: { total: 0 } };
-      if (path === 'mail/messages')
+      // The sidebar's counts read pages of messages; they are not the list.
+      if (path === 'mail/messages') return { data: [], meta: { total: 0 } };
+      if (path === 'mail/conversations')
         return list(
           new URLSearchParams(
             Object.entries(query).flatMap(([key, value]) =>
@@ -130,7 +137,7 @@ describe('participant workspace filter through the application API client', () =
   it('resets real pagination and selection on edit and clear, and keeps keyword search independent', async () => {
     const { list } = await setup();
     list.mockResolvedValueOnce({
-      data: [message('second')],
+      data: [row('second')],
       meta: { total: 2 },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
@@ -165,7 +172,7 @@ describe('participant workspace filter through the application API client', () =
     );
     expect(lastQuery(list).get('q')).toBe('alice@example.com');
     list.mockResolvedValueOnce({
-      data: [message('second')],
+      data: [row('second')],
       meta: { total: 2 },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
@@ -198,7 +205,7 @@ describe('participant workspace filter through the application API client', () =
     // Neither an old page nor a reader may arrive during the debounce window.
     await act(async () => {
       stalePage.resolve({
-        data: [message('stale-page')],
+        data: [row('stale-page')],
         meta: { nextPageToken: 'stale-token' },
       });
       staleDetail.resolve({ data: message('stale-detail') });
@@ -220,7 +227,7 @@ describe('participant workspace filter through the application API client', () =
     );
     const invalidCount = list.mock.calls.length;
     await act(async () => {
-      staleList.resolve({ data: [message('stale-list')] });
+      staleList.resolve({ data: [row('stale-list')] });
     });
     await debounce();
     expect(list).toHaveBeenCalledTimes(invalidCount);
@@ -255,7 +262,7 @@ describe('participant workspace filter through the application API client', () =
     await screen.findByRole('button', { name: /first/ });
     await act(async () => {
       pending.resolve({
-        data: [message('stale-cleared-filter')],
+        data: [row('stale-cleared-filter')],
         meta: { nextPageToken: 'stale-page' },
       });
     });

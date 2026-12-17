@@ -327,6 +327,8 @@ export interface ConfigurationHealth {
 export interface ConfiguredPermissionSet {
   key: string;
   title?: PermissionSet['title'];
+  /** The set is its owner's implementation detail, such as a system key's own set, not a role. */
+  hidden?: boolean;
   /** The principal itself for a direct assignment, else an inherited subject. */
   sources: readonly AuthorizationSubject[];
 }

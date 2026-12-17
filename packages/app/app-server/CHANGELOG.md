@@ -1,5 +1,35 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.23
+
+### Patch Changes
+
+- ed9e0cb: Back up and restore only the configured KingbaseES schema, defaulting to public. Install matching sys_dump, sys_restore and ksql clients on the runtime node. The backup capabilities JSON now includes result.kingbase. Rebuild older applications with the updated CLI, server and backup library before deploying, backing up or restoring them on a new Host.
+- Updated dependencies [ed9e0cb]
+  - @nocobase/backup@0.1.0-beta.4
+
+## 5.0.0-beta.22
+
+### Minor Changes
+
+- eb4004e: Allow server plugins to declare configuration variants with isolated validation, redaction and storage policies. Add named entry helpers for settings routes and expose variant fields and write targets in configuration manifest and explain output.
+
+### Patch Changes
+
+- 88259c1: Support `requiresAll` on CLI routes so the manifest and the default agent policy check every required action alongside the primary action and any alternatives.
+- 56e12f7: Allow writes to plugin configuration fields through their aliases while enforcing the original field’s write permissions, deployment locks and secret policy.
+- 56e12f7: Use shared named entry operations for Mailbox settings and prevent deletion of saved Providers when a deployment lock takes effect. Custom routes calling `buildMailSettingsOverview()` now pass `providerInspections` from `namedEntryConfig(config, 'mail.providers').inspect()` in place of `providerGroup` and `locked`.
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- e7729f6: Support membership filters in repository queries and access policies so large identifier sets can be matched without a separate equality check for every identifier.
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+  - @nocobase/db@1.0.0-beta.35
+  - @nocobase/db-mssql@0.1.0-beta.11
+  - @nocobase/db-mysql@0.1.0-beta.10
+  - @nocobase/db-oracle@0.1.0-beta.8
+  - @nocobase/db-postgres@0.1.0-beta.9
+  - @nocobase/db-sqlite@0.1.0-beta.8
+
 ## 5.0.0-beta.21
 
 ### Minor Changes

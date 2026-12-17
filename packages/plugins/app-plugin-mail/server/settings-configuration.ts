@@ -1,12 +1,14 @@
 import type { AuthSession } from '@nocobase/app-plugin-authentication';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
-import type {
-  AppConfigAccessor,
-  AppIdentityConfig,
+import {
+  commitNamedEntryChanges,
+  namedEntryConfig,
+  planLeafPatch,
+  type AppConfigAccessor,
+  type AppIdentityConfig,
 } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { ApiError } from '@nocobase/app-server/router';
-import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
 
 import {
   resolveMailConfig,
@@ -18,11 +20,7 @@ import {
   providerDisplayName,
 } from './provider-settings.js';
 import { MailError, mailFailedPrecondition } from './services/errors.js';
-import {
-  buildMailSettingsOverview,
-  isRuntimeProvider,
-  mailProviderItems,
-} from './settings-overview.js';
+import { buildMailSettingsOverview } from './settings-overview.js';
 import {
   mailAssemblyInfoToken,
   mailProviderRegistryToken,
@@ -101,8 +99,10 @@ export async function readMailSettingsOverview(
             storeEnabled: writable.status().store.name !== 'none',
             canManage,
           },
-          providerGroup: providerGroup(writable),
-          locked: config.get<readonly string[]>('config.locked') ?? [],
+          providerInspections: namedEntryConfig(
+            writable,
+            'mail.providers',
+          ).inspect(),
           providerTypes: addableTypes(writable, container),
         }
       : {}),
@@ -112,16 +112,11 @@ export async function readMailSettingsOverview(
 /** Saves a new Provider, and tells the name it is saved under. One in use, or a title another has, is refused. */
 export async function createMailSettingsProvider(
   app: SettingsApplication,
-  {
-    name: requestedName,
-    title,
-    type,
-    enabled,
-    ...settings
-  }: MailCreateSettingsProviderInput,
+  { name: requestedName, ...entry }: MailCreateSettingsProviderInput,
   actor: string,
 ): Promise<{ readonly name: string; readonly change: MailSettingsChange }> {
   const providers = providersOf(app);
+  const { type, title } = entry;
   const name = requestedName ?? generatedName(type, providers);
   if (Object.hasOwn(providers, name)) throw providerNameTaken('name');
   // Without a title, people see the name.
@@ -131,26 +126,13 @@ export async function createMailSettingsProvider(
     title === undefined ? 'name' : 'title',
   );
   const config = requireWritable(app.config);
-  const change = await saveChanges(
-    config,
-    {
-      changes: [
-        {
-          op: 'set',
-          path: providerPath(name),
-          value: {
-            type,
-            ...(title === undefined ? {} : { title }),
-            ...(enabled === undefined ? {} : { enabled }),
-            ...withoutEmpty(settings),
-          },
-        },
-      ],
-    },
-    config.revisions().store,
+  const entries = namedEntryConfig(config, 'mail.providers');
+  const plan = entries.planCreate(name, entry);
+  const result = await entries.commit(plan, {
+    expectedRevision: config.revisions().store,
     actor,
-  );
-  return { name, change };
+  });
+  return { name, change: mailSettingsChange(result) };
 }
 
 /**
@@ -167,11 +149,10 @@ export async function updateMailSettingsProvider(
   if (fields.title !== undefined)
     assertDisplayNameFree(providersOf(app), fields.title, 'title', name);
   const config = requireWritable(app.config);
-  return saveChanges(
-    config,
-    leafChanges(config, providerPath(name), fields),
-    revision,
-    actor,
+  const entries = namedEntryConfig(config, 'mail.providers');
+  const plan = entries.planPatch(name, fields);
+  return mailSettingsChange(
+    await entries.commit(plan, { expectedRevision: revision, actor }),
   );
 }
 
@@ -186,11 +167,16 @@ export async function deleteMailSettingsProvider(
 ): Promise<void> {
   requireProvider(app, name);
   const config = requireWritable(app.config);
-  if (!isRuntimeProvider(mailProviderItems(config.items(), name)))
-    throw mailFailedPrecondition(
-      'MAIL_PROVIDER_NOT_DELETABLE',
-      `"${name}" is configured by the deployment; disable it instead.`,
-    );
+  const entries = namedEntryConfig(config, 'mail.providers');
+  const plan = entries.planDelete(name);
+  if (!plan.ok) {
+    if (plan.reason === 'notFound') throw providerNotFound(name);
+    if (plan.reason === 'inDeployment' || plan.reason === 'protected')
+      throw mailFailedPrecondition(
+        'MAIL_PROVIDER_NOT_DELETABLE',
+        `"${name}" is configured by the deployment; disable it instead.`,
+      );
+  }
   const counts = await app.container
     .resolve(mailServiceToken)
     .countAccountsByProvider(context);
@@ -199,12 +185,15 @@ export async function deleteMailSettingsProvider(
       'MAIL_PROVIDER_IN_USE',
       `Accounts are still connected through "${name}".`,
     );
-  // Nothing but the store supplies it, so the removal always takes effect at once.
-  await saveChanges(
-    config,
-    { changes: [{ op: 'unset', path: providerPath(name) }] },
-    config.revisions().store,
-    context.actorId,
+  // Let the configuration service report a disabled store or locked path in its own terms.
+  await entries.commit(
+    plan.ok
+      ? plan
+      : {
+          changes: [{ op: 'unset', path: `mail.providers.${name}` }],
+          shadowed: [],
+        },
+    { expectedRevision: config.revisions().store, actor: context.actorId },
   );
 }
 
@@ -220,7 +209,7 @@ export async function updateMailRuntimeSettings(
   actor: string,
 ): Promise<MailSettingsChange> {
   const config = requireWritable(app.config);
-  const changes = leafChanges(config, 'mail', {
+  const plan = planLeafPatch(config, 'mail', {
     ...settings,
     automaticSyncIntervalMs: minutes ? minutes * 60_000 : minutes,
     // The page shows the path with the base path, which the configuration adds by itself.
@@ -231,7 +220,12 @@ export async function updateMailRuntimeSettings(
         ? oauthReturnUrl.slice(app.publicBasePath.length)
         : oauthReturnUrl,
   });
-  return saveChanges(config, changes, revision, actor);
+  return mailSettingsChange(
+    await commitNamedEntryChanges(config, plan, {
+      expectedRevision: revision,
+      actor,
+    }),
+  );
 }
 
 /** The Provider a write just saved, as the overview shows it. */
@@ -276,7 +270,13 @@ export async function toMailSettingsError(
   });
 }
 
-const providerPath = (name: string): string => `mail.providers.${name}`;
+function mailSettingsChange({
+  takesEffect,
+  hint,
+  shadowed,
+}: MailSettingsChange): MailSettingsChange {
+  return { takesEffect, hint, shadowed };
+}
 
 const providersOf = (app: SettingsApplication): MailConfig['providers'] =>
   app.config.get<MailConfig>('mail')?.providers ?? {};
@@ -381,124 +381,4 @@ function addableTypes(
       ? [{ type, label: definition.label }]
       : [];
   });
-}
-
-/**
- * Saves the changes and tells whether they are in use or what keeps them from it. Without any, the configuration still
- * checks the revision and that it has a store, and writes nothing.
- */
-async function saveChanges(
-  config: WritableConfig,
-  { changes, shadowed: kept = [] }: LeafChanges,
-  expectedRevision: string,
-  actor: string,
-): Promise<MailSettingsChange> {
-  const result = await config.update(changes, { expectedRevision, actor });
-  const shadowed = [...result.shadowed, ...kept];
-  if (kept.length)
-    return {
-      takesEffect: 'shadowed',
-      hint: `A higher layer keeps the value in use: ${shadowed
-        .map(({ path, variable }) =>
-          variable ? `${path} (${variable})` : path,
-        )
-        .join(', ')}. Remove that override to change it.`,
-      shadowed,
-    };
-  return {
-    takesEffect: result.takesEffect,
-    hint: changes.length ? result.hint : 'Nothing changed.',
-    shadowed,
-  };
-}
-
-interface LeafChanges {
-  readonly changes: readonly ConfigChange[];
-  /** Values that needed no saving, although something above the store keeps another one in use. */
-  readonly shadowed?: MailSettingsChange['shadowed'];
-}
-
-/** How the configuration shows a secret; sent back, it stands for the value already saved. */
-const REDACTED = '[redacted]';
-
-/**
- * One change per given leaf that differs from the value in use. `null` removes the saved value, and so does the value
- * config.yml or the code already gives, so the setting follows them again instead of keeping a copy.
- */
-function leafChanges(
-  config: WritableConfig,
-  path: string,
-  values: object,
-): LeafChanges {
-  // Unmasked, to compare secrets; without the environment, which a saved value neither replaces nor returns to.
-  const {
-    defaults,
-    deployment = [],
-    store = {},
-  } = config.layers({ redacted: false });
-  const bases = [
-    ...deployment.map((source) => source.values).reverse(),
-    defaults,
-  ];
-  const shadowed: { path: string; variable?: string }[] = [];
-  const changesOf = (parent: string, entries: object): ConfigChange[] =>
-    Object.entries(entries).flatMap(([key, value]): ConfigChange[] => {
-      const child = `${parent}.${key}`;
-      if (value === undefined || value === REDACTED) return [];
-      if (typeof value === 'object' && value !== null)
-        return changesOf(child, value as object);
-      const next = value as string | number | boolean | null;
-      const base = bases
-        .map((layer) => valueAt(layer, child))
-        .find((item) => item !== undefined);
-      if (next === null || next === base) {
-        if (config.isStored(child)) return [{ op: 'unset', path: child }];
-        const origin = config.provenance(child);
-        if (
-          (origin?.source === 'env' || origin?.source === 'runtime') &&
-          config.get(child) !== next
-        )
-          shadowed.push({
-            path: child,
-            ...(origin.source === 'env' && origin.variable
-              ? { variable: origin.variable }
-              : {}),
-          });
-        return [];
-      }
-      // A different saved value the environment hides is still replaced; with none saved, nothing is copied.
-      const saved = valueAt(store, child);
-      return next === config.get(child) &&
-        (saved === undefined || saved === next)
-        ? []
-        : [{ op: 'set', path: child, value: next }];
-    });
-  return { changes: changesOf(path, values), shadowed };
-}
-
-function valueAt(values: ConfigMap, path: string): unknown {
-  return path
-    .split('.')
-    .reduce<unknown>(
-      (value, key) =>
-        typeof value === 'object' && value !== null && Object.hasOwn(value, key)
-          ? (value as Readonly<Record<string, unknown>>)[key]
-          : undefined,
-      values,
-    );
-}
-
-/** A whole entry without the optional fields left empty, at any depth. */
-function withoutEmpty(values: object): ConfigMap {
-  const kept: Record<string, ConfigValue> = {};
-  for (const [key, value] of Object.entries(values) as [
-    string,
-    string | number | boolean | object | null | undefined,
-  ][]) {
-    if (value === undefined || value === null) continue;
-    const entry = typeof value === 'object' ? withoutEmpty(value) : value;
-    if (typeof entry !== 'object' || Object.keys(entry).length)
-      kept[key] = entry;
-  }
-  return kept;
 }

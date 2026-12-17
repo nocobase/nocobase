@@ -43,7 +43,7 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
-import { usesPostgres, postgresBackupRunner } from './backups.ts';
+import { schemaDialects, schemaBackupRunner } from './backups.ts';
 import { readHostRuntime } from './runtime.ts';
 import { HostManagementError } from './scopes.ts';
 import {
@@ -629,15 +629,17 @@ export class ManagedReconciler {
     definition: AppDefinition,
     content?: string,
   ): Promise<void> {
-    if (!(await usesPostgres(definition, content))) return;
+    const dialects = await schemaDialects(definition, content);
+    if (!dialects.size) return;
     const isolated =
       content !== undefined
         ? await this.volumes.writeIsolatedConfig(definition.id, content)
         : undefined;
     try {
-      await postgresBackupRunner(
+      await schemaBackupRunner(
         { registry: this.registry, volumesDir: this.volumes.volumesDir },
         isolated ? { ...definition, configPath: isolated } : definition,
+        dialects,
       );
     } finally {
       if (isolated) await this.volumes.releaseIsolatedConfig(isolated);

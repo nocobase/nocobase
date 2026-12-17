@@ -62,17 +62,18 @@ const DEFAULT_IDENTITY_SCHEMES: Readonly<Record<string, CliIdentity>> = {
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
-const REPOSITORY_ACTIONS: ReadonlySet<string> = new Set<RepositoryApiAction>([
-  'findMany',
-  'findOne',
-  'count',
-  'aggregate',
-  'groupBy',
-  'exists',
-  'createOne',
-  'updateOne',
-  'deleteOne',
-]);
+export const REPOSITORY_ACTIONS: ReadonlySet<string> =
+  new Set<RepositoryApiAction>([
+    'findMany',
+    'findOne',
+    'count',
+    'aggregate',
+    'groupBy',
+    'exists',
+    'createOne',
+    'updateOne',
+    'deleteOne',
+  ]);
 
 /** `issueId` → `issue-id`, `AiEmployee` → `ai-employee`. */
 export function kebabCase(value: string): string {

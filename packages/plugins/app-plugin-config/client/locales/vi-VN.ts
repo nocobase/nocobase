@@ -18,18 +18,19 @@ const viVN: ConfigClientResource = {
     },
   },
   item: {
-    unsaved: 'Chưa lưu',
     reset: 'Khôi phục mặc định',
     willReset: 'Sẽ khôi phục thành {{value}}',
   },
   settings: {
     shorthand:
-      'config.yml đặt {{path}} dưới dạng một giá trị duy nhất; hãy thay đổi tại đó.',
+      'config.yml đặt {{setting}} thành {{value}}. Xóa mục này trong config.yml để thay đổi tại đây.',
     leaveDescription: 'Các thay đổi chưa lưu sẽ bị mất.',
     leave: 'Bỏ và rời đi',
     loadFailed: 'Không thể tải cài đặt.',
-    savedNow: 'Đã lưu. Tải lại trang để thấy thay đổi.',
-    reloadPage: 'Tải lại',
+    saved: 'Đã lưu.',
+    savedReloading: 'Đã lưu. Đang tải lại trang để áp dụng thay đổi…',
+    savedRestart:
+      'Đã lưu. Thay đổi có hiệu lực sau khi ứng dụng khởi động lại.',
     pendingRestart:
       'Một số thay đổi đã lưu sẽ có hiệu lực sau khi ứng dụng khởi động lại.',
     invalid: 'Hãy kiểm tra các giá trị này: {{settings}}',
@@ -50,6 +51,7 @@ const viVN: ConfigClientResource = {
     basics: { title: 'Thông tin cơ bản' },
     brand: {
       title: 'Thương hiệu',
+      logo: 'Logo',
       appTitle: 'Tên ứng dụng',
       favicon: 'Biểu tượng tab trình duyệt',
       imagePlaceholder: '/logo.svg hoặc https://…',
@@ -63,13 +65,13 @@ const viVN: ConfigClientResource = {
     },
     appearance: {
       title: 'Chế độ màu và giao diện',
-      scheme: 'Chế độ màu',
+      scheme: 'Chế độ màu mặc định',
       schemes: {
         system: { title: 'Theo hệ thống' },
         light: { title: 'Sáng' },
         dark: { title: 'Tối' },
       },
-      theme: 'Giao diện',
+      theme: 'Giao diện mặc định',
       themes: { default: { title: 'Rộng rãi' }, compact: { title: 'Gọn' } },
     },
     layout: {

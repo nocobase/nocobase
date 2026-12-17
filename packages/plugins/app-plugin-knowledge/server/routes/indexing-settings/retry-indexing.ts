@@ -1,5 +1,6 @@
 import { type AuthorizationEnv } from '@nocobase/authorization/core';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -43,6 +44,7 @@ export function knowledgeRetryIndexingRoute(
       tags,
       summary: 'Retry failed work in the current Knowledge index',
       operationId: 'knowledgeRetryIndexing',
+      ...cliRoute({ command: 'kb indexing retry' }),
       description: 'Requires kb.indexing/rebuild.',
       responses: {
         202: dataResponse(KnowledgeIndexingReceiptSchema),

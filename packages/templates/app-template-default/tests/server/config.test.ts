@@ -23,6 +23,11 @@ import {
 } from '@nocobase/app-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import {
+  allowsCustomSidebarFooter,
+  appEdition,
+} from '../../client/lib/edition.js';
+import { clientConfig } from '../../server/config/client.js';
 import logging from '../../server/config/logging.js';
 import appRuntime from '../../server/runtime.ts';
 
@@ -360,9 +365,14 @@ describe('application config', () => {
         'client.app.watermark': false,
         'client.personalSettings.openMode': 'dialog',
         'client.systemSettings.entry': 'header',
-        'client.layout.sidebarFooter.title': 'Acme Cloud',
-        'client.layout.sidebarFooter.subtitle': 'Enterprise Platform',
-        'client.layout.sidebarFooter.href': 'https://example.com',
+        // The sidebar footer's own text, which only Professional and Enterprise applications declare.
+        ...(allowsCustomSidebarFooter(appEdition)
+          ? {
+              'client.layout.sidebarFooter.title': 'Acme Cloud',
+              'client.layout.sidebarFooter.subtitle': 'Enterprise Platform',
+              'client.layout.sidebarFooter.href': 'https://example.com',
+            }
+          : {}),
         'client.layout.sidebarVariant': 'floating',
         'i18n.defaultLocale': 'ja-JP',
         'logging.level': 'debug',
@@ -423,8 +433,6 @@ describe('application config', () => {
         'client.app.logo.light': 'javascript:alert(1)',
         'client.systemSettings.entry': 'unknown',
         'client.layout.sidebarVariant': 'unknown',
-        'client.layout.sidebarFooter.subtitle': 'Without a title',
-        'client.layout.sidebarFooter.href': 'javascript:alert(1)',
         'i18n.defaultLocale': 'bad tag',
         'logging.file.retentionDays': 0,
         'api.rateLimit.window': '30s',
@@ -440,21 +448,102 @@ describe('application config', () => {
         await expect(preview({ [path]: value })).rejects.toMatchObject({
           code: 'CONFIG_INVALID',
         });
-      for (const invalidHref of [
-        'https://',
-        'https://bad url',
-        'https://example.com/a b',
-        'https://user:pass@example.com',
-      ])
-        await expect(
-          preview({
-            'client.layout.sidebarFooter.title': 'Acme Cloud',
-            'client.layout.sidebarFooter.href': invalidHref,
-          }),
-        ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
     } finally {
       await runtime.scope.destroy();
     }
+  });
+
+  it('declares the sidebar footer’s own text only in Professional and Enterprise applications', async () => {
+    const footerPaths = [
+      'client.layout.sidebarFooter.title',
+      'client.layout.sidebarFooter.subtitle',
+      'client.layout.sidebarFooter.href',
+    ];
+    const open = async (
+      edition: 'ce' | 'pro' | 'ee',
+      client: Record<string, unknown> = {},
+    ) => {
+      const config = new AppConfig();
+      await config.loadAll();
+      config.mergeDefaults({ client });
+      config.defineSections(
+        defaultAppConfigs({ client: clientConfig(edition) }).sections!,
+      );
+      await config.attachStore(emptyStore);
+      return config;
+    };
+
+    for (const edition of ['pro', 'ee'] as const) {
+      const config = await open(edition);
+      const paths = new Set(config.items().map(({ path }) => path));
+      for (const path of footerPaths) {
+        expect(paths.has(path)).toBe(true);
+        expect(config.canWriteToStore(path)).toBe(true);
+      }
+      const preview = (values: Record<string, string>) =>
+        config.update(
+          Object.entries(values).map(([path, value]) => ({
+            op: 'set',
+            path,
+            value,
+          })),
+          { dryRun: true, expectedRevision: '0' },
+        );
+      expect(
+        (
+          await preview({
+            'client.layout.sidebarFooter.title': 'Acme Cloud',
+            'client.layout.sidebarFooter.href': 'https://example.com',
+          })
+        ).applied,
+      ).toEqual([
+        'client.layout.sidebarFooter.href',
+        'client.layout.sidebarFooter.title',
+      ]);
+      for (const invalid of [
+        { 'client.layout.sidebarFooter.subtitle': 'Without a title' },
+        { 'client.layout.sidebarFooter.href': 'javascript:alert(1)' },
+        ...[
+          'https://',
+          'https://bad url',
+          'https://example.com/a b',
+          'https://user:pass@example.com',
+        ].map((href) => ({
+          'client.layout.sidebarFooter.title': 'Acme Cloud',
+          'client.layout.sidebarFooter.href': href,
+        })),
+      ])
+        await expect(preview(invalid)).rejects.toMatchObject({
+          code: 'CONFIG_INVALID',
+        });
+    }
+
+    // Community keeps the NocoBase footer: nothing to change, and text left in config.yml neither stops a start nor
+    // becomes a setting the page offers.
+    const community = await open('ce', {
+      layout: { sidebarFooter: { subtitle: 'Without a title' } },
+    });
+    const items = new Map(community.items().map((item) => [item.path, item]));
+    for (const path of footerPaths) {
+      expect(community.canWriteToStore(path)).toBe(false);
+      if (items.has(path))
+        expect(items.get(path)).toMatchObject({
+          editable: false,
+          readonlyReason: 'notWritable',
+        });
+    }
+    expect(items.has('client.layout.sidebarFooter.subtitle')).toBe(true);
+    expect(
+      (await community.validate()).filter(({ path }) =>
+        path?.startsWith('client.layout.sidebarFooter'),
+      ),
+    ).toEqual([]);
+    // The same text is checked where the edition offers it.
+    await expect(
+      open('pro', {
+        layout: { sidebarFooter: { subtitle: 'Without a title' } },
+      }),
+    ).rejects.toThrow(/must be set when subtitle or href is configured/u);
   });
 
   it('exposes custom sidebar footer leaves and theme enum choices from config.example.yml', async () => {
@@ -468,13 +557,17 @@ describe('application config', () => {
       const items = new Map(
         runtime.config.items().map((item) => [item.path, item]),
       );
+      // As this application's edition allows.
+      const customFooter = allowsCustomSidebarFooter(appEdition);
       for (const footerPath of [
         'client.layout.sidebarFooter.title',
         'client.layout.sidebarFooter.subtitle',
         'client.layout.sidebarFooter.href',
       ]) {
-        expect(items.get(footerPath)?.editable).toBe(true);
-        expect(runtime.config.canWriteToStore(footerPath)).toBe(true);
+        expect(items.get(footerPath)?.editable).toBe(
+          customFooter ? true : undefined,
+        );
+        expect(runtime.config.canWriteToStore(footerPath)).toBe(customFooter);
       }
       expect(items.get('client.app.defaultTheme')?.enum).toEqual([
         'compact',

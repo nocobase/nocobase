@@ -165,10 +165,10 @@ export function MailGuideDialog({
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
-        className='max-w-3xl'
+        className='flex flex-col sm:max-w-3xl'
         closeLabel={t('pages.settings.close', { defaultValue: 'Close' })}
       >
-        <DialogHeader className='pr-10'>
+        <DialogHeader>
           <DialogTitle>
             {t('pages.settings.guide.title', {
               defaultValue: 'How to add or change Providers',
@@ -182,21 +182,27 @@ export function MailGuideDialog({
           </DialogDescription>
         </DialogHeader>
         <Tabs
-          className='mt-4'
+          className='min-h-0 min-w-0'
           onValueChange={(value) => onTabChange(String(value))}
           value={current}
         >
-          <TabsList className='max-w-full overflow-x-auto' variant='line'>
-            {tabs.map((key) => (
-              <TabsTrigger key={key} value={key}>
-                {titleOf(key)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <div className='max-w-full shrink-0 overflow-x-auto'>
+            <TabsList>
+              {tabs.map((key) => (
+                <TabsTrigger className='flex-none px-2.5' key={key} value={key}>
+                  {titleOf(key)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
           {tabs.map((key) => {
             const guide = content(key);
             return (
-              <TabsContent className='mt-4 space-y-4' key={key} value={key}>
+              <TabsContent
+                className='-mx-6 mt-2 -mb-5 min-h-0 space-y-4 overflow-y-auto px-6 pb-5'
+                key={key}
+                value={key}
+              >
                 {guide.steps.length ? (
                   <ol className='list-decimal space-y-1.5 pl-5 text-sm'>
                     {guide.steps.map((step) => (
@@ -280,8 +286,8 @@ function Snippet({
       <pre
         className={
           code
-            ? 'overflow-x-auto bg-foreground p-3 font-mono text-xs leading-5 text-background'
-            : 'whitespace-pre-wrap break-words p-3 font-mono text-xs leading-5'
+            ? 'overflow-x-auto bg-muted p-3 font-mono text-xs leading-relaxed'
+            : 'p-3 font-sans text-sm leading-relaxed break-words whitespace-pre-wrap'
         }
       >
         {value}

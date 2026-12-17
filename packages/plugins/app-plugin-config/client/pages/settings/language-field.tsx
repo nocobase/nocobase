@@ -10,7 +10,7 @@ import {
 
 import type { Translate } from '../../lib/format.js';
 import { fieldsOf, type SettingsFormProps } from './fields.js';
-import { LockNote, ResetButton, Unsaved } from './setting-field.js';
+import { LockNote, ResetButton } from './setting-field.js';
 import type { SettingsView } from './api.js';
 
 /** The language people who chose none of their own see; nothing where the application declares no such setting. */
@@ -37,7 +37,6 @@ export function LanguageField({
         <label htmlFor={id} className='text-xs font-medium'>
           {label}
         </label>
-        <Unsaved field={field} t={t} />
         <LockNote field={field} t={t} />
       </div>
       <div className='flex items-center gap-2'>

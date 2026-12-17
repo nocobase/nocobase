@@ -1,5 +1,31 @@
 # @nocobase/app-plugin-users
 
+## 2.0.0-beta.32
+
+### Patch Changes
+
+- e7729f6: Pass the request language to account removal hooks, export `idsScope` for record scopes that match a set of IDs, and document using the Organization plugin instead of a separate department table.
+- e7729f6: Keep the Users “My department” scope in sync with each person's primary department when live organization changes take effect.
+- Updated dependencies [5b4ae76]
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [05117b1]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/audit@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-client@4.0.0-beta.23
+  - @nocobase/app-plugin-notification@2.0.0-beta.22
+  - @nocobase/app-plugin-authorization@1.0.0-beta.51
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/db@1.0.0-beta.35
+
 ## 2.0.0-beta.31
 
 ### Patch Changes

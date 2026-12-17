@@ -21,6 +21,7 @@ import {
   MailSyncPolicyFields,
 } from '../../client/components/index.js';
 import { formatMailListTime } from '../../client/lib/mail-format.js';
+import { mailMessageListRow } from '../../shared/message-rows.js';
 import type {
   MailAccountView,
   MailMessageSummary,
@@ -306,7 +307,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           noSubject: '(no subject)',
           unknownSender: 'Unknown sender',
         }}
-        messages={[message]}
+        rows={[mailMessageListRow([message])]}
         onSelect={vi.fn()}
       />,
     );
@@ -314,6 +315,56 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(screen.getByRole('region', { name: 'Messages' })).toHaveClass(
       'h-full',
       'overflow-y-auto',
+    );
+    // The open control's ::after covers the whole row. Any translate on press, even a zero one, makes the control the
+    // containing block, so the pressed area shrinks to the subject and a click elsewhere on the row is lost.
+    const open = screen.getByRole('button', { name: 'A message' });
+    expect(open).toHaveClass('after:inset-0');
+    expect(open.className).not.toMatch(/translate-(?:x|y)-/);
+  });
+
+  it('still groups the messages it is given into one row per conversation', () => {
+    const message = (id: string, read: boolean): MailMessageSummary => ({
+      id,
+      accountId: 'account-1',
+      providerMessageId: id,
+      conversationId: 'thread-1',
+      folderIds: ['INBOX'],
+      labelIds: [],
+      to: [],
+      cc: [],
+      bcc: [],
+      subject: 'Project update',
+      read,
+      starred: false,
+      draft: false,
+      hasAttachments: false,
+      todo: false,
+    });
+    const toggleRead = vi.fn();
+
+    render(
+      <MailMessageList
+        labels={{
+          empty: 'No messages',
+          noSubject: '(no subject)',
+          unknownSender: 'Unknown sender',
+        }}
+        messages={[message('newer', true), message('older', false)]}
+        onSelect={vi.fn()}
+        quickActions={{ toggleRead }}
+      />,
+    );
+
+    expect(
+      screen.getAllByRole('button', { name: 'Project update' }),
+    ).toHaveLength(1);
+    expect(
+      screen.getByLabelText('2 messages in this conversation'),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark read' }));
+    expect(toggleRead).toHaveBeenCalledWith(
+      expect.objectContaining({ subjectCount: 2 }),
     );
   });
 
@@ -364,7 +415,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           star: 'Star',
           archive: 'Archive',
         }}
-        messages={[message]}
+        rows={[mailMessageListRow([message])]}
         onSelect={onSelect}
         selectedMessageId='message-1'
         checkedKeys={new Set()}
@@ -446,7 +497,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           noSubject: '(no subject)',
           unknownSender: 'Unknown sender',
         }}
-        messages={[message]}
+        rows={[mailMessageListRow([message])]}
         onSelect={vi.fn()}
       />,
     );
@@ -811,7 +862,8 @@ describe('[UI][SEC] mail client components and capability states', () => {
     });
   });
 
-  it('switches mailbox sidebar views and provider folders', () => {
+  it('switches mailbox sidebar views and provider folders', async () => {
+    const user = userEvent.setup();
     const onFolderChange = vi.fn();
     const onLabelChange = vi.fn();
     const onSmartViewChange = vi.fn();
@@ -826,6 +878,14 @@ describe('[UI][SEC] mail client components and capability states', () => {
             address: 'user@example.com',
             scopes: [],
             status: 'active',
+          },
+          {
+            id: 'account-2',
+            userId: 'user-1',
+            provider: { type: 'gmail', name: 'google' },
+            address: 'expired.account@example.com',
+            scopes: [],
+            status: 'reauthorizationRequired',
           },
         ]}
         folders={[
@@ -885,6 +945,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           folders: 'Folders',
           accounts: 'Accounts',
           labels: 'Labels',
+          needsReauthorization: 'Needs reauthorization',
           folderNames: {
             inbox: 'Inbox',
             sent: 'Sent',
@@ -932,6 +993,19 @@ describe('[UI][SEC] mail client components and capability states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Customers' }));
     expect(onFolderChange).toHaveBeenCalledTimes(1);
     expect(onLabelChange).toHaveBeenCalledWith('label-1');
+
+    // An address keeps one line of its own, whole in its title; an account's status is a second line under it.
+    await user.click(screen.getByRole('combobox', { name: 'Account' }));
+    const expired = await screen.findByRole('option', {
+      name: /expired\.account@example\.com/,
+    });
+    expect(expired).toHaveAttribute('title', 'expired.account@example.com');
+    expect(
+      within(expired).getByText('expired.account@example.com'),
+    ).toHaveClass('truncate');
+    expect(within(expired).getByText('Needs reauthorization')).toHaveClass(
+      'text-muted-foreground',
+    );
   });
 
   it.each([

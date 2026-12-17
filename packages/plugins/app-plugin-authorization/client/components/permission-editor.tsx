@@ -71,6 +71,7 @@ import {
   applyQuickSet,
   applyQuickSetMany,
   quickSelection,
+  quickToggle,
   quickSetManyRemovals,
   enableDefaults,
   menuActionCount,
@@ -2264,7 +2265,7 @@ export function PermissionEditor({
     // View sits first among the operations, its data scope right beside it.
     const actions = [...basic, ...business];
     const status = objectStatus(object, value.grants);
-    const selection = quickSelection([object], value.grants);
+    const selection = quickSelection([object], value.grants, allObjects);
     const settable = object.actions.some(
       (action) => !action.risk && !action.managed,
     );
@@ -2303,7 +2304,7 @@ export function PermissionEditor({
             disabled={readOnly || !settable}
             className={cn('mt-0.5', SELECT_BOX)}
             onCheckedChange={() =>
-              quick(object, selection === 'all' ? 'none' : 'all')
+              quick(object, quickToggle([object], value.grants, allObjects))
             }
           />
           <div className='grid min-w-0 content-start gap-0.5'>
@@ -2443,7 +2444,7 @@ export function PermissionEditor({
     const entryObject = page.objects[0];
     const entryOn = Boolean(entry && value.grants[entry.id]);
     const status = objectStatus(settingsPageObject(page), value.grants);
-    const selection = quickSelection(page.objects, value.grants);
+    const selection = quickSelection(page.objects, value.grants, allObjects);
     const settable = page.objects.some((object) =>
       object.actions.some((action) => !action.risk && !action.managed),
     );
@@ -2501,7 +2502,7 @@ export function PermissionEditor({
             onCheckedChange={() =>
               quickMany(
                 page.objects,
-                selection === 'all' ? 'none' : 'all',
+                quickToggle(page.objects, value.grants, allObjects),
                 page.label,
               )
             }
@@ -2676,7 +2677,7 @@ export function PermissionEditor({
               (page) => (page.group ?? '') === group,
             );
             const targets = members.flatMap((page) => page.objects);
-            const selection = quickSelection(targets, value.grants);
+            const selection = quickSelection(targets, value.grants, allObjects);
             const key = `settings:${group}`;
             const folded = settingsGrouped && Boolean(group) && isFolded(key);
             return (
@@ -2705,7 +2706,7 @@ export function PermissionEditor({
                         onCheckedChange={() =>
                           quickMany(
                             targets,
-                            selection === 'all' ? 'none' : 'all',
+                            quickToggle(targets, value.grants, allObjects),
                             group,
                           )
                         }
@@ -2790,18 +2791,18 @@ export function PermissionEditor({
                 <Checkbox
                   aria-label={words.selectAll}
                   title={words.quickAllHint}
-                  checked={quickSelection(objects, value.grants) === 'all'}
+                  checked={
+                    quickSelection(objects, value.grants, allObjects) === 'all'
+                  }
                   indeterminate={
-                    quickSelection(objects, value.grants) === 'some'
+                    quickSelection(objects, value.grants, allObjects) === 'some'
                   }
                   disabled={readOnly}
                   className={SELECT_BOX}
                   onCheckedChange={() =>
                     quickMany(
                       objects,
-                      quickSelection(objects, value.grants) === 'all'
-                        ? 'none'
-                        : 'all',
+                      quickToggle(objects, value.grants, allObjects),
                       words.selectAll,
                     )
                   }
@@ -2820,7 +2821,7 @@ export function PermissionEditor({
             const shown = shownObjects.filter(
               (object) => groupOf(object) === group,
             );
-            const selection = quickSelection(members, value.grants);
+            const selection = quickSelection(members, value.grants, allObjects);
             const key = `objects:${group}`;
             const folded = grouped && isFolded(key);
             return (
@@ -2849,7 +2850,7 @@ export function PermissionEditor({
                         onCheckedChange={() =>
                           quickMany(
                             members,
-                            selection === 'all' ? 'none' : 'all',
+                            quickToggle(members, value.grants, allObjects),
                             group,
                           )
                         }

@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { MailMessage } from '../mail-client.js';
 import { useMailClient } from '../runtime.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert.js';
 import { Button } from './ui/button.js';
 import { MailTextBody } from './mail-text-body.js';
 import { MailHtmlBody } from './mail-html-body.js';
@@ -59,11 +60,8 @@ function IncompleteContent({
   return (
     <div className='space-y-3'>
       {incomplete ? (
-        <div
-          className='rounded-lg border border-border bg-muted p-3 text-sm'
-          role='status'
-        >
-          <p>
+        <Alert role='status'>
+          <AlertTitle>
             {current.contentError === 'IMAP_DETAIL_BODY_TOO_LARGE'
               ? t('content.tooLarge')
               : canRetry
@@ -76,17 +74,17 @@ function IncompleteContent({
                     defaultValue:
                       'The body has not finished downloading. It can be read after the member’s next synchronization.',
                   })}
-          </p>
+          </AlertTitle>
           {current.size !== undefined ? (
-            <p className='text-muted-foreground'>
+            <AlertDescription>
               {t('content.size', {
                 size: (current.size / 1024 / 1024).toFixed(1),
               })}
-            </p>
+            </AlertDescription>
           ) : null}
           {canRetry ? (
             <Button
-              className='mt-2'
+              className='mt-1 w-fit'
               disabled={
                 busy || current.contentError === 'IMAP_DETAIL_BODY_TOO_LARGE'
               }
@@ -97,11 +95,11 @@ function IncompleteContent({
             </Button>
           ) : null}
           {error ? (
-            <p className='mt-2 text-destructive' role='alert'>
+            <p className='text-destructive' role='alert'>
               {t('content.retryFailed')}
             </p>
           ) : null}
-        </div>
+        </Alert>
       ) : null}
       {current.html ? (
         <MailHtmlBody message={current} title={title} />

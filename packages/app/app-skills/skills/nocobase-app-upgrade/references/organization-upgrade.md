@@ -1,6 +1,6 @@
 # Organization first install
 
-Use this reference when TARGET adds `@nocobase/app-plugin-organization` to the Default template and the application does not register it yet. The template enables it for new applications only. An existing application keeps working without it until its source registers the plugin.
+Use this reference when an application adopts `@nocobase/app-plugin-organization` on demand or upgrades across a version that registered it in the Default template. The Default template does not preinstall or enable `@nocobase/app-plugin-organization` in new applications; an existing application that already uses it keeps the dependency and registrations in its own source across template upgrades.
 
 ## Register the plugin
 

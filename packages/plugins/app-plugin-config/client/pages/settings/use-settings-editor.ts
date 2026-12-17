@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { errorToastOptions, useToaster } from '@nocobase/app-client';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { APPEARANCE_FIELDS } from '../../../shared/settings.js';
-import { useLoad } from '../../lib/format.js';
+import { useConfigTranslation, useLoad } from '../../lib/format.js';
+import { reloadPage } from '../../lib/reload.js';
 import type { ConfigDraft, SettingsFormProps } from './fields.js';
 import {
   readFailure,
@@ -11,10 +13,8 @@ import {
   type SettingsView,
 } from './api.js';
 
-/** Why a save was refused: someone saved first, values the server does not accept, or anything else. */
-export type SaveFailure =
-  | { readonly kind: 'conflict' | 'failed' }
-  | { readonly kind: 'invalid'; readonly paths: readonly string[] };
+/** How long the toast that announces a reload stays before the page reloads, long enough to be read. */
+const RELOAD_DELAY = 2000;
 
 export interface SettingsEditor {
   readonly view: SettingsView | undefined;
@@ -25,9 +25,6 @@ export interface SettingsEditor {
   readonly discard: () => void;
   readonly save: () => Promise<void>;
   readonly saving: boolean;
-  readonly failure: SaveFailure | undefined;
-  /** When the last save takes effect, until something changes again. */
-  readonly saved: ConfigTakesEffect | undefined;
   /** A stored value waits for the application to restart. */
   readonly pendingRestart: boolean;
 }
@@ -40,8 +37,15 @@ function lockShadowed(item: ConfigItemView): ConfigItemView {
 }
 
 /** Loads the settings and keeps the unsaved changes until they are saved together or discarded. */
-export function useSettingsEditor(): SettingsEditor {
+export function useSettingsEditor({
+  titleOf,
+}: {
+  /** What a setting is called, for the values a save was refused for. */
+  readonly titleOf: (path: string) => string;
+}): SettingsEditor {
   const api = useSettingsApi();
+  const toaster = useToaster();
+  const { t } = useConfigTranslation();
   const load = useLoad(() => api.read());
   const [drafts, setDrafts] = useState<Readonly<Record<string, ConfigDraft>>>(
     {},
@@ -52,15 +56,14 @@ export function useSettingsEditor(): SettingsEditor {
     readonly view: SettingsView;
   }>();
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<SaveFailure>();
-  const [saved, setSaved] = useState<ConfigTakesEffect>();
+  // A page left before the reload is due does not reload the one opened next.
+  const reloadTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(reloadTimer.current), []);
   const view = answer && answer.over === load.data ? answer.view : load.data;
   const items = useMemo(() => view?.items.map(lockShadowed) ?? [], [view]);
   const changes = Object.keys(drafts).length;
 
   const onDraft = (path: string, change: ConfigDraft | undefined) => {
-    setSaved(undefined);
-    setFailure(undefined);
     setDrafts((current) => {
       const { [path]: _previous, ...rest } = current;
       return change ? { ...rest, [path]: change } : rest;
@@ -77,24 +80,57 @@ export function useSettingsEditor(): SettingsEditor {
       }),
     );
     setSaving(true);
-    setFailure(undefined);
     try {
       const result = await api.update(view.revision, values);
       setAnswer({ over: load.data, view: result });
       setDrafts({});
-      setSaved(result.takesEffect);
+      announceSaved(result.takesEffect);
     } catch (error) {
       const { reason, paths } = readFailure(error);
       if (reason === 'CONFIG_REVISION_CONFLICT') {
         // The changes stay and apply to the settings as they are now, once the person saves again.
-        setFailure({ kind: 'conflict' });
+        toaster.show({
+          type: 'error',
+          title: t('settings.conflict'),
+          ...errorToastOptions(error),
+        });
         load.reload();
       } else if (reason === 'CONFIG_INVALID')
-        setFailure({ kind: 'invalid', paths });
-      else setFailure({ kind: 'failed' });
+        toaster.show({
+          type: 'error',
+          title: t('settings.invalid', {
+            settings: paths.map(titleOf).join(', '),
+          }),
+          ...errorToastOptions(error),
+        });
+      else
+        toaster.show({
+          type: 'error',
+          title: t('save.failed'),
+          ...errorToastOptions(error),
+        });
     } finally {
       setSaving(false);
     }
+  };
+
+  /** Says the save went through, and reloads the page when that is what shows the change. */
+  const announceSaved = (takesEffect: ConfigTakesEffect) => {
+    if (takesEffect === 'now') {
+      toaster.show({
+        type: 'success',
+        title: t('settings.savedReloading'),
+        duration: 0,
+      });
+      reloadTimer.current = setTimeout(reloadPage, RELOAD_DELAY);
+      return;
+    }
+    toaster.show({
+      type: 'success',
+      title: t(
+        takesEffect === 'shadowed' ? 'settings.saved' : 'settings.savedRestart',
+      ),
+    });
   };
 
   return {
@@ -108,14 +144,9 @@ export function useSettingsEditor(): SettingsEditor {
       canEdit: !saving && view?.canManage === true && view.storeEnabled,
     },
     changes,
-    discard: () => {
-      setDrafts({});
-      setFailure(undefined);
-    },
+    discard: () => setDrafts({}),
     save,
     saving,
-    failure,
-    saved,
     pendingRestart: items.some((item) => item.pendingValue !== undefined),
   };
 }

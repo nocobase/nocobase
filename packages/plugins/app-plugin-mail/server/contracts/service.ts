@@ -53,6 +53,7 @@ import type {
   MailUpdateMessageLabelsInput,
   MailUploadAttachmentInput,
 } from '../../shared/mail.js';
+import type { MailMessageListRow } from '../../shared/message-rows.js';
 
 /**
  * Server facade for consuming Mail operations from another application plugin.
@@ -281,6 +282,11 @@ export interface MailService {
     context: MailOperationContext,
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>>;
+  /** The caller's list rows, one per conversation or message outside one, paged and counted by row. */
+  listConversations(
+    context: MailOperationContext,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>>;
   retryMessageContent(
     context: MailOperationContext,
     accountId: string,

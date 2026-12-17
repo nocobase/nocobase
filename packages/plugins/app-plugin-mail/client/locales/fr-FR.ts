@@ -22,13 +22,9 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Pagination',
-    page: 'Page {{page}} · {{pageSize}} par page',
     total: 'Enregistrements {{count}}',
     pageSize: 'Lignes par page',
-    perPage: '{{count}} par page',
     selectPage: 'Page {{page}}',
-    jumpTo: 'Aller à la page',
-    go: 'Allez',
     pageOf: 'Page {{page}} sur {{pageCount}}',
     firstPage: 'Première page',
     lastPage: 'Dernière page',
@@ -50,7 +46,7 @@ const frFR: LocaleResource<typeof enUS> = {
     refresh: 'Actualiser',
   },
   workspace: {
-    pagination: 'Pages de messages',
+    pagination: 'Pages de conversations',
     pageNumber: 'Page {{page}}',
     pageRange: '{{start}}-{{end}} de {{total}}',
     noResults: '0 résultats',
@@ -59,9 +55,6 @@ const frFR: LocaleResource<typeof enUS> = {
     filter: 'Filtre',
     loadingConversation: 'Chargement de la conversation…',
     noMatchingAccounts: 'Aucun compte correspondant',
-    participantHint: 'Affiche les e-mails envoyés ou reçus par cette personne.',
-    participantDomainHint:
-      'Saisissez une adresse complète, ou @domaine pour toutes les personnes de ce domaine.',
     removeParticipantFilter: 'Retirer le filtre de participant {{value}}',
     selectMessageHint:
       'Choisissez une conversation dans la liste, ou affinez avec Filtre.',
@@ -125,7 +118,6 @@ const frFR: LocaleResource<typeof enUS> = {
     keepEditing: 'Continuer à éditer',
     closeDraftTitle: 'Fermer ce message ?',
     discardChanges: 'Annuler les modifications non enregistrées',
-    dismiss: 'Rejeter',
     accepted: "Message en file d'attente pour livraison.",
     loadedCount: '{{count}} chargé',
     mailboxNavigation: 'Boîtes aux lettres et dossiers',
@@ -168,6 +160,7 @@ const frFR: LocaleResource<typeof enUS> = {
     noAccounts:
       'Connectez une boîte mail dans Mes boîtes mail pour afficher les messages synchronisés.',
     empty: 'Aucun message ne correspond à cette vue de boîte aux lettres.',
+    emptyFolder: 'Aucun message dans ce dossier.',
     selectMessage: 'Sélectionnez un message pour le lire.',
     conversation: 'Messages {{count}} dans cette conversation',
     subjectCount: 'Messages {{count}} dans cette conversation',
@@ -182,8 +175,8 @@ const frFR: LocaleResource<typeof enUS> = {
     archive: 'Archiver',
     delete: 'Supprimer',
     permanentlyDelete: 'Supprimer définitivement',
-    permanentlyDeleteConfirm:
-      'Supprimer définitivement ce message ? Cette action ne peut pas être annulée.',
+    permanentlyDeleteConfirm: 'Supprimer définitivement ce message ?',
+    permanentlyDeleteDescription: 'Cette action ne peut pas être annulée.',
     download: 'Télécharger',
     downloadOriginal: 'Télécharger l’original',
     downloadOriginalFailed: 'Impossible de télécharger le message original.',
@@ -248,7 +241,9 @@ const frFR: LocaleResource<typeof enUS> = {
       removeLink: 'Supprimer le lien',
       invalidAddress: 'Saisissez une adresse commençant par https://.',
     },
-    scheduledAt: 'Envoyer plus tard (facultatif)',
+    scheduledAt: "Date et heure d'envoi",
+    scheduledTime: 'Heure',
+    scheduledAtPast: "Choisissez une heure d'envoi dans le futur.",
     scheduleSendToggle: "Programmer l'envoi",
     scheduledAtRequired: "Choisissez une heure d'envoi.",
     cancel: 'Annuler',
@@ -300,14 +295,13 @@ const frFR: LocaleResource<typeof enUS> = {
     defaultSignature: 'Signature par défaut',
     noSignature: 'Aucune signature',
     templateReplaceConfirm:
-      'Ceci remplace le sujet et le corps du message existants. Continuer?',
+      "Remplacer l'objet et le corps du message existants ?",
   },
   templates: {
     list: 'Modèles',
     loading: 'Chargement des modèles…',
     empty: "Aucun modèle pour l'instant.",
     emptyHint: 'Créez-en un pour le réutiliser dans le composer.',
-    formEyebrow: 'Configuration du modèle',
     new: 'Nouveau modèle',
     edit: 'Modifier le modèle',
     name: 'Nom du modèle',
@@ -316,8 +310,6 @@ const frFR: LocaleResource<typeof enUS> = {
     deleteDescription:
       'Cela supprime définitivement le modèle. Cette action ne peut pas être annulée.',
     deleting: 'Suppression…',
-    close: 'Fermer',
-    deleteAction: 'Supprimer {{name}}',
     add: 'Ajouter un modèle',
     save: 'Enregistrer le modèle',
     cancel: 'Annuler',
@@ -330,7 +322,6 @@ const frFR: LocaleResource<typeof enUS> = {
     loading: 'Chargement des étiquettes…',
     empty: "Pas encore d'étiquettes.",
     emptyHint: 'Créez-en un pour organiser les messages visuellement.',
-    formEyebrow: 'Configuration des étiquettes',
     new: 'Nouvelle étiquette',
     edit: "Modifier l'étiquette",
     name: "Nom de l'étiquette",
@@ -347,11 +338,9 @@ const frFR: LocaleResource<typeof enUS> = {
     deleting: 'Suppression…',
     delete: "Supprimer l'étiquette",
     editAction: 'Modifier {{name}}',
-    deleteAction: 'Supprimer {{name}}',
     deleteTitle: "Supprimer l'étiquette ?",
     deleteDescription:
       "Cela supprime l'étiquette et la supprime de tous les messages. Les messages ne seront pas supprimés.",
-    close: 'Fermer',
     colors: {
       slate: 'Ardoise',
       red: 'Rouge',
@@ -387,7 +376,7 @@ const frFR: LocaleResource<typeof enUS> = {
     goToAccounts: 'Aller à Comptes',
     signaturesNeedAccount:
       'Une signature appartient à un compte de messagerie. Connectez d’abord un compte.',
-    moreActions: 'Plus d’actions',
+    actionsFor: 'Actions pour {{name}}',
     showPassword: 'Afficher le mot de passe',
     hidePassword: 'Masquer le mot de passe',
   },
@@ -399,9 +388,6 @@ const frFR: LocaleResource<typeof enUS> = {
     authorizationFailure:
       "Le compte de messagerie n'a pas pu être connecté. Essayer à nouveau.",
     initialSync: {
-      title: 'Date de synchronisation initiale',
-      description:
-        'Choisissez la date de début de synchronisation initiale pour les nouveaux comptes. La date enregistrée de chaque compte est affichée dans la liste des comptes.',
       receivedAfter: 'Importer les messages reçus après',
       pickDate: 'Choisissez une date',
     },
@@ -484,8 +470,6 @@ const frFR: LocaleResource<typeof enUS> = {
       removeTitle: 'Supprimer le compte de messagerie ?',
       removeDescription:
         "Cela supprimera le courrier synchronisé, les dossiers, les signatures, les enregistrements de synchronisation et les données d'autorisation stockés dans cette application. Il ne supprimera pas le courrier de votre fournisseur.",
-      removeLocalDataNotice:
-        'Seules les données du compte local de cette application seront supprimées.',
       removeCancel: 'Annuler',
       removeConfirm: 'Supprimer le compte',
     },
@@ -495,7 +479,6 @@ const frFR: LocaleResource<typeof enUS> = {
       loading: 'Chargement des signatures…',
       empty: "Aucune signature pour l'instant.",
       emptyHint: 'Créez-en un pour un compte de messagerie connecté.',
-      formEyebrow: 'Configuration des signatures',
       new: 'Nouvelle signature',
       edit: 'Modifier la signature',
       cancel: 'Annuler',
@@ -515,7 +498,6 @@ const frFR: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Cela supprime définitivement la signature. Cette action ne peut pas être annulée.',
       deleting: 'Suppression…',
-      close: 'Fermer',
     },
     sendLogs: {
       eyebrow: 'Boîtes mail',
@@ -544,8 +526,6 @@ const frFR: LocaleResource<typeof enUS> = {
     accountsDescription:
       'Connectez-vous et gérez vos comptes de messagerie et choisissez quand commencer la synchronisation des messages.',
     connectedAccountsTitle: 'Comptes connectés',
-    connectedAccountsDescription:
-      'Gérer les comptes de messagerie et leurs dates de synchronisation initiale enregistrées.',
     connectedAccountsEmptyDescription:
       'Sélectionnez Connecter le compte pour connecter votre première boîte aux lettres.',
     associateAccount: 'Connecter le compte',

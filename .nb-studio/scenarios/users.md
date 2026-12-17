@@ -89,7 +89,7 @@ function: User management
   {
     "key": "users.revoke-sessions",
     "title": "An administrator revokes a user's sessions",
-    "expected": "A previously signed-in browser for that user is required to sign in again.",
+    "expected": "The confirmation says the account will be signed out on every browser and device and must sign in again. After confirming, a previously signed-in browser for that user is required to sign in again.",
     "permission": true
   },
   {
@@ -133,6 +133,11 @@ function: User management
     "expected": "The invitation page shows the username rule under Username. Entering zhang-san explains the reason under the field and sends nothing, a request sent directly is refused with 400 naming the username field, and the invitation stays open; a corrected username creates the account."
   },
   {
+    "key": "users.accept-invite-form-language",
+    "title": "An invited user fixes form problems after switching the page language",
+    "expected": "Name and Password are marked required with a red asterisk, while Email and Username are not. A missing name, a too-short password and a username already taken stay on screen after switching the page language and are shown in the newly chosen language."
+  },
+  {
     "key": "users.accept-invite-outcome-unknown",
     "title": "An invited user retries after losing the connection while accepting",
     "expected": "After the connection drops while accepting, the page keeps the input locked, says it could not confirm whether the account was created and offers Retry. Retry creates exactly one account; when the lost request had already accepted the invitation, the page says the account was created and offers Go to sign in instead of signing in automatically."
@@ -159,7 +164,7 @@ function: User management
   {
     "key": "users.self-and-last-admin",
     "title": "An administrator cannot delete themselves or disable the last superuser",
-    "expected": "Deleting one's own account is refused with a message that self-deletion is not allowed, and disabling or deleting the last remaining superuser is refused as the last assignment; both accounts stay enabled and can still sign in.",
+    "expected": "Deleting one's own account is refused with a message that self-deletion is not allowed, and disabling or deleting the last remaining superuser is refused as the last assignment; after that refusal the dialog keeps its reason, its confirm button can no longer be clicked and only Cancel closes it. Both accounts stay enabled and can still sign in.",
     "permission": true
   },
   {

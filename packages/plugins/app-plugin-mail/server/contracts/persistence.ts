@@ -26,6 +26,7 @@ import type {
   MailSyncRunStatus,
   MailTemplate,
 } from '../../shared/mail.js';
+import type { MailMessageListRow } from '../../shared/message-rows.js';
 import type {
   MailProviderFolderRemoval,
   MailProviderPushSubscription,
@@ -337,6 +338,11 @@ export interface MailStore {
   listAllMessages(
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>>;
+  /** The caller's list rows, one per conversation or message outside one, paged and counted by row. */
+  listConversations(
+    userId: string,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>>;
   getMessage(
     userId: string,
     accountId: string,

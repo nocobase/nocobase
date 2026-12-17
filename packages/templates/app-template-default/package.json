@@ -1,7 +1,7 @@
 {
   "name": "@nocobase/app-template-default",
   "displayName": "Default Template",
-  "version": "3.0.0-beta.7",
+  "version": "3.0.0-beta.9",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -10,7 +10,7 @@
   "packageManager": "pnpm@11.28.5",
   "nocobase": {
     "templateKind": "app",
-    "defaultTemplateVersion": "3.0.0-beta.7",
+    "defaultTemplateVersion": "3.0.0-beta.9",
     "cli": {
       "bin": "nocobase-app",
       "displayName": "NocoBase",
@@ -100,7 +100,6 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
-    "tar": "catalog:",
     "@xyflow/react": "^12.11.5",
     "elkjs": "^0.10.2",
     "@types/jsdom": "catalog:",
@@ -200,7 +199,6 @@
     "@nocobase/app-plugin-notification-providers": "workspace:*",
     "@nocobase/app-plugin-notification-web-push": "workspace:*",
     "@nocobase/app-plugin-scheduler": "workspace:*",
-    "@nocobase/app-plugin-organization": "workspace:*",
     "@nocobase/app-plugin-users": "workspace:*",
     "@nocobase/app-server": "workspace:*",
     "@nocobase/audit": "workspace:*",

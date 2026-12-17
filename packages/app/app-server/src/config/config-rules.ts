@@ -397,6 +397,21 @@ export function isFixedPath(path: string): boolean {
   return path.length > 0 && !path.includes('*');
 }
 
+export function matchesReadonlyRule(
+  rules: ConfigRules,
+  path: string,
+  match: ScopedVariantMatch | undefined,
+): boolean {
+  const canonical = match?.scoped && match.entryPath + '.' + match.field;
+  return rules.readonly.some(
+    (pattern) =>
+      matchesConfigPath(pattern, path) ||
+      (canonical &&
+        canonical !== path &&
+        matchesConfigPath(pattern, canonical)),
+  );
+}
+
 /** Explain why a configuration leaf cannot be changed through runtime configuration. */
 export function readonlyReason(
   rules: ConfigRules,
@@ -411,7 +426,10 @@ export function readonlyReason(
     (value === undefined &&
       (!isFixedPath(path) ||
         (!rules.writable.includes(path) &&
-          !(dynamic && variant?.status === 'field')) ||
+          !(
+            dynamic &&
+            (variant?.status === 'field' || variant?.status === 'alias')
+          )) ||
         variant?.status === 'entry' ||
         prefixes(path, false).some((parent) => {
           const ancestor = configValueAt(context.value, parent);
@@ -429,9 +447,9 @@ export function readonlyReason(
   if (
     (dynamic && !entryWritable(rules, dynamic.path, dynamic.variant.by)) ||
     (scoped?.scoped
-      ? !dynamic || !scoped.scoped.writable.includes(dynamic.field)
+      ? !dynamic || !scoped.scoped.writable.includes(scoped.field)
       : !rules.writable.some((pattern) => matchesConfigPath(pattern, path))) ||
-    rules.readonly.some((pattern) => matchesConfigPath(pattern, path))
+    matchesReadonlyRule(rules, path, scoped)
   )
     return 'notWritable';
   if (

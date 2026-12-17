@@ -103,6 +103,7 @@ export async function setConfigFile(
     ...Object.keys(file.config?.effective ?? {}),
     ...(await exampleSections(file.deploymentRootDir)),
   ]);
+  let proposed = previewVariantSelectors(file.config, changes);
   const warnings: string[] = [];
   const assignments = new Map(changes.map((change) => [change.path, change]));
   for (const [key, { value }] of assignments) {
@@ -110,7 +111,7 @@ export async function setConfigFile(
       !options.fromEnv &&
       !options.fromFile &&
       !options.stdin &&
-      containsSensitiveAssignment(key, value, file.config)
+      containsSensitiveAssignment(key, value, proposed)
     ) {
       warnings.push(
         `${key} looks like a secret and was given on the command line, where it stays in the shell history. Prefer --from-env.`,
@@ -133,7 +134,6 @@ export async function setConfigFile(
     );
   }
 
-  let proposed = previewVariantSelectors(file.config, changes);
   const requiresValidation =
     options.jsonValue || options.fromFile !== undefined || options.stdin;
   const publicPath = (key: string) => runtime?.config.publicPath(key) ?? key;
@@ -237,8 +237,11 @@ export async function setConfigFile(
   };
 }
 
+type VariantSnapshot = Pick<ConfigSnapshot, 'rules' | 'effective'> &
+  Partial<Pick<ConfigSnapshot, 'variables' | 'provenance'>>;
+
 function findVariant(
-  config: ConfigSnapshot,
+  config: VariantSnapshot,
   key: string,
 ): ConfigVariantMatch | undefined {
   const [section, ...parts] = key.split('.');
@@ -250,17 +253,22 @@ function findVariant(
 }
 
 function previewVariantSelectors(
-  config: ConfigSnapshot | undefined,
+  config: VariantSnapshot | undefined,
   assignments: Iterable<Assignment>,
-): ConfigSnapshot | undefined {
+): VariantSnapshot | undefined {
   if (!config) return undefined;
   const next = new Config({}, config.effective);
   for (const { path, value } of assignments) {
-    if (
-      !variableFor(config, path) &&
-      findVariant(config, path)?.status === 'selector'
-    )
-      next.set(path, value);
+    const variant = findVariant(config, path);
+    let key = path;
+    let selector = value;
+    if (variant?.status === 'entry' && isMapping(value)) {
+      if (!Object.hasOwn(value, variant.by)) continue;
+      key += '.' + variant.by;
+      selector = value[variant.by];
+    } else if (variant?.status !== 'selector') continue;
+    if (config.variables && variableFor(config, key)) continue;
+    next.set(key, selector);
   }
   return { ...config, effective: next.raw() };
 }
@@ -459,7 +467,10 @@ function parseJson(raw: string): ConfigValue {
 function containsSensitiveAssignment(
   key: string,
   value: ConfigValue,
-  config: Pick<ConfigSnapshot, 'rules'> | undefined,
+  config:
+    | (Pick<ConfigSnapshot, 'rules'> &
+        Partial<Pick<ConfigSnapshot, 'effective'>>)
+    | undefined,
 ): boolean {
   if (sensitivePath(key, config)) return true;
   if (Array.isArray(value))
@@ -481,7 +492,15 @@ export function checkSecretAssignments(
 ): void {
   if (options.fromEnv || options.literal) return;
   const environment = options.environment ?? process.env;
-  const config = runtime ? { rules: runtime.config.sectionRules() } : undefined;
+  const config = runtime
+    ? previewVariantSelectors(
+        {
+          rules: runtime.config.sectionRules(),
+          effective: runtime.config.raw(),
+        },
+        changes,
+      )
+    : undefined;
   function matchesVariable(key: string, value: ConfigValue): boolean {
     if (typeof value === 'string')
       return (

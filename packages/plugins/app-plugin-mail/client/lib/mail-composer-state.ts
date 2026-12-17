@@ -324,12 +324,6 @@ export function formatIdentity(identity: MailIdentity): string {
     : identity.address;
 }
 
-export function localDateTimeMinimum(): string {
-  const now = new Date(Date.now() + 60_000);
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 16);
-}
-
 export function formatBytes(size: number): string {
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${Math.ceil(size / 1024)} KB`;

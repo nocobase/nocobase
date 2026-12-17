@@ -2,6 +2,54 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-17.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.2)
+
+### 🎉 New Features
+
+- **[App foundation]** Plugins can add commands under another plugin's CLI topic and pages under its layout, and CLI help stays available when a target plugin is missing. ([#12212](https://github.com/nocobase/nocobase/pull/12212))
+
+### 🚀 Improvements
+
+- **[App host]** Restore only the files of a complete backup on an App Host, leaving its databases untouched. ([#12193](https://github.com/nocobase/nocobase/pull/12193))
+- **[CLI]** Application releases pack and install faster with native tar and optional pigz, and unsafe archive entries are rejected before extraction. ([#12210](https://github.com/nocobase/nocobase/pull/12210))
+- **[Organization]**
+  - Collapse Organization settings pages into a default-collapsed Organization submenu in System settings. ([#12224](https://github.com/nocobase/nocobase/pull/12224))
+  - Stop preinstalling and enabling the Organization plugin in new applications; install and register `@nocobase/app-plugin-organization` on demand. ([#12226](https://github.com/nocobase/nocobase/pull/12226))
+
+### 🐛 Bug Fixes
+
+- **[Agent runner]** ACP tasks now report exhausted quotas, and Antigravity shows usage by model group and retains token counts when interrupted. ([#12196](https://github.com/nocobase/nocobase/pull/12196))
+- **[Backup]** Back up and restore one KingbaseES tenant without changing other schemas in the same database. ([#12218](https://github.com/nocobase/nocobase/pull/12218))
+- **[Skills]** Prevent `pnpm install` from creating `node_modules` symlinks inside `.agents/skills/`, avoiding coding-agent startup timeouts when scanning skills. ([#12221](https://github.com/nocobase/nocobase/pull/12221))
+- **[Agents]** New chats in the side panel now default to the agent last used to start a conversation on My conversations, even after a reload. ([#12222](https://github.com/nocobase/nocobase/pull/12222))
+
+## [nocobase-v3-beta/2026-12-17.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.1)
+
+### 🎉 New Features
+
+- **[Organization]** Manage departments and members, assign roles to departments, and control which records users can access based on their department memberships. ([#12195](https://github.com/nocobase/nocobase/pull/12195))
+- **[Configuration]** Server plugins can add provider types with their own validation and secret fields, and operators can inspect available types and write targets in the CLI. ([#12201](https://github.com/nocobase/nocobase/pull/12201))
+- **[Agents]** Applications can link readable page records to new conversations, customize how links open, and start chats with the panel’s default agent or a specific Chat Agent ID. ([#12205](https://github.com/nocobase/nocobase/pull/12205))
+
+### 🚀 Improvements
+
+- **[App templates]** Flatten the settings sidebar by default with a collapsible AI submenu, replace the three-way settings menu style switcher with composable menu primitives (`item`, `submenu`, `group`, `divider`), and align settings sidebar row spacing with the main navigation. ([#12187](https://github.com/nocobase/nocobase/pull/12187))
+- **[Notifications]** Use the Insert variable menu beside the notification title or body to choose a variable by name and insert it in that field. ([#12191](https://github.com/nocobase/nocobase/pull/12191))
+- **[Skills]** Warn in `nocobase plugin register` and `plugin inspect` for deprecated plugins and stop guiding agents to install the deprecated approval and task center plugins. ([#12192](https://github.com/nocobase/nocobase/pull/12192))
+- **[Configuration]** With the central configuration page and read APIs removed, use System settings for appearance and mailboxes, and the local CLI for configuration and node status. ([#12197](https://github.com/nocobase/nocobase/pull/12197))
+- **[CLI]** Developers can require several permissions together so only eligible callers see a CLI command and agents need the same permissions to call it directly. ([#12204](https://github.com/nocobase/nocobase/pull/12204))
+- **[Agents]** The chat panel reopens where you left it after a reload, its conversation list opens the full-page list, unread conversations show one dot after the title, and applications can set the chat icon and translated tool names. ([#12206](https://github.com/nocobase/nocobase/pull/12206))
+
+### 🐛 Bug Fixes
+
+- **[App host]** App Host 404 responses no longer list management routes, and the CLI shows the Pro registry URL when a commercial database driver is missing. ([#12198](https://github.com/nocobase/nocobase/pull/12198))
+- **[Audit]** Audit logs now show permission set identifiers while masking access keys and signing keys by default. ([#12199](https://github.com/nocobase/nocobase/pull/12199))
+- **[Database]** Fixed PostgreSQL migrations that failed when a relation or an explicit index shared a column with a primary key or unique constraint. ([#12200](https://github.com/nocobase/nocobase/pull/12200))
+- **[Configuration]**
+  - On wide screens, the save bar on the Interface and appearance page now lines up with the form instead of stretching under the live preview. ([#12202](https://github.com/nocobase/nocobase/pull/12202))
+  - Provider settings now respect field locks when saved through an alias, and the CLI warns about newly sensitive values when switching provider types. ([#12208](https://github.com/nocobase/nocobase/pull/12208))
+- **[Organization]** The empty Members page's button now reads "Go to Departments", matching the page it opens. ([#12203](https://github.com/nocobase/nocobase/pull/12203))
+
 ## [nocobase-v3-beta/2026-12-16.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.3)
 
 ### 🎉 New Features

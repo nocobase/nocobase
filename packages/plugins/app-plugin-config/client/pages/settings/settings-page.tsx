@@ -1,6 +1,11 @@
-/** The frame of the settings page: the heading, what the last load or save came to, and the bar that saves. */
-import { AlertTriangle, CircleCheck, Info, RotateCw } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+/** The frame of the settings page: the heading, what the last load came to, and the bar that saves. */
+import { AlertTriangle, Info } from 'lucide-react';
+import {
+  useLayoutEffect,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -15,16 +20,11 @@ function Notice({
   action,
   children,
 }: {
-  readonly tone?: 'default' | 'destructive' | 'success';
+  readonly tone?: 'default' | 'destructive';
   readonly action?: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
-  const Icon =
-    tone === 'destructive'
-      ? AlertTriangle
-      : tone === 'success'
-        ? CircleCheck
-        : Info;
+  const Icon = tone === 'destructive' ? AlertTriangle : Info;
   return (
     <Alert
       variant={tone === 'destructive' ? 'destructive' : 'default'}
@@ -39,30 +39,51 @@ function Notice({
   );
 }
 
+/** The room kept between a control being edited and the save bar floating over the page. */
+const BAR_GAP = 16;
+
+/**
+ * Scrolls a control the floating save bar covers up to just above the bar, so what is being typed stays in view. The
+ * bar is sticky, which scrolling into view does not account for, so the control's bottom scroll margin stands in for it.
+ */
+function revealAbove(bar: HTMLElement | null, target: Element | null): void {
+  if (!bar || !(target instanceof HTMLElement) || bar.contains(target)) return;
+  const barTop = bar.getBoundingClientRect().top;
+  if (target.getBoundingClientRect().bottom <= barTop - BAR_GAP) return;
+  const previous = target.style.scrollMarginBottom;
+  target.style.scrollMarginBottom = `${window.innerHeight - barTop + BAR_GAP}px`;
+  target.scrollIntoView?.({ block: 'nearest' });
+  target.style.scrollMarginBottom = previous;
+}
+
 export function SettingsPage({
   title,
   editor,
-  titleOf,
   t,
   children,
 }: {
   readonly title: string;
   readonly editor: SettingsEditor;
-  /** What a setting is called, for the values a save was refused for. */
-  readonly titleOf: (path: string) => string;
   readonly t: Translate;
   /** Renders the page's content, placing the save bar, shown while there are changes, where it lines up with the form. */
   readonly children: (saveBar: ReactNode) => ReactNode;
 }): ReactElement {
   const leaveDialog = useLeaveGuard(editor.changes > 0, t);
-  const { view, failure, saved } = editor;
+  const { view } = editor;
   const retry = (
     <Button type='button' size='sm' variant='outline' onClick={editor.reload}>
       {t('page.retry')}
     </Button>
   );
-  const saveBar = editor.changes > 0 && (
+  const bar = useRef<HTMLDivElement>(null);
+  const barShown = editor.changes > 0;
+  // The bar appears with the first change, over the control that made it when that control is near the foot of the page.
+  useLayoutEffect(() => {
+    if (barShown) revealAbove(bar.current, document.activeElement);
+  }, [barShown]);
+  const saveBar = barShown && (
     <div
+      ref={bar}
       data-save-bar
       className='sticky bottom-3 z-10 flex items-center justify-end gap-2 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg'
     >
@@ -84,7 +105,14 @@ export function SettingsPage({
     </div>
   );
   return (
-    <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
+    <section
+      className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'
+      onFocus={(event) => {
+        // React carries focus events up through portals; an open list's options are not the page's controls.
+        if (event.currentTarget.contains(event.target))
+          revealAbove(bar.current, event.target);
+      }}
+    >
       <h1 className='font-heading text-2xl font-semibold tracking-tight'>
         {title}
       </h1>
@@ -104,39 +132,8 @@ export function SettingsPage({
           {view.canManage && !view.storeEnabled && (
             <Notice>{t('page.noStore.description')}</Notice>
           )}
-          {saved === 'now' && (
-            <Notice
-              tone='success'
-              action={
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='outline'
-                  onClick={() => window.location.reload()}
-                >
-                  <RotateCw aria-hidden />
-                  {t('settings.reloadPage')}
-                </Button>
-              }
-            >
-              {t('settings.savedNow')}
-            </Notice>
-          )}
           {editor.pendingRestart && (
             <Notice>{t('settings.pendingRestart')}</Notice>
-          )}
-          {failure && (
-            <Notice tone='destructive'>
-              {failure.kind === 'invalid'
-                ? t('settings.invalid', {
-                    settings: failure.paths.map(titleOf).join(', '),
-                  })
-                : t(
-                    failure.kind === 'conflict'
-                      ? 'settings.conflict'
-                      : 'save.failed',
-                  )}
-            </Notice>
           )}
           {children(saveBar)}
         </>

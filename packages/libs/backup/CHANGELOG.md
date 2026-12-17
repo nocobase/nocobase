@@ -1,5 +1,11 @@
 # @nocobase/backup
 
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- ed9e0cb: Back up and restore only the configured KingbaseES schema, defaulting to public. Install matching sys_dump, sys_restore and ksql clients on the runtime node. The backup capabilities JSON now includes result.kingbase. Rebuild older applications with the updated CLI, server and backup library before deploying, backing up or restoring them on a new Host.
+
 ## 0.1.0-beta.3
 
 ### Patch Changes

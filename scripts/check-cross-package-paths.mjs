@@ -58,9 +58,9 @@ const SCRIPT_EXTENSIONS = new Set([
 export const EXEMPTIONS = [
   {
     packageName: '@nocobase/app-skills',
-    path: 'skills/nocobase-app-plugin-development/scripts/verify-testing-example.mjs',
+    path: 'tests/testing-example.test.mjs',
     reason:
-      'Verifies the private example shipped inside the same Skill, using an installed App’s dependencies. It is source material in the app-skills tarball, not a separately installed package; select-quality-scope.mjs maps fixture changes to app-skills.',
+      'Runs the Skill verifier against the default template’s installed dependencies and DataTable in an isolated temporary directory; the template depends on app-skills, so declaring it would create a cycle. select-quality-scope.mjs maps template changes to app-skills.',
   },
   // The File integration test needs a receiving application; a template dependency would create a cycle.
   {

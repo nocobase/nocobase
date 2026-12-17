@@ -1,5 +1,17 @@
 # @nocobase/db
 
+## 1.0.0-beta.35
+
+### Minor Changes
+
+- e7729f6: Support membership filters in repository queries and access policies so large identifier sets can be matched without a separate equality check for every identifier.
+
+### Patch Changes
+
+- fca1cdf: Fix PostgreSQL table creation and alteration when a primary key or unique constraint shares its default index name with a belongsTo or explicit index.
+- Updated dependencies [e7729f6]
+  - @nocobase/repository-input@0.1.0-beta.5
+
 ## 1.0.0-beta.34
 
 ### Patch Changes

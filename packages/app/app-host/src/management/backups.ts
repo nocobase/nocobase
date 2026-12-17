@@ -363,9 +363,11 @@ export class HostBackups {
         `App "${appId}" has no backup "${options.backupId}" on this Host`,
         'BACKUP_NOT_FOUND',
       );
-    if (Boolean(backup.filesOnly) !== Boolean(options.filesOnly))
+    // A files-only archive has no databases to restore. A complete one may restore only its files, leaving the
+    // databases the App uses as they are, such as an external database that kept running after the backup.
+    if (backup.filesOnly && !options.filesOnly)
       throw new HostManagementError(
-        `Backup "${backup.backupId}" requires the same filesOnly setting for creation and restore`,
+        `Backup "${backup.backupId}" was created without databases; restore it with filesOnly`,
         'BACKUP_INCOMPLETE',
       );
     if (!backup.complete)
@@ -399,7 +401,8 @@ export class HostBackups {
         `${runner.backupsDir}/${archiveName(backup.backupId)}`,
         '--sha256',
         sha256,
-        ...(options.filesOnly ? ['--files-only'] : []),
+        // Verified as it was created: a complete archive is checked against the App's databases too.
+        ...(backup.filesOnly ? ['--files-only'] : []),
         '--json',
       ]);
     } finally {
@@ -566,27 +569,33 @@ async function runnerFor(
 
 // The deployment can supply the database in its environment or its configuration file.
 // A published configuration or the release chosen for a restore can differ from the running App.
-export async function usesPostgres(
+type SchemaDialect = 'postgres' | 'kingbase';
+
+export async function schemaDialects(
   definition: AppDefinition,
   content?: string,
-): Promise<boolean> {
-  if (definition.env?.DB_DIALECT === 'postgres') return true;
-  if (!definition.configPath && content === undefined) return false;
+): Promise<Set<SchemaDialect>> {
+  const required = new Set<SchemaDialect>();
+  const add = (dialect?: string) => {
+    if (dialect === 'postgres' || dialect === 'kingbase') required.add(dialect);
+  };
+  add(definition.env?.DB_DIALECT);
+  if (!definition.configPath && content === undefined) return required;
   try {
     const bytes =
       content === undefined
         ? await readFile(definition.configPath!)
         : Buffer.from(content);
-    if (!bytes.toString('utf8').trim()) return false;
+    if (!bytes.toString('utf8').trim()) return required;
     const { database } = yamlParser().parse(bytes) as {
       database?: { connections?: Record<string, { dialect?: string }> };
     };
-    return Object.values(database?.connections ?? {}).some(
-      (connection) => connection?.dialect === 'postgres',
-    );
+    for (const connection of Object.values(database?.connections ?? {}))
+      add(connection?.dialect);
+    return required;
   } catch (error) {
     // A deployment may name an optional file that has not been created yet.
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return required;
     // A parser error can quote the configuration, including secrets.
     throw new HostManagementError(
       'Cannot read the application configuration to determine the database type.',
@@ -599,18 +608,23 @@ async function checkedBackupRunner(
   options: RunnerOptions,
   definition: AppDefinition,
 ): Promise<AppCommandRunner> {
-  return (await usesPostgres(definition))
-    ? postgresBackupRunner(options, definition)
+  const dialects = await schemaDialects(definition);
+  return dialects.size
+    ? schemaBackupRunner(options, definition, dialects)
     : runnerFor(options, definition);
 }
 
 /** Always ask the release that will perform the operation. Never forward its output on failure. */
-export async function postgresBackupRunner(
+export async function schemaBackupRunner(
   options: RunnerOptions,
   definition: AppDefinition,
+  dialects: ReadonlySet<SchemaDialect>,
 ): Promise<AppCommandRunner> {
   // Backend and image preparation failures have their own diagnostics.
   const runner = await runnerFor(options, definition);
+  let missing: SchemaDialect | undefined = dialects.has('kingbase')
+    ? 'kingbase'
+    : 'postgres';
   try {
     const { exitCode, stdout } = await runner.run([
       'backup',
@@ -623,26 +637,35 @@ export async function postgresBackupRunner(
       ok?: unknown;
       status?: unknown;
       command?: unknown;
-      result?: {
-        postgres?: { schemaBackup?: unknown; schemaRestore?: unknown };
-      };
+      result?: Partial<
+        Record<
+          SchemaDialect,
+          { schemaBackup?: unknown; schemaRestore?: unknown }
+        >
+      >;
     };
     if (
       exitCode === 0 &&
       answer?.schemaVersion === 1 &&
       answer.ok === true &&
       answer.status === 'success' &&
-      answer.command === 'backup capabilities' &&
-      answer.result?.postgres?.schemaBackup === true &&
-      answer.result.postgres.schemaRestore === true
-    )
-      return runner;
+      answer.command === 'backup capabilities'
+    ) {
+      missing = [...dialects].find((dialect) => {
+        const support = answer.result?.[dialect];
+        return support?.schemaBackup !== true || support.schemaRestore !== true;
+      });
+      if (!missing) return runner;
+    }
   } catch {
     // Older releases may lack the command or the CLI itself.
   }
+  const kingbase = missing === 'kingbase';
   throw new HostManagementError(
-    'This application release could not confirm PostgreSQL schema-scoped backup and restore support. Update @nocobase/app-cli, @nocobase/app-server and @nocobase/backup and rebuild the release.',
-    'POSTGRES_SCHEMA_BACKUP_REQUIRED',
+    `This application release could not confirm ${kingbase ? 'KingbaseES' : 'PostgreSQL'} schema-scoped backup and restore support. Update @nocobase/app-cli, @nocobase/app-server and @nocobase/backup and rebuild the release.`,
+    kingbase
+      ? 'KINGBASE_SCHEMA_BACKUP_REQUIRED'
+      : 'POSTGRES_SCHEMA_BACKUP_REQUIRED',
   );
 }
 

@@ -24,12 +24,16 @@ const pages = (
   ]);
 
 describe('what registering the plugin brings', () => {
-  it('mounts the five pages under System settings › AI, each behind reading its settings item', () => {
+  it('mounts five pages under System settings › AI and MCP access after it, each behind reading its settings item', () => {
     const routes = resolve(agents());
     const ai = routes.find((route) => route.name === 'systemSettings.ai');
+    const mcp = routes.find((route) => route.name === 'systemSettings.mcp');
     expect(ai).toBeDefined();
-    const mounted = pages(ai!.children ?? []).filter(
-      (route) => route.navigation,
+    // Its own category, flattened by the settings menu into a top-level "MCP" entry right after the AI submenu.
+    expect(mcp).toMatchObject({ category: 'mcp', navigation: { order: 450 } });
+    expect(ai?.navigation?.order).toBeLessThan(450);
+    const mounted = [ai!, mcp!].flatMap((category) =>
+      pages(category.children ?? []).filter((route) => route.navigation),
     );
     expect(
       mounted.map((route) => [
@@ -44,12 +48,14 @@ describe('what registering the plugin brings', () => {
         ['/settings/runtimes', 'runtimes.title', 'settings.runtimes'],
         ['/settings/skills', 'skills.title', 'settings.skills'],
         ['/settings/usage', 'usage.title', 'settings.usage'],
+        ['/settings/mcp', 'mcp.menu', 'settings.mcp'],
       ].map(([path, title, id]) => [
         path,
         title,
         { resource: { type: 'page', id }, action: 'access' },
       ]),
     );
+    expect(pages(mcp!.children ?? [])[0]?.breadcrumb?.title).toBe('mcp.title');
   });
 
   it('adds Personal settings › Preferences › Agent and the conversation page, for anyone signed in', () => {

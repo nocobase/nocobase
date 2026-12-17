@@ -175,6 +175,10 @@ const settings = {
       unrestricted:
         'The key’s holder holds an unrestricted role; the key still keeps only what it includes.',
       noRoles: 'The key’s holder holds no role.',
+      ownSet: 'the key’s own permission set',
+      ownSetTitle: 'Key’s own permission set',
+      ownSetHint:
+        'The key is granted access through a permission set created with it. It is not a role and is not listed under Roles.',
       stepRoleNone: 'No role of the key’s holder allows it.',
       chosen: 'chosen records ({{count}}): {{ids}}',
     },
@@ -280,6 +284,8 @@ const settings = {
       title: 'Low-level debug view',
       hint: 'The data tables underneath and the conditions the database layer applies, for engineers.',
       none: 'No data table is registered.',
+      unrestricted: 'unrestricted role',
+      everything: 'every record and field',
     },
     health: {
       title: 'Configuration health',
@@ -414,6 +420,8 @@ const settings = {
       'Anyone who can create or change roles can give any role, including their own, any permission. The server does not limit them to the permissions they hold, so grant this only to trusted administrators.',
     users:
       'Assigning roles gives users everything those roles allow, including administrator roles. Grant it only to trusted administrators.',
+    deleteUsers:
+      'Deleting users removes their accounts for good: they can no longer sign in, and it cannot be undone. Grant it only to trusted administrators.',
   },
   reviewAndSave: 'Review and save',
   unsavedRisky: 'Unsaved changes · includes high-risk permissions',

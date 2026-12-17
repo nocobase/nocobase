@@ -330,6 +330,33 @@ describe('backups on a managed Host', () => {
     ]);
   });
 
+  it('restores only the files of a complete backup, verifying it against the databases first', async () => {
+    await host.applyDeployment(spec('whole-d', withCli));
+    await data('original');
+    const backup = await host.createBackup!('demo', {
+      operationId: 'whole-b',
+      scope,
+    });
+    expect(backup).not.toHaveProperty('filesOnly');
+    await data('later');
+    await commands();
+    const result = await host.restoreBackup!('demo', {
+      scope,
+      backupId: backup.backupId,
+      deployment: spec('whole-r', withCli),
+      operationId: 'whole-r',
+      filesOnly: true,
+    });
+    expect(result.restore).toMatchObject({
+      connections: [{ name: 'main', status: 'skipped' }],
+    });
+    expect(await data()).toBe('original');
+    expect(await commands()).toEqual([
+      'backup verify demo: true',
+      'backup restore --files-only demo: true',
+    ]);
+  });
+
   it('backs an App up with the configuration published since it was deployed, and restores it only with that one', async () => {
     const hold = path.join(root, 'config-hold');
     const deployment = spec('config-d', withCli, {
@@ -956,17 +983,66 @@ describe('backups on a managed Host', () => {
     );
   });
 
-  it.each(['missing', 'failed', 'no-backup', 'no-restore', 'invalid'])(
-    'rechecks PostgreSQL support before backup and before stopping for restore (%s)',
+  it('requires both dialects before starting a KingbaseES deployment and accepts a rebuilt release on retry', async () => {
+    await host.removeDeployment('demo', { scope });
+    const file = path.join(root, 'capabilities');
+    const deployment = {
+      ...spec('kb-old', withCli, {
+        DB_DIALECT: 'kingbase',
+        BACKUP_CLI_CAPABILITIES: file,
+      }),
+      config: {
+        provider: 'file' as const,
+        revision: 'kb',
+        content: 'database: { connections: { other: { dialect: postgres } } }',
+      },
+    };
+    await writeFile(file, 'postgres-only');
+    expect(
+      (await host.applyDeployment(deployment)).deployments[0],
+    ).toMatchObject({
+      observedState: 'failed',
+      app: null,
+      errorCode: 'KINGBASE_SCHEMA_BACKUP_REQUIRED',
+      error: expect.stringContaining('@nocobase/app-cli'),
+    });
+    await writeFile(file, 'no-restore');
+    expect(
+      (await host.applyDeployment({ ...deployment, operationId: 'pg-old' }))
+        .deployments[0],
+    ).toMatchObject({
+      errorCode: 'POSTGRES_SCHEMA_BACKUP_REQUIRED',
+      app: null,
+    });
+    await writeFile(file, 'supported');
+    expect(
+      (await host.applyDeployment({ ...deployment, operationId: 'kb-new' }))
+        .deployments[0].observedState,
+    ).toBe('running');
+  });
+
+  it.each([
+    'missing',
+    'failed',
+    'no-backup',
+    'no-restore',
+    'invalid',
+    'postgres-only',
+    'kb-no-backup',
+    'kb-no-restore',
+  ])(
+    'rechecks schema support before backup and before stopping for restore (%s)',
     async (mode) => {
       const file = path.join(root, 'capabilities-' + mode);
-      const id = 'pg-' + mode;
+      const kingbase = mode === 'postgres-only' || mode.startsWith('kb-');
+      const dialect = kingbase ? 'kingbase' : 'postgres';
+      const id = dialect + '-' + mode;
       const deployment = {
         ...spec(id, withCli, { BACKUP_CLI_CAPABILITIES: file }),
         config: {
           provider: 'file' as const,
           revision: id,
-          content: 'database: { connections: { main: { dialect: postgres } } }',
+          content: `database: { connections: { main: { dialect: ${dialect} } } }`,
         },
       };
       await commands();
@@ -986,7 +1062,9 @@ describe('backups on a managed Host', () => {
       ]);
       await data('changed');
       await writeFile(file, mode);
-      const code = 'POSTGRES_SCHEMA_BACKUP_REQUIRED';
+      const code = kingbase
+        ? 'KINGBASE_SCHEMA_BACKUP_REQUIRED'
+        : 'POSTGRES_SCHEMA_BACKUP_REQUIRED';
       const failure = {
         code,
         message: expect.stringContaining('@nocobase/app-cli'),

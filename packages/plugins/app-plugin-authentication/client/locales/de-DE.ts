@@ -112,11 +112,16 @@ const deDE: LocaleResource<typeof enUS> = {
         'Wer sich mit einer E-Mail-Adresse registriert, die bereits ein Konto hat, erhält keinen Hinweis. Aktivieren Sie die Anmeldung nach der Registrierung, die E-Mail-Bestätigung oder einen Hinweis für bestehende Benutzer.',
       view: 'Anzeigen',
     },
-    status: { enabled: 'An', notConfigured: 'Nicht konfiguriert' },
+    status: {
+      enabled: 'An',
+      incomplete: 'Unvollständig',
+      notConfigured: 'Nicht konfiguriert',
+    },
     methods: {
       details: 'Details',
       howToEnable: 'So aktivieren Sie es',
       addProvider: 'Anbieter hinzufügen',
+      missingSettings: '{{provider}}: {{settings}} fehlt',
       migration: 'Datenbankmigration',
       noteRedeploy:
         'Eine Anmeldemethode zu aktivieren heißt, Code oder Konfiguration zu ändern und erneut bereitzustellen; Methoden, die neue Tabellen brauchen (Zwei-Faktor-Authentifizierung, Passkeys), erfordern zusätzlich eine Datenbankmigration. Diese Seite speichert nichts.',

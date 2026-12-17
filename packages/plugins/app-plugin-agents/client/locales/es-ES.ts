@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import mcpEnUS from './mcp.en-US.js';
 import shellEnUS from './shell.en-US.js';
 import panelEnUS from './panel.en-US.js';
 import { withPluralForms } from './plural-forms.js';
@@ -2539,7 +2540,13 @@ const esES: LocaleResource<typeof enUS> = {
         prices: 'Precios de los modelos',
         services: 'Servicios modelo',
         skills: 'Habilidades',
+        mcp: 'Servidor MCP',
       },
+    },
+    mcpUse: {
+      title: 'Usar',
+      description:
+        'Conectar clientes de IA externos a la aplicación a través de su servidor MCP, limitado a lo que puede hacer quien llama.',
     },
     actions: {
       read: 'Ver',
@@ -2550,6 +2557,8 @@ const esES: LocaleResource<typeof enUS> = {
         'Gestionar los servicios de modelos escribe claves de proveedores; solo una persona puede hacerlo.',
       cliUse:
         'Instalar la CLI de la aplicación requiere una persona con sesión iniciada; las claves API no pueden emitir tokens de descarga.',
+      mcpManage:
+        'Cambiar lo que expone el servidor MCP requiere una persona con sesión iniciada; las claves de API no pueden hacerlo.',
     },
     keyScopes: {
       agents: {
@@ -2654,6 +2663,7 @@ const esES: LocaleResource<typeof enUS> = {
     total: '{{count}} en total',
   },
   cli: shellEnUS.cli,
+  mcp: mcpEnUS.mcp,
 };
 
 export default esES;

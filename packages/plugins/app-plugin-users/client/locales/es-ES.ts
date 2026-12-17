@@ -164,7 +164,8 @@ const esES: LocaleResource<typeof enUS> = {
       'La contraseña no cumple la política de contraseñas actual.',
     required: 'Rellena este campo',
     retry: 'Reintentar',
-    revokeHint: 'Este usuario tendrá que volver a iniciar sesión.',
+    revokeHint:
+      'Esta cuenta cerrará sesión en todos los navegadores y dispositivos. El usuario deberá iniciar sesión de nuevo para continuar.',
     revokeRoleHint: 'Se retirará el acceso otorgado por los roles indicados.',
     revokeRoleTitle: '¿Retirar roles a "{{name}}"?',
     revokeSessions: 'Revocar sesiones',
