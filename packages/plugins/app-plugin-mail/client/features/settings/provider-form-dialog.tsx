@@ -183,7 +183,7 @@ export function ProviderFormDialog({
       open
     >
       <DialogContent
-        className='sm:max-w-xl'
+        className='flex flex-col sm:max-w-xl'
         closeLabel={t('pages.settings.close', { defaultValue: 'Close' })}
       >
         <DialogHeader>
@@ -197,7 +197,12 @@ export function ProviderFormDialog({
                 })}
           </DialogTitle>
         </DialogHeader>
-        <form id={formId} noValidate onSubmit={(event) => void submit(event)}>
+        <form
+          className='-mx-6 -mb-5 min-h-0 overflow-y-auto px-6 pb-5'
+          id={formId}
+          noValidate
+          onSubmit={(event) => void submit(event)}
+        >
           <FieldGroup className='gap-4'>
             {error ? (
               <p

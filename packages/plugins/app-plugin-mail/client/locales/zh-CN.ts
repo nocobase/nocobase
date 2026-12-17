@@ -147,6 +147,7 @@ const zhCN: MailResource = {
     },
     noAccounts: '请先在“我的邮箱”中连接邮箱，再查看已同步邮件。',
     empty: '未找到符合当前筛选条件的邮件。',
+    emptyFolder: '此文件夹中没有邮件。',
     selectMessage: '请选择一封邮件查看内容。',
     conversation: '此会话共 {{count}} 封邮件',
     subjectCount: '此会话共 {{count}} 封邮件',

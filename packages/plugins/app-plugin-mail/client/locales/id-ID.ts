@@ -161,6 +161,7 @@ const idID: LocaleResource<typeof enUS> = {
     noAccounts:
       'Hubungkan kotak surat di Kotak surat saya untuk melihat pesan yang disinkronkan.',
     empty: 'Tidak ada pesan yang cocok dengan tampilan kotak surat ini.',
+    emptyFolder: 'Tidak ada pesan di folder ini.',
     selectMessage: 'Pilih pesan untuk membacanya.',
     conversation: 'Pesan {{count}} dalam percakapan ini',
     subjectCount: 'Pesan {{count}} dalam percakapan ini',

@@ -161,7 +161,7 @@ export function MailTeamView({
         <TeamFilter label={labels.member} place={place}>
           <MailSelect
             aria-label={labels.member}
-            className={control('w-40')}
+            className={control('min-w-0 flex-1 basis-36 max-w-40')}
             searchable
             emptyText={noMatches}
             onValueChange={(next) => {
@@ -181,7 +181,7 @@ export function MailTeamView({
         <TeamFilter label={labels.account} place={place}>
           <MailSelect
             aria-label={labels.account}
-            className={control('w-52')}
+            className={control('min-w-0 flex-1 basis-40 max-w-52')}
             searchable
             emptyText={noMatches}
             onValueChange={setAccountId}
@@ -201,7 +201,12 @@ export function MailTeamView({
           />
         </TeamFilter>
         <TeamFilter label={labels.participant} place={place}>
-          <div className={cn('grid gap-1', control('w-52'))}>
+          <div
+            className={cn(
+              'grid gap-1',
+              control('min-w-0 flex-1 basis-40 max-w-52'),
+            )}
+          >
             <InputGroup>
               <InputGroupAddon>
                 <AtSign aria-hidden='true' />
@@ -235,7 +240,7 @@ export function MailTeamView({
         <TeamFilter label={labels.readState} place={place}>
           <MailSelect
             aria-label={labels.readState}
-            className={control('w-44')}
+            className={control('min-w-0 flex-1 basis-32 max-w-44')}
             onValueChange={(next) =>
               setReadState(next === 'unread' || next === 'read' ? next : '')
             }
@@ -258,43 +263,46 @@ export function MailTeamView({
             value={readState}
           />
         </TeamFilter>
-        <TeamFilter label={labels.folder} place={place}>
-          <MailSelect
-            aria-label={labels.folder}
-            className={control('w-36')}
-            onValueChange={(next) =>
-              setFolder(next === 'inbox' || next === 'sent' ? next : '')
-            }
-            options={[
-              {
-                value: '',
-                label: t('pages.team.anyFolder', {
-                  defaultValue: 'All folders',
-                }),
-              },
-              {
-                value: 'inbox',
-                label: t('workspace.defaultFolders.inbox', {
-                  defaultValue: 'Inbox',
-                }),
-              },
-              {
-                value: 'sent',
-                label: t('workspace.defaultFolders.sent', {
-                  defaultValue: 'Sent',
-                }),
-              },
-            ]}
-            value={folder}
-          />
-        </TeamFilter>
-        <label className='flex h-8 shrink-0 items-center gap-2 rounded-lg border border-input px-2.5 text-sm whitespace-nowrap dark:bg-input/30'>
-          <Checkbox
-            checked={starredOnly}
-            onCheckedChange={(checked) => setStarredOnly(checked)}
-          />
-          {t('pages.team.starredOnly', { defaultValue: 'Starred only' })}
-        </label>
+        {/* The last two wrap together, so no small control is left on a line of its own. */}
+        <div className={place === 'sheet' ? 'contents' : 'flex gap-2'}>
+          <TeamFilter label={labels.folder} place={place}>
+            <MailSelect
+              aria-label={labels.folder}
+              className={control('w-32')}
+              onValueChange={(next) =>
+                setFolder(next === 'inbox' || next === 'sent' ? next : '')
+              }
+              options={[
+                {
+                  value: '',
+                  label: t('pages.team.anyFolder', {
+                    defaultValue: 'All folders',
+                  }),
+                },
+                {
+                  value: 'inbox',
+                  label: t('workspace.defaultFolders.inbox', {
+                    defaultValue: 'Inbox',
+                  }),
+                },
+                {
+                  value: 'sent',
+                  label: t('workspace.defaultFolders.sent', {
+                    defaultValue: 'Sent',
+                  }),
+                },
+              ]}
+              value={folder}
+            />
+          </TeamFilter>
+          <label className='flex h-8 shrink-0 items-center gap-2 rounded-lg border border-input px-2.5 text-sm whitespace-nowrap dark:bg-input/30'>
+            <Checkbox
+              checked={starredOnly}
+              onCheckedChange={(checked) => setStarredOnly(checked)}
+            />
+            {t('pages.team.starredOnly', { defaultValue: 'Starred only' })}
+          </label>
+        </div>
         {filtered ? (
           <Button
             className={place === 'sheet' ? 'self-start' : undefined}
@@ -327,7 +335,8 @@ export function MailTeamView({
           className='whitespace-nowrap text-muted-foreground tabular-nums'
           title={formatMailDateTime(message.receivedAt ?? message.sentAt)}
         >
-          {formatMailListTime(message.receivedAt ?? message.sentAt)}
+          {/* A draft kept only in this application has no date. */}
+          {formatMailListTime(message.receivedAt ?? message.sentAt) || '—'}
         </span>
       ),
     },
@@ -387,7 +396,7 @@ export function MailTeamView({
           className='flex flex-wrap items-start gap-2'
           data-slot='mail-team-filters'
         >
-          <InputGroup className='min-w-0 flex-1 basis-40 md:max-w-64'>
+          <InputGroup className='min-w-0 flex-1 basis-36 md:max-w-64'>
             <InputGroupAddon>
               <Search aria-hidden='true' />
             </InputGroupAddon>

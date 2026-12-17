@@ -239,7 +239,8 @@ export function RuntimeEditor({
                   ? generate
                   : null}
               </RuntimeRow>
-              {gmail.length ? (
+              {/* There is nothing to copy before the address above is a valid one. */}
+              {gmail.length && (form.pushUrl || !form.pushSecret) ? (
                 <RuntimeRow
                   explained={false}
                   label='pushGmailAddress'
@@ -251,7 +252,7 @@ export function RuntimeEditor({
                       {gmail.map((provider) => (
                         <CopyField
                           key={provider.name}
-                          value={`${form.pushUrl || 'https://…'}/gmail/${encodeURIComponent(provider.name)}/${form.pushSecret}`}
+                          value={`${form.pushUrl}/gmail/${encodeURIComponent(provider.name)}/${form.pushSecret}`}
                         />
                       ))}
                       <p className='text-muted-foreground'>

@@ -39,7 +39,8 @@ export interface MailDataListSelection<T> {
 
 /**
  * Rows as a table on a wide screen and as one card per row on a phone, so nothing scrolls sideways. Each card shows
- * every column with its heading as the label; a column without a heading, such as the actions, closes the card.
+ * every column that has a value, with its heading as the label; a column without a heading, such as the actions, closes
+ * the card.
  */
 export function MailDataList<T>({
   columns,
@@ -201,7 +202,8 @@ export function MailDataList<T>({
                 {columns.map((column) =>
                   column.header ? (
                     <div
-                      className='grid grid-cols-[7rem_1fr] items-start gap-3'
+                      // A value that renders nothing, such as the reason of a run that did not fail, takes no line.
+                      className='grid grid-cols-[7rem_1fr] items-start gap-3 has-[>:last-child:empty]:hidden'
                       key={column.key}
                     >
                       <span className='text-xs leading-5 text-muted-foreground'>
@@ -212,7 +214,10 @@ export function MailDataList<T>({
                       </span>
                     </div>
                   ) : (
-                    <div className='flex justify-end' key={column.key}>
+                    <div
+                      className='flex justify-end empty:hidden'
+                      key={column.key}
+                    >
                       {column.cell(row)}
                     </div>
                   ),

@@ -702,8 +702,8 @@ function MailRichTextInsertMenu({
         render={
           <Button
             aria-label={menu.label}
-            className='px-2 font-normal'
             disabled={disabled}
+            size='icon'
             title={menu.label}
             type='button'
             variant='ghost'
@@ -711,7 +711,6 @@ function MailRichTextInsertMenu({
         }
       >
         {icon}
-        <span>{menu.label}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start' className='w-auto min-w-40 max-w-72'>
         {menu.options.length === 0 ? (

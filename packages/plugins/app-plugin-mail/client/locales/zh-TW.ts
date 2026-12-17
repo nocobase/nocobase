@@ -147,6 +147,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     noAccounts: '請先在「我的信箱」中連線信箱，再檢視已同步郵件。',
     empty: '沒有郵件與此郵箱檢視相符。',
+    emptyFolder: '此資料夾中沒有郵件。',
     selectMessage: '選擇一則訊息進行閱讀。',
     conversation: '{{count}} 訊息',
     subjectCount: '{{count}} 訊息',

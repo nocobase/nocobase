@@ -3,7 +3,6 @@ import { useRealtimeRefresh, ApiClientError } from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
 import { PageContainer } from '../components/page-container.js';
 import {
-  AlertCircleIcon,
   ArrowRight,
   CircleCheckIcon,
   FileText,
@@ -67,6 +66,7 @@ import { RowActions } from '../components/row-actions.js';
 import { syncRunTone } from '../lib/mail-log-tone.js';
 import { MailDataList } from '../components/mail-data-list.js';
 import { MailPagination } from '../components/mail-pagination.js';
+import { MailReauthorizationNotice } from '../components/mail-reauthorization-notice.js';
 import { MailSyncFoldersDialog } from '../components/mail-sync-folders-dialog.js';
 import { useMailTablePage } from '../hooks/use-mail-table-page.js';
 import { mailSyncDateMonthsAgo } from '../../shared/mail-sync-date.js';
@@ -436,11 +436,7 @@ export function MailAccountsView({
     removalRefresh.retry();
   };
   const connectButton = (
-    <Button
-      onClick={openConnector}
-      size={embedded ? 'sm' : 'default'}
-      type='button'
-    >
+    <Button onClick={openConnector} type='button'>
       <Link2 aria-hidden='true' />
       {t('dev.associateAccount', {
         defaultValue: 'Connect account',
@@ -448,12 +444,7 @@ export function MailAccountsView({
     </Button>
   );
   const refreshButton = (
-    <Button
-      disabled={loading}
-      onClick={refreshAll}
-      size={embedded ? 'sm' : 'default'}
-      variant='outline'
-    >
+    <Button disabled={loading} onClick={refreshAll} variant='outline'>
       <RefreshCw
         aria-hidden='true'
         className={loading ? 'animate-spin' : undefined}
@@ -530,18 +521,8 @@ export function MailAccountsView({
         />
       )}
       {reauthorizationAccounts.length > 0 ? (
-        <Alert variant='destructive'>
-          <AlertCircleIcon />
-          <AlertDescription className='flex flex-wrap items-center justify-between gap-3'>
-            <span className='min-w-0 wrap-anywhere'>
-              {t('pages.accounts.reauthorizationNotice', {
-                addresses: reauthorizationAccounts
-                  .map((account) => account.address)
-                  .join(', '),
-                defaultValue:
-                  'The authorization of {{addresses}} is no longer accepted: it does not synchronize or send until you connect it again with the same Provider.',
-              })}
-            </span>
+        <MailReauthorizationNotice
+          action={
             <Button
               onClick={openConnector}
               size='sm'
@@ -552,8 +533,15 @@ export function MailAccountsView({
                 defaultValue: 'Reconnect',
               })}
             </Button>
-          </AlertDescription>
-        </Alert>
+          }
+          message={t('pages.accounts.reauthorizationNotice', {
+            addresses: reauthorizationAccounts
+              .map((account) => account.address)
+              .join(', '),
+            defaultValue:
+              'The authorization of {{addresses}} is no longer accepted: it does not synchronize or send until you connect it again with the same Provider.',
+          })}
+        />
       ) : null}
       {authorizationNotice === 'success' ? (
         <Alert data-tone='info' role='status'>

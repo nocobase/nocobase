@@ -72,12 +72,8 @@ import {
 } from '../lib/mail-message-rows.js';
 import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
 import { MailLabelTag } from '../components/mail-label-tag.js';
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from '../components/ui/alert.js';
+import { MailReauthorizationNotice } from '../components/mail-reauthorization-notice.js';
+import { Alert, AlertAction, AlertTitle } from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import {
@@ -1299,31 +1295,30 @@ export function MailWorkspaceView({
         }
       />
       {reauthorizationAccounts.length > 0 ? (
-        <Alert
-          role='status'
-          data-slot='mail-reauthorization-notice'
-          variant='destructive'
-        >
-          <CircleAlert aria-hidden='true' />
-          <AlertTitle>
-            {t('pages.workspace.reauthorizationNotice', {
-              addresses: reauthorizationAccounts
-                .map((account) => account.address)
-                .join(', '),
-              defaultValue:
-                '{{addresses}} must be reconnected: it does not synchronize or send until then.',
-            })}
-          </AlertTitle>
-          {accountsHref ? (
-            <AlertDescription>
-              <a href={resolveAppUrl(accountsHref)}>
+        <MailReauthorizationNotice
+          action={
+            accountsHref ? (
+              <Button
+                nativeButton={false}
+                render={<a href={resolveAppUrl(accountsHref)} />}
+                role='link'
+                size='sm'
+                variant='outline'
+              >
                 {t('pages.workspace.reauthorize', {
                   defaultValue: 'Reconnect in My mailboxes',
                 })}
-              </a>
-            </AlertDescription>
-          ) : null}
-        </Alert>
+              </Button>
+            ) : undefined
+          }
+          message={t('pages.workspace.reauthorizationNotice', {
+            addresses: reauthorizationAccounts
+              .map((account) => account.address)
+              .join(', '),
+            defaultValue:
+              '{{addresses}} must be reconnected: it does not synchronize or send until then.',
+          })}
+        />
       ) : null}
       {error ? (
         <Alert variant='destructive'>
@@ -1718,9 +1713,14 @@ export function MailWorkspaceView({
                     defaultValue: 'Loading messages…',
                   }),
                   messages: t('workspace.title', { defaultValue: 'Mailboxes' }),
-                  empty: t('workspace.empty', {
-                    defaultValue: 'No messages match this mailbox view.',
-                  }),
+                  empty:
+                    folderId && !messageQuery.q && !debouncedParticipant
+                      ? t('workspace.emptyFolder', {
+                          defaultValue: 'No messages in this folder.',
+                        })
+                      : t('workspace.empty', {
+                          defaultValue: 'No messages match this mailbox view.',
+                        }),
                   noSubject: t('workspace.noSubject', {
                     defaultValue: '(no subject)',
                   }),

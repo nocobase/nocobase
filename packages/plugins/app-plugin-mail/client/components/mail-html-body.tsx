@@ -58,16 +58,26 @@ export function MailHtmlBody({
       }
       stopTheme = observeMailBodyTheme(frame, document);
       const body = document.body;
-      const resize = (): void => {
+      const contentHeight = (): number => {
         const style = frame.contentWindow?.getComputedStyle(body);
         const margin =
           Number.parseFloat(style?.marginTop ?? '0') +
           Number.parseFloat(style?.marginBottom ?? '0');
-        const height = Math.ceil(
-          Math.max(body.scrollHeight, body.getBoundingClientRect().height) +
-            margin,
+        return Math.ceil(
+          Math.max(
+            body.scrollHeight + margin,
+            // The margins of the first and last element collapse out of the body, but not out of the root element.
+            document.documentElement.getBoundingClientRect().height,
+          ),
         );
+      };
+      let settled: number | undefined;
+      const resize = (): void => {
+        const height = contentHeight();
+        if (height === settled) return;
         frame.style.height = `${Math.max(96, height)}px`;
+        // Content sized by the frame, such as `min-height: 100vh`, grew with it just now. Following that would never end.
+        settled = contentHeight();
       };
       resize();
       if (typeof ResizeObserver !== 'undefined') {

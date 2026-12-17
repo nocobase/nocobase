@@ -515,7 +515,7 @@ describe('[UI] Mail settings page', () => {
     expect(field('Automatic sync interval')).toHaveValue('5');
   });
 
-  it('turns push on with a generated secret and shows the address Gmail needs until it is saved', async () => {
+  it('turns push on with a generated secret and shows the address Gmail needs while it is valid and not saved', async () => {
     const { user } = await runtimePage();
     expect(pushSwitch()).not.toBeChecked();
     await user.click(pushSwitch());
@@ -531,6 +531,8 @@ describe('[UI] Mail settings page', () => {
     expect(gmailAddress()!.textContent).not.toBe(discarded);
     await user.clear(pushAddress());
     await user.type(pushAddress(), 'http://app.example.com');
+    // Nothing to copy until the address is one Gmail can reach.
+    expect(gmailAddress()).toBe(null);
     await user.click(save());
     expect(pushAddress()).toHaveFocus();
     expect(pushAddress().closest('dd')).toHaveTextContent(

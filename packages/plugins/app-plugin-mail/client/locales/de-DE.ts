@@ -164,6 +164,7 @@ const deDE: LocaleResource<typeof enUS> = {
     noAccounts:
       'Verbinden Sie unter „Meine Postfächer“ ein Postfach, um synchronisierte Nachrichten anzuzeigen.',
     empty: 'Keine Nachrichten stimmen mit dieser Postfachansicht überein.',
+    emptyFolder: 'Keine Nachrichten in diesem Ordner.',
     selectMessage: 'Wählen Sie eine Nachricht aus, um sie zu lesen.',
     conversation: '{{count}}-Nachrichten in dieser Konversation',
     subjectCount: '{{count}}-Nachrichten in dieser Konversation',

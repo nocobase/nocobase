@@ -163,6 +163,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Conecte uma caixa em Minhas caixas de correio para ver as mensagens sincronizadas.',
     empty:
       'Nenhuma mensagem corresponde a esta visualização de caixa de correio.',
+    emptyFolder: 'Não há mensagens nesta pasta.',
     selectMessage: 'Selecione uma mensagem para lê-la.',
     conversation: 'Mensagens {{count}} nesta conversa',
     subjectCount: 'Mensagens {{count}} nesta conversa',

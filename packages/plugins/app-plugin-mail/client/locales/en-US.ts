@@ -158,6 +158,7 @@ const ownEnUS = {
     noAccounts:
       'Connect a mailbox in My mailboxes to view synchronized messages.',
     empty: 'No messages match this mailbox view.',
+    emptyFolder: 'No messages in this folder.',
     selectMessage: 'Select a message to read it.',
     conversation: '{{count}} messages in this conversation',
     subjectCount: '{{count}} messages in this conversation',

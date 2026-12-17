@@ -162,6 +162,7 @@ const esES: LocaleResource<typeof enUS> = {
     noAccounts:
       'Conecta un buzón en Mis buzones para ver los mensajes sincronizados.',
     empty: 'Ningún mensaje coincide con esta vista de buzón.',
+    emptyFolder: 'No hay mensajes en esta carpeta.',
     selectMessage: 'Seleccione un mensaje para leerlo.',
     conversation: 'Mensajes {{count}} en esta conversación',
     subjectCount: 'Mensajes {{count}} en esta conversación',

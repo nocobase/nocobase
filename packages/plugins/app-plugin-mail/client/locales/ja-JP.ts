@@ -161,6 +161,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     noAccounts:
       '同期されたメッセージを表示するには、マイメールボックスでメールボックスを接続してください。',
     empty: 'このメールボックス ビューに一致するメッセージはありません。',
+    emptyFolder: 'このフォルダーにメールはありません。',
     selectMessage: 'メッセージを選択して読みます。',
     conversation: 'この会話内の {{count}} メッセージ',
     subjectCount: 'この会話内の {{count}} メッセージ',

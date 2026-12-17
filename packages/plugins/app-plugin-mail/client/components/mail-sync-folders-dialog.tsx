@@ -73,6 +73,7 @@ export function MailSyncFoldersDialog({
       }}
     >
       <DialogContent
+        className='flex flex-col'
         closeLabel={t('dev.closePanel', { defaultValue: 'Close' })}
       >
         {account ? (
@@ -382,7 +383,7 @@ function SyncFoldersForm({
           </span>
         ) : null}
       </div>
-      <div className='min-w-0 space-y-3'>
+      <div className='-mx-6 -mb-5 min-h-0 space-y-3 overflow-y-auto px-6 pb-5'>
         <RadioGroup
           aria-label={t('settings.syncFolders.scope', {
             defaultValue: 'Sync scope',

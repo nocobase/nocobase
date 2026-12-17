@@ -160,6 +160,7 @@ const frFR: LocaleResource<typeof enUS> = {
     noAccounts:
       'Connectez une boîte mail dans Mes boîtes mail pour afficher les messages synchronisés.',
     empty: 'Aucun message ne correspond à cette vue de boîte aux lettres.',
+    emptyFolder: 'Aucun message dans ce dossier.',
     selectMessage: 'Sélectionnez un message pour le lire.',
     conversation: 'Messages {{count}} dans cette conversation',
     subjectCount: 'Messages {{count}} dans cette conversation',

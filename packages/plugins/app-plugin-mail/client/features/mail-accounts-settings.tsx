@@ -46,7 +46,6 @@ import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { SkeletonRows } from '../components/mail-skeleton-rows.js';
 import { TabError } from '../components/mail-tab-error.js';
 import { useMailLeaveGuard } from '../hooks/use-mail-discard-confirm.js';
-import { cn } from '../lib/utils.js';
 import { PenLine, RefreshCw } from 'lucide-react';
 import {
   mailErrorMessage,
@@ -292,7 +291,6 @@ function ActivityTab(): ReactElement {
         <Button
           disabled={current.loading}
           onClick={current.reload}
-          size='sm'
           variant='outline'
         >
           <RefreshCw
@@ -307,50 +305,41 @@ function ActivityTab(): ReactElement {
           <MailFormError message={actionError ?? current.error} />
         </div>
       ) : null}
-      {/* The page shown stays in place, dimmed, while the next one loads. */}
-      <div
-        aria-busy={current.loading}
-        className={cn(
-          'transition-opacity',
-          current.loading && current.items.length > 0 && 'opacity-60',
-        )}
-      >
-        {kind === 'sends' ? (
-          <MailOwnSubmissionsTable
-            accountLabel={accountLabel}
-            actions={
-              canSend
-                ? {
-                    busyId,
-                    onRetry: (submission: MailSubmissionLogView) =>
-                      act(submission.id, () =>
-                        mail.retrySubmission(submission.id),
-                      ),
-                    onCancel: (submission: MailSubmissionLogView) =>
-                      act(submission.id, () =>
-                        mail.cancelSubmission(submission.id),
-                      ),
-                  }
-                : {}
-            }
-            loading={submissions.loading}
-            submissions={submissions.items}
-          />
-        ) : (
-          <MailSyncRunsTable
-            accountLabel={accountLabel}
-            actions={{
-              busyId,
-              onRetry: (run: MailSyncRunView) =>
-                act(run.id, () => mail.retrySyncRun(run.id)),
-              onCancel: (run: MailSyncRunView) =>
-                act(run.id, () => mail.cancelSyncRun(run.id)),
-            }}
-            loading={runs.loading}
-            runs={runs.items}
-          />
-        )}
-      </div>
+      {kind === 'sends' ? (
+        <MailOwnSubmissionsTable
+          accountLabel={accountLabel}
+          actions={
+            canSend
+              ? {
+                  busyId,
+                  onRetry: (submission: MailSubmissionLogView) =>
+                    act(submission.id, () =>
+                      mail.retrySubmission(submission.id),
+                    ),
+                  onCancel: (submission: MailSubmissionLogView) =>
+                    act(submission.id, () =>
+                      mail.cancelSubmission(submission.id),
+                    ),
+                }
+              : {}
+          }
+          loading={submissions.loading}
+          submissions={submissions.items}
+        />
+      ) : (
+        <MailSyncRunsTable
+          accountLabel={accountLabel}
+          actions={{
+            busyId,
+            onRetry: (run: MailSyncRunView) =>
+              act(run.id, () => mail.retrySyncRun(run.id)),
+            onCancel: (run: MailSyncRunView) =>
+              act(run.id, () => mail.cancelSyncRun(run.id)),
+          }}
+          loading={runs.loading}
+          runs={runs.items}
+        />
+      )}
       <MailLogPagination
         loading={current.loading}
         onPageChange={current.setPage}

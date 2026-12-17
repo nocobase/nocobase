@@ -36,7 +36,7 @@ export interface RuntimeForm {
   readonly numbers: Readonly<Record<RuntimeNumberKey, string>>;
   readonly pushEnabled: boolean;
   readonly pushAddress: string;
-  /** The address as it is saved, without the slashes at its end. */
+  /** The address as it is saved, without the slashes at its end; empty until it is a valid one. */
   readonly pushUrl: string;
   readonly pushSecret: string;
   readonly returnPage: string;
@@ -117,7 +117,7 @@ export function runtimeForm(
     numbers: values,
     pushEnabled: values.pushEnabled,
     pushAddress: values.pushWebhookUrl,
-    pushUrl,
+    pushUrl: isWebhookAddress(pushUrl) ? pushUrl : '',
     pushSecret: secret,
     returnPage: values.oauthReturnUrl,
     dirty: invalid.size > 0 || Object.keys(changes).length > 0,

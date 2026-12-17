@@ -160,6 +160,7 @@ const viVN: LocaleResource<typeof enUS> = {
     noAccounts:
       'Kết nối hộp thư trong Hộp thư của tôi để xem các thư đã đồng bộ.',
     empty: 'Không có tin nhắn nào phù hợp với chế độ xem hộp thư này.',
+    emptyFolder: 'Không có thư nào trong thư mục này.',
     selectMessage: 'Chọn tin nhắn để đọc.',
     conversation: 'Tin nhắn {{count}} trong cuộc trò chuyện này',
     subjectCount: 'Tin nhắn {{count}} trong cuộc trò chuyện này',

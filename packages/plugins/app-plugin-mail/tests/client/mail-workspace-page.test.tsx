@@ -534,6 +534,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         expect.objectContaining({ q: 'project' }),
       ),
     );
+    // A search that finds nothing is not an empty folder.
+    expect(
+      await screen.findByText('No messages match this mailbox view.'),
+    ).toBeVisible();
     expect(within(editor).getByRole('alert')).toHaveTextContent(
       'templates unavailable',
     );
@@ -791,7 +795,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         'false',
       );
     });
-    await screen.findByText('No messages match this mailbox view.');
+    await screen.findByText('No messages in this folder.');
     const navigation = screen.getByRole('button', {
       name: 'Mailboxes and folders',
     });

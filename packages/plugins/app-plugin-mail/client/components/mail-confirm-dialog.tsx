@@ -60,7 +60,10 @@ export function MailConfirmDialog({
             <AlertDialogDescription>{description}</AlertDialogDescription>
           ) : null}
         </AlertDialogHeader>
-        {children}
+        {children ? (
+          // Centered under the title on a phone, as the header is.
+          <div className='text-center sm:text-left'>{children}</div>
+        ) : null}
         <MailFormError message={error} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{cancelLabel}</AlertDialogCancel>

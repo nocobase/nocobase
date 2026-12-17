@@ -12,7 +12,10 @@ import {
   MailDataList,
   type MailDataListColumn,
 } from '../../components/mail-data-list.js';
-import { MailErrorReason } from '../../components/mail-log-tables.js';
+import {
+  MailErrorReason,
+  MailLogRowActions,
+} from '../../components/mail-log-tables.js';
 import { MailPagination } from '../../components/mail-pagination.js';
 import { MailSelect } from '../../components/mail-select.js';
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
@@ -308,37 +311,6 @@ function useConfirmedAction<T extends { readonly id: string }>({
   };
 }
 
-function RowActions({
-  busy,
-  canRetry,
-  canCancel,
-  onRetry,
-  onCancel,
-}: {
-  readonly busy: boolean;
-  readonly canRetry: boolean;
-  readonly canCancel: boolean;
-  readonly onRetry: () => void;
-  readonly onCancel: () => void;
-}): ReactElement | null {
-  const { t } = useTranslation(MAIL_PLUGIN_NS);
-  if (!canRetry && !canCancel) return null;
-  return (
-    <span className='flex justify-end gap-2'>
-      {canRetry ? (
-        <Button disabled={busy} onClick={onRetry} size='sm' variant='outline'>
-          {t('pages.logs.retry', { defaultValue: 'Retry' })}
-        </Button>
-      ) : null}
-      {canCancel ? (
-        <Button disabled={busy} onClick={onCancel} size='sm' variant='outline'>
-          {t('pages.logs.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-      ) : null}
-    </span>
-  );
-}
-
 function LogPagination({
   page,
 }: {
@@ -473,7 +445,7 @@ export function SyncRunsTab({
       key: 'actions',
       header: '',
       cell: (run) => (
-        <RowActions
+        <MailLogRowActions
           busy={confirm.busyId === run.id}
           canCancel={
             run.canManage !== false &&
@@ -641,7 +613,7 @@ export function SubmissionsTab({
       key: 'actions',
       header: '',
       cell: (submission) => (
-        <RowActions
+        <MailLogRowActions
           busy={confirm.busyId === submission.id}
           canCancel={submission.canCancel === true}
           canRetry={submission.canRetry === true}

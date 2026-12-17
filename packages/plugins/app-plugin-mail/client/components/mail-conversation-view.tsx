@@ -482,7 +482,11 @@ export function MailConversationView({
                           >
                             <Star
                               aria-hidden='true'
-                              fill={message.starred ? 'currentColor' : 'none'}
+                              className={
+                                message.starred
+                                  ? 'fill-amber-400 text-amber-500'
+                                  : undefined
+                              }
                             />
                           </MessageActionButton>
                         </>
@@ -710,10 +714,7 @@ export function MailConversationView({
           if (!open) setNoteEditor(undefined);
         }}
       >
-        <DialogContent
-          finalFocus={noteTriggerRef}
-          closeLabel={labels.close ?? 'Close'}
-        >
+        <DialogContent finalFocus={noteTriggerRef} closeLabel={labels.close}>
           <DialogHeader>
             <DialogTitle>{labels.note}</DialogTitle>
           </DialogHeader>
@@ -917,10 +918,7 @@ function MessageMoreActions({
         </DropdownMenuContent>
       </DropdownMenu>
       <Dialog open={labelsOpen} onOpenChange={setLabelsOpen}>
-        <DialogContent
-          finalFocus={moreButtonRef}
-          closeLabel={labels.close ?? 'Close'}
-        >
+        <DialogContent finalFocus={moreButtonRef} closeLabel={labels.close}>
           <DialogHeader>
             <DialogTitle>{labels.labels}</DialogTitle>
           </DialogHeader>
