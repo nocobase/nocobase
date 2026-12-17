@@ -83,7 +83,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.page-exclusion",
     "title": "An administrator limits a key to business actions",
-    "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access or people-only actions and lists both under a folded Hidden note below the table. A request that explicitly grants page access is rejected, including for a page the administrator can open.",
+    "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access, shows people-only actions as grey boxes that cannot be checked, and a note below the table reads \"API keys cannot hold page access, so page permissions are hidden.\" A request that explicitly grants page access is rejected, including for a page the administrator can open.",
     "permission": true
   }
 ]
