@@ -1428,7 +1428,7 @@ export class AppConfig {
       this.sections,
       snapshot,
       desired,
-      (path) => this.isLocked(path, known),
+      (path, selector) => this.isLocked(path, known, desired, selector),
     );
     // An entry the configuration ignores, or one it could not decrypt, can always be removed, so a store copied from
     // another environment can be cleaned up even where its paths are no longer writable.
@@ -1721,12 +1721,17 @@ export class AppConfig {
     );
     return (
       readonlyReason(rules, relative, { value: sectionValue }) ??
-      (this.isLocked(path, known) ? 'locked' : undefined) ??
+      (this.isLocked(path, known, desired) ? 'locked' : undefined) ??
       (hasStore ? undefined : 'storeDisabled')
     );
   }
 
-  private isLocked(path: string, known: ConfigMap): boolean {
+  private isLocked(
+    path: string,
+    known: ConfigMap,
+    desired?: ConfigMap,
+    selector?: string,
+  ): boolean {
     const lockedPaths = [
       this.requireCurrent().get('config.locked'),
       configValueAt(known, 'config.locked'),
@@ -1735,11 +1740,29 @@ export class AppConfig {
         ? paths.filter((entry): entry is string => typeof entry === 'string')
         : [],
     );
-    return lockedPaths.some(
-      (pattern) =>
-        matchesConfigPath(pattern, path) ||
-        matchesConfigPath(pattern + '.**', path),
+    if (!lockedPaths.length) return false;
+    const locked = (key: string) =>
+      lockedPaths.some(
+        (pattern) =>
+          matchesConfigPath(pattern, key) ||
+          matchesConfigPath(pattern + '.**', key),
+      );
+    if (locked(path)) return true;
+    const [section, ...parts] = path.split('.');
+    const rules = this.sections.get(section);
+    if (!rules?.scopedVariants) return false;
+    // A replacement can select a different variant before the entry exists in the store.
+    const match = scopedVariantOf(
+      rules,
+      parts.join('.'),
+      selector ??
+        (desired
+          ? configValueAt(desired, section)
+          : this.candidate.desired.get(section)),
     );
+    if (!match?.scoped) return false;
+    const canonical = [section, match.entryPath, match.field].join('.');
+    return canonical !== path && locked(canonical);
   }
 
   public revisions(): AppConfigRevisions {

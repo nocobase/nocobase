@@ -160,6 +160,11 @@ function: Application configuration file
     "expected": "After restart the provider is available with its private settings intact and no orphan or plaintext warnings."
   },
   {
+    "key": "configuration-file.variant-switch",
+    "title": "An operator switches provider types and supplies a newly private value",
+    "expected": "For separate assignments and a complete JSON entry, the CLI warns that a command-line secret stays in shell history and recommends --from-env. A matching environment variable name is rejected before writing to the file or store."
+  },
+  {
     "key": "configuration-file.variant-reset",
     "title": "An operator resets a saved provider override",
     "expected": "The provider uses the deployment value again and the CLI identifies the deployment as its source."

@@ -539,6 +539,26 @@ describe('Mail settings saved at runtime', () => {
     );
   });
 
+  it.each(['mail.providers.google', 'mail.providers.google.clientId'])(
+    'refuses to delete a runtime Provider after the deployment locks %s',
+    async (path) => {
+      const locked: string[] = [];
+      const { call, config, mail, overview } = await settings({ locked });
+      expect((await call('POST', 'providers', gmail)).status).toBe(201);
+      locked.push(path);
+      await config.reload();
+      const provider = (await overview()).providers.find(
+        (item) => item.name === gmail.name,
+      );
+      expect(provider).not.toHaveProperty('deletable');
+      expect(await call('DELETE', 'providers/google')).toMatchObject({
+        status: 400,
+        body: { error: { reason: 'CONFIG_PATH_NOT_WRITABLE' } },
+      });
+      expect(mail().providers.google.clientId).toBe(gmail.clientId);
+    },
+  );
+
   it('keeps what config.locked covers, telling which Providers and fields can still change', async () => {
     const google = { ...gmail, name: undefined };
     const all = await settings({
@@ -809,6 +829,10 @@ describe('Mail settings saved at runtime', () => {
     const storeless = await settings({ store: false });
     expect((await storeless.overview()).configuration).toMatchObject({
       storeEnabled: false,
+    });
+    expect(await storeless.call('DELETE', 'providers/deployed')).toMatchObject({
+      status: 400,
+      body: { error: { reason: 'MAIL_PROVIDER_NOT_DELETABLE' } },
     });
     expect(await storeless.call('POST', 'providers', gmail)).toMatchObject({
       status: 400,
