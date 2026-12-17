@@ -112,11 +112,12 @@ const jaJP: LocaleResource<typeof enUS> = {
         'すでにアカウントがあるメールアドレスで登録しても、本人には何も案内されません。登録後のサインイン、メール確認、または既存ユーザーへの通知を有効にしてください。',
       view: '表示',
     },
-    status: { enabled: 'オン', notConfigured: '未設定' },
+    status: { enabled: 'オン', incomplete: '未完了', notConfigured: '未設定' },
     methods: {
       details: '詳細',
       howToEnable: '有効にする方法',
       addProvider: 'プロバイダーを追加',
+      missingSettings: '{{provider}} に {{settings}} がありません',
       migration: 'データベース移行',
       noteRedeploy:
         'サインイン方法を有効にするには、コードまたは設定を変更して再デプロイする必要があります。新しいテーブルが必要な方法（2 要素認証、パスキー）では、データベースのマイグレーションも必要です。このページでは何も保存されません。',

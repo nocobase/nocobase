@@ -115,11 +115,16 @@ const frFR: LocaleResource<typeof enUS> = {
         "S'inscrire avec une adresse e-mail qui a déjà un compte ne donne aucune indication à la personne. Activez la connexion après l'inscription, la vérification de l'e-mail ou un avis aux utilisateurs existants.",
       view: 'Afficher',
     },
-    status: { enabled: 'Activé', notConfigured: 'Non configuré' },
+    status: {
+      enabled: 'Activé',
+      incomplete: 'Incomplet',
+      notConfigured: 'Non configuré',
+    },
     methods: {
       details: 'Détails',
       howToEnable: 'Comment activer',
       addProvider: 'Ajouter un fournisseur',
+      missingSettings: '{{provider}} : {{settings}} manquant',
       migration: 'Migration de base de données',
       noteRedeploy:
         "Activer une méthode de connexion implique de modifier le code ou la configuration et de redéployer ; les méthodes qui nécessitent de nouvelles tables (authentification à deux facteurs, clés d'accès) demandent aussi une migration de base de données. Cette page n'enregistre rien.",

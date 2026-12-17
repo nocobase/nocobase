@@ -97,11 +97,16 @@ const zhTW: LocaleResource<typeof enUS> = {
         '使用已有帳號的電子郵件註冊時，使用者得不到任何提示。請開啟註冊後自動登入、電子郵件驗證或已有使用者通知。',
       view: '查看',
     },
-    status: { enabled: '已開啟', notConfigured: '未設定' },
+    status: {
+      enabled: '已開啟',
+      incomplete: '待補全',
+      notConfigured: '未設定',
+    },
     methods: {
       details: '詳情',
       howToEnable: '如何開啟',
       addProvider: '新增提供者',
+      missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '資料庫遷移',
       noteRedeploy:
         '開啟登入方式需要修改程式碼或設定並重新部署；需要新資料表的方式（兩步驟驗證、通行金鑰）還需要進行資料庫遷移。本頁不會儲存任何內容。',

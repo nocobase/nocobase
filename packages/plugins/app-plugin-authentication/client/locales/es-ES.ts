@@ -113,11 +113,16 @@ const esES: LocaleResource<typeof enUS> = {
         'Registrarse con un correo que ya tiene cuenta no ofrece ninguna indicación a la persona. Activa el inicio de sesión tras el registro, la verificación del correo o un aviso de usuario existente.',
       view: 'Ver',
     },
-    status: { enabled: 'Activado', notConfigured: 'Sin configurar' },
+    status: {
+      enabled: 'Activado',
+      incomplete: 'Incompleto',
+      notConfigured: 'Sin configurar',
+    },
     methods: {
       details: 'Detalles',
       howToEnable: 'Cómo activarlo',
       addProvider: 'Añadir un proveedor',
+      missingSettings: 'A {{provider}} le falta {{settings}}',
       migration: 'Migración de base de datos',
       noteRedeploy:
         'Activar un método de inicio de sesión implica cambiar código o configuración y volver a desplegar; los métodos que necesitan tablas nuevas (autenticación de dos factores, claves de acceso) también requieren una migración de la base de datos. Esta página no guarda nada.',
