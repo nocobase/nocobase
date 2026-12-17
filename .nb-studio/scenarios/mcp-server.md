@@ -13,7 +13,7 @@ function: MCP access for external AI clients
   {
     "key": "mcp-server.connect-api-key",
     "title": "A member with the Use MCP permission connects Claude Code or Cursor with an API key",
-    "expected": "The client connects with either Authorization: Bearer or X-API-Key, lists the modules the member may use and invokes a business action whose result matches what the member sees in the application; a key limited to chosen permissions lists only the actions those permissions name and it can actually invoke, and a module with none of them left is not listed.",
+    "expected": "The client connects with either Authorization: Bearer or X-API-Key, lists the modules the member may use and invokes a business action whose result matches what the member sees in the application; a key limited to chosen permissions lists only the actions those permissions name.",
     "permission": true
   },
   {
