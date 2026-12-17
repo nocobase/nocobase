@@ -8,6 +8,8 @@
  */
 
 import path from 'path';
+import { Readable } from 'stream';
+import { vi } from 'vitest';
 import { MockServer } from '@nocobase/test';
 import S3Storage from '../../storages/s3';
 import { FILE_FIELD_NAME } from '../../../constants';
@@ -16,6 +18,70 @@ import Database from '@nocobase/database';
 import PluginFileManagerServer from '../../server';
 
 const itif = process.env.AWS_SECRET_ACCESS_KEY ? it : it.skip;
+
+describe('S3 XML responses', () => {
+  function createStorage(handle: ReturnType<typeof vi.fn>) {
+    return new S3Storage({
+      ...S3Storage.defaults(),
+      baseUrl: '',
+      renameMode: 'none',
+      options: {
+        region: 'us-east-1',
+        accessKeyId: 'test',
+        secretAccessKey: 'test',
+        bucket: 'test-bucket',
+        requestHandler: { handle },
+      },
+    });
+  }
+
+  function xmlResponse(body: string, statusCode = 200) {
+    return {
+      response: {
+        statusCode,
+        headers: { 'content-type': 'application/xml' },
+        body: Readable.from([Buffer.from(body)]),
+      },
+    };
+  }
+
+  it('completes a multipart stream of unknown length and reports the final file size', async () => {
+    const part = { response: { statusCode: 200, headers: { etag: '"part"' } } };
+    const handle = vi
+      .fn()
+      .mockResolvedValueOnce(
+        xmlResponse('<InitiateMultipartUploadResult><UploadId>a&amp;b</UploadId></InitiateMultipartUploadResult>'),
+      )
+      .mockResolvedValueOnce(part)
+      .mockResolvedValueOnce(part)
+      .mockResolvedValueOnce(
+        xmlResponse('<CompleteMultipartUploadResult><ETag>"final"</ETag></CompleteMultipartUploadResult>'),
+      );
+    const partSize = 5 * 1024 * 1024;
+    const file = { originalname: 'test.bin', stream: Readable.from([Buffer.alloc(partSize), Buffer.alloc(1)]) };
+    const done = vi.fn();
+    await createStorage(handle).make()._handleFile({}, file, done);
+
+    expect(handle.mock.calls.map(([request]) => request.method)).toEqual(['POST', 'PUT', 'PUT', 'POST']);
+    expect(done).toHaveBeenCalledWith(null, expect.objectContaining({ size: partSize + 1, etag: '"final"' }));
+    expect(handle.mock.calls[1][0].query.uploadId).toBe('a&b');
+  });
+
+  it('preserves the error code and message from a failed copy', async () => {
+    const handle = vi
+      .fn()
+      .mockResolvedValue(
+        xmlResponse('<Error><Code>AccessDenied</Code><Message>Copy &amp; read denied</Message></Error>', 403),
+      );
+    const storage = createStorage(handle);
+    const source = { title: 'source', path: '', filename: 'a' };
+    const target = { title: 'target', path: '', filename: 'b' };
+    await expect(storage.copy(source, target)).rejects.toMatchObject({
+      name: 'AccessDenied',
+      message: 'Copy & read denied',
+    });
+  });
+});
 
 describe('storage:s3', () => {
   let app: MockServer;
