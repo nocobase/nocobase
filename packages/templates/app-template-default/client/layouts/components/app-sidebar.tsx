@@ -193,10 +193,9 @@ export function AppSidebar({
               search: link.search,
               hash: link.hash,
             };
-            flushSync(() => {
-              setOpenMobile(false);
-              drawerActions.current?.unmount();
-            });
+            flushSync(() => setOpenMobile(false));
+            // Skip the exit animation: nothing of the drawer may remain in the outgoing entry's snapshot.
+            flushSync(() => drawerActions.current?.unmount());
             void navigate(to);
           }}
           data-sidebar='sidebar'
