@@ -200,9 +200,6 @@ async function setup(initial: McpConfig = { enabled: true }) {
   const cli = new CliService();
   const app = new Hono().route('/main/api', api);
   let config: McpConfig | undefined = initial;
-  // How the routes' guards answer a scoped credential (`Auth.admits`), by method and path; unlisted ones admit it.
-  const admission = new Map<string, boolean | undefined>();
-  const probes: string[] = [];
   const mcp = createMcpService({
     config: () => config,
     document: () => docs.getDocument(),
@@ -216,11 +213,6 @@ async function setup(initial: McpConfig = { enabled: true }) {
         actions: new Set(ALL_ACTIONS),
       }),
     humanOnly: (action) => action === 'tickets/transfer',
-    admits: (request) => {
-      const key = `${request.method} ${new URL(request.url).pathname}`;
-      probes.push(key);
-      return Promise.resolve(admission.has(key) ? admission.get(key) : true);
-    },
     dispatch: (request) => {
       const url = new URL(request.url);
       return Promise.resolve(
@@ -238,7 +230,6 @@ async function setup(initial: McpConfig = { enabled: true }) {
   const connect = async (
     actions: readonly string[] = ALL_ACTIONS,
     scoped = false,
-    scopedSession = scoped,
   ) => {
     const caller: CliCaller = {
       kind: 'person',
@@ -251,7 +242,6 @@ async function setup(initial: McpConfig = { enabled: true }) {
       headers: { 'x-api-key': 'key-ada' },
       origin: 'http://app.test',
       ...(scoped ? { scoped: true } : {}),
-      ...(scopedSession ? { scopedSession: true } : {}),
     };
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await mcp.server(call).connect(serverSide);
@@ -277,8 +267,6 @@ async function setup(initial: McpConfig = { enabled: true }) {
   return {
     mcp,
     seen,
-    admission,
-    probes,
     connect,
     configure: (next: McpConfig | undefined) => {
       config = next;
@@ -611,84 +599,6 @@ describe('MCP Server boundaries', () => {
     });
   });
 
-  it('leaves out for a scoped credential the actions whose route refuses one, and modules left with none', async () => {
-    const t = await setup();
-    t.admission.set('GET /api/users/0', false);
-    t.admission.set('GET /api/support-tickets/0/comments', false);
-    // A route whose answer cannot be told stays offered, and is asked again.
-    t.admission.set('GET /api/support-tickets', undefined);
-    const modulesOf = async (scopedSession: boolean) => {
-      const { tool } = await t.connect(ALL_ACTIONS, false, scopedSession);
-      const { json } = await tool('list_modules');
-      const { json: listed } = await tool('list_actions', {
-        modules: ['support-tickets', 'user'],
-      });
-      return {
-        modules: Object.fromEntries(
-          (
-            json as { modules: { module: string; actionCount: number }[] }
-          ).modules.map((module) => [module.module, module.actionCount]),
-        ),
-        actions: (listed as { actions: { actionId: string }[] }).actions.map(
-          (action) => action.actionId,
-        ),
-      };
-    };
-
-    // Any other key meets every route as before, without a probe.
-    const full = await modulesOf(false);
-    expect(t.probes).toEqual([]);
-    expect(full.modules).toMatchObject({ user: 1 });
-    expect(full.actions).toEqual(
-      expect.arrayContaining([
-        'support-tickets:comments',
-        'support-tickets:list',
-        'user:get',
-      ]),
-    );
-
-    const scoped = await modulesOf(true);
-    // A module with only refused actions is gone; a mixed one counts what stays.
-    expect(scoped.modules.user).toBeUndefined();
-    expect(scoped.modules['support-tickets']).toBe(
-      full.modules['support-tickets']! - 1,
-    );
-    expect(scoped.actions).not.toContain('support-tickets:comments');
-    expect(scoped.actions).not.toContain('user:get');
-    expect(scoped.actions).toContain('support-tickets:list');
-    expect(scoped.actions).toContain('support-tickets:get');
-
-    // Each route is asked once, except the one whose answer could not be told.
-    const asked = (key: string) =>
-      t.probes.filter((probe) => probe === key).length;
-    expect(asked('GET /api/users/0')).toBe(1);
-    expect(asked('GET /api/support-tickets/0')).toBe(1);
-    expect(asked('GET /api/support-tickets')).toBeGreaterThan(1);
-
-    // Invoked directly, a left-out action is refused without being sent.
-    const { tool } = await t.connect(ALL_ACTIONS, false, true);
-    expect(
-      await tool('invoke_action', {
-        actionId: 'support-tickets:comments',
-        input: { ticketId: '7' },
-      }),
-    ).toMatchObject({
-      isError: true,
-      text: expect.stringContaining('MCP_ACTION_FORBIDDEN'),
-    });
-    expect(t.seen).toEqual([]);
-    // What it may do still runs.
-    expect(
-      await tool('invoke_action', {
-        actionId: 'support-tickets:get',
-        input: { ticketId: '7' },
-      }),
-    ).toMatchObject({ isError: false });
-    expect(t.seen.map((request) => request.url)).toEqual([
-      'http://app.test/main/api/support-tickets/7',
-    ]);
-  });
-
   it('refuses a path input that would resolve to another route, without sending anything', async () => {
     const t = await setup();
     const { tool } = await t.connect();
@@ -892,13 +802,9 @@ describe('MCP routes', () => {
           await next();
         })
         .post('/mcp', async (context) => {
-          // Authentication counts a key with its own permissions as scoped.
-          const call = await mcpCallOf(t.mcp as McpService, context, {
-            isScopedSession: () => Promise.resolve(permissions !== null),
-          });
+          const call = await mcpCallOf(t.mcp as McpService, context);
           return context.json({
             scoped: call?.scoped ?? false,
-            scopedSession: call?.scopedSession ?? false,
             headers: call?.headers,
           });
         });
@@ -912,14 +818,9 @@ describe('MCP routes', () => {
     // A key with its own permissions is scoped; a key "same as me" narrows nothing.
     expect(
       await callOf([{ resource: { type: 'resource', id: 'x' }, actions: [] }]),
-    ).toEqual({
-      scoped: true,
-      scopedSession: true,
-      headers: { 'x-api-key': 'key-ada' },
-    });
+    ).toEqual({ scoped: true, headers: { 'x-api-key': 'key-ada' } });
     expect(await callOf(null)).toEqual({
       scoped: false,
-      scopedSession: false,
       headers: { 'x-api-key': 'key-ada' },
     });
   });

@@ -238,15 +238,6 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
           );
         },
         dispatch: (request) => Promise.resolve(this.app.router.fetch(request)),
-        admits: (request) =>
-          resolver.has(authenticationToken)
-            ? resolver
-                .resolve(authenticationToken)
-                .admits(
-                  (probe) => Promise.resolve(this.app.router.fetch(probe)),
-                  request,
-                )
-            : Promise.resolve(undefined),
         basePath: this.app.publicBasePath,
       }),
     );

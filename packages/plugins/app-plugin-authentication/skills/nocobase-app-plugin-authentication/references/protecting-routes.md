@@ -96,7 +96,7 @@ ownership rules or record filters.
 
 ## Scoped keys and service accounts
 
-`auth.required()` refuses a session that a scoped credential stands behind — an API key with a scope, or any key of a service account — with 403 `SCOPED_KEY_FORBIDDEN`. A route that authorizes each operation through `authz` (or narrows by `identity.keyScope` itself) accepts them with `auth.required({ scopedKeys: true })`; leave everything else, such as a person's own inbox or profile, refusing them. The plugin that issues scoped keys registers how to recognize one with `auth.addScopedCredentialCheck`, and `auth.isScopedSession(session, request)` answers the same question in code. `scopedKeys` may also be a function of the session and the context, which decides per session instead, such as accepting only a run's token. `auth.admits(dispatch, request)` asks a route's `required()` whether it would admit the request's credential without running the route (true, false when the route refuses a scoped credential, undefined when it cannot tell); the MCP server uses it to offer a scoped key only what it can call.
+`auth.required()` refuses a session that a scoped credential stands behind — an API key with a scope, or any key of a service account — with 403 `SCOPED_KEY_FORBIDDEN`. A route that authorizes each operation through `authz` (or narrows by `identity.keyScope` itself) accepts them with `auth.required({ scopedKeys: true })`; leave everything else, such as a person's own inbox or profile, refusing them. The plugin that issues scoped keys registers how to recognize one with `auth.addScopedCredentialCheck`, and `auth.isScopedSession(session, request)` answers the same question in code.
 
 ## Public routes
 

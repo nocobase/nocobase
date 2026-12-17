@@ -12,7 +12,6 @@ import {
   type PasswordResetServices,
 } from './password-reset.js';
 import type { DatabaseConnection } from '@nocobase/db';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   APIError,
   betterAuth,
@@ -207,32 +206,10 @@ export interface RequiredAuthMiddlewareOptions extends AuthMiddlewareOptions {
   /**
    * Accept scoped credentials: an API key limited to a scope, and every key of a service account. Such a session is
    * refused with 403 `SCOPED_KEY_FORBIDDEN` unless the route opts in, because only a route that authorizes each
-   * operation through the authorization plugin (or narrows by the identity's `keyScope` itself) honours the scope. A
-   * function decides per session instead, such as accepting only a run's token, and overrides the application's
-   * admission of an issued credential.
+   * operation through the authorization plugin (or narrows by the identity's `keyScope` itself) honours the scope.
    */
-  scopedKeys?:
-    | boolean
-    | ((
-        session: NonNullable<AuthSession>,
-        context: Context,
-      ) => boolean | Promise<boolean>);
+  scopedKeys?: boolean;
 }
-
-/**
- * The header of an admission probe (`Auth.admits`): `required()` answers whether it would admit the credential the
- * probe carries, instead of running the route.
- */
-export const ADMISSION_PROBE_HEADER = 'x-nocobase-admission-probe';
-
-/**
- * The header of a probe's answer: `admitted`; `scoped-refused` on the refusal of a route that does not take scoped
- * credentials; `refused` on any other refusal, such as an invalid credential.
- */
-export const ADMISSION_HEADER = 'x-nocobase-admission';
-
-/** Sends a request to the application's own router. */
-export type AdmissionDispatch = (request: Request) => Promise<Response>;
 
 /** The kind of a user: `person` signs in, `service` (a service account, such as an organization's API key identity) only uses API keys. */
 export type UserKind = 'person' | 'service';
@@ -286,8 +263,6 @@ export class Auth {
   /** Created by this instance when the caller supplied no sender; borrowed by connection bindings. */
   private readonly ownedSender?: MailSender;
   private scopedCredentialChecks = new Set<ScopedCredentialCheck>();
-  /** Proves an admission probe comes from this process (`admits`); shared with connection bindings. */
-  private admissionSecret = randomBytes(32);
   private credentialResolvers = new Set<CredentialResolver>();
   private credentialRoutePolicies = new Set<CredentialRoutePolicy>();
   private userInitializers = new Set<
@@ -901,7 +876,6 @@ export class Auth {
       },
     });
     bound.scopedCredentialChecks = this.scopedCredentialChecks;
-    bound.admissionSecret = this.admissionSecret;
     bound.credentialResolvers = this.credentialResolvers;
     bound.credentialRoutePolicies = this.credentialRoutePolicies;
     bound.userInitializers = this.userInitializers;
@@ -1001,113 +975,23 @@ export class Auth {
     options: RequiredAuthMiddlewareOptions = {},
   ): MiddlewareHandler<AuthEnv> {
     return async (context, next) => {
-      const probe = this.admissionProbeOf(context.req.raw);
-      if (probe) {
-        const refusal = options.skip?.(context)
-          ? undefined
-          : await this.admit(context, probe, options);
-        const answer = refusal?.response ?? context.body(null, 204);
-        answer.headers.set(
-          ADMISSION_HEADER,
-          !refusal ? 'admitted' : refusal.scoped ? 'scoped-refused' : 'refused',
-        );
-        return answer;
-      }
+      const originFailure = await this.checkCookieWriteOrigin(context);
+      if (originFailure) return originFailure;
       if (options.skip?.(context)) {
-        const originFailure = await this.checkCookieWriteOrigin(context);
-        if (originFailure) return originFailure;
         await next();
         return;
       }
-      const refusal = await this.admit(context, context.req.raw, options);
-      if (refusal) return refusal.response;
-      await next();
-    };
-  }
-
-  /**
-   * Whether the route `request` names admits its credential, as the route's `required()` decides, without running the
-   * route: true when it would let the request through, false when the route does not take scoped credentials and this
-   * one is scoped (`isScopedSession`), undefined for any other refusal (an invalid credential), when no `required()`
-   * answered (a public route, a path that does not exist) or when something before it did. The probe carries the
-   * credential only inside its own header, which only this process can write, so a route that does not call
-   * `required()` sees an anonymous request and acts for nobody.
-   */
-  async admits(
-    dispatch: AdmissionDispatch,
-    request: Request,
-  ): Promise<boolean | undefined> {
-    const carried: Record<string, string> = {};
-    request.headers.forEach((value, name) => {
-      carried[name] = value;
-    });
-    const encoded = Buffer.from(JSON.stringify(carried)).toString('base64url');
-    const response = await dispatch(
-      new Request(request.url, {
-        method: request.method,
-        headers: {
-          [ADMISSION_PROBE_HEADER]: `${this.admissionSecret.toString('base64url')}.${encoded}`,
-        },
-        signal: request.signal,
-      }),
-    );
-    void response.body?.cancel().catch(() => undefined);
-    const answer = response.headers.get(ADMISSION_HEADER);
-    return answer === 'admitted'
-      ? true
-      : answer === 'scoped-refused'
-        ? false
-        : undefined;
-  }
-
-  /** The request a genuine admission probe stands for, with the headers it carries; undefined for any other request. */
-  private admissionProbeOf(request: Request): Request | undefined {
-    const value = request.headers.get(ADMISSION_PROBE_HEADER);
-    if (!value) return undefined;
-    const [secret = '', encoded = ''] = value.split('.');
-    const presented = Buffer.from(secret, 'base64url');
-    if (
-      presented.length !== this.admissionSecret.length ||
-      !timingSafeEqual(presented, this.admissionSecret)
-    )
-      return undefined;
-    let carried: unknown;
-    try {
-      carried = JSON.parse(Buffer.from(encoded, 'base64url').toString());
-    } catch {
-      return undefined;
-    }
-    if (!carried || typeof carried !== 'object') return undefined;
-    return new Request(request.url, {
-      method: request.method,
-      headers: carried as Record<string, string>,
-    });
-  }
-
-  /**
-   * The refusal `required()` answers for `request` on this route, and whether it refuses a scoped credential; undefined
-   * once the session is set.
-   */
-  private async admit(
-    context: Context,
-    request: Request,
-    options: RequiredAuthMiddlewareOptions,
-  ): Promise<{ response: Response; scoped?: true } | undefined> {
-    const refuse = (response: Response) => ({ response });
-    const originFailure = await this.checkCookieWriteOrigin(context);
-    if (originFailure) return refuse(originFailure);
-    let auth: AuthSession;
-    try {
-      auth = await this.getSession(request.headers);
-      // A refused credential is Better Auth's APIError; answer with its status, and its code as the reason.
-    } catch (error) {
-      if (error instanceof APIError)
-        return refuse(rejectedCredential(context, error));
-      throw error;
-    }
-    if (!auth) {
-      return refuse(
-        apiErrorHandler(
+      let auth: AuthSession;
+      try {
+        auth = await this.getSession(context.req.raw.headers);
+        // A refused credential is Better Auth's APIError; answer with its status, and its code as the reason.
+      } catch (error) {
+        if (error instanceof APIError)
+          return rejectedCredential(context, error);
+        throw error;
+      }
+      if (!auth) {
+        return apiErrorHandler(
           new ApiError({
             status: 'UNAUTHENTICATED',
             reason: 'AUTHENTICATION_REQUIRED',
@@ -1115,25 +999,23 @@ export class Auth {
             message: 'Authentication required.',
           }),
           context,
-        ),
-      );
-    }
-    context.set('auth', auth);
-    const admission = auth.credential
-      ? await this.credentialRouteDecision(context, auth.credential)
-      : undefined;
-    if (
-      auth.credential &&
-      !(admission ?? routeAcceptsScheme(context, auth.credential.scheme))
-    )
-      return refuse(credentialNotAccepted(context));
-    const scopedKeys =
-      typeof options.scopedKeys === 'function'
-        ? await options.scopedKeys(auth, context)
-        : options.scopedKeys || admission === true;
-    if (!scopedKeys && (await this.isScopedSession(auth, request))) {
-      return {
-        response: apiErrorHandler(
+        );
+      }
+      context.set('auth', auth);
+      const admission = auth.credential
+        ? await this.credentialRouteDecision(context, auth.credential)
+        : undefined;
+      if (
+        auth.credential &&
+        !(admission ?? routeAcceptsScheme(context, auth.credential.scheme))
+      )
+        return credentialNotAccepted(context);
+      if (
+        !options.scopedKeys &&
+        admission !== true &&
+        (await this.isScopedSession(auth, context.req.raw))
+      ) {
+        return apiErrorHandler(
           new ApiError({
             status: 'PERMISSION_DENIED',
             reason: 'SCOPED_KEY_FORBIDDEN',
@@ -1142,11 +1024,10 @@ export class Auth {
               'This endpoint does not accept scoped API keys or service-account keys.',
           }),
           context,
-        ),
-        scoped: true,
-      };
-    }
-    return undefined;
+        );
+      }
+      await next();
+    };
   }
 }
 

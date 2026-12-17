@@ -65,11 +65,6 @@ export interface McpServiceOptions {
   readonly humanOnly: (action: string) => boolean;
   /** Sends a request to the application's own router; the path is below its base path. */
   readonly dispatch: (request: Request) => Promise<Response>;
-  /**
-   * Whether the route `request` names admits its credential, without running it (`Auth.admits`): false when the
-   * route refuses scoped credentials, undefined when that cannot be told. Absent without authentication.
-   */
-  readonly admits?: (request: Request) => Promise<boolean | undefined>;
   /** The application's base path, such as `/main`, or `''`. */
   readonly basePath: string;
   readonly version?: string;
@@ -87,11 +82,6 @@ export interface McpCall {
    * the actions it holds: a command naming none would otherwise reach it whatever its scope.
    */
   readonly scoped?: boolean;
-  /**
-   * Whether authentication counts the credential as scoped (`Auth.isScopedSession`): a scoped key or a service
-   * account's key. A route that does not take scoped credentials refuses it, so its actions are left out.
-   */
-  readonly scopedSession?: boolean;
   readonly signal?: AbortSignal;
 }
 
@@ -275,19 +265,8 @@ const badPath = (): { error: CallToolResult } => ({
   ),
 });
 
-/** A path parameter's stand-in for an admission probe, which only needs the route the path matches. */
-const PROBE_SEGMENT = '0';
-
 export function createMcpService(options: McpServiceOptions): McpService {
   const catalogs = new WeakMap<ApiDocument, McpCatalog>();
-  /**
-   * Whether each action's route admits a scoped credential, by action id, per catalog: every scoped credential meets
-   * the same route guards, so each route is probed once.
-   */
-  const admissions = new WeakMap<
-    McpCatalog,
-    Map<string, Promise<boolean | undefined>>
-  >();
   const redactor = createRedactor();
   const base = options.basePath.replace(/\/+$/u, '');
 
@@ -307,10 +286,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
     return built;
   }
 
-  /**
-   * The actions `call`'s caller may invoke now: offered to it, open under the current settings, and, for a scoped
-   * credential, served by a route that takes one.
-   */
+  /** The actions `call`'s caller may invoke now: offered to it, and open under the current settings. */
   async function available(call: McpCall): Promise<McpAction[]> {
     const document = await options.document();
     const built = await catalog();
@@ -322,45 +298,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
       const action = built.actions.get(command.id);
       if (action && isActionOpen(current, action)) result.push(action);
     }
-    if (!call.scopedSession || !options.admits) return result;
-    const admitted = await Promise.all(
-      result.map((action) => admitsScoped(built, action, call)),
-    );
-    return result.filter((_, index) => admitted[index] !== false);
-  }
-
-  /** Whether `action`'s route takes a scoped credential such as `call`'s; undefined when it cannot be told. */
-  function admitsScoped(
-    built: McpCatalog,
-    action: McpAction,
-    call: McpCall,
-  ): Promise<boolean | undefined> {
-    if (action.anonymous || !options.admits) return Promise.resolve(true);
-    let known = admissions.get(built);
-    if (!known) {
-      known = new Map();
-      admissions.set(built, known);
-    }
-    let answer = known.get(action.actionId);
-    if (!answer) {
-      let path = action.command.path.replace(/\{[^}]+\}/gu, PROBE_SEGMENT);
-      if (base && path.startsWith(`${base}/`)) path = path.slice(base.length);
-      answer = options
-        .admits(
-          new Request(`${call.origin}${path}`, {
-            method: action.command.method,
-            headers: call.headers,
-          }),
-        )
-        .catch(() => undefined);
-      known.set(action.actionId, answer);
-      // Only a route's own answer is kept; one that could not be told is asked again next time.
-      const cache = known;
-      void answer.then((value) => {
-        if (value === undefined) cache.delete(action.actionId);
-      });
-    }
-    return answer;
+    return result;
   }
 
   function listModules(
