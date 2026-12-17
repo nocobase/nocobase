@@ -15,8 +15,7 @@ export interface AccessLocale {
         readonly mcp: string;
       };
     };
-    /** The MCP Server settings item's `use` action. */
-    readonly mcpUse: { readonly title: string; readonly description: string };
+    readonly mcpSettings: { readonly read: string; readonly manage: string };
     readonly actions: { readonly read: string; readonly manage: string };
     readonly businessSection: string;
     readonly businesses: {
@@ -34,6 +33,7 @@ export interface AccessLocale {
           };
         };
       };
+      readonly mcpClient: AccessLocale['access']['businesses']['cli'];
       readonly cli: {
         readonly title: string;
         readonly description: string;
@@ -95,6 +95,18 @@ const accessEnUS: AccessLocale = {
           },
         },
       },
+      mcpClient: {
+        title: 'MCP clients',
+        description: 'Connect external AI clients with an API key.',
+        actions: {
+          use: {
+            title: 'Use MCP',
+            description:
+              'Connect external AI clients to the application through MCP access, limited to what the caller may do.',
+            all: 'Use MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -106,11 +118,7 @@ const accessEnUS: AccessLocale = {
         mcp: 'MCP access',
       },
     },
-    mcpUse: {
-      title: 'Use',
-      description:
-        'Connect external AI clients to the application through MCP access, limited to what the caller may do.',
-    },
+    mcpSettings: { read: 'View settings', manage: 'Manage settings' },
     actions: { read: 'View', manage: 'Manage' },
     humanOnly: {
       servicesManage:

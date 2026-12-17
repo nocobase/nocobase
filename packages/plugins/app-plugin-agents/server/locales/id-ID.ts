@@ -38,6 +38,18 @@ const idID: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Klien MCP',
+        description: 'Hubungkan klien AI eksternal dengan kunci API.',
+        actions: {
+          use: {
+            title: 'Gunakan MCP',
+            description:
+              'Hubungkan klien AI eksternal ke aplikasi melalui Server MCP, terbatas pada apa yang boleh dilakukan pemanggil.',
+            all: 'Gunakan MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -49,11 +61,7 @@ const idID: LocaleResource<typeof enUS> = {
         mcp: 'Server MCP',
       },
     },
-    mcpUse: {
-      title: 'Gunakan',
-      description:
-        'Hubungkan klien AI eksternal ke aplikasi melalui Server MCP, terbatas pada apa yang boleh dilakukan pemanggil.',
-    },
+    mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
     actions: {
       read: 'Lihat',
       manage: 'Kelola',

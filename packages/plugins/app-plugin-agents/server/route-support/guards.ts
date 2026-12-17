@@ -1,5 +1,6 @@
 import {
   HUMAN_ONLY_SETTINGS,
+  MCP_USE_ACTION,
   type SettingsItem,
   type SettingsAction,
 } from '../../shared/access.js';
@@ -103,6 +104,11 @@ export function agentsGuards(container: Container): {
         })()),
       // A host may supply additional relations for the related level.
       scope: async (key) => {
+        // MCP admission must honor the key's scope even when the host supplies workspace relations.
+        if (key === MCP_USE_ACTION)
+          return (await authz.can(actionAccess('agents.mcpClient', 'use')))
+            ? 'all'
+            : 'none';
         if (key === 'agents.cli/use') {
           if (await authz.can(actionAccess('agents.cli', 'use'))) return 'all';
           if (container.has(agentsAccessToken))

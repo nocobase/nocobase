@@ -37,6 +37,18 @@ const ruRU: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Клиенты MCP',
+        description: 'Подключайте внешние ИИ-клиенты с помощью ключа API.',
+        actions: {
+          use: {
+            title: 'Использовать MCP',
+            description:
+              'Подключать внешние ИИ-клиенты к приложению через его MCP-сервер в пределах прав вызывающего.',
+            all: 'Использовать MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -48,10 +60,9 @@ const ruRU: LocaleResource<typeof enUS> = {
         mcp: 'MCP-сервер',
       },
     },
-    mcpUse: {
-      title: 'Использование',
-      description:
-        'Подключать внешние ИИ-клиенты к приложению через его MCP-сервер в пределах прав вызывающего.',
+    mcpSettings: {
+      read: 'Просмотр настроек',
+      manage: 'Управление настройками',
     },
     actions: {
       read: 'Просмотр',

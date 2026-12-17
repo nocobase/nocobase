@@ -14,7 +14,6 @@ import {
   HUMAN_ONLY_BUSINESSES,
   HUMAN_ONLY_SETTINGS,
   SETTINGS_ACTIONS,
-  SETTINGS_EXTRA_ACTIONS,
   accessText,
   actionText,
   businessText,
@@ -31,18 +30,17 @@ export function registerSettings(authz: AppAuthorization): void {
       usedOn: [SETTINGS_PAGES[id]],
       title: accessText('settings.' + id),
       legacyAliases: [{ type: 'settings', id }],
-      actions: {
-        ...Object.fromEntries(
-          actions.map((name) => [
-            name,
-            {
-              title: accessText('actions.' + name),
-              humanOnly: HUMAN_ONLY_SETTINGS[id]?.[name],
-            },
-          ]),
-        ),
-        ...SETTINGS_EXTRA_ACTIONS[id],
-      },
+      actions: Object.fromEntries(
+        actions.map((name) => [
+          name,
+          {
+            title: accessText(
+              id === 'agents.mcp' ? 'mcpSettings.' + name : 'actions.' + name,
+            ),
+            humanOnly: HUMAN_ONLY_SETTINGS[id]?.[name],
+          },
+        ]),
+      ),
     });
   }
 }
@@ -55,6 +53,13 @@ export function registerBusinesses(authz: AppAuthorization): void {
         ? {
             usedOn: ['settings.skills'],
             legacyAliases: [{ type: 'agents', id: 'agents.agents' }],
+          }
+        : {}),
+      ...(business === 'agents.mcpClient'
+        ? {
+            legacyAliases: [
+              { type: 'settings', id: 'agents.mcp', actions: { use: 'use' } },
+            ],
           }
         : {}),
       title: businessText(business, 'title'),

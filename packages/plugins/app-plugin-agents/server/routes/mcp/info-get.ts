@@ -18,7 +18,7 @@ import {
   agentsToken,
   mcpServiceToken,
 } from '@nocobase/app-plugin-agents/server/tokens';
-const { MCP_USE, McpInfoSchema, mcpInfoOf, tags } = mcpRoutes;
+const { MCP_USE_ACTION, McpInfoSchema, mcpInfoOf, tags } = mcpRoutes;
 
 /** GET /api/agents/mcp/info. */
 const agentsGetMcpInfo: AppApiRouteContribution<AppPluginApplication> =
@@ -38,7 +38,7 @@ const agentsGetMcpInfo: AppApiRouteContribution<AppPluginApplication> =
           'Tells a signed-in person how to connect an MCP client; agents do not need it.',
         ...cliRoute(false),
         description:
-          'Whether the MCP Server is on and read-only, its endpoint, whether the caller may use it (`agents.mcp` use) and whether the caller may switch it on here. For the account menu of a signed-in person.',
+          'Whether the MCP Server is on and read-only, its endpoint, whether the caller may use it (`agents.mcpClient/use`) and whether the caller may switch it on here. For the account menu of a signed-in person.',
         responses: {
           200: dataResponse(McpInfoSchema),
           ...apiErrorResponses,
@@ -54,7 +54,7 @@ const agentsGetMcpInfo: AppApiRouteContribution<AppPluginApplication> =
             mcp,
             app.publicBasePath,
             services.cliBrand.displayName,
-            await caller.can('agents.mcp', MCP_USE),
+            (await caller.scope(MCP_USE_ACTION)) === 'all',
             storeEnabled && (await caller.can('agents.mcp', 'manage')),
           ),
         });

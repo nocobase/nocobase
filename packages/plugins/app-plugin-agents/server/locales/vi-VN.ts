@@ -37,6 +37,18 @@ const viVN: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Máy khách MCP',
+        description: 'Kết nối máy khách AI bên ngoài bằng khóa API.',
+        actions: {
+          use: {
+            title: 'Sử dụng MCP',
+            description:
+              'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua Máy chủ MCP, giới hạn trong quyền của người gọi.',
+            all: 'Sử dụng MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -48,11 +60,7 @@ const viVN: LocaleResource<typeof enUS> = {
         mcp: 'Máy chủ MCP',
       },
     },
-    mcpUse: {
-      title: 'Sử dụng',
-      description:
-        'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua Máy chủ MCP, giới hạn trong quyền của người gọi.',
-    },
+    mcpSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
     actions: {
       read: 'Xem',
       manage: 'Quản lý',

@@ -117,7 +117,7 @@ export function useSaveMcpSettings(): ReturnType<
   );
 }
 
-/** Whether the account menu offers the dialog: to who may use a running MCP Server, and to who may turn it on. */
+/** Whether the account menu offers the dialog: to callers with Use MCP when the server is on or they can enable it. */
 export function offersMcp(info: McpInfo | undefined): info is McpInfo {
-  return Boolean(info && ((info.canUse && info.enabled) || info.canManage));
+  return Boolean(info?.canUse && (info.enabled || info.canManage));
 }
