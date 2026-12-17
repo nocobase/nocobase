@@ -315,6 +315,11 @@ describe('[UI][SEC] mail client components and capability states', () => {
       'h-full',
       'overflow-y-auto',
     );
+    // The open control's ::after covers the whole row. Any translate on press, even a zero one, makes the control the
+    // containing block, so the pressed area shrinks to the subject and a click elsewhere on the row is lost.
+    const open = screen.getByRole('button', { name: 'A message' });
+    expect(open).toHaveClass('after:inset-0');
+    expect(open.className).not.toMatch(/translate-(?:x|y)-/);
   });
 
   it('shows list times as the time today, the day this year and the full date before', () => {

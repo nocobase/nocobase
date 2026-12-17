@@ -257,7 +257,7 @@ export function MailMessageList({
                     <Button
                       aria-current={selected ? 'true' : undefined}
                       className={cn(
-                        'block h-auto min-w-0 flex-1 cursor-pointer truncate rounded-none border-0 p-0 text-left text-foreground no-underline after:absolute after:inset-0 hover:no-underline focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset active:not-aria-[haspopup]:translate-y-0',
+                        'block h-auto min-w-0 flex-1 cursor-pointer truncate rounded-none border-0 p-0 text-left text-foreground no-underline after:absolute after:inset-0 hover:no-underline focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset active:not-aria-[haspopup]:translate-none',
                         message.read && 'font-normal',
                       )}
                       data-slot='mail-message-row-open'
