@@ -102,6 +102,20 @@ describe('defineAuthConfig', () => {
     );
   });
 
+  it('shows a configured reset link lifetime in the layers, without publishing it', async () => {
+    const { config, issues } = await validate({
+      emailAndPassword: { resetPasswordTokenExpiresIn: 1800 },
+    });
+
+    expect(issues).toEqual([]);
+    expect(config.layers().overrides).toMatchObject({
+      auth: { emailAndPassword: { resetPasswordTokenExpiresIn: 1800 } },
+    });
+    expect(config.publicValues()).toEqual({
+      auth: { emailAndPassword: { enabled: true } },
+    });
+  });
+
   it('rejects a sign-up switch that is not a boolean', async () => {
     const { issues } = await validate({
       emailAndPassword: { disableSignUp: 'yes' },

@@ -205,6 +205,11 @@ export function defineAuthConfig(
     fields: {
       'emailAndPassword.disableSignUp': { type: 'boolean' },
       'emailAndPassword.autoSignIn': { type: 'boolean', secret: false },
+      // Visible in the configuration layers, so the settings page can tell where the reset link lifetime comes from.
+      'emailAndPassword.resetPasswordTokenExpiresIn': {
+        type: 'number',
+        secret: false,
+      },
       'passwordReset.enabled': { type: 'boolean' },
       'passwordReset.mailer': {
         type: 'string',
