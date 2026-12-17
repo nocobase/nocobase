@@ -41,8 +41,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   settings: {
     title: '身分驗證',
     navigationDescription: '設定使用者如何登入、註冊、找回密碼以及保持登入。',
-    description:
-      '誰能用什麼方式登入、能否自行註冊、密碼如何找回、登入狀態保持多久。註冊、密碼與工作階段的設定可在本頁直接修改，儲存後新的登入與請求立即依新設定生效；登入方式在程式碼中新增，這裡列出目前狀態。',
+    description: '設定使用者如何登入、註冊、找回密碼以及保持登入。',
     loadFailed: '無法載入身分驗證設定。',
     retry: '重試',
     yes: '是',
@@ -146,23 +145,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     registration: {
       title: '自行註冊',
       selfSignUp: '使用者可以自行註冊',
-      selfSignUpHint:
-        '登入頁顯示「沒有帳號？註冊」。關閉後隱藏入口，伺服器也會拒絕註冊請求；之後可以再開啟。',
       allowed: '允許',
       notAllowed: '不允許',
       autoSignIn: '註冊後立即登入',
       requireEmailVerification: '電子郵件驗證',
-      requireEmailVerificationHint: '新帳號須先確認電子郵件地址才能登入。',
       required: '必須',
       notRequired: '不需要',
       invite: '邀請',
       inviteAction: '在使用者中邀請',
-      inviteDescription:
-        '關閉自行註冊後，新成員透過在使用者頁面發送的邀請連結加入。',
-      autoSignInHint:
-        '註冊成功後直接進入應用程式。若關閉此項又不驗證信箱，已註冊的信箱再次註冊時使用者不會收到任何提示。',
-      requireEmailVerificationNoSender:
-        '新帳號須先確認電子郵件地址才能登入。需要驗證郵件的寄送方式，應用程式目前還沒有。',
       inviteLabel: '邀請連結',
       inviteValue: '在「使用者」中寄出',
     },
@@ -171,17 +161,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       username: '使用者名稱',
       usernameValue: '{{min}}–{{max}} 個字母、數字、底線或點，不分大小寫',
       minLength: '最短長度',
-      minLengthHint: '註冊、變更或重設密碼時，短於此長度的密碼會被拒絕。',
       maxLength: '最長長度',
-      maxLengthHint: '長於此長度的密碼會被拒絕。',
       characters: '個字元',
-      usernameHint: '由程式碼中的 username() 設定。',
     },
     reset: {
       title: '忘記密碼（透過電子郵件找回）',
       off: '關閉',
-      custom:
-        '應用程式使用自己的 sendResetPassword 回呼發送重設郵件，優先於下面的檢查。',
       enabled: '透過電子郵件找回密碼',
       senderMailer: '使用郵件器 {{name}}',
       senderInline: '使用 auth.email（{{provider}}）',
@@ -190,47 +175,28 @@ const zhTW: LocaleResource<typeof enUS> = {
       sender_none: '未設定郵件寄送',
       publicOrigin: '應用程式的公開網址',
       publicOriginMissing: '未設定，無法產生重設連結',
-      availableNote:
-        '登入頁面會顯示「忘記密碼」，使用者透過郵件中的連結重設密碼。',
-      unavailableNote:
-        '只有開啟此項、有可用的寄信服務並設定了公開位址，登入頁才會顯示「忘記密碼」。在此之前，忘記密碼的使用者只能請管理員在「使用者」中重設。',
       customLabel: '找回密碼郵件',
       mailer: '找回密碼用的寄信服務',
-      mailerHint:
-        '目前使用：{{sender}}。找回密碼郵件依信箱與 IP 位址限制寄送頻率。',
-      mailerMissing: '尚無可用的寄信服務，請先為應用程式新增寄信服務。',
       mailerDeployment: '依部署設定選擇',
       mailerDeploymentNamed: '依部署設定選擇（{{name}}）',
       mailerDefault: '{{name}}（預設）',
-      publicOriginHint:
-        '找回密碼郵件中的連結依它產生。請在部署設定中設定 app.publicOrigin。',
     },
     session: {
       title: '登入狀態',
       expiresIn: '保持登入時間',
-      expiresInHint: '一次登入保持多久；使用期間會自動延長。',
       updateAge: '工作階段重新整理間隔',
       updateAgeValue: '每 {{duration}} 最多一次',
       storage: '儲存位置',
-      storageHint:
-        '存到資料庫時，重新啟動後工作階段仍然有效，管理員也能在「使用者」中撤銷某人的工作階段。',
       storage_database: '資料庫',
       storage_cache: '僅快取',
       cookieCache: 'Cookie 快取',
-      cookieCacheHint:
-        '開啟時，已登出的裝置在其快取的登入狀態過期前仍保持登入。',
       cookie: 'Cookie',
       httpsOnly: '僅限 HTTPS',
       httpAndHttps: 'HTTP 和 HTTPS',
-      updateAgeHint:
-        '使用中的工作階段最多每隔這麼久延長一次，不能長於登入有效期。',
-      cookieHint: '由部署設定：修改 Cookie 屬性會讓所有人重新登入。',
     },
     security: {
       title: '金鑰與 Cookie',
       signingKeys: '簽署金鑰',
-      signingKeysHint:
-        '在應用程式的金鑰設定中管理，不會在此顯示。刪除舊版本會讓所有人重新登入。',
       keys_authSecret: '單一 auth.secret，沒有版本',
       keys_authSecrets_one:
         '設定於 auth.secrets · 目前 v{{version}}，保留 {{count}} 個舊版本',
@@ -244,23 +210,15 @@ const zhTW: LocaleResource<typeof enUS> = {
       encrypted: '加密儲存',
       notEncrypted: '未加密儲存',
       rateLimit: '登入頻率限制',
-      rateLimitHint: '限制同一位址發出登入等身分驗證請求的頻率。',
       rateLimitEnabled: '限制請求頻率',
       rateLimitWindow: '時間窗口',
-      rateLimitWindowHint: '在這段時間內累計請求次數。',
       rateLimitMax: '每個窗口的請求次數',
-      rateLimitMaxHint: '超過後，同一位址的請求會被拒絕，直到窗口結束。',
       requests: '次',
-      oauthTokensHint: '由部署設定：修改後已儲存的權杖將無法讀取。',
     },
     blocked: {
       title: '無法登入的帳號',
       disabled: '已停用的使用者',
-      disabledDescription:
-        '登入時會提示帳號已停用；他們已登入的裝置會被登出，即時連線會被關閉。',
       service: '服務帳號',
-      serviceDescription:
-        '系統 API 金鑰背後的身分；它們只透過金鑰呼叫 API，無法使用密碼或單一登入登入。',
       cannotSignIn: '無法登入',
     },
     off: '已關閉',

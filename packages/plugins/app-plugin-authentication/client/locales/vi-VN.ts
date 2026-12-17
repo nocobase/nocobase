@@ -54,7 +54,7 @@ const viVN: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Cách mọi người đăng nhập, đăng ký, khôi phục mật khẩu và duy trì đăng nhập.',
     description:
-      'Ai có thể đăng nhập và bằng cách nào, mọi người có tự đăng ký được không, mật khẩu được khôi phục ra sao và phiên đăng nhập kéo dài bao lâu. Thay đổi cài đặt đăng ký, mật khẩu và phiên tại đây: thay đổi đã lưu áp dụng ngay cho các lần đăng nhập và yêu cầu mới. Phương thức đăng nhập được thêm trong mã và liệt kê ở đây.',
+      'Cách mọi người đăng nhập, đăng ký, khôi phục mật khẩu và duy trì đăng nhập.',
     loadFailed: 'Không thể tải cài đặt xác thực.',
     retry: 'Thử lại',
     yes: 'Có',
@@ -160,24 +160,14 @@ const viVN: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Tự đăng ký',
       selfSignUp: 'Mọi người có thể tự đăng ký',
-      selfSignUpHint:
-        'Trang đăng nhập hiển thị “Chưa có tài khoản? Đăng ký”. Tắt sẽ ẩn lối vào và máy chủ từ chối đăng ký; có thể bật lại sau.',
       allowed: 'Cho phép',
       notAllowed: 'Không cho phép',
       autoSignIn: 'Đăng nhập ngay sau khi đăng ký',
       requireEmailVerification: 'Xác minh email',
-      requireEmailVerificationHint:
-        'Tài khoản mới xác nhận địa chỉ email trước khi đăng nhập.',
       required: 'Bắt buộc',
       notRequired: 'Không bắt buộc',
       invite: 'Lời mời',
       inviteAction: 'Mời trong Người dùng',
-      inviteDescription:
-        'Khi tắt tự đăng ký, thành viên mới tham gia qua liên kết mời được gửi từ Người dùng.',
-      autoSignInHint:
-        'Mọi người được đăng nhập ngay sau khi đăng ký. Nếu tắt mục này và cả xác minh email, việc đăng ký bằng email đã có tài khoản sẽ không báo gì cho người đó.',
-      requireEmailVerificationNoSender:
-        'Tài khoản mới xác nhận địa chỉ email trước khi đăng nhập. Cần cách gửi email xác minh mà ứng dụng chưa có.',
       inviteLabel: 'Liên kết mời',
       inviteValue: 'Gửi từ Người dùng',
     },
@@ -187,18 +177,12 @@ const viVN: LocaleResource<typeof enUS> = {
       usernameValue:
         '{{min}}–{{max}} chữ cái, chữ số, dấu gạch dưới hoặc dấu chấm, không phân biệt hoa thường',
       minLength: 'Độ dài tối thiểu',
-      minLengthHint:
-        'Mật khẩu ngắn hơn sẽ bị từ chối khi đăng ký, đổi hoặc đặt lại mật khẩu.',
       maxLength: 'Độ dài tối đa',
-      maxLengthHint: 'Mật khẩu dài hơn sẽ bị từ chối.',
       characters: 'ký tự',
-      usernameHint: 'Đặt bởi username() trong mã.',
     },
     reset: {
       title: 'Quên mật khẩu (khôi phục qua email)',
       off: 'Tắt',
-      custom:
-        'Ứng dụng gửi email đặt lại bằng callback sendResetPassword riêng, được ưu tiên hơn các kiểm tra bên dưới.',
       enabled: 'Khôi phục qua email',
       senderMailer: 'Dùng trình gửi thư {{name}}',
       senderInline: 'Dùng auth.email ({{provider}})',
@@ -207,50 +191,28 @@ const viVN: LocaleResource<typeof enUS> = {
       sender_none: 'Chưa cấu hình trình gửi thư',
       publicOrigin: 'Địa chỉ công khai của ứng dụng',
       publicOriginMissing: 'chưa đặt nên không thể tạo liên kết đặt lại',
-      availableNote:
-        'Trang đăng nhập hiển thị “Quên mật khẩu”, và mọi người đặt lại mật khẩu từ liên kết trong email.',
-      unavailableNote:
-        'Trang đăng nhập chỉ hiển thị “Quên mật khẩu” khi mục này bật, đã chọn dịch vụ gửi thư và đã đặt địa chỉ công khai. Trước đó, người quên mật khẩu phải nhờ quản trị viên đặt lại trong Người dùng.',
       customLabel: 'Email đặt lại mật khẩu',
       mailer: 'Dịch vụ gửi email đặt lại mật khẩu',
-      mailerHint:
-        'Đang dùng: {{sender}}. Email đặt lại bị giới hạn theo địa chỉ email và IP.',
-      mailerMissing:
-        'Chưa có dịch vụ gửi thư nào; hãy thêm dịch vụ gửi thư cho ứng dụng trước.',
       mailerDeployment: 'Theo cấu hình triển khai',
       mailerDeploymentNamed: 'Theo cấu hình triển khai ({{name}})',
       mailerDefault: '{{name}} (mặc định)',
-      publicOriginHint:
-        'Liên kết trong email đặt lại được tạo từ địa chỉ này. Hãy đặt app.publicOrigin trong cấu hình triển khai.',
     },
     session: {
       title: 'Phiên',
       expiresIn: 'Duy trì đăng nhập trong',
-      expiresInHint:
-        'Một lần đăng nhập kéo dài bao lâu; được tự động gia hạn khi đang dùng.',
       updateAge: 'Khoảng làm mới',
       updateAgeValue: 'Tối đa một lần mỗi {{duration}}',
       storage: 'Lưu trữ tại',
-      storageHint:
-        'Lưu vào cơ sở dữ liệu giúp phiên còn sau khi khởi động lại và quản trị viên có thể thu hồi trong Người dùng.',
       storage_database: 'Cơ sở dữ liệu',
       storage_cache: 'Chỉ bộ nhớ đệm',
       cookieCache: 'Bộ nhớ đệm cookie',
-      cookieCacheHint:
-        'Khi bật, thiết bị đã đăng xuất vẫn giữ trạng thái đăng nhập cho đến khi phiên trong bộ nhớ đệm hết hạn.',
       cookie: 'Cookie',
       httpsOnly: 'Chỉ HTTPS',
       httpAndHttps: 'HTTP và HTTPS',
-      updateAgeHint:
-        'Phiên đang dùng được gia hạn nhiều nhất với tần suất này. Không được dài hơn thời gian giữ đăng nhập.',
-      cookieHint:
-        'Do cấu hình triển khai đặt: đổi thuộc tính cookie sẽ đăng xuất mọi người.',
     },
     security: {
       title: 'Khóa và cookie',
       signingKeys: 'Khóa ký',
-      signingKeysHint:
-        'Được quản lý trong bí mật của ứng dụng và không bao giờ hiển thị ở đây. Xóa phiên bản cũ sẽ đăng xuất mọi người.',
       keys_authSecret: 'Một auth.secret duy nhất, không có phiên bản',
       keys_authSecrets_one:
         'Đặt trong auth.secrets · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
@@ -264,26 +226,15 @@ const viVN: LocaleResource<typeof enUS> = {
       encrypted: 'Lưu trữ đã mã hóa',
       notEncrypted: 'Lưu trữ không mã hóa',
       rateLimit: 'Giới hạn tần suất đăng nhập',
-      rateLimitHint:
-        'Giới hạn tần suất chấp nhận yêu cầu đăng nhập và các yêu cầu xác thực khác từ cùng một địa chỉ.',
       rateLimitEnabled: 'Giới hạn yêu cầu',
       rateLimitWindow: 'Khung thời gian',
-      rateLimitWindowHint: 'Yêu cầu được đếm trong khoảng thời gian này.',
       rateLimitMax: 'Số yêu cầu mỗi khung',
-      rateLimitMaxHint:
-        'Các yêu cầu tiếp theo từ cùng địa chỉ bị từ chối cho đến hết khung thời gian.',
       requests: 'yêu cầu',
-      oauthTokensHint:
-        'Do cấu hình triển khai đặt: đổi sẽ khiến các token đã lưu không đọc được.',
     },
     blocked: {
       title: 'Tài khoản không thể đăng nhập',
       disabled: 'Người dùng bị vô hiệu hóa',
-      disabledDescription:
-        'Khi đăng nhập sẽ báo tài khoản bị vô hiệu hóa; các thiết bị đang đăng nhập của họ bị đăng xuất và các kết nối thời gian thực bị đóng.',
       service: 'Tài khoản dịch vụ',
-      serviceDescription:
-        'Danh tính đứng sau các khóa API hệ thống; chúng chỉ gọi API bằng khóa và không thể đăng nhập bằng mật khẩu hay đăng nhập một lần.',
       cannotSignIn: 'Không thể đăng nhập',
     },
     off: 'Tắt',

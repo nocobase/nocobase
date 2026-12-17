@@ -51,7 +51,7 @@ const messages = {
     navigationDescription:
       'How people sign in, register, recover passwords and stay signed in.',
     description:
-      'Who can sign in and how, whether people can register, how passwords are recovered and how long sign-ins last. Change registration, password and session settings here: a saved change applies to new sign-ins and requests at once. Sign-in methods are added in code and listed here.',
+      'How people sign in, register, recover passwords and stay signed in.',
     loadFailed: 'Could not load the authentication settings.',
     retry: 'Retry',
     yes: 'Yes',
@@ -157,24 +157,14 @@ const messages = {
     registration: {
       title: 'Self-registration',
       selfSignUp: 'People can register themselves',
-      selfSignUpHint:
-        'The sign-in page shows “No account? Register”. Turning it off hides the entry and the server refuses registrations; it can be turned on again later.',
       allowed: 'Allowed',
       notAllowed: 'Not allowed',
       autoSignIn: 'Signed in right after registering',
       requireEmailVerification: 'Email verification',
-      requireEmailVerificationHint:
-        'New accounts confirm their email address before they can sign in.',
       required: 'Required',
       notRequired: 'Not required',
       invite: 'Invitations',
       inviteAction: 'Invite in Users',
-      inviteDescription:
-        'With self-registration off, new members join through an invitation link sent from Users.',
-      autoSignInHint:
-        'People are signed in right after registering. With this and email verification off, registering an email that already has an account tells the person nothing.',
-      requireEmailVerificationNoSender:
-        'New accounts confirm their email address before they can sign in. Needs a verification email sender, which the application doesn’t have yet.',
       inviteLabel: 'Invitation links',
       inviteValue: 'Sent from Users',
     },
@@ -184,18 +174,12 @@ const messages = {
       usernameValue:
         '{{min}}–{{max}} letters, digits, underscores or dots, case-insensitive',
       minLength: 'Minimum length',
-      minLengthHint:
-        'Shorter passwords are refused when registering, changing or resetting a password.',
       maxLength: 'Maximum length',
-      maxLengthHint: 'Longer passwords are refused.',
       characters: 'characters',
-      usernameHint: 'Set by username() in code.',
     },
     reset: {
       title: 'Forgot password (recovery by email)',
       off: 'Off',
-      custom:
-        'The application sends reset emails with its own sendResetPassword callback, which takes precedence over the checks below.',
       enabled: 'Recover by email',
       senderMailer: 'Uses the mailer {{name}}',
       senderInline: 'Uses auth.email ({{provider}})',
@@ -204,50 +188,28 @@ const messages = {
       sender_none: 'No mail sender is configured',
       publicOrigin: 'Public address of the application',
       publicOriginMissing: 'not set, so reset links cannot be built',
-      availableNote:
-        'The sign-in page shows “Forgot password”, and people reset their password from the emailed link.',
-      unavailableNote:
-        'The sign-in page shows “Forgot password” only when this is on, a mail sender is chosen and the public address is set. Until then, people who forget their password ask an administrator to reset it in Users.',
       customLabel: 'Reset emails',
       mailer: 'Mailer for reset emails',
-      mailerHint:
-        'In use: {{sender}}. Reset emails are rate-limited by email and IP address.',
-      mailerMissing:
-        'No mail sender is available yet; add a mailer to the application first.',
       mailerDeployment: 'As the deployment selects',
       mailerDeploymentNamed: 'As the deployment selects ({{name}})',
       mailerDefault: '{{name}} (default)',
-      publicOriginHint:
-        'Links in reset emails are built from it. Set app.publicOrigin in the deployment.',
     },
     session: {
       title: 'Sessions',
       expiresIn: 'Stay signed in for',
-      expiresInHint:
-        'How long a sign-in lasts; it is extended automatically while in use.',
       updateAge: 'Refresh interval',
       updateAgeValue: 'At most once every {{duration}}',
       storage: 'Stored in',
-      storageHint:
-        'Database keeps sessions across restarts and lets an administrator revoke them in Users.',
       storage_database: 'Database',
       storage_cache: 'Cache only',
       cookieCache: 'Cookie cache',
-      cookieCacheHint:
-        'When on, a signed-out device stays signed in until its cached session expires.',
       cookie: 'Cookie',
       httpsOnly: 'HTTPS only',
       httpAndHttps: 'HTTP and HTTPS',
-      updateAgeHint:
-        'A session in use is extended at most this often. Can’t be longer than how long people stay signed in.',
-      cookieHint:
-        'Set by the deployment: changing cookie attributes signs everyone out.',
     },
     security: {
       title: 'Keys and cookies',
       signingKeys: 'Signing keys',
-      signingKeysHint:
-        'Managed in the application’s secrets and never shown here. Removing an old version signs everyone out.',
       keys_authSecret: 'A single auth.secret, without versions',
       keys_authSecrets_one:
         'Set in auth.secrets · current v{{version}}, {{count}} older version kept',
@@ -261,26 +223,15 @@ const messages = {
       encrypted: 'Stored encrypted',
       notEncrypted: 'Stored unencrypted',
       rateLimit: 'Sign-in rate limit',
-      rateLimitHint:
-        'Limits how often sign-in and other authentication requests are accepted from one address.',
       rateLimitEnabled: 'Limit requests',
       rateLimitWindow: 'Time window',
-      rateLimitWindowHint: 'Requests are counted over this period.',
       rateLimitMax: 'Requests per window',
-      rateLimitMaxHint:
-        'Further requests from the same address are refused until the window passes.',
       requests: 'requests',
-      oauthTokensHint:
-        'Set by the deployment: changing it makes tokens already stored unreadable.',
     },
     blocked: {
       title: 'Accounts that cannot sign in',
       disabled: 'Disabled users',
-      disabledDescription:
-        'Signing in says the account is disabled; their signed-in devices are signed out and their realtime connections closed.',
       service: 'Service accounts',
-      serviceDescription:
-        'The identities behind system API keys; they only call the API with keys and cannot sign in with a password or single sign-on.',
       cannotSignIn: 'Cannot sign in',
     },
     off: 'Off',

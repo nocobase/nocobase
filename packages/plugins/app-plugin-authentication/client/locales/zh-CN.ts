@@ -39,8 +39,7 @@ const zhCN: AuthenticationResource = {
   settings: {
     title: '身份认证',
     navigationDescription: '登录方式、自助注册、找回密码和登录状态。',
-    description:
-      '谁能用什么方式登录、能否自己注册、密码怎么找回、登录状态保持多久。注册、密码与会话的设置可以在本页直接修改，保存后新的登录和请求立即按新设置生效；登录方式在代码里添加，这里列出当前状态。',
+    description: '登录方式、自助注册、找回密码和登录状态。',
     loadFailed: '无法加载身份认证设置。',
     retry: '重试',
     yes: '是',
@@ -144,23 +143,14 @@ const zhCN: AuthenticationResource = {
     registration: {
       title: '自助注册',
       selfSignUp: '允许自己注册',
-      selfSignUpHint:
-        '登录页显示「没有账号？注册」。关闭后隐藏入口，服务端也会拒绝注册请求；以后可以再打开。',
       allowed: '允许',
       notAllowed: '不允许',
       autoSignIn: '注册后直接登录',
       requireEmailVerification: '验证邮箱',
-      requireEmailVerificationHint: '新账号要先确认邮箱地址才能登录。',
       required: '要求',
       notRequired: '不要求',
       invite: '邀请加入',
       inviteAction: '去「用户」邀请',
-      inviteDescription:
-        '关闭自助注册后，新成员通过「用户」里发出的邀请链接加入。',
-      autoSignInHint:
-        '注册成功后直接进入应用。若关闭此项又不验证邮箱，已注册的邮箱再次注册时用户收不到任何提示。',
-      requireEmailVerificationNoSender:
-        '新账号要先确认邮箱地址才能登录。需要验证邮件的发送方式，应用目前还没有。',
       inviteLabel: '邀请链接',
       inviteValue: '在「用户」里发出',
     },
@@ -169,17 +159,12 @@ const zhCN: AuthenticationResource = {
       username: '用户名',
       usernameValue: '{{min}}–{{max}} 位字母、数字、下划线或点，不区分大小写',
       minLength: '最短长度',
-      minLengthHint: '注册、修改或重置密码时，短于此长度的密码会被拒绝。',
       maxLength: '最长长度',
-      maxLengthHint: '长于此长度的密码会被拒绝。',
       characters: '个字符',
-      usernameHint: '由代码里的 username() 设置。',
     },
     reset: {
       title: '忘记密码（通过邮件找回）',
       off: '未开启',
-      custom:
-        '应用用自己的 sendResetPassword 回调发送重置邮件，优先于下面的检查项。',
       enabled: '通过邮件找回密码',
       senderMailer: '使用发信设置 {{name}}',
       senderInline: '使用 auth.email（{{provider}}）',
@@ -188,45 +173,28 @@ const zhCN: AuthenticationResource = {
       sender_none: '没有配置发信',
       publicOrigin: '应用公开地址',
       publicOriginMissing: '未设置，重置链接无法生成',
-      availableNote: '登录页显示「忘记密码」，用户通过邮件里的链接重置密码。',
-      unavailableNote:
-        '只有开启此项、有可用的发信服务并设置了公开地址，登录页才显示「忘记密码」。在此之前，忘记密码的用户只能找管理员在「用户」里重置。',
       customLabel: '找回密码邮件',
       mailer: '找回密码用的发信服务',
-      mailerHint:
-        '当前使用：{{sender}}。找回密码邮件按邮箱和 IP 地址限制发送频率。',
-      mailerMissing: '还没有可用的发信服务，请先给应用添加发信服务。',
       mailerDeployment: '按部署配置选择',
       mailerDeploymentNamed: '按部署配置选择（{{name}}）',
       mailerDefault: '{{name}}（默认）',
-      publicOriginHint:
-        '找回密码邮件里的链接按它生成。请在部署配置中设置 app.publicOrigin。',
     },
     session: {
       title: '登录状态',
       expiresIn: '保持登录',
-      expiresInHint: '一次登录保持多久；使用期间会自动延长。',
       updateAge: '会话刷新间隔',
       updateAgeValue: '每 {{duration}}最多一次',
       storage: '保存位置',
-      storageHint:
-        '存到数据库时，重启后会话仍然有效，管理员也能在「用户」里撤销某人的会话。',
       storage_database: '数据库',
       storage_cache: '仅缓存',
       cookieCache: 'Cookie 缓存',
-      cookieCacheHint: '开启时，被退出的设备在缓存过期前仍保持登录。',
       cookie: 'Cookie',
       httpsOnly: '仅 HTTPS',
       httpAndHttps: 'HTTP 和 HTTPS',
-      updateAgeHint:
-        '正在使用的会话最多每隔这么久延长一次，不能长于登录有效期。',
-      cookieHint: '由部署配置设置：修改 Cookie 属性会让所有人重新登录。',
     },
     security: {
       title: '密钥与 Cookie',
       signingKeys: '签名密钥',
-      signingKeysHint:
-        '在应用的密钥配置里管理，不会在这里显示。删除旧版本会让所有人重新登录。',
       keys_authSecret: '单个 auth.secret，没有版本',
       keys_authSecrets_one:
         '在 auth.secrets 中设置 · 当前 v{{version}}，保留 {{count}} 个旧版本',
@@ -240,23 +208,15 @@ const zhCN: AuthenticationResource = {
       encrypted: '加密保存',
       notEncrypted: '未加密保存',
       rateLimit: '登录频率限制',
-      rateLimitHint: '限制同一地址发起登录等身份认证请求的频率。',
       rateLimitEnabled: '限制请求频率',
       rateLimitWindow: '时间窗口',
-      rateLimitWindowHint: '在这段时间内累计请求次数。',
       rateLimitMax: '每个窗口的请求次数',
-      rateLimitMaxHint: '超过后，同一地址的请求会被拒绝，直到窗口结束。',
       requests: '次',
-      oauthTokensHint: '由部署配置设置：修改后已保存的令牌将无法读取。',
     },
     blocked: {
       title: '这些账号不能登录',
       disabled: '已停用的用户',
-      disabledDescription:
-        '登录时提示「账号已停用」，已登录的设备立即退出、实时连接断开。',
       service: '服务账号',
-      serviceDescription:
-        '系统密钥背后的身份，只能用密钥调用接口，不能用密码或 SSO 登录。',
       cannotSignIn: '不能登录',
     },
     off: '已关闭',

@@ -381,7 +381,6 @@ export function RegistrationTab({
           <ReadOnlyNotice settings={settings} />
           <SettingsCard title={t('settings.registration.title')}>
             <SwitchSetting
-              description={t('settings.registration.selfSignUpHint')}
               editor={editor}
               label={t('settings.registration.selfSignUp')}
               name='selfSignUp'
@@ -394,18 +393,12 @@ export function RegistrationTab({
               }
             />
             <SwitchSetting
-              description={t('settings.registration.autoSignInHint')}
               editor={editor}
               label={t('settings.registration.autoSignIn')}
               name='autoSignIn'
               text={yesNo(t, registration.autoSignIn.value)}
             />
             <SwitchSetting
-              description={
-                registration.verificationSender
-                  ? t('settings.registration.requireEmailVerificationHint')
-                  : t('settings.registration.requireEmailVerificationNoSender')
-              }
               editor={editor}
               label={t('settings.registration.requireEmailVerification')}
               name='requireEmailVerification'
@@ -432,10 +425,7 @@ export function RegistrationTab({
             }
             title={t('settings.registration.invite')}
           >
-            <SettingsRow
-              description={t('settings.registration.inviteDescription')}
-              label={t('settings.registration.inviteLabel')}
-            >
+            <SettingsRow label={t('settings.registration.inviteLabel')}>
               <span className='text-muted-foreground'>
                 {t('settings.registration.inviteValue')}
               </span>
@@ -497,7 +487,6 @@ export function PasswordTab({
           <ReadOnlyNotice settings={settings} />
           <SettingsCard title={t('settings.password.title')}>
             <NumberSetting
-              description={t('settings.password.minLengthHint')}
               editor={editor}
               label={t('settings.password.minLength')}
               limits={LIMITS.passwordLength}
@@ -505,7 +494,6 @@ export function PasswordTab({
               unit={characters}
             />
             <NumberSetting
-              description={t('settings.password.maxLengthHint')}
               editor={editor}
               label={t('settings.password.maxLength')}
               limits={LIMITS.passwordLength}
@@ -514,7 +502,6 @@ export function PasswordTab({
             />
             {password.username ? (
               <SettingsRow
-                description={t('settings.password.usernameHint')}
                 label={t('settings.password.username')}
                 origin={password.username.origin}
               >
@@ -537,7 +524,6 @@ export function PasswordTab({
           >
             {reset.customSender ? (
               <SettingsRow
-                description={t('settings.reset.custom')}
                 label={t('settings.reset.customLabel')}
                 origin={sender.origin}
               >
@@ -547,22 +533,12 @@ export function PasswordTab({
               <>
                 <SwitchSetting
                   anchor='passwordResetUnavailable'
-                  description={
-                    reset.available
-                      ? t('settings.reset.availableNote')
-                      : t('settings.reset.unavailableNote')
-                  }
                   editor={editor}
                   label={t('settings.reset.enabled')}
                   name='passwordResetEnabled'
                   text={<OnOff on={reset.enabled.value === true} />}
                 />
                 <ChoiceSetting
-                  description={
-                    sender.configured
-                      ? t('settings.reset.mailerHint', { sender: senderName })
-                      : t('settings.reset.mailerMissing')
-                  }
                   editor={editor}
                   label={t('settings.reset.mailer')}
                   name='passwordResetMailer'
@@ -573,7 +549,6 @@ export function PasswordTab({
             )}
             <SettingsRow
               anchor='publicOriginMissing'
-              description={t('settings.reset.publicOriginHint')}
               label={t('settings.reset.publicOrigin')}
               origin={app.publicOrigin.origin}
             >
@@ -625,7 +600,6 @@ export function SessionTab({
           <ReadOnlyNotice settings={settings} />
           <SettingsCard title={t('settings.session.title')}>
             <DurationSetting
-              description={t('settings.session.expiresInHint')}
               editor={editor}
               label={t('settings.session.expiresIn')}
               limits={limits(LIMITS.sessionExpiresIn)}
@@ -633,7 +607,6 @@ export function SessionTab({
               text={duration(session.expiresIn.value)}
             />
             <DurationSetting
-              description={t('settings.session.updateAgeHint')}
               editor={editor}
               label={t('settings.session.updateAge')}
               limits={limits(LIMITS.sessionUpdateAge)}
@@ -643,7 +616,6 @@ export function SessionTab({
               })}
             />
             <ChoiceSetting
-              description={t('settings.session.storageHint')}
               editor={editor}
               label={t('settings.session.storage')}
               name='storeSessionInDatabase'
@@ -657,7 +629,6 @@ export function SessionTab({
               text={t(`settings.session.storage_${session.storage.value}`)}
             />
             <SwitchSetting
-              description={t('settings.session.cookieCacheHint')}
               editor={editor}
               label={t('settings.session.cookieCache')}
               name='cookieCache'
@@ -666,14 +637,12 @@ export function SessionTab({
           </SettingsCard>
           <SettingsCard title={t('settings.security.rateLimit')}>
             <SwitchSetting
-              description={t('settings.security.rateLimitHint')}
               editor={editor}
               label={t('settings.security.rateLimitEnabled')}
               name='rateLimitEnabled'
               text={<OnOff on={security.rateLimit.enabled.value} />}
             />
             <NumberSetting
-              description={t('settings.security.rateLimitWindowHint')}
               editor={editor}
               label={t('settings.security.rateLimitWindow')}
               limits={LIMITS.rateLimitWindow}
@@ -681,7 +650,6 @@ export function SessionTab({
               unit={t('settings.form.units.seconds')}
             />
             <NumberSetting
-              description={t('settings.security.rateLimitMaxHint')}
               editor={editor}
               label={t('settings.security.rateLimitMax')}
               limits={LIMITS.rateLimitMax}
@@ -691,7 +659,6 @@ export function SessionTab({
           </SettingsCard>
           <SettingsCard title={t('settings.security.title')}>
             <SettingsRow
-              description={t('settings.security.signingKeysHint')}
               label={t('settings.security.signingKeys')}
               origin={keys.origin}
             >
@@ -703,7 +670,6 @@ export function SessionTab({
                   })}
             </SettingsRow>
             <SettingsRow
-              description={t('settings.session.cookieHint')}
               label={t('settings.session.cookie')}
               origin={session.cookie.origin}
             >
@@ -716,7 +682,6 @@ export function SessionTab({
               ].join(' · ')}
             </SettingsRow>
             <SettingsRow
-              description={t('settings.security.oauthTokensHint')}
               label={t('settings.security.oauthTokens')}
               origin={security.encryptOAuthTokens.origin}
             >
@@ -726,18 +691,12 @@ export function SessionTab({
             </SettingsRow>
           </SettingsCard>
           <SettingsCard title={t('settings.blocked.title')}>
-            <SettingsRow
-              description={t('settings.blocked.disabledDescription')}
-              label={t('settings.blocked.disabled')}
-            >
+            <SettingsRow label={t('settings.blocked.disabled')}>
               <span className='text-muted-foreground'>
                 {t('settings.blocked.cannotSignIn')}
               </span>
             </SettingsRow>
-            <SettingsRow
-              description={t('settings.blocked.serviceDescription')}
-              label={t('settings.blocked.service')}
-            >
+            <SettingsRow label={t('settings.blocked.service')}>
               <span className='text-muted-foreground'>
                 {t('settings.blocked.cannotSignIn')}
               </span>

@@ -53,7 +53,7 @@ const esES: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Cómo inician sesión, se registran, recuperan su contraseña y mantienen la sesión las personas.',
     description:
-      'Quién puede iniciar sesión y cómo, si las personas pueden registrarse, cómo se recuperan las contraseñas y cuánto dura una sesión. Cambia aquí los ajustes de registro, contraseña y sesión: un cambio guardado se aplica de inmediato a los nuevos inicios de sesión y solicitudes. Los métodos de inicio de sesión se añaden en el código y se listan aquí.',
+      'Cómo inician sesión, se registran, recuperan su contraseña y mantienen la sesión las personas.',
     loadFailed: 'No se pudo cargar la configuración de autenticación.',
     retry: 'Reintentar',
     yes: 'Sí',
@@ -165,24 +165,14 @@ const esES: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Autorregistro',
       selfSignUp: 'Las personas pueden registrarse por sí mismas',
-      selfSignUpHint:
-        'La página de inicio de sesión muestra «¿No tienes cuenta? Regístrate». Al desactivarlo se oculta la entrada y el servidor rechaza los registros; puede volver a activarse más tarde.',
       allowed: 'Permitido',
       notAllowed: 'No permitido',
       autoSignIn: 'Sesión iniciada justo después de registrarse',
       requireEmailVerification: 'Verificación del correo',
-      requireEmailVerificationHint:
-        'Las cuentas nuevas confirman su correo antes de poder iniciar sesión.',
       required: 'Obligatoria',
       notRequired: 'No obligatoria',
       invite: 'Invitaciones',
       inviteAction: 'Invitar en Usuarios',
-      inviteDescription:
-        'Con el autorregistro desactivado, los nuevos miembros se unen mediante un enlace de invitación enviado desde Usuarios.',
-      autoSignInHint:
-        'Las personas inician sesión justo después de registrarse. Si esto y la verificación del correo están desactivados, registrar un correo que ya tiene cuenta no le indica nada a la persona.',
-      requireEmailVerificationNoSender:
-        'Las cuentas nuevas confirman su correo antes de poder iniciar sesión. Necesita un remitente de correos de verificación, que la aplicación aún no tiene.',
       inviteLabel: 'Enlaces de invitación',
       inviteValue: 'Se envían desde Usuarios',
     },
@@ -192,18 +182,12 @@ const esES: LocaleResource<typeof enUS> = {
       usernameValue:
         '{{min}}–{{max}} letras, dígitos, guiones bajos o puntos, sin distinguir mayúsculas de minúsculas',
       minLength: 'Longitud mínima',
-      minLengthHint:
-        'Las contraseñas más cortas se rechazan al registrarse, cambiar o restablecer la contraseña.',
       maxLength: 'Longitud máxima',
-      maxLengthHint: 'Las contraseñas más largas se rechazan.',
       characters: 'caracteres',
-      usernameHint: 'Definido por username() en el código.',
     },
     reset: {
       title: 'Contraseña olvidada (recuperación por correo)',
       off: 'Desactivada',
-      custom:
-        'La aplicación envía los correos de restablecimiento con su propia función sendResetPassword, que tiene prioridad sobre las comprobaciones siguientes.',
       enabled: 'Recuperar por correo',
       senderMailer: 'Usa el servicio de correo {{name}}',
       senderInline: 'Usa auth.email ({{provider}})',
@@ -213,50 +197,28 @@ const esES: LocaleResource<typeof enUS> = {
       publicOrigin: 'Dirección pública de la aplicación',
       publicOriginMissing:
         'sin definir, por lo que no se pueden construir los enlaces de restablecimiento',
-      availableNote:
-        'La página de inicio de sesión muestra «He olvidado mi contraseña» y las personas restablecen su contraseña desde el enlace recibido por correo.',
-      unavailableNote:
-        'La página de inicio de sesión muestra «¿Olvidaste la contraseña?» solo cuando esto está activado, hay un remitente elegido y la dirección pública está definida. Hasta entonces, quien olvide su contraseña pide a un administrador que la restablezca en Usuarios.',
       customLabel: 'Correos de restablecimiento',
       mailer: 'Remitente de los correos de restablecimiento',
-      mailerHint:
-        'En uso: {{sender}}. Los correos de restablecimiento se limitan por correo y dirección IP.',
-      mailerMissing:
-        'Aún no hay ningún remitente disponible; primero añade uno a la aplicación.',
       mailerDeployment: 'Según el despliegue',
       mailerDeploymentNamed: 'Según el despliegue ({{name}})',
       mailerDefault: '{{name}} (predeterminado)',
-      publicOriginHint:
-        'Los enlaces de los correos de restablecimiento se crean a partir de ella. Define app.publicOrigin en el despliegue.',
     },
     session: {
       title: 'Sesiones',
       expiresIn: 'Mantener la sesión iniciada durante',
-      expiresInHint:
-        'Cuánto dura un inicio de sesión; se amplía automáticamente mientras se usa.',
       updateAge: 'Intervalo de renovación',
       updateAgeValue: 'Como máximo una vez cada {{duration}}',
       storage: 'Almacenadas en',
-      storageHint:
-        'La base de datos conserva las sesiones tras reiniciar y permite a un administrador revocarlas en Usuarios.',
       storage_database: 'Base de datos',
       storage_cache: 'Solo caché',
       cookieCache: 'Caché de cookies',
-      cookieCacheHint:
-        'Si está activada, un dispositivo que cerró sesión sigue con la sesión iniciada hasta que caduque su sesión en caché.',
       cookie: 'Cookie',
       httpsOnly: 'Solo HTTPS',
       httpAndHttps: 'HTTP y HTTPS',
-      updateAgeHint:
-        'Una sesión en uso se amplía como mucho con esta frecuencia. No puede ser mayor que la duración de la sesión.',
-      cookieHint:
-        'Lo define el despliegue: cambiar los atributos de la cookie cierra la sesión de todos.',
     },
     security: {
       title: 'Claves y cookies',
       signingKeys: 'Claves de firma',
-      signingKeysHint:
-        'Se gestionan en los secretos de la aplicación y nunca se muestran aquí. Quitar una versión antigua cierra la sesión de todos.',
       keys_authSecret: 'Un único auth.secret, sin versiones',
       keys_authSecrets_one:
         'Definidas en auth.secrets · actual v{{version}}, se conserva {{count}} versión anterior',
@@ -274,26 +236,15 @@ const esES: LocaleResource<typeof enUS> = {
       encrypted: 'Almacenados cifrados',
       notEncrypted: 'Almacenados sin cifrar',
       rateLimit: 'Límite de frecuencia del inicio de sesión',
-      rateLimitHint:
-        'Limita con qué frecuencia se aceptan solicitudes de inicio de sesión y otras de autenticación desde una misma dirección.',
       rateLimitEnabled: 'Limitar solicitudes',
       rateLimitWindow: 'Ventana de tiempo',
-      rateLimitWindowHint: 'Las solicitudes se cuentan durante este periodo.',
       rateLimitMax: 'Solicitudes por ventana',
-      rateLimitMaxHint:
-        'Las solicitudes adicionales desde la misma dirección se rechazan hasta que pase la ventana.',
       requests: 'solicitudes',
-      oauthTokensHint:
-        'Lo define el despliegue: cambiarlo hace ilegibles los tokens ya guardados.',
     },
     blocked: {
       title: 'Cuentas que no pueden iniciar sesión',
       disabled: 'Usuarios desactivados',
-      disabledDescription:
-        'Al iniciar sesión se indica que la cuenta está desactivada; se cierra la sesión en sus dispositivos y se cierran sus conexiones en tiempo real.',
       service: 'Cuentas de servicio',
-      serviceDescription:
-        'Las identidades detrás de las claves API del sistema; solo llaman a la API con claves y no pueden iniciar sesión con contraseña ni con inicio de sesión único.',
       cannotSignIn: 'No puede iniciar sesión',
     },
     off: 'Desactivado',

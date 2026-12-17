@@ -53,7 +53,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Como as pessoas fazem login, se cadastram, recuperam senhas e permanecem conectadas.',
     description:
-      'Quem pode entrar e como, se as pessoas podem se cadastrar, como as senhas são recuperadas e quanto tempo dura uma sessão. Altere aqui as configurações de cadastro, senha e sessão: uma alteração salva vale na hora para novos acessos e solicitações. Os métodos de acesso são adicionados no código e listados aqui.',
+      'Como as pessoas fazem login, se cadastram, recuperam senhas e permanecem conectadas.',
     loadFailed: 'Não foi possível carregar as configurações de autenticação.',
     retry: 'Tentar novamente',
     yes: 'Sim',
@@ -165,24 +165,14 @@ const ptBR: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Autocadastro',
       selfSignUp: 'As pessoas podem se cadastrar sozinhas',
-      selfSignUpHint:
-        'A página de acesso mostra “Não tem conta? Cadastre-se”. Desativar oculta a entrada e o servidor recusa cadastros; dá para ativar de novo depois.',
       allowed: 'Permitido',
       notAllowed: 'Não permitido',
       autoSignIn: 'Login logo após o cadastro',
       requireEmailVerification: 'Verificação de e-mail',
-      requireEmailVerificationHint:
-        'Novas contas confirmam o e-mail antes de poder entrar.',
       required: 'Obrigatória',
       notRequired: 'Não obrigatória',
       invite: 'Convites',
       inviteAction: 'Convidar em Usuários',
-      inviteDescription:
-        'Com o autocadastro desativado, novos membros entram por um link de convite enviado em Usuários.',
-      autoSignInHint:
-        'As pessoas entram logo após se cadastrar. Com isto e a verificação de e-mail desativados, cadastrar um e-mail que já tem conta não informa nada à pessoa.',
-      requireEmailVerificationNoSender:
-        'Novas contas confirmam o e-mail antes de poder entrar. Requer um remetente de e-mails de verificação, que o aplicativo ainda não tem.',
       inviteLabel: 'Links de convite',
       inviteValue: 'Enviados em Usuários',
     },
@@ -192,18 +182,12 @@ const ptBR: LocaleResource<typeof enUS> = {
       usernameValue:
         '{{min}}–{{max}} letras, dígitos, sublinhados ou pontos, sem diferenciar maiúsculas de minúsculas',
       minLength: 'Comprimento mínimo',
-      minLengthHint:
-        'Senhas mais curtas são recusadas ao cadastrar, alterar ou redefinir a senha.',
       maxLength: 'Comprimento máximo',
-      maxLengthHint: 'Senhas mais longas são recusadas.',
       characters: 'caracteres',
-      usernameHint: 'Definido por username() no código.',
     },
     reset: {
       title: 'Esqueci a senha (recuperação por e-mail)',
       off: 'Desativada',
-      custom:
-        'O aplicativo envia e-mails de redefinição com o próprio callback sendResetPassword, que tem precedência sobre as verificações abaixo.',
       enabled: 'Recuperar por e-mail',
       senderMailer: 'Usa o mailer {{name}}',
       senderInline: 'Usa auth.email ({{provider}})',
@@ -213,50 +197,28 @@ const ptBR: LocaleResource<typeof enUS> = {
       publicOrigin: 'Endereço público do aplicativo',
       publicOriginMissing:
         'não definido, então os links de redefinição não podem ser montados',
-      availableNote:
-        'A página de login mostra “Esqueci a senha”, e as pessoas redefinem a senha pelo link recebido por e-mail.',
-      unavailableNote:
-        'A página de acesso mostra “Esqueci a senha” somente quando isto está ativado, há um remetente escolhido e o endereço público está definido. Até lá, quem esquecer a senha pede a um administrador que a redefina em Usuários.',
       customLabel: 'E-mails de redefinição',
       mailer: 'Remetente dos e-mails de redefinição',
-      mailerHint:
-        'Em uso: {{sender}}. Os e-mails de redefinição são limitados por e-mail e endereço IP.',
-      mailerMissing:
-        'Ainda não há remetente disponível; adicione um ao aplicativo primeiro.',
       mailerDeployment: 'Conforme a implantação',
       mailerDeploymentNamed: 'Conforme a implantação ({{name}})',
       mailerDefault: '{{name}} (padrão)',
-      publicOriginHint:
-        'Os links dos e-mails de redefinição são criados a partir dele. Defina app.publicOrigin na implantação.',
     },
     session: {
       title: 'Sessões',
       expiresIn: 'Permanecer conectado por',
-      expiresInHint:
-        'Quanto tempo dura um acesso; é estendido automaticamente enquanto em uso.',
       updateAge: 'Intervalo de renovação',
       updateAgeValue: 'No máximo uma vez a cada {{duration}}',
       storage: 'Armazenadas em',
-      storageHint:
-        'O banco de dados mantém as sessões após reiniciar e permite que um administrador as revogue em Usuários.',
       storage_database: 'Banco de dados',
       storage_cache: 'Somente cache',
       cookieCache: 'Cache de cookie',
-      cookieCacheHint:
-        'Quando ativado, um dispositivo desconectado continua conectado até a sessão em cache expirar.',
       cookie: 'Cookie',
       httpsOnly: 'Somente HTTPS',
       httpAndHttps: 'HTTP e HTTPS',
-      updateAgeHint:
-        'Uma sessão em uso é estendida no máximo com esta frequência. Não pode ser maior que a duração da sessão.',
-      cookieHint:
-        'Definido pela implantação: alterar os atributos do cookie desconecta todos.',
     },
     security: {
       title: 'Chaves e cookies',
       signingKeys: 'Chaves de assinatura',
-      signingKeysHint:
-        'Gerenciadas nos segredos do aplicativo e nunca mostradas aqui. Remover uma versão antiga desconecta todos.',
       keys_authSecret: 'Um único auth.secret, sem versões',
       keys_authSecrets_one:
         'Definidas em auth.secrets · atual v{{version}}, {{count}} versão anterior mantida',
@@ -274,26 +236,15 @@ const ptBR: LocaleResource<typeof enUS> = {
       encrypted: 'Armazenados criptografados',
       notEncrypted: 'Armazenados sem criptografia',
       rateLimit: 'Limite de taxa de login',
-      rateLimitHint:
-        'Limita a frequência com que solicitações de acesso e outras de autenticação são aceitas de um mesmo endereço.',
       rateLimitEnabled: 'Limitar solicitações',
       rateLimitWindow: 'Janela de tempo',
-      rateLimitWindowHint: 'As solicitações são contadas neste período.',
       rateLimitMax: 'Solicitações por janela',
-      rateLimitMaxHint:
-        'Novas solicitações do mesmo endereço são recusadas até a janela passar.',
       requests: 'solicitações',
-      oauthTokensHint:
-        'Definido pela implantação: alterar torna ilegíveis os tokens já salvos.',
     },
     blocked: {
       title: 'Contas que não podem fazer login',
       disabled: 'Usuários desativados',
-      disabledDescription:
-        'Ao tentar entrar, aparece que a conta está desativada; os dispositivos conectados são desconectados e as conexões em tempo real são encerradas.',
       service: 'Contas de serviço',
-      serviceDescription:
-        'As identidades por trás das chaves de API do sistema; elas só chamam a API com chaves e não podem fazer login com senha nem com login único.',
       cannotSignIn: 'Não pode entrar',
     },
     off: 'Desativado',

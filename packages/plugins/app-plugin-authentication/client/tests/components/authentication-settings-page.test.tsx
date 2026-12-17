@@ -587,6 +587,10 @@ describe('the registration section', () => {
     expect(
       screen.getByText(/that needs the Configure permission/u),
     ).toBeInTheDocument();
+    // The reason is told once at the top; each row only names where its value comes from.
+    expect(screen.queryByText(/Can’t be changed here/u)).toBeNull();
+    const row = screen.getByText('Allowed').closest('[data-setting]');
+    expect(row).toHaveTextContent('Sourceconfig.yml');
   });
 
   it('saves only the changed setting with the revision it was read at', async () => {

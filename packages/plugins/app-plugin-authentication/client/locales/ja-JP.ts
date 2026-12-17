@@ -56,7 +56,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     navigationDescription:
       'サインイン、登録、パスワードの再設定、サインイン状態の維持の方法です。',
     description:
-      '誰がどの方法でサインインできるか、自分で登録できるか、パスワードの再設定方法、サインイン状態の保持期間。登録・パスワード・セッションの設定はこのページで直接変更でき、保存すると新しいサインインとリクエストにすぐ適用されます。サインイン方法はコードで追加し、ここに一覧表示されます。',
+      'サインイン、登録、パスワードの再設定、サインイン状態の維持の方法です。',
     loadFailed: '認証設定を読み込めませんでした。',
     retry: '再試行',
     yes: 'はい',
@@ -158,24 +158,14 @@ const jaJP: LocaleResource<typeof enUS> = {
     registration: {
       title: 'セルフ登録',
       selfSignUp: 'ユーザーが自分で登録できる',
-      selfSignUpHint:
-        'サインインページに「アカウントがありませんか？登録」が表示されます。オフにすると入口が隠れ、サーバーも登録を拒否します。後で再びオンにできます。',
       allowed: '許可',
       notAllowed: '許可しない',
       autoSignIn: '登録後すぐにサインイン',
       requireEmailVerification: 'メール確認',
-      requireEmailVerificationHint:
-        '新しいアカウントはメールアドレスを確認してからサインインします。',
       required: '必須',
       notRequired: '不要',
       invite: '招待',
       inviteAction: 'ユーザーで招待する',
-      inviteDescription:
-        'セルフ登録をオフにすると、新しいメンバーはユーザー一覧から送られる招待リンクで参加します。',
-      autoSignInHint:
-        '登録後すぐにサインインします。これとメール確認がオフの場合、既存アカウントのメールで登録しても何も通知されません。',
-      requireEmailVerificationNoSender:
-        '新しいアカウントはメールアドレスを確認してからサインインします。確認メールの送信方法が必要ですが、まだ設定されていません。',
       inviteLabel: '招待リンク',
       inviteValue: '「ユーザー」から送信',
     },
@@ -185,18 +175,12 @@ const jaJP: LocaleResource<typeof enUS> = {
       usernameValue:
         '{{min}}～{{max}} 文字の英字、数字、アンダースコア、ドット（大文字と小文字は区別しません）',
       minLength: '最小の長さ',
-      minLengthHint:
-        '登録、変更、再設定のときに、これより短いパスワードは拒否されます。',
       maxLength: '最大の長さ',
-      maxLengthHint: 'これより長いパスワードは拒否されます。',
       characters: '文字',
-      usernameHint: 'コードの username() で設定されています。',
     },
     reset: {
       title: 'パスワードを忘れた場合（メールで再設定）',
       off: 'オフ',
-      custom:
-        'アプリケーションが独自の sendResetPassword コールバックで再設定メールを送信します。これは以下の確認より優先されます。',
       enabled: 'メールで再設定',
       senderMailer: 'メーラー {{name}} を使用',
       senderInline: 'auth.email（{{provider}}）を使用',
@@ -205,49 +189,28 @@ const jaJP: LocaleResource<typeof enUS> = {
       sender_none: 'メール送信元が設定されていません',
       publicOrigin: 'アプリケーションの公開アドレス',
       publicOriginMissing: '未設定のため、再設定リンクを作成できません',
-      availableNote:
-        'サインインページに「パスワードを忘れた場合」が表示され、ユーザーはメールのリンクからパスワードを再設定できます。',
-      unavailableNote:
-        'これがオンで、メール送信元が選ばれ、公開アドレスが設定されているときだけ、サインインページに「パスワードを忘れた場合」が表示されます。それまでは、パスワードを忘れた人は「ユーザー」で管理者に再設定してもらいます。',
       customLabel: '再設定メール',
       mailer: '再設定メールの送信元',
-      mailerHint:
-        '使用中：{{sender}}。再設定メールはメールアドレスと IP アドレスごとに送信回数が制限されます。',
-      mailerMissing:
-        '使えるメール送信元がありません。先にアプリケーションにメーラーを追加してください。',
       mailerDeployment: 'デプロイ設定に従う',
       mailerDeploymentNamed: 'デプロイ設定に従う（{{name}}）',
       mailerDefault: '{{name}}（既定）',
-      publicOriginHint:
-        '再設定メールのリンクはこれから作られます。デプロイ設定で app.publicOrigin を設定してください。',
     },
     session: {
       title: 'セッション',
       expiresIn: 'サインイン状態を維持する期間',
-      expiresInHint: 'サインインの有効期間です。使用中は自動的に延長されます。',
       updateAge: '更新間隔',
       updateAgeValue: '{{duration}} に最大 1 回',
       storage: '保存先',
-      storageHint:
-        'データベースに保存すると再起動後もセッションが残り、管理者は「ユーザー」でセッションを取り消せます。',
       storage_database: 'データベース',
       storage_cache: 'キャッシュのみ',
       cookieCache: 'Cookie キャッシュ',
-      cookieCacheHint:
-        'オンの場合、サインアウトしたデバイスも、キャッシュされたセッションの有効期限が切れるまでサインインしたままになります。',
       cookie: 'Cookie',
       httpsOnly: 'HTTPS のみ',
       httpAndHttps: 'HTTP と HTTPS',
-      updateAgeHint:
-        '使用中のセッションはこの間隔で最大 1 回延長されます。有効期間より長くはできません。',
-      cookieHint:
-        'デプロイ設定で設定されます。Cookie 属性を変えると全員がサインアウトします。',
     },
     security: {
       title: '鍵と Cookie',
       signingKeys: '署名キー',
-      signingKeysHint:
-        'アプリケーションのシークレットで管理され、ここには表示されません。古いバージョンを削除すると全員がサインアウトします。',
       keys_authSecret: 'バージョンなしの単一の auth.secret',
       keys_authSecrets_one:
         'auth.secrets で設定 · 現在 v{{version}}、古いバージョンを {{count}} 件保持',
@@ -261,26 +224,15 @@ const jaJP: LocaleResource<typeof enUS> = {
       encrypted: '暗号化して保存',
       notEncrypted: '暗号化せずに保存',
       rateLimit: 'サインインのレート制限',
-      rateLimitHint:
-        '同じアドレスからのサインインなどの認証リクエストを受け付ける頻度を制限します。',
       rateLimitEnabled: 'リクエストを制限',
       rateLimitWindow: '時間枠',
-      rateLimitWindowHint: 'この期間でリクエスト数を数えます。',
       rateLimitMax: '時間枠あたりのリクエスト数',
-      rateLimitMaxHint:
-        '超えると、時間枠が過ぎるまで同じアドレスからのリクエストは拒否されます。',
       requests: '回',
-      oauthTokensHint:
-        'デプロイ設定で設定されます。変更すると保存済みのトークンが読めなくなります。',
     },
     blocked: {
       title: 'サインインできないアカウント',
       disabled: '無効なユーザー',
-      disabledDescription:
-        'サインインしようとするとアカウントが無効であると表示されます。サインイン中のデバイスはサインアウトされ、リアルタイム接続は切断されます。',
       service: 'サービスアカウント',
-      serviceDescription:
-        'システム API キーの背後にある ID です。キーで API を呼び出すだけで、パスワードやシングルサインオンではサインインできません。',
       cannotSignIn: 'サインインできません',
     },
     off: 'オフ',

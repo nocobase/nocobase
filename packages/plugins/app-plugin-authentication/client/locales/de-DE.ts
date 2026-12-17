@@ -56,7 +56,7 @@ const deDE: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Wie sich Personen anmelden, registrieren, Passwörter wiederherstellen und angemeldet bleiben.',
     description:
-      'Wer sich wie anmelden kann, ob sich Personen selbst registrieren können, wie Passwörter wiederhergestellt werden und wie lange eine Anmeldung gilt. Registrierungs-, Passwort- und Sitzungseinstellungen ändern Sie hier: Eine gespeicherte Änderung gilt sofort für neue Anmeldungen und Anfragen. Anmeldemethoden werden im Code hinzugefügt und hier aufgeführt.',
+      'Wie sich Personen anmelden, registrieren, Passwörter wiederherstellen und angemeldet bleiben.',
     loadFailed:
       'Die Authentifizierungseinstellungen konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
@@ -164,24 +164,14 @@ const deDE: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Selbstregistrierung',
       selfSignUp: 'Personen können sich selbst registrieren',
-      selfSignUpHint:
-        'Die Anmeldeseite zeigt „Kein Konto? Registrieren“. Ausgeschaltet verschwindet der Einstieg und der Server lehnt Registrierungen ab; später lässt es sich wieder einschalten.',
       allowed: 'Erlaubt',
       notAllowed: 'Nicht erlaubt',
       autoSignIn: 'Direkt nach der Registrierung angemeldet',
       requireEmailVerification: 'E-Mail-Bestätigung',
-      requireEmailVerificationHint:
-        'Neue Konten bestätigen ihre E-Mail-Adresse, bevor sie sich anmelden können.',
       required: 'Erforderlich',
       notRequired: 'Nicht erforderlich',
       invite: 'Einladungen',
       inviteAction: 'Unter „Benutzer“ einladen',
-      inviteDescription:
-        'Bei ausgeschalteter Selbstregistrierung treten neue Mitglieder über einen Einladungslink bei, der unter „Benutzer“ versendet wird.',
-      autoSignInHint:
-        'Personen sind direkt nach der Registrierung angemeldet. Ist dies und die E-Mail-Bestätigung aus, erfährt eine Person nichts, wenn sie eine bereits registrierte E-Mail-Adresse verwendet.',
-      requireEmailVerificationNoSender:
-        'Neue Konten bestätigen ihre E-Mail-Adresse, bevor sie sich anmelden können. Dafür ist ein Versand für Bestätigungs-E-Mails nötig, den die Anwendung noch nicht hat.',
       inviteLabel: 'Einladungslinks',
       inviteValue: 'Versand über Benutzer',
     },
@@ -191,18 +181,12 @@ const deDE: LocaleResource<typeof enUS> = {
       usernameValue:
         '{{min}}–{{max}} Buchstaben, Ziffern, Unterstriche oder Punkte, Groß- und Kleinschreibung egal',
       minLength: 'Mindestlänge',
-      minLengthHint:
-        'Kürzere Passwörter werden bei Registrierung, Änderung oder Zurücksetzung abgelehnt.',
       maxLength: 'Höchstlänge',
-      maxLengthHint: 'Längere Passwörter werden abgelehnt.',
       characters: 'Zeichen',
-      usernameHint: 'Durch username() im Code festgelegt.',
     },
     reset: {
       title: 'Passwort vergessen (Wiederherstellung per E-Mail)',
       off: 'Aus',
-      custom:
-        'Die Anwendung sendet Zurücksetzen-E-Mails mit ihrem eigenen sendResetPassword-Callback, der Vorrang vor den folgenden Prüfungen hat.',
       enabled: 'Per E-Mail wiederherstellen',
       senderMailer: 'Verwendet den Mailer {{name}}',
       senderInline: 'Verwendet auth.email ({{provider}})',
@@ -212,50 +196,28 @@ const deDE: LocaleResource<typeof enUS> = {
       publicOrigin: 'Öffentliche Adresse der Anwendung',
       publicOriginMissing:
         'nicht gesetzt, daher können keine Zurücksetzen-Links erstellt werden',
-      availableNote:
-        'Die Anmeldeseite zeigt „Passwort vergessen“, und Personen setzen ihr Passwort über den per E-Mail gesendeten Link zurück.',
-      unavailableNote:
-        'Die Anmeldeseite zeigt „Passwort vergessen“ nur, wenn dies eingeschaltet, ein Absender gewählt und die öffentliche Adresse gesetzt ist. Bis dahin bitten Personen, die ihr Passwort vergessen haben, einen Administrator, es unter Benutzer zurückzusetzen.',
       customLabel: 'Zurücksetzungs-E-Mails',
       mailer: 'Absender für Zurücksetzungs-E-Mails',
-      mailerHint:
-        'In Gebrauch: {{sender}}. Zurücksetzungs-E-Mails sind pro E-Mail- und IP-Adresse begrenzt.',
-      mailerMissing:
-        'Noch kein Absender verfügbar; fügen Sie der Anwendung zuerst einen hinzu.',
       mailerDeployment: 'Wie die Bereitstellung wählt',
       mailerDeploymentNamed: 'Wie die Bereitstellung wählt ({{name}})',
       mailerDefault: '{{name}} (Standard)',
-      publicOriginHint:
-        'Daraus werden die Links in Zurücksetzungs-E-Mails gebildet. Legen Sie app.publicOrigin in der Bereitstellung fest.',
     },
     session: {
       title: 'Sitzungen',
       expiresIn: 'Angemeldet bleiben für',
-      expiresInHint:
-        'Wie lange eine Anmeldung gilt; sie wird bei Nutzung automatisch verlängert.',
       updateAge: 'Aktualisierungsintervall',
       updateAgeValue: 'Höchstens einmal alle {{duration}}',
       storage: 'Gespeichert in',
-      storageHint:
-        'In der Datenbank bleiben Sitzungen über Neustarts erhalten, und ein Administrator kann sie unter Benutzer widerrufen.',
       storage_database: 'Datenbank',
       storage_cache: 'Nur Cache',
       cookieCache: 'Cookie-Cache',
-      cookieCacheHint:
-        'Wenn eingeschaltet, bleibt ein abgemeldetes Gerät angemeldet, bis seine zwischengespeicherte Sitzung abläuft.',
       cookie: 'Cookie',
       httpsOnly: 'Nur HTTPS',
       httpAndHttps: 'HTTP und HTTPS',
-      updateAgeHint:
-        'Eine genutzte Sitzung wird höchstens so oft verlängert. Darf nicht länger als die Anmeldedauer sein.',
-      cookieHint:
-        'Von der Bereitstellung festgelegt: Geänderte Cookie-Attribute melden alle ab.',
     },
     security: {
       title: 'Schlüssel und Cookies',
       signingKeys: 'Signaturschlüssel',
-      signingKeysHint:
-        'Werden in den Geheimnissen der Anwendung verwaltet und hier nie angezeigt. Das Entfernen einer alten Version meldet alle ab.',
       keys_authSecret: 'Ein einzelnes auth.secret, ohne Versionen',
       keys_authSecrets_one:
         'Gesetzt in auth.secrets · aktuell v{{version}}, {{count}} ältere Version behalten',
@@ -269,26 +231,15 @@ const deDE: LocaleResource<typeof enUS> = {
       encrypted: 'Verschlüsselt gespeichert',
       notEncrypted: 'Unverschlüsselt gespeichert',
       rateLimit: 'Begrenzung der Anmeldeanfragen',
-      rateLimitHint:
-        'Begrenzt, wie oft Anmelde- und andere Authentifizierungsanfragen von einer Adresse angenommen werden.',
       rateLimitEnabled: 'Anfragen begrenzen',
       rateLimitWindow: 'Zeitfenster',
-      rateLimitWindowHint: 'Anfragen werden über diesen Zeitraum gezählt.',
       rateLimitMax: 'Anfragen pro Zeitfenster',
-      rateLimitMaxHint:
-        'Weitere Anfragen derselben Adresse werden abgelehnt, bis das Zeitfenster vorbei ist.',
       requests: 'Anfragen',
-      oauthTokensHint:
-        'Von der Bereitstellung festgelegt: Eine Änderung macht bereits gespeicherte Tokens unlesbar.',
     },
     blocked: {
       title: 'Konten, die sich nicht anmelden können',
       disabled: 'Deaktivierte Benutzer',
-      disabledDescription:
-        'Die Anmeldung meldet, dass das Konto deaktiviert ist; ihre angemeldeten Geräte werden abgemeldet und ihre Echtzeitverbindungen geschlossen.',
       service: 'Dienstkonten',
-      serviceDescription:
-        'Die Identitäten hinter System-API-Schlüsseln; sie rufen die API nur mit Schlüsseln auf und können sich weder mit Passwort noch per Single Sign-on anmelden.',
       cannotSignIn: 'Keine Anmeldung möglich',
     },
     off: 'Aus',

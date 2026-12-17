@@ -39,6 +39,7 @@ import {
   type SettingsDraft,
   type SettingsValues,
 } from './settings-form.js';
+import { SettingsPageEditableContext } from './settings-page-editable.js';
 import { SettingsRow } from './settings-rows.js';
 import { useLeaveGuard } from './use-leave-guard.js';
 
@@ -211,7 +212,12 @@ export function SettingsForm({
     });
   };
 
-  if (!canEdit) return <div className='space-y-4'>{children(editor)}</div>;
+  if (!canEdit)
+    return (
+      <SettingsPageEditableContext value={false}>
+        <div className='space-y-4'>{children(editor)}</div>
+      </SettingsPageEditableContext>
+    );
   return (
     <>
       <form
@@ -287,7 +293,7 @@ function inputProps(editor: SettingsEditor, key: SettingKey) {
     name: key,
     disabled: !editor.editable(key) || editor.saving,
     'aria-invalid': error ? true : undefined,
-    'aria-describedby': error ? `${id}-error` : `${id}-description`,
+    'aria-describedby': error ? `${id}-error` : undefined,
   };
 }
 
@@ -327,7 +333,6 @@ function lockedOrigin(editor: SettingsEditor, key: SettingKey) {
 interface FieldProps {
   readonly editor: SettingsEditor;
   readonly label: ReactNode;
-  readonly description?: ReactNode;
   readonly anchor?: string;
 }
 
@@ -336,7 +341,6 @@ export function SwitchSetting({
   editor,
   name,
   label,
-  description,
   anchor,
   text,
 }: FieldProps & {
@@ -355,7 +359,6 @@ export function SwitchSetting({
   return (
     <SettingsRow
       anchor={anchor ?? name}
-      description={description}
       htmlFor={editor.canEdit ? props.id : undefined}
       label={label}
       origin={lockedOrigin(editor, name)}
@@ -379,7 +382,6 @@ export function NumberSetting({
   editor,
   name,
   label,
-  description,
   anchor,
   unit,
   limits,
@@ -398,7 +400,6 @@ export function NumberSetting({
   return (
     <SettingsRow
       anchor={anchor ?? name}
-      description={description}
       htmlFor={editor.canEdit ? props.id : undefined}
       label={label}
       origin={lockedOrigin(editor, name)}
@@ -430,7 +431,6 @@ export function DurationSetting({
   editor,
   name,
   label,
-  description,
   anchor,
   limits,
   text,
@@ -445,7 +445,6 @@ export function DurationSetting({
   return (
     <SettingsRow
       anchor={anchor ?? name}
-      description={description}
       htmlFor={editor.canEdit ? props.id : undefined}
       label={label}
       origin={lockedOrigin(editor, name)}
@@ -508,7 +507,6 @@ export function ChoiceSetting({
   editor,
   name,
   label,
-  description,
   anchor,
   options,
   text,
@@ -531,7 +529,6 @@ export function ChoiceSetting({
   return (
     <SettingsRow
       anchor={anchor ?? name}
-      description={description}
       htmlFor={editor.canEdit ? props.id : undefined}
       label={label}
       origin={lockedOrigin(editor, name)}

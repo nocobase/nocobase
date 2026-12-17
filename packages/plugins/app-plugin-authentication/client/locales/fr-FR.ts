@@ -55,7 +55,7 @@ const frFR: LocaleResource<typeof enUS> = {
     navigationDescription:
       "Comment les personnes se connectent, s'inscrivent, récupèrent leur mot de passe et restent connectées.",
     description:
-      'Qui peut se connecter et comment, si les personnes peuvent s’inscrire, comment les mots de passe sont récupérés et combien de temps dure une connexion. Modifiez ici les réglages d’inscription, de mot de passe et de session : une modification enregistrée s’applique aussitôt aux nouvelles connexions et requêtes. Les méthodes de connexion sont ajoutées dans le code et listées ici.',
+      "Comment les personnes se connectent, s'inscrivent, récupèrent leur mot de passe et restent connectées.",
     loadFailed: "Impossible de charger les paramètres d'authentification.",
     retry: 'Réessayer',
     yes: 'Oui',
@@ -167,24 +167,14 @@ const frFR: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Auto-inscription',
       selfSignUp: "Les personnes peuvent s'inscrire elles-mêmes",
-      selfSignUpHint:
-        'La page de connexion affiche « Pas de compte ? S’inscrire ». Le désactiver masque l’entrée et le serveur refuse les inscriptions ; il peut être réactivé plus tard.',
       allowed: 'Autorisée',
       notAllowed: 'Non autorisée',
       autoSignIn: "Connecté juste après l'inscription",
       requireEmailVerification: "Vérification de l'e-mail",
-      requireEmailVerificationHint:
-        'Les nouveaux comptes confirment leur adresse e-mail avant de pouvoir se connecter.',
       required: 'Obligatoire',
       notRequired: 'Non obligatoire',
       invite: 'Invitations',
       inviteAction: 'Inviter dans Utilisateurs',
-      inviteDescription:
-        "Lorsque l'auto-inscription est désactivée, les nouveaux membres rejoignent l'application via un lien d'invitation envoyé depuis Utilisateurs.",
-      autoSignInHint:
-        'Les personnes sont connectées dès leur inscription. Si cette option et la vérification de l’e-mail sont désactivées, s’inscrire avec un e-mail qui a déjà un compte n’indique rien à la personne.',
-      requireEmailVerificationNoSender:
-        'Les nouveaux comptes confirment leur adresse e-mail avant de pouvoir se connecter. Demande un expéditeur d’e-mails de vérification, que l’application n’a pas encore.',
       inviteLabel: 'Liens d’invitation',
       inviteValue: 'Envoyés depuis Utilisateurs',
     },
@@ -194,18 +184,12 @@ const frFR: LocaleResource<typeof enUS> = {
       usernameValue:
         '{{min}} à {{max}} lettres, chiffres, traits de soulignement ou points, insensible à la casse',
       minLength: 'Longueur minimale',
-      minLengthHint:
-        'Les mots de passe plus courts sont refusés à l’inscription, au changement ou à la réinitialisation.',
       maxLength: 'Longueur maximale',
-      maxLengthHint: 'Les mots de passe plus longs sont refusés.',
       characters: 'caractères',
-      usernameHint: 'Défini par username() dans le code.',
     },
     reset: {
       title: 'Mot de passe oublié (récupération par e-mail)',
       off: 'Désactivée',
-      custom:
-        "L'application envoie les e-mails de réinitialisation avec son propre rappel sendResetPassword, qui prévaut sur les vérifications ci-dessous.",
       enabled: 'Récupération par e-mail',
       senderMailer: "Utilise l'expéditeur {{name}}",
       senderInline: 'Utilise auth.email ({{provider}})',
@@ -215,50 +199,28 @@ const frFR: LocaleResource<typeof enUS> = {
       publicOrigin: "Adresse publique de l'application",
       publicOriginMissing:
         'non définie, les liens de réinitialisation ne peuvent donc pas être construits',
-      availableNote:
-        'La page de connexion affiche « Mot de passe oublié », et les personnes réinitialisent leur mot de passe depuis le lien reçu par e-mail.',
-      unavailableNote:
-        'La page de connexion n’affiche « Mot de passe oublié » que lorsque cette option est activée, qu’un expéditeur est choisi et que l’adresse publique est définie. D’ici là, les personnes qui oublient leur mot de passe demandent à un administrateur de le réinitialiser dans Utilisateurs.',
       customLabel: 'E-mails de réinitialisation',
       mailer: 'Expéditeur des e-mails de réinitialisation',
-      mailerHint:
-        'Utilisé : {{sender}}. Les e-mails de réinitialisation sont limités par adresse e-mail et adresse IP.',
-      mailerMissing:
-        'Aucun expéditeur n’est encore disponible ; ajoutez d’abord un expéditeur à l’application.',
       mailerDeployment: 'Selon le déploiement',
       mailerDeploymentNamed: 'Selon le déploiement ({{name}})',
       mailerDefault: '{{name}} (par défaut)',
-      publicOriginHint:
-        'Les liens des e-mails de réinitialisation en sont construits. Définissez app.publicOrigin dans le déploiement.',
     },
     session: {
       title: 'Sessions',
       expiresIn: 'Rester connecté pendant',
-      expiresInHint:
-        'Durée d’une connexion ; elle est prolongée automatiquement pendant l’utilisation.',
       updateAge: 'Intervalle de rafraîchissement',
       updateAgeValue: 'Au plus une fois toutes les {{duration}}',
       storage: 'Stockées dans',
-      storageHint:
-        'La base de données conserve les sessions après un redémarrage et permet à un administrateur de les révoquer dans Utilisateurs.',
       storage_database: 'Base de données',
       storage_cache: 'Cache uniquement',
       cookieCache: 'Cache de cookie',
-      cookieCacheHint:
-        "Lorsqu'il est activé, un appareil déconnecté reste connecté jusqu'à l'expiration de sa session en cache.",
       cookie: 'Cookie',
       httpsOnly: 'HTTPS uniquement',
       httpAndHttps: 'HTTP et HTTPS',
-      updateAgeHint:
-        'Une session utilisée est prolongée au plus à cette fréquence. Ne peut pas dépasser la durée de connexion.',
-      cookieHint:
-        'Défini par le déploiement : changer les attributs du cookie déconnecte tout le monde.',
     },
     security: {
       title: 'Clés et cookies',
       signingKeys: 'Clés de signature',
-      signingKeysHint:
-        'Gérées dans les secrets de l’application et jamais affichées ici. Retirer une ancienne version déconnecte tout le monde.',
       keys_authSecret: 'Un seul auth.secret, sans versions',
       keys_authSecrets_one:
         'Défini dans auth.secrets · actuelle v{{version}}, {{count}} ancienne version conservée',
@@ -276,26 +238,15 @@ const frFR: LocaleResource<typeof enUS> = {
       encrypted: 'Stockés chiffrés',
       notEncrypted: 'Stockés non chiffrés',
       rateLimit: 'Limite de débit de connexion',
-      rateLimitHint:
-        'Limite la fréquence à laquelle les requêtes de connexion et d’authentification d’une même adresse sont acceptées.',
       rateLimitEnabled: 'Limiter les requêtes',
       rateLimitWindow: 'Fenêtre de temps',
-      rateLimitWindowHint: 'Les requêtes sont comptées sur cette période.',
       rateLimitMax: 'Requêtes par fenêtre',
-      rateLimitMaxHint:
-        'Les requêtes suivantes de la même adresse sont refusées jusqu’à la fin de la fenêtre.',
       requests: 'requêtes',
-      oauthTokensHint:
-        'Défini par le déploiement : le modifier rend illisibles les jetons déjà enregistrés.',
     },
     blocked: {
       title: 'Comptes qui ne peuvent pas se connecter',
       disabled: 'Utilisateurs désactivés',
-      disabledDescription:
-        'La connexion indique que le compte est désactivé ; leurs appareils connectés sont déconnectés et leurs connexions en temps réel fermées.',
       service: 'Comptes de service',
-      serviceDescription:
-        "Les identités derrière les clés API système ; elles n'appellent l'API qu'avec des clés et ne peuvent pas se connecter avec un mot de passe ou l'authentification unique.",
       cannotSignIn: 'Connexion impossible',
     },
     off: 'Désactivé',

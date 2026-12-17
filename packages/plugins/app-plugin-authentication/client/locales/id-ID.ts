@@ -52,7 +52,7 @@ const idID: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Cara orang masuk, mendaftar, memulihkan kata sandi, dan tetap masuk.',
     description:
-      'Siapa yang bisa masuk dan dengan cara apa, apakah orang bisa mendaftar sendiri, bagaimana kata sandi dipulihkan, dan berapa lama sesi masuk bertahan. Ubah pengaturan pendaftaran, kata sandi, dan sesi di sini: perubahan yang disimpan langsung berlaku untuk proses masuk dan permintaan baru. Metode masuk ditambahkan di kode dan dicantumkan di sini.',
+      'Cara orang masuk, mendaftar, memulihkan kata sandi, dan tetap masuk.',
     loadFailed: 'Tidak dapat memuat pengaturan autentikasi.',
     retry: 'Coba lagi',
     yes: 'Ya',
@@ -159,24 +159,14 @@ const idID: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Pendaftaran mandiri',
       selfSignUp: 'Orang dapat mendaftar sendiri',
-      selfSignUpHint:
-        'Halaman masuk menampilkan “Belum punya akun? Daftar”. Menonaktifkannya menyembunyikan entri dan server menolak pendaftaran; bisa diaktifkan lagi nanti.',
       allowed: 'Diizinkan',
       notAllowed: 'Tidak diizinkan',
       autoSignIn: 'Langsung masuk setelah mendaftar',
       requireEmailVerification: 'Verifikasi email',
-      requireEmailVerificationHint:
-        'Akun baru mengonfirmasi alamat email sebelum bisa masuk.',
       required: 'Wajib',
       notRequired: 'Tidak wajib',
       invite: 'Undangan',
       inviteAction: 'Undang di Pengguna',
-      inviteDescription:
-        'Saat pendaftaran mandiri dimatikan, anggota baru bergabung lewat tautan undangan yang dikirim dari Pengguna.',
-      autoSignInHint:
-        'Orang langsung masuk setelah mendaftar. Jika ini dan verifikasi email nonaktif, mendaftar dengan email yang sudah punya akun tidak memberi tahu apa pun.',
-      requireEmailVerificationNoSender:
-        'Akun baru mengonfirmasi alamat email sebelum bisa masuk. Perlu pengirim email verifikasi, yang belum dimiliki aplikasi.',
       inviteLabel: 'Tautan undangan',
       inviteValue: 'Dikirim dari Pengguna',
     },
@@ -186,18 +176,12 @@ const idID: LocaleResource<typeof enUS> = {
       usernameValue:
         '{{min}}–{{max}} huruf, angka, garis bawah, atau titik, tidak membedakan huruf besar/kecil',
       minLength: 'Panjang minimum',
-      minLengthHint:
-        'Kata sandi yang lebih pendek ditolak saat mendaftar, mengubah, atau mengatur ulang kata sandi.',
       maxLength: 'Panjang maksimum',
-      maxLengthHint: 'Kata sandi yang lebih panjang ditolak.',
       characters: 'karakter',
-      usernameHint: 'Diatur oleh username() di kode.',
     },
     reset: {
       title: 'Lupa kata sandi (pemulihan lewat email)',
       off: 'Nonaktif',
-      custom:
-        'Aplikasi mengirim email reset dengan callback sendResetPassword miliknya sendiri, yang diutamakan daripada pemeriksaan di bawah.',
       enabled: 'Pulihkan lewat email',
       senderMailer: 'Menggunakan mailer {{name}}',
       senderInline: 'Menggunakan auth.email ({{provider}})',
@@ -207,50 +191,28 @@ const idID: LocaleResource<typeof enUS> = {
       publicOrigin: 'Alamat publik aplikasi',
       publicOriginMissing:
         'belum diatur, sehingga tautan reset tidak dapat dibuat',
-      availableNote:
-        'Halaman masuk menampilkan “Lupa kata sandi”, dan orang mereset kata sandi dari tautan di email.',
-      unavailableNote:
-        'Halaman masuk menampilkan “Lupa kata sandi” hanya jika ini aktif, pengirim email sudah dipilih, dan alamat publik sudah diatur. Sampai saat itu, orang yang lupa kata sandi meminta administrator mengatur ulang di Pengguna.',
       customLabel: 'Email atur ulang',
       mailer: 'Pengirim email atur ulang',
-      mailerHint:
-        'Dipakai: {{sender}}. Email atur ulang dibatasi per alamat email dan IP.',
-      mailerMissing:
-        'Belum ada pengirim email; tambahkan pengirim ke aplikasi terlebih dahulu.',
       mailerDeployment: 'Sesuai konfigurasi penerapan',
       mailerDeploymentNamed: 'Sesuai konfigurasi penerapan ({{name}})',
       mailerDefault: '{{name}} (default)',
-      publicOriginHint:
-        'Tautan di email atur ulang dibuat darinya. Atur app.publicOrigin di konfigurasi penerapan.',
     },
     session: {
       title: 'Sesi',
       expiresIn: 'Tetap masuk selama',
-      expiresInHint:
-        'Berapa lama sesi masuk bertahan; diperpanjang otomatis selama dipakai.',
       updateAge: 'Interval penyegaran',
       updateAgeValue: 'Paling banyak sekali setiap {{duration}}',
       storage: 'Disimpan di',
-      storageHint:
-        'Basis data menyimpan sesi setelah mulai ulang dan memungkinkan administrator mencabutnya di Pengguna.',
       storage_database: 'Database',
       storage_cache: 'Hanya cache',
       cookieCache: 'Cache cookie',
-      cookieCacheHint:
-        'Saat aktif, perangkat yang sudah keluar tetap masuk sampai sesi dalam cache-nya kedaluwarsa.',
       cookie: 'Cookie',
       httpsOnly: 'Hanya HTTPS',
       httpAndHttps: 'HTTP dan HTTPS',
-      updateAgeHint:
-        'Sesi yang dipakai diperpanjang paling sering sekali dalam rentang ini. Tidak boleh lebih lama dari durasi sesi masuk.',
-      cookieHint:
-        'Diatur oleh konfigurasi penerapan: mengubah atribut cookie mengeluarkan semua orang.',
     },
     security: {
       title: 'Kunci dan cookie',
       signingKeys: 'Kunci penandatanganan',
-      signingKeysHint:
-        'Dikelola di rahasia aplikasi dan tidak pernah ditampilkan di sini. Menghapus versi lama mengeluarkan semua orang.',
       keys_authSecret: 'Satu auth.secret tanpa versi',
       keys_authSecrets_one:
         'Diatur di auth.secrets · saat ini v{{version}}, {{count}} versi lama disimpan',
@@ -264,26 +226,15 @@ const idID: LocaleResource<typeof enUS> = {
       encrypted: 'Disimpan terenkripsi',
       notEncrypted: 'Disimpan tanpa enkripsi',
       rateLimit: 'Batas laju masuk',
-      rateLimitHint:
-        'Membatasi seberapa sering permintaan masuk dan autentikasi lain dari satu alamat diterima.',
       rateLimitEnabled: 'Batasi permintaan',
       rateLimitWindow: 'Jendela waktu',
-      rateLimitWindowHint: 'Permintaan dihitung selama periode ini.',
       rateLimitMax: 'Permintaan per jendela',
-      rateLimitMaxHint:
-        'Permintaan berikutnya dari alamat yang sama ditolak sampai jendela berakhir.',
       requests: 'permintaan',
-      oauthTokensHint:
-        'Diatur oleh konfigurasi penerapan: mengubahnya membuat token yang tersimpan tidak terbaca.',
     },
     blocked: {
       title: 'Akun yang tidak dapat masuk',
       disabled: 'Pengguna nonaktif',
-      disabledDescription:
-        'Saat mencoba masuk, akan muncul pesan bahwa akun dinonaktifkan; perangkat mereka yang sedang masuk dikeluarkan dan koneksi realtime-nya ditutup.',
       service: 'Akun layanan',
-      serviceDescription:
-        'Identitas di balik kunci API sistem; mereka hanya memanggil API dengan kunci dan tidak dapat masuk dengan kata sandi atau single sign-on.',
       cannotSignIn: 'Tidak bisa masuk',
     },
     off: 'Nonaktif',
