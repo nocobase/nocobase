@@ -64,7 +64,6 @@ export const McpSettingsSchema: z.ZodType<McpSettingsView> = z
     enabled: z.boolean(),
     readOnly: z.boolean(),
     excludedModules: z.array(z.string()),
-    includedSystemModules: z.array(z.string()),
     endpoint: z.string().meta({
       description:
         'The MCP endpoint path, the base path included, such as `/main/api/mcp`.',
@@ -93,12 +92,7 @@ export const McpSettingsInput: z.ZodType<McpSettingsChange> = z.strictObject({
     .array(ModuleIdSchema)
     .max(500)
     .optional()
-    .meta({ description: 'Business modules switched off.' }),
-  includedSystemModules: z
-    .array(ModuleIdSchema)
-    .max(500)
-    .optional()
-    .meta({ description: 'System modules switched on.' }),
+    .meta({ description: 'Modules switched off, business and system alike.' }),
 });
 
 /** `PATCH /api/agents/mcp/settings`: the settings after the change, and when it takes effect. */

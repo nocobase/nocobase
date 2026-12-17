@@ -39,17 +39,16 @@ const mcpEnUS = {
       readOnlyBanner:
         'Read-only operations only is on: each module’s action count below leaves out write actions.',
       search: 'Search modules by name or id…',
-      selectBusiness: 'Select all business',
+      selectAll: 'Select all',
       clearSystem: 'Clear system',
       business: 'Business modules',
       businessHint:
-        'All open by default; uncheck to block (new business modules are open automatically).',
+        'All open by default; uncheck to block (new modules are open automatically).',
       system: 'System & administration modules',
       systemHint:
-        'Closed by default; they reach the platform and its administration, so an administrator opens them explicitly.',
+        'Open by default like business modules; they reach the platform and its administration, so uncheck any a client should not use.',
       groupOpen: '{{open}} / {{total}} open',
       blocked: 'Blocked',
-      explicitlyEnabled: 'Explicitly enabled',
       actionCount: '{{count}} available',
       viewActions: 'View actions',
       hideActions: 'Hide actions',

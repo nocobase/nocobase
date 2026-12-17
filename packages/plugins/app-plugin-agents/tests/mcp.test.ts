@@ -297,7 +297,7 @@ describe('MCP Server', () => {
     });
   });
 
-  it('lists business modules open and system modules closed until included, never a human-only action', async () => {
+  it('lists business and system modules open until switched off, never a human-only action', async () => {
     const t = await setup();
     const { tool } = await t.connect();
     const listed = await tool('list_modules');
@@ -305,6 +305,7 @@ describe('MCP Server', () => {
       readOnly: false,
       modules: [
         { module: 'support-tickets', category: 'business', actionCount: 7 },
+        { module: 'user', category: 'system', actionCount: 1 },
       ],
     });
     const actions = await tool('list_actions', {
@@ -315,15 +316,28 @@ describe('MCP Server', () => {
     ).actions.map((action) => action.actionId);
     expect(ids).not.toContain('support-tickets:transfer');
 
-    t.configure({ enabled: true, includedSystemModules: ['user'] });
+    t.configure({ enabled: true, excludedModules: ['user'] });
     expect(
       (
         (await tool('list_modules')).json as { modules: { module: string }[] }
       ).modules.map((module) => module.module),
-    ).toEqual(['support-tickets', 'user']);
+    ).toEqual(['support-tickets']);
+    expect(
+      await tool('invoke_action', {
+        actionId: 'user:get',
+        input: { userId: 'ada' },
+      }),
+    ).toMatchObject({
+      isError: true,
+      text: expect.stringContaining('MCP_MODULE_CLOSED'),
+    });
 
     t.configure({ enabled: true, excludedModules: ['support-tickets'] });
-    expect((await tool('list_modules')).json).toMatchObject({ modules: [] });
+    expect(
+      (
+        (await tool('list_modules')).json as { modules: { module: string }[] }
+      ).modules.map((module) => module.module),
+    ).toEqual(['user']);
     expect(
       await tool('invoke_action', {
         actionId: 'support-tickets:get',

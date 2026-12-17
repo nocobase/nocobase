@@ -40,7 +40,6 @@ export function defineAgentsConfig(
           enabled: false,
           readOnly: false,
           excludedModules: [],
-          includedSystemModules: [],
           ...base.mcp,
         },
       };

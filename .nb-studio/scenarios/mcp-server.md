@@ -36,8 +36,8 @@ function: MCP Server for external AI clients
   },
   {
     "key": "mcp-server.modules",
-    "title": "An administrator closes a business module and opens a system module",
-    "expected": "After saving, MCP clients no longer see or invoke the closed module's actions and now see the opened system module; new business modules are open until closed.",
+    "title": "An administrator closes a business module and a system module",
+    "expected": "Business and system modules are all checked when the server is first turned on; after unchecking one of each and saving, MCP clients no longer see or invoke either module's actions, and new modules are open until closed.",
     "permission": true
   },
   {

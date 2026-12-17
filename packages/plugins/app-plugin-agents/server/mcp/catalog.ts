@@ -9,7 +9,10 @@ import type { ApiDocument, CliCommand } from '@nocobase/app-server/router';
 import type { McpSettings } from './config.js';
 import { actionInputOf, operationOf, type ActionInput } from './schema.js';
 
-/** Modules that run the application rather than its business: closed until a manager opens one. */
+/**
+ * Modules that run the application rather than its business. They are open like any other module, since the caller's
+ * permissions and the API key's scope decide what they reach; the settings page only lists them apart.
+ */
 export const SYSTEM_MODULES: ReadonlySet<string> = new Set([
   'agent',
   'api-key',
@@ -34,7 +37,6 @@ export const SYSTEM_MODULES: ReadonlySet<string> = new Set([
   'service',
   'skill',
   'user',
-  'users',
   'variable',
   'web-push',
 ]);
@@ -240,11 +242,9 @@ export function buildCatalog(
   return { actions, modules };
 }
 
-/** Whether the settings expose `module`: a business module unless excluded, a system module only when included. */
+/** Whether the settings expose `module`: every module, business or system, unless a manager switched it off. */
 export function isModuleOpen(settings: McpSettings, module: string): boolean {
-  return moduleCategoryOf(module) === 'system'
-    ? settings.includedSystemModules.includes(module)
-    : !settings.excludedModules.includes(module);
+  return !settings.excludedModules.includes(module);
 }
 
 /** Whether `action` is offered under `settings`: its module open, and only reads in read-only mode. */

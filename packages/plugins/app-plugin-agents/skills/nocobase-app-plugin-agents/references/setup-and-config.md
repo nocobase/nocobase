@@ -61,8 +61,7 @@ agents:
   mcp:
     enabled: true
     readOnly: false # true: only reads are offered and run
-    excludedModules: [] # business modules to close, such as [support-tickets]
-    includedSystemModules: [] # system modules to open, such as [user]
+    excludedModules: [] # modules to close, business or system, such as [support-tickets, user]
 ```
 
 A caller needs an API key (`X-API-Key` or `Authorization: Bearer`) and the `agents.mcp` `use` permission; every invocation runs as that key, so roles, row-level rules and the key's scope apply. Actions are the App's CLI commands: a route with `cliRoute(false)`, a `humanOnly` action, a file upload or a download is never one. Name a business route's command after its module (`support-tickets list`) so it lands in the right module.

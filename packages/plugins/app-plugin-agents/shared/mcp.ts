@@ -25,7 +25,6 @@ export interface McpSettingsView {
   readonly enabled: boolean;
   readonly readOnly: boolean;
   readonly excludedModules: readonly string[];
-  readonly includedSystemModules: readonly string[];
   /** The endpoint path with the base path, such as `/main/api/mcp`. */
   readonly endpoint: string;
   readonly revision: string;
@@ -40,7 +39,6 @@ export interface McpSettingsChange {
   readonly enabled?: boolean;
   readonly readOnly?: boolean;
   readonly excludedModules?: readonly string[];
-  readonly includedSystemModules?: readonly string[];
 }
 
 /** `GET /api/agents/mcp/info`: what the account menu's "Use in MCP client" shows. */

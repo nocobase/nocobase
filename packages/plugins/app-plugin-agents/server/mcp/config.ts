@@ -10,10 +10,8 @@ export interface McpConfig {
   readonly enabled?: boolean;
   /** Offer and run only the actions that read; off by default. */
   readonly readOnly?: boolean;
-  /** Business modules switched off; every other business module is exposed, new ones included. */
+  /** Modules switched off, business and system alike; every other module is exposed, new ones included. */
   readonly excludedModules?: readonly string[];
-  /** System modules switched on; every other system module stays closed. */
-  readonly includedSystemModules?: readonly string[];
 }
 
 /** `agents.mcp` with its defaults filled in. */
@@ -21,7 +19,6 @@ export interface McpSettings {
   readonly enabled: boolean;
   readonly readOnly: boolean;
   readonly excludedModules: readonly string[];
-  readonly includedSystemModules: readonly string[];
 }
 
 /** The configuration paths System settings › AI › MCP Server writes. */
@@ -29,12 +26,10 @@ export const MCP_CONFIG_PATHS: {
   readonly enabled: 'agents.mcp.enabled';
   readonly readOnly: 'agents.mcp.readOnly';
   readonly excludedModules: 'agents.mcp.excludedModules';
-  readonly includedSystemModules: 'agents.mcp.includedSystemModules';
 } = {
   enabled: 'agents.mcp.enabled',
   readOnly: 'agents.mcp.readOnly',
   excludedModules: 'agents.mcp.excludedModules',
-  includedSystemModules: 'agents.mcp.includedSystemModules',
 };
 
 const MODULE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
@@ -55,7 +50,6 @@ export function mcpSettingsOf(config: McpConfig | undefined): McpSettings {
     enabled: config?.enabled === true,
     readOnly: config?.readOnly === true,
     excludedModules: moduleList(config?.excludedModules),
-    includedSystemModules: moduleList(config?.includedSystemModules),
   };
 }
 
@@ -74,14 +68,11 @@ export function mcpConfigProblems(
         path: MCP_CONFIG_PATHS[key],
         message: 'Expected true or false.',
       });
-  for (const key of ['excludedModules', 'includedSystemModules'] as const) {
-    const list = config[key];
-    if (list === undefined) continue;
-    if (!Array.isArray(list) || !list.every(isModuleId))
-      problems.push({
-        path: MCP_CONFIG_PATHS[key],
-        message: 'Expected a list of module ids such as `support-tickets`.',
-      });
-  }
+  const list = config.excludedModules;
+  if (list !== undefined && (!Array.isArray(list) || !list.every(isModuleId)))
+    problems.push({
+      path: MCP_CONFIG_PATHS.excludedModules,
+      message: 'Expected a list of module ids such as `support-tickets`.',
+    });
   return problems;
 }

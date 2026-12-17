@@ -53,7 +53,7 @@ const agentsUpdateMcpSettings: AppApiRouteContribution<AppPluginApplication> =
             command: 'mcp settings update',
           }),
           description:
-            'Stores the given fields and leaves the others as they are; the change applies at once on every instance. `excludedModules` switches business modules off and `includedSystemModules` switches system modules on. Needs `agents.mcp` manage, by a signed-in person.',
+            'Stores the given fields and leaves the others as they are; the change applies at once on every instance. `excludedModules` lists the modules switched off, business and system alike; every other module is open. Needs `agents.mcp` manage, by a signed-in person.',
           responses: {
             200: dataResponse(McpSettingsUpdateSchema),
             400: apiErrorResponse(

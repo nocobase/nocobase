@@ -1,7 +1,7 @@
 /**
  * System settings › AI › MCP Server: whether `/api/mcp` answers, whether it only reads, and which modules it exposes.
- * Business modules are open unless unchecked (`excludedModules`), system modules closed unless checked
- * (`includedSystemModules`); a change is a draft until saved, which applies it at once through the configuration store.
+ * Every module, business or system, is open unless unchecked (`excludedModules`); a change is a draft until saved,
+ * which applies it at once through the configuration store.
  */
 import { ApiClientError, useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -60,23 +60,19 @@ interface Draft {
   readonly enabled: boolean;
   readonly readOnly: boolean;
   readonly excludedModules: readonly string[];
-  readonly includedSystemModules: readonly string[];
 }
 
 const draftOf = (settings: McpSettingsView): Draft => ({
   enabled: settings.enabled,
   readOnly: settings.readOnly,
   excludedModules: [...settings.excludedModules].sort(),
-  includedSystemModules: [...settings.includedSystemModules].sort(),
 });
 
 const sameDraft = (a: Draft, b: Draft): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
 
 const isChecked = (draft: Draft, module: McpModuleView): boolean =>
-  module.category === 'business'
-    ? !draft.excludedModules.includes(module.module)
-    : draft.includedSystemModules.includes(module.module);
+  !draft.excludedModules.includes(module.module);
 
 const toggled = (list: readonly string[], id: string, on: boolean) =>
   (on
@@ -361,27 +357,17 @@ function ModulesCard({
     [module.module, module.name, module.description].some((value) =>
       value.toLowerCase().includes(needle),
     );
-  const systemChecked = system.some((module) => isChecked(draft, module));
-  // A checked system module starts visible: its group opens when the form loads with one.
-  const [systemOpen, setSystemOpen] = useState(systemChecked);
+  // A switched-off system module starts visible: its group opens when the form loads with one.
+  const [systemOpen, setSystemOpen] = useState(
+    system.some((module) => !isChecked(draft, module)),
+  );
   const [businessOpen, setBusinessOpen] = useState(true);
 
   const toggle = (module: McpModuleView, on: boolean) =>
-    onChange(
-      module.category === 'business'
-        ? {
-            ...draft,
-            excludedModules: toggled(draft.excludedModules, module.module, !on),
-          }
-        : {
-            ...draft,
-            includedSystemModules: toggled(
-              draft.includedSystemModules,
-              module.module,
-              on,
-            ),
-          },
-    );
+    onChange({
+      ...draft,
+      excludedModules: toggled(draft.excludedModules, module.module, !on),
+    });
 
   const shownBusiness = business.filter(matches);
   const shownSystem = system.filter(matches);
@@ -424,10 +410,10 @@ function ModulesCard({
                 variant='ghost'
                 size='sm'
                 className='text-muted-foreground'
-                data-testid='agents-mcp-select-business'
+                data-testid='agents-mcp-select-all'
                 onClick={() => onChange({ ...draft, excludedModules: [] })}
               >
-                {t('mcp.modules.selectBusiness')}
+                {t('mcp.modules.selectAll')}
               </Button>
               <Button
                 variant='ghost'
@@ -435,7 +421,15 @@ function ModulesCard({
                 className='text-muted-foreground'
                 data-testid='agents-mcp-clear-system'
                 onClick={() =>
-                  onChange({ ...draft, includedSystemModules: [] })
+                  onChange({
+                    ...draft,
+                    excludedModules: [
+                      ...new Set([
+                        ...draft.excludedModules,
+                        ...system.map((module) => module.module),
+                      ]),
+                    ].sort(),
+                  })
                 }
               >
                 {t('mcp.modules.clearSystem')}
@@ -591,12 +585,7 @@ function ModuleRow({
             {module.description}
           </span>
         </label>
-        {module.category === 'business' && !checked ? (
-          <AgTag tone='grey'>{t('mcp.modules.blocked')}</AgTag>
-        ) : null}
-        {module.category === 'system' && checked ? (
-          <AgTag tone='amber'>{t('mcp.modules.explicitlyEnabled')}</AgTag>
-        ) : null}
+        {checked ? null : <AgTag tone='grey'>{t('mcp.modules.blocked')}</AgTag>}
         <span className='shrink-0 text-xs text-muted-foreground'>
           {t('mcp.modules.actionCount', { count: available })}
         </span>
