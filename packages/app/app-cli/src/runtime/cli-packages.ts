@@ -31,7 +31,7 @@ const IMPORT_CONDITIONS: ReadonlySet<string> = new Set([
 /** An installed direct dependency whose `package.json` names a CLI entry. */
 export interface CliPackage {
   readonly packageName: string;
-  /** The topic its commands mount under, from its name alone. */
+  /** The package-derived topic, claimed only if this package does not extend another topic. */
   readonly topic: string;
   /** Another plugin's topic this package extends, if declared in `nocobase.cli.extendsTopic`. */
   readonly extendsTopic?: string;
@@ -253,7 +253,12 @@ function checkEntry(cliPackage: CliPackage, value: unknown): AppCliPlugin {
       `The CLI entry of ${packageName} defines the commands of ${value.packageName}; its packageName must be "${packageName}".`,
     );
   }
-  // The run imported this package for the topic its name gives, so that is the only topic it may mount under.
+  // Selection reads only the manifest. Assembly must use the same target when the entry is loaded.
+  if (value.extendsTopic !== cliPackage.extendsTopic) {
+    throw new Error(
+      `${packageName} declares nocobase.cli.extendsTopic=${JSON.stringify(cliPackage.extendsTopic)} in package.json but extendsTopic=${JSON.stringify(value.extendsTopic)} in defineCliPlugin. The two declarations must match.`,
+    );
+  }
   if (value.topic !== cliPackage.topic) {
     throw new Error(
       `The CLI entry of ${packageName} mounts its commands under "${value.topic}"; its topic must be "${cliPackage.topic}", the one its package name gives.`,

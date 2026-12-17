@@ -1,9 +1,7 @@
 // Merges built-in, app, and plugin commands into one oclif command map.
 //
-// Topics are a single flat namespace: `plugin` and `app` are taken by the built-in and app-owned commands, and every
-// plugin claims one more. A collision is rejected here rather than resolved, because both plausible resolutions are
-// worse than failing — overwriting silently loses a command, and renaming produces an id that no documentation can
-// name.
+// Topics share a flat namespace. A plugin claims its own topic or extends another plugin's topic.
+// Reject collisions so no command silently replaces another.
 import type {
   AppCliCommand,
   AppCliPlugin,
@@ -15,6 +13,9 @@ export const PLUGIN_TOPIC = 'plugin';
 
 /** Who contributed a command or topic to the assembled tree. */
 export type CommandSource = 'builtin' | 'app' | 'plugin';
+
+type TopicOwner =
+  { source: 'builtin' | 'app' } | { source: 'plugin'; package: string };
 
 /** Where a topic in the assembled tree came from. */
 export interface TopicOrigin {
@@ -90,16 +91,14 @@ export function assembleCli({
     Object.keys(builtinTopics).map((topic) => [topic, { source: 'builtin' }]),
   );
   // What claimed each topic, so a collision message can name both sides rather than only the loser.
-  const topicOwners = new Map<string, string>(
-    Object.keys(builtinTopics).map((topic) => [topic, 'the built-in commands']),
-  );
-  for (const topic of reservedTopics) {
-    topicOwners.set(topic, 'the built-in commands');
+  const topicOwners = new Map<string, TopicOwner>();
+  for (const topic of [...Object.keys(builtinTopics), ...reservedTopics]) {
+    topicOwners.set(topic, { source: 'builtin' });
   }
   // A top-level built-in command such as `build` occupies its name as surely as a topic does.
   for (const id of Object.keys(builtinCommands)) {
     const [head = id] = id.split(':');
-    if (!topicOwners.has(head)) topicOwners.set(head, 'the built-in commands');
+    topicOwners.set(head, { source: 'builtin' });
   }
 
   for (const [name, command] of Object.entries(commands)) {
@@ -110,7 +109,7 @@ export function assembleCli({
     };
   }
   if (Object.keys(commands).length > 0) {
-    topicOwners.set(APP_TOPIC, 'this app');
+    topicOwners.set(APP_TOPIC, { source: 'app' });
     topics[APP_TOPIC] ??= { description: "This app's own commands." };
     topicOrigins[APP_TOPIC] = { source: 'app' };
   }
@@ -123,7 +122,8 @@ export function assembleCli({
 
   for (const plugin of primaryPlugins) {
     assertTopicAvailable(plugin, topicOwners);
-    topicOwners.set(plugin.topic, plugin.packageName);
+    const owner = { source: 'plugin', package: plugin.packageName } as const;
+    topicOwners.set(plugin.topic, owner);
     const contributed = deployment
       ? plugin.commands
       : { ...plugin.commands, ...plugin.devCommands };
@@ -138,10 +138,7 @@ export function assembleCli({
       description:
         plugin.description ?? `Commands contributed by ${plugin.packageName}.`,
     };
-    topicOrigins[plugin.topic] = {
-      source: 'plugin',
-      package: plugin.packageName,
-    };
+    topicOrigins[plugin.topic] = owner;
     // A nested topic is described only when a command under it is contributed here, so a deployment that leaves out
     // development commands does not list an empty topic.
     for (const [name, description] of Object.entries(plugin.topics ?? {})) {
@@ -178,15 +175,14 @@ export function assembleCli({
 
   for (const plugin of extendingPlugins) {
     const target = plugin.extendsTopic!;
+    // A registered extension may be loaded without its owner on an unrelated command.
+    if (Object.hasOwn(claimedTopics, target)) continue;
     const owner = topicOwners.get(target);
-    if (
-      owner === undefined ||
-      owner === 'the built-in commands' ||
-      owner === 'this app'
-    ) {
-      throw new Error(
-        `CLI plugin ${plugin.packageName} extends topic "${target}", which no registered plugin owns.`,
+    if (owner?.source !== 'plugin') {
+      console.warn(
+        `Skipping CLI plugin ${plugin.packageName} because no plugin owns topic "${target}".`,
       );
+      continue;
     }
     const contributed = deployment
       ? plugin.commands
@@ -198,19 +194,17 @@ export function assembleCli({
     }
     if (!topics[target]) {
       topics[target] = {
-        description: plugin.description ?? `Commands contributed by ${owner}.`,
+        description:
+          plugin.description ?? `Commands contributed by ${owner.package}.`,
       };
-      topicOrigins[target] = {
-        source: 'plugin',
-        package: owner,
-      };
+      topicOrigins[target] = owner;
     }
     for (const [name, description] of Object.entries(plugin.topics ?? {})) {
       if (!Object.keys(contributed).some((id) => id.startsWith(`${name}:`)))
         continue;
       const nestedId = `${target}:${name}`;
       if (Object.hasOwn(topics, nestedId)) {
-        const existingOwner = topicOrigins[nestedId]?.package ?? owner;
+        const existingOwner = topicOrigins[nestedId]?.package ?? owner.package;
         throw new Error(
           `CLI nested topic "${target} ${name.split(':').join(' ')}" is declared by both ${existingOwner} and ${plugin.packageName}.`,
         );
@@ -223,7 +217,7 @@ export function assembleCli({
     }
     if (rootCommand) {
       if (Object.hasOwn(assembled, target)) {
-        const existingOwner = commandOrigins[target]?.package ?? owner;
+        const existingOwner = commandOrigins[target]?.package ?? owner.package;
         throw new Error(
           `CLI root command "${target}" is declared by both ${existingOwner} and ${plugin.packageName}.`,
         );
@@ -238,7 +232,7 @@ export function assembleCli({
     for (const [name, command] of Object.entries(contributed)) {
       const id = `${target}:${name}`;
       if (Object.hasOwn(assembled, id)) {
-        const existingOwner = commandOrigins[id]?.package ?? owner;
+        const existingOwner = commandOrigins[id]?.package ?? owner.package;
         throw new Error(
           `CLI command "${target} ${name}" is declared by both ${existingOwner} and ${plugin.packageName}.`,
         );
@@ -257,7 +251,7 @@ export function assembleCli({
 
   for (const [topic, packageName] of Object.entries(claimedTopics)) {
     assertTopicAvailable({ topic, packageName }, topicOwners);
-    topicOwners.set(topic, packageName);
+    topicOwners.set(topic, { source: 'plugin', package: packageName });
   }
 
   return { commands: assembled, topics, commandOrigins, topicOrigins };
@@ -265,14 +259,20 @@ export function assembleCli({
 
 function assertTopicAvailable(
   plugin: Pick<AppCliPlugin, 'packageName' | 'topic'>,
-  topicOwners: ReadonlyMap<string, string>,
+  topicOwners: ReadonlyMap<string, TopicOwner>,
 ): void {
   const owner = topicOwners.get(plugin.topic);
   if (owner === undefined) {
     return;
   }
+  const label =
+    owner.source === 'plugin'
+      ? owner.package
+      : owner.source === 'app'
+        ? 'this app'
+        : 'the built-in commands';
   throw new Error(
-    `CLI topic "${plugin.topic}" is claimed by both ${owner} and ${plugin.packageName}. ` +
+    `CLI topic "${plugin.topic}" is claimed by both ${label} and ${plugin.packageName}. ` +
       `A plugin's topic is its package name, and a topic is a single flat namespace that cannot be shared.`,
   );
 }

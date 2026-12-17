@@ -540,13 +540,58 @@ describe('plugin topic root commands', () => {
         plugins: defineCliPlugins([base, colliding]),
       }),
     ).toThrow(/approvals check/);
+  });
 
-    expect(() =>
-      assembleCli({
+  it('leaves an extension dormant when its owner was not selected for this command', () => {
+    const extension = defineCliPlugin({
+      packageName: '@nocobase/extra-cli',
+      extendsTopic: 'audit',
+      commands: { pull: Fake },
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const result = assembleCli({
         builtinCommands: {},
         builtinTopics: {},
-        plugins: defineCliPlugins([pro]),
-      }),
-    ).toThrow(/extends topic "approvals"/);
+        claimedTopics: { audit: '@nocobase/audit-cli' },
+        plugins: defineCliPlugins([extension]),
+      });
+      expect(result.commands).toEqual({});
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
+
+  it.each(['missing', 'plugin', 'app'])(
+    'warns and skips an extension when no plugin owns "%s"',
+    (extendsTopic) => {
+      const extension = defineCliPlugin({
+        packageName: '@nocobase/extra-cli',
+        extendsTopic,
+        commands: { pull: Fake },
+      });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const result = assembleCli({
+          builtinCommands: { 'plugin:list': Fake },
+          builtinTopics: { plugin: { description: 'Plugins' } },
+          commands: { check: Fake },
+          plugins: defineCliPlugins([extension]),
+        });
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining(
+            `Skipping CLI plugin @nocobase/extra-cli because no plugin owns topic "${extendsTopic}"`,
+          ),
+        );
+        expect(result.commands).toEqual({
+          'plugin:list': Fake,
+          'app:check': Fake,
+        });
+        expect(Object.keys(result.topics)).toEqual(['plugin', 'app']);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
 });
