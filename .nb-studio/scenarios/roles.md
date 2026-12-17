@@ -29,6 +29,18 @@ function: Roles and permission inspection
     "permission": true
   },
   {
+    "key": "roles.settings-group-toggle",
+    "title": "An administrator turns a whole settings group on and then off again",
+    "expected": "Clicking the Accounts & permissions group checkbox turns on every operation except sensitive and high-risk ones, which still need their own confirmation, and the group then shows as fully checked; clicking it again clears every operation in the group. A read-only System administrator holding every permission sees Restriction rules and Accounts & permissions fully checked, not partly.",
+    "permission": true
+  },
+  {
+    "key": "roles.users-risk-warning",
+    "title": "An administrator grants Delete on Users and reads that action's own risk",
+    "expected": "Selecting only View users shows no warning about assigning roles. Selecting Delete asks for confirmation explaining that deleted accounts can no longer sign in, and after confirming, the red warning under Delete describes deleting users; the role-assignment warning appears only when Assign roles is selected.",
+    "permission": true
+  },
+  {
     "key": "roles.directory-read",
     "title": "An administrator grants a role read-only access to the user directory",
     "expected": "View users is labeled Sensitive and can be selected without a high-risk confirmation. The saved role shows View users enabled with account management actions still off.",

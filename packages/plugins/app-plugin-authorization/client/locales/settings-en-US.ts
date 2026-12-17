@@ -414,6 +414,8 @@ const settings = {
       'Anyone who can create or change roles can give any role, including their own, any permission. The server does not limit them to the permissions they hold, so grant this only to trusted administrators.',
     users:
       'Assigning roles gives users everything those roles allow, including administrator roles. Grant it only to trusted administrators.',
+    deleteUsers:
+      'Deleting users removes their accounts for good: they can no longer sign in, and it cannot be undone. Grant it only to trusted administrators.',
   },
   reviewAndSave: 'Review and save',
   unsavedRisky: 'Unsaved changes · includes high-risk permissions',
