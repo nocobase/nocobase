@@ -21,6 +21,7 @@ import {
 import {
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
+  validateRuleFields,
   rethrowRuleConflict,
   RuleParams,
   SubjectRulePatchBody,
@@ -94,6 +95,7 @@ const authorizationUpdateRestrictionRule: AppApiRouteContribution<AppPluginAppli
           ...(await requireExisting(api, key)),
           ...context.req.valid('json'),
         });
+        await validateRuleFields(host, rule);
         // A changed `key` renames the rule, and the new key must be free.
         await assertRuleKeyAvailable((next) => api.get(next), rule.key, key);
         return context.json({

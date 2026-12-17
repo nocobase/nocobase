@@ -269,8 +269,12 @@ describe('sharing rules settings routes', () => {
     });
     // A partial update changes only the fields it names.
     expect(
-      (await call(`${PATH}/orders-rule`, json('PATCH', { reason: 'Audit' })))
-        .status,
+      (
+        await call(
+          `${PATH}/orders-rule`,
+          json('PATCH', { reason: 'Audit', subjects: rule.subjects }),
+        )
+      ).status,
     ).toBe(200);
     expect(await (await call(PATH)).json()).toMatchObject({
       data: [
@@ -307,7 +311,10 @@ describe('sharing rules settings routes', () => {
     expect((await call(PATH, json('POST', second))).status).toBe(201);
     for (const response of [
       await call(PATH, json('POST', rule)),
-      await call(`${PATH}/second-rule`, json('PATCH', { key: rule.key })),
+      await call(
+        `${PATH}/second-rule`,
+        json('PATCH', { key: rule.key, subjects: rule.subjects }),
+      ),
     ]) {
       expect(response.status).toBe(409);
       await expect(response.json()).resolves.toMatchObject({
@@ -325,8 +332,12 @@ describe('sharing rules settings routes', () => {
     ]);
     // Keeping its own key is not a conflict.
     expect(
-      (await call(`${PATH}/second-rule`, json('PATCH', { key: 'second-rule' })))
-        .status,
+      (
+        await call(
+          `${PATH}/second-rule`,
+          json('PATCH', { key: 'second-rule', subjects: rule.subjects }),
+        )
+      ).status,
     ).toBe(200);
   });
 
@@ -348,7 +359,10 @@ describe('sharing rules settings routes', () => {
     for (const key of ['options', 'subjects', 'records'])
       for (const response of [
         await call(PATH, json('POST', { ...rule, key })),
-        await call(`${PATH}/orders-rule`, json('PATCH', { key })),
+        await call(
+          `${PATH}/orders-rule`,
+          json('PATCH', { key, subjects: rule.subjects }),
+        ),
       ]) {
         expect(response.status).toBe(400);
         await expect(response.json()).resolves.toMatchObject({
@@ -390,6 +404,30 @@ describe('sharing rules settings routes', () => {
       error: { fieldViolations: [{ field: 'actions.0.scopeKey' }] },
     });
   });
+
+  it.each([undefined, []])(
+    'requires recipients on create and update with subjects %j',
+    async (subjects) => {
+      const { call, json, store } = fixture();
+      const invalid = await call(PATH, json('POST', { ...rule, subjects }));
+      expect(store.rules.size).toBe(0);
+      expect((await call(PATH, json('POST', rule))).status).toBe(201);
+      const update = await call(
+        `${PATH}/${rule.key}`,
+        json('PATCH', { reason: 'Changed', subjects }),
+      );
+      for (const response of [invalid, update]) {
+        expect(response.status).toBe(400);
+        await expect(response.json()).resolves.toMatchObject({
+          error: {
+            reason: 'INVALID_INPUT',
+            fieldViolations: [{ field: 'subjects' }],
+          },
+        });
+      }
+      expect(await store.get(rule.key)).toEqual(rule);
+    },
+  );
 
   it('refuses a subject listed twice and names the repeated entry', async () => {
     const { call, json, store } = fixture();

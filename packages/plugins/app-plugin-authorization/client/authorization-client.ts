@@ -150,6 +150,8 @@ export interface AuthorizationOptionsResponse {
     name: string;
     title?: LocalizedText;
     fields: readonly string[];
+    /** Strategies applicable to this table in a data rule editor. */
+    recordAccess?: readonly string[];
   }[];
 }
 

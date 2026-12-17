@@ -20,6 +20,7 @@ import {
 import {
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
+  validateRuleFields,
   rethrowRuleConflict,
   SubjectRuleBody,
 } from '@nocobase/app-plugin-authorization/server/extension';
@@ -83,6 +84,7 @@ const authorizationCreateRestrictionRule: AppApiRouteContribution<AppPluginAppli
       apiValidator('json', SubjectRuleBody),
       async (context) => {
         const rule = checkRule(host, context.req.valid('json'));
+        await validateRuleFields(host, rule);
         await assertRuleKeyAvailable((key) => api.get(key), rule.key);
         return context.json(
           {
