@@ -12,7 +12,8 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { SidebarProvider } from '#components/ui/sidebar';
 import { Breadcrumbs } from '../../client/components/breadcrumbs.js';
 import SettingsHomePage from '../../client/pages/settings/settings-home.js';
 import userEvent from '@testing-library/user-event';
@@ -70,11 +71,28 @@ const { routes } = resolveAppClientContributions([
 function Shell({ children }: { children: ReactNode }) {
   const { denied, loading } = useRouteNavigation(routes);
   return (
-    <RouteTreeProvider routes={routes} access={{ denied, loading }}>
-      <Breadcrumbs denied={denied} />
-      {children}
-    </RouteTreeProvider>
+    <SidebarProvider>
+      <RouteTreeProvider routes={routes} access={{ denied, loading }}>
+        <Breadcrumbs denied={denied} />
+        {children}
+      </RouteTreeProvider>
+    </SidebarProvider>
   );
+}
+
+// The sidebar's provider follows the window's width; jsdom has no media queries of its own.
+beforeEach(() =>
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })),
+);
+afterEach(() => vi.unstubAllGlobals());
+
+/** A phone's width, below the sidebar's breakpoint, where the sidebar is a closed sheet. */
+function onPhone() {
+  vi.stubGlobal('innerWidth', 390);
 }
 
 function Where() {
@@ -164,3 +182,82 @@ it('describes a settings module under its title and switches between its views',
     'true',
   );
 });
+
+it('lists the system settings pages on a phone, with search and a way back', async () => {
+  onPhone();
+  const user = userEvent.setup();
+  await mount();
+  expect(
+    await screen.findByRole('heading', { name: 'System settings' }),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+    'href',
+    '/main',
+  );
+  const menu = screen.getByRole('navigation', { name: 'Settings navigation' });
+  expect(within(menu).getByRole('link', { name: 'Users' })).toBeVisible();
+  const roles = () =>
+    within(menu)
+      .getAllByRole('link', { name: 'Roles & permissions' })
+      .find((link) => link.getAttribute('href') === '/main/settings/roles')!;
+  expect(roles()).toBeVisible();
+  await user.type(screen.getByRole('searchbox'), 'role');
+  expect(within(menu).queryByRole('link', { name: 'Users' })).toBeNull();
+  await user.click(roles());
+  await waitFor(() =>
+    expect(screen.getByRole('status', { name: 'Route' })).toHaveTextContent(
+      '/settings/roles',
+    ),
+  );
+});
+
+it('lists only the pages a restricted viewer may open on a phone', async () => {
+  onPhone();
+  await mount({
+    member: true,
+    grants: [
+      {
+        resource: { type: 'page', id: 'settings.defaultAccess' },
+        actions: [{ action: 'access' }],
+      },
+    ],
+  });
+  const menu = await screen.findByRole('navigation', {
+    name: 'Settings navigation',
+  });
+  await waitFor(() =>
+    expect(within(menu).getAllByRole('link')).toHaveLength(1),
+  );
+  expect(within(menu).getByRole('link')).toHaveAttribute(
+    'href',
+    '/main/settings/default-access',
+  );
+});
+
+it('keeps the way back beside the empty state on a phone', async () => {
+  onPhone();
+  await mount({ member: true });
+  expect(
+    await screen.findByText('No settings are available to you yet.'),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Back' })).toBeVisible();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+});
+
+it.each(['/settings/users', '/settings/roles'])(
+  'leads back from %s to the list of pages on a phone',
+  async (route) => {
+    onPhone();
+    const user = userEvent.setup();
+    await mount({}, route);
+    await user.click(
+      await screen.findByRole('link', { name: 'Back to System settings' }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'System settings' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('navigation', { name: 'Settings navigation' }),
+    ).toBeVisible();
+  },
+);
