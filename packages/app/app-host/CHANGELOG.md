@@ -1,5 +1,18 @@
 # @nocobase/app-host
 
+## 0.1.0-beta.35
+
+### Patch Changes
+
+- 4c6ce56: Omit internal management routes from the default 404 response when a visitor requests a stopped or unknown application.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [eb4004e]
+  - @nocobase/app-server@5.0.0-beta.22
+
 ## 0.1.0-beta.34
 
 ### Patch Changes

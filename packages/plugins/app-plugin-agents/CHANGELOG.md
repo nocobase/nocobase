@@ -1,5 +1,38 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.34
+
+### Minor Changes
+
+- 0934a71: Improve the chat panel and conversation pages: the panel reopens where the same person left it after a reload and forgets it on sign-out or a change of person; the panel's conversation list gains an "Open full screen" button and is replaceable as `PanelHistoryHeader`; `agents({ icon })` sets the chat's icon, and the header button reads "Open chat" / "Close chat"; Chinese copy says 对话 for conversations throughout; an online conversation's full page no longer repeats its agent under the title; a tool step registered with only a `label` no longer shows the raw tool name, and `label` also accepts a function or a translation key that follows the language; unread conversations show one dot after the title instead of a "New reply" tag, warnings use the theme's `--status-warning`, and the current and hovered rows use the navigation's colors; settings tags render as the standard `Badge`.
+- a98ba37: Customize linked records, link visible page records on the first message, share the panel's default agent selection, and start online conversations by Chat Agent ID.
+
+### Patch Changes
+
+- 88259c1: Support `requiresAll` on CLI routes so the manifest and the default agent policy check every required action alongside the primary action and any alternatives.
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [4c6ce56]
+- Updated dependencies [56e12f7]
+- Updated dependencies [998cdd5]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-cli-client@0.1.0-beta.34
+  - @nocobase/app-cli@1.0.0-beta.54
+  - @nocobase/app-client@4.0.0-beta.23
+  - @nocobase/app-plugin-file@1.0.0-beta.42
+  - @nocobase/app-plugin-authorization@1.0.0-beta.51
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/db@1.0.0-beta.35
+
 ## 2.0.0-beta.33
 
 ### Minor Changes

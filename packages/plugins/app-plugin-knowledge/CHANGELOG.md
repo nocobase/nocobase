@@ -1,5 +1,30 @@
 # @nocobase/app-plugin-knowledge
 
+## 0.1.0-beta.32
+
+### Patch Changes
+
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- Updated dependencies [0934a71]
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [a98ba37]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/app-plugin-agents@2.0.0-beta.34
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-client@4.0.0-beta.23
+  - @nocobase/app-plugin-file@1.0.0-beta.42
+  - @nocobase/app-plugin-authorization@1.0.0-beta.51
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/db@1.0.0-beta.35
+
 ## 0.1.0-beta.31
 
 ### Patch Changes

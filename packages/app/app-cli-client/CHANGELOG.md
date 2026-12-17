@@ -1,5 +1,11 @@
 # @nocobase/app-cli-client
 
+## 0.1.0-beta.34
+
+### Patch Changes
+
+- 88259c1: Support `requiresAll` on CLI routes so the manifest and the default agent policy check every required action alongside the primary action and any alternatives.
+
 ## 0.1.0-beta.33
 
 ### Patch Changes

@@ -2,6 +2,33 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-17.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.1)
+
+### 🎉 新特性
+
+- **[组织]** 支持管理部门和成员、为部门分配角色，并根据用户所属部门控制其可访问的数据范围。 ([#12195](https://github.com/nocobase/nocobase/pull/12195))
+- **[配置]** 服务端插件可为配置组添加独立校验和密钥规则的服务商类型，管理员可通过命令行查看可用类型和写入位置。 ([#12201](https://github.com/nocobase/nocobase/pull/12201))
+- **[Agent]** 应用可将有权查看的页面记录自动关联到新对话，自定义关联记录的打开方式，并使用面板默认 Agent 或指定的 Chat Agent ID 发起对话。 ([#12205](https://github.com/nocobase/nocobase/pull/12205))
+
+### 🚀 优化
+
+- **[应用模板]** 设置侧边栏默认平铺展示常规设置项并将 AI 收纳为默认折叠的子菜单，移除「设置菜单样式」三选一开关并改为可自由组合的菜单原语（`item`、`submenu`、`group`、`divider`），同时统一设置菜单与主导航的行高间距。 ([#12187](https://github.com/nocobase/nocobase/pull/12187))
+- **[通知]** 通知标题和正文各有一个“插入变量”菜单，可按分组和名称选择变量并插入对应字段。 ([#12191](https://github.com/nocobase/nocobase/pull/12191))
+- **[Skills]** 在 `nocobase plugin register` 和 `plugin inspect` 中为已废弃插件输出警告，并不再引导 Agent 为新需求安装已废弃的审批和任务中心插件。 ([#12192](https://github.com/nocobase/nocobase/pull/12192))
+- **[配置]** 统一的应用配置页和只读接口已移除，请在系统设置中管理外观和邮箱，通过本地命令行查看配置与节点状态。 ([#12197](https://github.com/nocobase/nocobase/pull/12197))
+- **[命令行]** 开发者可为 CLI 命令同时指定多项必需权限，只有权限齐全的调用者才能看到命令，Agent 直接调用时也须满足相同要求。 ([#12204](https://github.com/nocobase/nocobase/pull/12204))
+- **[Agent]** 刷新后对话面板会恢复到原来的位置，面板的对话列表可全屏打开，未读对话只在标题后显示一个圆点，应用还可以设置对话图标和随语言切换的工具名称。 ([#12206](https://github.com/nocobase/nocobase/pull/12206))
+
+### 🐛 修复
+
+- **[应用托管]** App Host 的默认 404 响应不再列出管理路由，命令行在缺少商业数据库驱动时会显示 Pro 私有仓库地址。 ([#12198](https://github.com/nocobase/nocobase/pull/12198))
+- **[审计]** 审计日志现在会显示权限集标识，并默认遮盖访问密钥和签名密钥。 ([#12199](https://github.com/nocobase/nocobase/pull/12199))
+- **[数据库]** 修复了 PostgreSQL 中关联或显式索引与主键或唯一约束共用同一列时迁移失败的问题。 ([#12200](https://github.com/nocobase/nocobase/pull/12200))
+- **[配置]**
+  - 宽屏下，「界面与外观」页面的保存栏与表单对齐，不再延伸到实时预览下方。 ([#12202](https://github.com/nocobase/nocobase/pull/12202))
+  - 通过别名保存提供商设置时会遵守字段锁定规则，切换提供商类型时命令行也会提示新类型下的敏感值。 ([#12208](https://github.com/nocobase/nocobase/pull/12208))
+- **[组织]** 成员页空组织提示的按钮改为「前往部门」，与所打开页面的名称一致。 ([#12203](https://github.com/nocobase/nocobase/pull/12203))
+
 ## [nocobase-v3-beta/2026-12-16.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-16.3)
 
 ### 🎉 新特性
