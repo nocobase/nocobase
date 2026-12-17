@@ -59,6 +59,11 @@ function: Roles and permission inspection
     "permission": true
   },
   {
+    "key": "roles.members-types",
+    "title": "An administrator adds members of the kinds a role accepts",
+    "expected": "With departments available, Add members on the built-in Member role says the role can only be given to users and offers no Departments choice, and the picked user is added; a custom role offers both Users and Departments and adds the picked department. When the server refuses a member kind, the dialog says the role cannot be given to that kind instead of asking to check the input."
+  },
+  {
     "key": "roles.delete",
     "title": "An administrator deletes a disposable custom role",
     "expected": "The removed role is no longer selectable for assignment.",
