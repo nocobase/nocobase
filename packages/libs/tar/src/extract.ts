@@ -10,8 +10,8 @@ import {
   TarError,
   type NativeProcessOptions,
   type TarOptions,
-} from './backend.js';
-import { scan, type TarEntry } from './list.js';
+} from './backend.ts';
+import { scan, type TarEntry } from './list.ts';
 
 export interface ExtractOptions extends TarOptions, NativeProcessOptions {
   /** Restricts the safe default types (File, Directory and Link). */
