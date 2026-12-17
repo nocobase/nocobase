@@ -24,6 +24,7 @@ import {
   AtSign,
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
   Mail,
   Mailbox,
   MailOpen,
@@ -50,6 +51,7 @@ import {
   resolveAppUrl,
   useRealtimeRefresh,
   useToaster,
+  type ToastOptions,
   ApiClientError,
 } from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
@@ -70,6 +72,12 @@ import {
 } from '../lib/mail-message-rows.js';
 import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
 import { MailLabelTag } from '../components/mail-label-tag.js';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import {
@@ -78,6 +86,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu.js';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../components/ui/empty.js';
+import { Skeleton } from '../components/ui/skeleton.js';
 import {
   InputGroup,
   InputGroupAddon,
@@ -195,7 +212,6 @@ export function MailWorkspaceView({
   const syncRunsRef = useRef<Readonly<Record<string, MailSyncRunView>>>({});
   const syncPollInFlightRef = useRef(false);
   const [error, setError] = useState<string>();
-  const [notice, setNotice] = useState<string>();
   const [reloadVersion, setReloadVersion] = useState(0);
   const accountIdRef = useRef('');
   const [composeAccountId, setComposeAccountId] = useState('');
@@ -208,6 +224,9 @@ export function MailWorkspaceView({
   }>({ listVersion: -1, keys: new Set() });
   const [pendingDelete, setPendingDelete] =
     useState<readonly MailMessageListRow[]>();
+  // The open message waiting for the person to confirm its permanent deletion.
+  const [pendingPermanentDelete, setPendingPermanentDelete] =
+    useState<MailMessage>();
   const [batchBusy, setBatchBusy] = useState(false);
   const [narrow, setNarrow] = useState(false);
 
@@ -890,19 +909,22 @@ export function MailWorkspaceView({
   };
 
   const deleteWorkspaceMessage = (message: MailMessage): void => {
-    const permanently = inTrash(message);
-    if (
-      permanently &&
-      !window.confirm(
-        t('workspace.permanentlyDeleteConfirm', {
-          defaultValue:
-            'Permanently delete this message? This action cannot be undone.',
-        }),
-      )
-    ) {
-      return;
-    }
-    mutateMessage(deleteRequest(message), true);
+    if (inTrash(message)) setPendingPermanentDelete(message);
+    else mutateMessage(deleteRequest(message), true);
+  };
+  const confirmPermanentDelete = (): void => {
+    if (!pendingPermanentDelete) return;
+    setPendingPermanentDelete(undefined);
+    // Its folders may have changed while the question was open, such as when it was moved out of Trash elsewhere: then
+    // it is no longer what was asked about, and stays.
+    const message =
+      conversation.find(
+        (item) =>
+          item.id === pendingPermanentDelete.id &&
+          item.accountId === pendingPermanentDelete.accountId,
+      ) ?? pendingPermanentDelete;
+    if (inTrash(message)) mutateMessage(deleteRequest(message), true);
+    else requestError(undefined);
   };
 
   const rows = useMemo(() => groupMailMessageListRows(messages), [messages]);
@@ -1026,6 +1048,8 @@ export function MailWorkspaceView({
     );
   const rowsInTrash = (targetRows: readonly MailMessageListRow[]): boolean =>
     targetRows.some((row) => row.messages.some((message) => inTrash(message)));
+  const deletingForever =
+    pendingDelete?.length === 1 && rowsInTrash(pendingDelete);
   const confirmDelete = (): void => {
     if (!pendingDelete) return;
     const targetRows = pendingDelete;
@@ -1101,6 +1125,17 @@ export function MailWorkspaceView({
     ? t('workspace.syncAll', { defaultValue: 'Sync all mailboxes' })
     : t('workspace.incrementalRefresh', { defaultValue: 'Sync mailbox' });
 
+  const permanentDeleteText = {
+    title: t('workspace.permanentlyDeleteConfirm', {
+      defaultValue: 'Permanently delete this message?',
+    }),
+    description: t('workspace.permanentlyDeleteDescription', {
+      defaultValue: 'This action cannot be undone.',
+    }),
+    confirmLabel: t('workspace.permanentlyDelete', {
+      defaultValue: 'Permanently delete',
+    }),
+  };
   const closeMailboxNavigation = (): void => {
     setNavigationOpen(false);
     if (navigationOpen) clearSelection();
@@ -1264,12 +1299,13 @@ export function MailWorkspaceView({
         }
       />
       {reauthorizationAccounts.length > 0 ? (
-        <div
+        <Alert
           role='status'
           data-slot='mail-reauthorization-notice'
-          className='flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'
+          variant='destructive'
         >
-          <span>
+          <CircleAlert aria-hidden='true' />
+          <AlertTitle>
             {t('pages.workspace.reauthorizationNotice', {
               addresses: reauthorizationAccounts
                 .map((account) => account.address)
@@ -1277,23 +1313,41 @@ export function MailWorkspaceView({
               defaultValue:
                 '{{addresses}} must be reconnected: it does not synchronize or send until then.',
             })}
-          </span>
+          </AlertTitle>
           {accountsHref ? (
-            <a
-              className='font-medium underline underline-offset-4'
-              href={resolveAppUrl(accountsHref)}
-            >
-              {t('pages.workspace.reauthorize', {
-                defaultValue: 'Reconnect in My mailboxes',
-              })}
-            </a>
+            <AlertDescription>
+              <a href={resolveAppUrl(accountsHref)}>
+                {t('pages.workspace.reauthorize', {
+                  defaultValue: 'Reconnect in My mailboxes',
+                })}
+              </a>
+            </AlertDescription>
           ) : null}
-        </div>
+        </Alert>
+      ) : null}
+      {error ? (
+        <Alert variant='destructive'>
+          <CircleAlert aria-hidden='true' />
+          <AlertTitle>{error}</AlertTitle>
+          <AlertAction>
+            <Button
+              onClick={() => {
+                loadAccounts();
+                setReloadVersion((version) => version + 1);
+                syncRefresh.retry();
+              }}
+              size='sm'
+              variant='outline'
+            >
+              {t('workspace.retry', { defaultValue: 'Try again' })}
+            </Button>
+          </AlertAction>
+        </Alert>
       ) : null}
       <div
         ref={workspaceRef}
         data-slot='mail-workspace'
-        className='@container/mail flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background'
+        className='@container/mail flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background'
       >
         {/* One line, as high as the list's title bar below: each field says what it is by its icon and placeholder, and
             to assistive technology by its name. A participant that is not an address or @domain says so on a line of
@@ -1401,33 +1455,21 @@ export function MailWorkspaceView({
                   })}
                 </FieldError>
               ) : null}
-              <p className='text-xs leading-5 text-muted-foreground'>
-                {t('workspace.participantHint', {
-                  defaultValue:
-                    'Shows mail where this person sent or received the message.',
-                })}
-                <br />
-                {t('workspace.participantDomainHint', {
-                  defaultValue:
-                    'Enter a full address, or @domain for everyone at that domain.',
-                })}
-              </p>
             </PopoverContent>
           </Popover>
           {participant && !participantInvalid ? (
             <span
               data-slot='mail-filter-chip'
-              className='inline-flex h-7 max-w-64 items-center gap-1 rounded-full border bg-muted/50 ps-2.5 pe-1 text-xs'
+              className='inline-flex h-8 max-w-64 items-center gap-1 rounded-lg border bg-muted/50 ps-2.5 pe-1 text-sm'
             >
               <AtSign
                 aria-hidden='true'
-                className='size-3 shrink-0 text-muted-foreground'
+                className='size-4 shrink-0 text-muted-foreground'
               />
               <span className='truncate'>{participant}</span>
               <Button
                 variant='ghost'
                 size='icon-xs'
-                className='size-5 rounded-full'
                 aria-label={t('workspace.removeParticipantFilter', {
                   value: participant,
                   defaultValue: 'Remove participant filter {{value}}',
@@ -1452,80 +1494,49 @@ export function MailWorkspaceView({
             </Button>
           ) : null}
         </div>
-        {error ? (
-          <div
-            role='alert'
-            className='flex items-center gap-3 border-b bg-destructive/5 px-4 py-2 text-sm text-destructive'
-          >
-            <span className='flex-1'>{error}</span>
-            <Button
-              onClick={() => {
-                loadAccounts();
-                setReloadVersion((version) => version + 1);
-                syncRefresh.retry();
-              }}
-              variant='ghost'
-            >
-              {t('workspace.retry', { defaultValue: 'Try again' })}
-            </Button>
-          </div>
-        ) : null}
-
-        {notice ? (
-          <div
-            role='status'
-            className='flex items-center gap-3 border-b bg-primary/5 px-4 py-2 text-sm'
-          >
-            <span className='flex-1'>{notice}</span>
-            <Button variant='ghost' onClick={() => setNotice(undefined)}>
-              {t('workspace.dismiss', { defaultValue: 'Dismiss' })}
-            </Button>
-          </div>
-        ) : null}
         {loadingAccounts && accounts.length === 0 ? (
-          <div
-            role='status'
-            className='flex min-h-64 flex-1 items-center justify-center gap-2 text-sm text-muted-foreground'
-          >
-            <RefreshCw aria-hidden='true' className='size-4 animate-spin' />
-            {t('workspace.loading', { defaultValue: 'Loading messages…' })}
+          <div role='status' className='min-h-64 flex-1 overflow-hidden p-4'>
+            <span className='sr-only'>
+              {t('workspace.loading', { defaultValue: 'Loading messages…' })}
+            </span>
+            <div aria-hidden='true' className='space-y-2'>
+              {Array.from({ length: 6 }, (_, index) => (
+                <Skeleton className='h-16 w-full rounded-lg' key={index} />
+              ))}
+            </div>
           </div>
         ) : accounts.length === 0 ? (
-          <div className='grid flex-1 place-items-center p-8'>
-            <div className='max-w-md space-y-4 text-center'>
-              <span className='mx-auto grid size-14 place-items-center rounded-2xl bg-muted'>
-                <Inbox
-                  aria-hidden='true'
-                  className='size-6 text-muted-foreground'
-                />
-              </span>
-              <div>
-                <h2 className='text-lg font-semibold text-foreground'>
-                  {t('workspace.noAccountsTitle', {
-                    defaultValue: 'Connect your first mailbox',
-                  })}
-                </h2>
-                <p className='mt-2 text-sm leading-6 text-muted-foreground'>
-                  {t('workspace.noAccounts', {
-                    defaultValue:
-                      'Connect a mail account to sync messages, search conversations, and send from this workspace.',
-                  })}
-                </p>
-              </div>
-              {accountsHref ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant='icon'>
+                <Inbox aria-hidden='true' />
+              </EmptyMedia>
+              <EmptyTitle>
+                {t('workspace.noAccountsTitle', {
+                  defaultValue: 'Connect your first mailbox',
+                })}
+              </EmptyTitle>
+              <EmptyDescription>
+                {t('workspace.noAccounts', {
+                  defaultValue:
+                    'Connect a mail account to sync messages, search conversations, and send from this workspace.',
+                })}
+              </EmptyDescription>
+            </EmptyHeader>
+            {accountsHref ? (
+              <EmptyContent>
                 <Button
                   render={<a href={resolveAppUrl(accountsHref)} />}
                   nativeButton={false}
                   role='link'
                 >
-                  <PenLine aria-hidden='true' />
                   {t('workspace.connectAccount', {
                     defaultValue: 'Connect mail account',
                   })}
                 </Button>
-              ) : null}
-            </div>
-          </div>
+              </EmptyContent>
+            ) : null}
+          </Empty>
         ) : (
           <div className='grid min-h-0 min-w-0 flex-1 grid-cols-1 overflow-hidden @min-[56rem]/mail:grid-cols-[13rem_20rem_minmax(0,1fr)]'>
             <div
@@ -2171,29 +2182,49 @@ export function MailWorkspaceView({
                   operationError,
                   details,
                 );
-              const notice =
+              // What needs the person's attention stays until they close it: the recipients to send to again, or a
+              // message that may not have left.
+              const notice: ToastOptions | undefined =
                 result === 'partial'
-                  ? t('workspace.submissionPartial', {
-                      recipients: rejectedRecipients?.join(', '),
-                      defaultValue:
-                        'The provider rejected these recipients: {{recipients}}. Sending requests for the other recipients were accepted. Resend only to the rejected addresses.',
-                    })
-                  : result === 'unknown'
-                    ? t('workspace.submissionUnknown', {
+                  ? {
+                      type: 'warning',
+                      duration: 0,
+                      title: t('workspace.submissionPartial', {
+                        recipients: rejectedRecipients?.join(', '),
                         defaultValue:
-                          'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
-                      })
-                    : result === 'failed'
-                      ? t('workspace.submissionFailed', {
+                          'The provider rejected these recipients: {{recipients}}. Sending requests for the other recipients were accepted. Resend only to the rejected addresses.',
+                      }),
+                    }
+                  : result === 'unknown'
+                    ? {
+                        type: 'warning',
+                        duration: 0,
+                        title: t('workspace.submissionUnknown', {
                           defaultValue:
-                            'One or more messages could not be sent. Check the delivery result before retrying.',
-                        })
+                            'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
+                        }),
+                      }
+                    : result === 'failed'
+                      ? {
+                          type: 'error',
+                          duration: 0,
+                          title: t('workspace.submissionFailed', {
+                            defaultValue:
+                              'One or more messages could not be sent. Check the delivery result before retrying.',
+                          }),
+                        }
                       : result === 'scheduled'
-                        ? t('workspace.scheduledSaved')
+                        ? {
+                            type: 'success',
+                            title: t('workspace.scheduledSaved'),
+                          }
                         : result === 'draft'
-                          ? t('workspace.draftSaved', {
-                              defaultValue: 'Draft saved',
-                            })
+                          ? {
+                              type: 'success',
+                              title: t('workspace.draftSaved', {
+                                defaultValue: 'Draft saved',
+                              }),
+                            }
                           : undefined;
               const operationErrorDescription = operationError
                 ? mailErrorDescription(operationError)
@@ -2204,9 +2235,7 @@ export function MailWorkspaceView({
                       defaultValue: operationErrorDescription.defaultValue,
                     })} (${operationError.code})`
                   : undefined;
-              setNotice(
-                [notice, detail].filter(Boolean).join(' ') || undefined,
-              );
+              if (notice) toaster.show({ ...notice, description: detail });
             }}
           />
         ) : null}
@@ -2214,26 +2243,39 @@ export function MailWorkspaceView({
       <MailConfirmDialog
         open={Boolean(pendingDelete)}
         title={
-          pendingDelete && rowsInTrash(pendingDelete)
-            ? t('workspace.permanentlyDeleteConfirm', {
-                defaultValue:
-                  'Permanently delete this message? This action cannot be undone.',
-              })
+          deletingForever
+            ? permanentDeleteText.title
             : t('workspace.batch.deleteConfirm', {
                 count: pendingDelete?.length ?? 0,
                 defaultValue: 'Delete {{count}} selected conversations?',
               })
         }
-        description={t('workspace.batch.deleteDescription', {
-          defaultValue:
-            'Messages move to Trash; messages already in Trash are deleted permanently.',
-        })}
-        confirmLabel={t('workspace.delete', { defaultValue: 'Delete' })}
+        description={
+          deletingForever
+            ? permanentDeleteText.description
+            : t('workspace.batch.deleteDescription', {
+                defaultValue:
+                  'Messages move to Trash; messages already in Trash are deleted permanently.',
+              })
+        }
+        confirmLabel={
+          deletingForever
+            ? permanentDeleteText.confirmLabel
+            : t('workspace.delete', { defaultValue: 'Delete' })
+        }
         cancelLabel={t('workspace.cancel', { defaultValue: 'Cancel' })}
         destructive
         busy={batchBusy}
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(undefined)}
+      />
+      <MailConfirmDialog
+        open={Boolean(pendingPermanentDelete)}
+        {...permanentDeleteText}
+        cancelLabel={t('workspace.cancel', { defaultValue: 'Cancel' })}
+        destructive
+        onConfirm={confirmPermanentDelete}
+        onCancel={() => setPendingPermanentDelete(undefined)}
       />
     </PageContainer>
   );

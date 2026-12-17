@@ -59,7 +59,7 @@ export function MailSyncPolicyFields({
     : undefined;
 
   return (
-    <div className='grid max-w-sm gap-2 text-sm font-medium'>
+    <div className='grid gap-2 text-sm font-medium'>
       <span>{labels.receivedAfter}</span>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger

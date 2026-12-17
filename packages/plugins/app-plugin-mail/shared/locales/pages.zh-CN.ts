@@ -386,7 +386,8 @@ const pagesZhCN: MailPagesResource = {
         syncBatchSizeEffect:
           '每次读取多少封邮件。如果服务商提示请求过多，就调小一些。',
         logRetention: '日志保留',
-        logRetentionEffect: '同步日志和发送日志保留多久。不会删除邮件。',
+        logRetentionEffect:
+          '同步日志和发送日志保留多久，填 0 永久保留。不会删除邮件。',
         oauthCallbackUrl: 'OAuth 回调地址',
         oauthCallbackUrlEffect:
           '添加 Gmail 或 Microsoft 365 服务商时，把它填到 Google 或 Microsoft 的控制台。',
@@ -395,18 +396,18 @@ const pagesZhCN: MailPagesResource = {
         minutes: '{{count}} 分钟',
         days: '{{count}} 天',
         keepForever: '永久保留',
-        automaticSyncIntervalInput: '自动同步间隔（分钟）',
-        logRetentionInput: '日志保留（天，0 为永久保留）',
+        minutesUnit: '分钟',
+        messagesUnit: '封',
+        daysUnit: '天',
         saved: '设置已保存',
         push: '即时接收新邮件',
         pushEffect:
           'Gmail 和 Microsoft 365 一有新邮件就通知本应用，不用等下次检查。需要公网 HTTPS 地址。',
-        pushEnable: '即时接收新邮件',
         pushAddress: '接收通知的地址',
         pushGmailAddress: '填到 Google Cloud 的地址',
         pushGmailHint: '保存前先复制到 Pub/Sub 的推送订阅中，保存后不再显示。',
         pushGmailTopic: '还需编辑 {{name}}，在“高级”中填写推送主题。',
-        pushRegenerate: '重新生成地址',
+        pushRegenerate: '生成新地址',
         setByEnvironment: '由环境变量 {{name}} 设置',
       },
       change: {
@@ -419,6 +420,8 @@ const pagesZhCN: MailPagesResource = {
         addTitle: '添加服务商',
         editTitle: '编辑服务商',
         save: '保存',
+        discard: '放弃更改',
+        unsaved: '有未保存的更改',
         cancel: '取消',
         keepSecret: '保持不变',
         advanced: '高级',

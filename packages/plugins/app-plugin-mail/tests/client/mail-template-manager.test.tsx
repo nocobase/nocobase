@@ -144,10 +144,10 @@ describe('template management interactions', () => {
     expect(
       screen.getByRole('textbox', { name: 'Message body' }),
     ).toHaveTextContent('Rich body');
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Zebra' }));
+    await deleteFromMenu('Zebra');
     expect(mail.deleteTemplate).not.toHaveBeenCalled();
     const dialog = within(
-      await screen.findByRole('dialog', { name: 'Delete template?' }),
+      await screen.findByRole('alertdialog', { name: 'Delete template?' }),
     );
     expect(dialog.getByText('Zebra')).toBeVisible();
     fireEvent.click(dialog.getByRole('button', { name: 'Delete template' }));
@@ -174,15 +174,15 @@ describe('template management interactions', () => {
     });
     mail.listTemplates.mockResolvedValue([templates[1]]);
     const list = within(screen.getByRole('region', { name: 'Templates' }));
-    fireEvent.click(list.getByRole('button', { name: 'Delete Zebra' }));
+    await deleteFromMenu('Zebra');
     fireEvent.click(
       within(
-        await screen.findByRole('dialog', { name: 'Delete template?' }),
+        await screen.findByRole('alertdialog', { name: 'Delete template?' }),
       ).getByRole('button', { name: 'Delete template' }),
     );
     await waitFor(() =>
       expect(
-        list.queryByRole('button', { name: 'Delete Zebra' }),
+        list.queryByRole('button', { name: /^Zebra/ }),
       ).not.toBeInTheDocument(),
     );
     expect(mail.deleteTemplate).toHaveBeenCalledWith('z');
@@ -203,19 +203,19 @@ describe('template management interactions', () => {
     fireEvent.change(screen.getByLabelText('Subject'), {
       target: { value: 'Unsaved subject' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha' }));
+    await deleteFromMenu('Alpha');
     const firstDialog = within(
-      await screen.findByRole('dialog', { name: 'Delete template?' }),
+      await screen.findByRole('alertdialog', { name: 'Delete template?' }),
     );
     fireEvent.click(firstDialog.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
     expect(mail.deleteTemplate).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Subject')).toHaveValue('Unsaved subject');
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha' }));
+    await deleteFromMenu('Alpha');
     const dialog = within(
-      await screen.findByRole('dialog', { name: 'Delete template?' }),
+      await screen.findByRole('alertdialog', { name: 'Delete template?' }),
     );
     fireEvent.click(dialog.getByRole('button', { name: 'Delete template' }));
     expect(dialog.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
@@ -225,7 +225,7 @@ describe('template management interactions', () => {
     mail.listTemplates.mockResolvedValue([templates[0]]);
     resolveDelete?.();
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
     expect(screen.getByLabelText('Template name')).toHaveValue('');
   });
@@ -285,3 +285,13 @@ describe('template management interactions', () => {
     expect(screen.getByRole('button', { name: 'Add template' })).toBeDisabled();
   });
 });
+
+/** Opens a template's menu in the list and asks to delete it. */
+async function deleteFromMenu(name: string): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+  fireEvent.click(
+    within(await screen.findByRole('menu')).getByRole('menuitem', {
+      name: 'Delete template',
+    }),
+  );
+}

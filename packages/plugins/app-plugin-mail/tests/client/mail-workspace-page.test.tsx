@@ -125,6 +125,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     for (const mock of Object.values(mail)) mock.mockReset();
+    toasts.mockReset();
     mail.listAccounts.mockResolvedValue([
       {
         id: 'account-1',
@@ -1442,37 +1443,55 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   it.each(['', '   '])(
     'confirms sending without a subject (%j) and preserves the composer on cancel',
     async (subject) => {
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-      try {
-        await renderPage(<MailWorkspacePage />);
-        const compose = await screen.findByRole('button', { name: 'Compose' });
-        await waitFor(() => expect(compose).toBeEnabled());
-        await user.click(compose);
-        await setFormValue(
-          await screen.findByLabelText('To'),
-          'recipient@example.com',
-        );
-        await setFormValue(screen.getByLabelText('Subject'), subject);
-        const editor = screen.getByLabelText('Message body');
-        seedRichTextHtml(editor, '<p>Message content</p>');
-        const send = screen.getByRole('button', { name: 'Send' });
-        await waitFor(() => expect(send).toBeEnabled());
-        await user.click(send);
-        expect(confirm).toHaveBeenCalledWith(
-          'Send this message without a subject?',
-        );
-        expect(mail.sendMessage).not.toHaveBeenCalled();
-        expect(editor).toHaveTextContent('Message content');
-        confirm.mockReturnValue(true);
-        await user.click(send);
-        await waitFor(() =>
-          expect(mail.sendMessage).toHaveBeenCalledWith(
-            expect.objectContaining({ subject }),
-          ),
-        );
-      } finally {
-        confirm.mockRestore();
-      }
+      await renderPage(<MailWorkspacePage />);
+      const compose = await screen.findByRole('button', { name: 'Compose' });
+      await waitFor(() => expect(compose).toBeEnabled());
+      await user.click(compose);
+      await setFormValue(
+        await screen.findByLabelText('To'),
+        'recipient@example.com',
+      );
+      await setFormValue(screen.getByLabelText('Subject'), subject);
+      const editor = screen.getByLabelText('Message body');
+      seedRichTextHtml(editor, '<p>Message content</p>');
+      const send = screen.getByRole('button', { name: 'Send' });
+      await waitFor(() => expect(send).toBeEnabled());
+      await user.click(send);
+      const question = {
+        name: 'Send this message without a subject?',
+      };
+      await screen.findByRole('alertdialog', question);
+      expect(mail.sendMessage).not.toHaveBeenCalled();
+      // Escape answers the question alone; the composer behind it stays open.
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      expect(screen.getByRole('button', { name: 'Send' })).toHaveFocus();
+
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      let confirm = await screen.findByRole('alertdialog', question);
+      await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      expect(screen.getByRole('button', { name: 'Send' })).toHaveFocus();
+      expect(mail.sendMessage).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Message body')).toHaveTextContent(
+        'Message content',
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      confirm = await screen.findByRole('alertdialog', question);
+      await user.dblClick(
+        within(confirm).getByRole('button', { name: 'Send' }),
+      );
+      await waitFor(() =>
+        expect(mail.sendMessage).toHaveBeenCalledWith(
+          expect.objectContaining({ subject }),
+        ),
+      );
+      expect(mail.sendMessage).toHaveBeenCalledTimes(1);
     },
   );
 
@@ -1551,23 +1570,29 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       const body = screen.getByLabelText('Message body');
       seedRichTextHtml(body, '<p>Test content</p>');
       await user.click(screen.getByRole('button', { name: 'Send' }));
-      if (status === 'unknown') {
-        expect(
-          await screen.findByText(
-            'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
-          ),
-        ).toBeInTheDocument();
-      } else {
-        const notice = await screen.findByText(
-          (_, element) =>
-            element?.tagName === 'SPAN' &&
-            element.textContent?.includes(
-              'One or more messages could not be sent.',
-            ),
-        );
-        expect(notice).toHaveTextContent('GMAIL_HTTP_403');
-        expect(notice).toHaveTextContent(/Gmail's per-user request limit/);
-      }
+      // It stays until the person closes it.
+      await waitFor(() =>
+        expect(toasts).toHaveBeenCalledWith(
+          status === 'unknown'
+            ? expect.objectContaining({
+                type: 'warning',
+                duration: 0,
+                title:
+                  'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
+              })
+            : expect.objectContaining({
+                type: 'error',
+                duration: 0,
+                title: expect.stringContaining(
+                  'One or more messages could not be sent.',
+                ),
+                description: expect.stringMatching(
+                  /Gmail's per-user request limit.*GMAIL_HTTP_403/,
+                ),
+              }),
+        ),
+      );
+      expect(toasts).toHaveBeenCalledTimes(1);
       expect(screen.queryByLabelText('Subject')).not.toBeInTheDocument();
       expect(
         sessionStorage.getItem('nocobase:mail:composer-recovery:v1:account-1'),
@@ -1610,25 +1635,46 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     seedRichTextHtml(editor, '<p>Message content</p>');
 
     expect(
-      screen.queryByLabelText('Send later (optional)'),
+      screen.queryByRole('button', { name: /^Send time/ }),
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: 'Schedule send' }));
     const send = screen.getByRole('button', { name: 'Send' });
     expect(send).toBeDisabled();
 
-    const scheduledAt = '2099-01-01T10:30';
-    await setFormValue(
-      screen.getByLabelText('Send later (optional)'),
-      scheduledAt,
+    await user.click(
+      screen.getByRole('button', { name: 'Send time Pick a date' }),
     );
+    const calendar = await screen.findByRole('grid');
+    await user.click(screen.getByRole('button', { name: /next month/i }));
+    const now = new Date();
+    const scheduledAt = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      15,
+      10,
+      30,
+    );
+    await user.click(
+      await screen.findByRole('button', {
+        name: new RegExp(
+          `${scheduledAt.toLocaleString('en-US', { month: 'long' })} 15`,
+        ),
+      }),
+    );
+    await waitFor(() => expect(calendar).not.toBeInTheDocument());
+    const time = screen.getByLabelText('Time');
+    expect(time).toHaveValue('09:00');
+    await setFormValue(time, '');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await setFormValue(time, '10:30');
     expect(screen.getByRole('button', { name: 'Schedule send' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Schedule send' }));
 
     await waitFor(() =>
       expect(mail.sendMessage).toHaveBeenCalledWith(
         expect.objectContaining({
-          scheduledAt: new Date(scheduledAt).toISOString(),
+          scheduledAt: scheduledAt.toISOString(),
         }),
       ),
     );
@@ -1958,11 +2004,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     },
   );
 
-  // Skipped while it fails intermittently in CI: the "Permanently delete" menu item is sometimes not found before the
-  // query times out (https://github.com/chenos/nocobase-ci/actions/runs/38114158032/job/114395623484). Re-enable once
-  // the menu's rendering is awaited deterministically.
-  // eslint-disable-next-line vitest/no-disabled-tests -- kept as a skip rather than a todo so the body survives
-  it.skip('permanently deletes a message from Trash only after confirmation', async () => {
+  it('permanently deletes a message from Trash only after confirmation', async () => {
     const message = {
       id: 'message-trash',
       accountId: 'account-1',
@@ -1994,40 +2036,55 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     ]);
     mail.listMessages.mockResolvedValue({ items: [message] });
     mail.getMessage.mockResolvedValue(message);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-
-    try {
-      await renderPage(<MailWorkspacePage />);
-      await setFormValue(
-        await screen.findByRole('combobox', { name: 'Account' }),
-        'user@example.com',
+    await renderPage(<MailWorkspacePage />);
+    await setFormValue(
+      await screen.findByRole('combobox', { name: 'Account' }),
+      'user@example.com',
+    );
+    await waitFor(() => {
+      expect(mail.listMessages).toHaveBeenLastCalledWith(
+        expect.objectContaining({ accountId: 'account-1' }),
       );
-      await waitFor(() => {
-        expect(mail.listMessages).toHaveBeenLastCalledWith(
-          expect.objectContaining({ accountId: 'account-1' }),
-        );
-        expect(
-          screen.getByRole('region', { name: 'Mailboxes' }),
-        ).toHaveAttribute('aria-busy', 'false');
-      });
-      await user.click(await screen.findByText('Trash message'));
-      await screen.findByRole('heading', { name: 'Trash message' });
-      await user.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.getByRole('region', { name: 'Mailboxes' })).toHaveAttribute(
+        'aria-busy',
+        'false',
+      );
+    });
+    // The message counts as in Trash once the account's folders are loaded.
+    await screen.findByRole('button', { name: 'Trash' });
+    await user.click(
+      await screen.findByRole('button', { name: 'Trash message' }),
+    );
+    await screen.findByRole('heading', { name: 'Trash message' });
+    const askToDelete = async (): Promise<HTMLElement> => {
+      await user.click(
+        await screen.findByRole('button', { name: 'More actions' }),
+      );
       await user.click(
         await screen.findByRole('menuitem', { name: 'Permanently delete' }),
       );
+      return screen.findByRole('alertdialog', {
+        name: 'Permanently delete this message?',
+      });
+    };
 
-      expect(confirm).toHaveBeenCalledWith(
-        'Permanently delete this message? This action cannot be undone.',
-      );
-      expect(mail.deleteMessage).toHaveBeenCalledWith(
-        'account-1',
-        'message-trash',
-        true,
-      );
-    } finally {
-      confirm.mockRestore();
-    }
+    let confirm = await askToDelete();
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(mail.deleteMessage).not.toHaveBeenCalled();
+
+    confirm = await askToDelete();
+    expect(mail.deleteMessage).not.toHaveBeenCalled();
+    await user.dblClick(
+      within(confirm).getByRole('button', { name: 'Permanently delete' }),
+    );
+    expect(mail.deleteMessage).toHaveBeenCalledExactlyOnceWith(
+      'account-1',
+      'message-trash',
+      true,
+    );
   });
 
   it('groups messages from the same conversation into one mailbox row', async () => {
@@ -2228,27 +2285,20 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         updatedAt: '2026-09-08T00:00:00.000Z',
       },
     ]);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
-    try {
-      await renderPage(<MailWorkspacePage />);
-      await user.click(await screen.findByRole('button', { name: 'Compose' }));
-      const editor = await screen.findByLabelText('Message body');
-      await waitFor(() => expect(editor).toHaveTextContent('Regards, Sales'));
-      await user.click(screen.getByRole('button', { name: 'Signature' }));
-      await user.click(
-        await screen.findByRole('menuitem', { name: 'Support' }),
-      );
-      expect(editor).toHaveTextContent('Support team');
-      expect(editor).not.toHaveTextContent('Regards, Sales');
-      await user.click(screen.getByRole('button', { name: 'Signature' }));
-      await user.click(
-        await screen.findByRole('menuitem', { name: 'No signature' }),
-      );
-      expect(editor).not.toHaveTextContent('Support team');
-    } finally {
-      confirm.mockRestore();
-    }
+    await renderPage(<MailWorkspacePage />);
+    await user.click(await screen.findByRole('button', { name: 'Compose' }));
+    const editor = await screen.findByLabelText('Message body');
+    await waitFor(() => expect(editor).toHaveTextContent('Regards, Sales'));
+    await user.click(screen.getByRole('button', { name: 'Signature' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Support' }));
+    expect(editor).toHaveTextContent('Support team');
+    expect(editor).not.toHaveTextContent('Regards, Sales');
+    await user.click(screen.getByRole('button', { name: 'Signature' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'No signature' }),
+    );
+    expect(editor).not.toHaveTextContent('Support team');
   });
 
   it('sends the images of the default and a chosen signature as inline attachments', async () => {
@@ -2613,9 +2663,37 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: 'Order update' }),
     );
-    expect(screen.getByLabelText('Subject')).toHaveValue('Order SO-1001');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Subject')).toHaveValue('Order SO-1001'),
+    );
     expect(screen.getByLabelText('Message body')).toHaveTextContent(
       'Hello Ada',
+    );
+
+    // Over what is already written it asks first.
+    await setFormValue(screen.getByLabelText('Subject'), 'My own subject');
+    const askToReplace = async (): Promise<HTMLElement> => {
+      await user.click(screen.getByRole('button', { name: 'Template' }));
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Order update' }),
+      );
+      return screen.findByRole('alertdialog', {
+        name: 'Replace the existing subject and message body?',
+      });
+    };
+    let confirm = await askToReplace();
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Subject')).toHaveValue('My own subject');
+    confirm = await askToReplace();
+    await user.click(
+      within(confirm).getByRole('button', { name: 'Apply template' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('Subject')).toHaveValue('Order SO-1001'),
     );
   });
 
@@ -3802,28 +3880,32 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('offers the other filters behind a Filter button and shows those in use as removable chips', async () => {
+    it('offers the filters in a sheet behind a Filter button that counts those in use', async () => {
       await renderPage(<MailTeamPage />);
       await screen.findAllByRole('button', { name: 'one' });
       await user.click(screen.getByRole('button', { name: 'Filter' }));
-      const popover = await screen.findByRole('dialog');
+      let sheet = await screen.findByRole('dialog', { name: 'Filter' });
       await user.click(
-        within(popover).getByRole('checkbox', { name: 'Starred only' }),
+        within(sheet).getByRole('checkbox', { name: 'Starred only' }),
+      );
+      await setFormValue(
+        within(sheet).getByRole('combobox', { name: 'Read status' }),
+        'Unread',
       );
       await waitFor(() =>
         expect(mail.listManagedMessages).toHaveBeenLastCalledWith(
-          expect.objectContaining({ starred: true }),
+          expect.objectContaining({ starred: true, unread: true }),
         ),
       );
-      expect(
-        within(popover).getByRole('button', { name: 'Reset filters' }),
-      ).toBeInTheDocument();
       await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
 
+      await user.click(screen.getByRole('button', { name: 'Filter · 2' }));
+      sheet = await screen.findByRole('dialog', { name: 'Filter' });
       await user.click(
-        await screen.findByRole('button', {
-          name: 'Remove filter Starred only',
-        }),
+        within(sheet).getByRole('button', { name: 'Reset filters' }),
       );
       await waitFor(() =>
         expect(mail.listManagedMessages).toHaveBeenLastCalledWith({
@@ -3831,9 +3913,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
           pageSize: 20,
         }),
       );
+      await user.keyboard('{Escape}');
       expect(
-        screen.queryByRole('button', { name: 'Remove filter Starred only' }),
-      ).not.toBeInTheDocument();
+        await screen.findByRole('button', { name: 'Filter' }),
+      ).toBeInTheDocument();
     });
 
     it('clears the selection when the filters or the page size change', async () => {
@@ -3868,7 +3951,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       ).toHaveTextContent('1 selected');
       await setFormValue(
         screen.getByRole('combobox', { name: 'Rows per page' }),
-        '50 per page',
+        '50',
       );
       await waitFor(() =>
         expect(

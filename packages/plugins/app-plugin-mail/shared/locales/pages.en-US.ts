@@ -414,7 +414,7 @@ const pagesEnUS = {
           'How many messages are fetched at a time. Lower it if a Provider limits your requests.',
         logRetention: 'Log retention',
         logRetentionEffect:
-          'How long sync and send logs are kept. Mail itself is never deleted.',
+          'How long sync and send logs are kept; 0 keeps them forever. Mail itself is never deleted.',
         oauthCallbackUrl: 'OAuth redirect URL',
         oauthCallbackUrlEffect:
           'Enter it in the Google or Microsoft console when you add a Gmail or Microsoft 365 Provider.',
@@ -424,14 +424,13 @@ const pagesEnUS = {
         minutes: '{{count}} minutes',
         days: '{{count}} days',
         keepForever: 'Kept forever',
-        automaticSyncIntervalInput:
-          'Automatic synchronization interval (minutes)',
-        logRetentionInput: 'Log retention (days, 0 keeps them forever)',
+        minutesUnit: 'minutes',
+        messagesUnit: 'messages',
+        daysUnit: 'days',
         saved: 'Settings saved',
         push: 'Receive new mail instantly',
         pushEffect:
           'Gmail and Microsoft 365 report new mail at once instead of at the next check. Needs a public HTTPS address.',
-        pushEnable: 'Receive new mail instantly',
         pushAddress: 'Address that receives the notifications',
         pushGmailAddress: 'Address to enter in Google Cloud',
         pushGmailHint:
@@ -452,6 +451,8 @@ const pagesEnUS = {
         addTitle: 'Add Provider',
         editTitle: 'Edit Provider',
         save: 'Save',
+        discard: 'Discard changes',
+        unsaved: 'Unsaved changes',
         cancel: 'Cancel',
         keepSecret: 'Unchanged',
         advanced: 'Advanced',

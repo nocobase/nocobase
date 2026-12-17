@@ -14,6 +14,7 @@ import { MailSelect } from '../../components/mail-select.js';
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
 import { TabError } from '../../components/mail-tab-error.js';
 import { MailTablePagination } from '../../components/mail-table-pagination.js';
+import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Dialog,
@@ -26,6 +27,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.js';
 import {
@@ -136,7 +138,7 @@ export function ProvidersTab({
           aria-label={t('pages.settings.provider.type', {
             defaultValue: 'Type',
           })}
-          className='sm:w-44'
+          className='sm:w-44 data-placeholder:text-foreground'
           onValueChange={setType}
           options={[
             {
@@ -155,7 +157,7 @@ export function ProvidersTab({
           aria-label={t('pages.settings.provider.status', {
             defaultValue: 'Status',
           })}
-          className='sm:w-44'
+          className='sm:w-44 data-placeholder:text-foreground'
           onValueChange={setStatus}
           options={[
             {
@@ -176,7 +178,6 @@ export function ProvidersTab({
               setType('');
               setStatus('');
             }}
-            size='sm'
             variant='ghost'
           >
             {t('pages.settings.clearFilters', {
@@ -191,13 +192,13 @@ export function ProvidersTab({
             key: 'name',
             header: t('pages.settings.provider.name', { defaultValue: 'Name' }),
             cell: (provider) => (
-              <button
-                className='text-left font-medium break-all hover:underline focus-visible:underline focus-visible:outline-none'
+              <Button
+                className='h-auto p-0 text-left break-all whitespace-normal text-foreground'
                 onClick={() => open(provider)}
-                type='button'
+                variant='link'
               >
                 {mailProviderName(provider)}
-              </button>
+              </Button>
             ),
           },
           {
@@ -229,18 +230,18 @@ export function ProvidersTab({
                         className='mt-0.5 size-3.5 shrink-0'
                       />
                       {note.key === 'reauthorization' ? (
-                        <button
-                          className='text-left hover:underline'
+                        <Button
+                          className='h-auto p-0 text-left font-normal whitespace-normal text-(--status-warning)'
                           onClick={() =>
                             onShowAccounts(
                               provider.name,
                               'reauthorizationRequired',
                             )
                           }
-                          type='button'
+                          variant='link'
                         >
                           <NoteText note={note} />
-                        </button>
+                        </Button>
                       ) : (
                         <span>
                           <NoteText note={note} />
@@ -411,14 +412,17 @@ function ProviderActions({
                     })}
               </DropdownMenuItem>
               {provider.deletable ? (
-                <DropdownMenuItem
-                  onClick={() => setAsking('delete')}
-                  variant='destructive'
-                >
-                  {t('pages.settings.providers.delete', {
-                    defaultValue: 'Delete',
-                  })}
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => setAsking('delete')}
+                    variant='destructive'
+                  >
+                    {t('pages.settings.providers.delete', {
+                      defaultValue: 'Delete',
+                    })}
+                  </DropdownMenuItem>
+                </>
               ) : null}
             </>
           ) : null}
@@ -508,17 +512,17 @@ function AccountCountLink({
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   if (count === 0) return <span className='text-muted-foreground'>0</span>;
   return (
-    <button
-      className='font-medium text-primary hover:underline'
+    <Button
+      className='h-auto p-0'
       onClick={onClick}
       aria-label={t('pages.settings.providers.accountCount', {
         count,
         defaultValue: '{{count}} accounts',
       })}
-      type='button'
+      variant='link'
     >
       {count}
-    </button>
+    </Button>
   );
 }
 
@@ -561,7 +565,7 @@ export function ProviderDialog({
             <div className='min-w-0 space-y-5'>
               {notes.some((note) => note.level === 'attention') ? (
                 <ul
-                  className='grid gap-1 rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) p-3 text-sm text-(--status-warning)'
+                  className='grid gap-1 rounded-lg border border-(--status-warning)/30 bg-(--status-warning-background) px-4 py-2.5 text-sm text-(--status-warning)'
                   role='note'
                 >
                   {notes
@@ -636,12 +640,9 @@ export function ProviderDialog({
                   {Object.entries(provider.capabilities)
                     .filter(([, enabled]) => enabled)
                     .map(([name]) => (
-                      <span
-                        className='rounded-md bg-muted px-2 py-0.5 text-xs'
-                        key={name}
-                      >
+                      <Badge key={name} variant='secondary'>
                         {t(`capabilities.${name}`, { defaultValue: name })}
-                      </span>
+                      </Badge>
                     ))}
                 </div>
               </section>

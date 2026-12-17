@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { Inbox } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import type {
@@ -11,8 +12,18 @@ import { formatMailDateTime } from '../lib/mail-format.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { submissionTone, syncRunTone } from '../lib/mail-log-tone.js';
 import { MailPagination } from './mail-pagination.js';
+import { SkeletonRows } from './mail-skeleton-rows.js';
 import { MailStatusBadge } from './mail-status-badge.js';
 import { Button } from './ui/button.js';
+import { Empty, EmptyMedia, EmptyTitle } from './ui/empty.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './ui/table.js';
 
 /** Why a run or a submission failed, in words, with its code. */
 export function MailErrorReason({
@@ -50,28 +61,32 @@ function LogTable({
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   // Nothing to list: one line in the card's width, rather than a row of a table wider than a phone.
   if (empty)
-    return (
-      <p className='px-4 py-10 text-center text-sm text-muted-foreground'>
-        {loading
-          ? t('pages.loading', { defaultValue: 'Loading…' })
-          : t('pages.empty', { defaultValue: 'Nothing to show.' })}
-      </p>
+    return loading ? (
+      <SkeletonRows className='rounded-none border-0' />
+    ) : (
+      <Empty
+        className='min-h-24 flex-none flex-row gap-2 rounded-none px-4 py-6'
+        role='status'
+      >
+        <EmptyMedia className='mb-0 text-muted-foreground'>
+          <Inbox aria-hidden='true' className='size-4' />
+        </EmptyMedia>
+        <EmptyTitle className='text-muted-foreground'>
+          {t('pages.empty', { defaultValue: 'Nothing to show.' })}
+        </EmptyTitle>
+      </Empty>
     );
   return (
-    <div className='overflow-x-auto'>
-      <table className='w-full min-w-[720px] text-left text-sm'>
-        <thead className='border-b bg-muted/30 text-xs text-muted-foreground'>
-          <tr>
-            {headers.map((header) => (
-              <th className='px-4 py-3 font-medium' key={header.key}>
-                {header.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className='divide-y'>{children}</tbody>
-      </table>
-    </div>
+    <Table className='min-w-180'>
+      <TableHeader>
+        <TableRow>
+          {headers.map((header) => (
+            <TableHead key={header.key}>{header.label}</TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>{children}</TableBody>
+    </Table>
   );
 }
 
@@ -98,12 +113,12 @@ function LogActions({
   return (
     <div className='flex justify-end gap-2'>
       {canRetry ? (
-        <Button disabled={busy} onClick={onRetry} variant='outline'>
+        <Button disabled={busy} onClick={onRetry} size='sm' variant='outline'>
           {t('pages.logs.retry', { defaultValue: 'Retry' })}
         </Button>
       ) : null}
       {canCancel ? (
-        <Button disabled={busy} onClick={onCancel} variant='outline'>
+        <Button disabled={busy} onClick={onCancel} size='sm' variant='outline'>
           {t('pages.logs.cancel', { defaultValue: 'Cancel' })}
         </Button>
       ) : null}
@@ -150,25 +165,25 @@ export function MailSyncRunsTable({
       loading={loading}
     >
       {runs.map((run) => (
-        <tr className='align-top' data-slot='mail-sync-run-row' key={run.id}>
-          <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
+        <TableRow data-slot='mail-sync-run-row' key={run.id}>
+          <TableCell className='text-muted-foreground'>
             {formatMailDateTime(run.createdAt)}
-          </td>
-          <td className='px-4 py-3'>{accountLabel(run.accountId)}</td>
-          <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
+          </TableCell>
+          <TableCell>{accountLabel(run.accountId)}</TableCell>
+          <TableCell className='text-muted-foreground'>
             {run.mode === 'initial'
               ? t('pages.logs.initial', { defaultValue: 'First sync' })
               : t('pages.logs.incremental', { defaultValue: 'Incremental' })}
-          </td>
-          <td className='px-4 py-3'>
+          </TableCell>
+          <TableCell>
             <MailStatusBadge
               label={t(`status.sync.${run.status}`, {
                 defaultValue: run.status,
               })}
               tone={syncRunTone(run.status)}
             />
-          </td>
-          <td className='px-4 py-3'>
+          </TableCell>
+          <TableCell className='whitespace-normal'>
             {run.error ? (
               <MailErrorReason error={run.error} />
             ) : (
@@ -179,8 +194,8 @@ export function MailSyncRunsTable({
                 })}
               </span>
             )}
-          </td>
-          <td className='px-4 py-3'>
+          </TableCell>
+          <TableCell>
             {actions ? (
               <LogActions
                 busy={actions.busyId === run.id}
@@ -198,11 +213,17 @@ export function MailSyncRunsTable({
                 onRetry={() => actions.onRetry?.(run)}
               />
             ) : null}
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
       ))}
     </LogTable>
   );
+}
+
+function recipients(submission: MailSubmissionLogView): string {
+  return (submission.recipients ?? [])
+    .map((recipient) => recipient.address)
+    .join(', ');
 }
 
 /** One entry of the caller's send history: a single send, or every recipient of one bulk send. */
@@ -264,40 +285,41 @@ export function MailOwnSubmissionsTable({
     submission: MailSubmissionLogView,
     nested = false,
   ): ReactElement => (
-    <tr
-      className={nested ? 'align-top bg-muted/20' : 'align-top'}
+    <TableRow
+      className={nested ? 'bg-muted/20' : undefined}
       data-slot='mail-submission-row'
       key={submission.id}
     >
-      <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
+      <TableCell className='text-muted-foreground'>
         {nested
           ? null
           : formatMailDateTime(submission.scheduledAt ?? submission.createdAt)}
-      </td>
-      <td className='max-w-80 px-4 py-3'>
+      </TableCell>
+      <TableCell className='max-w-80 whitespace-normal'>
         {nested ? null : (
-          <p className='truncate font-medium'>
+          <p className='truncate font-medium' title={submission.subject}>
             {submission.subject ||
               t('workspace.noSubject', { defaultValue: '(no subject)' })}
           </p>
         )}
         <MailErrorReason error={submission.error} />
-      </td>
-      <td className='max-w-60 truncate px-4 py-3 text-muted-foreground'>
-        {(submission.recipients ?? [])
-          .map((recipient) => recipient.address)
-          .join(', ') || '—'}
-      </td>
-      <td className='px-4 py-3'>
+      </TableCell>
+      <TableCell
+        className='max-w-60 truncate text-muted-foreground'
+        title={recipients(submission)}
+      >
+        {recipients(submission) || '—'}
+      </TableCell>
+      <TableCell>
         <SubmissionStatus
           status={submission.status}
           scheduledAt={submission.scheduledAt}
         />
-      </td>
-      <td className='px-4 py-3 text-muted-foreground'>
+      </TableCell>
+      <TableCell className='text-muted-foreground'>
         {nested ? null : accountLabel(submission.accountId)}
-      </td>
-      <td className='px-4 py-3'>
+      </TableCell>
+      <TableCell>
         <LogActions
           busy={actions.busyId === submission.id}
           canCancel={submission.canCancel === true && Boolean(actions.onCancel)}
@@ -305,8 +327,8 @@ export function MailOwnSubmissionsTable({
           onCancel={() => actions.onCancel?.(submission)}
           onRetry={() => actions.onRetry?.(submission)}
         />
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
   return (
     <LogTable
@@ -342,30 +364,26 @@ export function MailOwnSubmissionsTable({
           if (!statuses.has(submission.status))
             statuses.set(submission.status, submission);
         return [
-          <tr
-            className='align-top'
-            data-slot='mail-submission-batch'
-            key={entry.key}
-          >
-            <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
+          <TableRow data-slot='mail-submission-batch' key={entry.key}>
+            <TableCell className='text-muted-foreground'>
               {formatMailDateTime(first.scheduledAt ?? first.createdAt)}
-            </td>
-            <td className='max-w-80 px-4 py-3'>
-              <p className='truncate font-medium'>
+            </TableCell>
+            <TableCell className='max-w-80 whitespace-normal'>
+              <p className='truncate font-medium' title={first.subject}>
                 {first.subject ||
                   t('workspace.noSubject', { defaultValue: '(no subject)' })}
               </p>
               <p className='text-xs text-muted-foreground'>
                 {t('pages.logs.bulk', { defaultValue: 'Bulk send' })}
               </p>
-            </td>
-            <td className='px-4 py-3 text-muted-foreground'>
+            </TableCell>
+            <TableCell className='text-muted-foreground'>
               {t('pages.logs.bulkCount', {
                 defaultValue: `${entry.submissions.length} (bulk)`,
                 count: entry.submissions.length,
               })}
-            </td>
-            <td className='px-4 py-3'>
+            </TableCell>
+            <TableCell>
               <div className='flex flex-wrap gap-1'>
                 {[...statuses].map(([status, submission]) => (
                   <span className='flex items-center gap-1' key={status}>
@@ -385,15 +403,17 @@ export function MailOwnSubmissionsTable({
                   </span>
                 ))}
               </div>
-            </td>
-            <td className='px-4 py-3 text-muted-foreground'>
+            </TableCell>
+            <TableCell className='text-muted-foreground'>
               {accountLabel(first.accountId)}
-            </td>
-            <td className='px-4 py-3'>
+            </TableCell>
+            <TableCell>
               <div className='flex justify-end'>
                 <Button
                   aria-expanded={open}
+                  className='aria-expanded:bg-transparent'
                   onClick={() => toggle(entry.key)}
+                  size='sm'
                   variant='ghost'
                 >
                   {open
@@ -405,8 +425,8 @@ export function MailOwnSubmissionsTable({
                       })}
                 </Button>
               </div>
-            </td>
-          </tr>,
+            </TableCell>
+          </TableRow>,
           ...(open
             ? entry.submissions.map((submission) => row(submission, true))
             : []),

@@ -1,5 +1,5 @@
 import { Plus, Search, X } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 
 import { Button } from './ui/button.js';
 import {
@@ -10,11 +10,10 @@ import {
 } from './ui/input-group.js';
 
 /**
- * The head of a signature, template or label list: its icon and title, how many there are, the button that starts a
- * new one, and a search field narrowing the list by what was typed.
+ * The head of a signature, template or label list: its title, how many there are, a search field narrowing the list by
+ * what was typed, and the button that starts a new one.
  */
 export function MailManagementListHeader({
-  icon,
   title,
   count,
   newLabel,
@@ -25,7 +24,6 @@ export function MailManagementListHeader({
   searchLabel,
   clearSearchLabel,
 }: {
-  readonly icon: ReactNode;
   readonly title: string;
   readonly count: number;
   readonly newLabel: string;
@@ -37,20 +35,38 @@ export function MailManagementListHeader({
   readonly clearSearchLabel: string;
 }): ReactElement {
   return (
-    <div className='shrink-0 space-y-3 border-b px-4 py-3'>
-      <div className='flex items-center justify-between gap-3'>
-        <div className='flex min-w-0 items-center gap-2'>
-          <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary'>
-            {icon}
-          </span>
-          <h2 className='truncate font-semibold'>{title}</h2>
-          <span className='inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground'>
-            {count}
-          </span>
-        </div>
+    <div className='flex shrink-0 flex-col gap-3 p-3'>
+      <h2 className='flex min-w-0 items-baseline gap-2 px-1 text-sm font-semibold'>
+        <span className='truncate'>{title}</span>
+        <span className='text-xs font-normal tabular-nums text-muted-foreground'>
+          {count}
+        </span>
+      </h2>
+      <div className='flex items-center gap-2'>
+        <InputGroup className='min-w-0 flex-1'>
+          <InputGroupAddon>
+            <Search aria-hidden='true' />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label={searchLabel}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder={searchLabel}
+            value={query}
+          />
+          {query ? (
+            <InputGroupAddon align='inline-end'>
+              <InputGroupButton
+                aria-label={clearSearchLabel}
+                onClick={() => onQueryChange('')}
+                size='icon-xs'
+              >
+                <X aria-hidden='true' />
+              </InputGroupButton>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
         <Button
           aria-label={newLabel}
-          className='shrink-0'
           disabled={newDisabled}
           onClick={onNew}
           size='icon-sm'
@@ -61,28 +77,6 @@ export function MailManagementListHeader({
           <Plus aria-hidden='true' />
         </Button>
       </div>
-      <InputGroup>
-        <InputGroupAddon>
-          <Search aria-hidden='true' />
-        </InputGroupAddon>
-        <InputGroupInput
-          aria-label={searchLabel}
-          onChange={(event) => onQueryChange(event.target.value)}
-          placeholder={searchLabel}
-          value={query}
-        />
-        {query ? (
-          <InputGroupAddon align='inline-end'>
-            <InputGroupButton
-              aria-label={clearSearchLabel}
-              onClick={() => onQueryChange('')}
-              size='icon-xs'
-            >
-              <X aria-hidden='true' />
-            </InputGroupButton>
-          </InputGroupAddon>
-        ) : null}
-      </InputGroup>
     </div>
   );
 }

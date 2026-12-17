@@ -19,13 +19,9 @@ const ownEnUS = {
   },
   pagination: {
     label: 'Pagination',
-    page: 'Page {{page}} · {{pageSize}} per page',
     total: '{{count}} records',
     pageSize: 'Rows per page',
-    perPage: '{{count}} per page',
     selectPage: 'Page {{page}}',
-    jumpTo: 'Go to page',
-    go: 'Go',
     pageOf: 'Page {{page}} of {{pageCount}}',
     firstPage: 'First page',
     lastPage: 'Last page',
@@ -56,9 +52,6 @@ const ownEnUS = {
     filter: 'Filter',
     loadingConversation: 'Loading conversation…',
     noMatchingAccounts: 'No matching accounts',
-    participantHint: 'Shows mail this person sent or received.',
-    participantDomainHint:
-      'Enter a full address, or @domain for everyone at that domain.',
     removeParticipantFilter: 'Remove participant filter {{value}}',
     selectMessageHint:
       'Pick a conversation from the list, or use Filter to narrow it down.',
@@ -123,7 +116,6 @@ const ownEnUS = {
     keepEditing: 'Keep editing',
     closeDraftTitle: 'Close this message?',
     discardChanges: 'Discard unsaved changes',
-    dismiss: 'Dismiss',
     accepted: 'Message queued for delivery.',
     loadedCount: '{{count}} loaded',
     mailboxNavigation: 'Mailboxes and folders',
@@ -180,8 +172,8 @@ const ownEnUS = {
     archive: 'Archive',
     delete: 'Delete',
     permanentlyDelete: 'Permanently delete',
-    permanentlyDeleteConfirm:
-      'Permanently delete this message? This action cannot be undone.',
+    permanentlyDeleteConfirm: 'Permanently delete this message?',
+    permanentlyDeleteDescription: 'This action cannot be undone.',
     download: 'Download',
     downloadOriginal: 'Download original',
     downloadOriginalFailed: 'Unable to download the original message.',
@@ -246,7 +238,9 @@ const ownEnUS = {
       removeLink: 'Remove link',
       invalidAddress: 'Enter an address starting with https://.',
     },
-    scheduledAt: 'Send later (optional)',
+    scheduledAt: 'Send time',
+    scheduledTime: 'Time',
+    scheduledAtPast: 'Choose a send time in the future.',
     scheduleSendToggle: 'Schedule send',
     scheduledAtRequired: 'Choose a send time.',
     cancel: 'Cancel',
@@ -295,15 +289,13 @@ const ownEnUS = {
     template: 'Template',
     defaultSignature: 'Default signature',
     noSignature: 'No signature',
-    templateReplaceConfirm:
-      'This replaces the existing subject and message body. Continue?',
+    templateReplaceConfirm: 'Replace the existing subject and message body?',
   },
   templates: {
     list: 'Templates',
     loading: 'Loading templates…',
     empty: 'No templates yet.',
     emptyHint: 'Create one to reuse it in the composer.',
-    formEyebrow: 'Template setup',
     new: 'New template',
     edit: 'Edit template',
     name: 'Template name',
@@ -312,8 +304,6 @@ const ownEnUS = {
     deleteDescription:
       'This permanently deletes the template. This action cannot be undone.',
     deleting: 'Deleting…',
-    close: 'Close',
-    deleteAction: 'Delete {{name}}',
     add: 'Add template',
     save: 'Save template',
     cancel: 'Cancel',
@@ -326,7 +316,6 @@ const ownEnUS = {
     loading: 'Loading labels…',
     empty: 'No labels yet.',
     emptyHint: 'Create one to organize messages visually.',
-    formEyebrow: 'Label setup',
     new: 'New label',
     edit: 'Edit label',
     name: 'Label name',
@@ -343,11 +332,9 @@ const ownEnUS = {
     deleting: 'Deleting…',
     delete: 'Delete label',
     editAction: 'Edit {{name}}',
-    deleteAction: 'Delete {{name}}',
     deleteTitle: 'Delete label?',
     deleteDescription:
       'This deletes the label and removes it from all messages. The messages will not be deleted.',
-    close: 'Close',
     colors: {
       slate: 'Slate',
       red: 'Red',
@@ -383,7 +370,7 @@ const ownEnUS = {
     goToAccounts: 'Go to Accounts',
     signaturesNeedAccount:
       'A signature belongs to a mail account. Connect an account first.',
-    moreActions: 'More actions',
+    actionsFor: 'Actions for {{name}}',
     showPassword: 'Show password',
     hidePassword: 'Hide password',
   },
@@ -394,9 +381,6 @@ const ownEnUS = {
       'Account connected. Choose the folders to sync to start importing messages. Initial synchronization may take some time; view progress in Activity.',
     authorizationFailure: 'The mail account could not be connected. Try again.',
     initialSync: {
-      title: 'Initial sync date',
-      description:
-        'Choose the initial sync start date for new accounts. Each account’s saved date is shown in the account list.',
       receivedAfter: 'Import messages received after',
       pickDate: 'Pick a date',
     },
@@ -475,8 +459,6 @@ const ownEnUS = {
       removeTitle: 'Remove mail account?',
       removeDescription:
         'This will delete synchronized mail, folders, signatures, sync records, and authorization data stored in this app. It will not delete mail from your provider.',
-      removeLocalDataNotice:
-        'Only this application’s local account data will be removed.',
       removeCancel: 'Cancel',
       removeConfirm: 'Remove account',
     },
@@ -486,7 +468,6 @@ const ownEnUS = {
       loading: 'Loading signatures…',
       empty: 'No signatures yet.',
       emptyHint: 'Create one for a connected mail account.',
-      formEyebrow: 'Signature setup',
       new: 'New signature',
       edit: 'Edit signature',
       cancel: 'Cancel',
@@ -506,7 +487,6 @@ const ownEnUS = {
       deleteDescription:
         'This permanently deletes the signature. This action cannot be undone.',
       deleting: 'Deleting…',
-      close: 'Close',
     },
     sendLogs: {
       eyebrow: 'Mailboxes',
@@ -534,8 +514,6 @@ const ownEnUS = {
     accountsDescription:
       'Connect and manage your mail accounts and choose when to start synchronizing messages.',
     connectedAccountsTitle: 'Connected accounts',
-    connectedAccountsDescription:
-      'Manage mail accounts and their saved initial synchronization dates.',
     connectedAccountsEmptyDescription:
       'Select Connect account to connect your first mailbox.',
     associateAccount: 'Connect account',

@@ -23,12 +23,10 @@ import {
   RUNTIME_GUIDE_TAB,
   type MailGuideTab,
   type MailSettingsProvider,
-  type RuntimeGroup,
 } from './settings/model.js';
 import { SubmissionsTab, SyncRunsTab } from './settings/logs-tab.js';
 import { ProviderFormDialog } from './settings/provider-form-dialog.js';
 import { ProviderDialog, ProvidersTab } from './settings/providers-tab.js';
-import { RuntimeFormDialog } from './settings/runtime-form-dialog.js';
 import { RuntimeTab } from './settings/runtime-tab.js';
 
 /**
@@ -68,7 +66,6 @@ export function MailSettingsView<TExtra extends string>({
   });
   // A Provider to edit, or `'new'` to add one.
   const [editing, setEditing] = useState<MailSettingsProvider | 'new'>();
-  const [editingRuntime, setEditingRuntime] = useState<RuntimeGroup>();
   const openGuide = (next: MailGuideTab = '') =>
     setGuide({ open: true, tab: next });
 
@@ -173,7 +170,7 @@ export function MailSettingsView<TExtra extends string>({
       />
       {alerts.length ? (
         <div
-          className='flex flex-col gap-3 rounded-xl border border-(--status-warning)/40 bg-(--status-warning-background) p-4 text-sm text-(--status-warning) md:flex-row md:items-center md:justify-between'
+          className='flex flex-col gap-3 rounded-lg border border-(--status-warning)/30 bg-(--status-warning-background) px-4 py-2.5 text-sm text-(--status-warning) md:flex-row md:items-center md:justify-between'
           data-slot='mail-settings-alert'
           role='status'
         >
@@ -191,7 +188,7 @@ export function MailSettingsView<TExtra extends string>({
               })}
             </span>
           </p>
-          <div className='flex shrink-0 flex-wrap justify-end gap-2'>
+          <div className='flex shrink-0 flex-wrap gap-2 md:justify-end'>
             {reauthorization ? (
               <Button
                 onClick={() =>
@@ -262,11 +259,6 @@ export function MailSettingsView<TExtra extends string>({
           ...extraTabs,
         ]}
         value={tab}
-      />
-      <div
-        aria-labelledby={`mail-tab-${tab}`}
-        className='min-w-0'
-        role='tabpanel'
       >
         {tab === 'providers' ? (
           <ProvidersTab
@@ -311,7 +303,7 @@ export function MailSettingsView<TExtra extends string>({
         ) : null}
         {tab === 'runtime' ? (
           <RuntimeTab
-            onEdit={canEdit ? setEditingRuntime : undefined}
+            canEdit={canEdit}
             onOpenGuide={
               configuration?.storeEnabled
                 ? undefined
@@ -321,7 +313,7 @@ export function MailSettingsView<TExtra extends string>({
           />
         ) : null}
         {extraTabs.find(({ key }) => key === tab)?.content}
-      </div>
+      </MailPageTabs>
       {editing && overview.data ? (
         <ProviderFormDialog
           callbackUrl={overview.data.runtime.oauthCallbackUrl.value}
@@ -336,17 +328,6 @@ export function MailSettingsView<TExtra extends string>({
           provider={editing === 'new' ? undefined : editing}
           types={overview.data.providerTypes ?? []}
           revision={configuration?.revision ?? ''}
-        />
-      ) : null}
-      {editingRuntime && overview.data ? (
-        <RuntimeFormDialog
-          group={editingRuntime}
-          onClose={() => setEditingRuntime(undefined)}
-          onSaved={() => {
-            setEditingRuntime(undefined);
-            overview.reload();
-          }}
-          overview={overview.data}
         />
       ) : null}
       <ProviderDialog

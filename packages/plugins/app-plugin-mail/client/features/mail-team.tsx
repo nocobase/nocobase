@@ -5,10 +5,10 @@ import {
   AtSign,
   ChevronLeft,
   ChevronRight,
-  Download,
+  CircleAlert,
+  Filter,
   Paperclip,
   Search,
-  SlidersHorizontal,
   Star,
   X,
 } from 'lucide-react';
@@ -22,20 +22,21 @@ import {
   type ReactNode,
 } from 'react';
 
+import { MailAttachmentItem } from '../components/mail-attachment-item.js';
 import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
 import {
   MailDataList,
   type MailDataListColumn,
 } from '../components/mail-data-list.js';
 import { MailMessageContent } from '../components/mail-message-content.js';
-import { MailLogPagination } from '../components/mail-log-tables.js';
+import { MailTablePagination } from '../components/mail-table-pagination.js';
 import type { MailTeamState } from '../hooks/use-mail-team.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
+import { Alert, AlertAction, AlertTitle } from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';
-import { Card } from '../components/ui/card.js';
 import { Checkbox } from '../components/ui/checkbox.js';
-import { FieldError } from '../components/ui/field.js';
+import { Field, FieldError } from '../components/ui/field.js';
 import {
   InputGroup,
   InputGroupAddon,
@@ -44,17 +45,14 @@ import {
 } from '../components/ui/input-group.js';
 import { MailSelect } from '../components/mail-select.js';
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '../components/ui/popover.js';
-import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  SheetTrigger,
 } from '../components/ui/sheet.js';
+import { Skeleton } from '../components/ui/skeleton.js';
 import {
   mailErrorMessage,
   type MailAddress,
@@ -64,7 +62,6 @@ import {
   type MailMessageSummary,
   type MailTeamAccountView,
 } from '../mail-client.js';
-import { formatBytes } from '../lib/mail-composer-state.js';
 import { getMailFolderDisplayName } from '../lib/mail-folders.js';
 import { formatMailDateTime, formatMailListTime } from '../lib/mail-format.js';
 import { saveMailDownload } from '../lib/mail-save-download.js';
@@ -146,197 +143,180 @@ export function MailTeamView({
   const openIndex = open
     ? messages.items.findIndex((message) => key(message) === key(open))
     : -1;
-  const accountFilter = (className: string): ReactElement => (
-    <MailSelect
-      aria-label={t('pages.team.account', { defaultValue: 'Account' })}
-      className={className}
-      searchable
-      emptyText={noMatches}
-      onValueChange={setAccountId}
-      options={[
-        {
-          value: '',
-          label: t('pages.team.allAccounts', {
-            defaultValue: 'All accounts',
-          }),
-        },
-        ...memberAccounts.map((account) => ({
-          value: account.id,
-          label: account.address,
-        })),
-      ]}
-      value={accountId}
-    />
-  );
-  const participantFilter = (
-    className: string,
-    place: string,
-  ): ReactElement => (
-    <div className={cn('grid gap-1', className)}>
-      <InputGroup>
-        <InputGroupAddon>
-          <AtSign aria-hidden='true' />
-        </InputGroupAddon>
-        <InputGroupInput
-          aria-label={t('pages.team.participant', {
-            defaultValue: 'Address or @domain',
-          })}
-          aria-invalid={participantInvalid}
-          aria-errormessage={
-            participantInvalid ? `${participantId}-${place}-error` : undefined
-          }
-          onChange={(event) => setParticipantInput(event.target.value)}
-          placeholder={t('pages.team.participant', {
-            defaultValue: 'Address or @domain',
-          })}
-          value={participantInput}
-        />
-      </InputGroup>
-      {participantInvalid ? (
-        <FieldError id={`${participantId}-${place}-error`} className='text-xs'>
-          {t('pages.team.participantInvalid', {
-            defaultValue:
-              'Enter a full email address or @domain. The list is not filtered until it is valid.',
-          })}
-        </FieldError>
-      ) : null}
-    </div>
-  );
-  const readStateFilter = (className: string): ReactElement => (
-    <MailSelect
-      aria-label={t('pages.team.readState', {
-        defaultValue: 'Read status',
-      })}
-      className={className}
-      onValueChange={(next) =>
-        setReadState(next === 'unread' || next === 'read' ? next : '')
-      }
-      options={[
-        {
-          value: '',
-          label: t('pages.team.anyReadState', {
-            defaultValue: 'Read and unread',
-          }),
-        },
-        {
-          value: 'unread',
-          label: t('pages.team.unread', { defaultValue: 'Unread' }),
-        },
-        {
-          value: 'read',
-          label: t('pages.team.read', { defaultValue: 'Read' }),
-        },
-      ]}
-      value={readState}
-    />
-  );
-  const folderFilter = (className: string): ReactElement => (
-    <MailSelect
-      aria-label={t('pages.team.folder', { defaultValue: 'Folder' })}
-      className={className}
-      onValueChange={(next) =>
-        setFolder(next === 'inbox' || next === 'sent' ? next : '')
-      }
-      options={[
-        {
-          value: '',
-          label: t('pages.team.anyFolder', {
-            defaultValue: 'All folders',
-          }),
-        },
-        {
-          value: 'inbox',
-          label: t('workspace.defaultFolders.inbox', {
-            defaultValue: 'Inbox',
-          }),
-        },
-        {
-          value: 'sent',
-          label: t('workspace.defaultFolders.sent', {
-            defaultValue: 'Sent',
-          }),
-        },
-      ]}
-      value={folder}
-    />
-  );
-  const starredFilter = (className?: string): ReactElement => (
-    <label
-      className={cn(
-        'flex h-8 items-center gap-2 rounded-lg border px-2.5 text-sm',
-        className,
-      )}
-    >
-      <Checkbox
-        checked={starredOnly}
-        onCheckedChange={(checked) => setStarredOnly(checked)}
-      />
-      {t('pages.team.starredOnly', { defaultValue: 'Starred only' })}
-    </label>
-  );
-  const readStateLabel = {
-    unread: t('pages.team.unread', { defaultValue: 'Unread' }),
-    read: t('pages.team.read', { defaultValue: 'Read' }),
+  /** The filters beside the search: inline on a wide screen, under their labels in the bottom sheet on a phone. */
+  const filters = (place: 'bar' | 'sheet'): ReactElement => {
+    const control = (width: string): string =>
+      place === 'sheet' ? 'w-full' : width;
+    const labels = {
+      member: t('pages.member', { defaultValue: 'Member' }),
+      account: t('pages.team.account', { defaultValue: 'Account' }),
+      participant: t('pages.team.participant', {
+        defaultValue: 'Address or @domain',
+      }),
+      readState: t('pages.team.readState', { defaultValue: 'Read status' }),
+      folder: t('pages.team.folder', { defaultValue: 'Folder' }),
+    };
+    return (
+      <>
+        <TeamFilter label={labels.member} place={place}>
+          <MailSelect
+            aria-label={labels.member}
+            className={control('w-40')}
+            searchable
+            emptyText={noMatches}
+            onValueChange={(next) => {
+              setUserId(next);
+              setAccountId('');
+            }}
+            options={[
+              {
+                value: '',
+                label: t('pages.allMembers', { defaultValue: 'All members' }),
+              },
+              ...members.map(([id, name]) => ({ value: id, label: name })),
+            ]}
+            value={userId}
+          />
+        </TeamFilter>
+        <TeamFilter label={labels.account} place={place}>
+          <MailSelect
+            aria-label={labels.account}
+            className={control('w-52')}
+            searchable
+            emptyText={noMatches}
+            onValueChange={setAccountId}
+            options={[
+              {
+                value: '',
+                label: t('pages.team.allAccounts', {
+                  defaultValue: 'All accounts',
+                }),
+              },
+              ...memberAccounts.map((account) => ({
+                value: account.id,
+                label: account.address,
+              })),
+            ]}
+            value={accountId}
+          />
+        </TeamFilter>
+        <TeamFilter label={labels.participant} place={place}>
+          <div className={cn('grid gap-1', control('w-52'))}>
+            <InputGroup>
+              <InputGroupAddon>
+                <AtSign aria-hidden='true' />
+              </InputGroupAddon>
+              <InputGroupInput
+                aria-label={labels.participant}
+                aria-invalid={participantInvalid}
+                aria-errormessage={
+                  participantInvalid
+                    ? `${participantId}-${place}-error`
+                    : undefined
+                }
+                onChange={(event) => setParticipantInput(event.target.value)}
+                placeholder={labels.participant}
+                value={participantInput}
+              />
+            </InputGroup>
+            {participantInvalid ? (
+              <FieldError
+                id={`${participantId}-${place}-error`}
+                className='text-xs'
+              >
+                {t('pages.team.participantInvalid', {
+                  defaultValue:
+                    'Enter a full email address or @domain. The list is not filtered until it is valid.',
+                })}
+              </FieldError>
+            ) : null}
+          </div>
+        </TeamFilter>
+        <TeamFilter label={labels.readState} place={place}>
+          <MailSelect
+            aria-label={labels.readState}
+            className={control('w-44')}
+            onValueChange={(next) =>
+              setReadState(next === 'unread' || next === 'read' ? next : '')
+            }
+            options={[
+              {
+                value: '',
+                label: t('pages.team.anyReadState', {
+                  defaultValue: 'Read and unread',
+                }),
+              },
+              {
+                value: 'unread',
+                label: t('pages.team.unread', { defaultValue: 'Unread' }),
+              },
+              {
+                value: 'read',
+                label: t('pages.team.read', { defaultValue: 'Read' }),
+              },
+            ]}
+            value={readState}
+          />
+        </TeamFilter>
+        <TeamFilter label={labels.folder} place={place}>
+          <MailSelect
+            aria-label={labels.folder}
+            className={control('w-36')}
+            onValueChange={(next) =>
+              setFolder(next === 'inbox' || next === 'sent' ? next : '')
+            }
+            options={[
+              {
+                value: '',
+                label: t('pages.team.anyFolder', {
+                  defaultValue: 'All folders',
+                }),
+              },
+              {
+                value: 'inbox',
+                label: t('workspace.defaultFolders.inbox', {
+                  defaultValue: 'Inbox',
+                }),
+              },
+              {
+                value: 'sent',
+                label: t('workspace.defaultFolders.sent', {
+                  defaultValue: 'Sent',
+                }),
+              },
+            ]}
+            value={folder}
+          />
+        </TeamFilter>
+        <label className='flex h-8 shrink-0 items-center gap-2 rounded-lg border border-input px-2.5 text-sm whitespace-nowrap dark:bg-input/30'>
+          <Checkbox
+            checked={starredOnly}
+            onCheckedChange={(checked) => setStarredOnly(checked)}
+          />
+          {t('pages.team.starredOnly', { defaultValue: 'Starred only' })}
+        </label>
+        {filtered ? (
+          <Button
+            className={place === 'sheet' ? 'self-start' : undefined}
+            onClick={resetFilters}
+            variant='ghost'
+          >
+            {t('pages.team.resetFilters', { defaultValue: 'Reset filters' })}
+          </Button>
+        ) : null}
+      </>
+    );
   };
-  const folderLabel = {
-    inbox: t('workspace.defaultFolders.inbox', { defaultValue: 'Inbox' }),
-    sent: t('workspace.defaultFolders.sent', { defaultValue: 'Sent' }),
-  };
-  // On a phone the filters beyond member and keyword live in a popover; the ones in use show as chips below the bar.
-  const participant = participantInput.trim();
-  const chips: {
-    readonly key: string;
-    readonly label: string;
-    readonly remove: () => void;
-  }[] = [
-    ...(accountId
-      ? [
-          {
-            key: 'account',
-            label: accountById.get(accountId)?.address ?? accountId,
-            remove: () => setAccountId(''),
-          },
-        ]
-      : []),
-    ...(participant && !participantInvalid
-      ? [
-          {
-            key: 'participant',
-            label: participant,
-            remove: () => setParticipantInput(''),
-          },
-        ]
-      : []),
-    ...(readState
-      ? [
-          {
-            key: 'readState',
-            label: readStateLabel[readState],
-            remove: () => setReadState(''),
-          },
-        ]
-      : []),
-    ...(folder
-      ? [
-          {
-            key: 'folder',
-            label: folderLabel[folder],
-            remove: () => setFolder(''),
-          },
-        ]
-      : []),
-    ...(starredOnly
-      ? [
-          {
-            key: 'starred',
-            label: t('pages.team.starredOnly', {
-              defaultValue: 'Starred only',
-            }),
-            remove: () => setStarredOnly(false),
-          },
-        ]
-      : []),
-  ];
+  const filterTitle = t('pages.team.filter', { defaultValue: 'Filter' });
+  // The search has its own field beside the button, so it is not counted on it.
+  const filterCount = [
+    userId,
+    accountId,
+    participantInput.trim() && !participantInvalid,
+    readState,
+    folder,
+    starredOnly,
+  ].filter(Boolean).length;
   const columns: readonly MailDataListColumn<MailMessageSummary>[] = [
     {
       key: 'time',
@@ -402,34 +382,12 @@ export function MailTeamView({
             'Read the mail members have synchronized, for handovers and compliance checks. Opening a message does not mark it read and you cannot reply.',
         })}
       />
-      <Card className='gap-0 overflow-hidden py-0'>
+      <div className='flex flex-col gap-4'>
         <div
-          className='flex flex-wrap items-start gap-2 border-b px-4 py-3'
+          className='flex flex-wrap items-start gap-2'
           data-slot='mail-team-filters'
         >
-          <MailSelect
-            aria-label={t('pages.member', { defaultValue: 'Member' })}
-            className='w-full sm:w-44'
-            searchable
-            emptyText={noMatches}
-            onValueChange={(next) => {
-              setUserId(next);
-              setAccountId('');
-            }}
-            options={[
-              {
-                value: '',
-                label: t('pages.allMembers', { defaultValue: 'All members' }),
-              },
-              ...members.map(([id, name]) => ({ value: id, label: name })),
-            ]}
-            value={userId}
-          />
-          <div className='hidden sm:contents'>
-            {accountFilter('w-52')}
-            {participantFilter('w-56', 'bar')}
-          </div>
-          <InputGroup className='min-w-0 flex-1 sm:w-52 sm:flex-none'>
+          <InputGroup className='min-w-0 flex-1 basis-40 md:max-w-64'>
             <InputGroupAddon>
               <Search aria-hidden='true' />
             </InputGroupAddon>
@@ -457,86 +415,50 @@ export function MailTeamView({
               </InputGroupAddon>
             ) : null}
           </InputGroup>
-          <Popover>
-            <PopoverTrigger
-              render={<Button className='sm:hidden' variant='outline' />}
+          <div className='hidden md:contents'>{filters('bar')}</div>
+          <Sheet>
+            <SheetTrigger
+              aria-label={
+                filterCount > 0
+                  ? `${filterTitle} · ${filterCount}`
+                  : filterTitle
+              }
               data-slot='mail-team-filter-trigger'
+              render={
+                <Button
+                  className='relative md:hidden'
+                  size='icon'
+                  variant='outline'
+                />
+              }
             >
-              <SlidersHorizontal aria-hidden='true' />
-              {t('pages.team.filter', { defaultValue: 'Filter' })}
-              {chips.length > 0 ? (
+              <Filter aria-hidden='true' />
+              {filterCount > 0 ? (
                 <span
                   aria-hidden='true'
-                  className='size-1.5 rounded-full bg-primary'
-                />
-              ) : null}
-            </PopoverTrigger>
-            <PopoverContent
-              align='end'
-              className='w-[min(20rem,calc(100vw-2rem))] gap-2 p-3'
-            >
-              {accountFilter('w-full')}
-              {participantFilter('w-full', 'popover')}
-              {readStateFilter('w-full')}
-              {folderFilter('w-full')}
-              {starredFilter()}
-              {filtered ? (
-                <Button
-                  className='self-start'
-                  onClick={resetFilters}
-                  variant='ghost'
+                  className='absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground tabular-nums'
                 >
-                  {t('pages.team.resetFilters', {
-                    defaultValue: 'Reset filters',
-                  })}
-                </Button>
-              ) : null}
-            </PopoverContent>
-          </Popover>
-          <div className='hidden sm:contents'>
-            {readStateFilter('w-44')}
-            {folderFilter('w-36')}
-            {starredFilter()}
-            {filtered ? (
-              <Button onClick={resetFilters} variant='ghost'>
-                {t('pages.team.resetFilters', {
-                  defaultValue: 'Reset filters',
-                })}
-              </Button>
-            ) : null}
-          </div>
-          {chips.length > 0 ? (
-            <div
-              className='flex w-full flex-wrap gap-1.5 sm:hidden'
-              data-slot='mail-team-filter-chips'
-            >
-              {chips.map((chip) => (
-                <span
-                  className='inline-flex h-7 max-w-full items-center gap-1 rounded-full border bg-muted/50 ps-2.5 pe-1 text-xs'
-                  data-slot='mail-team-filter-chip'
-                  key={chip.key}
-                >
-                  <span className='truncate'>{chip.label}</span>
-                  <Button
-                    aria-label={t('pages.team.removeFilter', {
-                      value: chip.label,
-                      defaultValue: 'Remove filter {{value}}',
-                    })}
-                    className='size-5 rounded-full'
-                    onClick={chip.remove}
-                    size='icon-xs'
-                    variant='ghost'
-                  >
-                    <X aria-hidden='true' />
-                  </Button>
+                  {filterCount}
                 </span>
-              ))}
-            </div>
-          ) : null}
+              ) : null}
+            </SheetTrigger>
+            <SheetContent
+              className='max-h-[calc(100dvh-2rem)] gap-0'
+              side='bottom'
+            >
+              <SheetHeader>
+                <SheetTitle>{filterTitle}</SheetTitle>
+              </SheetHeader>
+              {/* ui-component-exception: the bottom padding follows the device safe area through env(), which no scale value expresses */}
+              <div className='flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
+                {filters('sheet')}
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
         {canProcess && selected.size > 0 ? (
           <div
-            className='flex flex-wrap items-center gap-2 border-b bg-muted/30 px-4 py-2'
+            className='flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2'
             data-slot='mail-team-batch-actions'
             role='toolbar'
             aria-label={t('pages.team.batchActions', {
@@ -575,18 +497,29 @@ export function MailTeamView({
             </Button>
           </div>
         ) : null}
-        {error || messages.error ? (
-          <p className='px-4 pt-3 text-sm text-destructive' role='alert'>
-            {error ?? messages.error}
-          </p>
+        {error ? (
+          <Alert variant='destructive'>
+            <CircleAlert aria-hidden='true' />
+            <AlertTitle>{error}</AlertTitle>
+          </Alert>
+        ) : null}
+        {messages.error ? (
+          <Alert variant='destructive'>
+            <CircleAlert aria-hidden='true' />
+            <AlertTitle>{messages.error}</AlertTitle>
+            <AlertAction>
+              <Button onClick={messages.reload} size='sm' variant='outline'>
+                {t('workspace.retry', { defaultValue: 'Try again' })}
+              </Button>
+            </AlertAction>
+          </Alert>
         ) : null}
         {notice ? (
-          <p className='px-4 pt-3 text-sm text-muted-foreground' role='status'>
-            {notice}
-          </p>
+          <Alert role='status'>
+            <AlertTitle>{notice}</AlertTitle>
+          </Alert>
         ) : null}
         <MailDataList
-          className='rounded-none border-0'
           columns={columns}
           empty={t('pages.team.empty', {
             defaultValue: 'No synchronized mail matches.',
@@ -619,15 +552,15 @@ export function MailTeamView({
           slot='mail-team-row'
           tableClassName='table-fixed'
         />
-        <MailLogPagination
-          loading={messages.loading}
+        <MailTablePagination
+          disabled={messages.loading}
           onPageChange={messages.setPage}
           onPageSizeChange={messages.setPageSize}
           page={messages.page}
           pageSize={messages.pageSize}
           total={messages.total}
         />
-      </Card>
+      </div>
       <TeamMessageSheet
         account={open ? accountById.get(open.accountId) : undefined}
         message={open}
@@ -683,6 +616,27 @@ export function MailTeamView({
   );
 }
 
+/** One filter: the control alone on the toolbar, which carries its own name, and under a visible label in the sheet. */
+function TeamFilter({
+  label,
+  place,
+  children,
+}: {
+  readonly label: string;
+  readonly place: 'bar' | 'sheet';
+  readonly children: ReactElement;
+}): ReactElement {
+  if (place === 'bar') return children;
+  return (
+    <Field>
+      <span aria-hidden='true' className='text-sm font-medium'>
+        {label}
+      </span>
+      {children}
+    </Field>
+  );
+}
+
 /** Whom a member's message is with, and which way it went. */
 function TeamCounterpart({
   account,
@@ -704,16 +658,7 @@ function TeamCounterpart({
   const Icon = sent ? ArrowUpRight : ArrowDownLeft;
   return (
     <span className='flex min-w-0 items-center gap-1.5 text-muted-foreground'>
-      <Icon
-        aria-label={label}
-        role='img'
-        className={cn(
-          'size-3.5 shrink-0',
-          sent
-            ? 'text-sky-600 dark:text-sky-400'
-            : 'text-emerald-600 dark:text-emerald-400',
-        )}
-      />
+      <Icon aria-label={label} role='img' className='size-3.5 shrink-0' />
       <span className='truncate' title={counterpart?.address}>
         {counterpart ? formatAddress(counterpart) : '—'}
       </span>
@@ -741,18 +686,19 @@ function TeamSubject({
             className='size-2 shrink-0 rounded-full bg-primary'
           />
         )}
-        <button
+        <Button
           className={cn(
-            'min-w-0 truncate text-start hover:underline focus-visible:underline focus-visible:outline-none',
-            message.read ? 'font-medium' : 'font-semibold',
+            'block h-auto min-w-0 shrink truncate rounded-sm border-0 p-0 text-start text-foreground',
+            !message.read && 'font-semibold',
           )}
           data-slot='mail-team-open'
           onClick={onOpen}
           type='button'
+          variant='link'
         >
           {message.subject ||
             t('workspace.noSubject', { defaultValue: '(no subject)' })}
-        </button>
+        </Button>
         {message.hasAttachments ? (
           <Paperclip
             aria-label={t('pages.team.hasAttachments', {
@@ -1012,9 +958,10 @@ function TeamMessageSheet({
         </SheetHeader>
         <div className='grid gap-4 p-4'>
           {error ? (
-            <p className='text-sm text-destructive' role='alert'>
-              {error}
-            </p>
+            <Alert variant='destructive'>
+              <CircleAlert aria-hidden='true' />
+              <AlertTitle>{error}</AlertTitle>
+            </Alert>
           ) : detail ? (
             <>
               <MailMessageContent
@@ -1034,16 +981,16 @@ function TeamMessageSheet({
                       defaultValue: 'Attachments ({{count}})',
                     })}
                   </h3>
-                  <div className='flex flex-wrap gap-2'>
+                  <ul className='flex min-w-0 flex-wrap gap-2'>
                     {attachments.map((attachment) => (
-                      <Button
-                        aria-label={t('pages.team.download', {
+                      <MailAttachmentItem
+                        downloadLabel={t('pages.team.download', {
                           name: attachment.fileName,
                           defaultValue: 'Download {{name}}',
                         })}
-                        className='h-auto max-w-full justify-start gap-2 px-3 py-2'
+                        fileName={attachment.fileName}
                         key={attachment.id}
-                        onClick={() => {
+                        onDownload={() => {
                           void mail
                             .downloadManagedAttachment(
                               detail.accountId,
@@ -1069,31 +1016,29 @@ function TeamMessageSheet({
                               }),
                             );
                         }}
-                        variant='outline'
-                      >
-                        <Download
-                          aria-hidden='true'
-                          className='size-3.5 shrink-0'
-                        />
-                        <span className='truncate'>{attachment.fileName}</span>
-                        <span className='shrink-0 text-xs text-muted-foreground'>
-                          {formatBytes(attachment.size)}
-                        </span>
-                      </Button>
+                        size={attachment.size}
+                      />
                     ))}
-                  </div>
+                  </ul>
                   {downloadError?.messageId === detail.id ? (
-                    <p className='text-sm text-destructive' role='alert'>
-                      {downloadError.text}
-                    </p>
+                    <Alert variant='destructive'>
+                      <CircleAlert aria-hidden='true' />
+                      <AlertTitle>{downloadError.text}</AlertTitle>
+                    </Alert>
                   ) : null}
                 </section>
               ) : null}
             </>
           ) : (
-            <p className='text-sm text-muted-foreground' role='status'>
-              {t('pages.loading', { defaultValue: 'Loading…' })}
-            </p>
+            <div className='space-y-2.5' role='status'>
+              <span className='sr-only'>
+                {t('pages.loading', { defaultValue: 'Loading…' })}
+              </span>
+              <Skeleton className='h-3 w-full' />
+              <Skeleton className='h-3 w-11/12' />
+              <Skeleton className='h-3 w-4/5' />
+              <Skeleton className='h-3 w-2/3' />
+            </div>
           )}
         </div>
       </SheetContent>

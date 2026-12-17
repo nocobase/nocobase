@@ -1,5 +1,6 @@
 import {
   Bold,
+  Check,
   Eraser,
   FileText,
   ImagePlus,
@@ -125,9 +126,9 @@ const COMMANDS = [
   ['removeFormat', Eraser, 'clearFormatting'],
 ] as const;
 
-/** A list in the editor's toolbar: as compact as its buttons. */
+/** A list in the editor's toolbar: as high and as plain as its buttons. */
 const TOOLBAR_SELECT =
-  'w-auto gap-1 rounded-md border-0 bg-transparent px-2 text-xs';
+  'w-auto border-0 bg-transparent px-2 hover:bg-muted dark:bg-transparent';
 
 const FONT_SIZES = [10, 12, 14, 16, 18, 24, 32, 48] as const;
 
@@ -356,7 +357,10 @@ export function MailRichTextEditor({
   };
 
   return (
-    <div className='overflow-hidden rounded-lg border bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50'>
+    <div
+      className='overflow-hidden rounded-lg border border-input dark:bg-input/30'
+      data-slot='rich-text-editor'
+    >
       <div
         aria-label={labels.toolbar}
         className='flex flex-wrap items-center gap-1 border-b bg-muted/20 p-1'
@@ -493,9 +497,6 @@ export function MailRichTextEditor({
               <Upload aria-hidden='true' />
             </Button>
           </>
-        ) : null}
-        {insertActions ? (
-          <span aria-hidden='true' className='mx-1 h-5 w-px bg-border' />
         ) : null}
         {insertActions?.signature ? (
           <MailRichTextInsertMenu
@@ -638,7 +639,7 @@ function MailEditorAddressPopover({
             onSubmit(url);
           }}
         >
-          <label className='text-xs font-medium' htmlFor={inputId}>
+          <label className='text-sm font-medium' htmlFor={inputId}>
             {addressLabel}
           </label>
           <Input
@@ -701,7 +702,7 @@ function MailRichTextInsertMenu({
         render={
           <Button
             aria-label={menu.label}
-            className='px-2 text-xs'
+            className='px-2 font-normal'
             disabled={disabled}
             title={menu.label}
             type='button'
@@ -723,13 +724,10 @@ function MailRichTextInsertMenu({
               key={option.id}
               onClick={() => menu.onSelect(option.id)}
             >
-              <span
-                aria-hidden='true'
-                className='flex size-4 shrink-0 items-center justify-center text-primary'
-              >
-                {menu.selectedId === option.id ? '✓' : null}
-              </span>
-              <span className='truncate'>{option.label}</span>
+              <span className='min-w-0 flex-1 truncate'>{option.label}</span>
+              {menu.selectedId === option.id ? (
+                <Check aria-hidden='true' className='text-primary' />
+              ) : null}
             </DropdownMenuItem>
           ))
         )}

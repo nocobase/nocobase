@@ -16,6 +16,7 @@ import { MailErrorReason } from '../../components/mail-log-tables.js';
 import { MailPagination } from '../../components/mail-pagination.js';
 import { MailSelect } from '../../components/mail-select.js';
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
+import { TabError } from '../../components/mail-tab-error.js';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,7 +46,7 @@ import {
 } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
-import { TabError } from '../../components/mail-tab-error.js';
+import { StatusFilter } from './shared.js';
 
 const SYNC_STATUSES = [
   'failed',
@@ -146,29 +147,21 @@ function LogFiltersBar({
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   return (
-    <div className='space-y-3'>
-      <div
-        aria-label={t('pages.logs.result', { defaultValue: 'Result' })}
-        className='flex flex-wrap gap-2'
-        role='group'
-      >
-        {['', ...statuses].map((value) => (
-          <Button
-            aria-pressed={state.status === value}
-            className='rounded-full'
-            key={value || 'all'}
-            onClick={() => state.setStatus(value)}
-            size='sm'
-            variant={state.status === value ? 'default' : 'outline'}
-          >
-            {value
-              ? statusLabel(value)
-              : t('pages.settings.accounts.filter.all', {
-                  defaultValue: 'All',
-                })}
-          </Button>
-        ))}
-      </div>
+    <div className='space-y-4'>
+      <StatusFilter
+        label={t('pages.logs.result', { defaultValue: 'Result' })}
+        onChange={state.setStatus}
+        options={[
+          {
+            value: '',
+            label: t('pages.settings.accounts.filter.all', {
+              defaultValue: 'All',
+            }),
+          },
+          ...statuses.map((value) => ({ value, label: statusLabel(value) })),
+        ]}
+        value={state.status}
+      />
       <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
         <MailSelect
           aria-label={t('pages.member', { defaultValue: 'Member' })}
@@ -221,19 +214,19 @@ function LogFiltersBar({
           }))}
           value={state.timeWindow}
         />
-        <span className='text-xs text-muted-foreground'>
-          {t('pages.settings.logs.asOf', {
-            defaultValue: 'As of {{time}}; paging keeps it',
-            time: formatMailTime(state.asOf),
-          })}
-        </span>
         {state.filtered ? (
-          <Button onClick={state.clear} size='sm' variant='ghost'>
+          <Button onClick={state.clear} variant='ghost'>
             {t('pages.settings.clearFilters', {
               defaultValue: 'Clear filters',
             })}
           </Button>
         ) : null}
+        <span className='text-sm text-muted-foreground sm:ml-auto'>
+          {t('pages.settings.logs.asOf', {
+            defaultValue: 'As of {{time}}; paging keeps it',
+            time: formatMailTime(state.asOf),
+          })}
+        </span>
       </div>
     </div>
   );

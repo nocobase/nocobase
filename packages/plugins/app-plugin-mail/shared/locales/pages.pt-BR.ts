@@ -426,7 +426,7 @@ const pagesPtBR: MailPagesResource = {
           'Quantas mensagens são buscadas por vez. Reduza se um provedor limitar as solicitações.',
         logRetention: 'Retenção de registros',
         logRetentionEffect:
-          'Por quanto tempo os registros são mantidos. Os e-mails nunca são excluídos.',
+          'Por quanto tempo os registros são mantidos; com 0, para sempre. Os e-mails nunca são excluídos.',
         oauthCallbackUrl: 'URL de redirecionamento OAuth',
         oauthCallbackUrlEffect:
           'Informe-a no console do Google ou da Microsoft ao adicionar um provedor Gmail ou Microsoft 365.',
@@ -436,14 +436,13 @@ const pagesPtBR: MailPagesResource = {
         minutes: '{{count}} minutos',
         days: '{{count}} dias',
         keepForever: 'Mantidos para sempre',
-        automaticSyncIntervalInput:
-          'Intervalo de sincronização automática (minutos)',
-        logRetentionInput: 'Retenção de registros (dias, 0 = para sempre)',
+        minutesUnit: 'minutos',
+        messagesUnit: 'mensagens',
+        daysUnit: 'dias',
         saved: 'Configurações salvas',
         push: 'Receber e-mails novos na hora',
         pushEffect:
           'O Gmail e o Microsoft 365 avisam sobre e-mails novos sem esperar a próxima verificação. Requer um endereço HTTPS público.',
-        pushEnable: 'Receber e-mails novos na hora',
         pushAddress: 'Endereço que recebe os avisos',
         pushGmailAddress: 'Endereço para informar no Google Cloud',
         pushGmailHint:
@@ -465,6 +464,8 @@ const pagesPtBR: MailPagesResource = {
         addTitle: 'Adicionar provedor',
         editTitle: 'Editar provedor',
         save: 'Salvar',
+        discard: 'Descartar alterações',
+        unsaved: 'Alterações não salvas',
         cancel: 'Cancelar',
         keepSecret: 'Sem alteração',
         advanced: 'Avançado',

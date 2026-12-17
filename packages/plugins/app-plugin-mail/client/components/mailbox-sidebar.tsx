@@ -244,7 +244,7 @@ export function MailboxSidebar({
       {accountId ? (
         accounts.length > 0 ? (
           <>
-            <p className='mt-6 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase'>
+            <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
               {labels.folders}
             </p>
             <nav aria-label={labels.folders} className='mt-2 space-y-1'>
@@ -291,7 +291,7 @@ export function MailboxSidebar({
           ) : null}
           {accounts.length > 0 ? (
             <>
-              <p className='mt-6 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase'>
+              <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
                 {labels.accounts}
               </p>
               <nav aria-label={labels.accounts} className='mt-2 space-y-1'>
@@ -358,7 +358,7 @@ export function MailboxSidebar({
       )}
       {customLabels.length > 0 ? (
         <>
-          <p className='mt-6 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase'>
+          <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
             {labels.labels}
           </p>
           <nav aria-label={labels.labels} className='mt-2 space-y-1'>
@@ -405,28 +405,26 @@ function SidebarButton({
       aria-label={accountLabel ? `${label} — ${accountLabel}` : undefined}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'w-full justify-start gap-2 text-left',
-        active &&
-          'bg-primary/10 font-medium text-primary hover:bg-primary/15 dark:hover:bg-primary/15',
+        'w-full justify-start gap-2 text-left [&_svg]:text-muted-foreground',
+        active
+          ? 'bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent'
+          : 'font-normal',
       )}
       onClick={onClick}
       type='button'
       variant='ghost'
     >
       {color ? (
-        <MailLabelColorDot color={color} />
+        <span className='flex size-4 shrink-0 items-center justify-center'>
+          <MailLabelColorDot color={color} />
+        </span>
       ) : Icon ? (
         <Icon aria-hidden='true' />
       ) : null}
       <span className='min-w-0 flex-1 truncate'>{label}</span>
       {count ? (
         <span
-          className={cn(
-            'shrink-0 rounded-full px-1.5 text-xs leading-5 font-medium tabular-nums',
-            active
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-muted text-muted-foreground',
-          )}
+          className='shrink-0 text-xs font-normal text-muted-foreground tabular-nums'
           data-slot='mail-folder-count'
         >
           {count > 999 ? '999+' : count}

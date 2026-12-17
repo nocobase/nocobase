@@ -2,6 +2,7 @@ import { Mail, Server } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { CopyButton } from '../../components/mail-copy-button.js';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import { useMailExtensions } from '../../extensions.js';
 import { cn } from '../../lib/utils.js';
 
@@ -77,5 +78,51 @@ export function DefinitionRows({
         </div>
       ))}
     </dl>
+  );
+}
+
+const ALL = 'all';
+
+/** A list's status filter as segments, scrolling sideways on a narrow screen. The value of "All" is `''`. */
+export function StatusFilter({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  readonly label: string;
+  readonly options: readonly {
+    readonly value: string;
+    readonly label: string;
+    readonly count?: number;
+  }[];
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}): ReactElement {
+  return (
+    <Tabs
+      className='min-w-0'
+      onValueChange={(next) => onChange(next === ALL ? '' : String(next))}
+      value={value || ALL}
+    >
+      <div className='max-w-full overflow-x-auto'>
+        <TabsList aria-label={label}>
+          {options.map((option) => (
+            <TabsTrigger
+              className='flex-none px-2.5'
+              key={option.value}
+              value={option.value || ALL}
+            >
+              {option.label}
+              {option.count === undefined ? null : (
+                <span className='text-xs text-muted-foreground tabular-nums'>
+                  {option.count}
+                </span>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+    </Tabs>
   );
 }

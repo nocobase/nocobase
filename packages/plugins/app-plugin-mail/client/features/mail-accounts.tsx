@@ -3,11 +3,12 @@ import { useRealtimeRefresh, ApiClientError } from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
 import { PageContainer } from '../components/page-container.js';
 import {
+  AlertCircleIcon,
   ArrowRight,
+  CircleCheckIcon,
   FileText,
   Link2,
   Mail,
-  MoreHorizontal,
   PenLine,
   RefreshCw,
   Tag,
@@ -33,26 +34,23 @@ import {
 import { Button } from '../components/ui/button.js';
 import { Card } from '../components/ui/card.js';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../components/ui/dropdown-menu.js';
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../components/ui/empty.js';
+import { Alert, AlertDescription } from '../components/ui/alert.js';
+import { Skeleton } from '../components/ui/skeleton.js';
 import { MAIL_ACCESS } from '../../shared/access.js';
 import { useMailPageHref } from '../hooks/use-mail-accounts-href.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../components/ui/dialog.js';
-import {
   Sheet,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from '../components/ui/sheet.js';
@@ -62,13 +60,17 @@ import {
   type MailProviderView,
   type MailSyncRunView,
 } from '../mail-client.js';
+import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
+import { MailFormError } from '../components/mail-form-error.js';
+import { SkeletonRows } from '../components/mail-skeleton-rows.js';
+import { RowActions } from '../components/row-actions.js';
+import { syncRunTone } from '../lib/mail-log-tone.js';
 import { MailDataList } from '../components/mail-data-list.js';
 import { MailPagination } from '../components/mail-pagination.js';
 import { MailSyncFoldersDialog } from '../components/mail-sync-folders-dialog.js';
 import { useMailTablePage } from '../hooks/use-mail-table-page.js';
 import { mailSyncDateMonthsAgo } from '../../shared/mail-sync-date.js';
 import { useMailClient } from '../runtime.js';
-import { cn } from '../lib/utils.js';
 
 export interface MailAccountsPageProps {
   readonly providerKeys?: readonly string[];
@@ -129,6 +131,7 @@ export function MailAccountsView({
   const [error, setError] = useState<string>();
   // A failed connection is told inside the connect drawer only, where it was started.
   const [connectError, setConnectError] = useState<string>();
+  const [connectFooter, setConnectFooter] = useState<HTMLElement | null>(null);
   const [authorizationNotice, setAuthorizationNotice] = useState(
     readAuthorizationNotice,
   );
@@ -433,7 +436,11 @@ export function MailAccountsView({
     removalRefresh.retry();
   };
   const connectButton = (
-    <Button onClick={openConnector} type='button' variant='default'>
+    <Button
+      onClick={openConnector}
+      size={embedded ? 'sm' : 'default'}
+      type='button'
+    >
       <Link2 aria-hidden='true' />
       {t('dev.associateAccount', {
         defaultValue: 'Connect account',
@@ -441,7 +448,12 @@ export function MailAccountsView({
     </Button>
   );
   const refreshButton = (
-    <Button disabled={loading} onClick={refreshAll} variant='outline'>
+    <Button
+      disabled={loading}
+      onClick={refreshAll}
+      size={embedded ? 'sm' : 'default'}
+      variant='outline'
+    >
       <RefreshCw
         aria-hidden='true'
         className={loading ? 'animate-spin' : undefined}
@@ -457,9 +469,7 @@ export function MailAccountsView({
   );
 
   return (
-    <PageContainer
-      className={cn('@container/accounts', embedded && 'p-0 sm:p-0 md:p-0')}
-    >
+    <PageContainer className={embedded ? 'p-0 sm:p-0 md:p-0' : undefined}>
       {/* Embedded in a page with its own title, the list's own header carries the actions. */}
       {embedded ? null : (
         <PageHeader
@@ -469,42 +479,42 @@ export function MailAccountsView({
               {connectButton}
               <Button
                 onClick={() => {
-                  setShowTemplates((current) => !current);
+                  setShowTemplates(true);
                   setShowConnector(false);
                   setShowLabels(false);
                   setShowSignatures(false);
                 }}
                 type='button'
-                variant={showTemplates ? 'default' : 'outline'}
+                variant='outline'
               >
                 <FileText aria-hidden='true' />
                 {t('dev.templateManagement', {
-                  defaultValue: showTemplates ? 'Close templates' : 'Templates',
+                  defaultValue: 'Templates',
                 })}
               </Button>
               <Button
                 onClick={() => {
-                  setShowSignatures((current) => !current);
+                  setShowSignatures(true);
                   setShowConnector(false);
                   setShowTemplates(false);
                   setShowLabels(false);
                   setError(undefined);
                 }}
                 type='button'
-                variant={showSignatures ? 'default' : 'outline'}
+                variant='outline'
               >
                 <PenLine aria-hidden='true' />
                 {t('dev.signatureManagement', { defaultValue: 'Signatures' })}
               </Button>
               <Button
                 onClick={() => {
-                  setShowLabels((current) => !current);
+                  setShowLabels(true);
                   setShowConnector(false);
                   setShowTemplates(false);
                   setShowSignatures(false);
                 }}
                 type='button'
-                variant={showLabels ? 'default' : 'outline'}
+                variant='outline'
               >
                 <Tag aria-hidden='true' />
                 {t('dev.labelManagement', { defaultValue: 'Labels' })}
@@ -520,45 +530,42 @@ export function MailAccountsView({
         />
       )}
       {reauthorizationAccounts.length > 0 ? (
-        <div
-          role='alert'
-          data-slot='mail-reauthorization-notice'
-          className='flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive'
-        >
-          <span>
-            {t('pages.accounts.reauthorizationNotice', {
-              addresses: reauthorizationAccounts
-                .map((account) => account.address)
-                .join(', '),
-              defaultValue:
-                'The authorization of {{addresses}} is no longer accepted: it does not synchronize or send until you connect it again with the same Provider.',
-            })}
-          </span>
-          <Button onClick={openConnector} type='button' variant='outline'>
-            {t('pages.accounts.reauthorize', {
-              defaultValue: 'Reconnect',
-            })}
-          </Button>
-        </div>
-      ) : null}
-      {authorizationNotice ? (
-        <div
-          role={authorizationNotice === 'success' ? 'status' : 'alert'}
-          className={`rounded-xl border p-4 text-sm ${authorizationNotice === 'success' ? 'border-primary/30 bg-primary/10 text-primary' : 'border-destructive/30 bg-destructive/5 text-destructive'}`}
-        >
-          <div className='flex flex-wrap items-center justify-between gap-3'>
-            <span>
-              {authorizationNotice === 'success'
-                ? t('settings.authorizationSuccess', {
-                    defaultValue:
-                      'Account connected. Choose the folders to sync to start importing messages. Initial synchronization may take some time; view progress in Activity.',
-                  })
-                : t('settings.authorizationFailure', {
-                    defaultValue:
-                      'The mail account could not be connected. Try again.',
-                  })}
+        <Alert variant='destructive'>
+          <AlertCircleIcon />
+          <AlertDescription className='flex flex-wrap items-center justify-between gap-3'>
+            <span className='min-w-0 wrap-anywhere'>
+              {t('pages.accounts.reauthorizationNotice', {
+                addresses: reauthorizationAccounts
+                  .map((account) => account.address)
+                  .join(', '),
+                defaultValue:
+                  'The authorization of {{addresses}} is no longer accepted: it does not synchronize or send until you connect it again with the same Provider.',
+              })}
             </span>
-            {authorizationNotice === 'success' && mailHref ? (
+            <Button
+              onClick={openConnector}
+              size='sm'
+              type='button'
+              variant='outline'
+            >
+              {t('pages.accounts.reauthorize', {
+                defaultValue: 'Reconnect',
+              })}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {authorizationNotice === 'success' ? (
+        <Alert data-tone='info' role='status'>
+          <CircleCheckIcon />
+          <AlertDescription className='flex flex-wrap items-center justify-between gap-3 text-foreground'>
+            <span className='min-w-0'>
+              {t('settings.authorizationSuccess', {
+                defaultValue:
+                  'Account connected. Choose the folders to sync to start importing messages. Initial synchronization may take some time; view progress in Activity.',
+              })}
+            </span>
+            {mailHref ? (
               <Button
                 nativeButton={false}
                 render={<Link to={mailHref} />}
@@ -570,37 +577,31 @@ export function MailAccountsView({
                 <ArrowRight aria-hidden='true' />
               </Button>
             ) : null}
-          </div>
-        </div>
+          </AlertDescription>
+        </Alert>
       ) : null}
-
-      {error ? (
-        <div
-          className='rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive'
-          role='alert'
-        >
-          {error}
-        </div>
-      ) : null}
-
-      <Card className='overflow-hidden shadow-sm'>
-        <div className='flex flex-wrap items-start justify-between gap-4 border-b px-4 py-4 sm:px-6'>
-          <div className='min-w-0'>
-            <h2 className='flex items-center gap-2 font-semibold'>
-              {t('dev.connectedAccountsTitle', {
-                defaultValue: 'Connected accounts',
-              })}
-              <span className='inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground'>
-                {accounts.length}
-              </span>
-            </h2>
-            <p className='mt-1 max-w-2xl text-sm leading-6 text-muted-foreground'>
-              {t('dev.connectedAccountsDescription', {
+      <MailFormError
+        message={
+          authorizationNotice === 'failure'
+            ? t('settings.authorizationFailure', {
                 defaultValue:
-                  'Manage mail accounts and their saved initial synchronization dates.',
-              })}
-            </p>
-          </div>
+                  'The mail account could not be connected. Try again.',
+              })
+            : undefined
+        }
+      />
+      <MailFormError message={error} />
+
+      <Card className='overflow-hidden'>
+        <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-4 py-3'>
+          <h2 className='flex min-w-0 items-baseline gap-2 text-sm font-semibold'>
+            {t('dev.connectedAccountsTitle', {
+              defaultValue: 'Connected accounts',
+            })}
+            <span className='text-xs font-normal tabular-nums text-muted-foreground'>
+              {accounts.length}
+            </span>
+          </h2>
           {embedded ? (
             <div className='flex flex-wrap items-center gap-2'>
               {refreshButton}
@@ -609,18 +610,11 @@ export function MailAccountsView({
           ) : null}
         </div>
 
-        {loading ? (
-          <div className='p-6'>
-            <LoadingState
-              label={t('settings.loading', {
-                defaultValue: 'Loading mail configuration…',
-              })}
-            />
-          </div>
-        ) : accounts.length === 0 ? (
-          <div className='p-6'>
+        {accounts.length === 0 ? (
+          loading ? (
+            <SkeletonRows className='rounded-none border-0' />
+          ) : (
             <EmptyState
-              action={connectButton}
               description={t('dev.connectedAccountsEmptyDescription', {
                 defaultValue:
                   'Select Connect account to connect your first mailbox.',
@@ -629,7 +623,7 @@ export function MailAccountsView({
                 defaultValue: 'No accounts connected',
               })}
             />
-          </div>
+          )
         ) : (
           <MailDataList
             className='rounded-none border-0'
@@ -658,12 +652,10 @@ export function MailAccountsView({
                 key: 'provider',
                 header: t('dev.providerColumn', { defaultValue: 'Provider' }),
                 cell: (account) => (
-                  <div className='min-w-0'>
-                    <p className='font-medium'>
-                      {providerLabels.get(providerKey(account.provider)) ??
-                        account.provider.name}
-                    </p>
-                  </div>
+                  <>
+                    {providerLabels.get(providerKey(account.provider)) ??
+                      account.provider.name}
+                  </>
                 ),
               },
               {
@@ -681,7 +673,11 @@ export function MailAccountsView({
                             defaultValue: account.status,
                           })
                     }
-                    tone={accountStatusTone(account.status)}
+                    tone={
+                      account.removalFailed
+                        ? 'danger'
+                        : accountStatusTone(account.status)
+                    }
                   />
                 ),
               },
@@ -719,8 +715,9 @@ export function MailAccountsView({
                           (run.status === 'pending' ||
                             run.status === 'running'))
                       }
-                      moreLabel={t('personal.moreActions', {
-                        defaultValue: 'More actions',
+                      moreLabel={t('personal.actionsFor', {
+                        name: account.address,
+                        defaultValue: `Actions for ${account.address}`,
                       })}
                       onRemove={requestRemoveAccount}
                       onSync={startSync}
@@ -758,6 +755,7 @@ export function MailAccountsView({
                 },
               },
             ]}
+            loading={loading}
             rowKey={(account) => account.id}
             rows={accountPage.rows}
             slot='mail-account-row'
@@ -778,11 +776,11 @@ export function MailAccountsView({
         }}
       >
         <SheetContent
-          className='overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-2xl'
+          className='gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl'
           closeLabel={t('dev.closePanel', { defaultValue: 'Close' })}
           side='right'
         >
-          <SheetHeader className='shrink-0 border-b bg-muted/20 pr-14'>
+          <SheetHeader className='shrink-0 border-b pr-12'>
             <SheetTitle>
               {t('settings.providers.title', {
                 defaultValue: 'Add mail account',
@@ -796,162 +794,158 @@ export function MailAccountsView({
             </SheetDescription>
           </SheetHeader>
 
-          <div className='space-y-6 px-4 pb-6'>
-            {connectError ? (
+          <div className='min-h-0 flex-1 space-y-4 overflow-y-auto p-4'>
+            <MailFormError message={connectError} />
+            <MailSyncPolicyFields
+              labels={{
+                receivedAfter: t('settings.initialSync.receivedAfter', {
+                  defaultValue: 'Import messages received after',
+                }),
+              }}
+              onChange={setPolicy}
+              value={policy}
+            />
+
+            {loading && providers.length === 0 ? (
               <div
-                role='alert'
-                className='rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'
+                aria-busy='true'
+                aria-label={t('settings.loading', {
+                  defaultValue: 'Loading mail configuration…',
+                })}
+                className='grid gap-2'
+                role='status'
               >
-                {connectError}
+                <Skeleton className='h-4 w-24' />
+                <Skeleton className='h-8 w-full' />
               </div>
-            ) : null}
-            <section className='space-y-4 pt-2'>
-              <div>
-                <h2 className='font-semibold'>
-                  {t('settings.initialSync.title', {
-                    defaultValue: 'Initial sync date',
-                  })}
-                </h2>
-                <p className='mt-1 text-sm leading-6 text-muted-foreground'>
-                  {t('settings.initialSync.description', {
-                    defaultValue:
-                      'Choose the initial sync start date for new accounts. Each account’s saved date is shown in the account list.',
-                  })}
-                </p>
-              </div>
-              <MailSyncPolicyFields
+            ) : providers.length === 0 ? (
+              <EmptyState
+                action={
+                  // Only someone who may see Mail settings is sent there; providers are added in config.yml.
+                  canReadSettings && settingsHref ? (
+                    <Button
+                      nativeButton={false}
+                      render={<Link to={settingsHref} />}
+                      role='link'
+                      variant='outline'
+                    >
+                      {t('personal.goToMailSettings', {
+                        defaultValue: 'Go to mailbox settings',
+                      })}
+                      <ArrowRight aria-hidden='true' />
+                    </Button>
+                  ) : undefined
+                }
+                description={t('settings.providers.emptyDescription', {
+                  defaultValue:
+                    'Ask an administrator to configure a Gmail, Microsoft, or IMAP/SMTP provider.',
+                })}
+                title={t('settings.providers.emptyTitle', {
+                  defaultValue: 'No mail providers configured',
+                })}
+              />
+            ) : (
+              <MailAccountConnector
+                actionContainer={connectFooter}
+                credentialDefaults={credentialDefaults}
+                connectedAccountCount={(provider) =>
+                  accounts.filter(
+                    (account) =>
+                      account.provider.type === provider.type &&
+                      account.provider.name === provider.name,
+                  ).length
+                }
+                connectingProviderName={connectingProviderName}
                 labels={{
-                  receivedAfter: t('settings.initialSync.receivedAfter', {
-                    defaultValue: 'Import messages received after',
+                  accountType: t('settings.providers.accountType', {
+                    defaultValue: 'Account type',
+                  }),
+                  chooseAccountType: t('settings.providers.chooseAccountType', {
+                    defaultValue: 'Select an account type',
+                  }),
+                  connect: t('settings.providers.connect', {
+                    defaultValue: 'Connect account',
+                  }),
+                  connecting: t('settings.providers.connecting', {
+                    defaultValue: 'Connecting…',
+                  }),
+                  connectedAccounts: (count) =>
+                    t('settings.providers.connected', {
+                      count,
+                      defaultValue: '{{count}} connected',
+                    }),
+                  capability: (capability) =>
+                    t(`capabilities.${capability}`, {
+                      defaultValue: capability,
+                    }),
+                  configurationRequired: t(
+                    'settings.providers.configurationRequired',
+                    {
+                      defaultValue:
+                        'Ask an administrator to configure this mail provider first',
+                    },
+                  ),
+                  emailAddress: t('settings.providers.emailAddress', {
+                    defaultValue: 'Email address',
+                  }),
+                  username: t('settings.providers.username', {
+                    defaultValue: 'Username (optional)',
+                  }),
+                  usernameDescription: t(
+                    'settings.providers.usernameDescription',
+                    {
+                      defaultValue:
+                        'Usually your email address. Leave blank to use the email address you entered.',
+                    },
+                  ),
+                  password: t('settings.providers.password', {
+                    defaultValue: 'Password',
+                  }),
+                  showPassword: t('personal.showPassword', {
+                    defaultValue: 'Show password',
+                  }),
+                  hidePassword: t('personal.hidePassword', {
+                    defaultValue: 'Hide password',
+                  }),
+                  displayName: t('settings.providers.displayName', {
+                    defaultValue: 'Sender name (optional)',
                   }),
                 }}
-                onChange={setPolicy}
-                value={policy}
+                onConnect={connect}
+                onConnectCredentials={connectWithCredentials}
+                onConnected={() => {
+                  setShowConnector(false);
+                  refresh();
+                }}
+                receivedAfter={toSyncDate(policy.receivedAfter)}
+                providers={providers}
               />
-            </section>
-
-            <section className='space-y-4 border-t pt-6'>
-              {loading ? (
-                <LoadingState
-                  label={t('settings.loading', {
-                    defaultValue: 'Loading mail configuration…',
-                  })}
-                />
-              ) : providers.length === 0 ? (
-                <EmptyState
-                  action={
-                    // Only someone who may see Mail settings is sent there; providers are added in config.yml.
-                    canReadSettings && settingsHref ? (
-                      <Button
-                        nativeButton={false}
-                        render={<Link to={settingsHref} />}
-                        role='link'
-                        variant='outline'
-                      >
-                        {t('personal.goToMailSettings', {
-                          defaultValue: 'Go to mailbox settings',
-                        })}
-                        <ArrowRight aria-hidden='true' />
-                      </Button>
-                    ) : undefined
-                  }
-                  description={t('settings.providers.emptyDescription', {
-                    defaultValue:
-                      'Ask an administrator to configure a Gmail, Microsoft, or IMAP/SMTP provider.',
-                  })}
-                  title={t('settings.providers.emptyTitle', {
-                    defaultValue: 'No mail providers configured',
-                  })}
-                />
-              ) : (
-                <MailAccountConnector
-                  credentialDefaults={credentialDefaults}
-                  connectedAccountCount={(provider) =>
-                    accounts.filter(
-                      (account) =>
-                        account.provider.type === provider.type &&
-                        account.provider.name === provider.name,
-                    ).length
-                  }
-                  connectingProviderName={connectingProviderName}
-                  labels={{
-                    accountType: t('settings.providers.accountType', {
-                      defaultValue: 'Account type',
-                    }),
-                    chooseAccountType: t(
-                      'settings.providers.chooseAccountType',
-                      { defaultValue: 'Select an account type' },
-                    ),
-                    connect: t('settings.providers.connect', {
-                      defaultValue: 'Connect account',
-                    }),
-                    connecting: t('settings.providers.connecting', {
-                      defaultValue: 'Connecting…',
-                    }),
-                    connectedAccounts: (count) =>
-                      t('settings.providers.connected', {
-                        count,
-                        defaultValue: '{{count}} connected',
-                      }),
-                    capability: (capability) =>
-                      t(`capabilities.${capability}`, {
-                        defaultValue: capability,
-                      }),
-                    configurationRequired: t(
-                      'settings.providers.configurationRequired',
-                      {
-                        defaultValue:
-                          'Ask an administrator to configure this mail provider first',
-                      },
-                    ),
-                    emailAddress: t('settings.providers.emailAddress', {
-                      defaultValue: 'Email address',
-                    }),
-                    username: t('settings.providers.username', {
-                      defaultValue: 'Username (optional)',
-                    }),
-                    usernameDescription: t(
-                      'settings.providers.usernameDescription',
-                      {
-                        defaultValue:
-                          'Usually your email address. Leave blank to use the email address you entered.',
-                      },
-                    ),
-                    password: t('settings.providers.password', {
-                      defaultValue: 'Password',
-                    }),
-                    showPassword: t('personal.showPassword', {
-                      defaultValue: 'Show password',
-                    }),
-                    hidePassword: t('personal.hidePassword', {
-                      defaultValue: 'Hide password',
-                    }),
-                    displayName: t('settings.providers.displayName', {
-                      defaultValue: 'Sender name (optional)',
-                    }),
-                  }}
-                  onConnect={connect}
-                  onConnectCredentials={connectWithCredentials}
-                  onConnected={() => {
-                    setShowConnector(false);
-                    refresh();
-                  }}
-                  receivedAfter={toSyncDate(policy.receivedAfter)}
-                  providers={providers}
-                />
-              )}
-            </section>
+            )}
           </div>
+          <SheetFooter className='flex-row flex-wrap justify-end border-t'>
+            <Button
+              onClick={() => {
+                setShowConnector(false);
+                setConnectError(undefined);
+              }}
+              type='button'
+              variant='outline'
+            >
+              {t('settings.syncFolders.cancel', { defaultValue: 'Cancel' })}
+            </Button>
+            {/* The connect button of the chosen account type lands here. */}
+            <div className='contents' ref={setConnectFooter} />
+          </SheetFooter>
         </SheetContent>
       </Sheet>
 
       <Sheet open={showLabels} onOpenChange={setShowLabels}>
         <SheetContent
-          className='overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-4xl'
+          className='gap-0 overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-4xl'
           closeLabel={t('dev.closePanel', { defaultValue: 'Close' })}
           side='right'
         >
-          <SheetHeader className='shrink-0 border-b bg-muted/20 pr-14'>
+          <SheetHeader className='shrink-0 border-b pr-12'>
             <SheetTitle>
               {t('dev.labelManagementTitle', {
                 defaultValue: 'Label management',
@@ -963,7 +957,7 @@ export function MailAccountsView({
               })}
             </SheetDescription>
           </SheetHeader>
-          <div className='min-h-0 min-w-0 flex-1 overflow-y-auto p-4 pb-6 lg:overflow-hidden'>
+          <div className='min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:overflow-hidden'>
             <MailLabelManager />
           </div>
         </SheetContent>
@@ -971,11 +965,11 @@ export function MailAccountsView({
 
       <Sheet open={showTemplates} onOpenChange={setShowTemplates}>
         <SheetContent
-          className='overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-4xl'
+          className='gap-0 overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-4xl'
           closeLabel={t('dev.closePanel', { defaultValue: 'Close' })}
           side='right'
         >
-          <SheetHeader className='shrink-0 border-b bg-muted/20 pr-14'>
+          <SheetHeader className='shrink-0 border-b pr-12'>
             <SheetTitle>
               {t('dev.templateManagementTitle', {
                 defaultValue: 'Template management',
@@ -988,7 +982,7 @@ export function MailAccountsView({
               })}
             </SheetDescription>
           </SheetHeader>
-          <div className='min-h-0 min-w-0 flex-1 overflow-y-auto p-4 pb-6 lg:overflow-hidden'>
+          <div className='min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:overflow-hidden'>
             <MailTemplateManager />
           </div>
         </SheetContent>
@@ -1002,11 +996,11 @@ export function MailAccountsView({
         }}
       >
         <SheetContent
-          className='overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-4xl'
+          className='gap-0 overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-4xl'
           closeLabel={t('dev.closePanel', { defaultValue: 'Close' })}
           side='right'
         >
-          <SheetHeader className='shrink-0 border-b bg-muted/20 pr-14'>
+          <SheetHeader className='shrink-0 border-b pr-12'>
             <SheetTitle>
               {t('dev.signatureManagementTitle', {
                 defaultValue: 'Signature management',
@@ -1019,12 +1013,8 @@ export function MailAccountsView({
             </SheetDescription>
           </SheetHeader>
 
-          <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 pb-6 lg:overflow-hidden'>
-            {error ? (
-              <div className='mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'>
-                {error}
-              </div>
-            ) : null}
+          <div className='flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:overflow-hidden'>
+            <MailFormError message={error} />
             {accounts.length === 0 ? (
               <EmptyState
                 description={t('dev.connectedAccountsEmptyDescription', {
@@ -1073,148 +1063,71 @@ export function MailAccountsView({
         }}
       />
 
-      <Dialog
+      <MailConfirmDialog
+        busy={updatingAccountId !== undefined}
+        busyLabel={t('settings.accounts.deactivating', {
+          defaultValue: 'Deactivating…',
+        })}
+        cancelLabel={t('settings.accounts.deactivateCancel', {
+          defaultValue: 'Cancel',
+        })}
+        confirmLabel={t('settings.accounts.deactivateConfirm', {
+          defaultValue: 'Deactivate account',
+        })}
+        description={t('settings.accounts.deactivateDescription', {
+          defaultValue:
+            'This account will stop synchronizing and sending mail and will be hidden from the Mail center. Synchronized mail will remain available in Mail management. You can activate the account again later.',
+        })}
+        error={error}
+        onCancel={() => {
+          setAccountToDeactivate(undefined);
+          setError(undefined);
+        }}
+        onConfirm={() => {
+          if (accountToDeactivate)
+            updateAccount(accountToDeactivate, { status: 'suspended' });
+        }}
         open={accountToDeactivate !== undefined}
-        onOpenChange={(open) => {
-          if (!open && updatingAccountId === undefined) {
-            setAccountToDeactivate(undefined);
-            setError(undefined);
-          }
-        }}
+        title={t('settings.accounts.deactivateTitle', {
+          defaultValue: 'Deactivate mail account?',
+        })}
       >
-        <DialogContent
-          closeLabel={t('dev.closePanel', { defaultValue: 'Close' })}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {t('settings.accounts.deactivateTitle', {
-                defaultValue: 'Deactivate mail account?',
-              })}
-            </DialogTitle>
-            <DialogDescription>
-              {t('settings.accounts.deactivateDescription', {
-                defaultValue:
-                  'This account will stop synchronizing and sending mail and will be hidden from the Mail center. Synchronized mail will remain available in Mail management. You can activate the account again later.',
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <p className='text-sm font-medium wrap-anywhere'>
-            {accountToDeactivate?.address}
-          </p>
-          {error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
-            </p>
-          ) : null}
-          <DialogFooter>
-            <Button
-              disabled={updatingAccountId !== undefined}
-              onClick={() => {
-                setAccountToDeactivate(undefined);
-                setError(undefined);
-              }}
-              type='button'
-              variant='outline'
-            >
-              {t('settings.accounts.deactivateCancel', {
-                defaultValue: 'Cancel',
-              })}
-            </Button>
-            <Button
-              disabled={updatingAccountId !== undefined}
-              onClick={() => {
-                if (accountToDeactivate && updatingAccountId === undefined) {
-                  updateAccount(accountToDeactivate, { status: 'suspended' });
-                }
-              }}
-              type='button'
-            >
-              {updatingAccountId !== undefined
-                ? t('settings.accounts.deactivating', {
-                    defaultValue: 'Deactivating…',
-                  })
-                : t('settings.accounts.deactivateConfirm', {
-                    defaultValue: 'Deactivate account',
-                  })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <p className='text-sm font-medium wrap-anywhere'>
+          {accountToDeactivate?.address}
+        </p>
+      </MailConfirmDialog>
 
-      <Dialog
+      <MailConfirmDialog
+        busy={removingAccountId !== undefined}
+        busyLabel={t('settings.accounts.removing', {
+          defaultValue: 'Removing…',
+        })}
+        cancelLabel={t('settings.accounts.removeCancel', {
+          defaultValue: 'Cancel',
+        })}
+        confirmLabel={t('settings.accounts.removeConfirm', {
+          defaultValue: 'Remove account',
+        })}
+        description={t('settings.accounts.removeDescription', {
+          defaultValue:
+            'This will delete synchronized mail, folders, signatures, sync records, and authorization data stored in this app. It will not delete mail from your provider.',
+        })}
+        destructive
+        error={error}
+        onCancel={() => {
+          setAccountToRemove(undefined);
+          setError(undefined);
+        }}
+        onConfirm={confirmRemoveAccount}
         open={accountToRemove !== undefined}
-        onOpenChange={(open) => {
-          if (!open) {
-            setAccountToRemove(undefined);
-            setError(undefined);
-          }
-        }}
+        title={t('settings.accounts.removeTitle', {
+          defaultValue: 'Remove mail account?',
+        })}
       >
-        <DialogContent
-          closeLabel={t('dev.closePanel', { defaultValue: 'Close' })}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {t('settings.accounts.removeTitle', {
-                defaultValue: 'Remove mail account?',
-              })}
-            </DialogTitle>
-            <DialogDescription>
-              {t('settings.accounts.removeDescription', {
-                defaultValue:
-                  'This will delete synchronized mail, folders, signatures, sync records, and authorization data stored in this app. It will not delete mail from your provider.',
-              })}
-            </DialogDescription>
-          </DialogHeader>
-
-          {accountToRemove ? (
-            <div className='rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm'>
-              <p className='font-medium wrap-anywhere'>
-                {accountToRemove.address}
-              </p>
-              <p className='mt-1 text-muted-foreground'>
-                {t('settings.accounts.removeLocalDataNotice', {
-                  defaultValue:
-                    'Only this application’s local account data will be removed.',
-                })}
-              </p>
-            </div>
-          ) : null}
-
-          {error ? (
-            <p className='rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'>
-              {error}
-            </p>
-          ) : null}
-
-          <DialogFooter>
-            <Button
-              disabled={removingAccountId !== undefined}
-              onClick={() => setAccountToRemove(undefined)}
-              type='button'
-              variant='outline'
-            >
-              {t('settings.accounts.removeCancel', {
-                defaultValue: 'Cancel',
-              })}
-            </Button>
-            <Button
-              disabled={removingAccountId !== undefined}
-              onClick={confirmRemoveAccount}
-              type='button'
-              variant='destructive'
-            >
-              {removingAccountId !== undefined
-                ? t('settings.accounts.removing', {
-                    defaultValue: 'Removing…',
-                  })
-                : t('settings.accounts.removeConfirm', {
-                    defaultValue: 'Remove account',
-                  })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <p className='text-sm font-medium wrap-anywhere'>
+          {accountToRemove?.address}
+        </p>
+      </MailConfirmDialog>
     </PageContainer>
   );
 }
@@ -1234,11 +1147,13 @@ function AccountCell({
   return (
     <div className='grid min-w-0 gap-2'>
       <div className='flex min-w-0 items-center gap-3'>
-        <span className='grid size-10 shrink-0 place-items-center rounded-xl border bg-muted/30 text-muted-foreground'>
-          <Mail aria-hidden='true' className='size-5' />
+        <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground'>
+          <Mail aria-hidden='true' className='size-4' />
         </span>
         <div className='min-w-0'>
-          <p className='truncate font-semibold'>{account.address}</p>
+          <p className='truncate font-medium' title={account.address}>
+            {account.address}
+          </p>
           {account.displayName ? (
             <p className='truncate text-xs text-muted-foreground'>
               {account.displayName}
@@ -1246,13 +1161,15 @@ function AccountCell({
           ) : null}
           {account.syncFolderIds?.length === 0 &&
           account.status === 'active' ? (
-            <button
-              className='mt-1 text-left text-xs font-medium text-amber-700 underline-offset-2 hover:underline dark:text-amber-400'
+            <Button
+              className='-ml-2 text-(--status-warning)'
               onClick={() => onChooseFolders(account)}
+              size='xs'
               type='button'
+              variant='link'
             >
               {chooseFoldersLabel}
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -1291,41 +1208,30 @@ function AccountActions({
         // replaces it.
         disabled={account.status !== 'active'}
         onClick={() => onSync(account)}
+        size='sm'
         type='button'
-        variant={account.syncFolderIds?.length === 0 ? 'default' : 'outline'}
+        variant='outline'
       >
         {syncLabel}
       </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={moreLabel}
-          render={
-            <Button
-              size='icon'
-              title={moreLabel}
-              type='button'
-              variant='ghost'
-            />
-          }
-        >
-          <MoreHorizontal aria-hidden='true' />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' className='w-auto min-w-40'>
-          <DropdownMenuItem
-            disabled={busy}
-            onClick={() => onToggleStatus(account)}
-          >
-            {toggleStatusLabel}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={busy}
-            onClick={() => onRemove(account)}
-            variant='destructive'
-          >
-            {removeLabel}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <RowActions
+        actions={[
+          {
+            key: 'toggle',
+            label: toggleStatusLabel,
+            disabled: busy,
+            onClick: () => onToggleStatus(account),
+          },
+          {
+            key: 'remove',
+            label: removeLabel,
+            destructive: true,
+            disabled: busy,
+            onClick: () => onRemove(account),
+          },
+        ]}
+        label={moreLabel}
+      />
     </div>
   );
 }
@@ -1339,10 +1245,10 @@ function SyncProgress({
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   return (
-    <div className='flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 px-4 py-3 text-sm'>
+    <div className='flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm'>
       <MailStatusBadge
         label={t(`status.sync.${run.status}`, { defaultValue: run.status })}
-        tone={syncStatusTone(run.status)}
+        tone={syncRunTone(run.status)}
       />
       <span>
         {t('settings.accounts.syncProgress', {
@@ -1362,21 +1268,8 @@ function accountStatusTone(status: MailAccountView['status']): MailStatusTone {
   if (status === 'active') return 'success';
   if (status === 'connecting') return 'info';
   if (status === 'reauthorizationRequired') return 'warning';
-  return 'danger';
-}
-
-function syncStatusTone(status: MailSyncRunView['status']): MailStatusTone {
-  if (status === 'completed') return 'success';
-  if (status === 'failed' || status === 'cancelled') return 'danger';
-  return 'info';
-}
-
-function LoadingState({ label }: { readonly label: string }): ReactElement {
-  return (
-    <div className='rounded-xl border border-dashed bg-muted/20 p-8 text-center text-sm text-muted-foreground'>
-      {label}
-    </div>
-  );
+  if (status === 'revoked') return 'danger';
+  return 'neutral';
 }
 
 function EmptyState({
@@ -1389,11 +1282,16 @@ function EmptyState({
   readonly action?: ReactElement;
 }): ReactElement {
   return (
-    <div className='rounded-xl border border-dashed bg-muted/20 p-8 text-center'>
-      <p className='font-medium'>{title}</p>
-      <p className='mt-1 text-sm text-muted-foreground'>{description}</p>
-      {action ? <div className='mt-4 flex justify-center'>{action}</div> : null}
-    </div>
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant='icon'>
+          <Mail aria-hidden='true' />
+        </EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+      {action ? <EmptyContent>{action}</EmptyContent> : null}
+    </Empty>
   );
 }
 

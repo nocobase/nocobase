@@ -8,6 +8,7 @@ import {
   MailStatusBadge,
   type MailStatusTone,
 } from '../../components/mail-status-badge.js';
+import { TabError } from '../../components/mail-tab-error.js';
 import { MailTablePagination } from '../../components/mail-table-pagination.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -19,7 +20,6 @@ import {
 import { useMailLogPage } from '../../hooks/use-mail-log-page.js';
 import { formatMailDateTime } from '../../lib/mail-format.js';
 import { mailProviderLabel } from '../../lib/mail-provider-label.js';
-import { cn } from '../../lib/utils.js';
 import {
   mailAdminAccountStatus,
   type MailAdminAccountView,
@@ -29,7 +29,7 @@ import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
 import { useProviderTitle } from './hooks.js';
 import { MAIL_ADMIN_ACCOUNT_STATUSES } from './model.js';
-import { TabError } from '../../components/mail-tab-error.js';
+import { StatusFilter } from './shared.js';
 
 const STATUS_TONES: Readonly<Record<string, MailStatusTone>> = {
   active: 'success',
@@ -114,52 +114,35 @@ export function AccountsTab({
   const providers = (overview?.providers ?? []).filter(
     (item) => item.source === 'config',
   );
-  const all = Object.values(statusCounts).reduce(
-    (sum, count) => sum + count,
-    0,
-  );
   const filtered = Boolean(status || provider || query.trim());
   return (
     <div className='space-y-4'>
-      <div
-        aria-label={t('pages.settings.accounts.status', {
-          defaultValue: 'Status',
-        })}
-        className='flex flex-wrap gap-2'
-        role='group'
-      >
-        {(['', ...MAIL_ADMIN_ACCOUNT_STATUSES] as const).map((value) => {
-          const count = value ? (statusCounts[value] ?? 0) : all;
-          if (value && !count && status !== value) return null;
-          const selected = status === value;
-          return (
-            <Button
-              aria-pressed={selected}
-              className='rounded-full'
-              key={value || 'all'}
-              onClick={() => setStatus(value)}
-              size='sm'
-              variant={selected ? 'default' : 'outline'}
-            >
-              {value
-                ? t(`pages.settings.accounts.statuses.${value}`, {
-                    defaultValue: value,
-                  })
-                : t('pages.settings.accounts.filter.all', {
-                    defaultValue: 'All',
-                  })}
-              <span
-                className={cn(
-                  'rounded-full px-1.5 text-xs tabular-nums',
-                  selected ? 'bg-primary-foreground/20' : 'bg-muted',
-                )}
-              >
-                {count}
-              </span>
-            </Button>
-          );
-        })}
-      </div>
+      <StatusFilter
+        label={t('pages.settings.accounts.status', { defaultValue: 'Status' })}
+        onChange={setStatus}
+        options={[
+          {
+            value: '',
+            label: t('pages.settings.accounts.filter.all', {
+              defaultValue: 'All',
+            }),
+            count: Object.values(statusCounts).reduce(
+              (sum, count) => sum + count,
+              0,
+            ),
+          },
+          ...MAIL_ADMIN_ACCOUNT_STATUSES.filter(
+            (value) => statusCounts[value] || value === status,
+          ).map((value) => ({
+            value,
+            label: t(`pages.settings.accounts.statuses.${value}`, {
+              defaultValue: value,
+            }),
+            count: statusCounts[value] ?? 0,
+          })),
+        ]}
+        value={status}
+      />
       <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
         <InputGroup className='sm:w-72'>
           <InputGroupAddon>
@@ -221,7 +204,6 @@ export function AccountsTab({
               setQuery('');
               setSearch('');
             }}
-            size='sm'
             variant='ghost'
           >
             {t('pages.settings.clearFilters', {

@@ -22,38 +22,40 @@ export const RUNTIME_ENVIRONMENT_VARIABLES = {
   jobs: 'MAIL_JOBS',
 } as const;
 
-/** The runtime settings the page edits, with the label of each input and the bounds the server accepts. */
-export const RUNTIME_FORM_FIELDS = [
+/** The numbers among the runtime settings, with their labels and units and the bounds the server accepts. */
+export const RUNTIME_NUMBER_FIELDS = [
   {
     key: 'automaticSyncIntervalMinutes',
-    label: 'automaticSyncIntervalInput',
+    label: 'automaticSyncInterval',
+    unit: 'minutesUnit',
     min: 1,
     max: 10_080,
   },
-  { key: 'syncBatchSize', label: 'syncBatchSize', min: 1, max: 200 },
-  { key: 'logRetentionDays', label: 'logRetentionInput', min: 0, max: 3650 },
+  {
+    key: 'syncBatchSize',
+    label: 'syncBatchSize',
+    unit: 'messagesUnit',
+    min: 1,
+    max: 200,
+  },
+  {
+    key: 'logRetentionDays',
+    label: 'logRetention',
+    unit: 'daysUnit',
+    min: 0,
+    max: 3650,
+  },
 ] as const;
 
-/** The groups the page shows the runtime settings in, each with its own form. */
+/** The groups the page shows the runtime settings in. */
 export type RuntimeGroup = 'sync' | 'push' | 'oauth';
 
-/** Whether any setting of the group can be changed here. */
-export function runtimeGroupEditable(
+/** Whether push can be switched here: it takes an address and a secret, which have to be set or editable. */
+export function canSwitchPush(
   runtime: MailSettingsOverview['runtime'],
-  group: RuntimeGroup,
 ): boolean {
-  if (group === 'sync')
-    return RUNTIME_FORM_FIELDS.some(({ key }) => runtime[key].editable);
-  if (group === 'oauth') return runtime.oauthReturnUrl.editable === true;
-  // Kept on by the deployment, its address and secret may still be changed here.
-  if (!runtime.pushEnabled.editable)
-    return (
-      runtime.pushEnabled.value &&
-      (runtime.pushWebhookUrl.editable === true ||
-        runtime.pushWebhookSecretConfigured.editable === true)
-    );
-  // The switch takes an address and a secret, which have to be set or editable.
   return (
+    runtime.pushEnabled.editable === true &&
     (runtime.pushWebhookUrl.value !== null ||
       runtime.pushWebhookUrl.editable === true) &&
     (runtime.pushWebhookSecretConfigured.value ||

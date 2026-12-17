@@ -1,5 +1,5 @@
 import { useToaster } from '@nocobase/app-client';
-import { Check, Tag, Trash2 } from 'lucide-react';
+import { Check, Tag } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -12,23 +12,22 @@ import {
 import { useMailClient } from '../runtime.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { MAIL_LABEL_COLORS, mailLabelColorSwatch } from '../lib/mail-label.js';
+import { MailConfirmDialog } from './mail-confirm-dialog.js';
+import { MailFormError } from './mail-form-error.js';
 import { MailLabelTag } from './mail-label-tag.js';
 import { MailManagementFormActions } from './mail-management-form-actions.js';
 import { MailManagementListItem } from './mail-management-list-item.js';
 import { MailManagementListHeader } from './mail-management-list-header.js';
+import {
+  MailManagementListEmpty,
+  MailManagementListLoading,
+  MailManagementListNoMatches,
+} from './mail-management-list-state.js';
 import { matchesMailSearch } from '../lib/mail-search.js';
 import { useMailDiscardConfirm } from '../hooks/use-mail-discard-confirm.js';
 import { useReportDirty } from '../hooks/use-report-dirty.js';
 import { cn } from '../lib/utils.js';
 import { Button } from './ui/button.js';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from './ui/dialog.js';
 import { Card } from './ui/card.js';
 import { Input } from './ui/input.js';
 
@@ -69,6 +68,7 @@ export function MailLabelManager({
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string>();
   const [error, setError] = useState<string>();
   const saved = labels.find((label) => label.id === editingId);
   const baseline = saved ?? emptyDraft();
@@ -81,26 +81,24 @@ export function MailLabelManager({
     matchesMailSearch(query, label.name),
   );
 
-  const showError = useCallback(
-    (cause: unknown): void =>
-      setError(
-        mailErrorMessage(
-          cause,
-          t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
-        ),
+  const describeError = useCallback(
+    (cause: unknown): string =>
+      mailErrorMessage(
+        cause,
+        t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
       ),
     [t],
   );
 
   const refresh = useCallback((): void => {
     setLoading(true);
-    setError(undefined);
+    setLoadError(undefined);
     void mail
       .listLabels()
       .then((nextLabels) => setLabels([...nextLabels].sort(compareLabels)))
-      .catch(showError)
+      .catch((cause: unknown) => setLoadError(describeError(cause)))
       .finally(() => setLoading(false));
-  }, [mail, showError]);
+  }, [mail, describeError]);
 
   useEffect(() => {
     void Promise.resolve().then(refresh);
@@ -141,7 +139,7 @@ export function MailLabelManager({
           title: t('personal.labelSaved', { defaultValue: 'Label saved' }),
         });
       })
-      .catch(showError)
+      .catch((cause: unknown) => setError(describeError(cause)))
       .finally(() => setBusy(false));
   };
 
@@ -157,14 +155,7 @@ export function MailLabelManager({
         if (editingId === label.id) resetDraft();
         setLabelToDelete(undefined);
       })
-      .catch((cause: unknown) =>
-        setDeleteError(
-          mailErrorMessage(
-            cause,
-            t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
-          ),
-        ),
-      )
+      .catch((cause: unknown) => setDeleteError(describeError(cause)))
       .finally(() => setBusy(false));
   };
 
@@ -175,14 +166,13 @@ export function MailLabelManager({
 
   return (
     <>
-      <div className='grid min-h-0 w-full gap-4 lg:h-full lg:grid-cols-[18rem_minmax(0,1fr)]'>
-        <Card className='flex min-h-0 flex-col overflow-hidden shadow-sm'>
+      <Card className='grid min-h-0 w-full overflow-hidden lg:h-full lg:grid-cols-[18rem_minmax(0,1fr)]'>
+        <section className='flex min-h-0 min-w-0 flex-col'>
           <MailManagementListHeader
             clearSearchLabel={t('personal.clearSearch', {
               defaultValue: 'Clear search',
             })}
             count={labels.length}
-            icon={<Tag aria-hidden='true' className='size-4' />}
             newDisabled={busy}
             newLabel={t('labels.new', { defaultValue: 'New label' })}
             onNew={() => discard.confirm(resetDraft)}
@@ -194,40 +184,31 @@ export function MailLabelManager({
             title={t('labels.list', { defaultValue: 'Labels' })}
           />
 
-          {error ? (
-            <p className='border-b border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive'>
-              {error}
-            </p>
-          ) : null}
-
-          {loading ? (
-            <p className='p-4 text-sm text-muted-foreground'>
-              {t('labels.loading', { defaultValue: 'Loading labels…' })}
-            </p>
-          ) : labels.length === 0 ? (
-            <div className='grid min-h-48 place-items-center p-4 text-center'>
-              <div>
-                <span className='mx-auto grid size-10 place-items-center rounded-full bg-muted text-muted-foreground'>
-                  <Tag aria-hidden='true' className='size-4' />
-                </span>
-                <p className='mt-3 text-sm font-medium'>
-                  {t('labels.empty', { defaultValue: 'No labels yet.' })}
-                </p>
-                <p className='mt-1 text-xs text-muted-foreground'>
-                  {t('labels.emptyHint', {
-                    defaultValue: 'Create one to organize messages visually.',
-                  })}
-                </p>
-              </div>
+          {loadError ? (
+            <div className='px-3 pb-3'>
+              <MailFormError message={loadError} />
             </div>
+          ) : null}
+          {loading && labels.length === 0 ? (
+            <MailManagementListLoading
+              label={t('labels.loading', { defaultValue: 'Loading labels…' })}
+            />
+          ) : labels.length === 0 ? (
+            <MailManagementListEmpty
+              description={t('labels.emptyHint', {
+                defaultValue: 'Create one to organize messages visually.',
+              })}
+              icon={<Tag aria-hidden='true' />}
+              title={t('labels.empty', { defaultValue: 'No labels yet.' })}
+            />
           ) : visibleLabels.length === 0 ? (
-            <p className='p-4 text-sm text-muted-foreground'>
+            <MailManagementListNoMatches>
               {t('pages.settings.noMatches', { defaultValue: 'No matches' })}
-            </p>
+            </MailManagementListNoMatches>
           ) : (
             <div
               aria-label={t('labels.list', { defaultValue: 'Labels' })}
-              className='min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain'
+              className='flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-3 pb-3'
               role='region'
             >
               {visibleLabels.map((label) => (
@@ -242,133 +223,128 @@ export function MailLabelManager({
                       discard.confirm(() => edit(label));
                   }}
                   selected={editingId === label.id}
-                  actions={
-                    <Button
-                      aria-label={t('labels.deleteAction', {
-                        name: label.name,
-                        defaultValue: `Delete ${label.name}`,
-                      })}
-                      size='icon-sm'
-                      disabled={busy}
-                      onClick={() => {
+                  actions={[
+                    {
+                      key: 'delete',
+                      label: t('labels.delete', {
+                        defaultValue: 'Delete label',
+                      }),
+                      destructive: true,
+                      disabled: busy,
+                      onClick: () => {
                         setDeleteError(undefined);
                         setLabelToDelete(label);
-                      }}
-                      type='button'
-                      variant='ghost'
-                    >
-                      <Trash2 aria-hidden='true' />
-                    </Button>
-                  }
+                      },
+                    },
+                  ]}
+                  actionsLabel={t('personal.actionsFor', {
+                    name: label.name,
+                    defaultValue: `Actions for ${label.name}`,
+                  })}
                 >
                   <MailLabelTag label={label} size='md' />
                 </MailManagementListItem>
               ))}
             </div>
           )}
-        </Card>
+        </section>
 
-        <Card className='min-h-0 space-y-5 overflow-y-auto p-5 shadow-sm'>
-          <div className='flex items-start justify-between gap-3'>
-            <div>
-              <p className='text-xs font-medium tracking-wide text-muted-foreground uppercase'>
-                {t('labels.formEyebrow', { defaultValue: 'Label setup' })}
-              </p>
-              <h2 className='mt-1 font-semibold'>
-                {t(editingId ? 'labels.edit' : 'labels.new', {
-                  defaultValue: editingId ? 'Edit label' : 'New label',
+        <section className='flex min-h-0 min-w-0 flex-col border-t lg:border-t-0 lg:border-l'>
+          <div className='min-h-0 flex-1 space-y-5 overflow-y-auto p-4'>
+            <h2 className='text-base font-semibold'>
+              {t(editingId ? 'labels.edit' : 'labels.new', {
+                defaultValue: editingId ? 'Edit label' : 'New label',
+              })}
+            </h2>
+            <MailFormError message={error} />
+
+            <div className='grid gap-2'>
+              <label className='text-sm font-medium' htmlFor='mail-label-name'>
+                {t('labels.name', { defaultValue: 'Label name' })}
+              </label>
+              <Input
+                disabled={busy}
+                id='mail-label-name'
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    name: event.target.value,
+                  }))
+                }
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') save();
+                }}
+                placeholder={t('labels.namePlaceholder', {
+                  defaultValue: 'e.g. Customers',
                 })}
-              </h2>
+                value={draft.name}
+              />
             </div>
-          </div>
 
-          <div className='grid gap-2'>
-            <label className='text-sm font-medium' htmlFor='mail-label-name'>
-              {t('labels.name', { defaultValue: 'Label name' })}
-            </label>
-            <Input
-              disabled={busy}
-              id='mail-label-name'
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  name: event.target.value,
-                }))
-              }
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') save();
-              }}
-              placeholder={t('labels.namePlaceholder', {
-                defaultValue: 'e.g. Customers',
-              })}
-              value={draft.name}
-            />
-          </div>
-
-          <fieldset>
-            <legend className='mb-2 text-sm font-medium'>
-              {t('labels.color', { defaultValue: 'Color' })}
-            </legend>
-            <div className='flex flex-wrap gap-2'>
-              {MAIL_LABEL_COLORS.map((color) => {
-                const selected = draft.color === color;
-                return (
-                  <Button
-                    aria-label={t('labels.colorOption', {
-                      color: colorName(color),
-                      defaultValue: `Choose ${colorName(color)}`,
-                    })}
-                    aria-pressed={selected}
-                    className={cn(
-                      'h-auto w-28 justify-start gap-2 rounded-lg border-border px-2.5 py-2 text-left text-xs font-normal hover:bg-muted',
-                      selected &&
-                        'border-primary bg-primary/5 ring-2 ring-primary/20',
-                    )}
-                    disabled={busy}
-                    key={color}
-                    onClick={() =>
-                      setDraft((current) => ({ ...current, color }))
-                    }
-                    type='button'
-                    variant='ghost'
-                  >
-                    <span
-                      aria-hidden='true'
+            <fieldset>
+              <legend className='mb-2 text-sm font-medium'>
+                {t('labels.color', { defaultValue: 'Color' })}
+              </legend>
+              <div className='flex flex-wrap gap-2'>
+                {MAIL_LABEL_COLORS.map((color) => {
+                  const selected = draft.color === color;
+                  return (
+                    <Button
+                      aria-label={t('labels.colorOption', {
+                        color: colorName(color),
+                        defaultValue: `Choose ${colorName(color)}`,
+                      })}
+                      aria-pressed={selected}
                       className={cn(
-                        'size-4 shrink-0 rounded-full',
-                        mailLabelColorSwatch(color),
+                        'w-28 justify-start font-normal',
+                        selected &&
+                          'border-primary bg-primary/5 dark:border-primary',
                       )}
-                    />
-                    <span className='min-w-0 flex-1 truncate'>
-                      {colorName(color)}
-                    </span>
-                    {selected ? (
-                      <Check
+                      disabled={busy}
+                      key={color}
+                      onClick={() =>
+                        setDraft((current) => ({ ...current, color }))
+                      }
+                      type='button'
+                      variant='outline'
+                    >
+                      <span
                         aria-hidden='true'
-                        className='size-3.5 shrink-0 text-primary'
+                        className={cn(
+                          'size-4 shrink-0 rounded-full',
+                          mailLabelColorSwatch(color),
+                        )}
                       />
-                    ) : null}
-                  </Button>
-                );
-              })}
+                      <span className='min-w-0 flex-1 truncate text-left'>
+                        {colorName(color)}
+                      </span>
+                      {selected ? (
+                        <Check
+                          aria-hidden='true'
+                          className='size-3.5 shrink-0 text-primary'
+                        />
+                      ) : null}
+                    </Button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <div className='grid justify-items-start gap-2'>
+              <span className='text-sm font-medium'>
+                {t('labels.preview', { defaultValue: 'Preview' })}
+              </span>
+              <MailLabelTag
+                label={{
+                  name:
+                    draft.name.trim() ||
+                    t('labels.previewName', { defaultValue: 'Label name' }),
+                  color: draft.color,
+                }}
+                size='md'
+              />
             </div>
-          </fieldset>
-
-          <div className='rounded-xl border border-dashed bg-muted/20 p-3'>
-            <p className='mb-2 text-xs text-muted-foreground'>
-              {t('labels.preview', { defaultValue: 'Preview' })}
-            </p>
-            <MailLabelTag
-              label={{
-                name:
-                  draft.name.trim() ||
-                  t('labels.previewName', { defaultValue: 'Label name' }),
-                color: draft.color,
-              }}
-              size='md'
-            />
           </div>
-
           <MailManagementFormActions
             editing={Boolean(editingId)}
             busy={busy}
@@ -381,62 +357,31 @@ export function MailLabelManager({
             onSubmit={save}
             onCancel={resetDraft}
           />
-        </Card>
-      </div>
+        </section>
+      </Card>
 
-      <Dialog
-        onOpenChange={(open) => {
-          if (!open && !busy) setLabelToDelete(undefined);
-        }}
+      <MailConfirmDialog
+        busy={busy}
+        busyLabel={t('labels.deleting', { defaultValue: 'Deleting…' })}
+        cancelLabel={t('labels.cancel', { defaultValue: 'Cancel' })}
+        confirmLabel={t('labels.delete', { defaultValue: 'Delete label' })}
+        description={t('labels.deleteDescription', {
+          defaultValue:
+            'This deletes the label and removes it from all messages. The messages will not be deleted.',
+        })}
+        destructive
+        error={deleteError}
+        onCancel={() => setLabelToDelete(undefined)}
+        onConfirm={confirmDelete}
         open={Boolean(labelToDelete)}
+        title={t('labels.deleteTitle', { defaultValue: 'Delete label?' })}
       >
-        <DialogContent
-          closeLabel={t('labels.close', { defaultValue: 'Close' })}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {t('labels.deleteTitle', { defaultValue: 'Delete label?' })}
-            </DialogTitle>
-            <DialogDescription>
-              {t('labels.deleteDescription', {
-                defaultValue:
-                  'This deletes the label and removes it from all messages. The messages will not be deleted.',
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          {labelToDelete ? (
-            <div>
-              <MailLabelTag label={labelToDelete} size='md' />
-            </div>
-          ) : null}
-          {deleteError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {deleteError}
-            </p>
-          ) : null}
-          <DialogFooter>
-            <Button
-              disabled={busy}
-              onClick={() => setLabelToDelete(undefined)}
-              type='button'
-              variant='outline'
-            >
-              {t('labels.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={confirmDelete}
-              type='button'
-              variant='destructive'
-            >
-              <Trash2 aria-hidden='true' />
-              {busy
-                ? t('labels.deleting', { defaultValue: 'Deleting…' })
-                : t('labels.delete', { defaultValue: 'Delete label' })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        {labelToDelete ? (
+          <div>
+            <MailLabelTag label={labelToDelete} size='md' />
+          </div>
+        ) : null}
+      </MailConfirmDialog>
       {discard.dialog}
     </>
   );

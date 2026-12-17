@@ -97,7 +97,12 @@ export function MailSelect({
         {...labelling}
         size={size}
         title={title}
-        className={cn('w-full font-normal', className)}
+        className={cn(
+          'w-full font-normal',
+          // An option whose value is empty, such as "All folders", is a choice like the others.
+          chosen && 'data-placeholder:text-foreground',
+          className,
+        )}
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>

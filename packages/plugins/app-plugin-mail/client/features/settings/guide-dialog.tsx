@@ -186,13 +186,15 @@ export function MailGuideDialog({
           onValueChange={(value) => onTabChange(String(value))}
           value={current}
         >
-          <TabsList className='max-w-full overflow-x-auto' variant='line'>
-            {tabs.map((key) => (
-              <TabsTrigger key={key} value={key}>
-                {titleOf(key)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <div className='max-w-full overflow-x-auto'>
+            <TabsList>
+              {tabs.map((key) => (
+                <TabsTrigger className='flex-none px-2.5' key={key} value={key}>
+                  {titleOf(key)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
           {tabs.map((key) => {
             const guide = content(key);
             return (
@@ -280,8 +282,8 @@ function Snippet({
       <pre
         className={
           code
-            ? 'overflow-x-auto bg-foreground p-3 font-mono text-xs leading-5 text-background'
-            : 'whitespace-pre-wrap break-words p-3 font-mono text-xs leading-5'
+            ? 'overflow-x-auto bg-muted p-3 font-mono text-xs leading-relaxed'
+            : 'p-3 font-sans text-sm leading-relaxed break-words whitespace-pre-wrap'
         }
       >
         {value}

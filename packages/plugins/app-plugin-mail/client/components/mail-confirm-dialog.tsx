@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
+import { MailFormError } from './mail-form-error.js';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,12 +12,18 @@ import {
   AlertDialogTitle,
 } from './ui/alert-dialog.js';
 
-/** Asks once before a batch change, such as deleting or archiving several messages. */
+/**
+ * Asks once before a change that cannot be taken back or that reaches further than one item. A failed attempt keeps it
+ * open and shows `error`; while `busy` it cannot be closed.
+ */
 export function MailConfirmDialog({
   open,
   title,
   description,
+  children,
+  error,
   confirmLabel,
+  busyLabel,
   cancelLabel,
   destructive = false,
   busy = false,
@@ -26,7 +33,13 @@ export function MailConfirmDialog({
   readonly open: boolean;
   readonly title: string;
   readonly description?: string;
+  /** What the change applies to, such as the name of the item, between the description and the buttons. */
+  readonly children?: ReactNode;
+  /** Why the confirmed change failed. */
+  readonly error?: string;
   readonly confirmLabel: string;
+  /** Replaces `confirmLabel` while `busy`. */
+  readonly busyLabel?: string;
   readonly cancelLabel: string;
   readonly destructive?: boolean;
   readonly busy?: boolean;
@@ -47,6 +60,8 @@ export function MailConfirmDialog({
             <AlertDialogDescription>{description}</AlertDialogDescription>
           ) : null}
         </AlertDialogHeader>
+        {children}
+        <MailFormError message={error} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
@@ -54,7 +69,7 @@ export function MailConfirmDialog({
             onClick={onConfirm}
             variant={destructive ? 'destructive' : 'default'}
           >
-            {confirmLabel}
+            {busy ? (busyLabel ?? confirmLabel) : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

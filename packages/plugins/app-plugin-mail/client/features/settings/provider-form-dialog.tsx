@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
 
 import { MailSelect } from '../../components/mail-select.js';
@@ -201,9 +201,13 @@ export function ProviderFormDialog({
           <FieldGroup className='gap-4'>
             {error ? (
               <p
-                className='rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'
+                className='flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2.5 text-sm text-destructive'
                 role='alert'
               >
+                <TriangleAlert
+                  aria-hidden='true'
+                  className='mt-0.5 size-4 shrink-0'
+                />
                 {error}
               </p>
             ) : null}

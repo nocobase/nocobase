@@ -22,13 +22,9 @@ const idID: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Paginasi',
-    page: 'Halaman {{page}} · {{pageSize}} per halaman',
     total: 'Catatan {{count}}',
     pageSize: 'Baris per halaman',
-    perPage: '{{count}} per halaman',
     selectPage: 'Halaman {{page}}',
-    jumpTo: 'Buka halaman',
-    go: 'Pergi',
     pageOf: 'Halaman {{page}} dari {{pageCount}}',
     firstPage: 'Halaman pertama',
     lastPage: 'Halaman terakhir',
@@ -59,9 +55,6 @@ const idID: LocaleResource<typeof enUS> = {
     filter: 'Filter',
     loadingConversation: 'Memuat percakapan…',
     noMatchingAccounts: 'Tidak ada akun yang cocok',
-    participantHint: 'Menampilkan email yang dikirim atau diterima orang ini.',
-    participantDomainHint:
-      'Masukkan alamat lengkap, atau @domain untuk semua orang di domain itu.',
     removeParticipantFilter: 'Hapus filter peserta {{value}}',
     selectMessageHint:
       'Pilih percakapan dari daftar, atau gunakan Filter untuk mempersempitnya.',
@@ -125,7 +118,6 @@ const idID: LocaleResource<typeof enUS> = {
     keepEditing: 'Teruslah mengedit',
     closeDraftTitle: 'Tutup pesan ini?',
     discardChanges: 'Buang perubahan yang belum disimpan',
-    dismiss: 'Singkirkan',
     accepted: 'Pesan antri untuk dikirim.',
     loadedCount: '{{count}} dimuat',
     mailboxNavigation: 'Kotak surat dan folder',
@@ -183,8 +175,8 @@ const idID: LocaleResource<typeof enUS> = {
     archive: 'Arsipkan',
     delete: 'Hapus',
     permanentlyDelete: 'Hapus secara permanen',
-    permanentlyDeleteConfirm:
-      'Hapus pesan ini secara permanen? Tindakan ini tidak dapat dibatalkan.',
+    permanentlyDeleteConfirm: 'Hapus pesan ini secara permanen?',
+    permanentlyDeleteDescription: 'Tindakan ini tidak dapat dibatalkan.',
     download: 'Unduh',
     downloadOriginal: 'Unduh pesan asli',
     downloadOriginalFailed: 'Pesan asli tidak dapat diunduh.',
@@ -249,7 +241,9 @@ const idID: LocaleResource<typeof enUS> = {
       removeLink: 'Hapus tautan',
       invalidAddress: 'Masukkan alamat yang diawali https://.',
     },
-    scheduledAt: 'Kirim nanti (opsional)',
+    scheduledAt: 'Waktu pengiriman',
+    scheduledTime: 'Jam',
+    scheduledAtPast: 'Pilih waktu pengiriman di masa mendatang.',
     scheduleSendToggle: 'Jadwalkan pengiriman',
     scheduledAtRequired: 'Pilih waktu pengiriman.',
     cancel: 'Batal',
@@ -298,15 +292,13 @@ const idID: LocaleResource<typeof enUS> = {
     template: 'Templat',
     defaultSignature: 'Tanda tangan bawaan',
     noSignature: 'Tidak ada tanda tangan',
-    templateReplaceConfirm:
-      'Ini menggantikan subjek dan isi pesan yang ada. Melanjutkan?',
+    templateReplaceConfirm: 'Ganti subjek dan isi pesan yang ada?',
   },
   templates: {
     list: 'Templat',
     loading: 'Memuat templat…',
     empty: 'Belum ada templat.',
     emptyHint: 'Buat templat untuk digunakan kembali di editor email.',
-    formEyebrow: 'Penyiapan templat',
     new: 'Templat baru',
     edit: 'Edit templat',
     name: 'Nama templat',
@@ -315,8 +307,6 @@ const idID: LocaleResource<typeof enUS> = {
     deleteDescription:
       'Ini menghapus template secara permanen. Tindakan ini tidak dapat dibatalkan.',
     deleting: 'Menghapus…',
-    close: 'Tutup',
-    deleteAction: 'Hapus {{name}}',
     add: 'Tambahkan templat',
     save: 'Simpan templat',
     cancel: 'Batal',
@@ -329,7 +319,6 @@ const idID: LocaleResource<typeof enUS> = {
     loading: 'Memuat label…',
     empty: 'Belum ada label.',
     emptyHint: 'Buat satu untuk mengatur pesan secara visual.',
-    formEyebrow: 'Pengaturan label',
     new: 'Label baru',
     edit: 'Sunting label',
     name: 'Nama label',
@@ -346,11 +335,9 @@ const idID: LocaleResource<typeof enUS> = {
     deleting: 'Menghapus…',
     delete: 'Hapus label',
     editAction: 'Sunting {{name}}',
-    deleteAction: 'Hapus {{name}}',
     deleteTitle: 'Hapus label?',
     deleteDescription:
       'Ini akan menghapus label dan menghapusnya dari semua pesan. Pesan-pesan tersebut tidak akan dihapus.',
-    close: 'Tutup',
     colors: {
       slate: 'Batu Tulis',
       red: 'Merah',
@@ -386,7 +373,7 @@ const idID: LocaleResource<typeof enUS> = {
     goToAccounts: 'Buka Akun',
     signaturesNeedAccount:
       'Tanda tangan dimiliki oleh akun email. Hubungkan akun terlebih dahulu.',
-    moreActions: 'Tindakan lainnya',
+    actionsFor: 'Tindakan untuk {{name}}',
     showPassword: 'Tampilkan kata sandi',
     hidePassword: 'Sembunyikan kata sandi',
   },
@@ -397,9 +384,6 @@ const idID: LocaleResource<typeof enUS> = {
       'Akun terhubung. Pilih folder yang disinkronkan untuk mulai mengimpor pesan. Sinkronisasi awal mungkin memerlukan waktu; lihat progresnya di log sinkronisasi.',
     authorizationFailure: 'Akun email tidak dapat dihubungkan. Coba lagi.',
     initialSync: {
-      title: 'Tanggal sinkronisasi awal',
-      description:
-        'Pilih tanggal mulai sinkronisasi awal untuk akun baru. Tanggal penyimpanan setiap akun ditampilkan dalam daftar akun.',
       receivedAfter: 'Impor pesan yang diterima setelahnya',
       pickDate: 'Pilih tanggal',
     },
@@ -480,8 +464,6 @@ const idID: LocaleResource<typeof enUS> = {
       removeTitle: 'Hapus akun email?',
       removeDescription:
         'Ini akan menghapus email, folder, tanda tangan, catatan sinkronisasi, dan data otorisasi yang disinkronkan yang disimpan di aplikasi ini. Itu tidak akan menghapus email dari penyedia Anda.',
-      removeLocalDataNotice:
-        'Hanya data akun lokal aplikasi ini yang akan dihapus.',
       removeCancel: 'Batal',
       removeConfirm: 'Hapus akun',
     },
@@ -491,7 +473,6 @@ const idID: LocaleResource<typeof enUS> = {
       loading: 'Memuat tanda tangan…',
       empty: 'Belum ada tanda tangan.',
       emptyHint: 'Buat satu untuk akun email yang terhubung.',
-      formEyebrow: 'Pengaturan tanda tangan',
       new: 'Tanda tangan baru',
       edit: 'Edit tanda tangan',
       cancel: 'Batal',
@@ -511,7 +492,6 @@ const idID: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Ini menghapus tanda tangan secara permanen. Tindakan ini tidak dapat dibatalkan.',
       deleting: 'Menghapus…',
-      close: 'Tutup',
     },
     sendLogs: {
       eyebrow: 'Kotak surat',
@@ -538,8 +518,6 @@ const idID: LocaleResource<typeof enUS> = {
     accountsDescription:
       'Hubungkan dan kelola akun email Anda dan pilih kapan akan mulai menyinkronkan pesan.',
     connectedAccountsTitle: 'Akun terhubung',
-    connectedAccountsDescription:
-      'Kelola akun email dan tanggal sinkronisasi awal yang disimpan.',
     connectedAccountsEmptyDescription:
       'Pilih Hubungkan akun untuk menghubungkan kotak surat pertama Anda.',
     associateAccount: 'Hubungkan akun',

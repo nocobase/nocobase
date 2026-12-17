@@ -2,6 +2,7 @@ import { MailScheduledStatus } from './mail-scheduled-status.js';
 import {
   Archive,
   CheckSquare2,
+  Inbox,
   Mail,
   MailOpen,
   Paperclip,
@@ -29,7 +30,10 @@ import {
   formatMailAddresses,
 } from '../lib/mail-address.js';
 import { Button } from './ui/button.js';
+import { Badge } from './ui/badge.js';
 import { Checkbox } from './ui/checkbox.js';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from './ui/empty.js';
+import { Skeleton } from './ui/skeleton.js';
 import { MailLabelTag } from './mail-label-tag.js';
 
 export interface MailMessageListLabels {
@@ -120,22 +124,23 @@ export function MailMessageList({
             {labels.loading ?? 'Loading messages…'}
           </span>
           {[0, 1, 2, 3].map((row) => (
-            <div
-              key={row}
-              aria-hidden='true'
-              className='space-y-2 motion-safe:animate-pulse'
-            >
-              <div className='h-4 w-2/3 rounded bg-muted' />
-              <div className='h-3 w-full rounded bg-muted' />
-              <div className='h-3 w-4/5 rounded bg-muted' />
+            <div key={row} aria-hidden='true' className='space-y-2'>
+              <Skeleton className='h-4 w-2/3' />
+              <Skeleton className='h-3 w-full' />
+              <Skeleton className='h-3 w-4/5' />
             </div>
           ))}
         </div>
       ) : null}
       {rows.length === 0 && !loading ? (
-        <p className='p-8 text-center text-sm text-muted-foreground'>
-          {labels.empty}
-        </p>
+        <Empty className='h-full'>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <Inbox aria-hidden='true' />
+            </EmptyMedia>
+            <EmptyTitle>{labels.empty}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       ) : null}
       <div className='divide-y'>
         {rows.map((row) => {
@@ -158,7 +163,7 @@ export function MailMessageList({
             <div
               className={cn(
                 'group/row relative flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/60',
-                selected && 'bg-primary/5 hover:bg-primary/10',
+                selected && 'bg-accent hover:bg-accent',
                 checked && !selected && 'bg-muted/50',
               )}
               data-slot='mail-message-row'
@@ -249,28 +254,29 @@ export function MailMessageList({
                   ) : null}
                   <div className='mt-1 flex items-center gap-2'>
                     {/* The row's open control spans the whole row; the checkbox and quick actions sit above it. */}
-                    <button
+                    <Button
                       aria-current={selected ? 'true' : undefined}
                       className={cn(
-                        'min-w-0 flex-1 truncate text-left text-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset',
-                        !message.read && 'font-medium',
+                        'block h-auto min-w-0 flex-1 cursor-pointer truncate rounded-none border-0 p-0 text-left text-foreground no-underline after:absolute after:inset-0 hover:no-underline focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset active:not-aria-[haspopup]:translate-y-0',
+                        message.read && 'font-normal',
                       )}
                       data-slot='mail-message-row-open'
                       onClick={() => onSelect(message)}
                       type='button'
+                      variant='link'
                     >
                       {subject}
-                    </button>
+                    </Button>
                     {subjectCount > 1 ? (
-                      <span
+                      <Badge
+                        variant='secondary'
                         aria-label={
                           labels.subjectCount?.(subjectCount) ??
                           `${subjectCount} messages in this conversation`
                         }
-                        className='shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary'
                       >
                         {subjectCount}
-                      </span>
+                      </Badge>
                     ) : null}
                     {message.hasAttachments ? (
                       <Paperclip
@@ -309,7 +315,7 @@ export function MailMessageList({
                       aria-label={t('workspace.accountOfMessage', {
                         defaultValue: 'Account',
                       })}
-                      className='mt-1 truncate text-xs text-muted-foreground/80'
+                      className='mt-1 truncate text-xs text-muted-foreground'
                       data-slot='mail-message-row-account'
                       title={accountName}
                     >
@@ -403,7 +409,7 @@ function RowQuickActions({
     });
   return (
     <div
-      className='absolute end-3 top-2 z-10 flex items-center gap-0.5 rounded-md border bg-background p-0.5 opacity-0 shadow-sm transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:hidden'
+      className='absolute end-3 top-2 z-10 flex items-center gap-0.5 rounded-lg border bg-background p-0.5 opacity-0 shadow-sm transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:hidden'
       aria-busy={running || undefined}
       data-slot='mail-message-row-actions'
     >
