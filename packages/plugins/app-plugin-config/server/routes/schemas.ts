@@ -147,10 +147,10 @@ export const ConfigAppearanceAssetSchema: z.ZodType<{ readonly url: string }> =
     .object({
       url: z.string().meta({
         description:
-          'The image as a path from the application mount point, such as `/api/config/appearance/assets/<uuid>.png`, to save as a logo or the browser tab icon.',
+          'The image as a path from the application mount point, such as `/api/config/appearance/images/<uuid>.png`, to save as a logo or the browser tab icon.',
       }),
     })
-    .meta({ ref: 'ConfigAppearanceAsset' });
+    .meta({ ref: 'ConfigAppearanceImage' });
 
 // The application's own configuration declares which values it accepts and checks them on every write.
 const textInput = z.string().max(100_000).nullable().optional();

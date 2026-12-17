@@ -125,8 +125,8 @@ export function matchesSignature(
 }
 
 /**
- * `POST /api/config/appearance/assets` stores a brand image on the application's default disk, and
- * `GET /api/config/appearance/assets/:file` serves it to anyone, signed in or not: the sign-in page, the browser tab and
+ * `POST /api/config/appearance/images` stores a brand image on the application's default disk, and
+ * `GET /api/config/appearance/images/:file` serves it to anyone, signed in or not: the sign-in page, the browser tab and
  * other sites showing a shared link all load it. The images are never deleted here, so a value saved earlier, a draft
  * thrown away or a cached page keeps its picture.
  */
@@ -155,7 +155,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         describeRoute({
           tags,
           summary: 'Upload a brand image',
-          operationId: 'configUploadAppearanceAsset',
+          operationId: 'configUploadAppearanceImage',
           description: `Stores one PNG, JPEG, WebP, SVG or ICO image of at most ${APPEARANCE_ASSET_MAX_BYTES / 1024 / 1024} MB, sent as the \`file\` field of a \`multipart/form-data\` body, on the application's default disk. The returned \`url\` is a path from the application's mount point; save it as a logo or the browser tab icon to use it. Nothing changes until it is saved, and an image is never deleted. Requires \`resource:config.appearance\` \`manage\`.`,
           requestBody: {
             required: true,
@@ -265,13 +265,13 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         describeRoute({
           tags,
           summary: 'Read a brand image',
-          operationId: 'configGetAppearanceAsset',
+          operationId: 'configGetAppearanceImage',
           // The sign-in page, the browser tab icon and other sites' link previews load it without a session.
           security: [],
           'x-agent-read-opt-out':
             'A public image the application shell shows; there is nothing for the built-in Agent to read.',
           description:
-            'Serves a brand image uploaded through `POST /api/config/appearance/assets`. Needs no session or API key. The file name never changes for other content, so the response may be cached for good; an SVG is served with a sandboxing Content Security Policy.',
+            'Serves a brand image uploaded through `POST /api/config/appearance/images`. Needs no session or API key. The file name never changes for other content, so the response may be cached for good; an SVG is served with a sandboxing Content Security Policy.',
           responses: {
             200: {
               description: 'The image.',
@@ -290,7 +290,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             },
             404: apiErrorResponse(
               404,
-              'No brand image has that name (`APPEARANCE_ASSET_NOT_FOUND`).',
+              'No brand image has that name (`APPEARANCE_IMAGE_NOT_FOUND`).',
             ),
             500: apiErrorResponse(500),
           },
@@ -309,7 +309,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           const notFound = () =>
             assetError(
               'NOT_FOUND',
-              'APPEARANCE_ASSET_NOT_FOUND',
+              'APPEARANCE_IMAGE_NOT_FOUND',
               'No brand image has this name.',
             );
           // The name is matched whole, so no other key of the disk, nor a path outside the prefix, can be asked for.

@@ -461,11 +461,11 @@ it('draws each brand image on a ground that shows it, below the mount path, and 
 
 it('uploads an image into the unsaved changes, and saves or discards it with them', async () => {
   const url =
-    '/api/config/appearance/assets/0f9a4a38-7a4e-4c8f-9a51-6b7f1c2d3e4f.png';
+    '/api/config/appearance/images/0f9a4a38-7a4e-4c8f-9a51-6b7f1c2d3e4f.png';
   const api = await open(({ method, path }) => {
     if (method === 'GET')
       return { data: view(BRAND, { uploadsEnabled: true }) };
-    if (path === 'config/appearance/assets')
+    if (path === 'config/appearance/images')
       return Response.json({ data: { url } }, { status: 201 });
     return { data: { ...view(BRAND), takesEffect: 'now' } };
   });

@@ -164,7 +164,7 @@ async function routes(
       form.append('file', file);
       body = form;
     } else body = file;
-    const response = await assets.request('/config/appearance/assets', {
+    const response = await assets.request('/config/appearance/images', {
       method: 'POST',
       body,
       ...(type ? { headers: { 'content-type': type } } : {}),
@@ -308,14 +308,16 @@ describe('brand images', () => {
     );
     expect(stored.status).toBe(201);
     const url = stored.body.data.url as string;
-    // A path from the mount point, which the shell, the tab icon and shared links resolve against the base path.
+    // A path from the mount point, which the shell, the tab icon and shared links resolve against the base path. It
+    // has no `assets` segment, which the application host would point at the build's own files.
     expect(url).toMatch(
-      /^\/api\/config\/appearance\/assets\/[0-9a-f-]{36}\.svg$/u,
+      /^\/api\/config\/appearance\/images\/[0-9a-f-]{36}\.svg$/u,
     );
+    expect(url).not.toMatch(/\/assets\//u);
     const name = url.split('/').pop()!;
     expect([...objects!.keys()]).toEqual([`appearance/${name}`]);
 
-    const served = await assets.request(`/config/appearance/assets/${name}`);
+    const served = await assets.request(`/config/appearance/images/${name}`);
     expect(served.status).toBe(200);
     expect(served.headers.get('content-type')).toBe('image/svg+xml');
     expect(served.headers.get('x-content-type-options')).toBe('nosniff');
@@ -385,7 +387,7 @@ describe('brand images', () => {
       '00000000-0000-0000-0000-000000000000.png',
     ]) {
       const response = await assets.request(
-        `/config/appearance/assets/${name}`,
+        `/config/appearance/images/${name}`,
       );
       expect(response.status).toBe(404);
     }
@@ -421,7 +423,7 @@ describe('brand images', () => {
     });
     expect(findApiDocumentSchemaProblems(document)).toEqual([]);
     expect(
-      document.paths?.['/api/config/appearance/assets/{file}']?.get?.security,
+      document.paths?.['/api/config/appearance/images/{file}']?.get?.security,
     ).toEqual([]);
   });
 });
