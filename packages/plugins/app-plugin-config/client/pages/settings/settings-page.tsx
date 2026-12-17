@@ -1,6 +1,11 @@
 /** The frame of the settings page: the heading, what the last load came to, and the bar that saves. */
 import { AlertTriangle, Info } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -34,6 +39,23 @@ function Notice({
   );
 }
 
+/** The room kept between a control being edited and the save bar floating over the page. */
+const BAR_GAP = 16;
+
+/**
+ * Scrolls a control the floating save bar covers up to just above the bar, so what is being typed stays in view. The
+ * bar is sticky, which scrolling into view does not account for, so the control's bottom scroll margin stands in for it.
+ */
+function revealAbove(bar: HTMLElement | null, target: Element | null): void {
+  if (!bar || !(target instanceof HTMLElement) || bar.contains(target)) return;
+  const barTop = bar.getBoundingClientRect().top;
+  if (target.getBoundingClientRect().bottom <= barTop - BAR_GAP) return;
+  const previous = target.style.scrollMarginBottom;
+  target.style.scrollMarginBottom = `${window.innerHeight - barTop + BAR_GAP}px`;
+  target.scrollIntoView?.({ block: 'nearest' });
+  target.style.scrollMarginBottom = previous;
+}
+
 export function SettingsPage({
   title,
   editor,
@@ -53,8 +75,15 @@ export function SettingsPage({
       {t('page.retry')}
     </Button>
   );
-  const saveBar = editor.changes > 0 && (
+  const bar = useRef<HTMLDivElement>(null);
+  const barShown = editor.changes > 0;
+  // The bar appears with the first change, over the control that made it when that control is near the foot of the page.
+  useLayoutEffect(() => {
+    if (barShown) revealAbove(bar.current, document.activeElement);
+  }, [barShown]);
+  const saveBar = barShown && (
     <div
+      ref={bar}
       data-save-bar
       className='sticky bottom-3 z-10 flex items-center justify-end gap-2 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg'
     >
@@ -76,7 +105,10 @@ export function SettingsPage({
     </div>
   );
   return (
-    <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
+    <section
+      className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'
+      onFocus={(event) => revealAbove(bar.current, event.target)}
+    >
       <h1 className='font-heading text-2xl font-semibold tracking-tight'>
         {title}
       </h1>
