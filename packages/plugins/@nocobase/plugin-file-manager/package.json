@@ -27,7 +27,7 @@
     "ali-oss": "^6.20.0",
     "antd": "5.x",
     "axios": "^1.7.0",
-    "cos-nodejs-sdk-v5": "^2.11.14",
+    "cos-nodejs-sdk-v5": "3.0.0",
     "koa-static": "^5.0.0",
     "mime-match": "^1.0.2",
     "mime-types": "^3.0.1",
