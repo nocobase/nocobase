@@ -1,16 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { format, parseISO } from 'date-fns';
 import { CalendarDays } from 'lucide-react';
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ComponentType,
-  type ReactElement,
-  type Ref,
-} from 'react';
+import { useId, useRef, useState, type ReactElement } from 'react';
 
 import { mailCalendarLocale } from '../lib/mail-calendar-locale.js';
 import {
@@ -21,26 +12,11 @@ import {
   type MailScheduleParts,
 } from '../lib/mail-schedule.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
+import { MailCalendar } from './mail-calendar.js';
 import { Button } from './ui/button.js';
-import { Calendar, CalendarDayButton } from './ui/calendar.js';
 import { Field, FieldError } from './ui/field.js';
 import { Input } from './ui/input.js';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js';
-
-type DayButtonProps = ComponentProps<typeof CalendarDayButton>;
-// Its remaining props, `ref` included (a plain prop in React 19), reach the underlying Button.
-const CalendarDayButtonWithRef = CalendarDayButton as ComponentType<
-  DayButtonProps & { readonly ref: Ref<HTMLButtonElement> }
->;
-
-/** The calendar's own day button attaches no ref, so arrow keys would leave the browser's focus behind. */
-function FocusedDayButton(props: DayButtonProps): ReactElement {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (props.modifiers.focused) ref.current?.focus();
-  }, [props.modifiers.focused]);
-  return <CalendarDayButtonWithRef {...props} ref={ref} />;
-}
 
 /**
  * When a message is sent: a day from a calendar and a time, reported as one local `yyyy-MM-ddTHH:mm`, or as an empty
@@ -118,10 +94,9 @@ export function MailScheduleField({
             }
           >
             <div ref={calendarRef}>
-              <Calendar
+              <MailCalendar
                 mode='single'
                 required
-                components={{ DayButton: FocusedDayButton }}
                 defaultMonth={day}
                 disabled={isPastDay}
                 locale={locale}

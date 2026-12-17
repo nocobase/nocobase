@@ -2,35 +2,11 @@ import { useState, type ReactElement } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  enUS,
-  zhCN,
-  zhTW,
-  ja,
-  es,
-  ptBR,
-  fr,
-  de,
-  vi,
-  id,
-} from 'react-day-picker/locale';
+import { mailCalendarLocale } from '../lib/mail-calendar-locale.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
+import { MailCalendar } from './mail-calendar.js';
 import { Button } from './ui/button.js';
-import { Calendar } from './ui/calendar.js';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js';
-
-const calendarLocales: Readonly<Record<string, typeof enUS>> = {
-  'en-US': enUS,
-  'zh-CN': zhCN,
-  'zh-TW': zhTW,
-  'ja-JP': ja,
-  'es-ES': es,
-  'pt-BR': ptBR,
-  'fr-FR': fr,
-  'de-DE': de,
-  'vi-VN': vi,
-  'id-ID': id,
-};
 
 export interface MailSyncPolicyValue {
   readonly receivedAfter: string;
@@ -53,7 +29,7 @@ export function MailSyncPolicyFields({
 }: MailSyncPolicyFieldsProps): ReactElement {
   const { t, i18n } = useTranslation(MAIL_PLUGIN_NS);
   const [open, setOpen] = useState(false);
-  const locale = calendarLocales[i18n.language ?? 'en-US'] ?? enUS;
+  const locale = mailCalendarLocale(i18n.language);
   const selected = value.receivedAfter
     ? parseISO(value.receivedAfter)
     : undefined;
@@ -79,7 +55,7 @@ export function MailSyncPolicyFields({
           )}
         </PopoverTrigger>
         <PopoverContent align='start' className='w-auto p-0'>
-          <Calendar
+          <MailCalendar
             mode='single'
             locale={locale}
             selected={selected}
