@@ -34,6 +34,7 @@ export const navigateToURL = defineAction({
           type: 'string',
           'x-decorator': 'FormItem',
           'x-component': TextAreaWithContextSelector,
+          'x-component-props': { plainTextEnvOnly: true },
           description: '{{t("Do not concatenate search params in the URL")}}',
           required: true,
         },
@@ -82,6 +83,7 @@ export const navigateToURL = defineAction({
                     'x-decorator': 'FormItem',
                     'x-component': TextAreaWithContextSelector,
                     'x-component-props': {
+                      plainTextEnvOnly: true,
                       rows: 1,
                     },
                   },

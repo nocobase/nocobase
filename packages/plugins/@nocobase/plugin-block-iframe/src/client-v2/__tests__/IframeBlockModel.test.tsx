@@ -44,12 +44,9 @@ type IframeSettingsModel = {
 };
 
 function getIframeSettingsFlow() {
-  const modelClass = IframeBlockModel as typeof IframeBlockModel & {
-    globalFlowRegistry: { getFlow: (key: string) => IframeSettingsFlow | undefined };
-  };
-  const flow = modelClass.globalFlowRegistry.getFlow('iframeBlockSettings');
-  expect(flow).toBeDefined();
-  return flow as IframeSettingsFlow;
+  const flow = IframeBlockModel.globalFlowRegistry.getFlow('iframeBlockSettings');
+  expect(flow?.steps.editIframe).toBeDefined();
+  return flow as typeof flow & IframeSettingsFlow;
 }
 
 function createFlowContext(options?: {
@@ -243,6 +240,7 @@ describe('IframeBlockModel', () => {
     expect(schema.url).toMatchObject({
       required: true,
       'x-component-props': {
+        plainTextEnvOnly: true,
         placeholder: 'https://www.example.com',
       },
     });
@@ -250,6 +248,11 @@ describe('IframeBlockModel', () => {
       type: 'array',
       'x-component': 'ArrayItems',
     });
+    expect(schema.params).toHaveProperty(
+      'items.properties.space.properties.value.x-component-props.plainTextEnvOnly',
+      true,
+    );
+    expect(schema.html).not.toHaveProperty('x-component-props.plainTextEnvOnly');
     expect(schema.html).toMatchObject({
       required: true,
       'x-component-props': {

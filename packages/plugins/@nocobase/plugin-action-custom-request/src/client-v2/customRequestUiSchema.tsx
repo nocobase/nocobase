@@ -58,6 +58,7 @@ export const customRequestUiSchema = {
     'x-decorator': 'FormItem',
     'x-component': TextAreaWithContextSelector,
     'x-component-props': {
+      plainTextEnvOnly: true,
       placeholder: 'https://www.nocobase.com',
     },
   },
