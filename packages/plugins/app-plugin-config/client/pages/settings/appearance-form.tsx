@@ -304,35 +304,36 @@ export function AppearanceForm({
               t={t}
             />
           )}
-          <div className='space-y-2'>
-            <p className='text-sm font-medium'>
-              {t('clientPanel.layout.footer')}
-            </p>
-            {hasFooterFields ? (
-              <div className='grid gap-3 md:grid-cols-3'>
-                <TextField
-                  field={footerTitle}
-                  label={t('clientPanel.layout.footerTitle')}
-                  t={t}
-                />
-                <TextField
-                  field={footerSubtitle}
-                  label={t('clientPanel.layout.footerSubtitle')}
-                  t={t}
-                />
-                <TextField
-                  field={footerHref}
-                  label={t('clientPanel.layout.footerHref')}
-                  placeholder='https://'
-                  t={t}
-                />
-              </div>
-            ) : (
-              footerShorthand.item && (
+          {/* The footer's own text is declared only where the application offers it (Professional and Enterprise). */}
+          {(hasFooterFields || footerShorthand.item) && (
+            <div className='space-y-2'>
+              <p className='text-sm font-medium'>
+                {t('clientPanel.layout.footer')}
+              </p>
+              {hasFooterFields ? (
+                <div className='grid gap-3 md:grid-cols-3'>
+                  <TextField
+                    field={footerTitle}
+                    label={t('clientPanel.layout.footerTitle')}
+                    t={t}
+                  />
+                  <TextField
+                    field={footerSubtitle}
+                    label={t('clientPanel.layout.footerSubtitle')}
+                    t={t}
+                  />
+                  <TextField
+                    field={footerHref}
+                    label={t('clientPanel.layout.footerHref')}
+                    placeholder='https://'
+                    t={t}
+                  />
+                </div>
+              ) : (
                 <ShorthandNote path={footerShorthand.path} t={t} />
-              )
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </Card>
         {saveBar}
       </div>

@@ -2,13 +2,15 @@ import { createAppClientConfig } from '@nocobase/app-client';
 import { describe, expect, it } from 'vitest';
 
 import {
+  allowsCustomSidebarFooter,
   DEFAULT_LOGO,
   readShellConfig,
   resolveSidebarEdition,
 } from '../../client/lib/shell-config.js';
 
-const read = (rawConfig: Record<string, unknown>) =>
-  readShellConfig(createAppClientConfig({ rawConfig }));
+// The sidebar footer's own text is a Professional and Enterprise feature; these cases read it where it is offered.
+const read = (rawConfig: Record<string, unknown>, customFooterAllowed = true) =>
+  readShellConfig(createAppClientConfig({ rawConfig }), customFooterAllowed);
 
 describe('shell configuration', () => {
   it('defaults to the sidebar entry, the full footer and the NocoBase brand', () => {
@@ -142,6 +144,18 @@ describe('shell configuration', () => {
     expect(read({ layout: { sidebarFooter: 'compact' } }).sidebarFooter).toBe(
       'compact',
     );
+  });
+
+  it('keeps the NocoBase footer instead of the application’s own text outside Professional and Enterprise', () => {
+    const own = { layout: { sidebarFooter: { title: 'Acme' } } };
+    expect(read(own, false).sidebarFooter).toBe('default');
+    expect(
+      read({ layout: { sidebarFooter: 'compact' } }, false).sidebarFooter,
+    ).toBe('compact');
+    expect(allowsCustomSidebarFooter('ce')).toBe(false);
+    expect(allowsCustomSidebarFooter(undefined)).toBe(false);
+    expect(allowsCustomSidebarFooter('pro')).toBe(true);
+    expect(allowsCustomSidebarFooter('ee')).toBe(true);
   });
 
   it('maps product editions from explicit metadata or official template packages', () => {

@@ -100,6 +100,7 @@ client:
   layout:
     # The sidebar's footer: default (two compact lines with brand, CE/Pro/EE edition badge and version, built-in
     # default when omitted), compact (one line with brand and edition badge), false (none), or your own text.
+    # Your own text is a Professional and Enterprise feature; a Community application ignores it and keeps the default.
     # Leave unset (or use the object form below) to change custom footer text at runtime with `config set`.
     # sidebarFooter: default
     # sidebarFooter:

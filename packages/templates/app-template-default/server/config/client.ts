@@ -1,4 +1,9 @@
 import { defineAppConfig } from '@nocobase/app-server/config';
+import {
+  allowsCustomSidebarFooter,
+  appEdition,
+  type ProductEdition,
+} from '../../client/lib/edition.js';
 import { themePresets } from '../../client/theme/theme-presets.js';
 
 const schemes = ['light', 'dark', 'system'];
@@ -93,6 +98,15 @@ const fields = {
     description: 'Where to show the System settings entry.',
     enum: entries,
   },
+  'layout.sidebarVariant': {
+    type: 'string',
+    description: 'Sidebar container style.',
+    enum: sidebarVariants,
+  },
+} as const;
+
+/** The sidebar footer's own text, a Professional and Enterprise feature: Community declares none of it. */
+const footerFields = {
   'layout.sidebarFooter.title': {
     type: 'string',
     description: 'Custom sidebar footer title.',
@@ -104,11 +118,6 @@ const fields = {
   'layout.sidebarFooter.href': {
     type: 'string',
     description: 'HTTP(S) link opened from the sidebar footer title.',
-  },
-  'layout.sidebarVariant': {
-    type: 'string',
-    description: 'Sidebar container style.',
-    enum: sidebarVariants,
   },
 } as const;
 
@@ -136,69 +145,82 @@ function isValidHttpUrl(value: unknown): value is string {
   }
 }
 
-export default defineAppConfig<ClientSettings>({
-  defaults: { personalSettings: { openMode: 'page' } },
-  fields,
-  writable: Object.keys(fields),
-  apply: Object.fromEntries(
-    Object.keys(fields).map((path) => [path, 'live' as const]),
-  ),
-  liveMode: 'read-on-use',
-  validate({ app, personalSettings, systemSettings, layout }, context) {
-    if (
-      app?.title !== undefined &&
-      (typeof app.title !== 'string' || !app.title.trim())
-    )
-      context.error('app.title', 'must be a non-empty string.');
-    if (app?.watermark !== undefined && typeof app.watermark !== 'boolean')
-      context.error('app.watermark', 'must be true or false.');
-    if (app?.favicon !== undefined && !isValidImageUrl(app.favicon))
-      context.error(
-        'app.favicon',
-        'Use a root-relative path, HTTP(S) URL or inline image.',
-      );
-    if (isPlainRecord(app?.logo)) {
-      for (const variant of logoVariants) {
-        const value = app.logo[variant];
-        if (value !== undefined && !isValidImageUrl(value))
-          context.error(
-            `app.logo.${variant}`,
-            'Use a root-relative path, HTTP(S) URL or inline image.',
-          );
-      }
-    }
-    if (isPlainRecord(layout?.sidebarFooter)) {
-      const { title, subtitle, href } = layout.sidebarFooter;
-      if (title !== undefined && (typeof title !== 'string' || !title.trim()))
-        context.error(
-          'layout.sidebarFooter.title',
-          'must be a non-empty string.',
-        );
-      if (title === undefined && (subtitle !== undefined || href !== undefined))
-        context.error(
-          'layout.sidebarFooter.title',
-          'must be set when subtitle or href is configured.',
-        );
+/**
+ * The `client` section for an application of the given edition. Only Professional and Enterprise declare the sidebar
+ * footer's own text; in Community the shell ignores it, so a value left in `config.yml` is not validated either.
+ */
+export function clientConfig(edition: ProductEdition | undefined) {
+  const customFooter = allowsCustomSidebarFooter(edition);
+  const declared = customFooter ? { ...fields, ...footerFields } : fields;
+  return defineAppConfig<ClientSettings>({
+    defaults: { personalSettings: { openMode: 'page' } },
+    fields: declared,
+    writable: Object.keys(declared),
+    apply: Object.fromEntries(
+      Object.keys(declared).map((path) => [path, 'live' as const]),
+    ),
+    liveMode: 'read-on-use',
+    validate({ app, personalSettings, systemSettings, layout }, context) {
       if (
-        subtitle !== undefined &&
-        (typeof subtitle !== 'string' || !subtitle.trim())
+        app?.title !== undefined &&
+        (typeof app.title !== 'string' || !app.title.trim())
       )
+        context.error('app.title', 'must be a non-empty string.');
+      if (app?.watermark !== undefined && typeof app.watermark !== 'boolean')
+        context.error('app.watermark', 'must be true or false.');
+      if (app?.favicon !== undefined && !isValidImageUrl(app.favicon))
         context.error(
-          'layout.sidebarFooter.subtitle',
-          'must be a non-empty string.',
+          'app.favicon',
+          'Use a root-relative path, HTTP(S) URL or inline image.',
         );
-      if (href !== undefined && !isValidHttpUrl(href))
-        context.error('layout.sidebarFooter.href', 'Use an HTTP(S) URL.');
-    }
-    for (const [path, value, choices] of [
-      ['app.defaultColorScheme', app?.defaultColorScheme, schemes],
-      ['app.defaultTheme', app?.defaultTheme, themes],
-      ['personalSettings.openMode', personalSettings?.openMode, modes],
-      ['systemSettings.entry', systemSettings?.entry, entries],
-      ['layout.sidebarVariant', layout?.sidebarVariant, sidebarVariants],
-    ] as const) {
-      if (value !== undefined && !choices.includes(value))
-        context.error(path, `Use one of ${choices.join(', ')}.`);
-    }
-  },
-});
+      if (isPlainRecord(app?.logo)) {
+        for (const variant of logoVariants) {
+          const value = app.logo[variant];
+          if (value !== undefined && !isValidImageUrl(value))
+            context.error(
+              `app.logo.${variant}`,
+              'Use a root-relative path, HTTP(S) URL or inline image.',
+            );
+        }
+      }
+      if (customFooter && isPlainRecord(layout?.sidebarFooter)) {
+        const { title, subtitle, href } = layout.sidebarFooter;
+        if (title !== undefined && (typeof title !== 'string' || !title.trim()))
+          context.error(
+            'layout.sidebarFooter.title',
+            'must be a non-empty string.',
+          );
+        if (
+          title === undefined &&
+          (subtitle !== undefined || href !== undefined)
+        )
+          context.error(
+            'layout.sidebarFooter.title',
+            'must be set when subtitle or href is configured.',
+          );
+        if (
+          subtitle !== undefined &&
+          (typeof subtitle !== 'string' || !subtitle.trim())
+        )
+          context.error(
+            'layout.sidebarFooter.subtitle',
+            'must be a non-empty string.',
+          );
+        if (href !== undefined && !isValidHttpUrl(href))
+          context.error('layout.sidebarFooter.href', 'Use an HTTP(S) URL.');
+      }
+      for (const [path, value, choices] of [
+        ['app.defaultColorScheme', app?.defaultColorScheme, schemes],
+        ['app.defaultTheme', app?.defaultTheme, themes],
+        ['personalSettings.openMode', personalSettings?.openMode, modes],
+        ['systemSettings.entry', systemSettings?.entry, entries],
+        ['layout.sidebarVariant', layout?.sidebarVariant, sidebarVariants],
+      ] as const) {
+        if (value !== undefined && !choices.includes(value))
+          context.error(path, `Use one of ${choices.join(', ')}.`);
+      }
+    },
+  });
+}
+
+export default clientConfig(appEdition);

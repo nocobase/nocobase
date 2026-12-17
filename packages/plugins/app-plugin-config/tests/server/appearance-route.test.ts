@@ -38,6 +38,12 @@ const ITEMS = [
   leaf('client.app.title', { stored: true, source: 'store' }),
   leaf('client.app.logo', { storeWritable: false, editable: false }),
   leaf('client.systemSettings.enabled', { storeWritable: false }),
+  // A value config.yml holds for a field the application does not offer, such as Community's sidebar footer text.
+  leaf('client.layout.sidebarFooter.title', {
+    storeWritable: false,
+    editable: false,
+    readonlyReason: 'notWritable',
+  }),
   leaf('i18n.defaultLocale', { value: 'en-US' }),
   leaf('logging.level'),
 ];
@@ -137,7 +143,7 @@ describe('appearance route', () => {
     expect(manager.update).toHaveBeenCalledOnce();
   });
 
-  it('lists only the settings of the page, with a parent config.yml sets as one value', async () => {
+  it('lists only the settings of the page the application offers, with a parent config.yml sets as one value', async () => {
     const { call } = await routes(['read', 'manage']);
     const { data } = (await call('/config/appearance')).body;
     expect(data).toMatchObject({ revision: '7', storeEnabled: true });

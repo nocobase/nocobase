@@ -110,6 +110,8 @@ it('saves every change of the appearance together, by field, and reloads the pag
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   // The form uses labels without configuration paths or technical notes.
   expect(screen.queryByText('client.app.*')).toBeNull();
+  // An application that offers no sidebar footer text of its own, as Community, shows no footer group.
+  expect(screen.queryByText('Sidebar footer')).toBeNull();
 
   await userEvent.clear(title);
   await userEvent.type(title, 'Acme Cloud');

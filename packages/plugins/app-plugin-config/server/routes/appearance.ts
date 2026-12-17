@@ -30,12 +30,17 @@ import {
   isAppearanceSetting,
   type AppearanceField,
 } from '../../shared/settings.js';
+
 import {
   AppearanceInput,
   ConfigAppearanceSchema,
   ConfigAppearanceUpdateSchema,
   type ConfigAppearanceView,
 } from './schemas.js';
+
+const FIELD_PATHS: ReadonlySet<string> = new Set(
+  Object.values(APPEARANCE_FIELDS),
+);
 
 const tags = ['Config'];
 
@@ -76,7 +81,16 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         canManage,
         items: config
           .items()
-          .filter((item) => isAppearanceSetting(item.path))
+          .filter(
+            (item) =>
+              isAppearanceSetting(item.path) &&
+              // A field the application does not let change at runtime, such as one its edition does not offer, is
+              // not part of the page even where config.yml holds a value for it.
+              !(
+                FIELD_PATHS.has(item.path) &&
+                item.readonlyReason === 'notWritable'
+              ),
+          )
           .map(({ storeWritable, stored, ...item }) => ({
             ...item,
             actions: configItemActions(
