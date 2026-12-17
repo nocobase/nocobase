@@ -44,7 +44,7 @@ export const SMTP_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
     required: true,
     min: 1,
     max: 65_535,
-    placeholder: '465',
+    placeholder: '587',
   },
   {
     key: 'secure',
