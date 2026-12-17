@@ -33,18 +33,25 @@ test('loads the AI plugin with a self-contained just-bash runtime', () => {
   assert.deepEqual(scripts, ['index.cjs']);
 });
 
-test('checks the packaged just-bash declarations with the workspace TypeScript compiler', () => {
+test('checks the source and packaged just-bash declarations with the workspace TypeScript compiler', () => {
   const ts = require('typescript');
-  const entry = path.join(dist, 'node_modules/just-bash/dist/index.d.ts');
-  const program = ts.createProgram([entry], {
+  const options = {
     noEmit: true,
     skipLibCheck: false,
     target: ts.ScriptTarget.ESNext,
     moduleResolution: ts.ModuleResolutionKind.NodeJs,
     types: ['node'],
-  });
-  const errors = ts.getPreEmitDiagnostics(program).map(({ code, messageText }) => ({ code, messageText }));
-  assert.deepEqual(errors, []);
+  };
+  const source = path.join(__dirname, '../tools/docs.ts');
+  const { resolvedModule } = ts.resolveModuleName('just-bash', source, options, ts.sys);
+  assert.ok(resolvedModule);
+  const packaged = path.join(dist, 'node_modules/just-bash/dist/index.d.ts');
+  // Separate programs prevent TypeScript from deduplicating packages with the same name and version.
+  for (const entry of [resolvedModule.resolvedFileName, packaged]) {
+    const program = ts.createProgram([entry], options);
+    const errors = ts.getPreEmitDiagnostics(program).map(({ code, messageText }) => ({ code, messageText }));
+    assert.deepEqual(errors, [], entry);
+  }
 });
 
 test('searches and reads the documentation shipped with the plugin', async () => {

@@ -31,11 +31,6 @@ async function bundleJustBash(distPath: string) {
   const files = await fg(['LICENSE', 'dist/**/*.d.ts'], { cwd: source });
   await Promise.all(files.map((file) => fs.copy(path.join(source, file), path.join(target, file))));
 
-  // slice() returns Uint8Array on TS 5.1 and Uint8Array<ArrayBuffer> on TS 5.7+.
-  const fetchTypes = path.join(target, 'dist/network/fetch.d.ts');
-  const declaration = await fs.readFile(fetchTypes, 'utf8');
-  await fs.writeFile(fetchTypes, declaration.replace('Uint8Array<ArrayBuffer>', 'ReturnType<Uint8Array["slice"]>'));
-
   // The server dependency builder reuses packages with a matching version, skipping its ncc pass.
   await fs.writeJson(path.join(target, 'package.json'), { name, version, license, types, main: 'index.cjs' });
 }

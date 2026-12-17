@@ -1,0 +1,13 @@
+diff --git a/node_modules/just-bash/dist/network/fetch.d.ts b/node_modules/just-bash/dist/network/fetch.d.ts
+index aa86cf2..1d83b03 100644
+--- a/node_modules/just-bash/dist/network/fetch.d.ts
++++ b/node_modules/just-bash/dist/network/fetch.d.ts
+@@ -8,7 +8,7 @@ import { type FetchResult, type NetworkConfig } from "./types.js";
+ export interface SecureFetchOptions {
+     method?: string;
+     headers?: Headers | Record<string, string>;
+-    body?: string | Uint8Array<ArrayBuffer>;
++    body?: string | ReturnType<Uint8Array["slice"]>;
+     followRedirects?: boolean;
+     /** Override timeout for this request (capped at global timeout) */
+     timeoutMs?: number;
