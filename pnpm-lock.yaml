@@ -2549,6 +2549,9 @@ importers:
 
   packages/libs/backup:
     dependencies:
+      '@nocobase/tar':
+        specifier: workspace:^
+        version: link:../tar
       better-sqlite3:
         specifier: 'catalog:'
         version: 13.0.3
@@ -2558,9 +2561,6 @@ importers:
       pg:
         specifier: ^8.23.0
         version: 8.23.0
-      tar:
-        specifier: 'catalog:'
-        version: 7.5.22
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2586,6 +2586,9 @@ importers:
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
+      tar:
+        specifier: 'catalog:'
+        version: 7.5.22
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
