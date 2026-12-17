@@ -15,6 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import appearanceRoute from '../../server/routes/appearance.js';
 import assetRoute from '../../server/routes/assets.js';
+import qualitySeed from '../fixtures/quality-seed.json';
 import { appearanceAccess } from '../../shared/access.js';
 
 type Grant = 'read' | 'manage';
@@ -66,9 +67,12 @@ const DECLARED = {
   i18n: { writable: ['defaultLocale'], readonly: [] as string[] },
 };
 
-/** The routes for a caller holding `grants`, over a configuration that records what it is asked to write. */
+/**
+ * The routes for a caller holding `grants`, or for a caller without a session when `grants` is `null`, over a
+ * configuration that records what it is asked to write.
+ */
 async function routes(
-  grants: readonly Grant[],
+  grants: readonly Grant[] | null,
   store = 'database',
   sections: Record<
     string,
@@ -79,11 +83,22 @@ async function routes(
 ) {
   const container = new ServiceContainer();
   const held = new Set(
-    grants.map((grant) => JSON.stringify(appearanceAccess(grant))),
+    (grants ?? []).map((grant) => JSON.stringify(appearanceAccess(grant))),
   );
   const can = (check: unknown) => held.has(JSON.stringify(check));
   container.instance(authenticationToken, {
-    required: () => (_context: unknown, next: () => Promise<void>) => next(),
+    // As the application's authentication does: a route that requires a session refuses a caller without one.
+    required: () => (_context: unknown, next: () => Promise<void>) =>
+      grants
+        ? next()
+        : Promise.reject(
+            new ApiError({
+              status: 'UNAUTHENTICATED',
+              reason: 'AUTHENTICATION_REQUIRED',
+              domain: 'authentication',
+              message: 'Sign in.',
+            }),
+          ),
   } as never);
   container.instance(authorizationToken, {
     middleware:
@@ -335,6 +350,18 @@ describe('brand images', () => {
     );
     expect(pngServed.headers.get('content-type')).toBe('image/png');
     expect(pngServed.headers.get('content-security-policy')).toBeNull();
+
+    // An editor's export: a declaration, a doctype with an internal subset and a comment before the svg root.
+    const exported = await upload(
+      new File(
+        [
+          '\uFEFF<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [<!ENTITY a "b">]>\n<!-- Generator: editor -->\n<svg xmlns="http://www.w3.org/2000/svg"/>',
+        ],
+        'export.svg',
+        { type: 'image/svg+xml' },
+      ),
+    );
+    expect(exported.status).toBe(201);
   });
 
   it('refuses an upload without manage, of another kind of file or too large, and stores nothing', async () => {
@@ -356,6 +383,14 @@ describe('brand images', () => {
       // A type the extension does not allow.
       new File([PNG], 'logo.png', { type: 'text/html' }),
       new File(['plain text'], 'logo.svg', { type: 'image/svg+xml' }),
+      // An XML document whose root is not svg, though it holds one.
+      new File(
+        [
+          '<?xml version="1.0"?><!-- logo --><document><svg xmlns="http://www.w3.org/2000/svg"/></document>',
+        ],
+        'logo.svg',
+        { type: 'image/svg+xml' },
+      ),
     ];
     for (const file of refusals) {
       const refused = await upload(file);
@@ -372,6 +407,22 @@ describe('brand images', () => {
     const notMultipart = await upload('{}', 'application/json');
     expect(notMultipart.status).toBe(415);
     expect(objects!.size).toBe(0);
+  });
+
+  it('refuses an upload without a session but serves the image to it', async () => {
+    const { assets, upload, objects } = await routes(null);
+    const refused = await upload(
+      new File([PNG], 'a.png', { type: 'image/png' }),
+    );
+    expect(refused.status).toBe(401);
+    expect(objects!.size).toBe(0);
+
+    // The image the quality seed names for the read route's file parameter.
+    const name = qualitySeed.bindings.paths.file;
+    objects!.set(qualitySeed.entities.appearanceImages[0]!.key, PNG);
+    const served = await assets.request(`/config/appearance/assets/${name}`);
+    expect(served.status).toBe(200);
+    expect(served.headers.get('content-type')).toBe('image/png');
   });
 
   it('serves only names an upload gives, from its own folder', async () => {

@@ -246,13 +246,25 @@ it('shows a setting an environment variable fixes with the value in use, locked'
 it('is read-only for someone who may only view', async () => {
   await open(() => ({
     data: view(
-      APPEARANCE.map((item) => ({ ...item, actions: [] })),
-      { canManage: false },
+      [...APPEARANCE, leaf('client.app.favicon')].map((item) => ({
+        ...item,
+        actions: [],
+      })),
+      { canManage: false, uploadsEnabled: true },
     ),
   }));
   expect(
     await screen.findByRole('textbox', { name: 'Application title' }),
   ).toBeDisabled();
+  expect(
+    screen.getByRole('button', { name: 'Upload: Browser tab icon' }),
+  ).toBeDisabled();
+  // Looking at the preview changes nothing, so it still switches.
+  const card = screen.getByRole('region', { name: 'Live preview' });
+  await userEvent.click(within(card).getByRole('button', { name: 'Dark' }));
+  expect(
+    within(card).getByRole('figure', { name: 'Live preview' }),
+  ).toHaveAttribute('data-scheme', 'dark');
 });
 
 it('asks before leaving with unsaved changes', async () => {
@@ -279,6 +291,8 @@ it('changes the default language to one the application offers', async () => {
   expect(select).toHaveTextContent('English');
   await userEvent.click(select);
   await userEvent.click(await screen.findByRole('option', { name: '中文' }));
+  // The preview counts the language among the unsaved changes, as the save bar does.
+  expect(screen.getByText('Includes unsaved changes')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await screen.findByText('Saved. Reloading the page to apply the change…');
   expect(saves(api)).toMatchObject([
@@ -379,6 +393,10 @@ it('says which value in config.yml hides a group of fields, and how to change it
   ).toBeVisible();
 });
 
+/** A browser tab icon uploaded and saved earlier. */
+const SAVED_ICON =
+  '/api/config/appearance/assets/6c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f.ico';
+
 const BRAND = [
   leaf('client.app.title', { value: 'Acme' }),
   leaf('client.app.logo.light', { value: '/logo.svg' }),
@@ -389,7 +407,7 @@ const BRAND = [
     source: 'store',
     actions: ['set', 'reset'],
   }),
-  leaf('client.app.favicon'),
+  leaf('client.app.favicon', { value: SAVED_ICON }),
   leaf('client.app.watermark'),
 ];
 
@@ -420,6 +438,11 @@ it('draws each brand image on a ground that shows it, below the mount path, and 
   expect(
     pictureOf('Logo mark (dark mode)').querySelector('img'),
   ).toHaveAttribute('src', '/main/mark-dark.svg');
+  // An uploaded image is served by the application, so it follows the mount path too.
+  expect(pictureOf('Browser tab icon').querySelector('img')).toHaveAttribute(
+    'src',
+    `/main${SAVED_ICON}`,
+  );
   // An empty setting shows a placeholder picture and says what stands in for it.
   expect(pictureOf('Logo (dark mode)').querySelector('img')).toBeNull();
   expect(pictureOf('Logo (dark mode)').querySelector('svg')).not.toBeNull();
@@ -506,7 +529,7 @@ it('uploads an image into the unsaved changes, and saves or discards it with the
   ).toHaveAttribute('src', url);
 
   await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
-  expect(favicon).toHaveValue('');
+  expect(favicon).toHaveValue(SAVED_ICON);
 
   await userEvent.upload(
     input,
@@ -516,6 +539,80 @@ it('uploads an image into the unsaved changes, and saves or discards it with the
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await vi.waitFor(() => expect(saves(api)).toHaveLength(1));
   expect(saves(api)[0]!.json).toEqual({ revision: '7', favicon: url });
+});
+
+it('drops an upload the person moved on from, and saves only once every upload is in', async () => {
+  const waiting: ((url: string) => void)[] = [];
+  const api = await open(({ method, path }) => {
+    if (method === 'GET')
+      return { data: view(BRAND, { uploadsEnabled: true }) };
+    if (path === 'config/appearance/assets')
+      return new Promise((resolve) =>
+        waiting.push((url) =>
+          resolve(Response.json({ data: { url } }, { status: 201 })),
+        ),
+      );
+    return { data: { ...view(BRAND), takesEffect: 'now' } };
+  });
+  const favicon = await screen.findByRole('textbox', {
+    name: 'Browser tab icon',
+  });
+  const light = screen.getByRole('textbox', { name: 'Logo (light mode)' });
+  const fileOf = (label: string) =>
+    screen
+      .getByRole('textbox', { name: label })
+      .closest('[data-path]')!
+      .querySelector<HTMLInputElement>('input[type=file]')!;
+  const png = () =>
+    new File([new Uint8Array([0x89, 0x50])], 'icon.png', { type: 'image/png' });
+  const answer = async (url: string) => {
+    await vi.waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+    waiting.shift()!(url);
+  };
+
+  // Discarded while it uploads: the answer is dropped.
+  await userEvent.clear(favicon);
+  await userEvent.type(favicon, '/before.png');
+  await userEvent.upload(fileOf('Browser tab icon'), png());
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  await answer('/api/config/appearance/assets/late-1.png');
+  await vi.waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(),
+  );
+  expect(favicon).toHaveValue(SAVED_ICON);
+
+  // Another address typed while it uploads stays.
+  await userEvent.upload(fileOf('Browser tab icon'), png());
+  await userEvent.clear(favicon);
+  await userEvent.type(favicon, '/new.png');
+  await answer('/api/config/appearance/assets/late-2.png');
+  await vi.waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
+  );
+  expect(favicon).toHaveValue('/new.png');
+
+  // Two fields uploading at once each get their own image, and Save waits for both.
+  await userEvent.upload(fileOf('Logo (light mode)'), png());
+  await userEvent.upload(fileOf('Logo mark (dark mode)'), png());
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await answer('/api/config/appearance/assets/light.png');
+  await vi.waitFor(() =>
+    expect(light).toHaveValue('/api/config/appearance/assets/light.png'),
+  );
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await answer('/api/config/appearance/assets/mark-dark.png');
+  await vi.waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await vi.waitFor(() => expect(saves(api)).toHaveLength(1));
+  expect(saves(api)[0]!.json).toEqual({
+    revision: '7',
+    favicon: '/new.png',
+    logoLight: '/api/config/appearance/assets/light.png',
+    logoMarkDark: '/api/config/appearance/assets/mark-dark.png',
+  });
 });
 
 it('keeps paths and links but offers no upload where the application cannot store images', async () => {
@@ -558,12 +655,16 @@ it('offers the way back to a default on the label row of every kind of field', a
     'Show the brand watermark',
     'Sidebar style',
     'System settings entry',
-  ])
-    await userEvent.click(
-      await screen.findByRole('button', { name: `Reset to default: ${label}` }),
-    );
-  // No control keeps a separate icon button beside it.
-  expect(document.querySelector('[data-path] [data-reset] svg')).toBeNull();
+  ]) {
+    const reset = await screen.findByRole('button', {
+      name: `Reset to default: ${label}`,
+    });
+    // A text button on the label row, not an icon beside the control.
+    expect(reset).toHaveTextContent('Reset to default');
+    expect(reset.querySelector('svg')).toBeNull();
+    expect(reset.parentElement).toHaveTextContent(label);
+    await userEvent.click(reset);
+  }
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await vi.waitFor(() => expect(saves(api)).toHaveLength(1));
   expect(saves(api)[0]!.json).toEqual({
@@ -663,5 +764,17 @@ it('previews the brand in either scheme, expanded or collapsed, as the shell sho
   );
   expect(logo()).toHaveAttribute('src', '/mark-dark.svg');
   await userEvent.click(within(card).getByRole('button', { name: 'Light' }));
+  expect(logo()).toHaveAttribute('src', '/mark.svg');
+
+  // A change of the default color scheme brings the preview back to it, even to the scheme it had before the pick.
+  await userEvent.click(within(card).getByRole('button', { name: 'Dark' }));
+  const scheme = screen.getByRole('radiogroup', {
+    name: 'Default color scheme',
+  });
+  await userEvent.click(within(scheme).getByRole('radio', { name: 'Dark' }));
+  expect(preview).toHaveAttribute('data-scheme', 'dark');
+  await userEvent.click(within(scheme).getByRole('radio', { name: 'Light' }));
+  expect(preview).toHaveAttribute('data-scheme', 'light');
+  // The sidebar stays as it was looked at.
   expect(logo()).toHaveAttribute('src', '/mark.svg');
 });

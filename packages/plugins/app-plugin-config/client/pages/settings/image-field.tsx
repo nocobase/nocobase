@@ -34,7 +34,8 @@ function checkerboard(dark: boolean): string {
 export interface Uploads {
   /** Whether the application can store an uploaded image. */
   readonly enabled: boolean;
-  readonly upload: (file: File) => Promise<string>;
+  /** Stores the image for a setting; undefined when the setting changed meanwhile, which keeps that change. */
+  readonly upload: (path: string, file: File) => Promise<string | undefined>;
 }
 
 export function ImageField({
@@ -87,7 +88,8 @@ export function ImageField({
       return setUploadError(t('clientPanel.brand.image.size'));
     setUploading(true);
     try {
-      field.set(await uploads.upload(file));
+      const url = await uploads.upload(field.path, file);
+      if (url !== undefined) field.set(url);
     } catch (error) {
       setUploadError(
         error instanceof ApiClientError && error.reason === 'FILE_TOO_LARGE'

@@ -112,14 +112,23 @@ export function matchesSignature(
     case 'ico':
       return startsWith(bytes, [0x00, 0x00, 0x01, 0x00]);
     case 'svg': {
-      const text = new TextDecoder()
+      // The root element has to be `svg`: past the XML declaration, processing instructions, comments and a doctype,
+      // the first element is the document's root, so an XML document that only contains an `svg` is refused.
+      let text = new TextDecoder()
         .decode(bytes.subarray(0, 4096))
-        .replace(/^﻿/u, '')
+        .replace(/^\uFEFF/u, '')
         .trimStart();
-      return (
-        /^<(?:\?xml|!--|!doctype\s+svg|svg[\s>])/iu.test(text) &&
-        /<svg[\s>]/iu.test(text)
-      );
+      for (;;) {
+        const rest = text
+          .replace(
+            /^(?:<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!doctype\b[^>[]*(?:\[[\s\S]*?\])?\s*>)/iu,
+            '',
+          )
+          .trimStart();
+        if (rest === text) break;
+        text = rest;
+      }
+      return /^<svg[\s/>]/iu.test(text);
     }
   }
 }

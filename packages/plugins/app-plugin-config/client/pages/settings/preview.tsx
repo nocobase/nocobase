@@ -95,12 +95,15 @@ export function Preview({
 }): ReactElement {
   const systemDark = useSystemDark();
   const schemeDark = scheme === 'dark' || (scheme === 'system' && systemDark);
-  // The scheme looked at follows the default color scheme until someone picks one here, and again once it changes.
-  const [picked, setPicked] = useState<{
-    readonly scheme: string;
-    readonly dark: boolean;
-  }>();
-  const dark = picked?.scheme === scheme ? picked.dark : schemeDark;
+  // The scheme looked at follows the default color scheme until someone picks one here, and again whenever the default
+  // changes, even back to a value it had when the pick was made.
+  const [picked, setPicked] = useState<boolean>();
+  const [pickedOver, setPickedOver] = useState(scheme);
+  if (pickedOver !== scheme) {
+    setPickedOver(scheme);
+    setPicked(undefined);
+  }
+  const dark = picked ?? schemeDark;
   const [collapsed, setCollapsed] = useState(false);
   const colors = PALETTES[dark ? 'dark' : 'light'];
   const name = title || 'NocoBase';
@@ -160,7 +163,7 @@ export function Preview({
               },
             ]}
             value={dark}
-            onChange={(next) => setPicked({ scheme, dark: next })}
+            onChange={setPicked}
           />
           <Toggle
             label={t('clientPanel.preview.sidebar')}

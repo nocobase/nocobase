@@ -19,12 +19,14 @@ export default function AppearancePage(): ReactElement {
   });
   const api = useSettingsApi();
   const uploadsEnabled = editor.view?.uploadsEnabled ?? false;
+  const { upload } = editor;
   const uploads = useMemo(
     () => ({
       enabled: uploadsEnabled,
-      upload: (file: File) => api.uploadAsset(file),
+      upload: (path: string, file: File) =>
+        upload(path, () => api.uploadAsset(file)),
     }),
-    [api, uploadsEnabled],
+    [api, uploadsEnabled, upload],
   );
   return (
     <SettingsPage title={t('sections.client.title')} editor={editor} t={t}>

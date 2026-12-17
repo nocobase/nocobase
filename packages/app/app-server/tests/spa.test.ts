@@ -156,9 +156,9 @@ describe('SPA runtime HTML', () => {
       }),
     ).toBe('https://apps.example.com/favicon.svg');
     // Without a public origin the path stays under the mount path; URLs and inline images are kept.
-    expect(icon('/favicon.svg', { publicBasePath: '/crm' })).toBe(
-      '/crm/favicon.svg',
-    );
+    expect(
+      icon('/api/config/appearance/assets/a.svg', { publicBasePath: '/crm' }),
+    ).toBe('/crm/api/config/appearance/assets/a.svg');
     expect(
       icon('data:image/png;base64,AA==', {
         publicOrigin: 'https://apps.example.com',

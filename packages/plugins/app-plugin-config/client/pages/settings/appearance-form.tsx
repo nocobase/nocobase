@@ -98,9 +98,8 @@ export function AppearanceForm({
   const hasFooterFields = footerFields.some((footer) => footer.item);
   const showsWatermark =
     typeof watermark.value === 'boolean' ? watermark.value : !logo;
-  const unsaved = Object.keys(props.drafts).some((path) =>
-    path.startsWith(`${props.section}.`),
-  );
+  // Every change the save bar would save, the default language included.
+  const unsaved = Object.keys(props.drafts).length > 0;
   const imagePlaceholder = t('clientPanel.brand.imagePlaceholder');
   return (
     <div

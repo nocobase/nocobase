@@ -1,5 +1,5 @@
 /** How the brand images' addresses are read, as the Default template's shell reads them. */
-import { resolveAssetUrl } from '@nocobase/app-client';
+import { resolveAppUrl, resolveAssetUrl } from '@nocobase/app-client';
 
 /**
  * A logo or icon address the shell would show, by the Default template's rule (`imageUrl` in its
@@ -14,9 +14,17 @@ export function imageUrl(value: unknown): string {
     : '';
 }
 
-/** Where the browser loads an address from: a path below the application's mount path, anything else as it is. */
+/**
+ * Where the browser loads an address from, as the Default template's shell does (`brandImageSrc` in its
+ * `client/lib/brand-image.ts`): a path below `/api`, such as an uploaded image, is served by the running application
+ * below its mount path; any other path is a file shipped in the client build, which follows the build's asset base, a
+ * CDN included; a URL is kept as it is.
+ */
 export function imageSrc(url: string): string {
-  return url ? resolveAssetUrl(url) : '';
+  if (!url) return '';
+  return /^\/api(?:[/?#]|$)/u.test(url)
+    ? resolveAppUrl(url)
+    : resolveAssetUrl(url);
 }
 
 export interface ResolvedLogo {
