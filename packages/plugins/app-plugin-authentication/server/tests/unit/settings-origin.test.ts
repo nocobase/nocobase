@@ -205,7 +205,7 @@ describe('providersStatus', () => {
 
 describe('collectAuthenticationSettings', () => {
   // The parts of Better Auth's resolved context the collector reads.
-  const authentication = (resetPasswordTokenExpiresIn?: number): Auth =>
+  const authentication = (resetPasswordTokenExpiresIn?: unknown): Auth =>
     ({
       administrationContext: () =>
         Promise.resolve({
@@ -234,10 +234,7 @@ describe('collectAuthenticationSettings', () => {
     list: () => [],
     hiddenProviders: () => new Set<string>(),
   } as unknown as SignInMethodRegistry;
-  const collect = (
-    expiresIn: number | undefined,
-    overrides: Record<string, unknown>,
-  ) =>
+  const collect = (expiresIn: unknown, overrides: Record<string, unknown>) =>
     collectAuthenticationSettings({
       auth: {} as never,
       publicOrigin: 'https://apps.example.com',
@@ -265,6 +262,37 @@ describe('collectAuthenticationSettings', () => {
       (
         await collect(1800, {
           auth: { emailAndPassword: { resetPasswordTokenExpiresIn: 1800 } },
+        })
+      ).passwordReset.tokenExpiresIn,
+    ).toEqual({
+      value: 1800,
+      origin: {
+        path: 'auth.emailAndPassword.resetPasswordTokenExpiresIn',
+        source: 'file',
+      },
+    });
+  });
+
+  it('reads the reset link lifetime as Better Auth does when it issues a link', async () => {
+    // 0 is empty to Better Auth, so links last the default hour, whatever config.yml says.
+    expect(
+      (
+        await collect(0, {
+          auth: { emailAndPassword: { resetPasswordTokenExpiresIn: 0 } },
+        })
+      ).passwordReset.tokenExpiresIn,
+    ).toEqual({
+      value: 3600,
+      origin: {
+        path: 'auth.emailAndPassword.resetPasswordTokenExpiresIn',
+        source: 'default',
+      },
+    });
+    // A numeric string is converted to seconds: links last 30 minutes.
+    expect(
+      (
+        await collect('1800', {
+          auth: { emailAndPassword: { resetPasswordTokenExpiresIn: '1800' } },
         })
       ).passwordReset.tokenExpiresIn,
     ).toEqual({

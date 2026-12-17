@@ -185,7 +185,7 @@ export function MethodsTab({
             testId='sign-in-page-shown'
             icon={
               <CircleCheckIcon
-                className='size-4 text-emerald-600 dark:text-emerald-400'
+                className='size-4 text-(--status-success)'
                 aria-hidden
               />
             }
@@ -366,7 +366,7 @@ function Entry({
       data-testid='sign-in-page-entry'
       className={
         on
-          ? 'rounded-full border border-emerald-500/30 bg-emerald-500/5 px-3 py-0.5 text-sm'
+          ? 'rounded-full border border-(--status-success)/30 bg-(--status-success-background) px-3 py-0.5 text-sm'
           : 'rounded-full border border-dashed px-3 py-0.5 text-sm text-muted-foreground'
       }
     >
