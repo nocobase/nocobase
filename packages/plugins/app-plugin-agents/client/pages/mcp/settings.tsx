@@ -101,7 +101,7 @@ export function McpSettingsContent({
   const { t } = useTranslation(NS);
   const settings = useMcpSettings();
   const data = settings.data;
-  // Kept here: the form is rebuilt when a save changes the revision, and the guide's "Enable MCP Server now" saves.
+  // Kept here: the form is rebuilt when a save changes the revision, and the guide's "Enable MCP access now" saves.
   const [guideOpen, setGuideOpen] = useState(false);
   if (settings.isPending)
     return (
