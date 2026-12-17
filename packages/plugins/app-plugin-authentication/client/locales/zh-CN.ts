@@ -40,28 +40,19 @@ const zhCN: AuthenticationResource = {
     title: '身份认证',
     navigationDescription: '登录方式、自助注册、找回密码和登录状态。',
     description:
-      '谁能用什么方式登录、能否自己注册、密码怎么找回、登录状态保持多久。这些设置写在应用配置里，随部署生效；本页显示当前实际生效的值和来源，并指出需要处理的问题。修改方法在每一项的「怎么改」里。',
+      '谁能用什么方式登录、能否自己注册、密码怎么找回、登录状态保持多久。注册、密码与会话的设置可以在本页直接修改，保存后新的登录和请求立即按新设置生效；登录方式在代码里添加，这里列出当前状态。',
     loadFailed: '无法加载身份认证设置。',
     retry: '重试',
-    howToChange: '怎么改',
-    howToChangeNote: '改完后重新部署或重启应用生效。本页不保存任何配置。',
     yes: '是',
     no: '否',
-    snippet: {
-      setByEnv: '{{path}} 由环境变量 {{env}} 设置，请在那里修改。',
-      invitationOnly: '仅邀请',
-      needsMailer: '设为 true 需要配置发信',
-      seconds: '单位秒，{{duration}}',
-    },
-    check: { met: '已满足', missing: '未满足' },
     source: {
       env: '环境变量',
       file: 'config.yml',
       code: '代码',
       default: '默认值',
+      store: '本页设置',
     },
     columns: {
-      value: '当前值',
       source: '来源',
       method: '方式',
       config: '配置项',
@@ -94,14 +85,17 @@ const zhCN: AuthenticationResource = {
         '已注册的邮箱再次注册时，用户收不到任何提示。请开启注册后直接登录、验证邮箱或已有用户提醒。',
       view: '查看',
     },
-    status: { enabled: '已开启', notConfigured: '未配置' },
+    status: {
+      enabled: '已开启',
+      notConfigured: '未配置',
+    },
     methods: {
       details: '详情',
       howToEnable: '如何开启',
       addProvider: '添加提供方',
       migration: '数据库迁移',
       noteRedeploy:
-        '开启新的登录方式要改代码或配置并重新部署；需要新数据表的（两步验证、通行密钥）还要加一个数据库迁移。本页不保存任何配置。',
+        '开启某种登录方式需要改代码或配置并重新部署；需要新数据表的方式（两步验证、通行密钥）还要做数据库迁移。',
       noteUsers:
         '停用用户、重置密码、撤销登录会话，在「用户」列表中该用户所在行的操作菜单里进行。',
       password: {
@@ -148,38 +142,43 @@ const zhCN: AuthenticationResource = {
     registration: {
       title: '自助注册',
       selfSignUp: '允许自己注册',
-      selfSignUpHint: '登录页显示「没有账号？注册」。',
+      selfSignUpHint:
+        '登录页显示「没有账号？注册」。关闭后隐藏入口，服务端也会拒绝注册请求；以后可以再打开。',
       allowed: '允许',
       notAllowed: '不允许',
       autoSignIn: '注册后直接登录',
       requireEmailVerification: '验证邮箱',
-      requireEmailVerificationHint: '开启后需要配置发信。',
+      requireEmailVerificationHint: '新账号要先确认邮箱地址才能登录。',
       required: '要求',
       notRequired: '不要求',
       invite: '邀请加入',
       inviteAction: '去「用户」邀请',
       inviteDescription:
         '关闭自助注册后，新成员通过「用户」里发出的邀请链接加入。',
-      noteDisable:
-        '关闭注册只是隐藏入口并让服务端拒绝注册请求，以后可以再打开。',
-      noteFeedback:
-        '若关闭「注册后直接登录」又不验证邮箱，已注册的邮箱再次注册时用户收不到任何提示；这种组合会在上方标为需要处理。',
+      autoSignInHint:
+        '注册成功后直接进入应用。若关闭此项又不验证邮箱，已注册的邮箱再次注册时用户收不到任何提示。',
+      requireEmailVerificationNoSender:
+        '新账号要先确认邮箱地址才能登录。需要验证邮件的发送方式，应用目前还没有。',
+      inviteLabel: '邀请链接',
+      inviteValue: '在「用户」里发出',
     },
     password: {
       title: '密码规则',
-      length: '长度',
-      lengthValue: '{{min}}–{{max}} 个字符',
       username: '用户名',
       usernameValue: '{{min}}–{{max}} 位字母、数字、下划线或点，不区分大小写',
+      minLength: '最短长度',
+      minLengthHint: '注册、修改或重置密码时，短于此长度的密码会被拒绝。',
+      maxLength: '最长长度',
+      maxLengthHint: '长于此长度的密码会被拒绝。',
+      characters: '个字符',
+      usernameHint: '由代码里的 username() 设置。',
     },
     reset: {
       title: '忘记密码（通过邮件找回）',
       off: '未开启',
       custom:
         '应用用自己的 sendResetPassword 回调发送重置邮件，优先于下面的检查项。',
-      enabled: '开启找回密码',
-      notSet: '未设置',
-      sender: '发信设置',
+      enabled: '通过邮件找回密码',
       senderMailer: '使用发信设置 {{name}}',
       senderInline: '使用 auth.email（{{provider}}）',
       sender_legacyChannel: '使用旧版通知渠道',
@@ -189,20 +188,27 @@ const zhCN: AuthenticationResource = {
       publicOriginMissing: '未设置，重置链接无法生成',
       availableNote: '登录页显示「忘记密码」，用户通过邮件里的链接重置密码。',
       unavailableNote:
-        '三项都满足后，登录页才显示「忘记密码」。现在用户忘记密码只能请管理员在「用户」列表该行的操作菜单里重置。',
-      noteRateLimit:
-        '找回邮件按邮箱和 IP 限制频率；无论邮箱是否存在，页面都给出同样的提示。',
-      noteSessions:
-        '管理员重置密码、用户修改密码后，这个人在其他设备上的登录会被退出。',
+        '只有开启此项、有可用的发信服务并设置了公开地址，登录页才显示「忘记密码」。在此之前，忘记密码的用户只能找管理员在「用户」里重置。',
+      customLabel: '找回密码邮件',
+      mailer: '找回密码用的发信服务',
+      mailerHint:
+        '当前使用：{{sender}}。找回密码邮件按邮箱和 IP 地址限制发送频率。',
+      mailerMissing: '还没有可用的发信服务，请先给应用添加发信服务。',
+      mailerDeployment: '按部署配置选择',
+      mailerDeploymentNamed: '按部署配置选择（{{name}}）',
+      mailerDefault: '{{name}}（默认）',
+      publicOriginHint:
+        '找回密码邮件里的链接按它生成。请在部署配置中设置 app.publicOrigin。',
     },
     session: {
       title: '登录状态',
       expiresIn: '保持登录',
-      expiresInHint: '期间有使用就自动延长。',
-      updateAge: '延长频率',
+      expiresInHint: '一次登录保持多久；使用期间会自动延长。',
+      updateAge: '会话刷新间隔',
       updateAgeValue: '每 {{duration}}最多一次',
       storage: '保存位置',
-      storageHint: '管理员可在「用户」列表该行的操作菜单里撤销某人的登录会话。',
+      storageHint:
+        '存到数据库时，重启后会话仍然有效，管理员也能在「用户」里撤销某人的会话。',
       storage_database: '数据库',
       storage_cache: '仅缓存',
       cookieCache: 'Cookie 缓存',
@@ -210,12 +216,15 @@ const zhCN: AuthenticationResource = {
       cookie: 'Cookie',
       httpsOnly: '仅 HTTPS',
       httpAndHttps: 'HTTP 和 HTTPS',
+      updateAgeHint:
+        '正在使用的会话最多每隔这么久延长一次，不能长于登录有效期。',
+      cookieHint: '由部署配置设置：修改 Cookie 属性会让所有人重新登录。',
     },
     security: {
-      title: '安全',
+      title: '密钥与 Cookie',
       signingKeys: '签名密钥',
       signingKeysHint:
-        '在应用的 secrets 里轮换；删除旧版本会让所有人重新登录。',
+        '在应用的密钥配置里管理，不会在这里显示。删除旧版本会让所有人重新登录。',
       keys_authSecret: '单个 auth.secret，没有版本',
       keys_authSecrets_one:
         '在 auth.secrets 中设置 · 当前 v{{version}}，保留 {{count}} 个旧版本',
@@ -229,10 +238,14 @@ const zhCN: AuthenticationResource = {
       encrypted: '加密保存',
       notEncrypted: '未加密保存',
       rateLimit: '登录频率限制',
-      rateLimitOn: '开启 · 每 {{window}}最多 {{max}} 次',
-      rateLimitOff: '关闭',
-      keysNote:
-        '签名密钥在应用的 secrets 里管理，本页不显示。改完后重新部署或重启应用生效。',
+      rateLimitHint: '限制同一地址发起登录等身份认证请求的频率。',
+      rateLimitEnabled: '限制请求频率',
+      rateLimitWindow: '时间窗口',
+      rateLimitWindowHint: '在这段时间内累计请求次数。',
+      rateLimitMax: '每个窗口的请求次数',
+      rateLimitMaxHint: '超过后，同一地址的请求会被拒绝，直到窗口结束。',
+      requests: '次',
+      oauthTokensHint: '由部署配置设置：修改后已保存的令牌将无法读取。',
     },
     blocked: {
       title: '这些账号不能登录',
@@ -242,6 +255,47 @@ const zhCN: AuthenticationResource = {
       service: '服务账号',
       serviceDescription:
         '系统密钥背后的身份，只能用密钥调用接口，不能用密码或 SSO 登录。',
+      cannotSignIn: '不能登录',
+    },
+    off: '已关闭',
+    form: {
+      unsaved: '有未保存的更改',
+      discard: '放弃更改',
+      save: '保存',
+      saved: '设置已保存',
+      savedNow: '新的登录和请求已按新设置生效。',
+      shadowed: '暂未生效：环境变量 {{name}} 仍在设置它。',
+      overridden: '暂未生效：部署配置仍在设置它。',
+      discardTitle: '放弃未保存的更改？',
+      discardDescription: '你的更改还没有保存，继续操作会丢失这些更改。',
+      keepEditing: '继续编辑',
+      readOnlyFrom: '此处不能修改 · 来源',
+      unit: '单位',
+      units: {
+        seconds: '秒',
+        minutes: '分钟',
+        hours: '小时',
+        days: '天',
+      },
+      viewOnly:
+        '你可以查看这些设置，但不能修改：需要「身份认证」的「配置」权限。',
+      storeDisabled:
+        '应用没有开启配置存储，这些设置不能在这里保存。请在 config.yml 中修改并重启。',
+      noStore: '应用运行时不能修改这些设置。请在 config.yml 中修改并重启。',
+      errors: {
+        range: '请输入 {{min}} 到 {{max}} 之间的整数。',
+        minAboveMax: '最短长度不能大于最长长度。',
+        updateAgeAboveExpiry: '不能长于登录有效期。',
+        noVerificationSender:
+          '应用还不能发送验证邮件。请先在代码里配置验证邮件的发送方式（emailVerification.sendVerificationEmail），再开启此项。',
+        invalid: '这个值没有被接受。',
+        conflict:
+          '别人先修改了这些设置。已加载最新的值并保留了你的输入，请核对后再保存。',
+        readOnly: '这些设置不能在这里保存。',
+        locked: '你修改的某项设置被部署配置锁定，不能在这里修改。',
+        forbidden: '你没有修改这些设置的权限。',
+        failed: '设置保存失败，请重试。',
+      },
     },
   },
   guide: {

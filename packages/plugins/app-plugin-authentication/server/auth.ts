@@ -251,17 +251,19 @@ const serviceAccountRefusal = () =>
   });
 
 export class Auth {
-  private readonly auth;
+  private auth!: ReturnType<Auth['createBetterAuth']>;
   private readonly httpObservers = new WeakMap<
     Request,
     NonNullable<AuthRequestOptions['onIdentity']>
   >();
   private readonly connection: DatabaseConnection;
-  private readonly options: AuthOptions;
-  private readonly resetPolicy: PasswordResetPolicy;
+  private options!: AuthOptions;
+  private resetPolicy!: PasswordResetPolicy;
+  /** Policies replaced by `reconfigure()`: a reset email they are still sending finishes, and `close()` ends them. */
+  private readonly retiredPolicies: PasswordResetPolicy[] = [];
   private closePromise?: Promise<void>;
   /** Created by this instance when the caller supplied no sender; borrowed by connection bindings. */
-  private readonly ownedSender?: MailSender;
+  private readonly ownedSenders: MailSender[] = [];
   private scopedCredentialChecks = new Set<ScopedCredentialCheck>();
   private credentialResolvers = new Set<CredentialResolver>();
   private credentialRoutePolicies = new Set<CredentialRoutePolicy>();
@@ -286,6 +288,23 @@ export class Auth {
   }
 
   constructor(options: AuthOptions) {
+    this.connection = options.connection;
+    this.configure(options);
+  }
+
+  /**
+   * Applies changed settings, such as whether people may sign up, the password lengths, the session lifetime or the
+   * rate limit, to the requests that start from now on. Better Auth reads its options once, so its instance is built
+   * again; what other plugins registered here (credential checks, user initializers) stays. The connection stays as
+   * well. A request already running finishes under the settings it started with.
+   */
+  reconfigure(options: Omit<AuthOptions, 'connection'>): void {
+    const previous = this.resetPolicy;
+    this.configure({ ...options, connection: this.connection });
+    this.retiredPolicies.push(previous);
+  }
+
+  private configure(options: AuthOptions): void {
     const {
       connection,
       email,
@@ -293,7 +312,6 @@ export class Auth {
       passwordResetServices,
       ...config
     } = options;
-    this.connection = connection;
     if (!config.secret?.trim() && !config.secrets?.length) {
       throw new Error('Authentication secret is required.');
     }
@@ -305,13 +323,14 @@ export class Auth {
         passwordReset,
         legacyChannels: resetServices.legacyChannels,
       });
-      this.ownedSender = selection.sender;
+      if (selection.sender) this.ownedSenders.push(selection.sender);
       resetServices = {
         ...resetServices,
         sender: selection.sender,
         legacySender: selection.legacy,
       };
     }
+    // The selected sender is kept, so building again for changed settings does not select or create another.
     this.options = { ...options, passwordResetServices: resetServices };
     this.resetPolicy = new PasswordResetPolicy(
       passwordReset ?? {},
@@ -320,6 +339,16 @@ export class Auth {
       resetServices,
       email,
     );
+    this.auth = this.createBetterAuth(config, connection);
+  }
+
+  private createBetterAuth(
+    config: Omit<
+      AuthOptions,
+      'connection' | 'email' | 'passwordReset' | 'passwordResetServices'
+    >,
+    connection: DatabaseConnection,
+  ) {
     const plugins = (config.plugins ?? []).some(
       (plugin) => Reflect.get(plugin, 'id') === 'username',
     )
@@ -380,7 +409,7 @@ export class Auth {
               .where('id', '=', userId)
               .executeTakeFirst()
           )?.kind;
-    this.auth = betterAuth({
+    return betterAuth({
       ...config,
       appName: config.appName ?? 'NocoBase3',
       database: databaseAdapter(connection, {
@@ -519,7 +548,7 @@ export class Auth {
                 // Remove its new session before returning it to the caller.
                 const adapter =
                   context?.context.internalAdapter ??
-                  (await this.auth.$context).internalAdapter;
+                  (await this.currentContext()).internalAdapter;
                 await adapter.deleteSession(session.token);
                 if (service) throw serviceAccountRefusal();
                 throw APIError.from('FORBIDDEN', {
@@ -629,10 +658,20 @@ export class Auth {
 
   close(): Promise<void> {
     this.closePromise ??= settleShutdown(
-      [() => this.resetPolicy.close(), () => this.ownedSender?.close()],
+      [
+        ...[this.resetPolicy, ...this.retiredPolicies].map(
+          (policy) => () => policy.close(),
+        ),
+        ...this.ownedSenders.map((sender) => () => sender.close()),
+      ],
       'Authentication shutdown failed.',
     );
     return this.closePromise;
+  }
+
+  /** Better Auth's context, typed loosely so the instance's own options do not depend on it. */
+  private currentContext(): Promise<AuthContext> {
+    return this.auth.$context as unknown as Promise<AuthContext>;
   }
 
   async getSession(

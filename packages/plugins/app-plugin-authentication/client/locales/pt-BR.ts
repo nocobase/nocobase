@@ -53,29 +53,19 @@ const ptBR: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Como as pessoas fazem login, se cadastram, recuperam senhas e permanecem conectadas.',
     description:
-      'Quem pode fazer login e como, se as pessoas podem se cadastrar, como as senhas são recuperadas e por quanto tempo os logins duram. Essas configurações ficam na configuração do aplicativo e entram em vigor na implantação; esta página mostra os valores efetivos, de onde vem cada um e o que precisa de atenção. Cada seção explica como alterá-lo.',
+      'Quem pode entrar e como, se as pessoas podem se cadastrar, como as senhas são recuperadas e quanto tempo dura uma sessão. Altere aqui as configurações de cadastro, senha e sessão: uma alteração salva vale na hora para novos acessos e solicitações. Os métodos de acesso são adicionados no código e listados aqui.',
     loadFailed: 'Não foi possível carregar as configurações de autenticação.',
     retry: 'Tentar novamente',
-    howToChange: 'Como alterar',
-    howToChangeNote:
-      'Reimplante ou reinicie o aplicativo após a alteração. Esta página não salva nada.',
     yes: 'Sim',
     no: 'Não',
-    snippet: {
-      setByEnv: '{{path}} é definido por {{env}}; altere-o lá.',
-      invitationOnly: 'somente por convite',
-      needsMailer: 'true exige um remetente de e-mail',
-      seconds: 'segundos, {{duration}}',
-    },
-    check: { met: 'Atendido', missing: 'Ausente' },
     source: {
       env: 'Variável de ambiente',
       file: 'config.yml',
       code: 'Código',
       default: 'Padrão',
+      store: 'Salvo aqui',
     },
     columns: {
-      value: 'Valor atual',
       source: 'Origem',
       method: 'Método',
       config: 'Configuração',
@@ -113,14 +103,17 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Cadastrar-se com um e-mail que já tem conta não dá nenhuma orientação à pessoa. Ative o login após o cadastro, a verificação de e-mail ou um aviso de usuário existente.',
       view: 'Ver',
     },
-    status: { enabled: 'Ativado', notConfigured: 'Não configurado' },
+    status: {
+      enabled: 'Ativado',
+      notConfigured: 'Não configurado',
+    },
     methods: {
       details: 'Detalhes',
       howToEnable: 'Como ativar',
       addProvider: 'Adicionar um provedor',
       migration: 'Migração de banco de dados',
       noteRedeploy:
-        'Ativar um método de login significa alterar código ou configuração e reimplantar; os métodos que precisam de novas tabelas (autenticação em duas etapas, passkeys) também exigem uma migração do banco de dados. Esta página não salva nada.',
+        'Ativar um método de acesso exige alterar o código ou a configuração e implantar de novo; métodos que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) também exigem uma migração do banco de dados.',
       noteUsers:
         'Desative um usuário, redefina a senha dele ou revogue as sessões dele no menu de ações da linha dele em Usuários.',
       password: {
@@ -170,40 +163,46 @@ const ptBR: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Autocadastro',
       selfSignUp: 'As pessoas podem se cadastrar sozinhas',
-      selfSignUpHint: 'A página de login mostra “Não tem conta? Cadastre-se”.',
+      selfSignUpHint:
+        'A página de acesso mostra “Não tem conta? Cadastre-se”. Desativar oculta a entrada e o servidor recusa cadastros; dá para ativar de novo depois.',
       allowed: 'Permitido',
       notAllowed: 'Não permitido',
       autoSignIn: 'Login logo após o cadastro',
       requireEmailVerification: 'Verificação de e-mail',
       requireEmailVerificationHint:
-        'Exige um remetente de e-mail quando ativada.',
+        'Novas contas confirmam o e-mail antes de poder entrar.',
       required: 'Obrigatória',
       notRequired: 'Não obrigatória',
       invite: 'Convites',
       inviteAction: 'Convidar em Usuários',
       inviteDescription:
         'Com o autocadastro desativado, novos membros entram por um link de convite enviado em Usuários.',
-      noteDisable:
-        'Desativar o cadastro oculta a opção e faz o servidor recusar cadastros; ele pode ser reativado depois.',
-      noteFeedback:
-        'Sem login após o cadastro ou verificação de e-mail, cadastrar um e-mail que já tem conta não informa nada à pessoa; isso é sinalizado acima.',
+      autoSignInHint:
+        'As pessoas entram logo após se cadastrar. Com isto e a verificação de e-mail desativados, cadastrar um e-mail que já tem conta não informa nada à pessoa.',
+      requireEmailVerificationNoSender:
+        'Novas contas confirmam o e-mail antes de poder entrar. Requer um remetente de e-mails de verificação, que o aplicativo ainda não tem.',
+      inviteLabel: 'Links de convite',
+      inviteValue: 'Enviados em Usuários',
     },
     password: {
       title: 'Regras de senha',
-      length: 'Tamanho',
-      lengthValue: '{{min}}–{{max}} caracteres',
       username: 'Nome de usuário',
       usernameValue:
         '{{min}}–{{max}} letras, dígitos, sublinhados ou pontos, sem diferenciar maiúsculas de minúsculas',
+      minLength: 'Comprimento mínimo',
+      minLengthHint:
+        'Senhas mais curtas são recusadas ao cadastrar, alterar ou redefinir a senha.',
+      maxLength: 'Comprimento máximo',
+      maxLengthHint: 'Senhas mais longas são recusadas.',
+      characters: 'caracteres',
+      usernameHint: 'Definido por username() no código.',
     },
     reset: {
       title: 'Esqueci a senha (recuperação por e-mail)',
       off: 'Desativada',
       custom:
         'O aplicativo envia e-mails de redefinição com o próprio callback sendResetPassword, que tem precedência sobre as verificações abaixo.',
-      enabled: 'A recuperação de senha está ativada',
-      notSet: 'não definido',
-      sender: 'Remetente de e-mail',
+      enabled: 'Recuperar por e-mail',
       senderMailer: 'Usa o mailer {{name}}',
       senderInline: 'Usa auth.email ({{provider}})',
       sender_legacyChannel: 'Usa um canal de notificação legado',
@@ -215,21 +214,29 @@ const ptBR: LocaleResource<typeof enUS> = {
       availableNote:
         'A página de login mostra “Esqueci a senha”, e as pessoas redefinem a senha pelo link recebido por e-mail.',
       unavailableNote:
-        'A página de login só mostra “Esqueci a senha” quando os três itens são atendidos. Até lá, quem esquecer a senha precisa pedir a um administrador que a redefina no menu de ações da linha da pessoa em Usuários.',
-      noteRateLimit:
-        'Os e-mails de redefinição têm limite de taxa por endereço de e-mail e por endereço IP; a página dá a mesma resposta quer o e-mail exista ou não.',
-      noteSessions:
-        'Quando um administrador redefine uma senha ou a própria pessoa a altera, ela é desconectada nos outros dispositivos.',
+        'A página de acesso mostra “Esqueci a senha” somente quando isto está ativado, há um remetente escolhido e o endereço público está definido. Até lá, quem esquecer a senha pede a um administrador que a redefina em Usuários.',
+      customLabel: 'E-mails de redefinição',
+      mailer: 'Remetente dos e-mails de redefinição',
+      mailerHint:
+        'Em uso: {{sender}}. Os e-mails de redefinição são limitados por e-mail e endereço IP.',
+      mailerMissing:
+        'Ainda não há remetente disponível; adicione um ao aplicativo primeiro.',
+      mailerDeployment: 'Conforme a implantação',
+      mailerDeploymentNamed: 'Conforme a implantação ({{name}})',
+      mailerDefault: '{{name}} (padrão)',
+      publicOriginHint:
+        'Os links dos e-mails de redefinição são criados a partir dele. Defina app.publicOrigin na implantação.',
     },
     session: {
       title: 'Sessões',
       expiresIn: 'Permanecer conectado por',
-      expiresInHint: 'Prorrogado automaticamente enquanto em uso.',
-      updateAge: 'Prorrogação',
+      expiresInHint:
+        'Quanto tempo dura um acesso; é estendido automaticamente enquanto em uso.',
+      updateAge: 'Intervalo de renovação',
       updateAgeValue: 'No máximo uma vez a cada {{duration}}',
       storage: 'Armazenadas em',
       storageHint:
-        'Um administrador pode revogar as sessões de uma pessoa no menu de ações da linha dela em Usuários.',
+        'O banco de dados mantém as sessões após reiniciar e permite que um administrador as revogue em Usuários.',
       storage_database: 'Banco de dados',
       storage_cache: 'Somente cache',
       cookieCache: 'Cache de cookie',
@@ -238,12 +245,16 @@ const ptBR: LocaleResource<typeof enUS> = {
       cookie: 'Cookie',
       httpsOnly: 'Somente HTTPS',
       httpAndHttps: 'HTTP e HTTPS',
+      updateAgeHint:
+        'Uma sessão em uso é estendida no máximo com esta frequência. Não pode ser maior que a duração da sessão.',
+      cookieHint:
+        'Definido pela implantação: alterar os atributos do cookie desconecta todos.',
     },
     security: {
-      title: 'Segurança',
+      title: 'Chaves e cookies',
       signingKeys: 'Chaves de assinatura',
       signingKeysHint:
-        'Gire-as nos segredos do aplicativo; remover uma versão antiga desconecta todos.',
+        'Gerenciadas nos segredos do aplicativo e nunca mostradas aqui. Remover uma versão antiga desconecta todos.',
       keys_authSecret: 'Um único auth.secret, sem versões',
       keys_authSecrets_one:
         'Definidas em auth.secrets · atual v{{version}}, {{count}} versão anterior mantida',
@@ -261,10 +272,17 @@ const ptBR: LocaleResource<typeof enUS> = {
       encrypted: 'Armazenados criptografados',
       notEncrypted: 'Armazenados sem criptografia',
       rateLimit: 'Limite de taxa de login',
-      rateLimitOn: 'Ativado · no máximo {{max}} requisições por {{window}}',
-      rateLimitOff: 'Desativado',
-      keysNote:
-        'As chaves de assinatura são gerenciadas nos segredos do aplicativo e nunca aparecem aqui. Reimplante ou reinicie após uma alteração.',
+      rateLimitHint:
+        'Limita a frequência com que solicitações de acesso e outras de autenticação são aceitas de um mesmo endereço.',
+      rateLimitEnabled: 'Limitar solicitações',
+      rateLimitWindow: 'Janela de tempo',
+      rateLimitWindowHint: 'As solicitações são contadas neste período.',
+      rateLimitMax: 'Solicitações por janela',
+      rateLimitMaxHint:
+        'Novas solicitações do mesmo endereço são recusadas até a janela passar.',
+      requests: 'solicitações',
+      oauthTokensHint:
+        'Definido pela implantação: alterar torna ilegíveis os tokens já salvos.',
     },
     blocked: {
       title: 'Contas que não podem fazer login',
@@ -274,6 +292,51 @@ const ptBR: LocaleResource<typeof enUS> = {
       service: 'Contas de serviço',
       serviceDescription:
         'As identidades por trás das chaves de API do sistema; elas só chamam a API com chaves e não podem fazer login com senha nem com login único.',
+      cannotSignIn: 'Não pode entrar',
+    },
+    off: 'Desativado',
+    form: {
+      unsaved: 'Alterações não salvas',
+      discard: 'Descartar alterações',
+      save: 'Salvar',
+      saved: 'Configurações salvas',
+      savedNow: 'Novos acessos e solicitações já as usam.',
+      shadowed:
+        'Ainda não está em uso: a variável de ambiente {{name}} ainda a define.',
+      overridden: 'Ainda não está em uso: a implantação ainda a define.',
+      discardTitle: 'Descartar alterações não salvas?',
+      discardDescription:
+        'Suas alterações não foram salvas. Se continuar, elas serão perdidas.',
+      keepEditing: 'Continuar editando',
+      readOnlyFrom: 'Não pode ser alterado aqui · definido por',
+      unit: 'Unidade',
+      units: {
+        seconds: 'segundos',
+        minutes: 'minutos',
+        hours: 'horas',
+        days: 'dias',
+      },
+      viewOnly:
+        'Você pode ver estas configurações, mas não alterá-las: é preciso a permissão Configurar de Autenticação.',
+      storeDisabled:
+        'Estas configurações não podem ser salvas aqui porque o aplicativo não tem armazenamento de configuração. Altere-as no config.yml e reinicie.',
+      noStore:
+        'Estas configurações não podem ser alteradas com o aplicativo em execução. Altere-as no config.yml e reinicie.',
+      errors: {
+        range: 'Informe um número inteiro de {{min}} a {{max}}.',
+        minAboveMax: 'O comprimento mínimo não pode ser maior que o máximo.',
+        updateAgeAboveExpiry: 'Não pode ser maior que a duração da sessão.',
+        noVerificationSender:
+          'O aplicativo ainda não consegue enviar e-mails de verificação. Adicione um remetente de verificação no código (emailVerification.sendVerificationEmail) antes de ativar.',
+        invalid: 'Este valor não foi aceito.',
+        conflict:
+          'Outra pessoa alterou estas configurações antes. Os valores dela foram carregados e suas alterações mantidas; confira e salve de novo.',
+        readOnly: 'Estas configurações não podem ser salvas aqui.',
+        locked:
+          'Uma configuração que você alterou é fixada pela implantação e não pode ser alterada aqui.',
+        forbidden: 'Você não tem permissão para alterar estas configurações.',
+        failed: 'Não foi possível salvar as configurações. Tente novamente.',
+      },
     },
   },
   guide: {

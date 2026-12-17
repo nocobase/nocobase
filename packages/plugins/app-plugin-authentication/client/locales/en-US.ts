@@ -51,29 +51,19 @@ const messages = {
     navigationDescription:
       'How people sign in, register, recover passwords and stay signed in.',
     description:
-      'Who can sign in and how, whether people can register, how passwords are recovered and how long sign-ins last. These settings live in the application configuration and take effect on deployment; this page shows the effective values, where each comes from and what needs attention. Each section explains how to change it.',
+      'Who can sign in and how, whether people can register, how passwords are recovered and how long sign-ins last. Change registration, password and session settings here: a saved change applies to new sign-ins and requests at once. Sign-in methods are added in code and listed here.',
     loadFailed: 'Could not load the authentication settings.',
     retry: 'Retry',
-    howToChange: 'How to change',
-    howToChangeNote:
-      'Redeploy or restart the application after the change. This page saves nothing.',
     yes: 'Yes',
     no: 'No',
-    snippet: {
-      setByEnv: '{{path}} is set by {{env}}; change it there.',
-      invitationOnly: 'invitation only',
-      needsMailer: 'true needs a mail sender',
-      seconds: 'seconds, {{duration}}',
-    },
-    check: { met: 'Met', missing: 'Missing' },
     source: {
       env: 'Environment variable',
       file: 'config.yml',
       code: 'Code',
       default: 'Default',
+      store: 'Saved here',
     },
     columns: {
-      value: 'Current value',
       source: 'Source',
       method: 'Method',
       config: 'Configuration',
@@ -106,14 +96,17 @@ const messages = {
         'Registering with an email that already has an account gives the person no guidance. Turn on sign-in after registration, email verification or an existing-user notice.',
       view: 'View',
     },
-    status: { enabled: 'On', notConfigured: 'Not configured' },
+    status: {
+      enabled: 'On',
+      notConfigured: 'Not configured',
+    },
     methods: {
       details: 'Details',
       howToEnable: 'How to enable',
       addProvider: 'Add a provider',
       migration: 'Database migration',
       noteRedeploy:
-        'Turning on a sign-in method means changing code or configuration and redeploying; methods that need new tables (two-factor authentication, passkeys) also need a database migration. This page saves nothing.',
+        'Turning on a sign-in method means changing code or configuration and redeploying; methods that need new tables (two-factor authentication, passkeys) also need a database migration.',
       noteUsers:
         'Disable a user, reset their password or revoke their sessions from the actions menu of their row in Users.',
       password: {
@@ -162,39 +155,46 @@ const messages = {
     registration: {
       title: 'Self-registration',
       selfSignUp: 'People can register themselves',
-      selfSignUpHint: 'The sign-in page shows “No account? Register”.',
+      selfSignUpHint:
+        'The sign-in page shows “No account? Register”. Turning it off hides the entry and the server refuses registrations; it can be turned on again later.',
       allowed: 'Allowed',
       notAllowed: 'Not allowed',
       autoSignIn: 'Signed in right after registering',
       requireEmailVerification: 'Email verification',
-      requireEmailVerificationHint: 'Needs a mail sender when turned on.',
+      requireEmailVerificationHint:
+        'New accounts confirm their email address before they can sign in.',
       required: 'Required',
       notRequired: 'Not required',
       invite: 'Invitations',
       inviteAction: 'Invite in Users',
       inviteDescription:
         'With self-registration off, new members join through an invitation link sent from Users.',
-      noteDisable:
-        'Turning registration off hides the entry and makes the server refuse registrations; it can be turned on again later.',
-      noteFeedback:
-        'Without sign-in after registration or email verification, registering an email that already has an account tells the person nothing; this is flagged above.',
+      autoSignInHint:
+        'People are signed in right after registering. With this and email verification off, registering an email that already has an account tells the person nothing.',
+      requireEmailVerificationNoSender:
+        'New accounts confirm their email address before they can sign in. Needs a verification email sender, which the application doesn’t have yet.',
+      inviteLabel: 'Invitation links',
+      inviteValue: 'Sent from Users',
     },
     password: {
       title: 'Password rules',
-      length: 'Length',
-      lengthValue: '{{min}}–{{max}} characters',
       username: 'Username',
       usernameValue:
         '{{min}}–{{max}} letters, digits, underscores or dots, case-insensitive',
+      minLength: 'Minimum length',
+      minLengthHint:
+        'Shorter passwords are refused when registering, changing or resetting a password.',
+      maxLength: 'Maximum length',
+      maxLengthHint: 'Longer passwords are refused.',
+      characters: 'characters',
+      usernameHint: 'Set by username() in code.',
     },
     reset: {
       title: 'Forgot password (recovery by email)',
       off: 'Off',
       custom:
         'The application sends reset emails with its own sendResetPassword callback, which takes precedence over the checks below.',
-      enabled: 'Password recovery is turned on',
-      notSet: 'not set',
-      sender: 'Mail sender',
+      enabled: 'Recover by email',
       senderMailer: 'Uses the mailer {{name}}',
       senderInline: 'Uses auth.email ({{provider}})',
       sender_legacyChannel: 'Uses a legacy notification channel',
@@ -205,21 +205,29 @@ const messages = {
       availableNote:
         'The sign-in page shows “Forgot password”, and people reset their password from the emailed link.',
       unavailableNote:
-        'Only when all three are met does the sign-in page show “Forgot password”. Until then, people who forget their password must ask an administrator to reset it from the actions menu of their row in Users.',
-      noteRateLimit:
-        'Reset emails are rate-limited by email address and IP address; the page gives the same answer whether or not the email exists.',
-      noteSessions:
-        'When an administrator resets a password or a person changes theirs, that person is signed out on their other devices.',
+        'The sign-in page shows “Forgot password” only when this is on, a mail sender is chosen and the public address is set. Until then, people who forget their password ask an administrator to reset it in Users.',
+      customLabel: 'Reset emails',
+      mailer: 'Mailer for reset emails',
+      mailerHint:
+        'In use: {{sender}}. Reset emails are rate-limited by email and IP address.',
+      mailerMissing:
+        'No mail sender is available yet; add a mailer to the application first.',
+      mailerDeployment: 'As the deployment selects',
+      mailerDeploymentNamed: 'As the deployment selects ({{name}})',
+      mailerDefault: '{{name}} (default)',
+      publicOriginHint:
+        'Links in reset emails are built from it. Set app.publicOrigin in the deployment.',
     },
     session: {
       title: 'Sessions',
       expiresIn: 'Stay signed in for',
-      expiresInHint: 'Extended automatically while in use.',
-      updateAge: 'Extended',
+      expiresInHint:
+        'How long a sign-in lasts; it is extended automatically while in use.',
+      updateAge: 'Refresh interval',
       updateAgeValue: 'At most once every {{duration}}',
       storage: 'Stored in',
       storageHint:
-        'An administrator can revoke a person’s sessions from the actions menu of their row in Users.',
+        'Database keeps sessions across restarts and lets an administrator revoke them in Users.',
       storage_database: 'Database',
       storage_cache: 'Cache only',
       cookieCache: 'Cookie cache',
@@ -228,12 +236,16 @@ const messages = {
       cookie: 'Cookie',
       httpsOnly: 'HTTPS only',
       httpAndHttps: 'HTTP and HTTPS',
+      updateAgeHint:
+        'A session in use is extended at most this often. Can’t be longer than how long people stay signed in.',
+      cookieHint:
+        'Set by the deployment: changing cookie attributes signs everyone out.',
     },
     security: {
-      title: 'Security',
+      title: 'Keys and cookies',
       signingKeys: 'Signing keys',
       signingKeysHint:
-        'Rotate them in the application’s secrets; removing an old version signs everyone out.',
+        'Managed in the application’s secrets and never shown here. Removing an old version signs everyone out.',
       keys_authSecret: 'A single auth.secret, without versions',
       keys_authSecrets_one:
         'Set in auth.secrets · current v{{version}}, {{count}} older version kept',
@@ -247,10 +259,17 @@ const messages = {
       encrypted: 'Stored encrypted',
       notEncrypted: 'Stored unencrypted',
       rateLimit: 'Sign-in rate limit',
-      rateLimitOn: 'On · at most {{max}} requests per {{window}}',
-      rateLimitOff: 'Off',
-      keysNote:
-        'Signing keys are managed in the application’s secrets and never shown here. Redeploy or restart after a change.',
+      rateLimitHint:
+        'Limits how often sign-in and other authentication requests are accepted from one address.',
+      rateLimitEnabled: 'Limit requests',
+      rateLimitWindow: 'Time window',
+      rateLimitWindowHint: 'Requests are counted over this period.',
+      rateLimitMax: 'Requests per window',
+      rateLimitMaxHint:
+        'Further requests from the same address are refused until the window passes.',
+      requests: 'requests',
+      oauthTokensHint:
+        'Set by the deployment: changing it makes tokens already stored unreadable.',
     },
     blocked: {
       title: 'Accounts that cannot sign in',
@@ -260,6 +279,53 @@ const messages = {
       service: 'Service accounts',
       serviceDescription:
         'The identities behind system API keys; they only call the API with keys and cannot sign in with a password or single sign-on.',
+      cannotSignIn: 'Cannot sign in',
+    },
+    off: 'Off',
+    form: {
+      unsaved: 'Unsaved changes',
+      discard: 'Discard changes',
+      save: 'Save',
+      saved: 'Settings saved',
+      savedNow: 'New sign-ins and requests use them now.',
+      shadowed:
+        'Not in use yet: the environment variable {{name}} still sets it.',
+      overridden: 'Not in use yet: the deployment still sets it.',
+      discardTitle: 'Discard unsaved changes?',
+      discardDescription:
+        'Your changes have not been saved. If you continue, they are lost.',
+      keepEditing: 'Keep editing',
+      readOnlyFrom: 'Can’t be changed here · set by',
+      unit: 'Unit',
+      units: {
+        seconds: 'seconds',
+        minutes: 'minutes',
+        hours: 'hours',
+        days: 'days',
+      },
+      viewOnly:
+        'You can view these settings but not change them: that needs the Configure permission of Authentication.',
+      storeDisabled:
+        'These settings can’t be saved here because the application keeps no configuration store. Change them in config.yml and restart.',
+      noStore:
+        'These settings can’t be changed while the application runs. Change them in config.yml and restart.',
+      errors: {
+        range: 'Enter a whole number from {{min}} to {{max}}.',
+        minAboveMax:
+          'The minimum length can’t be greater than the maximum length.',
+        updateAgeAboveExpiry:
+          'Can’t be longer than how long people stay signed in.',
+        noVerificationSender:
+          'The application can’t send verification emails yet. Add a verification email sender in code (emailVerification.sendVerificationEmail) before turning this on.',
+        invalid: 'This value was not accepted.',
+        conflict:
+          'Someone else changed these settings first. Their values are loaded and your changes are kept; check them and save again.',
+        readOnly: 'These settings can’t be saved here.',
+        locked:
+          'A setting you changed is fixed by the deployment and can’t be changed here.',
+        forbidden: 'You don’t have permission to change these settings.',
+        failed: 'Could not save the settings. Try again.',
+      },
     },
   },
   guide: {

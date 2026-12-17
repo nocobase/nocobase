@@ -4,11 +4,17 @@ import { useCallback, useEffect, useState } from 'react';
 import type {
   AuthenticationProviderSummary,
   AuthenticationSettings,
+  AuthenticationSettingsSaved,
+  AuthenticationSettingsUpdate,
 } from '../../shared/settings.js';
 
 export type {
+  AuthenticationMailerOption,
   AuthenticationProviderSummary,
   AuthenticationSettings,
+  AuthenticationSettingsChange,
+  AuthenticationSettingsSaved,
+  AuthenticationSettingsUpdate,
   AuthenticationSignInMethod,
   ConfigOrigin,
   SettingValue,
@@ -23,6 +29,8 @@ export interface Query<TData> {
   /** A read is running, the first one or a `refetch()`; what the last read gave stays meanwhile. */
   readonly isFetching: boolean;
   readonly refetch: () => void;
+  /** Shows `data` as if it had just been read, such as what a save answered. */
+  readonly replace: (data: TData) => void;
 }
 
 function useRead<TData>(path: string): Query<TData> {
@@ -57,7 +65,10 @@ function useRead<TData>(path: string): Query<TData> {
     setState((current) => ({ ...current, isFetching: true }));
     setAttempt((value) => value + 1);
   }, []);
-  return { ...state, refetch };
+  const replace = useCallback((data: TData) => {
+    setState({ data, isPending: false, isFetching: false });
+  }, []);
+  return { ...state, refetch, replace };
 }
 
 /** `GET /api/authentication/settings`: the effective settings, for those who may read them. */
@@ -71,5 +82,23 @@ export function useAuthenticationProviders(): Query<
 > {
   return useRead<readonly AuthenticationProviderSummary[]>(
     'authentication/providers',
+  );
+}
+
+/** `PATCH /api/authentication/settings`: saves the changed settings and answers them as they are now. */
+export function useUpdateAuthenticationSettings(): (
+  input: AuthenticationSettingsUpdate,
+) => Promise<AuthenticationSettingsSaved> {
+  const api = useApiClient();
+  return useCallback(
+    (input) =>
+      api
+        .request<{ readonly data: AuthenticationSettingsSaved }>({
+          path: 'authentication/settings',
+          method: 'PATCH',
+          json: input,
+        })
+        .then((response) => response.data),
+    [api],
   );
 }

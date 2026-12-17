@@ -82,7 +82,80 @@ const AUTH_ENVIRONMENT = {
   }),
 };
 
-const BOOLEAN_FIELDS = ['enabled', 'disableSignUp', 'autoSignIn'] as const;
+const BOOLEAN_FIELDS = [
+  'enabled',
+  'disableSignUp',
+  'autoSignIn',
+  'requireEmailVerification',
+] as const;
+
+/** The limits the settings page and the configuration hold each editable number to. */
+export const AUTH_NUMBER_LIMITS = {
+  passwordLength: { min: 1, max: 256 },
+  /** Seconds: five minutes to a year. */
+  sessionExpiresIn: { min: 300, max: 31_536_000 },
+  /** Seconds; no more than the session lasts. */
+  sessionUpdateAge: { min: 0, max: 31_536_000 },
+  /** Seconds. */
+  rateLimitWindow: { min: 1, max: 86_400 },
+  rateLimitMax: { min: 1, max: 100_000 },
+} as const;
+
+/** Better Auth's own password lengths, which apply while the configuration sets none. */
+export const DEFAULT_PASSWORD_LENGTH = { min: 8, max: 128 } as const;
+
+/**
+ * The settings the settings page edits. Each is applied to new requests as soon as it is saved: the provider builds
+ * Better Auth again with the new values (`Auth.reconfigure`) and selects the password reset mailer again.
+ */
+export const AUTH_EDITABLE_PATHS: readonly string[] = [
+  'emailAndPassword.disableSignUp',
+  'emailAndPassword.autoSignIn',
+  'emailAndPassword.requireEmailVerification',
+  'emailAndPassword.minPasswordLength',
+  'emailAndPassword.maxPasswordLength',
+  'passwordReset.enabled',
+  'passwordReset.mailer',
+  'session.expiresIn',
+  'session.updateAge',
+  'session.storeSessionInDatabase',
+  'session.cookieCache.enabled',
+  'rateLimit.enabled',
+  'rateLimit.window',
+  'rateLimit.max',
+];
+
+/**
+ * Whether verification emails can be sent: the application's own `emailVerification.sendVerificationEmail`, or the
+ * email one-time code plugin, which sends its own. This plugin sends none by itself.
+ */
+export function hasVerificationEmailSender(
+  auth: Pick<AuthConfig, 'emailVerification' | 'plugins'>,
+): boolean {
+  return (
+    typeof auth.emailVerification?.sendVerificationEmail === 'function' ||
+    (auth.plugins?.some((plugin) => plugin.id === 'email-otp') ?? false)
+  );
+}
+
+function checkInteger(
+  context: Parameters<ConfigValidator<AuthConfig>>[1],
+  path: string,
+  value: unknown,
+  { min, max }: { readonly min: number; readonly max: number },
+): value is number | undefined {
+  if (value === undefined) return true;
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < min ||
+    value > max
+  ) {
+    context.error(path, `must be a whole number from ${min} to ${max}.`);
+    return false;
+  }
+  return true;
+}
 
 /** The rules this plugin holds the `auth` section to, whichever application declares it. */
 export const validateAuthConfig: ConfigValidator<AuthConfig> = (
@@ -124,6 +197,85 @@ export const validateAuthConfig: ConfigValidator<AuthConfig> = (
       context.error(`emailAndPassword.${field}`, 'must be true or false.');
     }
   }
+  const limits = AUTH_NUMBER_LIMITS;
+  const minLength = emailAndPassword.minPasswordLength;
+  const maxLength = emailAndPassword.maxPasswordLength;
+  if (
+    checkInteger(
+      context,
+      'emailAndPassword.minPasswordLength',
+      minLength,
+      limits.passwordLength,
+    ) &&
+    checkInteger(
+      context,
+      'emailAndPassword.maxPasswordLength',
+      maxLength,
+      limits.passwordLength,
+    ) &&
+    (minLength ?? DEFAULT_PASSWORD_LENGTH.min) >
+      (maxLength ?? DEFAULT_PASSWORD_LENGTH.max)
+  )
+    context.error(
+      'emailAndPassword.minPasswordLength',
+      'must not be greater than emailAndPassword.maxPasswordLength.',
+    );
+  if (
+    emailAndPassword.requireEmailVerification === true &&
+    !hasVerificationEmailSender(auth)
+  ) {
+    const message =
+      'needs a verification email sender: set emailVerification.sendVerificationEmail in code.';
+    // A value saved from the settings page is refused; one an existing deployment sets keeps starting, with a warning.
+    if (context.isStored?.('emailAndPassword.requireEmailVerification'))
+      context.error('emailAndPassword.requireEmailVerification', message);
+    else context.warning('emailAndPassword.requireEmailVerification', message);
+  }
+  const session: Record<string, unknown> =
+    (auth.session as Record<string, unknown> | undefined) ?? {};
+  const expiresIn = session.expiresIn;
+  if (
+    checkInteger(
+      context,
+      'session.expiresIn',
+      expiresIn,
+      limits.sessionExpiresIn,
+    ) &&
+    checkInteger(
+      context,
+      'session.updateAge',
+      session.updateAge,
+      limits.sessionUpdateAge,
+    ) &&
+    session.updateAge !== undefined &&
+    session.updateAge > (expiresIn ?? 604_800)
+  )
+    context.error(
+      'session.updateAge',
+      'must not be greater than session.expiresIn.',
+    );
+  for (const field of ['storeSessionInDatabase'] as const)
+    if (session[field] !== undefined && typeof session[field] !== 'boolean')
+      context.error(`session.${field}`, 'must be true or false.');
+  const cookieCache: unknown = session.cookieCache;
+  if (
+    cookieCache &&
+    typeof cookieCache === 'object' &&
+    Reflect.get(cookieCache, 'enabled') !== undefined &&
+    typeof Reflect.get(cookieCache, 'enabled') !== 'boolean'
+  )
+    context.error('session.cookieCache.enabled', 'must be true or false.');
+  const rateLimit: Record<string, unknown> =
+    (auth.rateLimit as Record<string, unknown> | undefined) ?? {};
+  if (rateLimit.enabled !== undefined && typeof rateLimit.enabled !== 'boolean')
+    context.error('rateLimit.enabled', 'must be true or false.');
+  checkInteger(
+    context,
+    'rateLimit.window',
+    rateLimit.window,
+    limits.rateLimitWindow,
+  );
+  checkInteger(context, 'rateLimit.max', rateLimit.max, limits.rateLimitMax);
   const registrationWarning = registrationFeedbackWarning(auth);
   if (registrationWarning) {
     context.warning(
@@ -194,21 +346,57 @@ export function defineAuthConfig(
         ? (definition.validate as readonly ConfigValidator<AuthConfig>[])
         : [definition.validate as ConfigValidator<AuthConfig>];
   return defineAppConfig<AuthConfig>({
-    writable: [
-      'emailAndPassword.disableSignUp',
-      'emailAndPassword.autoSignIn',
-      'passwordReset.enabled',
-      'passwordReset.mailer',
-    ],
-    apply: 'restart',
+    writable: AUTH_EDITABLE_PATHS,
+    // Better Auth is built once at startup; the provider builds it again when one of the settings the page edits
+    // changes, so those apply at once and everything else waits for a restart.
+    apply: {
+      '*': 'restart',
+      ...Object.fromEntries(AUTH_EDITABLE_PATHS.map((path) => [path, 'live'])),
+    },
+    liveMode: 'subscribe',
     ...definition,
     fields: {
       'emailAndPassword.disableSignUp': { type: 'boolean' },
       'emailAndPassword.autoSignIn': { type: 'boolean', secret: false },
+      'emailAndPassword.requireEmailVerification': {
+        type: 'boolean',
+        secret: false,
+      },
+      'emailAndPassword.minPasswordLength': {
+        type: 'number',
+        secret: false,
+        description: 'Fewest characters a password may have.',
+      },
+      'emailAndPassword.maxPasswordLength': {
+        type: 'number',
+        secret: false,
+        description: 'Most characters a password may have.',
+      },
       'passwordReset.enabled': { type: 'boolean' },
       'passwordReset.mailer': {
         type: 'string',
         description: 'Name of an application mailer.',
+      },
+      'session.expiresIn': {
+        type: 'number',
+        secret: false,
+        description: 'Seconds a sign-in lasts.',
+      },
+      'session.updateAge': {
+        type: 'number',
+        secret: false,
+        description: 'Seconds after which a used session is extended.',
+      },
+      'session.storeSessionInDatabase': { type: 'boolean', secret: false },
+      'session.cookieCache.enabled': { type: 'boolean', secret: false },
+      'rateLimit.enabled': { type: 'boolean' },
+      'rateLimit.window': {
+        type: 'number',
+        description: 'Seconds over which sign-in attempts are counted.',
+      },
+      'rateLimit.max': {
+        type: 'number',
+        description: 'Attempts allowed within the window.',
       },
       ...definition.fields,
     },

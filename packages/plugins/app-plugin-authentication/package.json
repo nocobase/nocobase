@@ -30,6 +30,7 @@
       "server": {
         "authenticationGetCapabilities": "server/routes/authentication/capabilities.ts",
         "authenticationGetSettings": "server/routes/authentication/settings.ts",
+        "authenticationUpdateSettings": "server/routes/authentication/update-settings.ts",
         "authenticationListProviders": "server/routes/authentication/providers.ts"
       }
     }

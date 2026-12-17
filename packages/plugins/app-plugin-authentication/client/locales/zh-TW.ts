@@ -42,29 +42,19 @@ const zhTW: LocaleResource<typeof enUS> = {
     title: '身分驗證',
     navigationDescription: '設定使用者如何登入、註冊、找回密碼以及保持登入。',
     description:
-      '設定誰可以登入、如何登入、是否允許自行註冊、如何找回密碼，以及登入狀態保持多久。這些設定位於應用程式設定中，部署後生效；本頁顯示目前生效的值、每個值的來源以及需要留意的項目。每個區塊都說明了如何修改。',
+      '誰能用什麼方式登入、能否自行註冊、密碼如何找回、登入狀態保持多久。註冊、密碼與工作階段的設定可在本頁直接修改，儲存後新的登入與請求立即依新設定生效；登入方式在程式碼中新增，這裡列出目前狀態。',
     loadFailed: '無法載入身分驗證設定。',
     retry: '重試',
-    howToChange: '如何修改',
-    howToChangeNote:
-      '修改後請重新部署或重新啟動應用程式。本頁不會儲存任何內容。',
     yes: '是',
     no: '否',
-    snippet: {
-      setByEnv: '{{path}} 由 {{env}} 設定，請在那裡修改。',
-      invitationOnly: '僅限邀請',
-      needsMailer: '設為 true 需要郵件寄送設定',
-      seconds: '秒，{{duration}}',
-    },
-    check: { met: '已滿足', missing: '缺少' },
     source: {
       env: '環境變數',
       file: 'config.yml',
       code: '程式碼',
       default: '預設值',
+      store: '本頁設定',
     },
     columns: {
-      value: '目前值',
       source: '來源',
       method: '方式',
       config: '設定',
@@ -97,14 +87,17 @@ const zhTW: LocaleResource<typeof enUS> = {
         '使用已有帳號的電子郵件註冊時，使用者得不到任何提示。請開啟註冊後自動登入、電子郵件驗證或已有使用者通知。',
       view: '查看',
     },
-    status: { enabled: '已開啟', notConfigured: '未設定' },
+    status: {
+      enabled: '已開啟',
+      notConfigured: '未設定',
+    },
     methods: {
       details: '詳情',
       howToEnable: '如何開啟',
       addProvider: '新增提供者',
       migration: '資料庫遷移',
       noteRedeploy:
-        '開啟登入方式需要修改程式碼或設定並重新部署；需要新資料表的方式（兩步驟驗證、通行金鑰）還需要進行資料庫遷移。本頁不會儲存任何內容。',
+        '開啟某種登入方式需要修改程式碼或設定並重新部署；需要新資料表的方式（兩步驟驗證、通行金鑰）還要執行資料庫遷移。',
       noteUsers:
         '停用使用者、重設密碼或撤銷登入狀態，可在使用者頁面中該使用者所在列的操作選單進行。',
       password: {
@@ -151,38 +144,43 @@ const zhTW: LocaleResource<typeof enUS> = {
     registration: {
       title: '自行註冊',
       selfSignUp: '使用者可以自行註冊',
-      selfSignUpHint: '登入頁面會顯示「沒有帳號？註冊」。',
+      selfSignUpHint:
+        '登入頁顯示「沒有帳號？註冊」。關閉後隱藏入口，伺服器也會拒絕註冊請求；之後可以再開啟。',
       allowed: '允許',
       notAllowed: '不允許',
       autoSignIn: '註冊後立即登入',
       requireEmailVerification: '電子郵件驗證',
-      requireEmailVerificationHint: '開啟時需要郵件寄送設定。',
+      requireEmailVerificationHint: '新帳號須先確認電子郵件地址才能登入。',
       required: '必須',
       notRequired: '不需要',
       invite: '邀請',
       inviteAction: '在使用者中邀請',
       inviteDescription:
         '關閉自行註冊後，新成員透過在使用者頁面發送的邀請連結加入。',
-      noteDisable:
-        '關閉註冊會隱藏註冊入口，並讓伺服器拒絕註冊請求；之後可以再次開啟。',
-      noteFeedback:
-        '沒有註冊後登入或電子郵件驗證時，使用已有帳號的電子郵件註冊不會給使用者任何提示；上方會標示這一點。',
+      autoSignInHint:
+        '註冊成功後直接進入應用程式。若關閉此項又不驗證信箱，已註冊的信箱再次註冊時使用者不會收到任何提示。',
+      requireEmailVerificationNoSender:
+        '新帳號須先確認電子郵件地址才能登入。需要驗證郵件的寄送方式，應用程式目前還沒有。',
+      inviteLabel: '邀請連結',
+      inviteValue: '在「使用者」中寄出',
     },
     password: {
       title: '密碼規則',
-      length: '長度',
-      lengthValue: '{{min}}–{{max}} 個字元',
       username: '使用者名稱',
       usernameValue: '{{min}}–{{max}} 個字母、數字、底線或點，不分大小寫',
+      minLength: '最短長度',
+      minLengthHint: '註冊、變更或重設密碼時，短於此長度的密碼會被拒絕。',
+      maxLength: '最長長度',
+      maxLengthHint: '長於此長度的密碼會被拒絕。',
+      characters: '個字元',
+      usernameHint: '由程式碼中的 username() 設定。',
     },
     reset: {
       title: '忘記密碼（透過電子郵件找回）',
       off: '關閉',
       custom:
         '應用程式使用自己的 sendResetPassword 回呼發送重設郵件，優先於下面的檢查。',
-      enabled: '已開啟密碼找回',
-      notSet: '未設定',
-      sender: '郵件寄送',
+      enabled: '透過電子郵件找回密碼',
       senderMailer: '使用郵件器 {{name}}',
       senderInline: '使用 auth.email（{{provider}}）',
       sender_legacyChannel: '使用舊版通知管道',
@@ -193,21 +191,27 @@ const zhTW: LocaleResource<typeof enUS> = {
       availableNote:
         '登入頁面會顯示「忘記密碼」，使用者透過郵件中的連結重設密碼。',
       unavailableNote:
-        '三項都滿足時，登入頁面才會顯示「忘記密碼」。在此之前，忘記密碼的使用者必須請管理員在使用者頁面中該使用者所在列的操作選單重設。',
-      noteRateLimit:
-        '重設郵件依電子郵件地址和 IP 位址限制頻率；無論該電子郵件是否存在，頁面給出的回應都相同。',
-      noteSessions:
-        '管理員重設密碼或使用者自己修改密碼後，該使用者在其他裝置上會被登出。',
+        '只有開啟此項、有可用的寄信服務並設定了公開位址，登入頁才會顯示「忘記密碼」。在此之前，忘記密碼的使用者只能請管理員在「使用者」中重設。',
+      customLabel: '找回密碼郵件',
+      mailer: '找回密碼用的寄信服務',
+      mailerHint:
+        '目前使用：{{sender}}。找回密碼郵件依信箱與 IP 位址限制寄送頻率。',
+      mailerMissing: '尚無可用的寄信服務，請先為應用程式新增寄信服務。',
+      mailerDeployment: '依部署設定選擇',
+      mailerDeploymentNamed: '依部署設定選擇（{{name}}）',
+      mailerDefault: '{{name}}（預設）',
+      publicOriginHint:
+        '找回密碼郵件中的連結依它產生。請在部署設定中設定 app.publicOrigin。',
     },
     session: {
       title: '登入狀態',
       expiresIn: '保持登入時間',
-      expiresInHint: '使用期間自動延長。',
-      updateAge: '延長頻率',
+      expiresInHint: '一次登入保持多久；使用期間會自動延長。',
+      updateAge: '工作階段重新整理間隔',
       updateAgeValue: '每 {{duration}} 最多一次',
       storage: '儲存位置',
       storageHint:
-        '管理員可以在使用者頁面中該使用者所在列的操作選單撤銷其登入狀態。',
+        '存到資料庫時，重新啟動後工作階段仍然有效，管理員也能在「使用者」中撤銷某人的工作階段。',
       storage_database: '資料庫',
       storage_cache: '僅快取',
       cookieCache: 'Cookie 快取',
@@ -216,11 +220,15 @@ const zhTW: LocaleResource<typeof enUS> = {
       cookie: 'Cookie',
       httpsOnly: '僅限 HTTPS',
       httpAndHttps: 'HTTP 和 HTTPS',
+      updateAgeHint:
+        '使用中的工作階段最多每隔這麼久延長一次，不能長於登入有效期。',
+      cookieHint: '由部署設定：修改 Cookie 屬性會讓所有人重新登入。',
     },
     security: {
-      title: '安全',
+      title: '金鑰與 Cookie',
       signingKeys: '簽署金鑰',
-      signingKeysHint: '請在應用程式的機密中輪換；移除舊版本會讓所有人登出。',
+      signingKeysHint:
+        '在應用程式的金鑰設定中管理，不會在此顯示。刪除舊版本會讓所有人重新登入。',
       keys_authSecret: '單一 auth.secret，沒有版本',
       keys_authSecrets_one:
         '設定於 auth.secrets · 目前 v{{version}}，保留 {{count}} 個舊版本',
@@ -234,10 +242,14 @@ const zhTW: LocaleResource<typeof enUS> = {
       encrypted: '加密儲存',
       notEncrypted: '未加密儲存',
       rateLimit: '登入頻率限制',
-      rateLimitOn: '已開啟 · 每 {{window}} 最多 {{max}} 次請求',
-      rateLimitOff: '關閉',
-      keysNote:
-        '簽署金鑰在應用程式的機密中管理，不會顯示在這裡。修改後請重新部署或重新啟動。',
+      rateLimitHint: '限制同一位址發出登入等身分驗證請求的頻率。',
+      rateLimitEnabled: '限制請求頻率',
+      rateLimitWindow: '時間窗口',
+      rateLimitWindowHint: '在這段時間內累計請求次數。',
+      rateLimitMax: '每個窗口的請求次數',
+      rateLimitMaxHint: '超過後，同一位址的請求會被拒絕，直到窗口結束。',
+      requests: '次',
+      oauthTokensHint: '由部署設定：修改後已儲存的權杖將無法讀取。',
     },
     blocked: {
       title: '無法登入的帳號',
@@ -247,6 +259,48 @@ const zhTW: LocaleResource<typeof enUS> = {
       service: '服務帳號',
       serviceDescription:
         '系統 API 金鑰背後的身分；它們只透過金鑰呼叫 API，無法使用密碼或單一登入登入。',
+      cannotSignIn: '無法登入',
+    },
+    off: '已關閉',
+    form: {
+      unsaved: '有未儲存的變更',
+      discard: '捨棄變更',
+      save: '儲存',
+      saved: '設定已儲存',
+      savedNow: '新的登入與請求已依新設定生效。',
+      shadowed: '尚未生效：環境變數 {{name}} 仍在設定它。',
+      overridden: '尚未生效：部署設定仍在設定它。',
+      discardTitle: '捨棄未儲存的變更？',
+      discardDescription: '你的變更尚未儲存，繼續操作將會遺失。',
+      keepEditing: '繼續編輯',
+      readOnlyFrom: '此處無法修改 · 來源',
+      unit: '單位',
+      units: {
+        seconds: '秒',
+        minutes: '分鐘',
+        hours: '小時',
+        days: '天',
+      },
+      viewOnly:
+        '你可以檢視這些設定，但無法修改：需要「身分驗證」的「設定」權限。',
+      storeDisabled:
+        '應用程式未啟用設定儲存，這些設定無法在此儲存。請在 config.yml 中修改並重新啟動。',
+      noStore:
+        '應用程式執行時無法修改這些設定。請在 config.yml 中修改並重新啟動。',
+      errors: {
+        range: '請輸入 {{min}} 到 {{max}} 之間的整數。',
+        minAboveMax: '最短長度不能大於最長長度。',
+        updateAgeAboveExpiry: '不能長於登入有效期。',
+        noVerificationSender:
+          '應用程式尚無法寄送驗證郵件。請先在程式碼中設定驗證郵件的寄送方式（emailVerification.sendVerificationEmail），再開啟此項。',
+        invalid: '這個值未被接受。',
+        conflict:
+          '其他人先修改了這些設定。已載入最新的值並保留你的輸入，請確認後再儲存。',
+        readOnly: '這些設定無法在此儲存。',
+        locked: '你修改的某項設定已被部署設定鎖定，無法在此修改。',
+        forbidden: '你沒有修改這些設定的權限。',
+        failed: '設定儲存失敗，請再試一次。',
+      },
     },
   },
   guide: {

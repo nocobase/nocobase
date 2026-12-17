@@ -20,7 +20,12 @@ import {
 
 export default function AuthenticationSettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authentication');
-  const { settings, tab, select, tabs } = useAuthenticationSettingsPage();
+  const { settings, tab, select, open, tabs } = useAuthenticationSettingsPage();
+  const editing = {
+    onSaved: settings.replace,
+    onReload: settings.refetch,
+    reloading: settings.isFetching,
+  };
   return (
     <PageContainer>
       <PageHeader
@@ -33,7 +38,7 @@ export default function AuthenticationSettingsPage(): ReactElement {
         </div>
       ) : settings.data ? (
         <>
-          <Issues settings={settings.data} onOpen={select} />
+          <Issues settings={settings.data} onOpen={open} />
           <Tabs
             value={tab}
             onValueChange={(value) =>
@@ -53,13 +58,13 @@ export default function AuthenticationSettingsPage(): ReactElement {
               <MethodsTab settings={settings.data} />
             </TabsContent>
             <TabsContent value='registration' className='mt-4 space-y-4'>
-              <RegistrationTab settings={settings.data} />
+              <RegistrationTab settings={settings.data} {...editing} />
             </TabsContent>
             <TabsContent value='password' className='mt-4 space-y-4'>
-              <PasswordTab settings={settings.data} />
+              <PasswordTab settings={settings.data} {...editing} />
             </TabsContent>
             <TabsContent value='session' className='mt-4 space-y-4'>
-              <SessionTab settings={settings.data} />
+              <SessionTab settings={settings.data} {...editing} />
             </TabsContent>
           </Tabs>
         </>

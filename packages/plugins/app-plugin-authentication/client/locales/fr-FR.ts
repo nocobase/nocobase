@@ -55,29 +55,19 @@ const frFR: LocaleResource<typeof enUS> = {
     navigationDescription:
       "Comment les personnes se connectent, s'inscrivent, récupèrent leur mot de passe et restent connectées.",
     description:
-      "Qui peut se connecter et comment, si les personnes peuvent s'inscrire, comment les mots de passe sont récupérés et combien de temps durent les connexions. Ces paramètres se trouvent dans la configuration de l'application et prennent effet au déploiement ; cette page affiche les valeurs effectives, leur origine et ce qui demande de l'attention. Chaque section explique comment la modifier.",
+      'Qui peut se connecter et comment, si les personnes peuvent s’inscrire, comment les mots de passe sont récupérés et combien de temps dure une connexion. Modifiez ici les réglages d’inscription, de mot de passe et de session : une modification enregistrée s’applique aussitôt aux nouvelles connexions et requêtes. Les méthodes de connexion sont ajoutées dans le code et listées ici.',
     loadFailed: "Impossible de charger les paramètres d'authentification.",
     retry: 'Réessayer',
-    howToChange: 'Comment modifier',
-    howToChangeNote:
-      "Redéployez ou redémarrez l'application après la modification. Cette page n'enregistre rien.",
     yes: 'Oui',
     no: 'Non',
-    snippet: {
-      setByEnv: '{{path}} est défini par {{env}} ; modifiez-le là.',
-      invitationOnly: 'sur invitation uniquement',
-      needsMailer: "true nécessite un service d'envoi d'e-mails",
-      seconds: 'secondes, {{duration}}',
-    },
-    check: { met: 'Satisfait', missing: 'Manquant' },
     source: {
       env: "Variable d'environnement",
       file: 'config.yml',
       code: 'Code',
       default: 'Par défaut',
+      store: 'Enregistré ici',
     },
     columns: {
-      value: 'Valeur actuelle',
       source: 'Source',
       method: 'Méthode',
       config: 'Configuration',
@@ -115,14 +105,17 @@ const frFR: LocaleResource<typeof enUS> = {
         "S'inscrire avec une adresse e-mail qui a déjà un compte ne donne aucune indication à la personne. Activez la connexion après l'inscription, la vérification de l'e-mail ou un avis aux utilisateurs existants.",
       view: 'Afficher',
     },
-    status: { enabled: 'Activé', notConfigured: 'Non configuré' },
+    status: {
+      enabled: 'Activé',
+      notConfigured: 'Non configuré',
+    },
     methods: {
       details: 'Détails',
       howToEnable: 'Comment activer',
       addProvider: 'Ajouter un fournisseur',
       migration: 'Migration de base de données',
       noteRedeploy:
-        "Activer une méthode de connexion implique de modifier le code ou la configuration et de redéployer ; les méthodes qui nécessitent de nouvelles tables (authentification à deux facteurs, clés d'accès) demandent aussi une migration de base de données. Cette page n'enregistre rien.",
+        'Activer une méthode de connexion demande de modifier le code ou la configuration puis de redéployer ; les méthodes qui ajoutent des tables (authentification à deux facteurs, clés d’accès) demandent aussi une migration de la base de données.',
       noteUsers:
         "Désactivez un utilisateur, réinitialisez son mot de passe ou révoquez ses sessions depuis le menu d'actions de sa ligne dans Utilisateurs.",
       password: {
@@ -173,40 +166,45 @@ const frFR: LocaleResource<typeof enUS> = {
       title: 'Auto-inscription',
       selfSignUp: "Les personnes peuvent s'inscrire elles-mêmes",
       selfSignUpHint:
-        'La page de connexion affiche « Pas de compte ? Inscrivez-vous ».',
+        'La page de connexion affiche « Pas de compte ? S’inscrire ». Le désactiver masque l’entrée et le serveur refuse les inscriptions ; il peut être réactivé plus tard.',
       allowed: 'Autorisée',
       notAllowed: 'Non autorisée',
       autoSignIn: "Connecté juste après l'inscription",
       requireEmailVerification: "Vérification de l'e-mail",
       requireEmailVerificationHint:
-        "Nécessite un service d'envoi d'e-mails lorsqu'elle est activée.",
+        'Les nouveaux comptes confirment leur adresse e-mail avant de pouvoir se connecter.',
       required: 'Obligatoire',
       notRequired: 'Non obligatoire',
       invite: 'Invitations',
       inviteAction: 'Inviter dans Utilisateurs',
       inviteDescription:
         "Lorsque l'auto-inscription est désactivée, les nouveaux membres rejoignent l'application via un lien d'invitation envoyé depuis Utilisateurs.",
-      noteDisable:
-        "Désactiver l'inscription masque l'accès et fait refuser les inscriptions par le serveur ; vous pourrez la réactiver plus tard.",
-      noteFeedback:
-        "Sans connexion après l'inscription ni vérification de l'e-mail, s'inscrire avec une adresse qui a déjà un compte n'indique rien à la personne ; cela est signalé plus haut.",
+      autoSignInHint:
+        'Les personnes sont connectées dès leur inscription. Si cette option et la vérification de l’e-mail sont désactivées, s’inscrire avec un e-mail qui a déjà un compte n’indique rien à la personne.',
+      requireEmailVerificationNoSender:
+        'Les nouveaux comptes confirment leur adresse e-mail avant de pouvoir se connecter. Demande un expéditeur d’e-mails de vérification, que l’application n’a pas encore.',
+      inviteLabel: 'Liens d’invitation',
+      inviteValue: 'Envoyés depuis Utilisateurs',
     },
     password: {
       title: 'Règles du mot de passe',
-      length: 'Longueur',
-      lengthValue: '{{min}} à {{max}} caractères',
       username: "Nom d'utilisateur",
       usernameValue:
         '{{min}} à {{max}} lettres, chiffres, traits de soulignement ou points, insensible à la casse',
+      minLength: 'Longueur minimale',
+      minLengthHint:
+        'Les mots de passe plus courts sont refusés à l’inscription, au changement ou à la réinitialisation.',
+      maxLength: 'Longueur maximale',
+      maxLengthHint: 'Les mots de passe plus longs sont refusés.',
+      characters: 'caractères',
+      usernameHint: 'Défini par username() dans le code.',
     },
     reset: {
       title: 'Mot de passe oublié (récupération par e-mail)',
       off: 'Désactivée',
       custom:
         "L'application envoie les e-mails de réinitialisation avec son propre rappel sendResetPassword, qui prévaut sur les vérifications ci-dessous.",
-      enabled: 'La récupération du mot de passe est activée',
-      notSet: 'non défini',
-      sender: "Service d'envoi d'e-mails",
+      enabled: 'Récupération par e-mail',
       senderMailer: "Utilise l'expéditeur {{name}}",
       senderInline: 'Utilise auth.email ({{provider}})',
       sender_legacyChannel: 'Utilise un ancien canal de notification',
@@ -218,21 +216,29 @@ const frFR: LocaleResource<typeof enUS> = {
       availableNote:
         'La page de connexion affiche « Mot de passe oublié », et les personnes réinitialisent leur mot de passe depuis le lien reçu par e-mail.',
       unavailableNote:
-        "La page de connexion n'affiche « Mot de passe oublié » que lorsque les trois conditions sont remplies. Jusque-là, les personnes qui oublient leur mot de passe doivent demander à un administrateur de le réinitialiser depuis le menu d'actions de leur ligne dans Utilisateurs.",
-      noteRateLimit:
-        "Les e-mails de réinitialisation sont limités en débit par adresse e-mail et par adresse IP ; la page donne la même réponse que l'e-mail existe ou non.",
-      noteSessions:
-        "Lorsqu'un administrateur réinitialise un mot de passe ou qu'une personne change le sien, cette personne est déconnectée de ses autres appareils.",
+        'La page de connexion n’affiche « Mot de passe oublié » que lorsque cette option est activée, qu’un expéditeur est choisi et que l’adresse publique est définie. D’ici là, les personnes qui oublient leur mot de passe demandent à un administrateur de le réinitialiser dans Utilisateurs.',
+      customLabel: 'E-mails de réinitialisation',
+      mailer: 'Expéditeur des e-mails de réinitialisation',
+      mailerHint:
+        'Utilisé : {{sender}}. Les e-mails de réinitialisation sont limités par adresse e-mail et adresse IP.',
+      mailerMissing:
+        'Aucun expéditeur n’est encore disponible ; ajoutez d’abord un expéditeur à l’application.',
+      mailerDeployment: 'Selon le déploiement',
+      mailerDeploymentNamed: 'Selon le déploiement ({{name}})',
+      mailerDefault: '{{name}} (par défaut)',
+      publicOriginHint:
+        'Les liens des e-mails de réinitialisation en sont construits. Définissez app.publicOrigin dans le déploiement.',
     },
     session: {
       title: 'Sessions',
       expiresIn: 'Rester connecté pendant',
-      expiresInHint: "Prolongée automatiquement pendant l'utilisation.",
-      updateAge: 'Prolongation',
+      expiresInHint:
+        'Durée d’une connexion ; elle est prolongée automatiquement pendant l’utilisation.',
+      updateAge: 'Intervalle de rafraîchissement',
       updateAgeValue: 'Au plus une fois toutes les {{duration}}',
       storage: 'Stockées dans',
       storageHint:
-        "Un administrateur peut révoquer les sessions d'une personne depuis le menu d'actions de sa ligne dans Utilisateurs.",
+        'La base de données conserve les sessions après un redémarrage et permet à un administrateur de les révoquer dans Utilisateurs.',
       storage_database: 'Base de données',
       storage_cache: 'Cache uniquement',
       cookieCache: 'Cache de cookie',
@@ -241,12 +247,16 @@ const frFR: LocaleResource<typeof enUS> = {
       cookie: 'Cookie',
       httpsOnly: 'HTTPS uniquement',
       httpAndHttps: 'HTTP et HTTPS',
+      updateAgeHint:
+        'Une session utilisée est prolongée au plus à cette fréquence. Ne peut pas dépasser la durée de connexion.',
+      cookieHint:
+        'Défini par le déploiement : changer les attributs du cookie déconnecte tout le monde.',
     },
     security: {
-      title: 'Sécurité',
+      title: 'Clés et cookies',
       signingKeys: 'Clés de signature',
       signingKeysHint:
-        "Effectuez leur rotation dans les secrets de l'application ; supprimer une ancienne version déconnecte tout le monde.",
+        'Gérées dans les secrets de l’application et jamais affichées ici. Retirer une ancienne version déconnecte tout le monde.',
       keys_authSecret: 'Un seul auth.secret, sans versions',
       keys_authSecrets_one:
         'Défini dans auth.secrets · actuelle v{{version}}, {{count}} ancienne version conservée',
@@ -264,10 +274,17 @@ const frFR: LocaleResource<typeof enUS> = {
       encrypted: 'Stockés chiffrés',
       notEncrypted: 'Stockés non chiffrés',
       rateLimit: 'Limite de débit de connexion',
-      rateLimitOn: 'Activée · au plus {{max}} requêtes par {{window}}',
-      rateLimitOff: 'Désactivée',
-      keysNote:
-        "Les clés de signature sont gérées dans les secrets de l'application et ne sont jamais affichées ici. Redéployez ou redémarrez après une modification.",
+      rateLimitHint:
+        'Limite la fréquence à laquelle les requêtes de connexion et d’authentification d’une même adresse sont acceptées.',
+      rateLimitEnabled: 'Limiter les requêtes',
+      rateLimitWindow: 'Fenêtre de temps',
+      rateLimitWindowHint: 'Les requêtes sont comptées sur cette période.',
+      rateLimitMax: 'Requêtes par fenêtre',
+      rateLimitMaxHint:
+        'Les requêtes suivantes de la même adresse sont refusées jusqu’à la fin de la fenêtre.',
+      requests: 'requêtes',
+      oauthTokensHint:
+        'Défini par le déploiement : le modifier rend illisibles les jetons déjà enregistrés.',
     },
     blocked: {
       title: 'Comptes qui ne peuvent pas se connecter',
@@ -277,6 +294,53 @@ const frFR: LocaleResource<typeof enUS> = {
       service: 'Comptes de service',
       serviceDescription:
         "Les identités derrière les clés API système ; elles n'appellent l'API qu'avec des clés et ne peuvent pas se connecter avec un mot de passe ou l'authentification unique.",
+      cannotSignIn: 'Connexion impossible',
+    },
+    off: 'Désactivé',
+    form: {
+      unsaved: 'Modifications non enregistrées',
+      discard: 'Annuler les modifications',
+      save: 'Enregistrer',
+      saved: 'Réglages enregistrés',
+      savedNow:
+        'Les nouvelles connexions et requêtes les utilisent dès maintenant.',
+      shadowed:
+        'Pas encore utilisé : la variable d’environnement {{name}} le définit toujours.',
+      overridden: 'Pas encore utilisé : le déploiement le définit toujours.',
+      discardTitle: 'Abandonner les modifications non enregistrées ?',
+      discardDescription:
+        'Vos modifications ne sont pas enregistrées. Si vous continuez, elles seront perdues.',
+      keepEditing: 'Continuer la modification',
+      readOnlyFrom: 'Non modifiable ici · défini par',
+      unit: 'Unité',
+      units: {
+        seconds: 'secondes',
+        minutes: 'minutes',
+        hours: 'heures',
+        days: 'jours',
+      },
+      viewOnly:
+        'Vous pouvez consulter ces réglages mais pas les modifier : il faut l’autorisation Configurer d’Authentification.',
+      storeDisabled:
+        'Ces réglages ne peuvent pas être enregistrés ici, car l’application n’a pas de stockage de configuration. Modifiez-les dans config.yml et redémarrez.',
+      noStore:
+        'Ces réglages ne peuvent pas être modifiés pendant que l’application tourne. Modifiez-les dans config.yml et redémarrez.',
+      errors: {
+        range: 'Saisissez un nombre entier de {{min}} à {{max}}.',
+        minAboveMax:
+          'La longueur minimale ne peut pas dépasser la longueur maximale.',
+        updateAgeAboveExpiry: 'Ne peut pas dépasser la durée de connexion.',
+        noVerificationSender:
+          'L’application ne peut pas encore envoyer d’e-mails de vérification. Ajoutez un expéditeur de vérification dans le code (emailVerification.sendVerificationEmail) avant de l’activer.',
+        invalid: 'Cette valeur n’a pas été acceptée.',
+        conflict:
+          'Quelqu’un a modifié ces réglages avant vous. Ses valeurs sont chargées et vos modifications conservées ; vérifiez-les et enregistrez à nouveau.',
+        readOnly: 'Ces réglages ne peuvent pas être enregistrés ici.',
+        locked:
+          'Un réglage modifié est fixé par le déploiement et ne peut pas être changé ici.',
+        forbidden: 'Vous n’avez pas l’autorisation de modifier ces réglages.',
+        failed: 'Impossible d’enregistrer les réglages. Réessayez.',
+      },
     },
   },
   guide: {

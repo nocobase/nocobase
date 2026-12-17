@@ -54,29 +54,19 @@ const viVN: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Cách mọi người đăng nhập, đăng ký, khôi phục mật khẩu và duy trì đăng nhập.',
     description:
-      'Ai có thể đăng nhập và đăng nhập bằng cách nào, mọi người có thể tự đăng ký hay không, mật khẩu được khôi phục ra sao và phiên đăng nhập kéo dài bao lâu. Các cài đặt này nằm trong cấu hình ứng dụng và có hiệu lực khi triển khai; trang này hiển thị các giá trị đang áp dụng, nguồn của từng giá trị và những mục cần chú ý. Mỗi phần đều giải thích cách thay đổi.',
+      'Ai có thể đăng nhập và bằng cách nào, mọi người có tự đăng ký được không, mật khẩu được khôi phục ra sao và phiên đăng nhập kéo dài bao lâu. Thay đổi cài đặt đăng ký, mật khẩu và phiên tại đây: thay đổi đã lưu áp dụng ngay cho các lần đăng nhập và yêu cầu mới. Phương thức đăng nhập được thêm trong mã và liệt kê ở đây.',
     loadFailed: 'Không thể tải cài đặt xác thực.',
     retry: 'Thử lại',
-    howToChange: 'Cách thay đổi',
-    howToChangeNote:
-      'Hãy triển khai lại hoặc khởi động lại ứng dụng sau khi thay đổi. Trang này không lưu gì cả.',
     yes: 'Có',
     no: 'Không',
-    snippet: {
-      setByEnv: '{{path}} được đặt bởi {{env}}; hãy thay đổi ở đó.',
-      invitationOnly: 'chỉ theo lời mời',
-      needsMailer: 'true cần có trình gửi thư',
-      seconds: 'giây, {{duration}}',
-    },
-    check: { met: 'Đã đáp ứng', missing: 'Còn thiếu' },
     source: {
       env: 'Biến môi trường',
       file: 'config.yml',
       code: 'Mã',
       default: 'Mặc định',
+      store: 'Lưu tại đây',
     },
     columns: {
-      value: 'Giá trị hiện tại',
       source: 'Nguồn',
       method: 'Phương thức',
       config: 'Cấu hình',
@@ -109,14 +99,17 @@ const viVN: LocaleResource<typeof enUS> = {
         'Đăng ký bằng email đã có tài khoản sẽ không đưa ra hướng dẫn nào cho người dùng. Hãy bật đăng nhập sau khi đăng ký, xác minh email hoặc thông báo cho người dùng hiện có.',
       view: 'Xem',
     },
-    status: { enabled: 'Bật', notConfigured: 'Chưa cấu hình' },
+    status: {
+      enabled: 'Bật',
+      notConfigured: 'Chưa cấu hình',
+    },
     methods: {
       details: 'Chi tiết',
       howToEnable: 'Cách bật',
       addProvider: 'Thêm nhà cung cấp',
       migration: 'Di chuyển cơ sở dữ liệu',
       noteRedeploy:
-        'Bật một cách đăng nhập nghĩa là thay đổi mã hoặc cấu hình rồi triển khai lại; các cách cần bảng mới (xác thực hai yếu tố, khóa truy cập) còn cần di chuyển cơ sở dữ liệu. Trang này không lưu gì cả.',
+        'Bật một phương thức đăng nhập cần sửa mã hoặc cấu hình rồi triển khai lại; các phương thức cần bảng mới (xác thực hai yếu tố, khóa truy cập) còn cần di chuyển cơ sở dữ liệu.',
       noteUsers:
         'Vô hiệu hóa người dùng, đặt lại mật khẩu hoặc thu hồi phiên của họ từ menu thao tác trên dòng của họ trong Người dùng.',
       password: {
@@ -165,39 +158,46 @@ const viVN: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Tự đăng ký',
       selfSignUp: 'Mọi người có thể tự đăng ký',
-      selfSignUpHint: 'Trang đăng nhập hiển thị “Chưa có tài khoản? Đăng ký”.',
+      selfSignUpHint:
+        'Trang đăng nhập hiển thị “Chưa có tài khoản? Đăng ký”. Tắt sẽ ẩn lối vào và máy chủ từ chối đăng ký; có thể bật lại sau.',
       allowed: 'Cho phép',
       notAllowed: 'Không cho phép',
       autoSignIn: 'Đăng nhập ngay sau khi đăng ký',
       requireEmailVerification: 'Xác minh email',
-      requireEmailVerificationHint: 'Cần có trình gửi thư khi bật.',
+      requireEmailVerificationHint:
+        'Tài khoản mới xác nhận địa chỉ email trước khi đăng nhập.',
       required: 'Bắt buộc',
       notRequired: 'Không bắt buộc',
       invite: 'Lời mời',
       inviteAction: 'Mời trong Người dùng',
       inviteDescription:
         'Khi tắt tự đăng ký, thành viên mới tham gia qua liên kết mời được gửi từ Người dùng.',
-      noteDisable:
-        'Tắt đăng ký sẽ ẩn lối vào đăng ký và khiến máy chủ từ chối các yêu cầu đăng ký; có thể bật lại sau.',
-      noteFeedback:
-        'Nếu không có đăng nhập sau khi đăng ký hoặc xác minh email, việc đăng ký bằng email đã có tài khoản sẽ không báo gì cho người dùng; điều này được cảnh báo ở trên.',
+      autoSignInHint:
+        'Mọi người được đăng nhập ngay sau khi đăng ký. Nếu tắt mục này và cả xác minh email, việc đăng ký bằng email đã có tài khoản sẽ không báo gì cho người đó.',
+      requireEmailVerificationNoSender:
+        'Tài khoản mới xác nhận địa chỉ email trước khi đăng nhập. Cần cách gửi email xác minh mà ứng dụng chưa có.',
+      inviteLabel: 'Liên kết mời',
+      inviteValue: 'Gửi từ Người dùng',
     },
     password: {
       title: 'Quy tắc mật khẩu',
-      length: 'Độ dài',
-      lengthValue: '{{min}}–{{max}} ký tự',
       username: 'Tên người dùng',
       usernameValue:
         '{{min}}–{{max}} chữ cái, chữ số, dấu gạch dưới hoặc dấu chấm, không phân biệt hoa thường',
+      minLength: 'Độ dài tối thiểu',
+      minLengthHint:
+        'Mật khẩu ngắn hơn sẽ bị từ chối khi đăng ký, đổi hoặc đặt lại mật khẩu.',
+      maxLength: 'Độ dài tối đa',
+      maxLengthHint: 'Mật khẩu dài hơn sẽ bị từ chối.',
+      characters: 'ký tự',
+      usernameHint: 'Đặt bởi username() trong mã.',
     },
     reset: {
       title: 'Quên mật khẩu (khôi phục qua email)',
       off: 'Tắt',
       custom:
         'Ứng dụng gửi email đặt lại bằng callback sendResetPassword riêng, được ưu tiên hơn các kiểm tra bên dưới.',
-      enabled: 'Khôi phục mật khẩu đang bật',
-      notSet: 'chưa đặt',
-      sender: 'Trình gửi thư',
+      enabled: 'Khôi phục qua email',
       senderMailer: 'Dùng trình gửi thư {{name}}',
       senderInline: 'Dùng auth.email ({{provider}})',
       sender_legacyChannel: 'Dùng kênh thông báo cũ',
@@ -208,21 +208,29 @@ const viVN: LocaleResource<typeof enUS> = {
       availableNote:
         'Trang đăng nhập hiển thị “Quên mật khẩu”, và mọi người đặt lại mật khẩu từ liên kết trong email.',
       unavailableNote:
-        'Chỉ khi cả ba điều kiện được đáp ứng, trang đăng nhập mới hiển thị “Quên mật khẩu”. Cho đến lúc đó, người quên mật khẩu phải nhờ quản trị viên đặt lại từ menu thao tác trên dòng của họ trong Người dùng.',
-      noteRateLimit:
-        'Email đặt lại bị giới hạn tần suất theo địa chỉ email và địa chỉ IP; trang đưa ra cùng một phản hồi dù email có tồn tại hay không.',
-      noteSessions:
-        'Khi quản trị viên đặt lại mật khẩu hoặc người dùng tự đổi mật khẩu, người đó bị đăng xuất khỏi các thiết bị khác.',
+        'Trang đăng nhập chỉ hiển thị “Quên mật khẩu” khi mục này bật, đã chọn dịch vụ gửi thư và đã đặt địa chỉ công khai. Trước đó, người quên mật khẩu phải nhờ quản trị viên đặt lại trong Người dùng.',
+      customLabel: 'Email đặt lại mật khẩu',
+      mailer: 'Dịch vụ gửi email đặt lại mật khẩu',
+      mailerHint:
+        'Đang dùng: {{sender}}. Email đặt lại bị giới hạn theo địa chỉ email và IP.',
+      mailerMissing:
+        'Chưa có dịch vụ gửi thư nào; hãy thêm dịch vụ gửi thư cho ứng dụng trước.',
+      mailerDeployment: 'Theo cấu hình triển khai',
+      mailerDeploymentNamed: 'Theo cấu hình triển khai ({{name}})',
+      mailerDefault: '{{name}} (mặc định)',
+      publicOriginHint:
+        'Liên kết trong email đặt lại được tạo từ địa chỉ này. Hãy đặt app.publicOrigin trong cấu hình triển khai.',
     },
     session: {
       title: 'Phiên',
       expiresIn: 'Duy trì đăng nhập trong',
-      expiresInHint: 'Tự động gia hạn khi đang sử dụng.',
-      updateAge: 'Gia hạn',
+      expiresInHint:
+        'Một lần đăng nhập kéo dài bao lâu; được tự động gia hạn khi đang dùng.',
+      updateAge: 'Khoảng làm mới',
       updateAgeValue: 'Tối đa một lần mỗi {{duration}}',
       storage: 'Lưu trữ tại',
       storageHint:
-        'Quản trị viên có thể thu hồi phiên của một người từ menu thao tác trên dòng của họ trong Người dùng.',
+        'Lưu vào cơ sở dữ liệu giúp phiên còn sau khi khởi động lại và quản trị viên có thể thu hồi trong Người dùng.',
       storage_database: 'Cơ sở dữ liệu',
       storage_cache: 'Chỉ bộ nhớ đệm',
       cookieCache: 'Bộ nhớ đệm cookie',
@@ -231,12 +239,16 @@ const viVN: LocaleResource<typeof enUS> = {
       cookie: 'Cookie',
       httpsOnly: 'Chỉ HTTPS',
       httpAndHttps: 'HTTP và HTTPS',
+      updateAgeHint:
+        'Phiên đang dùng được gia hạn nhiều nhất với tần suất này. Không được dài hơn thời gian giữ đăng nhập.',
+      cookieHint:
+        'Do cấu hình triển khai đặt: đổi thuộc tính cookie sẽ đăng xuất mọi người.',
     },
     security: {
-      title: 'Bảo mật',
+      title: 'Khóa và cookie',
       signingKeys: 'Khóa ký',
       signingKeysHint:
-        'Xoay vòng chúng trong bí mật của ứng dụng; xóa một phiên bản cũ sẽ đăng xuất tất cả mọi người.',
+        'Được quản lý trong bí mật của ứng dụng và không bao giờ hiển thị ở đây. Xóa phiên bản cũ sẽ đăng xuất mọi người.',
       keys_authSecret: 'Một auth.secret duy nhất, không có phiên bản',
       keys_authSecrets_one:
         'Đặt trong auth.secrets · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
@@ -250,10 +262,17 @@ const viVN: LocaleResource<typeof enUS> = {
       encrypted: 'Lưu trữ đã mã hóa',
       notEncrypted: 'Lưu trữ không mã hóa',
       rateLimit: 'Giới hạn tần suất đăng nhập',
-      rateLimitOn: 'Bật · tối đa {{max}} yêu cầu mỗi {{window}}',
-      rateLimitOff: 'Tắt',
-      keysNote:
-        'Khóa ký được quản lý trong bí mật của ứng dụng và không bao giờ hiển thị ở đây. Hãy triển khai lại hoặc khởi động lại sau khi thay đổi.',
+      rateLimitHint:
+        'Giới hạn tần suất chấp nhận yêu cầu đăng nhập và các yêu cầu xác thực khác từ cùng một địa chỉ.',
+      rateLimitEnabled: 'Giới hạn yêu cầu',
+      rateLimitWindow: 'Khung thời gian',
+      rateLimitWindowHint: 'Yêu cầu được đếm trong khoảng thời gian này.',
+      rateLimitMax: 'Số yêu cầu mỗi khung',
+      rateLimitMaxHint:
+        'Các yêu cầu tiếp theo từ cùng địa chỉ bị từ chối cho đến hết khung thời gian.',
+      requests: 'yêu cầu',
+      oauthTokensHint:
+        'Do cấu hình triển khai đặt: đổi sẽ khiến các token đã lưu không đọc được.',
     },
     blocked: {
       title: 'Tài khoản không thể đăng nhập',
@@ -263,6 +282,51 @@ const viVN: LocaleResource<typeof enUS> = {
       service: 'Tài khoản dịch vụ',
       serviceDescription:
         'Danh tính đứng sau các khóa API hệ thống; chúng chỉ gọi API bằng khóa và không thể đăng nhập bằng mật khẩu hay đăng nhập một lần.',
+      cannotSignIn: 'Không thể đăng nhập',
+    },
+    off: 'Tắt',
+    form: {
+      unsaved: 'Có thay đổi chưa lưu',
+      discard: 'Hủy thay đổi',
+      save: 'Lưu',
+      saved: 'Đã lưu cài đặt',
+      savedNow: 'Các lần đăng nhập và yêu cầu mới đã dùng cài đặt này.',
+      shadowed:
+        'Chưa được dùng: biến môi trường {{name}} vẫn đang đặt giá trị.',
+      overridden: 'Chưa được dùng: cấu hình triển khai vẫn đang đặt giá trị.',
+      discardTitle: 'Hủy các thay đổi chưa lưu?',
+      discardDescription:
+        'Thay đổi của bạn chưa được lưu. Nếu tiếp tục, chúng sẽ bị mất.',
+      keepEditing: 'Tiếp tục chỉnh sửa',
+      readOnlyFrom: 'Không thể đổi tại đây · đặt bởi',
+      unit: 'Đơn vị',
+      units: {
+        seconds: 'giây',
+        minutes: 'phút',
+        hours: 'giờ',
+        days: 'ngày',
+      },
+      viewOnly:
+        'Bạn có thể xem nhưng không thể thay đổi các cài đặt này: cần quyền Cấu hình của Xác thực.',
+      storeDisabled:
+        'Không thể lưu các cài đặt này tại đây vì ứng dụng không có kho cấu hình. Hãy đổi trong config.yml rồi khởi động lại.',
+      noStore:
+        'Không thể đổi các cài đặt này khi ứng dụng đang chạy. Hãy đổi trong config.yml rồi khởi động lại.',
+      errors: {
+        range: 'Nhập một số nguyên từ {{min}} đến {{max}}.',
+        minAboveMax: 'Độ dài tối thiểu không được lớn hơn độ dài tối đa.',
+        updateAgeAboveExpiry: 'Không được dài hơn thời gian giữ đăng nhập.',
+        noVerificationSender:
+          'Ứng dụng chưa gửi được email xác minh. Hãy thêm cách gửi email xác minh trong mã (emailVerification.sendVerificationEmail) trước khi bật.',
+        invalid: 'Giá trị này không được chấp nhận.',
+        conflict:
+          'Người khác đã thay đổi các cài đặt này trước. Giá trị mới nhất đã được tải và thay đổi của bạn được giữ lại; hãy kiểm tra rồi lưu lại.',
+        readOnly: 'Không thể lưu các cài đặt này tại đây.',
+        locked:
+          'Một cài đặt bạn đổi bị cấu hình triển khai cố định và không thể đổi tại đây.',
+        forbidden: 'Bạn không có quyền thay đổi các cài đặt này.',
+        failed: 'Không lưu được cài đặt. Hãy thử lại.',
+      },
     },
   },
   guide: {

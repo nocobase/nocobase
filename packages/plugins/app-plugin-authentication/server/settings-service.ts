@@ -3,6 +3,7 @@ import type {
   AppIdentityConfig,
 } from '@nocobase/app-server/config';
 import type { MailSenderFactory } from '@nocobase/app-server/mailers';
+import type { MailersConfig } from '@nocobase/app-server/mailers/config';
 import {
   createServiceToken,
   type ServiceToken,
@@ -23,7 +24,10 @@ import type { SignInMethodRegistry } from './sign-in-methods.js';
 
 /** What `GET /api/authentication/settings` and `GET /api/authentication/providers` answer. */
 export interface AuthenticationSettingsService {
-  read(): Promise<AuthenticationSettings>;
+  /** The settings; `canConfigure` tells whether the reader may change them, which `configuration` then reports. */
+  read(options?: {
+    readonly canConfigure?: boolean;
+  }): Promise<AuthenticationSettings>;
   providers(): Promise<readonly AuthenticationProviderSummary[]>;
 }
 
@@ -36,7 +40,9 @@ export interface AuthenticationSettingsServiceOptions {
   readonly config: AppConfigAccessor;
   readonly authentication: () => Auth;
   readonly methods: SignInMethodRegistry;
-  readonly resetSender: PasswordResetSenderDescription;
+  /** The sender password reset uses, or what reads it: the settings page can choose another mailer. */
+  readonly resetSender:
+    PasswordResetSenderDescription | (() => PasswordResetSenderDescription);
   readonly secretsReady: () => boolean;
   /** Better Auth's public path, such as `/main/api/auth`. */
   readonly authBasePath: string;
@@ -48,19 +54,37 @@ export function createAuthenticationSettingsService(
   options: AuthenticationSettingsServiceOptions,
 ): AuthenticationSettingsService {
   return {
-    read() {
-      const app = options.config.get<AppIdentityConfig>('app');
-      return collectAuthenticationSettings({
-        auth: options.config.get<AuthConfig>('auth') ?? {},
+    async read({ canConfigure = false } = {}) {
+      const { config } = options;
+      const app = config.get<AppIdentityConfig>('app');
+      const writable =
+        'update' in config && 'revisions' in config && 'status' in config;
+      const settings = await collectAuthenticationSettings({
+        auth: config.get<AuthConfig>('auth') ?? {},
         publicOrigin: app?.publicOrigin || undefined,
         authBasePath: options.authBasePath,
         layers: options.config.layers?.(),
         ...settingsEnvironment(options.config, options.environment),
         authentication: options.authentication(),
         methods: options.methods,
-        resetSender: options.resetSender,
+        resetSender:
+          typeof options.resetSender === 'function'
+            ? options.resetSender()
+            : options.resetSender,
         secretsReady: options.secretsReady(),
+        ...(writable ? { items: config.items?.() } : {}),
+        mailers: config.get<MailersConfig>('mailers'),
       });
+      return writable
+        ? {
+            configuration: {
+              revision: config.revisions!().store,
+              storeEnabled: config.status!().store.name !== 'none',
+              canConfigure,
+            },
+            ...settings,
+          }
+        : settings;
     },
     async providers() {
       // Id and name only: how a provider is linked is the client's concern.

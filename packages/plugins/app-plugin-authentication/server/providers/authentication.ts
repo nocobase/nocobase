@@ -56,6 +56,7 @@ import {
   AUTHENTICATION_SETTINGS_ID,
   authenticationAuthorizationToken,
   authenticationSettingsAccessToken,
+  authenticationSettingsConfigureAccessToken,
   signInMethodsToken,
   beforeUserRemovalToken,
   userAdministrationServiceToken,
@@ -103,6 +104,11 @@ export class AuthenticationProvider<
   private emailSnapshot?: Pick<AuthConfig, 'email' | 'passwordReset'>;
   /** This Provider owns the reset sender and closes it alongside Auth's native work. */
   private resetSender?: PasswordResetSenderSelection;
+  /**
+   * Senders replaced when the settings page chose another mailer. A reset email may still be on its way through one,
+   * and closing a sender cancels what it sends, so they are closed at shutdown.
+   */
+  private readonly retiredSenders: PasswordResetSenderSelection[] = [];
   private shutdownPromise?: Promise<void>;
 
   private resetDescription?: ReturnType<typeof describeResetSender>;
@@ -111,26 +117,50 @@ export class AuthenticationProvider<
     if (this.resetDescription) return this.resetDescription;
     // Freeze only the sender selection; other auth settings keep their lazy read so later defaults still apply.
     const auth = this.app.config.get<AuthConfig>('auth') ?? {};
-    this.emailSnapshot = {
+    this.selectResetSender({
       email: auth.email && structuredClone(auth.email),
       passwordReset: auth.passwordReset && { ...auth.passwordReset },
-    };
+    });
+    return this.resetDescription!;
+  }
+
+  /** Selects the sender for `snapshot`; an invalid mailer reference throws before anything is replaced. */
+  private selectResetSender(
+    snapshot: Pick<AuthConfig, 'email' | 'passwordReset'>,
+  ): void {
     // Select now so an invalid reference fails startup; no transport is allocated until the first send.
     const mailerFactory = resolveMailSenderFactory(
       this.app.container,
       this.app.config.get<MailersConfig>('mailers') ?? {},
     );
-    this.resetSender = createPasswordResetSender(mailerFactory, {
-      ...this.emailSnapshot,
+    const sender = createPasswordResetSender(mailerFactory, {
+      ...snapshot,
       legacyChannels: this.app.config.get<{
         channels?: Readonly<Record<string, unknown>>;
       }>('notification')?.channels,
     });
-    this.resetDescription = describeResetSender(
-      this.emailSnapshot,
-      mailerFactory,
-    );
-    return this.resetDescription;
+    if (this.resetSender) this.retiredSenders.push(this.resetSender);
+    this.emailSnapshot = snapshot;
+    this.resetSender = sender;
+    this.resetDescription = describeResetSender(snapshot, mailerFactory);
+  }
+
+  /**
+   * Applies the settings the settings page changed to the running Better Auth instance. Only the live settings reach
+   * here (see `defineAuthConfig`); the rest of the section keeps the values it started with until a restart.
+   */
+  private applyLiveSettings(auth: AuthConfig | undefined): void {
+    const running = this.app.container.resolveIfCreated(authenticationToken);
+    if (!this.emailSnapshot) return;
+    const passwordReset = auth?.passwordReset && { ...auth.passwordReset };
+    if (passwordReset?.mailer !== this.emailSnapshot.passwordReset?.mailer)
+      this.selectResetSender({
+        email: this.emailSnapshot.email,
+        passwordReset,
+      });
+    else this.emailSnapshot = { ...this.emailSnapshot, passwordReset };
+    if (running)
+      running.reconfigure(this.authenticationOptions(this.app.container));
   }
 
   public override register(): void {
@@ -139,6 +169,9 @@ export class AuthenticationProvider<
       this.prepareResetSender();
     this.app.container.singleton(authenticationToken, (container) =>
       this.createAuthentication(container),
+    );
+    this.app.config.subscribe<AuthConfig | undefined>('auth', ({ current }) =>
+      this.applyLiveSettings(current),
     );
     this.app.container.singleton(signInMethodsToken, () =>
       createSignInMethodRegistry(),
@@ -150,7 +183,7 @@ export class AuthenticationProvider<
           config: this.app.config,
           authentication: () => container.resolve(authenticationToken),
           methods: container.resolve(signInMethodsToken),
-          resetSender: this.prepareResetSender(),
+          resetSender: () => this.prepareResetSender(),
           authBasePath: resolvePublicPath(
             '/api/auth',
             this.app.config.get<AppIdentityConfig>('app')?.publicBasePath ?? '',
@@ -225,11 +258,21 @@ export class AuthenticationProvider<
           ns: '@nocobase/app-plugin-authentication',
         },
         humanOnly: { key: 'settings.permissionEditor.humanOnly', ns },
-        actions: { read: { title: { key: 'options.actions.read', ns } } },
+        actions: {
+          read: { title: { key: 'options.actions.read', ns } },
+          configure: {
+            title: { key: 'options.actions.configure', ns },
+            risk: 'sensitive',
+          },
+        },
       });
       if (!container.has(authenticationSettingsAccessToken))
         container.singleton(authenticationSettingsAccessToken, () =>
           authz.guard(actionAccess(id, 'read')),
+        );
+      if (!container.has(authenticationSettingsConfigureAccessToken))
+        container.singleton(authenticationSettingsConfigureAccessToken, () =>
+          authz.guard(actionAccess(id, 'configure')),
         );
     }
     if (resolveConfigStoreType(this.app.config) !== 'none')
@@ -267,7 +310,9 @@ export class AuthenticationProvider<
     this.shutdownPromise ??= settleShutdown(
       [
         () => this.app.container.resolveIfCreated(authenticationToken)?.close(),
-        () => this.resetSender?.sender?.close(),
+        ...[this.resetSender, ...this.retiredSenders].map(
+          (selection) => () => selection?.sender?.close(),
+        ),
       ],
       'Authentication provider shutdown failed.',
     );
@@ -275,6 +320,38 @@ export class AuthenticationProvider<
   }
 
   private createAuthentication(container: ServiceResolver): Auth {
+    const app = this.app.config.get<AppIdentityConfig>('app')!;
+    const publicPaths = this.app.config.publicPaths?.();
+    if (
+      publicPaths &&
+      !publicPaths.includes('auth.emailAndPassword.disableSignUp') &&
+      container.has(loggingToken)
+    ) {
+      container
+        .resolve(loggingToken)
+        .getLogger('auth')
+        .warn(
+          {},
+          'The auth section is not declared with defineAuthConfig, so its settings are not validated and the browser cannot tell whether sign-up is open. Declare it with defineAuthConfig from @nocobase/app-plugin-authentication/server in server/config/auth.ts.',
+        );
+    }
+    const auth = createAuthentication(this.authenticationOptions(container));
+    const originalAuthHandler = auth.handler.bind(auth);
+    auth.handler = (
+      request: Request,
+      options?: AuthRequestOptions,
+    ): Promise<Response> =>
+      originalAuthHandler(
+        toPublicRequest(request, app.publicBasePath),
+        options,
+      );
+    return auth;
+  }
+
+  /** Better Auth's options from the configuration as it is now, with the selected password reset sender. */
+  private authenticationOptions(
+    container: ServiceResolver,
+  ): CreateAuthenticationOptions {
     this.prepareResetSender();
     const app = this.app.config.get<AppIdentityConfig>('app')!;
     const configuredAuth = this.app.config.get<AuthConfig>('auth') ?? {};
@@ -304,17 +381,7 @@ export class AuthenticationProvider<
     const logger = container.has(loggingToken)
       ? container.resolve(loggingToken).getLogger('auth')
       : undefined;
-    const publicPaths = this.app.config.publicPaths?.();
-    if (
-      publicPaths &&
-      !publicPaths.includes('auth.emailAndPassword.disableSignUp')
-    ) {
-      logger?.warn(
-        {},
-        'The auth section is not declared with defineAuthConfig, so its settings are not validated and the browser cannot tell whether sign-up is open. Declare it with defineAuthConfig from @nocobase/app-plugin-authentication/server in server/config/auth.ts.',
-      );
-    }
-    const auth = createAuthentication({
+    return {
       connection: database?.connection(),
       secondaryStorage: createAuthStorage(caching),
       appName: app.name,
@@ -374,17 +441,7 @@ export class AuthenticationProvider<
           ...authConfig.advanced?.defaultCookieAttributes,
         },
       },
-    });
-    const originalAuthHandler = auth.handler.bind(auth);
-    auth.handler = (
-      request: Request,
-      options?: AuthRequestOptions,
-    ): Promise<Response> =>
-      originalAuthHandler(
-        toPublicRequest(request, app.publicBasePath),
-        options,
-      );
-    return auth;
+    };
   }
 }
 
