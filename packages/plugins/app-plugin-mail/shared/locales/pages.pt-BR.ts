@@ -445,6 +445,8 @@ const pagesPtBR: MailPagesResource = {
           'O Gmail e o Microsoft 365 avisam sobre e-mails novos sem esperar a próxima verificação. Requer um endereço HTTPS público.',
         pushAddress: 'Endereço que recebe os avisos',
         pushGmailAddress: 'Endereço para informar no Google Cloud',
+        pushGmailTokenHint:
+          'Use-o como endpoint de uma assinatura push do Pub/Sub autenticada que assine como a conta de serviço configurada.',
         pushGmailHint:
           'Copie-o para sua assinatura push do Pub/Sub antes de salvar; ele não será exibido novamente.',
         pushGmailTopic:

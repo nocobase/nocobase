@@ -48,13 +48,19 @@ export function classifyError(
   code: string,
   protocol?: 'imap' | 'smtp',
 ): MailProviderError {
-  if (errorRecord(connectionCause(error)).code === MAIL_HOST_NOT_ALLOWED)
+  if (errorRecord(connectionCause(error)).code === MAIL_HOST_NOT_ALLOWED) {
+    const refusedProtocol =
+      error instanceof MailConnectionError ? error.protocol : protocol;
     return {
+      ...(refusedProtocol === 'imap' || refusedProtocol === 'smtp'
+        ? { reasonCode: `${refusedProtocol}HostNotAllowed` }
+        : {}),
       code: MAIL_HOST_NOT_ALLOWED,
       message: 'The mail server address is not allowed.',
       category: 'configuration',
       retryable: false,
     };
+  }
   const value = (connectionCause(error) ?? {}) as {
     code?: unknown;
     originalCode?: unknown;

@@ -102,6 +102,12 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       'SMTP TLS negotiation failed',
       'SMTP TLS 协商失败',
     ],
+    [
+      'imapHostNotAllowed',
+      'configuration',
+      'IMAP server address is not allowed',
+      '不允许使用该 IMAP 服务器地址',
+    ],
   ] as const)(
     'localizes %s without exposing SDK text',
     async (reasonCode, category, english, chinese) => {

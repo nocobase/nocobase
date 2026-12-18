@@ -8,7 +8,11 @@ import {
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
-import { activeMailPush, type MailConfig } from '../config.js';
+import {
+  activeMailPush,
+  gmailPushTokenExpectation,
+  type MailConfig,
+} from '../config.js';
 import {
   mailProviderRegistryToken,
   mailRuntimeToken,
@@ -28,8 +32,8 @@ const MAX_NOTIFICATIONS_PER_WEBHOOK = 100;
 
 /**
  * Public Provider callback protected by an unguessable URL secret and Provider client state. Gmail push requests are
- * verified by the OIDC token of their Pub/Sub subscription instead once `mail.gmailPushAudience` is configured, and may
- * then call the address without the secret.
+ * verified by the OIDC token of their Pub/Sub subscription instead once both `mail.gmailPushAudience` and
+ * `mail.gmailPushServiceAccount` are configured, and may then call the address without the secret.
  */
 export function createMailPushWebhookRoutes({
   verifyGooglePushToken = createGooglePushTokenVerifier(),
@@ -133,15 +137,14 @@ export function createMailPushWebhookRoutes({
 export const mailPushWebhookRoutes: AppRootRouteContribution<AppPluginApplication> =
   createMailPushWebhookRoutes();
 
-/** What a Gmail push token must carry, while the deployment verifies them. */
+/** What a Gmail push token must carry, while the deployment verifies them: both its audience and its signer. */
 function gmailPushToken(
   providerType: string,
-  { gmailPushAudience, gmailPushServiceAccount }: MailConfig,
+  config: MailConfig,
 ): GooglePushTokenExpectation | undefined {
-  const audience = gmailPushAudience?.trim();
-  if (providerType !== 'gmail' || !audience) return undefined;
-  const serviceAccountEmail = gmailPushServiceAccount?.trim();
-  return serviceAccountEmail ? { audience, serviceAccountEmail } : { audience };
+  return providerType === 'gmail'
+    ? gmailPushTokenExpectation(config)
+    : undefined;
 }
 
 async function resolveAccounts(

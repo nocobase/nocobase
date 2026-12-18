@@ -22,8 +22,8 @@ const MAX_TOKEN_LENGTH = 8192;
 export interface GooglePushTokenExpectation {
   /** The audience configured on the Pub/Sub push subscription. */
   readonly audience: string;
-  /** The service account the subscription signs as; any Google-signed token is accepted when absent. */
-  readonly serviceAccountEmail?: string;
+  /** The service account the subscription signs as; a token must carry it as a verified email. */
+  readonly serviceAccountEmail: string;
 }
 
 /** Checks the `Authorization` header of a Pub/Sub push request; `true` only for a valid Google-signed token. */
@@ -75,7 +75,12 @@ export function createGooglePushTokenVerifier({
     const token = /^Bearer ([A-Za-z0-9_\-.]+)$/u.exec(
       authorization?.trim() ?? '',
     )?.[1];
-    if (!token || token.length > MAX_TOKEN_LENGTH || !expected.audience)
+    if (
+      !token ||
+      token.length > MAX_TOKEN_LENGTH ||
+      !expected.audience ||
+      !expected.serviceAccountEmail
+    )
       return false;
     const parts = token.split('.');
     if (parts.length !== 3) return false;
@@ -113,9 +118,8 @@ export function createGooglePushTokenVerifier({
       payload.exp + CLOCK_SKEW_SECONDS > seconds &&
       (typeof payload.iat !== 'number' ||
         payload.iat - CLOCK_SKEW_SECONDS <= seconds) &&
-      (!expected.serviceAccountEmail ||
-        (payload.email === expected.serviceAccountEmail &&
-          payload.email_verified !== false))
+      payload.email === expected.serviceAccountEmail &&
+      payload.email_verified === true
     );
   };
 }

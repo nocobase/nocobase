@@ -126,6 +126,23 @@ export function activeMailPush({
     : undefined;
 }
 
+/**
+ * The audience and service account a Gmail push token must carry, once the deployment configures both; without
+ * either, Gmail push requests prove themselves with the webhook secret like every other Provider's.
+ */
+export function gmailPushTokenExpectation({
+  gmailPushAudience,
+  gmailPushServiceAccount,
+}: Pick<MailConfig, 'gmailPushAudience' | 'gmailPushServiceAccount'>):
+  | { readonly audience: string; readonly serviceAccountEmail: string }
+  | undefined {
+  const audience = gmailPushAudience?.trim();
+  const serviceAccountEmail = gmailPushServiceAccount?.trim();
+  return audience && serviceAccountEmail
+    ? { audience, serviceAccountEmail }
+    : undefined;
+}
+
 /** The environment variable that sets each Mail setting, as `mailConfig` maps them. */
 export const mailSectionEnvironmentMappings: Readonly<
   Record<string, EnvironmentMapping>
@@ -515,6 +532,16 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
     ] as const)
       if (value[path] !== undefined && !isText(value[path]))
         context.error(path, 'must be a non-empty text.');
+    // Either alone would verify too little: any service account's token, or tokens for any audience.
+    if (
+      isText(value.gmailPushAudience) !== isText(value.gmailPushServiceAccount)
+    )
+      context.error(
+        isText(value.gmailPushAudience)
+          ? 'gmailPushServiceAccount'
+          : 'gmailPushAudience',
+        'must be set together with mail.gmailPushAudience and mail.gmailPushServiceAccount.',
+      );
     for (const [path, resolve] of [
       ['automaticSyncIntervalMs', resolveMailAutomaticSyncIntervalFromMs],
       ['syncBatchSize', resolveMailSyncBatchSize],

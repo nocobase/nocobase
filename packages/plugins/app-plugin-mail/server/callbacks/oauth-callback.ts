@@ -107,18 +107,17 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
     return router;
   });
 
-/** The user the callback request is signed in as, if any. An unreadable session counts as none. */
+/**
+ * The user the callback request is signed in as, or `undefined` when it carries no session. A session that cannot be
+ * read throws, so the callback fails before it consumes the state rather than skipping the check of who started it.
+ */
 async function signedInUserId(
   container: ServiceResolver,
   context: Context,
 ): Promise<string | undefined> {
   if (!container.has(authenticationToken)) return undefined;
-  try {
-    const session = await container
-      .resolve(authenticationToken)
-      .getSession(context.req.raw.headers, { disableRefresh: true });
-    return session?.user.id;
-  } catch {
-    return undefined;
-  }
+  const session = await container
+    .resolve(authenticationToken)
+    .getSession(context.req.raw.headers, { disableRefresh: true });
+  return session?.user.id;
 }

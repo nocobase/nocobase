@@ -231,6 +231,30 @@ describe('Mail OAuth callback route', () => {
   );
 });
 
+describe('Mail OAuth callback session', () => {
+  it('fails without completing the authorization when the session cannot be read', async () => {
+    const completeAuthorization = vi.fn<MailService['completeAuthorization']>();
+    const router = await createRouter(
+      service({ completeAuthorization }),
+      DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
+      undefined,
+      '/test',
+      new Error('session store unavailable'),
+    );
+    const response = await router.request(
+      '/mail/oauth/callback?state=state-1&code=code-1',
+      bound(),
+    );
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(
+      '/test/me/mail?mailAuthorization=failure',
+    );
+    // The state is neither consumed nor its code exchanged: both happen only in completeAuthorization.
+    expect(completeAuthorization).not.toHaveBeenCalled();
+    expect(response.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+});
+
 function bound(
   state = 'state-1',
   token = 'browser-token',
@@ -245,13 +269,16 @@ async function createRouter(
   oauthCallbackUrl: string = DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
   oauthReturnUrl?: string,
   publicBasePath: string = '/test',
-  signedInUserId?: string,
+  signedInUserId?: string | Error,
 ): Promise<Hono> {
   const container = new ServiceContainer();
   container.instance(mailServiceToken, mail);
   if (signedInUserId)
     container.instance(authenticationToken, {
-      getSession: async () => ({ user: { id: signedInUserId } }),
+      getSession: async () => {
+        if (signedInUserId instanceof Error) throw signedInUserId;
+        return { user: { id: signedInUserId } };
+      },
     } as unknown as Auth);
   const contribution = await mailOAuthCallbackRoutes.createRouter({
     appName: 'test',

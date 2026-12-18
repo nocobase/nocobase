@@ -231,27 +231,40 @@ describe('Mail push webhook route', () => {
       expect(schedulePushSyncBatch).not.toHaveBeenCalled();
     });
 
-    it('keeps requiring the secret while no audience is configured', async () => {
-      const verify = vi.fn<GooglePushTokenVerifier>(async () => true);
-      const { router } = await createRouter(
-        gmailMailProviderDefinition.push!,
-        undefined,
-        { providers: { google: { type: 'gmail' } } },
-        { definition: gmailMailProviderDefinition, verify },
-      );
-      expect(
-        (await router.request('/mail/webhooks/gmail/google', gmailBody)).status,
-      ).toBe(401);
-      expect(
-        (
-          await router.request(
-            `/mail/webhooks/gmail/google/${SECRET}`,
-            gmailBody,
-          )
-        ).status,
-      ).toBe(202);
-      expect(verify).not.toHaveBeenCalled();
-    });
+    it.each([
+      ['nothing', {}],
+      ['only an audience', { gmailPushAudience: oidc.gmailPushAudience }],
+      [
+        'only a service account',
+        { gmailPushServiceAccount: oidc.gmailPushServiceAccount },
+      ],
+    ])(
+      'keeps requiring the secret while %s is configured',
+      async (_name, configured) => {
+        const verify = vi.fn<GooglePushTokenVerifier>(async () => true);
+        const schedulePushSyncBatch = vi.fn(async () => undefined);
+        const { router } = await createRouter(
+          gmailMailProviderDefinition.push!,
+          schedulePushSyncBatch,
+          { ...configured, providers: { google: { type: 'gmail' } } },
+          { definition: gmailMailProviderDefinition, verify },
+        );
+        expect(
+          (await router.request('/mail/webhooks/gmail/google', gmailBody))
+            .status,
+        ).toBe(401);
+        expect(
+          (
+            await router.request(
+              `/mail/webhooks/gmail/google/${SECRET}`,
+              gmailBody,
+            )
+          ).status,
+        ).toBe(202);
+        expect(verify).not.toHaveBeenCalled();
+        expect(schedulePushSyncBatch).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 });
 
@@ -316,11 +329,21 @@ describe('Google push token verifier', () => {
       'another service account',
       token({ ...claims, email: 'x@evil.example.com' }),
     ],
+    ['a token without an email', token({ ...claims, email: undefined })],
+    ['an unverified email', token({ ...claims, email_verified: undefined })],
+    ['an email marked unverified', token({ ...claims, email_verified: false })],
     ['another signing key', token(claims, { key: other.privateKey })],
     ['an unknown key id', token(claims, { kid: 'key-2' })],
   ])('refuses %s', async (_name, authorization) => {
     const { verify } = verifier();
     await expect(verify(authorization, expected)).resolves.toBe(false);
+  });
+
+  it('refuses every token while no service account is expected', async () => {
+    const { verify } = verifier();
+    await expect(
+      verify(token(), { ...expected, serviceAccountEmail: '' }),
+    ).resolves.toBe(false);
   });
 
   it('refuses every token while the keys cannot be fetched', async () => {

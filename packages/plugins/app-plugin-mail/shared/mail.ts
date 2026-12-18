@@ -1196,6 +1196,8 @@ export interface MailSettingsOverview {
     readonly pushEnabled: MailSettingValue<boolean>;
     readonly pushWebhookUrl: MailSettingValue<string | null>;
     readonly pushWebhookSecretConfigured: MailSettingValue<boolean>;
+    /** Whether Gmail push requests prove themselves with a Pub/Sub OIDC token, so their address carries no secret. */
+    readonly gmailPushTokenVerified: MailSettingValue<boolean>;
     /** The `jobs` configuration Mail runs on; `null` follows `jobs.default`. */
     readonly jobs: MailSettingValue<string | null>;
     readonly logRetentionDays: MailSettingValue<number>;

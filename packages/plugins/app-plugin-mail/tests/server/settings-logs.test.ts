@@ -612,6 +612,7 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           source: 'config',
         },
         pushWebhookSecretConfigured: { value: true, source: 'config' },
+        gmailPushTokenVerified: { value: false, source: 'default' },
         logRetentionDays: { value: 90, source: 'config' },
         syncBatchSize: { value: 100, source: 'default' },
         credentialVault: { value: 'builtin', source: 'default' },

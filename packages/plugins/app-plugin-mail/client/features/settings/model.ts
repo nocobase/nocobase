@@ -19,6 +19,7 @@ export const RUNTIME_ENVIRONMENT_VARIABLES = {
   pushEnabled: 'MAIL_PUSH_ENABLED',
   pushWebhookUrl: 'MAIL_PUSH_WEBHOOK_URL',
   pushWebhookSecretConfigured: 'MAIL_PUSH_WEBHOOK_SECRET',
+  gmailPushTokenVerified: 'MAIL_GMAIL_PUSH_SERVICE_ACCOUNT',
   jobs: 'MAIL_JOBS',
 } as const;
 

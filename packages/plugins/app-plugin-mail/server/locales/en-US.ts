@@ -22,6 +22,8 @@ const ownEnUS = {
       '{{protocol}} TLS negotiation failed. Check the SSL/STARTTLS settings and port.',
     connectionConnectionFailed:
       '{{protocol}} connection failed. Check the server and network settings.',
+    connectionHostNotAllowed:
+      "{{protocol}} server address is not allowed. Use the mail provider's public server address.",
     connectionConnectionLost: '{{protocol}} connection was lost. Try again.',
 
     imapMoveLocationChanged:

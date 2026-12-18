@@ -422,6 +422,8 @@ const pagesViVN: MailPagesResource = {
           'Gmail và Microsoft 365 báo ngay khi có thư mới, không cần chờ lần kiểm tra sau. Cần địa chỉ HTTPS công khai.',
         pushAddress: 'Địa chỉ nhận thông báo',
         pushGmailAddress: 'Địa chỉ cần nhập vào Google Cloud',
+        pushGmailTokenHint:
+          'Dùng địa chỉ này làm điểm cuối của gói đăng ký đẩy Pub/Sub có xác thực, ký bằng tài khoản dịch vụ đã cấu hình.',
         pushGmailHint:
           'Hãy sao chép vào đăng ký đẩy Pub/Sub trước khi lưu; địa chỉ sẽ không hiển thị lại.',
         pushGmailTopic:

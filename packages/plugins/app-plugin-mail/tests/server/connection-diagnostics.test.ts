@@ -528,12 +528,14 @@ describe('IMAP and SMTP destination policy', () => {
       throw new Error('TCP port unavailable');
     return address.port;
   }
-  const refused = {
+  // The same answer for every refused address, naming only the protocol.
+  const refused = (protocol: 'imap' | 'smtp') => ({
+    reasonCode: `${protocol}HostNotAllowed`,
     code: 'MAIL_HOST_NOT_ALLOWED',
     message: 'The mail server address is not allowed.',
     category: 'configuration',
     retryable: false,
-  };
+  });
   async function refusal(
     host: string,
     policy: Parameters<typeof createImapClient>[0]['policy'],
@@ -647,7 +649,10 @@ describe('IMAP and SMTP destination policy', () => {
     '::ffff:127.0.0.1',
     '::ffff:a9fe:a9fe',
   ])('refuses %s with one generic answer', async (host) => {
-    expect(await refusal(host, undefined)).toEqual([refused, refused]);
+    expect(await refusal(host, undefined)).toEqual([
+      refused('imap'),
+      refused('smtp'),
+    ]);
   });
 
   it.each([
@@ -662,8 +667,8 @@ describe('IMAP and SMTP destination policy', () => {
       })),
     );
     expect(await refusal('mail.example.test', { resolve })).toEqual([
-      refused,
-      refused,
+      refused('imap'),
+      refused('smtp'),
     ]);
     expect(resolve).toHaveBeenCalledWith('mail.example.test');
   });

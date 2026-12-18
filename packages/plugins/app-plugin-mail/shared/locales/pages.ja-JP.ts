@@ -424,6 +424,8 @@ const pagesJaJP: MailPagesResource = {
           'Gmail と Microsoft 365 が次の確認を待たずに新着メールを通知します。公開された HTTPS アドレスが必要です。',
         pushAddress: '通知を受け取るアドレス',
         pushGmailAddress: 'Google Cloud に入力するアドレス',
+        pushGmailTokenHint:
+          '認証を有効にした Pub/Sub の push サブスクリプションのエンドポイントとして使用し、設定済みのサービス アカウントで署名します。',
         pushGmailHint:
           '保存する前に Pub/Sub のプッシュサブスクリプションへコピーしてください。保存後は表示されません。',
         pushGmailTopic:

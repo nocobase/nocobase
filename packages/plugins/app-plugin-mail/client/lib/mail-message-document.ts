@@ -32,8 +32,9 @@ export function createMailMessageDocument(
   quoteLabel?: string,
 ): string {
   const document = parseInertHtml(html);
+  sanitizeElement(document.documentElement, true);
+  // Only now, so the App's attachment URLs come from this message's own CIDs and never from the markup.
   rewriteMailInlineImages(document, message, scope);
-  sanitizeElement(document.documentElement);
   if (quoteLabel) foldMailQuotedContent(document, quoteLabel);
 
   const policy = document.createElement('meta');
@@ -69,7 +70,7 @@ function sanitizeElement(element: Element, allowContentId = false): void {
       /^(?:https?:|mailto:|tel:|#)/iu.test(value.trim());
     const image =
       ((tagName === 'IMG' && name === 'src') || name === 'background') &&
-      isSafeMailImageSource(value, allowContentId);
+      isSafeMailImageSource(value, allowContentId && tagName === 'IMG');
     const citation =
       tagName === 'BLOCKQUOTE' && name === 'type' && value === 'cite';
     const imageText = tagName === 'IMG' && name === 'alt';

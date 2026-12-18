@@ -12,9 +12,10 @@ export function resolveMailInlineImages(
   if (!html || typeof DOMParser === 'undefined') {
     return sanitizeMailHtml(html);
   }
-  const document = parseInertHtml(html);
+  // Sanitize first: attachment URLs come only from this message's own CIDs.
+  const document = parseInertHtml(sanitizeMailHtml(html));
   rewriteMailInlineImages(document, message);
-  return sanitizeMailHtml(document.body.innerHTML);
+  return document.body.innerHTML;
 }
 
 /** Rewrites CID images without changing the document's formatting. */

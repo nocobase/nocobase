@@ -110,13 +110,13 @@ describe('mail template rendering', () => {
       expect(createElement).not.toHaveBeenCalled();
     });
 
-    it("keeps only this plugin's attachment paths among same-origin images", () => {
+    it('keeps no image on the App host, whatever its path, scheme or port', () => {
       expect(
         sanitizeMailHtml(
-          '<img src="/api/mail/attachments/upload-1"><img src="/api/mail/accounts/a1/messages/m1/attachments/att-1"><img src="/api/users:destroy"><img src="/api/mail/attachments/../../users"><img src="/api/mail/attachments/%2e%2e%2fusers"><img src="//evil.example/x.png">',
+          `<img src="/api/mail/attachments/upload-1"><img src="/api/mail/accounts/a1/messages/m1/attachments/att-1"><img src="/api/users:destroy"><img src="${location.origin}/api/mail/attachments/upload-1"><img src="https://${location.hostname}:8443/api/me"><img src="//evil.example/x.png"><img src="cid:logo@example.com"><img src="https://cdn.example/a.png">`,
         ),
       ).toBe(
-        '<img src="/api/mail/attachments/upload-1"><img src="/api/mail/accounts/a1/messages/m1/attachments/att-1"><img><img><img><img>',
+        '<img><img><img><img><img><img><img src="cid:logo@example.com"><img src="https://cdn.example/a.png">',
       );
     });
   });

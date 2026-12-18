@@ -285,6 +285,28 @@ describe('Mail section environment integration', () => {
       code: expect.stringMatching(/^CONFIG_/u),
     });
   });
+  it('requires the Gmail push audience and service account together', async () => {
+    const findings = async (mail: object) =>
+      (await (await configuration({}, { mail })).validate()).filter((finding) =>
+        finding.path.startsWith('mail.gmailPush'),
+      );
+    expect(
+      await findings({ gmailPushAudience: 'https://example.test/hooks/mail' }),
+    ).toEqual([
+      expect.objectContaining({ path: 'mail.gmailPushServiceAccount' }),
+    ]);
+    expect(
+      await findings({
+        gmailPushServiceAccount: 'push@project.iam.gserviceaccount.com',
+      }),
+    ).toEqual([expect.objectContaining({ path: 'mail.gmailPushAudience' })]);
+    expect(
+      await findings({
+        gmailPushAudience: 'https://example.test/hooks/mail',
+        gmailPushServiceAccount: 'push@project.iam.gserviceaccount.com',
+      }),
+    ).toEqual([]);
+  });
   it('preserves defaults with no variables, including undefined rather than fabricated values', async () => {
     expect((await configuration({ MAIL_JOBS: undefined })).get('mail')).toEqual(
       DEFAULT_MAIL_CONFIG,

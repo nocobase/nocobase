@@ -24,6 +24,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       '{{protocol}} TLS 協商失敗，請檢查 SSL/STARTTLS 設定和連接埠。',
     connectionConnectionFailed:
       '{{protocol}} 連線失敗，請檢查伺服器和網路設定。',
+    connectionHostNotAllowed:
+      '不允許使用此 {{protocol}} 伺服器位址。請使用郵件服務商的公開伺服器位址。',
     connectionConnectionLost: '{{protocol}} 連線已中斷，請重試。',
 
     imapMoveLocationChanged:

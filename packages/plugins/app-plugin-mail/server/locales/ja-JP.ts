@@ -26,6 +26,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       '{{protocol}} TLS ネゴシエーションに失敗しました。SSL/STARTTLS 設定とポートを確認してください。',
     connectionConnectionFailed:
       '{{protocol}} 接続に失敗しました。サーバーとネットワーク設定を確認してください。',
+    connectionHostNotAllowed:
+      'この {{protocol}} サーバー アドレスは使用できません。メール プロバイダーの公開サーバー アドレスを使用してください。',
     connectionConnectionLost:
       '{{protocol}} 接続が切断されました。もう一度お試しください。',
 

@@ -433,6 +433,8 @@ const pagesEnUS = {
           'Gmail and Microsoft 365 report new mail at once instead of at the next check. Needs a public HTTPS address.',
         pushAddress: 'Address that receives the notifications',
         pushGmailAddress: 'Address to enter in Google Cloud',
+        pushGmailTokenHint:
+          'Use it as the endpoint of an authenticated Pub/Sub push subscription that signs as the configured service account.',
         pushGmailHint:
           'Copy it into your Pub/Sub push subscription before saving; it is not shown again.',
         pushGmailTopic:

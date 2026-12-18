@@ -90,6 +90,7 @@ const overview: MailSettingsOverview = {
     pushEnabled: setting(true),
     pushWebhookUrl: setting(null),
     pushWebhookSecretConfigured: setting(false),
+    gmailPushTokenVerified: setting(false),
     jobs: setting(null),
     logRetentionDays: setting(90),
     credentialVault: setting('builtin'),
@@ -565,6 +566,27 @@ describe('[UI] Mail settings page', () => {
     expect(
       screen.getByRole('button', { name: 'Generate a new address' }),
     ).toBeEnabled();
+  });
+
+  it('copies the Gmail address without the secret while Pub/Sub tokens verify Gmail push', async () => {
+    await runtimePage({
+      pushEnabled: { value: true, source: 'environment' },
+      pushWebhookUrl: {
+        value: 'https://mail.acme.com/hooks',
+        source: 'config',
+      },
+      pushWebhookSecretConfigured: { value: true, source: 'config' },
+      gmailPushTokenVerified: { value: true, source: 'config' },
+    });
+    expect(
+      await screen.findByText('https://mail.acme.com/hooks/gmail/gmail'),
+    ).toBeVisible();
+    expect(gmailAddress()).toBe(null);
+    expect(
+      screen.getByText(
+        'Use it as the endpoint of an authenticated Pub/Sub push subscription that signs as the configured service account.',
+      ),
+    ).toBeVisible();
   });
 
   it.each([

@@ -120,58 +120,77 @@ export function unwrapElement(element: Element): void {
 }
 
 /**
- * Whether a root-relative URL is one of this plugin's authenticated attachment
- * paths. Mail markup may not point anywhere else on the App's origin, because
- * the browser would send the user's cookies with the request.
+ * Whether mail markup may load an image from this URL: an http(s) address on
+ * another host, an embedded image, or, where allowed, a `cid:` reference that
+ * the caller resolves against the message's own attachments afterwards. An
+ * address on the App's host is refused whatever its path, scheme or port,
+ * because the browser would send the user's cookies with the request; the
+ * authenticated attachment URLs the App generates itself are added only after
+ * sanitizing, by the code that matched their CID.
  */
-export function isMailAttachmentPath(value: string): boolean {
-  const prefix = resolveAppUrl('/api/mail/');
-  if (!value.startsWith(prefix)) return false;
-  const path = value.slice(prefix.length);
-  if (/%(?:2e|2f|5c)|\\/iu.test(path)) return false;
-  return /^(?:attachments\/[\w~-][\w.~%-]*|(?:management\/)?accounts\/[\w~-][\w.~%-]*\/messages\/[\w~-][\w.~%-]*\/attachments\/[\w~-][\w.~%-]*)$/u.test(
-    path,
-  );
-}
-
-/** Whether mail markup may load an image from this URL. */
 export function isSafeMailImageSource(
   value: string,
   allowContentId = false,
 ): boolean {
   const source = value.trim();
-  if (/^https?:\/\//iu.test(source)) return true;
   if (/^data:image\/(?:gif|jpe?g|png|webp);base64,/iu.test(source)) {
     return true;
   }
   if (allowContentId && /^cid:/iu.test(source)) return true;
-  return isMailAttachmentPath(source);
+  if (!/^https?:\/\//iu.test(source)) return false;
+  let host: string;
+  try {
+    host = new URL(source).hostname;
+  } catch {
+    return false;
+  }
+  return !appHostnames().has(host);
+}
+
+/** The host names the App is served from, as the browser sends cookies to them. */
+function appHostnames(): ReadonlySet<string> {
+  const hosts = new Set<string>();
+  const location = globalThis.location as Location | undefined;
+  if (!location?.href) return hosts;
+  hosts.add(location.hostname);
+  try {
+    hosts.add(new URL(resolveAppUrl('/'), location.href).hostname);
+  } catch {
+    // The page's own host is still refused.
+  }
+  return hosts;
 }
 
 /**
  * Neutralizes CSS that could reach the App's origin or load executable
  * resources: `@import`, URLs that are not safe image sources, and functions
  * that take a URL as a string. Escapes are decoded first, so `u\72l(` cannot
- * hide a URL from the checks; the decoded text is what is returned.
+ * hide a URL from the checks; the decoded text is what is returned, with `<`
+ * escaped again so it is safe as the text of a `style` element.
  */
 export function sanitizeMailCss(css: string): string {
-  return decodeCssEscapes(css)
-    .replace(/\/\*[\s\S]*?(?:\*\/|$)/gu, '')
-    .replace(/@(?:import|namespace)\b[^;{}]*;?/giu, '')
-    .replace(
-      /\b(?:-webkit-|-moz-)?(?:image-set|image|cross-fade|element|src|expression)\s*\(/giu,
-      'blocked(',
-    )
-    .replace(/-moz-binding|\bbehavior\s*:/giu, 'blocked:')
-    .replace(
-      /\burl\(\s*(?:"([^"\n]*)"|'([^'\n]*)'|([^)'"\s]*))\s*\)|\burl\(/giu,
-      (match, double?: string, single?: string, bare?: string) => {
-        const source = double ?? single ?? bare;
-        return source !== undefined && isSafeMailImageSource(source)
-          ? match
-          : 'blocked(';
-      },
-    );
+  return (
+    decodeCssEscapes(css)
+      .replace(/\/\*[\s\S]*?(?:\*\/|$)/gu, '')
+      .replace(/@(?:import|namespace)\b[^;{}]*;?/giu, '')
+      .replace(
+        /\b(?:-webkit-|-moz-)?(?:image-set|image|cross-fade|element|src|expression)\s*\(/giu,
+        'blocked(',
+      )
+      .replace(/-moz-binding|\bbehavior\s*:/giu, 'blocked:')
+      .replace(
+        /\burl\(\s*(?:"([^"\n]*)"|'([^'\n]*)'|([^)'"\s]*))\s*\)|\burl\(/giu,
+        (match, double?: string, single?: string, bare?: string) => {
+          const source = double ?? single ?? bare;
+          return source !== undefined && isSafeMailImageSource(source)
+            ? match
+            : 'blocked(';
+        },
+      )
+      // A decoded `<` would let `</style>` end the element when the document is
+      // serialized and parsed again; as a CSS escape it means the same to CSS.
+      .replaceAll('<', '\\3c ')
+  );
 }
 
 function decodeCssEscapes(css: string): string {

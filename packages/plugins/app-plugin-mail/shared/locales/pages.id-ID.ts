@@ -429,6 +429,8 @@ const pagesIdID: MailPagesResource = {
           'Gmail dan Microsoft 365 langsung memberi tahu email baru tanpa menunggu pemeriksaan berikutnya. Memerlukan alamat HTTPS publik.',
         pushAddress: 'Alamat penerima pemberitahuan',
         pushGmailAddress: 'Alamat untuk dimasukkan di Google Cloud',
+        pushGmailTokenHint:
+          'Gunakan sebagai endpoint langganan push Pub/Sub yang diautentikasi dan ditandatangani oleh akun layanan yang dikonfigurasi.',
         pushGmailHint:
           'Salin ke langganan push Pub/Sub sebelum menyimpan; alamat ini tidak ditampilkan lagi.',
         pushGmailTopic:
