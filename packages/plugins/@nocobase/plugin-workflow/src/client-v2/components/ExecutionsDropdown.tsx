@@ -44,12 +44,14 @@ export function ExecutionsDropdown({ execution, refresh }: { execution: Executio
           filter: { key: execution.key, id: { $lt: execution.id } },
           sort: '-id',
           pageSize: 10,
+          paginate: false,
           fields: ['id', 'status', 'createdAt'],
         }),
         resource.list({
           filter: { key: execution.key, id: { $gt: execution.id } },
           sort: 'id',
           pageSize: 10,
+          paginate: false,
           fields: ['id', 'status', 'createdAt'],
         }),
       ]);

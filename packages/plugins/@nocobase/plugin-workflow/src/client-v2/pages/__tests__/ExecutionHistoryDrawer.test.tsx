@@ -106,7 +106,13 @@ describe('ExecutionHistoryDrawer', () => {
     renderWithApp(<ExecutionHistoryDrawer workflowKey="wf-key" />);
 
     await waitFor(() => {
-      expect(executions.list).toHaveBeenCalled();
+      expect(executions.list).toHaveBeenCalledWith({
+        page: 1,
+        pageSize: 20,
+        sort: ['-id'],
+        fields: ['id', 'workflowId', 'createdAt', 'status'],
+        filter: { key: 'wf-key' },
+      });
     });
 
     expect(screen.getByText('On going')).toBeInTheDocument();

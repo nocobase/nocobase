@@ -57,6 +57,126 @@ describe('workflow > actions > executions', () => {
 
   afterEach(async () => await app.destroy());
 
+  describe('list', () => {
+    async function createSampleExecutions(count = 3) {
+      const ExecutionRepo = db.getRepository('executions');
+      const created: ExecutionModel[] = [];
+      for (let index = 0; index < count; index++) {
+        const execution = (await ExecutionRepo.create({
+          values: {
+            workflowId: workflow.id,
+            key: workflow.key,
+            eventKey: `event-${index}`,
+            status: EXECUTION_STATUS.RESOLVED,
+            reason: null,
+            dispatched: true,
+            parentExecutionId: null,
+            context: { payload: `large-context-${index}` },
+            stack: [{ step: index }],
+            output: { result: `large-output-${index}` },
+            manually: false,
+          },
+        })) as ExecutionModel;
+        created.push(execution);
+      }
+      return created;
+    }
+
+    it('omits large JSON and internal fields by default and returns pagination metadata', async () => {
+      await createSampleExecutions(3);
+
+      const response = await agent.resource('executions').list({
+        filter: { key: workflow.key },
+        sort: ['-id'],
+        page: 1,
+        pageSize: 2,
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body.data).toHaveLength(2);
+      expect(response.body.meta).toMatchObject({
+        count: 3,
+        page: 1,
+        pageSize: 2,
+        totalPage: 2,
+      });
+
+      const [first] = response.body.data;
+      expect(first).toHaveProperty('id');
+      expect(first).toHaveProperty('workflowId', workflow.id);
+      expect(first).toHaveProperty('key', workflow.key);
+      expect(first).toHaveProperty('parentExecutionId');
+      expect(first).toHaveProperty('status', EXECUTION_STATUS.RESOLVED);
+      expect(first).toHaveProperty('reason');
+      expect(first).toHaveProperty('startedAt');
+      expect(first).toHaveProperty('expiresAt');
+      expect(first).toHaveProperty('createdAt');
+      expect(first).toHaveProperty('updatedAt');
+      expect(first).toHaveProperty('manually', false);
+      expect(first).not.toHaveProperty('context');
+      expect(first).not.toHaveProperty('stack');
+      expect(first).not.toHaveProperty('output');
+      expect(first).not.toHaveProperty('eventKey');
+      expect(first).not.toHaveProperty('dispatched');
+    });
+
+    it('narrows selected fields to caller allowlist subset and strips disallowed JSON fields', async () => {
+      await createSampleExecutions(1);
+
+      const response = await agent.resource('executions').list({
+        filter: { key: workflow.key },
+        fields: ['id', 'status', 'createdAt', 'context', 'output', 'stack', 'eventKey'],
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body.data).toHaveLength(1);
+      expect(Object.keys(response.body.data[0]).sort()).toEqual(['createdAt', 'id', 'status']);
+    });
+
+    it('skips count query and respects pageSize when paginate is false', async () => {
+      await createSampleExecutions(4);
+      const countSpy = vi.spyOn(db.getRepository('executions'), 'count');
+
+      const response = await agent.resource('executions').list({
+        filter: { key: workflow.key },
+        sort: ['-id'],
+        pageSize: 2,
+        paginate: false,
+        fields: ['id', 'status', 'createdAt'],
+      });
+
+      expect(response.status).toBe(200);
+      expect(countSpy).not.toHaveBeenCalled();
+      expect(response.body.data).toHaveLength(2);
+      expect(response.body.meta).toBeUndefined();
+      expect(Object.keys(response.body.data[0]).sort()).toEqual(['createdAt', 'id', 'status']);
+      countSpy.mockRestore();
+    });
+
+    it('preserves appends when requested alongside allowed fields', async () => {
+      const [execution] = await createSampleExecutions(1);
+      const node = await workflow.createNode({ type: 'echo' });
+      await db.getModel('jobs').create({
+        id: 1,
+        executionId: execution.id,
+        nodeId: node.id,
+        nodeKey: node.key,
+        status: JOB_STATUS.RESOLVED,
+      });
+
+      const response = await agent.resource('executions').list({
+        filter: { workflowId: workflow.id },
+        appends: ['jobs'],
+        fields: ['id', 'createdAt', 'updatedAt', 'key', 'status', 'workflowId'],
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body.data).toHaveLength(1);
+      expect(response.body.data[0].jobs).toHaveLength(1);
+      expect(response.body.data[0]).not.toHaveProperty('context');
+    });
+  });
+
   describe('job history', () => {
     async function prepareHistory() {
       const node = await workflow.createNode({ type: 'echo' });
