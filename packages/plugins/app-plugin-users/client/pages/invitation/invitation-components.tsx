@@ -160,7 +160,7 @@ export function InvitationAcceptForm({
   const { token, users } = page;
   const { t, i18n } = useTranslation(USERS_NAMESPACE);
   const toaster = useToaster();
-  const { session, client, refresh } = useAuthentication();
+  const { session, isPending, client, refresh } = useAuthentication();
   const resolveLoginError = useAuthenticationErrorResolver();
   const [signingIn, setSigningIn] = useState(false);
   const [loginError, setLoginError] = useState<AuthenticationActionError>();
@@ -180,6 +180,10 @@ export function InvitationAcceptForm({
   const [uncertain, setUncertain] = useState<AcceptUserInvitationInput>();
   const invitedSession =
     session?.user.email.toLowerCase() === invitation.email.toLowerCase();
+  // Asked to join after signing in: only the session the application then publishes decides, so one that is missing
+  // or another account's is a failed sign-in, and the page stays here with a way to the sign-in page.
+  const [joinRequested, setJoinRequested] = useState(false);
+  const publishedElsewhere = joinRequested && !isPending && !invitedSession;
 
   if (session && !invitedSession && !done) {
     const signOut = async (): Promise<void> => {
@@ -255,15 +259,19 @@ export function InvitationAcceptForm({
 
   /**
    * The invitation was accepted: the invited account's own session joins as it is, and a new account signs in first.
-   * The page moves on only once the invited account's session is confirmed; a failure, including a sign-in that left
-   * no session, stays on the form with its reason and a way to the sign-in page, since the account now exists.
+   * The page moves on only once the session the application publishes is the invited account's; a failure, including
+   * a sign-in that left no session or published another one, stays on the form with its reason and a way to the
+   * sign-in page, since the account now exists.
    */
   const joined = async (
     existingAccount: boolean,
     acceptedPassword: string,
   ): Promise<void> => {
     setDone('signedUp');
-    if (existingAccount) return page.join();
+    if (existingAccount) {
+      setJoinRequested(true);
+      return page.join(invitation.email);
+    }
     setLoginError(undefined);
     setSigningIn(true);
     try {
@@ -282,7 +290,7 @@ export function InvitationAcceptForm({
       }
       // Remembered before the session is published: publishing it may remount this page, and the page that mounts
       // next goes in instead of looking up an invitation that is already accepted.
-      page.rememberJoin();
+      page.rememberJoin(invitation.email);
       await refresh();
     } catch (error) {
       page.forgetJoin();
@@ -291,7 +299,8 @@ export function InvitationAcceptForm({
     } finally {
       setSigningIn(false);
     }
-    page.join();
+    setJoinRequested(true);
+    page.join(invitation.email);
   };
 
   /** A refusal the invitee can act on: under the field it names, or above the button. */
@@ -510,10 +519,10 @@ export function InvitationAcceptForm({
           ) : null}
         </InvitationProblem>
       ) : null}
-      {done === 'signedUp' && loginError ? (
+      {done === 'signedUp' && (loginError || publishedElsewhere) ? (
         <>
           <InvitationProblem>
-            {t('accept.signInFailed')} {loginError.message}
+            {t('accept.signInFailed')} {loginError?.message}
           </InvitationProblem>
           <InvitationLoginLink />
         </>

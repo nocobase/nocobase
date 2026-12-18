@@ -21,6 +21,9 @@ const mocks = vi.hoisted(() => {
     // The session the server holds after signing in; `refresh` publishes it, as the real provider does.
     serverSession: undefined as
       undefined | null | { user: { name: string; email: string } },
+    // What `refresh` publishes instead, when the provider's own read differs from the page's first one.
+    publishedSession: undefined as
+      undefined | null | { user: { name: string; email: string } },
     pending: false,
     signOut: vi.fn(),
     locale: {
@@ -114,8 +117,11 @@ vi.mock('@nocobase/app-plugin-authentication/client', async () => {
           }),
       },
       refresh: () => {
-        if (mocks.serverSession !== undefined)
-          act(() => mocks.session.set(mocks.serverSession!));
+        const published =
+          mocks.publishedSession === undefined
+            ? mocks.serverSession
+            : mocks.publishedSession;
+        if (published !== undefined) act(() => mocks.session.set(published));
         return Promise.resolve();
       },
     }),
@@ -150,6 +156,7 @@ afterEach(() => {
   mocks.signIn.mockReset();
   mocks.signOut.mockReset();
   mocks.serverSession = undefined;
+  mocks.publishedSession = undefined;
   mocks.pending = false;
   window.sessionStorage.clear();
   mocks.session.set(null);
@@ -1011,9 +1018,67 @@ it('stays on the form when signing in leaves no session, and goes in only with t
   ).toBeNull();
 });
 
+it.each([
+  { published: 'no session', session: null, joins: false },
+  {
+    published: 'another account',
+    session: { user: { name: 'Lee', email: 'lee@example.com' } },
+    joins: false,
+  },
+  {
+    published: 'the invited account',
+    session: { user: { name: 'Kei', email: 'KEI@example.com' } },
+    joins: true,
+  },
+])(
+  'decides on the session published after signing in when it is $published',
+  async ({ session, joins }) => {
+    // The first read confirms the invited account; the provider's own read then publishes what this case names.
+    mocks.publishedSession = session;
+    lookupAndAccept(null);
+    render(
+      <MemoryRouter initialEntries={['/invite/token-published']}>
+        <Routes>
+          <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+          <Route path='/' element={<div>Joined</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(await screen.findByLabelText(NAME_LABEL), {
+      target: { value: 'Kei' },
+    });
+    fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
+      target: { value: 'kei-password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+    if (joins) {
+      expect(await screen.findByText('Joined')).toBeInTheDocument();
+    } else {
+      expect(
+        await screen.findByText(/^accept\.signInFailed/u),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Joined')).toBeNull();
+      expect(screen.queryByText('accept.submitting')).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'accept.submit' }),
+      ).toBeDisabled();
+      expect(screen.getByText('accept.goToLogin').closest('a')).toHaveAttribute(
+        'href',
+        '/login',
+      );
+    }
+    expect(
+      window.sessionStorage.getItem('nocobase:invitation-joined'),
+    ).toBeNull();
+  },
+);
+
 it('forgets a link remembered as joined when it is reopened without a session, and shows the invitation again', async () => {
   // Left behind by a page reloaded while its account was signing in.
-  window.sessionStorage.setItem('nocobase:invitation-joined', 'token-stale');
+  window.sessionStorage.setItem(
+    'nocobase:invitation-joined',
+    JSON.stringify({ token: 'token-stale', email: 'kei@example.com' }),
+  );
   mocks.pending = true;
   lookupAndAccept(null);
   const view = render(
