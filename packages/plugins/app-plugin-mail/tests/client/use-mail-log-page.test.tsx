@@ -52,6 +52,32 @@ describe('cursor-paged log hook', () => {
     expect(result.current.hasNext).toBe(true);
   });
 
+  it('keeps offering the next page when a page left behind answers late', async () => {
+    const source = log(65);
+    let releaseSlow!: () => void;
+    const slow = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
+    let gated = false;
+    const load = async (pageToken: string | undefined, pageSize: number) => {
+      // The first request for the second page answers only after the person went back to the first.
+      if (pageToken === '46' && !gated) {
+        gated = true;
+        await slow;
+      }
+      return source.load(pageToken, pageSize);
+    };
+    const { result } = renderHook(() => useMailCursorLogPage(load));
+    await waitFor(() => expect(result.current.items[0]).toBe(65));
+    act(() => result.current.setPage(2));
+    act(() => result.current.setPage(1));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasNext).toBe(true);
+    await act(async () => releaseSlow());
+    expect(result.current.page).toBe(1);
+    expect(result.current.hasNext).toBe(true);
+  });
+
   it('shows a page past a list that shrank as empty and offers no further pages', async () => {
     const source = log(65);
     const { result } = renderHook(() => useMailCursorLogPage(source.load));

@@ -133,8 +133,11 @@ export function useMailCursorLogPage<T>(
     readonly shown?: { readonly key: string; readonly hasNext: boolean };
   }>(() => ({ load, reached: new Map() }));
   if (known.load !== load) setKnown({ load, reached: new Map() });
+  // Only the latest request says what the shown page offers; an earlier one answering late is not about it.
+  const latestRequestRef = useRef(0);
   const byPage = useCallback(
     async (page: number, pageSize: number): Promise<MailOffsetPage<T>> => {
+      const requestId = ++latestRequestRef.current;
       let tokens = tokenMapsRef.current.get(load);
       if (!tokens) {
         tokens = new Map();
@@ -167,24 +170,25 @@ export function useMailCursorLogPage<T>(
       // The list ended before the page asked for: that page is empty now.
       const reachedEnd = from < page;
       const furthest = reachedEnd ? from : page + (result.nextCursor ? 1 : 0);
-      setKnown((current) =>
-        current.load === load
-          ? {
-              load,
-              reached: new Map(current.reached).set(
-                pageSize,
-                // Where the list ends now is known exactly; otherwise pages reached before stay reachable.
-                reachedEnd || !result.nextCursor
-                  ? furthest
-                  : Math.max(current.reached.get(pageSize) ?? 1, furthest),
-              ),
-              shown: {
-                key: `${pageSize}:${page}`,
-                hasNext: !reachedEnd && Boolean(result.nextCursor),
-              },
-            }
-          : current,
-      );
+      if (requestId === latestRequestRef.current)
+        setKnown((current) =>
+          current.load === load
+            ? {
+                load,
+                reached: new Map(current.reached).set(
+                  pageSize,
+                  // Where the list ends now is known exactly; otherwise pages reached before stay reachable.
+                  reachedEnd || !result.nextCursor
+                    ? furthest
+                    : Math.max(current.reached.get(pageSize) ?? 1, furthest),
+                ),
+                shown: {
+                  key: `${pageSize}:${page}`,
+                  hasNext: !reachedEnd && Boolean(result.nextCursor),
+                },
+              }
+            : current,
+        );
       return {
         items: reachedEnd ? [] : result.items,
         total: result.total ?? result.items.length,
