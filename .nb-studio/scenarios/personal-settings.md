@@ -61,6 +61,11 @@ function: Personal settings
     "key": "personal-settings.phone-back",
     "title": "A user goes back from a personal settings page on a phone",
     "expected": "The list of personal settings pages appears instead of another settings page."
+  },
+  {
+    "key": "personal-settings.phone-leave",
+    "title": "A user leaves personal settings from its list on a phone",
+    "expected": "Back at the top of the list returns to the business page the user left, or to the home page when personal settings were opened directly."
   }
 ]
 ```

@@ -9,7 +9,14 @@ const jaJP: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
-  settings,
+  settings: {
+    ...settings,
+    members: {
+      ...settings.members,
+      onlyTypes: 'このロールに追加できるのは{{types}}のみです。',
+      typeNotAllowed: 'このロールには{{type}}を追加できません。',
+    },
+  },
   permissionSets: {
     builtIn: {
       root: 'システム管理者',

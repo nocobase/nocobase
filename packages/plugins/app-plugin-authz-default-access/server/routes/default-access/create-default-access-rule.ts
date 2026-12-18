@@ -23,6 +23,7 @@ import {
 import {
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
+  validateRuleFields,
   DataScopeRuleBody,
   rethrowRuleConflict,
   submitSettingsMutation,
@@ -101,6 +102,7 @@ const authorizationCreateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
         apiValidator('json', DataScopeRuleBody),
         async (context) => {
           const rule = checkRule(host, context.req.valid('json'));
+          await validateRuleFields(host, rule);
           const data = await submitSettingsMutation(
             rule,
             async (transaction) => {

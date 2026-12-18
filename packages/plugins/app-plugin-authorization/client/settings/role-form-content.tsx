@@ -489,6 +489,7 @@ export function useRoleForm(
       <RoleMembers
         permissionSet={key}
         types={memberTypes}
+        assignableTo={initial.protection?.assignableTo}
         editable={canAssign}
         checkHref={inspector ? checkHref : undefined}
         state={memberState}

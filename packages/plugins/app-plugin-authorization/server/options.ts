@@ -6,7 +6,10 @@ import {
 } from '@nocobase/authorization/core';
 import { databaseHost } from './database/api.js';
 import { PAGE_SECTION } from './pages-authorization.js';
-import { databaseRecordAccessApplicable } from './database/record-access.js';
+import {
+  databaseRecordAccessApplicable,
+  databaseRecordAccessFields,
+} from './database/record-access.js';
 import type { AuthorizationExtensionHost } from './host.js';
 import type { AuthorizationUiPlacement } from './ui.js';
 import { optionText, type OptionText } from './i18n.js';
@@ -110,6 +113,8 @@ export interface AuthorizationOptions {
     name: string;
     title: OptionText;
     fields: readonly string[];
+    /** Strategies applicable to this table in a data rule editor. */
+    recordAccess?: readonly string[];
   }[];
 }
 
@@ -213,7 +218,18 @@ export async function authorizationOptions(
     ),
   );
   const available = await host.recordAccess.listAvailable();
-  const visible = new Set(available.map(({ key }) => key));
+  const recordAccessFor = (name: string) =>
+    available
+      .filter(
+        (definition) =>
+          (definition.collections.includes('*') ||
+            definition.collections.includes(name)) &&
+          databaseRecordAccessApplicable(
+            databaseRecordAccessFields(definition),
+            fields.get(name) ?? [],
+          ),
+      )
+      .map(({ key }) => key);
   const placed = new Map<
     string,
     { order: number; resource: AuthorizationOptionsResource }[]
@@ -240,10 +256,9 @@ export async function authorizationOptions(
           : undefined;
       const dataScopes = composite
         ? compositeDataScopes(
-            host,
             composite,
             fields,
-            visible,
+            recordAccessFor,
             (action, slot, collection, operation) =>
               wide.has(JSON.stringify([type.type, item.id, action, slot])) ||
               wide.has(
@@ -379,7 +394,12 @@ export async function authorizationOptions(
         : { description: title(definition.description, '') }),
       collections: definition.collections,
     })),
-    collections,
+    collections: options.rules
+      ? collections.map((collection) => ({
+          ...collection,
+          recordAccess: recordAccessFor(collection.name),
+        }))
+      : collections,
   };
 }
 
@@ -408,10 +428,9 @@ function referencedGroups(
 }
 
 function compositeDataScopes(
-  host: AuthorizationExtensionHost,
   resource: import('@nocobase/authorization/core').CompositeResource,
   fields: ReadonlyMap<string, readonly string[]>,
-  visible: ReadonlySet<string>,
+  recordAccessFor: (name: string) => readonly string[],
   wide: (
     action: string,
     slot: string,
@@ -439,17 +458,9 @@ function compositeDataScopes(
         )
           ? { wideDefault: true }
           : {}),
-        recordAccess: host.recordAccess
-          .listFor(collection)
-          .filter(({ key }) => visible.has(key))
-          .filter((definition) =>
-            databaseRecordAccessApplicable(definition, collectionFields),
-          )
-          .filter(
-            (definition) =>
-              !scope.options || scope.options.includes(definition.key),
-          )
-          .map((definition) => definition.key),
+        recordAccess: recordAccessFor(collection).filter(
+          (key) => !scope.options || scope.options.includes(key),
+        ),
         ...(scope.defaultValue === undefined
           ? {}
           : { defaultValue: scope.defaultValue }),

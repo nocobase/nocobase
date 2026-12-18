@@ -59,6 +59,21 @@ function: Roles and permission inspection
     "permission": true
   },
   {
+    "key": "roles.members-types",
+    "title": "An administrator adds a user to the built-in Member role",
+    "expected": "With departments available, Add members on the built-in Member role says the role can only be given to users and offers no Department choice; the picked user then shows as Already a member and appears in the role's Members list."
+  },
+  {
+    "key": "roles.members-departments",
+    "title": "An administrator adds a department to a custom role",
+    "expected": "With departments available, Add members on a custom role offers both Users and Department with no limit note; the picked department then shows as Already a member and appears in the role's Members list."
+  },
+  {
+    "key": "roles.members-type-refused",
+    "title": "An administrator learns why a member kind was refused",
+    "expected": "When the server refuses a department for the built-in Member role, for example from a page opened before the limit applied, the Add members dialog says the role cannot be given to that kind, in the interface language, instead of asking to check the input, and the department is not added."
+  },
+  {
     "key": "roles.delete",
     "title": "An administrator deletes a disposable custom role",
     "expected": "The removed role is no longer selectable for assignment.",

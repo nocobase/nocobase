@@ -11,6 +11,11 @@ const esES: LocaleResource<typeof enUS> = {
   ...components,
   settings: {
     ...settings,
+    members: {
+      ...settings.members,
+      onlyTypes: 'Este rol solo se puede asignar a: {{types}}.',
+      typeNotAllowed: 'Este rol no se puede asignar a: {{type}}.',
+    },
     review: {
       ...settings.review,
       description_many: settings.review.description_other,
