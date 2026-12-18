@@ -21,6 +21,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     apiKey: 'Chave de API',
     webhook: 'Webhook',
     signingSecret: 'Segredo de assinatura',
+    signatureVerificationSecret: 'Segredo de assinatura',
     service: 'Serviço',
     signName: 'Assinatura',
     templates: 'Modelos',
@@ -31,6 +32,21 @@ const ptBR: LocaleResource<typeof enUS> = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: 'Região',
+  },
+  fields: {
+    provider: 'Serviço de envio',
+    defaultMailer: 'Usar como serviço de envio padrão',
+    replyTo: 'Endereço de resposta',
+    host: 'Servidor SMTP',
+    port: 'Porta',
+    secure: 'Usar TLS',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: 'ID do modelo de notificação',
+  },
+  usedBy: {
+    passwordReset: 'Redefinição de senha',
+    invitations: 'Convites de usuários',
   },
   issues: {
     emailOrigin:

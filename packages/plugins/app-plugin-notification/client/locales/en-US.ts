@@ -2,17 +2,20 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
   templates: {
-    inheritHint: 'Clear a field to use its built-in text again.',
+    add: 'Add notification template',
+    addTitle: 'Add a notification template',
+    addHint:
+      'Notification templates are added in code, by the plugin that owns the business event. Give this prompt to a development agent to add one.',
+    agentPrompt:
+      "Add a notification template to this NocoBase application. Read the {{skill}} Skill first, especially {{reference}}.\n\nIn the server service provider of the plugin that owns the business event, resolve {{registry}} from {{module}} in {{boot}} and call {{register}} with: a stable id such as {{id}}; contributor (the package name) and contributorLabel; category, name, trigger, recipients and businessRule; locales and languagePolicy; variables with their descriptions; channel policies such as {{policies}}; a pure {{content}} builder; and a synthetic sample. Keep the release callback {{register}} returns and call it in {{shutdown}}.\n\nWrite every administrator-facing text as {{text}} with the English text as defaultValue, and add the keys to the plugin's client locale files for every language it ships.\n\nSend it from the business code through {{service}}: {{notify}}, deriving idempotencyKey from the business event so a repeated event sends once.\n\nAdd a test beside the plugin's existing server tests that registers the template and notifies with it, run the plugin's lint, typecheck and test, then list the files you changed and say where the template appears: System settings › Notifications › Notification templates.",
     messageTitle: 'Title',
     messageBody: 'Body',
     save: 'Save',
     invalidTemplate: 'Unknown variable or invalid template.',
     templateChanged: 'This template changed. Reload before saving.',
-    title: 'Notification kinds',
-    coverage:
-      'Notifications the system sends automatically, and what they look like. Notifications sent directly by workflows or custom code are not listed.',
+    title: 'Notification templates',
     filters: 'Filter templates',
-    search: 'Search notification kinds',
+    search: 'Search notification templates',
     category: 'Category',
     channel: 'Channel',
     all: 'All',
@@ -27,8 +30,6 @@ const enUS = {
       'One message contains all languages ({{languages}}). Every recipient receives the same content.',
     singleLocale: 'Sent in {{language}} only.',
     status: 'Delivery channels',
-    statusHelp:
-      'The plugin declares the channel policy; it is read only here. "Set up" only means config.yml has an enabled channel of the family, not that delivery will succeed.',
     configured: 'Set up',
     unconfigured: 'Not set up',
     enabled: 'On',
@@ -40,7 +41,7 @@ const enUS = {
     synthetic: 'Uses fictional sample data and never sends.',
     preview: 'Preview',
     technical: 'Technical details',
-    templateId: 'Notification kind ID',
+    templateId: 'Notification template ID',
     package: 'Package',
     channelTypes: {
       inApp: 'In-app message',
@@ -66,10 +67,10 @@ const enUS = {
     editForbidden: 'You need the manage permission to change this text.',
     insertVariable: 'Insert variable',
     keepEditing: 'Keep editing',
-    kind: 'Notification kind',
+    kind: 'Notification template',
     noChannel: 'No channel set up',
     notEditable:
-      "This kind's text comes from its plugin's code and cannot be changed here.",
+      "This template's text comes from its plugin's code and cannot be changed here.",
     reload: 'Reload',
     restore: 'Restore built-in text',
     restoreDescription:
@@ -141,7 +142,7 @@ const enUS = {
   nav: {
     notifications: 'Notifications',
     notificationsDescription:
-      'Channels, notification kinds and the delivery log.',
+      'Channels, notification templates, runtime settings and the delivery log.',
     preferencesDescription: 'Choose how you receive each kind of notification.',
   },
   authorization: {
@@ -149,15 +150,15 @@ const enUS = {
     title: 'Notifications',
     read: 'View',
     manage: 'Manage',
+    configure: 'Configure',
   },
   settings: {
     title: 'Notifications',
-    description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
-      kinds: 'Notification kinds',
+      kinds: 'Notification templates',
       deliveries: 'Delivery log',
+      runtime: 'Runtime settings',
     },
     loading: 'Loading…',
     retryLoad: 'Retry',
@@ -168,11 +169,69 @@ const enUS = {
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
-    failedBadge: '{{count}} failed',
     refresh: 'Refresh',
+    form: {
+      discardTitle: 'Discard unsaved changes?',
+      discardDescription:
+        'Your changes have not been saved. If you continue, they are lost.',
+      keepEditing: 'Keep editing',
+      discard: 'Discard changes',
+      save: 'Save',
+      unsaved: 'Unsaved changes',
+      choose: 'Choose…',
+      useDefault: 'Default',
+      keepSecret: 'Unchanged',
+      notSet: 'Not set',
+      generate: 'Generate',
+      advanced: 'Advanced',
+      setByEnvironment: 'Set by the environment variable {{name}}',
+      source: {
+        config: 'Set in config.yml',
+        store: 'Saved on this page',
+        default: 'Default value',
+        code: "Set by the application's code",
+      },
+      channelSource: {
+        environment: 'Its sender is set by environment variables.',
+        config: 'This channel is defined in config.yml.',
+        store: 'This channel was added on this page.',
+        code: "This channel is defined by the application's code.",
+      },
+      errors: {
+        required: 'Required.',
+        range: 'Enter a value from {{min}} to {{max}}.',
+        whole: 'Enter a whole number.',
+        rateLimit:
+          'Enter at least 1 request and a window from 1 to 86400 seconds, as whole numbers.',
+        name: 'Start with a letter and use only letters, digits, - or _; no other channel may have the name.',
+        invalid: 'Check this value.',
+      },
+    },
+    change: {
+      restart: 'Takes effect after the application restarts.',
+      shadowed:
+        'Not in use yet: the environment variable {{name}} still sets it.',
+      overridden: 'Not in use yet: the deployment still sets it.',
+    },
+    runtime: {
+      requests: 'requests',
+      requestsPer: 'times per',
+      window: 'window',
+      seconds: 'seconds',
+      saved: 'Runtime settings saved',
+      saveFailed: 'The settings could not be saved.',
+      readonly: {
+        unavailable: "This application's configuration cannot be changed here.",
+        storeDisabled:
+          'Saving settings here is turned off for this application. Change them in config.yml and restart.',
+        permission: 'You can view these settings but not change them.',
+      },
+      generated:
+        'A new key is filled in. Once saved, every browser turns push on again.',
+      locked: 'Locked by the deployment.',
+    },
   },
   channels: {
-    builtin: 'Built in · no setup required',
     guideTitle: 'How to add or change a channel',
     promptTitle: 'Prompt for a development agent',
     copied: 'Prompt copied.',
@@ -197,29 +256,16 @@ const enUS = {
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
-      name: 'Channel',
-      type: 'Type and configuration',
+      name: 'Name',
+      type: 'Type',
       contributor: 'Provided by',
-      last24h: 'Last 24 hours',
+      last24h: 'Deliveries, last 24 hours',
+      status: 'Status',
+      actions: 'Actions',
     },
-    reachesUsers: 'Reaches users',
-    groupOnly: 'Group or address only',
-    disabled: 'Disabled',
     failedCount: '{{count}} failed',
     acceptedCount: '{{count}} accepted',
     test: 'Test',
-    fromConfig: 'From config.yml',
-    fromDefault: 'Default',
-    delivery: {
-      title: 'Delivery',
-      retry: 'Retries',
-      noRetry: 'Delivery retry: none after a failure',
-      retryValue:
-        'Delivery retry: up to {{count}} attempts after a failure, {{seconds}} s apart',
-      retryHint: 'Set with notification.retry in config.yml.',
-      jobs: 'Jobs',
-      jobsHint: 'Deliveries run as background jobs on this configuration.',
-    },
     howTo: 'Channel configuration guide',
     howToHint:
       'Add a channel under notification.channels in config.yml and restart the application. Only the channel types the installed plugins provide are listed; keep secrets in environment variables.',
@@ -232,37 +278,23 @@ const enUS = {
     testSent:
       'Test accepted · record {{id}}. The last 24 hours counts are updated.',
     testFailed: 'The test could not be sent.',
-    acceptedLabel: '· accepted',
     attention: 'Needs attention',
     builtinBadge: 'Built-in',
     config: {
-      audience: 'Sends to',
-      description:
-        'From notification.channels.{{name}} in config.yml, read only. Changes take effect after a restart.',
-      disabled: 'Disabled (enabled: false)',
       enabled: 'Enabled',
       howToChange: 'How to change',
       name: 'Channel name',
-      secretHint:
-        'Secrets show only whether they are set, never their content.',
       set: 'Set',
-      settings: 'Settings',
-      status: 'Status',
       type: 'Type',
       unset: 'Not set',
     },
-    configured: 'Configured channels',
-    configuredHint:
-      'From notification.channels in config.yml; changes take effect after a restart',
     copy: 'Copy',
     emptyHint:
-      'Email, group bots, SMS and browser push are added under notification.channels in config.yml and show here after a restart.',
-    emptyTitle: 'No other channels yet',
-    howToAdd: 'How to add a channel',
-    noFailures: 'No failures',
+      'Email, group bot, SMS and browser push channels show here once they are added.',
+    emptyTitle: 'No channels yet',
     pendingCount: 'Waiting or retrying {{count}}',
     showDeliveries: 'Show delivery log',
-    testDisabled: 'The channel is disabled in config.yml.',
+    testDisabled: 'The channel is disabled.',
     testSending: 'Sending…',
     testToEmail:
       'Sends one test email to your account email address only. It appears in the delivery log.',
@@ -271,10 +303,55 @@ const enUS = {
     testToPhone:
       'Sends one test text message to your verified phone number only. It appears in the delivery log.',
     testUnsupported: 'This channel type cannot send a test.',
-    unknownCount: 'Result unknown {{count}}',
-    viewConfig: 'View the configuration of {{channel}}',
     yamlCopied: 'Configuration example copied.',
     yamlTitle: 'config.yml example',
+    add: 'Add channel',
+    search: 'Search channels',
+    allTypes: 'All types',
+    allStatuses: 'All statuses',
+    health: {
+      normal: 'Normal',
+      attention: 'Needs attention',
+      disabled: 'Disabled',
+    },
+    total: '{{count}} in total',
+    noMatches: 'No channels match these filters.',
+    actionsFor: 'Actions for {{name}}',
+    edit: 'Edit',
+    view: 'View',
+    delete: 'Delete',
+    deleted: '{{name}} deleted',
+    deleteFailed: 'The channel could not be deleted.',
+    deleteTitle: 'Delete {{name}}?',
+    restore: 'Restore config.yml values',
+    restoreTitle: 'Restore {{name}} to its config.yml values?',
+    restoreDescription:
+      "What was saved on this page is removed and config.yml's values apply at once.",
+    restored: '{{name}} restored to its config.yml values',
+    restoreFailed: 'The values could not be restored.',
+    deleteBlocked:
+      '"{{entry}}" is still used by {{users}}. Point them at another sender before deleting this channel.',
+    deleteDescription:
+      'Notifications stop going out on it at once. Its delivery log stays.',
+    form: {
+      usedBy: 'Also used by {{users}}.',
+      addTitle: 'Add channel',
+      editTitle: 'Edit channel',
+      viewTitle: 'Channel details',
+      saved: '{{name}} saved',
+      saveFailed: 'The channel could not be saved.',
+      readonly: {
+        builtin: 'The built-in inbox needs no setup.',
+        config:
+          'This channel is defined in config.yml, so it is changed there.',
+        code: "This channel is defined by the application's code.",
+        permission: 'You can view this channel but not change it.',
+        storeDisabled:
+          'Saving settings here is turned off for this application. Change this channel in config.yml and restart.',
+        locked:
+          'The deployment locks this channel, so it cannot be changed here.',
+      },
+    },
   },
   kinds: {
     policies: {
@@ -291,8 +368,6 @@ const enUS = {
     personCanChange: 'each person can change it',
     adjustableShort: 'People can change it',
     notAdjustableShort: 'People cannot change it',
-    policyHint:
-      'Always: people cannot turn it off. On or off by default: people can change it under Personal settings › Notifications. The plugin that registers each kind declares its channel policy.',
     senderSelects:
       'The sender selects the channels and sends to configured channels directly',
   },
@@ -315,7 +390,7 @@ const enUS = {
       accepted: 'Accepted',
     },
     channel: 'Channel',
-    kind: 'Notification kind',
+    kind: 'Notification template',
     time: 'Time',
     ranges: {
       '24h': 'Last 24 hours',
@@ -353,7 +428,7 @@ const enUS = {
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
     allChannels: 'All channels',
-    allKinds: 'All notification kinds',
+    allKinds: 'All notification templates',
     clearFilters: 'Clear filters',
     clearSearch: 'Clear search',
     copied: 'Copied.',

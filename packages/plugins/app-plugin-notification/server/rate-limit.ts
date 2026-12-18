@@ -48,22 +48,29 @@ export function notificationRateLimit(
   config?: { get?<T>(key: string): T | undefined },
   now: () => number = Date.now,
 ): MiddlewareHandler<AuthEnv> {
-  const limit =
+  // Read on every request, so a saved limit applies to the next request without a restart.
+  const currentLimit = () =>
     config?.get?.<NotificationConfigInput>('notification')?.rateLimits?.[
       action
     ] ?? DEFAULT_NOTIFICATION_RATE_LIMITS[action];
-  // Every window has the same length and an entry is re-inserted when its window restarts, so insertion order is
-  // expiry order: expired entries are always at the front.
+  // An entry is re-inserted when its window restarts, so while the window length stays the same insertion order is
+  // expiry order and the sweep finds expired entries at the front.
   const windows = new Map<string, RateWindow>();
   return async (context, next) => {
     const userId = context.get('auth')?.user.id;
     if (userId === undefined) return next();
+    const limit = currentLimit();
     const time = now();
     for (const [key, window] of windows) {
       if (window.resetAt > time) break;
       windows.delete(key);
     }
     let window = windows.get(userId);
+    // After the window length changes, an expired entry can sit behind a longer one where the sweep stopped.
+    if (window && window.resetAt <= time) {
+      windows.delete(userId);
+      window = undefined;
+    }
     if (!window) {
       if (windows.size >= MAX_TRACKED_USERS) {
         const oldest = windows.keys().next();

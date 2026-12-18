@@ -121,6 +121,21 @@ export const MAIL_CHANNEL_SECRET_PATHS: readonly string[] = [
   'channels.*.**.tencent.secretKey',
 ];
 
+/** Delivery retries and per-person rate limits, which Settings › Notifications › Runtime settings edits. */
+export const MAIL_CHANNEL_RUNTIME_PATHS: readonly string[] = [
+  'retry.maxAttempts',
+  'retry.intervalMs',
+  ...[
+    'channelTest',
+    'deliveryRetry',
+    'kindPreview',
+    'preferencesUpdate',
+  ].flatMap((action) => [
+    `rateLimits.${action}.max`,
+    `rateLimits.${action}.windowMs`,
+  ]),
+];
+
 /** Declare the existing notification section without installing any notification plugin. */
 export function defineMailChannelsConfig<T extends MailChannelsConfig>(
   definition: AppConfigDefinition<T>,
@@ -165,6 +180,7 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
           'feishu-webhook': ['enabled', 'webhookUrl', 'secret'],
           'dingtalk-webhook': ['enabled', 'webhookUrl', 'secret'],
           'wecom-webhook': ['enabled', 'webhookUrl', 'secret'],
+          'web-push': ['enabled'],
         },
         aliases: Object.fromEntries(
           [
@@ -175,6 +191,7 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
             'feishu-webhook',
             'dingtalk-webhook',
             'wecom-webhook',
+            'web-push',
           ].map((type) => [type, { provider: 'type' }]),
         ),
       },
@@ -206,8 +223,21 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
       'tencent.sdkAppId',
       'tencent.region',
       'tencent.endpoint',
-    ].map((field) => 'channels.*.' + field),
-    apply: 'restart',
+    ]
+      .map((field) => 'channels.*.' + field)
+      .concat(
+        MAIL_CHANNEL_RUNTIME_PATHS,
+        definition.writable === true ? ['**'] : definition.writable || [],
+      ),
+    // Channels, retries and rate limits are read on every use: a changed channel is rebuilt for its next delivery.
+    apply: {
+      '*': 'restart',
+      'channels.**': 'live',
+      ...Object.fromEntries(
+        MAIL_CHANNEL_RUNTIME_PATHS.map((path) => [path, 'live' as const]),
+      ),
+    },
+    liveMode: 'read-on-use',
     secret: [...MAIL_CHANNEL_SECRET_PATHS, ...(definition.secret ?? [])],
     env: {
       SMTP_PASSWORD: envString('channels.system-email.auth.pass', {

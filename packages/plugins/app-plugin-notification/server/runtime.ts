@@ -7,6 +7,7 @@ import type {
   NotificationPreferenceChange,
   NotificationPreferencesView,
 } from '../shared/preferences.js';
+import type { NotificationSettingsGroup } from './channel-type.js';
 import type { NotificationLogs } from './logs.js';
 import type {
   NotificationChannelTypeView,
@@ -26,6 +27,8 @@ export interface NotificationRuntime extends NotificationService {
   deliverySettings(): NotificationDeliverySettingsView;
   /** The channel types the installed plugins provide. */
   channelTypes?(): readonly NotificationChannelTypeView[];
+  /** The application-wide settings the installed channel types use. */
+  settingsGroups?(): readonly NotificationSettingsGroup[];
   testChannel(
     name: string,
     input: {

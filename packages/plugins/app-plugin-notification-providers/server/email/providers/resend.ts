@@ -1,3 +1,5 @@
+import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import { RESEND_CHANNEL_FIELDS } from '../../fields.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type {
   ChannelConfigSummaryItem,
@@ -73,7 +75,11 @@ export interface ResendChannelConfig extends Omit<
 /** Legacy inline channel. It creates its own sender from the application factory and closes it with itself. */
 export class ResendChannel extends MailSenderChannel {
   static readonly type = 'resend';
+  static readonly fields: readonly NotificationSettingField[] =
+    RESEND_CHANNEL_FIELDS;
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
+  /** Kept for channels configured with inline credentials; a new email channel uses a mailer. */
+  static readonly legacy = true;
   /** Connection settings with the secret masked. */
   static summarize(
     config: ResendChannelConfig,

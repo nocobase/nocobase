@@ -21,6 +21,7 @@ const koKR: LocaleResource<typeof enUS> = {
     apiKey: 'API 키',
     webhook: 'Webhook',
     signingSecret: '서명 비밀 키',
+    signatureVerificationSecret: '서명 비밀 키',
     service: '서비스',
     signName: '서명',
     templates: '템플릿',
@@ -31,6 +32,21 @@ const koKR: LocaleResource<typeof enUS> = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: '리전',
+  },
+  fields: {
+    provider: '발신 방식',
+    defaultMailer: '기본 발신 서비스로 설정',
+    replyTo: '회신 주소',
+    host: 'SMTP 호스트',
+    port: '포트',
+    secure: 'TLS 사용',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: '알림 템플릿 ID',
+  },
+  usedBy: {
+    passwordReset: '비밀번호 재설정',
+    invitations: '사용자 초대',
   },
   issues: {
     emailOrigin:

@@ -21,6 +21,7 @@ const esES: LocaleResource<typeof enUS> = {
     apiKey: 'Clave de API',
     webhook: 'Webhook',
     signingSecret: 'Secreto de firma',
+    signatureVerificationSecret: 'Secreto de firma',
     service: 'Servicio',
     signName: 'Firma',
     templates: 'Plantillas',
@@ -31,6 +32,21 @@ const esES: LocaleResource<typeof enUS> = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: 'Región',
+  },
+  fields: {
+    provider: 'Servicio de envío',
+    defaultMailer: 'Usar como servicio de envío predeterminado',
+    replyTo: 'Dirección de respuesta',
+    host: 'Servidor SMTP',
+    port: 'Puerto',
+    secure: 'Usar TLS',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: 'ID de plantilla de notificación',
+  },
+  usedBy: {
+    passwordReset: 'Restablecer contraseña',
+    invitations: 'Invitaciones de usuarios',
   },
   issues: {
     emailOrigin:

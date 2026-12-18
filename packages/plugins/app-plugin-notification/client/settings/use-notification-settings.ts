@@ -14,6 +14,7 @@ export const NOTIFICATION_SETTINGS_TABS = [
   'channels',
   'kinds',
   'deliveries',
+  'runtime',
 ] as const;
 type Tab = (typeof NOTIFICATION_SETTINGS_TABS)[number];
 
@@ -51,6 +52,15 @@ interface NotificationSettingsState {
   selectKind: (id: string | null) => void;
   selectDelivery: (id: string | null) => void;
   changeFilter: DeliveriesTabProps['onFilterChange'];
+  /** Whether the dialog adding a channel is open. */
+  adding: boolean;
+  setAdding: (adding: boolean) => void;
+  /** The channel type the `config.yml` guide is open at, `''` for the first; `null` while it is closed. */
+  guide: string | null;
+  openGuide: (guide: string | null) => void;
+  /** The setting a link points at, such as `push.contact`, until it is focused. */
+  field: string | null;
+  clearField: () => void;
 }
 
 /** Load channel summaries and kinds, and manage the settings deep links. */
@@ -64,6 +74,8 @@ export function useNotificationSettings(): NotificationSettingsState {
   );
   const [kinds, reloadKinds] = useLoaded(() => api.kinds(), 'kinds');
   const [revision, setRevision] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [guide, setGuide] = useState<string | null>(null);
   const failures =
     loaded.state === 'ready'
       ? loaded.data.data.reduce(
@@ -73,6 +85,8 @@ export function useNotificationSettings(): NotificationSettingsState {
       : 0;
   const [params, setParams] = useSearchParams();
   const selectedKind = params.get('kindId');
+  // The setting a link points at, focused once its tab shows it.
+  const field = params.get('field');
   const selectedDelivery = params.get('delivery');
   const requested = params.get('tab');
   const tab: Tab = NOTIFICATION_SETTINGS_TABS.includes(requested as Tab)
@@ -92,7 +106,7 @@ export function useNotificationSettings(): NotificationSettingsState {
   );
   const openTab = (value: Tab, extra?: Record<string, string>) =>
     update((next) => {
-      for (const key of [...FILTER_PARAMS, 'kindId', 'delivery'])
+      for (const key of [...FILTER_PARAMS, 'kindId', 'delivery', 'field'])
         next.delete(key);
       if (value === 'channels') next.delete('tab');
       else next.set('tab', value);
@@ -132,6 +146,15 @@ export function useNotificationSettings(): NotificationSettingsState {
     filter,
     selectedKind,
     selectedDelivery,
+    adding,
+    setAdding,
+    guide,
+    openGuide: setGuide,
+    field,
+    clearField: () =>
+      update((next) => {
+        next.delete('field');
+      }),
     selectKind: (id) => select('kindId', id),
     selectDelivery: (id) => select('delivery', id),
     changeFilter: (change) =>

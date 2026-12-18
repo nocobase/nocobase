@@ -21,6 +21,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     apiKey: 'Ключ API',
     webhook: 'Webhook',
     signingSecret: 'Секрет подписи',
+    signatureVerificationSecret: 'Секрет подписи',
     service: 'Сервис',
     signName: 'Подпись',
     templates: 'Шаблоны',
@@ -31,6 +32,21 @@ const ruRU: LocaleResource<typeof enUS> = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: 'Регион',
+  },
+  fields: {
+    provider: 'Способ отправки',
+    defaultMailer: 'Служба отправки по умолчанию',
+    replyTo: 'Адрес для ответа',
+    host: 'SMTP-сервер',
+    port: 'Порт',
+    secure: 'Использовать TLS',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: 'ID шаблона уведомлений',
+  },
+  usedBy: {
+    passwordReset: 'Сброс пароля',
+    invitations: 'Приглашения пользователей',
   },
   issues: {
     emailOrigin:

@@ -132,7 +132,7 @@ it('files each push delivery under its device id', () => {
   expect(push.recipientKey({ id: 'laptop', userId: 'alice' })).toBe('laptop');
 });
 
-it('tells a missing key, an unready key store and a placeholder contact apart', () => {
+it('tells a missing key and a placeholder contact apart, ignoring the key store', () => {
   const keys = (readiness: Partial<PushReadiness>) =>
     channel(true, '/', readiness)
       .push.diagnose()
@@ -144,7 +144,7 @@ it('tells a missing key, an unready key store and a placeholder contact apart', 
     ['issues.unconfigured', true],
     ['issues.placeholderContact', false],
   ]);
-  expect(keys({ keyStore: false })).toEqual([['issues.keyStore', true]]);
+  expect(keys({ keyStore: false })).toEqual([]);
   expect(keys({})).toEqual([]);
 });
 
@@ -165,7 +165,6 @@ it('summarizes the push setup without exposing keys or proxy credentials', () =>
     }),
   ).toEqual([
     ['summary.privateKey', '••••••', 'set'],
-    ['summary.keyStore', '••••••', 'set'],
     ['summary.contact', 'mailto:o***@company.test', undefined],
     ['summary.proxy', 'http://proxy.company.test:3128', undefined],
   ]);
@@ -173,7 +172,6 @@ it('summarizes the push setup without exposing keys or proxy credentials', () =>
     lines({ privateKey: false, keyStore: false, placeholderContact: false }),
   ).toEqual([
     ['summary.privateKey', '••••••', 'unset'],
-    ['summary.keyStore', '••••••', 'unset'],
     ['summary.contact', '', 'unset'],
     ['summary.proxy', '', 'unset'],
   ]);
@@ -183,5 +181,5 @@ it('summarizes the push setup without exposing keys or proxy credentials', () =>
     placeholderContact: false,
   }));
   expect(Bound.type).toBe('web-push');
-  expect(Bound.summarize()).toHaveLength(4);
+  expect(Bound.summarize()).toHaveLength(3);
 });

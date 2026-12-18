@@ -230,3 +230,41 @@ export { notificationRateLimit, rateLimitedResponse } from '../rate-limit.js';
 
 /** Reusable NotificationTransportUnavailableError for this plugin's API routes. */
 export { NotificationTransportUnavailableError } from '../manager.js';
+
+/** Requirement text of the routes that change channels and runtime settings. */
+export const configureAccess =
+  'Requires the `configure` action of the `notification` settings item.';
+
+/** Whether the caller may change channels and runtime settings. */
+export const canConfigure = (context: {
+  get(key: 'authz'): AuthorizationEnv['Variables']['authz'];
+}): Promise<boolean> =>
+  context.get('authz').can(notificationAccess('configure'));
+
+/** Schemas of the routes that read and change channels and runtime settings. */
+export {
+  createChannelInput,
+  runtimeSettingsSchema,
+  settingsChangeSchema,
+  settingsConfigurationSchema,
+  updateChannelInput,
+  updateRuntimeSettingsInput,
+} from '../routes/settings-schemas.js';
+
+/** Reads and changes channels and runtime settings through the application's configuration. */
+export {
+  addableChannelTypes,
+  channelConfigViews,
+  configuredChannels,
+  createNotificationChannel,
+  deleteNotificationChannel,
+  fieldView,
+  NOTIFICATION_RUNTIME_SETTINGS,
+  notificationSettingsErrorHandler,
+  readRuntimeSettings,
+  settingsConfiguration,
+  toNotificationSettingsError,
+  unattachedEntries,
+  updateNotificationChannel,
+  updateRuntimeSettings,
+} from '../settings-configuration.js';

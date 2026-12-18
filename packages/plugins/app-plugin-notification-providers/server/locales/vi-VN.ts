@@ -21,6 +21,7 @@ const viVN: LocaleResource<typeof enUS> = {
     apiKey: 'Khóa API',
     webhook: 'Webhook',
     signingSecret: 'Khóa ký',
+    signatureVerificationSecret: 'Khóa ký',
     service: 'Nhà cung cấp',
     signName: 'Chữ ký',
     templates: 'Mẫu',
@@ -31,6 +32,21 @@ const viVN: LocaleResource<typeof enUS> = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: 'Khu vực',
+  },
+  fields: {
+    provider: 'Dịch vụ gửi',
+    defaultMailer: 'Đặt làm dịch vụ gửi mặc định',
+    replyTo: 'Địa chỉ trả lời',
+    host: 'Máy chủ SMTP',
+    port: 'Cổng',
+    secure: 'Dùng TLS',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: 'ID mẫu thông báo',
+  },
+  usedBy: {
+    passwordReset: 'Đặt lại mật khẩu',
+    invitations: 'Lời mời người dùng',
   },
   issues: {
     emailOrigin:

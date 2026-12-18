@@ -10,10 +10,31 @@ import type {
   NotificationTemplateView,
 } from '../../shared/templates.js';
 import type {
+  NotificationChannelConfigView,
+  NotificationCreateChannelInput,
+  NotificationRuntimeSettingsView,
+  NotificationSettingFieldView,
+  NotificationSettingsChange,
+  NotificationSettingsConfiguration,
+  NotificationUpdateChannelInput,
+  NotificationUpdateRuntimeSettingsInput,
+} from '../../shared/settings.js';
+import type {
   NotificationAttempt,
   NotificationRetryAudit,
   NotificationStatus,
 } from '../notification-client.js';
+
+/** A problem with a channel; `{{link}}` in the message marks where `link`, a place on this page that fixes it, goes. */
+export interface NotificationChannelIssue {
+  readonly message: string;
+  readonly blocksTest: boolean;
+  readonly link?: {
+    readonly text: string;
+    readonly tab: 'channels' | 'kinds' | 'deliveries' | 'runtime';
+    readonly field?: string;
+  };
+}
 
 /** One configured channel, as `GET /notifications/channels` answers it. */
 export interface NotificationChannelView {
@@ -31,10 +52,7 @@ export interface NotificationChannelView {
     readonly status?: 'set' | 'unset';
   }[];
   /** What should be fixed in the channel's configuration, in the page's language. */
-  readonly issues?: readonly {
-    readonly message: string;
-    readonly blocksTest: boolean;
-  }[];
+  readonly issues?: readonly NotificationChannelIssue[];
   readonly testable: boolean;
   readonly reachesUsers: boolean;
   readonly last24h: {
@@ -43,6 +61,8 @@ export interface NotificationChannelView {
     readonly pending: number;
     readonly unknown: number;
   };
+  /** How it can be changed here and what it is set to; absent from a server that predates it. */
+  readonly config?: NotificationChannelConfigView;
 }
 
 /** A channel type an installed plugin provides. */
@@ -50,6 +70,10 @@ export interface NotificationChannelTypeInfo {
   readonly type: string;
   readonly channelType: string;
   readonly typeLabel?: NotificationTemplateText;
+  /** What a channel of the type is set up with; absent when it cannot be set up on the page. */
+  readonly fields?: readonly NotificationSettingFieldView[];
+  /** Whether a channel of the type can be added on the page. */
+  readonly addable?: boolean;
 }
 
 export interface NotificationDeliverySettings {
@@ -136,8 +160,22 @@ export interface NotificationSettingsApi {
     readonly meta: {
       readonly delivery: NotificationDeliverySettings;
       readonly channelTypes?: readonly NotificationChannelTypeInfo[];
+      /** Absent when the application cannot change its configuration here. */
+      readonly configuration?: NotificationSettingsConfiguration;
     };
   }>;
+  createChannel(
+    input: NotificationCreateChannelInput,
+  ): Promise<NotificationSettingsChange>;
+  updateChannel(
+    name: string,
+    input: NotificationUpdateChannelInput,
+  ): Promise<NotificationSettingsChange>;
+  deleteChannel(name: string): Promise<NotificationSettingsChange>;
+  runtimeSettings(): Promise<NotificationRuntimeSettingsView>;
+  updateRuntimeSettings(
+    input: NotificationUpdateRuntimeSettingsInput,
+  ): Promise<NotificationSettingsChange>;
   testChannel(
     name: string,
   ): Promise<{ readonly notificationId: string; readonly status: string }>;
@@ -190,6 +228,22 @@ export function notificationSettingsApi(
   ): Promise<T> => (await api.request<DataResponse<T>>(options)).data;
   return {
     channels: () => api.request({ path: 'notifications/channels' }),
+    createChannel: (json) =>
+      data({ path: 'notifications/channels', method: 'POST', json }),
+    updateChannel: (name, json) =>
+      data({
+        path: `notifications/channels/${segment(name)}`,
+        method: 'PATCH',
+        json,
+      }),
+    deleteChannel: (name) =>
+      data({
+        path: `notifications/channels/${segment(name)}`,
+        method: 'DELETE',
+      }),
+    runtimeSettings: () => data({ path: 'notifications/runtimeSettings' }),
+    updateRuntimeSettings: (json) =>
+      data({ path: 'notifications/runtimeSettings', method: 'PATCH', json }),
     testChannel: (name) =>
       data({
         path: `notifications/channels/${segment(name)}/test`,

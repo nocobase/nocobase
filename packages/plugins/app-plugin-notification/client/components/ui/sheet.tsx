@@ -1,7 +1,6 @@
 import { useOverlayBackDismiss } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import * as React from 'react';
-import type { ReactElement } from 'react';
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cn } from 'cn';
 
@@ -11,29 +10,33 @@ import { XIcon } from 'lucide-react';
 function Sheet({
   backDismiss,
   ...props
-}: SheetPrimitive.Root.Props & { backDismiss?: boolean }): ReactElement {
+}: SheetPrimitive.Root.Props & { backDismiss?: boolean }): React.JSX.Element {
   const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
   return <SheetPrimitive.Root data-slot='sheet' {...props} {...dismiss} />;
 }
 
 function SheetTrigger({
   ...props
-}: SheetPrimitive.Trigger.Props): ReactElement {
+}: SheetPrimitive.Trigger.Props): React.JSX.Element {
   return <SheetPrimitive.Trigger data-slot='sheet-trigger' {...props} />;
 }
 
-function SheetClose({ ...props }: SheetPrimitive.Close.Props): ReactElement {
+function SheetClose({
+  ...props
+}: SheetPrimitive.Close.Props): React.JSX.Element {
   return <SheetPrimitive.Close data-slot='sheet-close' {...props} />;
 }
 
-function SheetPortal({ ...props }: SheetPrimitive.Portal.Props): ReactElement {
+function SheetPortal({
+  ...props
+}: SheetPrimitive.Portal.Props): React.JSX.Element {
   return <SheetPrimitive.Portal data-slot='sheet-portal' {...props} />;
 }
 
 function SheetOverlay({
   className,
   ...props
-}: SheetPrimitive.Backdrop.Props): ReactElement {
+}: SheetPrimitive.Backdrop.Props): React.JSX.Element {
   return (
     <SheetPrimitive.Backdrop
       data-slot='sheet-overlay'
@@ -51,11 +54,13 @@ function SheetContent({
   children,
   side = 'right',
   showCloseButton = true,
+  closeLabel,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
-}): ReactElement {
+  closeLabel?: string;
+}): React.JSX.Element {
   const { t } = useTranslation('@nocobase/app-plugin-notification');
   return (
     <SheetPortal>
@@ -82,7 +87,7 @@ function SheetContent({
             }
           >
             <XIcon />
-            <span className='sr-only'>{t('common.close')}</span>
+            <span className='sr-only'>{closeLabel ?? t('common.close')}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>
@@ -93,7 +98,7 @@ function SheetContent({
 function SheetHeader({
   className,
   ...props
-}: React.ComponentProps<'div'>): ReactElement {
+}: React.ComponentProps<'div'>): React.JSX.Element {
   return (
     <div
       data-slot='sheet-header'
@@ -106,7 +111,7 @@ function SheetHeader({
 function SheetFooter({
   className,
   ...props
-}: React.ComponentProps<'div'>): ReactElement {
+}: React.ComponentProps<'div'>): React.JSX.Element {
   return (
     <div
       data-slot='sheet-footer'
@@ -119,7 +124,7 @@ function SheetFooter({
 function SheetTitle({
   className,
   ...props
-}: SheetPrimitive.Title.Props): ReactElement {
+}: SheetPrimitive.Title.Props): React.JSX.Element {
   return (
     <SheetPrimitive.Title
       data-slot='sheet-title'
@@ -135,7 +140,7 @@ function SheetTitle({
 function SheetDescription({
   className,
   ...props
-}: SheetPrimitive.Description.Props): ReactElement {
+}: SheetPrimitive.Description.Props): React.JSX.Element {
   return (
     <SheetPrimitive.Description
       data-slot='sheet-description'

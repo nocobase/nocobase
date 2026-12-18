@@ -21,6 +21,7 @@ const idID: LocaleResource<typeof enUS> = {
     apiKey: 'Kunci API',
     webhook: 'Webhook',
     signingSecret: 'Rahasia tanda tangan',
+    signatureVerificationSecret: 'Rahasia tanda tangan',
     service: 'Layanan',
     signName: 'Tanda tangan',
     templates: 'Templat',
@@ -31,6 +32,21 @@ const idID: LocaleResource<typeof enUS> = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: 'Wilayah',
+  },
+  fields: {
+    provider: 'Layanan pengirim',
+    defaultMailer: 'Jadikan layanan pengirim bawaan',
+    replyTo: 'Alamat balasan',
+    host: 'Host SMTP',
+    port: 'Port',
+    secure: 'Gunakan TLS',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: 'ID template notifikasi',
+  },
+  usedBy: {
+    passwordReset: 'Atur ulang kata sandi',
+    invitations: 'Undangan pengguna',
   },
   issues: {
     emailOrigin:

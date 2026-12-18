@@ -265,9 +265,10 @@ describe('plugin settings through app.config', () => {
           value: unknown;
           sealedValue: string | null;
         }>();
+    // Mailers are read on use, so a saved mailer applies at once.
     expect((await patch('0', create, true)).body.data).toMatchObject({
       revision: '0',
-      takesEffect: 'restart',
+      takesEffect: 'now',
       pendingRestartAll: [],
     });
     expect(await rows()).toEqual([]);

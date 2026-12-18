@@ -29,6 +29,7 @@ import {
   SheetTitle,
 } from '../components/ui/sheet.js';
 import { Spinner } from '../components/ui/spinner.js';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { Textarea } from '../components/ui/textarea.js';
 import {
   failureMessage,
@@ -91,6 +92,8 @@ export interface DeliveriesTabProps {
 
 /** The outcome groups in the order the log offers them: the ones that need someone first. */
 const OUTCOMES: readonly NotificationDeliveryOutcome[] = DELIVERY_OUTCOMES;
+/** The value of the status filter's "All" segment. */
+const ALL = 'all';
 
 /**
  * The delivery log: one row per channel delivery, filtered by outcome, channel, kind, time and an exact search, paged
@@ -187,11 +190,6 @@ export function DeliveriesTab({
     event.preventDefault();
     set({ q: search.trim() || undefined });
   };
-  const counts = shown?.meta.statusCounts ?? {};
-  const allCount = OUTCOMES.reduce(
-    (total, outcome) => total + (counts[outcome] ?? 0),
-    0,
-  );
   const total = shown?.meta.total ?? shown?.data.length ?? 0;
   const filtered = Boolean(
     filter.status ||
@@ -318,32 +316,35 @@ export function DeliveriesTab({
         aria-label={t('deliveries.filters')}
         className='space-y-3'
       >
-        <div
-          role='group'
-          aria-label={t('deliveries.outcome')}
-          className='flex flex-wrap gap-1.5'
+        <Tabs
+          className='min-w-0'
+          value={filter.status ?? ALL}
+          onValueChange={(next) =>
+            set({
+              status:
+                next === ALL
+                  ? undefined
+                  : (next as NotificationDeliveryOutcome),
+            })
+          }
         >
-          <OutcomeButton
-            pressed={!filter.status}
-            count={allCount}
-            onClick={() => set({ status: undefined })}
-          >
-            {t('deliveries.all')}
-          </OutcomeButton>
-          {OUTCOMES.map((outcome) => (
-            <OutcomeButton
-              key={outcome}
-              pressed={filter.status === outcome}
-              count={counts[outcome] ?? 0}
-              danger={outcome === 'failed'}
-              onClick={() =>
-                set({ status: filter.status === outcome ? undefined : outcome })
-              }
-            >
-              {t(`deliveries.outcomes.${outcome}`)}
-            </OutcomeButton>
-          ))}
-        </div>
+          <div className='max-w-full overflow-x-auto'>
+            <TabsList aria-label={t('deliveries.outcome')}>
+              <TabsTrigger className='flex-none px-2.5' value={ALL}>
+                {t('deliveries.all')}
+              </TabsTrigger>
+              {OUTCOMES.map((outcome) => (
+                <TabsTrigger
+                  className='flex-none px-2.5'
+                  key={outcome}
+                  value={outcome}
+                >
+                  {t(`deliveries.outcomes.${outcome}`)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        </Tabs>
         <div className='flex flex-wrap items-center gap-2'>
           <Select
             value={channelValue}
@@ -550,44 +551,6 @@ export function DeliveriesTab({
         </SheetContent>
       </Sheet>
     </div>
-  );
-}
-
-function OutcomeButton({
-  pressed,
-  count,
-  danger = false,
-  onClick,
-  children,
-}: {
-  readonly pressed: boolean;
-  readonly count: number;
-  readonly danger?: boolean;
-  readonly onClick: () => void;
-  readonly children: ReactNode;
-}): ReactElement {
-  return (
-    <Button
-      size='sm'
-      variant={pressed ? 'default' : 'outline'}
-      aria-pressed={pressed}
-      className='rounded-full'
-      onClick={onClick}
-    >
-      {children}
-      <span
-        className={cn(
-          'rounded-full px-1.5 text-xs tabular-nums',
-          pressed
-            ? 'bg-primary-foreground/20'
-            : danger && count > 0
-              ? 'bg-destructive/10 text-destructive'
-              : 'bg-muted text-muted-foreground',
-        )}
-      >
-        {count}
-      </span>
-    </Button>
   );
 }
 

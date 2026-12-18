@@ -452,6 +452,11 @@ export interface NotificationManagerOptions<
   readonly executor: JobExecutor;
   readonly logger: Logger;
   readonly config: NotificationConfigInput;
+  /**
+   * The configuration as it is now, read on each use, so a saved change to the settings that apply live, such as
+   * `retry`, takes effect without a restart. Defaults to `config`.
+   */
+  readonly currentConfig?: () => NotificationConfigInput | undefined;
   readonly registry?: NotificationRegistry;
   readonly container?: ServiceContainer;
   readonly publicOrigin?: string;
