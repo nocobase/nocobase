@@ -30,7 +30,7 @@ import {
   realtimeServiceToken,
   type RealtimePrincipal,
 } from '@nocobase/app-server/realtime';
-import { apiDocsToken, cliToken } from '@nocobase/app-server/router';
+import { ApiError, apiDocsToken, cliToken } from '@nocobase/app-server/router';
 import { APIError, type BetterAuthPlugin } from 'better-auth';
 import {
   deviceAuthorization,
@@ -49,6 +49,7 @@ import {
   createSessionSecurityFragment,
 } from '../api-docs.js';
 import { createAuthStorage } from '../auth-storage.js';
+import { canonicalAuthPath } from '../audit.js';
 import {
   authenticationToken,
   AUTHENTICATION_SETTINGS_ID,
@@ -225,8 +226,10 @@ export class AuthenticationProvider<
                 ? { userId: session.user.id, sessionId: session.session.id }
                 : undefined;
             } catch (error) {
-              // A refused credential (Better Auth APIError) is not signed in, here.
-              if (error instanceof APIError) return undefined;
+              // A refused credential (Better Auth's APIError, or an issued-credential resolver's ApiError) is not
+              // signed in, here.
+              if (error instanceof APIError || error instanceof ApiError)
+                return undefined;
               throw error;
             }
           },
@@ -381,7 +384,11 @@ export class AuthenticationProvider<
       : undefined;
     return {
       connection: database?.connection(),
-      secondaryStorage: createAuthStorage(caching),
+      // Sessions, verification tokens and revocations kept in a cache only one instance sees would be lost or
+      // stay valid on the others: only a shared cache backs Better Auth's secondary storage.
+      ...(caching.describe().sharing === 'shared'
+        ? { secondaryStorage: createAuthStorage(caching) }
+        : {}),
       appName: app.name,
       ...authConfig,
       passwordResetServices: {
@@ -397,15 +404,21 @@ export class AuthenticationProvider<
             { category },
             'Password reset submission did not complete.',
           ),
+        disconnectUser: async (userId) => {
+          if (container.has(realtimeServiceToken))
+            await container
+              .resolve(realtimeServiceToken)
+              .disconnectUser(userId);
+        },
       },
       logger:
         authConfig.logger ??
         (logger
           ? {
-              level: 'debug',
+              ...betterAuthLogLevel(logger.level),
               log: (level, message, ...details: unknown[]) => {
                 logger[level](
-                  { ...(details.length ? { details } : {}) },
+                  details.length ? { details: redactLogDetails(details) } : {},
                   message,
                 );
               },
@@ -577,17 +590,22 @@ export function resolvePublicPath(
   return localPath ? joinBasePath(basePath, localPath) : `${basePath}/`;
 }
 
-/** Restores the public mount path on an app-local request. */
+/**
+ * Restores the public mount path on an app-local request, in the canonical spelling the audit records it under: no
+ * repeated or trailing slashes.
+ */
 export function toPublicRequest(
   request: Request,
   publicBasePath: string,
 ): Request {
-  if (!normalizeBasePath(publicBasePath)) {
+  const url = new URL(request.url);
+  const pathname = canonicalAuthPath(
+    resolvePublicPath(url.pathname, publicBasePath),
+  );
+  if (pathname === url.pathname) {
     return request;
   }
-
-  const url = new URL(request.url);
-  url.pathname = resolvePublicPath(url.pathname, publicBasePath);
+  url.pathname = pathname;
 
   const init: RequestInitWithDuplex = {
     method: request.method,
@@ -600,4 +618,54 @@ export function toPublicRequest(
   }
 
   return new Request(url, init);
+}
+
+/** Better Auth's log level for the application's: its debug output only when the application logs at debug. */
+function betterAuthLogLevel(level: string): {
+  readonly level?: 'debug' | 'info' | 'warn' | 'error';
+  readonly disabled?: boolean;
+} {
+  switch (level) {
+    case 'trace':
+    case 'debug':
+      return { level: 'debug' };
+    case 'info':
+      return { level: 'info' };
+    case 'warn':
+      return { level: 'warn' };
+    case 'silent':
+      return { disabled: true };
+    default:
+      return { level: 'error' };
+  }
+}
+
+const SENSITIVE_LOG_KEY =
+  /pass(?:word|wd)?|secret|token|api[-_]?key|authorization|cookie|credential|session|otp|verifier|^key$|^code$/iu;
+
+/**
+ * Better Auth's log arguments, with every value under a sensitive key replaced at any depth. The application's logger
+ * redacts only known top-level fields, and Better Auth passes its details as an array.
+ */
+export function redactLogDetails(value: unknown, depth = 0): unknown {
+  if (depth > 6) return '[TRUNCATED]';
+  if (typeof value === 'string')
+    return value.replace(/((?:Bearer|Basic)\s+)[^\s"',;]+/giu, '$1[REDACTED]');
+  if (value instanceof Error)
+    return {
+      name: value.name,
+      message: redactLogDetails(value.message, depth + 1),
+    };
+  if (Array.isArray(value))
+    return value.map((item) => redactLogDetails(item, depth + 1));
+  if (value && typeof value === 'object') {
+    if (value instanceof Date) return value;
+    const result: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value))
+      result[key] = SENSITIVE_LOG_KEY.test(key)
+        ? '[REDACTED]'
+        : redactLogDetails(item, depth + 1);
+    return result;
+  }
+  return value;
 }

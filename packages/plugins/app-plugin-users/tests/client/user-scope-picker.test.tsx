@@ -186,6 +186,92 @@ function api(
   });
 }
 
+it('filters the menu by context and keeps unavailable saved conditions editable without previewing them', async () => {
+  const user = userEvent.setup();
+  const calls = api();
+  const change = vi.fn();
+  const value = [{ type: 'source', params: 'field' }];
+  const { rerender } = await renderWithApp(
+    <UserScopePicker value={value} onChange={change} />,
+    {
+      namespace,
+      namespaces,
+      fetch: answerApi(calls),
+      services(app) {
+        services(app);
+        const registry = app.container.resolve(userScopeTypesToken);
+        registry.add({
+          key: 'source',
+          title: 'Source',
+          defaultParams: () => 'constant',
+          needs: (params) =>
+            params === 'field' ? { variables: ['values.owner'] } : {},
+          Editor: ({ scene, onChange }) => (
+            <button onClick={() => onChange('constant')}>
+              {scene.fields[0]?.title ?? 'Use constant'}
+            </button>
+          ),
+        });
+        registry.add({
+          key: 'field',
+          title: 'Field',
+          requires: { variables: true },
+          defaultParams: () => ({}),
+          Editor: () => null,
+        });
+        registry.add({
+          key: 'relative',
+          title: 'Relative',
+          requires: { subject: true },
+          defaultParams: () => ({}),
+          Editor: () => null,
+        });
+        registry.add({
+          key: 'special',
+          title: 'Special',
+          explicitOnly: true,
+          defaultParams: () => ({}),
+          Editor: () => null,
+        });
+      },
+    },
+  );
+  await screen.findByText('This condition is unavailable here.');
+  expect(screen.queryByRole('button', { name: 'Preview users' })).toBeNull();
+  await user.click(screen.getByText('Use constant'));
+  expect(change).toHaveBeenCalledWith([{ type: 'source', params: 'constant' }]);
+  await user.click(screen.getByText('Add condition'));
+  expect(
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).toEqual([
+    'Specific users',
+    'Users with a role',
+    'Department members',
+    'Source',
+  ]);
+  await user.keyboard('{Escape}');
+  rerender(
+    <UserScopePicker
+      value={value}
+      onChange={change}
+      scene={{
+        subject: false,
+        variables: true,
+        fields: [{ path: 'values.owner', title: 'Owner', type: 'relation' }],
+        types: ['field', 'source', 'relative', 'special'],
+      }}
+    />,
+  );
+  await screen.findByText('Owner');
+  expect(screen.queryByText('This condition is unavailable here.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Preview users' })).toBeNull();
+  await user.click(screen.getByText('Add condition'));
+  expect(
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).toEqual(['Source', 'Field', 'Special']);
+  expect(calls).not.toHaveBeenCalled();
+});
+
 it('offers a condition type another plugin registers, with one or several departments, and previews the users it resolves to', async () => {
   const user = userEvent.setup();
   const sent: unknown[] = [];

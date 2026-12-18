@@ -32,9 +32,20 @@ import {
   type UserScopeCondition,
 } from '../user-client.js';
 import { AlwaysMultipleContext } from './choice-mode.js';
-import { useUserScopeTypes, type UserScopeTypeDefinition } from './registry.js';
+import {
+  useUserScopeTypes,
+  type UserScopeScene,
+  type UserScopeTypeDefinition,
+} from './registry.js';
+
+const DEFAULT_SCENE: UserScopeScene = {
+  subject: false,
+  variables: false,
+  fields: [],
+};
 
 export interface UserScopePickerProps {
+  readonly scene?: UserScopeScene;
   /** The conditions, in the order the resolved people follow. */
   readonly value: readonly UserScopeCondition[];
   readonly onChange: (value: UserScopeCondition[]) => void;
@@ -88,7 +99,8 @@ type PreviewState =
       readonly errors: ConditionErrors;
     };
 
-type ConditionState = 'unknown' | 'invalid' | 'incomplete' | 'ready';
+type ConditionState =
+  'unknown' | 'invalid' | 'incomplete' | 'ready' | 'unavailable' | 'variables';
 
 /**
  * Edits a user scope: an ordered list of conditions, each one of the condition types registered on
@@ -100,7 +112,8 @@ export function UserScopePicker({
   value,
   onChange,
   disabled = false,
-  preview = true,
+  preview: showPreview = true,
+  scene = DEFAULT_SCENE,
   alwaysMultiple = false,
   previewSize = 20,
   previewSubjectId,
@@ -129,9 +142,27 @@ export function UserScopePicker({
     () => `${previewSubjectId ?? ''}:${scopeKey(value)}`,
     [value, previewSubjectId],
   );
-  const current = previewState?.key === valueKey ? previewState : undefined;
+  const offered = types.filter((type) => available(type, scene));
+  const states = value.map((condition) =>
+    conditionState(
+      types.find((item) => item.key === condition.type),
+      condition.params,
+      scene,
+    ),
+  );
+
+  const preview =
+    showPreview &&
+    !states.includes('variables') &&
+    !states.includes('unavailable');
+  const current =
+    preview && previewState?.key === valueKey ? previewState : undefined;
   const result = current?.status === 'done' ? current.result : undefined;
-  const errors: ConditionErrors = current?.errors ?? NO_ERRORS;
+  const errors = new Map(current?.errors);
+  states.forEach((state, index) => {
+    if (state === 'unavailable')
+      errors.set(index, t('userScopes.errors.unavailable'));
+  });
 
   const title = (type: UserScopeTypeDefinition) =>
     type.titleI18nKey
@@ -184,13 +215,6 @@ export function UserScopePicker({
     next[index] = { type: value[index].type, params };
     change(next);
   };
-
-  const states = value.map((condition) =>
-    conditionState(
-      types.find((item) => item.key === condition.type),
-      condition.params,
-    ),
-  );
 
   const runPreview = () => {
     const id = ++request.current;
@@ -413,6 +437,7 @@ export function UserScopePicker({
                     >
                       <AlwaysMultipleContext.Provider value={alwaysMultiple}>
                         <Editor
+                          scene={scene}
                           value={condition.params}
                           label={label}
                           disabled={disabled}
@@ -444,14 +469,14 @@ export function UserScopePicker({
       <div className='flex flex-wrap items-center gap-2'>
         <DropdownMenu>
           <DropdownMenuTrigger
-            disabled={disabled || types.length === 0}
+            disabled={disabled || offered.length === 0}
             render={<Button type='button' variant='outline' size='sm' />}
           >
             <PlusIcon />
             {t('userScopes.addCondition')}
           </DropdownMenuTrigger>
           <DropdownMenuContent className='w-auto min-w-48'>
-            {types.map((type) => (
+            {offered.map((type) => (
               <DropdownMenuItem key={type.key} onClick={() => add(type)}>
                 {title(type)}
               </DropdownMenuItem>
@@ -543,15 +568,33 @@ function scopeKey(value: readonly UserScopeCondition[]): string {
   }
 }
 
+function available(
+  type: UserScopeTypeDefinition,
+  scene: UserScopeScene,
+): boolean {
+  return (
+    (scene.types ? scene.types.includes(type.key) : !type.explicitOnly) &&
+    (!type.requires?.subject || scene.subject) &&
+    (!type.requires?.variables || scene.variables)
+  );
+}
+
 /** Whether a condition's saved parameters fit its type, and are complete enough to resolve. */
 function conditionState(
   type: UserScopeTypeDefinition | undefined,
   params: unknown,
+  scene: UserScopeScene,
 ): ConditionState {
   if (!type) return 'unknown';
   try {
     if (type.validate && !type.validate(params)) return 'invalid';
-    return (type.isComplete?.(params) ?? true) ? 'ready' : 'incomplete';
+    if (!available(type, scene)) return 'unavailable';
+    if (type.isComplete && !type.isComplete(params)) return 'incomplete';
+    const needs = type.needs?.(params);
+    if (needs?.subject && !scene.subject) return 'unavailable';
+    if (type.requires?.variables || needs?.variables?.length)
+      return scene.variables ? 'variables' : 'unavailable';
+    return 'ready';
   } catch {
     // A type without `validate` whose `isComplete` cannot read these parameters.
     return 'invalid';
@@ -697,6 +740,8 @@ function scopeErrorMessage(error: unknown, t: (key: string) => string): string {
       return t('userScopes.errors.typeNotFound');
     case 'USER_SCOPE_REFERENCE_NOT_FOUND':
       return t('userScopes.errors.referenceNotFound');
+    case 'USER_SCOPE_VARIABLES_REQUIRED':
+      return t('userScopes.errors.unavailable');
     case 'USER_SCOPE_SUBJECT_REQUIRED':
       return t('userScopes.errors.subjectRequired');
     case 'INVALID_USER_SCOPE_PARAMS':

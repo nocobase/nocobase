@@ -24,7 +24,12 @@ export function configuredResetOrigin(
     Array.isArray(baseURL.allowedHosts) &&
     baseURL.allowedHosts.length &&
     baseURL.allowedHosts.every(
-      (host) => typeof host === 'string' && host.trim() && !host.includes('*'),
+      // `*` and `?` are wildcards: a link built for a host the attacker chose would still match.
+      (host) =>
+        typeof host === 'string' &&
+        host.trim() &&
+        !host.includes('*') &&
+        !host.includes('?'),
     ),
   );
 }

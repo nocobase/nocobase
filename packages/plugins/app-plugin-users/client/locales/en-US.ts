@@ -329,6 +329,7 @@ const messages = {
     resetCondition: 'Reset condition',
     errors: {
       incomplete: 'Complete this condition or remove it.',
+      unavailable: 'This condition is unavailable here.',
       typeNotFound: 'This condition type is not available on the server.',
       subjectRequired:
         'This condition depends on who starts the work, and there is no such person to preview it for.',

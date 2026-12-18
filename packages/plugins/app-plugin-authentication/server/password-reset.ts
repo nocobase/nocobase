@@ -57,7 +57,15 @@ export interface PasswordResetServices {
   readonly warning?: (message: string) => void;
   readonly report?: (category: string) => void;
   readonly executions?: MailExecutions;
+  /** Closes a user's live connections after a password reset ended their sessions. */
+  readonly disconnectUser?: (userId: string) => void | Promise<void>;
 }
+
+/** How many password reset requests one client address, or one email address, may make in a window. */
+const RESET_REQUEST_LIMIT = 3;
+const RESET_REQUEST_WINDOW_MS = 60_000;
+/** The most client addresses and email addresses a standalone Auth remembers; the least recently used go first. */
+const MAX_RESET_BUCKETS = 10_000;
 
 /**
  * Why email password reset is or is not available, from the same values `PasswordResetPolicy.available` is computed
@@ -146,6 +154,10 @@ export class PasswordResetPolicy {
               ? 'auth.passwordReset.emailChannel is unused; auth.passwordReset.mailer takes precedence.'
               : 'auth.passwordReset.emailChannel is unused; auth.email takes precedence.',
         );
+      if (custom && !configuredResetOrigin(options.baseURL))
+        services.warning?.(
+          'auth.emailAndPassword.sendResetPassword receives reset links built from the request Host header, because the application has no fixed public origin. Set app.publicOrigin, or check the link before sending it.',
+        );
       if (
         this.automatic &&
         email === undefined &&
@@ -170,12 +182,19 @@ export class PasswordResetPolicy {
       : undefined;
   }
 
+  /**
+   * Whether `userId` may reset a password: an active person with a password. With `issuedAt`, the time a reset link
+   * was issued, the link must also be newer than the password and than the last time the account was disabled, so a
+   * link sent before an administrator set a new password, before the user changed it, or before the account was
+   * disabled and enabled again, no longer works.
+   */
   public async eligible(
     userId: string,
     adapter?: Pick<
       AuthContext['internalAdapter'],
       'findUserById' | 'findCredentialAccount'
     >,
+    issuedAt?: unknown,
   ): Promise<boolean> {
     // Request checks must use Better Auth's adapter so they join its current transaction.
     const user = adapter
@@ -196,13 +215,22 @@ export class PasswordResetPolicy {
       ? await adapter.findCredentialAccount(userId)
       : await this.connection.query
           .selectFrom('account')
-          .select('password')
+          .select(['password', 'updatedAt'])
           .where('userId', '=', userId)
           .where('providerId', '=', 'credential')
           .executeTakeFirst();
-    return (
-      typeof credential?.password === 'string' && credential.password.length > 0
-    );
+    if (
+      typeof credential?.password !== 'string' ||
+      credential.password.length === 0
+    )
+      return false;
+    const issued = timeOf(issuedAt);
+    if (issued === undefined) return true;
+    const changed = timeOf(credential.updatedAt);
+    if (changed !== undefined && issued < changed) return false;
+    // A link issued before the account was last disabled stays void after it is enabled again.
+    const disabled = timeOf(Reflect.get(user, 'lastDisabledAt'));
+    return disabled === undefined || issued >= disabled;
   }
 
   /** Return immediately; only original completion releases the reserved slot. */
@@ -254,14 +282,28 @@ export class PasswordResetPolicy {
       });
     if (ctx.path === '/request-password-reset') {
       const ip = this.clientAddress(ctx.request);
-      const key = createHash('sha256')
-        .update(ip ?? 'no-trusted-ip')
-        .digest('hex');
-      if ((await this.increment(key)) > 3)
-        throw APIError.from('TOO_MANY_REQUESTS', {
-          code: 'PASSWORD_RESET_RATE_LIMIT',
-          message: 'Please try again later.',
-        });
+      const body: unknown = Reflect.get(ctx, 'body');
+      const email: unknown =
+        body && typeof body === 'object'
+          ? Reflect.get(body, 'email')
+          : undefined;
+      // Per address, and per email so rotating addresses cannot flood one mailbox.
+      const keys = [
+        ip ?? 'no-trusted-ip',
+        ...(typeof email === 'string' && email.trim()
+          ? [`email:${email.trim().toLowerCase()}`]
+          : []),
+      ];
+      for (const key of keys)
+        if (
+          (await this.increment(
+            createHash('sha256').update(key).digest('hex'),
+          )) > RESET_REQUEST_LIMIT
+        )
+          throw APIError.from('TOO_MANY_REQUESTS', {
+            code: 'PASSWORD_RESET_RATE_LIMIT',
+            message: 'Please try again later.',
+          });
     }
   }
 
@@ -300,7 +342,11 @@ export class PasswordResetPolicy {
                       await adapter.findVerificationValue(identifier);
                     return value &&
                       identifier.startsWith('reset-password:') &&
-                      !(await this.eligible(value.value, adapter))
+                      !(await this.eligible(
+                        value.value,
+                        adapter,
+                        value.createdAt,
+                      ))
                       ? null
                       : value;
                   },
@@ -322,6 +368,7 @@ export class PasswordResetPolicy {
                 !(await this.eligible(
                   verification.value,
                   ctx.context.internalAdapter,
+                  verification.createdAt,
                 ))
               )
                 throw APIError.from('BAD_REQUEST', {
@@ -364,11 +411,18 @@ export class PasswordResetPolicy {
   private async increment(key: string): Promise<number> {
     if (this.services.increment) return this.services.increment(key);
     const now = Date.now();
-    for (const [name, bucket] of this.buckets)
-      if (bucket.expires <= now) this.buckets.delete(name);
-    // A standalone Auth instance without caching still has bounded, account-independent protection.
-    if (!this.buckets.has(key) && this.buckets.size >= 10_000) return 4;
-    const bucket = this.buckets.get(key) ?? { count: 0, expires: now + 60_000 };
+    const current = this.buckets.get(key);
+    const bucket =
+      current && current.expires > now
+        ? current
+        : { count: 0, expires: now + RESET_REQUEST_WINDOW_MS };
+    // A standalone Auth instance without caching keeps a bounded memory: the least recently used bucket makes room,
+    // so a flood of new addresses never locks out everyone else.
+    this.buckets.delete(key);
+    for (const [name, other] of this.buckets) {
+      if (this.buckets.size < MAX_RESET_BUCKETS && other.expires > now) break;
+      this.buckets.delete(name);
+    }
     bucket.count += 1;
     this.buckets.set(key, bucket);
     return bucket.count;
@@ -450,6 +504,16 @@ async function waitBounded(
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+function timeOf(value: unknown): number | undefined {
+  const time =
+    value instanceof Date
+      ? value.getTime()
+      : typeof value === 'string' || typeof value === 'number'
+        ? new Date(value).getTime()
+        : Number.NaN;
+  return Number.isFinite(time) ? time : undefined;
 }
 
 /** Keep consumed bodies, HTTP methods and native Request getters intact while exposing advisory cancellation. */

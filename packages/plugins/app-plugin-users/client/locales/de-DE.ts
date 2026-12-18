@@ -345,6 +345,7 @@ const deDE: LocaleResource<typeof enUS> = {
     resetCondition: 'Bedingung zurücksetzen',
     errors: {
       incomplete: 'Vervollständigen oder entfernen Sie diese Bedingung.',
+      unavailable: 'Diese Bedingung ist hier nicht verfügbar.',
       typeNotFound: 'Dieser Bedingungstyp ist auf dem Server nicht verfügbar.',
       subjectRequired:
         'Diese Bedingung hängt davon ab, wer den Vorgang startet, und es gibt keine Person, für die sie in der Vorschau angezeigt werden kann.',

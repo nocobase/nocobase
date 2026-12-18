@@ -13,6 +13,10 @@ import type { UserPreferencesService } from './preferences/service.js';
 import type { UserScopeService } from './user-scopes/service.js';
 
 export type {
+  UserScopeCapabilities,
+  UserScopeNeeds,
+} from '../shared/user-scope.js';
+export type {
   UserScopeCondition,
   UserScopeResolveContext,
   UserScopeResolveOptions,

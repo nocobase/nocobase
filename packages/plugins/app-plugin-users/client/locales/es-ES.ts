@@ -340,6 +340,7 @@ const esES: LocaleResource<typeof enUS> = {
     resetCondition: 'Restablecer condición',
     errors: {
       incomplete: 'Complete esta condición o quítela.',
+      unavailable: 'Esta condición no está disponible aquí.',
       typeNotFound: 'Este tipo de condición no está disponible en el servidor.',
       subjectRequired:
         'Esta condición depende de quién inicia el trabajo y no hay ninguna persona para la que previsualizarla.',

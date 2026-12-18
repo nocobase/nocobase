@@ -1,4 +1,7 @@
-import { authorizationPages } from '../helpers/plugin-routes.js';
+import {
+  authorizationPages,
+  registeredPluginRoutes,
+} from '../helpers/plugin-routes.js';
 import {
   defineSystemSettingsRoutes,
   resolveAppClientContributions,
@@ -6,10 +9,10 @@ import {
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
+import manifest from '../../package.json' with { type: 'json' };
 import foundation from '@nocobase/app-plugin-foundation/client/routes';
 import usersRoutes from '@nocobase/app-plugin-users/client/routes';
 import shell from '../../client/pages/settings/shell-routes.js';
-import clientPlugins from '../../client/plugins.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import {
   buildDefaultSettingsMenu,
@@ -503,18 +506,38 @@ describe('Settings menu primitives', () => {
 });
 
 describe('The default System settings menu', () => {
-  // Every page the application and the plugins in client/plugins.ts register, as the running application has them.
+  // The plugins this template registers in client/plugins.ts, in their order there. An edition or an application
+  // built on it registers more, whose pages take their own places in the menu; the menu below is the template's own.
+  // Name a plugin here when you add it to client/plugins.ts.
+  const templatePlugins = [
+    '@nocobase/app-plugin-authentication',
+    '@nocobase/app-plugin-authorization',
+    '@nocobase/app-plugin-authz-default-access',
+    '@nocobase/app-plugin-authz-sharing-rules',
+    '@nocobase/app-plugin-authz-restriction-rules',
+    '@nocobase/app-plugin-database-explorer',
+    '@nocobase/app-plugin-users',
+    '@nocobase/app-plugin-api-keys',
+    '@nocobase/app-plugin-i18n',
+    '@nocobase/audit',
+    '@nocobase/app-plugin-notification-in-app',
+    '@nocobase/app-plugin-notification',
+    '@nocobase/app-plugin-notification-web-push',
+    '@nocobase/app-plugin-file',
+    '@nocobase/app-plugin-config',
+    '@nocobase/app-plugin-scheduler',
+    '@nocobase/app-plugin-mail',
+    '@nocobase/app-plugin-agents',
+    '@nocobase/app-plugin-foundation',
+  ];
+  // Every page the application and those plugins register, with the options client/plugins.ts gives them.
   const contributions = (...extra: AppClientRouteContribution[]) => [
     {
       packageName: app,
       source: 'application' as const,
       routes: createApplicationRoutes(),
     },
-    ...clientPlugins.plugins.map((plugin) => ({
-      packageName: plugin.packageName,
-      source: 'plugin' as const,
-      routes: plugin.routes,
-    })),
+    ...templatePlugins.map(registeredPluginRoutes),
     ...(extra.length > 0
       ? [
           {
@@ -546,11 +569,24 @@ describe('The default System settings menu', () => {
     'systemSettings.ai',
     ['agents', 'models', 'runtimes', 'skills', 'mcp', 'usage'],
   ];
+  // Applications composed from this template, such as the commercial editions, register more plugins whose pages join
+  // the menu by their navigation.order. There the Default pages keep this order; in the template itself the menu has
+  // no other entries.
+  const composed = manifest.name !== '@nocobase/app-template-default';
+  const key = (node: unknown) => (Array.isArray(node) ? node[0] : node);
+  const defaultEntries = (
+    actual: readonly unknown[],
+    expected: readonly unknown[],
+  ) => {
+    if (!composed) return actual;
+    const keys = new Set(expected.map(key));
+    return actual.filter((node) => keys.has(key(node)));
+  };
 
   it('orders the default menu without dividers and opens User management first', () => {
     const routes = resolveAppClientContributions(contributions()).routes;
     const nodes = menu(routes);
-    expect(outline(nodes)).toEqual([
+    const expected = [
       'settingsUsers',
       // Roles and permissions, opening on its first tab.
       'settingsRoles',
@@ -564,7 +600,9 @@ describe('The default System settings menu', () => {
       'databaseExplorer',
       'appearance',
       'plugins',
-    ]);
+    ];
+    expect(outline(nodes)).not.toContain('|');
+    expect(defaultEntries(outline(nodes), expected)).toEqual(expected);
     expect(firstSettingsMenuPage(nodes)?.path).toBe('/settings/users');
     // MCP access keeps its address and page grant inside AI.
     const mcp = find(routes, 'mcp');
@@ -610,19 +648,20 @@ describe('The default System settings menu', () => {
             navigation: { title: 'CRM settings' },
             componentLoader,
           },
+          // A custom submenu category, named apart from the categories of the plugins a composed application adds.
           {
-            name: 'deploymentManagement',
+            name: 'releaseManagement',
             category: true,
             submenu: true,
-            navigation: { title: 'Deployment management', order: 650 },
+            navigation: { title: 'Release management', order: 650 },
             children: [],
           },
           {
-            parent: 'deploymentManagement',
-            name: 'instances',
-            path: '/instances',
+            parent: 'releaseManagement',
+            name: 'releaseChannels',
+            path: '/release-channels',
             authz: 'skip',
-            navigation: { title: 'Instances' },
+            navigation: { title: 'Release channels' },
             componentLoader,
           },
           {
@@ -644,10 +683,8 @@ describe('The default System settings menu', () => {
         ]),
       ),
     ).routes;
-    const top = outline(menu(routes)).map((node) =>
-      Array.isArray(node) ? node[0] : node,
-    );
-    expect(top).toEqual([
+    const top = outline(menu(routes)).map(key);
+    const expected = [
       'settingsUsers',
       'settingsRoles',
       'authenticationSettings',
@@ -661,11 +698,13 @@ describe('The default System settings menu', () => {
       'fileStorage',
       'databaseExplorer',
       'appearance',
-      'systemSettings.deploymentManagement',
+      'systemSettings.releaseManagement',
       'plugins',
       'clusterCheck',
       'otherPage',
-    ]);
+    ];
+    expect(top).not.toContain('|');
+    expect(defaultEntries(top, expected)).toEqual(expected);
   });
 
   it('shows only allowed pages in order for a restricted viewer without dividers', () => {

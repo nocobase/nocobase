@@ -3,6 +3,10 @@ import type { UserAdministrationService } from '@nocobase/app-plugin-authenticat
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
 
+import type {
+  UserScopeCapabilities,
+  UserScopeNeeds,
+} from '../../shared/user-scope.js';
 import type { UserRoleScopeRegistry } from '../tokens.js';
 
 /** One condition of a user scope: a registered type's `key` and that type's parameters. */
@@ -23,6 +27,8 @@ export interface UserScopeResolveContext {
    * by throwing `UserScopeError('USER_SCOPE_SUBJECT_REQUIRED', …)`.
    */
   readonly subjectId?: string;
+  /** Read-only values supplied by the host, never by the preview request. */
+  readonly variables?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -40,6 +46,7 @@ export interface UserScopeType<TParams = unknown> {
   readonly titleI18nKey?: string;
   readonly titleI18nNs?: string;
   readonly params: z.ZodType<TParams>;
+  needs?(params: TParams): UserScopeNeeds;
   resolve(
     params: TParams,
     context: UserScopeResolveContext,
@@ -60,6 +67,8 @@ export interface UserScopeResolveOptions {
   readonly connection?: DatabaseConnection;
   /** The person the scope is resolved for, such as whoever starts the approval; see `UserScopeResolveContext`. */
   readonly subjectId?: string;
+  /** Read-only values supplied by the host, never by the preview request. */
+  readonly variables?: Readonly<Record<string, unknown>>;
 }
 
 export interface UserScopeService {
@@ -67,6 +76,11 @@ export interface UserScopeService {
   register<TParams>(type: UserScopeType<TParams>): () => void;
   has(key: string): boolean;
   list(): readonly UserScopeTypeInfo[];
+  /** Check parameters and available context without resolving people or reading the database. */
+  validate(
+    conditions: readonly UserScopeCondition[],
+    available?: UserScopeCapabilities,
+  ): readonly UserScopeNeeds[];
   /**
    * The enabled people the conditions name, without duplicates, ordered by where each person first appears: the first
    * condition's people in its own order, then the people only the second one adds, and so on. Throws a
@@ -83,7 +97,8 @@ export type UserScopeErrorCode =
   | 'USER_SCOPE_TYPE_NOT_FOUND'
   | 'INVALID_USER_SCOPE_PARAMS'
   | 'USER_SCOPE_REFERENCE_NOT_FOUND'
-  | 'USER_SCOPE_SUBJECT_REQUIRED';
+  | 'USER_SCOPE_SUBJECT_REQUIRED'
+  | 'USER_SCOPE_VARIABLES_REQUIRED';
 
 /** A condition the service cannot resolve. `index` is the condition's position, `field` its offending parameter. */
 export class UserScopeError extends Error {
@@ -142,6 +157,48 @@ export function createUserScopeService(options: {
 }): UserScopeService {
   const types = new Map<string, UserScopeType<never>>();
 
+  // Check the entire list before running even the first resolver.
+  function prepare(
+    conditions: readonly UserScopeCondition[],
+    available: UserScopeCapabilities = {},
+  ) {
+    return conditions.map((condition, index) => {
+      const type = types.get(condition.type);
+      if (!type)
+        throw new UserScopeError(
+          'USER_SCOPE_TYPE_NOT_FOUND',
+          `User scope type "${condition.type}" is not registered.`,
+          { index, field: 'type' },
+        );
+      const result = type.params.safeParse(condition.params ?? {});
+      if (!result.success) {
+        const issue = result.error.issues[0];
+        const path = issue?.path.map(String).join('.');
+        throw new UserScopeError(
+          'INVALID_USER_SCOPE_PARAMS',
+          `Invalid parameters for user scope type "${type.key}"${
+            issue ? `: ${path ? `${path}: ` : ''}${issue.message}` : '.'
+          }`,
+          { index, field: path ? `params.${path}` : 'params' },
+        );
+      }
+      const needs = type.needs?.(result.data) ?? {};
+      if (needs.subject && !available.subject)
+        throw new UserScopeError(
+          'USER_SCOPE_SUBJECT_REQUIRED',
+          'This condition requires a subject.',
+          { index, field: 'subjectId' },
+        );
+      if (needs.variables?.length && !available.variables)
+        throw new UserScopeError(
+          'USER_SCOPE_VARIABLES_REQUIRED',
+          'This condition requires variables.',
+          { index, field: 'variables' },
+        );
+      return { type, params: result.data, needs };
+    });
+  }
+
   const service: UserScopeService = {
     register(type) {
       if (!KEY_PATTERN.test(type.key))
@@ -162,33 +219,16 @@ export function createUserScopeService(options: {
         ...(type.titleI18nKey ? { titleI18nKey: type.titleI18nKey } : {}),
         ...(type.titleI18nNs ? { titleI18nNs: type.titleI18nNs } : {}),
       })),
+    validate(conditions, available) {
+      return prepare(conditions, available).map(({ needs }) => needs);
+    },
     async resolve(conditions, resolveOptions = {}) {
+      const parsed = prepare(conditions, {
+        subject: Boolean(resolveOptions.subjectId),
+        variables: Boolean(resolveOptions.variables),
+      });
       const connection =
         resolveOptions.connection ?? options.database.connection();
-      // Every condition is checked before any is resolved, so a broken configuration fails the same way whatever its
-      // order, and without having read anything.
-      const parsed = conditions.map((condition, index) => {
-        const type = types.get(condition.type);
-        if (!type)
-          throw new UserScopeError(
-            'USER_SCOPE_TYPE_NOT_FOUND',
-            `User scope type "${condition.type}" is not registered.`,
-            { index, field: 'type' },
-          );
-        const result = type.params.safeParse(condition.params ?? {});
-        if (!result.success) {
-          const issue = result.error.issues[0];
-          const path = issue?.path.map(String).join('.');
-          throw new UserScopeError(
-            'INVALID_USER_SCOPE_PARAMS',
-            `Invalid parameters for user scope type "${type.key}"${
-              issue ? `: ${path ? `${path}: ` : ''}${issue.message}` : '.'
-            }`,
-            { index, field: path ? `params.${path}` : 'params' },
-          );
-        }
-        return { type, params: result.data };
-      });
       const cache: RoleCache = new Map();
       const ordered = new Set<string>();
       for (const [index, { type, params }] of parsed.entries()) {
@@ -196,6 +236,7 @@ export function createUserScopeService(options: {
         try {
           ids = await type.resolve(params, {
             [resolvedRoles]: cache,
+            variables: resolveOptions.variables,
             connection,
             ...(resolveOptions.subjectId
               ? { subjectId: resolveOptions.subjectId }
