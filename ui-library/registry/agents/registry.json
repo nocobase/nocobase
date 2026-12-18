@@ -333,6 +333,11 @@
           "target": "client/extensions/nocobase-agent-chat/panel-frame.tsx"
         },
         {
+          "path": "agent-chat/panel-navigation.ts",
+          "type": "registry:lib",
+          "target": "client/extensions/nocobase-agent-chat/panel-navigation.ts"
+        },
+        {
           "path": "agent-chat/panel-body.tsx",
           "type": "registry:component",
           "target": "client/extensions/nocobase-agent-chat/panel-body.tsx"

@@ -1901,6 +1901,7 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
     backToList: '목록으로 돌아가기',
+    backToConversation: '대화로 돌아가기',
     showDetails: '세부 정보 표시',
     hideDetails: '세부 정보 숨기기',
     detailsTitle: '세션 세부 정보',

@@ -1983,6 +1983,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Voltar à lista',
+    backToConversation: 'Voltar à conversa',
     showDetails: 'Mostrar detalhes',
     hideDetails: 'Ocultar detalhes',
     detailsTitle: 'Detalhes da sessão',

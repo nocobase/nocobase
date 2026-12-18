@@ -1,4 +1,7 @@
-import { NavigationGuardProvider } from '@nocobase/app-client';
+import {
+  NavigationGuardProvider,
+  overlayEntryDepth,
+} from '@nocobase/app-client';
 import {
   createTestI18nRuntime,
   TestI18nProvider,
@@ -9,18 +12,50 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
-import { MemoryRouter, useNavigate } from 'react-router';
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../../client/chat.js', () => import('./fixtures/chat-client.js'));
+vi.mock('@nocobase/app-client', async (original) => ({
+  ...(await original<typeof import('@nocobase/app-client')>()),
+  resolveAppUrl: (x: string) => x,
+  useHasRoute: (path: string) => path === '/chat',
+  useApiClient: (await import('./fixtures/app-client.js')).useApiClient,
+}));
+vi.mock('../../../client/panel/use-conversation-usage.js', () => ({
+  useConversationUsage: () => ({ data: undefined }),
+}));
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: vi.fn(() => ({
+    can: false,
+    isPending: false,
+    error: undefined,
+    retry: vi.fn(),
+  })),
+}));
 
 import {
   ChatPanelScope,
+  ChatProvider,
+  PageDraftStoreContext,
+  useChatPanel,
   type ChatPanelValue,
   type ChatPanelView,
 } from '../../../client/chat.js';
+import { PageDraftStore } from '../../../client/chat/page-draft.js';
 import enUS from '../../../client/locales/en-US.js';
+import { ChatPanel } from '../../../client/panel/chat-panel.js';
 import { ConversationPanelFrame } from '../../../client/panel/panel-frame.js';
+import { resetChatDemo } from './fixtures/chat-client.js';
 import { appResources } from './fixtures/i18n.js';
 
 const runtime = await createTestI18nRuntime({
@@ -111,8 +146,57 @@ function Harness({
   );
 }
 
+function MobileChatShell(): ReactElement {
+  const panel = useChatPanel();
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output data-testid='route-state'>
+        {location.pathname}
+        {location.search}:{overlayEntryDepth(location.state)}:
+        {panel.open ? 'open' : 'closed'}:{panel.view}
+      </output>
+      <button
+        type='button'
+        onClick={() => panel.openChat({ conversationId: 'welcome-tour' })}
+      >
+        Open chat
+      </button>
+      <button type='button' onClick={() => void navigate(-1)}>
+        Back
+      </button>
+      <Routes>
+        <Route path='/list' element={<div>List page</div>} />
+        <Route path='/detail' element={<div>Detail page</div>} />
+        <Route path='/chat' element={<div>Full chat page</div>} />
+      </Routes>
+      <ChatPanel />
+    </>
+  );
+}
+
+function renderMobileChatPanel(): void {
+  stubPhoneViewport();
+  const store = new PageDraftStore();
+  render(
+    <TestI18nProvider runtime={runtime}>
+      <MemoryRouter initialEntries={['/list', '/detail']}>
+        <NavigationGuardProvider>
+          <PageDraftStoreContext.Provider value={store}>
+            <ChatProvider>
+              <MobileChatShell />
+            </ChatProvider>
+          </PageDraftStoreContext.Provider>
+        </NavigationGuardProvider>
+      </MemoryRouter>
+    </TestI18nProvider>,
+  );
+}
+
 afterEach(() => {
   cleanup();
+  resetChatDemo();
   vi.unstubAllGlobals();
 });
 
@@ -136,7 +220,7 @@ describe('ConversationPanelFrame on mobile', () => {
     expect(panel).toHaveAttribute('data-swipe-direction', 'right');
   });
 
-  it('keeps the two-layer Back gesture (conversation -> history -> closed) without duplicating drawer history', async () => {
+  it('keeps the two-layer Back gesture (conversation -> history -> closed) when no navigation context overrides it', async () => {
     stubPhoneViewport();
     render(
       <TestI18nProvider runtime={runtime}>
@@ -166,6 +250,141 @@ describe('ConversationPanelFrame on mobile', () => {
     await waitFor(() =>
       expect(screen.getByTestId('panel-state')).toHaveTextContent(
         'closed:history',
+      ),
+    );
+  });
+});
+
+describe('ChatPanel layered navigation on mobile', () => {
+  it('closes in one Back press when opened directly, and lets history return to the conversation', async () => {
+    renderMobileChatPanel();
+
+    fireEvent.click(screen.getByText('Open chat'));
+    const panel = await screen.findByTestId('chat-panel');
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:1:open:chat',
+      ),
+    );
+    expect(screen.queryByTestId('chat-panel-conversation-drawer')).toBeNull();
+
+    // Open history and return directly to the active conversation via the back arrow.
+    fireEvent.click(within(panel).getByTestId('chat-history-button'));
+    const historyBack = await within(panel).findByTestId('chat-history-back');
+    expect(historyBack).toHaveAttribute('aria-label', 'Back to conversation');
+    fireEvent.click(historyBack);
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:1:open:chat',
+      ),
+    );
+
+    // Direct opening uses a single overlay layer, so one Back closes the panel.
+    fireEvent.click(screen.getByText('Back'));
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:0:closed:chat',
+      ),
+    );
+  });
+
+  it('opens a historical conversation in a nested right-side drawer so Back steps conversation -> history -> closed', async () => {
+    renderMobileChatPanel();
+
+    fireEvent.click(screen.getByText('Open chat'));
+    const panel = await screen.findByTestId('chat-panel');
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:1:open:chat',
+      ),
+    );
+
+    fireEvent.click(within(panel).getByTestId('chat-history-button'));
+    fireEvent.click(
+      await within(panel).findByText('Fix the flaky sign-in test'),
+    );
+
+    const nested = await screen.findByTestId('chat-panel-conversation-drawer');
+    expect(nested).toHaveAttribute('data-slot', 'drawer-content');
+    expect(nested).toHaveAttribute('data-side', 'right');
+    expect(nested).toHaveAttribute('data-swipe-direction', 'right');
+    // The history list stays visible behind the nested drawer while dragging right.
+    expect(panel.querySelector('[data-panel-history]')).not.toHaveAttribute(
+      'hidden',
+    );
+    expect(
+      within(nested).getByTestId('chat-history-button'),
+    ).toHaveAttribute('aria-label', 'Back to list');
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:2:open:chat',
+      ),
+    );
+
+    // First Back dismisses the nested conversation back to history; second Back closes the panel.
+    fireEvent.click(screen.getByText('Back'));
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:1:open:history',
+      ),
+    );
+
+    fireEvent.click(screen.getByText('Back'));
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:0:closed:history',
+      ),
+    );
+  });
+
+  it('hands off a stacked conversation to full screen so Back steps conversation -> /chat list -> previous page', async () => {
+    renderMobileChatPanel();
+
+    fireEvent.click(screen.getByText('Open chat'));
+    const panel = await screen.findByTestId('chat-panel');
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:1:open:chat',
+      ),
+    );
+
+    fireEvent.click(within(panel).getByTestId('chat-history-button'));
+    fireEvent.click(
+      await within(panel).findByText('Fix the flaky sign-in test'),
+    );
+    const nested = await screen.findByTestId('chat-panel-conversation-drawer');
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:2:open:chat',
+      ),
+    );
+
+    fireEvent.click(within(nested).getByTestId('chat-open-page'));
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/chat?conversation=flaky-test:0:closed:chat',
+      ),
+    );
+
+    // 1st Back returns to /chat list; 2nd Back skips the orphaned overlay entry back to /detail at depth 0; 3rd leaves /detail.
+    fireEvent.click(screen.getByText('Back'));
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/chat:0:closed:chat',
+      ),
+    );
+
+    fireEvent.click(screen.getByText('Back'));
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:0:closed:chat',
+      ),
+    );
+
+    fireEvent.click(screen.getByText('Back'));
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/list:0:closed:chat',
       ),
     );
   });

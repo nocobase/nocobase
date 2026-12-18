@@ -169,6 +169,7 @@ export const clientMocks = {
       useUnsavedChangesGuard: actual.useUnsavedChangesGuard,
       NavigationGuardContext: actual.NavigationGuardContext,
       NavigationGuardProvider: actual.NavigationGuardProvider,
+      overlayEntryDepth: actual.overlayEntryDepth,
       useNavigationGuard: actual.useNavigationGuard,
       useOverlayBackDismiss: actual.useOverlayBackDismiss,
       PageBreadcrumbProvider: actual.PageBreadcrumbProvider,

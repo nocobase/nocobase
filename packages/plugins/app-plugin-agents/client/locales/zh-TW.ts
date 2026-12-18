@@ -1912,6 +1912,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
     },
     backToList: '返回列表',
+    backToConversation: '返回對話',
     showDetails: '顯示詳情',
     hideDetails: '隱藏詳情',
     detailsTitle: '會話詳情',

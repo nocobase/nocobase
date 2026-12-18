@@ -1983,6 +1983,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Назад к списку',
+    backToConversation: 'Назад к диалогу',
     showDetails: 'Показать подробности',
     hideDetails: 'Скрыть подробности',
     detailsTitle: 'Сведения о сессии',

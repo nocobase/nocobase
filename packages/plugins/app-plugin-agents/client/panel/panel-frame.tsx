@@ -25,6 +25,7 @@ import { useLocation } from 'react-router';
 import { useChatTranslation } from './chat-i18n.js';
 import { Drawer, DrawerContent, DrawerTitle } from '../components/ui/drawer.js';
 import { cn } from 'cn';
+import { usePanelNavigation } from './panel-navigation.js';
 import { useMediaQuery } from './use-media-query.js';
 import { useKeyboardFit } from './use-keyboard-fit.js';
 
@@ -50,6 +51,7 @@ export function ConversationPanelFrame({
   readonly width?: number;
 }): ReactElement | null {
   const panel = useChatPanel();
+  const nav = usePanelNavigation();
   const mobile = useMediaQuery(CHAT_MOBILE_QUERY);
   const docks = useMediaQuery(CHAT_DOCK_QUERY, true);
   const [mounted, setMounted] = useState(panel.open);
@@ -112,11 +114,13 @@ export function ConversationPanelFrame({
     return () => element.removeEventListener('keydown', onKeyDown);
   }, [open, mode, setMode, setView, focusComposer, closeChat, mounted, mobile]);
 
-  // The phone panel is two back-gesture layers: the conversation returns to the list, the list closes the panel.
+  // On a phone, opening directly is one layer (Back closes the panel); opening a conversation from the list
+  // adds a second layer on that user tap so Back returns to the list before closing the panel. Panels without
+  // PanelNavigationContext (such as LinkedChatPanel, which opens list-first) keep the two-layer default.
   useOverlayBackDismiss({ open: mobile && open, onDismiss: closeChat });
   useOverlayBackDismiss({
-    open: mobile && open && panel.view === 'chat',
-    onDismiss: () => setView('history'),
+    open: mobile && open && panel.view === 'chat' && (nav ? nav.stacked : true),
+    onDismiss: () => (nav ? nav.returnToHistory() : setView('history')),
   });
   if (!mounted) return null;
   const marker = { [CHAT_PANEL_ATTRIBUTE]: '' };
@@ -129,6 +133,9 @@ export function ConversationPanelFrame({
         open={open}
         onOpenChange={(next) => {
           if (!next) closeChat();
+        }}
+        onOpenChangeComplete={(next) => {
+          if (!next) nav?.reset();
         }}
       >
         <DrawerContent

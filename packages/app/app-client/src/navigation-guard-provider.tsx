@@ -20,6 +20,7 @@ import {
 import {
   isOverlayEntryChange,
   NavigationGuardContext,
+  overlayEntryBaseKey,
   runNavigationGuards,
   type NavigationAttempt,
   type NavigationGuard,
@@ -37,6 +38,19 @@ function historyIndex(navigator: Navigator): number | undefined {
   return typeof state?.idx === 'number' && Number.isFinite(state.idx)
     ? state.idx
     : undefined;
+}
+
+function historyEntryKey(navigator: Navigator): string | undefined {
+  if (
+    'location' in navigator &&
+    navigator.location &&
+    typeof navigator.location === 'object'
+  ) {
+    const key = (navigator.location as { key?: unknown }).key;
+    if (typeof key === 'string') return key;
+  }
+  const state = window.history.state as { key?: unknown } | null;
+  return typeof state?.key === 'string' ? state.key : undefined;
 }
 
 /**
@@ -74,6 +88,7 @@ export function NavigationGuardProvider({
   } | null>(null);
   const generationRef = useRef(0);
   const pendingRef = useRef(false);
+  const pendingBatchRef = useRef<(() => void)[] | null>(null);
   const acceptedLocationRef = useRef(accepted.context.location);
   useLayoutEffect(() => {
     acceptedLocationRef.current = accepted.context.location;
@@ -111,7 +126,12 @@ export function NavigationGuardProvider({
   );
   const requestNavigation = useCallback(
     (attempt: NavigationAttempt, proceed: () => void): void => {
-      if (pendingRef.current) return;
+      if (pendingRef.current) {
+        // Batched steps emitted in the same synchronous turn (e.g. replace list + push detail)
+        // share the pending leave confirmation; later clicks while confirming stay ignored.
+        pendingBatchRef.current?.push(proceed);
+        return;
+      }
       const generation = generationRef.current;
       const decision = allows(attempt);
       if (typeof decision === 'boolean') {
@@ -119,14 +139,22 @@ export function NavigationGuardProvider({
         return;
       }
       pendingRef.current = true;
+      const batch = [proceed];
+      pendingBatchRef.current = batch;
+      queueMicrotask(() => {
+        if (pendingBatchRef.current === batch) pendingBatchRef.current = null;
+      });
       void decision
         .then((allowed) => {
-          if (allowed && generation === generationRef.current) proceed();
+          if (allowed && generation === generationRef.current) {
+            for (const step of batch) step();
+          }
         })
         .catch(() => {
           // A failed guard leaves the current editor mounted.
         })
         .finally(() => {
+          if (pendingBatchRef.current === batch) pendingBatchRef.current = null;
           pendingRef.current = false;
           overlays.cleanup();
         });
@@ -155,8 +183,14 @@ export function NavigationGuardProvider({
       }),
     [],
   );
-  const guardedNavigator = useMemo<Navigator>(
-    () => ({
+  const guardedNavigator = useMemo<Navigator>(() => {
+    const recordEntry = (): void => {
+      const key = historyEntryKey(navigator);
+      const index = historyIndex(navigator);
+      if (key !== undefined && index !== undefined)
+        historyEntries.set(key, index);
+    };
+    return {
       ...navigator,
       push: (...args) => {
         const destination = target(args[0]);
@@ -165,6 +199,7 @@ export function NavigationGuardProvider({
           if (!overlay) overlays.reset();
           approvedRef.current = { index: historyIndex(navigator), delta: 1 };
           navigator.push(...args);
+          recordEntry();
         };
         if (overlay) proceed();
         else requestNavigation({ action: 'push', destination }, proceed);
@@ -176,13 +211,20 @@ export function NavigationGuardProvider({
           if (!overlay) overlays.reset();
           approvedRef.current = { index: historyIndex(navigator), delta: 0 };
           navigator.replace(...args);
+          recordEntry();
         };
         if (overlay) proceed();
         else requestNavigation({ action: 'replace', destination }, proceed);
       },
-    }),
-    [requestNavigation, navigator, target, overlayEntry, overlays],
-  );
+    };
+  }, [
+    requestNavigation,
+    navigator,
+    target,
+    overlayEntry,
+    overlays,
+    historyEntries,
+  ]);
   const scopedNavigation = useMemo(
     () => ({ ...navigation, navigator: guardedNavigator }),
     [navigation, guardedNavigator],
@@ -215,9 +257,26 @@ export function NavigationGuardProvider({
         historyEntries.set(incoming.location.key, index);
         restoringRef.current = false;
         decidingPop.current = false;
-        if (overlay) overlays.accept(incoming.location);
-        else if (accepted.context.location.key !== incoming.location.key)
-          overlays.reset();
+        if (overlay) {
+          overlays.accept(incoming.location);
+        } else {
+          if (accepted.context.location.key !== incoming.location.key)
+            overlays.reset();
+          // Leaving a route while an overlay was open leaves its same-URL history entries behind.
+          // When a backward POP lands back on one, collapse straight to its ordinary base entry.
+          if (
+            wasApproved === null &&
+            accepted.index !== undefined &&
+            index !== undefined &&
+            index < accepted.index
+          ) {
+            const baseKey = overlayEntryBaseKey(incoming.location.state);
+            const baseIndex =
+              baseKey === null ? undefined : historyEntries.get(baseKey);
+            if (baseIndex !== undefined && baseIndex < index)
+              overlays.collapse(baseIndex - index, incoming.location.key);
+          }
+        }
         setAccepted({ context: incoming, index });
       };
       if (
