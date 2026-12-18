@@ -27,6 +27,16 @@ function: Default access, sharing, and restrictions
     "expected": "A recipient error prevents creation or replacement of the rule, and the list stays unchanged."
   },
   {
+    "key": "data-rules.required-marks-create",
+    "title": "An administrator sees which fields a new data rule requires",
+    "expected": "In the new Default access, sharing rule, and restriction rule drawers, Business object, Shared with, and Applies to show a red asterisk, and assistive technology announces each of them as required. Reason (optional) has no asterisk."
+  },
+  {
+    "key": "data-rules.required-marks-edit",
+    "title": "An administrator sees which fields an existing data rule requires",
+    "expected": "Reopening a saved sharing rule or restriction rule shows the same red asterisks on Business object and on Shared with or Applies to, and assistive technology announces the people field as required."
+  },
+  {
     "key": "data-access.default-edit",
     "title": "An administrator changes a default access rule",
     "expected": "Eligible users can read records under the new rule criteria.",

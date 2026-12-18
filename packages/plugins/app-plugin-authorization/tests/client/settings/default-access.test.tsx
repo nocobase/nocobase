@@ -271,9 +271,12 @@ it('only offers eligible objects when creating a rule, matching both resource ty
       return { data: [] };
     }),
   });
-  await user.click(
-    await screen.findByRole('combobox', { name: 'Business object' }),
-  );
+  const resource = await screen.findByRole('combobox', {
+    name: 'Business object',
+  });
+  // The asterisk is hidden from assistive technology, which reads the field as required instead.
+  expect(resource).toBeRequired();
+  await user.click(resource);
   expect(
     await screen.findByRole('option', { name: 'Project table' }),
   ).toBeVisible();

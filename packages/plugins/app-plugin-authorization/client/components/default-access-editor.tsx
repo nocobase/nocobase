@@ -99,6 +99,7 @@ export function DefaultAccessEditor({
               id={`${id}-resource`}
               data-field-path='resource'
               className='w-full'
+              aria-required='true'
               aria-invalid={Boolean(resourceError)}
               aria-describedby={
                 resourceError ? `${id}-resource-error` : undefined
