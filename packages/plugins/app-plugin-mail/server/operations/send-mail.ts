@@ -205,9 +205,6 @@ export class SendMailOperation {
         'A message cannot be both a reply and a forward.',
       );
     }
-    const now = Date.now();
-    // Reject new invalid requests before the recovery sweep can write anything.
-    // Existing terminal requests still obey the original replay/conflict contract.
     const invalid = recipientIssues(input)[0];
     if (invalid) {
       const replay = await this.replayTerminalSubmission(

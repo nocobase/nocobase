@@ -1022,6 +1022,9 @@ describe('Microsoft Mail Provider', () => {
         ),
       ).toBe(true);
       expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('/draft-1/send');
+      expect(
+        new Headers(fetchMock.mock.calls.at(-1)?.[1]?.headers).get('Prefer'),
+      ).toBe('IdType="ImmutableId"');
     },
   );
 

@@ -562,7 +562,10 @@ export class SyncMailboxOperation {
     }
     const page = unwrap(
       await adapter.listMessages({
-        providerFolderIds,
+        providerFolderIds:
+          adapter.identity?.type === 'gmail' && !run.policy.syncFolderIds
+            ? undefined
+            : providerFolderIds,
         receivedAfter: run.policy.receivedAfter,
         baselineCursor: run.baselineCursor,
         cursor: run.historyCursor,

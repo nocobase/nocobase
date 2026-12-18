@@ -290,6 +290,9 @@ export class GmailMailProviderAdapter implements MailProviderAdapter {
     const query = new URLSearchParams();
     query.set('maxResults', String(Math.min(input.limit ?? 100, 500)));
     query.set('includeSpamTrash', 'true');
+    const labels = new Set(input.providerFolderIds);
+    // Gmail intersects labelIds. Multiple selected folders form a union.
+    if (labels.size === 1) query.set('labelIds', [...labels][0]);
     if (input.cursor) query.set('pageToken', input.cursor);
     const seconds = Math.floor(new Date(input.receivedAfter).getTime() / 1000);
     query.set('q', `after:${seconds - 1}`);
@@ -321,6 +324,8 @@ export class GmailMailProviderAdapter implements MailProviderAdapter {
       value: {
         messages: messages.flatMap((result) =>
           result.ok &&
+          (labels.size <= 1 ||
+            result.value.providerFolderIds.some((id) => labels.has(id))) &&
           (!input.receivedAfter ||
             !result.value.receivedAt ||
             Date.parse(result.value.receivedAt) >=
@@ -357,12 +362,22 @@ export class GmailMailProviderAdapter implements MailProviderAdapter {
       maxResults: String(Math.min(input.limit, 500)),
     });
     if (cursor.pageToken) query.set('pageToken', cursor.pageToken);
-    const history = await this.request<GmailHistoryList>(
-      `/users/me/history?${query.toString()}`,
-      { signal: input.signal },
-    );
+    const history: MailProviderResult<GmailHistoryList> =
+      cursor.pending?.length || cursor.removed?.length
+        ? {
+            ok: true,
+            value: {
+              historyId: cursor.historyId,
+              nextPageToken: cursor.pageToken,
+            },
+          }
+        : await this.request<GmailHistoryList>(
+            `/users/me/history?${query.toString()}`,
+            { signal: input.signal },
+          );
     if (!history.ok) {
-      return history.error.code === 'GMAIL_HTTP_404'
+      return history.error.code === 'GMAIL_HTTP_404' ||
+        (cursor.pageToken && history.error.code === 'GMAIL_HTTP_400')
         ? failure(
             'GMAIL_SYNC_CURSOR_INVALID',
             'Gmail history expired; rescan is required.',
@@ -371,8 +386,8 @@ export class GmailMailProviderAdapter implements MailProviderAdapter {
           )
         : history;
     }
-    const deleted = new Set<string>();
-    const changed = new Set<string>();
+    const deleted = new Set<string>(cursor.removed);
+    const changed = new Set<string>(cursor.pending);
     for (const record of history.value.history ?? []) {
       for (const item of record.messages ?? [])
         if (item.id) changed.add(item.id);
@@ -389,7 +404,13 @@ export class GmailMailProviderAdapter implements MailProviderAdapter {
         }
       }
     }
-    const results = await this.getSyncMessages([...changed], input.signal);
+    const limit = Math.max(1, Math.min(100, input.limit));
+    const remaining = [...changed];
+    const removed = [...deleted];
+    const results = await this.getSyncMessages(
+      remaining.splice(0, limit),
+      input.signal,
+    );
     const failed = results.find(
       (result) => !result.ok && result.error.code !== 'GMAIL_HTTP_404',
     );
@@ -406,13 +427,17 @@ export class GmailMailProviderAdapter implements MailProviderAdapter {
         messages: results.flatMap((result) =>
           result.ok ? [result.value] : [],
         ),
-        deletedProviderMessageIds: [...deleted],
+        deletedProviderMessageIds: removed.splice(0, limit),
         nextCursor: gmailCursor(
           historyId,
           history.value.nextPageToken,
           capturedAt,
+          remaining,
+          removed,
         ),
-        hasMore: Boolean(history.value.nextPageToken),
+        hasMore: Boolean(
+          remaining.length || removed.length || history.value.nextPageToken,
+        ),
       },
     };
   }
@@ -434,13 +459,17 @@ export class GmailMailProviderAdapter implements MailProviderAdapter {
       );
       const batch = await this.getMessagesBatch(batchIds, signal);
       if (!batch.ok) {
-        results.push(...batchIds.map(() => batch));
-        continue;
+        return [batch];
       }
       for (const item of batch.value) {
-        results.push(
-          await this.normalizeSyncMessage(item.id, item.result, signal),
+        const result = await this.normalizeSyncMessage(
+          item.id,
+          item.result,
+          signal,
         );
+        if (!result.ok && result.error.code !== 'GMAIL_HTTP_404')
+          return [result];
+        results.push(result);
       }
     }
     return results;
@@ -632,7 +661,7 @@ export class GmailMailProviderAdapter implements MailProviderAdapter {
       value: {
         fileName: providerAttachmentId,
         contentType: 'application/octet-stream',
-        size: result.value.size ?? bytes.byteLength,
+        size: bytes.byteLength,
         stream: new ReadableStream<Uint8Array>({
           start(controller) {
             controller.enqueue(bytes);
