@@ -29,13 +29,25 @@ import type { ISchema } from '@formily/react';
 import React, { FC, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NAMESPACE } from '../locale';
+import { AddVariableButton } from './AddVariableButton';
+import { useCustomVariablesOptions } from './useCustomVariablesOptions';
 
 type BadgeOptions = Record<string, any> | undefined;
 type BadgeTranslate = (key: string, options?: Record<string, any>) => any;
 
 export const BadgeVariableTextArea = (props) => {
-  const variables = useVariableOptions({} as any);
-  return <Variable.TextArea {...props} scope={variables} />;
+  const { t } = useTranslation(NAMESPACE);
+  const variables = useVariableOptions({ collectionField: undefined, form: undefined });
+  const { options, refresh, loading, scopeId } = useCustomVariablesOptions();
+  const scope = variables.filter((variable) => variable.value !== '$customVariables');
+  if (scopeId && !loading) {
+    scope.push({
+      label: t('Custom Variables'),
+      value: '$customVariables',
+      children: [...options, { label: <AddVariableButton onSuccess={refresh} />, disabled: true, value: 'none' }],
+    });
+  }
+  return <Variable.TextArea {...props} scope={scope} />;
 };
 
 BadgeVariableTextArea.displayName = 'BadgeVariableTextArea';

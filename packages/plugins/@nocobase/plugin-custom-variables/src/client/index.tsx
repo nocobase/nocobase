@@ -16,17 +16,22 @@
  * For more information, see <https://www.nocobase.com/agreement>
  */
 
+import { useField, useForm } from '@formily/react';
 import {
   isVariable,
   Plugin,
+  REGEX_OF_VARIABLE_IN_EXPRESSION,
   useAPIClient,
   useApp,
   useLocalVariablesWithoutCustomVariable,
   useVariables,
 } from '@nocobase/client';
 import { flatten } from '@nocobase/utils/client';
+import type { DefaultOptionType } from 'antd/es/cascader';
+import { escape } from 'lodash';
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { AddVariableButton } from './AddVariableButton';
+import { useTranslation } from 'react-i18next';
+import { NAMESPACE } from '../locale';
 import { registerAdminLayoutMenuBadgeStep } from './adminLayoutMenuBadgeStep';
 import {
   clearCustomVariableRequestCache,
@@ -34,10 +39,7 @@ import {
   parseCustomVariable,
 } from './customVariableRequestCache';
 import EditBadge from './EditBadge';
-import { useCustomVariablesOptions } from './useCustomVariablesOptions';
 import { variableInitializer } from './variableInitializer';
-import { NAMESPACE } from '../locale';
-import { useTranslation } from 'react-i18next';
 
 class PluginCustomVariablesClient extends Plugin {
   async load() {
@@ -61,30 +63,42 @@ class PluginCustomVariablesClient extends Plugin {
 
     this.app.registerVariable({
       name: '$customVariables',
+      // 旧配置只回显已引用的变量，创建和选择入口由徽章编辑器提供。
       useOption() {
-        const { options, refresh, loading, scopeId } = useCustomVariablesOptions();
+        const api = useAPIClient();
         const { t } = useTranslation(NAMESPACE);
-        const option = useMemo(() => {
-          return {
+        const field = useField();
+        const form = useForm();
+        // 联动条件的左右值分别放在自己的表单中，普通字段则直接持有表达式。
+        const value = field && 'value' in field ? field.value : undefined;
+        const expression = typeof value === 'string' ? value : value?.value ?? form?.values?.value;
+        const prefix = '$customVariables.';
+        if (typeof expression !== 'string' || !expression.includes(prefix)) {
+          return { option: { value: '$customVariables' }, visible: false };
+        }
+        const names = new Set<string>();
+        for (const [, path] of expression.matchAll(REGEX_OF_VARIABLE_IN_EXPRESSION)) {
+          if (path.startsWith(prefix)) names.add(path.slice(prefix.length));
+        }
+        return {
+          visible: names.size > 0,
+          option: {
             label: t('Custom Variables'),
             value: '$customVariables',
-            children: [
-              ...options,
-              {
-                label: <AddVariableButton onSuccess={refresh} />,
-                disabled: true,
-                value: 'none',
-              },
-            ],
-          };
-        }, [options, refresh]);
-
-        return useMemo(() => {
-          return {
-            option,
-            visible: !!scopeId && !loading,
-          };
-        }, [option, loading, scopeId]);
+            disabled: true,
+            deprecated: true,
+            async loadChildren(option: DefaultOptionType) {
+              option.children = await Promise.all(
+                Array.from(names, async (name) => {
+                  const config = await getCustomVariableConfig(api, name).catch(() => undefined);
+                  // Variable.TextArea 会把标签拼入 HTML。
+                  const label = config?.label || name;
+                  return { value: name, label: label.includes('<') ? escape(label) : label, disabled: true };
+                }),
+              );
+            },
+          },
+        };
       },
       useCtx() {
         const api = useAPIClient();
