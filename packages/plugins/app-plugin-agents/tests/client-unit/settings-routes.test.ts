@@ -56,7 +56,8 @@ describe('what registering the plugin brings', () => {
       ]),
     );
     expect(
-      mounted.find((route) => route.path === '/settings/mcp')?.breadcrumb?.title,
+      mounted.find((route) => route.path === '/settings/mcp')?.breadcrumb
+        ?.title,
     ).toBe('mcp.title');
   });
 
