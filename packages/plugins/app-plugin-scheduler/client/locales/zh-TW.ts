@@ -10,6 +10,7 @@ const zhTW: SchedulerResource = {
       '由外掛和應用程式在程式碼中定義、依時間表自動執行的任務。在這裡查看它們何時執行、每次執行的結果，並可暫停或恢復。任務規則寫在程式碼中，此頁面無法新增或修改。',
     loadFailed: '無法載入排程任務。',
     retry: '重試',
+    reset: '重設',
     close: '關閉',
     copy: '複製',
     copied: '已複製',
@@ -121,6 +122,7 @@ const zhTW: SchedulerResource = {
   },
   runs: {
     allTasks: '全部任務',
+    noTaskMatches: '沒有相符的任務',
     groups: {
       all: '全部',
       failed: '失敗 · 逾時',

@@ -29,10 +29,11 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: '表示',
-    all: 'すべて {{count}}',
-    enabled: '有効 {{count}}',
-    disabled: '未有効 {{count}}',
-    attention: '要注意 {{count}}',
+    all: 'すべて',
+    enabled: '有効',
+    disabled: '未有効',
+    attention: '要注意',
+    reset: 'リセット',
   },
   columns: {
     plugin: 'プラグイン',

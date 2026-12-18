@@ -10,6 +10,7 @@ const zhCN: SchedulerResource = {
       '由插件和应用代码定义、按时间自动运行的任务。这里查看它们什么时候运行、每次运行的结果，并可以暂停或恢复。任务的规则写在代码里，页面上不能新建或修改。',
     loadFailed: '定时任务加载失败。',
     retry: '重试',
+    reset: '重置',
     close: '关闭',
     copy: '复制',
     copied: '已复制',
@@ -120,6 +121,7 @@ const zhCN: SchedulerResource = {
   },
   runs: {
     allTasks: '全部任务',
+    noTaskMatches: '没有匹配的任务',
     groups: {
       all: '全部',
       failed: '失败 · 超时',

@@ -28,10 +28,11 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: '표시',
-    all: '전체 {{count}}',
-    enabled: '활성화됨 {{count}}',
-    disabled: '활성화 안 됨 {{count}}',
-    attention: '확인 필요 {{count}}',
+    all: '전체',
+    enabled: '활성화됨',
+    disabled: '활성화 안 됨',
+    attention: '확인 필요',
+    reset: '초기화',
   },
   columns: {
     plugin: '플러그인',

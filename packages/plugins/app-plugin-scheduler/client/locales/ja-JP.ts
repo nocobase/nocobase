@@ -10,6 +10,7 @@ const jaJP: SchedulerResource = {
       'プラグインやアプリケーションがコードで定義し、決まった時刻に実行されるタスクです。いつ実行されるか、各実行がどう終わったかを確認し、一時停止や再開ができます。ルールはコードにあり、このページで作成や変更はできません。',
     loadFailed: 'スケジュールを読み込めませんでした。',
     retry: '再試行',
+    reset: 'リセット',
     close: '閉じる',
     copy: 'コピー',
     copied: 'コピーしました',
@@ -124,6 +125,7 @@ const jaJP: SchedulerResource = {
   },
   runs: {
     allTasks: 'すべてのスケジュール',
+    noTaskMatches: '一致するスケジュールがありません',
     groups: {
       all: 'すべて',
       failed: '失敗 · タイムアウト',

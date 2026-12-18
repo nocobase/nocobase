@@ -10,6 +10,7 @@ const enUS = {
       'Tasks that plugins and the application define in code and run on a timetable. See when they run and how each run ended, and pause or resume them. Their rules live in code; this page cannot create or change them.',
     loadFailed: 'Could not load the schedules.',
     retry: 'Retry',
+    reset: 'Reset',
     close: 'Close',
     copy: 'Copy',
     copied: 'Copied',
@@ -123,6 +124,7 @@ const enUS = {
   },
   runs: {
     allTasks: 'All schedules',
+    noTaskMatches: 'No schedule matches',
     groups: {
       all: 'All',
       failed: 'Failed · timed out',

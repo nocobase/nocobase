@@ -14,6 +14,7 @@ const frFR: SchedulerResource = {
       'Tâches que les plugins et l’application définissent dans le code et exécutent selon un calendrier. Voyez quand elles s’exécutent et comment chaque exécution s’est terminée, et mettez-les en pause ou reprenez-les. Leurs règles vivent dans le code ; cette page ne peut ni les créer ni les modifier.',
     loadFailed: 'Impossible de charger les tâches planifiées.',
     retry: 'Réessayer',
+    reset: 'Réinitialiser',
     close: 'Fermer',
     copy: 'Copier',
     copied: 'Copié',
@@ -134,6 +135,7 @@ const frFR: SchedulerResource = {
   },
   runs: {
     allTasks: 'Toutes les tâches planifiées',
+    noTaskMatches: 'Aucune tâche planifiée ne correspond',
     groups: {
       all: 'Toutes',
       failed: 'Échec · délai dépassé',

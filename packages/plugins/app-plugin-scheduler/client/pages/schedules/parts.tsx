@@ -1,7 +1,7 @@
 /** Small pieces the tabs share: badges for states and results, inline code, notes and the load error. */
 import { copyText } from '@nocobase/app-client';
 import { cn } from 'cn';
-import { CheckIcon, CopyIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, XIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import {
@@ -10,6 +10,7 @@ import {
   AlertTitle,
 } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import type { OccurrenceStatus, Schedule } from '../../lib/api.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
 import {
@@ -209,5 +210,67 @@ export function Field({
       <dt className='text-sm text-muted-foreground'>{label}</dt>
       <dd className='min-w-0 text-sm'>{children}</dd>
     </div>
+  );
+}
+
+/** A list's filter as gray segments, the chosen one on white, scrolling sideways on a narrow screen. */
+export function Segments<Value extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  readonly label: string;
+  readonly options: readonly {
+    readonly value: Value;
+    readonly label: string;
+    readonly count?: number;
+  }[];
+  readonly value: Value;
+  readonly onChange: (value: Value) => void;
+}): ReactElement {
+  return (
+    <Tabs
+      className='min-w-0 max-w-full'
+      value={value}
+      onValueChange={(next) => onChange(next as Value)}
+    >
+      <div className='max-w-full overflow-x-auto'>
+        <TabsList aria-label={label}>
+          {options.map((option) => (
+            <TabsTrigger
+              className='flex-none px-2.5'
+              key={option.value}
+              value={option.value}
+            >
+              {option.label}
+              {option.count === undefined ? null : (
+                <>
+                  {' '}
+                  <span className='text-xs text-muted-foreground tabular-nums'>
+                    {option.count}
+                  </span>
+                </>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+    </Tabs>
+  );
+}
+
+/** Ends a filter bar while any filter or search differs from its default, and returns them all to it. */
+export function ResetButton({
+  onClick,
+}: {
+  readonly onClick: () => void;
+}): ReactElement {
+  const { t } = useSchedulerTranslation();
+  return (
+    <Button variant='ghost' onClick={onClick}>
+      {t('page.reset')}
+      <XIcon data-icon='inline-end' aria-hidden='true' />
+    </Button>
   );
 }

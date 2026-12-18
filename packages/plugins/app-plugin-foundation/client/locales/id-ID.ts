@@ -29,10 +29,11 @@ const idID: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: 'Tampilkan',
-    all: 'Semua {{count}}',
-    enabled: 'Aktif {{count}}',
-    disabled: 'Belum aktif {{count}}',
-    attention: 'Perlu perhatian {{count}}',
+    all: 'Semua',
+    enabled: 'Aktif',
+    disabled: 'Belum aktif',
+    attention: 'Perlu perhatian',
+    reset: 'Atur ulang',
   },
   columns: {
     plugin: 'Plugin',

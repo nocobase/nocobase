@@ -122,34 +122,38 @@ export function AccountsTab({
     (item) => item.source === 'config',
   );
   const filtered = Boolean(status || provider || query.trim());
+  const statusOptions = [
+    {
+      value: '',
+      label: t('pages.settings.accounts.filter.all', {
+        defaultValue: 'All',
+      }),
+      count: Object.values(statusCounts).reduce((sum, count) => sum + count, 0),
+    },
+    ...MAIL_ADMIN_ACCOUNT_STATUSES.filter(
+      (value) => statusCounts[value] || value === status,
+    ).map((value) => ({
+      value,
+      label: t(`pages.settings.accounts.statuses.${value}`, {
+        defaultValue: value,
+      }),
+      count: statusCounts[value] ?? 0,
+    })),
+  ];
   return (
     <div className='space-y-4'>
-      <StatusFilter
-        label={t('pages.settings.accounts.status', { defaultValue: 'Status' })}
-        onChange={setStatus}
-        options={[
-          {
-            value: '',
-            label: t('pages.settings.accounts.filter.all', {
-              defaultValue: 'All',
-            }),
-            count: Object.values(statusCounts).reduce(
-              (sum, count) => sum + count,
-              0,
-            ),
-          },
-          ...MAIL_ADMIN_ACCOUNT_STATUSES.filter(
-            (value) => statusCounts[value] || value === status,
-          ).map((value) => ({
-            value,
-            label: t(`pages.settings.accounts.statuses.${value}`, {
-              defaultValue: value,
-            }),
-            count: statusCounts[value] ?? 0,
-          })),
-        ]}
-        value={status}
-      />
+      {/* Only "All" and no chosen status: there is nothing to choose, so the row is left out. A chosen status stays
+          listed, even at 0, so it can be cleared. */}
+      {statusOptions.length > 1 ? (
+        <StatusFilter
+          label={t('pages.settings.accounts.status', {
+            defaultValue: 'Status',
+          })}
+          onChange={setStatus}
+          options={statusOptions}
+          value={status}
+        />
+      ) : null}
       <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
         <InputGroup className='sm:w-72'>
           <InputGroupAddon>

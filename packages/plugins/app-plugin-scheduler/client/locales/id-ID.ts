@@ -10,6 +10,7 @@ const idID: SchedulerResource = {
       'Tugas yang didefinisikan plugin dan aplikasi dalam kode dan dijalankan sesuai jadwal. Lihat kapan tugas berjalan dan bagaimana setiap eksekusi berakhir, lalu jeda atau lanjutkan. Aturannya ada di kode; halaman ini tidak dapat membuat atau mengubahnya.',
     loadFailed: 'Tidak dapat memuat tugas terjadwal.',
     retry: 'Coba lagi',
+    reset: 'Atur ulang',
     close: 'Tutup',
     copy: 'Salin',
     copied: 'Disalin',
@@ -128,6 +129,7 @@ const idID: SchedulerResource = {
   },
   runs: {
     allTasks: 'Semua tugas terjadwal',
+    noTaskMatches: 'Tidak ada tugas terjadwal yang cocok',
     groups: {
       all: 'Semua',
       failed: 'Gagal · waktu habis',

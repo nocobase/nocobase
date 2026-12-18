@@ -14,6 +14,7 @@ const deDE: SchedulerResource = {
       'Aufgaben, die Plugins und die Anwendung im Code definieren und nach Zeitplan ausführen. Hier sehen Sie, wann sie laufen und wie jede Ausführung endete, und können sie pausieren oder fortsetzen. Ihre Regeln stehen im Code; diese Seite kann sie weder anlegen noch ändern.',
     loadFailed: 'Die geplanten Aufgaben konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
+    reset: 'Zurücksetzen',
     close: 'Schließen',
     copy: 'Kopieren',
     copied: 'Kopiert',
@@ -131,6 +132,7 @@ const deDE: SchedulerResource = {
   },
   runs: {
     allTasks: 'Alle geplanten Aufgaben',
+    noTaskMatches: 'Keine passende geplante Aufgabe',
     groups: {
       all: 'Alle',
       failed: 'Fehlgeschlagen · Zeitüberschreitung',

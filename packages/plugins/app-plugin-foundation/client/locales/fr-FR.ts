@@ -31,10 +31,11 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: 'Afficher',
-    all: 'Tous {{count}}',
-    enabled: 'Activés {{count}}',
-    disabled: 'Non activés {{count}}',
-    attention: 'À vérifier {{count}}',
+    all: 'Tous',
+    enabled: 'Activés',
+    disabled: 'Non activés',
+    attention: 'À vérifier',
+    reset: 'Réinitialiser',
   },
   columns: {
     plugin: 'Plugin',

@@ -190,6 +190,7 @@ const zhCN: LocaleResource<typeof enUS> = {
       sameAsMember: '跟随成员权限',
       idle: '{{count}} 天未使用',
     },
+    reset: '重置',
     columns: {
       member: '成员',
     },
