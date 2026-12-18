@@ -48,6 +48,7 @@
   "another import action is running, please try again later.": "Er is al een andere importactie bezig, probeer het later opnieuw.",
   "can not find value": "Kan de waarde niet vinden",
   "import-error": "Fout bij importeren van rij {{rowIndex}}, rijgegevens: {{rowData}}, reden: {{causeMessage}}",
+  "import-rows-error": "Fout bij importeren van rijen {{rowIndex}} tot en met {{endRowIndex}}, reden: {{causeMessage}}",
   "password is empty": "Wachtwoord is leeg",
   "{{successCount}} records have been successfully imported": "{{successCount}} records zijn succesvol geïmporteerd"
 }

@@ -48,6 +48,7 @@
   "another import action is running, please try again later.": "aksi impor lain sedang berjalan, harap coba lagi nanti.",
   "can not find value": "tidak dapat menemukan nilai",
   "import-error": "Gagal mengimpor baris {{rowIndex}}, data baris: {{rowData}}, penyebab: {{causeMessage}}",
+  "import-rows-error": "Gagal mengimpor baris {{rowIndex}} sampai {{endRowIndex}}, penyebab: {{causeMessage}}",
   "password is empty": "kata sandi kosong",
   "{{successCount}} records have been successfully imported": "{{successCount}} catatan telah berhasil diimpor"
 }

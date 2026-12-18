@@ -49,6 +49,7 @@
   "another import action is running, please try again later.": "Действие импорта уже выполняется, попробуйте позже.",
   "can not find value": "Значение не найдено",
   "import-error": "Не удалось импортировать строку {{rowIndex}} данные строки: {{rowData}} причина: {{causeMessage}}",
+  "import-rows-error": "Не удалось импортировать строки с {{rowIndex}} по {{endRowIndex}}, причина: {{causeMessage}}",
   "password is empty": "Пароль пуст",
   "{{successCount}} records have been successfully imported": "{{successCount}} записей успешно импортировано"
 }

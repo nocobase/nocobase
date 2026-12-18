@@ -48,6 +48,7 @@
   "another import action is running, please try again later.": "un'altra azione di importazione è in corso, riprova più tardi.",
   "can not find value": "valore non trovato",
   "import-error": "Errore nell'importazione della riga {{rowIndex}}, dati della riga: {{rowData}}, causa: {{causeMessage}}",
+  "import-rows-error": "Errore nell'importazione delle righe da {{rowIndex}} a {{endRowIndex}}, causa: {{causeMessage}}",
   "password is empty": "la password è vuota",
   "{{successCount}} records have been successfully imported": "{{successCount}} record sono stati importati con successo"
 }
