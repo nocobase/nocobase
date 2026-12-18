@@ -202,6 +202,7 @@ const pagesJaJP: MailPagesResource = {
         showAccounts: 'アカウントを表示',
         showSyncFailures: '失敗した同期を表示',
         showSendFailures: '失敗した送信を表示',
+        dismiss: '失敗の通知を閉じる',
       },
       notes: {
         certificateCheckOff:

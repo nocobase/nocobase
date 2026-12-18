@@ -199,6 +199,7 @@ const pagesZhCN: MailPagesResource = {
         showAccounts: '查看账号',
         showSyncFailures: '查看同步失败',
         showSendFailures: '查看发送失败',
+        dismiss: '关闭失败提示',
       },
       notes: {
         certificateCheckOff:

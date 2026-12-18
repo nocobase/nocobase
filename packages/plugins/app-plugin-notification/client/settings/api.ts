@@ -60,6 +60,8 @@ export interface NotificationChannelView {
     readonly failed: number;
     readonly pending: number;
     readonly unknown: number;
+    /** When the latest failed delivery failed, as an ISO time; absent without failures or from an older server. */
+    readonly lastFailedAt?: string;
   };
   /** How it can be changed here and what it is set to; absent from a server that predates it. */
   readonly config?: NotificationChannelConfigView;

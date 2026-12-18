@@ -1993,6 +1993,7 @@ export const MailLogCursorListMeta: z.ZodType<{
   pageSize: number;
   nextPageToken?: string;
   total: number;
+  latestUpdatedAt?: string;
 }> = z
   .object({
     pageSize: z.number().int(),
@@ -2004,6 +2005,10 @@ export const MailLogCursorListMeta: z.ZodType<{
       .number()
       .int()
       .meta({ description: 'The number of records matching the filters.' }),
+    latestUpdatedAt: z.iso.datetime().optional().meta({
+      description:
+        'When the most recently changed record matching the filters last changed, such as when the latest failure failed; absent when none matches.',
+    }),
   })
   .meta({ ref: 'MailLogCursorListMeta' });
 

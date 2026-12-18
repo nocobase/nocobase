@@ -246,7 +246,12 @@ const ruRU: LocaleResource<typeof enUS> = {
       'Настройте канал уведомлений «{{type}}» в этом приложении NocoBase. Сначала убедитесь, что предоставляющий его плагин зарегистрирован, затем задайте {{fields}} через конфигурацию приложения. Явно сопоставьте секреты с переменными окружения развертывания и не храните учётные данные в репозитории. Затем перечислите изменённые файлы и нужные переменные окружения и объясните, как перезапустить, как проверить и кому придёт тестовое сообщение.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: 'За последние 24 часа не удалось отправить: {{count}}.',
+    failureSummary_one: 'За последние 24 часа не удалось отправить: {{count}}.',
+    failureSummary_few: 'За последние 24 часа не удалось отправить: {{count}}.',
+    failureSummary_many:
+      'За последние 24 часа не удалось отправить: {{count}}.',
+    failureSummary_other:
+      'За последние 24 часа не удалось отправить: {{count}}.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',

@@ -1,7 +1,13 @@
 import { ApiClientError } from '@nocobase/app-client';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -33,6 +39,18 @@ const mail = vi.hoisted(() => ({
 }));
 
 vi.mock('../../client/runtime.js', () => ({ useMailClient: () => mail }));
+
+// The failure banner remembers what was dismissed per signed-in person.
+vi.mock(
+  import('@nocobase/app-plugin-authentication/client'),
+  async (original) => ({
+    ...(await original()),
+    useAuthentication: () =>
+      ({ session: { user: { id: 'admin' } } }) as ReturnType<
+        Awaited<ReturnType<typeof original>>['useAuthentication']
+      >,
+  }),
+);
 
 type Provider = MailSettingsOverview['providers'][number];
 
@@ -845,6 +863,70 @@ describe('[UI] Mail settings page', () => {
     expect(
       mail.listManagedSyncRunsPage.mock.lastCall![0].accountId,
     ).toBeUndefined();
+  });
+
+  it('keeps each dismissed kind of failure out of the banner on every tab and visit until it fails again', async () => {
+    localStorage.clear();
+    const failures = (total: number, latestUpdatedAt: string) =>
+      ({ items: [], total, latestUpdatedAt }) as const;
+    mail.listManagedSyncRunsPage.mockResolvedValue(
+      failures(2, '2026-12-01T08:00:00.000Z'),
+    );
+    mail.listManagedSubmissionsPage.mockResolvedValue(
+      failures(1, '2026-12-01T08:00:00.000Z'),
+    );
+    const banner = async () =>
+      (await screen.findByRole('tab', { name: /^Providers/ })) &&
+      document.querySelector('[data-slot="mail-settings-alert"]');
+    const sends = '1 send failed in the last 24 hours';
+    const syncs = '2 synchronizations failed in the last 24 hours';
+    await render();
+    await waitFor(async () => expect(await banner()).toHaveTextContent(sends));
+    expect(await banner()).toHaveTextContent(syncs);
+
+    // Following one kind dismisses that kind only, on every tab.
+    fireEvent.click(screen.getByRole('button', { name: 'View failed sends' }));
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: /^Send logs/ })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    );
+    expect(await banner()).not.toHaveTextContent(sends);
+    expect(await banner()).toHaveTextContent(syncs);
+    fireEvent.click(screen.getByRole('tab', { name: /^Providers/ }));
+    expect(await banner()).not.toHaveTextContent(sends);
+
+    // The close button dismisses the failures left; accounts to reconnect stay until they are.
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss failures' }));
+    await waitFor(async () =>
+      expect(await banner()).not.toHaveTextContent(syncs),
+    );
+    expect(await banner()).toHaveTextContent('2 accounts need reauthorization');
+    expect(screen.queryByRole('button', { name: 'Dismiss failures' })).toBe(
+      null,
+    );
+
+    // Nor on the next visit.
+    cleanup();
+    await render();
+    await waitFor(() =>
+      expect(mail.listManagedSubmissionsPage).toHaveBeenCalled(),
+    );
+    expect(await banner()).toHaveTextContent('2 accounts need reauthorization');
+    expect(await banner()).not.toHaveTextContent(/failed/u);
+
+    // A send failing after the dismissal brings that kind back.
+    mail.listManagedSubmissionsPage.mockResolvedValue(
+      failures(2, '2026-12-01T09:00:00.000Z'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(async () =>
+      expect(await banner()).toHaveTextContent(
+        '2 sends failed in the last 24 hours',
+      ),
+    );
+    expect(await banner()).not.toHaveTextContent(syncs);
   });
 
   it('asks before retrying another member’s send and warns of a duplicate when its result is unknown', async () => {

@@ -250,7 +250,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Configure o canal de notificação "{{type}}" nesta aplicação NocoBase. Primeiro confirme que o plugin que o fornece está registrado e então defina {{fields}} pela configuração da aplicação. Mapeie os segredos explicitamente do ambiente de implantação e mantenha credenciais fora do repositório. Depois liste os arquivos alterados e as variáveis de ambiente necessárias, e explique como reiniciar, como testar e quem recebe a mensagem de teste.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: '{{count}} envios falharam nas últimas 24 horas.',
+    failureSummary_one: '{{count}} envio falhou nas últimas 24 horas.',
+    failureSummary_many: '{{count}} envios falharam nas últimas 24 horas.',
+    failureSummary_other: '{{count}} envios falharam nas últimas 24 horas.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',

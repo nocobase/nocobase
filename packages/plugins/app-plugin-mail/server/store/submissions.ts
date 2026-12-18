@@ -28,7 +28,7 @@ import {
 } from '../contracts/persistence.js';
 import { toMailMessage, fromSubmissionRow } from './mappers.js';
 import { type OutboxRow, type SubmissionRow } from './rows.js';
-import { jsonOrNull, parseJson } from './serialization.js';
+import { jsonOrNull, parseJson, toIsoString } from './serialization.js';
 import { mailFailedPrecondition, mailNotFound } from '../services/errors.js';
 
 export class MailSubmissionsStore {
@@ -161,7 +161,7 @@ export class MailSubmissionsStore {
     validateLogPagination(0, limit);
     const memberAccountIds = await accountIdsOfMember(this.accounts, filter);
     if (memberAccountIds?.length === 0) return { items: [], total: 0 };
-    const [rows, count] = await Promise.all([
+    const [rows, count, latest] = await Promise.all([
       applyLogCursor(
         applyManagedLogFilter(
           this.database
@@ -186,6 +186,18 @@ export class MailSubmissionsStore {
         filter,
         memberAccountIds,
       ).executeTakeFirst<{ readonly count: number | string }>(),
+      // A plain column read, not max(), so every dialect returns the time as ISO text.
+      applyManagedLogFilter(
+        this.database
+          .query()
+          .selectFrom<SubmissionRow>('mailSubmissions')
+          .select('updatedAt'),
+        filter,
+        memberAccountIds,
+      )
+        .orderBy('updatedAt', 'desc')
+        .limit(1)
+        .executeTakeFirst<{ readonly updatedAt: string }>(),
     ]);
     const items = rows.slice(0, limit).map(fromSubmissionRow);
     const last = items.at(-1);
@@ -195,6 +207,7 @@ export class MailSubmissionsStore {
       ...(rows.length > limit && last
         ? { nextCursor: encodeLogCursor(last) }
         : {}),
+      ...(latest ? { latestUpdatedAt: toIsoString(latest.updatedAt) } : {}),
     };
   }
 

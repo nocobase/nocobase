@@ -570,6 +570,8 @@ export interface MailPage<T> {
   readonly total?: number;
   readonly items: readonly T[];
   readonly nextCursor?: string;
+  /** When the most recently changed matching record last changed, as an ISO time; only the settings logs say. */
+  readonly latestUpdatedAt?: string;
 }
 
 export interface MailOperationContext {

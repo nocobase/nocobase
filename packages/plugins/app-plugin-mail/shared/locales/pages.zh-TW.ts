@@ -200,6 +200,7 @@ const pagesZhTW: MailPagesResource = {
         showAccounts: '檢視帳號',
         showSyncFailures: '檢視同步失敗',
         showSendFailures: '檢視傳送失敗',
+        dismiss: '關閉失敗提示',
       },
       notes: {
         certificateCheckOff:

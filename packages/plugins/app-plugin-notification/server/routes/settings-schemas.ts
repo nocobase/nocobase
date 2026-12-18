@@ -213,6 +213,10 @@ export const channelSchema: z.ZodType = z
       failed: z.number().int().min(0),
       pending: z.number().int().min(0),
       unknown: z.number().int().min(0),
+      lastFailedAt: z.iso.datetime().optional().meta({
+        description:
+          'When the latest failed delivery of the last 24 hours failed; absent when none failed.',
+      }),
     }),
     config: channelConfigSchema.optional().meta({
       description:

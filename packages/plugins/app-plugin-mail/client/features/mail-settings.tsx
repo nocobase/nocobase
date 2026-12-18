@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangle, BookOpen, Plus } from 'lucide-react';
+import { AlertTriangle, BookOpen, Plus, X } from 'lucide-react';
 import {
   useCallback,
   useState,
@@ -12,6 +12,10 @@ import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
 import { RefreshButton } from '../components/refresh-button.js';
 import { Button } from '../components/ui/button.js';
+import {
+  useDismissedFailures,
+  type MailFailureKind,
+} from '../hooks/use-dismissed-failures.js';
 import {
   MAIL_SETTINGS_TABS,
   type useMailSettings,
@@ -105,6 +109,19 @@ export function MailSettingsView<TExtra extends string>({
   const reauthorization = overview.data?.accounts.reauthorizationRequired ?? 0;
   const syncFailures = failures.data?.syncRuns ?? 0;
   const sendFailures = failures.data?.submissions ?? 0;
+  // A dismissed kind of failure stays out of the banner until one fails after the latest it showed; ISO times sort as text.
+  const [dismissed, setDismissed] = useDismissedFailures();
+  const latest = failures.data?.latest ?? {};
+  const shown = (kind: MailFailureKind, count: number) =>
+    count > 0 && !(latest[kind] && latest[kind] <= (dismissed[kind] ?? ''));
+  const showSyncFailures = shown('syncRuns', syncFailures);
+  const showSendFailures = shown('submissions', sendFailures);
+  const dismiss = (kinds: readonly MailFailureKind[]) =>
+    setDismissed(
+      Object.fromEntries(
+        kinds.flatMap((kind) => (latest[kind] ? [[kind, latest[kind]]] : [])),
+      ),
+    );
   const configuredProviders =
     overview.data?.providers.filter((item) => item.source === 'config') ?? [];
   const alerts = [
@@ -115,14 +132,14 @@ export function MailSettingsView<TExtra extends string>({
             '{{count}} accounts need reauthorization and will not sync or send until their members reconnect',
         })
       : null,
-    syncFailures
+    showSyncFailures
       ? t('pages.settings.alerts.syncFailures', {
           count: syncFailures,
           defaultValue:
             '{{count}} synchronizations failed in the last 24 hours',
         })
       : null,
-    sendFailures
+    showSendFailures
       ? t('pages.settings.alerts.sendFailures', {
           count: sendFailures,
           defaultValue: '{{count}} sends failed in the last 24 hours',
@@ -211,13 +228,14 @@ export function MailSettingsView<TExtra extends string>({
                 })}
               </Button>
             ) : null}
-            {syncFailures ? (
+            {showSyncFailures ? (
               <Button
-                onClick={() =>
+                onClick={() => {
+                  dismiss(['syncRuns']);
                   open('syncRuns', {
                     logs: { status: 'failed', window: 'day' },
-                  })
-                }
+                  });
+                }}
                 size='sm'
                 variant='outline'
               >
@@ -226,19 +244,32 @@ export function MailSettingsView<TExtra extends string>({
                 })}
               </Button>
             ) : null}
-            {sendFailures ? (
+            {showSendFailures ? (
               <Button
-                onClick={() =>
+                onClick={() => {
+                  dismiss(['submissions']);
                   open('submissions', {
                     logs: { status: 'failed', window: 'day' },
-                  })
-                }
+                  });
+                }}
                 size='sm'
                 variant='outline'
               >
                 {t('pages.settings.alerts.showSendFailures', {
                   defaultValue: 'View failed sends',
                 })}
+              </Button>
+            ) : null}
+            {showSyncFailures || showSendFailures ? (
+              <Button
+                aria-label={t('pages.settings.alerts.dismiss', {
+                  defaultValue: 'Dismiss failures',
+                })}
+                onClick={() => dismiss(['syncRuns', 'submissions'])}
+                size='icon-sm'
+                variant='ghost'
+              >
+                <X aria-hidden='true' />
               </Button>
             ) : null}
           </div>

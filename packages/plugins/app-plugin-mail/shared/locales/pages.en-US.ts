@@ -210,6 +210,7 @@ const pagesEnUS = {
         showAccounts: 'View accounts',
         showSyncFailures: 'View failed synchronizations',
         showSendFailures: 'View failed sends',
+        dismiss: 'Dismiss failures',
       },
       notes: {
         certificateCheckOff:

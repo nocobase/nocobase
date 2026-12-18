@@ -66,7 +66,7 @@ import {
   type SyncRunRow,
   type SyncStateRow,
 } from './rows.js';
-import { chunks, jsonOrNull, parseJson } from './serialization.js';
+import { chunks, jsonOrNull, parseJson, toIsoString } from './serialization.js';
 import { insertOutbox, upsertSyncState } from './sync-writes.js';
 
 export class MailSyncStore {
@@ -363,7 +363,7 @@ export class MailSyncStore {
     validateLogPagination(0, limit);
     const memberAccountIds = await accountIdsOfMember(this.accounts, filter);
     if (memberAccountIds?.length === 0) return { items: [], total: 0 };
-    const [rows, count] = await Promise.all([
+    const [rows, count, latest] = await Promise.all([
       applyLogCursor(
         applyManagedLogFilter(
           this.database
@@ -388,6 +388,18 @@ export class MailSyncStore {
         filter,
         memberAccountIds,
       ).executeTakeFirst<{ readonly count: number | string }>(),
+      // A plain column read, not max(), so every dialect returns the time as ISO text.
+      applyManagedLogFilter(
+        this.database
+          .query()
+          .selectFrom<SyncRunRow>('mailSyncRuns')
+          .select('updatedAt'),
+        filter,
+        memberAccountIds,
+      )
+        .orderBy('updatedAt', 'desc')
+        .limit(1)
+        .executeTakeFirst<{ readonly updatedAt: string }>(),
     ]);
     const items = rows.slice(0, limit).map(fromSyncRunRow);
     const last = items.at(-1);
@@ -397,6 +409,7 @@ export class MailSyncStore {
       ...(rows.length > limit && last
         ? { nextCursor: encodeLogCursor(last) }
         : {}),
+      ...(latest ? { latestUpdatedAt: toIsoString(latest.updatedAt) } : {}),
     };
   }
 

@@ -4,7 +4,13 @@ import {
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +24,18 @@ import { TemplateGuide } from '../../client/settings/template-guide.js';
 import type { NotificationPreferencesView } from '../../shared/preferences.js';
 
 const NS = '@nocobase/app-plugin-notification';
+
+// The failure banner remembers its dismissal per signed-in person.
+vi.mock(
+  import('@nocobase/app-plugin-authentication/client'),
+  async (original) => ({
+    ...(await original()),
+    useAuthentication: () =>
+      ({ session: { user: { id: 'admin' } } }) as ReturnType<
+        Awaited<ReturnType<typeof original>>['useAuthentication']
+      >,
+  }),
+);
 
 interface Call {
   readonly method: string;
@@ -630,6 +648,62 @@ describe('notification settings page', () => {
     expect(
       within(dialog).getByText('No source of phone numbers.'),
     ).toBeVisible();
+  });
+
+  it('keeps a dismissed failure banner hidden on every tab and visit until a delivery fails again', async () => {
+    localStorage.clear();
+    const failing = (failed: number, lastFailedAt: string) =>
+      channel({
+        last24h: { accepted: 1, failed, pending: 0, unknown: 0, lastFailedAt },
+      });
+    const channels = [failing(1, '2026-12-01T08:00:00.000Z')];
+    const answer = ({ path }: Call) =>
+      path === 'notifications/deliveries'
+        ? { data: [failed], meta: { total: 1 } }
+        : undefined;
+    const show = 'Show failed deliveries';
+    await renderSettings(['read'], channels, [], { answer });
+    expect(
+      await screen.findByText('1 delivery failed in the last 24 hours.'),
+    ).toBeVisible();
+
+    // Following the banner dismisses it: not on the log, nor back on the channels.
+    fireEvent.click(screen.getByRole('button', { name: show }));
+    expect(await screen.findByText('Mailbox unavailable')).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Failed' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Channels' }));
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Channels' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    );
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
+
+    // Nor on the next visit.
+    cleanup();
+    await renderSettings(['read'], channels, [], { answer });
+    expect(await screen.findByRole('button', { name: 'mail' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
+
+    // A newer failure brings it back with the count of the last 24 hours, and its close button dismisses it again.
+    channels[0] = failing(3, '2026-12-01T09:00:00.000Z');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(
+      await screen.findByText('3 deliveries failed in the last 24 hours.'),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: show })).toBeNull(),
+    );
+    cleanup();
+    await renderSettings(['read'], channels, [], { answer });
+    expect(await screen.findByRole('button', { name: 'mail' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
   });
 
   it("says what else uses an email channel's sender and refuses to delete it while they do", async () => {

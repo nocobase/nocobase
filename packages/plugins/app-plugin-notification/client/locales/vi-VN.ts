@@ -248,7 +248,8 @@ const viVN: LocaleResource<typeof enUS> = {
       'Cấu hình kênh thông báo "{{type}}" trong ứng dụng NocoBase này. Trước tiên xác nhận plugin cung cấp kênh đã được đăng ký, rồi đặt {{fields}} qua cấu hình ứng dụng. Ánh xạ bí mật rõ ràng từ môi trường triển khai và giữ thông tin xác thực ngoài kho mã. Sau đó liệt kê các tệp đã đổi và biến môi trường cần cho triển khai, giải thích cách khởi động lại, cách kiểm tra và tin nhắn thử gửi cho ai.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: '{{count}} lần gửi thất bại trong 24 giờ qua.',
+    failureSummary_one: '{{count}} lần gửi thất bại trong 24 giờ qua.',
+    failureSummary_other: '{{count}} lần gửi thất bại trong 24 giờ qua.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',

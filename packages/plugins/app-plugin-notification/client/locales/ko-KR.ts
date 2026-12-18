@@ -238,7 +238,8 @@ const koKR: LocaleResource<typeof enUS> = {
       '이 NocoBase 애플리케이션에서 "{{type}}" 알림 채널을 구성하세요. 먼저 이를 제공하는 플러그인이 등록되었는지 확인한 뒤 애플리케이션 구성으로 {{fields}}을(를) 설정하세요. 비밀 값은 배포 환경에서 명시적으로 매핑하고 자격 증명은 저장소 밖에 두세요. 끝나면 변경한 파일과 배포에 필요한 환경 변수를 나열하고, 재시작 방법, 테스트 방법, 테스트 메시지 수신자를 설명하세요.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: '최근 24시간 동안 {{count}}건의 발송이 실패했습니다.',
+    failureSummary_one: '최근 24시간 동안 {{count}}건의 발송이 실패했습니다.',
+    failureSummary_other: '최근 24시간 동안 {{count}}건의 발송이 실패했습니다.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',

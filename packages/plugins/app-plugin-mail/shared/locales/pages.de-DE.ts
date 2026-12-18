@@ -209,6 +209,7 @@ const pagesDeDE: MailPagesResource = {
         showAccounts: 'Konten anzeigen',
         showSyncFailures: 'Fehlgeschlagene Synchronisierungen anzeigen',
         showSendFailures: 'Fehlgeschlagene Sendevorgänge anzeigen',
+        dismiss: 'Fehlerhinweise schließen',
       },
       notes: {
         certificateCheckOff:
