@@ -87,6 +87,29 @@ import {
   tokenEndpointError,
 } from './auth.js';
 
+function skipDeletedFolder(
+  cursor: InitialCursor,
+  folderId: string,
+): MailProviderResult<MailProviderMessagePage> {
+  const folders = cursor.folders.filter((id) => id !== folderId);
+  const checkpoints = { ...cursor.checkpoints };
+  delete checkpoints[folderId];
+  return {
+    ok: true,
+    value: {
+      messages: [],
+      historyReady: cursor.phase === 'history',
+      nextCursor: encode({
+        ...cursor,
+        folders,
+        checkpoints,
+        nextLink: undefined,
+      }),
+      syncCursor: graphCursor({ folders, checkpoints }),
+    },
+  };
+}
+
 export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
   public readonly identity: MailProviderAccount['provider'];
   public readonly capabilities: MailProviderAdapter['capabilities'] =
@@ -352,14 +375,15 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
         cursor.nextLink ?? this.latestDeltaUrl(folderId),
         { signal: input.signal },
       );
-      if (!page.ok)
-        return [
-          'MICROSOFT_HTTP_400',
-          'MICROSOFT_HTTP_404',
-          'MICROSOFT_HTTP_410',
-        ].includes(page.error.code)
+      if (!page.ok) {
+        if (page.error.code === 'MICROSOFT_FOLDER_NOT_FOUND')
+          return skipDeletedFolder(cursor, folderId);
+        return ['MICROSOFT_SYNC_CURSOR_INVALID', 'MICROSOFT_HTTP_410'].includes(
+          page.error.code,
+        )
           ? invalidSyncCursor()
           : page;
+      }
       const nextLink = page.value['@odata.nextLink'];
       if (nextLink) {
         return {
@@ -430,14 +454,15 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
     const page = await this.request<GraphPage<GraphMessage>>(url, {
       signal: input.signal,
     });
-    if (!page.ok)
-      return [
-        'MICROSOFT_HTTP_400',
-        'MICROSOFT_HTTP_404',
-        'MICROSOFT_HTTP_410',
-      ].includes(page.error.code)
+    if (!page.ok) {
+      if (page.error.code === 'MICROSOFT_FOLDER_NOT_FOUND')
+        return skipDeletedFolder(cursor, folderId);
+      return ['MICROSOFT_SYNC_CURSOR_INVALID', 'MICROSOFT_HTTP_410'].includes(
+        page.error.code,
+      )
         ? invalidSyncCursor()
         : page;
+    }
     const normalized = await this.normalizePage(
       page.value.value ?? [],
       input.signal,
@@ -528,19 +553,32 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
     const page = await this.request<GraphPage<GraphMessage>>(requestUrl, {
       signal: input.signal,
     });
-    if (!page.ok)
-      return [
-        'MICROSOFT_HTTP_400',
-        'MICROSOFT_HTTP_404',
-        'MICROSOFT_HTTP_410',
-      ].includes(page.error.code)
-        ? failure(
-            'MICROSOFT_SYNC_CURSOR_INVALID',
-            'Microsoft delta cursor expired; a new initial sync is required.',
-            'provider',
-            false,
-          )
+    if (!page.ok) {
+      if (page.error.code === 'MICROSOFT_FOLDER_NOT_FOUND') {
+        const remaining = folders.filter((id) => id !== folderId);
+        const checkpoints = { ...cursor.checkpoints };
+        delete checkpoints[folderId];
+        const hasMore = index < remaining.length;
+        return {
+          ok: true,
+          value: {
+            messages: [],
+            deletedProviderMessageIds: [],
+            hasMore,
+            nextCursor: graphCursor({
+              folders: remaining,
+              checkpoints,
+              folderIndex: hasMore ? index : 0,
+            }),
+          },
+        };
+      }
+      return ['MICROSOFT_SYNC_CURSOR_INVALID', 'MICROSOFT_HTTP_410'].includes(
+        page.error.code,
+      )
+        ? invalidSyncCursor()
         : page;
+    }
     const normalized = await this.normalizePage(
       page.value.value ?? [],
       input.signal,

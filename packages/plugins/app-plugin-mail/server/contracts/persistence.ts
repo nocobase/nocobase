@@ -108,6 +108,8 @@ export interface MailSyncMailboxTaskPayload {
 }
 
 export interface MailScheduledSendTaskPayload {
+  readonly retry?: number;
+  readonly eventId?: string;
   readonly version: 1;
   readonly submissionId: string;
 }
@@ -512,6 +514,10 @@ export interface MailStore {
     submissionId: string,
   ): Promise<MailScheduledSubmission | undefined>;
   clearScheduledSubmission(submissionId: string): Promise<void>;
+  retryScheduledSubmission(
+    payload: MailScheduledSendTaskPayload,
+    availableAt: string,
+  ): Promise<void>;
   failScheduledSubmission(
     submissionId: string,
     error: MailProviderError,

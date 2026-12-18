@@ -457,9 +457,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           legacyOffset = undefined;
           upperUid = selected.at(-1) ? (selected.at(-1) as number) - 1 : 0;
           if (since && selected.length) {
-            const matching = await (
-              await this.imap()
-            ).search({ uid: selected.join(','), since }, { uid: true });
+            const matching = await this.searchUids(
+              await this.imap(),
+              { uid: selected.join(','), since },
+              input.signal,
+            );
             const matchingIds = new Set(
               Array.isArray(matching) ? matching : [],
             );
@@ -495,9 +497,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
             }
           } else {
             const start = Math.max(1, maxUid - remaining + 1);
-            const result = await (
-              await this.imap()
-            ).search({ uid: rangeFor(start, maxUid) }, { uid: true });
+            const result = await this.searchUids(
+              await this.imap(),
+              { uid: rangeFor(start, maxUid) },
+              input.signal,
+            );
             selected = Array.isArray(result)
               ? [...result].sort((left, right) => right - left)
               : [];
@@ -1762,12 +1766,23 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     client: ImapFlow,
     query: SearchObject,
     signal?: AbortSignal,
-  ): Promise<number[] | false | undefined> {
+  ): Promise<number[]> {
     const selected = client.mailbox;
     try {
-      return await client.search(query, { uid: true });
+      const uids = await client.search(query, { uid: true });
+      if (Array.isArray(uids)) return uids;
+      // ImapFlow reports a line overflow on the connection and resolves SEARCH with false.
+      throw Object.assign(new Error('IMAP SEARCH did not complete.'), {
+        code: 'IMAP_SEARCH_FAILED',
+        serverResponseCode: 'UNAVAILABLE',
+      });
     } catch (error) {
-      if (!selected || (error as { code?: string })?.code !== 'LineTooLarge')
+      throwIfAborted(signal);
+      if (
+        !selected ||
+        (client.usable !== false &&
+          (error as { code?: string })?.code !== 'LineTooLarge')
+      )
         throw error;
       this.closeImap();
       const replacement = await this.imap();

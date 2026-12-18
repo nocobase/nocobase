@@ -827,6 +827,12 @@ export class DatabaseMailStore implements MailStore {
     return this.submissions.clearScheduledSubmission(submissionId);
   }
 
+  public async retryScheduledSubmission(
+    payload: Parameters<MailStore['retryScheduledSubmission']>[0],
+    availableAt: string,
+  ): Promise<void> {
+    return this.submissions.retryScheduledSubmission(payload, availableAt);
+  }
   public async failScheduledSubmission(
     submissionId: string,
     error: MailProviderError,

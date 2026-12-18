@@ -165,7 +165,11 @@ vi.mock('imapflow', () => {
         },
       };
     }
-    public on(): void {}
+    public usable = true;
+    private onError?: (error: Error) => void;
+    public on(event: string, listener: (error: Error) => void): void {
+      if (event === 'error') this.onError = listener;
+    }
     public async connect(): Promise<void> {
       if (!server.allowNetwork)
         throw new Error('Migration must not connect to IMAP');
@@ -174,6 +178,7 @@ vi.mock('imapflow', () => {
       server.logouts += 1;
     }
     public close(): void {
+      this.usable = false;
       server.closes += 1;
     }
     public async status(path: string): Promise<unknown> {
@@ -228,10 +233,17 @@ vi.mock('imapflow', () => {
       emailId?: string;
       header?: Record<string, string | boolean>;
       or?: { emailId?: string; header?: Record<string, string | boolean> }[];
-    }): Promise<number[]> {
+    }): Promise<number[] | false> {
       await this.exec('UID SEARCH', []);
-      const result = server.onSearch?.();
-      if (result !== undefined) return result as number[];
+      let result;
+      try {
+        result = server.onSearch?.();
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'LineTooLarge') throw error;
+        this.onError?.(error as Error);
+        return false;
+      }
+      if (result !== undefined) return result;
       const folder = this.selected();
       const identities =
         query.or ?? (query.emailId || query.header ? [query] : []);
@@ -3052,6 +3064,10 @@ describe('IMAP final scope and mutation safety', () => {
     };
     await sync();
     expect(await messages()).toHaveLength(1);
+    server.folders.get('INBOX')!.uidNext += 10000;
+    deliver('INBOX', { raw: raw('<later@example.com>'), emailId: 'LATER' });
+    await sync({ mode: 'incremental' });
+    expect(await messages()).toHaveLength(2);
   });
   it('does not authorize cleanup from an incomplete final SEARCH', async () => {
     server.capabilities.add('OBJECTID');
@@ -3833,6 +3849,9 @@ describe('IMAP selected-copy move and durable protection', () => {
       .where('status', '=', 'pending')
       .execute();
     await sync({ mode: 'incremental' });
+    expect(await messages()).toContainEqual(
+      expect.objectContaining({ id: original.id, note: 'Keep my note' }),
+    );
     expect(
       (await messages())
         .find((item) => item.id === original.id)

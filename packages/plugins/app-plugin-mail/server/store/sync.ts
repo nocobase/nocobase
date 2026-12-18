@@ -696,6 +696,8 @@ export class MailSyncStore {
         const kept = new Set(
           messages.map((message) => message.providerMessageId),
         );
+        // Decide move protection once for both copy imports and invalidations.
+        const moveCutoff = Date.now() - 300_000;
         await upsertImapMessages(
           connection.query,
           input.run.accountId,
@@ -704,6 +706,8 @@ export class MailSyncStore {
             (copy) => copy.flagsOnly || kept.has(copy.providerMessageId),
           ),
           input.run.id,
+          moveCutoff,
+          imap.changes,
           preserveUpdatedAfter,
         );
         await applyImapLocationChanges(
@@ -711,6 +715,7 @@ export class MailSyncStore {
           input.run.accountId,
           imap.changes,
           input.run.id,
+          moveCutoff,
         );
       } else {
         await upsertMessages(

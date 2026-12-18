@@ -26,6 +26,7 @@ import {
 } from '../../shared/mail.js';
 import {
   type MailScheduledSubmission,
+  type MailScheduledSendTaskPayload,
   type MailStore,
   type MailStoredSubmission,
 } from '../contracts/persistence.js';
@@ -429,6 +430,45 @@ export class MailSubmissionsStore {
       .set({ requestedBy: null, composeInput: null })
       .where('id', '=', submissionId)
       .execute();
+  }
+
+  public async retryScheduledSubmission(
+    { submissionId, retry = 0, eventId }: MailScheduledSendTaskPayload,
+    availableAt: string,
+  ): Promise<void> {
+    const key = `retry-send:${submissionId}:${eventId ?? 'legacy'}`;
+    await this.database.transaction(async ({ query }) => {
+      // Serialize duplicate deliveries before checking the parent event's retry.
+      const pending = await query
+        .updateTable<SubmissionRow>('mailSubmissions')
+        .set({ updatedAt: new Date().toISOString() })
+        .where('id', '=', submissionId)
+        .where('status', '=', 'pending')
+        .execute();
+      if (pending.updatedCount !== 1) return;
+      if (
+        await query
+          .selectFrom('mailOutbox')
+          .select('id')
+          .where('deduplicationKey', '=', key)
+          .executeTakeFirst()
+      )
+        return;
+      await query
+        .insertInto<OutboxRow>('mailOutbox')
+        .values({
+          id: randomUUID(),
+          type: 'sendScheduledMail',
+          aggregateId: submissionId,
+          deduplicationKey: key,
+          payload: { version: 1, submissionId, retry: retry + 1 },
+          status: 'pending',
+          attempts: 0,
+          availableAt,
+          createdAt: new Date().toISOString(),
+        })
+        .execute();
+    });
   }
 
   public async failScheduledSubmission(

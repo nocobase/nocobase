@@ -113,11 +113,12 @@ export class MailRuntime implements MailOutboxPublisher, MailRuntimeService {
     const send = new SendMailOperation({ ...options, outbox: this });
     const sendScheduledMail = createSendScheduledMailJob(
       async (payload: MailScheduledSendTaskPayload): Promise<void> => {
-        const scheduled = await options.store.getScheduledSubmission(
-          payload.submissionId,
-        );
-        if (!scheduled || scheduled.submission.status !== 'pending') return;
+        let scheduled;
         try {
+          scheduled = await options.store.getScheduledSubmission(
+            payload.submissionId,
+          );
+          if (!scheduled || scheduled.submission.status !== 'pending') return;
           await send.execute({ actorId: scheduled.actorId }, scheduled.input, {
             scheduledDelivery: true,
           });
@@ -132,24 +133,34 @@ export class MailRuntime implements MailOutboxPublisher, MailRuntimeService {
             },
             'Scheduled Mail submission failed.',
           );
-          if (!(error instanceof MailError)) throw error;
+          // A queue may run each job only once. Retry through the durable mail outbox.
+          const transient = !(error instanceof MailError);
+          const delay = [1000, 10000, 60000][payload.retry ?? 0];
+          if (transient && delay !== undefined) {
+            await options.store.retryScheduledSubmission(
+              payload,
+              new Date(Date.now() + delay).toISOString(),
+            );
+            return;
+          }
           await options.store.failScheduledSubmission(payload.submissionId, {
             code:
               error instanceof MailError && error.status === 'INVALID_ARGUMENT'
                 ? error.reason
                 : 'MAIL_SCHEDULED_SEND_FAILED',
             message:
-              error instanceof Error
+              !transient && error instanceof Error
                 ? error.message
                 : 'The scheduled message could not be sent.',
-            category: 'content',
-            retryable: false,
+            category: transient ? 'unknown' : 'content',
+            retryable: transient,
           });
-          notifyMailMessageChange(
-            options.messageChangeNotifier,
-            scheduled.actorId,
-            options.logger,
-          );
+          if (scheduled)
+            notifyMailMessageChange(
+              options.messageChangeNotifier,
+              scheduled.actorId,
+              options.logger,
+            );
         }
       },
     );

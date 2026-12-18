@@ -1600,6 +1600,59 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     );
   });
 
+  it('bounds scheduled retries and deduplicates repeated delivery of a failed job', async () => {
+    executor = await InlineJobExecutor.ready();
+    const sendMessage = vi.fn(baseAdapter().sendMessage);
+    const adapters = resolver({ ...baseAdapter(), sendMessage });
+    runtime = createMailRuntime({ store, adapters, executor });
+    const service = new DefaultMailService({
+      store,
+      adapters,
+      outbox: { kick: vi.fn() },
+    });
+    const scheduledAt = new Date(Date.now() + 60000).toISOString();
+    const scheduled = await service.sendMessage(
+      { actorId: 'user-1' },
+      {
+        accountId: ACCOUNT_ID,
+        identityId: IDENTITY_ID,
+        to: [{ address: 'recipient@example.com' }],
+        subject: 'Retries',
+        text: 'body',
+        scheduledAt,
+        idempotencyKey: 'bounded',
+      },
+    );
+    vi.spyOn(store, 'claimSubmission').mockRejectedValue(
+      new Error('temporary failure'),
+    );
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const events = await store.claimOutbox(
+        '2098-01-01T00:00:00.000Z',
+        randomUUID(),
+        '2099-01-01T00:00:00.000Z',
+        10,
+      );
+      expect(events).toHaveLength(1);
+      const event = events[0];
+      await store.releaseOutbox(
+        event.id,
+        event.leaseToken!,
+        new Date().toISOString(),
+      );
+      await runtime.publishPending();
+      if (!attempt)
+        await store.retryScheduledSubmission(
+          { version: 1, submissionId: scheduled.id, eventId: event.id },
+          scheduledAt,
+        );
+    }
+    expect(
+      (await store.getScheduledSubmission(scheduled.id))?.submission,
+    ).toMatchObject({ status: 'failed', error: { retryable: true } });
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it('runs a due scheduled message on the memory jobs backend once started', async () => {
     const storagePath = await mkdtemp(join(tmpdir(), 'mail-jobs-'));
     const jobs = createJobExecutorService(undefined, {
@@ -1652,6 +1705,10 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         new Date().toISOString(),
       );
 
+      // This executor runs a job once. A transient pre-claim failure needs another outbox event.
+      const claim = vi
+        .spyOn(store, 'claimSubmission')
+        .mockRejectedValueOnce(new Error('temporary database failure'));
       // The relay only submits the task; the executor runs it after publishing returns.
       await vi.waitFor(
         async () => {
@@ -1670,6 +1727,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         { timeout: 15000 },
       );
 
+      expect(claim).toHaveBeenCalledTimes(2);
       await runtime.close();
       await expect(
         memoryExecutor.addJob(
