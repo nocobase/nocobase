@@ -52,7 +52,9 @@ const zhCN: ConfigClientResource = {
       hintNoUploads:
         '填写以 / 开头的 public/ 路径或 https:// 链接。上传图片需要配置默认文件存储磁盘。',
       darkPreview: '暗底预览',
-      watermarkRule: '未配置自定义 Logo 时默认开启，自定义 Logo 后自动关闭',
+      watermarkBuiltin: '默认：内置 NocoBase 水印',
+      watermarkNone: '留空：不显示水印',
+      watermarkHide: '不显示水印',
       fallbacks: {
         dark: '未设置（默认使用浅色 Logo）',
         mark: '未设置（默认使用浅色 Logo）',
@@ -71,7 +73,7 @@ const zhCN: ConfigClientResource = {
       appTitle: '应用名称',
       favicon: '浏览器标签图标',
       imagePlaceholder: '/logo.svg 或 https://…',
-      watermark: '显示品牌水印',
+      watermark: '品牌水印',
       logos: {
         light: '浅色 Logo',
         dark: '深色 Logo',

@@ -53,3 +53,13 @@ export function resolveLogo(value: {
     markDark: value.markDark || value.mark || value.dark || base,
   };
 }
+
+/**
+ * What the shell draws behind the content, by the Default template's rule (`readWatermark` in its
+ * `client/lib/shell-config.ts`): left out (or `true`, from earlier versions), the NocoBase watermark (`builtin`); an
+ * image address, that image; empty (or `false`), none.
+ */
+export function resolveWatermark(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === true) return 'builtin';
+  return imageUrl(value) || undefined;
+}

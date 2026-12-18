@@ -67,7 +67,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.white-label",
     "title": "An operator brands the application with its own logo, title and icon",
-    "expected": "After app.title, app.logo and app.favicon are configured, the expanded sidebar, the collapsed sidebar, the sign-in page and the browser tab show the configured title, logo, square mark and icon from the first paint, a link to the application shared elsewhere previews the square mark, the NocoBase background geometry and the sign-in page's NocoBase panel are gone, and a logo that fails to load gives way to the title."
+    "expected": "After app.title, app.logo and app.favicon are configured, the expanded sidebar, the collapsed sidebar, the sign-in page and the browser tab show the configured title, logo, square mark and icon from the first paint, a link to the application shared elsewhere previews the square mark, the sign-in page's NocoBase panel is gone while the background watermark follows app.watermark alone, and a logo that fails to load gives way to the title."
   },
   {
     "key": "application.settings-menu-style",

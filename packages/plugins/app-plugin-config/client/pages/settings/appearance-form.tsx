@@ -11,9 +11,8 @@ import {
   CardTitle,
 } from '#components/ui/card';
 import { Input } from '#components/ui/input';
-import { Switch } from '#components/ui/switch';
 
-import type { Translate } from '../../lib/format.js';
+import { currentValue, type Translate } from '../../lib/format.js';
 import {
   ChoiceCard,
   ModeThumbnail,
@@ -21,7 +20,8 @@ import {
   SidebarThumbnail,
 } from './choice-cards.js';
 import { fieldsOf, type Field, type SettingsFormProps } from './fields.js';
-import { imageUrl, resolveLogo } from './brand-images.js';
+import { imageUrl, resolveLogo, resolveWatermark } from './brand-images.js';
+import { BrandMark } from './brand-mark.js';
 import { ImageField, type Uploads } from './image-field.js';
 import { Preview } from './preview.js';
 import { FieldHeader } from './setting-field.js';
@@ -62,7 +62,7 @@ export function AppearanceForm({
   const field = fieldsOf(props);
   const title = field('app.title');
   const favicon = field('app.favicon');
-  const watermark = field('app.watermark');
+  const watermark = withUnsavedReset(field('app.watermark'), props.onDraft);
   const scheme = field('app.defaultColorScheme');
   const theme = field('app.defaultTheme');
   const sidebar = field('layout.sidebarVariant');
@@ -77,8 +77,8 @@ export function AppearanceForm({
   const themes = (theme.item?.enum ?? []).filter(
     (value): value is string => typeof value === 'string',
   );
-  // What the Default template's shell uses while a setting is empty: the first preset the server allows, the watermark
-  // unless a logo of the application's own replaces the NocoBase mark, and each logo falling back as the shell's do.
+  // What the Default template's shell uses while a setting is empty: the first preset the server allows, and each logo
+  // falling back as the shell's do.
   const defaultTheme = themes[0] ?? 'default';
   const logoShorthand = field('app.logo');
   const single = imageUrl(logoShorthand.value);
@@ -96,8 +96,7 @@ export function AppearanceForm({
   const footerFields = [footerTitle, footerSubtitle, footerHref];
   const footerShorthand = field('layout.sidebarFooter');
   const hasFooterFields = footerFields.some((footer) => footer.item);
-  const showsWatermark =
-    typeof watermark.value === 'boolean' ? watermark.value : !logo;
+  const shownWatermark = resolveWatermark(watermark.value);
   // Every change the save bar would save, the default language included.
   const unsaved = Object.keys(props.drafts).length > 0;
   const imagePlaceholder = t('clientPanel.brand.imagePlaceholder');
@@ -119,7 +118,7 @@ export function AppearanceForm({
           entry={text(entry.value) || 'sidebar'}
           footerTitle={text(footerTitle.value).trim()}
           footerSubtitle={text(footerSubtitle.value).trim()}
-          watermark={showsWatermark}
+          watermark={shownWatermark}
           logo={logo}
           unsaved={unsaved}
           t={t}
@@ -146,9 +145,17 @@ export function AppearanceForm({
               : t('clientPanel.brand.hintNoUploads')
           }
         >
-          {hasLogoFields ? (
-            <div className='grid gap-4 sm:grid-cols-2'>
-              {LOGOS.map((name) => (
+          {!hasLogoFields && logoShorthand.item && (
+            <ShorthandNote
+              field={logoShorthand}
+              setting={t('clientPanel.brand.logo')}
+              t={t}
+            />
+          )}
+          {/* The brand's six images in one grid: the logos, then the browser tab icon and the watermark. */}
+          <div className='grid gap-4 sm:grid-cols-2' data-brand-images>
+            {hasLogoFields &&
+              LOGOS.map((name) => (
                 <ImageField
                   key={name}
                   field={logos[name]}
@@ -166,35 +173,28 @@ export function AppearanceForm({
                   t={t}
                 />
               ))}
-            </div>
-          ) : (
-            logoShorthand.item && (
-              <ShorthandNote
-                field={logoShorthand}
-                setting={t('clientPanel.brand.logo')}
-                t={t}
-              />
-            )
-          )}
-          {(favicon.item || watermark.item) && (
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <ImageField
-                field={favicon}
-                label={t('clientPanel.brand.favicon')}
-                placeholder={imagePlaceholder}
-                tag='Favicon'
-                uploads={uploads}
-                t={t}
-              />
-              <SwitchField
-                field={watermark}
-                checked={showsWatermark}
-                label={t('clientPanel.brand.watermark')}
-                description={t('clientPanel.brand.watermarkRule')}
-                t={t}
-              />
-            </div>
-          )}
+            <ImageField
+              field={favicon}
+              label={t('clientPanel.brand.favicon')}
+              placeholder={imagePlaceholder}
+              tag='Favicon'
+              uploads={uploads}
+              t={t}
+            />
+            <ImageField
+              field={watermark}
+              label={t('clientPanel.brand.watermark')}
+              placeholder={
+                shownWatermark === 'builtin'
+                  ? t('clientPanel.brand.watermarkBuiltin')
+                  : t('clientPanel.brand.watermarkNone')
+              }
+              builtin={<BrandMark className='size-full text-[#002ad1]' />}
+              clearLabel={t('clientPanel.brand.watermarkHide')}
+              uploads={uploads}
+              t={t}
+            />
+          </div>
         </Card>
 
         <Card
@@ -338,6 +338,25 @@ export function AppearanceForm({
   );
 }
 
+/**
+ * The watermark's way back to the built-in one, from a change not saved yet as well as from a stored value: emptied by
+ * mistake, it would otherwise take Discard, which drops every other change too.
+ */
+function withUnsavedReset(
+  field: Field,
+  onDraft: SettingsFormProps['onDraft'],
+): Field {
+  if (
+    field.reset ||
+    !field.editable ||
+    !field.item ||
+    field.draft?.op !== 'set'
+  )
+    return field;
+  if (resolveWatermark(currentValue(field.item)) !== 'builtin') return field;
+  return { ...field, reset: () => onDraft(field.path, undefined) };
+}
+
 function Card({
   title,
   description,
@@ -419,45 +438,6 @@ function TextField({
         disabled={!field.editable}
         onChange={(event) => field.set(event.target.value)}
       />
-    </div>
-  );
-}
-
-/** A switch right after its name, with the rule the application follows while it is not set below. */
-function SwitchField({
-  field,
-  checked,
-  label,
-  description,
-  t,
-}: {
-  readonly field: Field;
-  /** What the application shows, which an empty setting decides by a rule of its own. */
-  readonly checked: boolean;
-  readonly label: string;
-  readonly description: string;
-  readonly t: Translate;
-}): ReactElement | null {
-  const id = useId();
-  // A setting the application does not offer has no item, and no control either.
-  if (!field.item) return null;
-  return (
-    <div data-path={field.path} className='min-w-0 space-y-1.5'>
-      <FieldHeader
-        field={field}
-        label={label}
-        htmlFor={id}
-        control={
-          <Switch
-            id={id}
-            checked={checked}
-            disabled={!field.editable}
-            onCheckedChange={(next) => field.set(next)}
-          />
-        }
-        t={t}
-      />
-      <p className='text-xs text-muted-foreground'>{description}</p>
     </div>
   );
 }

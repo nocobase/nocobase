@@ -4,9 +4,15 @@
  * the sidebar and the browser tab will show.
  */
 import { ApiClientError } from '@nocobase/app-client';
-import { CircleAlert, ImageIcon, Upload } from 'lucide-react';
+import { CircleAlert, ImageIcon, ImageOff, Upload, X } from 'lucide-react';
 import { cn } from 'cn';
-import { useId, useRef, useState, type ReactElement } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
@@ -44,6 +50,8 @@ export function ImageField({
   placeholder,
   dark = false,
   tag,
+  builtin,
+  clearLabel,
   uploads,
   t,
 }: {
@@ -53,6 +61,16 @@ export function ImageField({
   /** The image is meant for the dark scheme, and is drawn on a dark ground. */
   readonly dark?: boolean;
   readonly tag?: string;
+  /**
+   * The picture of the image the setting shows while it names none (left out, or `true` from earlier versions), such
+   * as the built-in watermark.
+   */
+  readonly builtin?: ReactNode;
+  /**
+   * Where an empty address means no image rather than the default: what the button that empties it is called. An
+   * emptied input empties the setting as well.
+   */
+  readonly clearLabel?: string;
   readonly uploads: Uploads;
   readonly t: Translate;
 }): ReactElement | null {
@@ -69,6 +87,11 @@ export function ImageField({
   const invalid = value.trim() !== '' && !url;
   const src = imageSrc(url);
   const broken = !!src && failed === src;
+  const usesBuiltin =
+    builtin !== undefined &&
+    (field.value === undefined || field.value === null || field.value === true);
+  const clearable =
+    clearLabel !== undefined && field.editable && (usesBuiltin || value !== '');
   const message = uploadError
     ? uploadError
     : invalid
@@ -107,7 +130,15 @@ export function ImageField({
     <div
       data-path={field.path}
       data-image-state={
-        invalid ? 'invalid' : broken ? 'failed' : src ? 'image' : 'empty'
+        invalid
+          ? 'invalid'
+          : broken
+            ? 'failed'
+            : src
+              ? 'image'
+              : usesBuiltin
+                ? 'builtin'
+                : 'empty'
       }
       className='min-w-0 space-y-1.5'
     >
@@ -132,24 +163,46 @@ export function ImageField({
               onError={() => setFailed(src)}
               onLoad={() => setFailed(undefined)}
             />
+          ) : usesBuiltin ? (
+            builtin
+          ) : clearLabel !== undefined ? (
+            <ImageOff aria-hidden className='size-4 opacity-60' />
           ) : (
             <ImageIcon aria-hidden className='size-4 opacity-60' />
           )}
         </span>
         <div className='flex min-w-0 flex-1'>
-          <Input
-            id={id}
-            value={value}
-            placeholder={placeholder}
-            disabled={!field.editable}
-            aria-invalid={invalid || broken || undefined}
-            aria-describedby={message ? messageId : undefined}
-            onChange={(event) => {
-              setUploadError(undefined);
-              field.set(event.target.value);
-            }}
-            className='min-w-0 rounded-r-none'
-          />
+          <div className='relative min-w-0 flex-1'>
+            <Input
+              id={id}
+              value={value}
+              placeholder={placeholder}
+              disabled={!field.editable}
+              aria-invalid={invalid || broken || undefined}
+              aria-describedby={message ? messageId : undefined}
+              onChange={(event) => {
+                setUploadError(undefined);
+                const next = event.target.value;
+                if (clearLabel !== undefined && !next.trim()) field.clear();
+                else field.set(next);
+              }}
+              className={cn('min-w-0 rounded-r-none', clearable && 'pr-8')}
+            />
+            {clearable && (
+              <button
+                type='button'
+                aria-label={`${clearLabel}: ${label}`}
+                title={clearLabel}
+                onClick={() => {
+                  setUploadError(undefined);
+                  field.clear();
+                }}
+                className='absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'
+              >
+                <X aria-hidden className='size-3.5' />
+              </button>
+            )}
+          </div>
           <Button
             type='button'
             variant='outline'

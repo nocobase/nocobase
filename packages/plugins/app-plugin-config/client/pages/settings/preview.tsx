@@ -3,7 +3,7 @@
  * icon and the title. Its light and dark colors are the Default template's own, fixed rather than tokens, so either
  * scheme can be looked at whatever scheme the page itself is in.
  */
-import { Bell, Box, Globe, Settings } from 'lucide-react';
+import { Bell, Globe, Settings } from 'lucide-react';
 import { cn } from 'cn';
 import {
   useState,
@@ -22,6 +22,7 @@ import {
 
 import type { Translate } from '../../lib/format.js';
 import { imageSrc, type ResolvedLogo } from './brand-images.js';
+import { BrandMark } from './brand-mark.js';
 
 /** The Default template's light and dark colors: the page, its surfaces, lines, text and brand. */
 const PALETTES = {
@@ -88,7 +89,8 @@ export function Preview({
   readonly entry: string;
   readonly footerTitle: string;
   readonly footerSubtitle: string;
-  readonly watermark: boolean;
+  /** `builtin` for the NocoBase watermark, an image address, or undefined for none. */
+  readonly watermark: string | undefined;
   readonly logo: ResolvedLogo | undefined;
   readonly unsaved: boolean;
   readonly t: Translate;
@@ -321,20 +323,44 @@ export function Preview({
                 ))}
               </div>
             </div>
-            {watermark && (
-              <Box
-                aria-hidden
-                data-preview-watermark
+            {watermark === 'builtin' ? (
+              <span
+                data-preview-watermark='builtin'
                 className={cn(
-                  'pointer-events-none absolute top-8 right-3 size-24 opacity-10',
+                  'pointer-events-none absolute top-8 right-3 w-24 opacity-10',
                   colors.watermark,
                 )}
-              />
-            )}
+              >
+                <BrandMark className='w-full' />
+              </span>
+            ) : watermark ? (
+              <WatermarkImage src={imageSrc(watermark)} />
+            ) : null}
           </div>
         </figure>
       </CardContent>
     </UiCard>
+  );
+}
+
+/** An image of the application's own as the shell's `BrandWatermark` draws it, left out when it does not load. */
+function WatermarkImage({
+  src,
+}: {
+  readonly src: string;
+}): ReactElement | null {
+  const [failed, setFailed] = useState<string>();
+  if (failed === src) return null;
+  return (
+    <img
+      src={src}
+      alt=''
+      aria-hidden='true'
+      draggable={false}
+      data-preview-watermark='image'
+      onError={() => setFailed(src)}
+      className='pointer-events-none absolute top-8 right-3 size-24 object-contain object-right-top opacity-15 select-none'
+    />
   );
 }
 

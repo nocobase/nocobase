@@ -55,7 +55,9 @@ const enUS = {
       hintNoUploads:
         'Enter a path starting with / under public/ or an https:// link. Uploading needs a default file storage disk.',
       darkPreview: 'Dark preview',
-      watermarkRule: 'On by default until you set a logo of your own, then off',
+      watermarkBuiltin: 'Default: the built-in NocoBase watermark',
+      watermarkNone: 'Empty: no watermark',
+      watermarkHide: 'Hide the watermark',
       fallbacks: {
         dark: 'Not set: uses the light logo',
         mark: 'Not set: uses the light logo',
@@ -75,7 +77,7 @@ const enUS = {
       appTitle: 'Application title',
       favicon: 'Browser tab icon',
       imagePlaceholder: '/logo.svg or https://…',
-      watermark: 'Show the brand watermark',
+      watermark: 'Brand watermark',
       logos: {
         light: 'Logo (light mode)',
         dark: 'Logo (dark mode)',

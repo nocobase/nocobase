@@ -362,7 +362,7 @@ describe('application config', () => {
         'client.app.logo.mark': 'https://cdn.example.com/mark.png',
         'client.app.logo.markDark': 'data:image/svg+xml,<svg/>',
         'client.app.favicon': '/icon.png',
-        'client.app.watermark': false,
+        'client.app.watermark': '/api/config/appearance/assets/w.png',
         'client.personalSettings.openMode': 'dialog',
         'client.systemSettings.entry': 'header',
         // The sidebar footer's own text, which only Professional and Enterprise applications declare.
@@ -427,7 +427,7 @@ describe('application config', () => {
       ])
         expect(config.canWriteToStore(path)).toBe(false);
       for (const [path, value] of Object.entries({
-        'client.app.watermark': 'no',
+        'client.app.watermark': 'watermark.svg',
         'client.app.defaultTheme': 'unknown',
         'client.app.defaultColorScheme': 'unknown',
         'client.app.logo.light': 'javascript:alert(1)',

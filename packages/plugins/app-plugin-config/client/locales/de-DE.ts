@@ -62,8 +62,9 @@ const deDE: ConfigClientResource = {
       hintNoUploads:
         'Geben Sie einen mit / beginnenden Pfad unter public/ oder einen https://-Link ein. Zum Hochladen ist ein Standard-Speicherdatenträger nötig.',
       darkPreview: 'Dunkle Vorschau',
-      watermarkRule:
-        'Standardmäßig an, bis Sie ein eigenes Logo festlegen, dann aus',
+      watermarkBuiltin: 'Standard: integriertes NocoBase-Wasserzeichen',
+      watermarkNone: 'Leer: kein Wasserzeichen',
+      watermarkHide: 'Wasserzeichen ausblenden',
       fallbacks: {
         dark: 'Nicht gesetzt: verwendet das helle Logo',
         mark: 'Nicht gesetzt: verwendet das helle Logo',
@@ -84,7 +85,7 @@ const deDE: ConfigClientResource = {
       appTitle: 'Anwendungstitel',
       favicon: 'Browser-Tab-Symbol',
       imagePlaceholder: '/logo.svg oder https://…',
-      watermark: 'Marken-Wasserzeichen anzeigen',
+      watermark: 'Marken-Wasserzeichen',
       logos: {
         light: 'Logo (heller Modus)',
         dark: 'Logo (dunkler Modus)',

@@ -652,7 +652,7 @@ it('offers the way back to a default on the label row of every kind of field', a
   for (const label of [
     'Application title',
     'Logo (light mode)',
-    'Show the brand watermark',
+    'Brand watermark',
     'Sidebar style',
     'System settings entry',
   ]) {
@@ -675,6 +675,106 @@ it('offers the way back to a default on the label row of every kind of field', a
     sidebarVariant: null,
     systemSettingsEntry: null,
   });
+});
+
+it('lays the six brand images out alike and keeps the built-in watermark, an image of its own, or none apart', async () => {
+  const items = [...BRAND.slice(0, -1), leaf('client.app.watermark')];
+  const api = await open(
+    ({ method, path }) =>
+      method === 'GET'
+        ? { data: view(items, { uploadsEnabled: true }) }
+        : path === 'config/appearance/assets'
+          ? Response.json(
+              { data: { url: '/api/config/appearance/assets/w.png' } },
+              { status: 201 },
+            )
+          : { data: { ...view(items), takesEffect: 'now' } },
+    { app: { basePath: '/main/' } },
+  );
+  const watermark = await screen.findByRole('textbox', {
+    name: 'Brand watermark',
+  });
+  // One grid of six image fields, the watermark last, and no switch.
+  const grid = document.querySelector('[data-brand-images]')!;
+  expect(
+    [...grid.querySelectorAll(':scope > [data-path]')].map((field) =>
+      field.getAttribute('data-path'),
+    ),
+  ).toEqual([
+    'client.app.logo.light',
+    'client.app.logo.dark',
+    'client.app.logo.mark',
+    'client.app.logo.markDark',
+    'client.app.favicon',
+    'client.app.watermark',
+  ]);
+  expect(screen.queryByRole('switch')).toBeNull();
+  const preview = screen.getByRole('figure', { name: 'Live preview' });
+  const field = () => watermark.closest('[data-path]')!;
+  // Left out, the built-in watermark, whatever the logo, in the field and the preview.
+  expect(field()).toHaveAttribute('data-image-state', 'builtin');
+  expect(watermark).toHaveAttribute(
+    'placeholder',
+    'Default: the built-in NocoBase watermark',
+  );
+  expect(
+    preview.querySelector('[data-preview-watermark=builtin]'),
+  ).not.toBeNull();
+
+  // Emptied, none, which the preview shows at once; back to the built-in one from the label row.
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Hide the watermark: Brand watermark' }),
+  );
+  expect(field()).toHaveAttribute('data-image-state', 'empty');
+  expect(watermark).toHaveAttribute('placeholder', 'Empty: no watermark');
+  expect(preview.querySelector('[data-preview-watermark]')).toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Reset to default: Brand watermark' }),
+  );
+  expect(field()).toHaveAttribute('data-image-state', 'builtin');
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+
+  // An image of its own, uploaded, below the mount path in the field and the preview.
+  await userEvent.upload(
+    document.querySelector<HTMLInputElement>(
+      '[data-upload="client.app.watermark"]',
+    )!,
+    new File([new Uint8Array([0x89, 0x50])], 'w.png', { type: 'image/png' }),
+  );
+  await vi.waitFor(() =>
+    expect(watermark).toHaveValue('/api/config/appearance/assets/w.png'),
+  );
+  expect(field().querySelector('img')).toHaveAttribute(
+    'src',
+    '/main/api/config/appearance/assets/w.png',
+  );
+  expect(
+    preview.querySelector('[data-preview-watermark=image]'),
+  ).toHaveAttribute('src', '/main/api/config/appearance/assets/w.png');
+
+  // Clearing the address hides the watermark rather than bringing the built-in one back, and is saved as empty.
+  await userEvent.clear(watermark);
+  expect(field()).toHaveAttribute('data-image-state', 'empty');
+  expect(preview.querySelector('[data-preview-watermark]')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await vi.waitFor(() => expect(saves(api)).toHaveLength(1));
+  expect(saves(api)[0]!.json).toEqual({ revision: '7', watermark: '' });
+});
+
+it('keeps a watermark turned off in an earlier version off, and one turned on the built-in one', async () => {
+  const stored = { source: 'store', actions: ['set', 'reset'] } as const;
+  await open(() => ({
+    data: view([leaf('client.app.watermark', { ...stored, value: false })]),
+  }));
+  const watermark = await screen.findByRole('textbox', {
+    name: 'Brand watermark',
+  });
+  expect(watermark).toHaveValue('');
+  expect(watermark.closest('[data-path]')).toHaveAttribute(
+    'data-image-state',
+    'empty',
+  );
+  expect(document.querySelector('[data-preview-watermark]')).toBeNull();
 });
 
 it('chooses the sidebar style from pictures and the settings entries from compact segments', async () => {

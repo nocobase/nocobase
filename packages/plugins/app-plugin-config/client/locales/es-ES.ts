@@ -58,8 +58,10 @@ const esES: ConfigClientResource = {
       hintNoUploads:
         'Escriba una ruta que empiece por / dentro de public/ o un enlace https://. Para subir imágenes se necesita un disco de almacenamiento predeterminado.',
       darkPreview: 'Vista oscura',
-      watermarkRule:
-        'Activada por defecto hasta que defina un logotipo propio; después, desactivada',
+      watermarkBuiltin:
+        'Predeterminado: la marca de agua integrada de NocoBase',
+      watermarkNone: 'Vacío: sin marca de agua',
+      watermarkHide: 'Ocultar la marca de agua',
       fallbacks: {
         dark: 'Sin definir: usa el logotipo claro',
         mark: 'Sin definir: usa el logotipo claro',
@@ -79,7 +81,7 @@ const esES: ConfigClientResource = {
       appTitle: 'Título de la aplicación',
       favicon: 'Icono de la pestaña',
       imagePlaceholder: '/logo.svg o https://…',
-      watermark: 'Mostrar la marca de agua de la marca',
+      watermark: 'Marca de agua de la marca',
       logos: {
         light: 'Logotipo (modo claro)',
         dark: 'Logotipo (modo oscuro)',

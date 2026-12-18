@@ -159,7 +159,7 @@ export type AppearanceInput = {
   readonly revision: string;
 } & {
   readonly [Field in AppearanceField]?: Field extends 'watermark'
-    ? boolean | null
+    ? string | boolean | null
     : string | null;
 };
 
@@ -169,7 +169,14 @@ export const AppearanceInput: z.ZodType<AppearanceInput> = z.strictObject({
   }),
   title: textInput,
   favicon: textInput,
-  watermark: z.boolean().nullable().optional(),
+  watermark: z
+    .union([z.string().max(100_000), z.boolean()])
+    .nullable()
+    .optional()
+    .meta({
+      description:
+        'An image path, URL or inline image; `""` for no watermark; `null` for the NocoBase watermark. `true` and `false` are kept from earlier versions.',
+    }),
   logoLight: textInput,
   logoDark: textInput,
   logoMark: textInput,

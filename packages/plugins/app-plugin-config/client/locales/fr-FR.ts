@@ -62,8 +62,9 @@ const frFR: ConfigClientResource = {
       hintNoUploads:
         'Saisissez un chemin commençant par / sous public/ ou un lien https://. L’import d’images nécessite un disque de stockage par défaut.',
       darkPreview: 'Aperçu sombre',
-      watermarkRule:
-        'Activé par défaut jusqu’à ce que vous définissiez votre propre logo, puis désactivé',
+      watermarkBuiltin: 'Par défaut : le filigrane NocoBase intégré',
+      watermarkNone: 'Vide : aucun filigrane',
+      watermarkHide: 'Masquer le filigrane',
       fallbacks: {
         dark: 'Non défini : utilise le logo clair',
         mark: 'Non défini : utilise le logo clair',
@@ -83,7 +84,7 @@ const frFR: ConfigClientResource = {
       appTitle: 'Titre de l’application',
       favicon: 'Icône de l’onglet',
       imagePlaceholder: '/logo.svg ou https://…',
-      watermark: 'Afficher le filigrane de la marque',
+      watermark: 'Filigrane de la marque',
       logos: {
         light: 'Logo (mode clair)',
         dark: 'Logo (mode sombre)',

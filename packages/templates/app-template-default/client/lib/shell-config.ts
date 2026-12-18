@@ -39,8 +39,13 @@ export interface AppBranding {
   readonly logo: AppLogo;
   /** Whether the application configured its own logo: a white label, which drops the NocoBase marketing as well. */
   readonly customLogo: boolean;
-  readonly watermark: boolean;
+  /** What is drawn behind the content: the NocoBase geometry, an image of the application's own, or nothing. */
+  readonly watermark: AppWatermark | undefined;
 }
+
+export type AppWatermark =
+  | { readonly kind: 'builtin' }
+  | { readonly kind: 'image'; readonly url: string };
 
 type ConfigReader = Pick<AppClientConfig, 'get'>;
 
@@ -78,10 +83,19 @@ export function readAppBranding(config: ConfigReader | undefined): AppBranding {
       typeof title === 'string' && title.trim() ? title.trim() : DEFAULT_TITLE,
     logo: logo ?? DEFAULT_LOGO,
     customLogo: logo !== undefined,
-    // A custom logo next to the NocoBase geometry would give the white label away, so it turns the watermark off
-    // unless the application asks for it.
-    watermark: typeof watermark === 'boolean' ? watermark : logo === undefined,
+    watermark: readWatermark(watermark),
   };
+}
+
+/**
+ * `client.app.watermark`: left out, the NocoBase geometry; an image address, that image; empty, none. `true` and
+ * `false` show or hide the geometry, as earlier versions stored them. An address that cannot be shown draws none.
+ */
+export function readWatermark(value: unknown): AppWatermark | undefined {
+  if (value === undefined || value === null || value === true)
+    return { kind: 'builtin' };
+  const url = imageUrl(value);
+  return url ? { kind: 'image', url } : undefined;
 }
 
 /**
