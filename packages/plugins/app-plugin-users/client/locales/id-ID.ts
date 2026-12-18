@@ -325,6 +325,7 @@ const idID: LocaleResource<typeof enUS> = {
     resetCondition: 'Atur ulang ketentuan',
     errors: {
       incomplete: 'Lengkapi atau hapus ketentuan ini.',
+      unavailable: 'Kondisi ini tidak tersedia di sini.',
       typeNotFound: 'Jenis ketentuan ini tidak tersedia di server.',
       subjectRequired:
         'Kondisi ini bergantung pada siapa yang memulai pekerjaan, dan tidak ada orang untuk pratinjaunya.',

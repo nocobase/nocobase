@@ -327,6 +327,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     resetCondition: 'Redefinir condição',
     errors: {
       incomplete: 'Complete esta condição ou remova-a.',
+      unavailable: 'Esta condição não está disponível aqui.',
       typeNotFound: 'Este tipo de condição não está disponível no servidor.',
       subjectRequired:
         'Esta condição depende de quem inicia o trabalho, e não há nenhuma pessoa para quem visualizá-la.',

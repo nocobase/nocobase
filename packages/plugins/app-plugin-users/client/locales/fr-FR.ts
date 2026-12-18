@@ -333,6 +333,7 @@ const frFR: LocaleResource<typeof enUS> = {
     resetCondition: 'Réinitialiser la condition',
     errors: {
       incomplete: 'Complétez cette condition ou supprimez-la.',
+      unavailable: 'Cette condition est indisponible ici.',
       typeNotFound: 'Ce type de condition n’est pas disponible sur le serveur.',
       subjectRequired:
         'Cette condition dépend de la personne qui lance le travail, et aucune personne n’est disponible pour la prévisualiser.',

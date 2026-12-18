@@ -296,6 +296,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     resetCondition: '重設條件',
     errors: {
       incomplete: '請完成或刪除此條件。',
+      unavailable: '目前位置無法使用此條件。',
       typeNotFound: '伺服器沒有這種條件類型。',
       subjectRequired: '此條件取決於發起人，目前沒有可用於預覽的人員。',
       referenceNotFound:

@@ -325,6 +325,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     resetCondition: '条件をリセット',
     errors: {
       incomplete: 'この条件を完成させるか、削除してください。',
+      unavailable: 'ここではこの条件を使用できません。',
       typeNotFound: 'サーバーにこの条件タイプはありません。',
       subjectRequired:
         'この条件は開始する人によって決まりますが、プレビューの対象となる人がいません。',
