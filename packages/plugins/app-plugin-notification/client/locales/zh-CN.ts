@@ -211,7 +211,7 @@ const zhCN: NotificationResource = {
           '此应用已关闭在页面上保存配置。请在 config.yml 中修改后重启。',
         permission: '你可以查看但不能修改这些配置。',
       },
-      generated: '已填入新密钥。保存并重启后，所有浏览器需要重新开启推送。',
+      generated: '已填入新密钥。保存后，所有浏览器需要重新开启推送。',
       locked: '已被部署配置锁定。',
     },
   },

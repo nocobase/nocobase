@@ -55,6 +55,7 @@ import {
 import type {
   NotificationDeliveryStatusSnapshot,
   NotificationI18nText,
+  NotificationConfigInput,
   NotificationManagerOptions,
   NotificationNotifyInput,
   NotificationNotifyResult,
@@ -263,7 +264,7 @@ export class NotificationManager<
       store: this.store,
       leaseMs: options.leaseMs,
       providerTimeoutMs: options.providerTimeoutMs,
-      retry: options.config.retry,
+      retry: () => this.currentConfig().retry,
       resolveRuntime: async (type): Promise<void> => this.ensureRuntime(type),
       onDeliveryChanged: (delivery): void => {
         this.scheduleStatusChanged(delivery.notificationId);
@@ -993,6 +994,11 @@ export class NotificationManager<
     }));
   }
 
+  /** The configuration as it is now: the live one when the host reads it on use, else the one the manager started with. */
+  private currentConfig(): NotificationConfigInput {
+    return this.options.currentConfig?.() ?? this.options.config;
+  }
+
   /** The application-wide settings the installed channel types use, for the settings page's Runtime settings. */
   settingsGroups(): readonly NotificationSettingsGroup[] {
     return this.registry.listSettings();
@@ -1000,7 +1006,7 @@ export class NotificationManager<
 
   /** Retry and job settings deliveries use, with their defaults filled in. */
   deliverySettings(): NotificationDeliverySettingsView {
-    const retry = this.options.config.retry;
+    const retry = this.currentConfig().retry;
     return {
       retry: {
         maxAttempts: retry?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,

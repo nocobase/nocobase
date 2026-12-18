@@ -193,7 +193,7 @@ describe('notification email configuration migration', () => {
         throw new Error('Unexpected write');
       },
     });
-    const preview = (path: string, value?: object | string) =>
+    const preview = (path: string, value?: object | string | number) =>
       config.update(
         [
           value === undefined
@@ -237,6 +237,13 @@ describe('notification email configuration migration', () => {
     await expect(
       preview('notification.channels.inbox', webhook),
     ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
+    // Retries and rate limits are read on use: a saved value applies at once.
+    await expect(
+      preview('notification.retry.maxAttempts', 3),
+    ).resolves.toMatchObject({ takesEffect: 'now' });
+    await expect(
+      preview('notification.rateLimits.channelTest.max', 5),
+    ).resolves.toMatchObject({ takesEffect: 'now' });
     // The deployment chooses the job queue: a backend one process sees cannot serve several.
     await expect(preview('notification.jobs', 'custom')).rejects.toMatchObject({
       code: 'CONFIG_PATH_NOT_WRITABLE',

@@ -213,7 +213,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           '此應用已關閉在頁面上儲存設定。請在 config.yml 中修改後重新啟動。',
         permission: '你可以檢視但不能修改這些設定。',
       },
-      generated: '已填入新密鑰。儲存並重新啟動後，所有瀏覽器需要重新開啟推播。',
+      generated: '已填入新密鑰。儲存後，所有瀏覽器需要重新開啟推播。',
       locked: '已被部署設定鎖定。',
     },
   },

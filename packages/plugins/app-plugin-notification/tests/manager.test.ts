@@ -362,6 +362,56 @@ describe('NotificationManager delivery lifecycle', () => {
     }
   });
 
+  it('applies saved retry settings to the next delivery without a restart', async () => {
+    vi.useFakeTimers();
+    try {
+      const failure: ProviderSendResult = {
+        status: 'failed',
+        disposition: 'same_provider',
+        error: { message: 'temporarily unavailable', category: 'provider' },
+      };
+      const send = vi
+        .fn<
+          (input: NotificationProviderSendInput) => Promise<ProviderSendResult>
+        >()
+        .mockResolvedValueOnce(failure)
+        .mockResolvedValueOnce(failure)
+        .mockResolvedValueOnce({ status: 'accepted' });
+      let retry: { maxAttempts?: number; intervalMs?: number } = {};
+      const { manager } = createEmailManagerHarness({
+        send,
+        reconcileIntervalMs: 60_000,
+        currentRetry: () => retry,
+      });
+
+      // One attempt by default: the failure is final.
+      const first = await manager.send({
+        idempotencyKey: 'live-retry-1',
+        messages: { email: { body: 'Before the change.' } },
+      });
+      expect(first.deliveries[0]).toMatchObject({ status: 'failed' });
+
+      retry = { maxAttempts: 2, intervalMs: 2_000 };
+      expect(manager.deliverySettings().retry).toMatchObject({
+        maxAttempts: 2,
+        intervalMs: 2_000,
+      });
+      const second = await manager.send({
+        idempotencyKey: 'live-retry-2',
+        messages: { email: { body: 'After the change.' } },
+      });
+      expect(second.deliveries[0]).toMatchObject({ status: 'retrying' });
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(send).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(send).toHaveBeenCalledTimes(3);
+
+      await manager.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not retry an unknown Delivery', async () => {
     const send = vi
       .fn<
@@ -401,6 +451,11 @@ function createEmailManagerHarness(input: {
     readonly maxAttempts?: number;
     readonly intervalMs?: number;
   };
+  /** The retry settings as they are now, read on each use like the application's configuration. */
+  readonly currentRetry?: () => {
+    readonly maxAttempts?: number;
+    readonly intervalMs?: number;
+  };
   readonly reconcileIntervalMs?: number;
 }) {
   const store = input.store ?? new FakeNotificationStore();
@@ -412,6 +467,14 @@ function createEmailManagerHarness(input: {
       channels: { email: { type: 'fake' } },
       retry: input.retry,
     },
+    ...(input.currentRetry
+      ? {
+          currentConfig: () => ({
+            channels: { email: { type: 'fake' } },
+            retry: input.currentRetry!(),
+          }),
+        }
+      : {}),
     reconcileIntervalMs: input.reconcileIntervalMs,
     store,
   });

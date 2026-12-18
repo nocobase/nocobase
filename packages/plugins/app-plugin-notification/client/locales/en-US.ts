@@ -220,7 +220,7 @@ const enUS = {
         permission: 'You can view these settings but not change them.',
       },
       generated:
-        'A new key is filled in. Once saved and restarted, every browser turns push on again.',
+        'A new key is filled in. Once saved, every browser turns push on again.',
       locked: 'Locked by the deployment.',
     },
   },

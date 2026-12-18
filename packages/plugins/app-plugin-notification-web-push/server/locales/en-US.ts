@@ -3,7 +3,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 const enUS = {
   testNotification: 'Test notification',
   'issues.unconfigured':
-    'No VAPID private key is set, so nothing is pushed. Generate one under Runtime settings › Browser push, or set WEB_PUSH_PRIVATE_KEY, and restart.',
+    'No VAPID private key is set, so nothing is pushed. Generate one under Runtime settings › Browser push, or set WEB_PUSH_PRIVATE_KEY and restart.',
   'summary.privateKey': 'VAPID private key',
   'summary.contact': 'Contact',
   'summary.proxy': 'Proxy',

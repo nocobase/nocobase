@@ -231,7 +231,7 @@ const deDE: LocaleResource<typeof enUS> = {
           'Sie können diese Einstellungen ansehen, aber nicht ändern.',
       },
       generated:
-        'Ein neuer Schlüssel ist eingetragen. Nach Speichern und Neustart muss jeder Browser Push erneut aktivieren.',
+        'Ein neuer Schlüssel ist eingetragen. Nach dem Speichern muss jeder Browser Push erneut aktivieren.',
       locked: 'Durch die Bereitstellung gesperrt.',
     },
   },

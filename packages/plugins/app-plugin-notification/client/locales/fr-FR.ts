@@ -231,7 +231,7 @@ const frFR: LocaleResource<typeof enUS> = {
           'Vous pouvez consulter ces paramètres, mais pas les modifier.',
       },
       generated:
-        'Une nouvelle clé est saisie. Après enregistrement et redémarrage, chaque navigateur doit réactiver le push.',
+        'Une nouvelle clé est saisie. Après enregistrement, chaque navigateur doit réactiver le push.',
       locked: 'Verrouillé par le déploiement.',
     },
   },

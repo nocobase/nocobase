@@ -226,7 +226,7 @@ const idID: LocaleResource<typeof enUS> = {
           'Anda dapat melihat pengaturan ini, tetapi tidak dapat mengubahnya.',
       },
       generated:
-        'Kunci baru sudah diisi. Setelah disimpan dan dimulai ulang, setiap browser harus menyalakan push lagi.',
+        'Kunci baru sudah diisi. Setelah disimpan, setiap browser harus menyalakan push lagi.',
       locked: 'Dikunci oleh deployment.',
     },
   },

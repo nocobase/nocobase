@@ -229,7 +229,14 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
         MAIL_CHANNEL_RUNTIME_PATHS,
         definition.writable === true ? ['**'] : definition.writable || [],
       ),
-    apply: 'restart',
+    // Retries and rate limits are read on every use; channels are built once, while the application starts.
+    apply: {
+      '*': 'restart',
+      ...Object.fromEntries(
+        MAIL_CHANNEL_RUNTIME_PATHS.map((path) => [path, 'live' as const]),
+      ),
+    },
+    liveMode: 'read-on-use',
     secret: [...MAIL_CHANNEL_SECRET_PATHS, ...(definition.secret ?? [])],
     env: {
       SMTP_PASSWORD: envString('channels.system-email.auth.pass', {

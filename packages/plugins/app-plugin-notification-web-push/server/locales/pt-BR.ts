@@ -3,7 +3,7 @@ import type { WebPushServerResource } from './en-US.js';
 const ptBR: WebPushServerResource = {
   testNotification: 'Notificação de teste',
   'issues.unconfigured':
-    'Nenhuma chave privada VAPID definida, então nada é enviado. Gere uma em Configurações de execução › Push do navegador, ou defina WEB_PUSH_PRIVATE_KEY, e reinicie.',
+    'Nenhuma chave privada VAPID definida, então nada é enviado. Gere uma em Configurações de execução › Push do navegador, ou defina WEB_PUSH_PRIVATE_KEY e reinicie.',
   'summary.privateKey': 'Chave privada VAPID',
   'summary.contact': 'Contato',
   'summary.proxy': 'Proxy',

@@ -3,7 +3,7 @@ import type { WebPushServerResource } from './en-US.js';
 const viVN: WebPushServerResource = {
   testNotification: 'Thông báo thử nghiệm',
   'issues.unconfigured':
-    'Chưa đặt khóa riêng VAPID nên không có thông báo đẩy nào được gửi. Hãy tạo khóa trong Cấu hình vận hành › Đẩy trình duyệt, hoặc đặt WEB_PUSH_PRIVATE_KEY, rồi khởi động lại.',
+    'Chưa đặt khóa riêng VAPID nên không có thông báo đẩy nào được gửi. Hãy tạo khóa trong Cấu hình vận hành › Đẩy trình duyệt, hoặc đặt WEB_PUSH_PRIVATE_KEY rồi khởi động lại.',
   'summary.privateKey': 'Khóa riêng VAPID',
   'summary.contact': 'Liên hệ',
   'summary.proxy': 'Proxy',

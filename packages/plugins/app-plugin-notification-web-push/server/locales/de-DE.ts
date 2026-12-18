@@ -3,7 +3,7 @@ import type { WebPushServerResource } from './en-US.js';
 const deDE: WebPushServerResource = {
   testNotification: 'Testbenachrichtigung',
   'issues.unconfigured':
-    'Es ist kein privater VAPID-Schlüssel gesetzt, daher wird nichts gepusht. Erzeugen Sie einen unter Laufzeiteinstellungen › Browser-Push oder setzen Sie WEB_PUSH_PRIVATE_KEY, und starten Sie neu.',
+    'Es ist kein privater VAPID-Schlüssel gesetzt, daher wird nichts gepusht. Erzeugen Sie einen unter Laufzeiteinstellungen › Browser-Push oder setzen Sie WEB_PUSH_PRIVATE_KEY und starten Sie neu.',
   'summary.privateKey': 'Privater VAPID-Schlüssel',
   'summary.contact': 'Kontakt',
   'summary.proxy': 'Proxy',

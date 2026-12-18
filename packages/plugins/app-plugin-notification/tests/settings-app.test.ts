@@ -16,7 +16,11 @@ import {
   fixtureTemplate,
 } from './fixtures/app/server/runtime.js';
 
-const test = createAppTest({ createServer: createStandaloneServer });
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  // A configuration store, so runtime settings can be saved on the page.
+  config: { config: { store: { type: 'memory' } } },
+});
 
 const json = (method: string, value: unknown): RequestInit => ({
   method,
@@ -197,6 +201,54 @@ test('checks notification read and manage on settings routes, and preferences on
       }),
     }),
   ]);
+});
+
+test('applies saved retries and rate limits to the next delivery and request without a restart', async ({
+  app,
+  testApp,
+}) => {
+  const person = await account(testApp, 'notify-configurer');
+  const authz = app.container.resolve(authorizationToken);
+  await authz.permissionSets.create({
+    key: 'notification-configurers',
+    grants: [
+      {
+        resource: { type: 'resource', id: 'notification' },
+        actions: ['read', 'manage', 'configure'].map((action) => ({ action })),
+      },
+    ],
+  });
+  await authz.permissionSets.assign({
+    subject: { type: 'user', id: person.user.id },
+    permissionSet: 'notification-configurers',
+  });
+  const settings = await (
+    await person.fetch('/notifications/runtimeSettings')
+  ).json();
+  const saved = await person.fetch(
+    '/notifications/runtimeSettings',
+    json('PATCH', {
+      revision: settings.data.configuration.revision,
+      values: {
+        'notification.retry.maxAttempts': 4,
+        'notification.retry.intervalMs': 2_000,
+        'notification.rateLimits.channelTest': { max: 1, windowMs: 60_000 },
+      },
+    }),
+  );
+  expect(saved.status).toBe(200);
+  await expect(saved.json()).resolves.toMatchObject({
+    data: { takesEffect: 'now' },
+  });
+  // Deliveries retry by the saved settings from now on.
+  expect(
+    app.container.resolve(notificationServiceToken).deliverySettings().retry,
+  ).toMatchObject({ maxAttempts: 4, intervalMs: 2_000 });
+  // The next test send counts against the saved limit.
+  const send = () =>
+    person.fetch('/notifications/channels/fixture/test', json('POST', {}));
+  expect((await send()).status).not.toBe(429);
+  expect((await send()).status).toBe(429);
 });
 
 test('filters and pages the delivery log, and retries a failed delivery with its reason', async ({

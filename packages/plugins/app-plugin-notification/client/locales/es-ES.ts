@@ -228,7 +228,7 @@ const esES: LocaleResource<typeof enUS> = {
         permission: 'Puede ver esta configuración, pero no cambiarla.',
       },
       generated:
-        'Se ha rellenado una clave nueva. Tras guardar y reiniciar, cada navegador debe volver a activar el push.',
+        'Se ha rellenado una clave nueva. Tras guardar, cada navegador debe volver a activar el push.',
       locked: 'Bloqueado por el despliegue.',
     },
   },

@@ -114,7 +114,7 @@ export class WebPushChannel implements ChannelInstance<
       issues.push({
         message: text(
           'issues.unconfigured',
-          'No VAPID private key is set, so nothing is pushed. Generate one under Runtime settings › Browser push, or set WEB_PUSH_PRIVATE_KEY, and restart.',
+          'No VAPID private key is set, so nothing is pushed. Generate one under Runtime settings › Browser push, or set WEB_PUSH_PRIVATE_KEY and restart.',
         ),
         blocksTest: true,
       });

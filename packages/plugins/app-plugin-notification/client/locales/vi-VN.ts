@@ -227,7 +227,7 @@ const viVN: LocaleResource<typeof enUS> = {
         permission: 'Bạn có thể xem nhưng không thể thay đổi các cấu hình này.',
       },
       generated:
-        'Đã điền khóa mới. Sau khi lưu và khởi động lại, mọi trình duyệt phải bật lại thông báo đẩy.',
+        'Đã điền khóa mới. Sau khi lưu, mọi trình duyệt phải bật lại thông báo đẩy.',
       locked: 'Bị khóa bởi cấu hình triển khai.',
     },
   },

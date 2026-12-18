@@ -104,6 +104,9 @@ export class NotificationProvider<
             module: 'notification',
           }),
         config: configuration(),
+        // Settings that apply live, such as retries, are read again on each use.
+        currentConfig: () =>
+          this.app.config.get<NotificationConfig>('notification'),
         publicOrigin: this.app.config.get<string>('app.publicOrigin'),
         publicBasePath: this.app.config.get<string>('app.publicBasePath'),
         registry,

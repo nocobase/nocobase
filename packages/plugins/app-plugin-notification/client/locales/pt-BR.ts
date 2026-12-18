@@ -228,7 +228,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         permission: 'Você pode ver estas configurações, mas não alterá-las.',
       },
       generated:
-        'Uma nova chave foi preenchida. Depois de salvar e reiniciar, cada navegador precisa ativar o push novamente.',
+        'Uma nova chave foi preenchida. Depois de salvar, cada navegador precisa ativar o push novamente.',
       locked: 'Bloqueado pela implantação.',
     },
   },

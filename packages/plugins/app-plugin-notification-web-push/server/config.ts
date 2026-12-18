@@ -97,9 +97,10 @@ export function definePushConfig(
       }),
     },
     defaults: { contact: 'mailto:admin@example.com', ...defaults },
-    // Settings › Notifications › Runtime settings saves these; the service reads them when it starts.
+    // Settings › Notifications › Runtime settings saves these; every push and key request reads them again.
     writable: ['privateKey', 'contact'],
-    apply: 'restart',
+    apply: { '*': 'restart', privateKey: 'live', contact: 'live' },
+    liveMode: 'read-on-use',
     validate(value, context) {
       if (value.proxyUrl !== undefined) {
         try {

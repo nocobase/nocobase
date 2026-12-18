@@ -42,10 +42,13 @@ export interface ChannelManagerOptions {
   readonly onDeliveryChanged?: (delivery: NotificationDeliveryRecord) => void;
   readonly leaseMs?: number;
   readonly providerTimeoutMs?: number;
-  readonly retry?: {
-    readonly maxAttempts?: number;
-    readonly intervalMs?: number;
-  };
+  /** The retry settings, or a function that reads them on each use so a change applies to the next attempt. */
+  readonly retry?: RetrySettings | (() => RetrySettings | undefined);
+}
+
+interface RetrySettings {
+  readonly maxAttempts?: number;
+  readonly intervalMs?: number;
 }
 
 const DEFAULT_LEASE_MS = 30_000;
@@ -553,7 +556,7 @@ export class ChannelManager {
 
   private retryDelay(retryAfterMs?: number): number {
     if (retryAfterMs !== undefined) return Math.max(0, retryAfterMs);
-    return this.options.retry?.intervalMs ?? DEFAULT_RETRY_INTERVAL_MS;
+    return this.retry?.intervalMs ?? DEFAULT_RETRY_INTERVAL_MS;
   }
 
   private async leaseExpiry(): Promise<string> {
@@ -581,7 +584,12 @@ export class ChannelManager {
   }
 
   private get maxAttempts(): number {
-    return this.options.retry?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+    return this.retry?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+  }
+
+  private get retry(): RetrySettings | undefined {
+    const { retry } = this.options;
+    return typeof retry === 'function' ? retry() : retry;
   }
 }
 
