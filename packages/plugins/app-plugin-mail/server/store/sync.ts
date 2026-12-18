@@ -313,16 +313,19 @@ export class MailSyncStore {
   }
 
   public async countSyncRuns(userId: string): Promise<number> {
-    const accounts = await this.accounts.listAccounts(userId);
-    if (accounts.length === 0) return 0;
     const query = this.database
       .query()
       .selectFrom<SyncRunRow>('mailSyncRuns')
       .select(({ fn }) => [fn.countAll().as('count')])
-      .where(
-        'accountId',
-        'in',
-        accounts.map((account) => account.id),
+      .where((builder) =>
+        builder(
+          'accountId',
+          'in',
+          builder
+            .selectFrom('mailAccounts')
+            .select('id')
+            .where('userId', '=', userId),
+        ),
       );
     const row = await query.executeTakeFirst<{
       readonly count: number | string;
@@ -336,16 +339,19 @@ export class MailSyncStore {
     limit = 100,
   ): Promise<readonly MailSyncRun[]> {
     validateLogPagination(offset, limit);
-    const accounts = await this.accounts.listAccounts(userId);
-    if (accounts.length === 0) return [];
     const rows = await this.database
       .query()
       .selectFrom<SyncRunRow>('mailSyncRuns')
       .selectAll()
-      .where(
-        'accountId',
-        'in',
-        accounts.map((account) => account.id),
+      .where((builder) =>
+        builder(
+          'accountId',
+          'in',
+          builder
+            .selectFrom('mailAccounts')
+            .select('id')
+            .where('userId', '=', userId),
+        ),
       )
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
@@ -429,16 +435,20 @@ export class MailSyncStore {
       .pluck<string>('id');
     if (ids.length === 0) return 0;
     return this.database.transaction(async ({ query }) => {
-      await query
-        .deleteFrom('mailSyncTombstones')
-        .where('runId', 'in', ids)
-        .execute();
-      const result = await query
-        .deleteFrom<SyncRunRow>('mailSyncRuns')
-        .where('id', 'in', ids)
-        .where('status', 'in', [...FINISHED_SYNC_RUN_STATUSES])
-        .execute();
-      return result.deletedCount ?? 0;
+      let total = 0;
+      for (const batch of chunks(ids, 200)) {
+        await query
+          .deleteFrom('mailSyncTombstones')
+          .where('runId', 'in', batch)
+          .execute();
+        const result = await query
+          .deleteFrom<SyncRunRow>('mailSyncRuns')
+          .where('id', 'in', batch)
+          .where('status', 'in', [...FINISHED_SYNC_RUN_STATUSES])
+          .execute();
+        total += result.deletedCount ?? 0;
+      }
+      return total;
     });
   }
 
@@ -660,16 +670,20 @@ export class MailSyncStore {
         );
       let messages = input.messages;
       if (input.historyPage && messages.length > 0) {
-        const removed = await connection.query
-          .selectFrom('mailSyncTombstones')
-          .select('providerMessageId')
-          .where('runId', '=', input.run.id)
-          .where(
-            'providerMessageId',
-            'in',
-            messages.map((message) => message.providerMessageId),
-          )
-          .execute<{ providerMessageId: string }>();
+        const removed: { providerMessageId: string }[] = [];
+        for (const batch of chunks(messages, 200))
+          removed.push(
+            ...(await connection.query
+              .selectFrom('mailSyncTombstones')
+              .select('providerMessageId')
+              .where('runId', '=', input.run.id)
+              .where(
+                'providerMessageId',
+                'in',
+                batch.map((message) => message.providerMessageId),
+              )
+              .execute<{ providerMessageId: string }>()),
+          );
         const deletedIds = new Set(removed.map((row) => row.providerMessageId));
         messages = messages.filter(
           (message) => !deletedIds.has(message.providerMessageId),
@@ -854,17 +868,15 @@ export class MailSyncStore {
             : pendingPush
               ? 'incremental'
               : input.run.mode,
-          policy: JSON.stringify(
-            input.restart
-              ? {
-                  receivedAfter: input.receivedAfter,
-                  batchSize: input.run.policy.batchSize,
-                  ...(input.run.policy.syncFolderIds
-                    ? { syncFolderIds: input.run.policy.syncFolderIds }
-                    : {}),
-                }
-              : input.run.policy,
-          ),
+          policy: input.restart
+            ? {
+                receivedAfter: input.receivedAfter,
+                batchSize: input.run.policy.batchSize,
+                ...(input.run.policy.syncFolderIds
+                  ? { syncFolderIds: input.run.policy.syncFolderIds }
+                  : {}),
+              }
+            : input.run.policy,
           historyStartedAt: input.restart
             ? now
             : (input.run.historyStartedAt ?? input.run.createdAt),
@@ -961,7 +973,7 @@ export class MailSyncStore {
       .set({
         status: 'failed',
         activeKey: null,
-        error: JSON.stringify(error),
+        error: error,
         leaseToken: null,
         leaseExpiresAt: null,
         updatedAt: now,
@@ -987,7 +999,7 @@ export class MailSyncStore {
         .set({
           status: 'pending',
           activeKey: run.accountId,
-          error: JSON.stringify(error),
+          error: error,
           retryAttempts: (run.retryAttempts ?? 0) + 1,
           leaseToken: null,
           leaseExpiresAt: null,

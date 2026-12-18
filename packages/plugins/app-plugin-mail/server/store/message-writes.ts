@@ -37,6 +37,17 @@ export async function upsertMessages(
       messages.map((message) => [message.providerMessageId, message]),
     ).values(),
   ];
+  if (uniqueMessages.length > 200) {
+    for (const batch of chunks(uniqueMessages, 200))
+      await upsertMessages(
+        query,
+        accountId,
+        batch,
+        preserveUpdatedAfter,
+        replaceFolders,
+      );
+    return;
+  }
   if (uniqueMessages.length === 0) return;
   const now = new Date().toISOString();
   const existingRows = await query

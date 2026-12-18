@@ -109,6 +109,40 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     expect(await store.deleteOutboundAttachment(id, now, remove)).toBe(false);
     expect(remove).not.toHaveBeenCalled();
   });
+  it('stores structured submission content once and fences recovery by account and lease', async () => {
+    const id = randomUUID();
+    await store.createSubmission(
+      { id, accountId: ACCOUNT_ID, status: 'pending' },
+      id,
+      id,
+      'user-1',
+      {
+        accountId: ACCOUNT_ID,
+        idempotencyKey: id,
+        identityId: id,
+        to: [],
+        subject: 'a',
+        text: 'x'.repeat(5000),
+      },
+    );
+    const row = await database
+      .query()
+      .selectFrom('mailSubmissions')
+      .select('composeInput')
+      .where('id', '=', id)
+      .executeTakeFirst();
+    expect(row?.composeInput).toMatchObject({ text: 'x'.repeat(5000) });
+    const now = new Date().toISOString();
+    expect(await store.claimSubmission(id, id, now)).toBe(true);
+    expect(await store.renewSubmissionLease(id, randomUUID(), now)).toBe(false);
+    expect(
+      await store.renewSubmissionLease(id, id, '2099-01-01T00:00:00.000Z'),
+    ).toBe(true);
+    expect(await store.recoverExpiredSubmissions(now)).toBe(0);
+    await store.renewSubmissionLease(id, id, now);
+    await store.markAccountRemoving(ACCOUNT_ID, 'user-1');
+    expect(await store.recoverExpiredSubmissions(now)).toBe(0);
+  });
   beforeEach(async () => {
     database = await createMailTestDatabase();
     store = createDatabaseMailStore(database);

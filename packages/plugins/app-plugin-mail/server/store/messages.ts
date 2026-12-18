@@ -139,7 +139,7 @@ export class MailMessagesStore {
         .set({
           text: message.text ?? null,
           html: message.html ?? null,
-          attachments: JSON.stringify(message.attachments),
+          attachments: message.attachments,
           contentStatus: message.contentStatus ?? 'complete',
           contentError: message.contentError ?? null,
           size: message.size ?? null,
@@ -575,7 +575,24 @@ export class MailMessagesStore {
     const cursor = parseMessageCursor(input.cursor);
     const accountIds = requested.map((account) => account.id);
     const filters: MessageFilter[] = [
-      (builder) => builder('mailMessages.accountId', 'in', accountIds),
+      (builder) =>
+        input.accountIds?.length
+          ? builder('mailMessages.accountId', 'in', accountIds)
+          : excludeDrafts
+            ? builder(
+                'mailMessages.accountId',
+                'in',
+                builder.selectFrom('mailAccounts').select('id'),
+              )
+            : builder(
+                'mailMessages.accountId',
+                'in',
+                builder
+                  .selectFrom('mailAccounts')
+                  .select('id')
+                  .where('userId', '=', requested[0].userId)
+                  .where('status', 'not in', ['suspended', 'removing']),
+              ),
       ...(excludeDrafts
         ? [
             ((builder) =>
@@ -1008,18 +1025,20 @@ export class MailMessagesStore {
   }
 
   public async countUnreadMessages(userId: string): Promise<number> {
-    const accounts = (await this.accounts.listAccounts(userId)).filter(
-      (account) => !['suspended', 'removing'].includes(account.status),
-    );
-    if (accounts.length === 0) return 0;
     const row = await this.database
       .query()
       .selectFrom<MessageRow>('mailMessages')
       .select((builder) => [builder.fn.countAll<number>().as('count')])
-      .where(
-        'accountId',
-        'in',
-        accounts.map((account) => account.id),
+      .where((builder) =>
+        builder(
+          'accountId',
+          'in',
+          builder
+            .selectFrom('mailAccounts')
+            .select('id')
+            .where('userId', '=', userId)
+            .where('status', 'not in', ['suspended', 'removing']),
+        ),
       )
       .where('read', '=', false)
       .executeTakeFirst<{ readonly count: number | string }>();

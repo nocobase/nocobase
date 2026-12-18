@@ -31,7 +31,7 @@ import {
 } from '../contracts/persistence.js';
 import { toMailMessage, fromSubmissionRow } from './mappers.js';
 import { type OutboxRow, type SubmissionRow } from './rows.js';
-import { jsonOrNull, parseJson, toIsoString } from './serialization.js';
+import { chunks, jsonOrNull, parseJson, toIsoString } from './serialization.js';
 import { mailFailedPrecondition, mailNotFound } from '../services/errors.js';
 
 export class MailSubmissionsStore {
@@ -59,16 +59,19 @@ export class MailSubmissionsStore {
     bulkOnly = false,
     groupByBatch = false,
   ): Promise<number> {
-    const accounts = await this.accounts.listAccounts(userId);
-    if (accounts.length === 0) return 0;
     let query = this.database
       .query()
       .selectFrom<SubmissionRow>('mailSubmissions')
       .select(({ fn }) => [fn.countAll().as('count')])
-      .where(
-        'accountId',
-        'in',
-        accounts.map((account) => account.id),
+      .where((builder) =>
+        builder(
+          'accountId',
+          'in',
+          builder
+            .selectFrom('mailAccounts')
+            .select('id')
+            .where('userId', '=', userId),
+        ),
       );
     if (groupByBatch) query = whereLogEntry(query, bulkOnly);
     else if (bulkOnly) query = query.where('idempotencyKey', 'like', 'bulk:%');
@@ -86,16 +89,19 @@ export class MailSubmissionsStore {
     limit: number = groupByBatch ? 20 : 100,
   ): Promise<readonly MailStoredSubmission[]> {
     validateLogPagination(offset, limit);
-    const accounts = await this.accounts.listAccounts(userId);
-    if (accounts.length === 0) return [];
     let query = this.database
       .query()
       .selectFrom<SubmissionRow>('mailSubmissions')
       .selectAll()
-      .where(
-        'accountId',
-        'in',
-        accounts.map((account) => account.id),
+      .where((builder) =>
+        builder(
+          'accountId',
+          'in',
+          builder
+            .selectFrom('mailAccounts')
+            .select('id')
+            .where('userId', '=', userId),
+        ),
       );
     if (groupByBatch) {
       // sendBulk persists recipient zero first, making it the stable batch anchor; a single send is its own entry.
@@ -108,31 +114,32 @@ export class MailSubmissionsStore {
       const anchors = entries.filter((entry) =>
         isBulkKey(entry.idempotencyKey),
       );
-      const rows =
-        anchors.length === 0
-          ? []
-          : await query
-              .where((builder) =>
-                builder.or(
-                  anchors.map((anchor) => {
-                    const prefix = anchor.idempotencyKey.slice(0, -1);
-                    return builder.and([
-                      builder('accountId', '=', anchor.accountId),
-                      builder(
-                        'idempotencyKey',
-                        'in',
-                        Array.from(
-                          { length: 100 },
-                          (_, index) => `${prefix}${index}`,
-                        ),
+      const rows: SubmissionRow[] = [];
+      for (const batch of chunks(anchors, 2))
+        rows.push(
+          ...(await query
+            .where((builder) =>
+              builder.or(
+                batch.map((anchor) => {
+                  const prefix = anchor.idempotencyKey.slice(0, -1);
+                  return builder.and([
+                    builder('accountId', '=', anchor.accountId),
+                    builder(
+                      'idempotencyKey',
+                      'in',
+                      Array.from(
+                        { length: 100 },
+                        (_, index) => `${prefix}${index}`,
                       ),
-                    ]);
-                  }),
-                ),
-              )
-              .orderBy('createdAt', 'asc')
-              .orderBy('id', 'asc')
-              .execute<SubmissionRow>();
+                    ),
+                  ]);
+                }),
+              ),
+            )
+            .orderBy('createdAt', 'asc')
+            .orderBy('id', 'asc')
+            .execute<SubmissionRow>()),
+        );
       return entries.flatMap((anchor) => {
         if (!isBulkKey(anchor.idempotencyKey))
           return [fromSubmissionRow(anchor)];
@@ -228,14 +235,17 @@ export class MailSubmissionsStore {
       .orderBy('id', 'asc')
       .limit(limit)
       .pluck<string>('id');
-    if (ids.length === 0) return 0;
-    const result = await this.database
-      .query()
-      .deleteFrom<SubmissionRow>('mailSubmissions')
-      .where('id', 'in', ids)
-      .where('status', 'in', [...FINISHED_SUBMISSION_STATUSES])
-      .execute();
-    return result.deletedCount ?? 0;
+    let total = 0;
+    for (const batch of chunks(ids, 200)) {
+      const result = await this.database
+        .query()
+        .deleteFrom<SubmissionRow>('mailSubmissions')
+        .where('id', 'in', batch)
+        .where('status', 'in', [...FINISHED_SUBMISSION_STATUSES])
+        .execute();
+      total += result.deletedCount ?? 0;
+    }
+    return total;
   }
 
   public async createSubmission(
@@ -256,7 +266,7 @@ export class MailSubmissionsStore {
             idempotencyKey,
             requestFingerprint,
             requestedBy: actorId,
-            composeInput: input ? JSON.stringify(input) : null,
+            composeInput: input ? input : null,
             error: jsonOrNull(submission.error),
             createdAt: now,
             updatedAt: now,
@@ -355,7 +365,7 @@ export class MailSubmissionsStore {
             requestFingerprint,
             scheduledAt,
             requestedBy: actorId,
-            composeInput: JSON.stringify(deliveryInput),
+            composeInput: deliveryInput,
             error: jsonOrNull(submission.error),
             createdAt: now,
             updatedAt: now,
@@ -368,10 +378,10 @@ export class MailSubmissionsStore {
             type: 'sendScheduledMail',
             aggregateId: submission.id,
             deduplicationKey: `scheduled-send:${submission.id}`,
-            payload: JSON.stringify({
+            payload: {
               version: 1,
               submissionId: submission.id,
-            }),
+            },
             status: 'pending',
             attempts: 0,
             availableAt: scheduledAt,
@@ -433,7 +443,7 @@ export class MailSubmissionsStore {
         .updateTable<SubmissionRow>('mailSubmissions')
         .set({
           status: 'failed',
-          error: JSON.stringify(error),
+          error: error,
           updatedAt: new Date().toISOString(),
         })
         .where('id', '=', submissionId)
@@ -504,7 +514,7 @@ export class MailSubmissionsStore {
             type: 'sendScheduledMail',
             aggregateId: submissionId,
             deduplicationKey: `retry-send:${submissionId}:${randomUUID()}`,
-            payload: JSON.stringify({ version: 1, submissionId }),
+            payload: { version: 1, submissionId },
             status: 'pending',
             attempts: 0,
             availableAt: now,
@@ -587,13 +597,13 @@ export class MailSubmissionsStore {
           .updateTable<SubmissionRow>('mailSubmissions')
           .set({
             status: 'unknown',
-            error: JSON.stringify({
+            error: {
               code: 'MAIL_SEND_RESULT_UNKNOWN',
               message:
                 'The Provider result is unknown after sender interruption.',
               category: 'unknown',
               retryable: false,
-            } satisfies MailProviderError),
+            } satisfies MailProviderError,
             leaseExpiresAt: null,
             leaseToken: null,
             updatedAt: now,
@@ -683,10 +693,10 @@ export class MailSubmissionsStore {
                 type: 'requestMailboxSync' as const,
                 aggregateId: submission.id,
                 deduplicationKey: `sent-sync:${submission.id}:${delay}`,
-                payload: JSON.stringify({
+                payload: {
                   version: 1,
                   accountId: submission.accountId,
-                }),
+                },
                 status: 'pending' as const,
                 attempts: 0,
                 availableAt: new Date(now + delay).toISOString(),

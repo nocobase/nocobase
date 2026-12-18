@@ -98,7 +98,7 @@ export interface MailSyncStepCommit {
   readonly createNextTask: boolean;
 }
 
-export type MailOutboxStatus = 'pending' | 'publishing' | 'published';
+export type MailOutboxStatus = 'pending' | 'publishing' | 'published' | 'dead';
 
 export interface MailSyncMailboxTaskPayload {
   readonly version: 1;
