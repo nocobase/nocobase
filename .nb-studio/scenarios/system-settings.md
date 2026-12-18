@@ -7,7 +7,13 @@ function: System settings navigation
   {
     "key": "system-settings.desktop-home",
     "title": "An administrator opens System settings on a desktop",
-    "expected": "The first settings page the administrator may open appears, with the settings menu beside it.",
+    "expected": "User management appears, with the settings menu beside it; a member who may not open it gets the first settings page they may open instead.",
+    "permission": true
+  },
+  {
+    "key": "system-settings.menu-order",
+    "title": "An administrator finds a setting in the System settings menu",
+    "expected": "The menu lists accounts and security, AI (with MCP inside the AI submenu), messages and automation, data and files, then application and system in one flat list without dividers. A member who may open only some pages sees only those in the same order, also with the sidebar folded to icons.",
     "permission": true
   },
   {

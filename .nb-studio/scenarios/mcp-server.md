@@ -6,8 +6,8 @@ function: MCP access for external AI clients
 [
   {
     "key": "mcp-server.enable",
-    "title": "An administrator turns on MCP access from the MCP entry of System settings",
-    "expected": "The System settings menu shows MCP as a top-level entry that opens the MCP access page; after Enable MCP access is saved, the page shows Enabled and an MCP client connecting to the endpoint with an API key lists the list_modules, list_actions and invoke_action tools; while off, the endpoint answers 404.",
+    "title": "An administrator turns on MCP access from the MCP entry of the AI submenu in System settings",
+    "expected": "The System settings menu shows MCP inside the AI submenu and opens the MCP access page; after Enable MCP access is saved, the page shows Enabled and an MCP client connecting to the endpoint with an API key lists the list_modules, list_actions and invoke_action tools; while off, the endpoint answers 404.",
     "permission": true
   },
   {

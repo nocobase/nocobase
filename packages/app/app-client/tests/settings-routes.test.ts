@@ -212,13 +212,6 @@ describe('defineSystemSettingsRoutes', () => {
       ]),
     ).toEqual([
       [
-        '@nocobase/app-client:systemSettings.application',
-        'application',
-        '/settings',
-        'settings.categories.application',
-        50,
-      ],
-      [
         '@nocobase/app-client:systemSettings.account',
         'account',
         '/settings',
@@ -226,10 +219,10 @@ describe('defineSystemSettingsRoutes', () => {
         100,
       ],
       [
-        '@nocobase/app-client:systemSettings.automation',
-        'automation',
+        '@nocobase/app-client:systemSettings.ai',
+        'ai',
         '/settings',
-        'settings.categories.automation',
+        'settings.categories.ai',
         200,
       ],
       [
@@ -240,10 +233,10 @@ describe('defineSystemSettingsRoutes', () => {
         300,
       ],
       [
-        '@nocobase/app-client:systemSettings.ai',
-        'ai',
+        '@nocobase/app-client:systemSettings.automation',
+        'automation',
         '/settings',
-        'settings.categories.ai',
+        'settings.categories.automation',
         400,
       ],
       [
@@ -254,11 +247,18 @@ describe('defineSystemSettingsRoutes', () => {
         500,
       ],
       [
+        '@nocobase/app-client:systemSettings.application',
+        'application',
+        '/settings',
+        'settings.categories.application',
+        600,
+      ],
+      [
         '@nocobase/app-client:systemSettings.system',
         'system',
         '/settings',
         'settings.categories.system',
-        600,
+        700,
       ],
       [
         '@nocobase/app-client:systemSettings.other',
@@ -504,14 +504,14 @@ describe('defineSystemSettingsRoutes', () => {
       },
     ]);
     expect(systemMenu(routes).map(([id]) => id)).toEqual([
-      'application',
       'account',
-      'automation',
-      'messages',
       'ai',
+      'messages',
+      'automation',
       'data',
-      'system',
+      'application',
       'multiApp',
+      'system',
       'other',
     ]);
     expect(
@@ -808,7 +808,7 @@ describe('defineSystemSettingsRoutes', () => {
       ['roles', '/settings/permissions/roles', undefined],
       ['rules', '/settings/permissions/rules', undefined],
     ]);
-    expect(systemMenu(routes)[1]).toEqual(['account', ['permissions']]);
+    expect(systemMenu(routes)[0]).toEqual(['account', ['permissions']]);
   });
 
   it('orders a plugin page in its category regardless of registration order', () => {
@@ -826,7 +826,7 @@ describe('defineSystemSettingsRoutes', () => {
       [own, plugin],
     ]) {
       const { routes } = resolveAppClientContributions(contributions);
-      expect(systemMenu(routes)[1]).toEqual(['account', ['users', 'apiKeys']]);
+      expect(systemMenu(routes)[0]).toEqual(['account', ['users', 'apiKeys']]);
     }
   });
 
@@ -876,10 +876,10 @@ describe('defineSystemSettingsRoutes', () => {
     const menu = systemMenu(routes);
     expect(menu.map(([id]) => id)).toEqual([
       'ai',
-      'application',
       'account',
       'automation',
       'data',
+      'application',
       'system',
       'other',
     ]);

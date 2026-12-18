@@ -32,7 +32,7 @@ export const systemSettingsRoutes: AppClientRouteContribution =
         title: 'settings.title',
         description: 'settings.navigationDescription',
         icon: LogInIcon,
-        order: 150,
+        order: 300,
       },
       breadcrumb: { title: 'settings.title' },
       componentLoader: () => import('./pages/authentication-settings-page.js'),

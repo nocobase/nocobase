@@ -43,9 +43,8 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     auth: 'required',
     authz: USERS_PAGE,
     navigation: {
-      // Leads Accounts and permissions, as it did as an application page: application routes register before plugin
-      // routes, so the default order would put it after the application's own pages in the category.
-      order: -100,
+      // Leads Accounts and permissions, and with it System settings: the settings home opens it first.
+      order: 100,
       title: 'management.users',
       description: 'management.usersDescription',
       icon: Users,

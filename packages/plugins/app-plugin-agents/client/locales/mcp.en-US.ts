@@ -1,4 +1,4 @@
-/** System settings › MCP (`client/pages/mcp/`) and the account menu's "Use in MCP client" dialog. */
+/** System settings › AI › MCP (`client/pages/mcp/`) and the account menu's "Use in MCP client" dialog. */
 const mcpEnUS = {
   mcp: {
     title: 'MCP access',

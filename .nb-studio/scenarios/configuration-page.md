@@ -7,7 +7,7 @@ function: Interface and appearance
   {
     "key": "configuration-page.appearance",
     "title": "An administrator changes the application's name and layout in System settings",
-    "expected": "System settings opens on Interface and appearance, the first entry under Application & appearance at the top of the menu; the preview follows every unsaved change and stays beside the form while scrolling on a wide screen, Save stores them together without a restart, and after reloading the page the browser title and the sidebar show the new values; leaving with unsaved changes asks first."
+    "expected": "Opening Interface and appearance in System settings shows the application branding, theme, layout and default language controls; the preview follows every unsaved change and stays beside the form while scrolling on a wide screen, Save stores them together without a restart, and after reloading the page the browser title and the sidebar show the new values; leaving with unsaved changes asks first."
   },
   {
     "key": "configuration-page.brand-images",

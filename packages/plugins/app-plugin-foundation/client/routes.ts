@@ -24,7 +24,7 @@ export const pluginsRoute: AppClientRoutePageDefinition = {
     title: 'nav.plugins',
     description: 'nav.pluginsDescription',
     icon: Blocks,
-    order: 10,
+    order: 100,
   },
   breadcrumb: { title: 'nav.plugins' },
   componentLoader: () => import('./pages/plugins-page.js'),
