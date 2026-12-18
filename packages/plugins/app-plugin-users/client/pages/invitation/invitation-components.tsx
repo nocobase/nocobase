@@ -255,8 +255,8 @@ export function InvitationAcceptForm({
 
   /**
    * The invitation was accepted: the invited account's own session joins as it is, and a new account signs in first.
-   * The page moves on only once signing in succeeded; a failure stays on the form with its reason and a way to the
-   * sign-in page, since the account now exists.
+   * The page moves on only once the invited account's session is confirmed; a failure, including a sign-in that left
+   * no session, stays on the form with its reason and a way to the sign-in page, since the account now exists.
    */
   const joined = async (
     existingAccount: boolean,
@@ -266,15 +266,26 @@ export function InvitationAcceptForm({
     if (existingAccount) return page.join();
     setLoginError(undefined);
     setSigningIn(true);
-    page.expectJoin(true);
     try {
       await client.signIn.email(
         { email: invitation.email, password: acceptedPassword },
         { throw: true },
       );
+      // Signing in can answer without leaving a session behind; only the invited account's own session counts.
+      const current = await client.getSession();
+      if (
+        current.data?.user.email.toLowerCase() !==
+        invitation.email.toLowerCase()
+      ) {
+        setLoginError({ message: '' });
+        return;
+      }
+      // Remembered before the session is published: publishing it may remount this page, and the page that mounts
+      // next goes in instead of looking up an invitation that is already accepted.
+      page.rememberJoin();
       await refresh();
     } catch (error) {
-      page.expectJoin(false);
+      page.forgetJoin();
       setLoginError(resolveLoginError(error));
       return;
     } finally {

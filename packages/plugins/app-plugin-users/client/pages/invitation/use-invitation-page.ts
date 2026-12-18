@@ -95,11 +95,12 @@ export interface InvitationPageState {
   /** Marks the link joined, once its account has signed in. `InvitationAcceptForm` calls it. */
   readonly join: () => void;
   /**
-   * Remembers, while the new account signs in, that this link was accepted (`true`), or forgets it when signing in
-   * failed (`false`). Signing in may unmount the page while the session loads; the page that mounts next goes in once
-   * the session arrives.
+   * Remembers that this link was accepted and its account's session confirmed, just before the session is published:
+   * publishing it may remount the page, and the page that mounts next goes in once the session arrives.
    */
-  readonly expectJoin: (expected: boolean) => void;
+  readonly rememberJoin: () => void;
+  /** Forgets that this link was accepted, when publishing its session failed. */
+  readonly forgetJoin: () => void;
 }
 
 /**
@@ -111,7 +112,7 @@ export function useInvitationPage(): InvitationPageState {
   const users = useMemo(() => new UsersClient(api), [api]);
   const { token = '' } = useParams();
   const navigate = useNavigate();
-  const { session } = useAuthentication();
+  const { session, isPending } = useAuthentication();
   // Both are kept with the link they belong to, so opening another link starts from its own lookup.
   const [lookupState, setLookupState] = useState<{
     readonly token: string;
@@ -120,7 +121,11 @@ export function useInvitationPage(): InvitationPageState {
   const lookup: InvitationLookup =
     lookupState?.token === token ? lookupState.lookup : { state: 'loading' };
   const [joinedFor, setJoinedFor] = useState(joinedToken);
-  const joined = joinedFor === token;
+  // A link remembered as joined counts only while its session is loading or there: once the session is known to be
+  // missing, such as after reloading when signing in failed, the page shows the invitation again instead of waiting
+  // for a session forever.
+  const remembered = joinedFor === token;
+  const joined = remembered && (session !== null || isPending);
   const { locales, change } = usePageLocale();
   // The invitation's language once per link, for a visitor not signed in: a signed-in person keeps their own, and a
   // later choice on the page is not overridden.
@@ -163,6 +168,11 @@ export function useInvitationPage(): InvitationPageState {
     };
   }, [token, joined]);
 
+  // ...and the browser forgets it, so a later visit starts from the invitation too.
+  useEffect(() => {
+    if (remembered && !joined) rememberJoined(null);
+  }, [remembered, joined]);
+
   // Once the new account's session arrives, go in.
   useEffect(() => {
     if (!joined || !session) return;
@@ -174,12 +184,9 @@ export function useInvitationPage(): InvitationPageState {
     rememberJoined(token);
     setJoinedFor(token);
   }, [token]);
-  const expectJoin = useCallback(
-    (expected: boolean) => {
-      if (expected) rememberJoined(token);
-      else if (joinedToken() === token) rememberJoined(null);
-    },
-    [token],
-  );
-  return { token, users, lookup, joined, join, expectJoin };
+  const rememberJoin = useCallback(() => rememberJoined(token), [token]);
+  const forgetJoin = useCallback(() => {
+    if (joinedToken() === token) rememberJoined(null);
+  }, [token]);
+  return { token, users, lookup, joined, join, rememberJoin, forgetJoin };
 }

@@ -236,6 +236,11 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
     setError(undefined);
     let sent = false;
     let retried = false;
+    // The password belongs to the reset's own submission: only the end of a reset releases it. Another action ending,
+    // even refused, leaves an unconfirmed reset locked on the password its retry must send again.
+    const releasePassword = () => {
+      if (action === 'resetPassword') setSentPassword(undefined);
+    };
     try {
       const outcome = await submission.run(
         // The password stays out of the operation's fingerprint, which is kept in session storage; `sentPassword`
@@ -249,7 +254,7 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
         },
       );
       if (!outcome) return;
-      setSentPassword(undefined);
+      releasePassword();
       toaster.show({
         type: 'success',
         title: t(`management.userActionSaved.${action}`, { name: user.name }),
@@ -264,11 +269,11 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
         // enabled, reset, deleted, signed out), so the operation is settled whatever became of the lost attempt: the
         // next attempt gets a new key, and the list shows what the user's state now is once the dialog closes.
         submission.acknowledgeOutcome('not-committed');
-        setSentPassword(undefined);
+        releasePassword();
         staleRow.current = true;
       } else if (sent && !retried && settledRefusal(next))
         // The submission drops a first attempt's key after a definite refusal; drop its password with it.
-        setSentPassword(undefined);
+        releasePassword();
       setError(next);
     } finally {
       setRequestBusy(false);

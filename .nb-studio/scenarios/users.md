@@ -119,6 +119,11 @@ function: User management
     "permission": true
   },
   {
+    "key": "users.reset-password-unconfirmed",
+    "title": "An administrator finishes a password reset whose result was lost after another action on the user is refused",
+    "expected": "Reopening Reset password still shows the password first sent, locked, and Reset password completes with that same password; the user signs in with it."
+  },
+  {
     "key": "users.revoke-sessions",
     "title": "An administrator revokes a user's sessions",
     "expected": "The confirmation says the account will be signed out on every browser and device and must sign in again. After confirming, a previously signed-in browser for that user is required to sign in again.",
@@ -173,8 +178,14 @@ function: User management
   },
   {
     "key": "users.invite-limits",
-    "title": "An administrator invites too many addresses or cannot give a required role",
-    "expected": "Sending more than 50 addresses, or an address longer than 255 characters, explains the problem in the dialog and sends nothing. When a role scope is required for new accounts and the administrator may not assign roles, the dialog explains it and Send is disabled."
+    "title": "An administrator invites more addresses than allowed",
+    "expected": "Sending more than 50 addresses, or an address longer than 255 characters, explains the problem in the dialog and no invitation is created."
+  },
+  {
+    "key": "users.invite-required-role",
+    "title": "An administrator who cannot assign roles invites while a role is required for new accounts",
+    "expected": "An administrator with Users · Assign roles chooses the required role and sends the invitation. One with only Users · View and Users · Invite sees Send stay disabled until the roles have loaded, gets Retry when they fail to load, and then reads that a required role needs the assign-roles permission, and no invitation is created.",
+    "permission": true
   },
   {
     "key": "users.accept-invite",
@@ -200,16 +211,14 @@ function: User management
   {
     "key": "users.accept-invite-sign-in-failed",
     "title": "An invited user's automatic sign-in fails after accepting",
-    "expected": "When the account is created but signing in with the new password fails, the page leaves Joining…, says that signing in failed with the reason, and offers Go to sign in, which replaces the invitation page in the browser history. Pressing Enter twice while accepting sends one request."
+    "expected": "When the account is created but signing in with the new password fails or leaves no session, the page leaves Joining…, says that signing in failed, and offers Go to sign in, which replaces the invitation page in the browser history. Reloading the page then shows the invitation again instead of waiting, and pressing Enter twice while accepting sends one request."
   },
   {
     "key": "users.resend-invite",
     "title": "An administrator resends a pending invitation",
     "expected": "With a trusted public origin, the intended recipient receives a new link on that site. Without it, no email is sent. Resending an invitation with roles requires full-directory Assign roles access even for a different sender.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "users.revoke-invite",

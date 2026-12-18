@@ -560,6 +560,95 @@ it('retries a reset whose outcome is unknown with the password first sent, under
   expect(resets[0]).toMatchObject({ body: { password: 'FirstPassword1!' } });
 });
 
+it('keeps an unconfirmed reset on its password when another action of the user is refused meanwhile', async () => {
+  const user = userEvent.setup();
+  const resets: { key: string | null; body: unknown }[] = [];
+  const answer = answerApi(({ path }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return options;
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  const view = await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: async (request: Request) => {
+      // Signing the user out is refused: the viewer lost that permission.
+      if (request.url.endsWith('/api/users/alice/revokeSessions'))
+        return Response.json(
+          {
+            error: {
+              code: 403,
+              status: 'PERMISSION_DENIED',
+              message: 'Forbidden',
+            },
+          },
+          { status: 403 },
+        );
+      if (!request.url.endsWith('/api/users/alice/resetPassword'))
+        return answer(request);
+      resets.push({
+        key: request.headers.get('Idempotency-Key'),
+        body: await request.json(),
+      });
+      // The reset was made, but its response is lost.
+      return resets.length === 1
+        ? Response.json(
+            { error: { code: 502, message: 'Bad gateway' } },
+            { status: 502 },
+          )
+        : new Response(null, { status: 204 });
+    },
+  });
+  const menu = await screen.findByRole('button', { name: 'Actions for Alice' });
+  const openAction = async (name: string) => {
+    await user.click(menu);
+    await user.click(await screen.findByRole('menuitem', { name }));
+    return screen.findByRole('alertdialog');
+  };
+  const closeDialog = async (dialog: HTMLElement) => {
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+  };
+  let dialog = await openAction(enUS.management.resetPassword);
+  await user.type(
+    within(dialog).getByLabelText(enUS.management.newPassword),
+    'FirstPassword1!',
+  );
+  await user.click(
+    within(dialog).getByRole('button', { name: enUS.management.resetPassword }),
+  );
+  await within(dialog).findByText(enUS.management.resetPasswordRetry);
+  await closeDialog(dialog);
+  dialog = await openAction(enUS.management.revokeSessions);
+  await user.click(
+    within(dialog).getByRole('button', {
+      name: enUS.management.revokeSessions,
+    }),
+  );
+  await within(dialog).findByRole('alert');
+  await closeDialog(dialog);
+  // The reset is still unconfirmed: reopened, it shows the password it was sent with, locked for its retry.
+  dialog = await openAction(enUS.management.resetPassword);
+  const password = within(dialog).getByLabelText(enUS.management.newPassword);
+  expect(password).toHaveValue('FirstPassword1!');
+  expect(password).toBeDisabled();
+  await user.click(
+    within(dialog).getByRole('button', { name: enUS.management.resetPassword }),
+  );
+  await waitFor(() =>
+    expect(view.toasts()).toMatchObject([
+      { type: 'success', title: 'Reset the password of "Alice"' },
+    ]),
+  );
+  expect(resets).toHaveLength(2);
+  expect(resets[1]).toEqual(resets[0]);
+});
+
 it('lets the password be edited again once a retried reset is refused by the password rules', async () => {
   const user = userEvent.setup();
   const resets: { key: string | null; body: unknown }[] = [];
@@ -816,6 +905,70 @@ describe('Invite users', () => {
     expect(
       await dialog.findByText(`Not valid email addresses: ${long}`),
     ).toBeVisible();
+    expect(posts).toHaveLength(0);
+  });
+
+  it('waits for the roles before a viewer who cannot assign roles may invite, offers a retry, and then explains a required role', async () => {
+    let optionsAnswer: () => unknown = () =>
+      Response.json(
+        { error: { code: 500, message: 'Unavailable' } },
+        { status: 500 },
+      );
+    const posts: unknown[] = [];
+    await renderWithApp(<UsersPage />, {
+      route: '/settings/users',
+      namespace,
+      namespaces,
+      services,
+      answerInvitations: true,
+      fetch: answerApi(({ path, method, json }) => {
+        if (path === 'authorization/permissions')
+          return {
+            data: {
+              unrestricted: false,
+              permissions: [
+                {
+                  resource: { type: 'resource', id: 'users' },
+                  actions: ['view', 'invite'],
+                },
+              ],
+            },
+          };
+        if (path === 'users/options') return optionsAnswer();
+        if (path === 'users/invitations' && method === 'POST') {
+          posts.push(json);
+          return { data: [] };
+        }
+        return { data: [], meta: { total: 0 } };
+      }),
+    });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: enUS.invitations.invite }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    const send = dialog.getByRole('button', { name: enUS.invitations.send });
+    await user.type(
+      dialog.getByLabelText(`${enUS.invitations.emails} *`),
+      'new@example.test',
+    );
+    // The roles failed to load: whether one is required is unknown, so nothing can be sent yet.
+    const retry = await dialog.findByRole('button', {
+      name: enUS.management.retry,
+    });
+    expect(send).toBeDisabled();
+    optionsAnswer = () => ({
+      data: {
+        roleScopes: [
+          { ...roleOptions.data.roleScopes[0], requiredOnCreate: true },
+        ],
+      },
+    });
+    await user.click(retry);
+    expect(
+      await dialog.findByText(enUS.invitations.assignRoleRequired),
+    ).toBeVisible();
+    expect(send).toBeDisabled();
     expect(posts).toHaveLength(0);
   });
 

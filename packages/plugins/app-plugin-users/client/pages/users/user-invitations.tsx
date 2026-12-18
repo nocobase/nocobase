@@ -152,12 +152,13 @@ function InviteUsersDialog({
   const canAssign = assign.can;
   const emailsId = useId();
   const scopes = canAssign ? (options.data?.roleScopes ?? []) : [];
-  // Sending before the roles are known would invite without the roles a scope gives by default: wait for the
-  // permission check, and for the options when the viewer may assign roles.
-  const rolesUnknown = assign.isPending || (canAssign && !options.data);
+  // Sending before the roles are known would invite without the roles a scope gives by default, or, for a viewer who
+  // may not assign roles, past a scope every new account must have a role in: wait for the permission check and the
+  // options in both cases.
+  const rolesUnknown = assign.isPending || !options.data;
   // A scope every new account must have a role in: without permission to assign roles, nothing can be invited.
   const assignRoleRequired =
-    !assign.isPending &&
+    !rolesUnknown &&
     !canAssign &&
     (options.data?.roleScopes ?? []).some((scope) => scope.requiredOnCreate);
   const [text, setText] = useState('');
@@ -331,7 +332,7 @@ function InviteUsersDialog({
               <p role='alert' className='text-sm text-destructive'>
                 {t('invitations.assignRoleRequired')}
               </p>
-            ) : canAssign && options.error ? (
+            ) : options.error ? (
               <SettingsError error={options.error} retry={options.reload} />
             ) : rolesUnknown ? (
               <p role='status' className='text-sm text-muted-foreground'>

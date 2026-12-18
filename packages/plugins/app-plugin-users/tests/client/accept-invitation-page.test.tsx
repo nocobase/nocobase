@@ -18,6 +18,10 @@ const mocks = vi.hoisted(() => {
   return {
     request: vi.fn(),
     signIn: vi.fn(),
+    // The session the server holds after signing in; `refresh` publishes it, as the real provider does.
+    serverSession: undefined as
+      undefined | null | { user: { name: string; email: string } },
+    pending: false,
     signOut: vi.fn(),
     locale: {
       get: () => locale,
@@ -97,8 +101,23 @@ vi.mock('@nocobase/app-plugin-authentication/client', async () => {
   return {
     useAuthentication: () => ({
       session: useSyncExternalStore(mocks.session.subscribe, mocks.session.get),
-      client: { signOut: mocks.signOut, signIn: { email: mocks.signIn } },
-      refresh: () => Promise.resolve(),
+      isPending: mocks.pending,
+      client: {
+        signOut: mocks.signOut,
+        signIn: { email: mocks.signIn },
+        getSession: () =>
+          Promise.resolve({
+            data:
+              mocks.serverSession === undefined
+                ? mocks.session.get()
+                : mocks.serverSession,
+          }),
+      },
+      refresh: () => {
+        if (mocks.serverSession !== undefined)
+          act(() => mocks.session.set(mocks.serverSession!));
+        return Promise.resolve();
+      },
     }),
   };
 });
@@ -109,10 +128,10 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
   }),
 }));
 
-/** Signing in succeeds and the new account's session arrives, as the real client does. */
+/** Signing in succeeds: the server holds the new account's session, which arrives once the page refreshes it. */
 function signInSucceeds(): void {
-  mocks.signIn.mockImplementation(() => {
-    act(() => mocks.session.set({ user: { name: 'Nia', email: 'n' } }));
+  mocks.signIn.mockImplementation(({ email }: { email: string }) => {
+    mocks.serverSession = { user: { name: 'Nia', email } };
     return Promise.resolve({});
   });
 }
@@ -130,6 +149,8 @@ afterEach(() => {
   cleanup();
   mocks.signIn.mockReset();
   mocks.signOut.mockReset();
+  mocks.serverSession = undefined;
+  mocks.pending = false;
   window.sessionStorage.clear();
   mocks.session.set(null);
   mocks.request.mockReset();
@@ -954,4 +975,72 @@ it('starts over with its own lookup when the link changes', async () => {
   // The other link loads its own invitation instead of showing the first one's form.
   expect(await screen.findByText('accept.loading')).toBeInTheDocument();
   expect(screen.queryByDisplayValue('Typed for A')).toBeNull();
+});
+
+it('stays on the form when signing in leaves no session, and goes in only with the invited account', async () => {
+  // Signing in answers, but no session comes back for the new account.
+  mocks.signIn.mockImplementation(() => {
+    mocks.serverSession = null;
+    return Promise.resolve({});
+  });
+  lookupAndAccept(null);
+  render(
+    <MemoryRouter initialEntries={['/invite/token-empty']}>
+      <Routes>
+        <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+        <Route path='/' element={<div>Joined</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.change(await screen.findByLabelText(NAME_LABEL), {
+    target: { value: 'Kei' },
+  });
+  fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
+    target: { value: 'kei-password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+  expect(await screen.findByText(/^accept\.signInFailed/u)).toBeInTheDocument();
+  expect(screen.queryByText('accept.submitting')).toBeNull();
+  expect(screen.queryByText('Joined')).toBeNull();
+  expect(screen.getByText('accept.goToLogin').closest('a')).toHaveAttribute(
+    'href',
+    '/login',
+  );
+  expect(
+    window.sessionStorage.getItem('nocobase:invitation-joined'),
+  ).toBeNull();
+});
+
+it('forgets a link remembered as joined when it is reopened without a session, and shows the invitation again', async () => {
+  // Left behind by a page reloaded while its account was signing in.
+  window.sessionStorage.setItem('nocobase:invitation-joined', 'token-stale');
+  mocks.pending = true;
+  lookupAndAccept(null);
+  const view = render(
+    <MemoryRouter initialEntries={['/invite/token-stale']}>
+      <Routes>
+        <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+        <Route path='/' element={<div>Joined</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  // While the session is still loading, the page waits for it.
+  expect(
+    mocks.request.mock.calls.some(([options]) =>
+      (options as { path: string }).path.endsWith('/lookup'),
+    ),
+  ).toBe(false);
+  mocks.pending = false;
+  view.rerender(
+    <MemoryRouter initialEntries={['/invite/token-stale']}>
+      <Routes>
+        <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+        <Route path='/' element={<div>Joined</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByLabelText(NAME_LABEL)).toBeInTheDocument();
+  expect(
+    window.sessionStorage.getItem('nocobase:invitation-joined'),
+  ).toBeNull();
 });
