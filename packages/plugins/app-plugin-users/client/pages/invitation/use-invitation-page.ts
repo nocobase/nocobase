@@ -113,6 +113,11 @@ export interface InvitationPageState {
    * moves to `/` once it arrives. A published session that is missing or another account's leaves the page where it is.
    */
   readonly joined: boolean;
+  /**
+   * The link was remembered as joined, but the session published afterwards is missing or another account's: the
+   * account exists, and signing in is left to the sign-in page.
+   */
+  readonly signInFailed: boolean;
   /** Marks the link joined by the account of `email`, once it has signed in. `InvitationAcceptForm` calls it. */
   readonly join: (email: string) => void;
   /**
@@ -218,5 +223,14 @@ export function useInvitationPage(): InvitationPageState {
   const forgetJoin = useCallback(() => {
     if (joinedLink()?.token === token) rememberJoined(null);
   }, [token]);
-  return { token, users, lookup, joined, join, rememberJoin, forgetJoin };
+  return {
+    token,
+    users,
+    lookup,
+    joined,
+    signInFailed: remembered && !joined,
+    join,
+    rememberJoin,
+    forgetJoin,
+  };
 }

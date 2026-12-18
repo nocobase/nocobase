@@ -1109,3 +1109,36 @@ it('forgets a link remembered as joined when it is reopened without a session, a
     window.sessionStorage.getItem('nocobase:invitation-joined'),
   ).toBeNull();
 });
+
+it('says signing in failed when the page comes back with another account after accepting', async () => {
+  // Publishing another account's session remounted the page; the link was remembered for the invited address.
+  window.sessionStorage.setItem(
+    'nocobase:invitation-joined',
+    JSON.stringify({ token: 'token-other', email: 'kei@example.com' }),
+  );
+  act(() =>
+    mocks.session.set({ user: { name: 'Lee', email: 'lee@example.com' } }),
+  );
+  const { ApiClientError } = await import('@nocobase/app-client');
+  mocks.request.mockRejectedValue(
+    Object.assign(new ApiClientError(''), { reason: 'INVITATION_ACCEPTED' }),
+  );
+  render(
+    <MemoryRouter initialEntries={['/invite/token-other']}>
+      <Routes>
+        <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+        <Route path='/' element={<div>Joined</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText('accept.signInFailed')).toBeInTheDocument();
+  expect(screen.queryByText('accept.errors.accepted')).toBeNull();
+  expect(screen.queryByText('Joined')).toBeNull();
+  expect(screen.getByText('accept.goToLogin').closest('a')).toHaveAttribute(
+    'href',
+    '/login',
+  );
+  expect(
+    window.sessionStorage.getItem('nocobase:invitation-joined'),
+  ).toBeNull();
+});

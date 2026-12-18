@@ -42,7 +42,10 @@ export default function AcceptInvitationPage(): ReactElement {
     body = (
       <div className='space-y-5'>
         <InvitationProblem>
-          {t(`accept.errors.${lookup.error}`)}
+          {/* Accepted here, but the session that followed was not the new account's. */}
+          {lookup.error === 'accepted' && page.signInFailed
+            ? t('accept.signInFailed')
+            : t(`accept.errors.${lookup.error}`)}
         </InvitationProblem>
         {lookup.error === 'accepted' ? <InvitationLoginLink /> : null}
       </div>
