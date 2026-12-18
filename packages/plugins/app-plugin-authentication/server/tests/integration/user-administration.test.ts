@@ -15,7 +15,7 @@ import { authenticationMigrations, createAuthFixture } from './support.js';
 describe('user administration', () => {
   const fixtures: Awaited<ReturnType<typeof createAuthFixture>>[] = [];
   const setup = async (
-    naming?: { readonly underscored: boolean },
+    naming?: { readonly underscored: boolean; readonly tablePrefix?: string },
     options: Parameters<typeof createAuthFixture>[0] = {},
     upgradeAfter?: string,
   ) => {
@@ -126,13 +126,11 @@ describe('user administration', () => {
     });
     await connection.transaction(async (tx) => {
       await expect(
-        users
-          .withConnection(tx)
-          .create({
-            email: 'failed@example.com',
-            name: 'Failed',
-            password: 'strong-password',
-          }),
+        users.withConnection(tx).create({
+          email: 'failed@example.com',
+          name: 'Failed',
+          password: 'strong-password',
+        }),
       ).rejects.toThrow('rejected account');
     });
     expect((await users.list()).total).toBe(0);
@@ -161,33 +159,42 @@ describe('user administration', () => {
     });
   });
 
-  it('adds and removes only the live person indexes on upgrade', async () => {
-    const { database, connection } = await setup(
-      undefined,
-      {},
-      '202612180003_add_user_last_disabled_at',
-    );
-    const names = async () =>
-      (await connection.collections.getPhysical('user'))!.indexes.map(
-        (i) => i.name,
+  it.each(['', 'tenant_'])(
+    'adds and removes only the live person indexes with prefix %s',
+    async (tablePrefix) => {
+      const { database, connection } = await setup(
+        { underscored: true, tablePrefix },
+        {},
+        '202612180003_add_user_last_disabled_at',
       );
-    expect(await names()).toEqual(
-      expect.arrayContaining(['usr_live_created', 'usr_live_name']),
-    );
-    const migrator = createMigrator({
-      database,
-      sources: authenticationMigrations,
-    });
-    await migrator.rollback();
-    expect(
-      (await names()).filter((name) => name.startsWith('usr_live_')),
-    ).toEqual([]);
-    expect(
-      (await connection.collections.getPhysical('user'))!.columns.some(
-        (c) => c.columnName === 'last_disabled_at',
-      ),
-    ).toBe(true);
-  });
+      const names = async () =>
+        (await connection.collections.getPhysical('user'))!.indexes.map(
+          (i) => i.name,
+        );
+      expect(await names()).toEqual(
+        expect.arrayContaining(
+          ['usr_live_created', 'usr_live_name'].map((name) =>
+            tablePrefix
+              ? expect.stringMatching(new RegExp('^' + name + '_[a-f0-9]{12}$'))
+              : name,
+          ),
+        ),
+      );
+      const migrator = createMigrator({
+        database,
+        sources: authenticationMigrations,
+      });
+      await migrator.rollback();
+      expect(
+        (await names()).filter((name) => name.startsWith('usr_live_')),
+      ).toEqual([]);
+      expect(
+        (await connection.collections.getPhysical('user'))!.columns.some(
+          (c) => c.columnName === 'last_disabled_at',
+        ),
+      ).toBe(true);
+    },
+  );
 
   it('filters large roles and literal brackets before paging', async () => {
     const { connection, users } = await setupList();
