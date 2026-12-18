@@ -39,33 +39,23 @@ export const ResourcesProvider: React.FC = (props) => {
   const [user, setUser] = React.useState(null);
   const [department, setDepartment] = React.useState(null);
 
-  const userService = useRequest({
-    resource: 'users',
-    action: 'list',
-    params: {
-      appends: ['departments', 'departments.parent(recursively=true)'],
-      filter: department
-        ? {
-            'departments.id': department.id,
-          }
-        : {},
-      pageSize: 20,
+  const userService = useRequest(
+    {
+      resource: 'users',
+      action: 'list',
+      params: {
+        appends: ['departments', 'departments.parent(recursively=true)'],
+        filter: user ? { id: user.id } : department ? { 'departments.id': department.id } : {},
+        pageSize: 20,
+      },
     },
-  });
+    { manual: true },
+  );
 
+  const { run: loadUsers } = userService;
   useEffect(() => {
-    userService.run();
-  }, [department]);
-
-  useEffect(() => {
-    if (!user) {
-      userService.run();
-    } else {
-      userService.mutate({
-        data: [user],
-      } as any);
-    }
-  }, [user]);
+    loadUsers();
+  }, [department, user, loadUsers]);
 
   const departmentRequest = {
     resource: 'departments',
@@ -84,9 +74,19 @@ export const ResourcesProvider: React.FC = (props) => {
     <ResourcesContext.Provider
       value={{
         user,
-        setUser,
+        setUser: (nextUser) => {
+          if (nextUser) {
+            setDepartment(null);
+          }
+          setUser(nextUser);
+        },
         department,
-        setDepartment,
+        setDepartment: (nextDepartment) => {
+          if (nextDepartment) {
+            setUser(null);
+          }
+          setDepartment(nextDepartment);
+        },
         usersResource: { service: userService },
         departmentsResource: { service: departmentService },
       }}
