@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-authorization
 
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.51
 
 ### Minor Changes

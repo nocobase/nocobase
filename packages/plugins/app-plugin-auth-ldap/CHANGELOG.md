@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-auth-ldap
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.0
 
 ### Minor Changes

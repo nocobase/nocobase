@@ -7,6 +7,9 @@ import { wholeNumber } from './provider-form.js';
 
 const CALLBACK_PATH = '/mail/oauth/callback';
 
+/** The longest address the server accepts. */
+export const MAX_URL_LENGTH = 2048;
+
 type Runtime = MailSettingsOverview['runtime'];
 type RuntimeNumberKey = (typeof RUNTIME_NUMBER_FIELDS)[number]['key'];
 
@@ -90,9 +93,17 @@ export function runtimeForm(
   const secret = draft.pushWebhookSecret ?? '';
   const pushUrl = values.pushWebhookUrl.trim().replace(/\/+$/u, '');
   if (switched) changes.pushEnabled = values.pushEnabled;
+  // Push kept on without a saved address, such as by MAIL_PUSH_ENABLED, saves the suggested one without anything typed.
+  const addressMissing =
+    runtime.pushWebhookUrl.editable === true &&
+    runtime.pushWebhookUrl.value === null &&
+    Boolean(pushUrl);
   if (
     values.pushEnabled &&
-    (switched || secret || values.pushWebhookUrl !== saved.pushWebhookUrl)
+    (switched ||
+      secret ||
+      addressMissing ||
+      values.pushWebhookUrl !== saved.pushWebhookUrl)
   ) {
     // An address nobody touched stays as it is written, whoever set it; a suggested one is saved without being typed.
     if (
@@ -141,15 +152,41 @@ function suggestedWebhookAddress(callbackUrl: string): string {
 }
 
 function isWebhookAddress(value: string): boolean {
+  if (value.length > MAX_URL_LENGTH) return false;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && !url.search && !url.hash;
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash
+    );
   } catch {
     return false;
   }
 }
 
-/** A path of the application or an absolute address. */
+/** A path of the application or an absolute http(s) address, as the server accepts it. */
 function isReturnPage(value: string): boolean {
-  return /^(?:\/(?!\/)|https?:\/\/[^/])/iu.test(value) && !value.includes('#');
+  // A browser reads a backslash as a slash, so `/\host` would leave the application.
+  if (
+    value.length > MAX_URL_LENGTH ||
+    value.includes('#') ||
+    value.includes('\\')
+  )
+    return false;
+  const base = 'http://application.invalid';
+  try {
+    if (value.startsWith('/'))
+      return !value.startsWith('//') && new URL(value, base).origin === base;
+    const url = new URL(value);
+    return (
+      /^https?:\/\/[^/]/iu.test(value) &&
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      Boolean(url.hostname)
+    );
+  } catch {
+    return false;
+  }
 }

@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-knowledge
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.32
 
 ### Patch Changes

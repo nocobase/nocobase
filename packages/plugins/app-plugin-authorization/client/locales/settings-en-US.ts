@@ -319,6 +319,7 @@ const settings = {
     add: 'Add',
     addNamed: 'Add {{name}}',
     added: 'Added',
+    required: 'Required',
   },
   unnamedPage: 'Unnamed page ({{path}})',
   keyConflict: 'This role key is already in use.',

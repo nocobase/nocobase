@@ -121,6 +121,22 @@ function RuntimeValues({
             tone={pushOn ? 'success' : 'neutral'}
           />
         </RuntimeRow>
+        {pushOn && runtime.pushWebhookUrl.value ? (
+          <RuntimeRow
+            explained={false}
+            label='pushAddress'
+            setting={runtime.pushWebhookUrl}
+            settingKey='pushWebhookUrl'
+          >
+            <CopyField
+              label={t('pages.settings.runtime.copyPushAddress', {
+                defaultValue:
+                  'Copy the address that receives the notifications',
+              })}
+              value={runtime.pushWebhookUrl.value}
+            />
+          </RuntimeRow>
+        ) : null}
       </RuntimeSection>
       <RuntimeSection action={action} group='oauth'>
         <RuntimeRow

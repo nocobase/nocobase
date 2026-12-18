@@ -29,14 +29,16 @@ export function joinSchedule({ date, time }: MailScheduleParts): string {
   return date && time ? `${date}T${time.slice(0, 5)}` : '';
 }
 
-/** Whether a send time is no longer ahead, which the server refuses. */
+/** Whether a send time is no longer ahead, or is no time at all, either of which the server refuses. */
 export function isPastSchedule(value: string, now: Date = new Date()): boolean {
-  return Boolean(value) && new Date(value).getTime() <= now.getTime();
+  if (!value) return false;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) || time <= now.getTime();
 }
 
-/** Whether a day has ended, so that nothing can be scheduled on it. */
-export function isPastDay(day: Date): boolean {
-  return endOfDay(day).getTime() < Date.now();
+/** Whether a day has no minute left to schedule on, its last one, 23:59, included. */
+export function isPastDay(day: Date, now: Date = new Date()): boolean {
+  return startOfMinute(endOfDay(day)).getTime() <= now.getTime();
 }
 
 /** The time offered with a newly chosen day: 09:00, or on the current day the next half hour. */

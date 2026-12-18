@@ -298,6 +298,7 @@ export function MailWorkspaceView({
     loadMoreConversation,
     updateVisibleMessage,
     setMessageRead,
+    refreshPage,
     clearSelection,
     resetMailbox,
     cancelRequests,
@@ -474,8 +475,12 @@ export function MailWorkspaceView({
         })
       : mail.deleteMessage(message.accountId, message.id, inTrash(message));
 
+  // Only the latest load applies, so a slow earlier answer never replaces a newer one.
+  const accountsRequestRef = useRef(0);
+  const providersRef = useRef<readonly MailProviderView[]>([]);
   const loadAccounts = useCallback(
     (clearError = true): void => {
+      const requestId = ++accountsRequestRef.current;
       setLoadingAccounts(true);
       if (clearError) setError(undefined);
       void Promise.allSettled([
@@ -484,6 +489,7 @@ export function MailWorkspaceView({
         mail.listLabels(),
       ])
         .then(([accountsResult, providersResult, labelsResult]) => {
+          if (requestId !== accountsRequestRef.current) return;
           if (accountsResult.status === 'rejected') {
             requestError(accountsResult.reason);
             return;
@@ -498,10 +504,12 @@ export function MailWorkspaceView({
             (account) =>
               account.status !== 'suspended' && account.status !== 'removing',
           );
+          // A Provider or label list that failed to load this time keeps what was loaded before.
           const nextProviders =
-            providersResult.status === 'fulfilled' ? providersResult.value : [];
-          const nextLabels =
-            labelsResult.status === 'fulfilled' ? labelsResult.value : [];
+            providersResult.status === 'fulfilled'
+              ? providersResult.value
+              : providersRef.current;
+          providersRef.current = nextProviders;
           const nextAccountId = nextAccounts.some(
             (account) => account.id === accountIdRef.current,
           )
@@ -519,7 +527,8 @@ export function MailWorkspaceView({
               ? current
               : nextAccounts,
           );
-          setCustomLabels(nextLabels);
+          if (labelsResult.status === 'fulfilled')
+            setCustomLabels(labelsResult.value);
           setComposeAccountId((current) => {
             if (nextAccounts.some((account) => account.id === current))
               return current;
@@ -540,7 +549,10 @@ export function MailWorkspaceView({
           }
         })
         .catch(requestError)
-        .finally(() => setLoadingAccounts(false));
+        .finally(() => {
+          if (requestId === accountsRequestRef.current)
+            setLoadingAccounts(false);
+        });
     },
     [mail, requestError, resetMailbox],
   );
@@ -817,9 +829,36 @@ export function MailWorkspaceView({
     });
   };
 
+  // Read when a request settles: the conversation open by then, which may differ from the one open when it started.
+  const latestSelectedRef = useRef(selected);
+  useEffect(() => {
+    latestSelectedRef.current = selected;
+  });
+  /** Closes the open conversation only when one of the messages that actually left the list belongs to it. */
+  const closeSelectionIfRemoved = (
+    removed: readonly Pick<
+      MailMessageSummary,
+      'id' | 'accountId' | 'conversationId'
+    >[],
+  ): boolean => {
+    const current = latestSelectedRef.current;
+    const selectionRemoved = Boolean(
+      current &&
+      removed.some(
+        (message) =>
+          message.accountId === current.accountId &&
+          (message.id === current.id ||
+            (current.conversationId !== undefined &&
+              message.conversationId === current.conversationId)),
+      ),
+    );
+    if (selectionRemoved) clearSelection();
+    return selectionRemoved;
+  };
+
   const mutateMessage = (
     operation: Promise<MailMessage | void>,
-    removeMessage = false,
+    removedMessage?: MailMessageSummary,
   ): void => {
     setError(undefined);
     void operation.then((updated) => {
@@ -827,11 +866,18 @@ export function MailWorkspaceView({
         updateVisibleMessage(updated);
         window.dispatchEvent(new Event(MAIL_UNREAD_COUNT_CHANGED_EVENT));
       }
-      if (removeMessage) {
-        clearSelection();
-        setReloadVersion((version) => version + 1);
-      }
+      if (removedMessage)
+        reloadInPlace(closeSelectionIfRemoved([removedMessage]));
     }, requestError);
+  };
+  // Mail that left the list is reloaded on the page the person is on, keeping any other open conversation.
+  const reloadInPlace = (withoutSelection: boolean): void => {
+    // A conversation still loading keeps its own request; only the list is reloaded then.
+    if (
+      refreshPage(withoutSelection) === false &&
+      (withoutSelection || refreshPage(true) === false)
+    )
+      setReloadVersion((version) => version + 1);
   };
 
   const cancellingScheduledRef = useRef(false);
@@ -903,7 +949,7 @@ export function MailWorkspaceView({
 
   const deleteWorkspaceMessage = (message: MailMessage): void => {
     if (inTrash(message)) setPendingPermanentDelete(message);
-    else mutateMessage(deleteRequest(message), true);
+    else mutateMessage(deleteRequest(message), message);
   };
   const confirmPermanentDelete = (): void => {
     if (!pendingPermanentDelete) return;
@@ -916,7 +962,7 @@ export function MailWorkspaceView({
           item.id === pendingPermanentDelete.id &&
           item.accountId === pendingPermanentDelete.accountId,
       ) ?? pendingPermanentDelete;
-    if (inTrash(message)) mutateMessage(deleteRequest(message), true);
+    if (inTrash(message)) mutateMessage(deleteRequest(message), message);
     else requestError(undefined);
   };
 
@@ -996,18 +1042,8 @@ export function MailWorkspaceView({
       for (const value of result.values) if (value) updateVisibleMessage(value);
       if (result.succeeded > 0)
         window.dispatchEvent(new Event(MAIL_UNREAD_COUNT_CHANGED_EVENT));
-      if (removes && result.succeeded > 0) {
-        if (
-          selected &&
-          messagesToChange.some(
-            (message) =>
-              message.id === selected.id &&
-              message.accountId === selected.accountId,
-          )
-        )
-          clearSelection();
-        setReloadVersion((version) => version + 1);
-      }
+      if (removes && result.succeeded > 0)
+        reloadInPlace(closeSelectionIfRemoved(result.succeededItems));
       if (summarize)
         toaster.show({
           type: result.failed === 0 ? 'success' : 'warning',
@@ -1866,6 +1902,7 @@ export function MailWorkspaceView({
                 })}
               </Button>
               <MailConversationView
+                onMessageLoaded={updateVisibleMessage}
                 availableLabels={
                   selectedMessageCanUseLabels ? customLabels : []
                 }
@@ -1891,7 +1928,7 @@ export function MailWorkspaceView({
                                         }
                                       : {}),
                                   }),
-                                  true,
+                                  message,
                                 );
                             }
                           : undefined,
@@ -1954,19 +1991,52 @@ export function MailWorkspaceView({
                               preparingReplyRef.current = false;
                             });
                         },
-                        forward: (message) =>
-                          openComposer(
-                            {
-                              ...EMPTY_COMPOSER,
-                              mode: 'forward',
-                              relatedMessageId: message.id,
-                              subject: forwardSubject(message.subject),
-                              forwardQuote: createForwardQuote(message),
-                              forwardBodyIncluded: true,
-                            },
-                            [],
-                            message.accountId,
-                          ),
+                        forward: (message) => {
+                          if (preparingReplyRef.current || composerRequest)
+                            return;
+                          preparingReplyRef.current = true;
+                          // Like a reply, a body that has not finished downloading is fetched before it is quoted.
+                          const incomplete = (item: MailMessage): boolean =>
+                            item.contentStatus === 'deferred' ||
+                            item.contentStatus === 'failed';
+                          void (
+                            incomplete(message)
+                              ? mail.retryMessageContent(
+                                  message.accountId,
+                                  message.id,
+                                )
+                              : Promise.resolve(message)
+                          )
+                            .then((source) => {
+                              if (source !== message)
+                                updateVisibleMessage(source);
+                              if (incomplete(source)) {
+                                setError(
+                                  t('content.retryFailed', {
+                                    defaultValue:
+                                      'Content could not be loaded. You can retry.',
+                                  }),
+                                );
+                                return;
+                              }
+                              openComposer(
+                                {
+                                  ...EMPTY_COMPOSER,
+                                  mode: 'forward',
+                                  relatedMessageId: source.id,
+                                  subject: forwardSubject(source.subject),
+                                  forwardQuote: createForwardQuote(source),
+                                  forwardBodyIncluded: true,
+                                },
+                                [],
+                                source.accountId,
+                              );
+                            })
+                            .catch(requestError)
+                            .finally(() => {
+                              preparingReplyRef.current = false;
+                            });
+                        },
                         cancelScheduled: canSendMail
                           ? (message) => editScheduledDraft(message, () => {})
                           : undefined,

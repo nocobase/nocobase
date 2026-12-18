@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-verification
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.5
 
 ### Patch Changes

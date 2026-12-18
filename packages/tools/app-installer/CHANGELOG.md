@@ -1,5 +1,7 @@
 # @nocobase/app-installer
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.13
 
 ### Patch Changes

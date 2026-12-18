@@ -151,6 +151,19 @@ describe('workspace data invalidation', () => {
     expect(result.current.conversation[0]?.read).toBe(false);
   });
 
+  it('does not mark a conversation read when it arrives after the workspace has gone', async () => {
+    const { result, getMessage, updateMessage, unmount } = setup();
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    const detail = Promise.withResolvers<MailMessage>();
+    getMessage.mockReturnValue(detail.promise);
+    act(() => result.current.selectMessage(message('selected')));
+    unmount();
+    await act(async () =>
+      detail.resolve({ ...message('selected'), read: false }),
+    );
+    expect(updateMessage).not.toHaveBeenCalled();
+  });
+
   it('bounds automatic reads and serializes a manual unread intent after an in-flight read', async () => {
     const { result, listConversationMessages, updateMessage } = setup();
     const pending: ReturnType<typeof Promise.withResolvers<MailMessage>>[] = [];

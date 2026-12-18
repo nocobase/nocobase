@@ -56,12 +56,28 @@ export function RuleSubjects({
     return option ? text(option.title) : type;
   };
   const chosen = new Set(value.map(subjectKey));
+  // A group cannot carry aria-required, so the required hint and any error describe the group and its Add button.
+  const described = [
+    `${kind.key}-subjects-required`,
+    ...(error ? [`${kind.key}-subjects-error`] : []),
+  ].join(' ');
 
   return (
-    <div className='flex flex-col gap-1.5'>
+    <div
+      role='group'
+      aria-labelledby={`${kind.key}-subjects`}
+      aria-describedby={described}
+      className='flex flex-col gap-1.5'
+    >
       <Label id={`${kind.key}-subjects`}>
         {t(`settings.${kind.texts}.subjects`)}
+        <span aria-hidden='true' className='text-destructive'>
+          *
+        </span>
       </Label>
+      <span id={`${kind.key}-subjects-required`} className='sr-only'>
+        {t('settings.ruleSubjects.required')}
+      </span>
       <div
         role='list'
         aria-labelledby={`${kind.key}-subjects`}
@@ -106,6 +122,7 @@ export function RuleSubjects({
             size='sm'
             variant='ghost'
             className='h-6 px-2'
+            aria-describedby={described}
             onClick={() => setAdding(true)}
           >
             <PlusIcon />
@@ -113,7 +130,14 @@ export function RuleSubjects({
           </Button>
         )}
       </div>
-      {error && <p className='text-sm text-destructive'>{error}</p>}
+      {error && (
+        <p
+          id={`${kind.key}-subjects-error`}
+          className='text-sm text-destructive'
+        >
+          {error}
+        </p>
+      )}
       {adding && (
         <AddSubjects
           path={kind.path}

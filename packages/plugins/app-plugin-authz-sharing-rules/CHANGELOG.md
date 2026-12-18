@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-authz-sharing-rules
 
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.27
 
 ### Patch Changes

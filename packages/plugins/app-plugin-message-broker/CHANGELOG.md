@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-message-broker
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.2
 
 ### Patch Changes

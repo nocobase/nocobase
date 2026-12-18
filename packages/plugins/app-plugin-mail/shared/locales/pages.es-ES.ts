@@ -87,7 +87,9 @@ const pagesEsES: MailPagesResource = {
       allResults: 'Todos los resultados',
       detail: 'Detalle',
       reason: 'Motivo',
-      processed: '{{count}} mensajes',
+      processed_one: '{{count}} mensaje',
+      processed_other: '{{count}} mensajes',
+      processed_many: '{{count}} mensajes',
       subject: 'Asunto',
       recipients: 'Destinatarios',
       recipientCount: 'Destinatarios',
@@ -114,10 +116,14 @@ const pagesEsES: MailPagesResource = {
       cancel: 'Cancelar',
       cc: 'Cc',
       clearSelection: 'Borrar selección',
-      confirmArchive: '¿Archivar {{count}} mensajes?',
+      confirmArchive_one: '¿Archivar {{count}} mensaje?',
+      confirmArchive_other: '¿Archivar {{count}} mensajes?',
+      confirmArchive_many: '¿Archivar {{count}} mensajes?',
       confirmDescription:
         'Esto cambia los buzones de los miembros y, en la próxima sincronización, sus proveedores de correo.',
-      confirmMarkRead: '¿Marcar {{count}} mensajes como leídos?',
+      confirmMarkRead_one: '¿Marcar {{count}} mensaje como leído?',
+      confirmMarkRead_other: '¿Marcar {{count}} mensajes como leídos?',
+      confirmMarkRead_many: '¿Marcar {{count}} mensajes como leídos?',
       download: 'Descargar {{name}}',
       folder: 'Carpeta',
       from: 'De',
@@ -178,6 +184,8 @@ const pagesEsES: MailPagesResource = {
       off: 'Desactivada',
       clearSearch: 'Borrar búsqueda',
       clearFilters: 'Borrar filtros',
+      locked:
+        'Lo define el despliegue, así que solo se puede cambiar en su configuración.',
       noMatches: 'Sin coincidencias',
       tabs: {
         providers: 'Proveedores',
@@ -283,12 +291,18 @@ const pagesEsES: MailPagesResource = {
         accounts: 'Cuentas conectadas',
         settings: 'Configuración',
         capabilities: 'Funciones',
+        key: 'Clave de configuración',
+        copyKey: 'Copiar la clave de configuración',
         sentCopyServer: 'Guardadas por el servidor de correo',
         sentCopyClient: 'Guardadas por la aplicación en {{folder}}',
         noPushTopic:
           'Sin configurar; el correo nuevo se comprueba en el intervalo de sincronización',
-        quotaPerUser: '{{count}} unidades por usuario y minuto',
-        quotaPerProject: '{{count}} unidades por proyecto y minuto',
+        quotaPerUser_one: '{{count}} unidad por usuario y minuto',
+        quotaPerUser_other: '{{count}} unidades por usuario y minuto',
+        quotaPerUser_many: '{{count}} unidades por usuario y minuto',
+        quotaPerProject_one: '{{count}} unidad por proyecto y minuto',
+        quotaPerProject_other: '{{count}} unidades por proyecto y minuto',
+        quotaPerProject_many: '{{count}} unidades por proyecto y minuto',
         defaultQuota: 'Valores predeterminados de Gmail',
         noSettings: 'Este proveedor no tiene configuración que mostrar.',
         fields: {
@@ -434,8 +448,12 @@ const pagesEsES: MailPagesResource = {
         oauthReturnUrl: 'Página tras la conexión',
         oauthReturnUrlEffect:
           'Adónde llegan los miembros tras conectar un buzón.',
-        minutes: '{{count}} minutos',
-        days: '{{count}} días',
+        minutes_one: '{{count}} minuto',
+        minutes_other: '{{count}} minutos',
+        minutes_many: '{{count}} minutos',
+        days_one: '{{count}} día',
+        days_other: '{{count}} días',
+        days_many: '{{count}} días',
         keepForever: 'Se conservan siempre',
         minutesUnit: 'minutos',
         messagesUnit: 'mensajes',
@@ -453,6 +471,10 @@ const pagesEsES: MailPagesResource = {
         pushGmailTopic:
           '{{name}} también necesita un tema push, en Avanzado al editarlo.',
         pushRegenerate: 'Generar una dirección nueva',
+        pushGmailNeedsAddress:
+          'Introduce arriba una dirección válida para obtener la dirección de Google Cloud.',
+        copyPushGmailAddress: 'Copiar la dirección de {{name}}',
+        copyPushAddress: 'Copiar la dirección que recibe las notificaciones',
         setByEnvironment: 'Definido por la variable de entorno {{name}}',
       },
       change: {
@@ -472,6 +494,9 @@ const pagesEsES: MailPagesResource = {
         unsaved: 'Cambios sin guardar',
         cancel: 'Cancelar',
         keepSecret: 'Sin cambios',
+        conflict:
+          'Otra persona cambió la configuración antes. Se ha vuelto a cargar; guarda de nuevo para aplicar tus cambios.',
+        typeFixed: 'El tipo no se puede cambiar una vez añadido.',
         advanced: 'Avanzado',
         port: 'Puerto',
         encryption: 'Cifrado',
@@ -491,6 +516,9 @@ const pagesEsES: MailPagesResource = {
           https: 'Introduce una dirección pública que empiece por https://.',
           returnPage:
             'Introduce una ruta como /main/me/mail o una dirección completa.',
+          tooLong: 'Introduce como máximo {{max}} caracteres.',
+          secretMissing:
+            'No hay ningún secreto de cliente guardado, así que los miembros no pueden conectarse. Introduce uno.',
         },
       },
     },

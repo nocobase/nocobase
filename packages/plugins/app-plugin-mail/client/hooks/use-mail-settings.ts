@@ -53,20 +53,28 @@ export interface MailSettingsFailures {
 
 const DAY_MS = 24 * 60 * 60_000;
 
-/** Loads one request again whenever `key` or the loader changes, keeping the last data while it reloads. */
+/**
+ * Loads one request again whenever `key` or the loader changes, keeping the last data while it reloads. Until it is
+ * `enabled` nothing is requested.
+ */
 function useMailResource<T>(
   load: () => Promise<T>,
   key: number,
   fallbackError: string,
+  enabled = true,
 ): MailSettingsResource<T> {
   const [attempt, setAttempt] = useState(0);
-  const request = useMemo(() => ({ load, key, attempt }), [load, key, attempt]);
+  const request = useMemo(
+    () => ({ load, key, attempt, enabled }),
+    [load, key, attempt, enabled],
+  );
   const [settled, setSettled] = useState<{
     readonly request: object;
     readonly error?: string;
   }>();
   const [data, setData] = useState<T>();
   useEffect(() => {
+    if (!request.enabled) return;
     let active = true;
     request.load().then(
       (next) => {
@@ -90,7 +98,7 @@ function useMailResource<T>(
   return {
     data,
     error: current?.error,
-    loading: !current,
+    loading: request.enabled && !current,
     reload: useCallback(() => setAttempt((value) => value + 1), []),
   };
 }
@@ -108,7 +116,10 @@ export function useMailSettings<TExtra extends string = never>(
   readonly extraTabs: readonly MailSettingsTab<TExtra>[];
   /** Providers, account totals and the runtime configuration. */
   readonly overview: MailSettingsResource<MailSettingsOverview>;
-  /** Every member's accounts, to name the owner and address of a log row and to choose a member. */
+  /**
+   * Every member's accounts, to name the owner and address of a log row and to choose a member. They are loaded the
+   * first time a log tab is shown, and with every refresh after that.
+   */
   readonly accounts: MailSettingsResource<readonly MailAdminAccountView[]>;
   readonly failures: MailSettingsResource<MailSettingsFailures>;
   /** Members who own an account, by name. */
@@ -144,10 +155,15 @@ export function useMailSettings<TExtra extends string = never>(
     refreshKey,
     requestFailed,
   );
+  // Only the log tabs need every account, so the page does not load them before one is shown.
+  const [accountsWanted, setAccountsWanted] = useState(false);
+  if (!accountsWanted && (tab === 'syncRuns' || tab === 'submissions'))
+    setAccountsWanted(true);
   const accounts = useMailResource(
     useCallback(() => mail.listManagedAccounts(), [mail]),
     refreshKey,
     requestFailed,
+    accountsWanted,
   );
   const failures = useMailResource(
     useCallback(() => {

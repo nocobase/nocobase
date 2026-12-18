@@ -23,7 +23,9 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Paginação',
-    total: 'Registros {{count}}',
+    total_one: '{{count}} registro',
+    total_other: '{{count}} registros',
+    total_many: '{{count}} registros',
     pageSize: 'Linhas por página',
     selectPage: 'Página {{page}}',
     pageOf: 'Página {{page}} de {{pageCount}}',
@@ -37,11 +39,12 @@ const ptBR: LocaleResource<typeof enUS> = {
   nav: {
     myAccounts: 'Minhas caixas de correio',
     mail: 'Caixas de correio',
-    unread: 'Mensagens não lidas {{count}}',
+    unread_one: '{{count}} mensagem não lida',
+    unread_other: '{{count}} mensagens não lidas',
+    unread_many: '{{count}} mensagens não lidas',
     syncLogs: 'Sincronizar registros',
     sendLogs: 'Enviar registros',
     devAccounts: 'Minhas caixas de correio',
-    devBulkSend: 'Envio em massa',
   },
   actions: {
     refresh: 'Atualizar',
@@ -63,7 +66,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       actions: 'Ações para as mensagens selecionadas',
       addLabel: 'Adicionar etiqueta',
       clear: 'Limpar seleção',
-      deleteConfirm: 'Excluir {{count}} conversas selecionadas?',
+      deleteConfirm_one: 'Excluir {{count}} conversa selecionada?',
+      deleteConfirm_other: 'Excluir {{count}} conversas selecionadas?',
+      deleteConfirm_many: 'Excluir {{count}} conversas selecionadas?',
       deleteDescription:
         'As mensagens vão para a Lixeira; as que já estão na Lixeira são excluídas permanentemente.',
       result: 'Sucesso: {{succeeded}}. Falha: {{failed}}.',
@@ -133,7 +138,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     allMail: 'Todas as correspondências',
     search: 'Pesquisar e-mail',
     participant: 'Participante',
-    participantPlaceholder: 'Sender, recipient or @domain',
+    participantPlaceholder: 'Remetente, destinatário ou @domínio',
     participantInvalid:
       'Insira um endereço de e-mail completo válido ou @domínio.',
     unreadOnly: 'Não lido',
@@ -166,9 +171,13 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Nenhuma mensagem corresponde a esta visualização de caixa de correio.',
     emptyFolder: 'Não há mensagens nesta pasta.',
     selectMessage: 'Selecione uma mensagem para lê-la.',
-    conversation: 'Mensagens {{count}} nesta conversa',
+    conversation_one: '{{count}} mensagem nesta conversa',
+    conversation_other: '{{count}} mensagens nesta conversa',
+    conversation_many: '{{count}} mensagens nesta conversa',
     subjectCount: 'Mensagens {{count}} nesta conversa',
-    attachmentCount: 'Anexos {{count}}',
+    attachmentCount_one: '{{count}} anexo',
+    attachmentCount_other: '{{count}} anexos',
+    attachmentCount_many: '{{count}} anexos',
     unknownSender: 'Remetente desconhecido',
     noSubject: '(sem assunto)',
     loadEarlier: 'Carregar mensagens anteriores',
@@ -287,6 +296,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     more: 'Mais ações',
     saveNote: 'Salvar nota',
     todo: 'Fazer',
+    hasAttachments: 'Tem anexos',
+    hasNote: 'Tem nota',
     markTodo: 'Marque como fazer',
     cancelTodo: 'Remover marca de tarefas',
     completeTodo: 'Marcar como concluído',
@@ -418,7 +429,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       sentHint:
         'Enviados não está selecionado, então suas próprias respostas podem não aparecer nas conversas. O envio de e-mails continua funcionando.',
       removeTitle: 'Excluir as mensagens locais fora do escopo?',
-      removeDescription:
+      removeDescription_one:
+        'Esta alteração exclui {{count}} mensagem local e seus dados locais. As mensagens no servidor de e-mail não são excluídas, e as que ainda estão em uma pasta selecionada são mantidas.',
+      removeDescription_other:
+        'Esta alteração exclui {{count}} mensagens locais e seus dados locais. As mensagens no servidor de e-mail não são excluídas, e as que ainda estão em uma pasta selecionada são mantidas.',
+      removeDescription_many:
         'Esta alteração exclui {{count}} mensagens locais e seus dados locais. As mensagens no servidor de e-mail não são excluídas, e as que ainda estão em uma pasta selecionada são mantidas.',
       back: 'Voltar',
       confirm: 'Excluir mensagens locais e sincronizar',
@@ -514,16 +529,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         'O envio separado não suporta Cc ou Cco. Limpe-os para enviar separadamente.',
       bulkHelp:
         'Enviar separadamente cria uma mensagem independente para cada destinatário (até 100); endereços duplicados são removidos.',
-      compose: 'Escrever',
-      bulk: 'Envio em massa',
-      bulkSubmitted:
-        'Lote enviado. Veja o progresso da entrega nos registros do Mail.',
     },
-    eyebrow: 'Ferramentas de desenvolvimento',
-    title: 'Parque de correio',
-    description:
-      'Exercite as APIs de envio e sincronização em uma conta conectada. Esta rota está excluída das compilações de produção.',
-    accountsTitle: 'Minhas caixas de correio',
     accountsDescription:
       'Conecte e gerencie suas contas de e-mail e escolha quando iniciar a sincronização de mensagens.',
     connectedAccountsTitle: 'Contas conectadas',
@@ -541,98 +547,15 @@ const ptBR: LocaleResource<typeof enUS> = {
     providerColumn: 'Provedor',
     statusColumn: 'Status',
     initialSyncColumn: 'Data de início da sincronização inicial',
-    actionsColumn: 'Ações',
     signatureManagement: 'Assinaturas',
     signatureManagementTitle: 'Gerenciamento de assinaturas',
     signatureManagementDescription:
       'Gerenciar assinaturas para cada conta conectada.',
-    syncLogsCategory: 'Histórico de tempo de execução',
-    sendLogsCategory: 'Histórico de entrega',
-    management: {
-      pageSize: 'Mensagens por página',
-      perPage: '{{count}} por página',
-      providerMessageId: 'ID da mensagem do provedor',
-      loadMore: 'Carregar mais mensagens',
-    },
     bulkSend: {
-      previousLogs: 'Página anterior',
-      nextLogs: 'Próxima página',
-      category: 'Operações',
-      description:
-        'Crie um envio independente para cada destinatário e revise cada resultado.',
-      title: 'Envio em massa',
-      sender: 'Do endereço',
-      noSenders: 'Nenhum endereço de remetente disponível',
-      recipients: 'Destinatários',
-      clearRecipients: 'Limpar',
-      recipientPlaceholder:
-        'Um endereço por linha ou separado por vírgulas ou ponto e vírgula',
-      duplicatesRemoved: 'duplicatas removidas',
-      removeRecipient: 'Remover destinatário',
-      body: 'Corpo da mensagem',
-      bodyPlaceholder: 'Escreva uma mensagem para cada destinatário.',
-      review: 'Revisar destinatários',
-      signatureSelected: 'Assinatura: {{name}}',
-      accountRequired: 'Selecione uma conta e um endereço de remetente.',
-      recipientRequired: 'Adicione pelo menos um destinatário válido.',
-      invalidRecipient:
-        'Remova ou corrija primeiro endereços de destinatários inválidos.',
       tooManyRecipients:
         'O envio em massa suporta no máximo 100 destinatários.',
-      contentRequired: 'Adicione primeiro um assunto e um corpo de mensagem.',
-      templateConfirm:
-        'Isto substitui o assunto e o corpo da mensagem existentes. Continuar?',
-      reviewTitle: 'Analisar envio em massa',
-      attachments: 'Anexos',
-      sendNow: 'Enviar agora',
-      back: 'Voltar para editar',
-      confirm: 'Confirme e envie',
-      sending: 'Enviando…',
-      resultsTitle: 'Resultados de entrega',
-      recipient: 'Destinatário',
     },
-    sendPageTitle: 'Enviar e-mail',
-    sendCategory: 'Operações',
-    sendPageDescription:
-      'Exercite o envio de e-mail API contra uma conta conectada e seu endereço principal.',
     account: 'Conta',
-    send: {
-      title: 'Envie uma mensagem',
-      description:
-        'Cada envio recebe uma nova chave de idempotência e é executado através da operação de envio de correio.',
-      to: 'Para',
-      toPlaceholder: 'alice@example.com, bob@example.com',
-      from: 'Do endereço',
-      noSenders: 'Nenhum endereço de remetente disponível',
-      subject: 'Assunto',
-      subjectPlaceholder: 'Teste de correio NocoBase',
-      body: 'Corpo de texto simples',
-      bodyPlaceholder:
-        'Esta mensagem foi enviada da página de desenvolvimento do NocoBase Mail.',
-      sending: 'Enviando…',
-      submit: 'Enviar mensagem',
-      accepted: 'Envio',
-      templateConfirm:
-        'Isto substitui o assunto e o corpo da mensagem existentes. Continuar?',
-    },
-    sync: {
-      title: 'Sincronizar caixa de correio',
-      description:
-        'Use a sincronização inicial limitada para uma nova conta. Use a sincronização incremental após existir um cursor de linha de base.',
-      mode: 'Modo',
-      initial: 'Inicial',
-      incremental: 'Incremental',
-      receivedAfter: 'Importar mensagens recebidas após',
-      start: 'Iniciar sincronização',
-      run: 'Execução de sincronização',
-    },
-    messages: {
-      title: 'Mensagens sincronizadas',
-      empty:
-        'Nenhuma mensagem local está disponível. Execute uma sincronização primeiro.',
-      noSubject: '(sem assunto)',
-      unknownSender: 'Remetente desconhecido',
-    },
   },
   capabilities: {
     receive: 'Receber',

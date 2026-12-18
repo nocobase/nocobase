@@ -51,7 +51,14 @@ function: Mailbox and message management
   {
     "key": "mail-inbox.retry-content",
     "title": "A user retries loading a stored message body",
-    "expected": "The requested message shows its body once retrieval succeeds.",
+    "expected": "The requested message shows its body and its attachments once retrieval succeeds.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-inbox.forward-unloaded",
+    "title": "A user forwards a message whose body has not been downloaded",
+    "expected": "The forward draft opens with the original message's full body.",
     "permission": true,
     "requires": ["mail"]
   },
@@ -108,7 +115,7 @@ function: Mailbox and message management
   {
     "key": "mail.team-detail",
     "title": "A supervisor reads a member's message in Team mailboxes",
-    "expected": "The detail shows the sender, every recipient, the folder and downloadable attachments, moves to the previous or next message, and explains a body not yet downloaded instead of offering to retry it.",
+    "expected": "The detail shows the sender, every recipient, the folder, inline images in the body and downloadable attachments, moves to the previous or next message, and explains a body not yet downloaded instead of offering to retry it.",
     "permission": true,
     "requires": ["mail"]
   },

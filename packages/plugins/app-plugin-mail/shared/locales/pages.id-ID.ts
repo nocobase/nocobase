@@ -86,7 +86,8 @@ const pagesIdID: MailPagesResource = {
       allResults: 'Semua hasil',
       detail: 'Detail',
       reason: 'Alasan',
-      processed: '{{count}} pesan',
+      processed_one: '{{count}} pesan',
+      processed_other: '{{count}} pesan',
       subject: 'Subjek',
       recipients: 'Penerima',
       recipientCount: 'Penerima',
@@ -113,10 +114,12 @@ const pagesIdID: MailPagesResource = {
       cancel: 'Batal',
       cc: 'Cc',
       clearSelection: 'Hapus pilihan',
-      confirmArchive: 'Arsipkan {{count}} pesan?',
+      confirmArchive_one: 'Arsipkan {{count}} pesan?',
+      confirmArchive_other: 'Arsipkan {{count}} pesan?',
       confirmDescription:
         'Ini mengubah kotak surat anggota, dan penyedia email mereka pada sinkronisasi berikutnya.',
-      confirmMarkRead: 'Tandai {{count}} pesan sebagai sudah dibaca?',
+      confirmMarkRead_one: 'Tandai {{count}} pesan sebagai sudah dibaca?',
+      confirmMarkRead_other: 'Tandai {{count}} pesan sebagai sudah dibaca?',
       download: 'Unduh {{name}}',
       folder: 'Folder',
       from: 'Dari',
@@ -177,6 +180,8 @@ const pagesIdID: MailPagesResource = {
       off: 'Nonaktif',
       clearSearch: 'Hapus pencarian',
       clearFilters: 'Hapus filter',
+      locked:
+        'Ditetapkan oleh deployment, jadi hanya dapat diubah di konfigurasinya.',
       noMatches: 'Tidak ada yang cocok',
       tabs: {
         providers: 'Penyedia',
@@ -267,12 +272,16 @@ const pagesIdID: MailPagesResource = {
         accounts: 'Akun terhubung',
         settings: 'Pengaturan',
         capabilities: 'Kemampuan',
+        key: 'Kunci konfigurasi',
+        copyKey: 'Salin kunci konfigurasi',
         sentCopyServer: 'Disimpan oleh server surel',
         sentCopyClient: 'Disimpan oleh aplikasi ke {{folder}}',
         noPushTopic:
           'Belum diatur; surel baru diperiksa pada interval sinkronisasi',
-        quotaPerUser: '{{count}} unit per pengguna per menit',
-        quotaPerProject: '{{count}} unit per proyek per menit',
+        quotaPerUser_one: '{{count}} unit per pengguna per menit',
+        quotaPerUser_other: '{{count}} unit per pengguna per menit',
+        quotaPerProject_one: '{{count}} unit per proyek per menit',
+        quotaPerProject_other: '{{count}} unit per proyek per menit',
         defaultQuota: 'Bawaan Gmail',
         noSettings: 'Penyedia ini tidak memiliki pengaturan untuk ditampilkan.',
         fields: {
@@ -418,8 +427,10 @@ const pagesIdID: MailPagesResource = {
         oauthReturnUrl: 'Halaman setelah terhubung',
         oauthReturnUrlEffect:
           'Halaman yang dilihat anggota setelah menghubungkan kotak surat.',
-        minutes: '{{count}} menit',
-        days: '{{count}} hari',
+        minutes_one: '{{count}} menit',
+        minutes_other: '{{count}} menit',
+        days_one: '{{count}} hari',
+        days_other: '{{count}} hari',
         keepForever: 'Disimpan selamanya',
         minutesUnit: 'menit',
         messagesUnit: 'pesan',
@@ -437,6 +448,10 @@ const pagesIdID: MailPagesResource = {
         pushGmailTopic:
           '{{name}} juga memerlukan topik push, di bagian Lanjutan saat mengeditnya.',
         pushRegenerate: 'Buat alamat baru',
+        pushGmailNeedsAddress:
+          'Masukkan alamat yang valid di atas untuk mendapatkan alamat Google Cloud.',
+        copyPushGmailAddress: 'Salin alamat untuk {{name}}',
+        copyPushAddress: 'Salin alamat yang menerima notifikasi',
         setByEnvironment: 'Diatur oleh variabel lingkungan {{name}}',
       },
       change: {
@@ -455,6 +470,9 @@ const pagesIdID: MailPagesResource = {
         unsaved: 'Perubahan belum disimpan',
         cancel: 'Batal',
         keepSecret: 'Tidak berubah',
+        conflict:
+          'Orang lain mengubah konfigurasi lebih dulu. Konfigurasi sudah dimuat ulang; simpan sekali lagi untuk menerapkan perubahan Anda.',
+        typeFixed: 'Jenis tidak dapat diubah setelah ditambahkan.',
         advanced: 'Lanjutan',
         port: 'Port',
         encryption: 'Enkripsi',
@@ -474,6 +492,9 @@ const pagesIdID: MailPagesResource = {
           https: 'Masukkan alamat publik yang diawali https://.',
           returnPage:
             'Masukkan path seperti /main/me/mail atau alamat lengkap.',
+          tooLong: 'Masukkan paling banyak {{max}} karakter.',
+          secretMissing:
+            'Belum ada Client Secret yang disimpan, sehingga anggota tidak dapat terhubung. Masukkan satu.',
         },
       },
     },

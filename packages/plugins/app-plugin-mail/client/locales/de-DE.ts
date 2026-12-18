@@ -23,7 +23,8 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Paginierung',
-    total: '{{count}}-Datensätze',
+    total_one: '{{count}} Datensatz',
+    total_other: '{{count}} Datensätze',
     pageSize: 'Zeilen pro Seite',
     selectPage: 'Seite {{page}}',
     pageOf: 'Seite {{page}} von {{pageCount}}',
@@ -37,11 +38,11 @@ const deDE: LocaleResource<typeof enUS> = {
   nav: {
     myAccounts: 'Meine Postfächer',
     mail: 'Postfächer',
-    unread: '{{count}} ungelesene Nachrichten',
+    unread_one: '{{count}} ungelesene Nachricht',
+    unread_other: '{{count}} ungelesene Nachrichten',
     syncLogs: 'Protokolle synchronisieren',
     sendLogs: 'Protokolle senden',
     devAccounts: 'Meine Postfächer',
-    devBulkSend: 'Massenversand',
   },
   actions: {
     refresh: 'Aktualisieren',
@@ -63,7 +64,8 @@ const deDE: LocaleResource<typeof enUS> = {
       actions: 'Aktionen für ausgewählte Nachrichten',
       addLabel: 'Label hinzufügen',
       clear: 'Auswahl aufheben',
-      deleteConfirm: '{{count}} ausgewählte Unterhaltungen löschen?',
+      deleteConfirm_one: '{{count}} ausgewählte Unterhaltung löschen?',
+      deleteConfirm_other: '{{count}} ausgewählte Unterhaltungen löschen?',
       deleteDescription:
         'Nachrichten werden in den Papierkorb verschoben; Nachrichten im Papierkorb werden endgültig gelöscht.',
       result: 'Erfolgreich: {{succeeded}}. Fehlgeschlagen: {{failed}}.',
@@ -135,7 +137,7 @@ const deDE: LocaleResource<typeof enUS> = {
     allMail: 'Alle Post',
     search: 'E-Mails durchsuchen',
     participant: 'Teilnehmer',
-    participantPlaceholder: 'Sender, recipient or @domain',
+    participantPlaceholder: 'Absender, Empfänger oder @Domain',
     participantInvalid:
       'Geben Sie eine gültige vollständige E-Mail-Adresse oder @domain ein.',
     unreadOnly: 'Ungelesen',
@@ -167,9 +169,11 @@ const deDE: LocaleResource<typeof enUS> = {
     empty: 'Keine Nachrichten stimmen mit dieser Postfachansicht überein.',
     emptyFolder: 'Keine Nachrichten in diesem Ordner.',
     selectMessage: 'Wählen Sie eine Nachricht aus, um sie zu lesen.',
-    conversation: '{{count}}-Nachrichten in dieser Konversation',
+    conversation_one: '{{count}} Nachricht in dieser Unterhaltung',
+    conversation_other: '{{count}} Nachrichten in dieser Unterhaltung',
     subjectCount: '{{count}}-Nachrichten in dieser Konversation',
-    attachmentCount: '{{count}} Anhänge',
+    attachmentCount_one: '{{count}} Anhang',
+    attachmentCount_other: '{{count}} Anhänge',
     unknownSender: 'Unbekannter Absender',
     noSubject: '(kein Thema)',
     loadEarlier: 'Frühere Nachrichten laden',
@@ -291,6 +295,8 @@ const deDE: LocaleResource<typeof enUS> = {
     more: 'Weitere Aktionen',
     saveNote: 'Notiz speichern',
     todo: 'Zu tun',
+    hasAttachments: 'Hat Anhänge',
+    hasNote: 'Hat eine Notiz',
     markTodo: 'Markieren Sie, was zu tun ist',
     cancelTodo: 'To-Do-Markierung entfernen',
     completeTodo: 'Als abgeschlossen markieren',
@@ -420,7 +426,9 @@ const deDE: LocaleResource<typeof enUS> = {
       sentHint:
         '„Gesendet“ ist nicht ausgewählt, daher fehlen Ihre eigenen Antworten möglicherweise in Unterhaltungen. Das Senden funktioniert weiterhin.',
       removeTitle: 'Lokale Nachrichten außerhalb des Umfangs löschen?',
-      removeDescription:
+      removeDescription_one:
+        'Diese Änderung löscht {{count}} lokale Nachricht und ihre lokalen Daten. Nachrichten auf dem Mailserver werden nicht gelöscht, und Nachrichten in einem ausgewählten Ordner bleiben erhalten.',
+      removeDescription_other:
         'Diese Änderung löscht {{count}} lokale Nachrichten und ihre lokalen Daten. Nachrichten auf dem Mailserver werden nicht gelöscht, und Nachrichten in einem ausgewählten Ordner bleiben erhalten.',
       back: 'Zurück',
       confirm: 'Lokale Nachrichten löschen und synchronisieren',
@@ -516,16 +524,7 @@ const deDE: LocaleResource<typeof enUS> = {
         'Separates Senden unterstützt weder Cc noch Bcc. Löschen Sie sie, um sie separat zu senden.',
       bulkHelp:
         'Separat senden erstellt für jeden Empfänger (bis zu 100) eine unabhängige Nachricht; Doppelte Adressen werden entfernt.',
-      compose: 'Verfassen',
-      bulk: 'Massenversand',
-      bulkSubmitted:
-        'Charge übermittelt. Sehen Sie sich den Zustellungsfortschritt in den E-Mail-Protokollen an.',
     },
-    eyebrow: 'Entwicklungstools',
-    title: 'Postspielplatz',
-    description:
-      'Üben Sie die Sende- und Synchronisierungs-APIs für ein verbundenes Konto aus. Diese Route ist von Produktions-Builds ausgeschlossen.',
-    accountsTitle: 'Meine Postfächer',
     accountsDescription:
       'Verbinden und verwalten Sie Ihre E-Mail-Konten und wählen Sie aus, wann mit der Synchronisierung von Nachrichten begonnen werden soll.',
     connectedAccountsTitle: 'Verbundene Konten',
@@ -544,98 +543,14 @@ const deDE: LocaleResource<typeof enUS> = {
     providerColumn: 'Anbieter',
     statusColumn: 'Status',
     initialSyncColumn: 'Anfangsdatum der Synchronisierung',
-    actionsColumn: 'Aktionen',
     signatureManagement: 'Unterschriften',
     signatureManagementTitle: 'Signaturverwaltung',
     signatureManagementDescription:
       'Signaturen für jedes verbundene Konto verwalten.',
-    syncLogsCategory: 'Laufzeitverlauf',
-    sendLogsCategory: 'Lieferhistorie',
-    management: {
-      pageSize: 'Nachrichten pro Seite',
-      perPage: '{{count}} pro Seite',
-      providerMessageId: 'Nachrichten-ID des Anbieters',
-      loadMore: 'Weitere Nachrichten laden',
-    },
     bulkSend: {
-      previousLogs: 'Vorherige Seite',
-      nextLogs: 'Nächste Seite',
-      category: 'Operationen',
-      description:
-        'Erstellen Sie für jeden Empfänger eine unabhängige Einreichung und überprüfen Sie jedes Ergebnis.',
-      title: 'Massenversand',
-      sender: 'Absenderadresse',
-      noSenders: 'Keine Absenderadressen verfügbar',
-      recipients: 'Empfänger',
-      clearRecipients: 'Leeren',
-      recipientPlaceholder:
-        'Eine Adresse pro Zeile oder durch Kommas oder Semikolons getrennt',
-      duplicatesRemoved: 'Duplikate entfernt',
-      removeRecipient: 'Empfänger entfernen',
-      body: 'Nachrichtentext',
-      bodyPlaceholder: 'Schreiben Sie für jeden Empfänger eine Nachricht.',
-      review: 'Bewertungsempfänger',
-      signatureSelected: 'Signatur: {{name}}',
-      accountRequired: 'Wählen Sie ein Konto und eine Absenderadresse.',
-      recipientRequired: 'Fügen Sie mindestens einen gültigen Empfänger hinzu.',
-      invalidRecipient:
-        'Entfernen oder korrigieren Sie zuerst ungültige Empfängeradressen.',
       tooManyRecipients: 'Der Massenversand unterstützt maximal 100 Empfänger.',
-      contentRequired:
-        'Fügen Sie zunächst einen Betreff und einen Nachrichtentext hinzu.',
-      templateConfirm:
-        'Dies ersetzt den vorhandenen Betreff und Nachrichtentext. Weitermachen?',
-      reviewTitle: 'Massenversand prüfen',
-      attachments: 'Anhänge',
-      sendNow: 'Jetzt senden',
-      back: 'Zurück zur Bearbeitung',
-      confirm: 'Bestätigen und senden',
-      sending: 'Einreichen…',
-      resultsTitle: 'Lieferergebnisse',
-      recipient: 'Empfänger',
     },
-    sendPageTitle: 'E-Mail senden',
-    sendCategory: 'Operationen',
-    sendPageDescription:
-      'Führen Sie den E-Mail-Versand API gegen ein verbundenes Konto und dessen primäre Adresse aus.',
     account: 'Konto',
-    send: {
-      title: 'Senden Sie eine Nachricht',
-      description:
-        'Jede Übermittlung erhält einen neuen Idempotenzschlüssel und durchläuft den Mail-Sendevorgang.',
-      to: 'Zu',
-      toPlaceholder: 'alice@example.com, bob@example.com',
-      from: 'Absenderadresse',
-      noSenders: 'Keine Absenderadressen verfügbar',
-      subject: 'Betreff',
-      subjectPlaceholder: 'NocoBase Mail-Test',
-      body: 'Nur-Text-Körper',
-      bodyPlaceholder:
-        'Diese Nachricht wurde von der NocoBase Mail-Entwicklungsseite gesendet.',
-      sending: 'Einreichen…',
-      submit: 'Nachricht senden',
-      accepted: 'Einreichung',
-      templateConfirm:
-        'Dies ersetzt den vorhandenen Betreff und Nachrichtentext. Weitermachen?',
-    },
-    sync: {
-      title: 'Postfach synchronisieren',
-      description:
-        'Begrenzte Erstsynchronisierung für ein neues Konto verwenden. Verwenden Sie die inkrementelle Synchronisierung, nachdem ein Basiscursor vorhanden ist.',
-      mode: 'Modus',
-      initial: 'Initiale',
-      incremental: 'Inkrementell',
-      receivedAfter: 'Nachher empfangene Nachrichten importieren',
-      start: 'Synchronisierung starten',
-      run: 'Sync-Lauf',
-    },
-    messages: {
-      title: 'Synchronisierte Nachrichten',
-      empty:
-        'Es sind keine lokalen Nachrichten verfügbar. Führen Sie zunächst eine Synchronisierung durch.',
-      noSubject: '(kein Thema)',
-      unknownSender: 'Unbekannter Absender',
-    },
   },
   capabilities: {
     receive: 'Empfangen',
