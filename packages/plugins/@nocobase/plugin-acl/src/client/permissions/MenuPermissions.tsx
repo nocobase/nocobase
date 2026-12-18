@@ -181,7 +181,8 @@ export const MenuPermissions: React.FC<{
   const { refresh: refreshDesktopRoutes } = useAllAccessDesktopRoutes();
 
   const handleChange = async (checked: boolean, menuItem: MenuItem) => {
-    // 处理取消选中
+    let nextIds: number[];
+    let values: number[];
     if (checked) {
       let newIDList = IDList.filter((id) => id !== menuItem.id);
       const shouldRemove = [menuItem.id];
@@ -201,12 +202,8 @@ export const MenuPermissions: React.FC<{
         shouldRemove.push(...getAllChildrenId(menuItem.children));
       }
 
-      setIDList(newIDList);
-      await resource.remove({
-        values: shouldRemove,
-      });
-
-      // 处理选中
+      nextIds = newIDList;
+      values = shouldRemove;
     } else {
       const newIDList = [...IDList, menuItem.id];
       const shouldAdd = [menuItem.id];
@@ -226,10 +223,22 @@ export const MenuPermissions: React.FC<{
         shouldAdd.push(...childrenIDList);
       }
 
-      setIDList(uniq(newIDList));
-      await resource.add({
-        values: uniq(shouldAdd).filter((id) => !IDList.includes(id)),
-      });
+      nextIds = uniq(newIDList);
+      values = uniq(shouldAdd).filter((id) => !IDList.includes(id));
+    }
+
+    setIDList(nextIds);
+    try {
+      if (checked) {
+        await resource.remove({ values });
+      } else {
+        await resource.add({ values });
+      }
+    } catch {
+      // Roll back only this edit. Reload in case the server saved it before the response failed.
+      setIDList((current) => (current === nextIds ? IDList : current));
+      refresh();
+      return;
     }
     refreshDesktopRoutes();
     message.success(t('Saved successfully'));

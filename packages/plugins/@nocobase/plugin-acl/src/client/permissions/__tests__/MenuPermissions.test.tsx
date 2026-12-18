@@ -57,6 +57,7 @@ const mocks = vi.hoisted(() => {
     portalRoute,
     desktopRoutesList: vi.fn(),
     refreshAllAccessDesktopRoutes: vi.fn(),
+    refreshRoleRoutes: vi.fn(),
     rolesDesktopRoutesSet: vi.fn(),
     rolesDesktopRoutesAdd: vi.fn(),
     rolesDesktopRoutesRemove: vi.fn(),
@@ -135,7 +136,7 @@ vi.mock('@nocobase/client', async () => {
 
       return {
         loading: false,
-        refresh: vi.fn(),
+        refresh: mocks.refreshRoleRoutes,
       };
     },
   };
@@ -262,7 +263,7 @@ describe('MenuPermissions', () => {
       const row = (await screen.findByText(name)).closest('tr');
       fireEvent.click(within(row).getByRole('button', { name: 'Expand row' }));
     }
-    fireEvent.click(within(screen.getByRole('row', { name: 'Tab', exact: true })).getByRole('checkbox'));
+    fireEvent.click(within(screen.getByText('Tab').closest('tr')).getByRole('checkbox'));
 
     await waitFor(() => {
       expect(mocks.rolesDesktopRoutesAdd).toHaveBeenCalledWith({ values: [13, 12, 11, 10] });
@@ -288,7 +289,7 @@ describe('MenuPermissions', () => {
         const row = (await screen.findByText(name)).closest('tr');
         fireEvent.click(within(row).getByRole('button', { name: 'Expand row' }));
       }
-      fireEvent.click(within(screen.getByRole('row', { name: 'Leaf', exact: true })).getByRole('checkbox'));
+      fireEvent.click(within(screen.getByText('Leaf').closest('tr')).getByRole('checkbox'));
       await waitFor(() => {
         expect(mocks.rolesDesktopRoutesRemove).toHaveBeenCalledWith({
           values: hasSibling ? [13, 12] : [13, 12, 11, 10],
@@ -321,5 +322,23 @@ describe('MenuPermissions', () => {
     await waitFor(() => {
       expect(mocks.rolesDesktopRoutesAdd).toHaveBeenCalledWith({ values: [10, 12] });
     });
+  });
+
+  it.each([true, false])('restores the last selection when saving a row fails (selected: %s)', async (selected) => {
+    mocks.selectedRoutes = selected ? [mocks.adminRoute] : [];
+    const save = selected ? mocks.rolesDesktopRoutesRemove : mocks.rolesDesktopRoutesAdd;
+    save.mockRejectedValueOnce(new Error('Save failed'));
+    renderMenuPermissions();
+    const row = (await screen.findByText('Admin route')).closest('tr');
+    const checkbox = within(row).getByRole('checkbox');
+    expect(checkbox).toHaveProperty('checked', selected);
+    fireEvent.click(checkbox);
+
+    await waitFor(() => expect(mocks.refreshRoleRoutes).toHaveBeenCalledOnce());
+    expect(checkbox).toHaveProperty('checked', selected);
+    expect(mocks.refreshAllAccessDesktopRoutes).not.toHaveBeenCalled();
+    fireEvent.click(checkbox);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(checkbox).toHaveProperty('checked', !selected);
   });
 });
