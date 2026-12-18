@@ -15,6 +15,7 @@ import {
   PermissionTable,
   ScopeRecordPicker,
   RecordPicker,
+  SegmentedChoices,
 } from '@nocobase/app-plugin-api-keys/client/key-components';
 
 import {
@@ -143,29 +144,17 @@ function CreateForm({
       </Row>
       <Row label={t('create.expiry')}>
         <div className='grid gap-1.5'>
-          <div
-            role='radiogroup'
-            aria-label={t('create.expiry')}
-            className='inline-flex w-fit flex-wrap overflow-hidden rounded-lg border'
-          >
-            {[...EXPIRY_DAYS, NEVER].map((choice: number | typeof NEVER) => {
-              const checked = expiry === choice;
-              return (
-                <button
-                  key={choice}
-                  type='button'
-                  role='radio'
-                  aria-checked={checked}
-                  onClick={() => setExpiry(choice)}
-                  className={`border-l px-3 py-1.5 text-sm first:border-l-0 ${checked ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
-                >
-                  {choice === NEVER
-                    ? t('create.never')
-                    : t('create.days', { count: choice })}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedChoices
+            label={t('create.expiry')}
+            value={expiry}
+            choices={[...EXPIRY_DAYS, NEVER]}
+            format={(choice) =>
+              choice === NEVER
+                ? t('create.never')
+                : t('create.days', { count: choice })
+            }
+            onChange={setExpiry}
+          />
           <p className='text-xs text-muted-foreground'>
             {t('system.create.expiryHint')}
           </p>
