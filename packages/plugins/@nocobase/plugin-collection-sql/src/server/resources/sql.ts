@@ -80,12 +80,12 @@ export default {
     execute: async (ctx: Context, next: Next) => {
       const { sql } = ctx.action.params.values || {};
       if (!sql) {
-        ctx.throw(400, ctx.t('Please enter a SQL statement'));
+        ctx.throw(400, ctx.t('Please enter a SQL statement', { ns: 'collection-sql' }));
       }
       try {
-        checkSQL(sql);
+        checkSQL(sql, ctx.db.options.dialect);
       } catch (e) {
-        ctx.throw(400, ctx.t(e.message));
+        ctx.throw(400, ctx.t(e.message, { ns: 'collection-sql' }));
       }
       const tmpCollection = new SQLCollection({ name: 'tmp', sql }, { database: ctx.db });
       const model = tmpCollection.model as typeof SQLModel;
@@ -143,9 +143,9 @@ export default {
           ctx.throw(400);
         }
         try {
-          checkSQL(sql);
+          checkSQL(sql, ctx.db.options.dialect);
         } catch (e) {
-          ctx.throw(400, ctx.t(e.message));
+          ctx.throw(400, ctx.t(e.message, { ns: 'collection-sql' }));
         }
       }
       const transaction = await ctx.app.db.sequelize.transaction();
