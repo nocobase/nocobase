@@ -788,13 +788,9 @@ const DepartmentsPage: React.FC = () => {
 
   const membersRequest = useRequest(
     async () => {
-      if (selectedUser) {
-        return { data: [selectedUser], meta: {} };
-      }
-
       const response = await getResource(ctx.api, 'users').list({
         appends: ['departments', 'departments.parent(recursively=true)'],
-        filter: buildMembersFilter(selectedDepartment, memberFilter),
+        filter: selectedUser ? { id: selectedUser.id } : buildMembersFilter(selectedDepartment, memberFilter),
         page: memberPage,
         pageSize: memberPageSize,
       });
@@ -1100,6 +1096,7 @@ const DepartmentsPage: React.FC = () => {
                       </div>
                     ),
                     onClick: () => {
+                      setMemberPage(1);
                       setSelectedUser(user);
                       setSelectedDepartment(null);
                       setSearchOpen(false);
