@@ -82,7 +82,7 @@ interface PendingAction<T> {
 /** Filters, the window's end and the confirmed retry and cancel shared by both log tabs. */
 function useLogTab<T extends { readonly id: string }>(
   initial: LogFilters,
-  asOf: number,
+  openedAt: number,
   load: (request: {
     pageToken?: string;
     pageSize: number;
@@ -99,6 +99,9 @@ function useLogTab<T extends { readonly id: string }>(
   const [timeWindow, setTimeWindow] = useState<MailTimeWindow>(
     initial.window ?? 'week',
   );
+  // A retry starts a run after the window's end, which then moves to now so the new run shows.
+  const [retriedAt, setRetriedAt] = useState(0);
+  const asOf = Math.max(openedAt, retriedAt);
   // The window ends when the tab opened or the page was refreshed, so paging never moves it.
   const page = useMailCursorLogPage(
     useCallback(
@@ -129,6 +132,8 @@ function useLogTab<T extends { readonly id: string }>(
     timeWindow,
     setTimeWindow,
     asOf,
+    /** Ends the window now, reloading the list with what was just started. */
+    showLatest: () => setRetriedAt(Date.now()),
     filtered: Boolean(status || userId || account || timeWindow !== 'week'),
     clear: () => {
       setStatus('');
@@ -245,7 +250,7 @@ function useConfirmedAction<T extends { readonly id: string }>({
   describe,
 }: {
   readonly run: (pending: PendingAction<T>) => Promise<unknown>;
-  readonly onDone: () => void;
+  readonly onDone: (pending: PendingAction<T>) => void;
   readonly describe: (pending: PendingAction<T>) => {
     readonly title: string;
     readonly description: string;
@@ -283,7 +288,7 @@ function useConfirmedAction<T extends { readonly id: string }>({
                 .then(() => {
                   toaster.show({ type: 'success', title: text.done });
                   setPending(undefined);
-                  onDone();
+                  onDone(pending);
                 })
                 .catch((cause: unknown) => {
                   toaster.show({
@@ -364,8 +369,9 @@ export function SyncRunsTab({
       action === 'retry'
         ? mail.retryManagedSyncRun(item.id)
         : mail.cancelManagedSyncRun(item.id),
-    onDone: () => {
-      state.page.reload();
+    onDone: ({ action }) => {
+      if (action === 'retry') state.showLatest();
+      else state.page.reload();
       onChanged();
     },
     describe: ({ action }) =>

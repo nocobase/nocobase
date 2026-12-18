@@ -136,6 +136,11 @@ function: Mail settings and operations
     "expected": "The Provider stays listed without a Delete action. A deletion submitted from a stale page reports that the configuration path cannot be changed."
   },
   {
+    "key": "mail-settings.provider-key",
+    "title": "An administrator copies a Provider's configuration key",
+    "expected": "The Provider's details show its configuration key beside its name, type and status, and Copy puts that key on the clipboard."
+  },
+  {
     "key": "mail-settings.provider-guide",
     "title": "An administrator looks up how to change a setting from config.yml",
     "expected": "How to change opens a dialog with one tab per registered Provider type plus Runtime configuration; each tab gives steps, a config.yml excerpt, environment variables where needed and a prompt for a development agent, each with a Copy button."

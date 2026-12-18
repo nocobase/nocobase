@@ -53,16 +53,18 @@ export function createMailPushWebhookRoutes({
         onError: (context) => context.json({ accepted: false }, 413),
       }),
       async (context) => {
-        const configured = config.get<MailConfig>('mail')!;
+        const configured = config.get<MailConfig>('mail');
         // Subscriptions made while push was on keep calling until they expire.
-        const push = activeMailPush(configured);
+        const push = configured ? activeMailPush(configured) : undefined;
+        if (!configured || !push) {
+          return context.json({ accepted: false }, 401);
+        }
         const secret = context.req.param('secret');
         const oidc = gmailPushToken(
           context.req.param('providerType'),
           configured,
         );
         if (
-          !push ||
           (secret === undefined ? !oidc : !secretsEqual(secret, push.secret)) ||
           (oidc &&
             !(await verifyGooglePushToken(

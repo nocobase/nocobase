@@ -7,7 +7,7 @@ describe('@nocobase/app-plugin-mail', () => {
   it('declares the Mail Server capabilities', () => {
     expect(plugin).toMatchObject({
       packageName: '@nocobase/app-plugin-mail',
-      locales: expect.any(Function),
+      locales: expect.objectContaining({ 'en-US': expect.any(Function) }),
       serviceProviders: expect.any(Array),
     });
     const roots = plugin.routes.slice(0, 2);

@@ -60,7 +60,12 @@ function NoteText({ note }: { readonly note: MailProviderNote }): ReactElement {
       {t(`pages.settings.notes.${note.key}`, {
         defaultValue: note.key,
         count: note.count,
-        secret: note.secret,
+        // The field as the form names it, such as Client Secret, not its key in config.yml.
+        secret:
+          note.secret &&
+          t(`pages.settings.provider.fields.${note.secret}`, {
+            defaultValue: note.secret,
+          }),
       })}
     </>
   );
@@ -273,6 +278,7 @@ export function ProvidersTab({
                 canEdit={canEdit && Boolean(provider.editable)}
                 onChanged={overview.reload}
                 onOpen={() => open(provider)}
+                onView={() => onShowProvider(provider)}
                 onShowAccounts={() => onShowAccounts(provider.name)}
                 provider={provider}
                 revision={overview.data?.configuration?.revision ?? ''}
@@ -311,6 +317,7 @@ function ProviderActions({
   revision,
   canEdit,
   onOpen,
+  onView,
   onChanged,
   onShowAccounts,
 }: {
@@ -318,6 +325,8 @@ function ProviderActions({
   readonly revision: string;
   readonly canEdit: boolean;
   readonly onOpen: () => void;
+  /** Opens it read only, with what an editor cannot see in the form, such as its key and capabilities. */
+  readonly onView: () => void;
   readonly onChanged: () => void;
   readonly onShowAccounts: () => void;
 }): ReactElement {
@@ -395,6 +404,9 @@ function ProviderActions({
           </DropdownMenuItem>
           {canEdit ? (
             <>
+              <DropdownMenuItem onClick={onView}>
+                {t('pages.settings.providers.view', { defaultValue: 'View' })}
+              </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={provider.readonlyFields?.includes('enabled')}
                 onClick={() => {
@@ -588,9 +600,21 @@ export function ProviderDialog({
                 rows={[
                   [
                     t('pages.settings.provider.name', {
-                      defaultValue: 'Instance name',
+                      defaultValue: 'Name',
                     }),
                     mailProviderName(provider),
+                  ],
+                  [
+                    t('pages.settings.provider.key', {
+                      defaultValue: 'Configuration key',
+                    }),
+                    <CopyField
+                      key='key'
+                      label={t('pages.settings.provider.copyKey', {
+                        defaultValue: 'Copy the configuration key',
+                      })}
+                      value={provider.name}
+                    />,
                   ],
                   [
                     t('pages.settings.provider.type', { defaultValue: 'Type' }),

@@ -101,6 +101,8 @@ export interface MailConversationViewProps {
   readonly messages: readonly MailMessage[];
   readonly nextCursor?: string;
   readonly onLoadMore: () => void;
+  /** Receives a message whose body a retry downloaded, so the conversation shows its attachments and forwards it whole. */
+  readonly onMessageLoaded?: (message: MailMessage) => void;
   readonly subject?: string;
   /** Offered under the empty state, such as a Compose button. */
   readonly emptyAction?: ReactNode;
@@ -154,6 +156,7 @@ export function MailConversationView({
   messages,
   nextCursor,
   onLoadMore,
+  onMessageLoaded,
   subject,
   actions,
   actionLabels,
@@ -638,6 +641,7 @@ export function MailConversationView({
               {!collapsedMessageIds.has(message.id) ? (
                 <MessageBody
                   message={message}
+                  onLoaded={onMessageLoaded}
                   title={message.subject || labels.noSubject}
                 />
               ) : null}
@@ -952,11 +956,15 @@ function MessageMoreActions({
 function MessageBody({
   message,
   title,
+  onLoaded,
 }: {
   readonly message: MailMessage;
   readonly title: string;
+  readonly onLoaded?: (message: MailMessage) => void;
 }): ReactElement {
-  return <MailMessageContent message={message} title={title} />;
+  return (
+    <MailMessageContent message={message} onLoaded={onLoaded} title={title} />
+  );
 }
 
 function plainMessageBody(message: MailMessage): string {

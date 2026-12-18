@@ -52,6 +52,65 @@ describe('cursor-paged log hook', () => {
     expect(result.current.hasNext).toBe(true);
   });
 
+  it('keeps offering the next page when a page left behind answers late', async () => {
+    const source = log(65);
+    let releaseSlow!: () => void;
+    const slow = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
+    let gated = false;
+    const load = async (pageToken: string | undefined, pageSize: number) => {
+      // The first request for the second page answers only after the person went back to the first.
+      if (pageToken === '46' && !gated) {
+        gated = true;
+        await slow;
+      }
+      return source.load(pageToken, pageSize);
+    };
+    const { result } = renderHook(() => useMailCursorLogPage(load));
+    await waitFor(() => expect(result.current.items[0]).toBe(65));
+    act(() => result.current.setPage(2));
+    act(() => result.current.setPage(1));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasNext).toBe(true);
+    await act(async () => releaseSlow());
+    expect(result.current.page).toBe(1);
+    expect(result.current.hasNext).toBe(true);
+  });
+
+  it('keeps the next page from skipping a row when an older refresh answers last', async () => {
+    const source = log(65);
+    let releaseSlow: (() => void) | undefined;
+    let slowNext = false;
+    const load = async (pageToken: string | undefined, pageSize: number) => {
+      // The answer is read now; a gated request only returns it later.
+      const answer = await source.load(pageToken, pageSize);
+      if (slowNext) {
+        slowNext = false;
+        await new Promise<void>((resolve) => {
+          releaseSlow = resolve;
+        });
+      }
+      return answer;
+    };
+    const { result } = renderHook(() => useMailCursorLogPage(load));
+    await waitFor(() => expect(result.current.items[0]).toBe(65));
+
+    // The first refresh reads the rows before a new one arrives and answers only after the second refresh.
+    slowNext = true;
+    act(() => result.current.reload());
+    await waitFor(() => expect(releaseSlow).toBeDefined());
+    source.add();
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.items[0]).toBe(66));
+    await act(async () => releaseSlow!());
+
+    act(() => result.current.setPage(2));
+    await waitFor(() => expect(result.current.page).toBe(2));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.items[0]).toBe(46);
+  });
+
   it('shows a page past a list that shrank as empty and offers no further pages', async () => {
     const source = log(65);
     const { result } = renderHook(() => useMailCursorLogPage(source.load));

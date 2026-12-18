@@ -84,7 +84,8 @@ const pagesJaJP: MailPagesResource = {
       allResults: 'すべての結果',
       detail: '詳細',
       reason: '理由',
-      processed: '{{count}} 件のメッセージ',
+      processed_one: '{{count}} 件のメッセージ',
+      processed_other: '{{count}} 件のメッセージ',
       subject: '件名',
       recipients: '宛先',
       recipientCount: '宛先',
@@ -111,10 +112,12 @@ const pagesJaJP: MailPagesResource = {
       cancel: 'キャンセル',
       cc: 'Cc',
       clearSelection: '選択を解除',
-      confirmArchive: '{{count}} 件のメールをアーカイブしますか？',
+      confirmArchive_one: '{{count}} 件のメールをアーカイブしますか？',
+      confirmArchive_other: '{{count}} 件のメールをアーカイブしますか？',
       confirmDescription:
         'メンバー自身のメールボックスが変更され、次回の同期でメールプロバイダーにも反映されます。',
-      confirmMarkRead: '{{count}} 件のメールを既読にしますか？',
+      confirmMarkRead_one: '{{count}} 件のメールを既読にしますか？',
+      confirmMarkRead_other: '{{count}} 件のメールを既読にしますか？',
       download: '{{name}} をダウンロード',
       folder: 'フォルダー',
       from: '差出人',
@@ -175,6 +178,8 @@ const pagesJaJP: MailPagesResource = {
       off: 'オフ',
       clearSearch: '検索をクリア',
       clearFilters: 'フィルターをクリア',
+      locked:
+        'デプロイの設定で指定されているため、その設定でのみ変更できます。',
       noMatches: '一致する項目がありません',
       tabs: {
         providers: 'プロバイダー',
@@ -264,11 +269,15 @@ const pagesJaJP: MailPagesResource = {
         accounts: '接続済みアカウント',
         settings: '設定項目',
         capabilities: '機能',
+        key: '設定キー',
+        copyKey: '設定キーをコピー',
         sentCopyServer: 'メールサーバーが保存',
         sentCopyClient: 'アプリケーションが {{folder}} に保存',
         noPushTopic: '未設定。新着メールは同期間隔で確認されます',
-        quotaPerUser: 'ユーザーごとに毎分 {{count}} ユニット',
-        quotaPerProject: 'プロジェクトごとに毎分 {{count}} ユニット',
+        quotaPerUser_one: 'ユーザーごとに毎分 {{count}} ユニット',
+        quotaPerUser_other: 'ユーザーごとに毎分 {{count}} ユニット',
+        quotaPerProject_one: 'プロジェクトごとに毎分 {{count}} ユニット',
+        quotaPerProject_other: 'プロジェクトごとに毎分 {{count}} ユニット',
         defaultQuota: 'Gmail の既定値',
         noSettings: 'このプロバイダーに表示できる設定はありません。',
         fields: {
@@ -413,8 +422,10 @@ const pagesJaJP: MailPagesResource = {
         oauthReturnUrl: '接続後に開くページ',
         oauthReturnUrlEffect:
           'メンバーがメールボックスを接続した後に表示されるページです。',
-        minutes: '{{count}} 分',
-        days: '{{count}} 日',
+        minutes_one: '{{count}} 分',
+        minutes_other: '{{count}} 分',
+        days_one: '{{count}} 日',
+        days_other: '{{count}} 日',
         keepForever: '無期限に保持',
         minutesUnit: '分',
         messagesUnit: '通',
@@ -432,6 +443,10 @@ const pagesJaJP: MailPagesResource = {
         pushGmailTopic:
           '{{name}} には、編集画面の「詳細設定」でプッシュトピックも必要です。',
         pushRegenerate: '新しいアドレスを生成',
+        pushGmailNeedsAddress:
+          'Google Cloud に入力するアドレスを表示するには、上に有効なアドレスを入力してください。',
+        copyPushGmailAddress: '{{name}} のアドレスをコピー',
+        copyPushAddress: '通知を受け取るアドレスをコピー',
         setByEnvironment: '環境変数 {{name}} で設定されています',
       },
       change: {
@@ -449,6 +464,9 @@ const pagesJaJP: MailPagesResource = {
         unsaved: '保存されていない変更があります',
         cancel: 'キャンセル',
         keepSecret: '変更なし',
+        conflict:
+          'ほかの人が先に設定を変更しました。最新の設定を読み込み直したので、もう一度保存して変更を適用してください。',
+        typeFixed: '追加後は種類を変更できません。',
         advanced: '詳細設定',
         port: 'ポート',
         encryption: '暗号化',
@@ -468,6 +486,9 @@ const pagesJaJP: MailPagesResource = {
           https: 'https:// で始まる公開アドレスを入力してください。',
           returnPage:
             '/main/me/mail のようなパス、または完全なアドレスを入力してください。',
+          tooLong: '{{max}} 文字以内で入力してください。',
+          secretMissing:
+            'Client Secret が保存されていないため、メンバーは接続できません。入力してください。',
         },
       },
     },

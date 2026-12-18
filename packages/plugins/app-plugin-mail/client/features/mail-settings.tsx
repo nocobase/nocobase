@@ -124,6 +124,13 @@ export function MailSettingsView<TExtra extends string>({
     );
   const configuredProviders =
     overview.data?.providers.filter((item) => item.source === 'config') ?? [];
+  // The Provider being edited as last loaded; a reload answers new objects, so it is found again by name.
+  const editingName = editing === 'new' ? undefined : editing?.name;
+  const edited =
+    editing === 'new'
+      ? undefined
+      : (configuredProviders.find((item) => item.name === editingName) ??
+        editing);
   const alerts = [
     reauthorization
       ? t('pages.settings.alerts.reauthorization', {
@@ -359,14 +366,15 @@ export function MailSettingsView<TExtra extends string>({
         <ProviderFormDialog
           callbackUrl={overview.data.runtime.oauthCallbackUrl.value}
           names={configuredProviders
-            .filter((item) => item !== editing)
+            .filter((item) => item.name !== editingName)
             .map(mailProviderName)}
           onClose={() => setEditing(undefined)}
+          onConflict={overview.reload}
           onSaved={() => {
             setEditing(undefined);
             overview.reload();
           }}
-          provider={editing === 'new' ? undefined : editing}
+          provider={edited}
           types={overview.data.providerTypes ?? []}
           revision={configuration?.revision ?? ''}
         />

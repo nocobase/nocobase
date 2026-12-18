@@ -492,26 +492,6 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                 }}
                 labels={mailEditorLabels(t)}
                 onChange={(value) => {
-                  const remaining = referencedImageIds(
-                    value.html + (composer.forwardQuote?.html ?? ''),
-                  );
-                  const removed = (id: string): boolean =>
-                    bodyImageIds.has(normalizeImageId(id)) &&
-                    !remaining.has(normalizeImageId(id));
-                  setComposeAttachments((current) =>
-                    current.filter(
-                      (attachment) =>
-                        !removed(uploadedImageContentId(attachment.id)),
-                    ),
-                  );
-                  setRetainedAttachments((current) =>
-                    current.filter(
-                      (attachment) =>
-                        !attachment.inline ||
-                        !attachment.contentId ||
-                        !removed(attachment.contentId),
-                    ),
-                  );
                   setComposer((current) =>
                     current
                       ? { ...current, text: value.text, html: value.html }

@@ -22,6 +22,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { isVisibleMailAttachment } from '../../shared/inline-images.js';
 import { MailAttachmentItem } from '../components/mail-attachment-item.js';
 import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
 import {
@@ -866,7 +867,7 @@ function TeamMessageSheet({
           .join(', ')
       : '';
   const attachments = (detail?.attachments ?? []).filter(
-    (attachment) => !attachment.inline,
+    isVisibleMailAttachment,
   );
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (
@@ -976,6 +977,7 @@ function TeamMessageSheet({
               <MailMessageContent
                 canRetry={false}
                 message={detail}
+                scope='management'
                 title={detail.subject}
               />
               {attachments.length > 0 ? (
