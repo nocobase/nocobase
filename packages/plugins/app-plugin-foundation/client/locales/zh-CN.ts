@@ -16,7 +16,7 @@ const zhCN: LocaleResource<typeof enUS> = {
   page: {
     title: '插件',
     description:
-      '这个应用用了哪些插件。启用或停用插件会改动应用代码，重启后才生效，所以这里不放开关，只给出要执行的命令。',
+      '查看应用的插件和启用状态。启用或停用插件需执行对应命令并重启应用。',
     deployed: '要启用插件，请在源项目中注册插件，然后重新部署应用。',
     attention_one: '{{count}} 个插件需要注意，已排在最前面。',
     attention_other: '{{count}} 个插件需要注意，已排在最前面。',

@@ -45,7 +45,7 @@ const messages = {
   personal: {
     title: 'Personal API keys',
     description:
-      'A personal key calls the API as you, and never does more than you can do today. When you leave or are disabled, your keys stop working. For an integration that should outlive any member, ask an administrator for a system key.',
+      'A personal key acts as you, with no more permissions than you have. It stops working when you leave the team or your account is disabled. For long-running integrations, use a system key.',
     myKeys: 'Personal keys',
     count_one: '{{count}} key',
     count_other: '{{count}} keys',
@@ -206,12 +206,12 @@ const messages = {
   },
   rules: {
     newKeysOnly:
-      'These rules apply to keys created or rotated from now on; existing keys keep their expiry. Who may open this page, manage system keys or create personal keys is set on roles.',
-    whoMay: 'Roles & permissions',
+      'Rules apply only to keys created or rotated from now on; existing keys keep their expiry.',
+    whoMay: 'Go to Roles & permissions',
     sameAsMe: {
       title: 'Personal key permissions',
       description:
-        'Anyone with such a key may be able to sign in as its owner. When this option is off, members must choose permissions for each new personal key. When it is on, members can choose Same as me when creating a personal key.',
+        'When on, members can create Same as me personal keys, and anyone holding one may be able to sign in as its owner. When off, each new personal key needs chosen permissions.',
       allow: 'Allow members to create keys with all their permissions',
     },
     maxDays: {
@@ -251,10 +251,10 @@ const messages = {
     scope: 'Permissions',
     custom: 'Custom (recommended)',
     customHint:
-      'Choose from your current permissions. Select View users manually to include the user directory. You cannot change permissions after creating the key.',
+      'Choose from your current permissions; they cannot be changed after creation. To read the user directory, select View users yourself.',
     sameAsMe: 'Same as me',
     sameAsMeHint:
-      'Follows the actions your roles allow, including future grants. Never includes page access, the user directory or people-only actions.',
+      'The key’s permissions follow your roles as they change, except page access, reading the user directory and people-only actions.',
     sameAsMeKeeps:
       'Keeps in step with the actions your roles allow, except people-only actions and reading the user directory, under all four layers of data rules, exactly as for you.',
     sameAsMeNever:

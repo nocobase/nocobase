@@ -142,8 +142,7 @@ const runtimesEnUS = {
       },
     },
     title: 'Runtimes',
-    description:
-      'The runtimes that run agents, and the coding tools each one reported.',
+    description: 'Manage Agent runtimes and see the coding tools they offer.',
     add: 'Add runtime',
     loadFailed: 'Could not load the runtimes',
     emptyTitle: 'No runtimes connected yet',

@@ -22,7 +22,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     '{{name}} 的默认访问已开放全部记录。缩小角色范围无法收窄此权限，如需限制，请设置限制规则。',
   wideRoleDefault: '此操作默认访问全部记录，缩小角色范围无法收窄此权限。',
   dataRulesDescription:
-    '+ 全员默认范围　+ 角色范围　+ 条件共享　− 限制规则排除的记录',
+    '默认范围、角色范围和共享范围合并生效，再排除受限记录。操作权限仍须单独授予。',
   noDataRules: '这个应用没有安装数据规则。',
   listChanged: '列表已变化，请重试。',
   defaultAccess: {
@@ -512,7 +512,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: '开启除高危以外的全部操作',
     sameAsViewShort: '同查看',
     objectsHint:
-      '勾选页面时会自动开启它用到的操作，这里只需微调。勾上即生效；数据范围点标签修改，虚线标签表示「和查看一样」。',
+      '选择页面会启用相关操作，修改立即生效。点击标签调整数据范围，虚线表示沿用查看范围。',
     onlyEnabled: '仅显示已开启',
     sameAsView: '和查看一样（{{scope}}）',
     sameAsObjectView: '和{{object}}的查看一样（{{scope}}）',
@@ -577,10 +577,10 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     lapsed: '已失效',
     quoted: '「{{text}}」',
     filterAll: '全部',
-    filterEnabled: '仅已开',
+    filterEnabled: '仅已开启',
     filterRisky: '高危 / 敏感',
     filterWarnings: '仅告警',
-    searchTab: '搜索当前 Tab',
+    searchTab: '搜索当前选项卡',
     undo: '撤销',
     showIds: '显示权限 ID',
     noSettingsPage: '无独立设置页的系统能力',

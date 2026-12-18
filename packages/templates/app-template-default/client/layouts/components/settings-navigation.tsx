@@ -700,7 +700,7 @@ export function SettingsSearch({
   const { t } = useTranslation();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const label = t('settings.search', { defaultValue: 'Find a setting' });
+  const label = t('settings.search', { defaultValue: 'Search settings' });
   return (
     <div
       className='relative group-data-[collapsible=icon]:hidden'

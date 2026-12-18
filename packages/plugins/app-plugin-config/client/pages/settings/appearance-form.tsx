@@ -1,4 +1,9 @@
 import { Radio as RadioPrimitive } from '@base-ui/react/radio';
+import {
+  resolveAppUrl,
+  SYSTEM_SETTINGS_ROUTE_PATH,
+  usePersonalSettingsNavigation,
+} from '@nocobase/app-client';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { cn } from 'cn';
@@ -203,7 +208,11 @@ export function AppearanceForm({
 
         <Card
           title={t('clientPanel.appearance.title')}
-          description={t('clientPanel.appearance.hint')}
+          description={
+            <>
+              {t('clientPanel.appearance.hint')} <PreferencesLink t={t} />
+            </>
+          }
         >
           <CardChoices
             field={scheme}
@@ -284,8 +293,13 @@ export function AppearanceForm({
                   title: t(`clientPanel.layout.entries.${value}.title`),
                 }))}
                 fallback='sidebar'
-                // Without an entry the address is the only way back here, which the field has to say.
-                note={t('clientPanel.layout.entries.none.description')}
+                // Without an entry the address is the only way back here, which the field has to say and show.
+                note={
+                  <>
+                    {t('clientPanel.layout.entries.none.description')}{' '}
+                    <SettingsAddress />
+                  </>
+                }
                 t={t}
               />
               <Segmented
@@ -373,8 +387,8 @@ function Card({
   children,
 }: {
   readonly title: string;
-  /** A short line beside the title on what the card's settings are. */
-  readonly description?: string;
+  /** A short line beside the title on what the card's settings are; a line break in it starts a new line. */
+  readonly description?: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
   return (
@@ -384,7 +398,9 @@ function Card({
           <h3>{title}</h3>
         </CardTitle>
         {description && (
-          <p className='text-xs text-muted-foreground'>{description}</p>
+          <p className='text-xs whitespace-pre-line text-muted-foreground'>
+            {description}
+          </p>
         )}
       </CardHeader>
       <CardContent className='space-y-5 py-4'>{children}</CardContent>
@@ -509,7 +525,7 @@ function Segmented({
   }[];
   /** What the application uses while the setting is empty. */
   readonly fallback: string;
-  readonly note?: string;
+  readonly note?: ReactNode;
   readonly t: Translate;
 }): ReactElement | null {
   // A setting the application does not offer has no item, and no control either.
@@ -542,5 +558,40 @@ function Segmented({
       </RadioGroupPrimitive>
       {note && <p className='text-xs text-muted-foreground'>{note}</p>}
     </div>
+  );
+}
+
+const linkClass =
+  'font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none';
+
+/** Opens the person's own Preferences, where what they choose wins over the defaults set here. */
+function PreferencesLink({ t }: { readonly t: Translate }): ReactElement {
+  const { open } = usePersonalSettingsNavigation();
+  return (
+    <button
+      type='button'
+      className={linkClass}
+      onClick={() => open('page', 'preferences')}
+    >
+      {t('clientPanel.appearance.preferences')}
+    </button>
+  );
+}
+
+/**
+ * The address System settings opens from, under the application's own base path (such as `/main/settings`), so an
+ * administrator can keep it before hiding the entry. It opens in a new tab, leaving unsaved changes here as they are.
+ */
+function SettingsAddress(): ReactElement {
+  const address = resolveAppUrl(SYSTEM_SETTINGS_ROUTE_PATH);
+  return (
+    <a
+      href={address}
+      target='_blank'
+      rel='noreferrer'
+      className={`${linkClass} break-all`}
+    >
+      {address}
+    </a>
   );
 }

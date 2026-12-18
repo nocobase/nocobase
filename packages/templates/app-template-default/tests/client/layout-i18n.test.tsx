@@ -825,7 +825,7 @@ describe('configured shell', () => {
     expect(link('Agents')).toBeNull();
 
     // Search stays above the scrolling menu, after the way back, and opens matching submenus while active.
-    const search = screen.getByRole('searchbox', { name: 'Find a setting' });
+    const search = screen.getByRole('searchbox', { name: 'Search settings' });
     expect(menu).not.toContainElement(search);
     expect(search.closest('[data-slot="sidebar-content"]')).toBeNull();
     expect(

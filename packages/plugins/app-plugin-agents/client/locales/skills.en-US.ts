@@ -11,7 +11,7 @@ const skillsEnUS = {
     noAttachments: 'Not attached anywhere.',
     title: 'Skills',
     description:
-      'Reusable instructions with supporting files. Attach team defaults globally or to a project or working directory.',
+      'Manage skills and set the global, project or working directory default skills.',
     new: 'New skill',
     newTitle: 'New skill',
     newDescription:

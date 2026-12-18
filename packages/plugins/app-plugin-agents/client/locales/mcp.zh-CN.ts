@@ -19,8 +19,7 @@ const mcpZhCN: typeof mcpEnUS = {
     },
     readOnly: {
       title: '仅允许只读操作',
-      description:
-        '开启后全局屏蔽所有新增、编辑、删除与状态变更类写操作，仅暴露查询与读取动作。',
+      description: '开启后，MCP 客户端只能读取数据，无法写入或变更状态。',
     },
     endpoint: {
       title: 'MCP 端点地址',
@@ -31,11 +30,11 @@ const mcpZhCN: typeof mcpEnUS = {
       guide: '接入指引',
     },
     metaTools: '内置元工具：',
-    excludedNote: '自动排除 humanOnly 与 cliRoute(false) 敏感动作。',
+    excludedNote: '仅限本人执行或禁止命令行调用的操作不会通过 MCP 开放。',
     modules: {
-      title: '可暴露模块',
+      title: '模块开放范围',
       description:
-        '按模块粒度控制对外开放范围；外部客户端实际可见的动作仍与调用者角色权限及 API Key 作用域取交集。',
+        '按模块设置开放范围。调用者和 API 密钥均有权限的操作才可用。',
       open: '已开放 {{open}} / {{total}} 个模块',
       readOnlyBanner:
         '当前已开启「仅允许只读操作」，下方每个模块的可用动作数已自动过滤掉写操作。',

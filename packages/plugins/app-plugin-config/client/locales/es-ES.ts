@@ -40,7 +40,13 @@ const esES: ConfigClientResource = {
   },
   draft: { discard: 'Descartar' },
   save: { saving: 'Guardando…', failed: 'No se pudieron guardar los cambios.' },
-  sections: { client: { title: 'Interfaz y apariencia' } },
+  sections: {
+    client: {
+      title: 'Interfaz y apariencia',
+      description:
+        'Configure el nombre de la aplicación, las imágenes de marca, la apariencia predeterminada y el diseño de navegación.',
+    },
+  },
   clientPanel: {
     preview: {
       scheme: 'Esquema de color de la vista previa',
@@ -89,7 +95,8 @@ const esES: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: 'Valores predeterminados para todos; cada persona puede cambiarlos en Preferencias',
+      hint: 'Las preferencias personales prevalecen sobre estos valores predeterminados.',
+      preferences: 'Ir a Preferencias',
       title: 'Esquema de color y tema',
       scheme: 'Esquema de color predeterminado',
       schemes: {
@@ -117,7 +124,7 @@ const esES: ConfigClientResource = {
         none: {
           title: 'Oculto',
           description:
-            'Con Oculto, la configuración del sistema solo se abre desde su dirección, /settings',
+            'Guarde la dirección de la configuración del sistema antes de ocultar el acceso.',
         },
       },
       openModes: { page: 'Página', dialog: 'Diálogo' },

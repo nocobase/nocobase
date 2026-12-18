@@ -54,6 +54,8 @@ export interface TasksTabProps {
   readonly canManage: boolean;
   readonly onOpen: (id: string) => void;
   readonly onChanged: (schedule: Schedule) => void;
+  /** Opens the Runs tab, from the note on what Running and the totals mean; without it the note has no link. */
+  readonly onShowRuns?: () => void;
 }
 
 export function TasksTab({
@@ -62,6 +64,7 @@ export function TasksTab({
   canManage,
   onOpen,
   onChanged,
+  onShowRuns,
 }: TasksTabProps): ReactElement {
   const { t } = useSchedulerTranslation();
   const [filter, setFilter] = useState<Filter>('all');
@@ -165,7 +168,20 @@ export function TasksTab({
       )}
       <Notes
         items={[
-          t('tasks.notes.running'),
+          onShowRuns
+            ? {
+                text: t('tasks.notes.running'),
+                action: (
+                  <button
+                    type='button'
+                    className='font-medium text-primary underline-offset-4 hover:underline'
+                    onClick={onShowRuns}
+                  >
+                    {t('tasks.notes.showRuns')}
+                  </button>
+                ),
+              }
+            : t('tasks.notes.running'),
           t('tasks.notes.pause'),
           t('tasks.notes.removed'),
           t('tasks.notes.internal'),

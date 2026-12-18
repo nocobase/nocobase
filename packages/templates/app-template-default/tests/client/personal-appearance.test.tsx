@@ -35,7 +35,7 @@ it('offers the language, color scheme and theme as titled sections', async () =>
   expect(
     screen.getByRole('heading', { level: 1, name: 'Preferences' }),
   ).toBeVisible();
-  const language = screen.getByRole('region', { name: 'Language and region' });
+  const language = screen.getByRole('region', { name: 'Language' });
   expect(
     within(language).getByRole('combobox', { name: 'Interface language' }),
   ).toHaveTextContent('English');

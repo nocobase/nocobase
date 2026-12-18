@@ -41,7 +41,13 @@ const idID: ConfigClientResource = {
   },
   draft: { discard: 'Buang' },
   save: { saving: 'Menyimpan…', failed: 'Perubahan tidak dapat disimpan.' },
-  sections: { client: { title: 'Antarmuka dan tampilan' } },
+  sections: {
+    client: {
+      title: 'Antarmuka dan tampilan',
+      description:
+        'Atur nama aplikasi, gambar merek, tampilan bawaan, dan tata letak navigasi.',
+    },
+  },
   clientPanel: {
     preview: {
       scheme: 'Skema warna pratinjau',
@@ -90,7 +96,8 @@ const idID: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: 'Bawaan untuk semua orang; setiap orang dapat mengubahnya di Preferensi',
+      hint: 'Preferensi pribadi lebih diutamakan daripada bawaan ini.',
+      preferences: 'Buka Preferensi',
       title: 'Skema warna dan tema',
       scheme: 'Skema warna bawaan',
       schemes: {
@@ -117,7 +124,7 @@ const idID: ConfigClientResource = {
         none: {
           title: 'Tersembunyi',
           description:
-            'Dengan Tersembunyi, Pengaturan sistem hanya terbuka dari alamatnya, /settings',
+            'Simpan alamat pengaturan sistem sebelum menyembunyikan aksesnya.',
         },
       },
       openModes: { page: 'Halaman', dialog: 'Dialog' },

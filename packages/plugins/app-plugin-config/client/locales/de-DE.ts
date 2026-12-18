@@ -44,7 +44,13 @@ const deDE: ConfigClientResource = {
     saving: 'Wird gespeichert…',
     failed: 'Die Änderungen konnten nicht gespeichert werden.',
   },
-  sections: { client: { title: 'Oberfläche und Erscheinungsbild' } },
+  sections: {
+    client: {
+      title: 'Oberfläche und Erscheinungsbild',
+      description:
+        'Legen Sie Anwendungsname, Markenbilder, Standarddarstellung und Navigationslayout fest.',
+    },
+  },
   clientPanel: {
     preview: {
       scheme: 'Farbschema der Vorschau',
@@ -94,7 +100,8 @@ const deDE: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: 'Standard für alle; jede Person kann sie in den Einstellungen überschreiben',
+      hint: 'Persönliche Einstellungen haben Vorrang vor diesen Standards.',
+      preferences: 'Zu den Einstellungen',
       title: 'Farbschema und Design',
       scheme: 'Standard-Farbschema',
       schemes: {
@@ -125,7 +132,7 @@ const deDE: ConfigClientResource = {
         none: {
           title: 'Ausgeblendet',
           description:
-            'Mit „Ausgeblendet“ öffnen sich die Systemeinstellungen nur über ihre Adresse /settings',
+            'Speichern Sie vor dem Ausblenden die Adresse der Systemeinstellungen.',
         },
       },
       openModes: { page: 'Seite', dialog: 'Dialog' },

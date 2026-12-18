@@ -1,8 +1,9 @@
 /**
  * System settings › API keys › Rules: whether "same as me" personal keys are allowed, how long a personal key may live
  * and starts with, and after how many idle days keys are disabled. They act on keys made or rotated afterwards. Who
- * may do what is a role permission, not a rule, which the page says.
+ * may do what is a role permission, not a rule: the page links to Roles and permissions for whoever may open it.
  */
+import { ROLES_PAGE, useCan } from '@nocobase/app-plugin-authorization/client';
 import type { useTranslation } from '@nocobase/i18n/client';
 import { InfoIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode } from 'react';
@@ -40,6 +41,7 @@ export function KeyRulesContent({
     update,
   } = form;
   const readOnly = !mayManage;
+  const { can: mayOpenRoles } = useCan(ROLES_PAGE);
   return (
     <ApiKeysSettingsFrame tab='rules'>
       {error ? (
@@ -51,10 +53,18 @@ export function KeyRulesContent({
           <Alert>
             <InfoIcon aria-hidden />
             <AlertDescription>
-              {t('rules.newKeysOnly')}{' '}
-              <Link to='/settings/roles' className='underline'>
-                {t('rules.whoMay')}
-              </Link>
+              {t('rules.newKeysOnly')}
+              {mayOpenRoles ? (
+                <>
+                  {' '}
+                  <Link
+                    to='/settings/roles'
+                    className='font-medium text-primary underline-offset-4 hover:underline'
+                  >
+                    {t('rules.whoMay')}
+                  </Link>
+                </>
+              ) : null}
             </AlertDescription>
           </Alert>
           <Rule

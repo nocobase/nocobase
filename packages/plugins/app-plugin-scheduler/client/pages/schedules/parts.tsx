@@ -123,21 +123,29 @@ export function Rich({ text }: { readonly text: string }): ReactElement {
   );
 }
 
+/** A note, or a note followed by a link-styled action such as one that opens another tab. */
+export type Note =
+  string | { readonly text: string; readonly action: ReactNode };
+
 export function Notes({
   items,
 }: {
-  readonly items: readonly string[];
+  readonly items: readonly Note[];
 }): ReactElement {
   return (
     <ul className='space-y-1 text-xs text-muted-foreground'>
-      {items.map((item) => (
-        <li key={item} className='flex gap-1.5'>
-          <span aria-hidden>·</span>
-          <span>
-            <Rich text={item} />
-          </span>
-        </li>
-      ))}
+      {items.map((item) => {
+        const text = typeof item === 'string' ? item : item.text;
+        return (
+          <li key={text} className='flex gap-1.5'>
+            <span aria-hidden>·</span>
+            <span>
+              <Rich text={text} />
+              {typeof item === 'string' ? null : <> {item.action}</>}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

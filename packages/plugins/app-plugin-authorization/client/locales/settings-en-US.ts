@@ -21,7 +21,7 @@ const settings = {
   wideRoleDefault:
     'Default access adds all records for this action. A narrower role scope cannot reduce access.',
   dataRulesDescription:
-    '+ Default access for everyone   + Role scope   + Sharing rules   − Records excluded by restrictions',
+    'Default access, role scopes and sharing combine, then restricted records are excluded. Operations still need their own permissions.',
   noDataRules: 'No data rules are installed in this application.',
   listChanged: 'The list has changed. Please retry.',
   defaultAccess: {
@@ -534,7 +534,7 @@ const settings = {
     quickAllHint: 'Turns on every operation except high-risk ones',
     sameAsViewShort: 'Same as view',
     objectsHint:
-      'Checking a page turns on the operations it uses; adjust them here. A check takes effect at once; click a scope tag to change the data scope, and a dashed tag means it is the same as view.',
+      'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
     onlyEnabled: 'Only show enabled',
     sameAsView: 'Same as view ({{scope}})',
     sameAsObjectView: 'Same as {{object}} view ({{scope}})',

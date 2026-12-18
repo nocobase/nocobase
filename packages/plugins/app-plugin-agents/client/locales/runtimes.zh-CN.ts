@@ -135,7 +135,7 @@ const runtimesZhCN: RuntimesLocale = {
       },
     },
     title: '运行环境',
-    description: '运行 Agent 的运行环境，以及各自上报的编码工具。',
+    description: '管理 Agent 运行环境，查看可用的编码工具。',
     add: '添加运行环境',
     loadFailed: '无法加载运行环境',
     emptyTitle: '还没有连接运行环境',
