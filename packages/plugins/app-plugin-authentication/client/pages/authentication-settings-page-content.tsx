@@ -2,18 +2,24 @@ import { pageAccess } from '@nocobase/authorization/core/access';
 import { TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
-import { useService } from '@nocobase/app-client';
-import { useLocale } from '@nocobase/i18n/client';
+import { cn } from 'cn';
+import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../components/ui/table.js';
 import { usePermission } from '../permissions.js';
-import { authenticationClientSettingsToken } from '../tokens.js';
-import { providerEntries, signInEntryName } from './sign-in-entries.js';
 import {
   type AuthenticationSettings,
   type AuthenticationSignInMethod,
   type InvitationSenderDescription,
 } from '../settings/data.js';
-import { Panel, SourceBadge, StatusBadge } from './shared.js';
+import { SourceBadge, StatusBadge } from './shared.js';
 import {
   ChoiceSetting,
   DurationSetting,
@@ -143,168 +149,98 @@ export function MethodsTab({
   readonly settings: AuthenticationSettings;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
-  const { locale } = useLocale();
-  const page = settings.signInPage;
-  const declared = useService(authenticationClientSettingsToken);
-  const providers = providerEntries(
-    settings.methods,
-    declared.signInButtons,
-    declared.signInMethods,
-  );
-  const entryName = (method: AuthenticationSignInMethod): string =>
-    signInEntryName(method.entryLabel, locale) ??
-    methodText(t, method.entryTitle ?? method.title);
   return (
     <>
-      <Panel>
-        <div className='hidden gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_8rem_9rem_7rem]'>
-          <div>{t('settings.columns.method')}</div>
-          <div>{t('settings.columns.config')}</div>
-          <div>{t('settings.columns.status')}</div>
-          <div>{t('settings.columns.source')}</div>
-          <div />
-        </div>
-        {settings.methods.map((method) => (
-          <div
-            key={method.id}
-            data-testid={`sign-in-method-${method.id}`}
-            className='grid gap-2 border-t px-4 py-3 first:border-t-0 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_8rem_9rem_7rem] lg:items-center lg:gap-4'
-          >
-            <div className='min-w-0'>
-              <div className='text-sm font-semibold'>
-                {methodText(t, method.title)}
-              </div>
-              {method.description ? (
-                <div className='text-xs text-muted-foreground'>
-                  {methodText(t, method.description)}
-                </div>
-              ) : null}
-              {method.providers.length ? (
-                <div className='mt-1 text-xs text-muted-foreground'>
-                  {method.providers.join(', ')}
-                </div>
-              ) : null}
-              {method.incompleteProviders?.map((provider) => (
-                <div
-                  key={provider.id}
-                  className='mt-1 flex items-start gap-1 text-xs text-amber-700 dark:text-amber-300'
-                >
-                  <TriangleAlertIcon
-                    className='mt-0.5 size-3 shrink-0'
-                    aria-hidden
-                  />
-                  <span>
-                    {t('settings.methods.missingSettings', {
-                      provider: provider.id,
-                      settings: provider.missing.join(', '),
-                    })}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className='min-w-0'>
-              {method.config ? (
-                <code className='rounded bg-muted px-1.5 py-0.5 text-xs break-words'>
-                  {method.config}
-                </code>
-              ) : null}
-              {method.configNote ? (
-                <span className='ml-1.5 text-xs text-muted-foreground'>
-                  + {methodText(t, method.configNote)}
-                </span>
-              ) : null}
-            </div>
-            <div className='flex flex-wrap items-center gap-2 lg:contents'>
-              <div>
-                <StatusBadge
-                  on={method.status === 'enabled'}
-                  tone={method.status === 'incomplete' ? 'warning' : 'muted'}
-                >
-                  {t(`settings.status.${method.status}`)}
-                </StatusBadge>
-              </div>
-              <div>
-                {method.origin ? (
-                  <SourceBadge origin={method.origin} />
-                ) : (
-                  <span className='text-muted-foreground'>—</span>
-                )}
-              </div>
-            </div>
-            <div className='lg:text-right'>
-              {method.detailsPath ? (
-                <Button
-                  size='sm'
-                  variant='outline'
-                  render={<Link to={method.detailsPath} />}
-                  nativeButton={false}
-                >
-                  {t('settings.methods.details')}
-                </Button>
-              ) : method.guide &&
-                (method.status === 'notConfigured' ||
-                  ADDS_PROVIDERS.has(method.guide)) ? (
-                <Button
-                  size='sm'
-                  variant='outline'
-                  render={<Link to={GUIDE_PATHS[method.guide]} />}
-                  nativeButton={false}
-                >
-                  {method.status === 'enabled'
-                    ? t('settings.methods.addProvider')
-                    : t('settings.methods.howToEnable')}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        ))}
-      </Panel>
-      <Panel title={t('settings.signInPage.title')}>
-        <div
-          className='flex flex-wrap gap-2 px-4 py-3'
-          data-testid='sign-in-page-entries'
-        >
-          <Entry on={page.password}>{t('settings.signInPage.password')}</Entry>
-          <Entry on={page.signUp}>{t('settings.signInPage.signUp')}</Entry>
-          <Entry on={page.forgotPassword}>
-            {t('settings.signInPage.forgotPassword')}
-          </Entry>
-          {providers.methods.map((method) => (
-            <Entry key={method.id} on>
-              {entryName(method)}
-            </Entry>
-          ))}
-          {providers.notRendered.map((method) => (
-            <Entry
-              key={method.id}
-              on={false}
-              note={`${t('settings.signInPage.notRendered')} · signInMethods: ${method.id}`}
-            >
-              {entryName(method)}
-            </Entry>
-          ))}
-          {providers.shown.length ? (
-            <Entry on>
-              {t('settings.signInPage.providers', {
-                names: providers.shown.join(', '),
-              })}
-            </Entry>
-          ) : null}
-          {providers.withoutButton.length ? (
-            <Entry on={false} note={t('settings.signInPage.noButton')}>
-              {t('settings.signInPage.providers', {
-                names: providers.withoutButton.join(', '),
-              })}
-            </Entry>
-          ) : null}
-          {providers.shown.length ||
-          providers.withoutButton.length ||
-          providers.methods.length ||
-          providers.notRendered.length ? null : (
-            <Entry on={false}>{t('settings.signInPage.noProviders')}</Entry>
-          )}
-        </div>
-      </Panel>
+      <div className='overflow-hidden rounded-lg border'>
+        <Table>
+          <TableHeader className='bg-muted/40'>
+            <TableRow className='hover:bg-transparent'>
+              <TableHead className={HEAD}>
+                {t('settings.columns.method')}
+              </TableHead>
+              <TableHead className={HEAD}>
+                {t('settings.columns.config')}
+              </TableHead>
+              <TableHead className={HEAD}>
+                {t('settings.columns.status')}
+              </TableHead>
+              <TableHead className={HEAD}>
+                {t('settings.columns.source')}
+              </TableHead>
+              <TableHead className={cn(HEAD, 'w-px text-right')}>
+                <span className='sr-only'>{t('settings.columns.actions')}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {settings.methods.map((method) => (
+              <TableRow
+                key={method.id}
+                data-testid={`sign-in-method-${method.id}`}
+              >
+                <TableCell className={cn(CELL, 'min-w-48')}>
+                  <p className='font-medium'>{methodText(t, method.title)}</p>
+                  {method.description ? (
+                    <p className='text-xs text-muted-foreground'>
+                      {methodText(t, method.description)}
+                    </p>
+                  ) : null}
+                  {method.providers.length ? (
+                    <p className='text-xs text-muted-foreground'>
+                      {method.providers.join(', ')}
+                    </p>
+                  ) : null}
+                  {method.incompleteProviders?.map((provider) => (
+                    <p
+                      key={provider.id}
+                      className='mt-1 flex items-start gap-1 text-xs text-(--status-warning)'
+                    >
+                      <TriangleAlertIcon
+                        className='mt-0.5 size-3 shrink-0'
+                        aria-hidden
+                      />
+                      <span>
+                        {t('settings.methods.missingSettings', {
+                          provider: provider.id,
+                          settings: provider.missing.join(', '),
+                        })}
+                      </span>
+                    </p>
+                  ))}
+                </TableCell>
+                <TableCell className={cn(CELL, 'min-w-40')}>
+                  {method.config ? (
+                    <code className='rounded bg-muted px-1.5 py-0.5 text-xs break-words'>
+                      {method.config}
+                    </code>
+                  ) : null}
+                  {method.configNote ? (
+                    <span className='ml-1.5 text-xs text-muted-foreground'>
+                      + {methodText(t, method.configNote)}
+                    </span>
+                  ) : null}
+                  {!method.config && !method.configNote ? (
+                    <span className='text-muted-foreground'>—</span>
+                  ) : null}
+                </TableCell>
+                <TableCell className={CELL}>
+                  <MethodStatus status={method.status} />
+                </TableCell>
+                <TableCell className={CELL}>
+                  {method.origin ? (
+                    <SourceBadge origin={method.origin} />
+                  ) : (
+                    <span className='text-muted-foreground'>—</span>
+                  )}
+                </TableCell>
+                <TableCell className={cn(CELL, 'w-px text-right')}>
+                  <MethodAction method={method} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
       <ul className='list-disc space-y-1 pl-5 text-sm text-muted-foreground'>
         <li>{t('settings.methods.noteRedeploy')}</li>
         <li>{t('settings.methods.noteUsers')}</li>
@@ -313,28 +249,65 @@ export function MethodsTab({
   );
 }
 
-function Entry({
-  on,
-  note,
-  children,
+/** Header and cell spacing of the settings pages' tables, as in Notifications. */
+const HEAD = 'h-9 px-3 text-xs font-medium text-muted-foreground';
+const CELL = 'px-3 py-2.5 align-top whitespace-normal';
+
+const STATUS_TONES: Readonly<
+  Record<AuthenticationSignInMethod['status'], string>
+> = {
+  enabled: 'bg-(--status-success-background) text-(--status-success)',
+  incomplete: 'bg-(--status-warning-background) text-(--status-warning)',
+  notConfigured: 'bg-muted text-muted-foreground',
+};
+
+/** A method's status, in the tones the Notifications tables use. */
+function MethodStatus({
+  status,
 }: {
-  readonly on: boolean;
-  /** Why it is not shown; defaults to "not shown". */
-  readonly note?: string;
-  readonly children: ReactNode;
+  readonly status: AuthenticationSignInMethod['status'];
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
   return (
-    <span
-      className={
-        on
-          ? 'rounded-full border px-3 py-0.5 text-sm'
-          : 'rounded-full border border-dashed px-3 py-0.5 text-sm text-muted-foreground'
-      }
+    <Badge variant='secondary' className={STATUS_TONES[status]}>
+      {status === 'incomplete' ? (
+        <TriangleAlertIcon aria-hidden />
+      ) : (
+        <span aria-hidden className='size-1.5 rounded-full bg-current' />
+      )}
+      {t(`settings.status.${status}`)}
+    </Badge>
+  );
+}
+
+/** Where a method's row leads: its details, or the guide to enable it or add a provider. */
+function MethodAction({
+  method,
+}: {
+  readonly method: AuthenticationSignInMethod;
+}): ReactElement | null {
+  const { t } = useAuthenticationTranslation();
+  const to = method.detailsPath
+    ? method.detailsPath
+    : method.guide &&
+        (method.status === 'notConfigured' || ADDS_PROVIDERS.has(method.guide))
+      ? GUIDE_PATHS[method.guide]
+      : undefined;
+  if (!to) return null;
+  return (
+    <Button
+      className='whitespace-nowrap'
+      size='sm'
+      variant='outline'
+      render={<Link to={to} />}
+      nativeButton={false}
     >
-      {children}
-      {on ? null : ` (${note ?? t('settings.signInPage.hidden')})`}
-    </span>
+      {method.detailsPath
+        ? t('settings.methods.details')
+        : method.status === 'enabled'
+          ? t('settings.methods.addProvider')
+          : t('settings.methods.howToEnable')}
+    </Button>
   );
 }
 

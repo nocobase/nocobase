@@ -105,14 +105,6 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         configNote: TextSchema.optional(),
         status: z.enum(['enabled', 'incomplete', 'notConfigured']),
         origin: ConfigOriginSchema.optional(),
-        signInEntry: z.boolean(),
-        entryLabel: z
-          .object({
-            label: z.string().optional(),
-            labels: z.record(z.string(), z.string()).optional(),
-          })
-          .optional(),
-        entryTitle: TextSchema.optional(),
         detailsPath: z.string().optional(),
         providers: z.array(z.string()),
         incompleteProviders: z
@@ -121,11 +113,6 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         guide: z.enum(['sso', 'social', 'twoFactor', 'passkey']).optional(),
       }),
     ),
-    signInPage: z.object({
-      password: z.boolean(),
-      signUp: z.boolean(),
-      forgotPassword: z.boolean(),
-    }),
     registration: z.object({
       selfSignUp: setting(z.boolean()),
       autoSignIn: setting(z.boolean()),

@@ -80,11 +80,6 @@ export interface AuthenticationSignInMethod {
    */
   readonly status: 'enabled' | 'incomplete' | 'notConfigured';
   readonly origin?: ConfigOrigin;
-  readonly signInEntry: boolean;
-  /** For a method with a sign-in entry: the name the application configured for that entry. */
-  readonly entryLabel?: SignInEntryLabel;
-  /** For a method with a sign-in entry: the entry's name while the application configures none. */
-  readonly entryTitle?: SignInMethodText;
   readonly detailsPath?: string;
   /** For single sign-on and social sign-in: the configured provider ids. */
   readonly providers: readonly string[];
@@ -127,11 +122,6 @@ export interface AuthenticationSettings {
     readonly authBaseUrl: string | null;
   };
   readonly methods: readonly AuthenticationSignInMethod[];
-  readonly signInPage: {
-    readonly password: boolean;
-    readonly signUp: boolean;
-    readonly forgotPassword: boolean;
-  };
   readonly registration: {
     readonly selfSignUp: SettingValue<boolean>;
     readonly autoSignIn: SettingValue<boolean>;

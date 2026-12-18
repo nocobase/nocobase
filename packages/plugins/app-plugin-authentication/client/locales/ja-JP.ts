@@ -69,6 +69,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       store: 'このページで設定',
     },
     columns: {
+      actions: '操作',
       source: '取得元',
       method: '方法',
       config: '設定',
@@ -143,17 +144,6 @@ const jaJP: LocaleResource<typeof enUS> = {
         title: 'パスキー',
         description: '指紋、顔、セキュリティキーでサインインします',
       },
-    },
-    signInPage: {
-      title: 'サインインページの表示内容',
-      password: 'メールアドレスまたはユーザー名とパスワード',
-      signUp: 'アカウントをお持ちでない場合は、登録',
-      forgotPassword: 'パスワードを忘れた場合',
-      providers: '{{names}} でサインイン',
-      noProviders: '外部サービスのサインインボタン',
-      noButton: '設定済み、サインインページにボタンなし',
-      notRendered: '有効ですが、サインインページに表示されていません',
-      hidden: '表示しない',
     },
     registration: {
       title: 'セルフ登録',

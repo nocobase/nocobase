@@ -52,6 +52,7 @@ const zhCN: AuthenticationResource = {
       store: '本页设置',
     },
     columns: {
+      actions: '操作',
       source: '来源',
       method: '方式',
       config: '配置项',
@@ -128,17 +129,6 @@ const zhCN: AuthenticationResource = {
         title: '通行密钥',
         description: '用指纹、面容或安全密钥登录',
       },
-    },
-    signInPage: {
-      title: '登录页上会显示',
-      password: '账号密码',
-      signUp: '没有账号？注册',
-      forgotPassword: '忘记密码',
-      providers: '使用 {{names}} 登录',
-      noProviders: '第三方登录按钮',
-      noButton: '已配置，登录页没有按钮',
-      notRendered: '已启用，但登录页没有显示',
-      hidden: '不显示',
     },
     registration: {
       title: '自助注册',

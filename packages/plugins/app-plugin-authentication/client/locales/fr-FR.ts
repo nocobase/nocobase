@@ -68,6 +68,7 @@ const frFR: LocaleResource<typeof enUS> = {
       store: 'Enregistré ici',
     },
     columns: {
+      actions: 'Actions',
       source: 'Source',
       method: 'Méthode',
       config: 'Configuration',
@@ -152,17 +153,6 @@ const frFR: LocaleResource<typeof enUS> = {
         description:
           'Se connecter avec une empreinte digitale, le visage ou une clé de sécurité',
       },
-    },
-    signInPage: {
-      title: 'Ce qu’affiche la page de connexion',
-      password: "E-mail ou nom d'utilisateur et mot de passe",
-      signUp: 'Pas de compte ? Inscrivez-vous',
-      forgotPassword: 'Mot de passe oublié',
-      providers: 'Se connecter avec {{names}}',
-      noProviders: 'Boutons de connexion tierce',
-      noButton: 'configuré, aucun bouton sur la page de connexion',
-      notRendered: 'activé, mais votre page de connexion ne l’affiche pas',
-      hidden: 'non affiché',
     },
     registration: {
       title: 'Auto-inscription',

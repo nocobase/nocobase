@@ -66,6 +66,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       store: 'Salvo aqui',
     },
     columns: {
+      actions: 'Ações',
       source: 'Origem',
       method: 'Método',
       config: 'Configuração',
@@ -150,17 +151,6 @@ const ptBR: LocaleResource<typeof enUS> = {
         description:
           'Faça login com impressão digital, rosto ou chave de segurança',
       },
-    },
-    signInPage: {
-      title: 'O que a página de login mostra',
-      password: 'E-mail ou nome de usuário e senha',
-      signUp: 'Não tem conta? Cadastre-se',
-      forgotPassword: 'Esqueci a senha',
-      providers: 'Entrar com {{names}}',
-      noProviders: 'Botões de login de terceiros',
-      noButton: 'configurado, sem botão na página de login',
-      notRendered: 'ativado, mas sua página de login não o exibe',
-      hidden: 'não exibido',
     },
     registration: {
       title: 'Autocadastro',

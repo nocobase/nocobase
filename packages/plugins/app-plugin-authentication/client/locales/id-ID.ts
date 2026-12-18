@@ -65,6 +65,7 @@ const idID: LocaleResource<typeof enUS> = {
       store: 'Disimpan di sini',
     },
     columns: {
+      actions: 'Tindakan',
       source: 'Sumber',
       method: 'Metode',
       config: 'Konfigurasi',
@@ -143,18 +144,6 @@ const idID: LocaleResource<typeof enUS> = {
         title: 'Passkey',
         description: 'Masuk dengan sidik jari, wajah, atau kunci keamanan',
       },
-    },
-    signInPage: {
-      title: 'Yang ditampilkan halaman masuk',
-      password: 'Email atau nama pengguna dan kata sandi',
-      signUp: 'Belum punya akun? Daftar',
-      forgotPassword: 'Lupa kata sandi',
-      providers: 'Masuk dengan {{names}}',
-      noProviders: 'Tombol masuk pihak ketiga',
-      noButton: 'sudah dikonfigurasi, tidak ada tombol di halaman masuk',
-      notRendered:
-        'sudah diaktifkan, tetapi halaman masuk Anda tidak menampilkannya',
-      hidden: 'tidak ditampilkan',
     },
     registration: {
       title: 'Pendaftaran mandiri',

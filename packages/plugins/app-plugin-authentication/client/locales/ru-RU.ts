@@ -63,6 +63,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       store: 'Сохранено здесь',
     },
     columns: {
+      actions: 'Действия',
       source: 'Источник',
       method: 'Способ',
       config: 'Настройка',
@@ -151,17 +152,6 @@ const ruRU: LocaleResource<typeof enUS> = {
         title: 'Ключи доступа',
         description: 'Вход по отпечатку пальца, лицу или ключу безопасности',
       },
-    },
-    signInPage: {
-      title: 'Что показывает страница входа',
-      password: 'Почта или имя пользователя и пароль',
-      signUp: 'Нет аккаунта? Зарегистрироваться',
-      forgotPassword: 'Забыли пароль',
-      providers: 'Войти через {{names}}',
-      noProviders: 'Кнопки входа через сторонние сервисы',
-      noButton: 'настроено, кнопки на странице входа нет',
-      notRendered: 'включено, но ваша страница входа его не показывает',
-      hidden: 'не показывается',
     },
     registration: {
       title: 'Самостоятельная регистрация',
