@@ -290,44 +290,96 @@ describe('Auth', () => {
     expect(await response.json()).toMatchObject({ code: 'ACCOUNT_DISABLED' });
   });
 
-  it('does not let a cached session cookie outlive its revocation', async () => {
-    const fixture = await createAuthFixture({
-      session: {
-        storeSessionInDatabase: true,
-        cookieCache: { enabled: true, maxAge: 300 },
-      },
-    });
-    fixtures.push(fixture);
-    const { router, signUp, auth } = fixture;
-    const { response } = await signUp();
-    const { user } = (await response.json()) as { user: { id: string } };
-    const cookie = cookiesOf(response);
-    expect(cookie).toContain('session_data=');
-    expect((await auth.getSession(new Headers({ cookie })))?.user.id).toBe(
-      user.id,
-    );
-
-    // As a password reset or an administrator's "sign out everywhere" does.
-    await (
-      await auth.administrationContext()
-    ).internalAdapter.deleteUserSessions(user.id);
-
-    await expect(auth.getSession(new Headers({ cookie }))).resolves.toBeNull();
-    const update = await router.request(
-      '/api/auth/update-user',
-      post({ name: 'Mallory' }, { cookie }),
-    );
-    expect(update.status).toBe(401);
-    // No fresh cache cookie that would carry the revoked session on.
-    expect(
-      update.headers
-        .getSetCookie()
-        .some(
-          (value) =>
-            value.includes('session_data=') && !value.includes('Max-Age=0'),
+  it.each([
+    ['disabled', 'disabledAt'],
+    ['deleted', 'deletedAt'],
+    ['revoked', undefined],
+  ] as const)(
+    'does not let a cached session cookie outlive an account that is %s',
+    async (_state, field) => {
+      const fixture = await createAuthFixture({
+        emailAndPassword: { enabled: true, disableSignUp: true },
+        session: {
+          storeSessionInDatabase: true,
+          cookieCache: { enabled: true, maxAge: 300 },
+        },
+      });
+      fixtures.push(fixture);
+      const { router, auth, connection } = fixture;
+      const context = await auth.administrationContext();
+      const user = await context.internalAdapter.createUser({
+        name: 'Alice',
+        email: 'alice@example.com',
+        emailVerified: true,
+      });
+      const cookie = cookiesOf(
+        await auth.signInUser(
+          user.id,
+          new Request('http://localhost/', { method: 'POST' }),
         ),
-    ).toBe(false);
-  });
+      );
+      expect(cookie).toContain('session_data=');
+      const nativeSession = async () =>
+        (await router
+          .request('/api/auth/get-session', {
+            headers: { cookie },
+          })
+          .then((response) => response.json())) as {
+          user: { id: string };
+        } | null;
+      expect((await nativeSession())?.user.id).toBe(user.id);
+
+      if (field)
+        await connection.query
+          .updateTable('user')
+          .set({ [field]: new Date() })
+          .where('id', '=', user.id)
+          .execute();
+      // As a password reset or an administrator's "sign out everywhere" does.
+      else await context.internalAdapter.deleteUserSessions(user.id);
+
+      await expect(
+        auth.getSession(new Headers({ cookie })),
+      ).resolves.toBeNull();
+      expect(await nativeSession()).toBeNull();
+      expect(
+        (
+          await router.request('/api/auth/list-sessions', {
+            headers: { cookie },
+          })
+        ).status,
+      ).toBe(401);
+      expect(
+        (
+          await router.request(
+            '/api/auth/is-username-available',
+            post({ username: 'someone' }, { cookie }),
+          )
+        ).status,
+      ).toBe(401);
+      const update = await router.request(
+        '/api/auth/update-user',
+        post({ name: 'Mallory' }, { cookie }),
+      );
+      expect(update.status).toBe(401);
+      // No fresh cache cookie that would carry the session on.
+      expect(
+        update.headers
+          .getSetCookie()
+          .some(
+            (value) =>
+              value.includes('session_data=') && !value.includes('Max-Age=0'),
+          ),
+      ).toBe(false);
+      expect(
+        await connection.query
+          .selectFrom('user')
+          .select('name')
+          .where('id', '=', user.id)
+          .executeTakeFirstOrThrow(),
+      ).toEqual({ name: 'Alice' });
+    },
+  );
 
   it('rate-limits and records sign-ins by the connection peer, never by a header the client chose', async () => {
     const fixture = await createAuthFixture({ rateLimit: { enabled: true } });

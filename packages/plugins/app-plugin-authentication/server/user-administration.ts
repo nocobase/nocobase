@@ -10,6 +10,7 @@ import type { RealtimeService } from '@nocobase/app-server/realtime';
 import { randomUUID } from 'node:crypto';
 
 import type { Auth, UserKind } from './auth.js';
+import { voidPendingResetLinks } from './password-reset.js';
 
 import {
   type DirectoryPerson,
@@ -429,6 +430,7 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     });
     await this.revokeSessions(userId);
     await deletePendingVerifications(context, userId);
+    await voidPendingResetLinks(context, userId);
     return (await this.get(userId))!;
   }
 

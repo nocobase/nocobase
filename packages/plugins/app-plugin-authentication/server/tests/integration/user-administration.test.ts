@@ -188,36 +188,74 @@ describe('user administration', () => {
     },
   );
 
-  it('removes the pending reset links of a disabled user', async () => {
-    const sender = vi.fn();
-    const { users, signUp, connection, router } = await setup(undefined, {
-      secondaryStorage: undefined,
-      emailAndPassword: { enabled: true, sendResetPassword: sender },
-    });
-    await signUp();
-    await router.request('/api/auth/request-password-reset', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: 'http://localhost',
-      },
-      body: JSON.stringify({ email: 'alice@example.com' }),
-    });
-    await vi.waitFor(() => expect(sender).toHaveBeenCalledOnce());
-    const pending = () =>
-      connection.query
-        .selectFrom('verification')
-        .select('identifier')
-        .execute();
-    expect(await pending()).toHaveLength(1);
-    const { id } = await connection.query
-      .selectFrom('user')
-      .select('id')
-      .where('email', '=', 'alice@example.com')
-      .executeTakeFirstOrThrow();
-    await users.disable(String(id));
-    expect(await pending()).toEqual([]);
-  });
+  it.each([
+    { storage: 'secondary storage', options: {} },
+    { storage: 'the database', options: { secondaryStorage: undefined } },
+  ])(
+    'never accepts again a reset link sent before the user was disabled, kept in $storage',
+    async ({ options }) => {
+      const sender = vi.fn();
+      const { users, signUp, connection, router } = await setup(undefined, {
+        ...options,
+        emailAndPassword: { enabled: true, sendResetPassword: sender },
+      });
+      await signUp();
+      const json = (body: unknown) => ({
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://localhost',
+        },
+        body: JSON.stringify(body),
+      });
+      await router.request(
+        '/api/auth/request-password-reset',
+        json({ email: 'alice@example.com' }),
+      );
+      await vi.waitFor(() => expect(sender).toHaveBeenCalledOnce());
+      const token = sender.mock.calls[0]![0].token as string;
+      const { id } = await connection.query
+        .selectFrom('user')
+        .select('id')
+        .where('email', '=', 'alice@example.com')
+        .executeTakeFirstOrThrow();
+      await users.disable(String(id));
+      await users.enable(String(id));
+      const reset = await router.request(
+        '/api/auth/reset-password',
+        json({ token, newPassword: 'attacker-password' }),
+      );
+      expect(reset.status).toBe(400);
+      expect(
+        (
+          await router.request(
+            '/api/auth/sign-in/email',
+            json({
+              email: 'alice@example.com',
+              password: 'correct horse battery staple',
+            }),
+          )
+        ).status,
+      ).toBe(200);
+      // A link requested after re-enabling works as usual.
+      await router.request(
+        '/api/auth/request-password-reset',
+        json({ email: 'alice@example.com' }),
+      );
+      await vi.waitFor(() => expect(sender).toHaveBeenCalledTimes(2));
+      expect(
+        (
+          await router.request(
+            '/api/auth/reset-password',
+            json({
+              token: sender.mock.calls[1]![0].token as string,
+              newPassword: 'a-new-password',
+            }),
+          )
+        ).status,
+      ).toBe(200);
+    },
+  );
 
   it('refuses a username that breaks the username rules on create and update', async () => {
     const { users, connection } = await setup();

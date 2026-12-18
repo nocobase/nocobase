@@ -330,7 +330,11 @@ it.each([false, true])(
         ? createStandaloneServer
         : resetServerFactory({
             write(event) {
-              if (event.action === 'auth:resetPassword') events.push(event);
+              if (
+                event.action === 'auth:resetPassword' ||
+                event.action === 'auth:signIn'
+              )
+                events.push(event);
             },
           }),
       config: legacy
@@ -431,10 +435,11 @@ it.each([false, true])(
         expect(serialized).not.toContain(token!);
         expect(serialized).not.toContain('replacement-password');
       }
+      // A trailing slash reaches the same endpoint and must not escape its audit record.
       expect(
         (
           await app.request(
-            '/auth/sign-in/email',
+            '/auth/sign-in/email/',
             json({
               email: 'synthetic@example.test',
               password: 'replacement-password',
@@ -442,6 +447,18 @@ it.each([false, true])(
           )
         ).status,
       ).toBe(200);
+      if (!legacy)
+        expect(
+          events.filter((event) => event.action === 'auth:signIn'),
+        ).toMatchObject([
+          {
+            action: 'auth:signIn',
+            operationNameI18n: { key: 'audit.operations.signInWithEmail' },
+            actor: { type: 'user', userId: user.id },
+            outcome: 'success',
+            status: 200,
+          },
+        ]);
       expect(
         await app.connection.collections.get('notifications'),
       ).toBeUndefined();
