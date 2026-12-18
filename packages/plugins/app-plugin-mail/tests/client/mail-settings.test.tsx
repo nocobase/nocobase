@@ -791,6 +791,62 @@ describe('[UI] Mail settings page', () => {
     ).not.toHaveLength(0);
   });
 
+  it('shows the account status filter only while there is a status to choose, and keeps a chosen one that drops to 0', async () => {
+    mail.listManagedAccountsPage.mockResolvedValue({
+      items: [],
+      total: 0,
+      statusCounts: {},
+    });
+    await render('/?tab=accounts');
+    await waitFor(() =>
+      expect(mail.listManagedAccountsPage).toHaveBeenCalled(),
+    );
+    expect(
+      await screen.findAllByText('No member has connected an account yet.'),
+    ).not.toHaveLength(0);
+    expect(screen.queryByRole('tablist', { name: 'Status' })).toBe(null);
+
+    mail.listManagedAccountsPage.mockResolvedValue({
+      items: [lina],
+      total: 1,
+      statusCounts: { active: 1 },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    const statuses = await screen.findByRole('tablist', { name: 'Status' });
+    fireEvent.click(within(statuses).getByRole('tab', { name: /^Active/ }));
+    await waitFor(() =>
+      expect(mail.listManagedAccountsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ statuses: ['active'] }),
+      ),
+    );
+
+    // Another filter leaves no account in the chosen status: it stays, at 0, so it can be cleared.
+    mail.listManagedAccountsPage.mockResolvedValue({
+      items: [],
+      total: 0,
+      statusCounts: {},
+    });
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Member or address' }),
+      {
+        target: { value: 'nobody' },
+      },
+    );
+    await waitFor(() =>
+      expect(mail.listManagedAccountsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: 'nobody', statuses: ['active'] }),
+      ),
+    );
+    const kept = await screen.findByRole('tab', { name: /^Active\s*0$/ });
+    fireEvent.click(
+      within(screen.getByRole('tablist', { name: 'Status' })).getByRole('tab', {
+        name: /^All/,
+      }),
+    );
+    await waitFor(() => expect(kept).not.toBeInTheDocument());
+    expect(screen.queryByRole('tablist', { name: 'Status' })).toBe(null);
+  });
+
   it('opens the sync logs of an account as a removable filter that a different member drops', async () => {
     mail.listManagedAccounts.mockResolvedValue([
       lina,

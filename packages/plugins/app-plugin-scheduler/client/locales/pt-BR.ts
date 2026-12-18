@@ -14,6 +14,7 @@ const ptBR: SchedulerResource = {
       'Tarefas que os plugins e a aplicação definem no código e que são executadas conforme uma programação. Veja quando são executadas e como cada execução terminou, e pause ou retome cada uma. As regras ficam no código; esta página não pode criá-las nem alterá-las.',
     loadFailed: 'Não foi possível carregar as tarefas agendadas.',
     retry: 'Tentar novamente',
+    reset: 'Redefinir',
     close: 'Fechar',
     copy: 'Copiar',
     copied: 'Copiado',
@@ -134,6 +135,7 @@ const ptBR: SchedulerResource = {
   },
   runs: {
     allTasks: 'Todas as tarefas agendadas',
+    noTaskMatches: 'Nenhuma tarefa agendada corresponde',
     groups: {
       all: 'Todas',
       failed: 'Com falha · tempo esgotado',

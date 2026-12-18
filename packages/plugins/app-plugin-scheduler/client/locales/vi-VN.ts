@@ -10,6 +10,7 @@ const viVN: SchedulerResource = {
       'Các tác vụ do plugin và ứng dụng định nghĩa trong mã và chạy theo lịch. Xem khi nào chúng chạy và mỗi lần chạy kết thúc ra sao, đồng thời tạm dừng hoặc tiếp tục chúng. Quy tắc nằm trong mã; trang này không thể tạo hoặc thay đổi chúng.',
     loadFailed: 'Không thể tải các tác vụ định kỳ.',
     retry: 'Thử lại',
+    reset: 'Đặt lại',
     close: 'Đóng',
     copy: 'Sao chép',
     copied: 'Đã sao chép',
@@ -128,6 +129,7 @@ const viVN: SchedulerResource = {
   },
   runs: {
     allTasks: 'Tất cả tác vụ định kỳ',
+    noTaskMatches: 'Không có tác vụ định kỳ phù hợp',
     groups: {
       all: 'Tất cả',
       failed: 'Thất bại · hết thời gian',

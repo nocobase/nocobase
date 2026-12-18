@@ -26,10 +26,11 @@ const zhCN: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: '显示',
-    all: '全部 {{count}}',
-    enabled: '已启用 {{count}}',
-    disabled: '未启用 {{count}}',
-    attention: '需要注意 {{count}}',
+    all: '全部',
+    enabled: '已启用',
+    disabled: '未启用',
+    attention: '需要注意',
+    reset: '重置',
   },
   columns: {
     plugin: '插件',

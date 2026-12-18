@@ -29,10 +29,11 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: 'Anzeigen',
-    all: 'Alle {{count}}',
-    enabled: 'Aktiviert {{count}}',
-    disabled: 'Nicht aktiviert {{count}}',
-    attention: 'Braucht Aufmerksamkeit {{count}}',
+    all: 'Alle',
+    enabled: 'Aktiviert',
+    disabled: 'Nicht aktiviert',
+    attention: 'Braucht Aufmerksamkeit',
+    reset: 'Zurücksetzen',
   },
   columns: {
     plugin: 'Plugin',

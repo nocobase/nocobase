@@ -23,10 +23,11 @@ const enUS = {
   },
   filters: {
     label: 'Show',
-    all: 'All {{count}}',
-    enabled: 'Enabled {{count}}',
-    disabled: 'Not enabled {{count}}',
-    attention: 'Needs attention {{count}}',
+    all: 'All',
+    enabled: 'Enabled',
+    disabled: 'Not enabled',
+    attention: 'Needs attention',
+    reset: 'Reset',
   },
   columns: {
     plugin: 'Plugin',

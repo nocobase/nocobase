@@ -110,7 +110,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.member-review",
     "title": "An administrator reviews members' personal keys",
-    "expected": "Review member keys explains that it shows permission summaries and last use, that only managers revoke and that secrets and permissions stay hidden or fixed. Filtering by Inherits member permissions lists only keys that follow their member, each labeled Inherits member permissions.",
+    "expected": "Review member keys explains that it shows permission summaries and last use, that only managers revoke and that secrets and permissions stay hidden or fixed. The search comes first, then All, Inherits member permissions and Unused for 90 days as gray segments. Filtering by Inherits member permissions lists only keys that follow their member, each labeled Inherits member permissions; Reset clears the search and returns to All.",
     "permission": true
   },
   {

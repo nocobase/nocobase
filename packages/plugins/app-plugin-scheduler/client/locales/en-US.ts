@@ -10,6 +10,7 @@ const enUS = {
       'See when tasks run and how each run ended, and pause or resume them. Creating tasks and changing their rules is done in code.',
     loadFailed: 'Could not load the schedules.',
     retry: 'Retry',
+    reset: 'Reset',
     close: 'Close',
     copy: 'Copy',
     copied: 'Copied',
@@ -124,6 +125,7 @@ const enUS = {
   },
   runs: {
     allTasks: 'All schedules',
+    noTaskMatches: 'No schedule matches',
     groups: {
       all: 'All',
       failed: 'Failed · timed out',

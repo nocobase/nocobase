@@ -10,6 +10,7 @@ const zhTW: SchedulerResource = {
       '查看任務排程與執行結果，暫停或恢復任務。新增任務和修改規則需透過程式碼完成。',
     loadFailed: '無法載入排程任務。',
     retry: '重試',
+    reset: '重設',
     close: '關閉',
     copy: '複製',
     copied: '已複製',
@@ -121,6 +122,7 @@ const zhTW: SchedulerResource = {
   },
   runs: {
     allTasks: '全部任務',
+    noTaskMatches: '沒有相符的任務',
     groups: {
       all: '全部',
       failed: '失敗 · 逾時',

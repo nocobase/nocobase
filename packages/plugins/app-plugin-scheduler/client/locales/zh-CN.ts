@@ -10,6 +10,7 @@ const zhCN: SchedulerResource = {
       '查看任务计划与执行结果，暂停或恢复任务。新建任务和修改规则需通过代码完成。',
     loadFailed: '定时任务加载失败。',
     retry: '重试',
+    reset: '重置',
     close: '关闭',
     copy: '复制',
     copied: '已复制',
@@ -120,6 +121,7 @@ const zhCN: SchedulerResource = {
   },
   runs: {
     allTasks: '全部任务',
+    noTaskMatches: '没有匹配的任务',
     groups: {
       all: '全部',
       failed: '失败 · 超时',

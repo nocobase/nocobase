@@ -193,6 +193,7 @@ const messages = {
       sameAsMember: 'Inherits member permissions',
       idle: 'Unused for {{count}} days',
     },
+    reset: 'Reset',
     columns: {
       member: 'Member',
     },

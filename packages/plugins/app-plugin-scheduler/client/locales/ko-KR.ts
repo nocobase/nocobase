@@ -10,6 +10,7 @@ const koKR: SchedulerResource = {
       '플러그인과 애플리케이션이 코드로 정의하고 일정에 따라 실행하는 작업입니다. 언제 실행되는지, 각 실행이 어떻게 끝났는지 확인하고 일시 중지하거나 재개할 수 있습니다. 규칙은 코드에 있으며, 이 페이지에서는 만들거나 변경할 수 없습니다.',
     loadFailed: '예약 작업을 불러오지 못했습니다.',
     retry: '다시 시도',
+    reset: '초기화',
     close: '닫기',
     copy: '복사',
     copied: '복사됨',
@@ -126,6 +127,7 @@ const koKR: SchedulerResource = {
   },
   runs: {
     allTasks: '모든 예약 작업',
+    noTaskMatches: '일치하는 예약 작업이 없습니다',
     groups: {
       all: '전체',
       failed: '실패 · 시간 초과',

@@ -196,13 +196,13 @@ describe('plugins page', () => {
 
     const packages = () =>
       screen.getAllByRole('listitem').map((item) => item.dataset.package);
-    fireEvent.click(screen.getByRole('button', { name: 'Needs attention 1' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Needs attention 1' }));
     await waitFor(() => expect(packages()).toHaveLength(1));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Not enabled 3' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Not enabled 3' }));
     await waitFor(() => expect(packages()).toHaveLength(3));
 
-    fireEvent.click(screen.getByRole('button', { name: 'All 6' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'All 6' }));
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'app-plugin-mai' },
     });
@@ -215,6 +215,16 @@ describe('plugins page', () => {
     await waitFor(() =>
       expect(packages()).toEqual(['@nocobase/app-plugin-knowledge']),
     );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Not enabled 3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    await waitFor(() => expect(packages()).toHaveLength(6));
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByRole('tab', { name: 'All 6' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
   });
 
   it('gives the enable command with the plugins it needs first', async () => {
@@ -749,7 +759,7 @@ describe('plugins page', () => {
           : undefined,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Needs attention 1' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Needs attention 1' }));
     await waitFor(() =>
       expect(screen.getAllByRole('listitem')).toHaveLength(1),
     );
@@ -757,16 +767,14 @@ describe('plugins page', () => {
     await waitFor(() => expect(calls).toHaveLength(2));
 
     expect(
-      await screen.findByRole('button', { name: 'Needs attention 0' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      await screen.findByRole('tab', { name: 'Needs attention 0' }),
+    ).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('No plugins match.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() =>
       expect(screen.getAllByRole('listitem')).toHaveLength(6),
     );
-    expect(
-      screen.queryByRole('button', { name: /Needs attention/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('tab', { name: /Needs attention/ })).toBeNull();
   });
 
   it('keeps the list when a refresh fails', async () => {

@@ -32,10 +32,11 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: 'Показать',
-    all: 'Все {{count}}',
-    enabled: 'Включены {{count}}',
-    disabled: 'Не включены {{count}}',
-    attention: 'Требуют внимания {{count}}',
+    all: 'Все',
+    enabled: 'Включены',
+    disabled: 'Не включены',
+    attention: 'Требуют внимания',
+    reset: 'Сбросить',
   },
   columns: {
     plugin: 'Плагин',

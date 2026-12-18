@@ -1,10 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement } from 'react';
-import { cn } from 'cn';
+import { X } from 'lucide-react';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import {
   ApiKeysSettingsFrame,
   ConfirmDialog,
@@ -62,38 +63,48 @@ export default function MemberKeysPage(): ReactElement {
             value={search}
             placeholder={t('members.search')}
             aria-label={t('members.search')}
-            className='max-w-60'
+            className='w-full sm:w-64'
             onChange={(event) => {
               setSearch(event.target.value);
               setPage(1);
             }}
           />
-          <div
-            role='radiogroup'
-            aria-label={t('members.filter')}
-            className='inline-flex flex-wrap overflow-hidden rounded-lg border'
+          <Tabs
+            className='min-w-0 max-w-full'
+            value={filter}
+            onValueChange={(next) => {
+              setFilter(next as typeof filter);
+              setPage(1);
+            }}
           >
-            {(['all', 'sameAsMember', 'idle'] as const).map((value) => (
-              <button
-                key={value}
-                type='button'
-                role='radio'
-                aria-checked={filter === value}
-                onClick={() => {
-                  setFilter(value);
-                  setPage(1);
-                }}
-                className={cn(
-                  'border-l px-3 py-1.5 text-sm first:border-l-0',
-                  filter === value
-                    ? 'bg-primary text-primary-foreground'
-                    : 'hover:bg-muted',
-                )}
-              >
-                {t(`members.filters.${value}`, { count: idleDays })}
-              </button>
-            ))}
-          </div>
+            <div className='max-w-full overflow-x-auto'>
+              <TabsList aria-label={t('members.filter')}>
+                {(['all', 'sameAsMember', 'idle'] as const).map((value) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    className='flex-none px-2.5'
+                  >
+                    {t(`members.filters.${value}`, { count: idleDays })}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          </Tabs>
+          {filter !== 'all' || search.trim() !== '' ? (
+            <Button
+              type='button'
+              variant='ghost'
+              onClick={() => {
+                setSearch('');
+                setFilter('all');
+                setPage(1);
+              }}
+            >
+              {t('members.reset')}
+              <X data-icon='inline-end' aria-hidden='true' />
+            </Button>
+          ) : null}
         </div>
         {error ? (
           <div className='p-4'>

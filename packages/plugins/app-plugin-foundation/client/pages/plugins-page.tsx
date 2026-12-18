@@ -60,7 +60,16 @@ export default function PluginsPage(): ReactElement {
         <ListFeedback state={state === 'empty' ? 'ready' : state}>
           <PluginFilters
             t={t}
-            {...{ filter, filters, counts, search, setFilter, setSearch }}
+            {...{
+              filter,
+              filters,
+              counts,
+              search,
+              setFilter,
+              setSearch,
+              filtered,
+              clearFilters,
+            }}
           />
           <PluginList
             t={t}

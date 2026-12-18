@@ -14,6 +14,7 @@ const esES: SchedulerResource = {
       'Tareas que los plugins y la aplicación definen en código y que se ejecutan según un calendario. Consulta cuándo se ejecutan y cómo terminó cada ejecución, y pausa o reanuda cada una. Sus reglas están en el código; esta página no puede crearlas ni modificarlas.',
     loadFailed: 'No se pudieron cargar las tareas programadas.',
     retry: 'Reintentar',
+    reset: 'Restablecer',
     close: 'Cerrar',
     copy: 'Copiar',
     copied: 'Copiado',
@@ -133,6 +134,7 @@ const esES: SchedulerResource = {
   },
   runs: {
     allTasks: 'Todas las tareas programadas',
+    noTaskMatches: 'Ninguna tarea programada coincide',
     groups: {
       all: 'Todas',
       failed: 'Fallidas · tiempo agotado',
