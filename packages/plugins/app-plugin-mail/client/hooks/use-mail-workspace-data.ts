@@ -77,7 +77,10 @@ export function useMailWorkspaceData({
   const backgroundRefreshIdRef = useRef(0);
   useEffect(
     () => () => {
+      // A conversation still loading when the workspace goes away is not marked read once it arrives.
       backgroundRefreshIdRef.current += 1;
+      conversationRequestIdRef.current += 1;
+      messageRequestIdRef.current += 1;
       openedRef.current = new Set();
     },
     [],
@@ -150,8 +153,12 @@ export function useMailWorkspaceData({
     [accounts, mail, requestError],
   );
 
-  useMailInvalidations(() => {
-    if (!queryEnabled) return;
+  /**
+   * Loads the current page again in place, and the open conversation with it unless `withoutSelection`, as after mail
+   * changed. Answers `false` while a load is under way and nothing was refreshed.
+   */
+  const refreshPage = (withoutSelection = false): boolean | undefined => {
+    if (!queryEnabled) return undefined;
     if (
       loadingMessages ||
       loadingConversation ||
@@ -160,7 +167,8 @@ export function useMailWorkspaceData({
       return false;
     const refreshId = ++backgroundRefreshIdRef.current;
     const requestId = messageRequestIdRef.current;
-    const refreshSelection = selected && !loadingConversation;
+    const refreshSelection =
+      !withoutSelection && selected && !loadingConversation;
     const conversationRequestId = refreshSelection
       ? ++conversationRequestIdRef.current
       : conversationRequestIdRef.current;
@@ -236,7 +244,19 @@ export function useMailWorkspaceData({
         )
           requestError(cause);
       });
-  }, onFocus);
+    return true;
+  };
+  useMailInvalidations(() => refreshPage(), onFocus);
+  // Called after a request settles, so it acts on the page and selection shown by then.
+  const latestRefreshPageRef = useRef(refreshPage);
+  useEffect(() => {
+    latestRefreshPageRef.current = refreshPage;
+  });
+  const refreshCurrentPage = useCallback(
+    (withoutSelection?: boolean) =>
+      latestRefreshPageRef.current(withoutSelection),
+    [],
+  );
 
   useEffect(() => {
     const requestId = messageRequestIdRef.current + 1;
@@ -485,6 +505,7 @@ export function useMailWorkspaceData({
     loadMoreConversation,
     updateVisibleMessage,
     setMessageRead,
+    refreshPage: refreshCurrentPage,
     clearSelection,
     resetMailbox,
     cancelRequests,
@@ -511,6 +532,7 @@ interface MailWorkspaceData {
     read: boolean,
   ) => Promise<MailMessage>;
   readonly updateVisibleMessage: (message: MailMessage) => void;
+  readonly refreshPage: (withoutSelection?: boolean) => boolean | undefined;
   readonly clearSelection: () => void;
   readonly resetMailbox: () => void;
   readonly cancelRequests: () => void;

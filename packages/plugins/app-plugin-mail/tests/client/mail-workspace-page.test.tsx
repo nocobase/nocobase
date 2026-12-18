@@ -1957,6 +1957,43 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
   });
 
+  it('keeps the loaded Providers and labels when a later refresh cannot load them, and applies only the latest refresh', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(0);
+    mail.listLabels.mockResolvedValue([
+      { id: 'label-1', name: 'Customer', color: 'blue' },
+    ]);
+    await renderPage(<MailWorkspacePage />);
+    const compose = await screen.findByRole('button', { name: 'Compose' });
+    await waitFor(() => expect(compose).toBeEnabled());
+    expect(screen.getAllByText('Customer').length).toBeGreaterThan(0);
+
+    // A slow refresh is overtaken by a later one that fails to load Providers and labels.
+    let finishSlow!: (value: unknown) => void;
+    mail.listAccounts.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSlow = resolve;
+        }),
+    );
+    mail.listProviders.mockRejectedValue(new Error('providers unavailable'));
+    mail.listLabels.mockRejectedValue(new Error('labels unavailable'));
+    vi.setSystemTime(30_000);
+    await act(async () => {
+      fireEvent.focus(window);
+    });
+    vi.setSystemTime(60_000);
+    await act(async () => {
+      fireEvent.focus(window);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('labels unavailable'),
+    );
+    await act(async () => finishSlow([]));
+    expect(compose).toBeEnabled();
+    expect(screen.getAllByText('Customer').length).toBeGreaterThan(0);
+  });
+
   it('shows the standard folders and custom folders for a selected account', async () => {
     mail.listFolders.mockResolvedValue([
       {
@@ -3951,6 +3988,40 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       ),
     );
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('deletes a row on the current page without leaving the page or closing another open conversation', async () => {
+    const open = { ...createUnreadMessage('open-mail'), read: true };
+    const other = { ...createUnreadMessage('other-mail'), read: true };
+    mail.listConversations
+      .mockResolvedValueOnce(
+        rowsPage({
+          items: [createUnreadMessage('first-page')],
+          nextCursor: 'page-2',
+        }),
+      )
+      .mockResolvedValue(rowsPage({ items: [open, other] }));
+    mail.getMessage.mockResolvedValue(open);
+    await renderPage(<MailWorkspacePage />);
+    await screen.findByRole('button', { name: /first-page/ });
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await user.click(await screen.findByRole('button', { name: /open-mail/ }));
+    await screen.findByText('Body open-mail');
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [open] }));
+    const row = screen
+      .getByRole('button', { name: /other-mail/ })
+      .closest<HTMLElement>('[data-slot="mail-message-row"]')!;
+    await user.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /other-mail/ }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(mail.listConversations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageToken: 'page-2' }),
+    );
+    expect(screen.getByText('Page 2')).toBeVisible();
+    expect(screen.getByText('Body open-mail')).toBeInTheDocument();
   });
 
   it('filters by participant from the Filter popover, shows it as a removable chip and clears the search', async () => {
