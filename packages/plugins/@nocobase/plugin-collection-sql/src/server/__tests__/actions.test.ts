@@ -8,6 +8,7 @@
  */
 
 import { Database } from '@nocobase/database';
+import * as validation from '../utils';
 import { SQLModel } from '../sql-collection';
 import { MockServer, createMockServer } from '@nocobase/test';
 
@@ -116,6 +117,296 @@ describe('sql collection', () => {
     });
     expect(res.body.data.sources).toEqual(['testSqlCollection']);
   });
+
+  describe.runIf(['postgres', 'mysql', 'mariadb', 'kingbase', 'oceanbase'].includes(process.env.DB_DIALECT))(
+    'SQL definition validation',
+    () => {
+      const name = 'reportRows';
+      const sql = 'select 7 as total';
+      const postgres = ['postgres', 'kingbase'].includes(process.env.DB_DIALECT);
+      const blocked = postgres ? 'query_to_xml' : 'get_lock';
+      const invalid = `select ${blocked}() as total`;
+      const keywordError = 'SQL statements contain dangerous keywords';
+      const fields = [{ name: 'total', type: 'integer', interface: 'integer' }];
+
+      it('rejects blocked keywords anywhere in the SQL before running a preview', async () => {
+        const resource = agent.resource('sqlCollection');
+        const alias = postgres ? 'nextval' : 'sleep';
+        const column = postgres ? 'counter' : 'hours';
+        const statements = [
+          invalid,
+          `select '${blocked}' as label`,
+          `select 1 /* ${blocked} */`,
+          `WITH ${alias}(${column}) AS (SELECT 8) SELECT ${column} FROM ${alias}`,
+          `SELECT ${column} FROM (SELECT 8 AS amount) AS ${alias}(${column})`,
+        ];
+        if (postgres) {
+          statements.push('select lo_import() as total');
+        }
+        const query = vi.spyOn(db.sequelize, 'query');
+        try {
+          for (const statement of statements) {
+            const rejected = await resource.execute({ values: { sql: statement } });
+            expect(rejected.status, statement).toBe(400);
+            expect(rejected.body.errors[0].message).toBe(keywordError);
+            expect(query.mock.calls.some(([text]) => String(text).includes(statement))).toBe(false);
+          }
+        } finally {
+          query.mockRestore();
+        }
+      });
+
+      it('localizes validation errors on preview and save', async () => {
+        const preview = await agent.post('/sqlCollection:execute').set('X-Locale', 'zh-CN').send({ sql: invalid });
+        expect(preview.status).toBe(400);
+        expect(preview.body.errors[0].message).toBe('SQL 语句包含危险关键字');
+        const created = await agent.post('/collections:create').set('X-Locale', 'zh-CN').send({
+          name,
+          template: 'sql',
+          sql: invalid,
+        });
+        expect(created.status).toBe(400);
+        expect(created.body.errors[0].message).toBe('SQL 语句包含危险关键字');
+      });
+
+      const expressions = postgres
+        ? [
+            'PERCENT_RANK() OVER (ORDER BY amount)',
+            'CUME_DIST() OVER (ORDER BY amount)',
+            "POSITION('x' IN title)",
+            "STRING_AGG(title, ',' ORDER BY title)",
+          ]
+        : [
+            'VARIANCE(amount)',
+            'TIMESTAMPDIFF(DAY, created_at, paid_at)',
+            'TIMESTAMPDIFF(MINUTE, created_at, paid_at)',
+            'TIMESTAMPADD(DAY, 1, created_at)',
+          ];
+      const source = postgres
+        ? "select 7 as amount, 'example' as title"
+        : "select 7 as amount, '2026-01-01 10:00:00' as created_at, '2026-01-02 10:30:00' as paid_at";
+      const cases: { statement: string; rows: number; column?: string; value?: number }[] = expressions.map(
+        (expression) => ({
+          statement: `select ${expression} as result from (${source}) as orders`,
+          rows: 1,
+        }),
+      );
+      cases.push({ statement: "select '/*!' as result", rows: 1 });
+      if (['postgres', 'mysql', 'mariadb'].includes(process.env.DB_DIALECT)) {
+        const alias = 'daily_totals';
+        const column = postgres ? 'counter' : 'hours';
+        cases.push({
+          statement: `WITH ${alias}(${column}) AS (SELECT 8) SELECT ${column} FROM ${alias}`,
+          rows: 1,
+          column,
+          value: 8,
+        });
+        if (process.env.DB_DIALECT !== 'mariadb') {
+          cases.push({
+            statement: `SELECT ${column} FROM (SELECT 8 AS amount) AS ${alias}(${column})`,
+            rows: 1,
+            column,
+            value: 8,
+          });
+        }
+      }
+      if (postgres) {
+        cases.push(
+          {
+            statement:
+              "select sum(amount) as result from (select 1 as customer_id, 'paid' as status, 2 as amount) as orders group by grouping sets ((customer_id), (status), ())",
+            rows: 3,
+          },
+          {
+            statement:
+              'WITH orders AS (SELECT 1 AS customer_id), items AS (SELECT 1 AS order_id) SELECT customer_id AS result FROM orders INTERSECT SELECT order_id FROM items',
+            rows: 1,
+          },
+          {
+            statement:
+              'WITH orders AS (SELECT 1 AS customer_id), items AS (SELECT 2 AS order_id) SELECT customer_id AS result FROM orders EXCEPT SELECT order_id FROM items',
+            rows: 1,
+          },
+        );
+      } else {
+        const rollup =
+          'select sum(amount) as result from (select 1 as customer_id, 2 as amount union all select 2, 3) as orders group by customer_id with rollup';
+        cases.push({ statement: rollup, rows: 3 });
+        if (['mysql', 'mariadb'].includes(process.env.DB_DIALECT)) {
+          const units = [
+            'YEAR_MONTH',
+            'DAY_HOUR',
+            'DAY_MINUTE',
+            'DAY_SECOND',
+            'DAY_MICROSECOND',
+            'HOUR_MINUTE',
+            'HOUR_SECOND',
+            'HOUR_MICROSECOND',
+            'MINUTE_SECOND',
+            'MINUTE_MICROSECOND',
+            'SECOND_MICROSECOND',
+          ];
+          cases.push(
+            ...units.map((unit) => ({
+              statement: `select count(distinct status, extract(${unit} from created_at)) as result from (select 'paid' as status, '2026-01-01 10:15:00' as created_at) as orders`,
+              rows: 1,
+            })),
+            {
+              statement:
+                "select count(*) as result from (select '2026-01-01 10:15:00' as created_at union all select '2026-01-01 11:30:00') as orders group by extract(hour_minute from created_at) with rollup limit 10",
+              rows: 3,
+            },
+            { statement: `select 0 as result union all ${rollup}`, rows: 4 },
+            { statement: `select amount as result from (select 1 as amount) as items union all ${rollup}`, rows: 4 },
+            { statement: `${rollup} limit 2`, rows: 2 },
+            { statement: `${rollup} having sum(amount) > 2`, rows: 2 },
+            { statement: `${rollup} /* subtotal */`, rows: 3 },
+            { statement: `select result from (${rollup}) as totals`, rows: 3 },
+            { statement: `with totals as (${rollup}) select result from totals`, rows: 3 },
+            {
+              statement:
+                "select count(distinct status, code) as result from (select 'paid' as status, 'A' as code) as orders",
+              rows: 1,
+            },
+            {
+              statement:
+                "select j.city as result from (select json_object('city', 'A') as meta) as o join json_table(o.meta, '$' columns(city varchar(20) path '$.city')) as j on true",
+              rows: 1,
+            },
+            {
+              statement:
+                'with orders as (select 1 as customer_id), items as (select 2 as order_id) select customer_id as result from orders except select order_id from items',
+              rows: 1,
+            },
+          );
+          if (process.env.DB_DIALECT === 'mysql') {
+            cases.push({ statement: `${rollup} order by result desc`, rows: 3 });
+          }
+        }
+      }
+      it.each(cases)(
+        'previews, saves and queries the original SQL for $statement',
+        async ({ statement, rows: count, column = 'result', value }) => {
+          const query = vi.spyOn(db.sequelize, 'query');
+          const ranOriginalSQL = () => query.mock.calls.some(([text]) => String(text).includes(`(${statement})`));
+          try {
+            const preview = await agent.resource('sqlCollection').execute({ values: { sql: statement } });
+            expect(preview.status).toBe(200);
+            expect(preview.body.data.data).toHaveLength(count);
+            expect(preview.body.data.data).toContainEqual({ [column]: value ?? expect.anything() });
+            expect(ranOriginalSQL()).toBe(true);
+
+            const created = await agent.resource('collections').create({
+              values: {
+                name,
+                template: 'sql',
+                sql: statement,
+                fields: [{ name: column, type: 'string', interface: 'input' }],
+              },
+            });
+            expect(created.status).toBe(200);
+            const stored = await db.getRepository('collections').findOne({ filterByTk: name });
+            expect(stored.get('sql')).toBe(statement);
+
+            query.mockClear();
+            const rows = await agent.resource(name).list();
+            expect(rows.status).toBe(200);
+            expect(rows.body.data).toEqual(preview.body.data.data);
+            expect(ranOriginalSQL()).toBe(true);
+          } finally {
+            query.mockRestore();
+          }
+        },
+      );
+
+      it.runIf(['mysql', 'mariadb'].includes(process.env.DB_DIALECT))(
+        'edits and resubmits a reporting query without rewriting it',
+        async () => {
+          const collections = agent.resource('collections');
+          const report = agent.resource('sqlCollection');
+          // The two dates share a month but differ in year. The stored query must keep YEAR_MONTH.
+          const statement =
+            "select count(distinct status, extract(year_month from created_at)) as total from (select 'paid' as status, '2025-01-01' as created_at union all select 'paid', '2026-01-01') as orders";
+          const created = await collections.apply({ values: { name, template: 'sql', sql, fields } });
+          expect(created.status).toBe(200);
+          const applied = await collections.apply({ values: { name, settings: { sql: statement } } });
+          expect(applied.status).toBe(200);
+          const renamed = await report.update({ filterByTk: name, values: { title: 'Renamed', sql: statement } });
+          expect(renamed.status).toBe(200);
+          expect((await db.getRepository('collections').findOne({ filterByTk: name })).get('sql')).toBe(statement);
+          expect((await agent.resource(name).list()).body.data).toEqual([{ total: 2 }]);
+        },
+      );
+
+      it('rejects blocked keywords before creating a collection or any row in a batch', async () => {
+        const collections = agent.resource('collections');
+        const values = { name, template: 'sql', sql: invalid };
+        for (const action of ['create', 'apply']) {
+          const response = await collections[action]({ values });
+          expect(response.status).toBe(400);
+          expect(response.body.errors[0].message).toBe(keywordError);
+        }
+
+        const first = { name: 'firstReport', template: 'sql', sql };
+        expect((await collections.create({ values: [first, values] })).status).toBe(400);
+        for (const filterByTk of [name, first.name]) {
+          expect(await db.getRepository('collections').findOne({ filterByTk })).toBeFalsy();
+          expect(db.hasCollection(filterByTk)).toBe(false);
+        }
+      });
+
+      it('keeps both the stored and loaded definitions after a rejected SQL edit', async () => {
+        const collections = agent.resource('collections');
+        const created = await collections.create({ values: { name, template: 'sql', sql, fields } });
+        expect(created.status).toBe(200);
+        const applied = await collections.apply({ values: { name, settings: { sql: invalid } } });
+        expect(applied.status).toBe(400);
+        const updated = await agent.resource('sqlCollection').update({ filterByTk: name, values: { sql: invalid } });
+        expect(updated.status).toBe(400);
+        for (const response of [applied, updated]) {
+          expect(response.body.errors[0].message).toBe(keywordError);
+        }
+
+        const stored = await db.getRepository('collections').findOne({ filterByTk: name });
+        expect(stored.get('sql')).toBe(sql);
+        expect((db.getModel(name) as typeof SQLModel).sql).toBe(sql);
+        expect((await agent.resource(name).list()).body.data).toEqual([{ total: 7 }]);
+      });
+
+      it('skips definition validation for metadata changes and reads of legacy SQL', async () => {
+        const check = vi.spyOn(validation, 'checkSQL');
+        try {
+          const collections = agent.resource('collections');
+          const resource = agent.resource('sqlCollection');
+          const created = await collections.apply({ values: { name, template: 'sql', sql, fields } });
+          expect(created.status).toBe(200);
+          expect(check).toHaveBeenCalled();
+          check.mockClear();
+
+          // Simulate a definition stored before the keyword list was extended.
+          const legacySQL = `select ascii('A') as total /* ${blocked} */`;
+          await db.getRepository('collections').update({ filterByTk: name, values: { sql: legacySQL } });
+          expect((await collections.apply({ values: { name, title: 'Totals' } })).status).toBe(200);
+          expect((await resource.update({ filterByTk: name, values: { title: 'Report' } })).status).toBe(200);
+          expect((await resource.setFields({ filterByTk: name, values: { fields } })).status).toBe(200);
+          expect((await agent.resource(name).list()).body.data).toEqual([{ total: 65 }]);
+          const model = db.getModel(name) as typeof SQLModel;
+          expect(model.sql).toBe(legacySQL);
+          expect(await model.findAll({ raw: true })).toEqual([{ total: 65 }]);
+          expect(await model.count()).toBe(1);
+          expect(await model.sum('total')).toBe(65);
+          expect(check).not.toHaveBeenCalled();
+
+          const resubmitted = await resource.update({ filterByTk: name, values: { sql: legacySQL } });
+          expect(resubmitted.status).toBe(400);
+          expect(resubmitted.body.errors[0].message).toBe(keywordError);
+          expect(model.sql).toBe(legacySQL);
+        } finally {
+          check.mockRestore();
+        }
+      });
+    },
+  );
 
   it('sqlCollection:update', async () => {
     await agent.resource('collections').create({
@@ -396,7 +687,12 @@ describe('sql collection', () => {
   it('allows an ordinary collection to have a business field named sql', async () => {
     const name = 'queryNotes';
     const created = await agent.resource('collections').create({
-      values: { name, template: 'general', fields: [{ name: 'sql', type: 'string', interface: 'input' }] },
+      values: {
+        name,
+        schema: process.env.DB_SCHEMA,
+        template: 'general',
+        fields: [{ name: 'sql', type: 'string', interface: 'input' }],
+      },
     });
     expect(created.status).toBe(200);
     expect((await db.getRepository('collections').findOne({ filterByTk: name })).get('sql')).toBeUndefined();

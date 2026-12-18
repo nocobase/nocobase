@@ -1,0 +1,5 @@
+{
+  "Please enter a SQL statement": "Please enter a SQL statement",
+  "Only supports SELECT statements or WITH clauses": "Only supports SELECT statements or WITH clauses",
+  "SQL statements contain dangerous keywords": "SQL statements contain dangerous keywords"
+}

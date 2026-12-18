@@ -24,9 +24,9 @@ function validateCollectionSQL(ctx: ResourcerActionContext, template: unknown, s
     return ctx.throw(400);
   }
   try {
-    checkSQL(sql);
+    checkSQL(sql, ctx.db.options.dialect);
   } catch (e) {
-    ctx.throw(400, ctx.t(e.message));
+    ctx.throw(400, ctx.t(e.message, { ns: 'collection-sql' }));
   }
 }
 

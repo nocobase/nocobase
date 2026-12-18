@@ -1,0 +1,5 @@
+{
+  "Please enter a SQL statement": "请输入 SQL 语句",
+  "Only supports SELECT statements or WITH clauses": "仅支持 SELECT 语句或 WITH 子句",
+  "SQL statements contain dangerous keywords": "SQL 语句包含危险关键字"
+}
