@@ -37,7 +37,10 @@ const usersUpdateUser: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'Update a user',
         operationId: 'usersUpdateUser',
+        security: [{ cookieAuth: [] }],
         ...cliRoute({
+          action: 'users/view',
+          requiresAny: ['users/edit', 'users/assignRole'],
           command: 'user update',
           flags: { userId: { name: 'user' } },
         }),

@@ -47,7 +47,10 @@ import {
 } from '@nocobase/app-server/application';
 import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
 import { defineServerPlugin } from '@nocobase/app-server/plugins';
-import { repositoryIdempotencyToken } from '@nocobase/app-server/router';
+import {
+  mutationDigest,
+  repositoryIdempotencyToken,
+} from '@nocobase/app-server/router';
 import {
   createTestDatabase,
   requestOverriddenApiRoutesAnonymously,
@@ -412,6 +415,67 @@ describe.each([
         .withPolicy(policy)
         .findMany();
       expect(matches.map((row) => row.id)).toEqual([extra.id]);
+    });
+
+  if (receipts)
+    it('keeps passwords out of fast digests and detects changed passwords on retry', async () => {
+      const submit = async (
+        path: string,
+        input: Record<string, string>,
+        status: number,
+      ) => {
+        const key = `${Date.now()}.${randomUUID()}`;
+        const post = (body: object) =>
+          request(path, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-test-user': 'admin-1',
+              'idempotency-key': key,
+            },
+            body: JSON.stringify(body),
+          });
+        const first = await post(input);
+        expect(first.status).toBe(status);
+        const replay = await post(input);
+        expect(replay.status).toBe(status);
+        expect(replay.headers.get('Idempotency-Replayed')).toBe('true');
+        const conflict = await post({
+          ...input,
+          password: 'different-password',
+        });
+        expect(conflict.status).toBe(409);
+        expect(await conflict.json()).toMatchObject({
+          error: { reason: 'OPERATION_CONFLICT' },
+        });
+        const row = await fixture.connection.query
+          .selectFrom('mutationReceipts')
+          .select(['digest', 'result'])
+          .where(
+            'id',
+            '=',
+            mutationDigest(['admin-1', 'POST /api' + path, key]),
+          )
+          .executeTakeFirstOrThrow();
+        expect(row.digest).not.toBe(mutationDigest(input));
+        expect(JSON.stringify(row)).not.toContain(input.password);
+        return first;
+      };
+      const created = await submit(
+        '/users',
+        {
+          name: 'Receipt',
+          email: 'receipt@example.test',
+          password: 'initial-test-password',
+        },
+        201,
+      );
+      const { data } = await created.json();
+      await submit(
+        '/users/' + data.id + '/resetPassword',
+        { password: 'replacement-test-password' },
+        204,
+      );
     });
 
   it('creates a user with a phone and returns it from the list and the user', async () => {

@@ -99,6 +99,7 @@ const idID: LocaleResource<typeof enUS> = {
       'Periksa hasil pengiriman dan hapus penerima yang sudah diterima sebelum mengirim lagi.',
     deliveryReviewed: 'Saya memeriksa pengiriman dan mengoreksi penerima',
     resizeImage: 'Ubah ukuran gambar',
+    bodyUnavailable: 'Isi pesan tidak dapat ditampilkan.',
     quotedContent: 'Konten yang dikutip',
     removeQuote: 'Hapus konten yang dikutip',
     restoreQuote: 'Kembalikan konten yang dikutip',

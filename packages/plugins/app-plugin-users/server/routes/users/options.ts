@@ -28,7 +28,10 @@ const usersListUserOptions: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'List the role scopes and roles a user can be assigned',
         operationId: 'usersListUserOptions',
-        ...cliRoute({ command: 'user options' }),
+        ...cliRoute({
+          action: 'users/view',
+          command: 'user options',
+        }),
         responses: {
           200: dataResponse(UserManagementOptionsSchema),
           ...apiErrorResponses,

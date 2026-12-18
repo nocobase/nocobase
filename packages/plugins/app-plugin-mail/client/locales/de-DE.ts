@@ -102,6 +102,7 @@ const deDE: LocaleResource<typeof enUS> = {
     deliveryReviewed:
       'Ich habe die Lieferung überprüft und die Empfänger korrigiert',
     resizeImage: 'Bildgröße ändern',
+    bodyUnavailable: 'Der Nachrichtentext konnte nicht angezeigt werden.',
     quotedContent: 'Zitierter Inhalt',
     removeQuote: 'Zitierte Inhalte entfernen',
     restoreQuote: 'Zitierten Inhalt wiederherstellen',

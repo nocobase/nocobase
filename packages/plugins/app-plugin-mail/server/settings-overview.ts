@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   DEFAULT_MAIL_CONFIG,
   DEFAULT_MAIL_OAUTH_RETURN_PATH,
+  gmailPushTokenExpectation,
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailOAuthCallbackUrl,
   type MailConfig,
@@ -157,6 +158,10 @@ export function buildMailSettingsOverview(
       pushWebhookSecretConfigured: setting(
         'pushWebhookSecret',
         Boolean(config.pushWebhookSecret?.trim()),
+      ),
+      gmailPushTokenVerified: setting(
+        'gmailPushServiceAccount',
+        gmailPushTokenExpectation(config) !== undefined,
       ),
       jobs: setting('jobs', config.jobs ?? null),
       logRetentionDays: setting('logRetentionDays', config.logRetentionDays),

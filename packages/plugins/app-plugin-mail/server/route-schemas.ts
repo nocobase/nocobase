@@ -1688,6 +1688,10 @@ const runtimeSettings = z.object({
   }),
   pushWebhookUrl: settingValue(z.string().nullable()),
   pushWebhookSecretConfigured: settingValue(z.boolean()),
+  gmailPushTokenVerified: settingValue(z.boolean()).meta({
+    description:
+      'Whether Gmail push requests prove themselves with a Pub/Sub OIDC token, so their address carries no secret.',
+  }),
   jobs: settingValue(z.string().nullable()).meta({
     description:
       'The `jobs` configuration Mail runs on; `null` follows `jobs.default`.',

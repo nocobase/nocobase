@@ -24,6 +24,8 @@ const viVN: LocaleResource<typeof enUS> = {
       'Đàm phán TLS {{protocol}} thất bại. Kiểm tra SSL/STARTTLS và cổng.',
     connectionConnectionFailed:
       'Kết nối {{protocol}} thất bại. Kiểm tra máy chủ và mạng.',
+    connectionHostNotAllowed:
+      'Không cho phép địa chỉ máy chủ {{protocol}} này. Hãy dùng địa chỉ máy chủ công khai của nhà cung cấp thư.',
     connectionConnectionLost: 'Kết nối {{protocol}} bị ngắt. Vui lòng thử lại.',
 
     imapMoveLocationChanged:

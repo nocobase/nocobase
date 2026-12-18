@@ -9,6 +9,7 @@ import {
 } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
+  createAppAuthorization,
   type Authorization,
 } from '@nocobase/app-plugin-authorization';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -33,8 +34,14 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it, vi } from 'vitest';
 
 import packageMetadata from '../package.json' with { type: 'json' };
+import { buildCatalog } from '../../app-plugin-agents/server/mcp/catalog.js';
 import { createUsersRouter } from './helpers/users-router.js';
-import { authenticationMigrations } from './fixtures/migrations.js';
+import { createApplicationUserRoleScope } from '../server/services/permission-set-scope.js';
+import {
+  authenticationMigrations,
+  authorizationMigrations,
+  usersMigrations,
+} from './fixtures/migrations.js';
 import usersPlugin from '../server/plugin.js';
 import { UsersProvider } from '../server/providers/users.js';
 import {
@@ -48,7 +55,11 @@ import {
 } from '../server/tokens.js';
 
 const accountTest = createDatabaseTest({
-  migrations: [authenticationMigrations],
+  migrations: [
+    authenticationMigrations,
+    authorizationMigrations,
+    usersMigrations,
+  ],
 });
 
 describe('user account state routes', () => {
@@ -72,8 +83,12 @@ describe('user account state routes', () => {
           }),
         }),
       );
+      const { permissionSets } = createAppAuthorization({ connection });
       const provider = new UsersProvider(app);
       provider.register();
+      container
+        .resolve(userRoleScopeRegistryToken)
+        .register(createApplicationUserRoleScope(permissionSets));
       container.resolve(userRoleScopeRegistryToken).register({
         key: 'test',
         label: 'Test roles',
@@ -94,11 +109,148 @@ describe('user account state routes', () => {
       });
       const router = await createUsersRouter(app);
       try {
-        await runFixture({ id, service, events, router, logger });
+        await runFixture({
+          id,
+          service,
+          events,
+          router,
+          logger,
+          permissionSets,
+        });
       } finally {
         await provider.shutdown();
       }
     },
+  });
+
+  it('protects unrestricted accounts and isolates service accounts on individual routes', async ({
+    accounts: { id, router, permissionSets },
+    connection,
+  }) => {
+    await permissionSets.create({ key: 'root', grants: [] });
+    for (const target of [id, 'second-owner'])
+      await permissionSets.assign({
+        subject: { type: 'user', id: target },
+        permissionSet: 'root',
+      });
+    const call = (method: string, suffix: string, body?: unknown) =>
+      router.request('/users/' + id + suffix, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const writes = () => [
+      () =>
+        call('POST', '/resetPassword', { password: 'another-test-password' }),
+      () => call('PATCH', '', { name: 'Renamed' }),
+      () => call('POST', '/disable'),
+      () => call('POST', '/enable'),
+      () => call('POST', '/revokeSessions'),
+      () => call('PUT', '/roleScopes/app', { value: [] }),
+      () => call('DELETE', '?confirm=true'),
+    ];
+    for (const write of writes()) {
+      const response = await write();
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'PROTECTED_ACCOUNT' },
+      });
+    }
+    await connection.query
+      .updateTable('user')
+      .set({ kind: 'service' })
+      .where('id', '=', id)
+      .execute();
+    for (const run of [
+      () => call('GET', ''),
+      ...writes(),
+      () =>
+        router.request('/users/scopes/resolve', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            subjectId: id,
+            conditions: [{ type: 'user', params: {} }],
+          }),
+        }),
+    ]) {
+      const response = await run();
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'USER_NOT_FOUND' },
+      });
+    }
+  });
+
+  it('checks the acting user on creation, updates and role replacement', async ({
+    accounts: { id, router, permissionSets },
+    connection,
+  }) => {
+    await permissionSets.create({ key: 'editor', grants: [] });
+    const roleScopes = { app: ['editor'] };
+    await connection.query
+      .insertInto('user')
+      .values({
+        id: 'admin-1',
+        name: 'Delegate',
+        email: 'delegate@example.test',
+        emailVerified: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .execute();
+    for (const [method, path, body, reason] of [
+      [
+        'POST',
+        '/users/invitations',
+        { emails: ['new@example.test'], roleScopes },
+        'ROLE_ASSIGNMENT_DENIED',
+      ],
+      [
+        'PUT',
+        '/users/admin-1/roleScopes/app',
+        { value: ['editor'] },
+        'SELF_ROLE_CHANGE_DENIED',
+      ],
+      [
+        'POST',
+        '/users',
+        {
+          email: 'other@example.test',
+          name: 'Other',
+          password: 'synthetic-password',
+          roleScopes,
+        },
+        'ROLE_ASSIGNMENT_DENIED',
+      ],
+      [
+        'PATCH',
+        '/users/' + id,
+        { name: 'Uncommitted', roleScopes },
+        'ROLE_ASSIGNMENT_DENIED',
+      ],
+      [
+        'PUT',
+        '/users/' + id + '/roleScopes/app',
+        { value: ['editor'] },
+        'ROLE_ASSIGNMENT_DENIED',
+      ],
+    ] as const) {
+      const response = await router.request(path, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(await response.json()).toMatchObject({ error: { reason } });
+      expect(response.status).toBe(403);
+    }
+    expect(
+      await connection.query
+        .selectFrom('user')
+        .select('name')
+        .where('id', '!=', 'admin-1')
+        .execute(),
+    ).toEqual([{ name: 'Alice' }]);
   });
 
   it('broadcasts each committed account transition and skips repeated actions', async ({
@@ -271,7 +423,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       expect(response.status).toBe(201);
       expect(await response.json()).toEqual({ data: [result] });
       expect(events[0]).toMatchObject({
-        action: 'usersInviteUsers',
+        action: 'users/invite',
         operationName: 'Invite people by email',
         operationNameI18n: {
           ns: '@nocobase/app-plugin-users',
@@ -320,7 +472,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       expect(response.status).toBe(204);
       expect(service.revokeInvitation).toHaveBeenCalledWith('invitation-1');
       expect(events[0]).toMatchObject({
-        action: 'usersRevokeInvitation',
+        action: 'users/invite',
         operationName: 'Revoke an invitation',
         operationNameI18n: {
           ns: '@nocobase/app-plugin-users',
@@ -439,6 +591,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       );
       if (mode === 'allowed') {
         expect(service.resendInvitation).toHaveBeenCalledWith('invitation-1', {
+          actorId: 'admin-1',
           origin: 'http://localhost',
           sendEmail: false,
         });
@@ -465,6 +618,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       ).status,
     ).toBe(200);
     expect(service.resendInvitation).toHaveBeenCalledWith('invitation-1', {
+      actorId: 'admin-1',
       origin: 'http://localhost',
       sendEmail: true,
     });
@@ -500,7 +654,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       const router = await createUsersRouter(
         createApplication('allowed', service, {
           requireAction: async ({ action }) => {
-            if (action !== 'invite') throw denied();
+            if (action !== 'invite' && action !== 'assignRole') throw denied();
           },
         }),
       );
@@ -681,6 +835,70 @@ describe('@nocobase/app-plugin-users API routes', () => {
     );
     expect(invite.status).toBe(401);
     expect(service.invite).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing', 'limited'])(
+    'refuses %s assignment access for creation and another manager’s resend',
+    async (access) => {
+      const service = userService();
+      const original = (await service.getInvitation('invitation-1'))!;
+      const roleScopes = { app: ['editor'] };
+      const pending = {
+        ...original,
+        invitedBy: { id: 'other', name: 'Other' },
+        roleScopes,
+        data: { plugin: { private: 'sensitive' } },
+      };
+      vi.mocked(service.getInvitation).mockResolvedValue(pending);
+      vi.mocked(service.listInvitations).mockResolvedValue([pending]);
+      const router = await createUsersRouter(
+        createApplication('allowed', service, {
+          limitedRoles: access === 'limited',
+          requireAction: async ({ action }) => {
+            if (access === 'missing' && action === 'assignRole') throw denied();
+          },
+        }),
+      );
+      const list = await router.request('/users/invitations');
+      expect(await list.json()).toEqual({
+        data: [{ ...pending, data: { redacted: true } }],
+        meta: { total: 1 },
+      });
+      for (const [suffix, body] of [
+        ['', { emails: ['new@example.test'], roleScopes }],
+        ['/invitation-1/resend', undefined],
+      ] as const) {
+        const response = await router.request('/users/invitations' + suffix, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        expect(response.status).toBe(403);
+      }
+      expect(service.invite).not.toHaveBeenCalled();
+      expect(service.resendInvitation).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects an unbounded personal key on invitation acceptance', async () => {
+    const service = userService();
+    const router = await createUsersRouter(
+      createApplication('allowed', service, { authenticatedUserId: 'invited' }),
+    );
+    const response = await router.request('/users/invitations/accept', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': 'test-session',
+      },
+      body: JSON.stringify({
+        token: 'invite-token',
+        name: 'Nia',
+        password: '',
+      }),
+    });
+    expect(response.status).toBe(403);
+    expect(service.acceptInvitation).not.toHaveBeenCalled();
   });
 
   it('requires assign-role before an invitation may carry roles', async () => {
@@ -1395,12 +1613,82 @@ describe('@nocobase/app-plugin-users API routes', () => {
     const document = await generateApiDocument(router, {
       info: { title: 'Test', version: '1.0.0' },
     });
-    const manifest = deriveCliCommands(document, {
-      kind: 'person',
-      userId: 'admin-1',
-      displayName: 'Admin',
-      actions: new Set(['users/view']),
-    });
+    const commandsFor = (actions: string[]) =>
+      deriveCliCommands(document, {
+        kind: 'person',
+        userId: 'admin-1',
+        displayName: 'Admin',
+        actions: new Set(actions),
+      });
+    const visible = (...actions: string[]) =>
+      commandsFor(actions.map((action) => 'users/' + action)).commands.map(
+        (command) => command.operationId,
+      );
+    const directory = [
+      'usersListUsers',
+      'usersListUserOptions',
+      'usersGetUser',
+    ];
+    const management = [
+      'usersCreateUser',
+      'usersUpdateUser',
+      'usersReplaceUserRoleScope',
+      'usersDeleteUser',
+      'usersDisableUser',
+      'usersEnableUser',
+      'usersResetUserPassword',
+      'usersRevokeUserSessions',
+      'usersListInvitations',
+      'usersInviteUsers',
+      'usersResendInvitation',
+      'usersRevokeInvitation',
+    ];
+    expect(
+      visible().filter((id) => [...directory, ...management].includes(id)),
+    ).toEqual([]);
+    expect(visible('view')).toEqual(expect.arrayContaining(directory));
+    expect(visible('view').filter((id) => management.includes(id))).toEqual([]);
+    expect(
+      visible('create', 'assignRole', 'invite', 'edit', 'delete').filter((id) =>
+        management.includes(id),
+      ),
+    ).toEqual([]);
+    expect(visible('view', 'create')).not.toContain('usersCreateUser');
+    expect(visible('view', 'edit')).toContain('usersUpdateUser');
+    expect(visible('view', 'assignRole')).toContain('usersUpdateUser');
+    expect(visible('view', 'create', 'assignRole')).toContain(
+      'usersCreateUser',
+    );
+    const manifest = commandsFor(
+      [
+        'view',
+        'create',
+        'edit',
+        'assignRole',
+        'invite',
+        'disable',
+        'enable',
+        'delete',
+        'resetPassword',
+        'revokeSessions',
+      ].map((action) => 'users/' + action),
+    );
+    expect(manifest.commands.map((c) => c.operationId)).toEqual(
+      expect.arrayContaining(management),
+    );
+    const catalog = buildCatalog(document, manifest.commands, () => false);
+    const eligible = [...catalog.actions.values()].map(
+      (action) => action.command.operationId,
+    );
+    expect(eligible).toEqual(expect.arrayContaining(directory));
+    expect(eligible.filter((id) => management.includes(id))).toEqual([]);
+    for (const command of manifest.commands.filter((c) =>
+      management.includes(c.operationId),
+    )) {
+      const operation =
+        document.paths?.[command.path]?.[command.method.toLowerCase()];
+      expect(operation?.security).toEqual([{ cookieAuth: [] }]);
+    }
     // Every user command sits under `user`, so the CLI and the MCP Server list them in one group.
     expect(
       manifest.commands
@@ -1547,6 +1835,7 @@ function createApplication(
     }) => Promise<void>;
     readonly authenticatedUserId?: string;
     readonly scopedSession?: boolean;
+    readonly limitedRoles?: boolean;
     readonly logger?: { info: ReturnType<typeof vi.fn> };
     /** What the i18n middleware would have resolved for the request. */
     readonly requestLocale?: string;
@@ -1559,7 +1848,10 @@ function createApplication(
       context.set(
         'auth',
         options.authenticatedUserId
-          ? { user: { id: options.authenticatedUserId } }
+          ? {
+              user: { id: options.authenticatedUserId },
+              session: { token: 'test-session' },
+            }
           : null,
       );
       await next();
@@ -1583,6 +1875,17 @@ function createApplication(
         identity: { principal: { type: 'user', id: 'admin-1' } },
         policy: async (check) => {
           await options.requireAction?.(check);
+          if (options.limitedRoles && check.action === 'assignRole')
+            return {
+              read: {
+                scope: {
+                  kind: 'condition',
+                  path: ['id'],
+                  operator: '$eq',
+                  value: 'admin-1',
+                },
+              },
+            };
           return { read: true, update: true, create: true, delete: true };
         },
       });

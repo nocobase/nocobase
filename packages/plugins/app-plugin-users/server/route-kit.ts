@@ -5,6 +5,7 @@
  *
  * @module
  */
+import { scrypt } from 'node:crypto';
 import {
   USERS_ACTIONS,
   userAction,
@@ -207,6 +208,41 @@ export function actorOf(context: AuthorizedContext): string {
   return context.get('authz').identity.principal.id;
 }
 
+// An invitation has no account yet against which to evaluate a record filter.
+export async function requireInvitationRoleAccess(
+  context: AuthorizedContext,
+): Promise<void> {
+  const { read } = await context.get('authz').policy(USERS_ACTIONS.assignRole);
+  if (read !== true && (!read || read.scope !== true))
+    throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
+}
+
+// The operation UUID supplies a stable salt across retries and instances. Never give
+// the receipt's fast JSON digest a password, including in an ejected create route.
+async function receiptInput(
+  input: unknown,
+  key: string,
+  principal: string,
+  operation: string,
+): Promise<unknown> {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !('password' in input) ||
+    typeof input.password !== 'string'
+  )
+    return input;
+  const salt = JSON.stringify(['users.password.v1', principal, operation, key]);
+  const password = JSON.stringify(input.password);
+  const commitment = await new Promise<Buffer>((resolve, reject) => {
+    scrypt(password, salt, 32, (error, derived) => {
+      if (error) reject(error);
+      else resolve(derived);
+    });
+  });
+  return { ...input, password: { scrypt: commitment.toString('hex') } };
+}
+
 /** Options of `submitUserChange()`. */
 export interface SubmitUserChangeOptions {
   /**
@@ -272,6 +308,7 @@ export async function submitUserChange<T>(
   const users = service.withTargetPolicies(
     policies,
     view ? async () => view : undefined,
+    actorOf(context),
   );
   const protection = container.has(repositoryIdempotencyToken)
     ? container.resolve(repositoryIdempotencyToken)
@@ -308,12 +345,13 @@ export async function submitUserChange<T>(
       reason: 'PRINCIPAL_REQUIRED',
       message: 'An authenticated principal is required.',
     });
+  const operation = `${context.req.method} ${new URL(context.req.url).pathname}`;
   const result = await executeIdempotentMutation<T>({
     connection: container.resolve(databaseManagerToken).connection(),
     key,
     principal,
-    operation: `${context.req.method} ${new URL(context.req.url).pathname}`,
-    input,
+    operation,
+    input: await receiptInput(input, key, principal, operation),
     authorize: () => undefined,
     authorizeReplay: (saved) => authorizeReplay(users, context, input, saved),
     execute: (transaction) =>

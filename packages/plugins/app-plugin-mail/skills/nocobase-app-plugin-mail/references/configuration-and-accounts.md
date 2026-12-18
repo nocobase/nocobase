@@ -148,11 +148,11 @@ Before enabling production account connection, confirm that the return page exis
 
 ## Push synchronization
 
-Push is optional and supplements periodic synchronization. An administrator turns it on under System settings › Mailboxes › Runtime configuration, which generates the secret and shows the Google Cloud address; it applies at once. In a deployment without the configuration store, set it in `config.yml`. Configure both `mail.pushWebhookUrl` and `mail.pushWebhookSecret`, or their overrides `MAIL_PUSH_WEBHOOK_URL` and `MAIL_PUSH_WEBHOOK_SECRET`. `mail.pushEnabled: false` (`MAIL_PUSH_ENABLED`) turns push off while both stay configured, and the webhook then refuses every notification. The base URL must reach the public Mail webhook route; the secret is 32–128 characters using letters, digits, `_`, or `-`.
+Push is optional and supplements periodic synchronization. An administrator turns it on under System settings › Mailboxes › Runtime configuration, which generates the secret and shows the Google Cloud address; it applies at once. In a deployment without the configuration store, set it in `config.yml`. Configure both `mail.pushWebhookUrl` and `mail.pushWebhookSecret`, or their overrides `MAIL_PUSH_WEBHOOK_URL` and `MAIL_PUSH_WEBHOOK_SECRET`. `mail.pushEnabled: false` (`MAIL_PUSH_ENABLED`) turns push off while both stay configured, and the webhook then refuses every notification. The base URL must reach the public Mail webhook route; the secret is 32–128 characters using letters, digits, `_`, or `-`. An address saved at runtime must be on the application's public origin (`app.publicOrigin`), because Microsoft Graph receives the secret there; another origin can only come from `config.yml` or the environment.
 
 For example, base `https://mail.example.com/main/mail/webhooks`, type `gmail`, and instance `google` produce `https://mail.example.com/main/mail/webhooks/gmail/google/<secret>`.
 
-- Gmail also needs `pushTopicName` and a Pub/Sub push subscription targeting the complete URL. The topic must allow Gmail's push service to publish. Optional `pushLabelIds` narrows the watch; Mail creates and renews account watches.
+- Gmail also needs `pushTopicName` and a Pub/Sub push subscription targeting the complete URL. The topic must allow Gmail's push service to publish. Optional `pushLabelIds` narrows the watch; Mail creates and renews account watches. To authenticate the subscription by its OIDC token instead of the secret in its URL, enable authentication on the Pub/Sub push subscription and set both `mail.gmailPushAudience` (`MAIL_GMAIL_PUSH_AUDIENCE`) to its audience and `mail.gmailPushServiceAccount` (`MAIL_GMAIL_PUSH_SERVICE_ACCOUNT`) to the service account it signs as; configuration check reports either one set alone. Gmail requests then need a valid Google-signed token for that audience whose verified email is that service account, and may target the URL without the secret, such as `https://mail.example.com/main/mail/webhooks/gmail/google`; System settings › Mail shows that address. Until both are set, Gmail push requests keep proving themselves with the secret in the URL.
 - Microsoft Graph subscriptions, endpoint validation, `clientState` checks and renewal are handled by Mail. The endpoint must be publicly reachable over HTTPS.
 - IMAP/SMTP has no push support.
 
@@ -168,7 +168,7 @@ A failed append records `IMAP_SENT_COPY_FAILED` while retaining the accepted sub
 
 ## Credential storage and provider extensions
 
-The default `mailCredentialVaultToken` implementation persists plain JSON. For encryption, register a compatible replacement before Mail Core and verify save, load, token rotation, and removal through account operations. Preserve ownership checks and API redaction; encryption does not replace either.
+The default `mailCredentialVaultToken` implementation encrypts each credential with the application's secrets keys (`secrets.keys`, `SECRETS_KEYS`), bound to the credential's row, and is listed as the `mail/credentials` store of `nocobase secrets status` and `nocobase secrets rotate`. Without a configured key it stores plain JSON and logs a warning at startup; after configuring a key, run `nocobase secrets rotate` to encrypt the stored credentials, which otherwise are encrypted on their next write. For storage elsewhere, register a compatible replacement before Mail Core and verify save, load, token rotation, and removal through account operations. Preserve ownership checks and API redaction; encryption does not replace either.
 
 ### Add a provider type
 

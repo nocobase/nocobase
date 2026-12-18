@@ -35,7 +35,10 @@ const usersEnableUser: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'Enable a user',
         operationId: 'usersEnableUser',
+        security: [{ cookieAuth: [] }],
         ...cliRoute({
+          action: 'users/enable',
+          requiresAll: ['users/view'],
           command: 'user enable',
           flags: { userId: { name: 'user' } },
         }),

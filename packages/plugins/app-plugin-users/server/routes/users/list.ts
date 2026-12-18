@@ -34,6 +34,7 @@ const usersListUsers: AppApiRouteContribution<AppPluginApplication> =
         summary: 'List users',
         operationId: 'usersListUsers',
         ...cliRoute({
+          action: 'users/view',
           command: 'user list',
           flags: { pageSize: { name: 'limit' } },
           columns: ['id', 'name', 'email', 'disabledAt', 'createdAt'],

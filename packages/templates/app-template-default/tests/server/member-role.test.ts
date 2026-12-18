@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 const createOperationKey = () => `${Date.now()}.${randomUUID()}`;
 // @vitest-environment node
-import { expect } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { createAppTest } from '@nocobase/app-testing/server';
 import {
   signIn,
@@ -51,6 +51,10 @@ test('saved roles control direct API access while account basics remain usable',
       ],
     },
   ];
+  const original = (await sets.get('member'))!;
+  onTestFinished(async () => {
+    await sets.update('member', original);
+  });
   await sets.update('member', { key: 'member', grants });
   await sets.create({ key: 'reader', grants });
   const create = async (
@@ -398,7 +402,8 @@ test('limits directory queries and account changes to the records of each action
       },
     ],
   });
-  await create('directoryoperator', [role]);
+  // The operator can delegate Member only while holding it themselves.
+  await create('directoryoperator', [role, 'member']);
   const operator = await signIn(testApp, {
     username: 'directoryoperator',
     password,
@@ -449,6 +454,11 @@ test('limits directory queries and account changes to the records of each action
         roleScopes: { app: ['member'] },
       })
     ).status,
+  ).toBe(403);
+  await sets.create({ key: 'outside-directory', grants: [] });
+  expect(
+    (await patch(visible, { roleScopes: { app: ['outside-directory'] } }))
+      .status,
   ).toBe(403);
   expect(
     (await patch(visible, { roleScopes: { app: ['member'] } })).status,

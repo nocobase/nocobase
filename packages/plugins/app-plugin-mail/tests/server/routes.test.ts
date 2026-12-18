@@ -25,6 +25,7 @@ import {
   MailProviderRequestError,
   mailInvalidArgument,
 } from '../../server/services/errors.js';
+import { mailOAuthBrowserBindingCookieName } from '../../server/oauth-browser-binding.js';
 import { mailServiceToken } from '../../server/tokens.js';
 import type { MailService, MailSyncRunView } from '../../server/types.js';
 import serverLocales from '../../server/locales/index.js';
@@ -100,6 +101,12 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       'configuration',
       'SMTP TLS negotiation failed',
       'SMTP TLS 协商失败',
+    ],
+    [
+      'imapHostNotAllowed',
+      'configuration',
+      'IMAP server address is not allowed',
+      '不允许使用该 IMAP 服务器地址',
     ],
   ] as const)(
     'localizes %s without exposing SDK text',
@@ -1315,7 +1322,7 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     expect(listSubmissionsPage).toHaveBeenCalledTimes(1);
   });
 
-  it('starts OAuth with the configured public callback URL', async () => {
+  it('starts OAuth with the configured public callback URL and binds it to the browser', async () => {
     const startAuthorization = vi.fn<MailService['startAuthorization']>(
       async () => ({
         authorizationUrl: 'https://accounts.example.com/authorize',
@@ -1340,8 +1347,15 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
         provider: { type: 'gmail', name: 'google' },
         redirectUri: 'https://mail.example.com/test/mail/oauth/callback',
         initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
+        browserBinding: expect.stringMatching(/^[\w-]{43}$/u),
       },
     );
+    const { browserBinding } = startAuthorization.mock.calls[0][1];
+    // The token reaches the browser only as an HttpOnly cookie for the callback path, never in the body.
+    expect(response.headers.get('set-cookie')).toBe(
+      `${mailOAuthBrowserBindingCookieName('state-1')}=${browserBinding}; Max-Age=600; Path=/test/mail/oauth/callback; HttpOnly; Secure; SameSite=Lax`,
+    );
+    expect(JSON.stringify(await response.json())).not.toContain(browserBinding);
   });
 
   it('uses a Mail-configured OAuth callback URL', async () => {
@@ -1411,6 +1425,10 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
         redirectUri: 'http://localhost:13000/test/mail/oauth/callback',
         initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
       }),
+    );
+    // A plain-HTTP origin cannot keep a Secure cookie.
+    expect(response.headers.get('set-cookie')).toMatch(
+      /; Path=\/test\/mail\/oauth\/callback; HttpOnly; SameSite=Lax$/u,
     );
   });
 
@@ -1999,6 +2017,15 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       expect.objectContaining({ actorId: 'user-1' }),
       'upload',
     );
+    // A media type the uploader wrote is answered only when well-formed.
+    getUploadedAttachment.mockResolvedValueOnce({
+      fileName: 'page.html',
+      contentType: 'text/html, image/png',
+      stream: new Response('<p>').body!,
+    });
+    const forged = await router.request('/api/mail/attachments/upload');
+    expect(forged.headers.get('content-type')).toBe('application/octet-stream');
+    expect(forged.headers.get('x-content-type-options')).toBe('nosniff');
   });
 
   it('streams an owned attachment with download-safe headers', async () => {

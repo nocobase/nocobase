@@ -24,6 +24,8 @@ const idID: LocaleResource<typeof enUS> = {
       'Negosiasi TLS {{protocol}} gagal. Periksa SSL/STARTTLS dan port.',
     connectionConnectionFailed:
       'Koneksi {{protocol}} gagal. Periksa server dan jaringan.',
+    connectionHostNotAllowed:
+      'Alamat server {{protocol}} tidak diizinkan. Gunakan alamat server publik penyedia email.',
     connectionConnectionLost: 'Koneksi {{protocol}} terputus. Coba lagi.',
 
     imapMoveLocationChanged:

@@ -35,6 +35,7 @@ import {
 } from '../shared/mail.js';
 import type { MailMessageListRow } from '../shared/message-rows.js';
 import {
+  type MailAuthorizationBinding,
   type MailAuthorizationTransaction,
   type MailCreateSyncRunInput,
   type MailOutboxRecord,
@@ -86,8 +87,13 @@ export class DatabaseMailStore implements MailStore {
   public async consumeAuthorizationTransaction(
     stateHash: string,
     now: string,
+    binding: MailAuthorizationBinding,
   ): Promise<MailAuthorizationTransaction | undefined> {
-    return this.authorization.consumeAuthorizationTransaction(stateHash, now);
+    return this.authorization.consumeAuthorizationTransaction(
+      stateHash,
+      now,
+      binding,
+    );
   }
 
   public async deleteExpiredAuthorizationTransactions(

@@ -26,6 +26,8 @@ const deDE: LocaleResource<typeof enUS> = {
       '{{protocol}}-TLS-Aushandlung fehlgeschlagen. Prüfen Sie SSL/STARTTLS und den Port.',
     connectionConnectionFailed:
       '{{protocol}}-Verbindung fehlgeschlagen. Prüfen Sie Server und Netzwerkeinstellungen.',
+    connectionHostNotAllowed:
+      'Die {{protocol}}-Serveradresse ist nicht zulässig. Verwenden Sie die öffentliche Serveradresse des Mailanbieters.',
     connectionConnectionLost:
       '{{protocol}}-Verbindung unterbrochen. Versuchen Sie es erneut.',
 

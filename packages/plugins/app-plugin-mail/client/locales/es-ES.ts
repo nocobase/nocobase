@@ -100,6 +100,7 @@ const esES: LocaleResource<typeof enUS> = {
       'Verifique los resultados de la entrega y elimine los destinatarios ya aceptados antes de volver a enviar.',
     deliveryReviewed: 'Revisé la entrega y corregí los destinatarios',
     resizeImage: 'Cambiar tamaño de imagen',
+    bodyUnavailable: 'No se pudo mostrar el cuerpo del mensaje.',
     quotedContent: 'Contenido citado',
     removeQuote: 'Eliminar el contenido citado',
     restoreQuote: 'Restaurar contenido citado',

@@ -407,7 +407,7 @@ export const UserInvitationSchema: z.ZodType<UserInvitation> = z
     }),
     data: z.record(z.string(), z.unknown()).meta({
       description:
-        'What the inviter attached for `onInvitationAccepted` handlers.',
+        'Empty or `{ redacted: true }` when the invitation carries private plugin data.',
     }),
     summary: z.array(z.string()).meta({
       description:

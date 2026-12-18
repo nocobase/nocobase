@@ -34,7 +34,10 @@ const usersRevokeInvitation: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'Revoke an invitation',
         operationId: 'usersRevokeInvitation',
+        security: [{ cookieAuth: [] }],
         ...cliRoute({
+          action: 'users/invite',
+          requiresAll: ['users/view'],
           command: 'user invitation delete',
           flags: { invitationId: { name: 'invitation' } },
           confirm: 'Revoke this invitation? Its link stops working.',

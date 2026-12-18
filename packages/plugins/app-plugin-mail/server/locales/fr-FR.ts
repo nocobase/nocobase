@@ -26,6 +26,8 @@ const frFR: LocaleResource<typeof enUS> = {
       'Échec de négociation TLS {{protocol}}. Vérifiez SSL/STARTTLS et le port.',
     connectionConnectionFailed:
       'Échec de connexion {{protocol}}. Vérifiez le serveur et le réseau.',
+    connectionHostNotAllowed:
+      "L'adresse du serveur {{protocol}} n'est pas autorisée. Utilisez l'adresse publique du serveur du fournisseur de messagerie.",
     connectionConnectionLost:
       'La connexion {{protocol}} a été perdue. Réessayez.',
 

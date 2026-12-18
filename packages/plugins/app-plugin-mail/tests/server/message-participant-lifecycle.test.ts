@@ -215,7 +215,13 @@ describe('Mail participant index lifecycle transactions', () => {
       expect(await participants(draftId)).toEqual(snapshotRows(draftId));
       await store.transitionSubmission(ids.submission, 'cancel');
       expect(await participants(draftId)).toEqual(snapshotRows(draftId));
-      expect((await store.listAllMessages({})).items).toHaveLength(1);
+      expect(
+        (
+          await store.listMessages(ids.owner, {
+            folderIds: [MAIL_LOCAL_DRAFT_FOLDER_ID],
+          })
+        ).items,
+      ).toHaveLength(1);
     },
   );
 

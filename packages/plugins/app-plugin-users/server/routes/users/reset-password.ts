@@ -35,7 +35,10 @@ const usersResetUserPassword: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: "Reset a user's password",
         operationId: 'usersResetUserPassword',
+        security: [{ cookieAuth: [] }],
         ...cliRoute({
+          action: 'users/resetPassword',
+          requiresAll: ['users/view'],
           command: 'user reset-password',
           flags: { userId: { name: 'user' }, password: { prompt: true } },
         }),

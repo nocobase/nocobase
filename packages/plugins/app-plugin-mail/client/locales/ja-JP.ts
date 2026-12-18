@@ -99,6 +99,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       '配信結果を確認し、既に受け付けた受信者を削除してから再送信してください。',
     deliveryReviewed: '配信を確認し、受信者を修正しました',
     resizeImage: '画像のサイズを変更する',
+    bodyUnavailable: 'メール本文を表示できませんでした。',
     quotedContent: '引用内容',
     removeQuote: '引用された内容を削除する',
     restoreQuote: '引用されたコンテンツを復元する',

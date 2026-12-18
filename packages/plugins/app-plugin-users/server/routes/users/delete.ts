@@ -37,7 +37,10 @@ const usersDeleteUser: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'Delete a user',
         operationId: 'usersDeleteUser',
+        security: [{ cookieAuth: [] }],
         ...cliRoute({
+          action: 'users/delete',
+          requiresAll: ['users/view'],
           command: 'user delete',
           flags: {
             userId: { name: 'user' },

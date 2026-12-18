@@ -1,17 +1,19 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
-import { useLayoutEffect, useMemo, useRef, type ReactElement } from 'react';
+import {
+  Component,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import type { MailMessage } from '../mail-client.js';
 import { observeMailBodyTheme } from '../lib/mail-body-theme.js';
 import { createMailMessageDocument } from '../lib/mail-message-document.js';
 
-export function MailHtmlBody({
-  message,
-  title,
-  scope = 'personal',
-  collapseQuotes = true,
-}: {
+interface MailHtmlBodyProps {
   readonly message: Pick<
     MailMessage,
     'accountId' | 'id' | 'attachments' | 'html'
@@ -19,7 +21,52 @@ export function MailHtmlBody({
   readonly title: string;
   readonly scope?: 'personal' | 'management';
   readonly collapseQuotes?: boolean;
-}): ReactElement {
+}
+
+/** Renders a message body; a body that fails to render never takes the workspace down. */
+export function MailHtmlBody(props: MailHtmlBodyProps): ReactElement {
+  return (
+    <MailHtmlBodyBoundary
+      key={`${props.message.accountId}:${props.message.id}`}
+      fallback={<MailHtmlBodyUnavailable />}
+    >
+      <MailHtmlBodyFrame {...props} />
+    </MailHtmlBodyBoundary>
+  );
+}
+
+class MailHtmlBodyBoundary extends Component<
+  { readonly children: ReactNode; readonly fallback: ReactNode },
+  { readonly failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function MailHtmlBodyUnavailable(): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  return (
+    <p role='alert' className='mt-4 text-sm text-muted-foreground'>
+      {t('workspace.bodyUnavailable', {
+        defaultValue: 'The message body could not be displayed.',
+      })}
+    </p>
+  );
+}
+
+function MailHtmlBodyFrame({
+  message,
+  title,
+  scope = 'personal',
+  collapseQuotes = true,
+}: MailHtmlBodyProps): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const quoteLabel = collapseQuotes
     ? t('workspace.quotedContent', { defaultValue: 'Quoted content' })

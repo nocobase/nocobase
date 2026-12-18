@@ -166,6 +166,11 @@ function: Mail settings and operations
     "expected": "Turning it on asks for an https address, filled in when the application is reached over https. With a Gmail Provider the dialog shows the complete address to enter in Google Cloud until it is saved; later only a new one can be generated. Turning it off returns to checking at the interval and keeps the address, so turning it on again needs no new one; notifications that still arrive are refused."
   },
   {
+    "key": "mail-settings.push-foreign-origin",
+    "title": "An administrator tries to point the instant new mail webhook at another site",
+    "expected": "Saving is refused with a message that the webhook URL must use the application's address, and the previous webhook URL stays in effect."
+  },
+  {
     "key": "mail-settings.partial-failure",
     "title": "An administrator keeps working when one part of the page fails to load",
     "expected": "When one list fails to load, only its tab shows the error with Retry while the other tabs keep their data. Refresh, the icon button after Add Provider with a \"Refresh\" tooltip on hover and keyboard focus, reloads every tab; its icon spins and further presses do nothing until the page the current tab shows has loaded again, and it can be pressed again after that page loads or fails."
