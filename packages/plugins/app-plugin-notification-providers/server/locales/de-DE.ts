@@ -46,6 +46,7 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   usedBy: {
     passwordReset: 'Passwort zurücksetzen',
+    emailVerification: 'E-Mail-Bestätigung',
     invitations: 'Benutzereinladungen',
   },
   issues: {

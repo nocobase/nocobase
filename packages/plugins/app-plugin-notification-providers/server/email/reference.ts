@@ -62,6 +62,8 @@ export class EmailChannel extends MailSenderChannel {
 interface MailerUserConfig {
   readonly auth?: {
     readonly email?: unknown;
+    readonly emailAndPassword?: { readonly requireEmailVerification?: boolean };
+    readonly emailVerification?: { readonly sendVerificationEmail?: unknown };
     readonly passwordReset?: {
       readonly enabled?: boolean;
       readonly mailer?: string;
@@ -78,8 +80,9 @@ interface MailerUserConfig {
 
 /**
  * What sends through mailer `name` besides notification channels, in the precedence each applies: password reset names
- * it, or uses the default while it is turned on with no inline sender or legacy channel; invitations name it, or use
- * the default without a legacy channel.
+ * it, or uses the default while it is turned on with no inline sender or legacy channel; email verification, while it
+ * is required and the code sends no verification email itself, sends through the same mailer as password reset;
+ * invitations name it, or use the default without a legacy channel.
  */
 function mailerUsers(
   config: { get<TValue = unknown>(path: string): TValue | undefined },
@@ -91,6 +94,12 @@ function mailerUsers(
     config.get<MailerUserConfig['users']>('users')?.invitations;
   const users: NotificationI18nText[] = [];
   const passwordReset = reset?.passwordReset;
+  const resetSender =
+    passwordReset?.mailer === name ||
+    (passwordReset?.mailer === undefined &&
+      isDefault &&
+      reset?.email === undefined &&
+      passwordReset?.emailChannel === undefined);
   if (
     passwordReset?.mailer === name ||
     (passwordReset?.mailer === undefined &&
@@ -101,6 +110,17 @@ function mailerUsers(
   )
     users.push(
       notificationProviderText('usedBy.passwordReset', 'Password reset'),
+    );
+  if (
+    resetSender &&
+    reset?.emailAndPassword?.requireEmailVerification === true &&
+    typeof reset.emailVerification?.sendVerificationEmail !== 'function'
+  )
+    users.push(
+      notificationProviderText(
+        'usedBy.emailVerification',
+        'Email verification',
+      ),
     );
   if (
     config.get('users') !== undefined &&

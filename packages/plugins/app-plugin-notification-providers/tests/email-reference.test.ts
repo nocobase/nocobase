@@ -238,6 +238,26 @@ it('saves its settings as a mailer, and names password reset and invitations whe
       true,
     ),
   ).toEqual([]);
+  // Required email verification sends through the reset mailer, unless the code sends it itself.
+  expect(
+    users(
+      { auth: { emailAndPassword: { requireEmailVerification: true } } },
+      'ops',
+      true,
+    ),
+  ).toEqual(['Email verification']);
+  expect(
+    users(
+      {
+        auth: {
+          emailAndPassword: { requireEmailVerification: true },
+          emailVerification: { sendVerificationEmail: () => undefined },
+        },
+      },
+      'ops',
+      true,
+    ),
+  ).toEqual([]);
   expect(users({ users: {} }, 'ops', true)).toEqual(['User invitations']);
   expect(
     users({ users: { invitations: { mailer: 'other' } } }, 'ops', true),
