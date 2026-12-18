@@ -1075,9 +1075,12 @@ it.each([
         ).toHaveAttribute('href', '/login');
       }
     }
-    expect(
-      window.sessionStorage.getItem('nocobase:invitation-joined'),
-    ).toBeNull();
+    // The page forgets the link in an effect after the render that shows the outcome.
+    await vi.waitFor(() =>
+      expect(
+        window.sessionStorage.getItem('nocobase:invitation-joined'),
+      ).toBeNull(),
+    );
   },
 );
 
