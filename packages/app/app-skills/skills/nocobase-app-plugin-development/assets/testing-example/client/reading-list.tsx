@@ -52,7 +52,6 @@ export function ReadingList(): ReactElement {
             listState='ready'
             pagination={false}
             actionsColumnId={null}
-            renderCard={({ original }) => <span>{original.title}</span>}
           />
         )
       ) : null}

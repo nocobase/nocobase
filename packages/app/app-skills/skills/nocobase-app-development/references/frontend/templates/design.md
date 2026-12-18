@@ -88,9 +88,9 @@ Link existing copy keys for reused patterns; specify new or changed wording in e
 
 The UI reference pages already work at 390 and 375 px. Record only where this feature differs from the page it copies, one row per page or overlay:
 
-| Page / region | Main task on a phone | Phone pattern (cards, Filters sheet, stacked fields, steps …) | Exceptions kept on purpose and why |
-| ------------- | -------------------- | ------------------------------------------------------------- | ---------------------------------- |
-|               |                      |                                                               |                                    |
+| Page / region | Main task on a phone | Phone pattern (table scrolling in its frame, Filters sheet, stacked fields, steps, cards only when needed …) | Exceptions kept on purpose and why |
+| ------------- | -------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+|               |                      |                                                                                                              |                                    |
 
 ## 9. Acceptance criteria
 

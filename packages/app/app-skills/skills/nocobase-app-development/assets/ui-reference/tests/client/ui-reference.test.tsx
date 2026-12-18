@@ -301,11 +301,13 @@ it('keeps the table on a phone, with search and the Filters sheet on one row, he
     removeEventListener: () => {},
   }));
   const sorts: unknown[] = [];
+  const searches: unknown[] = [];
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference',
     api(({ query }) => {
       sorts.push(query?.sort);
+      searches.push(query?.q);
       return { data: projects, meta: { total: projects.length } };
     }),
   );
@@ -346,6 +348,13 @@ it('keeps the table on a phone, with search and the Filters sheet on one row, he
   await user.click(within(table).getByRole('button', { name: copy.name }));
   await user.click(await screen.findByRole('menuitem', { name: 'Asc' }));
   await waitFor(() => expect(sorts).toContain('name'));
+  // Typing in the phone's search box searches on the server, keeping the sort.
+  await user.type(
+    screen.getByRole('searchbox', { name: copy.searchPlaceholder }),
+    'Website{Enter}',
+  );
+  await waitFor(() => expect(searches).toContain('Website'));
+  expect(sorts.at(-1)).toBe('name');
 });
 
 it("shows a project's page in sections, its files, and an export's progress until the file joins them", async () => {
