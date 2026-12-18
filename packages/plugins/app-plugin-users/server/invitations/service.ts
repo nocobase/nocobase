@@ -36,6 +36,7 @@ import {
   type InvitationMailer,
 } from './mail.js';
 import {
+  InvitationEmailConflict,
   INVITATION_TTL_MS,
   hashToken,
   mintToken,
@@ -143,6 +144,7 @@ export function createInvitationManager(
   async function usersByEmail(
     emails: readonly string[],
     connection: DatabaseConnection,
+    submitted?: readonly string[],
   ) {
     const rows = await connection.query
       .selectFrom('user')
@@ -151,12 +153,19 @@ export function createInvitationManager(
       .execute();
     const ids = new Map<string, string>();
     for (const row of rows) {
-      if (row.deletedAt != null || row.kind !== 'person')
+      const email = String(row.email).toLowerCase();
+      if (row.deletedAt != null || row.kind !== 'person') {
+        const index = submitted?.findIndex(
+          (value) => value.trim().toLowerCase() === email,
+        );
+        if (index !== undefined && index >= 0)
+          throw new InvitationEmailConflict(index);
         throw new UserAdministrationError(
           'USER_IDENTITY_CONFLICT',
           'A user with this email or username already exists',
         );
-      ids.set(String(row.email).toLowerCase(), String(row.id));
+      }
+      ids.set(email, String(row.id));
     }
     return ids;
   }
@@ -348,7 +357,7 @@ export function createInvitationManager(
           connection,
         );
         const links: Outgoing[] = [];
-        const existing = await usersByEmail(emails, connection);
+        const existing = await usersByEmail(emails, connection, input.emails);
         for (const email of emails) {
           const userId = existing.get(email);
           if (userId) {

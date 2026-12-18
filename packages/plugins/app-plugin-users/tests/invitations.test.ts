@@ -116,32 +116,46 @@ describe('user invitations', () => {
     ).rejects.toMatchObject({ code: 'INVALID_ROLE_SCOPE_VALUE' });
     expect(mail).toHaveLength(0);
   });
-  it.each(['revokeInvitation', 'resendInvitation'] as const)(
-    'does not overwrite acceptance between read and %s',
+  const tokenOf = (email: InvitationEmail) =>
+    /\/main\/invite\/([\w-]+)/u.exec(email.text)?.[1] ?? '';
+
+  it.each(['revoke', 'resend'] as const)(
+    'rejects a stale %s write after acceptance commits',
     async (action) => {
       await service.invite({ emails: ['new@example.com'], invitedBy: 'ann' });
-      const [row] = await service.listInvitations();
-      const find = invitationStore.findInvitation;
-      vi.spyOn(invitationStore, 'findInvitation').mockImplementationOnce(
-        async (connection, filter) => {
-          const pending = await find(connection, filter);
-          await invitationStore.claimInvitation(
-            connection,
-            row.id,
-            'ann',
-            pending!.tokenHash,
-          );
-          return pending;
-        },
-      );
-      await expect(service[action](row.id)).rejects.toMatchObject({
-        code: 'INVITATION_CLOSED',
+      const connection = database.connection();
+      const token = tokenOf(mail[0]!);
+      const pending = await invitationStore.findInvitation(connection, {
+        tokenHash: hashToken(token),
+      });
+      if (pending?.status !== 'pending')
+        throw new Error('Expected a pending invitation');
+
+      const accepted = await service.acceptInvitation({
+        token,
+        name: 'New',
+        password: 'secret-password',
+      });
+      // Resume the writer after its precheck, with the original pending snapshot.
+      await expect(
+        invitationStore.updateInvitation(
+          connection,
+          pending.id,
+          action === 'revoke'
+            ? { status: 'revoked' }
+            : { tokenHash: hashToken('replacement') },
+        ),
+      ).rejects.toMatchObject({ code: 'INVITATION_CLOSED', status: 409 });
+      expect(
+        await invitationStore.findInvitation(connection, { id: pending.id }),
+      ).toMatchObject({
+        status: 'accepted',
+        acceptedUserId: accepted.userId,
+        tokenHash: pending.tokenHash,
       });
     },
   );
 
-  const tokenOf = (email: InvitationEmail) =>
-    /\/main\/invite\/([\w-]+)/u.exec(email.text)?.[1] ?? '';
   it('bounds slow batch delivery and omits queued links that were revoked or rotated', async () => {
     const send = vi.fn((email: InvitationEmail) =>
       email.to === 'batch-0@example.test'

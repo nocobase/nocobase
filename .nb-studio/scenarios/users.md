@@ -12,7 +12,7 @@ function: User management
   {
     "key": "users.reserved-email",
     "title": "An administrator invites someone whose email is reserved by a deleted account",
-    "expected": "The administrator sees an identity conflict and no pending invitation is created."
+    "expected": "The invitation form identifies the conflicting address in the submitted list, and no pending invitation is created for any address in the batch."
   },
   {
     "key": "users.unavailable-role",

@@ -218,6 +218,36 @@ describe('user account state routes', () => {
     expect(page.items.at(-1)?.name).toBe('large999');
   });
 
+  it('points to the original conflicting invitation field without revealing account details', async ({
+    accounts: { router, id },
+    connection,
+  }) => {
+    await connection.query
+      .updateTable('user')
+      .set({ deletedAt: new Date() })
+      .where('id', '=', id)
+      .execute();
+    const response = await router.request('/users/invitations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        emails: ['new@example.test', 'NEW@example.test', 'Alice@example.test'],
+      }),
+    });
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body).toMatchObject({
+      error: {
+        reason: 'USER_IDENTITY_CONFLICT',
+        fieldViolations: [{ field: 'emails.2' }],
+      },
+    });
+    expect(JSON.stringify(body)).not.toMatch(
+      /alice@example|deleted|service account/i,
+    );
+    expect(await connection.repository('userInvitations').count()).toBe(0);
+  });
+
   it('deletes preferences and direct grants atomically with the account', async ({
     accounts: { service, id, permissionSets },
     connection,
