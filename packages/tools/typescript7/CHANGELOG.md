@@ -1,5 +1,7 @@
 # @nocobase/typescript7
 
+## 3.0.0-beta.0
+
 ## 0.0.2-beta.0
 
 ### Patch Changes

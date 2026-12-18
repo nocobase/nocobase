@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-realtime-example
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.21
 
 ### Patch Changes

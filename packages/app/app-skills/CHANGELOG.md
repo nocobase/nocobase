@@ -1,5 +1,7 @@
 # @nocobase/app-skills
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.90
 
 ### Patch Changes

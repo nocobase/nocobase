@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-notification-web-push
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.18
 
 ### Minor Changes
