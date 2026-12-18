@@ -23,6 +23,11 @@ function: Connected mail accounts
     "expected": "The connect drawer stays open with the entered details and shows the reason once; the page behind it shows no error."
   },
   {
+    "key": "mail-accounts.connect-internal-host",
+    "title": "A user tries to connect an IMAP/SMTP account whose server is an internal or loopback address",
+    "expected": "The connection is refused with one message saying the server address is not allowed, and no account is added."
+  },
+  {
     "key": "mail-accounts.unsaved-changes",
     "title": "A user leaves a signature, template or label with unsaved changes",
     "expected": "Before another tab, account or page opens, the user is asked whether to keep editing or discard the changes; keeping them leaves the form as it was."
@@ -58,6 +63,13 @@ function: Connected mail accounts
     "requires": ["mail"]
   },
   {
+    "key": "mail-accounts.authorize-foreign-link",
+    "title": "A user follows a mailbox authorization link that another user started",
+    "expected": "No mailbox is connected to either user, and the browser returns to My mailboxes with an authorization failure notice.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
     "key": "mail-accounts.edit-identity",
     "title": "A user changes a sending identity",
     "expected": "The compose identity picker shows the saved sending name for the account.",
@@ -82,6 +94,12 @@ function: Connected mail accounts
     "expected": "With workspace access, the member sees only their own messages, drafts and delivery logs. Another member’s messages are unavailable by ID. The Mail page alone grants no access to messages.",
     "permission": true,
     "requires": ["mail"]
+  },
+  {
+    "key": "mail-accounts.no-mailbox-access",
+    "title": "A member whose role may not use mailboxes tries to connect or synchronize a mailbox",
+    "expected": "The member cannot open mailboxes, and connecting, authorizing or synchronizing an account is refused without adding or syncing anything.",
+    "permission": true
   }
 ]
 ```
