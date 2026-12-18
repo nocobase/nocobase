@@ -236,7 +236,9 @@ const viVN: LocaleResource<typeof enUS> = {
       title: 'Tài khoản không thể đăng nhập',
       disabled: 'Người dùng bị vô hiệu hóa',
       service: 'Tài khoản dịch vụ',
-      cannotSignIn: 'Không thể đăng nhập',
+      none: 'Không có',
+      count_one: '{{count}} tài khoản',
+      count_other: '{{count}} tài khoản',
     },
     off: 'Tắt',
     form: {

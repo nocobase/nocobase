@@ -241,7 +241,9 @@ const deDE: LocaleResource<typeof enUS> = {
       title: 'Konten, die sich nicht anmelden können',
       disabled: 'Deaktivierte Benutzer',
       service: 'Dienstkonten',
-      cannotSignIn: 'Keine Anmeldung möglich',
+      none: 'Keine',
+      count_one: '{{count}} Konto',
+      count_other: '{{count}} Konten',
     },
     off: 'Aus',
     form: {

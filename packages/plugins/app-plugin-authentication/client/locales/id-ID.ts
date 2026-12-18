@@ -236,7 +236,9 @@ const idID: LocaleResource<typeof enUS> = {
       title: 'Akun yang tidak dapat masuk',
       disabled: 'Pengguna nonaktif',
       service: 'Akun layanan',
-      cannotSignIn: 'Tidak bisa masuk',
+      none: 'Tidak ada',
+      count_one: '{{count}} akun',
+      count_other: '{{count}} akun',
     },
     off: 'Nonaktif',
     form: {

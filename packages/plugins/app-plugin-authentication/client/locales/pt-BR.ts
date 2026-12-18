@@ -246,7 +246,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       title: 'Contas que não podem fazer login',
       disabled: 'Usuários desativados',
       service: 'Contas de serviço',
-      cannotSignIn: 'Não pode entrar',
+      none: 'Nenhuma',
+      count_one: '{{count}} conta',
+      count_many: '{{count}} contas',
+      count_other: '{{count}} contas',
     },
     off: 'Desativado',
     form: {

@@ -234,7 +234,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       title: 'サインインできないアカウント',
       disabled: '無効なユーザー',
       service: 'サービスアカウント',
-      cannotSignIn: 'サインインできません',
+      none: 'なし',
+      count_one: '{{count}} 件',
+      count_other: '{{count}} 件',
     },
     off: 'オフ',
     form: {

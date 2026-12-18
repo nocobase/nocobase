@@ -220,7 +220,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       title: '無法登入的帳號',
       disabled: '已停用的使用者',
       service: '服務帳號',
-      cannotSignIn: '無法登入',
+      none: '暫無',
+      count_one: '{{count}} 個',
+      count_other: '{{count}} 個',
     },
     off: '已關閉',
     form: {

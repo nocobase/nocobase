@@ -44,6 +44,8 @@ export interface AuthenticationSettingsInput {
   readonly fallbackSender?: PasswordResetSenderDescription;
   /** What sends invitation emails; `null` without user invitations. */
   readonly invitationSender?: InvitationSenderDescription | null;
+  /** Accounts that cannot sign in, counted; absent when they could not be. */
+  readonly blockedAccounts?: AuthenticationSettings['security']['blockedAccounts'];
   /** Whether the application's secrets service holds keys, which Better Auth's keys are then derived from. */
   readonly secretsReady: boolean;
   /**
@@ -559,6 +561,7 @@ export async function collectAuthenticationSettings(
         window: value('auth.rateLimit.window', context.rateLimit.window),
         max: value('auth.rateLimit.max', context.rateLimit.max),
       },
+      blockedAccounts: input.blockedAccounts ?? null,
     },
   };
 }

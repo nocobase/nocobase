@@ -195,6 +195,14 @@ export interface AuthenticationSettings {
       /** Requests allowed within `window`. */
       readonly max: SettingValue<number>;
     };
+    /**
+     * Accounts that cannot sign in, counted: people whose account is disabled, and service accounts, which only act
+     * through API keys. Deleted accounts are not counted. `null` when the application could not count them.
+     */
+    readonly blockedAccounts: {
+      readonly disabledUsers: number;
+      readonly serviceAccounts: number;
+    } | null;
   };
 }
 

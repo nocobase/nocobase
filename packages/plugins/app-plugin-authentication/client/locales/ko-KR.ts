@@ -231,7 +231,9 @@ const koKR: LocaleResource<typeof enUS> = {
       title: '로그인할 수 없는 계정',
       disabled: '비활성화된 사용자',
       service: '서비스 계정',
-      cannotSignIn: '로그인할 수 없음',
+      none: '없음',
+      count_one: '{{count}}개',
+      count_other: '{{count}}개',
     },
     off: '꺼짐',
     form: {

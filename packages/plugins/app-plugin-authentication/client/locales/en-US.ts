@@ -233,7 +233,9 @@ const messages = {
       title: 'Accounts that cannot sign in',
       disabled: 'Disabled users',
       service: 'Service accounts',
-      cannotSignIn: 'Cannot sign in',
+      none: 'None',
+      count_one: '{{count}} account',
+      count_other: '{{count}} accounts',
     },
     off: 'Off',
     form: {

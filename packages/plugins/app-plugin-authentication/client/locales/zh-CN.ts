@@ -218,7 +218,9 @@ const zhCN: AuthenticationResource = {
       title: '这些账号不能登录',
       disabled: '已停用的用户',
       service: '服务账号',
-      cannotSignIn: '不能登录',
+      none: '暂无',
+      count_one: '{{count}} 个',
+      count_other: '{{count}} 个',
     },
     off: '已关闭',
     form: {

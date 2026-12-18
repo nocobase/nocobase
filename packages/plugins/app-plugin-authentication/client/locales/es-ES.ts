@@ -246,7 +246,10 @@ const esES: LocaleResource<typeof enUS> = {
       title: 'Cuentas que no pueden iniciar sesión',
       disabled: 'Usuarios desactivados',
       service: 'Cuentas de servicio',
-      cannotSignIn: 'No puede iniciar sesión',
+      none: 'Ninguna',
+      count_one: '{{count}} cuenta',
+      count_many: '{{count}} cuentas',
+      count_other: '{{count}} cuentas',
     },
     off: 'Desactivado',
     form: {

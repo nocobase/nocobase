@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -909,6 +909,99 @@ describe('the password section', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('最短长度')).toBeInTheDocument();
+  });
+});
+
+/** The Sessions & security tab's settings, with the accounts that cannot sign in counted as given. */
+function sessionSettings(
+  blockedAccounts: AuthenticationSettings['security']['blockedAccounts'] = null,
+): AuthenticationSettings {
+  return {
+    ...editable(),
+    session: {
+      ...editable().session,
+      cookie: {
+        secure: true,
+        sameSite: 'lax',
+        httpOnly: true,
+        origin: fromFile('auth.session.cookie'),
+      },
+    },
+    security: {
+      ...settings.security,
+      signingKeys: {
+        kind: 'authSecret',
+        origin: fromFile('auth.secret'),
+        versions: [],
+        currentVersion: null,
+        legacySecret: false,
+      },
+      encryptOAuthTokens: {
+        value: false,
+        origin: fromFile('auth.encryptOAuthTokens'),
+      },
+      blockedAccounts,
+    },
+  } as AuthenticationSettings;
+}
+
+/** The value of the row named `label` in the card of accounts that cannot sign in. */
+const blockedRow = (label: string) =>
+  screen.getByText(label).closest('[data-setting]')!;
+
+describe('the accounts that cannot sign in', () => {
+  it('says there are none, muted, instead of repeating that they cannot sign in', () => {
+    i18n.resource = zhCN;
+    show(
+      <SessionTab
+        settings={sessionSettings({ disabledUsers: 0, serviceAccounts: 0 })}
+      />,
+    );
+    for (const label of ['已停用的用户', '服务账号']) {
+      const none = within(blockedRow(label)).getByText('暂无');
+      expect(none).toHaveClass('text-muted-foreground');
+    }
+    expect(screen.queryByText('不能登录')).toBeNull();
+  });
+
+  it('counts them, linking disabled people to the filtered user list for those who may open it', async () => {
+    i18n.resource = zhCN;
+    permission.check = () => Promise.resolve(true);
+    show(
+      <SessionTab
+        settings={sessionSettings({ disabledUsers: 3, serviceAccounts: 1 })}
+      />,
+    );
+    expect(
+      await within(blockedRow('已停用的用户')).findByRole('link', {
+        name: '3 个',
+      }),
+    ).toHaveAttribute('href', '/settings/users?status=disabled');
+    // The user list shows no service accounts to filter by, so their count is text.
+    expect(
+      within(blockedRow('服务账号')).getByText('1 个'),
+    ).toBeInTheDocument();
+    expect(within(blockedRow('服务账号')).queryByRole('link')).toBeNull();
+    permission.check = undefined;
+  });
+
+  it('shows the count as text to those who may not open User management', async () => {
+    i18n.resource = enUS;
+    permission.check = () => Promise.resolve(false);
+    show(
+      <SessionTab
+        settings={sessionSettings({ disabledUsers: 3, serviceAccounts: 2 })}
+      />,
+    );
+    await act(() => Promise.resolve());
+    expect(
+      within(blockedRow('Disabled users')).getByText('3 accounts'),
+    ).toBeInTheDocument();
+    expect(
+      within(blockedRow('Service accounts')).getByText('2 accounts'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /account/u })).toBeNull();
+    permission.check = undefined;
   });
 });
 

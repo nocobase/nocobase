@@ -62,6 +62,7 @@ import {
 import { createSignInMethodRegistry } from '../sign-in-methods.js';
 import {
   authenticationSettingsServiceToken,
+  countBlockedAccounts,
   createAuthenticationSettingsService,
   describeResetSender,
 } from '../settings-service.js';
@@ -168,6 +169,10 @@ export class AuthenticationProvider<
           authentication: () => container.resolve(authenticationToken),
           methods: container.resolve(signInMethodsToken),
           resetSender: () => this.describeSender(),
+          blockedAccounts: async () =>
+            countBlockedAccounts(
+              container.resolve(databaseManagerToken).connection(),
+            ),
           fallbackSender: () => {
             const sources = this.senderSources();
             const { mailer: _mailer, ...passwordReset } =

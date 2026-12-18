@@ -209,6 +209,16 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         window: setting(z.number()),
         max: setting(z.number()),
       }),
+      blockedAccounts: z
+        .object({
+          disabledUsers: z.number().int(),
+          serviceAccounts: z.number().int(),
+        })
+        .nullable()
+        .meta({
+          description:
+            'Accounts that cannot sign in: disabled people and service accounts, deleted ones not counted; null when they could not be counted.',
+        }),
     }),
   })
   .meta({

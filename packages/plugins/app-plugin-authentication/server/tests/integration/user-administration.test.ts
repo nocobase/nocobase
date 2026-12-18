@@ -5,6 +5,7 @@ import {
   createUserAdministrationService,
   type UserRemovalHook,
 } from '../../user-administration.js';
+import { countBlockedAccounts } from '../../settings-service.js';
 import { createAuthFixture } from './support.js';
 
 describe('user administration', () => {
@@ -588,5 +589,35 @@ describe('user administration', () => {
     expect(descending.items.map((row) => row.name)).toEqual(
       all.items.map((row) => row.name).reverse(),
     );
+  });
+
+  it('counts the accounts that cannot sign in as the user list shows them', async () => {
+    const { users, connection } = await setupList();
+    // `inactive` is the one disabled person.
+    expect(await countBlockedAccounts(connection)).toEqual({
+      disabledUsers: 1,
+      serviceAccounts: 0,
+    });
+    await users.createServiceAccount({ name: 'Service' });
+    const now = new Date();
+    // A deleted account is gone from the list and from the count.
+    await connection.query
+      .insertInto('user')
+      .values({
+        id: 'gone',
+        name: 'Gone',
+        email: 'gone@example.com',
+        emailVerified: false,
+        disabledAt: now,
+        deletedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+    expect(await countBlockedAccounts(connection)).toEqual({
+      disabledUsers: 1,
+      serviceAccounts: 1,
+    });
+    expect((await users.list({ status: 'disabled' })).total).toBe(1);
   });
 });

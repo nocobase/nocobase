@@ -250,7 +250,11 @@ const ruRU: LocaleResource<typeof enUS> = {
       title: 'Аккаунты, которые не могут войти',
       disabled: 'Отключённые пользователи',
       service: 'Служебные аккаунты',
-      cannotSignIn: 'Вход невозможен',
+      none: 'Нет',
+      count_one: '{{count}} учётная запись',
+      count_few: '{{count}} учётные записи',
+      count_many: '{{count}} учётных записей',
+      count_other: '{{count}} учётной записи',
     },
     off: 'Выключено',
     form: {

@@ -248,7 +248,10 @@ const frFR: LocaleResource<typeof enUS> = {
       title: 'Comptes qui ne peuvent pas se connecter',
       disabled: 'Utilisateurs désactivés',
       service: 'Comptes de service',
-      cannotSignIn: 'Connexion impossible',
+      none: 'Aucun',
+      count_one: '{{count}} compte',
+      count_many: '{{count}} comptes',
+      count_other: '{{count}} comptes',
     },
     off: 'Désactivé',
     form: {

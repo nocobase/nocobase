@@ -12,6 +12,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
+import type { DatabaseConnection } from '@nocobase/db';
 import type { Auth } from './auth.js';
 import type { AuthConfig } from './config.js';
 import type {
@@ -49,6 +50,10 @@ export interface AuthenticationSettingsServiceOptions {
     PasswordResetSenderDescription | (() => PasswordResetSenderDescription);
   /** What sends reset and verification emails while `auth.passwordReset.mailer` is not set. */
   readonly fallbackSender?: () => PasswordResetSenderDescription;
+  /** Counts the accounts that cannot sign in; a failure leaves the count out rather than the settings. */
+  readonly blockedAccounts?: () => Promise<
+    AuthenticationSettings['security']['blockedAccounts']
+  >;
   readonly secretsReady: () => boolean;
   /** Better Auth's public path, such as `/main/api/auth`. */
   readonly authBasePath: string;
@@ -82,6 +87,7 @@ export function createAuthenticationSettingsService(
           ? { fallbackSender: options.fallbackSender() }
           : {}),
         invitationSender: describeInvitationSender(config),
+        blockedAccounts: await options.blockedAccounts?.().catch(() => null),
         ...(writable ? { items: config.items?.() } : {}),
         mailers: config.get<MailersConfig>('mailers'),
       });
@@ -216,4 +222,33 @@ export function describeInvitationSender(
       ? { kind: 'mailer', mailer: mailers.default, followsDefault: true }
       : { kind: 'none' };
   return channel('system-email');
+}
+
+/**
+ * The accounts that cannot sign in, as Auth refuses them: people whose account is disabled (`disabledAt` set) and
+ * service accounts (`kind: service`), which act only through API keys. Deleted accounts are left out, as the user list
+ * leaves them out; a disabled service account counts once, as a service account.
+ */
+export async function countBlockedAccounts(
+  connection: DatabaseConnection,
+): Promise<{
+  readonly disabledUsers: number;
+  readonly serviceAccounts: number;
+}> {
+  const count = async (kind: 'person' | 'service'): Promise<number> => {
+    let query = connection.query
+      .selectFrom('user')
+      .where('deletedAt', 'is', null)
+      .where('kind', '=', kind);
+    if (kind === 'person') query = query.where('disabledAt', 'is not', null);
+    const row = await query
+      .select(({ fn }) => [fn.countAll().as('count')])
+      .executeTakeFirst<{ count: number | string }>();
+    return Number(row?.count ?? 0);
+  };
+  const [disabledUsers, serviceAccounts] = await Promise.all([
+    count('person'),
+    count('service'),
+  ]);
+  return { disabledUsers, serviceAccounts };
 }

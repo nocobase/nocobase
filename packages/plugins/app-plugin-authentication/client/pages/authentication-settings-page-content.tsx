@@ -472,6 +472,38 @@ export function RegistrationTab({
   );
 }
 
+/**
+ * How many accounts a row holds: none, muted, or the number, which links to the list it counts for those who may open
+ * User management.
+ */
+function AccountCount({
+  count,
+  to,
+}: {
+  readonly count: number | undefined;
+  /** User management filtered to these accounts, where it can show them. */
+  readonly to?: string;
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const usersVisible = usePermission(READ_USERS);
+  if (count === undefined)
+    return <span className='text-muted-foreground'>—</span>;
+  if (count === 0)
+    return (
+      <span className='text-muted-foreground'>
+        {t('settings.blocked.none')}
+      </span>
+    );
+  const text = t('settings.blocked.count', { count });
+  return to && usersVisible ? (
+    <Link className='text-primary underline-offset-4 hover:underline' to={to}>
+      {text}
+    </Link>
+  ) : (
+    <span>{text}</span>
+  );
+}
+
 /** What sends invitation emails, with the way to add a mailer when nothing does. */
 function InvitationSender({
   sender,
@@ -762,15 +794,20 @@ export function SessionTab({
             </SettingsRow>
           </SettingsCard>
           <SettingsCard title={t('settings.blocked.title')}>
-            <SettingsRow label={t('settings.blocked.disabled')}>
-              <span className='text-muted-foreground'>
-                {t('settings.blocked.cannotSignIn')}
-              </span>
+            <SettingsRow
+              anchor='disabledUsers'
+              label={t('settings.blocked.disabled')}
+            >
+              <AccountCount
+                count={security.blockedAccounts?.disabledUsers}
+                to='/settings/users?status=disabled'
+              />
             </SettingsRow>
-            <SettingsRow label={t('settings.blocked.service')}>
-              <span className='text-muted-foreground'>
-                {t('settings.blocked.cannotSignIn')}
-              </span>
+            <SettingsRow
+              anchor='serviceAccounts'
+              label={t('settings.blocked.service')}
+            >
+              <AccountCount count={security.blockedAccounts?.serviceAccounts} />
             </SettingsRow>
           </SettingsCard>
         </>
