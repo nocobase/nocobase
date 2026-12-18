@@ -1,5 +1,7 @@
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
+import { promisify } from 'node:util';
 import type { HostResources } from '../protocol/index.ts';
 
 function tryRead<T>(read: () => T): T | undefined {
@@ -29,6 +31,25 @@ function linuxMemory(info: string) {
         ? bytes(swapTotalBytes - free)
         : undefined,
   };
+}
+
+const execFileAsync = promisify(execFile);
+
+async function darwinAvailableMemory(total: number | undefined) {
+  if (total === undefined) return undefined;
+  const { stdout } = await execFileAsync('vm_stat', [], { timeout: 1_000 });
+  const pageSize = Number(
+    /^[^\r\n]*page size of (\d+) bytes/u.exec(stdout)?.[1],
+  );
+  const free = Number(/^Pages free:[ \t]+(\d+)\.?[ \t]*$/mu.exec(stdout)?.[1]);
+  const inactive = Number(
+    /^Pages inactive:[ \t]+(\d+)\.?[ \t]*$/mu.exec(stdout)?.[1],
+  );
+  // Purgeable pages can overlap inactive pages.
+  const available = bytes((free + inactive) * pageSize);
+  return pageSize > 0 && available !== undefined
+    ? Math.min(total, available)
+    : undefined;
 }
 
 type Ticks = os.CpuInfo['times'][];
@@ -73,19 +94,24 @@ export function createHostResourceSampler(): () => Promise<HostResources> {
     previous = valid;
 
     const uptime = tryRead(os.uptime);
+    const memoryTotalBytes = bytes(tryRead(os.totalmem));
+    const available =
+      os.platform() === 'darwin'
+        ? await darwinAvailableMemory(memoryTotalBytes).catch(() => undefined)
+        : undefined;
     const memory =
       os.platform() === 'linux'
         ? await fs
             .readFile('/proc/meminfo', 'utf8')
             .then(linuxMemory)
             .catch(() => ({}))
-        : { memoryAvailableBytes: bytes(tryRead(os.freemem)) };
+        : { memoryAvailableBytes: available ?? bytes(tryRead(os.freemem)) };
     return {
       measuredAt: new Date().toISOString(),
       cpuCores: ticks?.length || undefined,
       cpuPercent: percent,
       loadAvg: tryRead(loadAverages),
-      memoryTotalBytes: bytes(tryRead(os.totalmem)),
+      memoryTotalBytes,
       ...memory,
       uptimeSeconds:
         uptime !== undefined && Number.isFinite(uptime) && uptime >= 0
