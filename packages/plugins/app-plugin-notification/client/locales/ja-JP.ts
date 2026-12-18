@@ -4,6 +4,12 @@ import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   templates: {
+    add: '通知テンプレートを追加',
+    addTitle: '通知テンプレートを追加',
+    addHint:
+      '通知テンプレートは、その業務イベントを担当するプラグインがコードで追加します。追加するには、次のプロンプトを開発エージェントに渡してください。',
+    agentPrompt:
+      'この NocoBase アプリケーションに通知テンプレートを追加してください。まず {{skill}} Skill、特に {{reference}} を読んでください。\n\n業務イベントを担当するプラグインのサーバー側 service provider で、{{boot}} の中で {{module}} から {{registry}} を解決し、{{register}} を次の内容で呼び出します：{{id}} のような安定した id、contributor（パッケージ名）と contributorLabel、category・name・trigger・recipients・businessRule、locales と languagePolicy、説明付きの variables、{{policies}} のようなチャネルポリシー、純粋な {{content}}、合成の sample。{{register}} が返す解除コールバックを保持し、{{shutdown}} で呼び出してください。\n\n管理者向けの文言はすべて {{text}} の形で書き、defaultValue は英語にして、プラグインが対応するすべての言語のクライアントロケールファイルにキーを追加してください。\n\n業務コードから {{service}} を通じて送信します：{{notify}}。同じイベントが繰り返されても一度だけ送るよう、idempotencyKey は業務イベントから導いてください。\n\nプラグインの既存のサーバーテストの隣に、テンプレートを登録して通知するテストを追加し、プラグインの lint・typecheck・test を実行してから、変更したファイルと、テンプレートが表示される場所（システム設定 › 通知 › 通知テンプレート）を示してください。',
     messageTitle: 'タイトル',
     messageBody: '本文',
     save: '保存',

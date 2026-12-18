@@ -13,11 +13,12 @@ import {
   NOTIFICATION_SETTINGS_TABS,
   offersChannelGuide,
   RuntimeTab,
+  TemplateGuide,
   useNotificationSettings,
 } from '@nocobase/app-plugin-notification/client/page-kit';
 import { FileTextIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
 
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 export function NotificationSettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-notification');
@@ -44,6 +45,8 @@ export function NotificationSettingsPage(): ReactElement {
   } = useNotificationSettings();
   const data = loaded.state === 'ready' ? loaded.data : undefined;
   const channels = data?.data;
+  // Templates are added in code; the dialog gives the prompt for a development agent.
+  const [templateGuide, setTemplateGuide] = useState(false);
   return (
     <PageContainer>
       <PageHeader
@@ -64,6 +67,12 @@ export function NotificationSettingsPage(): ReactElement {
               <Button onClick={() => openGuide('')}>
                 <FileTextIcon aria-hidden />
                 {t('channels.guideTitle')}
+              </Button>
+            ) : null}
+            {tab === 'kinds' ? (
+              <Button onClick={() => setTemplateGuide(true)}>
+                <PlusIcon aria-hidden />
+                {t('templates.add')}
               </Button>
             ) : null}
           </>
@@ -130,6 +139,9 @@ export function NotificationSettingsPage(): ReactElement {
           <RuntimeTab revision={revision} onGuide={() => openGuide('retry')} />
         </TabsContent>
       </Tabs>
+      {templateGuide ? (
+        <TemplateGuide onClose={() => setTemplateGuide(false)} />
+      ) : null}
       {guide !== null && data ? (
         <ChannelGuide
           channelTypes={data.meta.channelTypes}

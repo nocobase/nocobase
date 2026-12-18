@@ -2,6 +2,12 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
   templates: {
+    add: 'Add notification template',
+    addTitle: 'Add a notification template',
+    addHint:
+      'Notification templates are added in code, by the plugin that owns the business event. Give this prompt to a development agent to add one.',
+    agentPrompt:
+      "Add a notification template to this NocoBase application. Read the {{skill}} Skill first, especially {{reference}}.\n\nIn the server service provider of the plugin that owns the business event, resolve {{registry}} from {{module}} in {{boot}} and call {{register}} with: a stable id such as {{id}}; contributor (the package name) and contributorLabel; category, name, trigger, recipients and businessRule; locales and languagePolicy; variables with their descriptions; channel policies such as {{policies}}; a pure {{content}} builder; and a synthetic sample. Keep the release callback {{register}} returns and call it in {{shutdown}}.\n\nWrite every administrator-facing text as {{text}} with the English text as defaultValue, and add the keys to the plugin's client locale files for every language it ships.\n\nSend it from the business code through {{service}}: {{notify}}, deriving idempotencyKey from the business event so a repeated event sends once.\n\nAdd a test beside the plugin's existing server tests that registers the template and notifies with it, run the plugin's lint, typecheck and test, then list the files you changed and say where the template appears: System settings › Notifications › Notification templates.",
     messageTitle: 'Title',
     messageBody: 'Body',
     save: 'Save',

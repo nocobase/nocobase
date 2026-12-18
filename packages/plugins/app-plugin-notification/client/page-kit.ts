@@ -12,6 +12,7 @@ export { NotificationKinds } from './components/templates.js';
 export { ChannelGuide, ChannelsTab } from './settings/channels-tab.js';
 export { canAddChannel, offersChannelGuide } from './settings/hooks.js';
 export { RuntimeTab } from './settings/runtime-tab.js';
+export { TemplateGuide } from './settings/template-guide.js';
 export { DeliveriesTab } from './settings/deliveries-tab.js';
 export { NotificationPreferenceTable } from './preferences/notification-preferences-content.js';
 export { NotificationReceiveMethods } from './preferences/receive-methods.js';

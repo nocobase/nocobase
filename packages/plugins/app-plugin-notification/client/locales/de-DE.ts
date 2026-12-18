@@ -4,6 +4,12 @@ import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   templates: {
+    add: 'Benachrichtigungsvorlage hinzufügen',
+    addTitle: 'Benachrichtigungsvorlage hinzufügen',
+    addHint:
+      'Benachrichtigungsvorlagen werden im Code hinzugefügt, von dem Plugin, dem das Geschäftsereignis gehört. Geben Sie diesen Prompt einem Entwicklungsagenten, um eine hinzuzufügen.',
+    agentPrompt:
+      'Füge dieser NocoBase-Anwendung eine Benachrichtigungsvorlage hinzu. Lies zuerst den Skill {{skill}}, besonders {{reference}}.\n\nLöse im serverseitigen Service-Provider des Plugins, dem das Geschäftsereignis gehört, in {{boot}} {{registry}} aus {{module}} auf und rufe {{register}} auf mit: einer stabilen id wie {{id}}; contributor (dem Paketnamen) und contributorLabel; category, name, trigger, recipients und businessRule; locales und languagePolicy; variables mit Beschreibungen; Kanalrichtlinien wie {{policies}}; einem reinen {{content}}; und einem synthetischen sample. Bewahre den Freigabe-Callback auf, den {{register}} zurückgibt, und rufe ihn in {{shutdown}} auf.\n\nSchreibe jeden Text für Administratoren als {{text}} mit dem englischen Text als defaultValue und füge die Schlüssel den Client-Sprachdateien des Plugins für jede Sprache hinzu, die es mitbringt.\n\nSende sie aus dem Geschäftscode über {{service}}: {{notify}}; leite idempotencyKey aus dem Geschäftsereignis ab, damit ein wiederholtes Ereignis nur einmal sendet.\n\nFüge neben den vorhandenen Servertests des Plugins einen Test hinzu, der die Vorlage registriert und damit benachrichtigt, führe lint, typecheck und test des Plugins aus und nenne dann die geänderten Dateien und wo die Vorlage erscheint: Systemeinstellungen › Benachrichtigungen › Benachrichtigungsvorlagen.',
     messageTitle: 'Titel',
     messageBody: 'Text',
     save: 'Speichern',

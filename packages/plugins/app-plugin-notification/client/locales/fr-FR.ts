@@ -4,6 +4,12 @@ import type enUS from './en-US.js';
 
 const frFR: LocaleResource<typeof enUS> = {
   templates: {
+    add: 'Ajouter un modèle de notification',
+    addTitle: 'Ajouter un modèle de notification',
+    addHint:
+      'Les modèles de notification s’ajoutent dans le code, par le plugin auquel appartient l’événement métier. Donnez ce prompt à un agent de développement pour en ajouter un.',
+    agentPrompt:
+      'Ajoute un modèle de notification à cette application NocoBase. Lis d’abord la Skill {{skill}}, en particulier {{reference}}.\n\nDans le service provider serveur du plugin auquel appartient l’événement métier, résous {{registry}} depuis {{module}} dans {{boot}} et appelle {{register}} avec : un id stable comme {{id}} ; contributor (le nom du paquet) et contributorLabel ; category, name, trigger, recipients et businessRule ; locales et languagePolicy ; des variables avec leurs descriptions ; des politiques de canal comme {{policies}} ; un {{content}} pur ; et un sample synthétique. Conserve le callback de libération que renvoie {{register}} et appelle-le dans {{shutdown}}.\n\nÉcris chaque texte destiné aux administrateurs sous la forme {{text}}, avec le texte anglais comme defaultValue, et ajoute les clés aux fichiers de langue client du plugin pour chaque langue qu’il fournit.\n\nEnvoie-le depuis le code métier via {{service}} : {{notify}}, en dérivant idempotencyKey de l’événement métier pour qu’un événement répété n’envoie qu’une fois.\n\nAjoute un test à côté des tests serveur existants du plugin qui enregistre le modèle et notifie avec, exécute lint, typecheck et test du plugin, puis liste les fichiers modifiés et indique où apparaît le modèle : Paramètres système › Notifications › Modèles de notification.',
     messageTitle: 'Titre',
     messageBody: 'Corps',
     save: 'Enregistrer',

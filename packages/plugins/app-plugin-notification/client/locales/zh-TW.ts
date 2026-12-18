@@ -4,6 +4,12 @@ import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   templates: {
+    add: '新增通知範本',
+    addTitle: '新增通知範本',
+    addHint:
+      '通知範本由負責該業務事件的外掛在程式碼中新增。把下面的提示詞交給開發代理，讓它來新增。',
+    agentPrompt:
+      '請在這個 NocoBase 應用中新增一個通知範本。先閱讀 {{skill}} Skill，尤其是 {{reference}}。\n\n在負責該業務事件的外掛的伺服器端 service provider 中，於 {{boot}} 裡從 {{module}} 解析 {{registry}}，呼叫 {{register}} 並提供：穩定的 id，例如 {{id}}；contributor（套件名稱）和 contributorLabel；category、name、trigger、recipients 和 businessRule；locales 和 languagePolicy；附說明的 variables；管道策略，例如 {{policies}}；純函式 {{content}}；以及合成的 sample。保留 {{register}} 回傳的釋放回呼，並在 {{shutdown}} 中呼叫。\n\n所有面向管理員的文字都寫成 {{text}}，defaultValue 用英文，並把這些 key 加到外掛支援的每種語言的用戶端語言檔中。\n\n在業務程式碼中透過 {{service}} 傳送：{{notify}}，idempotencyKey 由業務事件推導，確保同一事件重複觸發時只傳送一次。\n\n在外掛現有的伺服器端測試旁新增測試，註冊該範本並用它傳送通知；執行外掛的 lint、typecheck 和 test，然後列出修改的檔案，並說明範本出現在哪裡：系統設定 › 通知 › 通知範本。',
     messageTitle: '標題',
     messageBody: '內文',
     save: '儲存',

@@ -4,6 +4,12 @@ import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   templates: {
+    add: 'Thêm mẫu thông báo',
+    addTitle: 'Thêm mẫu thông báo',
+    addHint:
+      'Mẫu thông báo được thêm trong mã, bởi plugin sở hữu sự kiện nghiệp vụ. Hãy đưa prompt này cho tác nhân phát triển để thêm mẫu.',
+    agentPrompt:
+      'Hãy thêm một mẫu thông báo vào ứng dụng NocoBase này. Trước tiên đọc Skill {{skill}}, nhất là {{reference}}.\n\nTrong service provider phía máy chủ của plugin sở hữu sự kiện nghiệp vụ, lấy {{registry}} từ {{module}} trong {{boot}} rồi gọi {{register}} với: id cố định như {{id}}; contributor (tên gói) và contributorLabel; category, name, trigger, recipients và businessRule; locales và languagePolicy; variables kèm mô tả; chính sách kênh như {{policies}}; hàm thuần {{content}}; và một sample tổng hợp. Giữ callback giải phóng mà {{register}} trả về và gọi nó trong {{shutdown}}.\n\nViết mọi văn bản dành cho quản trị viên dưới dạng {{text}}, defaultValue là tiếng Anh, và thêm các khóa vào tệp ngôn ngữ phía client của plugin cho mọi ngôn ngữ mà plugin hỗ trợ.\n\nGửi từ mã nghiệp vụ qua {{service}}: {{notify}}, lấy idempotencyKey từ sự kiện nghiệp vụ để một sự kiện lặp lại chỉ gửi một lần.\n\nThêm một bài kiểm thử bên cạnh các bài kiểm thử máy chủ hiện có của plugin để đăng ký mẫu và gửi thông báo với nó, chạy lint, typecheck và test của plugin, rồi liệt kê các tệp đã thay đổi và nơi mẫu xuất hiện: Cài đặt hệ thống › Thông báo › Mẫu thông báo.',
     messageTitle: 'Tiêu đề',
     messageBody: 'Nội dung',
     save: 'Lưu',

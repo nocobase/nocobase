@@ -676,7 +676,8 @@ export function ChannelGuide({
   );
 }
 
-function CopyCard({
+/** A titled block of text with a button that copies it. */
+export function CopyCard({
   title,
   copyLabel,
   onCopy,

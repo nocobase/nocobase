@@ -4,6 +4,12 @@ import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
   templates: {
+    add: 'Tambah templat notifikasi',
+    addTitle: 'Tambah templat notifikasi',
+    addHint:
+      'Templat notifikasi ditambahkan di kode, oleh plugin pemilik peristiwa bisnisnya. Berikan prompt ini kepada agen pengembang untuk menambahkannya.',
+    agentPrompt:
+      'Tambahkan templat notifikasi ke aplikasi NocoBase ini. Baca dulu Skill {{skill}}, terutama {{reference}}.\n\nDi service provider server milik plugin pemilik peristiwa bisnis, ambil {{registry}} dari {{module}} di {{boot}} lalu panggil {{register}} dengan: id tetap seperti {{id}}; contributor (nama paket) dan contributorLabel; category, name, trigger, recipients, dan businessRule; locales dan languagePolicy; variables beserta deskripsinya; kebijakan kanal seperti {{policies}}; {{content}} murni; dan sample sintetis. Simpan callback pelepas yang dikembalikan {{register}} dan panggil di {{shutdown}}.\n\nTulis setiap teks untuk administrator sebagai {{text}} dengan teks bahasa Inggris sebagai defaultValue, lalu tambahkan kuncinya ke berkas bahasa klien plugin untuk setiap bahasa yang disertakan.\n\nKirim dari kode bisnis melalui {{service}}: {{notify}}, dengan idempotencyKey yang diturunkan dari peristiwa bisnis agar peristiwa berulang hanya terkirim sekali.\n\nTambahkan tes di samping tes server plugin yang ada untuk mendaftarkan templat dan mengirim notifikasi dengannya, jalankan lint, typecheck, dan test plugin, lalu sebutkan berkas yang diubah dan tempat templat muncul: Pengaturan sistem › Notifikasi › Templat notifikasi.',
     messageTitle: 'Judul',
     messageBody: 'Isi',
     save: 'Simpan',

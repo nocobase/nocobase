@@ -6,13 +6,15 @@ import {
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import zhCN from '../../client/locales/zh-CN.js';
 import { NotificationPreferencesPage } from '../../client/preferences/notification-preferences-page.js';
 import { createNotificationRoutes } from '../../client/routes.js';
 import { DeliveriesTab } from '../../client/settings/deliveries-tab.js';
 import { NotificationSettingsPage } from '../../client/settings/notification-settings-page.js';
+import { TemplateGuide } from '../../client/settings/template-guide.js';
 import type { NotificationPreferencesView } from '../../shared/preferences.js';
 
 const NS = '@nocobase/app-plugin-notification';
@@ -707,6 +709,69 @@ describe('notification settings page', () => {
       within(await screen.findByRole('dialog')).queryByText(/Also used by/u),
     ).toBeNull();
   });
+
+  it('opens the guide to adding a notification template from the header of its tab', async () => {
+    await renderSettings(['read'], [channel({})], []);
+    expect(
+      screen.queryByRole('button', { name: 'Add notification template' }),
+    ).toBeNull();
+    fireEvent.click(
+      await screen.findByRole('tab', { name: 'Notification templates' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add notification template' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Add a notification template',
+    });
+    expect(dialog).toHaveTextContent(
+      'Notification templates are added in code',
+    );
+  });
+
+  it.each([
+    [
+      'en-US',
+      'Copy',
+      'Add a notification template to this NocoBase application.',
+    ],
+    ['zh-CN', '复制', '请在这个 NocoBase 应用中添加一个通知模板。'],
+  ])(
+    'copies the prompt for a development agent in %s, with the code named as it is',
+    async (locale, copyLabel, opening) => {
+      const writeText = vi.fn(async (_text: string) => {});
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText },
+      });
+      await renderWithApp(<TemplateGuide onClose={() => {}} />, {
+        namespace: NS,
+        locale,
+        namespaces: {
+          [NS]: {
+            'en-US': () => Promise.resolve(enUS),
+            'zh-CN': () => Promise.resolve(zhCN),
+          },
+        },
+      });
+      fireEvent.click(await screen.findByRole('button', { name: copyLabel }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+      const copied = writeText.mock.calls[0]![0];
+      expect(copied.startsWith(opening)).toBe(true);
+      for (const name of [
+        'nocobase-app-plugin-notification',
+        'references/template-directory.md',
+        'notificationTemplateRegistryToken',
+        '@nocobase/app-plugin-notification/server',
+        'register()',
+        'content({ locale, data, channelType, targetUrl })',
+        'notificationServiceToken',
+        "notify('<id>', { to: userIds, data, idempotencyKey })",
+      ])
+        expect(copied).toContain(name);
+      expect(copied).not.toMatch(/\{\{/u);
+    },
+  );
 
   it('adds a channel and saves only the changed fields of another, loading the latest ones on a conflict', async () => {
     const calls: Call[] = [];

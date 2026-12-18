@@ -4,6 +4,12 @@ import type enUS from './en-US.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   templates: {
+    add: 'Adicionar modelo de notificação',
+    addTitle: 'Adicionar um modelo de notificação',
+    addHint:
+      'Modelos de notificação são adicionados no código, pelo plugin dono do evento de negócio. Entregue este prompt a um agente de desenvolvimento para adicionar um.',
+    agentPrompt:
+      'Adicione um modelo de notificação a esta aplicação NocoBase. Leia primeiro a Skill {{skill}}, principalmente {{reference}}.\n\nNo service provider de servidor do plugin dono do evento de negócio, resolva {{registry}} de {{module}} em {{boot}} e chame {{register}} com: um id estável como {{id}}; contributor (o nome do pacote) e contributorLabel; category, name, trigger, recipients e businessRule; locales e languagePolicy; variables com suas descrições; políticas de canal como {{policies}}; um {{content}} puro; e um sample sintético. Guarde o callback de liberação que {{register}} retorna e chame-o em {{shutdown}}.\n\nEscreva todo texto voltado a administradores como {{text}}, com o texto em inglês como defaultValue, e adicione as chaves aos arquivos de idioma do cliente do plugin para cada idioma que ele inclui.\n\nEnvie a partir do código de negócio por {{service}}: {{notify}}, derivando idempotencyKey do evento de negócio para que um evento repetido envie só uma vez.\n\nAdicione um teste ao lado dos testes de servidor existentes do plugin que registre o modelo e notifique com ele, rode lint, typecheck e test do plugin e então liste os arquivos alterados e onde o modelo aparece: Configurações do sistema › Notificações › Modelos de notificação.',
     messageTitle: 'Título',
     messageBody: 'Corpo',
     save: 'Salvar',

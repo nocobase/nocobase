@@ -4,6 +4,12 @@ import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   templates: {
+    add: '알림 템플릿 추가',
+    addTitle: '알림 템플릿 추가',
+    addHint:
+      '알림 템플릿은 해당 업무 이벤트를 담당하는 플러그인이 코드에서 추가합니다. 추가하려면 아래 프롬프트를 개발 에이전트에게 전달하세요.',
+    agentPrompt:
+      '이 NocoBase 애플리케이션에 알림 템플릿을 추가하세요. 먼저 {{skill}} Skill, 특히 {{reference}}를 읽으세요.\n\n업무 이벤트를 담당하는 플러그인의 서버 service provider에서 {{boot}} 안에 {{module}}의 {{registry}}를 가져와 {{register}}를 다음 내용으로 호출합니다: {{id}} 같은 고정 id, contributor(패키지 이름)와 contributorLabel, category·name·trigger·recipients·businessRule, locales와 languagePolicy, 설명이 있는 variables, {{policies}} 같은 채널 정책, 순수 함수 {{content}}, 합성 sample. {{register}}가 반환하는 해제 콜백을 보관했다가 {{shutdown}}에서 호출하세요.\n\n관리자에게 보이는 모든 문구는 {{text}} 형태로 쓰고 defaultValue는 영어로 하며, 플러그인이 지원하는 모든 언어의 클라이언트 로캘 파일에 키를 추가하세요.\n\n업무 코드에서 {{service}}를 통해 보냅니다: {{notify}}. 같은 이벤트가 반복돼도 한 번만 보내도록 idempotencyKey는 업무 이벤트에서 만드세요.\n\n플러그인의 기존 서버 테스트 옆에 템플릿을 등록하고 알림을 보내는 테스트를 추가하고, 플러그인의 lint·typecheck·test를 실행한 뒤 변경한 파일과 템플릿이 표시되는 위치(시스템 설정 › 알림 › 알림 템플릿)를 알려 주세요.',
     messageTitle: '제목',
     messageBody: '본문',
     save: '저장',

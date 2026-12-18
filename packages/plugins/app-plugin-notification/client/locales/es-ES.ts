@@ -4,6 +4,12 @@ import type enUS from './en-US.js';
 
 const esES: LocaleResource<typeof enUS> = {
   templates: {
+    add: 'Añadir plantilla de notificación',
+    addTitle: 'Añadir una plantilla de notificación',
+    addHint:
+      'Las plantillas de notificación se añaden en el código, desde el plugin al que pertenece el evento de negocio. Dé este prompt a un agente de desarrollo para añadir una.',
+    agentPrompt:
+      'Añade una plantilla de notificación a esta aplicación NocoBase. Lee primero la Skill {{skill}}, sobre todo {{reference}}.\n\nEn el service provider de servidor del plugin al que pertenece el evento de negocio, resuelve {{registry}} desde {{module}} en {{boot}} y llama a {{register}} con: un id estable como {{id}}; contributor (el nombre del paquete) y contributorLabel; category, name, trigger, recipients y businessRule; locales y languagePolicy; variables con sus descripciones; políticas de canal como {{policies}}; un {{content}} puro; y un sample sintético. Guarda el callback de liberación que devuelve {{register}} y llámalo en {{shutdown}}.\n\nEscribe todo texto para administradores como {{text}} con el texto en inglés como defaultValue, y añade las claves a los archivos de idioma de cliente del plugin para cada idioma que incluye.\n\nEnvíala desde el código de negocio mediante {{service}}: {{notify}}, derivando idempotencyKey del evento de negocio para que un evento repetido se envíe una sola vez.\n\nAñade una prueba junto a las pruebas de servidor existentes del plugin que registre la plantilla y notifique con ella, ejecuta lint, typecheck y test del plugin, y luego indica los archivos que cambiaste y dónde aparece la plantilla: Configuración del sistema › Notificaciones › Plantillas de notificación.',
     messageTitle: 'Título',
     messageBody: 'Cuerpo',
     save: 'Guardar',

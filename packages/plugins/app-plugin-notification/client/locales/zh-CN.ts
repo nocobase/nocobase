@@ -2,6 +2,12 @@ import type { NotificationResource } from './en-US.js';
 
 const zhCN: NotificationResource = {
   templates: {
+    add: '添加通知模板',
+    addTitle: '添加通知模板',
+    addHint:
+      '通知模板由负责该业务事件的插件在代码中添加。把下面的提示词交给开发代理，让它来添加。',
+    agentPrompt:
+      '请在这个 NocoBase 应用中添加一个通知模板。先阅读 {{skill}} Skill，尤其是 {{reference}}。\n\n在负责该业务事件的插件的服务端 service provider 中，于 {{boot}} 里从 {{module}} 解析 {{registry}}，调用 {{register}} 并提供：稳定的 id，例如 {{id}}；contributor（包名）和 contributorLabel；category、name、trigger、recipients 和 businessRule；locales 和 languagePolicy；带说明的 variables；渠道策略，例如 {{policies}}；纯函数 {{content}}；以及合成的 sample。保留 {{register}} 返回的释放回调，并在 {{shutdown}} 中调用。\n\n所有面向管理员的文字都写成 {{text}}，defaultValue 用英文，并把这些 key 加到插件所支持的每种语言的客户端语言文件中。\n\n在业务代码中通过 {{service}} 发送：{{notify}}，idempotencyKey 由业务事件推导，保证同一事件重复触发时只发送一次。\n\n在插件现有的服务端测试旁边添加测试，注册该模板并用它发送通知；运行插件的 lint、typecheck 和 test，然后列出修改的文件，并说明模板出现在哪里：系统设置 › 通知 › 通知模板。',
     messageTitle: '标题',
     messageBody: '正文',
     save: '保存',
