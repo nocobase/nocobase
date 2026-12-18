@@ -1,3 +1,4 @@
+import { hashToken } from './invitations/rules.js';
 /**
  * What the plugin's route files are built from: guards, permission checks, audit descriptions, idempotent submission,
  * error handling and the request and response schemas. A route file imports only from here and the plugin's other
@@ -381,6 +382,19 @@ async function authorizeReplay(
   if (typeof userId !== 'string' || !userId)
     throw new Error('Missing account in user receipt');
   await users.get(userId, view);
+  // Creation still requires both action grants. Only submitted scopes
+  // performed an assignment against this particular account.
+  if (
+    !target &&
+    !(
+      input &&
+      typeof input === 'object' &&
+      'roleScopes' in input &&
+      input.roleScopes &&
+      Object.keys(input.roleScopes).length
+    )
+  )
+    return;
   for (const policy of context.get('userPolicies'))
     await users.get(userId, policy);
   if (!target) return;
@@ -463,12 +477,23 @@ export function describeInvitationAudit(
       collection: 'userInvitations',
       key: context.req.param('invitationId'),
     }),
-    resolveTargets: ({ response }, context) => ({
-      collection: 'userInvitations',
-      key:
-        context.req.param('invitationId') ??
-        auditRecordKey(response, 'data', 'id'),
-    }),
+    resolveTargets: ({ response }, context) => {
+      const collection = 'userInvitations';
+      const key = context.req.param('invitationId');
+      if (key) return { collection, key };
+      const data =
+        response && typeof response === 'object' && 'data' in response
+          ? response.data
+          : undefined;
+      return {
+        targets: Array.isArray(data)
+          ? data.flatMap((item) => {
+              const id = auditRecordKey(item, 'invitationId');
+              return id === undefined ? [] : [{ collection, key: id }];
+            })
+          : [],
+      };
+    },
   });
 }
 
@@ -518,5 +543,31 @@ export function toUserScopeUser(user: {
     name: user.name,
     ...(user.username ? { username: user.username } : {}),
     email: user.email,
+  };
+}
+
+/** Per route and server process. Bound memory even for random invalid tokens. */
+export function invitationTokenLimit(): (token: string) => void {
+  const windows = new Map<string, { until: number; count: number }>();
+  return (token) => {
+    const now = Date.now();
+    for (const [key, entry] of windows) {
+      if (entry.until > now) break;
+      windows.delete(key);
+    }
+    const key = hashToken(token);
+    let entry = windows.get(key);
+    if (!entry) {
+      if (windows.size >= 10000) windows.delete(windows.keys().next().value!);
+      entry = { until: now + 60000, count: 0 };
+      windows.set(key, entry);
+    }
+    if (++entry.count > 10)
+      throw new ApiError({
+        status: 'RESOURCE_EXHAUSTED',
+        reason: 'RATE_LIMITED',
+        domain: 'users',
+        message: 'Too many invitation requests. Try again later.',
+      });
   };
 }

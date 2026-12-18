@@ -120,18 +120,29 @@ export function createApplicationUserRoleScope(
       );
     },
     async findUserIds(role, connection) {
-      const state = await directRoleState(permissionSets, connection);
+      const state = await directRoleState(permissionSets, connection, role);
       requireDirectRole(
         role,
         state.permissionSets.map(({ key }) => key),
       );
-      return state.assignments
+      const ids = state.assignments
         .filter(
           (assignment) =>
             assignment.permissionSet === role &&
             assignment.subject.type === 'user',
         )
         .map((assignment) => assignment.subject.id);
+      const live = new Set<string>();
+      for (let i = 0; i < ids.length; i += 500) {
+        const rows = await connection.query
+          .selectFrom('user')
+          .select('id')
+          .where('id', 'in', ids.slice(i, i + 500))
+          .where('deletedAt', 'is', null)
+          .execute();
+        for (const row of rows) live.add(String(row.id));
+      }
+      return ids.filter((id) => live.has(id));
     },
     async assertCanAdminister(userId, actorId, action, connection) {
       if (
@@ -202,13 +213,16 @@ function rolesForUser(
 async function directRoleState(
   permissionSets: PermissionSetsApi,
   connection?: DatabaseConnection,
+  role?: string,
 ) {
   const scoped = connection
     ? permissionSets.withTransaction(connection)
     : permissionSets;
   const [sets, assignments] = await Promise.all([
-    scoped.list(),
-    scoped.listAssignments(),
+    role === undefined
+      ? scoped.list()
+      : scoped.get(role).then((set) => (set ? [set] : [])),
+    scoped.listAssignments(role),
   ]);
   const authenticatedDefaults = new Set(
     assignments

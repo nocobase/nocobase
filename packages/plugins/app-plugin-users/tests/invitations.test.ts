@@ -87,8 +87,75 @@ describe('user invitations', () => {
     await testDatabase.destroy();
   });
 
+  it('matches a reserved email exactly even behind more than a page of similar names', async () => {
+    for (let n = 0; n < 101; n++)
+      await insertUser('new' + n, 'ann@example.com');
+    await expect(
+      service.invite({ emails: ['ANN@example.com'], invitedBy: 'ann' }),
+    ).resolves.toEqual([
+      { email: 'ann@example.com', outcome: 'existingUser', userId: 'ann' },
+    ]);
+    await database
+      .connection()
+      .query.updateTable('user')
+      .set({ deletedAt: new Date() })
+      .where('id', '=', 'ann')
+      .execute();
+    await expect(
+      service.invite({ emails: ['ann@example.com'], invitedBy: 'ann' }),
+    ).rejects.toMatchObject({ code: 'USER_IDENTITY_CONFLICT' });
+    expect(mail).toHaveLength(0);
+  });
+  it('rejects unknown roles before sending', async () => {
+    await expect(
+      service.invite({
+        emails: ['new@example.com'],
+        invitedBy: 'ann',
+        roleScopes: { app: ['missing'] },
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_ROLE_SCOPE_VALUE' });
+    expect(mail).toHaveLength(0);
+  });
   const tokenOf = (email: InvitationEmail) =>
     /\/main\/invite\/([\w-]+)/u.exec(email.text)?.[1] ?? '';
+
+  it.each(['revoke', 'resend'] as const)(
+    'rejects a stale %s write after acceptance commits',
+    async (action) => {
+      await service.invite({ emails: ['new@example.com'], invitedBy: 'ann' });
+      const connection = database.connection();
+      const token = tokenOf(mail[0]!);
+      const pending = await invitationStore.findInvitation(connection, {
+        tokenHash: hashToken(token),
+      });
+      if (pending?.status !== 'pending')
+        throw new Error('Expected a pending invitation');
+
+      const accepted = await service.acceptInvitation({
+        token,
+        name: 'New',
+        password: 'secret-password',
+      });
+      // Resume the writer after its precheck, with the original pending snapshot.
+      await expect(
+        invitationStore.updateInvitation(
+          connection,
+          pending.id,
+          action === 'revoke'
+            ? { status: 'revoked' }
+            : { tokenHash: hashToken('replacement') },
+        ),
+      ).rejects.toMatchObject({ code: 'INVITATION_CLOSED', status: 409 });
+      expect(
+        await invitationStore.findInvitation(connection, { id: pending.id }),
+      ).toMatchObject({
+        status: 'accepted',
+        acceptedUserId: accepted.userId,
+        tokenHash: pending.tokenHash,
+      });
+    },
+  );
+
   it('bounds slow batch delivery and omits queued links that were revoked or rotated', async () => {
     const send = vi.fn((email: InvitationEmail) =>
       email.to === 'batch-0@example.test'

@@ -5,6 +5,11 @@ function: User scopes (choosing people)
 ```json
 [
   {
+    "key": "user-scopes.repeated-people",
+    "title": "An administrator opens a saved selection that repeats a person",
+    "expected": "Each enabled person appears once in first-selected order and the total matches the number of people shown."
+  },
+  {
     "key": "user-scopes.search",
     "title": "An administrator finds people to choose by name",
     "expected": "Searching user scope candidates for part of a name lists only the enabled people whose name, username or email matches, sorted by name, 20 per page with the total; the next page lists the rest, and a disabled account never appears. After the search text changes, the list shows Searching… and offers none of the previous search's people until the new results arrive."
