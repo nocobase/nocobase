@@ -34,6 +34,7 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it, vi } from 'vitest';
 
 import packageMetadata from '../package.json' with { type: 'json' };
+import { buildCatalog } from '../../app-plugin-agents/server/mcp/catalog.js';
 import { createUsersRouter } from './helpers/users-router.js';
 import { createApplicationUserRoleScope } from '../server/services/permission-set-scope.js';
 import {
@@ -422,7 +423,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       expect(response.status).toBe(201);
       expect(await response.json()).toEqual({ data: [result] });
       expect(events[0]).toMatchObject({
-        action: 'usersInviteUsers',
+        action: 'users/invite',
         operationName: 'Invite people by email',
         operationNameI18n: {
           ns: '@nocobase/app-plugin-users',
@@ -471,7 +472,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       expect(response.status).toBe(204);
       expect(service.revokeInvitation).toHaveBeenCalledWith('invitation-1');
       expect(events[0]).toMatchObject({
-        action: 'usersRevokeInvitation',
+        action: 'users/invite',
         operationName: 'Revoke an invitation',
         operationNameI18n: {
           ns: '@nocobase/app-plugin-users',
@@ -1612,12 +1613,82 @@ describe('@nocobase/app-plugin-users API routes', () => {
     const document = await generateApiDocument(router, {
       info: { title: 'Test', version: '1.0.0' },
     });
-    const manifest = deriveCliCommands(document, {
-      kind: 'person',
-      userId: 'admin-1',
-      displayName: 'Admin',
-      actions: new Set(['users/view']),
-    });
+    const commandsFor = (actions: string[]) =>
+      deriveCliCommands(document, {
+        kind: 'person',
+        userId: 'admin-1',
+        displayName: 'Admin',
+        actions: new Set(actions),
+      });
+    const visible = (...actions: string[]) =>
+      commandsFor(actions.map((action) => 'users/' + action)).commands.map(
+        (command) => command.operationId,
+      );
+    const directory = [
+      'usersListUsers',
+      'usersListUserOptions',
+      'usersGetUser',
+    ];
+    const management = [
+      'usersCreateUser',
+      'usersUpdateUser',
+      'usersReplaceUserRoleScope',
+      'usersDeleteUser',
+      'usersDisableUser',
+      'usersEnableUser',
+      'usersResetUserPassword',
+      'usersRevokeUserSessions',
+      'usersListInvitations',
+      'usersInviteUsers',
+      'usersResendInvitation',
+      'usersRevokeInvitation',
+    ];
+    expect(
+      visible().filter((id) => [...directory, ...management].includes(id)),
+    ).toEqual([]);
+    expect(visible('view')).toEqual(expect.arrayContaining(directory));
+    expect(visible('view').filter((id) => management.includes(id))).toEqual([]);
+    expect(
+      visible('create', 'assignRole', 'invite', 'edit', 'delete').filter((id) =>
+        management.includes(id),
+      ),
+    ).toEqual([]);
+    expect(visible('view', 'create')).not.toContain('usersCreateUser');
+    expect(visible('view', 'edit')).toContain('usersUpdateUser');
+    expect(visible('view', 'assignRole')).toContain('usersUpdateUser');
+    expect(visible('view', 'create', 'assignRole')).toContain(
+      'usersCreateUser',
+    );
+    const manifest = commandsFor(
+      [
+        'view',
+        'create',
+        'edit',
+        'assignRole',
+        'invite',
+        'disable',
+        'enable',
+        'delete',
+        'resetPassword',
+        'revokeSessions',
+      ].map((action) => 'users/' + action),
+    );
+    expect(manifest.commands.map((c) => c.operationId)).toEqual(
+      expect.arrayContaining(management),
+    );
+    const catalog = buildCatalog(document, manifest.commands, () => false);
+    const eligible = [...catalog.actions.values()].map(
+      (action) => action.command.operationId,
+    );
+    expect(eligible).toEqual(expect.arrayContaining(directory));
+    expect(eligible.filter((id) => management.includes(id))).toEqual([]);
+    for (const command of manifest.commands.filter((c) =>
+      management.includes(c.operationId),
+    )) {
+      const operation =
+        document.paths?.[command.path]?.[command.method.toLowerCase()];
+      expect(operation?.security).toEqual([{ cookieAuth: [] }]);
+    }
     // Every user command sits under `user`, so the CLI and the MCP Server list them in one group.
     expect(
       manifest.commands

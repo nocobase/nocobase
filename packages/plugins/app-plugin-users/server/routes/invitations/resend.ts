@@ -40,8 +40,13 @@ const usersResendInvitation: AppApiRouteContribution<AppPluginApplication> =
       describeRoute({
         tags: ['Users'],
         summary: 'Send an invitation again',
+        description:
+          'Resending or renewing an invitation with roles requires full-directory `assignRole` access, including for a different sender.',
         operationId: 'usersResendInvitation',
+        security: [{ cookieAuth: [] }],
         ...cliRoute({
+          action: 'users/invite',
+          requiresAll: ['users/view'],
           command: 'user invitation resend',
           flags: { invitationId: { name: 'invitation' } },
         }),

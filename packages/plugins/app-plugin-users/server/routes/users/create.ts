@@ -35,7 +35,10 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'Create a user',
         operationId: 'usersCreateUser',
+        security: [{ cookieAuth: [] }],
         ...cliRoute({
+          action: 'users/create',
+          requiresAll: ['users/view', 'users/assignRole'],
           command: 'user create',
           flags: { password: { prompt: true } },
           examples: [

@@ -41,7 +41,10 @@ const usersReplaceUserRoleScope: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: "Replace a user's roles in one role scope",
         operationId: 'usersReplaceUserRoleScope',
+        security: [{ cookieAuth: [] }],
         ...cliRoute({
+          action: 'users/assignRole',
+          requiresAll: ['users/view'],
           command: 'user role-scope set',
           flags: { userId: { name: 'user' } },
         }),

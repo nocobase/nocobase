@@ -17,7 +17,7 @@ export interface AuthorizedContext {
   get(key: 'authz'): AuthorizationEnv['Variables']['authz'];
 }
 
-/** Requires `action` on the user `userId`, or on every user with `'*'`. */
+/** @deprecated Use guardUsers and bind the resulting users resource policy to the target. */
 export async function requireUserAction(
   context: AuthorizedContext,
   userId: string,
