@@ -17,17 +17,17 @@ const users = app.container.resolve(userAdministrationServiceToken);
 await users.disable(userId);
 ```
 
-| Method                                              | Effect                                                                                                 |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `list({ page, pageSize, search, status, userIds })` | Paged users; `pageSize` caps at 100; `status` is `'enabled'` or `'disabled'`                           |
-| `get(userId)`                                       | One user or `undefined`                                                                                |
-| `create({ name, email, username?, password })`      | Creates the user and a credential account; email and username are normalized to lower case             |
-| `update(userId, { name?, email?, username? })`      | `username: null` clears it                                                                             |
-| `disable(userId)`                                   | Sets `disabledAt`, deletes every session, disconnects realtime; sign-in returns `403 ACCOUNT_DISABLED` |
-| `enable(userId)`                                    | Clears `disabledAt`; the user signs in again, old sessions stay gone                                   |
-| `resetPassword(userId, password)`                   | Rehashes and revokes sessions                                                                          |
-| `revokeSessions(userId)`                            | Deletes sessions and disconnects realtime without changing state                                       |
-| `withConnection(connection)`                        | Binds every operation to a caller-owned transaction                                                    |
+| Method                                              | Effect                                                                                                                        |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `list({ page, pageSize, search, status, userIds })` | Paged users; `pageSize` caps at 100; `status` is `'enabled'` or `'disabled'`                                                  |
+| `get(userId)`                                       | One user or `undefined`                                                                                                       |
+| `create({ name, email, username?, password })`      | Creates the user and a credential account; email and username are normalized to lower case                                    |
+| `update(userId, { name?, email?, username? })`      | `username: null` clears it                                                                                                    |
+| `disable(userId)`                                   | Sets `disabledAt`, deletes every session and pending reset link, disconnects realtime; sign-in returns `403 ACCOUNT_DISABLED` |
+| `enable(userId)`                                    | Clears `disabledAt`; the user signs in again, old sessions stay gone                                                          |
+| `resetPassword(userId, password)`                   | Rehashes, revokes sessions and invalidates reset links sent before                                                            |
+| `revokeSessions(userId)`                            | Deletes sessions and disconnects realtime without changing state                                                              |
+| `withConnection(connection)`                        | Binds every operation to a caller-owned transaction                                                                           |
 
 Errors are `UserAdministrationError` with a `code` of `USER_NOT_FOUND`,
 `USER_EMAIL_CONFLICT`, `USER_USERNAME_CONFLICT`, `USER_IDENTITY_CONFLICT`,
@@ -184,11 +184,11 @@ protocol, and cookies.
 
 **Cookie-name upgrades.** Adopting the scoped default names requires visitors to sign in again once. Old cookies and server records are not migrated or proactively deleted, so records expire normally and a rollback can recognize old logins again. Explicit names that stay unchanged do not reset solely because of the default-name change. The separate language-session cookie belongs to the application's copied `server/config/session.ts`: updating this plugin alone does not update it. Merge the updated session name/path and root handling in `server/config/app.ts` through the application upgrade Skill's `references/application-cookie-isolation.md` guide.
 
-**Shared storage.** `session.storeSessionInDatabase: true` keeps sessions in
-the database. Rate-limit counters, one-time values, and the session cache
-live in the application's cache through `createAuthStorage`; a multi-instance
-deployment needs a shared cache provider such as Redis or those diverge per
-instance.
+**Shared storage.** Better Auth's secondary storage (`createAuthStorage`) is attached only when the application's default cache provider is shared (`caching.describe().sharing === 'shared'`, such as Redis). With a local cache, sessions, one-time values and revocations stay in the database, so every instance sees the same ones. `session.storeSessionInDatabase: true` keeps sessions in the database beside a shared cache. A multi-instance deployment still needs a shared cache for rate-limit counters, which are otherwise counted per instance.
+
+**Client addresses.** `Auth.handler` replaces the request's `advanced.ipAddress.ipAddressHeaders` (`x-forwarded-for` by default) with the one address resolved from the transport peer before Better Auth reads it, so its rate limits and a session's IP address use the real client. A forwarded address counts only behind `advanced.ipAddress.trustedProxies`, which must list IP addresses or CIDR ranges; anything else stops startup.
+
+**Session cache.** With `session.cookieCache.enabled`, `Auth.getSession()` and `/api/auth/update-user` still read the stored session, so a revoked session cannot keep a cached cookie alive. OAuth tokens are encrypted at rest unless `account.encryptOAuthTokens: false`; tokens stored in plain text before remain readable.
 
 **Logs.** Never log passwords, session tokens, verification values, tickets,
 or OAuth tokens; log user ids, request ids, and outcomes. Return stable

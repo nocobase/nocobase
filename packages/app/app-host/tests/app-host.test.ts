@@ -64,7 +64,7 @@ it('dispatches non-asset requests to the embedded server with the app mount stri
 
       export function createServer(scope) {
         return {
-          async fetch(request) {
+          async fetch(request, env) {
             const url = new URL(request.url);
             if (url.pathname === "/") {
               const html = await readFile(path.join(scope.clientDir, "index.html"), "utf8");
@@ -90,6 +90,7 @@ it('dispatches non-asset requests to the embedded server with the app mount stri
               clientDir: scope.clientDir,
               pathname: url.pathname,
               search: url.search,
+              clientAddress: env.clientAddress,
             });
           },
         };
@@ -121,6 +122,7 @@ it('dispatches non-asset requests to the embedded server with the app mount stri
     assetsBasePath: '/customer/assets',
     pathname: '/api/hello',
     search: '?x=1',
+    clientAddress: '127.0.0.1',
   });
 
   const redirect = await fetch(

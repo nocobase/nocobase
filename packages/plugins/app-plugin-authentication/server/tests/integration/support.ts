@@ -38,6 +38,11 @@ export async function createAuthTestDatabase(
     readonly underscored: boolean;
   },
   migrations: readonly MigrationSource[] = [],
+  /**
+   * Apply the migrations through this one in a batch of their own and the later ones in a second batch, so a test can
+   * roll the later ones back and apply them again as an upgrade of existing data.
+   */
+  upgradeAfter?: string,
 ): Promise<AuthTestDatabase> {
   const databases = await provisionTestDatabases();
   const database = createDatabaseManager({
@@ -57,10 +62,12 @@ export async function createAuthTestDatabase(
     }
   };
   try {
-    await createMigrator({
+    const migrator = createMigrator({
       database,
       sources: [...authenticationMigrations, ...migrations],
-    }).latest();
+    });
+    if (upgradeAfter) await migrator.upTo(upgradeAfter);
+    await migrator.latest();
   } catch (error) {
     await destroy();
     throw error;
@@ -73,10 +80,13 @@ export async function createAuthFixture(
   naming?: { readonly underscored: boolean },
   /** Migrations an application adds for the Better Auth plugins it enables, such as the `deviceCode` table. */
   migrations: readonly MigrationSource[] = [],
+  /** See `createAuthTestDatabase()`. */
+  upgradeAfter?: string,
 ) {
   const { database, destroy } = await createAuthTestDatabase(
     naming,
     migrations,
+    upgradeAfter,
   );
   const caching = createCaching();
   const connection = database.connection();

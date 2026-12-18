@@ -160,3 +160,89 @@ describeMigration('202610020101_add_user_kind', {
     ).not.toContain('kind');
   },
 });
+
+const disabledBeforeUpgrade = new Date('2026-12-01T08:30:00.000Z');
+const timeOf = (value: unknown) => new Date(value as string | Date).getTime();
+
+describeMigration('202612180003_add_user_last_disabled_at', {
+  sources: authenticationMigrations,
+  before: async ({ connection }) => {
+    const now = new Date();
+    await connection.query
+      .insertInto('user')
+      .values([
+        {
+          id: 'active',
+          name: 'Active',
+          email: 'active@example.com',
+          emailVerified: false,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: 'disabled',
+          name: 'Disabled',
+          email: 'disabled@example.com',
+          emailVerified: false,
+          disabledAt: disabledBeforeUpgrade,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ])
+      .execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('user').toHaveField('lastDisabledAt');
+    // An account still disabled keeps its disabling time once enabled again.
+    const rows = await connection.query
+      .selectFrom('user')
+      .select(['id', 'disabledAt', 'lastDisabledAt'])
+      .orderBy('id')
+      .execute();
+    expect(
+      rows.map((row) => ({
+        id: row.id,
+        disabledAt: row.disabledAt == null ? null : timeOf(row.disabledAt),
+        lastDisabledAt:
+          row.lastDisabledAt == null ? null : timeOf(row.lastDisabledAt),
+      })),
+    ).toEqual([
+      { id: 'active', disabledAt: null, lastDisabledAt: null },
+      {
+        id: 'disabled',
+        disabledAt: disabledBeforeUpgrade.getTime(),
+        lastDisabledAt: disabledBeforeUpgrade.getTime(),
+      },
+    ]);
+  },
+  down: async ({ connection, expectCollection }) => {
+    await expectCollection('user').not.toHaveField('lastDisabledAt');
+    // Earlier fields and their data stay.
+    await expectCollection('user').toHaveField('disabledAt');
+    await expectCollection('user').toHaveField('kind');
+    expect(
+      (await connection.collections.get('user'))?.fields?.map(
+        (field) => field.name,
+      ),
+    ).not.toContain('lastDisabledAt');
+    const rows = await connection.query
+      .selectFrom('user')
+      .select(['id', 'email', 'disabledAt'])
+      .orderBy('id')
+      .execute();
+    expect(
+      rows.map((row) => ({
+        id: row.id,
+        email: row.email,
+        disabledAt: row.disabledAt == null ? null : timeOf(row.disabledAt),
+      })),
+    ).toEqual([
+      { id: 'active', email: 'active@example.com', disabledAt: null },
+      {
+        id: 'disabled',
+        email: 'disabled@example.com',
+        disabledAt: disabledBeforeUpgrade.getTime(),
+      },
+    ]);
+  },
+});

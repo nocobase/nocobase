@@ -36,6 +36,11 @@ function: Audit logs
     "permission": true
   },
   {
+    "key": "audit.account-security",
+    "title": "An operator traces account security changes in the audit log",
+    "expected": "Signing in, including with a trailing slash in the address, requesting a password reset, changing an email, revoking sessions, linking or unlinking an account, and creating or revoking an API key each add an audit entry with its operation name and the affected user or API key ID; no password or API key value appears."
+  },
+  {
     "key": "audit.delivery-problem",
     "title": "An operator notices an audit destination that cannot keep up or write",
     "expected": "The user's requests still succeed. The application log shows, at most once a minute per destination, an error naming the destination with the number of failed writes and a code such as EACCES, TIMEOUT or UNKNOWN, and a warning with the number of dropped events; counts held back are logged when the minute ends or at shutdown, and no event content or error message appears."

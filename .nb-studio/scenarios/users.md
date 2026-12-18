@@ -98,19 +98,25 @@ function: User management
   {
     "key": "users.disable",
     "title": "An administrator disables a user",
-    "expected": "The account is shown as disabled and the user cannot start a new session.",
+    "expected": "The account is shown as disabled. The user cannot start a new session, and their open sessions, API keys and earlier password reset links stop working, including for changing their profile or password.",
     "permission": true
   },
   {
     "key": "users.enable",
     "title": "An administrator re-enables a disabled user",
-    "expected": "The account can sign in again.",
+    "expected": "The account can sign in again with its current password.",
     "permission": true
+  },
+  {
+    "key": "users.enable-reset-links",
+    "title": "A re-enabled user resets a forgotten password",
+    "expected": "A password reset link the user received before the account was disabled, including before an upgrade, shows that the link is invalid and leaves the password unchanged. A link requested after the account was re-enabled sets the new password, and only the new password signs in.",
+    "requires": ["mail"]
   },
   {
     "key": "users.reset-password",
     "title": "An administrator resets a user's password",
-    "expected": "The selected user can sign in using the newly set password.",
+    "expected": "The selected user can sign in using the newly set password, and a password reset link sent to them before the reset no longer changes the password.",
     "permission": true
   },
   {

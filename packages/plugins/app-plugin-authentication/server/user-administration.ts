@@ -433,7 +433,10 @@ class DefaultUserAdministrationService implements UserAdministrationService {
           ? {}
           : { name: requiredText(input.name, 'User name') }),
         ...(input.username === undefined ? {} : { username }),
-        ...(email === undefined ? {} : { email }),
+        // A new address has not been verified by its owner.
+        ...(email === undefined || email === currentUser.email
+          ? {}
+          : { email, emailVerified: false }),
       });
     } catch (error) {
       throwIdentityConflict(error);
@@ -444,10 +447,14 @@ class DefaultUserAdministrationService implements UserAdministrationService {
   async disable(userId: string): Promise<AdministratedUser> {
     await this.requireUser(userId);
     const context = await this.options.auth.administrationContext();
+    const now = new Date();
+    // `lastDisabledAt` survives enabling, so a reset link sent before now never works again, wherever it is kept.
     await context.internalAdapter.updateUser(userId, {
-      disabledAt: new Date(),
+      disabledAt: now,
+      lastDisabledAt: now,
     });
     await this.revokeSessions(userId);
+    await deletePendingVerifications(context, userId);
     return (await this.get(userId))!;
   }
 
@@ -489,6 +496,8 @@ class DefaultUserAdministrationService implements UserAdministrationService {
       });
     }
     await this.revokeSessions(userId);
+    // A reset link sent before the administrator set this password must not override it.
+    await deletePendingVerifications(context, userId);
   }
 
   async revokeSessions(userId: string): Promise<void> {
@@ -550,6 +559,10 @@ class DefaultUserAdministrationService implements UserAdministrationService {
             .deleteFrom('account')
             .where('userId', '=', row.id)
             .execute();
+          await auth.betterAuth(async (context) => {
+            await deletePendingVerifications(context, row.id);
+            await deletePluginCredentials(context, row.id);
+          });
           connection.afterCommit(async () => {
             await this.options.realtime?.disconnectUser(row.id);
           });
@@ -599,6 +612,52 @@ class DefaultUserAdministrationService implements UserAdministrationService {
         throw new UserAdministrationError(code, message);
       }
     }
+  }
+}
+
+/**
+ * Deletes the stored verification links of a user, such as unused password reset links. Links kept in a shared cache
+ * (secondary storage) cannot be found by user; they expire by themselves, and password reset refuses a disabled or
+ * deleted account and any link older than the current password.
+ */
+interface CredentialStore {
+  readonly adapter: {
+    deleteMany(input: {
+      model: string;
+      where: { field: string; value: string }[];
+    }): Promise<unknown>;
+  };
+  readonly tables?: Readonly<
+    Record<string, { readonly fields: Readonly<Record<string, unknown>> }>
+  >;
+}
+
+async function deletePendingVerifications(
+  context: CredentialStore,
+  userId: string,
+): Promise<void> {
+  // Absent from the schema while verifications live only in secondary storage.
+  if (!context.tables?.verification) return;
+  await context.adapter.deleteMany({
+    model: 'verification',
+    where: [{ field: 'value', value: userId }],
+  });
+}
+
+/** Better Auth plugin rows that let an account sign in, for the plugins the application enabled. */
+const PLUGIN_CREDENTIAL_MODELS = ['passkey', 'twoFactor', 'deviceCode'];
+
+async function deletePluginCredentials(
+  context: CredentialStore,
+  userId: string,
+): Promise<void> {
+  for (const model of PLUGIN_CREDENTIAL_MODELS) {
+    const table = context.tables?.[model];
+    if (!table || !('userId' in table.fields)) continue;
+    await context.adapter.deleteMany({
+      model,
+      where: [{ field: 'userId', value: userId }],
+    });
   }
 }
 

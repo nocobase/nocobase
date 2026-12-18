@@ -646,7 +646,7 @@ it('attributes native audit events without retaining credentials or duplicating 
       key: 'audit.operations.createApiKey',
     },
     actor,
-    targets: [{ collection: 'apikey', key: undefined }],
+    targets: [{ collection: 'apikey', key: nativeKey.id }],
   });
   const nativeDelete = await request(
     'POST',
@@ -663,7 +663,7 @@ it('attributes native audit events without retaining credentials or duplicating 
       key: 'audit.operations.revokeApiKey',
     },
     actor,
-    targets: [{ collection: 'apikey', key: undefined }],
+    targets: [{ collection: 'apikey', key: nativeKey.id }],
   });
   const signOut = await request('POST', '/api/auth/sign-out', {}, { cookie });
   if (signOut.status !== 200) throw new Error(await signOut.text());

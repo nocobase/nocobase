@@ -19,6 +19,7 @@ const fullRun = [
   'dev',
   'build',
   'start',
+  'deployed config set',
   'deployed config check',
   'dist retarget',
 ];
@@ -63,6 +64,15 @@ if (command === 'config') {
   // create-app leaves the application unconfigured and keeps the template's example for config init to build from.
   fs.writeFileSync(path.join(process.argv[4], 'config.example.yml'), 'auth:\\n  secret: replace-me\\n');
   if (process.argv.includes('--json')) console.log(JSON.stringify({ schemaVersion: 1, ok: true, command: 'create-app', status: 'success', result: { dependenciesInstalled: true }, warnings: [] }));
+} else if (command === 'config set' && process.cwd() === path.join(state, 'deploy', 'dist')) {
+  // The deployed copy starts on an empty database in production, which refuses the example administrator password.
+  fs.appendFileSync(path.join(state, 'commands'), 'deployed config set\\n');
+  if (process.env.APP_CONFIG_FILE !== path.join(state, 'deploy', 'config.yml')) throw new Error('The deployed password must go to the deployed config.yml');
+  const assignment = 'users.initialAdmin.password=SMOKE_INITIAL_ADMIN_PASSWORD';
+  if (!process.argv.includes('--from-env') || !process.argv.includes(assignment)) throw new Error('The password must be read from the environment');
+  const password = process.env.SMOKE_INITIAL_ADMIN_PASSWORD ?? '';
+  if (password.length < 16 || password === 'admin123' || process.argv.some((arg) => arg.includes(password))) throw new Error('A generated password must stay off the command line');
+  if (scenario === 'deploy-config-set-fails') process.exit(1);
 } else if (command === 'config check' && process.cwd() === path.join(state, 'deploy', 'dist')) {
   // The deployed archive checks its configuration with its own CLI before it is started.
   fs.appendFileSync(path.join(state, 'commands'), 'deployed config check\\n');
@@ -378,23 +388,42 @@ for (const [scenario, commands, error] of [
     'contains runtime configuration or data',
   ],
   [
+    'deploy-config-set-fails',
+    ['dev', 'build', 'start', 'deployed config set'],
+    'could not give the deployed archive an initial administrator password',
+  ],
+  [
     'deploy-config-check-fails',
-    ['dev', 'build', 'start', 'deployed config check'],
+    ['dev', 'build', 'start', 'deployed config set', 'deployed config check'],
     'pnpm nocobase config check failed in the deployed archive',
   ],
   [
     'standalone-exits',
-    ['dev', 'build', 'start', 'deployed config check'],
+    ['dev', 'build', 'start', 'deployed config set', 'deployed config check'],
     'the deployed archive exited before the application became ready',
   ],
   [
     'retarget-fails',
-    ['dev', 'build', 'start', 'deployed config check', 'dist retarget'],
+    [
+      'dev',
+      'build',
+      'start',
+      'deployed config set',
+      'deployed config check',
+      'dist retarget',
+    ],
     'Retargeting native modules for',
   ],
   [
     'retarget-leaves-binaries',
-    ['dev', 'build', 'start', 'deployed config check', 'dist retarget'],
+    [
+      'dev',
+      'build',
+      'start',
+      'deployed config set',
+      'deployed config check',
+      'dist retarget',
+    ],
     'Binaries for other platforms remain',
   ],
 ]) {
