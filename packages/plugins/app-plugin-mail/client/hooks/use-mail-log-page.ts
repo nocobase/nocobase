@@ -44,7 +44,8 @@ export function useReportLoading(
 
 /**
  * One page of a paged list, loaded whenever `load` (memoize it on its filters), the page or the page size changes, or
- * `reload` is called. A new `load` starts over on the first page. The last page stays shown while the next loads.
+ * `reload` is called. A new `load` starts over on the first page. The last page stays shown while the next loads, and
+ * none is shown once it fails.
  */
 export function useMailLogPage<T>(
   load: (page: number, pageSize: number) => Promise<MailOffsetPage<T>>,
@@ -90,9 +91,11 @@ export function useMailLogPage<T>(
     };
   }, [request, t]);
   const current = settled?.request === request ? settled : undefined;
+  // A page that failed shows no rows rather than those of the page before, which no longer match the filters or page.
+  const visible = current?.error ? undefined : shown;
   return {
-    items: shown?.items ?? [],
-    total: shown?.total ?? 0,
+    items: visible?.items ?? [],
+    total: visible?.total ?? 0,
     page: paging.page,
     pageSize: paging.pageSize,
     loading: !current,
@@ -133,8 +136,11 @@ export function useMailCursorLogPage<T>(
     readonly shown?: { readonly key: string; readonly hasNext: boolean };
   }>(() => ({ load, reached: new Map() }));
   if (known.load !== load) setKnown({ load, reached: new Map() });
+  // Only the latest request says what the shown page offers; an earlier one answering late is not about it.
+  const latestRequestRef = useRef(0);
   const byPage = useCallback(
     async (page: number, pageSize: number): Promise<MailOffsetPage<T>> => {
+      const requestId = ++latestRequestRef.current;
       let tokens = tokenMapsRef.current.get(load);
       if (!tokens) {
         tokens = new Map();
@@ -167,24 +173,25 @@ export function useMailCursorLogPage<T>(
       // The list ended before the page asked for: that page is empty now.
       const reachedEnd = from < page;
       const furthest = reachedEnd ? from : page + (result.nextCursor ? 1 : 0);
-      setKnown((current) =>
-        current.load === load
-          ? {
-              load,
-              reached: new Map(current.reached).set(
-                pageSize,
-                // Where the list ends now is known exactly; otherwise pages reached before stay reachable.
-                reachedEnd || !result.nextCursor
-                  ? furthest
-                  : Math.max(current.reached.get(pageSize) ?? 1, furthest),
-              ),
-              shown: {
-                key: `${pageSize}:${page}`,
-                hasNext: !reachedEnd && Boolean(result.nextCursor),
-              },
-            }
-          : current,
-      );
+      if (requestId === latestRequestRef.current)
+        setKnown((current) =>
+          current.load === load
+            ? {
+                load,
+                reached: new Map(current.reached).set(
+                  pageSize,
+                  // Where the list ends now is known exactly; otherwise pages reached before stay reachable.
+                  reachedEnd || !result.nextCursor
+                    ? furthest
+                    : Math.max(current.reached.get(pageSize) ?? 1, furthest),
+                ),
+                shown: {
+                  key: `${pageSize}:${page}`,
+                  hasNext: !reachedEnd && Boolean(result.nextCursor),
+                },
+              }
+            : current,
+        );
       return {
         items: reachedEnd ? [] : result.items,
         total: result.total ?? result.items.length,

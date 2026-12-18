@@ -295,6 +295,8 @@ const deDE: LocaleResource<typeof enUS> = {
     more: 'Weitere Aktionen',
     saveNote: 'Notiz speichern',
     todo: 'Zu tun',
+    hasAttachments: 'Hat Anhänge',
+    hasNote: 'Hat eine Notiz',
     markTodo: 'Markieren Sie, was zu tun ist',
     cancelTodo: 'To-Do-Markierung entfernen',
     completeTodo: 'Als abgeschlossen markieren',

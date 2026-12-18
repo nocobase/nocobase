@@ -279,7 +279,10 @@ export function MailMessageList({
                         variant='secondary'
                         aria-label={
                           labels.subjectCount?.(subjectCount) ??
-                          `${subjectCount} messages in this conversation`
+                          t('workspace.conversation', {
+                            count: subjectCount,
+                            defaultValue: `${subjectCount} messages in this conversation`,
+                          })
                         }
                       >
                         {subjectCount}
@@ -287,19 +290,25 @@ export function MailMessageList({
                     ) : null}
                     {message.hasAttachments ? (
                       <Paperclip
-                        aria-label='Has attachments'
+                        aria-label={t('workspace.hasAttachments', {
+                          defaultValue: 'Has attachments',
+                        })}
                         className='size-3.5 shrink-0 text-muted-foreground'
                       />
                     ) : null}
                     {message.note ? (
                       <StickyNote
-                        aria-label='Has note'
+                        aria-label={t('workspace.hasNote', {
+                          defaultValue: 'Has note',
+                        })}
                         className='size-3.5 shrink-0 text-muted-foreground'
                       />
                     ) : null}
                     {message.todo ? (
                       <CheckSquare2
-                        aria-label='To do'
+                        aria-label={t('workspace.todo', {
+                          defaultValue: 'To do',
+                        })}
                         className='size-3.5 shrink-0 text-primary'
                       />
                     ) : null}

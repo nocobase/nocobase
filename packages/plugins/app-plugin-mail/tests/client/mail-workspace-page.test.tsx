@@ -55,6 +55,7 @@ const mail = vi.hoisted(() => ({
   updateMessageLabels: vi.fn(),
   createLabel: vi.fn(),
   moveMessage: vi.fn(),
+  retryMessageContent: vi.fn(),
   uploadAttachment: vi.fn(),
 }));
 
@@ -937,6 +938,76 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     },
   );
 
+  it('shows the attachments of a body a retry downloads', async () => {
+    const deferred = {
+      ...createUnreadMessage('deferred-forward'),
+      read: true,
+      replyTo: [],
+      text: undefined,
+      contentStatus: 'deferred',
+    };
+    const loaded = {
+      ...deferred,
+      contentStatus: 'complete',
+      text: 'Full body',
+      hasAttachments: true,
+      attachments: [
+        {
+          id: 'file',
+          messageId: 'deferred-forward',
+          providerAttachmentId: 'file',
+          fileName: 'invoice.pdf',
+          contentType: 'application/pdf',
+          size: 3,
+          inline: false,
+        },
+      ],
+    };
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [deferred] }));
+    mail.getMessage.mockResolvedValue(deferred);
+    mail.retryMessageContent.mockResolvedValue(loaded);
+    await renderPage(<MailWorkspacePage />);
+    await user.click(
+      await screen.findByRole('button', { name: /deferred-forward/ }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Load message body' }),
+    );
+    expect(await screen.findByText('Full body')).toBeInTheDocument();
+    expect(await screen.findByText('invoice.pdf')).toBeInTheDocument();
+  });
+
+  it('loads a deferred body before forwarding it', async () => {
+    const deferred = {
+      ...createUnreadMessage('deferred-forward'),
+      read: true,
+      replyTo: [],
+      text: undefined,
+      contentStatus: 'deferred',
+    };
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [deferred] }));
+    mail.getMessage.mockResolvedValue(deferred);
+    mail.retryMessageContent.mockResolvedValue({
+      ...deferred,
+      contentStatus: 'complete',
+      text: 'Full body',
+    });
+    await renderPage(<MailWorkspacePage />);
+    await user.click(
+      await screen.findByRole('button', { name: /deferred-forward/ }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Forward' }));
+    await waitFor(() =>
+      expect(
+        screen.getByTitle('Forwarded message').getAttribute('srcdoc'),
+      ).toContain('Full body'),
+    );
+    expect(mail.retryMessageContent).toHaveBeenCalledExactlyOnceWith(
+      'account-1',
+      'deferred-forward',
+    );
+  });
+
   it.each([true, false])(
     'replies to Reply-To with a From fallback: %s',
     async (hasReplyTo) => {
@@ -983,57 +1054,78 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     },
   );
 
-  it('includes copied reply images in the outgoing attachments without forwarding ordinary files', async () => {
-    const message = {
-      ...createUnreadMessage('image-reply'),
-      read: true,
-      replyTo: [],
-      from: { address: 'sender@example.com' },
-      html: '<p>Original body</p><img src="cid:logo">',
-      attachments: [
-        {
-          id: 'logo',
-          messageId: 'image-reply',
-          providerAttachmentId: 'logo',
-          fileName: 'logo.png',
-          contentType: 'image/png',
-          size: 3,
-          inline: true,
-          contentId: 'logo',
-        },
-      ],
-    };
-    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
-    mail.getMessage.mockResolvedValue(message);
-    mail.downloadAttachment.mockResolvedValue(new Response('png').body);
-    mail.uploadAttachment.mockResolvedValue({
-      id: 'reply-image',
-      fileName: 'logo.png',
-      contentType: 'image/png',
-      size: 3,
-      expiresAt: '',
-    });
-    await renderPage(<MailWorkspacePage />);
-    await user.click(
-      await screen.findByRole('button', { name: /image-reply/ }),
-    );
-    await user.click(await screen.findByRole('button', { name: 'Reply' }));
-    const editor = await screen.findByLabelText('Message body');
-    seedRichTextHtml(editor, '<p>My reply</p>');
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
-    );
-    await user.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() =>
-      expect(mail.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attachmentIds: ['reply-image'],
-          replyBodyIncluded: true,
-          html: expect.stringContaining('cid:nocobase-reply-image@mail.inline'),
-        }),
-      ),
-    );
-  });
+  it.each([
+    ['includes', false],
+    ['leaves out', true],
+  ])(
+    '%s copied reply images in the outgoing attachments when the quote is removed: %s',
+    async (_name, removeQuote) => {
+      const message = {
+        ...createUnreadMessage('image-reply'),
+        read: true,
+        replyTo: [],
+        from: { address: 'sender@example.com' },
+        html: '<p>Original body</p><img src="cid:logo">',
+        attachments: [
+          {
+            id: 'logo',
+            messageId: 'image-reply',
+            providerAttachmentId: 'logo',
+            fileName: 'logo.png',
+            contentType: 'image/png',
+            size: 3,
+            inline: true,
+            contentId: 'logo',
+          },
+        ],
+      };
+      mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
+      mail.getMessage.mockResolvedValue(message);
+      mail.downloadAttachment.mockResolvedValue(new Response('png').body);
+      mail.uploadAttachment.mockResolvedValue({
+        id: 'reply-image',
+        fileName: 'logo.png',
+        contentType: 'image/png',
+        size: 3,
+        expiresAt: '',
+      });
+      await renderPage(<MailWorkspacePage />);
+      await user.click(
+        await screen.findByRole('button', { name: /image-reply/ }),
+      );
+      await user.click(await screen.findByRole('button', { name: 'Reply' }));
+      const editor = await screen.findByLabelText('Message body');
+      seedRichTextHtml(editor, '<p>My reply</p>');
+      if (removeQuote) {
+        await user.click(
+          screen.getByRole('button', { name: 'Remove quoted content' }),
+        );
+        // The quote's image does not turn into an ordinary attachment.
+        expect(
+          screen.queryByRole('button', { name: 'Remove logo.png' }),
+        ).not.toBeInTheDocument();
+      }
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
+      );
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() =>
+        expect(mail.sendMessage).toHaveBeenCalledWith(
+          expect.objectContaining(
+            removeQuote
+              ? { attachmentIds: [], html: '<p>My reply</p>' }
+              : {
+                  attachmentIds: ['reply-image'],
+                  replyBodyIncluded: true,
+                  html: expect.stringContaining(
+                    'cid:nocobase-reply-image@mail.inline',
+                  ),
+                },
+          ),
+        ),
+      );
+    },
+  );
 
   it('marks opened unread mail as read and immediately invalidates the unread badge', async () => {
     const message = createUnreadMessage('opened');
@@ -1865,6 +1957,43 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
   });
 
+  it('keeps the loaded Providers and labels when a later refresh cannot load them, and applies only the latest refresh', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(0);
+    mail.listLabels.mockResolvedValue([
+      { id: 'label-1', name: 'Customer', color: 'blue' },
+    ]);
+    await renderPage(<MailWorkspacePage />);
+    const compose = await screen.findByRole('button', { name: 'Compose' });
+    await waitFor(() => expect(compose).toBeEnabled());
+    expect(screen.getAllByText('Customer').length).toBeGreaterThan(0);
+
+    // A slow refresh is overtaken by a later one that fails to load Providers and labels.
+    let finishSlow!: (value: unknown) => void;
+    mail.listAccounts.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSlow = resolve;
+        }),
+    );
+    mail.listProviders.mockRejectedValue(new Error('providers unavailable'));
+    mail.listLabels.mockRejectedValue(new Error('labels unavailable'));
+    vi.setSystemTime(30_000);
+    await act(async () => {
+      fireEvent.focus(window);
+    });
+    vi.setSystemTime(60_000);
+    await act(async () => {
+      fireEvent.focus(window);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('labels unavailable'),
+    );
+    await act(async () => finishSlow([]));
+    expect(compose).toBeEnabled();
+    expect(screen.getAllByText('Customer').length).toBeGreaterThan(0);
+  });
+
   it('shows the standard folders and custom folders for a selected account', async () => {
     mail.listFolders.mockResolvedValue([
       {
@@ -2674,24 +2803,49 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
   });
 
-  it('closes immediately and flushes the draft in the background without a confirmation', async () => {
-    const user = userEvent.setup();
-    await renderPage(<MailWorkspacePage />);
-    const compose = await screen.findByRole('button', { name: 'Compose' });
-    await waitFor(() => expect(compose).toBeEnabled());
-    await user.click(compose);
-    await setFormValue(await screen.findByLabelText('To'), 'draft@example.com');
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByLabelText('To')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('dialog', { name: 'Close this message?' }),
-    ).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(mail.saveDraft).toHaveBeenCalledWith(
-        expect.objectContaining({ to: [{ address: 'draft@example.com' }] }),
-      ),
-    );
-  });
+  it.each([
+    ['its sender is known', false],
+    ['its senders are still loading', true],
+  ])(
+    'closes immediately and flushes the draft in the background without a confirmation when %s',
+    async (_name, sendersPending) => {
+      const user = userEvent.setup();
+      let releaseSenders = (): void => {};
+      if (sendersPending) {
+        const identities = mail.listIdentities.getMockImplementation()!;
+        const released = new Promise<void>((resolve) => {
+          releaseSenders = resolve;
+        });
+        mail.listIdentities.mockImplementation(async (accountId: string) => {
+          await released;
+          return identities(accountId);
+        });
+      }
+      await renderPage(<MailWorkspacePage />);
+      const compose = await screen.findByRole('button', { name: 'Compose' });
+      await waitFor(() => expect(compose).toBeEnabled());
+      await user.click(compose);
+      await setFormValue(
+        await screen.findByLabelText('To'),
+        'draft@example.com',
+      );
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByLabelText('To')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('dialog', { name: 'Close this message?' }),
+      ).not.toBeInTheDocument();
+      releaseSenders();
+      await waitFor(() =>
+        expect(mail.saveDraft).toHaveBeenCalledWith(
+          expect.objectContaining({
+            identityId: 'identity-1',
+            to: [{ address: 'draft@example.com' }],
+          }),
+        ),
+      );
+      expect(mail.saveDraft).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('binds current record values when applying a template', async () => {
     mail.listTemplates.mockResolvedValue([
@@ -2751,50 +2905,61 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
   });
 
-  it('removes inline attachment references when the image is deleted from the body', async () => {
-    await renderPage(<MailWorkspacePage />);
-    const compose = await screen.findByRole('button', { name: 'Compose' });
-    // Compose is rendered before account and provider metadata enables it.
-    await waitFor(() => expect(compose).toBeEnabled());
-    await user.click(compose);
-    await setFormValue(
-      await screen.findByLabelText('To'),
-      'recipient@example.com',
-    );
-    await setFormValue(screen.getByLabelText('Subject'), 'Inline image');
-    const file = new File(['image'], 'inline.png', { type: 'image/png' });
-    const input = await waitFor(() => {
-      const candidate = document.querySelector(
-        'input[accept="image/png,image/jpeg,image/gif,image/webp"]',
+  it.each([
+    ['drops', false],
+    ['keeps', true],
+  ])(
+    '%s the inline attachment of an image deleted from the body, when undo restores it: %s',
+    async (_name, undo) => {
+      await renderPage(<MailWorkspacePage />);
+      const compose = await screen.findByRole('button', { name: 'Compose' });
+      // Compose is rendered before account and provider metadata enables it.
+      await waitFor(() => expect(compose).toBeEnabled());
+      await user.click(compose);
+      await setFormValue(
+        await screen.findByLabelText('To'),
+        'recipient@example.com',
       );
-      expect(candidate).toBeInstanceOf(HTMLInputElement);
-      return candidate as HTMLInputElement;
-    });
-    await user.upload(input, file);
-    await waitFor(() =>
-      expect(screen.getByAltText('inline.png')).toHaveAttribute(
-        'src',
-        '/api/mail/attachments/attachment-1',
-      ),
-    );
-    expect(
-      screen.queryByRole('button', { name: 'Remove report.txt' }),
-    ).not.toBeInTheDocument();
-    const editor = screen.getByLabelText('Message body');
-    seedRichTextHtml(editor, '<p>Remaining text</p>');
-    expect(
-      screen.queryByRole('button', { name: 'Remove report.txt' }),
-    ).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() =>
-      expect(mail.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attachmentIds: [],
-          html: '<p>Remaining text</p>',
-        }),
-      ),
-    );
-  });
+      await setFormValue(screen.getByLabelText('Subject'), 'Inline image');
+      const file = new File(['image'], 'inline.png', { type: 'image/png' });
+      const input = await waitFor(() => {
+        const candidate = document.querySelector(
+          'input[accept="image/png,image/jpeg,image/gif,image/webp"]',
+        );
+        expect(candidate).toBeInstanceOf(HTMLInputElement);
+        return candidate as HTMLInputElement;
+      });
+      await user.upload(input, file);
+      await waitFor(() =>
+        expect(screen.getByAltText('inline.png')).toHaveAttribute(
+          'src',
+          '/api/mail/attachments/attachment-1',
+        ),
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Remove report.txt' }),
+      ).not.toBeInTheDocument();
+      const editor = screen.getByLabelText('Message body');
+      const withImage = editor.innerHTML;
+      seedRichTextHtml(editor, '<p>Remaining text</p>');
+      expect(
+        screen.queryByRole('button', { name: 'Remove report.txt' }),
+      ).not.toBeInTheDocument();
+      // Undo puts the image back as it was in the editor.
+      if (undo) seedRichTextHtml(editor, withImage);
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() =>
+        expect(mail.sendMessage).toHaveBeenCalledWith(
+          expect.objectContaining({
+            attachmentIds: undo ? ['attachment-1'] : [],
+            html: undo
+              ? expect.stringContaining('cid:')
+              : '<p>Remaining text</p>',
+          }),
+        ),
+      );
+    },
+  );
 
   it('previews an uploaded inline image and sends image-only HTML with its attachment', async () => {
     await renderPage(<MailWorkspacePage />);
@@ -3155,6 +3320,22 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         'nocobase:mail:last-compose-account:v1:user-1',
       ),
     ).toBe('account-3');
+    // The messages left behind the other senders keep their edits as drafts.
+    await waitFor(() =>
+      expect(mail.saveDraft).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: 'account-1',
+          subject: 'First draft',
+          attachmentIds: ['attachment-1'],
+        }),
+      ),
+    );
+    expect(mail.saveDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountId: 'account-2',
+        subject: 'Second draft',
+      }),
+    );
   });
 
   it('keeps available senders when another account fails and excludes inactive or receive-only accounts', async () => {
@@ -3809,6 +3990,40 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
+  it('deletes a row on the current page without leaving the page or closing another open conversation', async () => {
+    const open = { ...createUnreadMessage('open-mail'), read: true };
+    const other = { ...createUnreadMessage('other-mail'), read: true };
+    mail.listConversations
+      .mockResolvedValueOnce(
+        rowsPage({
+          items: [createUnreadMessage('first-page')],
+          nextCursor: 'page-2',
+        }),
+      )
+      .mockResolvedValue(rowsPage({ items: [open, other] }));
+    mail.getMessage.mockResolvedValue(open);
+    await renderPage(<MailWorkspacePage />);
+    await screen.findByRole('button', { name: /first-page/ });
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await user.click(await screen.findByRole('button', { name: /open-mail/ }));
+    await screen.findByText('Body open-mail');
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [open] }));
+    const row = screen
+      .getByRole('button', { name: /other-mail/ })
+      .closest<HTMLElement>('[data-slot="mail-message-row"]')!;
+    await user.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /other-mail/ }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(mail.listConversations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageToken: 'page-2' }),
+    );
+    expect(screen.getByText('Page 2')).toBeVisible();
+    expect(screen.getByText('Body open-mail')).toBeInTheDocument();
+  });
+
   it('filters by participant from the Filter popover, shows it as a removable chip and clears the search', async () => {
     await renderPage(<MailWorkspacePage />);
     const search = await screen.findByRole('textbox', { name: 'Search mail' });
@@ -3923,6 +4138,26 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         await new Promise((resolve) => setTimeout(resolve, 350));
       });
       expect(mail.listManagedMessages).toHaveBeenCalledTimes(calls);
+      // The subject search still applies while the participant waits to be corrected.
+      await user.type(
+        screen.getByRole('textbox', { name: 'Subject keyword' }),
+        'renewal',
+      );
+      await waitFor(() =>
+        expect(mail.listManagedMessages).toHaveBeenLastCalledWith(
+          expect.objectContaining({ q: 'renewal' }),
+        ),
+      );
+      expect(mail.listManagedMessages.mock.lastCall![0]).not.toHaveProperty(
+        'participant',
+      );
+      // A list that fails to load shows no rows from before.
+      mail.listManagedMessages.mockRejectedValueOnce(
+        new Error('Team mail down'),
+      );
+      await user.click(screen.getByRole('checkbox', { name: 'Starred only' }));
+      expect(await screen.findByText('Team mail down')).toBeInTheDocument();
+      expect(screen.queryAllByRole('button', { name: 'one' })).toEqual([]);
 
       await user.click(screen.getByRole('button', { name: 'Reset filters' }));
       await waitFor(() =>
@@ -4071,6 +4306,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
             cc: [{ address: 'carol@example.com' }],
             folderIds: ['INBOX'],
             contentStatus: id === 'two' ? 'deferred' : 'complete',
+            html:
+              id === 'one'
+                ? '<p>Body one</p><img src="cid:logo" alt="Logo">'
+                : undefined,
             attachments: [
               {
                 id: `${id}-file`,
@@ -4080,6 +4319,25 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
                 contentType: 'application/pdf',
                 size: 2048,
                 inline: false,
+              },
+              {
+                id: `${id}-logo`,
+                messageId: id,
+                providerAttachmentId: 'provider-logo',
+                fileName: 'logo.png',
+                contentType: 'image/png',
+                size: 64,
+                inline: true,
+                contentId: 'logo',
+              },
+              {
+                id: `${id}-terms`,
+                messageId: id,
+                providerAttachmentId: 'provider-terms',
+                fileName: 'terms.pdf',
+                contentType: 'application/pdf',
+                size: 1024,
+                inline: true,
               },
             ],
           }),
@@ -4115,7 +4373,17 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       await user.click(row!);
 
       const sheet = await screen.findByRole('dialog', { name: 'one' });
-      expect(await within(sheet).findByText('Body one')).toBeInTheDocument();
+      // Another member's inline images load through the management API, and an inline PDF stays downloadable.
+      const body = await within(sheet).findByTitle<HTMLIFrameElement>('one');
+      expect(body.srcdoc).toContain(
+        '/api/mail/management/accounts/account-1/messages/one/attachments/one-logo',
+      );
+      expect(
+        within(sheet).getByRole('button', { name: 'Download terms.pdf' }),
+      ).toBeInTheDocument();
+      expect(
+        within(sheet).queryByRole('button', { name: 'Download logo.png' }),
+      ).not.toBeInTheDocument();
       expect(
         within(sheet).getByText('Bob <bob@example.com>'),
       ).toBeInTheDocument();

@@ -31,8 +31,15 @@ import {
 import { MailWorkspaceComposer } from '../../client/components/mail-workspace-composer.js';
 import { MailComposer } from '../../client/components/mail-composer.js';
 import { useMailComposer } from '../../client/hooks/use-mail-composer.js';
-import { readPendingDeliveries } from '../../client/lib/mail-pending-delivery.js';
-import { defaultScheduleTime } from '../../client/lib/mail-schedule.js';
+import {
+  readPendingDeliveries,
+  writePendingDelivery,
+} from '../../client/lib/mail-pending-delivery.js';
+import {
+  defaultScheduleTime,
+  isPastDay,
+  isPastSchedule,
+} from '../../client/lib/mail-schedule.js';
 import locales from '../../client/locales/index.js';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 
@@ -258,6 +265,8 @@ describe('Mail composer completion through the actual hook', () => {
       subject: 'Plain',
       html: '<p>Plain body</p>',
     });
+    // The replaced template's image does not stay behind as an ordinary attachment.
+    expect(result.current.composeAttachments).toEqual([]);
   });
   it('retains the existing separate-send deduplication before its recipient limit', async () => {
     const initial = request();
@@ -621,6 +630,69 @@ describe('Mail composer completion through the actual hook', () => {
     expect(defaultScheduleTime(new Date(2026, 4, 7), day(14, 10))).toBe(
       '09:00',
     );
+    // Once 23:59 has come, the day has no time left to offer.
+    expect(isPastDay(day(0, 0), day(23, 58))).toBe(false);
+    expect(isPastDay(day(0, 0), day(23, 59))).toBe(true);
+  });
+
+  it.each([
+    ['', false],
+    ['2099-01-01T09:00', false],
+    ['2020-01-01T09:00', true],
+    ['not a time', true],
+  ])('treats the send time %j as passed: %s', (value, passed) => {
+    expect(isPastSchedule(value)).toBe(passed);
+  });
+
+  it('keeps the composer open and editable when its send time cannot be read', async () => {
+    const onComplete = vi.fn<MailComposerProps['onComplete']>();
+    const view = await mountComposer(props({ onComplete }));
+    act(() =>
+      view.result.current.setComposer((current) =>
+        current ? { ...current, scheduledAt: 'not a time' } : current,
+      ),
+    );
+    act(() => view.result.current.sendComposer());
+    expect(view.result.current.error).toBe('Choose a send time in the future.');
+    expect(view.result.current.sending).toBe(false);
+    expect(mail.sendMessage).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('sends without the pending record a full browser storage refuses, after removing expired records', async () => {
+    const week = 7 * 24 * 60 * 60 * 1_000;
+    const write = (key: string, savedAt: number) =>
+      writePendingDelivery(
+        {
+          accountId: 'account-1',
+          mode: 'normal',
+          input: { ...request().value, idempotencyKey: key } as never,
+        },
+        savedAt,
+      );
+    write('old', Date.now() - week - 1);
+    write('recent', Date.now() - 1_000);
+    expect(readPendingDeliveries(['account-1'])).toHaveLength(2);
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('Full', 'QuotaExceededError');
+      });
+    const onComplete = vi.fn<MailComposerProps['onComplete']>();
+    try {
+      const view = await mountComposer(props({ onComplete }));
+      act(() => view.result.current.sendComposer());
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    } finally {
+      setItem.mockRestore();
+    }
+    expect(onComplete.mock.calls[0]![0]).toBe('accepted');
+    expect(mail.sendMessage).toHaveBeenCalledTimes(1);
+    expect(
+      readPendingDeliveries(['account-1']).map(
+        (item) => item.input.idempotencyKey,
+      ),
+    ).toEqual(['recent']);
   });
 
   it.each(['accepted', 'failed', 'unknown', 'partial'] as const)(
@@ -811,6 +883,32 @@ describe('Mail composer completion through the actual hook', () => {
     expect(onCompletionError).not.toHaveBeenCalled();
     expect(mail.sendMessage).toHaveBeenCalledTimes(1);
     expect(readPendingDeliveries(['account-1'])).toEqual([]);
+  });
+
+  it('shows a save that finished during a refused send as saved', async () => {
+    const saving = deferred<MailMessage>();
+    mail.saveDraft.mockReturnValue(saving.promise);
+    const sending = deferred<MailSubmissionView>();
+    mail.sendMessage.mockReturnValue(sending.promise);
+    const view = await mountComposer(props());
+    act(() => view.result.current.saveComposer());
+    expect(view.result.current.draftSaveStatus).toBe('saving');
+    act(() => view.result.current.sendComposer());
+    await act(async () => saving.resolve(draft()));
+    await act(async () =>
+      sending.reject(
+        new ApiClientError('Request refused', {
+          status: 400,
+          reason: 'INVALID_INPUT',
+          domain: 'mail',
+          method: 'POST',
+          path: '/api/mail/send',
+        }),
+      ),
+    );
+    await waitFor(() => expect(view.result.current.sending).toBe(false));
+    expect(view.result.current.composer).toBeDefined();
+    expect(view.result.current.draftSaveStatus).toBe('saved');
   });
 
   it('reports an explicit saved draft separately, without treating it as a submitted send', async () => {

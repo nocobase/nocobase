@@ -289,6 +289,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     more: 'その他のアクション',
     saveNote: 'メモを保存する',
     todo: 'やるべきこと',
+    hasAttachments: '添付ファイルあり',
+    hasNote: 'メモあり',
     markTodo: 'やるべきこととしてマークを付ける',
     cancelTodo: 'ToDoマークを削除する',
     completeTodo: '完了としてマークを付ける',

@@ -296,6 +296,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     more: 'Mais ações',
     saveNote: 'Salvar nota',
     todo: 'Fazer',
+    hasAttachments: 'Tem anexos',
+    hasNote: 'Tem nota',
     markTodo: 'Marque como fazer',
     cancelTodo: 'Remover marca de tarefas',
     completeTodo: 'Marcar como concluído',

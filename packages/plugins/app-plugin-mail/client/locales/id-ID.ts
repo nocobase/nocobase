@@ -289,6 +289,8 @@ const idID: LocaleResource<typeof enUS> = {
     more: 'Lebih banyak tindakan',
     saveNote: 'Simpan catatan',
     todo: 'Yang harus dilakukan',
+    hasAttachments: 'Memiliki lampiran',
+    hasNote: 'Memiliki catatan',
     markTodo: 'Tandai apa yang harus dilakukan',
     cancelTodo: 'Hapus tanda agenda',
     completeTodo: 'Tandai sudah selesai',

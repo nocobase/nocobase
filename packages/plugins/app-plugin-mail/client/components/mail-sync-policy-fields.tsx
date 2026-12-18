@@ -57,13 +57,12 @@ export function MailSyncPolicyFields({
         <PopoverContent align='start' className='w-auto p-0'>
           <MailCalendar
             mode='single'
+            required
+            defaultMonth={selected}
             locale={locale}
             selected={selected}
-            onSelect={(date) => {
-              onChange({
-                ...value,
-                receivedAfter: date ? format(date, 'yyyy-MM-dd') : '',
-              });
+            onSelect={(date: Date) => {
+              onChange({ ...value, receivedAfter: format(date, 'yyyy-MM-dd') });
               setOpen(false);
             }}
           />

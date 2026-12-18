@@ -286,6 +286,8 @@ const ownEnUS = {
     more: 'More actions',
     saveNote: 'Save note',
     todo: 'To do',
+    hasAttachments: 'Has attachments',
+    hasNote: 'Has note',
     markTodo: 'Mark as to do',
     cancelTodo: 'Remove to-do mark',
     completeTodo: 'Mark as completed',

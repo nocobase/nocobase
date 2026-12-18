@@ -295,6 +295,8 @@ const esES: LocaleResource<typeof enUS> = {
     more: 'Más acciones',
     saveNote: 'Guardar nota',
     todo: 'Para hacer',
+    hasAttachments: 'Tiene archivos adjuntos',
+    hasNote: 'Tiene nota',
     markTodo: 'Marcar como hacer',
     cancelTodo: 'Eliminar marca de tarea pendiente',
     completeTodo: 'Marcar como completado',
