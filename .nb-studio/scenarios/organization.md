@@ -5,6 +5,11 @@ function: Organization departments and members
 ```json
 [
   {
+    "key": "organization.preserve-legacy-directory",
+    "title": "An administrator upgrades an application that already uses Organization",
+    "expected": "The guide identifies Organization as deprecated, and the existing Organization pages still show the same departments and member assignments after the template upgrade."
+  },
+  {
     "key": "organization.default-enabled",
     "title": "An administrator installs and registers Organization in a new application created from the Default template",
     "expected": "A newly created Default application does not preinstall or enable Organization; after installing and registering @nocobase/app-plugin-organization, System settings shows Organization with Departments and Members, the department tree is empty with a prompt to create the root, every existing account is listed under No department, and Users offers no Delete action.",

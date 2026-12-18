@@ -1,6 +1,8 @@
 # Organization
 
-Organization manages departments, department managers and the memberships of existing NocoBase users. The Default template does not preinstall or enable it: install and register `@nocobase/app-plugin-organization` on demand when an application needs departments, members or department-based access control. Once registered, it adds System settings › Organization with the Departments and Members pages, and the OpenAPI document lists its endpoints under `/api/organization`.
+> **Deprecated.** Maintain existing Organization applications with this guide. For new directories use `@nocobase/app-plugin-department` when available. Keep existing data and registrations during template upgrades. Never enable both plugins together. Switching requires a separate cutover. No automatic uninstall or migration runs.
+
+Organization manages departments, department managers and the memberships of existing NocoBase users. The Default template does not preinstall or enable it: preserve the explicit registration when maintaining an existing application. Once registered, it adds System settings › Organization with the Departments and Members pages, and the OpenAPI document lists its endpoints under `/api/organization`.
 
 ## Adding it to an application
 
