@@ -4,8 +4,8 @@ description: Use when integrating the NocoBase 3 Mail plugin into an application
 argument-hint: "[action: inspect|configure|integrate|send|diagnose] [target]"
 allowed-tools: Read, Grep, Glob, Bash
 owner: mail-plugin-team
-version: 1.3.0
-last-reviewed: 2026-11-22
+version: 1.0.0-beta.39
+last-reviewed: 2026-12-18
 risk-level: medium
 ---
 
