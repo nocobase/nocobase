@@ -11,6 +11,11 @@ const ptBR: LocaleResource<typeof enUS> = {
   ...components,
   settings: {
     ...settings,
+    members: {
+      ...settings.members,
+      onlyTypes: 'Esta função só pode ser atribuída a: {{types}}.',
+      typeNotAllowed: 'Esta função não pode ser atribuída a: {{type}}.',
+    },
     review: {
       ...settings.review,
       description_many: settings.review.description_other,

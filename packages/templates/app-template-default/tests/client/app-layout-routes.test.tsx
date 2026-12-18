@@ -280,6 +280,11 @@ it.each([
         'href',
         '/me/profile',
       );
+      // Leaving personal settings takes one tap, without opening the sheet.
+      expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+        'href',
+        '/',
+      );
     } else {
       expect(
         await screen.findByRole('heading', { name: 'Profile page' }),
@@ -287,3 +292,32 @@ it.each([
     }
   },
 );
+
+it('keeps the way back beside the empty personal settings home on a phone', async () => {
+  vi.stubGlobal('innerWidth', 390);
+  await renderWithApp(
+    <SidebarProvider>
+      <RouteTreeProvider
+        routes={[]}
+        access={{ denied: new Set(), loading: false }}
+      >
+        <Routes>
+          <Route path='/me' element={<PersonalSettingsHomePage />} />
+        </Routes>
+      </RouteTreeProvider>
+    </SidebarProvider>,
+    {
+      route: '/me',
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: enUS },
+      fetch: answerApi(() => ({ data: {} })),
+    },
+  );
+  expect(
+    await screen.findByText('There are no personal settings yet.'),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+    'href',
+    '/',
+  );
+});

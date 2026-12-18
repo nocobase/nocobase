@@ -70,6 +70,18 @@ function: Mobile dialogs and drawers
     "title": "A user writes a message after dismissing conversation details on an iPhone",
     "expected": "The composer and its send control remain visible above the software keyboard, and the message area still supports horizontal code scrolling and text selection.",
     "requires": ["device"]
+  },
+  {
+    "key": "mobile-overlays.keyboard-page",
+    "title": "A user writes a message in a full-page conversation on a phone",
+    "expected": "While the software keyboard is open, the app bar and the conversation header stay at the top of the screen, the messages shrink between them, and the composer sits right above the keyboard; closing the keyboard restores the full-height page.",
+    "requires": ["device"]
+  },
+  {
+    "key": "mobile-overlays.keyboard-form",
+    "title": "A user fills in a form field near the bottom of a page on a phone",
+    "expected": "The app bar stays at the top while the keyboard is open, the form still scrolls to every field, and the page returns to full height without a blank gap after the keyboard closes.",
+    "requires": ["device"]
   }
 ]
 ```

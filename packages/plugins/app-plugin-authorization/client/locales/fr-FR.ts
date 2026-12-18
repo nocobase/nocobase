@@ -11,6 +11,11 @@ const frFR: LocaleResource<typeof enUS> = {
   ...components,
   settings: {
     ...settings,
+    members: {
+      ...settings.members,
+      onlyTypes: 'Ce rôle ne peut être attribué qu’à : {{types}}.',
+      typeNotAllowed: 'Ce rôle ne peut pas être attribué à : {{type}}.',
+    },
     review: {
       ...settings.review,
       description_many: settings.review.description_other,

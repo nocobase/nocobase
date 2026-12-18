@@ -468,6 +468,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     removeMember: '移除 {{name}}',
     removed: '已移除 {{name}}',
     keepOne: '这个角色至少保留一位成员。',
+    onlyTypes: '此角色只能添加{{types}}。',
+    typeNotAllowed: '此角色不能添加{{type}}。',
     immediate: '成员增删即时生效，不影响未保存的权限修改。',
     more: '显示 {{total}} 个中的 {{shown}} 个，搜索以缩小范围。',
   },

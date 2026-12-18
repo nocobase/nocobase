@@ -58,7 +58,7 @@ export function ConversationPanelFrame({
   const [chosenWidth, setChosenWidth] = useState(() => readPanelWidth(width));
   const asideRef = useRef<HTMLElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  // On a phone the panel ends where the soft keyboard begins, so its composer stays above it.
+  // On a phone the panel covers only what the soft keyboard leaves visible, so its header and composer both stay in view.
   const fitKeyboard = useKeyboardFit();
   const dialogElement = useCallback(
     (element: HTMLDivElement | null) => {
@@ -153,8 +153,8 @@ export function ConversationPanelFrame({
           id={CHAT_PANEL_ID}
           {...marker}
           showCloseButton={false}
-          // Full-screen drawer anchored to the top-right: dragging right dismisses it, and the keyboard fit pins it
-          // inside the visual viewport when the browser shrinks only the visual viewport.
+          // Full-screen right-side drawer: dragging right dismisses it, and while only the visual viewport shrinks,
+          // the keyboard fit moves its top to the visible area's and ends it where the keyboard begins.
           className='w-full gap-0 border-l-0 bg-background text-foreground shadow-none'
           data-testid='chat-panel'
           data-mode='mobile'

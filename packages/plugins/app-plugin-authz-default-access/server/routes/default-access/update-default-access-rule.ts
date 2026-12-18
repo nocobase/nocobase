@@ -24,6 +24,7 @@ import {
 import {
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
+  validateRuleFields,
   DataScopeRulePatchBody,
   rethrowRuleConflict,
   submitSettingsMutation,
@@ -117,6 +118,7 @@ const authorizationUpdateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
                 : api;
               const previous = await requireExisting(bound, key);
               const rule = checkRule(host, { ...previous, ...changes });
+              await validateRuleFields(host, rule);
               await assertRuleKeyAvailable(
                 (next) => bound.get(next),
                 rule.key,

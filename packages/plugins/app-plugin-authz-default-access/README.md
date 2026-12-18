@@ -90,7 +90,7 @@ await rules.create({
 | `delete(key)`, `get(key)`, `list()` | Remove and read rules.                                                                                         |
 | `withTransaction(transaction)`      | An API bound to a caller-owned transaction.                                                                    |
 
-A rule on a unified resource (`{ type: 'resource', id }`) or a legacy composite names its data scope in `scopeKey` and applies to that action's branch only. A rule on a `database.collection` omits `scopeKey` and applies across every branch that reaches the collection. The service is a trusted provisioning API. Custom HTTP routes must apply `requireRuleAccess` from `@nocobase/app-plugin-authorization/server/route-kit` before parsing input and validate the rule against the registered model with `validateDataScopeRule`, as this plugin's handler does.
+A rule on a unified resource (`{ type: 'resource', id }`) or a legacy composite names its data scope in `scopeKey` and applies to that action's branch only. A rule on a `database.collection` omits `scopeKey` and applies across every branch that reaches the collection. The service is a trusted provisioning API. Custom HTTP routes must apply `requireRuleAccess` from `@nocobase/app-plugin-authorization/server/route-kit` before parsing input and validate the rule against the registered model with `validateDataScopeRule` followed by `await validateRuleFields(authz, rule)`, as this plugin's handler does.
 
 ## Check access
 

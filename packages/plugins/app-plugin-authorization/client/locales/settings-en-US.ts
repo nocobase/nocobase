@@ -488,6 +488,8 @@ const settings = {
     removeMember: 'Remove {{name}}',
     removed: 'Removed {{name}}',
     keepOne: 'This role must keep at least one member.',
+    onlyTypes: 'This role can only be given to: {{types}}.',
+    typeNotAllowed: 'This role cannot be given to {{type}}.',
     immediate:
       'Adding and removing members takes effect at once and does not affect unsaved permission changes.',
     more: 'Showing {{shown}} of {{total}}. Search to narrow the list.',
