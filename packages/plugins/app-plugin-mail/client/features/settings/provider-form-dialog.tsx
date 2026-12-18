@@ -113,7 +113,9 @@ export function ProviderFormDialog({
             provider.name,
             updateProviderInput(values, initial, revision),
           )
-        : await mail.createSettingsProvider(createProviderInput(values));
+        : await mail.createSettingsProvider(
+            createProviderInput(values, revision),
+          );
       showSaved(
         t('pages.settings.providers.saved', {
           defaultValue: '{{name}} saved',

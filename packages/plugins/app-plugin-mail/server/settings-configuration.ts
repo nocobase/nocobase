@@ -1,3 +1,4 @@
+import { withProviderLock } from './provider-lock.js';
 import type { AuthSession } from '@nocobase/app-plugin-authentication';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import {
@@ -112,7 +113,7 @@ export async function readMailSettingsOverview(
 /** Saves a new Provider, and tells the name it is saved under. One in use, or a title another has, is refused. */
 export async function createMailSettingsProvider(
   app: SettingsApplication,
-  { name: requestedName, ...entry }: MailCreateSettingsProviderInput,
+  { name: requestedName, revision, ...entry }: MailCreateSettingsProviderInput,
   actor: string,
 ): Promise<{ readonly name: string; readonly change: MailSettingsChange }> {
   const providers = providersOf(app);
@@ -129,7 +130,7 @@ export async function createMailSettingsProvider(
   const entries = namedEntryConfig(config, 'mail.providers');
   const plan = entries.planCreate(name, entry);
   const result = await entries.commit(plan, {
-    expectedRevision: config.revisions().store,
+    expectedRevision: revision,
     actor,
   });
   return { name, change: mailSettingsChange(result) };
@@ -164,37 +165,40 @@ export async function deleteMailSettingsProvider(
   app: SettingsApplication,
   name: string,
   context: { readonly actorId: string },
+  revision: string,
 ): Promise<void> {
-  requireProvider(app, name);
-  const config = requireWritable(app.config);
-  const entries = namedEntryConfig(config, 'mail.providers');
-  const plan = entries.planDelete(name);
-  if (!plan.ok) {
-    if (plan.reason === 'notFound') throw providerNotFound(name);
-    if (plan.reason === 'inDeployment' || plan.reason === 'protected')
+  return withProviderLock(app, name, async () => {
+    requireProvider(app, name);
+    const config = requireWritable(app.config);
+    const entries = namedEntryConfig(config, 'mail.providers');
+    const plan = entries.planDelete(name);
+    if (!plan.ok) {
+      if (plan.reason === 'notFound') throw providerNotFound(name);
+      if (plan.reason === 'inDeployment' || plan.reason === 'protected')
+        throw mailFailedPrecondition(
+          'MAIL_PROVIDER_NOT_DELETABLE',
+          `"${name}" is configured by the deployment; disable it instead.`,
+        );
+    }
+    const counts = await app.container
+      .resolve(mailServiceToken)
+      .countAccountsByProvider(context);
+    if (counts.some((count) => count.providerName === name && count.count > 0))
       throw mailFailedPrecondition(
-        'MAIL_PROVIDER_NOT_DELETABLE',
-        `"${name}" is configured by the deployment; disable it instead.`,
+        'MAIL_PROVIDER_IN_USE',
+        `Accounts are still connected through "${name}".`,
       );
-  }
-  const counts = await app.container
-    .resolve(mailServiceToken)
-    .countAccountsByProvider(context);
-  if (counts.some((count) => count.providerName === name && count.count > 0))
-    throw mailFailedPrecondition(
-      'MAIL_PROVIDER_IN_USE',
-      `Accounts are still connected through "${name}".`,
+    // Let the configuration service report a disabled store or locked path in its own terms.
+    await entries.commit(
+      plan.ok
+        ? plan
+        : {
+            changes: [{ op: 'unset', path: `mail.providers.${name}` }],
+            shadowed: [],
+          },
+      { expectedRevision: revision, actor: context.actorId },
     );
-  // Let the configuration service report a disabled store or locked path in its own terms.
-  await entries.commit(
-    plan.ok
-      ? plan
-      : {
-          changes: [{ op: 'unset', path: `mail.providers.${name}` }],
-          shadowed: [],
-        },
-    { expectedRevision: config.revisions().store, actor: context.actorId },
-  );
+  });
 }
 
 /** Changes the runtime settings the page edits; `null` returns one to what the deployment or the defaults give. */

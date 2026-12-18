@@ -37,6 +37,7 @@ export class MailAuthorizationService {
       | 'listIdentities'
       | 'listSignatures'
       | 'saveAuthorizedAccount',
+      | 'withProviderLock'
       | 'registry'
       | 'resolveProviderConfig'
       | 'credentials'
@@ -392,12 +393,18 @@ export class MailAuthorizationService {
           updatedAt: now,
         });
       }
-      await this.dependencies.store.saveAuthorizedAccount(
-        account,
-        identities,
-        signatures,
-        existing !== undefined,
-      );
+      const save = async () => {
+        this.authorizationDependencies().resolveProviderConfig(provider);
+        await this.dependencies.store.saveAuthorizedAccount(
+          account,
+          identities,
+          signatures,
+          existing !== undefined,
+        );
+      };
+      if (this.dependencies.withProviderLock)
+        await this.dependencies.withProviderLock(provider.name, save);
+      else await save();
       previousCredentialReference = existing?.credentialReference;
     } catch (error) {
       await credentials.delete(authorized.credentialReference);

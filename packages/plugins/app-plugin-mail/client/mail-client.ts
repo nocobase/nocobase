@@ -399,10 +399,11 @@ export class MailClient {
   }
 
   /** Remove a Provider saved at runtime that no account uses; needs `mail.settings/manage`. */
-  public deleteSettingsProvider(name: string): Promise<void> {
+  public deleteSettingsProvider(name: string, revision: string): Promise<void> {
     return this.client.request<void>({
       path: `mail/settings/providers/${encodeURIComponent(name)}`,
       method: 'DELETE',
+      query: { revision },
     });
   }
 

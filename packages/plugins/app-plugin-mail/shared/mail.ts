@@ -1121,6 +1121,7 @@ export interface MailSettingsProviderType {
 /** A Provider to save under `mail.providers`. */
 export type MailCreateSettingsProviderInput = {
   [Type in MailProviderSettingsType]: {
+    readonly revision: string;
     /** The id to save it under; generated when left out. */
     readonly name?: string;
     /** What people see; unique among the Providers. */

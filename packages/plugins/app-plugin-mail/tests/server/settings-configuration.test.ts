@@ -220,6 +220,10 @@ async function settings({
   } as unknown as AppPluginApplication;
   const router = new Hono().route('/', await mailApiRoutes.createRouter(app));
   const call = async (method: string, path: string, body?: unknown) => {
+    if (method === 'POST' && body && typeof body === 'object')
+      body = { revision: snapshot.revision, ...body };
+    if (method === 'DELETE' && !path.includes('?'))
+      path += '?revision=' + snapshot.revision;
     const response = await router.request(`/mail/settings/${path}`, {
       method,
       ...(body === undefined
@@ -287,6 +291,19 @@ describe('Mail settings saved at runtime', () => {
     expect(cleared.status).toBe(200);
     expect(mail().providers.google).not.toHaveProperty('pushTopicName');
 
+    expect((await call('DELETE', 'providers/google?revision=0')).status).toBe(
+      409,
+    );
+    expect(
+      (
+        await call('POST', 'providers', {
+          ...gmail,
+          name: 'second',
+          title: 'Other',
+          revision: '0',
+        })
+      ).status,
+    ).toBe(409);
     expect((await call('DELETE', 'providers/google')).status).toBe(204);
     expect(mail().providers).not.toHaveProperty('google');
   });
@@ -433,7 +450,7 @@ describe('Mail settings saved at runtime', () => {
     const create = (given: { name: string; title?: string }) =>
       createMailSettingsProvider(
         app,
-        { ...fields, type: 'gmail', ...given },
+        { ...fields, type: 'gmail', ...given, revision: '0' },
         'admin',
       );
     await expect(create({ name: 'GMAIL' })).rejects.toMatchObject({

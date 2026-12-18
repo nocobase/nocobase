@@ -165,11 +165,13 @@ export function keepsEmptied(
 
 export function createProviderInput(
   values: ProviderFormValues,
+  revision: string,
 ): MailCreateSettingsProviderInput {
   const title = values.title.trim();
   switch (values.type) {
     case 'gmail':
       return {
+        revision,
         title,
         type: 'gmail',
         clientSecret: values.clientSecret,
@@ -177,13 +179,14 @@ export function createProviderInput(
       };
     case 'microsoft':
       return {
+        revision,
         title,
         type: 'microsoft',
         clientSecret: values.clientSecret,
         ...microsoftFields(values),
       };
     default:
-      return { title, type: 'imap-smtp', ...imapSmtpFields(values) };
+      return { revision, title, type: 'imap-smtp', ...imapSmtpFields(values) };
   }
 }
 
