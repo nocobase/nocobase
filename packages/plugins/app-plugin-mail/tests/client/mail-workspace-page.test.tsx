@@ -3754,7 +3754,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       ).getByRole('button', { name: 'Delete' }),
     );
     const confirm = await screen.findByRole('alertdialog', {
-      name: 'Delete 1 selected conversations?',
+      name: 'Delete 1 selected conversation?',
     });
     expect(mail.deleteMessage).not.toHaveBeenCalled();
     await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
@@ -4037,7 +4037,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         within(toolbar).getByRole('button', { name: 'Mark read' }),
       );
       const confirm = await screen.findByRole('alertdialog', {
-        name: 'Mark 1 messages as read?',
+        name: 'Mark 1 message as read?',
       });
       expect(mail.manageMessages).not.toHaveBeenCalled();
       await user.click(

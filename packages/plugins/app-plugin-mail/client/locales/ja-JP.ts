@@ -22,7 +22,8 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'ページネーション',
-    total: '{{count}} レコード',
+    total_one: '全 {{count}} 件',
+    total_other: '全 {{count}} 件',
     pageSize: 'ページあたりの行数',
     selectPage: 'ページ {{page}}',
     pageOf: '{{page}} / {{pageCount}} ページ',
@@ -36,11 +37,11 @@ const jaJP: LocaleResource<typeof enUS> = {
   nav: {
     myAccounts: 'マイメールボックス',
     mail: 'メールボックス',
-    unread: '{{count}} 未読メッセージ',
+    unread_one: '未読メール {{count}} 件',
+    unread_other: '未読メール {{count}} 件',
     syncLogs: 'ログを同期する',
     sendLogs: 'ログを送信する',
     devAccounts: 'マイメールボックス',
-    devBulkSend: '一括送信',
   },
   actions: {
     refresh: '更新',
@@ -61,7 +62,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       actions: '選択したメールの操作',
       addLabel: 'ラベルを追加',
       clear: '選択を解除',
-      deleteConfirm: '選択した {{count}} 件の会話を削除しますか？',
+      deleteConfirm_one: '選択した {{count}} 件の会話を削除しますか？',
+      deleteConfirm_other: '選択した {{count}} 件の会話を削除しますか？',
       deleteDescription:
         'メールはゴミ箱に移動します。すでにゴミ箱にあるメールは完全に削除されます。',
       result: '成功 {{succeeded}} 件、失敗 {{failed}} 件。',
@@ -132,7 +134,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     allMail: 'すべてのメール',
     search: 'メール検索',
     participant: '参加者',
-    participantPlaceholder: 'Sender, recipient or @domain',
+    participantPlaceholder: '送信者、受信者または @ドメイン',
     participantInvalid:
       '有効な完全な電子メール アドレスまたは @ドメインを入力してください。',
     unreadOnly: '未読',
@@ -164,9 +166,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     empty: 'このメールボックス ビューに一致するメッセージはありません。',
     emptyFolder: 'このフォルダーにメールはありません。',
     selectMessage: 'メッセージを選択して読みます。',
-    conversation: 'この会話内の {{count}} メッセージ',
+    conversation_one: 'この会話のメール {{count}} 件',
+    conversation_other: 'この会話のメール {{count}} 件',
     subjectCount: 'この会話内の {{count}} メッセージ',
-    attachmentCount: '{{count}} アタッチメント',
+    attachmentCount_one: '添付ファイル {{count}} 件',
+    attachmentCount_other: '添付ファイル {{count}} 件',
     unknownSender: '不明な送信者',
     noSubject: '(主語なし)',
     loadEarlier: '以前のメッセージをロードする',
@@ -414,7 +418,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       sentHint:
         '「送信済み」が選択されていないため、会話に自分の返信が表示されないことがあります。メールの送信には影響しません。',
       removeTitle: '範囲外のローカルメールを削除しますか？',
-      removeDescription:
+      removeDescription_one:
+        'この変更により、ローカルメール {{count}} 件とそのローカルデータが削除されます。メールサーバー上のメールは削除されず、選択したフォルダーに残るメールは保持されます。',
+      removeDescription_other:
         'この変更により、ローカルメール {{count}} 件とそのローカルデータが削除されます。メールサーバー上のメールは削除されず、選択したフォルダーに残るメールは保持されます。',
       back: '戻る',
       confirm: 'ローカルメールを削除して同期',
@@ -508,16 +514,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         '個別送信はCc、Bccには対応していません。個別に送信するにはクリアしてください。',
       bulkHelp:
         '[個別に送信] では、受信者ごとに独立したメッセージが作成されます (最大 100 件)。重複したアドレスは削除されます。',
-      compose: 'メールを作成',
-      bulk: '一括送信',
-      bulkSubmitted:
-        'バッチが送信されました。メールログで配信の進行状況を確認します。',
     },
-    eyebrow: '開発ツール',
-    title: 'メールプレイグラウンド',
-    description:
-      '接続されたアカウントに対して送信 API と同期 API を実行します。このルートは実稼働ビルドから除外されます。',
-    accountsTitle: 'マイメールボックス',
     accountsDescription:
       'メール アカウントに接続して管理し、メッセージの同期をいつ開始するかを選択します。',
     connectedAccountsTitle: '接続されたアカウント',
@@ -536,96 +533,14 @@ const jaJP: LocaleResource<typeof enUS> = {
     providerColumn: 'プロバイダー',
     statusColumn: '状態',
     initialSyncColumn: '初期同期開始日',
-    actionsColumn: '操作',
     signatureManagement: '署名',
     signatureManagementTitle: '署名管理',
     signatureManagementDescription:
       '接続されているアカウントごとに署名を管理します。',
-    syncLogsCategory: '実行履歴',
-    sendLogsCategory: '配信履歴',
-    management: {
-      pageSize: 'ページあたりのメッセージ数',
-      perPage: '{{count}}/ページ',
-      providerMessageId: 'プロバイダメッセージID',
-      loadMore: 'さらにメッセージを読み込む',
-    },
     bulkSend: {
-      previousLogs: '前のページへ',
-      nextLogs: '次のページ',
-      category: 'オペレーション',
-      description:
-        '受信者ごとに 1 つの独立した提出物を作成し、すべての結果を確認します。',
-      title: '一括送信',
-      sender: '差出人アドレス',
-      noSenders: '利用可能な送信者アドレスがありません',
-      recipients: '受信者',
-      clearRecipients: 'クリア',
-      recipientPlaceholder:
-        '1 行に 1 つのアドレス、またはカンマまたはセミコロンで区切る',
-      duplicatesRemoved: '重複が削除されました',
-      removeRecipient: '受信者を削除する',
-      body: 'メッセージ本文',
-      bodyPlaceholder: 'すべての受信者にメッセージを書きます。',
-      review: 'レビュー受信者',
-      signatureSelected: '署名: {{name}}',
-      accountRequired: 'アカウントと送信者アドレスを選択します。',
-      recipientRequired: '少なくとも 1 人の有効な受信者を追加します。',
-      invalidRecipient:
-        'まず無効な受信者アドレスを削除または修正してください。',
       tooManyRecipients: '一括送信は最大 100 人の受信者をサポートします。',
-      contentRequired: '最初に件名とメッセージ本文を追加します。',
-      templateConfirm:
-        'これにより、既存の件名とメッセージ本文が置き換えられます。続く？',
-      reviewTitle: 'レビュー一括送信',
-      attachments: 'アタッチメント',
-      sendNow: '今すぐ送信',
-      back: '編集に戻る',
-      confirm: '確認して送信',
-      sending: '送信中…',
-      resultsTitle: '納品実績',
-      recipient: '受信者',
     },
-    sendPageTitle: 'メールを送信する',
-    sendCategory: 'オペレーション',
-    sendPageDescription:
-      '接続されたアカウントとそのプライマリ アドレスに対して API を送信するメールを実行します。',
     account: 'アカウント',
-    send: {
-      title: 'メッセージを送信する',
-      description:
-        '各送信は新しい冪等キーを受け取り、メール送信操作を実行します。',
-      to: 'へ',
-      toPlaceholder: 'alice@example.com、bob@example.com',
-      from: '差出人アドレス',
-      noSenders: '利用可能な送信者アドレスがありません',
-      subject: '件名',
-      subjectPlaceholder: 'NocoBaseメールテスト',
-      body: 'プレーンテキスト本文',
-      bodyPlaceholder:
-        'このメッセージは、NocoBase メール開発ページから送信されました。',
-      sending: '送信中…',
-      submit: 'メッセージを送信する',
-      accepted: '提出',
-      templateConfirm:
-        'これにより、既存の件名とメッセージ本文が置き換えられます。続く？',
-    },
-    sync: {
-      title: 'メールボックスを同期する',
-      description:
-        '新しいアカウントには制限付きの初期同期を使用します。ベースライン カーソルが存在した後は、増分同期を使用します。',
-      mode: 'モード',
-      initial: 'イニシャル',
-      incremental: 'インクリメンタル',
-      receivedAfter: '後に受信したインポートメッセージ',
-      start: '同期を開始します',
-      run: 'シンクロラン',
-    },
-    messages: {
-      title: '同期されたメッセージ',
-      empty: 'ローカルメッセージは利用できません。まず同期を​​実行します。',
-      noSubject: '(主語なし)',
-      unknownSender: '不明な送信者',
-    },
   },
   capabilities: {
     receive: '受け取る',

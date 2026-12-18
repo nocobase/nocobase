@@ -22,7 +22,8 @@ const idID: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Paginasi',
-    total: 'Catatan {{count}}',
+    total_one: '{{count}} catatan',
+    total_other: '{{count}} catatan',
     pageSize: 'Baris per halaman',
     selectPage: 'Halaman {{page}}',
     pageOf: 'Halaman {{page}} dari {{pageCount}}',
@@ -36,11 +37,11 @@ const idID: LocaleResource<typeof enUS> = {
   nav: {
     myAccounts: 'Kotak surat saya',
     mail: 'Kotak surat',
-    unread: '{{count}} pesan yang belum dibaca',
+    unread_one: '{{count}} pesan belum dibaca',
+    unread_other: '{{count}} pesan belum dibaca',
     syncLogs: 'Sinkronisasi log',
     sendLogs: 'Kirim log',
     devAccounts: 'Kotak surat saya',
-    devBulkSend: 'Pengiriman massal',
   },
   actions: {
     refresh: 'Segarkan',
@@ -62,7 +63,8 @@ const idID: LocaleResource<typeof enUS> = {
       actions: 'Tindakan untuk pesan terpilih',
       addLabel: 'Tambahkan label',
       clear: 'Hapus pilihan',
-      deleteConfirm: 'Hapus {{count}} percakapan terpilih?',
+      deleteConfirm_one: 'Hapus {{count}} percakapan terpilih?',
+      deleteConfirm_other: 'Hapus {{count}} percakapan terpilih?',
       deleteDescription:
         'Pesan dipindahkan ke Sampah; pesan yang sudah di Sampah dihapus permanen.',
       result: 'Berhasil: {{succeeded}}. Gagal: {{failed}}.',
@@ -132,7 +134,7 @@ const idID: LocaleResource<typeof enUS> = {
     allMail: 'Semua surat',
     search: 'Cari email',
     participant: 'Peserta',
-    participantPlaceholder: 'Sender, recipient or @domain',
+    participantPlaceholder: 'Pengirim, penerima, atau @domain',
     participantInvalid:
       'Masukkan alamat email lengkap atau @domain yang valid.',
     unreadOnly: 'Belum dibaca',
@@ -164,9 +166,11 @@ const idID: LocaleResource<typeof enUS> = {
     empty: 'Tidak ada pesan yang cocok dengan tampilan kotak surat ini.',
     emptyFolder: 'Tidak ada pesan di folder ini.',
     selectMessage: 'Pilih pesan untuk membacanya.',
-    conversation: 'Pesan {{count}} dalam percakapan ini',
+    conversation_one: '{{count}} pesan dalam percakapan ini',
+    conversation_other: '{{count}} pesan dalam percakapan ini',
     subjectCount: 'Pesan {{count}} dalam percakapan ini',
-    attachmentCount: 'Lampiran {{count}}',
+    attachmentCount_one: '{{count}} lampiran',
+    attachmentCount_other: '{{count}} lampiran',
     unknownSender: 'Pengirim tidak diketahui',
     noSubject: '(tanpa subjek)',
     loadEarlier: 'Muat pesan sebelumnya',
@@ -413,7 +417,9 @@ const idID: LocaleResource<typeof enUS> = {
       sentHint:
         'Terkirim tidak dipilih, sehingga balasan Anda sendiri mungkin tidak muncul di percakapan. Pengiriman email tetap berfungsi.',
       removeTitle: 'Hapus pesan lokal di luar cakupan?',
-      removeDescription:
+      removeDescription_one:
+        'Perubahan ini menghapus {{count}} pesan lokal beserta data lokalnya. Pesan di server email tidak dihapus, dan pesan yang masih ada di folder terpilih tetap disimpan.',
+      removeDescription_other:
         'Perubahan ini menghapus {{count}} pesan lokal beserta data lokalnya. Pesan di server email tidak dihapus, dan pesan yang masih ada di folder terpilih tetap disimpan.',
       back: 'Kembali',
       confirm: 'Hapus pesan lokal dan sinkronkan',
@@ -508,15 +514,7 @@ const idID: LocaleResource<typeof enUS> = {
         'Pengiriman terpisah tidak mendukung Cc atau Bcc. Hapus untuk dikirim secara terpisah.',
       bulkHelp:
         'Kirim secara terpisah membuat pesan independen untuk setiap penerima (hingga 100); alamat duplikat dihapus.',
-      compose: 'Tulis email',
-      bulk: 'Pengiriman massal',
-      bulkSubmitted: 'Batch dikirimkan. Lihat kemajuan pengiriman di log Mail.',
     },
-    eyebrow: 'Alat pengembangan',
-    title: 'Taman bermain surat',
-    description:
-      'Latihan pengiriman dan sinkronisasi API terhadap akun yang terhubung. Rute ini dikecualikan dari pembangunan produksi.',
-    accountsTitle: 'Kotak surat saya',
     accountsDescription:
       'Hubungkan dan kelola akun email Anda dan pilih kapan akan mulai menyinkronkan pesan.',
     connectedAccountsTitle: 'Akun terhubung',
@@ -535,97 +533,14 @@ const idID: LocaleResource<typeof enUS> = {
     providerColumn: 'Penyedia',
     statusColumn: 'Status',
     initialSyncColumn: 'Tanggal mulai sinkronisasi awal',
-    actionsColumn: 'Tindakan',
     signatureManagement: 'Tanda tangan',
     signatureManagementTitle: 'Manajemen tanda tangan',
     signatureManagementDescription:
       'Kelola tanda tangan untuk setiap akun yang terhubung.',
-    syncLogsCategory: 'Riwayat waktu proses',
-    sendLogsCategory: 'Riwayat pengiriman',
-    management: {
-      pageSize: 'Pesan per halaman',
-      perPage: '{{count}} per halaman',
-      providerMessageId: 'ID pesan penyedia',
-      loadMore: 'Muat lebih banyak pesan',
-    },
     bulkSend: {
-      previousLogs: 'Halaman sebelumnya',
-      nextLogs: 'Halaman selanjutnya',
-      category: 'Operasi',
-      description:
-        'Buat satu penyerahan independen untuk setiap penerima dan tinjau setiap hasilnya.',
-      title: 'Pengiriman massal',
-      sender: 'Dari alamat',
-      noSenders: 'Tidak ada alamat pengirim yang tersedia',
-      recipients: 'Penerima',
-      clearRecipients: 'Bersihkan',
-      recipientPlaceholder:
-        'Satu alamat per baris, atau pisahkan dengan koma atau titik koma',
-      duplicatesRemoved: 'duplikat dihapus',
-      removeRecipient: 'Hapus penerima',
-      body: 'Badan pesan',
-      bodyPlaceholder: 'Tulis pesan untuk setiap penerima.',
-      review: 'Tinjau penerima',
-      signatureSelected: 'Tanda tangan: {{name}}',
-      accountRequired: 'Pilih akun dan alamat pengirim.',
-      recipientRequired: 'Tambahkan setidaknya satu penerima yang valid.',
-      invalidRecipient:
-        'Hapus atau perbaiki alamat penerima yang tidak valid terlebih dahulu.',
       tooManyRecipients: 'Pengiriman massal mendukung maksimal 100 penerima.',
-      contentRequired: 'Tambahkan subjek dan isi pesan terlebih dahulu.',
-      templateConfirm:
-        'Ini menggantikan subjek dan isi pesan yang ada. Melanjutkan?',
-      reviewTitle: 'Tinjau pengiriman massal',
-      attachments: 'Lampiran',
-      sendNow: 'Kirim sekarang',
-      back: 'Kembali mengedit',
-      confirm: 'Konfirmasikan dan kirim',
-      sending: 'Mengirimkan…',
-      resultsTitle: 'Hasil pengiriman',
-      recipient: 'Penerima',
     },
-    sendPageTitle: 'Kirim email',
-    sendCategory: 'Operasi',
-    sendPageDescription:
-      'Latihan pengiriman surat API terhadap akun yang terhubung dan alamat utamanya.',
     account: 'Akun',
-    send: {
-      title: 'Kirim pesan',
-      description:
-        'Setiap kiriman menerima kunci idempotensi baru dan dijalankan melalui operasi pengiriman Email.',
-      to: 'Kepada',
-      toPlaceholder: 'alice@example.com, bob@example.com',
-      from: 'Dari alamat',
-      noSenders: 'Tidak ada alamat pengirim yang tersedia',
-      subject: 'Subjek',
-      subjectPlaceholder: 'Tes surat NocoBase',
-      body: 'Badan teks biasa',
-      bodyPlaceholder:
-        'Pesan ini dikirim dari halaman pengembangan NocoBase Mail.',
-      sending: 'Mengirimkan…',
-      submit: 'Kirim pesan',
-      accepted: 'Penyerahan',
-      templateConfirm:
-        'Ini menggantikan subjek dan isi pesan yang ada. Melanjutkan?',
-    },
-    sync: {
-      title: 'Sinkronisasi kotak surat',
-      description:
-        'Gunakan sinkronisasi awal terbatas untuk akun baru. Gunakan sinkronisasi tambahan setelah kursor garis dasar ada.',
-      mode: 'Modus',
-      initial: 'Awal',
-      incremental: 'Tambahan',
-      receivedAfter: 'Impor pesan yang diterima setelahnya',
-      start: 'Mulai sinkronisasi',
-      run: 'Sinkronisasi berjalan',
-    },
-    messages: {
-      title: 'Pesan yang disinkronkan',
-      empty:
-        'Tidak ada pesan lokal yang tersedia. Jalankan sinkronisasi terlebih dahulu.',
-      noSubject: '(tanpa subjek)',
-      unknownSender: 'Pengirim tidak diketahui',
-    },
   },
   capabilities: {
     receive: 'Terima',
