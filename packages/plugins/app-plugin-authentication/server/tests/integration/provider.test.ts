@@ -130,6 +130,7 @@ describe('authentication provider', () => {
         take: vi.fn(),
       })),
       getCounter: vi.fn(() => ({ increment: vi.fn() })),
+      describe: vi.fn(() => ({ sharing: 'local' })),
     } as unknown as Caching;
     const idGenerator = {
       generate: vi.fn(() => 1),
@@ -190,6 +191,11 @@ describe('authentication provider', () => {
       }),
     );
 
+    // A cache only this instance sees must not hold sessions and verification tokens.
+    expect(createAuthentication.mock.calls[0]?.[0]).not.toHaveProperty(
+      'secondaryStorage',
+    );
+
     const generateId =
       createAuthentication.mock.calls[0]?.[0].advanced?.database?.generateId;
     expect(generateId?.({ model: 'user', size: 12 })).toBe('generated-id');
@@ -248,6 +254,7 @@ describe('authentication provider', () => {
     container.instance(cachingToken, {
       getCache: vi.fn(),
       getCounter: vi.fn(() => ({ increment: vi.fn() })),
+      describe: vi.fn(() => ({ sharing: 'local' })),
     } as unknown as Caching);
     container.instance(idGeneratorToken, {
       generate: vi.fn(() => 1),
@@ -382,6 +389,7 @@ function createDependencies(): ServiceContainer {
       take: vi.fn(),
     })),
     getCounter: vi.fn(() => ({ increment: vi.fn() })),
+    describe: vi.fn(() => ({ sharing: 'local' })),
   } as unknown as Caching);
   container.instance(idGeneratorToken, {
     generate: vi.fn(() => 1),

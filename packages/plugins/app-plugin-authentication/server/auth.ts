@@ -46,6 +46,13 @@ import {
 } from './auth-transaction.js';
 import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
+import { findInvalidTrustedProxies } from '@better-auth/core/utils/ip';
+import {
+  accountDisabledError,
+  accountStatePlugin,
+  guardSessionLookups,
+  isInactiveUser,
+} from './account-state.js';
 import { z } from 'zod';
 
 // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
@@ -160,7 +167,7 @@ export type AuthSession = {
 export interface AuthEnv {
   Variables: {
     auth: AuthSession;
-    authHttpIdentity?: { readonly userId: string };
+    authHttpIdentity?: { readonly userId: string; readonly apiKeyId?: string };
   };
 }
 
@@ -171,7 +178,10 @@ export interface GetSessionOptions {
    * deciding whether a request may read the API documentation, passes `true`.
    */
   readonly disableRefresh?: boolean;
-  /** Check stored session state even when the browser carries a cached session. */
+  /**
+   * @deprecated Always on: the stored session is checked even when the browser carries a cached one, so a revoked
+   * session never authenticates a request.
+   */
   readonly disableCookieCache?: boolean;
 }
 
@@ -196,10 +206,15 @@ export interface AuthRequestOptions {
   /** The transport's real connection peer, never a client-supplied header. */
   readonly clientAddress?: string;
   /** Observe the identity established by the native HTTP endpoint. */
-  readonly onIdentity?: (identity: {
-    readonly userId: string;
-    readonly session?: AuthSession;
-  }) => void;
+  readonly onIdentity?: (identity: AuthHttpIdentity) => void;
+}
+
+/** Who an `/api/auth/*` request acted as, and the record it acted on when that is not the user. */
+export interface AuthHttpIdentity {
+  readonly userId: string;
+  readonly session?: AuthSession;
+  /** The API key an `/api-key/create` or `/api-key/delete` request created or deleted: its ID, never the key. */
+  readonly apiKeyId?: string;
 }
 
 export interface RequiredAuthMiddlewareOptions extends AuthMiddlewareOptions {
@@ -297,6 +312,13 @@ export class Auth {
     if (!config.secret?.trim() && !config.secrets?.length) {
       throw new Error('Authentication secret is required.');
     }
+    const invalidProxies = findInvalidTrustedProxies(
+      config.advanced?.ipAddress?.trustedProxies ?? [],
+    );
+    if (invalidProxies.length)
+      throw new Error(
+        `auth.advanced.ipAddress.trustedProxies accepts only IP addresses and CIDR ranges: ${invalidProxies.join(', ')}.`,
+      );
     let resetServices: PasswordResetServices = passwordResetServices ?? {};
     if (!Object.hasOwn(resetServices, 'sender')) {
       // Preserve standalone inline/legacy/default selection; named mailers are injected by the caller.
@@ -338,7 +360,12 @@ export class Auth {
       if (!observer) return;
       const session = context.context.newSession ?? context.context.session;
       if (session) {
-        observer({ userId: session.user.id, session });
+        const apiKeyId = apiKeyIdOf(context);
+        observer({
+          userId: session.user.id,
+          session,
+          ...(apiKeyId ? { apiKeyId } : {}),
+        });
       } else if (context.path === '/sign-up/email') {
         const returned: unknown = context.context.returned;
         const user: unknown =
@@ -355,6 +382,9 @@ export class Auth {
     const resetGate = createAuthMiddleware(async (context) =>
       this.resetPolicy.prepareRequest(context),
     );
+    const sessionGuard = createAuthMiddleware(async (context) => {
+      guardSessionLookups(context);
+    });
     // Read through the hook's own adapter when there is one: it runs on the sign-in's transaction, which may hold
     // the only connection (SQLite).
     const userKindOf = async (
@@ -393,6 +423,10 @@ export class Auth {
         ...(plugins ?? []),
         this.resetPolicy.plugin(),
         trustedSessionPlugin,
+        accountStatePlugin({
+          protectUsernameAvailability:
+            config.emailAndPassword?.disableSignUp === true,
+        }),
       ],
       hooks: {
         ...config.hooks,
@@ -400,6 +434,7 @@ export class Auth {
         before: Object.assign(
           async (...args: Parameters<typeof configuredBefore>) => {
             await resetGate(...args);
+            await sessionGuard(...args);
             return configuredBefore(...args);
           },
           configuredBefore,
@@ -418,19 +453,30 @@ export class Auth {
           if (request)
             this.httpObservers.get(request)?.({ userId: data.user.id });
           await config.emailAndPassword?.onPasswordReset?.(data, request);
+          // Signed-out sessions must not keep their live connections either.
+          try {
+            await resetServices.disconnectUser?.(data.user.id);
+          } catch {
+            resetServices.report?.('disconnect');
+          }
         },
         enabled: config.emailAndPassword?.enabled ?? true,
         ...(this.resetPolicy.available
           ? { sendResetPassword: this.resetPolicy.send }
           : { sendResetPassword: undefined }),
+        // Whoever sends the link, a reset ends every session the old password opened.
+        revokeSessionsOnPasswordReset:
+          config.emailAndPassword?.revokeSessionsOnPasswordReset ?? true,
         ...(this.resetPolicy.automatic
           ? {
               resetPasswordTokenExpiresIn:
                 config.emailAndPassword?.resetPasswordTokenExpiresIn ?? 3600,
-              revokeSessionsOnPasswordReset:
-                config.emailAndPassword?.revokeSessionsOnPasswordReset ?? true,
             }
           : {}),
+      },
+      account: {
+        ...config.account,
+        encryptOAuthTokens: config.account?.encryptOAuthTokens ?? true,
       },
       user: {
         ...config.user,
@@ -510,11 +556,11 @@ export class Auth {
                   )
                 : await connection.query
                     .selectFrom('user')
-                    .select(['disabledAt', 'kind'])
+                    .select(['disabledAt', 'deletedAt', 'kind'])
                     .where('id', '=', session.userId)
                     .executeTakeFirst();
               const service = isServiceAccount(user);
-              if (!user || Reflect.get(user, 'disabledAt') != null || service) {
+              if (isInactiveUser(user) || service) {
                 // A login already in flight may persist after user deletion.
                 // Remove its new session before returning it to the caller.
                 const adapter =
@@ -522,10 +568,7 @@ export class Auth {
                   (await this.auth.$context).internalAdapter;
                 await adapter.deleteSession(session.token);
                 if (service) throw serviceAccountRefusal();
-                throw APIError.from('FORBIDDEN', {
-                  code: 'ACCOUNT_DISABLED',
-                  message: 'This account is disabled.',
-                });
+                throw accountDisabledError();
               }
             },
             before: async (session, context) => {
@@ -546,15 +589,10 @@ export class Auth {
                   )
                 : await connection.query
                     .selectFrom('user')
-                    .select(['id', 'disabledAt', 'kind'])
+                    .select(['id', 'disabledAt', 'deletedAt', 'kind'])
                     .where('id', '=', candidate.userId)
                     .executeTakeFirst();
-              if (!user || Reflect.get(user, 'disabledAt') != null) {
-                throw APIError.from('FORBIDDEN', {
-                  code: 'ACCOUNT_DISABLED',
-                  message: 'This account is disabled.',
-                });
-              }
+              if (isInactiveUser(user)) throw accountDisabledError();
               // Every interactive sign-in (password, magic link, one-time code, social or OIDC provider) ends in a
               // session row; an API key's session is never stored, so this refuses the account everything but keys.
               if (isServiceAccount(user)) throw serviceAccountRefusal();
@@ -585,37 +623,77 @@ export class Auth {
     );
   }
 
+  /**
+   * Serves Better Auth's endpoints. Better Auth reads the client address (rate limits, a session's IP address) from
+   * forwarding headers; they reach it only as the address anchored to the transport's peer, so a client cannot choose
+   * its own rate-limit bucket and a direct connection is not mistaken for an unknown one.
+   */
   async handler(
     request: Request,
     options: AuthRequestOptions = {},
   ): Promise<Response> {
-    if (options.onIdentity) this.httpObservers.set(request, options.onIdentity);
+    const anchored = this.withAnchoredClientAddress(
+      request,
+      options.clientAddress,
+    );
+    if (options.onIdentity)
+      this.httpObservers.set(anchored, options.onIdentity);
     try {
       return await this.resetPolicy.runRequest(options.clientAddress, () =>
-        this.auth.handler(request),
+        this.auth.handler(anchored),
       );
     } finally {
-      if (options.onIdentity) this.httpObservers.delete(request);
+      if (options.onIdentity) this.httpObservers.delete(anchored);
     }
+  }
+
+  /** The request with its client-address headers replaced by the one address resolved from `peer`, or none. */
+  private withAnchoredClientAddress(
+    request: Request,
+    peer: string | undefined,
+  ): Request {
+    const names = this.options.advanced?.ipAddress?.ipAddressHeaders ?? [
+      'x-forwarded-for',
+    ];
+    const address = this.clientAddress(request, peer);
+    const headers = new Headers(request.headers);
+    for (const name of names) headers.delete(name);
+    if (address) headers.set(names[0] ?? 'x-forwarded-for', address);
+    const init: RequestInit & { duplex?: 'half' } = {
+      method: request.method,
+      headers,
+      signal: request.signal,
+      redirect: request.redirect,
+    };
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      init.body = request.body;
+      init.duplex = 'half';
+    }
+    return new Request(request.url, init);
   }
 
   /**
    * Creates an ordinary browser session after a trusted caller has authorized this sign-in. Has no HTTP endpoint;
    * callers own their access policy. Session hooks, disabled/service-account checks and cookie configuration apply.
    */
-  signInUser(
+  async signInUser(
     userId: string,
     request: Request,
     options: AuthRequestOptions = {},
   ): Promise<Response> {
-    return this.resetPolicy.runRequest(options.clientAddress, () =>
-      this.auth.api.signInUser({
-        body: { userId },
-        headers: request.headers,
-        request,
-        asResponse: true,
-      }),
-    );
+    if (options.onIdentity) this.httpObservers.set(request, options.onIdentity);
+    try {
+      return await this.resetPolicy.runRequest(options.clientAddress, () =>
+        this.auth.api.signInUser({
+          body: { userId },
+          headers: request.headers,
+          request,
+          asResponse: true,
+        }),
+      );
+    } finally {
+      if (options.onIdentity) this.httpObservers.delete(request);
+    }
   }
 
   passwordResetAvailable(): boolean {
@@ -643,20 +721,21 @@ export class Auth {
       const credential = await resolve(headers);
       if (credential) return this.credentialSession(credential);
     }
+    // A cached session cookie outlives revocation; only the stored session says whether it is still valid.
     const session = await this.auth.api.getSession({
       headers,
       query: {
         disableRefresh: options.disableRefresh,
-        disableCookieCache: options.disableCookieCache,
+        disableCookieCache: true,
       },
     });
     if (!session) return null;
     const user = await this.connection.query
       .selectFrom('user')
-      .select(['id', 'disabledAt'])
+      .select(['id', 'disabledAt', 'deletedAt'])
       .where('id', '=', session.user.id)
       .executeTakeFirst();
-    if (!user || user.disabledAt != null) return null;
+    if (isInactiveUser(user)) return null;
     return session;
   }
 
@@ -666,7 +745,7 @@ export class Auth {
   ): Promise<AuthSession> {
     const context = await this.auth.$context;
     const user = await context.internalAdapter.findUserById(credential.userId);
-    if (!user || Reflect.get(user, 'disabledAt') != null) return null;
+    if (!user || isInactiveUser(user)) return null;
     const now = new Date();
     const key = `${credential.type}:${credential.id}`;
     return {
@@ -1103,4 +1182,24 @@ function rejectedCredential(context: Context, error: APIError): Response {
     }),
     context,
   );
+}
+
+/** The API key an `/api-key/create` or `/api-key/delete` request acted on: its ID, read from the result or the body. */
+function apiKeyIdOf(context: {
+  readonly path?: string;
+  readonly body?: unknown;
+  readonly context: { readonly returned?: unknown };
+}): string | undefined {
+  const source =
+    context.path === '/api-key/create'
+      ? context.context.returned
+      : context.path === '/api-key/delete'
+        ? context.body
+        : undefined;
+  if (!source || typeof source !== 'object') return undefined;
+  const id: unknown = Reflect.get(
+    source,
+    context.path === '/api-key/create' ? 'id' : 'keyId',
+  );
+  return typeof id === 'string' && id ? id : undefined;
 }

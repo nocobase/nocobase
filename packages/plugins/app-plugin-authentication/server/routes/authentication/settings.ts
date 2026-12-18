@@ -30,6 +30,8 @@ const authenticationGetSettings: AppApiRouteContribution<AppPluginApplication> =
         summary: 'Read the sign-in and authentication settings',
         description: `Returns the effective sign-in, registration, password, password reset and session settings, where each comes from (an environment variable, \`config.yml\`, code or a default) and the problems an administrator should fix. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` permission. Never returns a secret, a signing key, a client secret or a mail credential; the settings are read-only and change through configuration.`,
         tags: ['Authentication'],
+        // A person's session only, as the human-only settings resource requires: no API key or issued credential.
+        security: [{ cookieAuth: [] }],
         responses: {
           200: dataResponse(
             AuthenticationSettingsSchema,

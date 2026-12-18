@@ -207,7 +207,7 @@ describe('password reset policy', () => {
     }
     const other = new Request(
       'http://localhost/api/auth/request-password-reset',
-      json({ email: 'absent@example.test' }),
+      json({ email: 'other@example.test' }),
     );
     expect(
       (await fixture.auth.handler(other, { clientAddress: '198.51.100.2' }))
@@ -533,7 +533,7 @@ describe('password reset policy', () => {
     expect(await reset.json()).toMatchObject({ code: 'INVALID_TOKEN' });
   });
 
-  it('preserves a custom sender without opt-in and consumes a token only once', async () => {
+  it('preserves a custom sender without opt-in, consumes a token only once and ends earlier sessions', async () => {
     const sender = vi.fn();
     const fixture = await setup({
       emailAndPassword: { enabled: true, sendResetPassword: sender },
@@ -559,9 +559,8 @@ describe('password reset policy', () => {
       json({ token, newPassword: 'another-password' }),
     );
     expect(duplicate.status).toBe(400);
-    expect(
-      await fixture.auth.getSession(new Headers({ cookie })),
-    ).not.toBeNull();
+    // Whoever sends the link, the sessions the old password opened end with the reset.
+    expect(await fixture.auth.getSession(new Headers({ cookie }))).toBeNull();
   });
 
   it.each([

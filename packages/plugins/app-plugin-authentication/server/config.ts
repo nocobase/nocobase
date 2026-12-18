@@ -250,6 +250,13 @@ export function resolveAuthSecrets(
   // a configured secret, and it is the same string in every installation that copied `config.example.yml`.
   assertSecretIsNotPlaceholder(auth.secret, 'auth.secret');
   const secret = auth.secret?.trim() ? auth.secret : undefined;
+  // Every configured key signs and decrypts, so each is held to the same rule as `auth.secret`.
+  auth.secrets?.forEach((entry, index) => {
+    const key = `auth.secrets[${index}].value`;
+    assertSecretIsNotPlaceholder(entry?.value, key);
+    if (typeof entry?.value !== 'string' || !entry.value.trim())
+      throw new Error(`${key} must not be empty.`);
+  });
 
   if (auth.secrets?.length)
     return secret
