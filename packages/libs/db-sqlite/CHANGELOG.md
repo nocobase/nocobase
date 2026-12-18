@@ -1,5 +1,7 @@
 # @nocobase/db-sqlite
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.8
 
 ### Patch Changes

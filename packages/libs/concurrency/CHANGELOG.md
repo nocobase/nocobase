@@ -1,5 +1,7 @@
 # @nocobase/concurrency
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.1
 
 ### Minor Changes

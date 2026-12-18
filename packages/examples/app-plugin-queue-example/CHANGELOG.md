@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-queue-example
 
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.19
 
 ### Patch Changes

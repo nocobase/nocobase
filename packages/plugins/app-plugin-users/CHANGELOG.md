@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-users
 
+## 3.0.0-beta.0
+
 ## 2.0.0-beta.32
 
 ### Patch Changes
