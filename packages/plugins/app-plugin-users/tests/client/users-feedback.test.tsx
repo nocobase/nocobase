@@ -365,6 +365,16 @@ it('resets a password from the row menu and offers Delete only when deletion is 
   await user.click(confirm);
   expect(within(dialog).getByText(enUS.management.required)).toBeVisible();
   const password = within(dialog).getByLabelText(enUS.management.newPassword);
+  // Eight characters only with the spaces the server trims: refused here, before anything is sent.
+  await user.type(password, '  short ');
+  await user.click(confirm);
+  expect(password).toHaveAttribute('aria-invalid', 'true');
+  expect(
+    calls.mock.calls.some(
+      ([call]) => call.path === 'users/alice/resetPassword',
+    ),
+  ).toBe(false);
+  await user.clear(password);
   await user.type(password, 'NewPassword456!');
   await user.click(
     within(dialog).getByRole('button', { name: enUS.management.showPassword }),

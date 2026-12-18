@@ -446,11 +446,10 @@ function passwordProblem(
   password: string,
   policy: UsersOptions['passwordPolicy'] | undefined,
 ): PasswordRequiredError | undefined {
-  if (!password.trim()) return new PasswordRequiredError('management.required');
-  if (
-    policy &&
-    (password.length < policy.minLength || password.length > policy.maxLength)
-  )
+  // The server trims the password before it checks the length, so the check here counts what it will count.
+  const length = password.trim().length;
+  if (!length) return new PasswordRequiredError('management.required');
+  if (policy && (length < policy.minLength || length > policy.maxLength))
     return new PasswordRequiredError('management.passwordHint', {
       min: policy.minLength,
       max: policy.maxLength,
