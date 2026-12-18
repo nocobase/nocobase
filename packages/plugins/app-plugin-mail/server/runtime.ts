@@ -132,6 +132,7 @@ export class MailRuntime implements MailOutboxPublisher, MailRuntimeService {
             },
             'Scheduled Mail submission failed.',
           );
+          if (!(error instanceof MailError)) throw error;
           await options.store.failScheduledSubmission(payload.submissionId, {
             code:
               error instanceof MailError && error.status === 'INVALID_ARGUMENT'
@@ -276,6 +277,9 @@ export class MailRuntime implements MailOutboxPublisher, MailRuntimeService {
 
   private async runMaintenance(): Promise<void> {
     const now = new Date().toISOString();
+    await this.runMaintenanceTask('recoverSubmissions', () =>
+      this.options.store.recoverExpiredSubmissions(new Date().toISOString()),
+    );
     await this.runMaintenanceTask('recoverSyncRuns', async () => {
       if (await this.options.store.recoverSyncRuns(now)) this.kick();
     });
@@ -308,7 +312,7 @@ export class MailRuntime implements MailOutboxPublisher, MailRuntimeService {
     const days = currentMailValue(this.options.logRetentionDays) ?? 0;
     if (days <= 0 || now - this.lastLogCleanupAt < MAIL_LOG_CLEANUP_INTERVAL_MS)
       return 0;
-    this.lastLogCleanupAt = now;
+
     const before = new Date(now - days * 24 * 60 * 60_000).toISOString();
     const runs =
       (await this.options.store.deleteFinishedSyncRunsBefore?.(
@@ -320,6 +324,7 @@ export class MailRuntime implements MailOutboxPublisher, MailRuntimeService {
         before,
         MAIL_LOG_CLEANUP_BATCH,
       )) ?? 0;
+    this.lastLogCleanupAt = now;
     if (runs + submissions > 0)
       writeMailLog(
         this.options.logger,

@@ -83,7 +83,17 @@ export class MailImapIdle {
 
   private connect(watch: Watch): void {
     const pending = this.open(watch)
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (
+          error &&
+          typeof error === 'object' &&
+          'authenticationFailed' in error &&
+          error.authenticationFailed
+        ) {
+          if (watch.timer) clearTimeout(watch.timer);
+          watch.timer = undefined;
+          watch.failures = 10;
+        }
         this.retry(watch);
       })
       .finally(() => {
@@ -176,10 +186,26 @@ export class MailImapIdle {
       const ended = (): void => {
         if (watch.client === client) this.retry(watch);
       };
-      void client.idle().then(ended, (error: unknown) => {
-        report(error);
-        ended();
-      });
+      const idle = (): void => {
+        const started = Date.now();
+        void client.idle().then(
+          () => {
+            if (
+              this.current(watch) &&
+              watch.client === client &&
+              client.usable &&
+              Date.now() - started >= 24 * 60_000
+            )
+              idle();
+            else ended();
+          },
+          (error: unknown) => {
+            report(error);
+            ended();
+          },
+        );
+      };
+      idle();
     } catch (error) {
       report(error);
       throw error;
@@ -230,7 +256,10 @@ export class MailImapIdle {
       watch.failures = 0;
     watch.selectedAt = undefined;
     // Set the timer first: closing may synchronously emit another close event.
-    const delay = Math.min(60_000, 1_000 * 2 ** Math.min(watch.failures++, 6));
+    const delay = Math.min(
+      900_000,
+      1_000 * 2 ** Math.min(watch.failures++, 10),
+    );
     watch.timer = setTimeout(() => {
       watch.timer = undefined;
       this.connect(watch);

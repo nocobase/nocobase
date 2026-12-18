@@ -40,6 +40,27 @@ describe('Mail OAuth persistence', () => {
     await destroyMailTestDatabase(database);
   });
 
+  it('persists a rotated token after the initiating caller disconnects', async () => {
+    const vault = createDatabaseMailCredentialVault(database);
+    const ref = await vault.put('old');
+    const controller = new AbortController();
+    const started = Promise.withResolvers<void>();
+    const rotated = Promise.withResolvers<string>();
+    const refresh = vi.fn(() => {
+      started.resolve();
+      return rotated.promise;
+    });
+    const fresh = (value: string) => value === 'new';
+    const first = vault.getOrRefresh(ref, fresh, refresh, controller.signal);
+    await started.promise;
+    const second = vault.getOrRefresh(ref, fresh, refresh);
+    controller.abort();
+    await expect(first).rejects.toThrow();
+    rotated.resolve('new');
+    expect(await second).toBe('new');
+    expect(await vault.get(ref)).toBe('new');
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
   it('stores credentials as JSON and supports token rotation', async () => {
     const vault = createDatabaseMailCredentialVault(database);
     const reference = await vault.put({

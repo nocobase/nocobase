@@ -3,7 +3,10 @@ import { upsertMessages } from './message-writes.js';
 import { assertDraftEditable } from './scheduled-drafts.js';
 import type { NormalizedMailMessage } from '../contracts/provider.js';
 import type { MessageRow } from './rows.js';
-import { lockWritableAccount } from './account-guard.js';
+import {
+  lockWritableAccount,
+  tryLockWritableAccount,
+} from './account-guard.js';
 import { validateLogPagination } from '../log-pagination.js';
 import {
   accountIdsOfMember,
@@ -553,6 +556,21 @@ export class MailSubmissionsStore {
     });
   }
 
+  public async renewSubmissionLease(
+    id: string,
+    token: string,
+    expires: string,
+  ): Promise<boolean> {
+    const result = await this.database
+      .query()
+      .updateTable<SubmissionRow>('mailSubmissions')
+      .set({ leaseExpiresAt: expires })
+      .where('id', '=', id)
+      .where('status', '=', 'submitting')
+      .where('leaseToken', '=', token)
+      .execute();
+    return result.updatedCount === 1;
+  }
   public async recoverExpiredSubmissions(now: string): Promise<number> {
     const expired = await this.database
       .query()
@@ -564,7 +582,7 @@ export class MailSubmissionsStore {
     let count = 0;
     for (const row of expired) {
       await this.database.transaction(async ({ query }) => {
-        await lockWritableAccount(query, row.accountId);
+        if (!(await tryLockWritableAccount(query, row.accountId))) return;
         const result = await query
           .updateTable<SubmissionRow>('mailSubmissions')
           .set({

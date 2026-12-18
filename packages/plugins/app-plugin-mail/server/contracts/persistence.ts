@@ -342,7 +342,11 @@ export interface MailStore {
     limit: number,
     after?: Pick<MailOutboundAttachment, 'expiresAt' | 'id'>,
   ): Promise<readonly MailOutboundAttachment[]>;
-  deleteOutboundAttachment(attachmentId: string): Promise<boolean>;
+  deleteOutboundAttachment(
+    attachmentId: string,
+    now: string,
+    remove: () => Promise<void>,
+  ): Promise<boolean>;
   listTemplates(ownerId: string): Promise<readonly MailTemplate[]>;
   saveTemplate(template: MailTemplate): Promise<MailTemplate>;
   deleteTemplate(ownerId: string, templateId: string): Promise<boolean>;
@@ -516,6 +520,11 @@ export interface MailStore {
     submissionId: string,
     leaseToken: string,
     leaseExpiresAt: string,
+  ): Promise<boolean>;
+  renewSubmissionLease(
+    id: string,
+    token: string,
+    expires: string,
   ): Promise<boolean>;
   recoverExpiredSubmissions(now: string): Promise<number>;
   finishSubmission(
