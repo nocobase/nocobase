@@ -378,6 +378,18 @@ export function createWebPushService(
           },
         };
       }
+      // Made for an earlier VAPID key: the push service would refuse it. The device stays for its browser to renew in
+      // place the next time it opens the application.
+      if (deps.subscriptions.stale?.(row))
+        return {
+          status: 'failed',
+          disposition: 'never',
+          error: {
+            category: 'recipient',
+            message:
+              'Web Push device subscribed with an earlier VAPID key and must subscribe again.',
+          },
+        };
       let message = input.message;
       if (message.beforeSend) {
         const hook = hooks.get(message.beforeSend.name);

@@ -15,7 +15,7 @@ const text = (key: string) => ({
   ns: NOTIFICATION_ACCESS_NAMESPACE,
 });
 
-/** Registers the `notification` settings item with its `read` and `manage` actions. */
+/** Registers the `notification` settings item with its `read`, `manage` and `configure` actions. */
 export class NotificationAuthorizationProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = `${NOTIFICATION_ACCESS_NAMESPACE}/authorization`;
 
@@ -32,6 +32,8 @@ export class NotificationAuthorizationProvider extends ServiceProvider<AppPlugin
       actions: {
         read: { title: text('read') },
         manage: { title: text('manage'), risk: 'sensitive' },
+        // Apart from `manage`, which only tests channels and retries deliveries: it covers secrets and addresses.
+        configure: { title: text('configure'), risk: 'sensitive' },
       },
     });
     return Promise.resolve();

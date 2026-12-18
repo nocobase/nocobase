@@ -59,6 +59,21 @@ function: Roles and permission inspection
     "permission": true
   },
   {
+    "key": "roles.members-types",
+    "title": "An administrator adds a user to the built-in Member role",
+    "expected": "With departments available, Add members on the built-in Member role says the role can only be given to users and offers no Department choice; the picked user then shows as Already a member and appears in the role's Members list."
+  },
+  {
+    "key": "roles.members-departments",
+    "title": "An administrator adds a department to a custom role",
+    "expected": "With departments available, Add members on a custom role offers both Users and Department with no limit note; the picked department then shows as Already a member and appears in the role's Members list."
+  },
+  {
+    "key": "roles.members-type-refused",
+    "title": "An administrator learns why a member kind was refused",
+    "expected": "When the server refuses a department for the built-in Member role, for example from a page opened before the limit applied, the Add members dialog says the role cannot be given to that kind, in the interface language, instead of asking to check the input, and the department is not added."
+  },
+  {
     "key": "roles.delete",
     "title": "An administrator deletes a disposable custom role",
     "expected": "The removed role is no longer selectable for assignment.",
@@ -146,6 +161,21 @@ function: Roles and permission inspection
     "key": "roles.editor-layout",
     "title": "An administrator scans a role's permissions on a desktop and on a phone",
     "expected": "No tab, module, group or save bar shows a count. Page access lists Menu pages and Other pages, both unfolded, each folding with its chevron; Home is checked, cannot be changed and is tagged Everyone, and each page whose objects have operations links to Adjust operations, which opens Business operations at that module with its group unfolded. Business operations lists each module beside its operations at 1440 px, with View first and its data scope right beside it. System settings shows Module, Enter page and Operations columns at 1440 px, with an Enter page switch for each module that has a page of its own and a dash for one that has none, and its actions in four aligned columns; at 390 px each module stacks with its switch beside its title and its actions in two columns. Selecting a whole module whose operations need a sensitive View says once that they stay off, with one button that turns that View on. Show permission IDs adds each ID under its title in all three tabs."
+  },
+  {
+    "key": "roles.blocked-requirement-visible",
+    "title": "An administrator turns on an operation far down the list whose View is off",
+    "expected": "After scrolling System settings down to Restriction Rules and confirming Update while its Read is off, Update stays off and a warning pinned at the top of the visible list says to turn on Read first, with a Turn on \"Read\" button beside it, without scrolling back up."
+  },
+  {
+    "key": "roles.checkbox-states",
+    "title": "An administrator tells checked, partly checked and locked permissions apart",
+    "expected": "In System settings, a fully selected module shows a check, a partly selected module or group shows a dash, and boxes that cannot be changed, such as every box of the read-only System administrator, are grey with a grey check and a not-allowed cursor. Group bars read as small muted capitals above bold module names, both left-aligned, with each group's chevron right after its title."
+  },
+  {
+    "key": "roles.unrestricted-description",
+    "title": "An administrator reads what the System administrator role can do",
+    "expected": "The System administrator role says \"This role has every permission, including ones added later. Its permissions are read-only.\" (in Chinese, \"该角色拥有全部权限，新增权限自动生效，权限配置只读。\"), and its tabs do not repeat a separate read-only line."
   },
   {
     "key": "roles.page-defaults-undo",

@@ -1924,6 +1924,7 @@ const idID: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Kembali ke daftar',
+    backToConversation: 'Kembali ke percakapan',
     showDetails: 'Tampilkan detail',
     hideDetails: 'Sembunyikan detail',
     detailsTitle: 'Detail sesi',
@@ -2452,6 +2453,18 @@ const idID: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Klien MCP',
+        description: 'Hubungkan klien AI eksternal dengan kunci API.',
+        actions: {
+          use: {
+            title: 'Gunakan MCP',
+            description:
+              'Hubungkan klien AI eksternal ke aplikasi melalui Server MCP, terbatas pada apa yang boleh dilakukan pemanggil.',
+            all: 'Gunakan MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2463,11 +2476,7 @@ const idID: LocaleResource<typeof enUS> = {
         mcp: 'Server MCP',
       },
     },
-    mcpUse: {
-      title: 'Gunakan',
-      description:
-        'Hubungkan klien AI eksternal ke aplikasi melalui Server MCP, terbatas pada apa yang boleh dilakukan pemanggil.',
-    },
+    mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
     actions: {
       read: 'Lihat',
       manage: 'Kelola',
@@ -2581,7 +2590,21 @@ const idID: LocaleResource<typeof enUS> = {
     total: 'Total {{count}}',
   },
   cli: shellEnUS.cli,
-  mcp: mcpEnUS.mcp,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      'Anda memiliki izin “Lihat pengaturan”. Untuk mengubah konfigurasi MCP, Anda memerlukan izin “Kelola pengaturan”.',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        'Hubungkan dengan kunci API. Anggota dan kunci terbatas memerlukan izin bisnis “Gunakan MCP”.',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint:
+        'Buat kunci API terbatas hanya dengan izin “Gunakan MCP” dan tindakan yang diperlukan klien.',
+    },
+  },
 };
 
 export default idID;

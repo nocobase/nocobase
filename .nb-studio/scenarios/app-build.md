@@ -21,8 +21,18 @@ function: Application deployment builds
   },
   {
     "key": "app-build.reject-unsafe-archive",
-    "title": "An operator installs a release containing an unsafe archive entry",
-    "expected": "The installer rejects the archive before writing any of its contents and the active release stays unchanged."
+    "title": "An operator installs a release containing an unsafe path or unsupported entry type after a valid manifest",
+    "expected": "The installer rejects the archive before upload or extraction and the active release stays unchanged."
+  },
+  {
+    "key": "app-build.compressible-prefix",
+    "title": "An operator installs a valid release with a highly compressible first file",
+    "expected": "The same release installs with or without pigz when the full archive stays within the 1,000-fold expansion limit."
+  },
+  {
+    "key": "app-build.reject-excessive-expansion",
+    "title": "An operator installs a release whose trailing padding expands the archive beyond 1,000 times its compressed size",
+    "expected": "The installer rejects the entire release before upload and the active release stays unchanged."
   },
   {
     "key": "app-build.cancel-stalled-extraction",

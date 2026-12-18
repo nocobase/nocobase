@@ -5,6 +5,9 @@ import type {
   ChannelConfigSummaryItem,
   ChannelContext,
   ChannelTypeClass,
+  NotificationSettingField,
+  ChannelSettingsEntry,
+  NotificationSettingsGroup,
 } from './channel-type.js';
 import type {
   NotificationChannelConfigInput,
@@ -17,6 +20,14 @@ export interface RegisteredChannelType {
   readonly label?: string | NotificationI18nText;
   readonly messageType: string;
   readonly contributor?: string;
+  /** What the settings page edits for a channel of the type; absent when it cannot add or change one. */
+  readonly fields?: readonly NotificationSettingField[];
+  /** Where the fields are saved, when they belong to an entry of another section. */
+  readonly settingsEntry?: ChannelSettingsEntry;
+  /** Not offered for a new channel. */
+  readonly legacy?: boolean;
+  /** The application-wide settings the type uses. */
+  readonly settings?: NotificationSettingsGroup;
   summarize(
     config: NotificationChannelConfigInput,
   ): readonly ChannelConfigSummaryItem[];
@@ -69,6 +80,10 @@ export function adaptChannelType<
     label: Channel.label,
     messageType,
     ...(Channel.contributor ? { contributor: Channel.contributor } : {}),
+    ...(Channel.fields ? { fields: Channel.fields } : {}),
+    ...(Channel.settingsEntry ? { settingsEntry: Channel.settingsEntry } : {}),
+    ...(Channel.legacy ? { legacy: true } : {}),
+    ...(Channel.settings ? { settings: Channel.settings } : {}),
     summarize(config) {
       if (!Channel.summarize) return [];
       // A summary is display only: a type that cannot describe a configuration shows none rather than failing the page.

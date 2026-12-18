@@ -18,6 +18,7 @@ vi.mock('@nocobase/app-plugin-authentication/client', () => ({
 
 const { McpSettingsContent } =
   await import('../../client/pages/mcp/settings.js');
+const { offersMcp } = await import('../../client/shell/mcp-entry-store.js');
 const { mcpClientSnippet } =
   await import('../../client/launchers/mcp-snippets.js');
 const { default: mcpEnUS } = await import('../../client/locales/mcp.en-US.js');
@@ -118,6 +119,21 @@ async function renderSettings(overrides: Partial<McpSettingsView> = {}) {
 }
 
 describe('MCP access settings', () => {
+  it('requires Use MCP for the account menu even when the caller can manage settings', () => {
+    const info = {
+      appName: 'Acme',
+      endpoint: settings.endpoint,
+      readOnly: false,
+      enabled: true,
+      canUse: true,
+      canManage: false,
+    };
+    expect(offersMcp(info)).toBe(true);
+    expect(offersMcp({ ...info, canUse: false, canManage: true })).toBe(false);
+    expect(offersMcp({ ...info, enabled: false })).toBe(false);
+    expect(offersMcp({ ...info, enabled: false, canManage: true })).toBe(true);
+  });
+
   it('lists modules without hints or descriptions and explains each action on hover', async () => {
     const user = userEvent.setup();
     const card = await renderSettings();

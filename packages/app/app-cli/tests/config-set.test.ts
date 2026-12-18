@@ -1655,7 +1655,7 @@ describe('configuration store commands', () => {
       (await run(AppConfigSet, context, [...create, '--dry-run'])).json(),
     ).toMatchObject({ result: { data: { target: 'store', dryRun: true } } });
     expect((await run(AppConfigSet, context, create)).json()).toMatchObject({
-      result: { data: { revision: '1', takesEffect: 'restart' } },
+      result: { data: { revision: '1', takesEffect: 'now' } },
     });
     const update = await run(AppConfigSet, context, [
       root + '.port=465',

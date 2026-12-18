@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import type { Readable } from 'node:stream';
 
 export type TarBackend =
   `${'gnu-tar' | 'bsdtar'}+${'pigz' | 'gzip'}` | 'node-tar';
@@ -72,7 +73,7 @@ export interface NativeProcessOptions {
   inheritProcessGroup?: boolean;
 }
 
-type Phase = 'probe' | 'listing' | 'extraction' | 'creation';
+type Phase = 'reading' | 'probe' | 'listing' | 'extraction' | 'creation';
 
 // Only a version probe may fail over. Never include archive-controlled stderr
 // or paths in the error returned to a deployment.
@@ -82,11 +83,14 @@ export function run(
   signal: AbortSignal,
   {
     line,
+    stream,
     command = 'tar',
     output,
     inheritProcessGroup = false,
   }: NativeProcessOptions & {
     line?: (text: string) => void;
+    /** Consumes stdout with backpressure. The run settles after both finish. */
+    stream?: (output: Readable) => Promise<void>;
     command?: string;
     output?: number;
   } = {},
@@ -103,24 +107,34 @@ export function run(
       ],
     });
     let failure: Error | undefined;
+    let closed = false;
     let escalation: NodeJS.Timeout | undefined;
     function stop(name: NodeJS.Signals) {
       if (!child.pid) return;
       try {
-        if (inheritProcessGroup) child.kill(name);
+        if (inheritProcessGroup || process.platform === 'win32')
+          child.kill(name);
         else process.kill(-child.pid, name);
       } catch {
         /* Already exited. */
       }
     }
     function cancel() {
-      if (escalation) return;
+      if (closed || escalation) return;
+      if (stream) child.stdout?.destroy();
       stop('SIGTERM');
       escalation = setTimeout(() => stop('SIGKILL'), 1000);
     }
     signal.addEventListener('abort', cancel, { once: true });
+    const consumed =
+      stream &&
+      stream(child.stdout!).catch((error: unknown) => {
+        failure ??=
+          error instanceof TarError ? error : new TarError('ARCHIVE_FAILED');
+        cancel();
+      });
     for (const input of [child.stdout, child.stderr]) {
-      if (!input) continue;
+      if (!input || (stream && input === child.stdout)) continue;
       if (!line) {
         input.resume();
         continue;
@@ -128,7 +142,7 @@ export function run(
       createInterface({ input, crlfDelay: Infinity }).on(
         'line',
         (text: string) => {
-          if (failure) return;
+          if (failure || signal.aborted) return;
           try {
             line(text);
           } catch (error) {
@@ -142,23 +156,36 @@ export function run(
       );
     }
     child.on('error', () => {
-      failure = new TarError('ARCHIVE_FAILED');
+      failure ??= new TarError('ARCHIVE_FAILED');
     });
+    // A cancelled tar can exit before its compressor. Finish stopping the
+    // detached group while the pipes are still open, never after close.
+    if (
+      !inheritProcessGroup &&
+      process.platform !== 'win32' &&
+      command === 'tar'
+    )
+      child.once('exit', () => {
+        if (escalation) stop('SIGKILL');
+      });
     child.once('close', (code, exitSignal) => {
+      closed = true;
       signal.removeEventListener('abort', cancel);
       clearTimeout(escalation);
-      // A compressor can outlive its parent even after closing its pipes.
-      if (escalation) stop('SIGKILL');
+      // Parsing may still be finishing the last chunk after the pipe closed.
+      void Promise.resolve(consumed).then(() => settle(code, exitSignal));
+    });
+    function settle(code: number | null, exitSignal: NodeJS.Signals | null) {
       if (failure) reject(failure);
       else if (code !== 0 || signal.aborted)
         reject(
           new TarError(
             'ARCHIVE_FAILED',
-            `tar failed (${exitSignal ?? code}) during ${phase}`,
+            `${command} failed (${exitSignal ?? code}) during ${phase}`,
           ),
         );
       else resolve();
-    });
+    }
   });
 }
 

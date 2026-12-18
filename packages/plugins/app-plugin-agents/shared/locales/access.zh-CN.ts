@@ -31,6 +31,18 @@ const accessZhCN: AccessLocale = {
           },
         },
       },
+      mcpClient: {
+        title: 'MCP 客户端',
+        description: '使用 API 密钥接入外部 AI 客户端。',
+        actions: {
+          use: {
+            title: '使用 MCP',
+            description:
+              '通过 MCP 访问将外部 AI 客户端接入当前应用，可用范围不超过调用者本人的权限。',
+            all: '使用 MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -42,11 +54,7 @@ const accessZhCN: AccessLocale = {
         mcp: 'MCP 访问',
       },
     },
-    mcpUse: {
-      title: '使用',
-      description:
-        '通过 MCP 访问将外部 AI 客户端接入当前应用，可用范围不超过调用者本人的权限。',
-    },
+    mcpSettings: { read: '查看配置', manage: '管理配置' },
     actions: { read: '查看', manage: '管理' },
     humanOnly: {
       servicesManage: '管理模型服务会写入服务商密钥，只能由人操作。',

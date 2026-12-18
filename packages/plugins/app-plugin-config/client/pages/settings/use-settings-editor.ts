@@ -1,5 +1,5 @@
 import { errorToastOptions, useToaster } from '@nocobase/app-client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { APPEARANCE_FIELDS } from '../../../shared/settings.js';
 import { useConfigTranslation, useLoad } from '../../lib/format.js';
@@ -25,6 +25,16 @@ export interface SettingsEditor {
   readonly discard: () => void;
   readonly save: () => Promise<void>;
   readonly saving: boolean;
+  /**
+   * Runs an upload for a setting and answers what it gives, or undefined when the setting was edited, reset or
+   * discarded meanwhile, so a late answer never replaces what the person chose since. Save waits while one runs.
+   */
+  readonly upload: (
+    path: string,
+    run: () => Promise<string>,
+  ) => Promise<string | undefined>;
+  /** How many uploads are still on their way. */
+  readonly uploading: number;
   /** A stored value waits for the application to restart. */
   readonly pendingRestart: boolean;
 }
@@ -62,8 +72,12 @@ export function useSettingsEditor({
   const view = answer && answer.over === load.data ? answer.view : load.data;
   const items = useMemo(() => view?.items.map(lockShadowed) ?? [], [view]);
   const changes = Object.keys(drafts).length;
+  // The upload each setting waits for; a change to the setting replaces it, and its answer is dropped.
+  const uploads = useRef(new Map<string, symbol>());
+  const [uploading, setUploading] = useState(0);
 
   const onDraft = (path: string, change: ConfigDraft | undefined) => {
+    uploads.current.delete(path);
     setDrafts((current) => {
       const { [path]: _previous, ...rest } = current;
       return change ? { ...rest, [path]: change } : rest;
@@ -71,7 +85,7 @@ export function useSettingsEditor({
   };
 
   const save = async () => {
-    if (!view || changes === 0 || saving) return;
+    if (!view || changes === 0 || saving || uploading > 0) return;
     const values = Object.fromEntries(
       Object.entries(APPEARANCE_FIELDS).flatMap(([field, path]) => {
         const draft = drafts[path];
@@ -114,6 +128,28 @@ export function useSettingsEditor({
     }
   };
 
+  const upload = useCallback(
+    async (path: string, run: () => Promise<string>) => {
+      const token = Symbol(path);
+      uploads.current.set(path, token);
+      setUploading((count) => count + 1);
+      try {
+        const url = await run();
+        if (uploads.current.get(path) !== token) return undefined;
+        uploads.current.delete(path);
+        return url;
+      } catch (error) {
+        // A failure of an upload the person has moved on from is theirs no longer.
+        if (uploads.current.get(path) !== token) return undefined;
+        uploads.current.delete(path);
+        throw error;
+      } finally {
+        setUploading((count) => count - 1);
+      }
+    },
+    [],
+  );
+
   /** Says the save went through, and reloads the page when that is what shows the change. */
   const announceSaved = (takesEffect: ConfigTakesEffect) => {
     if (takesEffect === 'now') {
@@ -144,9 +180,14 @@ export function useSettingsEditor({
       canEdit: !saving && view?.canManage === true && view.storeEnabled,
     },
     changes,
-    discard: () => setDrafts({}),
+    discard: () => {
+      uploads.current.clear();
+      setDrafts({});
+    },
     save,
     saving,
+    upload,
+    uploading,
     pendingRestart: items.some((item) => item.pendingValue !== undefined),
   };
 }

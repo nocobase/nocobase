@@ -23,7 +23,13 @@ This document shows how to write overlays. How they are judged is in [the rules]
 
 Component locations: `#components/route-dialog`, `#components/route-drawer`, `#components/use-route-overlay`, `#components/ui/alert-dialog`, `#components/ui/sheet`; the template ships all of them.
 
-A temporary panel held in component state that browser Back should close (a full-screen phone panel, for example) pushes an entry at the current URL when the user opens it: `navigate(location, { state: overlayEntryState(location, depth) })` from `@nocobase/app-client`, passing the current location so a nested overlay inherits the key of the entry below every overlay. The navigation boundary lets a move that changes only this depth over the same entry through without the page's unsaved-changes prompt, while another record at the same URL is another entry and is still asked; keep the page's state a plain object so the entry can carry it; read the depth back with `overlayEntryDepth(location.state)` and close the layers above it when Back arrives. Closing by the panel's own controls steps back over its entries with `navigate(-n)`, except when the close came with a navigation to another URL. Never push on load or when restoring an open panel: browsers skip entries pushed without a user action.
+### Back on phones
+
+Below 768px the template's `Dialog`, `AlertDialog`, `Sheet` and `Drawer` register with `NavigationGuardProvider` when opened with user activation. Controlled roots, triggers and roots mounted open all work. Back dismisses one layer at a time, including a confirmation above a form. Keep page state a plain object so the same-URL entry can carry it. The provider cleans up manual closes, lets real navigation take precedence and keeps the page's unsaved-changes guard for leaving the page. Do not also push a history entry or call `navigate(-1)` on close.
+
+- Treat an `AlertDialog` close request as Cancel. Set `backDismiss={false}` for a mandatory choice, during submission, or when the URL already controls the layer (`RouteDialog`, `RouteDrawer`, personal settings). Apply the same lock in the business close handler for other dismissal paths. If a lock starts after opening, Back consumes the entry without forcing a forward traversal. Finish the operation and close normally.
+- Auto-restored panels, push notifications and asynchronous errors must not add history. Explicitly opt out if they can appear while another interaction still has activation. Desktop, standalone previews without the provider and openings without activation add no entry. Keep popovers, menus, selects, comboboxes and tooltips outside this stack.
+- For a logical view within a full-screen panel, call `useOverlayBackDismiss({ open: showingConversation, onDismiss: showList })` from `@nocobase/app-client` once per extra layer. Keep horizontal scrolling and text selection available in the conversation.
 
 ## 2. Overlays as child routes
 
@@ -235,7 +241,9 @@ A confirmation dialog concerns a single action, so it uses component state. Make
 - **Where focus goes**: the deleted row disappears together with the menu that opened the confirmation, so the list passes a ref (such as `deletedFocusRef={searchRef}`) and focus lands there after the delete. The drawer does not pass it: the drawer closes, and the list's `afterDelete` handles focus.
 - Rendered inside the drawer (in its `footer`), Esc closes only the confirmation dialog.
 
-## 4. Sheet: temporary panels
+## 4. Temporary panels
+
+Use `Drawer` from `#components/ui/drawer` for touch dragging. The template and `@nocobase/drawer` use `@base-ui/react/drawer`. Pair `swipeDirection="down"` with `<DrawerContent side="bottom">` for filters with a handle. Match left and right swipes to the corresponding side. The navigation drawer opts out of Back and unmounts before following a link so Safari captures the underlying page. Keep safe-area padding at the bottom and a phone close target of at least 40px. Ordinary dialogs remain centered.
 
 Use `Sheet` (`#components/ui/sheet`, shipped with the template) for side panels that represent no record or location and need no direct link (explanations, help), with the open state in the component; record details use `RouteDrawer`.
 

@@ -149,7 +149,8 @@ describe('application config', () => {
       ]) {
         expect(groups.get(path)).toMatchObject({
           writable: true,
-          apply: path === 'mail.providers' ? 'live' : 'restart',
+          // Mail providers, application mailers and notification channels are read on use; disks need a restart.
+          apply: path === 'drive.disks' ? 'restart' : 'live',
         });
       }
       const disks = groups.get('drive.disks')!;

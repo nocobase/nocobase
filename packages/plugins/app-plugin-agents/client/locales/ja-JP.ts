@@ -1934,6 +1934,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       },
     },
     backToList: '一覧に戻る',
+    backToConversation: '会話に戻る',
     showDetails: '詳細を表示',
     hideDetails: '詳細を隠す',
     detailsTitle: 'セッションの詳細',
@@ -2461,6 +2462,18 @@ const jaJP: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'MCP クライアント',
+        description: 'API キーで外部の AI クライアントを接続します。',
+        actions: {
+          use: {
+            title: 'MCP を使用',
+            description:
+              'MCP アクセスを通じて外部の AI クライアントをアプリケーションに接続します。呼び出し元に許可された範囲に限られます。',
+            all: 'MCP を使用',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2472,11 +2485,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         mcp: 'MCP アクセス',
       },
     },
-    mcpUse: {
-      title: '使用',
-      description:
-        'MCP アクセスを通じて外部の AI クライアントをアプリケーションに接続します。呼び出し元に許可された範囲に限られます。',
-    },
+    mcpSettings: { read: '設定を表示', manage: '設定を管理' },
     actions: {
       read: '表示',
       manage: '管理する',
@@ -2591,7 +2600,21 @@ const jaJP: LocaleResource<typeof enUS> = {
     total: '全 {{count}} 件',
   },
   cli: shellEnUS.cli,
-  mcp: mcpEnUS.mcp,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      '「設定を表示」権限があります。MCP の設定を変更するには「設定を管理」権限が必要です。',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        'API キーで接続します。メンバーと制限付きキーの両方に業務権限の「MCP を使用」が必要です。',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint:
+        '「MCP を使用」とクライアントに必要な操作だけを許可した API キーを作成します。',
+    },
+  },
 };
 
 export default jaJP;

@@ -149,7 +149,12 @@ describe('replaceable components', () => {
       within(custom)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['New conversation', 'Open full screen', 'Close']);
+    ).toEqual([
+      'Back to conversation',
+      'New conversation',
+      'Open full screen',
+      'Close',
+    ]);
     fireEvent.click(
       within(custom).getByRole('button', { name: 'Open full screen' }),
     );

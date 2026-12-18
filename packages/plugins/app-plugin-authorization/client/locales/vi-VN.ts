@@ -9,7 +9,14 @@ const viVN: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
-  settings,
+  settings: {
+    ...settings,
+    members: {
+      ...settings.members,
+      onlyTypes: 'Vai trò này chỉ có thể gán cho: {{types}}.',
+      typeNotAllowed: 'Không thể gán vai trò này cho: {{type}}.',
+    },
+  },
   permissionSets: {
     builtIn: {
       root: 'Quản trị viên hệ thống',

@@ -1,5 +1,5 @@
 /**
- * System settings › MCP (MCP access): whether `/api/mcp` answers, whether it only reads, and which modules it exposes.
+ * System settings › AI › MCP (MCP access): whether `/api/mcp` answers, whether it only reads, and which modules it exposes.
  * Every module, business or system, is open unless unchecked (`excludedModules`); a change is a draft until saved,
  * which applies it at once through the configuration store.
  */

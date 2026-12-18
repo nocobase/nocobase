@@ -211,6 +211,14 @@ it('summarizes channel settings without any secret', () => {
     value: 'not set',
     status: 'unset',
   });
+  // Feishu calls its signing option signature verification, so its secret is labelled after it.
+  expect(
+    FeishuWebhookChannel.fields.find((field) => field.key === 'secret')?.label,
+  ).toMatchObject({ key: 'summary.signatureVerificationSecret' });
+  expect(
+    DingTalkWebhookChannel.fields.find((field) => field.key === 'secret')
+      ?.label,
+  ).toMatchObject({ key: 'summary.signingSecret' });
 });
 
 it('asks for the signing secret of a DingTalk robot without one', () => {

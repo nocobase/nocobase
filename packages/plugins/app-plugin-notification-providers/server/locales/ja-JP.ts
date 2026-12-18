@@ -21,6 +21,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     apiKey: 'API キー',
     webhook: 'Webhook',
     signingSecret: '署名シークレット',
+    signatureVerificationSecret: '署名シークレット',
     service: 'サービス',
     signName: '署名',
     templates: 'テンプレート',
@@ -31,6 +32,21 @@ const jaJP: LocaleResource<typeof enUS> = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: 'リージョン',
+  },
+  fields: {
+    provider: '送信方式',
+    defaultMailer: '既定の送信サービスにする',
+    replyTo: '返信先アドレス',
+    host: 'SMTP ホスト',
+    port: 'ポート',
+    secure: 'TLS を使用',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: '通知テンプレート ID',
+  },
+  usedBy: {
+    passwordReset: 'パスワードのリセット',
+    invitations: 'ユーザー招待',
   },
   issues: {
     emailOrigin:

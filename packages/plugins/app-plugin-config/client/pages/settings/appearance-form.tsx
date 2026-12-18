@@ -1,39 +1,34 @@
-import {
-  Bell,
-  Box,
-  Monitor,
-  Moon,
-  Settings,
-  Sun,
-  type LucideIcon,
-} from 'lucide-react';
+import { Radio as RadioPrimitive } from '@base-ui/react/radio';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
+import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { cn } from 'cn';
-import {
-  useId,
-  useSyncExternalStore,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { useId, type ReactElement, type ReactNode } from 'react';
 
-import { StatusBadge } from '#components/status-badge';
 import {
   Card as UiCard,
   CardContent,
   CardHeader,
   CardTitle,
 } from '#components/ui/card';
-import { FieldLabel } from '#components/ui/field';
 import { Input } from '#components/ui/input';
-import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 import { Switch } from '#components/ui/switch';
 
 import type { Translate } from '../../lib/format.js';
+import {
+  ChoiceCard,
+  ModeThumbnail,
+  PresetPreview,
+  SidebarThumbnail,
+} from './choice-cards.js';
 import { fieldsOf, type Field, type SettingsFormProps } from './fields.js';
-import { ChoiceCard, ModeThumbnail, PresetPreview } from './choice-cards.js';
-import { LockNote, ResetButton } from './setting-field.js';
+import { imageUrl, resolveLogo } from './brand-images.js';
+import { ImageField, type Uploads } from './image-field.js';
+import { Preview } from './preview.js';
+import { FieldHeader } from './setting-field.js';
 
 const LOGOS = ['light', 'dark', 'mark', 'markDark'] as const;
+/** The logos meant for the dark scheme, drawn on a dark ground. */
+const DARK_LOGOS = new Set<string>(['dark', 'markDark']);
 const SCHEMES = ['light', 'dark', 'system'] as const;
 const SIDEBARS = ['sidebar', 'floating', 'inset'] as const;
 const ENTRIES = ['sidebar', 'header', 'none'] as const;
@@ -50,51 +45,10 @@ const SCHEME_ICONS: Readonly<Record<(typeof SCHEMES)[number], LucideIcon>> = {
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
 
-/**
- * A logo or icon address the shell would show, by the Default template's rule (`imageUrl` in its
- * `client/lib/shell-config.ts`): a path served by the application, an `http(s)` URL or an inline image.
- */
-function imageUrl(value: unknown): string {
-  const url = text(value).trim();
-  return /^\/(?!\/)/u.test(url) ||
-    /^https?:\/\//iu.test(url) ||
-    /^data:image\//iu.test(url)
-    ? url
-    : '';
-}
-
-/** The color scheme a `system` choice shows on this browser. */
-function useSystemDark(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia?.('(prefers-color-scheme: dark)');
-      query?.addEventListener('change', onChange);
-      return () => query?.removeEventListener('change', onChange);
-    },
-    () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
-    () => false,
-  );
-}
-
-/** Whether the application itself shows its dark scheme, which the template marks with `.dark` on the root. */
-function useAppDark(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const observer = new MutationObserver(onChange);
-      observer.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['class'],
-      });
-      return () => observer.disconnect();
-    },
-    () => document.documentElement.classList.contains('dark'),
-    () => false,
-  );
-}
-
 export function AppearanceForm({
   language,
   saveBar,
+  uploads,
   t,
   ...props
 }: SettingsFormProps & {
@@ -102,6 +56,7 @@ export function AppearanceForm({
   readonly language: ReactNode;
   /** The bar that saves, kept at the foot of the form column so it lines up with the cards rather than the preview. */
   readonly saveBar?: ReactNode;
+  readonly uploads: Uploads;
   readonly t: Translate;
 }): ReactElement {
   const field = fieldsOf(props);
@@ -143,9 +98,9 @@ export function AppearanceForm({
   const hasFooterFields = footerFields.some((footer) => footer.item);
   const showsWatermark =
     typeof watermark.value === 'boolean' ? watermark.value : !logo;
-  const unsaved = Object.keys(props.drafts).some((path) =>
-    path.startsWith(`${props.section}.`),
-  );
+  // Every change the save bar would save, the default language included.
+  const unsaved = Object.keys(props.drafts).length > 0;
+  const imagePlaceholder = t('clientPanel.brand.imagePlaceholder');
   return (
     <div
       data-client-panel
@@ -157,6 +112,7 @@ export function AppearanceForm({
       <div className={'xl:sticky xl:top-6 xl:order-last'}>
         <Preview
           title={text(title.value)}
+          favicon={imageUrl(favicon.value)}
           scheme={text(scheme.value) || 'system'}
           theme={text(theme.value) || defaultTheme}
           sidebar={text(sidebar.value) || 'sidebar'}
@@ -171,7 +127,7 @@ export function AppearanceForm({
       </div>
       <div data-form-column className='min-w-0 space-y-4'>
         <Card title={t('clientPanel.basics.title')}>
-          <div className='grid gap-3 md:grid-cols-3'>
+          <div className='grid gap-4 md:grid-cols-2'>
             <TextField
               field={title}
               label={t('clientPanel.brand.appTitle')}
@@ -179,27 +135,34 @@ export function AppearanceForm({
               t={t}
             />
             {language}
-            <TextField
-              field={favicon}
-              label={t('clientPanel.brand.favicon')}
-              placeholder={t('clientPanel.brand.imagePlaceholder')}
-              image
-              t={t}
-            />
           </div>
         </Card>
 
-        <Card title={t('clientPanel.brand.title')}>
+        <Card
+          title={t('clientPanel.brand.title')}
+          description={
+            uploads.enabled
+              ? t('clientPanel.brand.hint')
+              : t('clientPanel.brand.hintNoUploads')
+          }
+        >
           {hasLogoFields ? (
-            <div className='grid gap-3 sm:grid-cols-2'>
-              {LOGOS.map((logo) => (
-                <TextField
-                  key={logo}
-                  field={logos[logo]}
-                  label={t(`clientPanel.brand.logos.${logo}`)}
-                  placeholder={t('clientPanel.brand.imagePlaceholder')}
-                  image
-                  boxed
+            <div className='grid gap-4 sm:grid-cols-2'>
+              {LOGOS.map((name) => (
+                <ImageField
+                  key={name}
+                  field={logos[name]}
+                  label={t(`clientPanel.brand.logos.${name}`)}
+                  placeholder={
+                    name === 'light'
+                      ? imagePlaceholder
+                      : t(`clientPanel.brand.fallbacks.${name}`)
+                  }
+                  dark={DARK_LOGOS.has(name)}
+                  {...(DARK_LOGOS.has(name)
+                    ? { tag: t('clientPanel.brand.darkPreview') }
+                    : {})}
+                  uploads={uploads}
                   t={t}
                 />
               ))}
@@ -213,15 +176,31 @@ export function AppearanceForm({
               />
             )
           )}
-          <SwitchField
-            field={watermark}
-            checked={showsWatermark}
-            label={t('clientPanel.brand.watermark')}
-            t={t}
-          />
+          {(favicon.item || watermark.item) && (
+            <div className='grid gap-4 sm:grid-cols-2'>
+              <ImageField
+                field={favicon}
+                label={t('clientPanel.brand.favicon')}
+                placeholder={imagePlaceholder}
+                tag='Favicon'
+                uploads={uploads}
+                t={t}
+              />
+              <SwitchField
+                field={watermark}
+                checked={showsWatermark}
+                label={t('clientPanel.brand.watermark')}
+                description={t('clientPanel.brand.watermarkRule')}
+                t={t}
+              />
+            </div>
+          )}
         </Card>
 
-        <Card title={t('clientPanel.appearance.title')}>
+        <Card
+          title={t('clientPanel.appearance.title')}
+          description={t('clientPanel.appearance.hint')}
+        >
           <CardChoices
             field={scheme}
             label={t('clientPanel.appearance.scheme')}
@@ -271,51 +250,61 @@ export function AppearanceForm({
         </Card>
 
         <Card title={t('clientPanel.layout.title')}>
-          <Choices
+          <CardChoices
             field={sidebar}
             label={t('clientPanel.layout.sidebar')}
-            options={SIDEBARS.map((value) => ({
-              value,
-              title: t(`clientPanel.layout.sidebars.${value}.title`),
-            }))}
             fallback='sidebar'
+            className='sm:grid-cols-3'
             t={t}
-          />
-          <Choices
-            field={entry}
-            label={t('clientPanel.layout.entry')}
-            options={ENTRIES.map((value) => ({
-              value,
-              title: t(`clientPanel.layout.entries.${value}.title`),
-              // Without an entry the address is the only way back here, which the choice has to say.
-              description:
-                value === 'none'
-                  ? t(`clientPanel.layout.entries.${value}.description`)
-                  : undefined,
-            }))}
-            fallback='sidebar'
-            t={t}
-          />
-          {openMode.item && (
-            <Choices
-              field={openMode}
-              label={t('catalog.personalSettingsOpenMode.title')}
-              options={OPEN_MODES.map((value) => ({
-                value,
-                title: t(`clientPanel.layout.openModes.${value}`),
-              }))}
-              fallback='page'
-              t={t}
-            />
+          >
+            {SIDEBARS.map((value) => (
+              <ChoiceCard
+                key={value}
+                value={value}
+                preview={<SidebarThumbnail variant={value} />}
+              >
+                <span className='truncate'>
+                  {t(`clientPanel.layout.sidebars.${value}.title`)}
+                </span>
+              </ChoiceCard>
+            ))}
+          </CardChoices>
+          {(entry.item || openMode.item) && (
+            // The entry's three choices are longer than the open mode's two, so they get more of the row.
+            <div className='grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'>
+              <Segmented
+                field={entry}
+                label={t('clientPanel.layout.entry')}
+                options={ENTRIES.map((value) => ({
+                  value,
+                  title: t(`clientPanel.layout.entries.${value}.title`),
+                }))}
+                fallback='sidebar'
+                // Without an entry the address is the only way back here, which the field has to say.
+                note={t('clientPanel.layout.entries.none.description')}
+                t={t}
+              />
+              <Segmented
+                field={openMode}
+                label={t('catalog.personalSettingsOpenMode.title')}
+                options={OPEN_MODES.map((value) => ({
+                  value,
+                  title: t(`clientPanel.layout.openModes.${value}`),
+                }))}
+                fallback='page'
+                note={t('clientPanel.layout.openModeHint')}
+                t={t}
+              />
+            </div>
           )}
           {/* The footer's own text is declared only where the application offers it (Professional and Enterprise). */}
           {(hasFooterFields || footerShorthand.item) && (
-            <div className='space-y-2'>
-              <p className='text-sm font-medium'>
+            <div className='space-y-3 border-t pt-4' data-footer-fields>
+              <p className='text-sm leading-5 font-medium'>
                 {t('clientPanel.layout.footer')}
               </p>
               {hasFooterFields ? (
-                <div className='grid gap-3 md:grid-cols-3'>
+                <div className='grid gap-4 md:grid-cols-3'>
                   <TextField
                     field={footerTitle}
                     label={t('clientPanel.layout.footerTitle')}
@@ -351,19 +340,25 @@ export function AppearanceForm({
 
 function Card({
   title,
+  description,
   children,
 }: {
   readonly title: string;
+  /** A short line beside the title on what the card's settings are. */
+  readonly description?: string;
   readonly children: ReactNode;
 }): ReactElement {
   return (
     <UiCard role='region' aria-label={title} className='gap-0 py-0'>
-      <CardHeader className='border-b py-3'>
+      <CardHeader className='flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b py-3'>
         <CardTitle className='text-sm font-semibold'>
           <h3>{title}</h3>
         </CardTitle>
+        {description && (
+          <p className='text-xs text-muted-foreground'>{description}</p>
+        )}
       </CardHeader>
-      <CardContent className='space-y-4 py-4'>{children}</CardContent>
+      <CardContent className='space-y-5 py-4'>{children}</CardContent>
     </UiCard>
   );
 }
@@ -404,121 +399,65 @@ function TextField({
   field,
   label,
   placeholder,
-  image = false,
-  boxed = false,
   t,
 }: {
   readonly field: Field;
   readonly label: string;
   readonly placeholder?: string;
-  /** Shows the image the value points at. */
-  readonly image?: boolean;
-  readonly boxed?: boolean;
   readonly t: Translate;
 }): ReactElement | null {
   const id = useId();
   // A setting the application does not offer has no item, and no control either.
   if (!field.item) return null;
-  const value = text(field.value);
-  const src = image ? imageUrl(value) : '';
   return (
-    <div
-      data-path={field.path}
-      className={`min-w-0 space-y-1.5 ${boxed ? 'rounded-lg border bg-muted/50 p-2.5' : ''}`}
-    >
-      <div className='flex flex-wrap items-center gap-1.5'>
-        <label htmlFor={id} className='text-xs font-medium'>
-          {label}
-        </label>
-        <LockNote field={field} t={t} />
-      </div>
-      <div className='flex items-center gap-2'>
-        {image && (
-          <span className='flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-card'>
-            {src ? (
-              <img
-                src={src}
-                alt=''
-                className='max-h-full max-w-full object-contain'
-              />
-            ) : null}
-          </span>
-        )}
-        <Input
-          id={id}
-          value={value}
-          placeholder={placeholder}
-          disabled={!field.editable}
-          onChange={(event) => field.set(event.target.value)}
-        />
-        <ResetButton field={field} label={label} t={t} />
-      </div>
+    <div data-path={field.path} className='min-w-0 space-y-1.5'>
+      <FieldHeader field={field} label={label} htmlFor={id} t={t} />
+      <Input
+        id={id}
+        value={text(field.value)}
+        placeholder={placeholder}
+        disabled={!field.editable}
+        onChange={(event) => field.set(event.target.value)}
+      />
     </div>
   );
 }
 
+/** A switch right after its name, with the rule the application follows while it is not set below. */
 function SwitchField({
   field,
   checked,
   label,
+  description,
   t,
 }: {
   readonly field: Field;
   /** What the application shows, which an empty setting decides by a rule of its own. */
   readonly checked: boolean;
   readonly label: string;
+  readonly description: string;
   readonly t: Translate;
 }): ReactElement | null {
   const id = useId();
   // A setting the application does not offer has no item, and no control either.
   if (!field.item) return null;
   return (
-    <div
-      data-path={field.path}
-      className='flex items-start justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2.5'
-    >
-      <div className='min-w-0 space-y-0.5'>
-        <div className='flex flex-wrap items-center gap-1.5'>
-          <label htmlFor={id} className='text-sm font-medium'>
-            {label}
-          </label>
-          <LockNote field={field} t={t} />
-        </div>
-      </div>
-      <Switch
-        id={id}
-        aria-label={label}
-        checked={checked}
-        disabled={!field.editable}
-        onCheckedChange={(next) => field.set(next)}
+    <div data-path={field.path} className='min-w-0 space-y-1.5'>
+      <FieldHeader
+        field={field}
+        label={label}
+        htmlFor={id}
+        control={
+          <Switch
+            id={id}
+            checked={checked}
+            disabled={!field.editable}
+            onCheckedChange={(next) => field.set(next)}
+          />
+        }
+        t={t}
       />
-    </div>
-  );
-}
-
-interface Choice {
-  readonly value: string;
-  readonly title: string;
-  readonly description?: string | undefined;
-  readonly icon?: LucideIcon;
-}
-
-/** A setting's label with what is said beside it: that it is locked. */
-function ChoiceLabel({
-  field,
-  label,
-  t,
-}: {
-  readonly field: Field;
-  readonly label: string;
-  readonly t: Translate;
-}): ReactElement {
-  return (
-    <div className='flex flex-wrap items-center gap-1.5'>
-      <p className='text-sm font-medium' id={`${field.path}-label`}>
-        {label}
-      </p>
-      <LockNote field={field} t={t} />
+      <p className='text-xs text-muted-foreground'>{description}</p>
     </div>
   );
 }
@@ -544,7 +483,12 @@ function CardChoices({
   if (!field.item) return null;
   return (
     <div data-path={field.path} className='space-y-2'>
-      <ChoiceLabel field={field} label={label} t={t} />
+      <FieldHeader
+        field={field}
+        label={label}
+        labelId={`${field.path}-label`}
+        t={t}
+      />
       <RadioGroupPrimitive
         aria-labelledby={`${field.path}-label`}
         value={text(field.value) || fallback}
@@ -558,228 +502,55 @@ function CardChoices({
   );
 }
 
-/** A row of cards of which one is chosen, the way a radio group is. */
-function Choices({
+/** A compact row of choices of which one is chosen, for a few short options; a note below says what they mean. */
+function Segmented({
   field,
   label,
   options,
   fallback,
+  note,
   t,
 }: {
   readonly field: Field;
   readonly label: string;
-  readonly options: readonly Choice[];
+  readonly options: readonly {
+    readonly value: string;
+    readonly title: string;
+  }[];
   /** What the application uses while the setting is empty. */
   readonly fallback: string;
+  readonly note?: string;
   readonly t: Translate;
 }): ReactElement | null {
   // A setting the application does not offer has no item, and no control either.
   if (!field.item) return null;
-  const selected = text(field.value) || fallback;
   return (
-    <div data-path={field.path} className='space-y-2'>
-      <ChoiceLabel field={field} label={label} t={t} />
-      <RadioGroup
+    <div data-path={field.path} className='min-w-0 space-y-1.5'>
+      <FieldHeader
+        field={field}
+        label={label}
+        labelId={`${field.path}-label`}
+        t={t}
+      />
+      <RadioGroupPrimitive
         aria-labelledby={`${field.path}-label`}
-        value={selected}
+        value={text(field.value) || fallback}
         disabled={!field.editable}
         onValueChange={(next) => typeof next === 'string' && field.set(next)}
-        className='grid gap-2 sm:grid-cols-3'
+        className='inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-muted p-0.5'
       >
-        {options.map(({ value, title, description, icon: Icon }) => (
-          <FieldLabel
+        {options.map(({ value, title }) => (
+          <RadioPrimitive.Root
             key={value}
+            value={value}
             data-choice={value}
-            className='w-full min-w-0 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 font-normal transition-colors hover:bg-muted has-data-checked:border-primary has-data-checked:bg-primary/5 has-data-disabled:cursor-not-allowed has-data-disabled:opacity-60'
+            className='inline-flex h-7 cursor-pointer items-center justify-center rounded-md px-2.5 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:shadow-xs data-disabled:cursor-not-allowed data-disabled:opacity-50'
           >
-            <RadioGroupItem value={value} className='mt-0.5' />
-            {Icon && (
-              <Icon
-                className='mt-0.5 size-4 shrink-0 text-muted-foreground'
-                aria-hidden
-              />
-            )}
-            <span className='min-w-0'>
-              <span className='block text-sm font-medium'>{title}</span>
-              {description && (
-                <span className='block text-xs text-muted-foreground'>
-                  {description}
-                </span>
-              )}
-            </span>
-          </FieldLabel>
+            {title}
+          </RadioPrimitive.Root>
         ))}
-      </RadioGroup>
+      </RadioGroupPrimitive>
+      {note && <p className='text-xs text-muted-foreground'>{note}</p>}
     </div>
   );
-}
-
-/** The application shell in miniature, drawn from the values the controls show. */
-function Preview({
-  title,
-  scheme,
-  theme,
-  sidebar,
-  entry,
-  footerTitle,
-  footerSubtitle,
-  watermark,
-  logo: logos,
-  unsaved,
-  t,
-}: {
-  readonly title: string;
-  readonly scheme: string;
-  readonly theme: string;
-  readonly sidebar: string;
-  readonly entry: string;
-  readonly footerTitle: string;
-  readonly footerSubtitle: string;
-  readonly watermark: boolean;
-  readonly logo: ResolvedLogo | undefined;
-  readonly unsaved: boolean;
-  readonly t: Translate;
-}): ReactElement {
-  const systemDark = useSystemDark();
-  const appDark = useAppDark();
-  const dark = scheme === 'dark' || (scheme === 'system' && systemDark);
-  // The preview draws with the theme's own tokens; a scheme other than the page's shows them inverted.
-  const inverted = dark !== appDark;
-  const name = title || 'NocoBase';
-  const logo = logos ? (dark ? logos.dark : logos.light) : undefined;
-  const compact = theme === 'compact';
-  const gap = compact ? 'gap-1' : 'gap-1.5';
-  const ground = inverted
-    ? 'bg-foreground text-background'
-    : 'bg-muted text-foreground';
-  const surface = inverted ? 'bg-background/10' : 'bg-card';
-  const line = inverted ? 'border-background/15' : 'border-border';
-  const bar = inverted ? 'bg-background/25' : 'bg-muted-foreground/20';
-  const tile = inverted ? 'bg-background/5' : 'bg-background';
-  const side =
-    sidebar === 'floating'
-      ? `m-2 rounded-lg border shadow-sm ${line} ${surface}`
-      : sidebar === 'inset'
-        ? ''
-        : `border-r ${line} ${surface}`;
-  const main =
-    sidebar === 'inset'
-      ? `my-2 mr-2 rounded-lg border shadow-sm ${line} ${surface}`
-      : '';
-  return (
-    <figure
-      aria-label={t('clientPanel.preview.label')}
-      className='space-y-1.5'
-      data-preview
-      data-scheme={dark ? 'dark' : 'light'}
-      data-sidebar={sidebar}
-      data-entry={entry}
-    >
-      <figcaption className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
-        {t('clientPanel.preview.label')}
-        {unsaved && (
-          <StatusBadge tone='info'>
-            {t('clientPanel.preview.unsaved')}
-          </StatusBadge>
-        )}
-      </figcaption>
-      <div
-        data-theme={theme}
-        className={`theme-preview relative flex h-48 overflow-hidden rounded-lg border text-xs ${ground}`}
-      >
-        <aside className={`flex w-36 shrink-0 flex-col p-2 ${gap} ${side}`}>
-          <div className='flex min-w-0 items-center gap-1.5 pb-1'>
-            {logo ? (
-              <img src={logo} alt='' className='h-4 max-w-24 object-contain' />
-            ) : (
-              <span className='flex size-4 shrink-0 items-center justify-center rounded bg-primary text-xs leading-none font-bold text-primary-foreground'>
-                {name.slice(0, 1).toUpperCase()}
-              </span>
-            )}
-            <span className='truncate font-semibold' data-preview-title>
-              {name}
-            </span>
-          </div>
-          <span className='h-2 w-4/5 rounded bg-primary/70' />
-          <span className={`h-2 w-3/5 rounded ${bar}`} />
-          <span className={`h-2 w-2/3 rounded ${bar}`} />
-          <div className='mt-auto space-y-1'>
-            {entry === 'sidebar' && (
-              <span className='flex items-center gap-1 opacity-80'>
-                <Settings className='size-3' aria-hidden />
-                {t('clientPanel.preview.settings')}
-              </span>
-            )}
-            {footerTitle && (
-              <span className='block min-w-0' data-preview-footer>
-                <span className='block truncate font-medium'>
-                  {footerTitle}
-                </span>
-                {footerSubtitle && (
-                  <span className='block truncate opacity-60'>
-                    {footerSubtitle}
-                  </span>
-                )}
-              </span>
-            )}
-          </div>
-        </aside>
-        <div className={`flex min-w-0 flex-1 flex-col ${main}`}>
-          <div
-            className={`flex items-center justify-end gap-1.5 border-b px-2 py-1.5 ${line}`}
-          >
-            <Bell className='size-3 opacity-60' aria-hidden />
-            {entry === 'header' && (
-              <span
-                className={`flex items-center gap-1 rounded-full border px-1.5 ${line}`}
-              >
-                <Settings className='size-3' aria-hidden />
-                {t('clientPanel.preview.inHeader')}
-              </span>
-            )}
-            <span className='size-4 rounded-full bg-primary/60' />
-          </div>
-          <div className={`grid flex-1 grid-cols-3 p-2 ${gap}`}>
-            {[0, 1, 2].map((index) => (
-              <span key={index} className={`rounded border ${line} ${tile}`} />
-            ))}
-          </div>
-        </div>
-        {watermark && (
-          <Box
-            aria-hidden
-            data-preview-watermark
-            className='pointer-events-none absolute top-6 right-3 size-24 text-primary opacity-10'
-          />
-        )}
-      </div>
-    </figure>
-  );
-}
-
-interface ResolvedLogo {
-  readonly light: string;
-  readonly dark: string;
-  readonly mark: string;
-  readonly markDark: string;
-}
-
-/**
- * The logos the shell shows, by the Default template's rule (`resolveLogo` in its `client/lib/shell-config.ts`): the
- * first of light, mark, dark and mark (dark) stands in for those not set. Undefined when none is set.
- */
-function resolveLogo(value: {
-  readonly light: string;
-  readonly dark: string;
-  readonly mark: string;
-  readonly markDark: string;
-}): ResolvedLogo | undefined {
-  const base = value.light || value.mark || value.dark || value.markDark;
-  if (!base) return undefined;
-  return {
-    light: base,
-    dark: value.dark || base,
-    mark: value.mark || base,
-    markDark: value.markDark || value.mark || value.dark || base,
-  };
 }

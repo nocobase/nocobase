@@ -1912,6 +1912,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
     },
     backToList: '返回列表',
+    backToConversation: '返回對話',
     showDetails: '顯示詳情',
     hideDetails: '隱藏詳情',
     detailsTitle: '會話詳情',
@@ -2406,6 +2407,18 @@ const zhTW: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'MCP 用戶端',
+        description: '使用 API 金鑰連接外部 AI 用戶端。',
+        actions: {
+          use: {
+            title: '使用 MCP',
+            description:
+              '透過 MCP 存取將外部 AI 用戶端接入目前應用，可用範圍不超過呼叫者本人的權限。',
+            all: '使用 MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2417,11 +2430,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         mcp: 'MCP 存取',
       },
     },
-    mcpUse: {
-      title: '使用',
-      description:
-        '透過 MCP 存取將外部 AI 用戶端接入目前應用，可用範圍不超過呼叫者本人的權限。',
-    },
+    mcpSettings: { read: '檢視設定', manage: '管理設定' },
     actions: {
       read: '檢視',
       manage: '管理',
@@ -2531,7 +2540,20 @@ const zhTW: LocaleResource<typeof enUS> = {
     total: '共 {{count}} 項',
   },
   cli: shellEnUS.cli,
-  mcp: mcpEnUS.mcp,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      '你有「檢視設定」權限。若要修改 MCP 設定，請申請「管理設定」權限。',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        '使用 API 金鑰連線。成員和受限金鑰都需要業務權限中的「使用 MCP」。',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint: '建立受限 API 金鑰，僅勾選「使用 MCP」和用戶端所需的操作。',
+    },
+  },
 };
 
 export default zhTW;

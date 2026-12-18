@@ -58,7 +58,7 @@ The agents plugin's own conversation panel, generated from @nocobase/app-plugin-
 - Install: `yes n | pnpm exec shadcn add @nocobase/agent-chat`
 - Installs to: `client/extensions/nocobase-agent-chat/`
 - Plugin dependencies: `@nocobase/app-plugin-agents`, `@nocobase/app-plugin-authorization`, `@nocobase/app-plugin-file`
-- Also installs: `@nocobase/markdown-view`, `@nocobase/agent-run-history`, `@nocobase/agent-composer`, `@nocobase/agent-picker`, `@nocobase/attachment-list`
+- Also installs: `@nocobase/markdown-view`, `@nocobase/agent-run-history`, `@nocobase/agent-composer`, `@nocobase/agent-picker`, `@nocobase/attachment-list`, `@nocobase/drawer`
 - Example: `@nocobase/agent-chat-demo` (`pnpm exec shadcn view @nocobase/agent-chat-demo`)
 - After installing: Generated from the agents plugin's panel (ui-library/scripts/sync-agent-chat.mjs); the plugin already renders this panel, so install the copy only to replace it entirely, with agents({ headerAction: false, panel: false }): the plugin keeps providing ChatProvider (from @nocobase/app-plugin-agents/client/chat) around the signed-in layout, so do not add another; optionally add ChatExtensionsContext for cards among the messages. Render ChatPanel as a sibling of <main> inside a `relative flex` row, ChatHeaderButton in the header and ChatFloatingButton anywhere; add the plugin's chatLinkRoutes(base) for links that open the panel; spread locales/ into client/locales/.
 
@@ -70,7 +70,7 @@ The agent chat workspace: the conversation list, one conversation and its detail
 - Install: `yes n | pnpm exec shadcn add @nocobase/agent-chat-details`
 - Installs to: `client/extensions/nocobase-agent-chat/`
 - Plugin dependencies: none
-- Also installs: `@nocobase/agent-chat`
+- Also installs: `@nocobase/agent-chat`, `@nocobase/drawer`
 - Example: `@nocobase/agent-chat-details-demo` (`pnpm exec shadcn view @nocobase/agent-chat-details-demo`)
 - After installing: Mount ChatWorkspace on a page (selection in the address) and LinkedChatPanel under the same ChatProvider as the simple ChatPanel (selection in the panel store); both are the same workspace. Add application-specific parts through narrow slots: list.heading, list.row (extra, facts, status), list.filters/filter, renderBody, metadata, detailsMetadata and scope; slots[kind] renders a related-work section and renderSummary the summary row. Passive details reuse cached conversation and usage snapshots; no polling is added.
 
@@ -411,7 +411,7 @@ Standard TanStack Table v8 table with controlled server pagination and sorting, 
 - Install: `yes n | pnpm exec shadcn add @nocobase/data-table`
 - Installs to: `client/components/data-table/column-header.tsx`, `client/components/data-table/conditions.tsx`, `client/components/data-table/data-table.tsx`, `client/components/data-table/filters.tsx`, `client/components/data-table/index.ts`, `client/components/data-table/pagination.tsx`, `client/components/data-table/search.tsx`, `client/components/data-table/sort-menu.tsx`, `client/components/data-table/view-options.tsx`
 - Plugin dependencies: none
-- Also installs: `@nocobase/list-feedback`, `@nocobase/loading`
+- Also installs: `@nocobase/drawer`, `@nocobase/list-feedback`, `@nocobase/loading`
 - Example: `@nocobase/data-table-demo` (`pnpm exec shadcn view @nocobase/data-table-demo`)
 - After installing: Use DataTable with typed columns and getRowId. Server data must use manualPagination and manualSorting with controlled state; never sort or paginate only a fetched page locally. pagination=false renders every supplied row and leaves pagination to the caller. Pass loading={active && request.loading} for an app-owned list: explicit false suppresses unresolved loading feedback while the query is paused, while omitting loading keeps listState-driven feedback. Pass loading for the current request: with rows of the current query it is a background refresh that keeps rows and shows a delayed RefreshIndicator; a new query hides previous rows, keeps their body and pagination height, and never shows the previous page count. Pass listState from resolveListState so loading, empty, failure and permission states stay distinct. Pass loadingIdentity, the current query's stable identity such as its request path, so a new query restarts the 300ms and 10-second display thresholds without remounting the table or losing its kept geometry; the table itself is busy only while it shows retained rows. Pass renderCard for an ordinary business list so phones narrower than 768px show compact cards with the same states, selection and pagination. Pass DataTableSearch (value, onSearch, label) as search, with no separate search button: it applies 300ms after typing pauses and at once on Enter, never mid-IME composition. Pass each filter as a DataTableFilter with its label in filters, with filterCount: they share one toolbar row, and on a phone the filters collapse into an icon Filters button named and badged with the count that opens a bottom sheet; on desktop each filter sits in a compact slot of its own. Pass a result count as summary instead of a row above the table: it ends the toolbar row on desktop and sits above the pagination on a phone. Pass a translated getColumnLabel so phone cards get the icon Sort menu on that row by themselves; do not render another DataTableSortMenu in the toolbar. Each card shows the cell of the actions column (actionsColumnId, 'actions' by default): place renderCard's card.actions in the card's layout, or the table puts it in the card's top-right corner; pass actionsColumnId={null} only for a list whose rows and cards deliberately offer no actions. Spread useTableUrlState into DataTable so its sortableColumns limit header and menu sorting to the URL's sortColumns. Pass filtered with onClearFilters so Clear filters stays on the toolbar row while filtered results show, and give the select column's header checkbox its own aria-label: the visible "Select all on this page" text above the cards is a tap target hidden from assistive technology. Keep the selection column's id as select (or pass selectionColumnId) so its select-all header stays above the cards with a visible label. Three optional props are extension points and change nothing when omitted: searchBox renders DataTableSearch from its props in place of search; conditions (DataTableConditions: fields, value, onChange, max) adds a Filter button and one removable tag per temporary condition the host keeps and sends to its list; views (DataTableViews, normally the tableProps of @nocobase/app-plugin-table-views) lays the columns out by its draft (order, visibility, display names, widths, frozen leading columns, row density), resizes columns from their headers when setColumnWidth is given, adds its toolbar controls, and makes phone cards show the visible columns in order under their display names instead of renderCard.
 
@@ -510,6 +510,17 @@ A child route presented as a non-modal page covering the content area, keeping t
 - Also installs: `@nocobase/feedback-form`
 - Example: `@nocobase/route-child-page-demo` (`pnpm exec shadcn view @nocobase/route-child-page-demo`)
 - After installing: Return RouteChildPage from the component of a child route. It covers the nearest positioned ancestor, so render a page's own outlet beside its container rather than inside it. A child page that can only render inside another one, such as the child page of a tab, covers that one whole. On a route declaring a child-page presentation the application opens the layer first; this component then adds its content and className to that layer. Like RouteDialog, it asks "Discard changes?" before the back button, a breadcrumb, a link or browser back while a FeedbackForm inside (values and savedValues) or any other form differs from what is saved, and warns before a reload, inside an application's NavigationGuardProvider; write no guard of the page's own. Forms that ask their own question render OwnDiscardQuestion. The question's copy is under routeOverlay.discardTitle, routeOverlay.discardDescription, routeOverlay.keepEditing and routeOverlay.discard.
+
+### drawer
+
+A touch drawer for navigation, filters and pane details. Drag toward the opening edge to dismiss it.
+
+- Kind: component
+- Install: `yes n | pnpm exec shadcn add @nocobase/drawer`
+- Installs to: `client/components/ui/drawer.tsx`
+- Plugin dependencies: none
+- Example: `@nocobase/drawer-demo` (`pnpm exec shadcn view @nocobase/drawer-demo`)
+- After installing: Match swipeDirection to the content side (down for bottom). Translate actions.close in the host namespace.
 
 ## Task Center
 

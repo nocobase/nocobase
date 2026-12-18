@@ -140,6 +140,33 @@ describe('default access settings routes', () => {
     }
   });
 
+  it('rejects unsupported scopes before creating or replacing a default', async () => {
+    const { call, json, store } = fixture();
+    const actions = [
+      {
+        action: 'read',
+        selection: { type: 'recordAccess', key: 'recordsICreated' },
+      },
+    ];
+    const create = await call(PATH, json('POST', { ...rule, actions }));
+    expect(store.rules.size).toBe(0);
+    expect((await call(PATH, json('POST', rule))).status).toBe(201);
+    const update = await call(
+      `${PATH}/${rule.key}`,
+      json('PATCH', { actions }),
+    );
+    for (const response of [create, update]) {
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        error: {
+          reason: 'INVALID_AUTHORIZATION_INPUT',
+          fieldViolations: [{ field: 'actions.0.selection.key' }],
+        },
+      });
+    }
+    expect(await store.get(rule.key)).toEqual(rule);
+  });
+
   it('registers its settings item and service', () => {
     const { authz } = fixture();
     expect(authz.resources.projection(SETTINGS.id)).toMatchObject({

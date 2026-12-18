@@ -1,3 +1,4 @@
+import { useOverlayBackDismiss } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
@@ -6,32 +7,36 @@ import { cn } from 'cn';
 import { Button } from './button.js';
 import { XIcon } from 'lucide-react';
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props): React.ReactElement {
-  return <DialogPrimitive.Root data-slot='dialog' {...props} />;
+function Dialog({
+  backDismiss,
+  ...props
+}: DialogPrimitive.Root.Props & { backDismiss?: boolean }): React.JSX.Element {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return <DialogPrimitive.Root data-slot='dialog' {...props} {...dismiss} />;
 }
 
 function DialogTrigger({
   ...props
-}: DialogPrimitive.Trigger.Props): React.ReactElement {
+}: DialogPrimitive.Trigger.Props): React.JSX.Element {
   return <DialogPrimitive.Trigger data-slot='dialog-trigger' {...props} />;
 }
 
 function DialogPortal({
   ...props
-}: DialogPrimitive.Portal.Props): React.ReactElement {
+}: DialogPrimitive.Portal.Props): React.JSX.Element {
   return <DialogPrimitive.Portal data-slot='dialog-portal' {...props} />;
 }
 
 function DialogClose({
   ...props
-}: DialogPrimitive.Close.Props): React.ReactElement {
+}: DialogPrimitive.Close.Props): React.JSX.Element {
   return <DialogPrimitive.Close data-slot='dialog-close' {...props} />;
 }
 
 function DialogOverlay({
   className,
   ...props
-}: DialogPrimitive.Backdrop.Props): React.ReactElement {
+}: DialogPrimitive.Backdrop.Props): React.JSX.Element {
   return (
     <DialogPrimitive.Backdrop
       data-slot='dialog-overlay'
@@ -48,10 +53,12 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  closeLabel,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
-}): React.ReactElement {
+  closeLabel?: string;
+}): React.JSX.Element {
   const { t } = useTranslation('@nocobase/app-plugin-notification');
   return (
     <DialogPortal>
@@ -73,13 +80,13 @@ function DialogContent({
             render={
               <Button
                 variant='ghost'
-                className='absolute top-2 right-2'
+                className='absolute top-2 end-2 max-sm:top-1 max-sm:end-1 max-sm:size-[44px]'
                 size='icon-sm'
               />
             }
           >
             <XIcon />
-            <span className='sr-only'>{t('common.close')}</span>
+            <span className='sr-only'>{closeLabel ?? t('common.close')}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
@@ -90,7 +97,7 @@ function DialogContent({
 function DialogHeader({
   className,
   ...props
-}: React.ComponentProps<'div'>): React.ReactElement {
+}: React.ComponentProps<'div'>): React.JSX.Element {
   return (
     <div
       data-slot='dialog-header'
@@ -107,7 +114,7 @@ function DialogFooter({
   ...props
 }: React.ComponentProps<'div'> & {
   showCloseButton?: boolean;
-}): React.ReactElement {
+}): React.JSX.Element {
   const { t } = useTranslation('@nocobase/app-plugin-notification');
   return (
     <div
@@ -131,7 +138,7 @@ function DialogFooter({
 function DialogTitle({
   className,
   ...props
-}: DialogPrimitive.Title.Props): React.ReactElement {
+}: DialogPrimitive.Title.Props): React.JSX.Element {
   return (
     <DialogPrimitive.Title
       data-slot='dialog-title'
@@ -147,7 +154,7 @@ function DialogTitle({
 function DialogDescription({
   className,
   ...props
-}: DialogPrimitive.Description.Props): React.ReactElement {
+}: DialogPrimitive.Description.Props): React.JSX.Element {
   return (
     <DialogPrimitive.Description
       data-slot='dialog-description'

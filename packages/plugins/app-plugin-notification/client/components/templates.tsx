@@ -67,6 +67,18 @@ import {
   SheetTitle,
 } from './ui/sheet.js';
 import { Spinner } from './ui/spinner.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './ui/table.js';
+
+/** Header and cell spacing of the settings page's tables, as in `DataTable`. */
+const HEAD = 'h-9 px-3 text-xs font-medium text-muted-foreground';
+const CELL = 'px-3 py-2.5 align-top whitespace-normal';
 
 const textKey = (value: NotificationTemplateText): string =>
   typeof value === 'string' ? value : `${value.ns}:${value.key}`;
@@ -181,7 +193,6 @@ export function NotificationKinds({
   };
   return (
     <div className='min-w-0 space-y-4'>
-      <p className='text-sm text-muted-foreground'>{t('templates.coverage')}</p>
       {loaded.state !== 'ready' ? (
         <LoadState loaded={loaded} onRetry={reload} />
       ) : (
@@ -279,74 +290,72 @@ export function NotificationKinds({
             ) : null}
           </div>
           {groups.length ? (
-            <div className='overflow-x-auto rounded-lg border'>
-              <table className='w-full min-w-xl text-left text-sm'>
-                <thead className='border-b bg-muted/40 text-xs text-muted-foreground'>
-                  <tr>
-                    <th className='px-3 py-2 font-medium'>
+            <div className='overflow-hidden rounded-lg border'>
+              <Table>
+                <TableHeader className='bg-muted/40'>
+                  <TableRow className='hover:bg-transparent'>
+                    <TableHead className={HEAD}>
                       {t('templates.kind')}
-                    </th>
+                    </TableHead>
                     {families.length ? null : (
-                      <th className='px-3 py-2 font-medium'>
+                      <TableHead className={HEAD}>
                         {t('templates.channel')}
-                      </th>
+                      </TableHead>
                     )}
-                    {families.map((value) => {
-                      return (
-                        <th
-                          key={value}
-                          className='px-3 py-2 text-center font-medium'
-                        >
-                          <span className='inline-flex items-center gap-1'>
-                            <FamilyIcon family={value} className='size-3.5' />
-                            {display.familyName(value)}
+                    {families.map((value) => (
+                      <TableHead
+                        key={value}
+                        className={cn(HEAD, 'h-auto py-2 text-center')}
+                      >
+                        <span className='inline-flex items-center gap-1'>
+                          <FamilyIcon family={value} className='size-3.5' />
+                          {display.familyName(value)}
+                        </span>
+                        {configured && !configured.has(value) ? (
+                          <span className='block font-normal text-(--status-warning)'>
+                            {t('templates.noChannel')}
                           </span>
-                          {configured && !configured.has(value) ? (
-                            <span className='block font-normal text-(--status-warning)'>
-                              {t('templates.noChannel')}
-                            </span>
-                          ) : null}
-                        </th>
-                      );
-                    })}
-                    <th className='px-3 py-2 text-right font-medium'>
+                        ) : null}
+                      </TableHead>
+                    ))}
+                    <TableHead className={cn(HEAD, 'w-px text-right')}>
                       {t('deliveries.ranges.7d')}
-                    </th>
-                  </tr>
-                </thead>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
                 {groups.map((group, index) => (
-                  <tbody
+                  <TableBody
                     key={group.key}
                     aria-labelledby={`notification-kind-group-${index}`}
                   >
-                    <tr className='border-b bg-muted/20'>
-                      <th
+                    <TableRow className='bg-muted/20 hover:bg-muted/20'>
+                      <TableHead
                         id={`notification-kind-group-${index}`}
                         scope='rowgroup'
                         colSpan={channelColumns + 2}
-                        className='px-3 py-1.5 text-xs font-medium text-muted-foreground'
+                        className={cn(HEAD, 'h-auto py-1.5')}
                       >
                         {group.label}
-                      </th>
-                    </tr>
+                      </TableHead>
+                    </TableRow>
                     {group.items.map((item) => {
                       const policies = declaredPolicies(item);
                       return (
-                        <tr
+                        <TableRow
                           key={item.id}
                           aria-current={
                             selectedId === item.id ? 'true' : undefined
                           }
-                          className='cursor-pointer border-b last:border-0 hover:bg-muted/40 aria-[current=true]:bg-muted/60'
+                          data-state={
+                            selectedId === item.id ? 'selected' : undefined
+                          }
+                          className='cursor-pointer'
                           onClick={() => onSelect(item.id)}
                         >
-                          <th
-                            scope='row'
-                            className='min-w-48 px-3 py-2.5 font-normal'
-                          >
+                          <TableCell className={cn(CELL, 'min-w-48')}>
                             <Button
                               variant='link'
-                              className='h-auto p-0 text-left font-medium text-foreground'
+                              className='h-auto p-0 text-left font-medium whitespace-normal text-foreground'
                               onClick={(event) => {
                                 event.stopPropagation();
                                 onSelect(item.id);
@@ -357,16 +366,16 @@ export function NotificationKinds({
                             <p className='text-xs text-muted-foreground'>
                               {text(item.trigger)}
                             </p>
-                          </th>
+                          </TableCell>
                           {policies.length ? (
                             families.map((value) => {
                               const policy = policies.find(
                                 (entry) => entry.type === value,
                               );
                               return (
-                                <td
+                                <TableCell
                                   key={value}
-                                  className='px-3 py-2.5 text-center'
+                                  className={cn(CELL, 'text-center')}
                                 >
                                   {policy ? (
                                     <PolicyLabel policy={policy.policy} />
@@ -375,26 +384,32 @@ export function NotificationKinds({
                                       —
                                     </span>
                                   )}
-                                </td>
+                                </TableCell>
                               );
                             })
                           ) : (
-                            <td
+                            <TableCell
                               colSpan={channelColumns}
-                              className='px-3 py-2.5 text-center text-xs text-muted-foreground'
+                              className={cn(
+                                CELL,
+                                'text-muted-foreground',
+                                families.length > 0 && 'text-center',
+                              )}
                             >
                               {t('kinds.senderSelects')}
-                            </td>
+                            </TableCell>
                           )}
-                          <td className='px-3 py-2.5 text-right tabular-nums'>
+                          <TableCell
+                            className={cn(CELL, 'text-right tabular-nums')}
+                          >
                             {item.sentLast7Days ?? '—'}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
+                  </TableBody>
                 ))}
-              </table>
+              </Table>
             </div>
           ) : (
             <EmptyState
@@ -403,11 +418,6 @@ export function NotificationKinds({
               )}
             />
           )}
-          {families.length ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('kinds.policyHint')}
-            </p>
-          ) : null}
         </>
       )}
       <Sheet
@@ -813,9 +823,6 @@ function KindDetail({
                   );
                 })}
               </ul>
-              <p className='text-xs text-muted-foreground'>
-                {t('templates.statusHelp')}
-              </p>
             </section>
             <section className='space-y-3'>
               <div className='flex flex-wrap items-center justify-between gap-2'>

@@ -10,12 +10,12 @@ import {
 
 import { Button } from '#components/ui/button';
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '#components/ui/sheet';
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from '../ui/drawer.js';
 
 /** Where `DataTable` renders its `filters`: inline on the toolbar row, or in the phone's filter sheet. */
 const FilterPlacementContext = createContext<'inline' | 'sheet'>('inline');
@@ -89,8 +89,8 @@ export function DataTableFilterSheet({
   const [open, setOpen] = useState(false);
   const title = t('dataTable.filters', { defaultValue: 'Filters' });
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger
+    <Drawer swipeDirection='down' open={open} onOpenChange={setOpen}>
+      <DrawerTrigger
         render={
           <Button
             variant='outline'
@@ -116,18 +116,17 @@ export function DataTableFilterSheet({
             {count}
           </span>
         ) : null}
-      </SheetTrigger>
-      <SheetContent side='bottom' className='max-h-[calc(100dvh-2rem)] gap-0'>
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-        </SheetHeader>
-        {/* ui-component-exception: the bottom padding follows the device safe area through env(), which no scale value expresses */}
-        <div className='flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
+      </DrawerTrigger>
+      <DrawerContent side='bottom' className='max-h-[calc(100dvh-2rem)] gap-0'>
+        <DrawerHeader>
+          <DrawerTitle>{title}</DrawerTitle>
+        </DrawerHeader>
+        <div className='flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pb-4'>
           <FilterPlacementContext.Provider value='sheet'>
             {children}
           </FilterPlacementContext.Provider>
         </div>
-      </SheetContent>
-    </Sheet>
+      </DrawerContent>
+    </Drawer>
   );
 }

@@ -4,6 +4,7 @@ import authentication, {
 import authorization from '@nocobase/app-plugin-authorization/server';
 import {
   AppConfig,
+  configStoreRegistryToken,
   defaultAppConfigs,
   defineAppConfig,
   type AppIdentityConfig,
@@ -38,8 +39,12 @@ export const fixtureTemplate: {
   overrides: { title?: string; body?: string };
 } = { revision: 0, overrides: {} };
 
-/** What the fixture channel sent, for assertions. */
-export const fixtureSent: { recipient: object; title: string }[] = [];
+/** What the fixture channel sent and the token of the channel instance that sent it, for assertions. */
+export const fixtureSent: {
+  recipient: object;
+  title: string;
+  token?: string;
+}[] = [];
 
 interface FixtureMessage {
   readonly to: readonly { readonly userId: string }[];
@@ -50,6 +55,13 @@ interface FixtureMessage {
 class FixtureUserChannel implements ChannelInstance<FixtureMessage> {
   static readonly type = 'fixture-user';
   static readonly contributor = '@nocobase/fixture-channel';
+  static readonly fields = [
+    { key: 'token', label: 'Token', input: 'secret' as const, required: true },
+  ];
+  constructor(
+    _context: unknown,
+    private readonly config: { readonly token?: string },
+  ) {}
   static summarize(config: { readonly token?: string }) {
     return [
       {
@@ -85,7 +97,7 @@ class FixtureUserChannel implements ChannelInstance<FixtureMessage> {
         error: { code: 'FIXTURE_FAILED', message: 'Fixture failure.' },
         disposition: 'never' as const,
       };
-    fixtureSent.push({ recipient, title });
+    fixtureSent.push({ recipient, title, token: this.config.token });
     return { status: 'accepted' as const };
   }
   async resolveUsers(userIds: readonly string[]) {
@@ -102,6 +114,26 @@ class FixtureUserChannel implements ChannelInstance<FixtureMessage> {
 class FixtureChannelProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = 'notification-fixture-channel';
   public override register(): void {
+    // A configuration store in memory, which a test selects with `config.store.type: memory`.
+    let snapshot = { revision: '0', entries: {} as Record<string, unknown> };
+    this.app.container
+      .resolve(configStoreRegistryToken)
+      .register('memory', () => ({
+        name: 'memory',
+        shared: false,
+        read: async () => snapshot,
+        write: async (changes) => {
+          const entries = { ...snapshot.entries };
+          for (const change of changes)
+            if (change.op === 'set') entries[change.path] = change.value;
+            else delete entries[change.path];
+          snapshot = {
+            revision: String(Number(snapshot.revision) + 1),
+            entries,
+          };
+          return snapshot;
+        },
+      }));
     this.app.container.resolve(auditServiceToken).registerDriver({
       name: 'memory',
       createTransport: () => ({
@@ -215,6 +247,32 @@ const runtime: AppRuntimeDefinition = defineAppRuntime({
       defaults: {
         channels: { fixture: { type: 'fixture-user', token: 'secret-token' } },
       },
+      // As `defineMailChannelsConfig` declares them: channels, retries and rate limits are saved on the page and read on
+      // use.
+      variants: {
+        'channels.*': {
+          by: 'type',
+          fields: { 'fixture-user': ['enabled', 'token'] },
+        },
+      },
+      dynamicEntries: { 'channels.*': { keyPattern: '^[a-z]+$' } },
+      writable: [
+        'channels.*.type',
+        'channels.*.enabled',
+        'channels.*.token',
+        'retry.maxAttempts',
+        'retry.intervalMs',
+        'rateLimits.channelTest.max',
+        'rateLimits.channelTest.windowMs',
+      ],
+      secret: ['channels.*.token'],
+      apply: {
+        '*': 'restart',
+        'channels.**': 'live',
+        'retry.**': 'live',
+        'rateLimits.**': 'live',
+      },
+      liveMode: 'read-on-use',
     }),
     database: defineAppDatabaseConfig(() => ({
       default: 'main',

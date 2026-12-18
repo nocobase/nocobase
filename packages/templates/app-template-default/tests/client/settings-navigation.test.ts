@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import foundation from '@nocobase/app-plugin-foundation/client/routes';
 import usersRoutes from '@nocobase/app-plugin-users/client/routes';
 import shell from '../../client/pages/settings/shell-routes.js';
+import clientPlugins from '../../client/plugins.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import {
   buildDefaultSettingsMenu,
@@ -20,6 +21,8 @@ import {
   remaining,
   resolveSettingsMenu,
   submenu,
+  systemSettingsMenu,
+  type SettingsMenuNode,
 } from '../../client/config/settings-menu.js';
 import {
   buildRouteNavigation,
@@ -276,7 +279,7 @@ describe('System settings navigation', () => {
   });
 });
 
-it('places database browsing in System and hides its card when access is denied', () => {
+it('places database browsing in Data and files and hides its card when access is denied', () => {
   const routes = resolveAppClientContributions([
     {
       packageName: app,
@@ -303,11 +306,11 @@ it('places database browsing in System and hides its card when access is denied'
   expect(catalog(routes)).toEqual([
     account,
     [
-      'systemSettings.system',
+      'systemSettings.data',
       [['databaseExplorer', '/settings/database-explorer']],
     ],
   ]);
-  // The empty System category is hidden; Accounts and permissions stays.
+  // The empty Data and files category is hidden; Accounts and permissions stays.
   expect(catalog(routes, new Set([routeKey(page)]))).toEqual([account]);
 });
 
@@ -496,5 +499,197 @@ describe('Settings menu primitives', () => {
         { kind: 'divider', id: 'd3' },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe('The default System settings menu', () => {
+  // Every page the application and the plugins in client/plugins.ts register, as the running application has them.
+  const contributions = (...extra: AppClientRouteContribution[]) => [
+    {
+      packageName: app,
+      source: 'application' as const,
+      routes: createApplicationRoutes(),
+    },
+    ...clientPlugins.plugins.map((plugin) => ({
+      packageName: plugin.packageName,
+      source: 'plugin' as const,
+      routes: plugin.routes,
+    })),
+    ...(extra.length > 0
+      ? [
+          {
+            packageName: '@example/pro',
+            source: 'plugin' as const,
+            routes: extra,
+          },
+        ]
+      : []),
+  ];
+  const menu = (
+    routes: readonly AppClientRegisteredRoute[],
+    denied = new Set<string>(),
+  ) =>
+    resolveSettingsMenu(
+      buildSettingsNavigation(routes, denied),
+      systemSettingsMenu,
+    );
+  // Pages by route name, a submenu as its name and its pages, and `|` for a divider.
+  const outline = (nodes: readonly SettingsMenuNode[]): unknown[] =>
+    nodes.map((node) =>
+      node.kind === 'divider'
+        ? '|'
+        : node.kind === 'item'
+          ? node.item.route.name
+          : [node.route?.name ?? node.id, outline(node.children)],
+    );
+  const ai = [
+    'systemSettings.ai',
+    ['agents', 'models', 'runtimes', 'skills', 'mcp', 'usage'],
+  ];
+
+  it('orders the default menu without dividers and opens User management first', () => {
+    const routes = resolveAppClientContributions(contributions()).routes;
+    const nodes = menu(routes);
+    expect(outline(nodes)).toEqual([
+      'settingsUsers',
+      // Roles and permissions, opening on its first tab.
+      'settingsRoles',
+      'authenticationSettings',
+      'apiKeysSystem',
+      ai,
+      'notificationSettings',
+      'mailSettings',
+      'schedules',
+      'fileStorage',
+      'databaseExplorer',
+      'appearance',
+      'plugins',
+    ]);
+    expect(firstSettingsMenuPage(nodes)?.path).toBe('/settings/users');
+    // MCP access keeps its address and page grant inside AI.
+    const mcp = find(routes, 'mcp');
+    expect(mcp.path).toBe('/settings/mcp');
+    expect(mcp.authz).toEqual({
+      resource: { type: 'page', id: 'settings.mcp' },
+      action: 'access',
+    });
+  });
+
+  it('orders optional and custom categories by navigation.order without dividers', () => {
+    const routes = resolveAppClientContributions(
+      contributions(
+        defineSystemSettingsRoutes([
+          // As @nocobase/app-plugin-organization declares its category.
+          {
+            name: 'organization',
+            category: true,
+            submenu: true,
+            navigation: { title: 'Organization', order: 150 },
+            children: [],
+          },
+          {
+            parent: 'organization',
+            name: 'departments',
+            path: '/organization/departments',
+            authz: 'skip',
+            navigation: { title: 'Departments' },
+            componentLoader,
+          },
+          // An application or third-party plugin's custom business category.
+          {
+            name: 'crm',
+            category: true,
+            navigation: { title: 'CRM', order: 450 },
+            children: [],
+          },
+          {
+            parent: 'crm',
+            name: 'crmSettings',
+            path: '/crm',
+            authz: 'skip',
+            navigation: { title: 'CRM settings' },
+            componentLoader,
+          },
+          {
+            name: 'deploymentManagement',
+            category: true,
+            submenu: true,
+            navigation: { title: 'Deployment management', order: 650 },
+            children: [],
+          },
+          {
+            parent: 'deploymentManagement',
+            name: 'instances',
+            path: '/instances',
+            authz: 'skip',
+            navigation: { title: 'Instances' },
+            componentLoader,
+          },
+          {
+            parent: 'system',
+            name: 'clusterCheck',
+            path: '/cluster-check',
+            authz: 'skip',
+            navigation: { title: 'Cluster check', order: 300 },
+            componentLoader,
+          },
+          {
+            parent: 'other',
+            name: 'otherPage',
+            path: '/other-page',
+            authz: 'skip',
+            navigation: { title: 'Other page' },
+            componentLoader,
+          },
+        ]),
+      ),
+    ).routes;
+    const top = outline(menu(routes)).map((node) =>
+      Array.isArray(node) ? node[0] : node,
+    );
+    expect(top).toEqual([
+      'settingsUsers',
+      'settingsRoles',
+      'authenticationSettings',
+      'apiKeysSystem',
+      'systemSettings.organization',
+      'systemSettings.ai',
+      'notificationSettings',
+      'mailSettings',
+      'schedules',
+      'crmSettings',
+      'fileStorage',
+      'databaseExplorer',
+      'appearance',
+      'systemSettings.deploymentManagement',
+      'plugins',
+      'clusterCheck',
+      'otherPage',
+    ]);
+  });
+
+  it('shows only allowed pages in order for a restricted viewer without dividers', () => {
+    const routes = resolveAppClientContributions(contributions()).routes;
+    const allowed = new Set([
+      'notificationSettings',
+      'schedules',
+      'appearance',
+    ]);
+    const denied = new Set<string>();
+    const deny = (list: readonly AppClientRegisteredRoute[]): void => {
+      for (const route of list) {
+        if (route.componentLoader && !allowed.has(route.name))
+          denied.add(routeKey(route));
+        deny(route.children ?? []);
+      }
+    };
+    deny(routes);
+    const nodes = menu(routes, denied);
+    expect(outline(nodes)).toEqual([
+      'notificationSettings',
+      'schedules',
+      'appearance',
+    ]);
+    expect(firstSettingsMenuPage(nodes)?.path).toBe('/settings/notifications');
   });
 });

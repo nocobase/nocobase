@@ -132,6 +132,7 @@ export function ruleScopes(
   selection?: PermissionWorkspaceSelection,
 ): readonly RuleScope[] {
   if (!resource) return [];
+  const table = catalog.collections.find((entry) => entry.name === resource.id);
   return resource.actions
     .filter((action) => action.name !== 'create')
     .flatMap<RuleScope>((action) =>
@@ -143,16 +144,8 @@ export function ruleScopes(
               actionTitle: action.title,
               title: resource.title,
               collection: resource.id,
-              fields:
-                catalog.collections.find((entry) => entry.name === resource.id)
-                  ?.fields ?? [],
-              recordAccess: catalog.recordAccess
-                .filter(
-                  (entry) =>
-                    entry.collections.includes('*') ||
-                    entry.collections.includes(resource.id),
-                )
-                .map((entry) => entry.key),
+              fields: table?.fields ?? [],
+              recordAccess: table?.recordAccess ?? [],
             },
           ]
         : (resource.dataScopes?.[action.name] ?? []).map((scope) => ({

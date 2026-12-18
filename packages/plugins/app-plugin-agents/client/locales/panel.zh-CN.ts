@@ -573,6 +573,7 @@ const agentChatZhCN: AgentChatLocale = {
       },
     },
     backToList: '返回列表',
+    backToConversation: '返回对话',
     showDetails: '显示详情',
     hideDetails: '隐藏详情',
     detailsTitle: '对话详情',

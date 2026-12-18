@@ -21,6 +21,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     apiKey: 'API 金鑰',
     webhook: 'Webhook 位址',
     signingSecret: '加簽金鑰',
+    signatureVerificationSecret: '簽名校驗金鑰',
     service: '服務商',
     signName: '簡訊簽名',
     templates: '範本',
@@ -31,6 +32,21 @@ const zhTW: LocaleResource<typeof enUS> = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: '地域',
+  },
+  fields: {
+    provider: '寄件方式',
+    defaultMailer: '設為預設寄件服務',
+    replyTo: '回覆地址',
+    host: 'SMTP 伺服器',
+    port: '連接埠',
+    secure: '使用 TLS',
+    aliyun: '阿里雲簡訊',
+    tencent: '騰訊雲簡訊',
+    notificationTemplate: '通知範本 ID',
+  },
+  usedBy: {
+    passwordReset: '密碼重設',
+    invitations: '使用者邀請',
   },
   issues: {
     emailOrigin:

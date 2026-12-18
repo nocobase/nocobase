@@ -6,8 +6,32 @@ function: MCP access for external AI clients
 [
   {
     "key": "mcp-server.enable",
-    "title": "An administrator turns on MCP access from the MCP entry of System settings",
-    "expected": "The System settings menu shows MCP as a top-level entry that opens the MCP access page; after Enable MCP access is saved, the page shows Enabled and an MCP client connecting to the endpoint with an API key lists the list_modules, list_actions and invoke_action tools; while off, the endpoint answers 404.",
+    "title": "An administrator turns on MCP access from the MCP entry of the AI submenu in System settings",
+    "expected": "The System settings menu shows MCP inside the AI submenu and opens the MCP access page; after Enable MCP access is saved, the page shows Enabled and an MCP client connecting to the endpoint with an API key lists the list_modules, list_actions and invoke_action tools; while off, the endpoint answers 404.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.grant-client",
+    "title": "An administrator grants MCP client access independently of server settings",
+    "expected": "The saved role shows Use MCP under Business operations next to Application CLI. The MCP row in System settings offers only View settings and Manage settings alongside page entry.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.scope-key",
+    "title": "A key issuer limits MCP client access on a personal or system API key",
+    "expected": "Use MCP is selectable under Business operations. With the required role permissions, the saved key can list MCP tools only when that action is included. Manage settings is unavailable to keys.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.inspect",
+    "title": "An administrator checks why a member can connect to MCP or change its settings",
+    "expected": "Permission check shows Use MCP, View settings, and Manage settings separately with the effective grants for the selected member.",
+    "permission": true
+  },
+  {
+    "key": "mcp-server.upgrade",
+    "title": "An administrator upgrades an app with existing MCP permissions",
+    "expected": "Existing roles and personal and system keys retain their previous MCP access. Connecting to MCP still grants no settings access, and configuration access alone still cannot connect.",
     "permission": true
   },
   {
@@ -42,14 +66,14 @@ function: MCP access for external AI clients
   },
   {
     "key": "mcp-server.settings-read-only-access",
-    "title": "A member who may read but not manage the MCP access settings opens the page",
-    "expected": "The page shows the settings, endpoint and modules with a notice and every control and checkbox disabled, still lets the member fold and unfold the module groups, and offers no save.",
+    "title": "A member with View settings reviews the MCP configuration",
+    "expected": "The MCP access page shows the endpoint and exposed modules in read-only mode and explains that changes require Manage settings. The member can expand groups but cannot save changes.",
     "permission": true
   },
   {
     "key": "mcp-server.connect-dialog",
-    "title": "A member opens Use in MCP client from the account menu",
-    "expected": "The dialog shows the endpoint, a link to API keys and copyable configuration for Claude Code, Cursor, Codex and OpenCode, and a copyable generic prompt that has any other coding agent configure the endpoint with an API key placeholder, tell the person which file and field to fill their key into, and connect only after they have, never asking for the key; when the server is off it says so and offers a manager Enable MCP access now.",
+    "title": "A member with Use MCP opens the connection guide without settings access",
+    "expected": "The account menu opens Use in MCP client even though System settings has no MCP entry. The guide shows the endpoint, API key instructions that name Use MCP, client configurations, and a generic prompt that uses a key placeholder.",
     "permission": true
   },
   {

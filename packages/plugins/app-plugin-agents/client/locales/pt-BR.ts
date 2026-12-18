@@ -1983,6 +1983,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Voltar à lista',
+    backToConversation: 'Voltar à conversa',
     showDetails: 'Mostrar detalhes',
     hideDetails: 'Ocultar detalhes',
     detailsTitle: 'Detalhes da sessão',
@@ -2518,6 +2519,18 @@ const ptBR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Clientes MCP',
+        description: 'Conecte clientes de IA externos com uma chave de API.',
+        actions: {
+          use: {
+            title: 'Usar MCP',
+            description:
+              'Conectar clientes de IA externos ao aplicativo pelo servidor MCP, limitado ao que quem chama pode fazer.',
+            all: 'Usar MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2529,10 +2542,9 @@ const ptBR: LocaleResource<typeof enUS> = {
         mcp: 'Servidor MCP',
       },
     },
-    mcpUse: {
-      title: 'Usar',
-      description:
-        'Conectar clientes de IA externos ao aplicativo pelo servidor MCP, limitado ao que quem chama pode fazer.',
+    mcpSettings: {
+      read: 'Ver configurações',
+      manage: 'Gerenciar configurações',
     },
     actions: {
       read: 'Visualizar',
@@ -2650,7 +2662,21 @@ const ptBR: LocaleResource<typeof enUS> = {
     total: '{{count}} no total',
   },
   cli: shellEnUS.cli,
-  mcp: mcpEnUS.mcp,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      'Você tem a permissão “Ver configurações”. Para alterar a configuração do MCP, é preciso ter “Gerenciar configurações”.',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        'Conecte-se com uma chave de API. Membros e chaves restritas precisam da permissão de negócio “Usar MCP”.',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint:
+        'Crie uma chave de API restrita com “Usar MCP” e apenas as ações necessárias para o cliente.',
+    },
+  },
 };
 
 export default ptBR;

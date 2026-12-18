@@ -21,9 +21,11 @@ import {
 import {
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
+  validateRuleFields,
   rethrowRuleConflict,
   RuleParams,
   SubjectRulePatchBody,
+  SubjectsInput,
 } from '@nocobase/app-plugin-authorization/server/extension';
 import { Hono } from 'hono';
 import {
@@ -68,13 +70,13 @@ const authorizationUpdateSharingRule: AppApiRouteContribution<AppPluginApplicati
         summary: 'Update a sharing rule',
         operationId: 'authorizationUpdateSharingRule',
         description:
-          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `edit`.',
+          'Every update requires the full `subjects` list with at least one recipient, even when renaming the rule. Omitted fields other than `subjects` keep their previous values. Set `title` or `reason` to `null` to clear it. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `edit`.',
         responses: {
           200: dataResponse(RuleSchema),
           ...apiErrorResponses,
           400: apiErrorResponse(
             400,
-            'The registered model does not accept a resource, action, data scope or record access the rule names (`INVALID_AUTHORIZATION_INPUT`).',
+            'Missing or empty subjects (`INVALID_INPUT`), or the registered model does not accept a resource, action, data scope or record access the rule names (`INVALID_AUTHORIZATION_INPUT`).',
           ),
           404: apiErrorResponse(
             404,
@@ -87,13 +89,19 @@ const authorizationUpdateSharingRule: AppApiRouteContribution<AppPluginApplicati
         },
       }),
       apiValidator('param', RuleParams),
-      apiValidator('json', SubjectRulePatchBody),
+      apiValidator(
+        'json',
+        SubjectRulePatchBody.extend({
+          subjects: SubjectsInput.min(1, 'Choose at least one recipient.'),
+        }),
+      ),
       async (context) => {
         const { key } = context.req.valid('param');
         const rule = await checkRule(host, {
           ...(await requireExisting(api, key)),
           ...context.req.valid('json'),
         });
+        await validateRuleFields(host, rule);
         // A changed `key` renames the rule, and the new key must be free.
         await assertRuleKeyAvailable((next) => api.get(next), rule.key, key);
         return context.json({

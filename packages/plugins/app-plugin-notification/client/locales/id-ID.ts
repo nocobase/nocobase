@@ -4,17 +4,20 @@ import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint: 'Kosongkan kolom untuk memakai teks bawaan lagi.',
+    add: 'Tambah templat notifikasi',
+    addTitle: 'Tambah templat notifikasi',
+    addHint:
+      'Templat notifikasi ditambahkan di kode, oleh plugin pemilik peristiwa bisnisnya. Berikan prompt ini kepada agen pengembang untuk menambahkannya.',
+    agentPrompt:
+      'Tambahkan templat notifikasi ke aplikasi NocoBase ini. Baca dulu Skill {{skill}}, terutama {{reference}}.\n\nDi service provider server milik plugin pemilik peristiwa bisnis, ambil {{registry}} dari {{module}} di {{boot}} lalu panggil {{register}} dengan: id tetap seperti {{id}}; contributor (nama paket) dan contributorLabel; category, name, trigger, recipients, dan businessRule; locales dan languagePolicy; variables beserta deskripsinya; kebijakan kanal seperti {{policies}}; {{content}} murni; dan sample sintetis. Simpan callback pelepas yang dikembalikan {{register}} dan panggil di {{shutdown}}.\n\nTulis setiap teks untuk administrator sebagai {{text}} dengan teks bahasa Inggris sebagai defaultValue, lalu tambahkan kuncinya ke berkas bahasa klien plugin untuk setiap bahasa yang disertakan.\n\nKirim dari kode bisnis melalui {{service}}: {{notify}}, dengan idempotencyKey yang diturunkan dari peristiwa bisnis agar peristiwa berulang hanya terkirim sekali.\n\nTambahkan tes di samping tes server plugin yang ada untuk mendaftarkan templat dan mengirim notifikasi dengannya, jalankan lint, typecheck, dan test plugin, lalu sebutkan berkas yang diubah dan tempat templat muncul: Pengaturan sistem › Notifikasi › Templat notifikasi.',
     messageTitle: 'Judul',
     messageBody: 'Isi',
     save: 'Simpan',
     invalidTemplate: 'Templat tidak valid atau variabel tidak dikenal.',
     templateChanged: 'Templat telah berubah. Muat ulang.',
-    title: 'Templat notifikasi',
-    coverage:
-      'Notifikasi yang dikirim sistem secara otomatis beserta isinya. Notifikasi yang dikirim langsung oleh alur kerja atau kode kustom tidak tercantum.',
+    title: 'Template notifikasi',
     filters: 'Filter templat',
-    search: 'Cari templat',
+    search: 'Cari template notifikasi',
     category: 'Kategori',
     channel: 'Saluran',
     all: 'Semua',
@@ -29,8 +32,6 @@ const idID: LocaleResource<typeof enUS> = {
       'Satu pesan berisi semua bahasa ({{languages}}). Setiap penerima mendapat isi yang sama.',
     singleLocale: 'Hanya dikirim dalam {{language}}.',
     status: 'Saluran pengiriman',
-    statusHelp:
-      'Plugin menetapkan kebijakan kanal; di sini hanya baca. "Sudah diatur" hanya berarti config.yml punya kanal aktif, bukan jaminan terkirim.',
     configured: 'Sudah diatur',
     unconfigured: 'Belum diatur',
     enabled: 'Aktif',
@@ -42,7 +43,7 @@ const idID: LocaleResource<typeof enUS> = {
     synthetic: 'Memakai data contoh fiktif dan tidak pernah mengirim.',
     preview: 'Pratinjau',
     technical: 'Detail teknis',
-    templateId: 'ID templat',
+    templateId: 'ID template notifikasi',
     package: 'Paket',
     channelTypes: {
       inApp: 'Pesan dalam aplikasi',
@@ -69,10 +70,10 @@ const idID: LocaleResource<typeof enUS> = {
     editForbidden: 'Perlu izin kelola untuk mengubah teks ini.',
     insertVariable: 'Sisipkan variabel',
     keepEditing: 'Lanjut mengedit',
-    kind: 'Jenis notifikasi',
+    kind: 'Template notifikasi',
     noChannel: 'Tanpa kanal',
     notEditable:
-      'Teks jenis ini berasal dari kode plugin dan tidak dapat diubah di sini.',
+      'Teks template ini berasal dari kode plugin dan tidak bisa diubah di sini.',
     reload: 'Muat ulang',
     restore: 'Pulihkan teks bawaan',
     restoreDescription:
@@ -145,7 +146,7 @@ const idID: LocaleResource<typeof enUS> = {
   nav: {
     notifications: 'Notifikasi',
     notificationsDescription:
-      'Channels, notification kinds and the delivery log.',
+      'Kanal, template notifikasi, pengaturan runtime, dan log pengiriman.',
     preferencesDescription: 'Choose how you receive each kind of notification.',
   },
   authorization: {
@@ -153,15 +154,15 @@ const idID: LocaleResource<typeof enUS> = {
     title: 'Notifikasi',
     read: 'Lihat',
     manage: 'Kelola',
+    configure: 'Konfigurasi',
   },
   settings: {
     title: 'Notifikasi',
-    description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
-      kinds: 'Notification kinds',
+      kinds: 'Template notifikasi',
       deliveries: 'Delivery log',
+      runtime: 'Pengaturan runtime',
     },
     loading: 'Loading…',
     retryLoad: 'Retry',
@@ -173,11 +174,70 @@ const idID: LocaleResource<typeof enUS> = {
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
-    failedBadge: '{{count}} gagal',
     refresh: 'Muat ulang',
+    form: {
+      discardTitle: 'Buang perubahan yang belum disimpan?',
+      discardDescription:
+        'Perubahan Anda belum disimpan. Jika dilanjutkan, perubahan akan hilang.',
+      keepEditing: 'Lanjutkan mengedit',
+      discard: 'Buang perubahan',
+      save: 'Simpan',
+      unsaved: 'Ada perubahan yang belum disimpan',
+      choose: 'Pilih…',
+      useDefault: 'Bawaan',
+      keepSecret: 'Tidak diubah',
+      notSet: 'Belum diatur',
+      generate: 'Buat',
+      advanced: 'Lanjutan',
+      setByEnvironment: 'Diatur oleh variabel lingkungan {{name}}',
+      source: {
+        config: 'Diatur di config.yml',
+        store: 'Disimpan di halaman ini',
+        default: 'Nilai bawaan',
+        code: 'Diatur oleh kode aplikasi',
+      },
+      channelSource: {
+        environment: 'Layanan pengirimnya diatur oleh variabel lingkungan.',
+        config: 'Kanal ini didefinisikan di config.yml.',
+        store: 'Kanal ini ditambahkan di halaman ini.',
+        code: 'Kanal ini didefinisikan oleh kode aplikasi.',
+      },
+      errors: {
+        required: 'Wajib diisi.',
+        range: 'Masukkan nilai dari {{min}} sampai {{max}}.',
+        whole: 'Masukkan bilangan bulat.',
+        rateLimit:
+          'Masukkan minimal 1 permintaan dan jendela 1 sampai 86400 detik, berupa bilangan bulat.',
+        name: 'Awali dengan huruf dan gunakan hanya huruf, angka, - atau _; tidak boleh sama dengan kanal lain.',
+        invalid: 'Periksa nilai ini.',
+      },
+    },
+    change: {
+      restart: 'Berlaku setelah aplikasi dimulai ulang.',
+      shadowed:
+        'Belum digunakan: variabel lingkungan {{name}} masih mengaturnya.',
+      overridden: 'Belum digunakan: deployment masih mengaturnya.',
+    },
+    runtime: {
+      requests: 'permintaan',
+      requestsPer: 'kali per',
+      window: 'jendela',
+      seconds: 'detik',
+      saved: 'Pengaturan runtime disimpan',
+      saveFailed: 'Pengaturan tidak dapat disimpan.',
+      readonly: {
+        unavailable: 'Konfigurasi aplikasi ini tidak bisa diubah di sini.',
+        storeDisabled:
+          'Menyimpan pengaturan di sini dimatikan untuk aplikasi ini. Ubah di config.yml lalu mulai ulang.',
+        permission:
+          'Anda dapat melihat pengaturan ini, tetapi tidak dapat mengubahnya.',
+      },
+      generated:
+        'Kunci baru sudah diisi. Setelah disimpan, setiap browser harus menyalakan push lagi.',
+      locked: 'Dikunci oleh deployment.',
+    },
   },
   channels: {
-    builtin: 'Built in · no setup required',
     guideTitle: 'Cara menambah atau mengubah kanal',
     promptTitle: 'Prompt untuk agen pengembangan',
     copied: 'Prompt copied.',
@@ -202,29 +262,16 @@ const idID: LocaleResource<typeof enUS> = {
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
-      name: 'Channel',
-      type: 'Type and configuration',
+      name: 'Nama',
+      type: 'Jenis',
       contributor: 'Provided by',
-      last24h: 'Last 24 hours',
+      last24h: 'Pengiriman 24 jam terakhir',
+      status: 'Status',
+      actions: 'Tindakan',
     },
-    reachesUsers: 'Reaches users',
-    groupOnly: 'Group or address only',
-    disabled: 'Disabled',
     failedCount: '{{count}} failed',
     acceptedCount: '{{count}} accepted',
     test: 'Test',
-    fromConfig: 'From config.yml',
-    fromDefault: 'Default',
-    delivery: {
-      title: 'Delivery',
-      retry: 'Retries',
-      noRetry: 'Percobaan ulang: tidak ada setelah gagal',
-      retryValue:
-        'Percobaan ulang: hingga {{count}} kali setelah gagal, jeda {{seconds}} dtk',
-      retryHint: 'Set with notification.retry in config.yml.',
-      jobs: 'Jobs',
-      jobsHint: 'Deliveries run as background jobs on this configuration.',
-    },
     howTo: 'Channel configuration guide',
     howToHint:
       'Tambahkan kanal di notification.channels pada config.yml lalu mulai ulang aplikasi. Hanya jenis kanal dari plugin terpasang yang ditampilkan; simpan rahasia di variabel lingkungan.',
@@ -237,37 +284,23 @@ const idID: LocaleResource<typeof enUS> = {
     testSent:
       'Uji diterima · catatan {{id}}. Hitungan 24 jam terakhir diperbarui.',
     testFailed: 'The test could not be sent.',
-    acceptedLabel: '· diterima',
     attention: 'Perlu perhatian',
     builtinBadge: 'Bawaan',
     config: {
-      audience: 'Penerima',
-      description:
-        'Dari notification.channels.{{name}} di config.yml, hanya baca. Perubahan berlaku setelah dimulai ulang.',
-      disabled: 'Nonaktif (enabled: false)',
       enabled: 'Aktif',
       howToChange: 'Cara mengubah',
       name: 'Nama kanal',
-      secretHint:
-        'Rahasia hanya menunjukkan sudah diatur atau belum, tanpa isinya.',
       set: 'Sudah diatur',
-      settings: 'Pengaturan',
-      status: 'Status',
       type: 'Jenis',
       unset: 'Belum diatur',
     },
-    configured: 'Kanal terkonfigurasi',
-    configuredHint:
-      'Dari notification.channels di config.yml; perubahan berlaku setelah dimulai ulang',
     copy: 'Salin',
     emptyHint:
-      'Email, bot grup, SMS, dan push browser ditambahkan di notification.channels pada config.yml dan muncul di sini setelah dimulai ulang.',
-    emptyTitle: 'Belum ada kanal lain',
-    howToAdd: 'Cara menambahkan kanal',
-    noFailures: 'Tidak ada kegagalan',
+      'Kanal email, bot grup, SMS, dan push browser muncul di sini setelah ditambahkan.',
+    emptyTitle: 'Belum ada kanal',
     pendingCount: 'Menunggu/mencoba ulang {{count}}',
     showDeliveries: 'Lihat log pengiriman',
-    testDisabled: 'Kanal dinonaktifkan di config.yml.',
+    testDisabled: 'Kanal dinonaktifkan.',
     testSending: 'Mengirim…',
     testToEmail:
       'Mengirim satu email uji hanya ke alamat email akun Anda. Email muncul di log pengiriman.',
@@ -276,10 +309,55 @@ const idID: LocaleResource<typeof enUS> = {
     testToPhone:
       'Mengirim satu SMS uji hanya ke nomor terverifikasi Anda. SMS muncul di log pengiriman.',
     testUnsupported: 'Jenis kanal ini tidak dapat mengirim uji.',
-    unknownCount: 'Hasil tidak diketahui {{count}}',
-    viewConfig: 'Lihat konfigurasi {{channel}}',
     yamlCopied: 'Contoh konfigurasi disalin.',
     yamlTitle: 'Contoh config.yml',
+    add: 'Tambah kanal',
+    search: 'Cari kanal',
+    allTypes: 'Semua jenis',
+    allStatuses: 'Semua status',
+    health: {
+      normal: 'Normal',
+      attention: 'Perlu perhatian',
+      disabled: 'Nonaktif',
+    },
+    total: 'Total {{count}}',
+    noMatches: 'Tidak ada kanal yang cocok dengan filter ini.',
+    actionsFor: 'Tindakan untuk {{name}}',
+    edit: 'Edit',
+    view: 'Lihat',
+    delete: 'Hapus',
+    deleted: '{{name}} dihapus',
+    deleteFailed: 'Kanal tidak dapat dihapus.',
+    deleteTitle: 'Hapus {{name}}?',
+    restore: 'Pulihkan nilai config.yml',
+    restoreTitle: 'Pulihkan {{name}} ke nilai config.yml?',
+    restoreDescription:
+      'Yang disimpan di halaman ini dihapus dan nilai config.yml langsung berlaku.',
+    restored: '{{name}} dipulihkan ke nilai config.yml',
+    restoreFailed: 'Nilai tidak dapat dipulihkan.',
+    deleteBlocked:
+      '"{{entry}}" masih dipakai oleh {{users}}. Alihkan ke layanan pengirim lain sebelum menghapus kanal ini.',
+    deleteDescription:
+      'Notifikasi langsung berhenti dikirim lewat kanal ini. Log pengirimannya tetap ada.',
+    form: {
+      usedBy: 'Juga dipakai oleh: {{users}}',
+      addTitle: 'Tambah kanal',
+      editTitle: 'Edit kanal',
+      viewTitle: 'Detail kanal',
+      saved: '{{name}} disimpan',
+      saveFailed: 'Kanal tidak dapat disimpan.',
+      readonly: {
+        builtin: 'Kotak masuk bawaan tidak perlu disiapkan.',
+        config: 'Kanal ini didefinisikan di config.yml, jadi diubah di sana.',
+        code: 'Kanal ini didefinisikan oleh kode aplikasi.',
+        permission:
+          'Anda dapat melihat kanal ini, tetapi tidak dapat mengubahnya.',
+        storeDisabled:
+          'Menyimpan pengaturan di sini dimatikan untuk aplikasi ini. Ubah kanal ini di config.yml lalu mulai ulang.',
+        locked:
+          'Deployment mengunci kanal ini, jadi tidak bisa diubah di sini.',
+      },
+    },
   },
   kinds: {
     policies: {
@@ -296,8 +374,6 @@ const idID: LocaleResource<typeof enUS> = {
     personCanChange: 'each person can change it',
     adjustableShort: 'Dapat diubah pengguna',
     notAdjustableShort: 'Tidak dapat diubah',
-    policyHint:
-      'Selalu: tidak dapat dimatikan. Aktif atau nonaktif bawaan: dapat diubah di Pengaturan pribadi › Notifikasi. Plugin yang mendaftarkan setiap jenis menetapkan kebijakan kanalnya.',
     senderSelects:
       'Pengirim memilih kanal dan mengirim langsung ke kanal terkonfigurasi',
   },
@@ -320,7 +396,7 @@ const idID: LocaleResource<typeof enUS> = {
       accepted: 'Accepted',
     },
     channel: 'Channel',
-    kind: 'Notification kind',
+    kind: 'Template notifikasi',
     time: 'Time',
     ranges: {
       '24h': 'Last 24 hours',
@@ -358,7 +434,7 @@ const idID: LocaleResource<typeof enUS> = {
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
     allChannels: 'Semua kanal',
-    allKinds: 'Semua jenis notifikasi',
+    allKinds: 'Semua template notifikasi',
     clearFilters: 'Hapus filter',
     clearSearch: 'Hapus pencarian',
     copied: 'Disalin.',

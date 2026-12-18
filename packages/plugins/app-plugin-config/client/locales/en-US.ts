@@ -40,6 +40,10 @@ const enUS = {
   sections: { client: { title: 'Interface and appearance' } },
   clientPanel: {
     preview: {
+      scheme: 'Preview color scheme',
+      sidebar: 'Preview sidebar',
+      expanded: 'Expanded',
+      collapsed: 'Collapsed',
       label: 'Live preview',
       unsaved: 'Includes unsaved changes',
       settings: 'System settings',
@@ -47,6 +51,25 @@ const enUS = {
     },
     basics: { title: 'Basics' },
     brand: {
+      hint: 'Upload an image, or enter a path starting with / under public/ or an https:// link',
+      hintNoUploads:
+        'Enter a path starting with / under public/ or an https:// link. Uploading needs a default file storage disk.',
+      darkPreview: 'Dark preview',
+      watermarkRule: 'On by default until you set a logo of your own, then off',
+      fallbacks: {
+        dark: 'Not set: uses the light logo',
+        mark: 'Not set: uses the light logo',
+        markDark: 'Not set: uses the light mark',
+      },
+      image: {
+        upload: 'Upload',
+        invalid:
+          'A local path starts with /, such as /logo.svg, or use an https:// link',
+        failed: 'The image could not be loaded. Check the address.',
+        type: 'Use a PNG, JPEG, WebP, SVG or ICO image.',
+        size: 'The image may be at most 2 MB.',
+        uploadFailed: 'The image could not be uploaded. Try again.',
+      },
       title: 'Brand',
       logo: 'Logo',
       appTitle: 'Application title',
@@ -61,6 +84,7 @@ const enUS = {
       },
     },
     appearance: {
+      hint: 'Defaults for everyone; each person can override them in Preferences',
       title: 'Color scheme and theme',
       scheme: 'Default color scheme',
       schemes: {
@@ -72,6 +96,7 @@ const enUS = {
       themes: { default: { title: 'Spacious' }, compact: { title: 'Compact' } },
     },
     layout: {
+      openModeHint: 'How personal settings open from the account menu',
       title: 'Navigation and layout',
       sidebar: 'Sidebar style',
       sidebars: {
@@ -83,7 +108,11 @@ const enUS = {
       entries: {
         sidebar: { title: 'Sidebar, bottom left' },
         header: { title: 'Header, beside the avatar' },
-        none: { title: 'Hidden', description: 'Open it from its address only' },
+        none: {
+          title: 'Hidden',
+          description:
+            'With Hidden, System settings opens only from its address, /settings',
+        },
       },
       openModes: { page: 'Page', dialog: 'Dialog' },
       footer: 'Sidebar footer',

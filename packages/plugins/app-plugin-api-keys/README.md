@@ -4,7 +4,7 @@ API key authentication for NocoBase applications, built on Better Auth.
 
 A key authenticates as the user who created it. `Auth.getSession()` resolves the `x-api-key` header the same way it resolves a session cookie, so `auth.required()`, the route guards, and `@nocobase/app-plugin-authorization` all see the owning user and exactly the roles that user holds. Nothing in an application has to know a request arrived by key rather than by cookie.
 
-Signed-in users manage their own keys in Personal settings › API keys, which this plugin's client registers (see [Pages](#pages)). A system key instead acts as a service account of its own, not as any member, and administrators manage it in System settings › API keys (see [System keys](#system-keys)).
+Signed-in users manage their own keys in Personal settings › Personal API keys, which this plugin's client registers (see [Pages](#pages)). A system key instead acts as a service account of its own, not as any member, and administrators manage system keys, member personal keys and key rules in System settings › API keys (see [System keys](#system-keys)).
 
 ## Ejectable pages and endpoints
 
@@ -20,9 +20,9 @@ pnpm nocobase plugin eject api-keys apiKeysPersonal apiKeysListKeys
 
 ## Pages
 
-The client plugin (`@nocobase/app-plugin-api-keys/client`) registers Personal settings › API keys at `/me/api-keys`: the person's keys with what each can do, its expiry and last use, rotate and revoke; New key (`/me/api-keys/create`), where a key gets its permissions from the authorization plugin's permission table limited to what the person holds, a template or quick settings, and its secret is shown once with a copy button and a `curl` example; and a key's read-only detail (`/me/api-keys/:keyId`), where permissions the person has lost show struck through as lapsed. New key shows only to a person who may create keys (see below); everyone can list, open and revoke their own keys. The pages need the authorization plugin's client registered, whose `KeyPermissionEditor` they use, and an application lists the plugin in `client/plugins.ts` with nothing else to write.
+The client plugin (`@nocobase/app-plugin-api-keys/client`) registers Personal settings › Personal API keys at `/me/api-keys`: the person's keys with what each can do, its expiry and last use, rotate and revoke; New personal key (`/me/api-keys/create`), where a key gets its permissions from the authorization plugin's permission table limited to what the person holds, a template or quick settings, and its secret is shown once with a copy button and a `curl` example; and a key's read-only detail (`/me/api-keys/:keyId`), where permissions the person has lost show struck through as lapsed. New personal key shows only to a person who may create keys (see below); everyone can list, open and revoke their own keys. The pages need the authorization plugin's client registered, whose `KeyPermissionEditor` they use, and an application lists the plugin in `client/plugins.ts` with nothing else to write.
 
-System settings › API keys lists all system keys together at `/settings/api-keys`, with the managing feature shown beside managed keys. A key opens at `:identityId` with its permissions and activity. Administrators create keys at `create`. The More menu opens member key review (`/settings/api-keys/members`) and key rules (`/settings/api-keys/rules`). The page requires `page:settings.apiKeys/access`. Reading takes `apiKeys/read`. Creating and changing keys takes `apiKeys/manage`. Its client service provider adds System key and Personal key to the subjects of Roles and permissions › Permission check, through the authorization plugin's `checkSubjects`.
+System settings › API keys keeps the module name API keys (matching its role permissions card) and presents three top tabs: System keys (`/settings/api-keys`), Review member keys (`/settings/api-keys/members`), and Key rules (`/settings/api-keys/rules`), with a Personal keys button in the header that opens the person's own keys; clicking anywhere in a key's name cell opens it. A key opens at `:identityId` with its permissions and Change history, where a permission change longer than three lines on either side starts folded with changed entries sorted first and unfolds on its own. Administrators create system keys at `create`. The page requires `page:settings.apiKeys/access`. Reading takes `apiKeys/read` (defaulted on with the page). Creating, editing, revoking member keys and changing rules take `apiKeys/manage` (which requires `apiKeys/read`). Its client service provider adds System key and Personal key to the subjects of Roles and permissions › Permission check, through the authorization plugin's `checkSubjects`.
 
 An application replaces a page with its own through `routeComponentOverrides` on its runtime definition, naming the page by the ids in `API_KEY_ROUTES` (`@nocobase/app-plugin-api-keys:apiKeysPersonal`, `…:apiKeysPersonalCreate`, `…:apiKeysPersonalDetail`, `…:apiKeysSystem`, `…:apiKeysSystemCreate`, `…:apiKeysSystemDetail`, `…:apiKeysMembers`, `…:apiKeysRules`), or leaves every page out with `apiKeys({ routes: false })` and builds its own on `authClient.apiKey.*` or the HTTP API below.
 
@@ -50,7 +50,7 @@ Managed keys are system keys another feature creates and adjusts for a person: `
 
 ### Rules
 
-System settings › API keys › Rules, kept in `apiKeyRules`, replace the application's `apiKeys` configuration once saved: whether "same as me" personal keys may be created (off by default), the longest and the default lifetime of a personal key with permissions, and after how many idle days keys are disabled (off by default; more than 7 days). They act on keys created or rotated afterwards. Idle disabling applies to personal and system keys alike, by the rule each key took when it was created or last rotated: a key made before the rule, or while it was off, is never disabled for being idle, and changing the rule reaches a key only when it is rotated. The plugin's daily schedule (through `@nocobase/app-plugin-scheduler`) reminds the owner, by an in-app notification, a week before, and counts idle time from the later of the last use and the current value's issue; rotating clears the last reminder. Who may open the page, manage system keys or create personal keys is set on roles, never in the rules.
+System settings › API keys › Key rules, kept in `apiKeyRules`, replace the application's `apiKeys` configuration once saved: whether "same as me" personal keys may be created (off by default), the longest and the default lifetime of a personal key with permissions, and after how many idle days keys are disabled (off by default; more than 7 days). They act on keys created or rotated afterwards. Idle disabling applies to personal and system keys alike, by the rule each key took when it was created or last rotated: a key made before the rule, or while it was off, is never disabled for being idle, and changing the rule reaches a key only when it is rotated. The plugin's daily schedule (through `@nocobase/app-plugin-scheduler`) reminds the owner, by an in-app notification, a week before, and counts idle time from the later of the last use and the current value's issue; rotating clears the last reminder. Who may open the page, manage system keys or create personal keys is set on roles, never in the rules. While "same as me" keys are off, the New personal key page tells someone who can open and manage API keys rules which rule turns them on, with a link to Key rules, and tells anyone else to ask an administrator.
 
 ## What this package is
 
@@ -76,7 +76,7 @@ export default defineAppConfig((_runtime) => ({
 ```
 
 ```ts
-// client/plugins.ts — registers the plugin; it contributes no pages
+// client/plugins.ts — registers Personal API keys and System settings › API keys pages
 import apiKeys from '@nocobase/app-plugin-api-keys/client';
 apiKeys();
 
@@ -254,7 +254,7 @@ System settings › API keys answers on the same router and on `/api/systemApiKe
 | `POST /api/systemApiKeys/:identityId/rotate`                                                                                  | `{ data: { key, secret } }`; 400 `SYSTEM_KEY_MANAGED` for a managed key                                       |
 | `POST /api/systemApiKeys/:identityId/disable`, `…/enable`                                                                     | `{ data }`; disabling or deleting a managed key calls its manager                                             |
 | `DELETE /api/systemApiKeys/:identityId`                                                                                       | 204: the key, its service account and its Permission Set go                                                   |
-| `GET /api/systemApiKeys/:identityId/events`                                                                                   | `{ data }`: its activity, newest first                                                                        |
+| `GET /api/systemApiKeys/:identityId/events`                                                                                   | `{ data }`: its change history, newest first                                                                  |
 
 `toApiKeysApiError(error)` turns `ApiKeyScopeError` and `ApiKeyRequestError` into that body's `ApiError`, for an application's own key routes: `router.onError((error, context) => apiErrorHandler(toApiKeysApiError(error), context))`.
 

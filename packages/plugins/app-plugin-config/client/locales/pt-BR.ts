@@ -46,6 +46,10 @@ const ptBR: ConfigClientResource = {
   sections: { client: { title: 'Interface e aparência' } },
   clientPanel: {
     preview: {
+      scheme: 'Esquema de cores da prévia',
+      sidebar: 'Barra lateral da prévia',
+      expanded: 'Expandida',
+      collapsed: 'Recolhida',
       label: 'Pré-visualização ao vivo',
       unsaved: 'Inclui alterações não salvas',
       settings: 'Configurações do sistema',
@@ -53,6 +57,26 @@ const ptBR: ConfigClientResource = {
     },
     basics: { title: 'Informações básicas' },
     brand: {
+      hint: 'Envie uma imagem ou informe um caminho que comece com / em public/ ou um link https://',
+      hintNoUploads:
+        'Informe um caminho que comece com / em public/ ou um link https://. Enviar imagens exige um disco de armazenamento padrão.',
+      darkPreview: 'Prévia escura',
+      watermarkRule:
+        'Ativada por padrão até você definir um logotipo próprio; depois, desativada',
+      fallbacks: {
+        dark: 'Não definido: usa o logotipo claro',
+        mark: 'Não definido: usa o logotipo claro',
+        markDark: 'Não definido: usa a marca clara',
+      },
+      image: {
+        upload: 'Enviar',
+        invalid:
+          'Um caminho local começa com /, como /logo.svg, ou use um link https://',
+        failed: 'Não foi possível carregar a imagem. Verifique o endereço.',
+        type: 'Use uma imagem PNG, JPEG, WebP, SVG ou ICO.',
+        size: 'A imagem pode ter no máximo 2 MB.',
+        uploadFailed: 'Não foi possível enviar a imagem. Tente novamente.',
+      },
       title: 'Marca',
       logo: 'Logotipo',
       appTitle: 'Título do aplicativo',
@@ -67,6 +91,7 @@ const ptBR: ConfigClientResource = {
       },
     },
     appearance: {
+      hint: 'Padrões para todos; cada pessoa pode alterá-los em Preferências',
       title: 'Esquema de cores e tema',
       scheme: 'Esquema de cores padrão',
       schemes: {
@@ -81,6 +106,7 @@ const ptBR: ConfigClientResource = {
       },
     },
     layout: {
+      openModeHint: 'Como as configurações pessoais abrem pelo menu da conta',
       title: 'Navegação e layout',
       sidebar: 'Estilo da barra lateral',
       sidebars: {
@@ -92,7 +118,11 @@ const ptBR: ConfigClientResource = {
       entries: {
         sidebar: { title: 'Barra lateral, canto inferior esquerdo' },
         header: { title: 'Cabeçalho, ao lado do avatar' },
-        none: { title: 'Oculto', description: 'Abre só pelo endereço' },
+        none: {
+          title: 'Oculto',
+          description:
+            'Com Oculto, as configurações do sistema só abrem pelo endereço /settings',
+        },
       },
       openModes: { page: 'Página', dialog: 'Caixa de diálogo' },
       footer: 'Rodapé da barra lateral',

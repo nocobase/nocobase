@@ -43,6 +43,10 @@ const viVN: ConfigClientResource = {
   sections: { client: { title: 'Giao diện' } },
   clientPanel: {
     preview: {
+      scheme: 'Bảng màu xem trước',
+      sidebar: 'Thanh bên xem trước',
+      expanded: 'Mở rộng',
+      collapsed: 'Thu gọn',
       label: 'Xem trước trực tiếp',
       unsaved: 'Bao gồm thay đổi chưa lưu',
       settings: 'Cài đặt hệ thống',
@@ -50,6 +54,25 @@ const viVN: ConfigClientResource = {
     },
     basics: { title: 'Thông tin cơ bản' },
     brand: {
+      hint: 'Tải ảnh lên, hoặc nhập đường dẫn bắt đầu bằng / trong public/ hay liên kết https://',
+      hintNoUploads:
+        'Nhập đường dẫn bắt đầu bằng / trong public/ hoặc liên kết https://. Tải ảnh lên cần một ổ lưu trữ tệp mặc định.',
+      darkPreview: 'Xem trên nền tối',
+      watermarkRule: 'Mặc định bật cho đến khi bạn đặt logo riêng, sau đó tắt',
+      fallbacks: {
+        dark: 'Chưa đặt: dùng logo sáng',
+        mark: 'Chưa đặt: dùng logo sáng',
+        markDark: 'Chưa đặt: dùng biểu tượng sáng',
+      },
+      image: {
+        upload: 'Tải lên',
+        invalid:
+          'Đường dẫn cục bộ bắt đầu bằng /, ví dụ /logo.svg, hoặc dùng liên kết https://',
+        failed: 'Không tải được ảnh. Hãy kiểm tra địa chỉ.',
+        type: 'Hãy dùng ảnh PNG, JPEG, WebP, SVG hoặc ICO.',
+        size: 'Ảnh tối đa 2 MB.',
+        uploadFailed: 'Không tải ảnh lên được. Hãy thử lại.',
+      },
       title: 'Thương hiệu',
       logo: 'Logo',
       appTitle: 'Tên ứng dụng',
@@ -64,6 +87,7 @@ const viVN: ConfigClientResource = {
       },
     },
     appearance: {
+      hint: 'Mặc định cho mọi người; mỗi người có thể đổi trong Tùy chọn',
       title: 'Chế độ màu và giao diện',
       scheme: 'Chế độ màu mặc định',
       schemes: {
@@ -75,6 +99,7 @@ const viVN: ConfigClientResource = {
       themes: { default: { title: 'Rộng rãi' }, compact: { title: 'Gọn' } },
     },
     layout: {
+      openModeHint: 'Cách mở cài đặt cá nhân từ menu tài khoản',
       title: 'Điều hướng và bố cục',
       sidebar: 'Kiểu thanh bên',
       sidebars: {
@@ -86,7 +111,11 @@ const viVN: ConfigClientResource = {
       entries: {
         sidebar: { title: 'Thanh bên, góc dưới trái' },
         header: { title: 'Thanh trên cùng, cạnh ảnh đại diện' },
-        none: { title: 'Ẩn', description: 'Chỉ mở bằng địa chỉ' },
+        none: {
+          title: 'Ẩn',
+          description:
+            'Khi Ẩn, Cài đặt hệ thống chỉ mở được qua địa chỉ /settings',
+        },
       },
       openModes: { page: 'Trang', dialog: 'Hộp thoại' },
       footer: 'Chân thanh bên',

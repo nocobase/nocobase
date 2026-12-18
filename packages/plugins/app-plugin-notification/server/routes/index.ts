@@ -6,6 +6,11 @@ import notificationsListLogs from './logs/list.js';
 import notificationsGetLog from './logs/get.js';
 import notificationsListChannels from './settings/channels/list.js';
 import notificationsTestChannel from './settings/channels/test.js';
+import notificationsCreateChannel from './settings/channels/create.js';
+import notificationsUpdateChannel from './settings/channels/update.js';
+import notificationsDeleteChannel from './settings/channels/delete.js';
+import notificationsGetRuntimeSettings from './settings/runtime-settings/get.js';
+import notificationsUpdateRuntimeSettings from './settings/runtime-settings/update.js';
 import notificationsListKinds from './settings/kinds/list.js';
 import notificationsGetKind from './settings/kinds/get.js';
 import notificationsUpdateKindTemplate from './settings/kinds/update-template.js';
@@ -23,6 +28,11 @@ const routes: readonly AppApiRouteContribution<
   notificationsGetLog,
   notificationsListChannels,
   notificationsTestChannel,
+  notificationsCreateChannel,
+  notificationsUpdateChannel,
+  notificationsDeleteChannel,
+  notificationsGetRuntimeSettings,
+  notificationsUpdateRuntimeSettings,
   notificationsListKinds,
   notificationsGetKind,
   notificationsUpdateKindTemplate,

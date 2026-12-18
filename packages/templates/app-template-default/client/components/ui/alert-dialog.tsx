@@ -1,11 +1,22 @@
+import { useOverlayBackDismiss } from '@nocobase/app-client';
 import * as React from 'react';
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
 import { cn } from 'cn';
 
 import { Button } from '#components/ui/button';
 
-function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
-  return <AlertDialogPrimitive.Root data-slot='alert-dialog' {...props} />;
+function AlertDialog({
+  backDismiss,
+  ...props
+}: AlertDialogPrimitive.Root.Props & { backDismiss?: boolean }) {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return (
+    <AlertDialogPrimitive.Root
+      data-slot='alert-dialog'
+      {...props}
+      {...dismiss}
+    />
+  );
 }
 
 function AlertDialogTrigger({ ...props }: AlertDialogPrimitive.Trigger.Props) {

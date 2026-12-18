@@ -1,3 +1,5 @@
+import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import { SMS_CHANNEL_FIELDS } from '../fields.js';
 import type {
   ChannelCapabilities,
   ChannelConfigSummaryItem,
@@ -67,6 +69,8 @@ export class SmsChannel implements ChannelInstance<
   PreparedSmsMessage
 > {
   static readonly type = 'sms';
+  static readonly fields: readonly NotificationSettingField[] =
+    SMS_CHANNEL_FIELDS;
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
   static readonly label: NotificationI18nText = notificationProviderText(
     'providers.sms',

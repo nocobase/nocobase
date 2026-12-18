@@ -1901,6 +1901,7 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
     backToList: '목록으로 돌아가기',
+    backToConversation: '대화로 돌아가기',
     showDetails: '세부 정보 표시',
     hideDetails: '세부 정보 숨기기',
     detailsTitle: '세션 세부 정보',
@@ -2419,6 +2420,18 @@ const koKR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'MCP 클라이언트',
+        description: 'API 키로 외부 AI 클라이언트를 연결합니다.',
+        actions: {
+          use: {
+            title: 'MCP 사용',
+            description:
+              'MCP 서버를 통해 외부 AI 클라이언트를 애플리케이션에 연결합니다. 호출자에게 허용된 범위로 제한됩니다.',
+            all: 'MCP 사용',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2430,11 +2443,7 @@ const koKR: LocaleResource<typeof enUS> = {
         mcp: 'MCP 서버',
       },
     },
-    mcpUse: {
-      title: '사용',
-      description:
-        'MCP 서버를 통해 외부 AI 클라이언트를 애플리케이션에 연결합니다. 호출자에게 허용된 범위로 제한됩니다.',
-    },
+    mcpSettings: { read: '설정 보기', manage: '설정 관리' },
     actions: {
       read: '보기',
       manage: '관리',
@@ -2547,7 +2556,21 @@ const koKR: LocaleResource<typeof enUS> = {
     total: '총 {{count}}개',
   },
   cli: shellEnUS.cli,
-  mcp: mcpEnUS.mcp,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      '설정 보기 권한이 있습니다. MCP 설정을 변경하려면 설정 관리 권한이 필요합니다.',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        'API 키로 연결합니다. 구성원과 제한된 키 모두 업무 권한에서 MCP 사용 권한이 필요합니다.',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint:
+        'MCP 사용과 클라이언트에 필요한 작업만 허용하는 제한된 API 키를 만드세요.',
+    },
+  },
 };
 
 export default koKR;

@@ -181,3 +181,66 @@ it('checks reference shape and cross-section targets without sending or loading 
     expect(config.publicValues()).toEqual({});
   }
 });
+
+it('saves its settings as a mailer, and names password reset and invitations wherever they send through it', () => {
+  const entry = EmailChannel.settingsEntry;
+  expect(entry).toMatchObject({
+    section: 'mailers',
+    reference: 'mailer',
+    defaultKey: 'default',
+    defaultField: 'default',
+  });
+  // One form for both services: SMTP fields only while SMTP is chosen, the API key only for Resend.
+  const when = Object.fromEntries(
+    EmailChannel.fields.map((field) => [field.key, field.when?.equals]),
+  );
+  expect(when).toMatchObject({
+    provider: undefined,
+    host: 'smtp',
+    'auth.pass': 'smtp',
+    apiKey: 'resend',
+    from: undefined,
+    default: undefined,
+  });
+  const users = (
+    values: Readonly<Record<string, unknown>>,
+    name: string,
+    isDefault: boolean,
+  ) =>
+    entry.usedBy!(
+      {
+        get: <T>(path: string) =>
+          path
+            .split('.')
+            .reduce<unknown>(
+              (value, key) =>
+                value && typeof value === 'object'
+                  ? (value as Record<string, unknown>)[key]
+                  : undefined,
+              values,
+            ) as T,
+      },
+      name,
+      isDefault,
+    ).map((text) => (typeof text === 'string' ? text : text.defaultValue));
+  expect(
+    users({ auth: { passwordReset: { mailer: 'ops' } } }, 'ops', false),
+  ).toEqual(['Password reset']);
+  // The default reaches password reset only while it is on and nothing else takes precedence.
+  expect(users({ auth: { passwordReset: {} } }, 'ops', true)).toEqual([]);
+  expect(
+    users({ auth: { passwordReset: { enabled: true } } }, 'ops', true),
+  ).toEqual(['Password reset']);
+  expect(
+    users(
+      { auth: { passwordReset: { enabled: true, emailChannel: 'legacy' } } },
+      'ops',
+      true,
+    ),
+  ).toEqual([]);
+  expect(users({ users: {} }, 'ops', true)).toEqual(['User invitations']);
+  expect(
+    users({ users: { invitations: { mailer: 'other' } } }, 'ops', true),
+  ).toEqual([]);
+  expect(users({}, 'ops', true)).toEqual([]);
+});

@@ -21,6 +21,7 @@ const deDE: LocaleResource<typeof enUS> = {
     apiKey: 'API-Schlüssel',
     webhook: 'Webhook',
     signingSecret: 'Signaturschlüssel',
+    signatureVerificationSecret: 'Signaturschlüssel',
     service: 'Dienst',
     signName: 'Signatur',
     templates: 'Vorlagen',
@@ -31,6 +32,21 @@ const deDE: LocaleResource<typeof enUS> = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: 'Region',
+  },
+  fields: {
+    provider: 'Versandart',
+    defaultMailer: 'Als Standard-Versanddienst verwenden',
+    replyTo: 'Antwortadresse',
+    host: 'SMTP-Host',
+    port: 'Port',
+    secure: 'TLS verwenden',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: 'Vorlagen-ID für Benachrichtigungen',
+  },
+  usedBy: {
+    passwordReset: 'Passwort zurücksetzen',
+    invitations: 'Benutzereinladungen',
   },
   issues: {
     emailOrigin:

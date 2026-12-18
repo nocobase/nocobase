@@ -468,6 +468,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     removeMember: '移除 {{name}}',
     removed: '已移除 {{name}}',
     keepOne: '这个角色至少保留一位成员。',
+    onlyTypes: '此角色只能添加{{types}}。',
+    typeNotAllowed: '此角色不能添加{{type}}。',
     immediate: '成员增删即时生效，不影响未保存的权限修改。',
     more: '显示 {{total}} 个中的 {{shown}} 个，搜索以缩小范围。',
   },
@@ -479,8 +481,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     everything: '我能做的全部',
     clear: '清空',
     hiddenSummary:
-      '已隐藏 {{count}} 类仅限登录人的操作和全部页面访问，任何 API 密钥都不能持有。',
-    hiddenPagesOnly: '已隐藏全部页面访问，任何 API 密钥都不能持有。',
+      'API 密钥不支持页面访问及 {{count}} 类仅限登录用户执行的操作，相关权限已隐藏。',
+    hiddenPagesOnly: 'API 密钥不支持页面访问，相关权限已隐藏。',
     hiddenShow: '查看已隐藏清单',
     hiddenHide: '收起',
     hiddenPages: '全部页面访问',
@@ -520,7 +522,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     managed: '由应用管理',
     unrestrictedTitle: '全部权限（不受限）',
     unrestrictedDescription:
-      '这个角色能进入所有页面、对所有数据执行所有操作，包括以后新增的，不需要设置。',
+      '该角色拥有全部权限，新增权限自动生效，权限配置只读。',
     confirmDisable_one: '关闭{{actions}}也会关闭依赖它的{{dependents}}。',
     confirmDisable_other: '关闭{{actions}}也会关闭依赖它的{{dependents}}。',
     confirm: '关闭',

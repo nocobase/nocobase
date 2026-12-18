@@ -25,7 +25,10 @@ const state = vi.hoisted(() => ({
   copy: vi.fn().mockResolvedValue(undefined),
   toast: vi.fn(),
 }));
-vi.mock('@nocobase/app-client', () => ({
+vi.mock('@nocobase/app-client', async (importOriginal) => ({
+  useOverlayBackDismiss: (
+    await importOriginal<typeof import('@nocobase/app-client')>()
+  ).useOverlayBackDismiss,
   copyText: state.copy,
   resolveAppUrl: (path: string) => `/mounted${path}`,
   useToaster: () => ({ show: state.toast }),

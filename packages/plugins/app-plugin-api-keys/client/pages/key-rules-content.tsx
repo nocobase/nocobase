@@ -14,8 +14,7 @@ import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { Skeleton } from '#components/ui/skeleton';
 import { ErrorAlert } from '../components/key-parts.js';
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
+import { ApiKeysSettingsFrame } from '../components/settings-frame.js';
 
 const MAX_CHOICES = [30, 90, 180, 365] as const;
 const DEFAULT_CHOICES = [7, 30, 90, 180, 365] as const;
@@ -42,8 +41,7 @@ export function KeyRulesContent({
   } = form;
   const readOnly = !mayManage;
   return (
-    <PageContainer>
-      <PageHeader title={t('system.keyRules')} />
+    <ApiKeysSettingsFrame tab='rules'>
       {error ? (
         <ErrorAlert error={error} onRetry={reload} />
       ) : !draft ? (
@@ -147,7 +145,7 @@ export function KeyRulesContent({
           )}
         </section>
       )}
-    </PageContainer>
+    </ApiKeysSettingsFrame>
   );
 }
 

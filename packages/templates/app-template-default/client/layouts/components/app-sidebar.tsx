@@ -1,7 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { flushSync } from 'react-dom';
+import { useHref, useNavigate } from 'react-router';
 import { PanelLeft, X } from 'lucide-react';
 import {
   useEffect,
+  useRef,
   type CSSProperties,
   type ReactElement,
   type ReactNode,
@@ -9,12 +12,12 @@ import {
 
 import { Button } from '#components/ui/button';
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '#components/ui/sheet';
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from '#components/ui/drawer';
 import {
   Sidebar,
   SidebarContent,
@@ -27,6 +30,7 @@ import {
 import { TooltipProvider } from '#components/ui/tooltip';
 import { useShellConfig } from '#lib/shell-config';
 
+import { useShellKeyboardFit } from '../use-shell-keyboard-fit.js';
 import { useSidebarPreference } from '../use-sidebar-preference.js';
 import { AppBrand } from './app-brand.js';
 
@@ -45,13 +49,18 @@ export function AppSidebarProvider({
 }): ReactElement {
   const [collapsed, setCollapsed] = useSidebarPreference();
   useSuppressSidebarShortcut();
+  const fitKeyboard = useShellKeyboardFit();
   return (
     <SidebarProvider
+      ref={fitKeyboard}
       open={!collapsed}
       onOpenChange={(open) => setCollapsed(!open)}
       // Both themes paint the sidebar with the card color. Beside the desktop `inset` variant the sidebar is the ground
       // the page's card is raised over, so it takes the page background there, and its selection tint follows it.
-      className='h-svh bg-background md:has-data-[variant=inset]:[--sidebar-primary:color-mix(in_srgb,var(--primary)_8%,var(--background))] md:has-data-[variant=inset]:[--sidebar:var(--background)]'
+      // The shell is exactly the dynamic viewport's height (`min-h-0` lifts the primitive's `min-h-svh`), so it shrinks
+      // with a phone's soft keyboard where the browser resizes the layout; `useShellKeyboardFit` covers the browsers
+      // that shrink only the visual viewport.
+      className='min-h-0 h-dvh bg-background md:has-data-[variant=inset]:[--sidebar-primary:color-mix(in_srgb,var(--primary)_8%,var(--background))] md:has-data-[variant=inset]:[--sidebar:var(--background)]'
       // shadcn's 16rem in spacing units, so a density preset that changes the unit scales the sidebar together with
       // the items inside it (the provider's documented width override).
       style={
@@ -85,7 +94,7 @@ function useSuppressSidebarShortcut(): void {
 
 /**
  * The sidebar: the brand, what stays above the menu, the given navigation and an optional footer. On a desktop it is
- * shadcn's `Sidebar` in icon mode, in the container `client.layout.sidebarVariant` names; on a phone it is a Sheet
+ * shadcn's `Sidebar` in icon mode, in the container `client.layout.sidebarVariant` names; on a phone it is a Drawer
  * rendered here with the same slots, because the primitive's own mobile sheet carries an untranslated title.
  */
 export function AppSidebar({
@@ -103,6 +112,9 @@ export function AppSidebar({
 }): ReactElement {
   const { t } = useTranslation();
   const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
+  const navigate = useNavigate();
+  const drawerActions = useRef<{ close(): void; unmount(): void } | null>(null);
+  const base = useHref('/').replace(/\/$/, '');
   const { sidebarVariant } = useShellConfig();
   // A sheet left open on a phone must not reappear when the window narrows again after widening.
   useEffect(() => {
@@ -117,7 +129,7 @@ export function AppSidebar({
           aria-label={t('navigation.close', {
             defaultValue: 'Close navigation',
           })}
-          className='hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent'
+          className='max-sm:size-[44px] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent'
           onClick={() => setOpenMobile(false)}
           size='icon'
           variant='ghost'
@@ -151,9 +163,47 @@ export function AppSidebar({
 
   if (isMobile)
     return (
-      <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+      // Stays mounted so Base UI can animate opening and closing; a followed link unmounts it at once instead.
+      <Drawer
+        swipeDirection='left'
+        backDismiss={false}
+        actionsRef={drawerActions}
+        open={openMobile}
+        onOpenChange={setOpenMobile}
+      >
         {/* The attributes and classes of the primitive's own mobile branch, so `sidebar-*` styles apply alike. */}
-        <SheetContent
+        <DrawerContent
+          onClickCapture={(event) => {
+            // Remove both portal layers before Safari snapshots the outgoing history entry.
+            const link =
+              event.target instanceof Element
+                ? event.target.closest('a[href]')
+                : null;
+            if (
+              !(link instanceof HTMLAnchorElement) ||
+              (link.target && link.target !== '_self') ||
+              link.hasAttribute('download') ||
+              event.defaultPrevented ||
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey ||
+              link.origin !== window.location.origin ||
+              (link.pathname !== base && !link.pathname.startsWith(base + '/'))
+            )
+              return;
+            event.preventDefault();
+            const to = {
+              pathname: link.pathname.slice(base.length) || '/',
+              search: link.search,
+              hash: link.hash,
+            };
+            flushSync(() => setOpenMobile(false));
+            // Skip the exit animation: nothing of the drawer may remain in the outgoing entry's snapshot.
+            flushSync(() => drawerActions.current?.unmount());
+            void navigate(to);
+          }}
           data-sidebar='sidebar'
           data-slot='sidebar'
           data-mobile='true'
@@ -164,17 +214,17 @@ export function AppSidebar({
             { '--sidebar-width': 'calc(var(--spacing) * 72)' } as CSSProperties
           }
         >
-          <SheetHeader className='sr-only'>
-            <SheetTitle>{label}</SheetTitle>
-            <SheetDescription>
+          <DrawerHeader className='sr-only'>
+            <DrawerTitle>{label}</DrawerTitle>
+            <DrawerDescription>
               {t('navigation.description', {
                 defaultValue: 'Go to a page of this application.',
               })}
-            </SheetDescription>
-          </SheetHeader>
+            </DrawerDescription>
+          </DrawerHeader>
           <div className='flex h-full w-full flex-col'>{content}</div>
-        </SheetContent>
-      </Sheet>
+        </DrawerContent>
+      </Drawer>
     );
 
   return (

@@ -42,10 +42,13 @@ export interface ChannelManagerOptions {
   readonly onDeliveryChanged?: (delivery: NotificationDeliveryRecord) => void;
   readonly leaseMs?: number;
   readonly providerTimeoutMs?: number;
-  readonly retry?: {
-    readonly maxAttempts?: number;
-    readonly intervalMs?: number;
-  };
+  /** The retry settings, or a function that reads them on each use so a change applies to the next attempt. */
+  readonly retry?: RetrySettings | (() => RetrySettings | undefined);
+}
+
+interface RetrySettings {
+  readonly maxAttempts?: number;
+  readonly intervalMs?: number;
 }
 
 const DEFAULT_LEASE_MS = 30_000;
@@ -57,8 +60,55 @@ export const DEFAULT_RETRY_INTERVAL_MS = 5_000;
 
 export class ChannelManager {
   private readonly runtimes = new Map<string, ChannelRuntime>();
+  /** The sends running on each runtime, so a retired one closes only once they finish. */
+  private readonly running = new Map<ChannelRuntime, Set<Promise<unknown>>>();
 
   constructor(private readonly options: ChannelManagerOptions) {}
+
+  /**
+   * Takes channel `name` out of use: new work no longer finds it, sends already running on it finish there, and then
+   * its provider is closed.
+   */
+  async retire(name: string): Promise<void> {
+    const runtime = this.runtimes.get(name);
+    if (!runtime) return;
+    this.runtimes.delete(name);
+    const running = this.running.get(runtime);
+    if (running) await Promise.allSettled([...running]);
+    this.running.delete(runtime);
+    try {
+      await runtime.provider.close?.();
+    } catch (error) {
+      this.options.logger.warn(
+        {
+          event: 'notification.provider.close_failed',
+          err: error,
+          providerType: runtime.provider.type,
+        },
+        'Failed to close notification Provider.',
+      );
+    }
+  }
+
+  /** Runs `work` on `runtime`, which a retirement waits for before closing it. */
+  private track<T>(
+    runtime: ChannelRuntime,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const promise = work();
+    let running = this.running.get(runtime);
+    if (!running) {
+      running = new Set();
+      this.running.set(runtime, running);
+    }
+    const set = running;
+    set.add(promise);
+    const done = (): void => {
+      set.delete(promise);
+    };
+    promise.then(done, done);
+    return promise;
+  }
 
   register(type: string, runtime: ChannelRuntime): void {
     if (this.runtimes.has(type))
@@ -114,6 +164,13 @@ export class ChannelManager {
     const runtime = this.runtimes.get(name);
     if (!runtime)
       throw new Error(`Notification Channel "${name}" is unavailable.`);
+    return this.track(runtime, () => this.sendTransientOn(runtime, input));
+  }
+
+  private async sendTransientOn(
+    runtime: ChannelRuntime,
+    input: object,
+  ): Promise<readonly ProviderSendResult[]> {
     const { message, recipients } = runtime.channel.validateMessage(input);
     if (!recipients.length)
       throw new Error('At least one notification recipient is required.');
@@ -185,7 +242,17 @@ export class ChannelManager {
     } catch (error) {
       unavailable = error instanceof Error ? error.message : String(error);
     }
+    // A send that started on a runtime finishes there, even when the channel changes meanwhile.
+    return runtime && !unavailable
+      ? this.track(runtime, () => this.sendOn(stored, runtime, undefined))
+      : this.sendOn(stored, runtime, unavailable);
+  }
 
+  private async sendOn(
+    stored: NotificationDeliveryRecord,
+    runtime: ChannelRuntime | undefined,
+    unavailable: string | undefined,
+  ): Promise<NotificationDeliveryRecord | undefined> {
     const leaseToken = randomUUID();
     const claimed = await this.options.store.claimDelivery(
       stored.id,
@@ -553,7 +620,7 @@ export class ChannelManager {
 
   private retryDelay(retryAfterMs?: number): number {
     if (retryAfterMs !== undefined) return Math.max(0, retryAfterMs);
-    return this.options.retry?.intervalMs ?? DEFAULT_RETRY_INTERVAL_MS;
+    return this.retry?.intervalMs ?? DEFAULT_RETRY_INTERVAL_MS;
   }
 
   private async leaseExpiry(): Promise<string> {
@@ -581,7 +648,12 @@ export class ChannelManager {
   }
 
   private get maxAttempts(): number {
-    return this.options.retry?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+    return this.retry?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+  }
+
+  private get retry(): RetrySettings | undefined {
+    const { retry } = this.options;
+    return typeof retry === 'function' ? retry() : retry;
   }
 }
 

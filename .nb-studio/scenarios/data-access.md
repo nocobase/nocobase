@@ -11,6 +11,22 @@ function: Default access, sharing, and restrictions
     "permission": true
   },
   {
+    "key": "data-access.table-scopes",
+    "title": "An administrator selects a default scope for a data table",
+    "expected": "Read, Update, and Delete offer creator and owner scopes only when the table has the corresponding fields."
+  },
+  {
+    "key": "data-access.unsupported-scope",
+    "title": "An administrator saves a data rule that requires a missing field",
+    "expected": "The error identifies the invalid scope and the previous access remains in effect.",
+    "permission": true
+  },
+  {
+    "key": "data-access.sharing-recipients",
+    "title": "An administrator saves a sharing rule without recipients",
+    "expected": "A recipient error prevents creation or replacement of the rule, and the list stays unchanged."
+  },
+  {
     "key": "data-access.default-edit",
     "title": "An administrator changes a default access rule",
     "expected": "Eligible users can read records under the new rule criteria.",

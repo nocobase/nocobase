@@ -4,18 +4,20 @@ import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint:
-      'Leeren Sie ein Feld, um wieder den integrierten Text zu nutzen.',
+    add: 'Benachrichtigungsvorlage hinzufügen',
+    addTitle: 'Benachrichtigungsvorlage hinzufügen',
+    addHint:
+      'Benachrichtigungsvorlagen werden im Code hinzugefügt, von dem Plugin, dem das Geschäftsereignis gehört. Geben Sie diesen Prompt einem Entwicklungsagenten, um eine hinzuzufügen.',
+    agentPrompt:
+      'Füge dieser NocoBase-Anwendung eine Benachrichtigungsvorlage hinzu. Lies zuerst den Skill {{skill}}, besonders {{reference}}.\n\nLöse im serverseitigen Service-Provider des Plugins, dem das Geschäftsereignis gehört, in {{boot}} {{registry}} aus {{module}} auf und rufe {{register}} auf mit: einer stabilen id wie {{id}}; contributor (dem Paketnamen) und contributorLabel; category, name, trigger, recipients und businessRule; locales und languagePolicy; variables mit Beschreibungen; Kanalrichtlinien wie {{policies}}; einem reinen {{content}}; und einem synthetischen sample. Bewahre den Freigabe-Callback auf, den {{register}} zurückgibt, und rufe ihn in {{shutdown}} auf.\n\nSchreibe jeden Text für Administratoren als {{text}} mit dem englischen Text als defaultValue und füge die Schlüssel den Client-Sprachdateien des Plugins für jede Sprache hinzu, die es mitbringt.\n\nSende sie aus dem Geschäftscode über {{service}}: {{notify}}; leite idempotencyKey aus dem Geschäftsereignis ab, damit ein wiederholtes Ereignis nur einmal sendet.\n\nFüge neben den vorhandenen Servertests des Plugins einen Test hinzu, der die Vorlage registriert und damit benachrichtigt, führe lint, typecheck und test des Plugins aus und nenne dann die geänderten Dateien und wo die Vorlage erscheint: Systemeinstellungen › Benachrichtigungen › Benachrichtigungsvorlagen.',
     messageTitle: 'Titel',
     messageBody: 'Text',
     save: 'Speichern',
     invalidTemplate: 'Ungültige Vorlage oder unbekannte Variable.',
     templateChanged: 'Die Vorlage wurde geändert. Bitte neu laden.',
     title: 'Benachrichtigungsvorlagen',
-    coverage:
-      'Benachrichtigungen, die das System automatisch sendet, und ihr Inhalt. Direkt von Workflows oder eigenem Code gesendete fehlen hier.',
     filters: 'Vorlagen filtern',
-    search: 'Vorlagen durchsuchen',
+    search: 'Benachrichtigungsvorlagen suchen',
     category: 'Kategorie',
     channel: 'Kanal',
     all: 'Alle',
@@ -30,8 +32,6 @@ const deDE: LocaleResource<typeof enUS> = {
       'Eine Nachricht enthält alle Sprachen ({{languages}}). Alle Empfänger erhalten denselben Inhalt.',
     singleLocale: 'Wird nur auf {{language}} gesendet.',
     status: 'Versandkanäle',
-    statusHelp:
-      'Die Kanalrichtlinie legt das Plugin fest; hier nur lesbar. „Eingerichtet“ heißt nur, dass config.yml einen aktiven Kanal hat, nicht, dass die Zustellung gelingt.',
     configured: 'Eingerichtet',
     unconfigured: 'Nicht eingerichtet',
     enabled: 'An',
@@ -43,7 +43,7 @@ const deDE: LocaleResource<typeof enUS> = {
     synthetic: 'Nutzt erfundene Beispieldaten und sendet nie.',
     preview: 'Vorschau',
     technical: 'Technische Details',
-    templateId: 'Vorlagen-ID',
+    templateId: 'ID der Benachrichtigungsvorlage',
     package: 'Paket',
     channelTypes: {
       inApp: 'In-App-Nachricht',
@@ -72,10 +72,10 @@ const deDE: LocaleResource<typeof enUS> = {
       'Zum Ändern des Textes ist die Verwaltungsberechtigung nötig.',
     insertVariable: 'Variable einfügen',
     keepEditing: 'Weiter bearbeiten',
-    kind: 'Benachrichtigungsart',
+    kind: 'Benachrichtigungsvorlage',
     noChannel: 'Kein Kanal',
     notEditable:
-      'Der Text dieser Art stammt aus dem Code des Plugins und kann hier nicht geändert werden.',
+      'Der Text dieser Vorlage stammt aus dem Code ihres Plugins und kann hier nicht geändert werden.',
     reload: 'Neu laden',
     restore: 'Integrierten Text wiederherstellen',
     restoreDescription:
@@ -149,7 +149,7 @@ const deDE: LocaleResource<typeof enUS> = {
   nav: {
     notifications: 'Benachrichtigungen',
     notificationsDescription:
-      'Channels, notification kinds and the delivery log.',
+      'Kanäle, Benachrichtigungsvorlagen, Laufzeiteinstellungen und das Zustellprotokoll.',
     preferencesDescription: 'Choose how you receive each kind of notification.',
   },
   authorization: {
@@ -157,15 +157,15 @@ const deDE: LocaleResource<typeof enUS> = {
     title: 'Benachrichtigungen',
     read: 'Anzeigen',
     manage: 'Verwalten',
+    configure: 'Konfigurieren',
   },
   settings: {
     title: 'Benachrichtigungen',
-    description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
-      kinds: 'Notification kinds',
+      kinds: 'Benachrichtigungsvorlagen',
       deliveries: 'Delivery log',
+      runtime: 'Laufzeiteinstellungen',
     },
     loading: 'Loading…',
     retryLoad: 'Retry',
@@ -177,11 +177,73 @@ const deDE: LocaleResource<typeof enUS> = {
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
-    failedBadge: '{{count}} fehlgeschlagen',
     refresh: 'Aktualisieren',
+    form: {
+      discardTitle: 'Ungespeicherte Änderungen verwerfen?',
+      discardDescription:
+        'Ihre Änderungen sind nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
+      keepEditing: 'Weiter bearbeiten',
+      discard: 'Änderungen verwerfen',
+      save: 'Speichern',
+      unsaved: 'Ungespeicherte Änderungen',
+      choose: 'Auswählen…',
+      useDefault: 'Standard',
+      keepSecret: 'Unverändert',
+      notSet: 'Nicht gesetzt',
+      generate: 'Erzeugen',
+      advanced: 'Erweitert',
+      setByEnvironment: 'Durch die Umgebungsvariable {{name}} gesetzt',
+      source: {
+        config: 'In config.yml gesetzt',
+        store: 'Auf dieser Seite gespeichert',
+        default: 'Standardwert',
+        code: 'Durch den Code der Anwendung gesetzt',
+      },
+      channelSource: {
+        environment:
+          'Sein Versanddienst wird durch Umgebungsvariablen festgelegt.',
+        config: 'Dieser Kanal ist in config.yml definiert.',
+        store: 'Dieser Kanal wurde auf dieser Seite hinzugefügt.',
+        code: 'Dieser Kanal ist im Code der Anwendung definiert.',
+      },
+      errors: {
+        required: 'Pflichtfeld.',
+        range: 'Geben Sie einen Wert von {{min}} bis {{max}} ein.',
+        whole: 'Geben Sie eine ganze Zahl ein.',
+        rateLimit:
+          'Geben Sie mindestens 1 Anfrage und ein Zeitfenster von 1 bis 86400 Sekunden als ganze Zahlen ein.',
+        name: 'Beginnen Sie mit einem Buchstaben und verwenden Sie nur Buchstaben, Ziffern, - oder _; kein anderer Kanal darf so heißen.',
+        invalid: 'Prüfen Sie diesen Wert.',
+      },
+    },
+    change: {
+      restart: 'Wird nach einem Neustart der Anwendung wirksam.',
+      shadowed:
+        'Noch nicht in Gebrauch: Die Umgebungsvariable {{name}} setzt ihn weiterhin.',
+      overridden:
+        'Noch nicht in Gebrauch: Die Bereitstellung setzt ihn weiterhin.',
+    },
+    runtime: {
+      requests: 'Anfragen',
+      requestsPer: 'Mal pro',
+      window: 'Zeitfenster',
+      seconds: 'Sekunden',
+      saved: 'Laufzeiteinstellungen gespeichert',
+      saveFailed: 'Die Einstellungen konnten nicht gespeichert werden.',
+      readonly: {
+        unavailable:
+          'Die Konfiguration dieser Anwendung kann hier nicht geändert werden.',
+        storeDisabled:
+          'Das Speichern von Einstellungen ist hier für diese Anwendung ausgeschaltet. Ändern Sie sie in config.yml und starten Sie neu.',
+        permission:
+          'Sie können diese Einstellungen ansehen, aber nicht ändern.',
+      },
+      generated:
+        'Ein neuer Schlüssel ist eingetragen. Nach dem Speichern muss jeder Browser Push erneut aktivieren.',
+      locked: 'Durch die Bereitstellung gesperrt.',
+    },
   },
   channels: {
-    builtin: 'Built in · no setup required',
     guideTitle: 'So fügen Sie einen Kanal hinzu oder ändern ihn',
     promptTitle: 'Prompt für einen Entwicklungsagenten',
     copied: 'Prompt copied.',
@@ -208,29 +270,16 @@ const deDE: LocaleResource<typeof enUS> = {
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
-      name: 'Channel',
-      type: 'Type and configuration',
+      name: 'Name',
+      type: 'Typ',
       contributor: 'Provided by',
-      last24h: 'Last 24 hours',
+      last24h: 'Zustellungen der letzten 24 Stunden',
+      status: 'Status',
+      actions: 'Aktionen',
     },
-    reachesUsers: 'Reaches users',
-    groupOnly: 'Group or address only',
-    disabled: 'Disabled',
     failedCount: '{{count}} failed',
     acceptedCount: '{{count}} accepted',
     test: 'Test',
-    fromConfig: 'From config.yml',
-    fromDefault: 'Default',
-    delivery: {
-      title: 'Delivery',
-      retry: 'Retries',
-      noRetry: 'Wiederholung: keine nach einem Fehler',
-      retryValue:
-        'Wiederholung: bis zu {{count}} Versuche nach einem Fehler, im Abstand von {{seconds}} s',
-      retryHint: 'Set with notification.retry in config.yml.',
-      jobs: 'Jobs',
-      jobsHint: 'Deliveries run as background jobs on this configuration.',
-    },
     howTo: 'Channel configuration guide',
     howToHint:
       'Fügen Sie einen Kanal unter notification.channels in config.yml hinzu und starten Sie die Anwendung neu. Aufgeführt sind nur Kanaltypen installierter Plugins; Geheimnisse gehören in Umgebungsvariablen.',
@@ -243,37 +292,23 @@ const deDE: LocaleResource<typeof enUS> = {
     testSent:
       'Test angenommen · Eintrag {{id}}. Die Zahlen der letzten 24 Stunden sind aktualisiert.',
     testFailed: 'The test could not be sent.',
-    acceptedLabel: '· angenommen',
     attention: 'Prüfen',
     builtinBadge: 'Integriert',
     config: {
-      audience: 'Empfänger',
-      description:
-        'Aus notification.channels.{{name}} in config.yml, schreibgeschützt. Änderungen gelten nach einem Neustart.',
-      disabled: 'Deaktiviert (enabled: false)',
       enabled: 'Aktiviert',
       howToChange: 'So ändern',
       name: 'Kanalname',
-      secretHint:
-        'Geheimnisse zeigen nur, ob sie gesetzt sind, nie ihren Inhalt.',
       set: 'Gesetzt',
-      settings: 'Einstellungen',
-      status: 'Status',
       type: 'Typ',
       unset: 'Nicht gesetzt',
     },
-    configured: 'Konfigurierte Kanäle',
-    configuredHint:
-      'Aus notification.channels in config.yml; Änderungen gelten nach einem Neustart',
     copy: 'Kopieren',
     emptyHint:
-      'E-Mail, Gruppen-Bots, SMS und Browser-Push werden unter notification.channels in config.yml hinzugefügt und erscheinen nach einem Neustart hier.',
-    emptyTitle: 'Noch keine weiteren Kanäle',
-    howToAdd: 'So fügen Sie einen Kanal hinzu',
-    noFailures: 'Keine Fehler',
+      'E-Mail-, Gruppenbot-, SMS- und Browser-Push-Kanäle erscheinen hier, sobald sie hinzugefügt sind.',
+    emptyTitle: 'Noch keine Kanäle',
     pendingCount: 'Wartend oder erneut {{count}}',
     showDeliveries: 'Zustellprotokoll anzeigen',
-    testDisabled: 'Der Kanal ist in config.yml deaktiviert.',
+    testDisabled: 'Der Kanal ist deaktiviert.',
     testSending: 'Wird gesendet…',
     testToEmail:
       'Sendet nur an die E-Mail-Adresse Ihres Kontos eine Test-E-Mail. Sie erscheint im Zustellprotokoll.',
@@ -282,10 +317,55 @@ const deDE: LocaleResource<typeof enUS> = {
     testToPhone:
       'Sendet nur an Ihre bestätigte Telefonnummer eine Test-SMS. Sie erscheint im Zustellprotokoll.',
     testUnsupported: 'Dieser Kanaltyp kann keinen Test senden.',
-    unknownCount: 'Ergebnis unbekannt {{count}}',
-    viewConfig: 'Konfiguration von {{channel}} anzeigen',
     yamlCopied: 'Konfigurationsbeispiel kopiert.',
     yamlTitle: 'Beispiel für config.yml',
+    add: 'Kanal hinzufügen',
+    search: 'Kanäle suchen',
+    allTypes: 'Alle Typen',
+    allStatuses: 'Alle Status',
+    health: {
+      normal: 'Normal',
+      attention: 'Prüfen',
+      disabled: 'Deaktiviert',
+    },
+    total: 'Insgesamt {{count}}',
+    noMatches: 'Keine Kanäle entsprechen diesen Filtern.',
+    actionsFor: 'Aktionen für {{name}}',
+    edit: 'Bearbeiten',
+    view: 'Ansehen',
+    delete: 'Löschen',
+    deleted: '{{name}} gelöscht',
+    deleteFailed: 'Der Kanal konnte nicht gelöscht werden.',
+    deleteTitle: '{{name}} löschen?',
+    restore: 'Werte aus config.yml wiederherstellen',
+    restoreTitle: '{{name}} auf die Werte aus config.yml zurücksetzen?',
+    restoreDescription:
+      'Was auf dieser Seite gespeichert wurde, wird entfernt, und die Werte aus config.yml gelten sofort.',
+    restored: '{{name}} auf die Werte aus config.yml zurückgesetzt',
+    restoreFailed: 'Die Werte konnten nicht wiederhergestellt werden.',
+    deleteBlocked:
+      '„{{entry}}“ wird noch von {{users}} verwendet. Stellen Sie diese auf einen anderen Versanddienst um, bevor Sie den Kanal löschen.',
+    deleteDescription:
+      'Darüber werden sofort keine Benachrichtigungen mehr gesendet. Das Zustellprotokoll bleibt erhalten.',
+    form: {
+      usedBy: 'Auch verwendet von: {{users}}',
+      addTitle: 'Kanal hinzufügen',
+      editTitle: 'Kanal bearbeiten',
+      viewTitle: 'Kanaldetails',
+      saved: '{{name}} gespeichert',
+      saveFailed: 'Der Kanal konnte nicht gespeichert werden.',
+      readonly: {
+        builtin: 'Der integrierte Posteingang braucht keine Einrichtung.',
+        config:
+          'Dieser Kanal ist in config.yml definiert und wird dort geändert.',
+        code: 'Dieser Kanal wird vom Anwendungscode definiert.',
+        permission: 'Sie können diesen Kanal ansehen, aber nicht ändern.',
+        storeDisabled:
+          'Das Speichern von Einstellungen ist hier für diese Anwendung ausgeschaltet. Ändern Sie diesen Kanal in config.yml und starten Sie neu.',
+        locked:
+          'Die Bereitstellung sperrt diesen Kanal, daher kann er hier nicht geändert werden.',
+      },
+    },
   },
   kinds: {
     policies: {
@@ -302,8 +382,6 @@ const deDE: LocaleResource<typeof enUS> = {
     personCanChange: 'each person can change it',
     adjustableShort: 'Änderbar',
     notAdjustableShort: 'Nicht änderbar',
-    policyHint:
-      'Immer: kann nicht abgeschaltet werden. Standardmäßig an/aus: änderbar unter Persönliche Einstellungen › Benachrichtigungen. Die Kanalrichtlinie legt das Plugin fest, das die Art registriert.',
     senderSelects:
       'Der Absender wählt die Kanäle und sendet direkt an konfigurierte Kanäle',
   },
@@ -326,7 +404,7 @@ const deDE: LocaleResource<typeof enUS> = {
       accepted: 'Accepted',
     },
     channel: 'Channel',
-    kind: 'Notification kind',
+    kind: 'Benachrichtigungsvorlage',
     time: 'Time',
     ranges: {
       '24h': 'Last 24 hours',
@@ -364,7 +442,7 @@ const deDE: LocaleResource<typeof enUS> = {
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
     allChannels: 'Alle Kanäle',
-    allKinds: 'Alle Benachrichtigungsarten',
+    allKinds: 'Alle Benachrichtigungsvorlagen',
     clearFilters: 'Filter zurücksetzen',
     clearSearch: 'Suche löschen',
     copied: 'Kopiert.',

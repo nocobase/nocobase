@@ -2000,6 +2000,7 @@ const frFR: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Retour à la liste',
+    backToConversation: 'Retour à la conversation',
     showDetails: 'Afficher les détails',
     hideDetails: 'Masquer les détails',
     detailsTitle: 'Détails de la session',
@@ -2548,6 +2549,18 @@ const frFR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Clients MCP',
+        description: 'Connectez des clients IA externes avec une clé API.',
+        actions: {
+          use: {
+            title: 'Utiliser MCP',
+            description:
+              "Connecter des clients d'IA externes à l'application via son serveur MCP, dans la limite de ce que l'appelant peut faire.",
+            all: 'Utiliser MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2559,10 +2572,9 @@ const frFR: LocaleResource<typeof enUS> = {
         mcp: 'Serveur MCP',
       },
     },
-    mcpUse: {
-      title: 'Utiliser',
-      description:
-        "Connecter des clients d'IA externes à l'application via son serveur MCP, dans la limite de ce que l'appelant peut faire.",
+    mcpSettings: {
+      read: 'Voir les paramètres',
+      manage: 'Gérer les paramètres',
     },
     actions: {
       read: 'Afficher',
@@ -2682,7 +2694,21 @@ const frFR: LocaleResource<typeof enUS> = {
     total: '{{count}} au total',
   },
   cli: shellEnUS.cli,
-  mcp: mcpEnUS.mcp,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      'Vous disposez du droit « Voir les paramètres ». Pour modifier la configuration MCP, il vous faut « Gérer les paramètres ».',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        'Connectez-vous avec une clé API. Les membres et les clés restreintes doivent disposer de l’autorisation métier « Utiliser MCP ».',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint:
+        'Créez une clé API restreinte avec « Utiliser MCP » et les seules actions nécessaires au client.',
+    },
+  },
 };
 
 export default frFR;

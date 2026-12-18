@@ -47,11 +47,44 @@ export function requestFailure(cause: unknown): RequestFailure {
   return 'failed';
 }
 
-/** The server's message for a failed request, else `fallback`. */
+/** The server's message for a failed request, in the request's language when it gives one, else `fallback`. */
 export function failureMessage(cause: unknown, fallback: string): string {
-  return cause instanceof ApiClientError && cause.message
-    ? cause.message
-    : fallback;
+  if (!(cause instanceof ApiClientError)) return fallback;
+  const localized = errorBody(cause)?.localizedMessage;
+  const message: unknown =
+    localized && typeof localized === 'object'
+      ? (localized as { readonly message?: unknown }).message
+      : undefined;
+  if (typeof message === 'string' && message.trim()) return message;
+  return cause.message || fallback;
+}
+
+/** The fields a refused request names, such as a required setting left empty. */
+export function failedFields(cause: unknown): readonly string[] {
+  const violations =
+    cause instanceof ApiClientError ? errorBody(cause)?.fieldViolations : [];
+  return Array.isArray(violations)
+    ? violations.flatMap((item: unknown) => {
+        const field: unknown =
+          item && typeof item === 'object'
+            ? (item as { readonly field?: unknown }).field
+            : undefined;
+        return typeof field === 'string' ? [field] : [];
+      })
+    : [];
+}
+
+function errorBody(
+  cause: ApiClientError,
+): Readonly<Record<string, unknown>> | undefined {
+  const payload = cause.payload;
+  const error: unknown =
+    payload && typeof payload === 'object'
+      ? (payload as { readonly error?: unknown }).error
+      : undefined;
+  return error && typeof error === 'object'
+    ? (error as Readonly<Record<string, unknown>>)
+    : undefined;
 }
 
 /** A date and time in the interface language. */

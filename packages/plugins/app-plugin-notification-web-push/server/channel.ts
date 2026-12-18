@@ -3,11 +3,14 @@ import type {
   ChannelContext,
   ChannelInstance,
   ChannelIssue,
+  NotificationSettingsLink,
   ChannelPreparationInput,
   ChannelSendInput,
   ChannelSendResult,
   NotificationContent,
   NotificationI18nText,
+  NotificationSettingField,
+  NotificationSettingsGroup,
   ValidatedChannelMessage,
 } from '@nocobase/app-plugin-notification/server';
 import { webPushServiceToken } from './tokens.js';
@@ -35,6 +38,26 @@ const text = (key: string, defaultValue: string): NotificationI18nText => ({
   defaultValue,
 });
 
+/** Settings › Notifications › Runtime settings edits the VAPID key and the contact every push channel uses. */
+export const PUSH_SETTINGS: NotificationSettingsGroup = {
+  key: 'push',
+  title: text('settings.title', 'Browser push'),
+  fields: [
+    {
+      key: 'push.privateKey',
+      label: text('summary.privateKey', 'VAPID private key'),
+      input: 'secret',
+      generate: 'p256PrivateKey',
+    },
+    {
+      key: 'push.contact',
+      label: text('summary.contact', 'Contact'),
+      input: 'text',
+      placeholder: 'mailto:ops@example.org',
+    },
+  ],
+};
+
 /** The settings page's lines for one application's push setup: what is set, never a key or a proxy credential. */
 export function pushSummary(
   readiness: PushReadiness,
@@ -44,11 +67,6 @@ export function pushSummary(
       label: text('summary.privateKey', 'VAPID private key'),
       value: '••••••',
       status: readiness.privateKey ? 'set' : 'unset',
-    },
-    {
-      label: text('summary.keyStore', 'Subscription encryption'),
-      value: '••••••',
-      status: readiness.keyStore ? 'set' : 'unset',
     },
     {
       label: text('summary.contact', 'Contact'),
@@ -70,6 +88,9 @@ export class WebPushChannel implements ChannelInstance<
 > {
   static readonly type = 'web-push';
   static readonly contributor: string = NAMESPACE;
+  /** A browser push channel is only turned on or off; its keys are application-wide. */
+  static readonly fields: readonly NotificationSettingField[] = [];
+  static readonly settings: NotificationSettingsGroup = PUSH_SETTINGS;
   /** Without an application to read, there is nothing to summarize; `forApplication()` binds one. */
   static summarize(): readonly ChannelConfigSummaryItem[] {
     return [];
@@ -86,10 +107,7 @@ export class WebPushChannel implements ChannelInstance<
   constructor(context: ChannelContext) {
     this.service = context.container.resolve(webPushServiceToken);
   }
-  /**
-   * A missing VAPID key or an unready secrets store turns the test off, each with its own fix; a placeholder contact
-   * only warns.
-   */
+  /** A missing VAPID key turns the test off; a placeholder contact only warns. */
   diagnose(): readonly ChannelIssue[] {
     const readiness = this.service.readiness();
     const issues: ChannelIssue[] = [];
@@ -97,24 +115,18 @@ export class WebPushChannel implements ChannelInstance<
       issues.push({
         message: text(
           'issues.unconfigured',
-          'No VAPID private key is set, so nothing is pushed. Set WEB_PUSH_PRIVATE_KEY (push.privateKey) to a persistent key and restart.',
+          'No VAPID private key is set, so nothing is pushed. Generate one under {{link}}, or set WEB_PUSH_PRIVATE_KEY and restart.',
         ),
         blocksTest: true,
-      });
-    if (!readiness.keyStore)
-      issues.push({
-        message: text(
-          'issues.keyStore',
-          'The secrets store is not ready, so browser subscriptions cannot be saved or read. Set SECRETS_KEYS (secrets.keys) and restart.',
-        ),
-        blocksTest: true,
+        link: runtimeLink('push.privateKey'),
       });
     if (readiness.placeholderContact)
       issues.push({
         message: text(
           'issues.placeholderContact',
-          'The push contact still names example.com. Set WEB_PUSH_CONTACT (push.contact) to a mailto: address or https:// URL you monitor.',
+          'The push contact still names example.com. Under {{link}}, set a mailto: address or https:// URL you monitor.',
         ),
+        link: runtimeLink('push.contact'),
       });
     return issues;
   }
@@ -187,4 +199,13 @@ export class WebPushChannel implements ChannelInstance<
   }: ChannelSendInput<PreparedPush>): Promise<ChannelSendResult> {
     return this.service.deliver(message, signal);
   }
+}
+
+/** Where Runtime settings › Browser push fixes it, focused on `field`. */
+function runtimeLink(field: string): NotificationSettingsLink {
+  return {
+    text: text('issues.runtimeLink', 'Runtime settings › Browser push'),
+    tab: 'runtime',
+    field,
+  };
 }

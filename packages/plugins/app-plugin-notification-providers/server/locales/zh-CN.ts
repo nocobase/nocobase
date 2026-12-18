@@ -19,6 +19,7 @@ const zhCN: NotificationProvidersResource = {
     apiKey: 'API 密钥',
     webhook: 'Webhook 地址',
     signingSecret: '加签密钥',
+    signatureVerificationSecret: '签名校验密钥',
     service: '服务商',
     signName: '短信签名',
     templates: '模板',
@@ -29,6 +30,21 @@ const zhCN: NotificationProvidersResource = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: '地域',
+  },
+  fields: {
+    provider: '发件方式',
+    defaultMailer: '设为默认发件服务',
+    replyTo: '回复地址',
+    host: 'SMTP 服务器',
+    port: '端口',
+    secure: '使用 TLS',
+    aliyun: '阿里云短信',
+    tencent: '腾讯云短信',
+    notificationTemplate: '通知模板 ID',
+  },
+  usedBy: {
+    passwordReset: '密码重置',
+    invitations: '用户邀请',
   },
   issues: {
     emailOrigin:

@@ -4,16 +4,21 @@ import { Button } from '#components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  canAddChannel,
+  ChannelGuide,
   ChannelsTab,
   DeliveriesTab,
   FailureBanner,
   NotificationKinds,
   NOTIFICATION_SETTINGS_TABS,
+  offersChannelGuide,
+  RuntimeTab,
+  TemplateGuide,
   useNotificationSettings,
 } from '@nocobase/app-plugin-notification/client/page-kit';
-import { RefreshCwIcon } from 'lucide-react';
+import { FileTextIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
 
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 export function NotificationSettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-notification');
@@ -33,24 +38,45 @@ export function NotificationSettingsPage(): ReactElement {
     selectKind,
     selectDelivery,
     changeFilter,
+    adding,
+    setAdding,
+    guide,
+    openGuide,
+    field,
+    clearField,
   } = useNotificationSettings();
-  const channels = loaded.state === 'ready' ? loaded.data.data : undefined;
-  const counts = {
-    channels: channels?.length,
-    kinds: kinds.state === 'ready' ? kinds.data.length : undefined,
-    deliveries: undefined,
-  };
+  const data = loaded.state === 'ready' ? loaded.data : undefined;
+  const channels = data?.data;
+  // Templates are added in code; the dialog gives the prompt for a development agent.
+  const [templateGuide, setTemplateGuide] = useState(false);
   return (
     <PageContainer>
       <PageHeader
         title={t('settings.title')}
-        description={t('settings.description')}
+        description={t('nav.notificationsDescription')}
         actions={
           <>
             <Button variant='outline' onClick={refresh}>
               <RefreshCwIcon aria-hidden />
               {t('settings.refresh')}
             </Button>
+            {tab !== 'channels' ? null : canAddChannel(data) ? (
+              <Button onClick={() => setAdding(true)}>
+                <PlusIcon aria-hidden />
+                {t('channels.add')}
+              </Button>
+            ) : offersChannelGuide(data) ? (
+              <Button onClick={() => openGuide('')}>
+                <FileTextIcon aria-hidden />
+                {t('channels.guideTitle')}
+              </Button>
+            ) : null}
+            {tab === 'kinds' ? (
+              <Button onClick={() => setTemplateGuide(true)}>
+                <PlusIcon aria-hidden />
+                {t('templates.add')}
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -72,16 +98,6 @@ export function NotificationSettingsPage(): ReactElement {
           {NOTIFICATION_SETTINGS_TABS.map((value) => (
             <TabsTrigger key={value} value={value} className='flex-none'>
               {t(`settings.tabs.${value}`)}
-              {counts[value] !== undefined ? (
-                <span className='rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums'>
-                  {counts[value]}
-                </span>
-              ) : null}
-              {value === 'deliveries' && failures > 0 ? (
-                <span className='rounded-full bg-destructive/10 px-1.5 text-xs text-destructive tabular-nums'>
-                  {t('settings.failedBadge', { count: failures })}
-                </span>
-              ) : null}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -94,6 +110,12 @@ export function NotificationSettingsPage(): ReactElement {
             reload={reload}
             onShowDeliveries={(channel) =>
               openTab('deliveries', { channel, status: 'failed', range: '24h' })
+            }
+            adding={adding}
+            onAddingChange={setAdding}
+            onGuideChange={openGuide}
+            onIssueLink={(link) =>
+              openTab(link.tab, link.field ? { field: link.field } : undefined)
             }
           />
         </TabsContent>
@@ -118,7 +140,26 @@ export function NotificationSettingsPage(): ReactElement {
             kinds={kinds.state === 'ready' ? kinds.data : undefined}
           />
         </TabsContent>
+        <TabsContent value='runtime' className='pt-4'>
+          <RuntimeTab
+            revision={revision}
+            onGuide={() => openGuide('retry')}
+            focusField={field}
+            onFocused={clearField}
+          />
+        </TabsContent>
       </Tabs>
+      {templateGuide ? (
+        <TemplateGuide onClose={() => setTemplateGuide(false)} />
+      ) : null}
+      {guide !== null && data ? (
+        <ChannelGuide
+          channelTypes={data.meta.channelTypes}
+          channels={data.data}
+          initial={guide}
+          onClose={() => openGuide(null)}
+        />
+      ) : null}
     </PageContainer>
   );
 }

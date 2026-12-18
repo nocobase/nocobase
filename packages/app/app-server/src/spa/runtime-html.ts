@@ -16,7 +16,7 @@ export function injectSpaRuntimeHtml(
     readonly publicConfig?: SpaClientConfigMap;
     /** The path the application is mounted at, such as `/crm`, or `''` at the origin root. */
     readonly publicBasePath?: string;
-    /** `app.publicOrigin`, such as `https://apps.example.com`, which makes the shared-link image a full URL. */
+    /** `app.publicOrigin`, such as `https://apps.example.com`, which makes the icon and the shared-link image full URLs. */
     readonly publicOrigin?: string;
   } = {},
 ): string {
@@ -70,8 +70,10 @@ function resolveRelativeUrls(html: string, publicBasePath: string): string {
  * none; `apple-touch-icon` and `mask-icon` stay), and the square mark of `logo` (its `mark`, else `light`, `dark` or
  * `markDark`; a string is every variant) as the image links shared to other sites show. An address the browser could
  * be tricked by is ignored: only a path served by the application, an `http(s)` URL and, for the icon, an inline image
- * are taken. A path is placed under the mount path like the page's own files; for the shared image, which other sites
- * fetch, it becomes a full URL on `app.publicOrigin` when that is configured.
+ * are taken. A path is placed under the mount path like the page's own files; for the icon and the shared image it
+ * becomes a full URL on `app.publicOrigin` when that is configured: other sites fetch the shared image, and a proxy in
+ * front of the application may rewrite the page's root-relative URLs, such as one holding an `assets` segment, which
+ * would otherwise point the icon at another file.
  */
 function applyAppBranding(
   html: string,
@@ -87,7 +89,7 @@ function applyAppBranding(
       /<title>[^<]*<\/title>/iu,
       () => `<title>${escapeHtmlText(title)}</title>`,
     );
-  const favicon = brandUrl(app.favicon, true, location, false);
+  const favicon = brandUrl(app.favicon, true, location, true);
   if (favicon) result = replaceIcons(result, favicon);
   const logo = app.logo;
   const share = brandUrl(

@@ -19,6 +19,7 @@ const enUS = {
     apiKey: 'API key',
     webhook: 'Webhook',
     signingSecret: 'Signing secret',
+    signatureVerificationSecret: 'Signing secret',
     service: 'Service',
     signName: 'Signature',
     templates: 'Templates',
@@ -29,6 +30,21 @@ const enUS = {
     secretKey: 'SecretKey',
     sdkAppId: 'SDK AppID',
     region: 'Region',
+  },
+  fields: {
+    provider: 'Sending service',
+    defaultMailer: 'Default sender',
+    replyTo: 'Reply-to address',
+    host: 'SMTP host',
+    port: 'Port',
+    secure: 'Use TLS',
+    aliyun: 'Alibaba Cloud SMS',
+    tencent: 'Tencent Cloud SMS',
+    notificationTemplate: 'Notification template ID',
+  },
+  usedBy: {
+    passwordReset: 'Password reset',
+    invitations: 'User invitations',
   },
   issues: {
     emailOrigin:

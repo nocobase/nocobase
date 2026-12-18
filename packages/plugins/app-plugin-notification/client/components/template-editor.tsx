@@ -169,9 +169,6 @@ export function TemplateEditor({
         draft={draft}
         unknown={unknown}
       />
-      <p className='text-xs text-muted-foreground'>
-        {t('templates.inheritHint')}
-      </p>
     </div>
   );
 }

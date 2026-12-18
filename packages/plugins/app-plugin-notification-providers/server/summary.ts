@@ -31,6 +31,7 @@ const LABELS = {
   apiKey: 'API key',
   webhook: 'Webhook',
   signingSecret: 'Signing secret',
+  signatureVerificationSecret: 'Signing secret',
   service: 'Service',
   signName: 'Signature',
   templates: 'Templates',

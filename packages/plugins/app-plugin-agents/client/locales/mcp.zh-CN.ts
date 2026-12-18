@@ -1,6 +1,6 @@
 import type mcpEnUS from './mcp.en-US.js';
 
-/** 系统设置 › MCP 与账号菜单「在 MCP 客户端中使用」弹窗。 */
+/** 系统设置 › AI › MCP 与账号菜单「在 MCP 客户端中使用」弹窗。 */
 const mcpZhCN: typeof mcpEnUS = {
   mcp: {
     title: 'MCP 访问',
@@ -9,7 +9,7 @@ const mcpZhCN: typeof mcpEnUS = {
       '将当前应用的业务接口以标准 MCP 协议安全开放给外部 AI 客户端，统一受账号认证、角色权限与行级规则约束。',
     status: { enabled: '已启用', disabled: '未启用', readOnly: '仅只读模式' },
     readOnlyAccess:
-      '当前账号仅具备「查看 MCP 设置（agents.mcp/read）」权限，所有配置项处于只读状态。',
+      '你有「查看配置」权限。如需修改 MCP 配置，请申请「管理配置」权限。',
     storeDisabled: '配置存储未开启，这些设置来自部署配置，无法在此修改。',
     loadFailed: '无法加载 MCP 访问设置',
     enable: {
@@ -25,7 +25,7 @@ const mcpZhCN: typeof mcpEnUS = {
     endpoint: {
       title: 'MCP 端点地址',
       description:
-        '使用 API Key（支持 Authorization: Bearer <key> 或 X-API-Key）连接，成员需具备「使用 MCP（agents.mcp/use）」权限。',
+        '使用 API 密钥连接。成员和受限密钥都需要「业务操作」中的「使用 MCP」。',
       copy: '复制端点地址',
       copied: '已复制 MCP 端点地址',
       guide: '接入指引',
@@ -76,8 +76,7 @@ const mcpZhCN: typeof mcpEnUS = {
       step1: 'MCP 端点地址',
       readOnlyBadge: '仅允许只读调用',
       step2: '准备 API Key',
-      step2Hint:
-        '请前往「个人设置 › API 密钥」创建专用 Scoped API Key，按最小权限勾选所需业务范围（不建议直接使用全权密钥）。',
+      step2Hint: '创建受限 API 密钥，勾选「使用 MCP」和客户端所需的操作即可。',
       manageKeys: '去管理 API 密钥',
       step3: '客户端配置示例',
       copySnippet: '复制配置',

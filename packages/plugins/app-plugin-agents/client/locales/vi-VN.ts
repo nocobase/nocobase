@@ -1921,6 +1921,7 @@ const viVN: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Quay lại danh sách',
+    backToConversation: 'Quay lại cuộc trò chuyện',
     showDetails: 'Hiện chi tiết',
     hideDetails: 'Ẩn chi tiết',
     detailsTitle: 'Chi tiết phiên',
@@ -2446,6 +2447,18 @@ const viVN: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Máy khách MCP',
+        description: 'Kết nối máy khách AI bên ngoài bằng khóa API.',
+        actions: {
+          use: {
+            title: 'Sử dụng MCP',
+            description:
+              'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua Máy chủ MCP, giới hạn trong quyền của người gọi.',
+            all: 'Sử dụng MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2457,11 +2470,7 @@ const viVN: LocaleResource<typeof enUS> = {
         mcp: 'Máy chủ MCP',
       },
     },
-    mcpUse: {
-      title: 'Sử dụng',
-      description:
-        'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua Máy chủ MCP, giới hạn trong quyền của người gọi.',
-    },
+    mcpSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
     actions: {
       read: 'Xem',
       manage: 'Quản lý',
@@ -2578,7 +2587,21 @@ const viVN: LocaleResource<typeof enUS> = {
     total: 'Tổng {{count}}',
   },
   cli: shellEnUS.cli,
-  mcp: mcpEnUS.mcp,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      'Bạn có quyền “Xem cấu hình”. Để thay đổi cấu hình MCP, bạn cần quyền “Quản lý cấu hình”.',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        'Kết nối bằng khóa API. Thành viên và khóa giới hạn đều cần quyền “Sử dụng MCP” trong nhóm quyền nghiệp vụ.',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint:
+        'Tạo khóa API giới hạn chỉ có quyền “Sử dụng MCP” và các thao tác máy khách cần.',
+    },
+  },
 };
 
 export default viVN;

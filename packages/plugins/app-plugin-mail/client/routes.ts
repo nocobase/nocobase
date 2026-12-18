@@ -98,6 +98,7 @@ export function mailRoutes(
           title: 'navigation.mailSettings',
           icon: Mail,
           description: 'navigation.mailSettingsDescription',
+          order: 200,
         },
         breadcrumb: { title: 'navigation.mailSettings' },
         componentLoader: () => import('./pages/mail-settings-page.js'),

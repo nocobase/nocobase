@@ -16,7 +16,11 @@ import {
   fixtureTemplate,
 } from './fixtures/app/server/runtime.js';
 
-const test = createAppTest({ createServer: createStandaloneServer });
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  // A configuration store, so runtime settings can be saved on the page.
+  config: { config: { store: { type: 'memory' } } },
+});
 
 const json = (method: string, value: unknown): RequestInit => ({
   method,
@@ -71,6 +75,7 @@ test('checks notification read and manage on settings routes, and preferences on
     '/notifications/kinds/fixture.assigned',
     '/notifications/deliveries',
     '/notifications/logs',
+    '/notifications/runtimeSettings',
   ];
   const test = () =>
     person.fetch('/notifications/channels/fixture/test', json('POST', {}));
@@ -126,9 +131,12 @@ test('checks notification read and manage on settings routes, and preferences on
   ]);
   expect(JSON.stringify(channels)).not.toContain('secret-token');
   expect(channels.meta.delivery.retry).toMatchObject({ maxAttempts: 1 });
+  // The fixture type declares its token, and the configuration lets its channels be added on the page.
   expect(channels.meta.channelTypes).toContainEqual({
     type: 'fixture-user',
     channelType: 'fixture-user',
+    fields: [expect.objectContaining({ key: 'token', input: 'secret' })],
+    addable: true,
   });
 
   expect((await test()).status).toBe(403);
@@ -142,12 +150,40 @@ test('checks notification read and manage on settings routes, and preferences on
   ).toBe(403);
 
   await grant('notification-managers', ['manage']);
+  // Changing the configuration takes `configure`, which neither reading nor managing grants.
+  for (const [path, method, body] of [
+    [
+      '/notifications/channels',
+      'POST',
+      { name: 'ops', type: 'fixture-user', values: {} },
+    ],
+    [
+      '/notifications/channels/fixture',
+      'PATCH',
+      { revision: '0', enabled: false },
+    ],
+    ['/notifications/channels/fixture', 'DELETE', undefined],
+    ['/notifications/runtimeSettings', 'PATCH', { revision: '0', values: {} }],
+  ] as const)
+    expect({
+      path,
+      method,
+      status: (
+        await person.fetch(
+          path,
+          body === undefined
+            ? { method, headers: { origin: 'http://localhost' } }
+            : json(method, body),
+        )
+      ).status,
+    }).toEqual({ path, method, status: 403 });
   const tested = await test();
   expect(tested.status).toBe(200);
   await vi.waitFor(() =>
     expect(fixtureSent).toContainEqual({
       recipient: { userId: person.user.id },
       title: 'Test notification',
+      token: 'secret-token',
     }),
   );
   const testLog = await vi.waitFor(async () => {
@@ -167,6 +203,174 @@ test('checks notification read and manage on settings routes, and preferences on
       }),
     }),
   ]);
+});
+
+test('applies saved retries and rate limits to the next delivery and request without a restart', async ({
+  app,
+  testApp,
+}) => {
+  const person = await account(testApp, 'notify-configurer');
+  const authz = app.container.resolve(authorizationToken);
+  await authz.permissionSets.create({
+    key: 'notification-configurers',
+    grants: [
+      {
+        resource: { type: 'resource', id: 'notification' },
+        actions: ['read', 'manage', 'configure'].map((action) => ({ action })),
+      },
+    ],
+  });
+  await authz.permissionSets.assign({
+    subject: { type: 'user', id: person.user.id },
+    permissionSet: 'notification-configurers',
+  });
+  const settings = await (
+    await person.fetch('/notifications/runtimeSettings')
+  ).json();
+  const saved = await person.fetch(
+    '/notifications/runtimeSettings',
+    json('PATCH', {
+      revision: settings.data.configuration.revision,
+      values: {
+        'notification.retry.maxAttempts': 4,
+        'notification.retry.intervalMs': 2_000,
+        'notification.rateLimits.channelTest': { max: 1, windowMs: 60_000 },
+      },
+    }),
+  );
+  expect(saved.status).toBe(200);
+  await expect(saved.json()).resolves.toMatchObject({
+    data: { takesEffect: 'now' },
+  });
+  // Deliveries retry by the saved settings from now on.
+  expect(
+    app.container.resolve(notificationServiceToken).deliverySettings().retry,
+  ).toMatchObject({ maxAttempts: 4, intervalMs: 2_000 });
+  // The next test send counts against the saved limit.
+  const send = () =>
+    person.fetch('/notifications/channels/fixture/test', json('POST', {}));
+  expect((await send()).status).not.toBe(429);
+  expect((await send()).status).toBe(429);
+  // A higher limit, which the next request uses at once.
+  const current = await (
+    await person.fetch('/notifications/runtimeSettings')
+  ).json();
+  expect(
+    (
+      await person.fetch(
+        '/notifications/runtimeSettings',
+        json('PATCH', {
+          revision: current.data.configuration.revision,
+          values: {
+            'notification.rateLimits.channelTest': {
+              max: 100,
+              windowMs: 60_000,
+            },
+          },
+        }),
+      )
+    ).status,
+  ).toBe(200);
+  expect((await send()).status).not.toBe(429);
+});
+
+test('adds, edits, disables and deletes a channel that delivers at once, without a restart', async ({
+  app,
+  testApp,
+}) => {
+  const person = await account(testApp, 'notify-channels');
+  const authz = app.container.resolve(authorizationToken);
+  await authz.permissionSets.create({
+    key: 'notification-channel-admins',
+    grants: [
+      {
+        resource: { type: 'resource', id: 'notification' },
+        actions: ['read', 'manage', 'configure'].map((action) => ({ action })),
+      },
+    ],
+  });
+  await authz.permissionSets.assign({
+    subject: { type: 'user', id: person.user.id },
+    permissionSet: 'notification-channel-admins',
+  });
+  const revision = async () =>
+    (await (await person.fetch('/notifications/channels')).json()).meta
+      .configuration.revision as string;
+  const names = async () =>
+    (
+      (await (await person.fetch('/notifications/channels')).json()).data as {
+        name: string;
+      }[]
+    ).map((channel) => channel.name);
+  const kindChannels = async () =>
+    (
+      (
+        await (
+          await person.fetch('/notifications/kinds/fixture.assigned')
+        ).json()
+      ).data.channels as { name: string }[]
+    ).map((channel) => channel.name);
+  const test = () =>
+    person.fetch('/notifications/channels/live/test', json('POST', {}));
+  /** Sends a test through the channel and answers the token of the instance that sent it. */
+  const testToken = async () => {
+    const before = fixtureSent.length;
+    expect((await test()).status).toBe(200);
+    return vi.waitFor(() => {
+      expect(fixtureSent.length).toBeGreaterThan(before);
+      return fixtureSent.at(-1)?.token;
+    });
+  };
+
+  const created = await person.fetch(
+    '/notifications/channels',
+    json('POST', {
+      name: 'live',
+      type: 'fixture-user',
+      values: { token: 'first' },
+    }),
+  );
+  expect(created.status).toBe(201);
+  await expect(created.json()).resolves.toMatchObject({
+    data: { takesEffect: 'now' },
+  });
+  expect(await names()).toContain('live');
+  expect(await kindChannels()).toContain('live');
+  expect(await testToken()).toBe('first');
+
+  const edited = await person.fetch(
+    '/notifications/channels/live',
+    json('PATCH', { revision: await revision(), values: { token: 'second' } }),
+  );
+  expect(edited.status).toBe(200);
+  await expect(edited.json()).resolves.toMatchObject({
+    data: { takesEffect: 'now' },
+  });
+  expect(await testToken()).toBe('second');
+
+  const sentBefore = fixtureSent.length;
+  expect(
+    (
+      await person.fetch(
+        '/notifications/channels/live',
+        json('PATCH', { revision: await revision(), enabled: false }),
+      )
+    ).status,
+  ).toBe(200);
+  expect((await test()).status).toBe(404);
+  expect(fixtureSent).toHaveLength(sentBefore);
+
+  const deleted = await person.fetch('/notifications/channels/live', {
+    method: 'DELETE',
+    headers: { origin: 'http://localhost' },
+  });
+  expect(deleted.status).toBe(200);
+  await expect(deleted.json()).resolves.toMatchObject({
+    data: { takesEffect: 'now' },
+  });
+  expect(await names()).not.toContain('live');
+  expect(await kindChannels()).not.toContain('live');
+  expect((await test()).status).toBe(404);
 });
 
 test('filters and pages the delivery log, and retries a failed delivery with its reason', async ({

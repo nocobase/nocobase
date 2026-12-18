@@ -44,6 +44,7 @@ export function createNotificationRoutes(
             title: 'nav.notifications',
             description: 'nav.notificationsDescription',
             icon: BellIcon,
+            order: 100,
           },
           breadcrumb: { title: 'nav.notifications' },
           componentLoader: () =>

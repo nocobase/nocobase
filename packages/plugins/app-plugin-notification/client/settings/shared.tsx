@@ -11,6 +11,7 @@ import {
   useChannelTypeDisplay,
   type ChannelTypeLike,
 } from './channel-display.js';
+import type { NotificationChannelIssue } from './api.js';
 import type { Loaded } from './hooks.js';
 
 /** A load in progress or failed, with a retry where trying again can help. */
@@ -184,4 +185,37 @@ export function FamilyIcon({
   readonly className?: string;
 }): ReactElement {
   return createElement(familyIcon(family), { className, 'aria-hidden': true });
+}
+
+/** A place on the settings page an issue links to. */
+export type SettingsLinkTarget = NonNullable<NotificationChannelIssue['link']>;
+
+/** An issue's message, with its link where `{{link}}` stands; without a link handler the link text reads plainly. */
+export function IssueMessage({
+  issue,
+  onLink,
+}: {
+  readonly issue: NotificationChannelIssue;
+  readonly onLink?: (link: SettingsLinkTarget) => void;
+}): ReactElement {
+  const { link } = issue;
+  if (!link) return <span>{issue.message}</span>;
+  const [before, ...rest] = issue.message.split('{{link}}');
+  return (
+    <span>
+      {before}
+      {onLink ? (
+        <Button
+          variant='link'
+          className='h-auto p-0 align-baseline text-[length:inherit] whitespace-normal text-current underline'
+          onClick={() => onLink(link)}
+        >
+          {link.text}
+        </Button>
+      ) : (
+        link.text
+      )}
+      {rest.join(link.text)}
+    </span>
+  );
 }

@@ -13,7 +13,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.create",
     "title": "A member creates a personal API key",
-    "expected": "A member with personal key creation permission can issue a key for their own allowed operations without access to System settings. New key shows an accessible plus icon on phones and includes its label on desktop.",
+    "expected": "A member with personal key creation permission can issue a key for their own allowed operations without access to System settings. New personal key shows an accessible plus icon on phones and includes its label on desktop.",
     "permission": true
   },
   {
@@ -49,7 +49,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.personal-own-only",
     "title": "A member manages only their own personal API keys",
-    "expected": "Personal settings › API keys lists only the member's own keys; opening or revoking another member's key by its id answers not found and leaves that key working. A member whose roles do not include Personal API keys · Create is offered no create button and a direct request is refused with API_KEY_CREATION_FORBIDDEN, while listing and revoking their existing keys still work.",
+    "expected": "Personal settings › Personal API keys lists only the member's own keys; opening or revoking another member's key by its id answers not found and leaves that key working. A member whose roles do not include Personal API keys · Create is offered no create button and a direct request is refused with API_KEY_CREATION_FORBIDDEN, while listing and revoking their existing keys still work.",
     "permission": true
   },
   {
@@ -61,13 +61,13 @@ function: Personal and system API keys
   {
     "key": "api-keys.system-keys-admin",
     "title": "An administrator manages system API keys",
-    "expected": "With page access and Read, an administrator sees keys and rules. Manage adds creation, rotation, and revocation. New system key opens the creation page and appears as a labeled plus icon on phones. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
+    "expected": "With page access and Read, an administrator sees System keys, Review member keys and Key rules tabs. Manage adds creation, rotation, revocation and rule edits. New system key opens the creation page alongside the Personal keys button. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
     "permission": true
   },
   {
     "key": "api-keys.system-key-quick",
     "title": "An administrator sets a system key to read only",
-    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Activity lists the change."
+    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change history lists the change."
   },
   {
     "key": "api-keys.system-key-users-summary",
@@ -83,7 +83,34 @@ function: Personal and system API keys
   {
     "key": "api-keys.page-exclusion",
     "title": "An administrator limits a key to business actions",
-    "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access or people-only actions and lists both under a folded Hidden note below the table. A request that explicitly grants page access is rejected, including for a page the administrator can open.",
+    "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access, shows people-only actions as grey boxes that cannot be checked, and a note below the table reads \"API keys cannot hold page access, so page permissions are hidden.\" A request that explicitly grants page access is rejected, including for a page the administrator can open.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.naming-entry",
+    "title": "An administrator moves from API keys settings to their own personal keys",
+    "expected": "System settings shows API keys with top tabs for System keys, Review member keys and Key rules, a description covering system keys, member review, key rules and personal keys, and a Personal keys ↗ button beside New system key. Role permissions keep the module name API keys. The Personal keys button opens Personal settings with Personal API keys selected in the menu and as the page title, and New personal key as its create button."
+  },
+  {
+    "key": "api-keys.same-as-me-off-guidance",
+    "title": "A member learns why Same as me cannot be chosen",
+    "expected": "With the key rule off, the New personal key page disables Same as me. Someone with page access, read and manage permissions for API keys reads the path System settings → API keys → Key rules with the rule's name and a Go to Key rules link that opens the rules tab; anyone without all three permissions is told to contact their administrator.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.list-open-key",
+    "title": "An administrator opens a system key with a short name",
+    "expected": "Clicking anywhere in the name cell of a key named 111, including the empty space beside the name, opens that key's detail page; the link can also be opened in a new tab or reached with the keyboard."
+  },
+  {
+    "key": "api-keys.change-history",
+    "title": "An administrator reviews a system key's change history",
+    "expected": "Change history lists each change with its time, actor and action on one line, including lifecycle details (expiry and initial permissions on create, edited fields, rotated prefix and idle-disable reason) plus permission delta counts, record scope and selected-record limits. A permission change or initial grant list with more than three lines starts folded with added, removed and changed entries sorted first plus a count, and Show all changes unfolds only that entry."
+  },
+  {
+    "key": "api-keys.member-review",
+    "title": "An administrator reviews members' personal keys",
+    "expected": "Review member keys explains that it shows permission summaries and last use, that only managers revoke and that secrets and permissions stay hidden or fixed. Filtering by Inherits member permissions lists only keys that follow their member, each labeled Inherits member permissions.",
     "permission": true
   }
 ]

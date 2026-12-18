@@ -135,8 +135,13 @@ describe('sensitive routes', () => {
       notificationId: 'n-1',
       status: 'completed',
     }));
-    const { router } = await createRouter({
+    const options: { rateLimits: NotificationConfigInput['rateLimits'] } = {
       rateLimits: { channelTest: { max: 2, windowMs: 60_000 } },
+    };
+    const { router } = await createRouter({
+      get rateLimits() {
+        return options.rateLimits;
+      },
       runtime: { testChannel } as never,
     });
 
@@ -152,6 +157,15 @@ describe('sensitive routes', () => {
       error: { status: 'RESOURCE_EXHAUSTED', reason: 'RATE_LIMITED' },
     });
     expect(testChannel).toHaveBeenCalledTimes(2);
+
+    // A saved limit applies to the next request, without a restart; the refused request counted too.
+    options.rateLimits = { channelTest: { max: 4, windowMs: 60_000 } };
+    expect(
+      (await post(router, '/notifications/channels/inbox/test')).status,
+    ).toBe(200);
+    expect(
+      (await post(router, '/notifications/channels/inbox/test')).status,
+    ).toBe(429);
   });
 
   it('refuses a delivery page token on a day that does not exist before reading the log', async () => {
@@ -245,9 +259,30 @@ describe('API document', () => {
       ['GET /api/notifications/logs', 'notificationsListLogs', tags],
       ['GET /api/notifications/logs/{logId}', 'notificationsGetLog', tags],
       ['GET /api/notifications/channels', 'notificationsListChannels', tags],
+      ['POST /api/notifications/channels', 'notificationsCreateChannel', tags],
       [
         'POST /api/notifications/channels/{name}/test',
         'notificationsTestChannel',
+        tags,
+      ],
+      [
+        'PATCH /api/notifications/channels/{name}',
+        'notificationsUpdateChannel',
+        tags,
+      ],
+      [
+        'DELETE /api/notifications/channels/{name}',
+        'notificationsDeleteChannel',
+        tags,
+      ],
+      [
+        'GET /api/notifications/runtimeSettings',
+        'notificationsGetRuntimeSettings',
+        tags,
+      ],
+      [
+        'PATCH /api/notifications/runtimeSettings',
+        'notificationsUpdateRuntimeSettings',
         tags,
       ],
       ['GET /api/notifications/kinds', 'notificationsListKinds', tags],

@@ -83,7 +83,7 @@
   }
 
   body {
-    @apply min-h-svh bg-background font-sans text-base text-foreground antialiased;
+    @apply min-h-dvh bg-background font-sans text-base text-foreground antialiased;
     margin: 0;
   }
 
