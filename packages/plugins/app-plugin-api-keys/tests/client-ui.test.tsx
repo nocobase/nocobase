@@ -6,7 +6,7 @@ import {
 } from '@nocobase/i18n/testing';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -51,6 +51,7 @@ vi.mock('../client/lib/admin-api.js', () => ({
 
 import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
 import { KeyScopeSummary } from '../client/components/key-parts.js';
+import { SegmentedChoices } from '../client/components/segmented-choices.js';
 import { ApiKeysSettingsFrame } from '../client/components/settings-frame.js';
 import { SameAsMeOffNotice } from '../client/pages/personal-key-create-content.js';
 import { SystemKeyActivity } from '../client/pages/system-key-detail-content.js';
@@ -136,6 +137,44 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/settings/api-keys',
     );
+  });
+
+  it('picks a duration among segmented choices by click and arrow keys, skipping ruled-out ones', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    function Durations(): ReactElement {
+      const [value, setValue] = useState<number | null>(30);
+      return (
+        <SegmentedChoices
+          label='Expiry'
+          value={value}
+          choices={[30, 90, null]}
+          unavailable={(choice) => choice === null}
+          format={(choice) => (choice === null ? 'Never' : `${choice} days`)}
+          onChange={(choice) => {
+            onChange(choice);
+            setValue(choice);
+          }}
+        />
+      );
+    }
+    await renderUi(<Durations />);
+
+    expect(
+      screen.getByRole('radiogroup', { name: 'Expiry' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '30 days' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Never' })).toHaveAttribute(
+      'data-unavailable',
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'Never' }));
+    expect(onChange).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('radio', { name: '30 days' }));
+    await user.keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenLastCalledWith(90);
+    expect(screen.getByRole('radio', { name: '90 days' })).toBeChecked();
   });
 
   it('shows the Key rules link only when page access, read and manage are all granted', async () => {

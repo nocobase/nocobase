@@ -19,6 +19,7 @@ import {
   KeyCreateActions,
   PermissionTable,
   RecordPicker,
+  SegmentedChoices,
 } from '@nocobase/app-plugin-api-keys/client/key-components';
 
 import {
@@ -196,31 +197,18 @@ function CreateForm({
         </Field>
         <Field label={t('create.expiry')}>
           <div className='grid gap-1.5'>
-            <div
-              role='radiogroup'
-              aria-label={t('create.expiry')}
-              className='inline-flex w-fit flex-wrap overflow-hidden rounded-lg border'
-            >
-              {[...choices, NEVER].map((choice: number | typeof NEVER) => {
-                const disabled = choice === NEVER && !neverAllowed;
-                const checked = shownExpiry === choice;
-                return (
-                  <button
-                    key={choice}
-                    type='button'
-                    role='radio'
-                    aria-checked={checked}
-                    disabled={disabled}
-                    onClick={() => setExpiry(choice)}
-                    className={`border-l px-3 py-1.5 text-sm first:border-l-0 disabled:cursor-not-allowed disabled:opacity-40 ${checked ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
-                  >
-                    {choice === NEVER
-                      ? t('create.never')
-                      : t('create.days', { count: choice })}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedChoices
+              label={t('create.expiry')}
+              value={shownExpiry}
+              choices={[...choices, NEVER]}
+              unavailable={(choice) => choice === NEVER && !neverAllowed}
+              format={(choice) =>
+                choice === NEVER
+                  ? t('create.never')
+                  : t('create.days', { count: choice })
+              }
+              onChange={setExpiry}
+            />
             <p className='text-xs text-muted-foreground'>
               {scoped && max !== null
                 ? t('create.maxDays', { count: max })

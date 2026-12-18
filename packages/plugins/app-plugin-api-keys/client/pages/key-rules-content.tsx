@@ -14,6 +14,7 @@ import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { Skeleton } from '#components/ui/skeleton';
 import { ErrorAlert } from '../components/key-parts.js';
+import { SegmentedChoices } from '../components/segmented-choices.js';
 import { ApiKeysSettingsFrame } from '../components/settings-frame.js';
 
 const MAX_CHOICES = [30, 90, 180, 365] as const;
@@ -76,7 +77,7 @@ export function KeyRulesContent({
             title={t('rules.maxDays.title')}
             description={t('rules.maxDays.description')}
           >
-            <Choices
+            <SegmentedChoices
               label={t('rules.maxDays.title')}
               value={draft.personalMaxDays}
               choices={[...MAX_CHOICES, null]}
@@ -93,7 +94,7 @@ export function KeyRulesContent({
             title={t('rules.defaultDays.title')}
             description={t('rules.defaultDays.description')}
           >
-            <Choices
+            <SegmentedChoices
               label={t('rules.defaultDays.title')}
               value={draft.personalDefaultDays}
               choices={DEFAULT_CHOICES.filter(
@@ -110,7 +111,7 @@ export function KeyRulesContent({
             title={t('rules.idle.title')}
             description={t('rules.idle.description')}
           >
-            <Choices
+            <SegmentedChoices
               label={t('rules.idle.title')}
               value={draft.idleDisableDays}
               choices={[null, ...IDLE_CHOICES]}
@@ -165,47 +166,6 @@ function Rule({
         <span className='text-xs text-muted-foreground'>{description}</span>
       </div>
       <div className='min-w-0'>{children}</div>
-    </div>
-  );
-}
-
-function Choices<T extends number | null>({
-  label,
-  value,
-  choices,
-  disabled,
-  format,
-  onChange,
-}: {
-  readonly label: string;
-  readonly value: T;
-  readonly choices: readonly T[];
-  readonly disabled: boolean;
-  readonly format: (value: T) => string;
-  readonly onChange: (value: T) => void;
-}): ReactElement {
-  return (
-    <div
-      role='radiogroup'
-      aria-label={label}
-      className='inline-flex w-fit max-w-full flex-wrap overflow-hidden rounded-lg border'
-    >
-      {choices.map((choice) => {
-        const checked = choice === value;
-        return (
-          <button
-            key={String(choice)}
-            type='button'
-            role='radio'
-            aria-checked={checked}
-            disabled={disabled}
-            onClick={() => onChange(choice)}
-            className={`border-l px-3 py-1.5 text-sm first:border-l-0 disabled:cursor-not-allowed ${checked ? 'bg-primary text-primary-foreground' : 'hover:bg-muted disabled:hover:bg-transparent'}`}
-          >
-            {format(choice)}
-          </button>
-        );
-      })}
     </div>
   );
 }
