@@ -33,6 +33,7 @@ import { MailComposer } from '../../client/components/mail-composer.js';
 import { useMailComposer } from '../../client/hooks/use-mail-composer.js';
 import {
   readPendingDeliveries,
+  withoutSubmittedDrafts,
   writePendingDelivery,
 } from '../../client/lib/mail-pending-delivery.js';
 import {
@@ -672,7 +673,6 @@ describe('Mail composer completion through the actual hook', () => {
       );
     write('old', Date.now() - week - 1);
     write('recent', Date.now() - 1_000);
-    expect(readPendingDeliveries(['account-1'])).toHaveLength(2);
     const setItem = vi
       .spyOn(Storage.prototype, 'setItem')
       .mockImplementation(() => {
@@ -693,6 +693,36 @@ describe('Mail composer completion through the actual hook', () => {
         (item) => item.input.idempotencyKey,
       ),
     ).toEqual(['recent']);
+  });
+
+  it('shows a draft again once the record of its delivery has expired, without sending anything', () => {
+    const week = 7 * 24 * 60 * 60 * 1_000;
+    writePendingDelivery(
+      {
+        accountId: 'account-1',
+        mode: 'normal',
+        input: {
+          ...request().value,
+          idempotencyKey: 'expired',
+          draftMessageId: 'draft-1',
+        } as never,
+      },
+      Date.now() - week - 24 * 60 * 60 * 1_000,
+    );
+    const draft = {
+      id: 'draft-1',
+      accountId: 'account-1',
+      draft: true,
+      providerMessageId: 'provider-draft-1',
+    };
+    // Opening Drafts reads the records: the expired one neither hides the draft nor stays in storage.
+    expect(withoutSubmittedDrafts([draft])).toEqual([draft]);
+    expect(readPendingDeliveries(['account-1'])).toEqual([]);
+    expect(
+      Object.keys(window.localStorage).filter((key) =>
+        key.includes('pending-delivery'),
+      ),
+    ).toEqual([]);
   });
 
   it.each(['accepted', 'failed', 'unknown', 'partial'] as const)(

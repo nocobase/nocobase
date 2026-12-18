@@ -4024,6 +4024,61 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(screen.getByText('Body open-mail')).toBeInTheDocument();
   });
 
+  it('keeps the page and the conversation opened, even still loading, while a delete of the previously open one was pending', async () => {
+    const first = { ...createUnreadMessage('first-open'), read: true };
+    const second = { ...createUnreadMessage('second-open'), read: true };
+    mail.listConversations
+      .mockResolvedValueOnce(
+        rowsPage({
+          items: [createUnreadMessage('first-page')],
+          nextCursor: 'page-2',
+        }),
+      )
+      .mockResolvedValue(rowsPage({ items: [first, second] }));
+    let finishSecond!: () => void;
+    const secondLoaded = new Promise<void>((resolve) => {
+      finishSecond = resolve;
+    });
+    mail.getMessage.mockImplementation(async (_accountId, id) => {
+      if (id === first.id) return first;
+      await secondLoaded;
+      return second;
+    });
+    let finishDelete!: () => void;
+    mail.deleteMessage.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishDelete = resolve;
+        }),
+    );
+    await renderPage(<MailWorkspacePage />);
+    await screen.findByRole('button', { name: /first-page/ });
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await user.click(await screen.findByRole('button', { name: /first-open/ }));
+    await screen.findByText('Body first-open');
+    const row = screen
+      .getByRole('button', { name: /first-open/ })
+      .closest<HTMLElement>('[data-slot="mail-message-row"]')!;
+    await user.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(mail.deleteMessage).toHaveBeenCalled());
+
+    // Another conversation is opened, and is still loading, when the delete answers.
+    await user.click(screen.getByRole('button', { name: /second-open/ }));
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [second] }));
+    await act(async () => finishDelete());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /first-open/ }),
+      ).not.toBeInTheDocument(),
+    );
+    await act(async () => finishSecond());
+    expect(await screen.findByText('Body second-open')).toBeInTheDocument();
+    expect(screen.getByText('Page 2')).toBeVisible();
+    expect(mail.listConversations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageToken: 'page-2' }),
+    );
+  });
+
   it('filters by participant from the Filter popover, shows it as a removable chip and clears the search', async () => {
     await renderPage(<MailWorkspacePage />);
     const search = await screen.findByRole('textbox', { name: 'Search mail' });

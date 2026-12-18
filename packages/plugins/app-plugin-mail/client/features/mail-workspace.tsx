@@ -829,9 +829,36 @@ export function MailWorkspaceView({
     });
   };
 
+  // Read when a request settles: the conversation open by then, which may differ from the one open when it started.
+  const latestSelectedRef = useRef(selected);
+  useEffect(() => {
+    latestSelectedRef.current = selected;
+  });
+  /** Closes the open conversation only when one of the messages that actually left the list belongs to it. */
+  const closeSelectionIfRemoved = (
+    removed: readonly Pick<
+      MailMessageSummary,
+      'id' | 'accountId' | 'conversationId'
+    >[],
+  ): boolean => {
+    const current = latestSelectedRef.current;
+    const selectionRemoved = Boolean(
+      current &&
+      removed.some(
+        (message) =>
+          message.accountId === current.accountId &&
+          (message.id === current.id ||
+            (current.conversationId !== undefined &&
+              message.conversationId === current.conversationId)),
+      ),
+    );
+    if (selectionRemoved) clearSelection();
+    return selectionRemoved;
+  };
+
   const mutateMessage = (
     operation: Promise<MailMessage | void>,
-    removeMessage = false,
+    removedMessage?: MailMessageSummary,
   ): void => {
     setError(undefined);
     void operation.then((updated) => {
@@ -839,15 +866,17 @@ export function MailWorkspaceView({
         updateVisibleMessage(updated);
         window.dispatchEvent(new Event(MAIL_UNREAD_COUNT_CHANGED_EVENT));
       }
-      if (removeMessage) {
-        clearSelection();
-        reloadInPlace(true);
-      }
+      if (removedMessage)
+        reloadInPlace(closeSelectionIfRemoved([removedMessage]));
     }, requestError);
   };
   // Mail that left the list is reloaded on the page the person is on, keeping any other open conversation.
   const reloadInPlace = (withoutSelection: boolean): void => {
-    if (refreshPage(withoutSelection) === false)
+    // A conversation still loading keeps its own request; only the list is reloaded then.
+    if (
+      refreshPage(withoutSelection) === false &&
+      (withoutSelection || refreshPage(true) === false)
+    )
       setReloadVersion((version) => version + 1);
   };
 
@@ -920,7 +949,7 @@ export function MailWorkspaceView({
 
   const deleteWorkspaceMessage = (message: MailMessage): void => {
     if (inTrash(message)) setPendingPermanentDelete(message);
-    else mutateMessage(deleteRequest(message), true);
+    else mutateMessage(deleteRequest(message), message);
   };
   const confirmPermanentDelete = (): void => {
     if (!pendingPermanentDelete) return;
@@ -933,7 +962,7 @@ export function MailWorkspaceView({
           item.id === pendingPermanentDelete.id &&
           item.accountId === pendingPermanentDelete.accountId,
       ) ?? pendingPermanentDelete;
-    if (inTrash(message)) mutateMessage(deleteRequest(message), true);
+    if (inTrash(message)) mutateMessage(deleteRequest(message), message);
     else requestError(undefined);
   };
 
@@ -1013,18 +1042,8 @@ export function MailWorkspaceView({
       for (const value of result.values) if (value) updateVisibleMessage(value);
       if (result.succeeded > 0)
         window.dispatchEvent(new Event(MAIL_UNREAD_COUNT_CHANGED_EVENT));
-      if (removes && result.succeeded > 0) {
-        const selectionRemoved = Boolean(
-          selected &&
-          messagesToChange.some(
-            (message) =>
-              message.id === selected.id &&
-              message.accountId === selected.accountId,
-          ),
-        );
-        if (selectionRemoved) clearSelection();
-        reloadInPlace(selectionRemoved);
-      }
+      if (removes && result.succeeded > 0)
+        reloadInPlace(closeSelectionIfRemoved(result.succeededItems));
       if (summarize)
         toaster.show({
           type: result.failed === 0 ? 'success' : 'warning',
@@ -1909,7 +1928,7 @@ export function MailWorkspaceView({
                                         }
                                       : {}),
                                   }),
-                                  true,
+                                  message,
                                 );
                             }
                           : undefined,

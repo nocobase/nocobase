@@ -159,9 +159,10 @@ export function useMailWorkspaceData({
    */
   const refreshPage = (withoutSelection = false): boolean | undefined => {
     if (!queryEnabled) return undefined;
+    // A conversation still loading is refreshed later, so invalidations wait; a list-only refresh need not.
     if (
       loadingMessages ||
-      loadingConversation ||
+      (loadingConversation && !withoutSelection) ||
       settledMessageQueryRef.current !== messageQuery
     )
       return false;

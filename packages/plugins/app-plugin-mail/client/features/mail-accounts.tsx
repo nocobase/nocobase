@@ -12,7 +12,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -134,12 +134,27 @@ export function MailAccountsView({
   const [connectFooter, setConnectFooter] = useState<HTMLElement | null>(null);
   // What an OAuth Provider's return address says, read once: the address is cleaned at once, so a reload or a shared
   // link does not tell of the connection again.
+  const [searchParams, setSearchParams] = useSearchParams();
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [authorizationReturn] = useState(readAuthorizationReturn);
+  const [authorizationReturn] = useState(() =>
+    readAuthorizationReturn(searchParams),
+  );
   const [authorizationNotice, setAuthorizationNotice] = useState(
     authorizationReturn.notice,
   );
-  useEffect(() => clearAuthorizationReturn(), []);
+  // Through the router, so a later change of its query, such as switching tabs, cannot copy the parameters back.
+  const returnedFromAuthorization = authorizationReturn.present;
+  useEffect(() => {
+    if (!returnedFromAuthorization) return;
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const name of AUTHORIZATION_RETURN_PARAMS) next.delete(name);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [returnedFromAuthorization, setSearchParams]);
   const mailHref = useMailPageHref('mail');
   const settingsHref = useMailPageHref('mailSettings');
   const { can: canReadSettings } = useCan(MAIL_ACCESS.settingsRead);
@@ -1305,25 +1320,17 @@ function matchesProvider(
 const AUTHORIZATION_RETURN_PARAMS = ['mailAuthorization', 'mailAccountId'];
 
 /** Whether the OAuth Provider connected an account, and which one, as its return address tells. */
-function readAuthorizationReturn(): {
+function readAuthorizationReturn(params: URLSearchParams): {
+  readonly present: boolean;
   readonly notice?: 'success' | 'failure';
   readonly accountId?: string;
 } {
-  const params = new URL(window.location.href).searchParams;
   const value = params.get('mailAuthorization');
   return {
+    present: AUTHORIZATION_RETURN_PARAMS.some((name) => params.has(name)),
     notice: value === 'success' || value === 'failure' ? value : undefined,
     accountId: params.get('mailAccountId') ?? undefined,
   };
-}
-
-/** Removes the return parameters from the address in place, keeping the router's history entry. */
-function clearAuthorizationReturn(): void {
-  const url = new URL(window.location.href);
-  if (!AUTHORIZATION_RETURN_PARAMS.some((name) => url.searchParams.has(name)))
-    return;
-  for (const name of AUTHORIZATION_RETURN_PARAMS) url.searchParams.delete(name);
-  window.history.replaceState(window.history.state, '', url);
 }
 
 /** The chosen first day to synchronize, `YYYY-MM-DD`, or a month ago when none is chosen. */

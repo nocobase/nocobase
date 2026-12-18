@@ -160,38 +160,41 @@ export function useMailCursorLogPage<T>(
       // A page whose token is unknown is reached through the pages before it, from the furthest one still known.
       let from = page;
       while (from > 1 && !tokens.has(key(from))) from -= 1;
+      // A later request owns the tokens: an older answer, read before rows were added, must not rewrite them.
+      const superseded = () => requestId !== latestRequestRef.current;
       let result = await load(
         from > 1 ? tokens.get(key(from)) : undefined,
         pageSize,
       );
+      if (superseded()) return staleOffsetPage(result);
       remember(from, result.nextCursor);
       while (from < page && result.nextCursor) {
         from += 1;
         result = await load(result.nextCursor, pageSize);
+        if (superseded()) return staleOffsetPage(result);
         remember(from, result.nextCursor);
       }
       // The list ended before the page asked for: that page is empty now.
       const reachedEnd = from < page;
       const furthest = reachedEnd ? from : page + (result.nextCursor ? 1 : 0);
-      if (requestId === latestRequestRef.current)
-        setKnown((current) =>
-          current.load === load
-            ? {
-                load,
-                reached: new Map(current.reached).set(
-                  pageSize,
-                  // Where the list ends now is known exactly; otherwise pages reached before stay reachable.
-                  reachedEnd || !result.nextCursor
-                    ? furthest
-                    : Math.max(current.reached.get(pageSize) ?? 1, furthest),
-                ),
-                shown: {
-                  key: `${pageSize}:${page}`,
-                  hasNext: !reachedEnd && Boolean(result.nextCursor),
-                },
-              }
-            : current,
-        );
+      setKnown((current) =>
+        current.load === load
+          ? {
+              load,
+              reached: new Map(current.reached).set(
+                pageSize,
+                // Where the list ends now is known exactly; otherwise pages reached before stay reachable.
+                reachedEnd || !result.nextCursor
+                  ? furthest
+                  : Math.max(current.reached.get(pageSize) ?? 1, furthest),
+              ),
+              shown: {
+                key: `${pageSize}:${page}`,
+                hasNext: !reachedEnd && Boolean(result.nextCursor),
+              },
+            }
+          : current,
+      );
       return {
         items: reachedEnd ? [] : result.items,
         total: result.total ?? result.items.length,
@@ -215,4 +218,12 @@ export function useMailCursorLogPage<T>(
     maxPage,
     setPage: clampedSetPage,
   };
+}
+
+/** What a superseded request answers; the list shows the newer request's page instead. */
+function staleOffsetPage<T>(result: {
+  readonly items: readonly T[];
+  readonly total?: number;
+}): MailOffsetPage<T> {
+  return { items: result.items, total: result.total ?? result.items.length };
 }

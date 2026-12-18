@@ -63,11 +63,14 @@ export function clearPendingDelivery(accountId: string, key: string): void {
     /* A replay uses the same idempotency key. */
   }
 }
+/** The deliveries still pending for these accounts; expired records are removed first, so they never hide a draft. */
 export function readPendingDeliveries(
   accountIds: readonly string[],
+  now: number = Date.now(),
 ): readonly PendingDelivery[] {
   const items: PendingDelivery[] = [];
   try {
+    removeExpiredPendingDeliveries(now);
     for (let index = 0; index < window.localStorage.length; index++) {
       const key = window.localStorage.key(index);
       if (!key?.startsWith(PREFIX)) continue;

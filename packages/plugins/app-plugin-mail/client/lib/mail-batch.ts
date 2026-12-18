@@ -2,10 +2,12 @@
 const BATCH_CONCURRENCY = 4;
 
 /** What a batch action did: each item either succeeded or failed, and the values the successful ones answered. */
-export interface MailBatchResult<T> {
+export interface MailBatchResult<T, I = unknown> {
   readonly succeeded: number;
   readonly failed: number;
   readonly values: readonly T[];
+  /** The items whose request succeeded. */
+  readonly succeededItems: readonly I[];
 }
 
 /**
@@ -15,8 +17,9 @@ export interface MailBatchResult<T> {
 export async function runMailBatch<I, T>(
   items: readonly I[],
   run: (item: I) => Promise<T> | undefined,
-): Promise<MailBatchResult<T>> {
+): Promise<MailBatchResult<T, I>> {
   const values: T[] = [];
+  const succeededItems: I[] = [];
   let failed = 0;
   let next = 0;
   const worker = async (): Promise<void> => {
@@ -29,6 +32,7 @@ export async function runMailBatch<I, T>(
       }
       try {
         values.push(await request);
+        succeededItems.push(item);
       } catch {
         failed += 1;
       }
@@ -37,5 +41,5 @@ export async function runMailBatch<I, T>(
   await Promise.all(
     Array.from({ length: Math.min(BATCH_CONCURRENCY, items.length) }, worker),
   );
-  return { succeeded: values.length, failed, values };
+  return { succeeded: values.length, failed, values, succeededItems };
 }
