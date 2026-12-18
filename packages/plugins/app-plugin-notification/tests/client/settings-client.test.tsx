@@ -947,6 +947,14 @@ describe('notification settings page', () => {
                       source: 'default',
                       editable: true,
                     },
+                    {
+                      key: 'notification.jobs',
+                      label: 'Job queue',
+                      input: 'readonly',
+                      value: 'memory',
+                      source: 'default',
+                      editable: false,
+                    },
                   ],
                 },
                 {
@@ -989,6 +997,11 @@ describe('notification settings page', () => {
     expect(
       screen.getByText('Set by the environment variable WEB_PUSH_CONTACT'),
     ).toBeVisible();
+    // The deployment chooses the job queue: its backend is shown, with nothing to pick.
+    const jobs = screen.getByText('Job queue').closest('div')!;
+    expect(within(jobs).getByText('memory')).toBeVisible();
+    expect(within(jobs).getByText('Default value')).toBeVisible();
+    expect(within(jobs).queryByRole('combobox')).toBeNull();
     expect(screen.queryByText('Unsaved changes')).toBeNull();
     // Blanks in a secret keep the saved one: saving sends nothing.
     fireEvent.change(screen.getByLabelText('VAPID private key'), {

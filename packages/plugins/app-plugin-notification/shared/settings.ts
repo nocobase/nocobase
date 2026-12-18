@@ -16,7 +16,9 @@ export type NotificationSettingInput =
   /** One of `options`. */
   | 'select'
   /** How many requests one person may make in a window, saved as `{ max, windowMs }`. */
-  | 'rateLimit';
+  | 'rateLimit'
+  /** Shown as text and never changed here, such as the job queue the deployment chooses. */
+  | 'readonly';
 
 /** One setting as the page shows it, its texts in the request's language. */
 export interface NotificationSettingFieldView {

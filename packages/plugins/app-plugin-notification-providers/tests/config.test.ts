@@ -237,11 +237,10 @@ describe('notification email configuration migration', () => {
     await expect(
       preview('notification.channels.inbox', webhook),
     ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
-    await expect(preview('notification.jobs', 'custom')).resolves.toMatchObject(
-      {
-        takesEffect: 'restart',
-      },
-    );
+    // The deployment chooses the job queue: a backend one process sees cannot serve several.
+    await expect(preview('notification.jobs', 'custom')).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+    });
   });
 
   it('rejects SMTP authentication when its password is missing', async () => {

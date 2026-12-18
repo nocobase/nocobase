@@ -121,11 +121,10 @@ export const MAIL_CHANNEL_SECRET_PATHS: readonly string[] = [
   'channels.*.**.tencent.secretKey',
 ];
 
-/** Delivery retries, the job queue and per-person rate limits, which Settings › Notifications › Runtime settings edits. */
+/** Delivery retries and per-person rate limits, which Settings › Notifications › Runtime settings edits. */
 export const MAIL_CHANNEL_RUNTIME_PATHS: readonly string[] = [
   'retry.maxAttempts',
   'retry.intervalMs',
-  'jobs',
   ...[
     'channelTest',
     'deliveryRetry',

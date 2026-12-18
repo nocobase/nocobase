@@ -235,9 +235,13 @@ function RuntimeEditor({
                     key={setting.key}
                   >
                     <dt>
-                      <label className='font-medium' htmlFor={inputId}>
-                        {setting.label}
-                      </label>
+                      {setting.input === 'readonly' ? (
+                        <p className='font-medium'>{setting.label}</p>
+                      ) : (
+                        <label className='font-medium' htmlFor={inputId}>
+                          {setting.label}
+                        </label>
+                      )}
                       {setting.description ? (
                         <p
                           className='mt-0.5 text-muted-foreground'
@@ -293,7 +297,9 @@ function RuntimeEditor({
                       ) : !canEdit || !setting.editable ? (
                         // Read-only: say where the value comes from.
                         <span className='text-muted-foreground'>
-                          {canEdit ? `${t('settings.runtime.locked')} ` : ''}
+                          {canEdit && setting.input !== 'readonly'
+                            ? `${t('settings.runtime.locked')} `
+                            : ''}
                           {t(`settings.form.source.${setting.source}`)}
                         </span>
                       ) : null}

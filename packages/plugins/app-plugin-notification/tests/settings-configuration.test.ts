@@ -278,6 +278,13 @@ describe('notification settings saved at runtime', () => {
     expect(before.get('notification.rateLimits.kindPreview')).toMatchObject({
       editable: false,
     });
+    // Without `jobs.default`, deliveries run on the built-in memory backend, which the page only shows.
+    expect(before.get('notification.jobs')).toMatchObject({
+      input: 'readonly',
+      value: 'memory',
+      source: 'default',
+      editable: false,
+    });
     expect(before.get('push.privateKey')).toMatchObject({ value: false });
     expect(before.get('push.contact')).toMatchObject({
       value: 'mailto:ops@example.org',
@@ -326,6 +333,18 @@ describe('notification settings saved at runtime', () => {
     ).rejects.toMatchObject({
       reason: 'NOTIFICATION_SETTING_INVALID',
       fieldViolations: [{ field: 'notification.retry.maxAttempts' }],
+    });
+    await expect(
+      updateRuntimeSettings(
+        context,
+        config,
+        groups,
+        { revision: '1', values: { 'notification.jobs': 'memory' } },
+        'admin',
+      ),
+    ).rejects.toMatchObject({
+      reason: 'NOTIFICATION_SETTING_INVALID',
+      fieldViolations: [{ field: 'notification.jobs' }],
     });
   });
 

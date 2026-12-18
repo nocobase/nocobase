@@ -108,6 +108,12 @@ export function SettingInput({
     'aria-invalid': invalid || undefined,
     'aria-describedby': describedBy,
   };
+  if (field.input === 'readonly')
+    return (
+      <span id={id} aria-describedby={describedBy} className='break-all'>
+        {typeof value === 'string' ? value : ''}
+      </span>
+    );
   if (field.input === 'switch')
     return (
       <Switch

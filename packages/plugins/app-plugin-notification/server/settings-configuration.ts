@@ -359,6 +359,8 @@ function fieldValue(
         ? { max, windowMs }
         : undefined;
     }
+    case 'readonly':
+      return undefined;
     case 'select':
       if (typeof value !== 'string') return undefined;
       if (field.options && !field.options.some((item) => item.value === value))
@@ -590,6 +592,27 @@ const RATE_LIMIT_TITLES: Readonly<
   preferencesUpdate: 'Preference changes',
 };
 
+const NOTIFICATION_JOBS_KEY = 'notification.jobs';
+
+/**
+ * The jobs backend deliveries run on: the adapter of the configuration `notification.jobs` names, else of `jobs.default`,
+ * else the built-in memory one. The deployment chooses it, because a backend that only one process sees must not be
+ * picked for a deployment of several.
+ */
+function jobsBackend(config: AppConfigAccessor): string {
+  const jobs = config.get<{
+    readonly default?: string;
+    readonly backends?: Readonly<
+      Record<string, { readonly adapter?: unknown }>
+    >;
+  }>('jobs');
+  const name = config.get<string>(NOTIFICATION_JOBS_KEY) ?? jobs?.default;
+  if (name === undefined) return 'memory';
+  const adapter = jobs?.backends?.[name]?.adapter;
+  if (typeof adapter !== 'string' || adapter === name) return name;
+  return `${adapter} · ${name}`;
+}
+
 /** The runtime settings of notifications themselves; channel types add their own groups after these. */
 export const NOTIFICATION_RUNTIME_SETTINGS: readonly NotificationSettingsGroup[] =
   [
@@ -615,10 +638,9 @@ export const NOTIFICATION_RUNTIME_SETTINGS: readonly NotificationSettingsGroup[]
           unit: coreText('secondsUnit', 'seconds'),
         },
         {
-          key: 'notification.jobs',
+          key: NOTIFICATION_JOBS_KEY,
           label: coreText('jobs', 'Job queue'),
-          input: 'select',
-          optionsFrom: 'jobs.backends',
+          input: 'readonly',
         },
       ],
     },
@@ -721,7 +743,12 @@ export function readRuntimeSettings(
             : config.get(path);
         };
         let value: NotificationRuntimeSettingView['value'];
-        if (field.input === 'secret') value = Boolean(read(field.key));
+        if (field.input === 'readonly')
+          value =
+            field.key === NOTIFICATION_JOBS_KEY
+              ? jobsBackend(config)
+              : runtimeDefault(field.key);
+        else if (field.input === 'secret') value = Boolean(read(field.key));
         else if (field.input === 'rateLimit') {
           const max = read(leaves[0]);
           const windowMs = read(leaves[1]);
@@ -744,6 +771,7 @@ export function readRuntimeSettings(
               : runtimeDefault(field.key);
         }
         const editable =
+          field.input !== 'readonly' &&
           canConfigure &&
           configuration?.storeEnabled === true &&
           source !== 'environment' &&
@@ -780,7 +808,7 @@ export async function updateRuntimeSettings(
   const sections = new Map<string, Record<string, unknown>>();
   for (const [key, raw] of Object.entries(values)) {
     const field = fields.get(key);
-    if (!field) throw invalidField(context, key);
+    if (!field || field.input === 'readonly') throw invalidField(context, key);
     if (field.input === 'secret' && raw === '') continue;
     const value = fieldValue(field, raw);
     if (value === undefined) throw invalidField(context, key);
