@@ -450,6 +450,7 @@ async function dispatchAppServer(
   const response = await runtime.dispatch(request, {
     method: req.method,
     path,
+    clientAddress: req.socket.remoteAddress,
   });
   rejectedWake.record(revision, req, response.status);
   return response;
