@@ -329,17 +329,9 @@ it('keeps the table on a phone, with search and the Filters sheet on one row, he
     within(sheet).getByRole('combobox', { name: copy.status }),
   ).toBeVisible();
   await user.keyboard('{Escape}');
-  // The column header sorts by tap and the sort reaches the endpoint.
-  await user.click(within(table).getByRole('button', { name: copy.name }));
-  await user.click(await screen.findByRole('menuitem', { name: 'Asc' }));
-  await waitFor(() => expect(sorts).toContain('name'));
   // The row's own actions stay in its "⋮" menu.
   await user.click(
-    within(
-      within(await screen.findByRole('table')).getByRole('row', {
-        name: /Website redesign/u,
-      }),
-    ).getByRole('button', {
+    within(row).getByRole('button', {
       name: copy.actionsFor.replace('{{name}}', project.name),
     }),
   );
@@ -349,6 +341,11 @@ it('keeps the table on a phone, with search and the Filters sheet on one row, he
     'href',
     expect.stringContaining(`/ui-reference/edit/${id}`),
   );
+  await user.keyboard('{Escape}');
+  // The column header sorts by tap and the sort reaches the endpoint.
+  await user.click(within(table).getByRole('button', { name: copy.name }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Asc' }));
+  await waitFor(() => expect(sorts).toContain('name'));
 });
 
 it("shows a project's page in sections, its files, and an export's progress until the file joins them", async () => {
