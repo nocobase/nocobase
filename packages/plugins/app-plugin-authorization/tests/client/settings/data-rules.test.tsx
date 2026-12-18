@@ -156,7 +156,7 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
   );
   await user.click(
     within(sheet).getByRole('combobox', {
-      name: `${words.defaultAccess.resource} *`,
+      name: words.defaultAccess.resource,
     }),
   );
   await user.click(await screen.findByRole('option', { name: 'Projects' }));
@@ -170,6 +170,10 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
     screen.queryByRole('option', { name: 'All records' }),
   ).not.toBeInTheDocument();
   await user.click(await screen.findByRole('option', { name: 'Own records' }));
+  // The subjects are required, and assistive technology is told so.
+  expect(
+    within(sheet).getByRole('group', { name: words.sharingRules.subjects }),
+  ).toHaveAttribute('aria-required', 'true');
   // Saving without anyone to share with is refused before any request.
   await user.click(within(sheet).getByRole('button', { name: words.save }));
   expect(

@@ -58,9 +58,17 @@ export function RuleSubjects({
   const chosen = new Set(value.map(subjectKey));
 
   return (
-    <div className='flex flex-col gap-1.5'>
+    <div
+      role='group'
+      aria-labelledby={`${kind.key}-subjects`}
+      aria-required='true'
+      className='flex flex-col gap-1.5'
+    >
       <Label id={`${kind.key}-subjects`}>
         {t(`settings.${kind.texts}.subjects`)}
+        <span aria-hidden='true' className='text-destructive'>
+          *
+        </span>
       </Label>
       <div
         role='list'

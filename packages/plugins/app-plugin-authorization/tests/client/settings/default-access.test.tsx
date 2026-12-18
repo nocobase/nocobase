@@ -272,7 +272,7 @@ it('only offers eligible objects when creating a rule, matching both resource ty
     }),
   });
   await user.click(
-    await screen.findByRole('combobox', { name: 'Business object *' }),
+    await screen.findByRole('combobox', { name: 'Business object' }),
   );
   expect(
     await screen.findByRole('option', { name: 'Project table' }),
@@ -307,7 +307,7 @@ it.each(['en-US', 'zh-CN'])(
     await user.type(key, 'new-baseline');
     await user.click(
       screen.getByRole('combobox', {
-        name: `${copy.settings.defaultAccess.resource} *`,
+        name: copy.settings.defaultAccess.resource,
       }),
     );
     await user.click(await screen.findByRole('option', { name: 'Projects' }));
@@ -382,7 +382,7 @@ it('retains the create draft when the server rejects a duplicate and shows a con
   const key = await screen.findByRole('textbox', { name: 'Key' });
   await waitFor(() => expect(key).toBeEnabled());
   await user.type(key, 'new-rule');
-  await user.click(screen.getByRole('combobox', { name: 'Business object *' }));
+  await user.click(screen.getByRole('combobox', { name: 'Business object' }));
   await user.click(await screen.findByRole('option', { name: 'Projects' }));
   await user.click(screen.getByRole('button', { name: 'Save' }));
   expect(
@@ -444,7 +444,7 @@ it('validates a missing key on submit and focuses its inline error without sendi
     }),
   });
   await user.click(
-    await screen.findByRole('combobox', { name: 'Business object *' }),
+    await screen.findByRole('combobox', { name: 'Business object' }),
   );
   await user.click(await screen.findByRole('option', { name: 'Projects' }));
   // The key is filled in from the business object until it is changed.
