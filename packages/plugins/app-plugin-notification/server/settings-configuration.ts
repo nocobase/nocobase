@@ -201,8 +201,48 @@ function defaultEntry(
   entry: ChannelSettingsEntry,
 ): string | undefined {
   if (!entry.defaultKey) return undefined;
-  const value = savedValue(config, `${entry.section}.${entry.defaultKey}`);
-  return typeof value === 'string' ? value : undefined;
+  return entryNameAt(config, `${entry.section}.${entry.defaultKey}`);
+}
+
+/**
+ * The entry name a reference holds, such as a channel's `mailer` or `mailers.default`, as saved. The listed items hide
+ * any value that equals a secret, so a mailer whose password is its own name, such as `test`, would be referred to as
+ * `[redacted]` and lose its settings. A name is no secret: in that case it is read from the configuration's layers.
+ */
+function entryNameAt(
+  config: AppConfigAccessor,
+  path: string,
+): string | undefined {
+  const value = savedValue(config, path);
+  if (value !== REDACTED) return typeof value === 'string' ? value : undefined;
+  const layers = config.layers?.({ redacted: false });
+  const deployed = layers?.deployment
+    ? layers.deployment.map((source) => source.values).reverse()
+    : [layers?.file];
+  for (const layer of [
+    layers?.env,
+    layers?.store,
+    layers?.overrides,
+    ...deployed,
+    layers?.defaults,
+  ]) {
+    const found = valueAt(layer, path);
+    if (typeof found === 'string') return found;
+  }
+  return undefined;
+}
+
+/** What the listed configuration items show for a value they hide. */
+const REDACTED = '[redacted]';
+
+/** The value at a dotted path of a configuration tree. */
+function valueAt(root: unknown, path: string): unknown {
+  let current = root;
+  for (const part of path.split('.')) {
+    if (!current || typeof current !== 'object') return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return current;
 }
 
 /** The entry a channel's settings live in: the one it names, else the section's default. */
@@ -211,11 +251,12 @@ function referencedEntry(
   entry: ChannelSettingsEntry,
   channel: string,
 ): string | undefined {
-  const value = savedValue(
-    config,
-    `${NOTIFICATION_CHANNELS_PATH}.${channel}.${entry.reference}`,
+  return (
+    entryNameAt(
+      config,
+      `${NOTIFICATION_CHANNELS_PATH}.${channel}.${entry.reference}`,
+    ) ?? defaultEntry(config, entry)
   );
-  return typeof value === 'string' ? value : defaultEntry(config, entry);
 }
 
 /** Request text for the names of what uses an entry. */
