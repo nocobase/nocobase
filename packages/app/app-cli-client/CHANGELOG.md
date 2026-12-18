@@ -1,5 +1,7 @@
 # @nocobase/app-cli-client
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.35
 
 ### Patch Changes

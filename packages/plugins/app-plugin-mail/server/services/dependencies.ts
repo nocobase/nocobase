@@ -20,6 +20,10 @@ export interface MailOutboxPublisher {
 }
 
 export interface DefaultMailServiceDependencies {
+  readonly withProviderLock?: (
+    name: string,
+    save: () => Promise<void>,
+  ) => Promise<void>;
   readonly logger?: MailLogger;
   readonly users?: Pick<UserAdministrationService, 'list'>;
   readonly store: MailStore;

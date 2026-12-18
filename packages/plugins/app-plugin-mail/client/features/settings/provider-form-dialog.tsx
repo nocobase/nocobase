@@ -1,3 +1,4 @@
+import { ApiClientError } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
@@ -17,9 +18,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog.js';
-import { Field, FieldGroup, FieldLabel } from '../../components/ui/field.js';
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from '../../components/ui/field.js';
 import { Input } from '../../components/ui/input.js';
-import { useMailDiscardConfirm } from '../../hooks/use-mail-discard-confirm.js';
+import {
+  useMailDiscardConfirm,
+  useMailLeaveGuard,
+} from '../../hooks/use-mail-discard-confirm.js';
 import { cn } from '../../lib/utils.js';
 import {
   mailErrorMessage,
@@ -34,6 +43,8 @@ import {
   createProviderInput,
   defaultProviderTitle,
   keepsEmptied,
+  PROVIDER_TEXT_MAX_LENGTH,
+  PROVIDER_TITLE_MAX_LENGTH,
   providerFormErrors,
   providerFormValues,
   updateProviderInput,
@@ -52,6 +63,7 @@ export function ProviderFormDialog({
   callbackUrl,
   onClose,
   onSaved,
+  onConflict,
 }: {
   readonly provider?: MailSettingsProvider;
   /** The types the server offers. */
@@ -62,6 +74,8 @@ export function ProviderFormDialog({
   readonly callbackUrl: string;
   readonly onClose: () => void;
   readonly onSaved: () => void;
+  /** Loads the configuration again after someone else changed it first, so saving again goes over theirs. */
+  readonly onConflict: () => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
@@ -81,6 +95,7 @@ export function ProviderFormDialog({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const discard = useMailDiscardConfirm(dirty);
+  const leaveDialog = useMailLeaveGuard(dirty);
   const problems = providerFormErrors(values, { provider, names });
   const errors: ProviderFormErrors = submitted ? problems : {};
   const set = (changes: Partial<ProviderFormValues>) =>
@@ -92,13 +107,19 @@ export function ProviderFormDialog({
     t(`pages.settings.provider.fields.${key}`, { defaultValue });
   const isReadonly = (field: string) =>
     provider?.readonlyFields?.includes(field) ?? false;
+  const lockedHint = t('pages.settings.locked', {
+    defaultValue:
+      'Set by the deployment, so it can only be changed in its configuration.',
+  });
+  // Without a saved secret nobody can connect, so it has to be entered.
+  const secretMissing = provider?.settings.secrets.clientSecret === false;
   const oauth = values.type === 'gmail' || values.type === 'microsoft';
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     // A dialog's form would otherwise also submit a form it is rendered in.
     event.stopPropagation();
-    if (saving) return;
+    if (saving || !dirty) return;
     setSubmitted(true);
     setError(undefined);
     if (Object.keys(problems).length) {
@@ -111,9 +132,16 @@ export function ProviderFormDialog({
       const change = provider
         ? await mail.updateSettingsProvider(
             provider.name,
-            updateProviderInput(values, initial, revision),
+            updateProviderInput(
+              values,
+              initial,
+              revision,
+              provider.readonlyFields,
+            ),
           )
-        : await mail.createSettingsProvider(createProviderInput(values));
+        : await mail.createSettingsProvider(
+            createProviderInput(values, revision),
+          );
       showSaved(
         t('pages.settings.providers.saved', {
           defaultValue: '{{name}} saved',
@@ -129,12 +157,25 @@ export function ProviderFormDialog({
       );
       onSaved();
     } catch (cause) {
-      setError(
-        mailErrorMessage(
-          cause,
-          t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
-        ),
-      );
+      // Somebody else saved first: load theirs and keep the form, so saving again goes over the newest configuration.
+      if (
+        cause instanceof ApiClientError &&
+        cause.reason === 'CONFIG_REVISION_CONFLICT'
+      ) {
+        setError(
+          t('pages.settings.form.conflict', {
+            defaultValue:
+              'Someone else changed the configuration first. It has been loaded again; save once more to apply your changes.',
+          }),
+        );
+        onConflict();
+      } else
+        setError(
+          mailErrorMessage(
+            cause,
+            t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
+          ),
+        );
     } finally {
       setSaving(false);
     }
@@ -148,12 +189,19 @@ export function ProviderFormDialog({
       readonly placeholder?: string;
       readonly secret?: boolean;
       readonly numeric?: boolean;
+      readonly description?: string;
     } = {},
   ): ReactElement => (
     <FormField
+      description={
+        isReadonly(CONFIG_FIELDS[key]) ? lockedHint : options.description
+      }
       error={errors[key]}
       id={`${formId}-${key}`}
       label={title}
+      maxLength={
+        key === 'title' ? PROVIDER_TITLE_MAX_LENGTH : PROVIDER_TEXT_MAX_LENGTH
+      }
       required={options.required}
     >
       <Input
@@ -244,6 +292,13 @@ export function ProviderFormDialog({
                   }))}
                   value={values.type}
                 />
+                {provider ? (
+                  <FieldDescription>
+                    {t('pages.settings.form.typeFixed', {
+                      defaultValue: 'The type cannot be changed once added.',
+                    })}
+                  </FieldDescription>
+                ) : null}
               </Field>
               {text(
                 'title',
@@ -257,13 +312,20 @@ export function ProviderFormDialog({
                   required: true,
                 })}
                 {text('clientSecret', label('clientSecret', 'Client Secret'), {
-                  required: !provider,
+                  required: !provider || secretMissing,
                   secret: true,
-                  placeholder: provider
-                    ? t('pages.settings.form.keepSecret', {
-                        defaultValue: 'Unchanged',
+                  description: secretMissing
+                    ? t('pages.settings.form.errors.secretMissing', {
+                        defaultValue:
+                          'No Client Secret is saved, so members cannot connect. Enter one.',
                       })
                     : undefined,
+                  placeholder:
+                    provider && !secretMissing
+                      ? t('pages.settings.form.keepSecret', {
+                          defaultValue: 'Unchanged',
+                        })
+                      : undefined,
                 })}
                 {values.type === 'microsoft'
                   ? text('tenant', label('tenant', 'Tenant'), {
@@ -291,6 +353,7 @@ export function ProviderFormDialog({
                   id={`${formId}-${protocol}`}
                   isReadonly={isReadonly}
                   key={protocol}
+                  lockedHint={lockedHint}
                   onChange={(next) => set({ [protocol]: next })}
                   protocol={protocol}
                   title={label(protocol, `${protocol.toUpperCase()} server`)}
@@ -370,6 +433,9 @@ export function ProviderFormDialog({
                             ]}
                             value={values.sentCopyMode}
                           />
+                          {isReadonly('sentCopyMode') ? (
+                            <FieldDescription>{lockedHint}</FieldDescription>
+                          ) : null}
                         </Field>
                         {values.sentCopyMode === 'client'
                           ? text(
@@ -394,6 +460,10 @@ export function ProviderFormDialog({
                           defaultValue: 'Verify the server certificate',
                         })}
                       </label>
+                      {isReadonly('imap.rejectUnauthorized') ||
+                      isReadonly('smtp.rejectUnauthorized') ? (
+                        <FieldDescription>{lockedHint}</FieldDescription>
+                      ) : null}
                     </>
                   )}
                 </CollapsibleContent>
@@ -405,11 +475,12 @@ export function ProviderFormDialog({
           <Button disabled={saving} onClick={close} variant='outline'>
             {t('pages.settings.form.cancel', { defaultValue: 'Cancel' })}
           </Button>
-          <Button disabled={saving} form={formId} type='submit'>
+          <Button disabled={saving || !dirty} form={formId} type='submit'>
             {t('pages.settings.form.save', { defaultValue: 'Save' })}
           </Button>
         </DialogFooter>
         {discard.dialog}
+        {leaveDialog}
       </DialogContent>
     </Dialog>
   );
@@ -442,6 +513,7 @@ function ServerFields({
   value,
   errors,
   isReadonly,
+  lockedHint,
   onChange,
 }: {
   readonly id: string;
@@ -450,6 +522,7 @@ function ServerFields({
   readonly value: ProviderServerValues;
   readonly errors: ProviderFormErrors;
   readonly isReadonly: (field: string) => boolean;
+  readonly lockedHint: string;
   readonly onChange: (value: ProviderServerValues) => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -457,9 +530,11 @@ function ServerFields({
   return (
     <div className='grid items-start gap-4 sm:grid-cols-2'>
       <FormField
+        description={isReadonly(`${protocol}.host`) ? lockedHint : undefined}
         error={errors[`${protocol}.host`]}
         id={`${id}-host`}
         label={title}
+        maxLength={PROVIDER_TEXT_MAX_LENGTH}
         required
       >
         <Input
@@ -475,6 +550,7 @@ function ServerFields({
       </FormField>
       <div className='grid grid-cols-2 items-start gap-4'>
         <FormField
+          description={isReadonly(`${protocol}.port`) ? lockedHint : undefined}
           error={errors[`${protocol}.port`]}
           id={`${id}-port`}
           label={t('pages.settings.form.port', { defaultValue: 'Port' })}
@@ -519,6 +595,9 @@ function ServerFields({
             ]}
             value={value.security}
           />
+          {isReadonly(`${protocol}.secure`) ? (
+            <FieldDescription>{lockedHint}</FieldDescription>
+          ) : null}
         </Field>
       </div>
     </div>

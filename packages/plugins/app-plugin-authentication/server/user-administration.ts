@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import type {
   DatabaseConnection,
   FilterBuilder,
+  SortBuilder,
   FilterNode,
   RepositoryPolicy,
 } from '@nocobase/db';
@@ -220,7 +221,13 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     if (input.userIds && input.userIds.length === 0) {
       return { items: [], total: 0, page, pageSize };
     }
-    const userIds = input.userIds;
+    // Large membership lists exceed SQL parameter and expression limits. Intersect
+    // ordered, policy-visible IDs first and bind only the requested page.
+    const members =
+      input.userIds && input.userIds.length > 500
+        ? new Set(input.userIds)
+        : undefined;
+    let userIds = members ? undefined : input.userIds;
     const search = input.search?.trim();
     const kind = input.kind ?? 'person';
     // Read through the Repository rather than the Query API: its `includes`
@@ -259,23 +266,39 @@ class DefaultUserAdministrationService implements UserAdministrationService {
             ]
           : []),
       ]);
-    const total = await users.count({ filter: condition });
+    // `createdAt` alone is not a total order, so a shared timestamp could
+    // drop or repeat a row across pages; `id` breaks the tie.
+    const order = (sort: SortBuilder) => [
+      input.sort
+        ? (input.order ?? (input.sort === 'createdAt' ? 'desc' : 'asc')) ===
+          'desc'
+          ? sort.field(input.sort).desc()
+          : sort.field(input.sort).asc()
+        : sort.field('createdAt').desc(),
+      sort.field('id').asc(),
+    ];
+    let total: number;
+    let offset = (page - 1) * pageSize;
+    if (members) {
+      const ordered = await users.findMany({
+        filter: condition,
+        select: (s) => s.fields('id'),
+        sort: order,
+      });
+      const matches = ordered
+        .map((row) => row.id as string)
+        .filter((id) => members.has(id));
+      total = matches.length;
+      userIds = matches.slice(offset, offset + pageSize);
+      if (!userIds.length) return { items: [], total, page, pageSize };
+      offset = 0;
+    } else total = await users.count({ filter: condition });
     const rows = await users.findMany({
       filter: condition,
       select: (select) => select.fields(...userColumns),
-      // `createdAt` alone is not a total order, so a shared timestamp could
-      // drop or repeat a row across pages; `id` breaks the tie.
-      sort: (sort) => [
-        input.sort
-          ? (input.order ?? (input.sort === 'createdAt' ? 'desc' : 'asc')) ===
-            'desc'
-            ? sort.field(input.sort).desc()
-            : sort.field(input.sort).asc()
-          : sort.field('createdAt').desc(),
-        sort.field('id').asc(),
-      ],
+      sort: order,
       limit: pageSize,
-      offset: (page - 1) * pageSize,
+      offset,
     });
     return {
       items: rows.map((row) => toAdministratedUser(row)),

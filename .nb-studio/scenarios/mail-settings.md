@@ -126,9 +126,19 @@ function: Mail settings and operations
     "permission": true
   },
   {
+    "key": "mail-settings.provider-stale",
+    "title": "An administrator deletes a provider from an outdated settings page",
+    "expected": "The page reports a configuration conflict and the provider remains listed after refresh."
+  },
+  {
     "key": "mail-settings.provider-lock",
     "title": "An administrator tries to delete a saved Provider after deployment locks a setting",
     "expected": "The Provider stays listed without a Delete action. A deletion submitted from a stale page reports that the configuration path cannot be changed."
+  },
+  {
+    "key": "mail-settings.provider-key",
+    "title": "An administrator copies a Provider's configuration key",
+    "expected": "The Provider's details show its configuration key beside its name, type and status, and Copy puts that key on the clipboard."
   },
   {
     "key": "mail-settings.provider-guide",

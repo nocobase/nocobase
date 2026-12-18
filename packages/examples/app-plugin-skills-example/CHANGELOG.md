@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-skills-example
 
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.15
 
 ### Patch Changes

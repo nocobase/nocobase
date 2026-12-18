@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-mail",
   "displayName": "Mail App Plugin",
   "description": "Provides mail sending and resumable mailbox synchronization architecture.",
-  "version": "1.0.0-beta.39",
+  "version": "3.0.0-beta.0",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -11,6 +11,20 @@
   "sideEffects": false,
   "main": "./dist/server/index.js",
   "types": "./dist/server/index.d.ts",
+  "imports": {
+    "#components/*": {
+      "development": "./client/components/*.js",
+      "default": "./client/components/*.js"
+    },
+    "#lib/*": {
+      "development": "./client/lib/*.js",
+      "default": "./client/lib/*.js"
+    },
+    "#hooks/*": {
+      "development": "./client/hooks/*.js",
+      "default": "./client/hooks/*.js"
+    }
+  },
   "exports": {
     ".": {
       "types": "./server/index.ts",
@@ -177,6 +191,20 @@
   },
   "publishConfig": {
     "access": "public",
+    "imports": {
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      }
+    },
     "exports": {
       ".": {
         "types": "./dist/server/index.d.ts",
@@ -241,6 +269,7 @@
     "@base-ui/react": "catalog:",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-api-keys": "workspace:^",
+    "@nocobase/app-plugin-concurrency": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-server": "workspace:^",
@@ -252,15 +281,14 @@
     "@nocobase/service-provider": "workspace:^",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
-    "date-fns": "^4.4.0",
+    "date-fns": "catalog:",
     "lucide-react": "catalog:",
     "react": "^19.0.0",
-    "react-day-picker": "^10.0.1",
+    "react-day-picker": "catalog:",
     "react-dom": "^19.0.0",
     "react-router": "catalog:"
   },
   "dependencies": {
-    "@sinclair/typebox": "catalog:",
     "hono": "catalog:",
     "imapflow": "^2.2.9",
     "mailparser": "^3.9.24",

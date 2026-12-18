@@ -11,7 +11,10 @@ export interface UserScopeCondition {
   readonly params?: unknown;
 }
 
+const resolvedRoles: unique symbol = Symbol('resolvedRoles');
+type RoleCache = Map<string, { available: Set<string>; seen: Set<string> }>;
 export interface UserScopeResolveContext {
+  readonly [resolvedRoles]?: RoleCache;
   /** The caller's transaction, or the application's connection; read through it and never commit or roll it back. */
   readonly connection: DatabaseConnection;
   /**
@@ -129,7 +132,8 @@ const RoleParams = z
   .refine((params) => params.multiple !== false || params.roles.length === 1, {
     path: ['roles'],
     message: 'Choose one role, or set `multiple` to choose several.',
-  });
+  })
+  .transform((params) => ({ ...params, roles: [...new Set(params.roles)] }));
 
 export function createUserScopeService(options: {
   readonly database: DatabaseManager;
@@ -185,11 +189,13 @@ export function createUserScopeService(options: {
         }
         return { type, params: result.data };
       });
+      const cache: RoleCache = new Map();
       const ordered = new Set<string>();
       for (const [index, { type, params }] of parsed.entries()) {
         let ids: readonly string[];
         try {
           ids = await type.resolve(params, {
+            [resolvedRoles]: cache,
             connection,
             ...(resolveOptions.subjectId
               ? { subjectId: resolveOptions.subjectId }
@@ -230,7 +236,7 @@ export function createUserScopeService(options: {
     titleI18nKey: 'userScopes.types.role',
     titleI18nNs: '@nocobase/app-plugin-users',
     params: RoleParams,
-    async resolve(params, { connection }) {
+    async resolve(params, { connection, [resolvedRoles]: cache }) {
       const scope = options.roleScopes.get(params.scope);
       if (!scope)
         throw new UserScopeError(
@@ -238,9 +244,17 @@ export function createUserScopeService(options: {
           `Role scope "${params.scope}" does not exist.`,
           { field: 'params.scope' },
         );
-      const available = new Set(
-        (await scope.options(connection)).map((option) => option.value),
-      );
+      let state = cache?.get(params.scope);
+      if (!state) {
+        state = {
+          available: new Set(
+            (await scope.options(connection)).map((option) => option.value),
+          ),
+          seen: new Set(),
+        };
+        cache?.set(params.scope, state);
+      }
+      const { available, seen } = state;
       const missing = params.roles.findIndex((role) => !available.has(role));
       if (missing >= 0)
         throw new UserScopeError(
@@ -250,9 +264,12 @@ export function createUserScopeService(options: {
         );
       const ids: string[] = [];
       // Appended one by one: a large role would exceed the engine's argument limit as spread arguments.
-      for (const role of params.roles)
+      for (const role of params.roles) {
+        if (seen.has(role)) continue;
+        seen.add(role);
         for (const id of await scope.findUserIds(role, connection))
           ids.push(id);
+      }
       return ids;
     },
   });

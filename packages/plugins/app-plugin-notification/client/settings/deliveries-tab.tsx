@@ -37,6 +37,7 @@ import {
   formatTime,
   requestFailure,
   useNotificationText,
+  type Translate,
 } from '../text.js';
 import {
   DELIVERY_OUTCOMES,
@@ -52,6 +53,7 @@ import {
 import {
   useCanManageNotifications,
   useLoaded,
+  useReportLoading,
   useSettingsApi,
 } from './hooks.js';
 import { useChannelTypeDisplay } from './channel-display.js';
@@ -88,12 +90,150 @@ export interface DeliveriesTabProps {
   readonly channels?: readonly NotificationChannelView[];
   /** The kinds the host already loaded, for their names; loaded here when absent. */
   readonly kinds?: readonly NotificationKindListItem[];
+  /** Told whether the page of the log shown is loading, so the page header's Refresh can show it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }
 
 /** The outcome groups in the order the log offers them: the ones that need someone first. */
 const OUTCOMES: readonly NotificationDeliveryOutcome[] = DELIVERY_OUTCOMES;
 /** The value of the status filter's "All" segment. */
 const ALL = 'all';
+
+interface DeliveryTableMeta {
+  readonly t: Translate;
+  readonly language: string;
+  readonly kindName: (id: string | undefined) => string | undefined;
+  readonly channelTypeName: (entry: NotificationDeliveryLogEntry) => string;
+  readonly onSelect: (id: string | null) => void;
+}
+
+// Kept at module scope so `flexRender` preserves cell component identity across re-renders instead of unmounting cells.
+const DELIVERY_COLUMNS: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
+  {
+    id: 'time',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t('deliveries.columns.time'),
+    cell: ({ row, table }) => {
+      const { language, onSelect } = table.options.meta as DeliveryTableMeta;
+      return (
+        <div className='min-w-24'>
+          <Button
+            variant='link'
+            className='h-auto p-0 text-sm font-normal text-foreground'
+            title={formatTime(row.original.delivery.createdAt, language)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelect(row.original.delivery.id);
+            }}
+          >
+            {formatRelativeTime(row.original.delivery.createdAt, language)}
+          </Button>
+          <p
+            className='max-w-32 truncate font-mono text-xs text-muted-foreground'
+            title={row.original.delivery.notificationId}
+          >
+            {row.original.delivery.notificationId}
+          </p>
+        </div>
+      );
+    },
+  },
+  {
+    id: 'notification',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t(
+        'deliveries.columns.notification',
+      ),
+    cell: ({ row, table }) => {
+      const { t, kindName } = table.options.meta as DeliveryTableMeta;
+      const name = kindName(row.original.kind);
+      return (
+        <div className='min-w-28'>
+          <p className={cn(!name && 'text-muted-foreground')}>
+            {name ?? t('deliveries.directSend')}
+          </p>
+          {!name ? (
+            <p className='text-xs break-all text-muted-foreground'>
+              {row.original.sourceType}
+            </p>
+          ) : null}
+        </div>
+      );
+    },
+  },
+  {
+    id: 'channel',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t('deliveries.columns.channel'),
+    cell: ({ row, table }) => {
+      const { channelTypeName } = table.options.meta as DeliveryTableMeta;
+      return (
+        <div className='min-w-28'>
+          <p>{channelTypeName(row.original)}</p>
+          <code className='text-xs break-all text-muted-foreground'>
+            {row.original.delivery.channelName}
+          </code>
+        </div>
+      );
+    },
+  },
+  {
+    id: 'recipient',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t(
+        'deliveries.columns.recipient',
+      ),
+    cell: ({ row }) => {
+      const { recipientName } = row.original;
+      const key = row.original.delivery.recipientKey;
+      return recipientName ? (
+        <span className='break-all' title={key}>
+          {recipientName}
+        </span>
+      ) : key ? (
+        <span className='font-mono text-xs break-all'>{key}</span>
+      ) : (
+        <span className='text-muted-foreground'>—</span>
+      );
+    },
+  },
+  {
+    id: 'result',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t('deliveries.columns.result'),
+    cell: ({ row }) => {
+      const { status, lastError } = row.original.delivery;
+      return (
+        <div className='min-w-28 space-y-1'>
+          <StatusBadge status={status} />
+          {lastError && status !== 'accepted' ? (
+            <p
+              className={cn(
+                'line-clamp-2 max-w-xs text-xs break-words',
+                status === 'failed'
+                  ? 'text-destructive'
+                  : 'text-(--status-warning)',
+              )}
+              title={lastError.message}
+            >
+              {lastError.message}
+            </p>
+          ) : null}
+        </div>
+      );
+    },
+  },
+  {
+    id: 'attempts',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t(
+        'deliveries.columns.attempts',
+      ),
+    cell: ({ row }) => (
+      <span className='tabular-nums'>{row.original.delivery.attemptCount}</span>
+    ),
+  },
+];
 
 /**
  * The delivery log: one row per channel delivery, filtered by outcome, channel, kind, time and an exact search, paged
@@ -108,6 +248,7 @@ export function DeliveriesTab({
   onChanged,
   channels: givenChannels,
   kinds: givenKinds,
+  onLoadingChange,
 }: DeliveriesTabProps): ReactElement {
   const api = useSettingsApi();
   const { t, text, language } = useNotificationText();
@@ -134,10 +275,11 @@ export function DeliveriesTab({
     ...(span === null ? {} : { from: new Date(now - span).toISOString() }),
   };
   const key = JSON.stringify([query, page, pageSize]);
-  const [loaded, reload] = useLoaded(
+  const [loaded, reload, loading] = useLoaded(
     () => api.deliveries(query, { page, pageSize }),
     key,
   );
+  useReportLoading(onLoadingChange, loading);
   // The last page shown stays, dimmed, while the next one loads, so the table does not jump.
   const [kept, setKept] = useState<NotificationDeliveryPage>();
   if (loaded.state === 'ready' && kept !== loaded.data) setKept(loaded.data);
@@ -200,115 +342,13 @@ export function DeliveriesTab({
   );
   const channelValue = filter.channel ?? 'all';
   const kindValue = filter.kind ?? 'all';
-  const columns: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
-    {
-      id: 'time',
-      header: t('deliveries.columns.time'),
-      cell: ({ row }) => (
-        <div className='min-w-24'>
-          <Button
-            variant='link'
-            className='h-auto p-0 text-sm font-normal text-foreground'
-            title={formatTime(row.original.delivery.createdAt, language)}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSelect(row.original.delivery.id);
-            }}
-          >
-            {formatRelativeTime(row.original.delivery.createdAt, language)}
-          </Button>
-          <p
-            className='max-w-32 truncate font-mono text-xs text-muted-foreground'
-            title={row.original.delivery.notificationId}
-          >
-            {row.original.delivery.notificationId}
-          </p>
-        </div>
-      ),
-    },
-    {
-      id: 'notification',
-      header: t('deliveries.columns.notification'),
-      cell: ({ row }) => {
-        const name = kindName(row.original.kind);
-        return (
-          <div className='min-w-28'>
-            <p className={cn(!name && 'text-muted-foreground')}>
-              {name ?? t('deliveries.directSend')}
-            </p>
-            {!name ? (
-              <p className='text-xs break-all text-muted-foreground'>
-                {row.original.sourceType}
-              </p>
-            ) : null}
-          </div>
-        );
-      },
-    },
-    {
-      id: 'channel',
-      header: t('deliveries.columns.channel'),
-      cell: ({ row }) => (
-        <div className='min-w-28'>
-          <p>{channelTypeName(row.original)}</p>
-          <code className='text-xs break-all text-muted-foreground'>
-            {row.original.delivery.channelName}
-          </code>
-        </div>
-      ),
-    },
-    {
-      id: 'recipient',
-      header: t('deliveries.columns.recipient'),
-      cell: ({ row }) => {
-        const { recipientName } = row.original;
-        const key = row.original.delivery.recipientKey;
-        return recipientName ? (
-          <span className='break-all' title={key}>
-            {recipientName}
-          </span>
-        ) : key ? (
-          <span className='font-mono text-xs break-all'>{key}</span>
-        ) : (
-          <span className='text-muted-foreground'>—</span>
-        );
-      },
-    },
-    {
-      id: 'result',
-      header: t('deliveries.columns.result'),
-      cell: ({ row }) => {
-        const { status, lastError } = row.original.delivery;
-        return (
-          <div className='min-w-28 space-y-1'>
-            <StatusBadge status={status} />
-            {lastError && status !== 'accepted' ? (
-              <p
-                className={cn(
-                  'line-clamp-2 max-w-xs text-xs break-words',
-                  status === 'failed'
-                    ? 'text-destructive'
-                    : 'text-(--status-warning)',
-                )}
-                title={lastError.message}
-              >
-                {lastError.message}
-              </p>
-            ) : null}
-          </div>
-        );
-      },
-    },
-    {
-      id: 'attempts',
-      header: t('deliveries.columns.attempts'),
-      cell: ({ row }) => (
-        <span className='tabular-nums'>
-          {row.original.delivery.attemptCount}
-        </span>
-      ),
-    },
-  ];
+  const tableMeta: DeliveryTableMeta = {
+    t,
+    language,
+    kindName,
+    channelTypeName,
+    onSelect,
+  };
   return (
     <div className='min-w-0 space-y-4'>
       <div
@@ -476,7 +516,8 @@ export function DeliveriesTab({
             <LoadState loaded={loaded} onRetry={reload} />
           ) : null}
           <DataTable
-            columns={columns}
+            columns={DELIVERY_COLUMNS}
+            meta={tableMeta}
             data={shown.data}
             rowCount={total}
             pagination={{ pageIndex: page - 1, pageSize }}

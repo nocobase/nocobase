@@ -87,7 +87,9 @@ const pagesFrFR: MailPagesResource = {
       allResults: 'Tous les résultats',
       detail: 'Détail',
       reason: 'Raison',
-      processed: '{{count}} messages',
+      processed_one: '{{count}} message',
+      processed_other: '{{count}} messages',
+      processed_many: '{{count}} messages',
       subject: 'Objet',
       recipients: 'Destinataires',
       recipientCount: 'Destinataires',
@@ -114,10 +116,14 @@ const pagesFrFR: MailPagesResource = {
       cancel: 'Annuler',
       cc: 'Cc',
       clearSelection: 'Effacer la sélection',
-      confirmArchive: 'Archiver {{count}} messages ?',
+      confirmArchive_one: 'Archiver {{count}} message ?',
+      confirmArchive_other: 'Archiver {{count}} messages ?',
+      confirmArchive_many: 'Archiver {{count}} messages ?',
       confirmDescription:
         'Cela modifie les boîtes des membres et, à la prochaine synchronisation, leurs fournisseurs de messagerie.',
-      confirmMarkRead: 'Marquer {{count}} messages comme lus ?',
+      confirmMarkRead_one: 'Marquer {{count}} message comme lu ?',
+      confirmMarkRead_other: 'Marquer {{count}} messages comme lus ?',
+      confirmMarkRead_many: 'Marquer {{count}} messages comme lus ?',
       download: 'Télécharger {{name}}',
       folder: 'Dossier',
       from: 'De',
@@ -178,6 +184,8 @@ const pagesFrFR: MailPagesResource = {
       off: 'Désactivée',
       clearSearch: 'Effacer la recherche',
       clearFilters: 'Effacer les filtres',
+      locked:
+        'Défini par le déploiement : modifiable uniquement dans sa configuration.',
       noMatches: 'Aucun résultat',
       tabs: {
         providers: 'Fournisseurs',
@@ -286,12 +294,18 @@ const pagesFrFR: MailPagesResource = {
         accounts: 'Comptes connectés',
         settings: 'Paramètres',
         capabilities: 'Fonctionnalités',
+        key: 'Clé de configuration',
+        copyKey: 'Copier la clé de configuration',
         sentCopyServer: 'Enregistrées par le serveur de messagerie',
         sentCopyClient: "Enregistrées par l'application dans {{folder}}",
         noPushTopic:
           'Non défini ; les nouveaux messages sont vérifiés à l’intervalle de synchronisation',
-        quotaPerUser: '{{count}} unités par utilisateur et par minute',
-        quotaPerProject: '{{count}} unités par projet et par minute',
+        quotaPerUser_one: '{{count}} unité par utilisateur et par minute',
+        quotaPerUser_other: '{{count}} unités par utilisateur et par minute',
+        quotaPerUser_many: '{{count}} unités par utilisateur et par minute',
+        quotaPerProject_one: '{{count}} unité par projet et par minute',
+        quotaPerProject_other: '{{count}} unités par projet et par minute',
+        quotaPerProject_many: '{{count}} unités par projet et par minute',
         defaultQuota: 'Valeurs par défaut de Gmail',
         noSettings: "Ce fournisseur n'a aucun paramètre à afficher.",
         fields: {
@@ -438,8 +452,12 @@ const pagesFrFR: MailPagesResource = {
         oauthReturnUrl: 'Page après la connexion',
         oauthReturnUrlEffect:
           'Page affichée aux membres une fois leur boîte connectée.',
-        minutes: '{{count}} minutes',
-        days: '{{count}} jours',
+        minutes_one: '{{count}} minute',
+        minutes_other: '{{count}} minutes',
+        minutes_many: '{{count}} minutes',
+        days_one: '{{count}} jour',
+        days_other: '{{count}} jours',
+        days_many: '{{count}} jours',
         keepForever: 'Conservés indéfiniment',
         minutesUnit: 'minutes',
         messagesUnit: 'messages',
@@ -457,6 +475,10 @@ const pagesFrFR: MailPagesResource = {
         pushGmailTopic:
           '{{name}} nécessite aussi un sujet push, sous Avancé lors de sa modification.',
         pushRegenerate: 'Générer une nouvelle adresse',
+        pushGmailNeedsAddress:
+          "Saisissez une adresse valide ci-dessus pour obtenir l'adresse à saisir dans Google Cloud.",
+        copyPushGmailAddress: "Copier l'adresse de {{name}}",
+        copyPushAddress: "Copier l'adresse qui reçoit les notifications",
         setByEnvironment: "Défini par la variable d'environnement {{name}}",
       },
       change: {
@@ -476,6 +498,9 @@ const pagesFrFR: MailPagesResource = {
         unsaved: 'Modifications non enregistrées',
         cancel: 'Annuler',
         keepSecret: 'Inchangé',
+        conflict:
+          "Quelqu'un d'autre a modifié la configuration avant vous. Elle a été rechargée ; enregistrez de nouveau pour appliquer vos modifications.",
+        typeFixed: "Le type ne peut plus être modifié après l'ajout.",
         advanced: 'Avancé',
         port: 'Port',
         encryption: 'Chiffrement',
@@ -495,6 +520,9 @@ const pagesFrFR: MailPagesResource = {
           https: 'Saisissez une adresse publique commençant par https://.',
           returnPage:
             'Saisissez un chemin tel que /main/me/mail ou une adresse complète.',
+          tooLong: 'Saisissez au plus {{max}} caractères.',
+          secretMissing:
+            "Aucun secret client n'est enregistré : les membres ne peuvent pas se connecter. Saisissez-en un.",
         },
       },
     },

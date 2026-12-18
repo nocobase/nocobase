@@ -16,6 +16,12 @@ import {
   useMailSettings,
 } from '@nocobase/app-plugin-mail/client/mail-settings';
 import { mailProviderNotes } from '../../client/features/settings/model.js';
+import {
+  providerFormErrors,
+  providerFormValues,
+  updateProviderInput,
+} from '../../client/features/settings/provider-form.js';
+import { runtimeForm } from '../../client/features/settings/runtime-form.js';
 import { mailProviderLabel } from '../../client/lib/mail-provider-label.js';
 import locales from '../../client/locales/index.js';
 import { formatMailDateTime } from '../../client/lib/mail-format.js';
@@ -273,6 +279,38 @@ describe('[UI] Mail settings page', () => {
     expect(screen.queryByRole('button', { name: 'Add Provider' })).toBe(null);
   });
 
+  it('shows an editor the configuration key and capabilities read only beside the form', async () => {
+    const user = userEvent.setup();
+    manage([
+      provider({
+        name: 'gmail-sales',
+        title: 'Sales',
+        type: 'gmail',
+        connection: 'oauth',
+        editable: true,
+        settings: { clientId: 'id', secrets: { clientSecret: false } },
+      }),
+    ]);
+    await render();
+    await openMenu(user, 'Sales');
+    await user.click(await screen.findByRole('menuitem', { name: 'View' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Provider configuration',
+    });
+    expect(within(dialog).getByText('Configuration key')).toBeVisible();
+    expect(within(dialog).getByText('gmail-sales')).toBeVisible();
+    expect(
+      within(dialog).getByRole('button', {
+        name: 'Copy the configuration key',
+      }),
+    ).toBeVisible();
+    expect(within(dialog).getByText('Receive')).toBeVisible();
+    // A missing secret is named as the form names it.
+    expect(dialog).toHaveTextContent(
+      'Client Secret is not set, so members cannot connect.',
+    );
+  });
+
   it('adds a Provider once its fields are valid and shows why the server refused it', async () => {
     const user = userEvent.setup();
     manage();
@@ -310,6 +348,7 @@ describe('[UI] Mail settings page', () => {
     await user.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
     expect(mail.createSettingsProvider).toHaveBeenLastCalledWith({
+      revision: '7',
       title: '公司邮箱',
       type: 'imap-smtp',
       imap: {
@@ -368,6 +407,60 @@ describe('[UI] Mail settings page', () => {
     );
   });
 
+  it('keeps the form when someone else changed the configuration first, and saves it over theirs', async () => {
+    const user = userEvent.setup();
+    const sales = provider({
+      name: 'gmail',
+      title: 'Sales',
+      type: 'gmail',
+      connection: 'oauth',
+      editable: true,
+      settings: { clientId: 'id', secrets: { clientSecret: true } },
+    });
+    manage([sales]);
+    mail.updateSettingsProvider
+      .mockRejectedValueOnce(
+        new ApiClientError('conflict', {
+          status: 409,
+          method: 'PATCH',
+          url: '/api/mail/settings/providers/gmail',
+          reason: 'CONFIG_REVISION_CONFLICT',
+        }),
+      )
+      .mockResolvedValue({ ...sales, ...applied });
+    await render();
+    await openMenu(user, 'Sales');
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Provider' });
+    const clientId = within(dialog).getByRole('textbox', {
+      name: /^Client ID/,
+    });
+    await user.type(clientId, '-2');
+    const data = await mail.getSettingsOverview();
+    mail.getSettingsOverview.mockResolvedValue({
+      ...data,
+      configuration: { ...data.configuration, revision: '8' },
+      // A reload answers new objects; the Provider being edited still does not take its own name.
+      providers: [{ ...sales }],
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Someone else changed the configuration first.',
+    );
+    await waitFor(() =>
+      expect(mail.getSettingsOverview).toHaveBeenCalledTimes(3),
+    );
+    expect(clientId).toHaveValue('id-2');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mail.updateSettingsProvider).toHaveBeenLastCalledWith('gmail', {
+        revision: '8',
+        clientId: 'id-2',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  });
+
   it('keeps the fields the deployment sets and says when a change is not in use', async () => {
     const user = userEvent.setup();
     manage([
@@ -399,9 +492,12 @@ describe('[UI] Mail settings page', () => {
     ).toHaveAttribute('aria-disabled', 'true');
     await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit Provider' });
-    expect(
-      within(dialog).getByRole('textbox', { name: /^IMAP server/ }),
-    ).toBeDisabled();
+    const imap = within(dialog).getByRole('textbox', { name: /^IMAP server/ });
+    expect(imap).toBeDisabled();
+    expect(imap.closest('[data-slot="field"]')).toHaveTextContent(
+      'Set by the deployment, so it can only be changed in its configuration.',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
     const smtp = within(dialog).getByRole('textbox', { name: /^SMTP server/ });
     await user.clear(smtp);
     await user.type(smtp, 'smtp.new.com');
@@ -729,7 +825,8 @@ describe('[UI] Mail settings page', () => {
         pushEnabled: { value: true, source: 'environment' },
         pushWebhookUrl: { ...setting(null), editable },
       });
-      expect(unsaved()).toBe(null);
+      // A suggested address is one to save already; a locked one leaves nothing to save.
+      expect(Boolean(unsaved())).toBe(editable);
       await user.click(
         screen.getByRole('button', { name: 'Generate a new address' }),
       );
@@ -743,6 +840,56 @@ describe('[UI] Mail settings page', () => {
       );
     },
   );
+
+  it('saves the suggested push address while the environment keeps push on and the secret is set', async () => {
+    const { user } = await runtimePage({
+      pushEnabled: { value: true, source: 'environment' },
+      pushWebhookUrl: { ...setting(null), editable: true },
+      pushWebhookSecretConfigured: { value: true, source: 'environment' },
+    });
+    expect(pushAddress()).toHaveValue('https://app.example.com/mail/webhooks');
+    await user.click(save());
+    await waitFor(() =>
+      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+        revision: '7',
+        pushWebhookUrl: 'https://app.example.com/mail/webhooks',
+      }),
+    );
+  });
+
+  it('names the Pub/Sub address of each Gmail Provider and keeps the row while the address is missing', async () => {
+    manage([
+      provider({ name: 'gmail', title: 'Sales', type: 'gmail' }),
+      provider({ name: 'gmail-support', title: 'Support', type: 'gmail' }),
+    ]);
+    const data = await mail.getSettingsOverview();
+    mail.getSettingsOverview.mockResolvedValue({
+      ...data,
+      runtime: {
+        ...data.runtime,
+        oauthCallbackUrl: setting('http://localhost/mail/oauth/callback'),
+      },
+    });
+    await render('/?tab=runtime');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('switch'));
+    // Without an HTTPS address there is nothing to copy yet, but the row says what is missing.
+    expect(
+      screen.getByText(
+        'Enter a valid address above to get the address for Google Cloud.',
+      ),
+    ).toBeVisible();
+    await user.type(pushAddress(), 'https://mail.acme.com/hooks');
+    expect(
+      screen.getByRole('button', { name: 'Copy the address for Sales' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Copy the address for Support' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/\/gmail\/gmail-support\/[0-9a-f]{48}$/u),
+    ).toBeVisible();
+  });
 
   it('says when the emptied page after connecting returns to config.yml', async () => {
     const { user, toasts, data } = await runtimePage();
@@ -831,8 +978,17 @@ describe('[UI] Mail settings page', () => {
   });
 
   it('shows the runtime settings as text where they cannot be changed', async () => {
+    mail.getSettingsOverview.mockResolvedValue({
+      ...overview,
+      runtime: {
+        ...overview.runtime,
+        pushWebhookUrl: setting('https://mail.acme.com/hooks'),
+        pushWebhookSecretConfigured: setting(true),
+      },
+    });
     await render('/?tab=runtime');
     expect(await screen.findByText('5 minutes')).toBeVisible();
+    expect(screen.getByText('https://mail.acme.com/hooks')).toBeVisible();
     expect(screen.queryByRole('textbox')).toBe(null);
     expect(screen.queryByRole('switch')).toBe(null);
     expect(
@@ -908,6 +1064,9 @@ describe('[UI] Mail settings page', () => {
       },
     ]);
     await render('/?tab=accounts');
+    expect(await screen.findAllByText('lina@example.com')).not.toHaveLength(0);
+    // Every member's accounts are loaded only for the logs, which name them.
+    expect(mail.listManagedAccounts).not.toHaveBeenCalled();
 
     // The table and its phone cards are both in the document; CSS shows one of them.
     fireEvent.click(
@@ -919,6 +1078,7 @@ describe('[UI] Mail settings page', () => {
     );
     const chip = await screen.findByText('Account: lina@example.com');
     expect(chip).toBeVisible();
+    expect(mail.listManagedAccounts).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       expect(mail.listManagedSyncRunsPage).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -1034,6 +1194,45 @@ describe('[UI] Mail settings page', () => {
     expect(await banner()).not.toHaveTextContent(syncs);
   });
 
+  it('shows the synchronization a retry starts, after the time the tab opened', async () => {
+    mail.listManagedSyncRunsPage.mockResolvedValue({
+      items: [
+        {
+          id: 'run-1',
+          accountId: 'account-lina',
+          status: 'failed',
+          mode: 'incremental',
+          canRetry: true,
+          processedMessages: 0,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+      total: 1,
+    });
+    mail.retryManagedSyncRun.mockResolvedValue({});
+    await render('/?tab=syncRuns');
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: 'Retry' }))[0]!,
+    );
+    // The banner counts failures without an end; the log's window ends at `to`.
+    const ends = () =>
+      mail.listManagedSyncRunsPage.mock.calls
+        .map(([request]) => request.to)
+        .filter(Boolean);
+    const before = ends().at(-1);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Retry',
+      }),
+    );
+    await waitFor(() =>
+      expect(mail.retryManagedSyncRun).toHaveBeenCalledWith('run-1'),
+    );
+    await waitFor(() => expect(ends().at(-1) > before).toBe(true));
+  });
+
   it('asks before retrying another member’s send and warns of a duplicate when its result is unknown', async () => {
     mail.listManagedSubmissionsPage.mockResolvedValue({
       items: [
@@ -1108,5 +1307,127 @@ describe('Provider notes and dates', () => {
     } finally {
       document.documentElement.lang = '';
     }
+  });
+});
+
+describe('Settings forms', () => {
+  const runtime: MailSettingsOverview['runtime'] = {
+    ...overview.runtime,
+    pushEnabled: { ...setting(false), editable: true },
+    pushWebhookUrl: { ...setting(null), editable: true },
+    pushWebhookSecretConfigured: { ...setting(true), editable: true },
+    oauthReturnUrl: { ...setting('/main/me/mail'), editable: true },
+  };
+
+  it.each([
+    ['https://mail.acme.com/hooks', true],
+    ['https://user:secret@mail.acme.com/hooks', false],
+    ['https://user@mail.acme.com/hooks', false],
+    [`https://mail.acme.com/${'a'.repeat(2048)}`, false],
+  ])('accepts %s as the push address: %j', (address, valid) => {
+    const form = runtimeForm(runtime, {
+      pushEnabled: true,
+      pushWebhookUrl: address,
+    });
+    expect(form.invalid.has('pushWebhookUrl')).toBe(!valid);
+  });
+
+  it.each([
+    ['/main/inbox', true],
+    ['https://mail.acme.com/inbox', true],
+    ['//evil.example.com', false],
+    ['/\\evil.example.com', false],
+    ['/main\\inbox', false],
+    ['https://', false],
+    ['https:///inbox', false],
+    ['javascript:alert(1)', false],
+    ['/main/inbox#top', false],
+    [`/${'a'.repeat(2048)}`, false],
+  ])('accepts %s as the page after connecting: %j', (page, valid) => {
+    const form = runtimeForm(runtime, { oauthReturnUrl: page });
+    expect(form.invalid.has('oauthReturnUrl')).toBe(!valid);
+  });
+
+  const gmail = (secrets: Record<string, boolean>, readonlyFields?: string[]) =>
+    provider({
+      name: 'gmail',
+      type: 'gmail',
+      connection: 'oauth',
+      editable: true,
+      settings: { clientId: 'id', secrets },
+      ...(readonlyFields ? { readonlyFields } : {}),
+    });
+  const types = [{ type: 'gmail', label: 'Gmail' }];
+  const errorsOf = (
+    saved: Provider,
+    changes: Partial<ReturnType<typeof providerFormValues>>,
+  ) =>
+    providerFormErrors(
+      { ...providerFormValues(saved, types, () => ''), ...changes },
+      { provider: saved, names: [] },
+    );
+
+  it.each([
+    [
+      'a name over 64 characters',
+      {},
+      { title: 'a'.repeat(65) },
+      'title',
+      'tooLong',
+    ],
+    [
+      'a Client ID over 2048 characters',
+      {},
+      { clientId: 'a'.repeat(2049) },
+      'clientId',
+      'tooLong',
+    ],
+    [
+      'a new secret of spaces only',
+      {},
+      { clientSecret: '   ' },
+      'clientSecret',
+      'required',
+    ],
+    [
+      'no secret where none is saved',
+      { clientSecret: false },
+      {},
+      'clientSecret',
+      'secretMissing',
+    ],
+  ] as const)('refuses %s', (_case, secrets, changes, field, error) => {
+    expect(
+      errorsOf(gmail({ clientSecret: true, ...secrets }), changes)[field],
+    ).toBe(error);
+  });
+
+  it('asks for no secret the deployment sets', () => {
+    expect(
+      errorsOf(gmail({ clientSecret: false }, ['clientSecret']), {}),
+    ).toEqual({});
+  });
+
+  it('never sends a Sent folder the deployment locks when who saves sent copies changes', () => {
+    const saved = provider({
+      editable: true,
+      readonlyFields: ['sentFolder'],
+      settings: {
+        imap: { host: 'imap.acme.com', port: 993, secure: true },
+        smtp: { host: 'smtp.acme.com', port: 465, secure: true },
+        sentCopyMode: 'client',
+        sentFolder: 'Sent',
+        secrets: {},
+      },
+    });
+    const initial = providerFormValues(saved, [], () => '');
+    expect(
+      updateProviderInput(
+        { ...initial, sentCopyMode: 'server' },
+        initial,
+        '7',
+        saved.readonlyFields,
+      ),
+    ).toEqual({ revision: '7', sentCopyMode: 'server' });
   });
 });

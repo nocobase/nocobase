@@ -160,6 +160,7 @@ export class MailAttachmentsStore {
         .query()
         .selectFrom<SubmissionRow>('mailSubmissions')
         .select(['id', 'requestedBy', 'composeInput'])
+        .where('status', 'in', ['pending', 'submitting'])
         .where('requestedBy', 'in', [...new Set(candidates.values())]);
       if (afterId) query = query.where('id', '>', afterId);
       const submissions = await query
@@ -182,12 +183,18 @@ export class MailAttachmentsStore {
 
   public async deleteOutboundAttachment(
     attachmentId: string,
+    now: string,
+    remove: () => Promise<void>,
   ): Promise<boolean> {
-    const result = await this.database
-      .query()
-      .deleteFrom<OutboundAttachmentRow>('mailOutboundAttachments')
-      .where('id', '=', attachmentId)
-      .execute();
-    return result.deletedCount === 1;
+    return this.database.transaction(async ({ query }) => {
+      const result = await query
+        .deleteFrom<OutboundAttachmentRow>('mailOutboundAttachments')
+        .where('id', '=', attachmentId)
+        .where('expiresAt', '<=', now)
+        .execute();
+      if (result.deletedCount !== 1) return false;
+      await remove();
+      return true;
+    });
   }
 }

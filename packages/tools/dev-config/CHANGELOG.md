@@ -1,5 +1,7 @@
 # @nocobase/dev-config
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.30
 
 ### Minor Changes

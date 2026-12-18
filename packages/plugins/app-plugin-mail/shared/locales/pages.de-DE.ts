@@ -87,7 +87,8 @@ const pagesDeDE: MailPagesResource = {
       allResults: 'Alle Ergebnisse',
       detail: 'Details',
       reason: 'Grund',
-      processed: '{{count}} Nachrichten',
+      processed_one: '{{count}} Nachricht',
+      processed_other: '{{count}} Nachrichten',
       subject: 'Betreff',
       recipients: 'Empfänger',
       recipientCount: 'Empfänger',
@@ -114,10 +115,12 @@ const pagesDeDE: MailPagesResource = {
       cancel: 'Abbrechen',
       cc: 'Cc',
       clearSelection: 'Auswahl aufheben',
-      confirmArchive: '{{count}} Nachrichten archivieren?',
+      confirmArchive_one: '{{count}} Nachricht archivieren?',
+      confirmArchive_other: '{{count}} Nachrichten archivieren?',
       confirmDescription:
         'Dies ändert die Postfächer der Mitglieder und bei der nächsten Synchronisierung auch ihre E-Mail-Anbieter.',
-      confirmMarkRead: '{{count}} Nachrichten als gelesen markieren?',
+      confirmMarkRead_one: '{{count}} Nachricht als gelesen markieren?',
+      confirmMarkRead_other: '{{count}} Nachrichten als gelesen markieren?',
       download: '{{name}} herunterladen',
       folder: 'Ordner',
       from: 'Von',
@@ -178,6 +181,8 @@ const pagesDeDE: MailPagesResource = {
       off: 'Aus',
       clearSearch: 'Suche löschen',
       clearFilters: 'Filter zurücksetzen',
+      locked:
+        'Von der Bereitstellung festgelegt und nur in deren Konfiguration änderbar.',
       noMatches: 'Keine Treffer',
       tabs: {
         providers: 'Anbieter',
@@ -271,12 +276,16 @@ const pagesDeDE: MailPagesResource = {
         accounts: 'Verbundene Konten',
         settings: 'Einstellungen',
         capabilities: 'Funktionen',
+        key: 'Konfigurationsschlüssel',
+        copyKey: 'Konfigurationsschlüssel kopieren',
         sentCopyServer: 'Vom Mailserver gespeichert',
         sentCopyClient: 'Von der Anwendung in {{folder}} gespeichert',
         noPushTopic:
           'Nicht festgelegt; neue E-Mails werden im Synchronisierungsintervall abgerufen',
-        quotaPerUser: '{{count}} Einheiten pro Benutzer und Minute',
-        quotaPerProject: '{{count}} Einheiten pro Projekt und Minute',
+        quotaPerUser_one: '{{count}} Einheit pro Benutzer und Minute',
+        quotaPerUser_other: '{{count}} Einheiten pro Benutzer und Minute',
+        quotaPerProject_one: '{{count}} Einheit pro Projekt und Minute',
+        quotaPerProject_other: '{{count}} Einheiten pro Projekt und Minute',
         defaultQuota: 'Gmail-Standardwerte',
         noSettings:
           'Für diesen Anbieter gibt es keine anzuzeigenden Einstellungen.',
@@ -424,8 +433,10 @@ const pagesDeDE: MailPagesResource = {
         oauthReturnUrl: 'Seite nach dem Verbinden',
         oauthReturnUrlEffect:
           'Wohin Mitglieder nach dem Verbinden eines Postfachs gelangen.',
-        minutes: '{{count}} Minuten',
-        days: '{{count}} Tage',
+        minutes_one: '{{count}} Minute',
+        minutes_other: '{{count}} Minuten',
+        days_one: '{{count}} Tag',
+        days_other: '{{count}} Tage',
         keepForever: 'Unbegrenzt aufbewahrt',
         minutesUnit: 'Minuten',
         messagesUnit: 'Nachrichten',
@@ -443,6 +454,11 @@ const pagesDeDE: MailPagesResource = {
         pushGmailTopic:
           '{{name}} benötigt außerdem ein Push-Thema unter „Erweitert“ beim Bearbeiten.',
         pushRegenerate: 'Neue Adresse erzeugen',
+        pushGmailNeedsAddress:
+          'Geben Sie oben eine gültige Adresse ein, um die Adresse für Google Cloud zu erhalten.',
+        copyPushGmailAddress: 'Adresse für {{name}} kopieren',
+        copyPushAddress:
+          'Adresse kopieren, die die Benachrichtigungen empfängt',
         setByEnvironment: 'Durch die Umgebungsvariable {{name}} festgelegt',
       },
       change: {
@@ -461,6 +477,10 @@ const pagesDeDE: MailPagesResource = {
         unsaved: 'Nicht gespeicherte Änderungen',
         cancel: 'Abbrechen',
         keepSecret: 'Unverändert',
+        conflict:
+          'Jemand anderes hat die Konfiguration zuerst geändert. Sie wurde neu geladen; speichern Sie erneut, um Ihre Änderungen zu übernehmen.',
+        typeFixed:
+          'Der Typ kann nach dem Hinzufügen nicht mehr geändert werden.',
         advanced: 'Erweitert',
         port: 'Port',
         encryption: 'Verschlüsselung',
@@ -481,6 +501,9 @@ const pagesDeDE: MailPagesResource = {
             'Geben Sie eine öffentliche Adresse ein, die mit https:// beginnt.',
           returnPage:
             'Geben Sie einen Pfad wie /main/me/mail oder eine vollständige Adresse ein.',
+          tooLong: 'Geben Sie höchstens {{max}} Zeichen ein.',
+          secretMissing:
+            'Es ist kein Client-Secret gespeichert, daher können Mitglieder keine Verbindung herstellen. Geben Sie eines ein.',
         },
       },
     },

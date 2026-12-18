@@ -155,8 +155,23 @@ describe('mail queries', () => {
       },
       { ...message('native'), providerConversationId: 'native-thread' },
       message('no-headers'),
-    ])
-      await store.saveMessage(accountId, item);
+    ]) {
+      const saved = await store.saveMessage(accountId, item);
+      const current = await database
+        .query()
+        .selectFrom('mailMessages')
+        .select('references')
+        .where('id', '=', saved.id)
+        .executeTakeFirst();
+      expect(current?.references).toEqual(item.references ?? []);
+      // The immutable September migration ran before Mail started writing native arrays.
+      await database
+        .query()
+        .updateTable('mailMessages')
+        .set({ references: JSON.stringify(item.references ?? []) })
+        .where('id', '=', saved.id)
+        .execute();
+    }
     await database
       .query()
       .updateTable('mailMessages')

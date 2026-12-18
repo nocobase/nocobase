@@ -171,13 +171,13 @@ export function MailGuideDialog({
         <DialogHeader>
           <DialogTitle>
             {t('pages.settings.guide.title', {
-              defaultValue: 'How to add or change Providers',
+              defaultValue: 'Configure in config.yml',
             })}
           </DialogTitle>
           <DialogDescription>
             {t('pages.settings.guide.description', {
               defaultValue:
-                'Providers and the runtime configuration are kept only in config.yml and take effect after the application restarts.',
+                'Settings written in config.yml take effect after the application restarts.',
             })}
           </DialogDescription>
         </DialogHeader>

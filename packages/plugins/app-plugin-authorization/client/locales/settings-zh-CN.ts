@@ -306,6 +306,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     add: '添加',
     addNamed: '添加 {{name}}',
     added: '已添加',
+    required: '必填',
   },
   unnamedPage: '未命名页面（{{path}}）',
   keyConflict: '此角色标识已被使用。',

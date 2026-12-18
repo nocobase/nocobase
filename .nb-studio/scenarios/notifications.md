@@ -97,6 +97,11 @@ function: Notification delivery and inbox
     "permission": true
   },
   {
+    "key": "notifications.settings-refresh",
+    "title": "An administrator refreshes the notification settings while the server fails once",
+    "expected": "Refresh is the last icon button in the page header, after Add channel or Add notification template, with a \"Refresh\" tooltip on hover and keyboard focus; while the refresh runs its icon spins and further presses do nothing. When the server fails, the page shows its usual load error and Refresh can be pressed again."
+  },
+  {
     "key": "notifications.channel-attention",
     "title": "An administrator finds the channels that need fixing",
     "expected": "A DingTalk channel without a signing secret and an SMS channel without a source of phone numbers show Needs attention in the table; their edit dialog lists each problem with how to fix it, and the SMS channel's Test action is unavailable with that reason."

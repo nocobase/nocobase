@@ -179,23 +179,18 @@ export class DatabaseMailCredentialVault implements MailCredentialVault {
     const pending = (async () => {
       const latest = await this.get<T>(reference);
       if (isFresh(latest)) return latest;
-      return this.refreshWithLease(reference, isFresh, refresh, signal);
-    })();
+      return this.refreshWithLease(reference, isFresh, refresh);
+    })().finally(() => {
+      this.refreshes.delete(reference);
+    });
     this.refreshes.set(reference, pending);
-    try {
-      return await pending;
-    } finally {
-      if (this.refreshes.get(reference) === pending) {
-        this.refreshes.delete(reference);
-      }
-    }
+    return waitForPromise(pending, signal);
   }
 
   private async refreshWithLease<T>(
     reference: string,
     isFresh: (value: T) => boolean,
     refresh: (value: T, signal?: AbortSignal) => Promise<T>,
-    signal?: AbortSignal,
   ): Promise<T> {
     const timeoutController = new AbortController();
     const timeout = setTimeout(
@@ -205,9 +200,7 @@ export class DatabaseMailCredentialVault implements MailCredentialVault {
         ),
       this.refreshTimeoutMs,
     );
-    const refreshSignal = signal
-      ? AbortSignal.any([signal, timeoutController.signal])
-      : timeoutController.signal;
+    const refreshSignal = timeoutController.signal;
     const leaseToken = randomUUID();
     try {
       while (true) {
@@ -250,24 +243,18 @@ export class DatabaseMailCredentialVault implements MailCredentialVault {
             refreshSignal,
             heartbeatController.signal,
           ]);
-          let heartbeatError: Error | undefined;
+
           const heartbeat = this.maintainRefreshLease(
             reference,
             leaseToken,
             heartbeatSignal,
-          ).catch((error: unknown) => {
-            heartbeatError =
-              error instanceof Error
-                ? error
-                : new Error('Mail credential refresh lease renewal failed.');
-          });
+          ).catch(() => undefined);
           try {
             const next = await waitForPromise(
               refresh(claimedCurrent, refreshSignal),
               refreshSignal,
             );
-            throwIfAborted(refreshSignal);
-            if (heartbeatError) throw heartbeatError;
+            // Always attempt to save rotated credentials. The conditional write fences a lost lease.
             const saved = await this.database
               .query()
               .updateTable<CredentialRow>('mailCredentials')

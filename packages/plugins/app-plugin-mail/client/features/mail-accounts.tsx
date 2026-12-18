@@ -12,7 +12,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -132,9 +132,29 @@ export function MailAccountsView({
   // A failed connection is told inside the connect drawer only, where it was started.
   const [connectError, setConnectError] = useState<string>();
   const [connectFooter, setConnectFooter] = useState<HTMLElement | null>(null);
-  const [authorizationNotice, setAuthorizationNotice] = useState(
-    readAuthorizationNotice,
+  // What an OAuth Provider's return address says, read once: the address is cleaned at once, so a reload or a shared
+  // link does not tell of the connection again.
+  const [searchParams, setSearchParams] = useSearchParams();
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
+  const [authorizationReturn] = useState(() =>
+    readAuthorizationReturn(searchParams),
   );
+  const [authorizationNotice, setAuthorizationNotice] = useState(
+    authorizationReturn.notice,
+  );
+  // Through the router, so a later change of its query, such as switching tabs, cannot copy the parameters back.
+  const returnedFromAuthorization = authorizationReturn.present;
+  useEffect(() => {
+    if (!returnedFromAuthorization) return;
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const name of AUTHORIZATION_RETURN_PARAMS) next.delete(name);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [returnedFromAuthorization, setSearchParams]);
   const mailHref = useMailPageHref('mail');
   const settingsHref = useMailPageHref('mailSettings');
   const { can: canReadSettings } = useCan(MAIL_ACCESS.settingsRead);
@@ -178,7 +198,7 @@ export function MailAccountsView({
   );
   useEffect(() => {
     if (!offerFolderSelection || loading) return;
-    const connectedId = readAuthorizedAccountId();
+    const connectedId = authorizationReturn.accountId;
     const waiting = accounts.find(
       (account) =>
         account.id === connectedId &&
@@ -189,7 +209,7 @@ export function MailAccountsView({
       setOfferFolderSelection(false);
       if (waiting) setFolderAccount(waiting);
     });
-  }, [accounts, loading, offerFolderSelection]);
+  }, [accounts, authorizationReturn, loading, offerFolderSelection]);
 
   const syncRefresh = useRealtimeRefresh(
     MAIL_REALTIME_TOPIC,
@@ -903,7 +923,7 @@ export function MailAccountsView({
                   setShowConnector(false);
                   refresh();
                 }}
-                receivedAfter={toSyncDate(policy.receivedAfter)}
+                receivedAfter={toSyncDay(policy.receivedAfter)}
                 providers={providers}
               />
             )}
@@ -1296,22 +1316,28 @@ function matchesProvider(
   );
 }
 
-function readAuthorizationNotice(): 'success' | 'failure' | undefined {
-  const value = new URL(window.location.href).searchParams.get(
-    'mailAuthorization',
-  );
-  return value === 'success' || value === 'failure' ? value : undefined;
+/** The parameters an OAuth Provider's return address carries. */
+const AUTHORIZATION_RETURN_PARAMS = ['mailAuthorization', 'mailAccountId'];
+
+/** Whether the OAuth Provider connected an account, and which one, as its return address tells. */
+function readAuthorizationReturn(params: URLSearchParams): {
+  readonly present: boolean;
+  readonly notice?: 'success' | 'failure';
+  readonly accountId?: string;
+} {
+  const value = params.get('mailAuthorization');
+  return {
+    present: AUTHORIZATION_RETURN_PARAMS.some((name) => params.has(name)),
+    notice: value === 'success' || value === 'failure' ? value : undefined,
+    accountId: params.get('mailAccountId') ?? undefined,
+  };
 }
 
-/** The account an OAuth Provider connected, named by the return URL. */
-function readAuthorizedAccountId(): string | undefined {
-  return (
-    new URL(window.location.href).searchParams.get('mailAccountId') ?? undefined
-  );
+/** The chosen first day to synchronize, `YYYY-MM-DD`, or a month ago when none is chosen. */
+function toSyncDay(value?: string): string {
+  return value || mailSyncDateMonthsAgo(1);
 }
 
 function toSyncDate(value?: string): string {
-  return new Date(
-    `${value ?? mailSyncDateMonthsAgo(1)}T00:00:00Z`,
-  ).toISOString();
+  return new Date(`${toSyncDay(value)}T00:00:00Z`).toISOString();
 }

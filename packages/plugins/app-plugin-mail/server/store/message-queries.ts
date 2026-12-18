@@ -1,3 +1,4 @@
+import { chunks } from './serialization.js';
 import { toSubmissionView } from '../views.js';
 import { fromSubmissionRow } from './mappers.js';
 import type { SubmissionRow } from './rows.js';
@@ -34,31 +35,35 @@ export async function countMessageConversations(
   // The conversation detail view includes every non-draft message in a Provider
   // conversation, so its badge must not be narrowed by the current mailbox
   // folder, search, unread, or starred filters.
-  if (conversationIds.length > 0) {
-    const conversationCountRows = await query
-      .selectFrom<MessageRow>('mailMessages')
-      .select(['mailMessages.accountId', 'mailMessages.providerConversationId'])
-      .select(({ fn }) => [fn.count<number>('mailMessages.id').as('count')])
-      .where('mailMessages.accountId', 'in', accountIds)
-      .where('mailMessages.providerConversationId', 'in', conversationIds)
-      .where('mailMessages.draft', '=', false)
-      .groupBy([
-        'mailMessages.accountId',
-        'mailMessages.providerConversationId',
-      ])
-      .execute<{
-        readonly accountId: string;
-        readonly providerConversationId: string;
-        readonly count: number | string;
-      }>();
+  for (const accounts of chunks(accountIds, 200))
+    for (const conversations of chunks(conversationIds, 200)) {
+      const conversationCountRows = await query
+        .selectFrom<MessageRow>('mailMessages')
+        .select([
+          'mailMessages.accountId',
+          'mailMessages.providerConversationId',
+        ])
+        .select(({ fn }) => [fn.count<number>('mailMessages.id').as('count')])
+        .where('mailMessages.accountId', 'in', accounts)
+        .where('mailMessages.providerConversationId', 'in', conversations)
+        .where('mailMessages.draft', '=', false)
+        .groupBy([
+          'mailMessages.accountId',
+          'mailMessages.providerConversationId',
+        ])
+        .execute<{
+          readonly accountId: string;
+          readonly providerConversationId: string;
+          readonly count: number | string;
+        }>();
 
-    for (const row of conversationCountRows) {
-      counts.set(
-        conversationGroupKey(row.accountId, row.providerConversationId),
-        Number(row.count),
-      );
+      for (const row of conversationCountRows) {
+        counts.set(
+          conversationGroupKey(row.accountId, row.providerConversationId),
+          Number(row.count),
+        );
+      }
     }
-  }
 
   return counts;
 }
@@ -75,6 +80,12 @@ export async function loadMailMessages(
   rows: readonly MessageRow[],
 ): Promise<MailMessage[]> {
   if (rows.length === 0) return [];
+  if (rows.length > 200) {
+    const results: MailMessage[] = [];
+    for (const batch of chunks(rows, 200))
+      results.push(...(await loadMailMessages(query, batch)));
+    return results;
+  }
   const relations = await loadMessageRelations(query, rows);
   const states = await query
     .selectFrom('mailDraftStates')
@@ -115,6 +126,12 @@ export async function loadMailMessageSummaries(
   query: QueryAdapter,
   rows: readonly MessageRow[],
 ): Promise<MailMessageSummary[]> {
+  if (rows.length > 200) {
+    const results: MailMessageSummary[] = [];
+    for (const batch of chunks(rows, 200))
+      results.push(...(await loadMailMessageSummaries(query, batch)));
+    return results;
+  }
   if (rows.length === 0) return [];
   const relations = await loadMessageRelations(query, rows);
   return rows.map((row) => ({

@@ -5366,6 +5366,9 @@ importers:
       '@nocobase/app-plugin-authorization':
         specifier: workspace:^
         version: link:../app-plugin-authorization
+      '@nocobase/app-plugin-concurrency':
+        specifier: workspace:^
+        version: link:../app-plugin-concurrency
       '@nocobase/app-server':
         specifier: workspace:^
         version: link:../../app/app-server
@@ -5387,9 +5390,6 @@ importers:
       '@nocobase/service-provider':
         specifier: workspace:^
         version: link:../../libs/service-provider
-      '@sinclair/typebox':
-        specifier: 'catalog:'
-        version: 0.34.52
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -5397,7 +5397,7 @@ importers:
         specifier: 'catalog:'
         version: 0.4.0
       date-fns:
-        specifier: ^4.4.0
+        specifier: 'catalog:'
         version: 4.4.0
       hono:
         specifier: 'catalog:'
@@ -5415,7 +5415,7 @@ importers:
         specifier: ^10.1.4
         version: 10.5.0
       react-day-picker:
-        specifier: ^10.0.1
+        specifier: 'catalog:'
         version: 10.0.1(@types/react@19.2.18)(react@19.2.8)
       zod:
         specifier: 'catalog:'

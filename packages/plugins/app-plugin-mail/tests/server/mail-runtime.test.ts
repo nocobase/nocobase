@@ -83,6 +83,66 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
   let executor: InlineJobExecutor | undefined;
   let runtime: MailRuntime | undefined;
 
+  it('does not remove a renewed upload from a stale cleanup page', async () => {
+    const id = randomUUID();
+    const remove = vi.fn(async () => {});
+    await store.createOutboundAttachment({
+      id,
+      userId: 'user-1',
+      disk: 'local',
+      key: id,
+      fileName: 'a',
+      contentType: 'text/plain',
+      size: 1,
+      createdAt: '2000-01-01T00:00:00.000Z',
+      expiresAt: '2000-01-02T00:00:00.000Z',
+    });
+    const now = new Date().toISOString();
+    expect(await store.listExpiredOutboundAttachments(now, 100)).toHaveLength(
+      1,
+    );
+    await store.extendOutboundAttachments(
+      'user-1',
+      [id],
+      '2099-01-01T00:00:00.000Z',
+    );
+    expect(await store.deleteOutboundAttachment(id, now, remove)).toBe(false);
+    expect(remove).not.toHaveBeenCalled();
+  });
+  it('stores structured submission content once and fences recovery by account and lease', async () => {
+    const id = randomUUID();
+    await store.createSubmission(
+      { id, accountId: ACCOUNT_ID, status: 'pending' },
+      id,
+      id,
+      'user-1',
+      {
+        accountId: ACCOUNT_ID,
+        idempotencyKey: id,
+        identityId: id,
+        to: [],
+        subject: 'a',
+        text: 'x'.repeat(5000),
+      },
+    );
+    const row = await database
+      .query()
+      .selectFrom('mailSubmissions')
+      .select('composeInput')
+      .where('id', '=', id)
+      .executeTakeFirst();
+    expect(row?.composeInput).toMatchObject({ text: 'x'.repeat(5000) });
+    const now = new Date().toISOString();
+    expect(await store.claimSubmission(id, id, now)).toBe(true);
+    expect(await store.renewSubmissionLease(id, randomUUID(), now)).toBe(false);
+    expect(
+      await store.renewSubmissionLease(id, id, '2099-01-01T00:00:00.000Z'),
+    ).toBe(true);
+    expect(await store.recoverExpiredSubmissions(now)).toBe(0);
+    await store.renewSubmissionLease(id, id, now);
+    await store.markAccountRemoving(ACCOUNT_ID, 'user-1');
+    expect(await store.recoverExpiredSubmissions(now)).toBe(0);
+  });
   beforeEach(async () => {
     database = await createMailTestDatabase();
     store = createDatabaseMailStore(database);
@@ -1311,6 +1371,48 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     );
   });
 
+  it('keeps a slow send leased until the provider returns and stops renewing on acceptance', async () => {
+    vi.useFakeTimers({ now: new Date() });
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const service = new DefaultMailService({
+      store,
+      adapters: resolver({
+        ...baseAdapter(),
+        sendMessage: async () => {
+          entered.resolve();
+          await release.promise;
+          return { status: 'accepted', providerMessageId: 'slow-send' };
+        },
+      }),
+    });
+    const renew = vi.spyOn(store, 'renewSubmissionLease');
+    const sending = service.sendMessage(
+      { actorId: 'user-1' },
+      {
+        accountId: ACCOUNT_ID,
+        identityId: IDENTITY_ID,
+        to: [{ address: 'recipient@example.com' }],
+        subject: 'Slow',
+        text: 'Body',
+        idempotencyKey: 'slow-send',
+      },
+    );
+    await entered.promise;
+    await vi.advanceTimersByTimeAsync(40000);
+    expect(renew).toHaveBeenCalledOnce();
+    await renew.mock.results[0].value;
+    expect(
+      await store.recoverExpiredSubmissions(
+        new Date(Date.now() + 85000).toISOString(),
+      ),
+    ).toBe(0);
+    release.resolve();
+    await expect(sending).resolves.toMatchObject({ status: 'accepted' });
+    await vi.advanceTimersByTimeAsync(40000);
+    expect(renew).toHaveBeenCalledOnce();
+  });
+
   it('reuses persisted schedule times when a bulk request is retried', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-08T00:00:00.000Z'));
@@ -1498,6 +1600,59 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     );
   });
 
+  it('bounds scheduled retries and deduplicates repeated delivery of a failed job', async () => {
+    executor = await InlineJobExecutor.ready();
+    const sendMessage = vi.fn(baseAdapter().sendMessage);
+    const adapters = resolver({ ...baseAdapter(), sendMessage });
+    runtime = createMailRuntime({ store, adapters, executor });
+    const service = new DefaultMailService({
+      store,
+      adapters,
+      outbox: { kick: vi.fn() },
+    });
+    const scheduledAt = new Date(Date.now() + 60000).toISOString();
+    const scheduled = await service.sendMessage(
+      { actorId: 'user-1' },
+      {
+        accountId: ACCOUNT_ID,
+        identityId: IDENTITY_ID,
+        to: [{ address: 'recipient@example.com' }],
+        subject: 'Retries',
+        text: 'body',
+        scheduledAt,
+        idempotencyKey: 'bounded',
+      },
+    );
+    vi.spyOn(store, 'claimSubmission').mockRejectedValue(
+      new Error('temporary failure'),
+    );
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const events = await store.claimOutbox(
+        '2098-01-01T00:00:00.000Z',
+        randomUUID(),
+        '2099-01-01T00:00:00.000Z',
+        10,
+      );
+      expect(events).toHaveLength(1);
+      const event = events[0];
+      await store.releaseOutbox(
+        event.id,
+        event.leaseToken!,
+        new Date().toISOString(),
+      );
+      await runtime.publishPending();
+      if (!attempt)
+        await store.retryScheduledSubmission(
+          { version: 1, submissionId: scheduled.id, eventId: event.id },
+          scheduledAt,
+        );
+    }
+    expect(
+      (await store.getScheduledSubmission(scheduled.id))?.submission,
+    ).toMatchObject({ status: 'failed', error: { retryable: true } });
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it('runs a due scheduled message on the memory jobs backend once started', async () => {
     const storagePath = await mkdtemp(join(tmpdir(), 'mail-jobs-'));
     const jobs = createJobExecutorService(undefined, {
@@ -1550,6 +1705,10 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         new Date().toISOString(),
       );
 
+      // This executor runs a job once. A transient pre-claim failure needs another outbox event.
+      const claim = vi
+        .spyOn(store, 'claimSubmission')
+        .mockRejectedValueOnce(new Error('temporary database failure'));
       // The relay only submits the task; the executor runs it after publishing returns.
       await vi.waitFor(
         async () => {
@@ -1568,6 +1727,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         { timeout: 15000 },
       );
 
+      expect(claim).toHaveBeenCalledTimes(2);
       await runtime.close();
       await expect(
         memoryExecutor.addJob(

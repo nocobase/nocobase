@@ -124,18 +124,20 @@ export function useMailTeam(
     };
   }, [mail, t]);
 
-  // Typed filters apply after a pause, and an incomplete address or domain is not sent.
+  // Typed filters apply after a pause. An incomplete address or domain is not sent: the participant filter stays as it
+  // was until it is corrected, while the subject search still applies.
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      const participant = participantInput.trim();
-      if (participant && !parseMailParticipant(participant)) return;
+      const typed = participantInput.trim();
+      const valid = !typed || Boolean(parseMailParticipant(typed));
       const q = queryInput.trim();
       // Unchanged filters keep their object, so the list is neither fetched again nor its selection cleared.
-      setFilters((current) =>
-        current.participant === participant && current.q === q
+      setFilters((current) => {
+        const participant = valid ? typed : current.participant;
+        return current.participant === participant && current.q === q
           ? current
-          : { participant, q },
-      );
+          : { participant, q };
+      });
     }, 300);
     return () => window.clearTimeout(timer);
   }, [participantInput, queryInput]);

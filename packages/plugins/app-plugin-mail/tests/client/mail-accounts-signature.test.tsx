@@ -22,6 +22,11 @@ import {
   useMailAccountsSettings,
 } from '@nocobase/app-plugin-mail/client/mail-accounts-settings';
 import { useTranslation } from '@nocobase/i18n/client';
+import {
+  MailExtensions,
+  mailExtensionsToken,
+  type MailProviderConnectProps,
+} from '../../client/extensions.js';
 
 function selectCalendarDate(label: string, date: string): void {
   const selectedDate = parseISO(date);
@@ -704,6 +709,50 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       'Wrong password',
     );
     expect(screen.getAllByText('Wrong password')).toHaveLength(1);
+  });
+
+  it('gives a registered connection form the chosen first day as YYYY-MM-DD', async () => {
+    mail.listProviders.mockResolvedValue([
+      {
+        type: 'crm-mail',
+        name: 'crm-mail',
+        label: 'CRM mail',
+        connection: 'oauth',
+        capabilities: {
+          receive: true,
+          send: true,
+          incrementalSync: true,
+          pushNotifications: false,
+          folders: true,
+          labels: false,
+          drafts: false,
+          moveMessage: false,
+          aliases: false,
+        },
+      },
+    ]);
+    const extensions = new MailExtensions();
+    extensions.providerTypes.add({
+      type: 'crm-mail',
+      title: 'CRM mail',
+      connect: ({ receivedAfter }: MailProviderConnectProps) => (
+        <output aria-label='First day'>{receivedAfter}</output>
+      ),
+    });
+    await renderPage(<MailAccountsPage embedded />, undefined, extensions);
+    await findAccountTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Connect a mailbox',
+    });
+    fireEvent.click(
+      within(drawer).getByRole('combobox', { name: 'Account type' }),
+    );
+    fireEvent.click(await screen.findByRole('option', { name: 'CRM mail' }));
+    expect(
+      (await within(drawer).findByRole('status', { name: 'First day' }))
+        .textContent,
+    ).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
   });
 
   it('keeps the connected account table as the default view', async () => {
@@ -1759,25 +1808,50 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       { ...base, id: 'account-a', address: 'a@example.com', syncFolderIds: [] },
       { ...base, id: 'account-b', address: 'b@example.com', syncFolderIds: [] },
     ]);
-    const previous = window.location.href;
-    window.history.replaceState(
-      null,
-      '',
-      '/?mailAuthorization=success&mailAccountId=account-b',
-    );
-    try {
-      await renderPage(<MailAccountsPage />);
-      const dialog = await screen.findByRole('dialog', {
-        name: 'Confirm sync scope',
-      });
-      expect(within(dialog).getByText('b@example.com')).toBeVisible();
-      await waitFor(() =>
-        expect(mail.listFolderChoices).toHaveBeenCalledWith('account-b'),
+    function AccountsSettingsWithAddress() {
+      const { t } = useTranslation('@nocobase/app-plugin-mail');
+      const state = useMailAccountsSettings();
+      const location = useLocation();
+      return (
+        <>
+          <MailAccountsSettingsView t={t} state={state} />
+          <output data-testid='search'>{location.search}</output>
+        </>
       );
-      expect(mail.listFolderChoices).not.toHaveBeenCalledWith('account-a');
-    } finally {
-      window.history.replaceState(null, '', previous);
     }
+    await renderPage(
+      <AccountsSettingsWithAddress />,
+      '/?source=link&mailAuthorization=success&mailAccountId=account-b',
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Confirm sync scope',
+    });
+    expect(within(dialog).getByText('b@example.com')).toBeVisible();
+    await waitFor(() =>
+      expect(mail.listFolderChoices).toHaveBeenCalledWith('account-b'),
+    );
+    expect(mail.listFolderChoices).not.toHaveBeenCalledWith('account-a');
+    // The router drops the return parameters and keeps the others, so a reload does not announce the connection again.
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent(/^\?source=link$/),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    // Switching tabs and coming back neither restores the parameters nor reopens the connected account.
+    fireEvent.click(screen.getByRole('tab', { name: 'Signatures' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent(
+        /^\?source=link&tab=signatures$/,
+      ),
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }));
+    expect((await findAccountTable()).getByText('b@example.com')).toBeVisible();
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\?source=link$/);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mail.listFolderChoices).toHaveBeenCalledTimes(1);
   });
 
   it('confirms how many local messages a narrower scope deletes and saves nothing when cancelled', async () => {
@@ -2000,12 +2074,15 @@ function folders() {
 async function renderPage(
   ui: ReactElement,
   route?: string,
+  extensions?: MailExtensions,
 ): Promise<RenderedApp> {
   return renderWithApp(ui, {
     ...(route ? { route } : {}),
     namespace: MAIL_PLUGIN_NS,
     namespaces: { [MAIL_PLUGIN_NS]: locales },
     services: (app) => {
+      if (extensions)
+        app.container.singleton(mailExtensionsToken, () => extensions);
       vi.spyOn(
         app.container.resolve(realtimeClientToken),
         'watch',

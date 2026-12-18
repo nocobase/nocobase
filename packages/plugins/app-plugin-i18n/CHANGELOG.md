@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-i18n
 
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.28
 
 ### Patch Changes

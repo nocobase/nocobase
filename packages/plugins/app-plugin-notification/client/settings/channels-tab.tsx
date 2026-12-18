@@ -47,7 +47,11 @@ import {
 import { Spinner } from '../components/ui/spinner.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { useNotificationChannelTypes } from '../extensions.js';
-import { failureMessage, useNotificationText } from '../text.js';
+import {
+  failureMessage,
+  useNotificationText,
+  type Translate,
+} from '../text.js';
 import type {
   NotificationChannelTypeInfo,
   NotificationChannelView,
@@ -59,7 +63,10 @@ import {
   RETRY_GUIDE,
   genericGuide,
 } from './channel-guide.js';
-import { useChannelTypeDisplay } from './channel-display.js';
+import {
+  useChannelTypeDisplay,
+  type ChannelTypeLike,
+} from './channel-display.js';
 import { useSavedToast } from './guards.js';
 import {
   useCanManageNotifications,
@@ -77,6 +84,105 @@ import {
 } from './shared.js';
 
 const PAGE_SIZES = [10, 20, 50, 100] as const;
+
+interface ChannelTableMeta {
+  readonly t: Translate;
+  readonly typeName: (channel: ChannelTypeLike) => string;
+  readonly canManage: boolean;
+  readonly onOpen: (name: string) => void;
+  readonly onShowDeliveries: (name: string) => void;
+  readonly onTest: (channel: NotificationChannelView) => void;
+  readonly onDelete: (channel: NotificationChannelView) => void;
+  readonly onRestore: (channel: NotificationChannelView) => void;
+}
+
+// Kept at module scope so `flexRender` preserves cell component identity across re-renders instead of unmounting open row menus.
+const CHANNEL_COLUMNS: ColumnDef<NotificationChannelView, unknown>[] = [
+  {
+    id: 'name',
+    header: ({ table }) =>
+      (table.options.meta as ChannelTableMeta).t('channels.columns.name'),
+    cell: ({ row, table }) => {
+      const { onOpen } = table.options.meta as ChannelTableMeta;
+      return (
+        <span className='flex min-w-32 items-center gap-2'>
+          <ChannelTypeIcon
+            channel={row.original}
+            className='size-4 shrink-0 text-muted-foreground'
+          />
+          <Button
+            variant='link'
+            className='h-auto p-0 text-left font-medium break-all whitespace-normal text-foreground'
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpen(row.original.name);
+            }}
+          >
+            {row.original.name}
+          </Button>
+        </span>
+      );
+    },
+  },
+  {
+    id: 'type',
+    header: ({ table }) =>
+      (table.options.meta as ChannelTableMeta).t('channels.columns.type'),
+    cell: ({ row, table }) => {
+      const { t, typeName } = table.options.meta as ChannelTableMeta;
+      return (
+        <span className='flex min-w-24 flex-wrap items-center gap-1.5'>
+          {typeName(row.original)}
+          {row.original.channelType === 'in-app' ? (
+            <ToneBadge tone='info'>{t('channels.builtinBadge')}</ToneBadge>
+          ) : null}
+        </span>
+      );
+    },
+  },
+  {
+    id: 'status',
+    header: ({ table }) =>
+      (table.options.meta as ChannelTableMeta).t('channels.columns.status'),
+    cell: ({ row }) => <HealthBadge channel={row.original} />,
+  },
+  {
+    id: 'last24h',
+    header: ({ table }) =>
+      (table.options.meta as ChannelTableMeta).t('channels.columns.last24h'),
+    cell: ({ row, table }) => {
+      const { onShowDeliveries } = table.options.meta as ChannelTableMeta;
+      return (
+        <Last24h
+          channel={row.original}
+          onFailures={() => onShowDeliveries(row.original.name)}
+        />
+      );
+    },
+  },
+  {
+    id: 'actions',
+    header: ({ table }) => (
+      <span className='sr-only'>
+        {(table.options.meta as ChannelTableMeta).t('channels.columns.actions')}
+      </span>
+    ),
+    cell: ({ row, table }) => {
+      const { canManage, onTest, onOpen, onDelete, onRestore } = table.options
+        .meta as ChannelTableMeta;
+      return (
+        <ChannelActions
+          channel={row.original}
+          canManage={canManage}
+          onTest={() => onTest(row.original)}
+          onOpen={() => onOpen(row.original.name)}
+          onDelete={() => onDelete(row.original)}
+          onRestore={() => onRestore(row.original)}
+        />
+      );
+    },
+  },
+];
 
 /** A channel's health as the table filters by it. */
 type ChannelHealth = 'normal' | 'attention' | 'disabled';
@@ -163,73 +269,16 @@ export function ChannelsTab({
   };
   const openChannel = channels.find((channel) => channel.name === opened);
   const healthLabel = (value: ChannelHealth) => t(`channels.health.${value}`);
-  const columns: ColumnDef<NotificationChannelView, unknown>[] = [
-    {
-      id: 'name',
-      header: t('channels.columns.name'),
-      cell: ({ row }) => (
-        <span className='flex min-w-32 items-center gap-2'>
-          <ChannelTypeIcon
-            channel={row.original}
-            className='size-4 shrink-0 text-muted-foreground'
-          />
-          <Button
-            variant='link'
-            className='h-auto p-0 text-left font-medium break-all whitespace-normal text-foreground'
-            onClick={(event) => {
-              event.stopPropagation();
-              setOpened(row.original.name);
-            }}
-          >
-            {row.original.name}
-          </Button>
-        </span>
-      ),
-    },
-    {
-      id: 'type',
-      header: t('channels.columns.type'),
-      cell: ({ row }) => (
-        <span className='flex min-w-24 flex-wrap items-center gap-1.5'>
-          {display.typeName(row.original)}
-          {row.original.channelType === 'in-app' ? (
-            <ToneBadge tone='info'>{t('channels.builtinBadge')}</ToneBadge>
-          ) : null}
-        </span>
-      ),
-    },
-    {
-      id: 'status',
-      header: t('channels.columns.status'),
-      cell: ({ row }) => <HealthBadge channel={row.original} />,
-    },
-    {
-      id: 'last24h',
-      header: t('channels.columns.last24h'),
-      cell: ({ row }) => (
-        <Last24h
-          channel={row.original}
-          onFailures={() => onShowDeliveries(row.original.name)}
-        />
-      ),
-    },
-    {
-      id: 'actions',
-      header: () => (
-        <span className='sr-only'>{t('channels.columns.actions')}</span>
-      ),
-      cell: ({ row }) => (
-        <ChannelActions
-          channel={row.original}
-          canManage={canManage}
-          onTest={() => setTesting(row.original)}
-          onOpen={() => setOpened(row.original.name)}
-          onDelete={() => setDeleting(row.original)}
-          onRestore={() => setRestoring(row.original)}
-        />
-      ),
-    },
-  ];
+  const tableMeta: ChannelTableMeta = {
+    t,
+    typeName: display.typeName,
+    canManage,
+    onOpen: setOpened,
+    onShowDeliveries,
+    onTest: setTesting,
+    onDelete: setDeleting,
+    onRestore: setRestoring,
+  };
   return (
     <div className='min-w-0 space-y-4'>
       <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
@@ -285,7 +334,8 @@ export function ChannelsTab({
         ) : null}
       </div>
       <DataTable
-        columns={columns}
+        columns={CHANNEL_COLUMNS}
+        meta={tableMeta}
         data={rows}
         rowCount={matches.length}
         pagination={{ pageIndex, pageSize: page.pageSize }}

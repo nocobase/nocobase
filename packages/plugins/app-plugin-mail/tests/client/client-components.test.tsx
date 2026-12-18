@@ -841,7 +841,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('reports received-after changes as one value', () => {
+  it('reports received-after changes as one value and never clears the date', () => {
     const onChange = vi.fn();
     render(
       <MailSyncPolicyFields
@@ -860,6 +860,11 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(onChange).toHaveBeenCalledWith({
       receivedAfter: '2026-02-01',
     });
+    // Choosing the selected day again keeps it instead of leaving no date to synchronize from.
+    onChange.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Received after' }));
+    fireEvent.click(screen.getByRole('button', { name: /January 1st, 2026/ }));
+    expect(onChange).not.toHaveBeenCalledWith({ receivedAfter: '' });
   });
 
   it('switches mailbox sidebar views and provider folders', async () => {

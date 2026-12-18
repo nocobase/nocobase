@@ -232,9 +232,12 @@ export function MailRichTextEditor({
     if (!editor) return;
     const sanitized = editorImageHtml(value, imageSources ?? {});
     if (editor.innerHTML === sanitized) return;
+    // Compared as nodes, not as markup: a resized image lists its attributes in another order than the value parses to,
+    // and replacing the whole content for that would lose the selection, IME state and the image being resized.
+    const next = parseInertHtml(sanitized).body;
+    if (sameChildren(editor, next)) return;
     // Autosave can replace upload previews with draft attachment URLs. Update
     // only those attributes, preserving text nodes, selection and IME state.
-    const next = parseInertHtml(sanitized).body;
     const candidate = editor.cloneNode(true) as HTMLElement;
     const images = [...next.querySelectorAll('img')];
     const updateSources = (container: HTMLElement): void => {
@@ -247,7 +250,7 @@ export function MailRichTextEditor({
       });
     };
     updateSources(candidate);
-    if (candidate.innerHTML === sanitized) {
+    if (sameChildren(candidate, next)) {
       updateSources(editor);
       return;
     }
@@ -560,6 +563,16 @@ export function MailRichTextEditor({
       </div>
     </div>
   );
+}
+
+/** Whether two elements hold equal content, whatever order each element lists its attributes in. */
+function sameChildren(first: Element, second: Element): boolean {
+  const left = first.childNodes;
+  const right = second.childNodes;
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index += 1)
+    if (!left[index].isEqualNode(right[index])) return false;
+  return true;
 }
 
 /**

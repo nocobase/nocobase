@@ -6,10 +6,18 @@ export function gmailCursor(
   historyId: string,
   pageToken?: string,
   capturedAt?: string,
+  pending?: string[],
+  removed?: string[],
 ): MailSyncCursor {
   return {
     value: {
       historyId,
+      ...(pending?.length || removed?.length
+        ? {
+            pending: JSON.stringify(pending ?? []),
+            removed: JSON.stringify(removed ?? []),
+          }
+        : {}),
       ...(pageToken ? { pageToken } : {}),
       ...(capturedAt ? { capturedAt } : {}),
     },
@@ -17,6 +25,13 @@ export function gmailCursor(
   };
 }
 
+function parseIds(text?: string): string[] | undefined {
+  if (!text) return;
+  const ids: unknown = JSON.parse(text);
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string'))
+    throw new Error('Invalid Gmail history IDs.');
+  return ids;
+}
 export function parseGmailCursor(
   cursor: MailSyncCursor | undefined,
 ): GmailCursorValue | undefined {
@@ -26,6 +41,8 @@ export function parseGmailCursor(
     typeof value.historyId === 'string'
     ? {
         historyId: value.historyId,
+        pending: parseIds(value.pending),
+        removed: parseIds(value.removed),
         pageToken:
           typeof value.pageToken === 'string' ? value.pageToken : undefined,
         capturedAt:

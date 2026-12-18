@@ -12,7 +12,7 @@ import { createAppPaths } from '@nocobase/app-server/config';
 import type { DatabaseManager } from '@nocobase/db';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_MAIL_CONFIG } from '../../server/config.js';
 import { createMailProviderRegistry } from '../../server/registry.js';
@@ -437,6 +437,10 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       logRetentionDays: 90,
     } as unknown as Parameters<typeof createMailRuntime>[0]);
     try {
+      vi.spyOn(store, 'deleteFinishedSyncRunsBefore').mockRejectedValueOnce(
+        new Error('busy'),
+      );
+      await expect(runtime.deleteExpiredLogs(now)).rejects.toThrow('busy');
       expect(await runtime.deleteExpiredLogs(now)).toBe(6);
       // Throttled: a second sweep within the hour deletes nothing even if there were more.
       await insertRun(accounts.alice, 'completed', new Date(old).toISOString());

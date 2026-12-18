@@ -12,11 +12,12 @@ import {
   NotificationKinds,
   NOTIFICATION_SETTINGS_TABS,
   offersChannelGuide,
+  RefreshButton,
   RuntimeTab,
   TemplateGuide,
   useNotificationSettings,
 } from '@nocobase/app-plugin-notification/client/page-kit';
-import { FileTextIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { FileTextIcon, PlusIcon } from 'lucide-react';
 
 import { useState, type ReactElement } from 'react';
 
@@ -28,6 +29,8 @@ export function NotificationSettingsPage(): ReactElement {
     kinds,
     reloadKinds,
     refresh,
+    refreshing,
+    onTabLoadingChange,
     revision,
     failures,
     failuresDismissed,
@@ -59,10 +62,6 @@ export function NotificationSettingsPage(): ReactElement {
         description={t('nav.notificationsDescription')}
         actions={
           <>
-            <Button variant='outline' onClick={refresh}>
-              <RefreshCwIcon aria-hidden />
-              {t('settings.refresh')}
-            </Button>
             {tab !== 'channels' ? null : canAddChannel(data) ? (
               <Button onClick={() => setAdding(true)}>
                 <PlusIcon aria-hidden />
@@ -80,6 +79,11 @@ export function NotificationSettingsPage(): ReactElement {
                 {t('templates.add')}
               </Button>
             ) : null}
+            <RefreshButton
+              label={t('settings.refresh')}
+              refreshing={refreshing}
+              onRefresh={refresh}
+            />
           </>
         }
       />
@@ -147,6 +151,7 @@ export function NotificationSettingsPage(): ReactElement {
             onChanged={reload}
             channels={channels}
             kinds={kinds.state === 'ready' ? kinds.data : undefined}
+            onLoadingChange={onTabLoadingChange.deliveries}
           />
         </TabsContent>
         <TabsContent value='runtime' className='pt-4'>
@@ -155,6 +160,7 @@ export function NotificationSettingsPage(): ReactElement {
             onGuide={() => openGuide('retry')}
             focusField={field}
             onFocused={clearField}
+            onLoadingChange={onTabLoadingChange.runtime}
           />
         </TabsContent>
       </Tabs>

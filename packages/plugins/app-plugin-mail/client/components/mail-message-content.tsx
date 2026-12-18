@@ -16,6 +16,10 @@ interface MailMessageContentProps {
    * another member's message, the body says it can be read after the owner's next synchronization.
    */
   readonly canRetry?: boolean;
+  /** Which API serves the body's inline images; another member's message is read through `management`. */
+  readonly scope?: 'personal' | 'management';
+  /** Receives the message once a retry has downloaded its body, so its holder can show the new attachments too. */
+  readonly onLoaded?: (message: MailMessage) => void;
 }
 
 export function MailMessageContent(
@@ -27,7 +31,11 @@ export function MailMessageContent(
   )
     return <IncompleteContent key={props.message.id} {...props} />;
   return props.message.html ? (
-    <MailHtmlBody message={props.message} title={props.title} />
+    <MailHtmlBody
+      message={props.message}
+      scope={props.scope}
+      title={props.title}
+    />
   ) : (
     <MailTextBody text={props.message.text ?? props.message.preview ?? ''} />
   );
@@ -37,6 +45,8 @@ function IncompleteContent({
   message,
   title,
   canRetry = true,
+  scope,
+  onLoaded,
 }: MailMessageContentProps): ReactElement {
   const mail = useMailClient();
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -50,7 +60,12 @@ function IncompleteContent({
     setBusy(true);
     setError(false);
     try {
-      setLoaded(await mail.retryMessageContent(message.accountId, message.id));
+      const next = await mail.retryMessageContent(
+        message.accountId,
+        message.id,
+      );
+      setLoaded(next);
+      onLoaded?.(next);
     } catch {
       setError(true);
     } finally {
@@ -102,7 +117,7 @@ function IncompleteContent({
         </Alert>
       ) : null}
       {current.html ? (
-        <MailHtmlBody message={current} title={title} />
+        <MailHtmlBody message={current} scope={scope} title={title} />
       ) : (
         <MailTextBody text={current.text ?? current.preview ?? ''} />
       )}

@@ -5,9 +5,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "rootDir": ".",
     "outDir": "dist",
-    "paths": {
-      "@/*": ["./client/*"]
-    }
+    "customConditions": ["development"]
   },
   "include": [
     "server/**/*.ts",

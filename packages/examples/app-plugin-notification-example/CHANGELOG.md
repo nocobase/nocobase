@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-notification-example
 
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.24
 
 ### Patch Changes

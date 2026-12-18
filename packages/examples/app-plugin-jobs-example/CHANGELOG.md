@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-jobs-example
 
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.17
 
 ### Patch Changes
