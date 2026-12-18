@@ -42,8 +42,12 @@ export interface AuthenticationSettingsInput {
   readonly resetSender: PasswordResetSenderDescription;
   /** What sends reset and verification emails while `auth.passwordReset.mailer` is not set. */
   readonly fallbackSender?: PasswordResetSenderDescription;
-  /** What sends invitation emails; `null` without user invitations. */
-  readonly invitationSender?: InvitationSenderDescription | null;
+  /** What sends invitation emails now and while no mailer is chosen; `null` without user invitations. */
+  readonly invitations?: {
+    readonly mailer: string | null;
+    readonly sender: InvitationSenderDescription;
+    readonly fallback: InvitationSenderDescription;
+  } | null;
   /** Accounts that cannot sign in, counted; absent when they could not be. */
   readonly blockedAccounts?: AuthenticationSettings['security']['blockedAccounts'];
   /** Whether the application's secrets service holds keys, which Better Auth's keys are then derived from. */
@@ -456,7 +460,13 @@ export async function collectAuthenticationSettings(
         input.auth,
         diagnosis.sender && diagnosis.publicOrigin,
       ),
-      invitationSender: input.invitationSender ?? null,
+      invitations: input.invitations
+        ? {
+            mailer: value('users.invitations.mailer', input.invitations.mailer),
+            sender: input.invitations.sender,
+            fallback: input.invitations.fallback,
+          }
+        : null,
     },
     password: {
       minLength: value(

@@ -11,6 +11,7 @@ import { providerEntries, signInEntryName } from './sign-in-entries.js';
 import {
   type AuthenticationSettings,
   type AuthenticationSignInMethod,
+  type InvitationSenderDescription,
 } from '../settings/data.js';
 import { Panel, SourceBadge, StatusBadge } from './shared.js';
 import {
@@ -19,6 +20,7 @@ import {
   NumberSetting,
   SettingsForm,
   SwitchSetting,
+  type SettingsEditor,
 } from './settings-editor.js';
 import { canEditSettings, hasNoMailSender, LIMITS } from './settings-form.js';
 import { SettingsCard, SettingsRow } from './settings-rows.js';
@@ -460,10 +462,12 @@ export function RegistrationTab({
                 {t('settings.registration.inviteValue')}
               </span>
             </SettingsRow>
-            {registration.invitationSender ? (
-              <SettingsRow label={t('settings.registration.inviteEmail')}>
-                <InvitationSender sender={registration.invitationSender} />
-              </SettingsRow>
+            {registration.invitations ? (
+              <InvitationMailer
+                editor={editor}
+                invitations={registration.invitations}
+                mailers={settings.passwordReset.mailers}
+              />
             ) : null}
           </SettingsCard>
         </>
@@ -504,25 +508,80 @@ function AccountCount({
   );
 }
 
-/** What sends invitation emails, with the way to add a mailer when nothing does. */
-function InvitationSender({
-  sender,
+type Translate = ReturnType<typeof useAuthenticationTranslation>['t'];
+type MailerOption = AuthenticationSettings['passwordReset']['mailers'][number];
+
+/**
+ * The choices of a mailer select: first what leaving it unset follows (the default mailer as a rule, or a sender the
+ * deployment sets), then every other mailer by name. The followed mailer is not listed again, unless it is the saved
+ * choice.
+ */
+function mailerChoices(
+  mailers: readonly MailerOption[],
+  fallbackLabel: string,
+  followed: string | undefined,
+  saved: string | null,
+): { readonly value: string; readonly label: string }[] {
+  return [
+    { value: '', label: fallbackLabel },
+    ...mailers
+      .filter((mailer) => mailer.name !== followed || mailer.name === saved)
+      .map((mailer) => ({ value: mailer.name, label: mailer.name })),
+  ];
+}
+
+/** How an invitation sender reads: the default mailer it follows, a mailer by name or a legacy channel. */
+function invitationSenderLabel(
+  t: Translate,
+  sender: InvitationSenderDescription,
+): string {
+  if (sender.kind === 'mailer')
+    return sender.followsDefault
+      ? t('settings.reset.mailerDefault', { name: sender.mailer })
+      : sender.mailer;
+  return sender.kind === 'legacyChannel'
+    ? t('settings.reset.sender_legacyChannel')
+    : t('settings.reset.mailerDefaultNone');
+}
+
+/**
+ * The mailer invitation emails are sent through (`users.invitations.mailer`), chosen like the password reset mailer;
+ * with nothing to send them at all, only the way to add a mailer.
+ */
+function InvitationMailer({
+  editor,
+  invitations,
+  mailers,
 }: {
-  readonly sender: NonNullable<
-    AuthenticationSettings['registration']['invitationSender']
+  readonly editor: SettingsEditor;
+  readonly invitations: NonNullable<
+    AuthenticationSettings['registration']['invitations']
   >;
+  readonly mailers: readonly MailerOption[];
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
-  if (sender.kind === 'none') return <AddMailChannelLink />;
-  if (sender.kind === 'mailer')
+  const label = t('settings.registration.inviteEmail');
+  const { fallback, sender } = invitations;
+  if (!mailers.length && fallback.kind === 'none' && sender.kind === 'none')
     return (
-      <span>
-        {sender.followsDefault
-          ? t('settings.reset.mailerDefault', { name: sender.mailer })
-          : sender.mailer}
-      </span>
+      <SettingsRow anchor='invitationMailer' label={label}>
+        <AddMailChannelLink />
+      </SettingsRow>
     );
-  return <span>{t('settings.reset.sender_legacyChannel')}</span>;
+  return (
+    <ChoiceSetting
+      editor={editor}
+      label={label}
+      name='invitationMailer'
+      options={mailerChoices(
+        mailers,
+        invitationSenderLabel(t, fallback),
+        fallback.kind === 'mailer' ? fallback.mailer : undefined,
+        invitations.mailer.value,
+      )}
+      text={invitationSenderLabel(t, sender)}
+    />
+  );
 }
 
 /** Password lengths and recovery by email, changed in place by those who may. */
@@ -546,27 +605,18 @@ export function PasswordTab({
   // is not listed again by name, unless it is the one saved.
   const fallback = reset.fallback;
   const followed = fallback.kind === 'mailer' ? fallback.mailer : undefined;
-  const mailerOptions = [
-    {
-      value: '',
-      label:
-        fallback.kind === 'inline'
-          ? t('settings.reset.senderInline', {
-              provider: fallback.provider ?? '',
-            })
-          : fallback.kind === 'legacyChannel'
-            ? t('settings.reset.sender_legacyChannel')
-            : followed
-              ? t('settings.reset.mailerDefault', { name: followed })
-              : t('settings.reset.mailerDefaultNone'),
-    },
-    ...reset.mailers
-      .filter(
-        (mailer) =>
-          mailer.name !== followed || mailer.name === reset.mailer.value,
-      )
-      .map((mailer) => ({ value: mailer.name, label: mailer.name })),
-  ];
+  const mailerOptions = mailerChoices(
+    reset.mailers,
+    fallback.kind === 'inline'
+      ? t('settings.reset.senderInline', { provider: fallback.provider ?? '' })
+      : fallback.kind === 'legacyChannel'
+        ? t('settings.reset.sender_legacyChannel')
+        : followed
+          ? t('settings.reset.mailerDefault', { name: followed })
+          : t('settings.reset.mailerDefaultNone'),
+    followed,
+    reset.mailer.value,
+  );
   return (
     <SettingsForm
       onReload={onReload}

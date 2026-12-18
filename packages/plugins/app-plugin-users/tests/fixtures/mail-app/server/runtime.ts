@@ -27,6 +27,7 @@ import {
 import authenticationPlugin, {
   defineAuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
+import { defineUsersConfig } from '../../../../server/config.js';
 import usersPlugin from '../../../../server/plugin.js';
 
 /**
@@ -83,6 +84,7 @@ const appRuntime: AppRuntimeDefinition = defineAppRuntime({
       },
     }),
     mailers: defineMailersConfig(),
+    users: defineUsersConfig(),
     auth: defineAuthConfig({
       defaults: {
         secret: 'synthetic-auth-secret-at-least-32-characters',

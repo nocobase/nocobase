@@ -42,7 +42,7 @@ const authenticationUpdateSettings: AppApiRouteContribution<AppPluginApplication
             ...cliRoute(false),
             operationId: 'authenticationUpdateSettings',
             summary: 'Change the registration, password and session settings',
-            description: `Saves the registration, password, password reset, session and rate limit settings that \`GET /api/authentication/settings\` marks \`editable\`, as values over the deployment's. Only the fields given change, and they apply to new requests at once. \`passwordResetMailer: null\` returns to the mailer the deployment or the defaults select. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` and \`configure\` permissions. \`change.takesEffect\` is \`shadowed\` while an environment variable keeps a value in use.`,
+            description: `Saves the registration, password, password reset, session and rate limit settings that \`GET /api/authentication/settings\` marks \`editable\`, as values over the deployment's. Only the fields given change, and they apply to new requests at once. \`passwordResetMailer: null\` returns to the mailer the deployment or the defaults select. \`invitationMailer\` saves \`users.invitations.mailer\` in the same update, and \`null\` likewise returns to the default. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` and \`configure\` permissions. \`change.takesEffect\` is \`shadowed\` while an environment variable keeps a value in use.`,
             tags: ['Authentication'],
             responses: {
               200: dataResponse(

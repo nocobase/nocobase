@@ -67,6 +67,7 @@ const SETTING_PATHS: Readonly<Record<string, SettingKey>> = {
   'auth.emailAndPassword.maxPasswordLength': 'maxPasswordLength',
   'auth.passwordReset.enabled': 'passwordResetEnabled',
   'auth.passwordReset.mailer': 'passwordResetMailer',
+  'users.invitations.mailer': 'invitationMailer',
   'auth.session.expiresIn': 'sessionExpiresIn',
   'auth.session.updateAge': 'sessionUpdateAge',
   'auth.session.storeSessionInDatabase': 'storeSessionInDatabase',
@@ -521,7 +522,7 @@ export function ChoiceSetting({
 }: FieldProps & {
   readonly name: Extract<
     SettingKey,
-    'storeSessionInDatabase' | 'passwordResetMailer'
+    'storeSessionInDatabase' | 'passwordResetMailer' | 'invitationMailer'
   >;
   readonly options: readonly {
     readonly value: string;
@@ -549,7 +550,7 @@ export function ChoiceSetting({
             editor.set(
               name === 'storeSessionInDatabase'
                 ? { storeSessionInDatabase: next === 'true' }
-                : { passwordResetMailer: next },
+                : { [name]: next },
             );
           }}
           value={value}

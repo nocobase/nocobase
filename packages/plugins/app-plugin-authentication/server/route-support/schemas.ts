@@ -54,6 +54,15 @@ const setting = <TValue extends z.ZodType>(schema: TValue) =>
     }),
   });
 
+const InvitationSenderSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('mailer'),
+    mailer: z.string(),
+    followsDefault: z.boolean(),
+  }),
+  z.object({ kind: z.enum(['legacyChannel', 'none']) }),
+]);
+
 export const AuthenticationSettingsSchema: z.ZodObject = z
   .object({
     configuration: z
@@ -125,19 +134,16 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         description:
           'Whether the application can send verification emails, which email verification needs.',
       }),
-      invitationSender: z
-        .discriminatedUnion('kind', [
-          z.object({
-            kind: z.literal('mailer'),
-            mailer: z.string(),
-            followsDefault: z.boolean(),
-          }),
-          z.object({ kind: z.enum(['legacyChannel', 'none']) }),
-        ])
+      invitations: z
+        .object({
+          mailer: setting(z.string().nullable()),
+          sender: InvitationSenderSchema,
+          fallback: InvitationSenderSchema,
+        })
         .nullable()
         .meta({
           description:
-            'What sends invitation emails: a mailer, a legacy channel or nothing; null without user invitations.',
+            'Invitation emails: the mailer chosen in users.invitations.mailer, what sends them now and what sends them while none is chosen; null without user invitations.',
         }),
     }),
     password: z.object({
@@ -280,6 +286,10 @@ export const AuthenticationSettingsUpdateSchema: z.ZodType<AuthenticationSetting
       passwordResetMailer: z.string().min(1).nullable().optional().meta({
         description:
           'The application mailer for reset emails; `null` returns to the one the deployment or the defaults select.',
+      }),
+      invitationMailer: z.string().min(1).nullable().optional().meta({
+        description:
+          'The application mailer for invitation emails (`users.invitations.mailer`); `null` returns to the one the deployment or the defaults select.',
       }),
       sessionExpiresIn: wholeNumber(AUTH_NUMBER_LIMITS.sessionExpiresIn)
         .optional()

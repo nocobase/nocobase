@@ -138,8 +138,15 @@ export interface AuthenticationSettings {
     readonly requireEmailVerification: SettingValue<boolean>;
     /** Whether the application can send verification emails, which email verification needs. */
     readonly verificationSender: boolean;
-    /** What sends invitation emails; `null` when the application has no user invitations. */
-    readonly invitationSender: InvitationSenderDescription | null;
+    /** Invitation emails; `null` when the application has no user invitations. */
+    readonly invitations: {
+      /** `users.invitations.mailer`: the mailer chosen for invitation emails, or `null` for the selection below it. */
+      readonly mailer: SettingValue<string | null>;
+      /** What sends them now. */
+      readonly sender: InvitationSenderDescription;
+      /** What sends them while `mailer` is not set, such as the default mailer. */
+      readonly fallback: InvitationSenderDescription;
+    } | null;
   };
   readonly password: {
     readonly minLength: SettingValue<number>;
@@ -224,6 +231,8 @@ export interface AuthenticationSettingsUpdate {
   readonly passwordResetEnabled?: boolean;
   /** `null` returns to the mailer the deployment or the defaults select. */
   readonly passwordResetMailer?: string | null;
+  /** `users.invitations.mailer`; `null` returns to the one the deployment or the defaults select. */
+  readonly invitationMailer?: string | null;
   /** Seconds. */
   readonly sessionExpiresIn?: number;
   /** Seconds. */

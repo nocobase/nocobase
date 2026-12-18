@@ -89,9 +89,22 @@ export async function updateAuthenticationSettings(
       max: input.rateLimitMax,
     },
   });
+  // The invitation mailer belongs to the users section; it is saved in the same update, under the same revision.
+  const invitations =
+    input.invitationMailer === undefined
+      ? undefined
+      : planLeafPatch(config, 'users', {
+          invitations: { mailer: input.invitationMailer },
+        });
   const { takesEffect, hint, shadowed } = await commitNamedEntryChanges(
     config,
-    plan,
+    invitations
+      ? {
+          ...plan,
+          changes: [...plan.changes, ...invitations.changes],
+          shadowed: [...plan.shadowed, ...invitations.shadowed],
+        }
+      : plan,
     { expectedRevision: revision, actor },
   );
   return { takesEffect, hint, shadowed };

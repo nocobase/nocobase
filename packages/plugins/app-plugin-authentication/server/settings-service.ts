@@ -86,7 +86,7 @@ export function createAuthenticationSettingsService(
         ...(options.fallbackSender
           ? { fallbackSender: options.fallbackSender() }
           : {}),
-        invitationSender: describeInvitationSender(config),
+        invitations: describeInvitations(config),
         blockedAccounts: await options.blockedAccounts?.().catch(() => null),
         ...(writable ? { items: config.items?.() } : {}),
         mailers: config.get<MailersConfig>('mailers'),
@@ -183,11 +183,12 @@ export function describeResetSender(
 
 /**
  * What sends invitation emails, in the precedence the users plugin applies: `users.invitations.mailer`, its legacy
- * `emailChannel`, `mailers.default`, then the `system-email` channel. `null` when the application has no `users`
- * section, so no invitations.
+ * `emailChannel`, `mailers.default`, then the `system-email` channel; with `ignoreMailer`, what sends them while no
+ * mailer is chosen. `null` when the application has no `users` section, so no invitations.
  */
 export function describeInvitationSender(
   config: Pick<AppConfigAccessor, 'get'>,
+  { ignoreMailer = false }: { readonly ignoreMailer?: boolean } = {},
 ): InvitationSenderDescription | null {
   const users = config.get<{
     invitations?: { mailer?: string; emailChannel?: string };
@@ -211,7 +212,7 @@ export function describeInvitationSender(
       : { kind: 'none' };
   };
   const invitations = users.invitations;
-  if (invitations?.mailer !== undefined)
+  if (!ignoreMailer && invitations?.mailer !== undefined)
     return ready(invitations.mailer)
       ? { kind: 'mailer', mailer: invitations.mailer, followsDefault: false }
       : { kind: 'none' };
@@ -251,4 +252,18 @@ export async function countBlockedAccounts(
     count('service'),
   ]);
   return { disabledUsers, serviceAccounts };
+}
+
+/** Invitation emails as the settings page shows them: the chosen mailer, and what sends them now and without it. */
+function describeInvitations(config: Pick<AppConfigAccessor, 'get'>) {
+  const sender = describeInvitationSender(config);
+  const fallback = describeInvitationSender(config, { ignoreMailer: true });
+  if (!sender || !fallback) return null;
+  return {
+    mailer:
+      config.get<{ invitations?: { mailer?: string } }>('users')?.invitations
+        ?.mailer ?? null,
+    sender,
+    fallback,
+  };
 }

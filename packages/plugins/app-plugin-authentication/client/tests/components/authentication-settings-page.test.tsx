@@ -189,10 +189,13 @@ const settings = {
       ),
     },
     verificationSender: false,
-    invitationSender: {
-      kind: 'mailer',
-      mailer: 'system',
-      followsDefault: true,
+    invitations: {
+      mailer: {
+        value: null,
+        origin: { path: 'users.invitations.mailer', source: 'default' },
+      },
+      sender: { kind: 'mailer', mailer: 'system', followsDefault: true },
+      fallback: { kind: 'mailer', mailer: 'system', followsDefault: true },
     },
   },
   password: {
@@ -537,6 +540,10 @@ function editable(
       requireEmailVerification: open(
         settings.registration.requireEmailVerification,
       ),
+      invitations: {
+        ...settings.registration.invitations!,
+        mailer: open(settings.registration.invitations!.mailer),
+      },
     },
     password: {
       ...settings.password,
@@ -724,7 +731,14 @@ function withoutMailers(): AuthenticationSettings {
   const open = editable();
   return {
     ...open,
-    registration: { ...open.registration, invitationSender: { kind: 'none' } },
+    registration: {
+      ...open.registration,
+      invitations: {
+        ...open.registration.invitations!,
+        sender: { kind: 'none' },
+        fallback: { kind: 'none' },
+      },
+    },
     passwordReset: {
       ...open.passwordReset,
       mailers: [],
@@ -734,14 +748,88 @@ function withoutMailers(): AuthenticationSettings {
 }
 
 describe('the mailer these emails are sent through', () => {
-  it('names the mailer invitations use, following the default', () => {
-    i18n.resource = enUS;
+  it('chooses the invitation mailer like the reset mailer and saves it with the other settings', async () => {
+    i18n.resource = zhCN;
+    const requests: unknown[] = [];
+    api.request = (options) => {
+      requests.push(options);
+      return Promise.resolve({
+        data: {
+          settings: editable(),
+          change: { takesEffect: 'now', shadowed: [] },
+        },
+      });
+    };
     show(<RegistrationTab settings={editable()} />);
-    expect(screen.getByText('Invitation emails')).toBeInTheDocument();
-    expect(screen.getByText('Default mailer (system)')).toBeInTheDocument();
+    const select = screen.getByRole('combobox', { name: '邀请邮件' });
+    expect(select).toHaveTextContent('默认发件服务（system）');
+    fireEvent.click(select);
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      '默认发件服务（system）',
+      'marketing',
+    ]);
+    // Base UI selects an option when the pointer is released over it.
+    fireEvent.pointerDown(options[1]!, { pointerType: 'mouse' });
+    fireEvent.pointerUp(options[1]!, { pointerType: 'mouse' });
+    fireEvent.click(options[1]!);
+    fireEvent.click(await screen.findByRole('button', { name: '保存' }));
+    await act(() => Promise.resolve());
+    expect(requests).toEqual([
+      {
+        path: 'authentication/settings',
+        method: 'PATCH',
+        json: { revision: '3', invitationMailer: 'marketing' },
+      },
+    ]);
     expect(
-      screen.queryByText('Add an email channel in Notifications'),
+      screen.queryByRole('link', { name: '去「通知」添加邮件渠道' }),
     ).toBeNull();
+  });
+
+  it('shows the invitation mailer as text with its source where it cannot be changed here', () => {
+    i18n.resource = enUS;
+    const open = editable(['users.invitations.mailer']);
+    show(
+      <RegistrationTab
+        settings={{
+          ...open,
+          registration: {
+            ...open.registration,
+            invitations: {
+              ...open.registration.invitations!,
+              mailer: {
+                value: 'system',
+                origin: { path: 'users.invitations.mailer', source: 'file' },
+                editable: false,
+              },
+              sender: {
+                kind: 'mailer',
+                mailer: 'system',
+                followsDefault: false,
+              },
+            },
+          },
+        }}
+      />,
+    );
+    const row = screen
+      .getByText('Invitation emails')
+      .closest('[data-setting]')!;
+    expect(within(row as HTMLElement).getByRole('combobox')).toHaveAttribute(
+      'data-disabled',
+    );
+    expect(row).toHaveTextContent('config.yml');
+  });
+
+  it('shows the invitation mailer as text to those who may not change the settings', () => {
+    i18n.resource = enUS;
+    show(<RegistrationTab settings={editable([], { canConfigure: false })} />);
+    const row = screen
+      .getByText('Invitation emails')
+      .closest('[data-setting]')!;
+    expect(within(row as HTMLElement).queryByRole('combobox')).toBeNull();
+    expect(row).toHaveTextContent('Default mailer (system)');
   });
 
   it('leads to adding an email channel when there is no mailer, for those who may open Notifications', async () => {

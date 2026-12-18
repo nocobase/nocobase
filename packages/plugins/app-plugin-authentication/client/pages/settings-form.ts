@@ -37,6 +37,8 @@ export interface SettingsValues {
   readonly passwordResetEnabled: boolean;
   /** A mailer's name, or empty for the one the deployment or the defaults select. */
   readonly passwordResetMailer: string;
+  /** The same for invitation emails (`users.invitations.mailer`). */
+  readonly invitationMailer: string;
   readonly sessionExpiresIn: Duration;
   readonly sessionUpdateAge: Duration;
   readonly storeSessionInDatabase: boolean;
@@ -55,7 +57,12 @@ export type EditableTab = 'registration' | 'password' | 'session';
 export const TAB_SETTINGS: Readonly<
   Record<EditableTab, readonly SettingKey[]>
 > = {
-  registration: ['selfSignUp', 'autoSignIn', 'requireEmailVerification'],
+  registration: [
+    'selfSignUp',
+    'autoSignIn',
+    'requireEmailVerification',
+    'invitationMailer',
+  ],
   password: [
     'minPasswordLength',
     'maxPasswordLength',
@@ -114,6 +121,14 @@ export function settingOf(
       return passwordReset.enabled;
     case 'passwordResetMailer':
       return passwordReset.mailer;
+    case 'invitationMailer':
+      // Without invitations there is nothing to choose; the row is not shown.
+      return (
+        registration.invitations?.mailer ?? {
+          value: null,
+          origin: { path: 'users.invitations.mailer', source: 'default' },
+        }
+      );
     case 'sessionExpiresIn':
       return session.expiresIn;
     case 'sessionUpdateAge':
@@ -170,6 +185,7 @@ export function savedValues(settings: AuthenticationSettings): SettingsValues {
     maxPasswordLength: String(password.maxLength.value),
     passwordResetEnabled: passwordReset.enabled.value === true,
     passwordResetMailer: passwordReset.mailer.value ?? '',
+    invitationMailer: registration.invitations?.mailer.value ?? '',
     sessionExpiresIn: toDuration(session.expiresIn.value),
     sessionUpdateAge: toDuration(session.updateAge.value),
     storeSessionInDatabase: session.storage.value === 'database',
@@ -307,6 +323,8 @@ export function settingsForm(
 
   if (changed('passwordResetMailer'))
     changes.passwordResetMailer = values.passwordResetMailer || null;
+  if (changed('invitationMailer'))
+    changes.invitationMailer = values.invitationMailer || null;
 
   return {
     values,

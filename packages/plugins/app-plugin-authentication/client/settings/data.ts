@@ -17,6 +17,7 @@ export type {
   AuthenticationSettingsUpdate,
   AuthenticationSignInMethod,
   ConfigOrigin,
+  InvitationSenderDescription,
   SettingValue,
   SignInEntryLabel,
 } from '../../shared/settings.js';
