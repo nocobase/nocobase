@@ -1,6 +1,6 @@
 import type mcpEnUS from './mcp.en-US.js';
 
-/** 系统设置 › MCP 与账号菜单「在 MCP 客户端中使用」弹窗。 */
+/** 系统设置 › AI › MCP 与账号菜单「在 MCP 客户端中使用」弹窗。 */
 const mcpZhCN: typeof mcpEnUS = {
   mcp: {
     title: 'MCP 访问',

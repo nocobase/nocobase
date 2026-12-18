@@ -575,7 +575,7 @@ describe('The default System settings menu', () => {
     });
   });
 
-  it('puts Organization after User management and Deployment management after Plugins when installed', () => {
+  it('orders optional and custom categories by navigation.order without dividers', () => {
     const routes = resolveAppClientContributions(
       contributions(
         defineSystemSettingsRoutes([
@@ -593,6 +593,21 @@ describe('The default System settings menu', () => {
             path: '/organization/departments',
             authz: 'skip',
             navigation: { title: 'Departments' },
+            componentLoader,
+          },
+          // An application or third-party plugin's custom business category.
+          {
+            name: 'crm',
+            category: true,
+            navigation: { title: 'CRM', order: 450 },
+            children: [],
+          },
+          {
+            parent: 'crm',
+            name: 'crmSettings',
+            path: '/crm',
+            authz: 'skip',
+            navigation: { title: 'CRM settings' },
             componentLoader,
           },
           {
@@ -615,7 +630,7 @@ describe('The default System settings menu', () => {
             name: 'clusterCheck',
             path: '/cluster-check',
             authz: 'skip',
-            navigation: { title: 'Cluster check' },
+            navigation: { title: 'Cluster check', order: 300 },
             componentLoader,
           },
           {
@@ -632,16 +647,22 @@ describe('The default System settings menu', () => {
     const top = outline(menu(routes)).map((node) =>
       Array.isArray(node) ? node[0] : node,
     );
-    expect(top).not.toContain('|');
-    expect(top.slice(0, 3)).toEqual([
+    expect(top).toEqual([
       'settingsUsers',
-      'systemSettings.organization',
       'settingsRoles',
-    ]);
-    expect(top.slice(-5)).toEqual([
+      'authenticationSettings',
+      'apiKeysSystem',
+      'systemSettings.organization',
+      'systemSettings.ai',
+      'notificationSettings',
+      'mailSettings',
+      'schedules',
+      'crmSettings',
+      'fileStorage',
+      'databaseExplorer',
       'appearance',
-      'plugins',
       'systemSettings.deploymentManagement',
+      'plugins',
       'clusterCheck',
       'otherPage',
     ]);
