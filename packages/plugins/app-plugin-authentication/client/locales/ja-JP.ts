@@ -168,6 +168,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       inviteAction: 'ユーザーで招待する',
       inviteLabel: '招待リンク',
       inviteValue: '「ユーザー」から送信',
+      inviteEmail: '招待メール',
     },
     password: {
       title: 'パスワードのルール',
@@ -190,10 +191,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       publicOrigin: 'アプリケーションの公開アドレス',
       publicOriginMissing: '未設定のため、再設定リンクを作成できません',
       customLabel: '再設定メール',
-      mailer: '再設定メールの送信元',
-      mailerDeployment: 'デプロイ設定に従う',
-      mailerDeploymentNamed: 'デプロイ設定に従う（{{name}}）',
-      mailerDefault: '{{name}}（既定）',
+      mailer: '送信サービス',
+      mailerDefault: '既定の送信サービス（{{name}}）',
+      mailerDefaultNone: '既定の送信サービス',
+      addMailChannel: '「通知」でメールチャネルを追加',
     },
     session: {
       title: 'セッション',
@@ -267,7 +268,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         minAboveMax: '最小の長さは最大の長さを超えられません。',
         updateAgeAboveExpiry: 'サインインの有効期間より長くはできません。',
         noVerificationSender:
-          'アプリケーションはまだ確認メールを送信できません。オンにする前に、コードで確認メールの送信方法（emailVerification.sendVerificationEmail）を設定してください。',
+          '確認メールを送信できる送信サービスがまだありません。先にメールチャネルを追加してください。',
         invalid: 'この値は受け付けられませんでした。',
         conflict:
           '他のユーザーが先に設定を変更しました。最新の値を読み込み、入力内容は残しています。確認してもう一度保存してください。',

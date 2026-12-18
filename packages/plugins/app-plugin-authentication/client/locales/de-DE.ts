@@ -174,6 +174,7 @@ const deDE: LocaleResource<typeof enUS> = {
       inviteAction: 'Unter „Benutzer“ einladen',
       inviteLabel: 'Einladungslinks',
       inviteValue: 'Versand über Benutzer',
+      inviteEmail: 'Einladungs-E-Mails',
     },
     password: {
       title: 'Passwortregeln',
@@ -197,10 +198,10 @@ const deDE: LocaleResource<typeof enUS> = {
       publicOriginMissing:
         'nicht gesetzt, daher können keine Zurücksetzen-Links erstellt werden',
       customLabel: 'Zurücksetzungs-E-Mails',
-      mailer: 'Absender für Zurücksetzungs-E-Mails',
-      mailerDeployment: 'Wie die Bereitstellung wählt',
-      mailerDeploymentNamed: 'Wie die Bereitstellung wählt ({{name}})',
-      mailerDefault: '{{name}} (Standard)',
+      mailer: 'Versanddienst',
+      mailerDefault: 'Standard-Versanddienst ({{name}})',
+      mailerDefaultNone: 'Standard-Versanddienst',
+      addMailChannel: 'E-Mail-Kanal unter Benachrichtigungen hinzufügen',
     },
     session: {
       title: 'Sitzungen',
@@ -278,7 +279,7 @@ const deDE: LocaleResource<typeof enUS> = {
           'Die Mindestlänge darf nicht größer als die Höchstlänge sein.',
         updateAgeAboveExpiry: 'Darf nicht länger sein als die Anmeldedauer.',
         noVerificationSender:
-          'Die Anwendung kann noch keine Bestätigungs-E-Mails senden. Richten Sie im Code einen Versand für Bestätigungs-E-Mails ein (emailVerification.sendVerificationEmail), bevor Sie dies einschalten.',
+          'Noch kein Versanddienst kann Bestätigungs-E-Mails senden. Fügen Sie zuerst einen E-Mail-Kanal hinzu.',
         invalid: 'Dieser Wert wurde nicht angenommen.',
         conflict:
           'Jemand anderes hat diese Einstellungen zuerst geändert. Die aktuellen Werte sind geladen, Ihre Änderungen bleiben erhalten; prüfen Sie sie und speichern Sie erneut.',

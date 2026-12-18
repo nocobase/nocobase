@@ -334,6 +334,8 @@ interface FieldProps {
   readonly editor: SettingsEditor;
   readonly label: ReactNode;
   readonly anchor?: string;
+  /** Shown under the control, such as a link to where the missing piece is added. */
+  readonly after?: ReactNode;
 }
 
 /** A setting turned on or off; `text` is what is shown for it to those who may not change it. */
@@ -342,6 +344,7 @@ export function SwitchSetting({
   name,
   label,
   anchor,
+  after,
   text,
 }: FieldProps & {
   readonly name: Extract<
@@ -373,6 +376,7 @@ export function SwitchSetting({
         text
       )}
       <FieldMessage editor={editor} name={name} />
+      {after}
     </SettingsRow>
   );
 }
@@ -508,6 +512,7 @@ export function ChoiceSetting({
   name,
   label,
   anchor,
+  after,
   options,
   text,
   className,
@@ -567,6 +572,7 @@ export function ChoiceSetting({
         text
       )}
       <FieldMessage editor={editor} name={name} />
+      {after}
     </SettingsRow>
   );
 }

@@ -15,6 +15,7 @@ import type {
   AuthenticationMailerOption,
   AuthenticationSettings,
   AuthenticationSettingsIssue,
+  InvitationSenderDescription,
   AuthenticationSignInMethod,
   ConfigOrigin,
   PasswordResetSenderDescription,
@@ -39,6 +40,10 @@ export interface AuthenticationSettingsInput {
   readonly authentication: Auth;
   readonly methods: SignInMethodRegistry;
   readonly resetSender: PasswordResetSenderDescription;
+  /** What sends reset and verification emails while `auth.passwordReset.mailer` is not set. */
+  readonly fallbackSender?: PasswordResetSenderDescription;
+  /** What sends invitation emails; `null` without user invitations. */
+  readonly invitationSender?: InvitationSenderDescription | null;
   /** Whether the application's secrets service holds keys, which Better Auth's keys are then derived from. */
   readonly secretsReady: boolean;
   /**
@@ -449,6 +454,7 @@ export async function collectAuthenticationSettings(
         input.auth,
         diagnosis.sender && diagnosis.publicOrigin,
       ),
+      invitationSender: input.invitationSender ?? null,
     },
     password: {
       minLength: value(
@@ -479,6 +485,7 @@ export async function collectAuthenticationSettings(
         input.auth.passwordReset?.mailer ?? null,
       ),
       mailers: mailerOptions(input.mailers),
+      fallback: input.fallbackSender ?? input.resetSender,
       customSender: diagnosis.customSender,
       sender: {
         ...(diagnosis.customSender

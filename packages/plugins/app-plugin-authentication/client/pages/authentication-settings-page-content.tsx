@@ -42,6 +42,24 @@ const ADDS_PROVIDERS: ReadonlySet<AuthenticationSignInMethod['guide']> =
   new Set(['sso', 'social']);
 
 const READ_USERS = pageAccess('settings.users');
+const READ_NOTIFICATIONS = pageAccess('settings.notifications');
+
+/**
+ * Leads to System settings › Notifications with the dialog adding an email channel open, for those who may open it:
+ * the email channel created there is the application mailer these emails are sent through.
+ */
+function AddMailChannelLink(): ReactElement | null {
+  const { t } = useAuthenticationTranslation();
+  if (!usePermission(READ_NOTIFICATIONS)) return null;
+  return (
+    <Link
+      className='text-sm text-primary underline-offset-4 hover:underline'
+      to='/settings/notifications?add=email'
+    >
+      {t('settings.reset.addMailChannel')}
+    </Link>
+  );
+}
 
 /** The tab and the setting each problem's "View" moves to. */
 const ISSUE_TARGETS: Record<
@@ -399,6 +417,12 @@ export function RegistrationTab({
               text={yesNo(t, registration.autoSignIn.value)}
             />
             <SwitchSetting
+              after={
+                registration.verificationSender ||
+                settings.passwordReset.mailers.length ? undefined : (
+                  <AddMailChannelLink />
+                )
+              }
               editor={editor}
               label={t('settings.registration.requireEmailVerification')}
               name='requireEmailVerification'
@@ -430,11 +454,43 @@ export function RegistrationTab({
                 {t('settings.registration.inviteValue')}
               </span>
             </SettingsRow>
+            {registration.invitationSender ? (
+              <SettingsRow label={t('settings.registration.inviteEmail')}>
+                <InvitationSender sender={registration.invitationSender} />
+              </SettingsRow>
+            ) : null}
           </SettingsCard>
         </>
       )}
     </SettingsForm>
   );
+}
+
+/** What sends invitation emails, with the way to add a mailer when nothing does. */
+function InvitationSender({
+  sender,
+}: {
+  readonly sender: NonNullable<
+    AuthenticationSettings['registration']['invitationSender']
+  >;
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  if (sender.kind === 'none')
+    return (
+      <>
+        <OnOff on={false}>{t('settings.reset.sender_none')}</OnOff>
+        <AddMailChannelLink />
+      </>
+    );
+  if (sender.kind === 'mailer')
+    return (
+      <span>
+        {sender.followsDefault
+          ? t('settings.reset.mailerDefault', { name: sender.mailer })
+          : sender.mailer}
+      </span>
+    );
+  return <span>{t('settings.reset.sender_legacyChannel')}</span>;
 }
 
 /** Password lengths and recovery by email, changed in place by those who may. */
@@ -454,25 +510,30 @@ export function PasswordTab({
         ? t('settings.reset.senderInline', { provider: sender.provider ?? '' })
         : t(`settings.reset.sender_${sender.kind}`);
   const characters = t('settings.password.characters');
-  // What the deployment selects without a saved mailer: the saved one is left out of its description.
-  const deploymentMailer =
-    reset.mailer.origin.source === 'store' ? undefined : sender;
+  // Leaving the mailer unset follows what the configuration selects then, the default mailer as a rule; that mailer
+  // is not listed again by name, unless it is the one saved.
+  const fallback = reset.fallback;
+  const followed = fallback.kind === 'mailer' ? fallback.mailer : undefined;
   const mailerOptions = [
     {
       value: '',
       label:
-        deploymentMailer?.kind === 'mailer' && deploymentMailer.mailer
-          ? t('settings.reset.mailerDeploymentNamed', {
-              name: deploymentMailer.mailer,
+        fallback.kind === 'inline'
+          ? t('settings.reset.senderInline', {
+              provider: fallback.provider ?? '',
             })
-          : t('settings.reset.mailerDeployment'),
+          : fallback.kind === 'legacyChannel'
+            ? t('settings.reset.sender_legacyChannel')
+            : followed
+              ? t('settings.reset.mailerDefault', { name: followed })
+              : t('settings.reset.mailerDefaultNone'),
     },
-    ...reset.mailers.map((mailer) => ({
-      value: mailer.name,
-      label: mailer.isDefault
-        ? t('settings.reset.mailerDefault', { name: mailer.name })
-        : mailer.name,
-    })),
+    ...reset.mailers
+      .filter(
+        (mailer) =>
+          mailer.name !== followed || mailer.name === reset.mailer.value,
+      )
+      .map((mailer) => ({ value: mailer.name, label: mailer.name })),
   ];
   return (
     <SettingsForm
@@ -539,6 +600,9 @@ export function PasswordTab({
                   text={<OnOff on={reset.enabled.value === true} />}
                 />
                 <ChoiceSetting
+                  after={
+                    reset.mailers.length ? undefined : <AddMailChannelLink />
+                  }
                   editor={editor}
                   label={t('settings.reset.mailer')}
                   name='passwordResetMailer'

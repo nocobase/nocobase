@@ -106,6 +106,16 @@ export interface PasswordResetSenderDescription {
   readonly provider?: string;
 }
 
+/** What sends invitation emails: a mailer (named, or the default it follows), a legacy channel, or nothing. */
+export type InvitationSenderDescription =
+  | {
+      readonly kind: 'mailer';
+      readonly mailer: string;
+      /** It is the default mailer, which invitations follow because they name none. */
+      readonly followsDefault: boolean;
+    }
+  | { readonly kind: 'legacyChannel' | 'none' };
+
 export interface AuthenticationSettings {
   readonly configuration?: AuthenticationSettingsConfiguration;
   readonly issues: readonly AuthenticationSettingsIssue[];
@@ -128,6 +138,8 @@ export interface AuthenticationSettings {
     readonly requireEmailVerification: SettingValue<boolean>;
     /** Whether the application can send verification emails, which email verification needs. */
     readonly verificationSender: boolean;
+    /** What sends invitation emails; `null` when the application has no user invitations. */
+    readonly invitationSender: InvitationSenderDescription | null;
   };
   readonly password: {
     readonly minLength: SettingValue<number>;
@@ -146,6 +158,8 @@ export interface AuthenticationSettings {
     readonly mailer: SettingValue<string | null>;
     /** The application's mailers `mailer` may name. */
     readonly mailers: readonly AuthenticationMailerOption[];
+    /** What sends reset and verification emails while `mailer` is not set, such as the default mailer. */
+    readonly fallback: PasswordResetSenderDescription;
     readonly customSender: boolean;
     readonly sender: {
       readonly configured: boolean;

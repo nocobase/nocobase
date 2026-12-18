@@ -170,6 +170,7 @@ const viVN: LocaleResource<typeof enUS> = {
       inviteAction: 'Mời trong Người dùng',
       inviteLabel: 'Liên kết mời',
       inviteValue: 'Gửi từ Người dùng',
+      inviteEmail: 'Email lời mời',
     },
     password: {
       title: 'Quy tắc mật khẩu',
@@ -192,10 +193,10 @@ const viVN: LocaleResource<typeof enUS> = {
       publicOrigin: 'Địa chỉ công khai của ứng dụng',
       publicOriginMissing: 'chưa đặt nên không thể tạo liên kết đặt lại',
       customLabel: 'Email đặt lại mật khẩu',
-      mailer: 'Dịch vụ gửi email đặt lại mật khẩu',
-      mailerDeployment: 'Theo cấu hình triển khai',
-      mailerDeploymentNamed: 'Theo cấu hình triển khai ({{name}})',
-      mailerDefault: '{{name}} (mặc định)',
+      mailer: 'Dịch vụ gửi thư',
+      mailerDefault: 'Dịch vụ gửi thư mặc định ({{name}})',
+      mailerDefaultNone: 'Dịch vụ gửi thư mặc định',
+      addMailChannel: 'Thêm kênh email trong Thông báo',
     },
     session: {
       title: 'Phiên',
@@ -271,7 +272,7 @@ const viVN: LocaleResource<typeof enUS> = {
         minAboveMax: 'Độ dài tối thiểu không được lớn hơn độ dài tối đa.',
         updateAgeAboveExpiry: 'Không được dài hơn thời gian giữ đăng nhập.',
         noVerificationSender:
-          'Ứng dụng chưa gửi được email xác minh. Hãy thêm cách gửi email xác minh trong mã (emailVerification.sendVerificationEmail) trước khi bật.',
+          'Chưa có dịch vụ gửi thư nào gửi được email xác minh. Hãy thêm kênh email trước.',
         invalid: 'Giá trị này không được chấp nhận.',
         conflict:
           'Người khác đã thay đổi các cài đặt này trước. Giá trị mới nhất đã được tải và thay đổi của bạn được giữ lại; hãy kiểm tra rồi lưu lại.',

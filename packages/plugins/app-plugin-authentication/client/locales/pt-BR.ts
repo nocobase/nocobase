@@ -175,6 +175,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       inviteAction: 'Convidar em Usuários',
       inviteLabel: 'Links de convite',
       inviteValue: 'Enviados em Usuários',
+      inviteEmail: 'E-mails de convite',
     },
     password: {
       title: 'Regras de senha',
@@ -198,10 +199,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       publicOriginMissing:
         'não definido, então os links de redefinição não podem ser montados',
       customLabel: 'E-mails de redefinição',
-      mailer: 'Remetente dos e-mails de redefinição',
-      mailerDeployment: 'Conforme a implantação',
-      mailerDeploymentNamed: 'Conforme a implantação ({{name}})',
-      mailerDefault: '{{name}} (padrão)',
+      mailer: 'Serviço de envio',
+      mailerDefault: 'Serviço de envio padrão ({{name}})',
+      mailerDefaultNone: 'Serviço de envio padrão',
+      addMailChannel: 'Adicionar um canal de e-mail em Notificações',
     },
     session: {
       title: 'Sessões',
@@ -281,7 +282,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         minAboveMax: 'O comprimento mínimo não pode ser maior que o máximo.',
         updateAgeAboveExpiry: 'Não pode ser maior que a duração da sessão.',
         noVerificationSender:
-          'O aplicativo ainda não consegue enviar e-mails de verificação. Adicione um remetente de verificação no código (emailVerification.sendVerificationEmail) antes de ativar.',
+          'Ainda não há um serviço de envio que possa enviar e-mails de verificação. Adicione primeiro um canal de e-mail.',
         invalid: 'Este valor não foi aceito.',
         conflict:
           'Outra pessoa alterou estas configurações antes. Os valores dela foram carregados e suas alterações mantidas; confira e salve de novo.',

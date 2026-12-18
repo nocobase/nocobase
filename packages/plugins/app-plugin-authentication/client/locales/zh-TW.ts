@@ -155,6 +155,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       inviteAction: '在使用者中邀請',
       inviteLabel: '邀請連結',
       inviteValue: '在「使用者」中寄出',
+      inviteEmail: '邀請郵件',
     },
     password: {
       title: '密碼規則',
@@ -176,10 +177,10 @@ const zhTW: LocaleResource<typeof enUS> = {
       publicOrigin: '應用程式的公開網址',
       publicOriginMissing: '未設定，無法產生重設連結',
       customLabel: '找回密碼郵件',
-      mailer: '找回密碼用的寄信服務',
-      mailerDeployment: '依部署設定選擇',
-      mailerDeploymentNamed: '依部署設定選擇（{{name}}）',
-      mailerDefault: '{{name}}（預設）',
+      mailer: '寄件服務',
+      mailerDefault: '預設寄件服務（{{name}}）',
+      mailerDefaultNone: '預設寄件服務',
+      addMailChannel: '前往「通知」新增郵件管道',
     },
     session: {
       title: '登入狀態',
@@ -253,7 +254,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         minAboveMax: '最短長度不能大於最長長度。',
         updateAgeAboveExpiry: '不能長於登入有效期。',
         noVerificationSender:
-          '應用程式尚無法寄送驗證郵件。請先在程式碼中設定驗證郵件的寄送方式（emailVerification.sendVerificationEmail），再開啟此項。',
+          '還沒有能寄送驗證郵件的寄件服務，請先新增郵件管道。',
         invalid: '這個值未被接受。',
         conflict:
           '其他人先修改了這些設定。已載入最新的值並保留你的輸入，請確認後再儲存。',

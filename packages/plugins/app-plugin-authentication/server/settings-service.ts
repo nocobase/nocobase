@@ -3,7 +3,10 @@ import type {
   AppIdentityConfig,
 } from '@nocobase/app-server/config';
 import type { MailSenderFactory } from '@nocobase/app-server/mailers';
-import type { MailersConfig } from '@nocobase/app-server/mailers/config';
+import {
+  assertMailerReference,
+  type MailersConfig,
+} from '@nocobase/app-server/mailers/config';
 import {
   createServiceToken,
   type ServiceToken,
@@ -14,6 +17,7 @@ import type { AuthConfig } from './config.js';
 import type {
   AuthenticationProviderSummary,
   AuthenticationSettings,
+  InvitationSenderDescription,
   PasswordResetSenderDescription,
 } from '../shared/settings.js';
 import {
@@ -43,6 +47,8 @@ export interface AuthenticationSettingsServiceOptions {
   /** The sender password reset uses, or what reads it: the settings page can choose another mailer. */
   readonly resetSender:
     PasswordResetSenderDescription | (() => PasswordResetSenderDescription);
+  /** What sends reset and verification emails while `auth.passwordReset.mailer` is not set. */
+  readonly fallbackSender?: () => PasswordResetSenderDescription;
   readonly secretsReady: () => boolean;
   /** Better Auth's public path, such as `/main/api/auth`. */
   readonly authBasePath: string;
@@ -72,6 +78,10 @@ export function createAuthenticationSettingsService(
             ? options.resetSender()
             : options.resetSender,
         secretsReady: options.secretsReady(),
+        ...(options.fallbackSender
+          ? { fallbackSender: options.fallbackSender() }
+          : {}),
+        invitationSender: describeInvitationSender(config),
         ...(writable ? { items: config.items?.() } : {}),
         mailers: config.get<MailersConfig>('mailers'),
       });
@@ -129,23 +139,81 @@ export function settingsEnvironment(
   };
 }
 
-/** Which sender password reset uses, by name only, in the precedence `createPasswordResetSender` applies. */
+/**
+ * Which sender password reset and email verification use, by name only, in the precedence `createPasswordResetSender`
+ * applies. A legacy channel that is missing or turned off is `none`.
+ */
 export function describeResetSender(
-  snapshot: Pick<AuthConfig, 'email' | 'passwordReset'> | undefined,
+  sources:
+    | (Pick<AuthConfig, 'email' | 'passwordReset'> & {
+        readonly legacyChannels?: Readonly<Record<string, unknown>>;
+      })
+    | undefined,
   factory: Pick<MailSenderFactory, 'defaultMailer'>,
 ): PasswordResetSenderDescription {
-  if (snapshot?.passwordReset?.mailer !== undefined)
-    return { kind: 'mailer', mailer: snapshot.passwordReset.mailer };
-  if (snapshot?.email)
+  const legacy = (name: string): PasswordResetSenderDescription => {
+    const channel = sources?.legacyChannels?.[name];
+    return channel &&
+      typeof channel === 'object' &&
+      Reflect.get(channel, 'enabled') !== false
+      ? { kind: 'legacyChannel' }
+      : { kind: 'none' };
+  };
+  if (sources?.passwordReset?.mailer !== undefined)
+    return { kind: 'mailer', mailer: sources.passwordReset.mailer };
+  if (sources?.email)
     return {
       kind: 'inline',
-      ...(typeof snapshot.email.provider === 'string'
-        ? { provider: snapshot.email.provider }
+      ...(typeof sources.email.provider === 'string'
+        ? { provider: sources.email.provider }
         : {}),
     };
-  if (snapshot?.passwordReset?.emailChannel !== undefined)
-    return { kind: 'legacyChannel' };
+  if (sources?.passwordReset?.emailChannel !== undefined)
+    return legacy(sources.passwordReset.emailChannel);
   if (factory.defaultMailer)
     return { kind: 'mailer', mailer: factory.defaultMailer };
-  return { kind: 'legacyChannel' };
+  return legacy('system-email');
+}
+
+/**
+ * What sends invitation emails, in the precedence the users plugin applies: `users.invitations.mailer`, its legacy
+ * `emailChannel`, `mailers.default`, then the `system-email` channel. `null` when the application has no `users`
+ * section, so no invitations.
+ */
+export function describeInvitationSender(
+  config: Pick<AppConfigAccessor, 'get'>,
+): InvitationSenderDescription | null {
+  const users = config.get<{
+    invitations?: { mailer?: string; emailChannel?: string };
+  }>('users');
+  if (users === undefined) return null;
+  const mailers = config.get<MailersConfig>('mailers') ?? {};
+  const ready = (name: string): boolean => {
+    try {
+      assertMailerReference(mailers, name, 'mailer');
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const channel = (name: string): InvitationSenderDescription => {
+    const value = config.get<{
+      channels?: Readonly<Record<string, { enabled?: boolean }>>;
+    }>('notification')?.channels?.[name];
+    return value && typeof value === 'object' && value.enabled !== false
+      ? { kind: 'legacyChannel' }
+      : { kind: 'none' };
+  };
+  const invitations = users.invitations;
+  if (invitations?.mailer !== undefined)
+    return ready(invitations.mailer)
+      ? { kind: 'mailer', mailer: invitations.mailer, followsDefault: false }
+      : { kind: 'none' };
+  if (invitations?.emailChannel !== undefined)
+    return channel(invitations.emailChannel);
+  if (mailers.default !== undefined)
+    return ready(mailers.default)
+      ? { kind: 'mailer', mailer: mailers.default, followsDefault: true }
+      : { kind: 'none' };
+  return channel('system-email');
 }

@@ -169,6 +169,7 @@ const idID: LocaleResource<typeof enUS> = {
       inviteAction: 'Undang di Pengguna',
       inviteLabel: 'Tautan undangan',
       inviteValue: 'Dikirim dari Pengguna',
+      inviteEmail: 'Email undangan',
     },
     password: {
       title: 'Aturan kata sandi',
@@ -192,10 +193,10 @@ const idID: LocaleResource<typeof enUS> = {
       publicOriginMissing:
         'belum diatur, sehingga tautan reset tidak dapat dibuat',
       customLabel: 'Email atur ulang',
-      mailer: 'Pengirim email atur ulang',
-      mailerDeployment: 'Sesuai konfigurasi penerapan',
-      mailerDeploymentNamed: 'Sesuai konfigurasi penerapan ({{name}})',
-      mailerDefault: '{{name}} (default)',
+      mailer: 'Layanan pengirim',
+      mailerDefault: 'Layanan pengirim default ({{name}})',
+      mailerDefaultNone: 'Layanan pengirim default',
+      addMailChannel: 'Tambahkan saluran email di Notifikasi',
     },
     session: {
       title: 'Sesi',
@@ -271,7 +272,7 @@ const idID: LocaleResource<typeof enUS> = {
         minAboveMax: 'Panjang minimum tidak boleh lebih dari panjang maksimum.',
         updateAgeAboveExpiry: 'Tidak boleh lebih lama dari durasi sesi masuk.',
         noVerificationSender:
-          'Aplikasi belum bisa mengirim email verifikasi. Tambahkan pengirim email verifikasi di kode (emailVerification.sendVerificationEmail) sebelum mengaktifkannya.',
+          'Belum ada layanan pengirim yang bisa mengirim email verifikasi. Tambahkan saluran email terlebih dahulu.',
         invalid: 'Nilai ini tidak diterima.',
         conflict:
           'Orang lain mengubah pengaturan ini lebih dulu. Nilai terbaru sudah dimuat dan perubahan Anda tetap ada; periksa lalu simpan lagi.',

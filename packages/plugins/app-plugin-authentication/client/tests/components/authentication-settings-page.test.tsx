@@ -189,6 +189,11 @@ const settings = {
       ),
     },
     verificationSender: false,
+    invitationSender: {
+      kind: 'mailer',
+      mailer: 'system',
+      followsDefault: true,
+    },
   },
   password: {
     minLength: {
@@ -209,7 +214,11 @@ const settings = {
       value: null,
       origin: { path: 'auth.passwordReset.mailer', source: 'default' },
     },
-    mailers: [{ name: 'system', provider: 'smtp', isDefault: true }],
+    mailers: [
+      { name: 'marketing', provider: 'resend', isDefault: false },
+      { name: 'system', provider: 'smtp', isDefault: true },
+    ],
+    fallback: { kind: 'mailer', mailer: 'system' },
     customSender: false,
     sender: {
       kind: 'none',
@@ -685,7 +694,7 @@ describe('the registration section', () => {
     });
     fireEvent.click(verification);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'The application can’t send verification emails yet.',
+      'No mailer can send verification emails yet.',
     );
     expect(verification).toHaveAttribute('aria-invalid', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -707,6 +716,91 @@ describe('the registration section', () => {
       .closest('[data-setting]');
     expect(row).toHaveAttribute('data-setting', 'requireEmailVerification');
     expect(row).toHaveTextContent('Can’t be changed here · set by');
+  });
+});
+
+/** The settings of an application with no mailer at all, so nothing sends its emails. */
+function withoutMailers(): AuthenticationSettings {
+  const open = editable();
+  return {
+    ...open,
+    registration: { ...open.registration, invitationSender: { kind: 'none' } },
+    passwordReset: {
+      ...open.passwordReset,
+      mailers: [],
+      fallback: { kind: 'none' },
+    },
+  };
+}
+
+describe('the mailer these emails are sent through', () => {
+  it('names the mailer invitations use, following the default', () => {
+    i18n.resource = enUS;
+    show(<RegistrationTab settings={editable()} />);
+    expect(screen.getByText('Invitation emails')).toBeInTheDocument();
+    expect(screen.getByText('Default mailer (system)')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Add an email channel in Notifications'),
+    ).toBeNull();
+  });
+
+  it('leads to adding an email channel when there is no mailer, for those who may open Notifications', async () => {
+    i18n.resource = enUS;
+    permission.check = () => Promise.resolve(false);
+    const denied = render(
+      <MemoryRouter>
+        <RegistrationTab settings={withoutMailers()} />
+      </MemoryRouter>,
+    );
+    await act(() => Promise.resolve());
+    expect(
+      screen.queryByText('Add an email channel in Notifications'),
+    ).toBeNull();
+    denied.unmount();
+
+    permission.check = () => Promise.resolve(true);
+    show(<RegistrationTab settings={withoutMailers()} />);
+    // Under email verification and on the invitation emails row.
+    const links = await screen.findAllByRole('link', {
+      name: 'Add an email channel in Notifications',
+    });
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link).toHaveAttribute('href', '/settings/notifications?add=email');
+    expect(
+      screen.getByText('No mail sender is configured'),
+    ).toBeInTheDocument();
+    permission.check = undefined;
+  });
+
+  it('offers the default mailer to follow first, and every other mailer by name once', async () => {
+    i18n.resource = zhCN;
+    permission.check = () => Promise.resolve(true);
+    show(<PasswordTab settings={editable()} />);
+    const select = screen.getByRole('combobox', { name: '发件服务' });
+    expect(select).toHaveTextContent('默认发件服务（system）');
+    fireEvent.click(select);
+    const options = (await screen.findAllByRole('option')).map(
+      (option) => option.textContent,
+    );
+    expect(options).toEqual(['默认发件服务（system）', 'marketing']);
+    expect(
+      screen.queryByRole('link', { name: '去「通知」添加邮件渠道' }),
+    ).toBeNull();
+    permission.check = undefined;
+  });
+
+  it('leads to adding an email channel from the mailer row when there is none', async () => {
+    i18n.resource = zhCN;
+    permission.check = () => Promise.resolve(true);
+    show(<PasswordTab settings={withoutMailers()} />);
+    expect(
+      await screen.findByRole('link', { name: '去「通知」添加邮件渠道' }),
+    ).toHaveAttribute('href', '/settings/notifications?add=email');
+    expect(
+      screen.getByRole('combobox', { name: '发件服务' }),
+    ).toHaveTextContent('默认发件服务');
+    permission.check = undefined;
   });
 });
 

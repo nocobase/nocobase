@@ -165,6 +165,7 @@ const koKR: LocaleResource<typeof enUS> = {
       inviteAction: '사용자에서 초대',
       inviteLabel: '초대 링크',
       inviteValue: '「사용자」에서 발송',
+      inviteEmail: '초대 메일',
     },
     password: {
       title: '비밀번호 규칙',
@@ -187,10 +188,10 @@ const koKR: LocaleResource<typeof enUS> = {
       publicOrigin: '애플리케이션의 공개 주소',
       publicOriginMissing: '설정되지 않아 초기화 링크를 만들 수 없습니다',
       customLabel: '재설정 메일',
-      mailer: '재설정 메일 발송 서비스',
-      mailerDeployment: '배포 설정에 따름',
-      mailerDeploymentNamed: '배포 설정에 따름({{name}})',
-      mailerDefault: '{{name}}(기본)',
+      mailer: '발송 서비스',
+      mailerDefault: '기본 발송 서비스({{name}})',
+      mailerDefaultNone: '기본 발송 서비스',
+      addMailChannel: '「알림」에서 이메일 채널 추가',
     },
     session: {
       title: '세션',
@@ -266,7 +267,7 @@ const koKR: LocaleResource<typeof enUS> = {
         minAboveMax: '최소 길이는 최대 길이보다 클 수 없습니다.',
         updateAgeAboveExpiry: '로그인 유지 기간보다 길 수 없습니다.',
         noVerificationSender:
-          '애플리케이션이 아직 인증 메일을 보낼 수 없습니다. 켜기 전에 코드에서 인증 메일 발송 방법(emailVerification.sendVerificationEmail)을 설정하세요.',
+          '인증 메일을 보낼 발송 서비스가 아직 없습니다. 먼저 이메일 채널을 추가하세요.',
         invalid: '이 값은 허용되지 않았습니다.',
         conflict:
           '다른 사람이 먼저 설정을 바꿨습니다. 최신 값을 불러왔고 입력한 내용은 유지했습니다. 확인 후 다시 저장하세요.',

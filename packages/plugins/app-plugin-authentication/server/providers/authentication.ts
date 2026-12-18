@@ -168,6 +168,15 @@ export class AuthenticationProvider<
           authentication: () => container.resolve(authenticationToken),
           methods: container.resolve(signInMethodsToken),
           resetSender: () => this.describeSender(),
+          fallbackSender: () => {
+            const sources = this.senderSources();
+            const { mailer: _mailer, ...passwordReset } =
+              sources.passwordReset ?? {};
+            return describeResetSender(
+              { ...sources, passwordReset },
+              this.mailerFactory(),
+            );
+          },
           authBasePath: resolvePublicPath(
             '/api/auth',
             this.app.config.get<AppIdentityConfig>('app')?.publicBasePath ?? '',

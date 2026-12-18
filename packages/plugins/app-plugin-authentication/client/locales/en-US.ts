@@ -167,6 +167,7 @@ const messages = {
       inviteAction: 'Invite in Users',
       inviteLabel: 'Invitation links',
       inviteValue: 'Sent from Users',
+      inviteEmail: 'Invitation emails',
     },
     password: {
       title: 'Password rules',
@@ -189,10 +190,10 @@ const messages = {
       publicOrigin: 'Public address of the application',
       publicOriginMissing: 'not set, so reset links cannot be built',
       customLabel: 'Reset emails',
-      mailer: 'Mailer for reset emails',
-      mailerDeployment: 'As the deployment selects',
-      mailerDeploymentNamed: 'As the deployment selects ({{name}})',
-      mailerDefault: '{{name}} (default)',
+      mailer: 'Mailer',
+      mailerDefault: 'Default mailer ({{name}})',
+      mailerDefaultNone: 'Default mailer',
+      addMailChannel: 'Add an email channel in Notifications',
     },
     session: {
       title: 'Sessions',
@@ -270,7 +271,7 @@ const messages = {
         updateAgeAboveExpiry:
           'Can’t be longer than how long people stay signed in.',
         noVerificationSender:
-          'The application can’t send verification emails yet. Add a verification email sender in code (emailVerification.sendVerificationEmail) before turning this on.',
+          'No mailer can send verification emails yet. Add an email channel first.',
         invalid: 'This value was not accepted.',
         conflict:
           'Someone else changed these settings first. Their values are loaded and your changes are kept; check them and save again.',

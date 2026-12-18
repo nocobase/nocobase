@@ -125,6 +125,20 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         description:
           'Whether the application can send verification emails, which email verification needs.',
       }),
+      invitationSender: z
+        .discriminatedUnion('kind', [
+          z.object({
+            kind: z.literal('mailer'),
+            mailer: z.string(),
+            followsDefault: z.boolean(),
+          }),
+          z.object({ kind: z.enum(['legacyChannel', 'none']) }),
+        ])
+        .nullable()
+        .meta({
+          description:
+            'What sends invitation emails: a mailer, a legacy channel or nothing; null without user invitations.',
+        }),
     }),
     password: z.object({
       minLength: setting(z.number()),
@@ -149,6 +163,16 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
           isDefault: z.boolean(),
         }),
       ),
+      fallback: z
+        .object({
+          kind: z.enum(['mailer', 'inline', 'legacyChannel', 'custom', 'none']),
+          mailer: z.string().optional(),
+          provider: z.string().optional(),
+        })
+        .meta({
+          description:
+            'What sends reset and verification emails while mailer is not set, such as the default mailer.',
+        }),
       customSender: z.boolean(),
       sender: z.object({
         kind: z.enum(['mailer', 'inline', 'legacyChannel', 'custom', 'none']),

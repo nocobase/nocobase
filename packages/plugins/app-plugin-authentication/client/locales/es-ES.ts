@@ -175,6 +175,7 @@ const esES: LocaleResource<typeof enUS> = {
       inviteAction: 'Invitar en Usuarios',
       inviteLabel: 'Enlaces de invitación',
       inviteValue: 'Se envían desde Usuarios',
+      inviteEmail: 'Correos de invitación',
     },
     password: {
       title: 'Reglas de contraseña',
@@ -198,10 +199,10 @@ const esES: LocaleResource<typeof enUS> = {
       publicOriginMissing:
         'sin definir, por lo que no se pueden construir los enlaces de restablecimiento',
       customLabel: 'Correos de restablecimiento',
-      mailer: 'Remitente de los correos de restablecimiento',
-      mailerDeployment: 'Según el despliegue',
-      mailerDeploymentNamed: 'Según el despliegue ({{name}})',
-      mailerDefault: '{{name}} (predeterminado)',
+      mailer: 'Servicio de envío',
+      mailerDefault: 'Servicio de envío predeterminado ({{name}})',
+      mailerDefaultNone: 'Servicio de envío predeterminado',
+      addMailChannel: 'Añadir un canal de correo en Notificaciones',
     },
     session: {
       title: 'Sesiones',
@@ -282,7 +283,7 @@ const esES: LocaleResource<typeof enUS> = {
         updateAgeAboveExpiry:
           'No puede ser mayor que la duración de la sesión.',
         noVerificationSender:
-          'La aplicación aún no puede enviar correos de verificación. Añade un remitente de verificación en el código (emailVerification.sendVerificationEmail) antes de activarlo.',
+          'Aún no hay ningún servicio de envío que pueda enviar correos de verificación. Añade primero un canal de correo.',
         invalid: 'Este valor no se aceptó.',
         conflict:
           'Otra persona cambió estos ajustes antes. Se cargaron sus valores y se conservan tus cambios; revísalos y guarda de nuevo.',

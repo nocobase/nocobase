@@ -177,6 +177,7 @@ const frFR: LocaleResource<typeof enUS> = {
       inviteAction: 'Inviter dans Utilisateurs',
       inviteLabel: 'Liens d’invitation',
       inviteValue: 'Envoyés depuis Utilisateurs',
+      inviteEmail: "E-mails d'invitation",
     },
     password: {
       title: 'Règles du mot de passe',
@@ -200,10 +201,10 @@ const frFR: LocaleResource<typeof enUS> = {
       publicOriginMissing:
         'non définie, les liens de réinitialisation ne peuvent donc pas être construits',
       customLabel: 'E-mails de réinitialisation',
-      mailer: 'Expéditeur des e-mails de réinitialisation',
-      mailerDeployment: 'Selon le déploiement',
-      mailerDeploymentNamed: 'Selon le déploiement ({{name}})',
-      mailerDefault: '{{name}} (par défaut)',
+      mailer: "Service d'envoi",
+      mailerDefault: "Service d'envoi par défaut ({{name}})",
+      mailerDefaultNone: "Service d'envoi par défaut",
+      addMailChannel: 'Ajouter un canal e-mail dans Notifications',
     },
     session: {
       title: 'Sessions',
@@ -285,7 +286,7 @@ const frFR: LocaleResource<typeof enUS> = {
           'La longueur minimale ne peut pas dépasser la longueur maximale.',
         updateAgeAboveExpiry: 'Ne peut pas dépasser la durée de connexion.',
         noVerificationSender:
-          'L’application ne peut pas encore envoyer d’e-mails de vérification. Ajoutez un expéditeur de vérification dans le code (emailVerification.sendVerificationEmail) avant de l’activer.',
+          "Aucun service d'envoi ne peut encore envoyer les e-mails de vérification. Ajoutez d'abord un canal e-mail.",
         invalid: 'Cette valeur n’a pas été acceptée.',
         conflict:
           'Quelqu’un a modifié ces réglages avant vous. Ses valeurs sont chargées et vos modifications conservées ; vérifiez-les et enregistrez à nouveau.',
