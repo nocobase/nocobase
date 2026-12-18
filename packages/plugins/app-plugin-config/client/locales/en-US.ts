@@ -55,7 +55,7 @@ const enUS = {
       hintNoUploads:
         'Enter a path starting with / under public/ or an https:// link. Uploading needs a default file storage disk.',
       darkPreview: 'Dark preview',
-      watermarkBuiltin: 'Default: the built-in NocoBase watermark',
+      watermarkBuiltin: 'Default: NocoBase',
       watermarkNone: 'Empty: no watermark',
       watermarkHide: 'Hide the watermark',
       fallbacks: {

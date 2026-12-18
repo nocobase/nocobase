@@ -62,7 +62,7 @@ const deDE: ConfigClientResource = {
       hintNoUploads:
         'Geben Sie einen mit / beginnenden Pfad unter public/ oder einen https://-Link ein. Zum Hochladen ist ein Standard-Speicherdatenträger nötig.',
       darkPreview: 'Dunkle Vorschau',
-      watermarkBuiltin: 'Standard: integriertes NocoBase-Wasserzeichen',
+      watermarkBuiltin: 'Standard: NocoBase',
       watermarkNone: 'Leer: kein Wasserzeichen',
       watermarkHide: 'Wasserzeichen ausblenden',
       fallbacks: {

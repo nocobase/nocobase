@@ -52,7 +52,7 @@ const zhCN: ConfigClientResource = {
       hintNoUploads:
         '填写以 / 开头的 public/ 路径或 https:// 链接。上传图片需要配置默认文件存储磁盘。',
       darkPreview: '暗底预览',
-      watermarkBuiltin: '默认：内置 NocoBase 水印',
+      watermarkBuiltin: '默认：NocoBase 水印',
       watermarkNone: '留空：不显示水印',
       watermarkHide: '不显示水印',
       fallbacks: {

@@ -58,8 +58,7 @@ const esES: ConfigClientResource = {
       hintNoUploads:
         'Escriba una ruta que empiece por / dentro de public/ o un enlace https://. Para subir imágenes se necesita un disco de almacenamiento predeterminado.',
       darkPreview: 'Vista oscura',
-      watermarkBuiltin:
-        'Predeterminado: la marca de agua integrada de NocoBase',
+      watermarkBuiltin: 'Predeterminada: NocoBase',
       watermarkNone: 'Vacío: sin marca de agua',
       watermarkHide: 'Ocultar la marca de agua',
       fallbacks: {

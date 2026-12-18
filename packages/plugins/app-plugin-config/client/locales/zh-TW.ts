@@ -52,7 +52,7 @@ const zhTW: ConfigClientResource = {
       hintNoUploads:
         '填寫以 / 開頭的 public/ 路徑或 https:// 連結。上傳圖片需要設定預設檔案儲存磁碟。',
       darkPreview: '暗底預覽',
-      watermarkBuiltin: '預設：內建 NocoBase 浮水印',
+      watermarkBuiltin: '預設：NocoBase 浮水印',
       watermarkNone: '留空：不顯示浮水印',
       watermarkHide: '不顯示浮水印',
       fallbacks: {

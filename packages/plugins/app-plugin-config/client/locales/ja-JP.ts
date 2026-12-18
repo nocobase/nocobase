@@ -58,7 +58,7 @@ const jaJP: ConfigClientResource = {
       hintNoUploads:
         '/ で始まる public/ のパスまたは https:// のリンクを入力します。アップロードには既定のファイルストレージディスクが必要です。',
       darkPreview: 'ダーク背景',
-      watermarkBuiltin: '既定：内蔵の NocoBase の透かし',
+      watermarkBuiltin: '既定：NocoBase の透かし',
       watermarkNone: '空欄：透かしを表示しない',
       watermarkHide: '透かしを表示しない',
       fallbacks: {

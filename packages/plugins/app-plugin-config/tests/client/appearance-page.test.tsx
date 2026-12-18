@@ -713,10 +713,7 @@ it('lays the six brand images out alike and keeps the built-in watermark, an ima
   const field = () => watermark.closest('[data-path]')!;
   // Left out, the built-in watermark, whatever the logo, in the field and the preview.
   expect(field()).toHaveAttribute('data-image-state', 'builtin');
-  expect(watermark).toHaveAttribute(
-    'placeholder',
-    'Default: the built-in NocoBase watermark',
-  );
+  expect(watermark).toHaveAttribute('placeholder', 'Default: NocoBase');
   expect(
     preview.querySelector('[data-preview-watermark=builtin]'),
   ).not.toBeNull();

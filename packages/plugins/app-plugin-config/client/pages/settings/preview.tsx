@@ -327,7 +327,7 @@ export function Preview({
               <span
                 data-preview-watermark='builtin'
                 className={cn(
-                  'pointer-events-none absolute top-8 right-3 w-24 opacity-10',
+                  'pointer-events-none absolute top-8 right-3 w-24 opacity-[0.07]',
                   colors.watermark,
                 )}
               >
@@ -359,7 +359,7 @@ function WatermarkImage({
       draggable={false}
       data-preview-watermark='image'
       onError={() => setFailed(src)}
-      className='pointer-events-none absolute top-8 right-3 size-24 object-contain object-right-top opacity-15 select-none'
+      className='pointer-events-none absolute top-8 right-3 size-24 object-contain object-right-top opacity-[0.12] select-none'
     />
   );
 }

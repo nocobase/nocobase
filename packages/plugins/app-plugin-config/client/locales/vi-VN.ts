@@ -58,7 +58,7 @@ const viVN: ConfigClientResource = {
       hintNoUploads:
         'Nhập đường dẫn bắt đầu bằng / trong public/ hoặc liên kết https://. Tải ảnh lên cần một ổ lưu trữ tệp mặc định.',
       darkPreview: 'Xem trên nền tối',
-      watermarkBuiltin: 'Mặc định: hình mờ NocoBase tích hợp',
+      watermarkBuiltin: 'Mặc định: NocoBase',
       watermarkNone: 'Để trống: không có hình mờ',
       watermarkHide: 'Ẩn hình mờ',
       fallbacks: {

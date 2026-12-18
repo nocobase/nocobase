@@ -59,7 +59,7 @@ const idID: ConfigClientResource = {
       hintNoUploads:
         'Masukkan jalur yang diawali / di bawah public/ atau tautan https://. Mengunggah memerlukan disk penyimpanan berkas bawaan.',
       darkPreview: 'Pratinjau gelap',
-      watermarkBuiltin: 'Bawaan: tanda air NocoBase bawaan',
+      watermarkBuiltin: 'Bawaan: NocoBase',
       watermarkNone: 'Kosong: tanpa tanda air',
       watermarkHide: 'Sembunyikan tanda air',
       fallbacks: {

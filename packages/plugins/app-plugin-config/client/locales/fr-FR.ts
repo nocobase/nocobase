@@ -62,7 +62,7 @@ const frFR: ConfigClientResource = {
       hintNoUploads:
         'Saisissez un chemin commençant par / sous public/ ou un lien https://. L’import d’images nécessite un disque de stockage par défaut.',
       darkPreview: 'Aperçu sombre',
-      watermarkBuiltin: 'Par défaut : le filigrane NocoBase intégré',
+      watermarkBuiltin: 'Par défaut : NocoBase',
       watermarkNone: 'Vide : aucun filigrane',
       watermarkHide: 'Masquer le filigrane',
       fallbacks: {

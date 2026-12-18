@@ -61,7 +61,7 @@ const ptBR: ConfigClientResource = {
       hintNoUploads:
         'Informe um caminho que comece com / em public/ ou um link https://. Enviar imagens exige um disco de armazenamento padrão.',
       darkPreview: 'Prévia escura',
-      watermarkBuiltin: 'Padrão: a marca d’água integrada do NocoBase',
+      watermarkBuiltin: 'Padrão: NocoBase',
       watermarkNone: 'Vazio: sem marca d’água',
       watermarkHide: 'Ocultar a marca d’água',
       fallbacks: {
