@@ -840,6 +840,58 @@ describe('notification settings page', () => {
     await waitFor(() => expect(screen.getByLabelText('Contact')).toHaveFocus());
   });
 
+  it('refreshes from an icon button ending the header actions, ignoring presses until every read settles', async () => {
+    const calls: Call[] = [];
+    const pending: ((response: Response) => void)[] = [];
+    let channelReads = 0;
+    await renderSettings(
+      ['read', 'manage', 'configure'],
+      [channel({})],
+      calls,
+      {
+        configuration: () => ({
+          revision: '1',
+          storeEnabled: true,
+          canConfigure: true,
+          channelsWritable: true,
+        }),
+        answer: ({ method, path }) => {
+          if (method !== 'GET' || path !== 'notifications/channels')
+            return undefined;
+          channelReads += 1;
+          // Every read after the first waits until the test answers it.
+          return channelReads === 1
+            ? undefined
+            : new Promise<Response>((resolve) => pending.push(resolve));
+        },
+      },
+    );
+    await rowOf('mail');
+    const refresh = screen.getByRole('button', { name: 'Refresh' });
+    // An icon only, named and tooltipped "Refresh", after the primary action.
+    expect(refresh).toHaveTextContent('');
+    const actions = [
+      ...refresh.parentElement!.querySelectorAll(':scope > button'),
+    ];
+    expect(actions.map((button) => button.textContent)).toEqual([
+      'Add channel',
+      '',
+    ]);
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    fireEvent.click(refresh);
+    await waitFor(() => expect(pending).toHaveLength(1));
+    expect(refresh).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(refresh);
+    expect(channelReads).toBe(2);
+    // A failed read ends the refresh and shows its error as before.
+    pending[0]!(new Response(null, { status: 500 }));
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    expect(await screen.findByText(enUS.settings.errors.failed)).toBeVisible();
+    fireEvent.click(refresh);
+    await waitFor(() => expect(pending).toHaveLength(2));
+    expect(refresh).toHaveAttribute('aria-busy', 'true');
+  });
+
   it('opens the guide to adding a notification template from the header of its tab', async () => {
     await renderSettings(['read'], [channel({})], []);
     expect(

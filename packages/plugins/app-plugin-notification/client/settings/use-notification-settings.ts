@@ -40,6 +40,10 @@ interface NotificationSettingsState {
   reloadKinds: () => void;
   /** Loads everything the page shows again, the open tab's list included. */
   refresh: () => void;
+  /** Whether the page's channels, kinds or the open tab's list are loading, so Refresh shows it and ignores presses. */
+  refreshing: boolean;
+  /** For the open tab to tell whether its own list is loading; pass it as the tab's `onLoadingChange`. */
+  onTabLoadingChange: (loading: boolean) => void;
   /** When `refresh()` ran last, as a timestamp, so a tab that loads its own data can load it again; 0 before. */
   revision: number;
   /** Failed deliveries in the last 24 hours, over every channel. */
@@ -68,11 +72,15 @@ export function useNotificationSettings(): NotificationSettingsState {
   const api = useSettingsApi();
   const { language } = useNotificationText();
   // The server names channel types and problems in the request's language, so a language switch loads them again.
-  const [loaded, reload] = useLoaded(
+  const [loaded, reload, channelsLoading] = useLoaded(
     () => api.channels(),
     `channels:${language}`,
   );
-  const [kinds, reloadKinds] = useLoaded(() => api.kinds(), 'kinds');
+  const [kinds, reloadKinds, kindsLoading] = useLoaded(
+    () => api.kinds(),
+    'kinds',
+  );
+  const [tabLoading, setTabLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   const [adding, setAdding] = useState(false);
   const [guide, setGuide] = useState<string | null>(null);
@@ -139,6 +147,8 @@ export function useNotificationSettings(): NotificationSettingsState {
       reloadKinds();
       setRevision(Date.now());
     },
+    refreshing: channelsLoading || kindsLoading || tabLoading,
+    onTabLoadingChange: setTabLoading,
     revision,
     failures,
     tab,

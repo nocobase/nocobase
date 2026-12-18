@@ -57,12 +57,12 @@ export type Loaded<T> =
 
 /**
  * Loads `load()` once per `key`, with a way to load it again. While it loads again for the same `key`, the last result
- * stays, so a reload does not blank what is shown.
+ * stays, so a reload does not blank what is shown; the third value tells whether the latest load is still running.
  */
 export function useLoaded<T>(
   load: () => Promise<T>,
   key: string,
-): readonly [Loaded<T>, () => void] {
+): readonly [Loaded<T>, () => void, boolean] {
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
     readonly key: string;
@@ -106,5 +106,17 @@ export function useLoaded<T>(
       ? result.value
       : { state: 'loading' },
     reload,
+    result?.key !== id,
   ] as const;
+}
+
+/** Tells `onLoadingChange` whether `loading`, and that nothing loads any more once the component unmounts. */
+export function useReportLoading(
+  onLoadingChange: ((loading: boolean) => void) | undefined,
+  loading: boolean,
+): void {
+  useEffect(() => {
+    onLoadingChange?.(loading);
+  }, [onLoadingChange, loading]);
+  useEffect(() => () => onLoadingChange?.(false), [onLoadingChange]);
 }

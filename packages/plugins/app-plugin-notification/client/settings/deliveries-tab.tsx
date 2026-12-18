@@ -52,6 +52,7 @@ import {
 import {
   useCanManageNotifications,
   useLoaded,
+  useReportLoading,
   useSettingsApi,
 } from './hooks.js';
 import { useChannelTypeDisplay } from './channel-display.js';
@@ -88,6 +89,8 @@ export interface DeliveriesTabProps {
   readonly channels?: readonly NotificationChannelView[];
   /** The kinds the host already loaded, for their names; loaded here when absent. */
   readonly kinds?: readonly NotificationKindListItem[];
+  /** Told whether the page of the log shown is loading, so the page header's Refresh can show it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }
 
 /** The outcome groups in the order the log offers them: the ones that need someone first. */
@@ -108,6 +111,7 @@ export function DeliveriesTab({
   onChanged,
   channels: givenChannels,
   kinds: givenKinds,
+  onLoadingChange,
 }: DeliveriesTabProps): ReactElement {
   const api = useSettingsApi();
   const { t, text, language } = useNotificationText();
@@ -134,10 +138,11 @@ export function DeliveriesTab({
     ...(span === null ? {} : { from: new Date(now - span).toISOString() }),
   };
   const key = JSON.stringify([query, page, pageSize]);
-  const [loaded, reload] = useLoaded(
+  const [loaded, reload, loading] = useLoaded(
     () => api.deliveries(query, { page, pageSize }),
     key,
   );
+  useReportLoading(onLoadingChange, loading);
   // The last page shown stays, dimmed, while the next one loads, so the table does not jump.
   const [kept, setKept] = useState<NotificationDeliveryPage>();
   if (loaded.state === 'ready' && kept !== loaded.data) setKept(loaded.data);
