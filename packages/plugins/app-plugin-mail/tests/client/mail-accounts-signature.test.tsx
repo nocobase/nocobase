@@ -22,6 +22,11 @@ import {
   useMailAccountsSettings,
 } from '@nocobase/app-plugin-mail/client/mail-accounts-settings';
 import { useTranslation } from '@nocobase/i18n/client';
+import {
+  MailExtensions,
+  mailExtensionsToken,
+  type MailProviderConnectProps,
+} from '../../client/extensions.js';
 
 function selectCalendarDate(label: string, date: string): void {
   const selectedDate = parseISO(date);
@@ -704,6 +709,50 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       'Wrong password',
     );
     expect(screen.getAllByText('Wrong password')).toHaveLength(1);
+  });
+
+  it('gives a registered connection form the chosen first day as YYYY-MM-DD', async () => {
+    mail.listProviders.mockResolvedValue([
+      {
+        type: 'crm-mail',
+        name: 'crm-mail',
+        label: 'CRM mail',
+        connection: 'oauth',
+        capabilities: {
+          receive: true,
+          send: true,
+          incrementalSync: true,
+          pushNotifications: false,
+          folders: true,
+          labels: false,
+          drafts: false,
+          moveMessage: false,
+          aliases: false,
+        },
+      },
+    ]);
+    const extensions = new MailExtensions();
+    extensions.providerTypes.add({
+      type: 'crm-mail',
+      title: 'CRM mail',
+      connect: ({ receivedAfter }: MailProviderConnectProps) => (
+        <output aria-label='First day'>{receivedAfter}</output>
+      ),
+    });
+    await renderPage(<MailAccountsPage embedded />, undefined, extensions);
+    await findAccountTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Connect a mailbox',
+    });
+    fireEvent.click(
+      within(drawer).getByRole('combobox', { name: 'Account type' }),
+    );
+    fireEvent.click(await screen.findByRole('option', { name: 'CRM mail' }));
+    expect(
+      (await within(drawer).findByRole('status', { name: 'First day' }))
+        .textContent,
+    ).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
   });
 
   it('keeps the connected account table as the default view', async () => {
@@ -2000,12 +2049,15 @@ function folders() {
 async function renderPage(
   ui: ReactElement,
   route?: string,
+  extensions?: MailExtensions,
 ): Promise<RenderedApp> {
   return renderWithApp(ui, {
     ...(route ? { route } : {}),
     namespace: MAIL_PLUGIN_NS,
     namespaces: { [MAIL_PLUGIN_NS]: locales },
     services: (app) => {
+      if (extensions)
+        app.container.singleton(mailExtensionsToken, () => extensions);
       vi.spyOn(
         app.container.resolve(realtimeClientToken),
         'watch',

@@ -903,7 +903,7 @@ export function MailAccountsView({
                   setShowConnector(false);
                   refresh();
                 }}
-                receivedAfter={toSyncDate(policy.receivedAfter)}
+                receivedAfter={toSyncDay(policy.receivedAfter)}
                 providers={providers}
               />
             )}
@@ -1310,8 +1310,11 @@ function readAuthorizedAccountId(): string | undefined {
   );
 }
 
+/** The chosen first day to synchronize, `YYYY-MM-DD`, or a month ago when none is chosen. */
+function toSyncDay(value?: string): string {
+  return value || mailSyncDateMonthsAgo(1);
+}
+
 function toSyncDate(value?: string): string {
-  return new Date(
-    `${value ?? mailSyncDateMonthsAgo(1)}T00:00:00Z`,
-  ).toISOString();
+  return new Date(`${toSyncDay(value)}T00:00:00Z`).toISOString();
 }
