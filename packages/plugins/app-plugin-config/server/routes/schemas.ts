@@ -175,7 +175,7 @@ export const AppearanceInput: z.ZodType<AppearanceInput> = z.strictObject({
     .optional()
     .meta({
       description:
-        'An image path, URL or inline image; `""` for no watermark; `null` for the NocoBase watermark. `true` and `false` are kept from earlier versions.',
+        'An image path, URL or inline image; `""` for no watermark; `true` for the NocoBase watermark, over any value config.yml gives; `false` hides it, as in earlier versions. `null` removes the stored value, returning to the value config.yml or the defaults give, the NocoBase watermark when neither sets one.',
     }),
   logoLight: textInput,
   logoDark: textInput,

@@ -774,6 +774,81 @@ it('keeps a watermark turned off in an earlier version off, and one turned on th
   expect(document.querySelector('[data-preview-watermark]')).toBeNull();
 });
 
+it.each([
+  [
+    'config.yml turns it off',
+    leaf('client.app.watermark', { value: false, source: 'deployment' }),
+  ],
+  [
+    'config.yml names an image and the page stored none over it',
+    leaf('client.app.watermark', {
+      value: '',
+      baseValue: '/assets/w.svg',
+      source: 'store',
+      actions: ['set', 'reset'],
+    }),
+  ],
+])(
+  'brings the built-in watermark back with Reset to default where %s',
+  async (_case, item) => {
+    const api = await open(({ method }) =>
+      method === 'GET'
+        ? { data: view([item]) }
+        : { data: { ...view([item]), takesEffect: 'now' } },
+    );
+    const watermark = await screen.findByRole('textbox', {
+      name: 'Brand watermark',
+    });
+    const field = watermark.closest('[data-path]')!;
+    expect(field).toHaveAttribute('data-image-state', 'empty');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Reset to default: Brand watermark' }),
+    );
+    expect(field).toHaveAttribute('data-image-state', 'builtin');
+    expect(
+      screen
+        .getByRole('figure', { name: 'Live preview' })
+        .querySelector('[data-preview-watermark=builtin]'),
+    ).not.toBeNull();
+    // Already the built-in one: nothing to reset.
+    expect(
+      screen.queryByRole('button', {
+        name: 'Reset to default: Brand watermark',
+      }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(saves(api)).toHaveLength(1));
+    // `true` is the built-in watermark over config.yml; removing the stored value would bring config.yml's back.
+    expect(saves(api)[0]!.json).toEqual({ revision: '7', watermark: true });
+  },
+);
+
+it('locks a watermark an environment variable sets, without a way back', async () => {
+  await open(() => ({
+    data: view([
+      leaf('client.app.watermark', {
+        value: '',
+        source: 'env',
+        variable: 'APP_WATERMARK',
+        actions: [],
+      }),
+    ]),
+  }));
+  const watermark = await screen.findByRole('textbox', {
+    name: 'Brand watermark',
+  });
+  expect(watermark).toBeDisabled();
+  expect(screen.getByText('APP_WATERMARK')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Reset to default: Brand watermark' }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', {
+      name: 'Hide the watermark: Brand watermark',
+    }),
+  ).toBeNull();
+});
+
 it('chooses the sidebar style from pictures and the settings entries from compact segments', async () => {
   const items = [
     leaf('client.layout.sidebarVariant', {

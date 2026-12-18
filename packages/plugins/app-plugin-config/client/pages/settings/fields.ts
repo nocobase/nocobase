@@ -22,6 +22,8 @@ export interface Field {
   readonly set: (next: unknown) => void;
   /** Drops the stored value for the one config.yml or the defaults give; undefined when there is nothing to drop. */
   readonly reset: (() => void) | undefined;
+  /** What Reset to default returns to, where that is not the value config.yml or the defaults give. */
+  readonly resetHint?: string;
   /**
    * Sets the empty value, for a setting where empty means something of its own, such as no watermark, rather than
    * the value config.yml or the defaults give.

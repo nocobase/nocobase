@@ -16,8 +16,23 @@ function: Interface and appearance
   },
   {
     "key": "configuration-page.brand-watermark",
-    "title": "An administrator replaces or hides the brand watermark",
-    "expected": "Brand watermark sits last among the six brand image fields, beside the browser tab icon, with no separate switch; by default it shows the built-in NocoBase watermark in its picture, in the preview and behind the application's pages; an uploaded image or a path replaces it there at a low opacity without blocking clicks, clearing the address or Hide the watermark leaves no watermark at all, and Reset to default brings the NocoBase one back, each still so after saving and reloading. A watermark turned off before the upgrade stays off."
+    "title": "An administrator replaces the brand watermark with an image of their own",
+    "expected": "Brand watermark sits last among the six brand image fields, beside the browser tab icon, with no separate switch, and shows the built-in NocoBase watermark by default; after an image is uploaded or a path entered and saved, its picture, the live preview in light and dark, and the application's pages after reloading show that image faintly in place of the NocoBase watermark, without blocking clicks, also below a path such as /main/."
+  },
+  {
+    "key": "configuration-page.brand-watermark-hide",
+    "title": "An administrator hides the brand watermark",
+    "expected": "After the watermark's address is cleared, or Hide the watermark is clicked, and the change is saved, the field reads Empty: no watermark, and neither the live preview nor the application's pages show any watermark after reloading, not even the NocoBase one."
+  },
+  {
+    "key": "configuration-page.brand-watermark-reset",
+    "title": "An administrator brings back the built-in brand watermark",
+    "expected": "Reset to default on a hidden or replaced watermark, saved or not and even when config.yml turns the watermark off or names an image, shows the NocoBase watermark in the field and the live preview at once, and after saving and reloading the application's pages show the NocoBase watermark again."
+  },
+  {
+    "key": "configuration-page.brand-watermark-upgrade",
+    "title": "An operator upgrades an application whose watermark was turned off",
+    "expected": "After upgrading, an application that turned the watermark off with watermark: false, in config.yml or on this page, still shows no watermark and the field reads Empty: no watermark; one that turned it on shows the NocoBase watermark; in either case, uploading an image, clearing it or Reset to default saves and stays so after reloading."
   },
   {
     "key": "configuration-page.preview",

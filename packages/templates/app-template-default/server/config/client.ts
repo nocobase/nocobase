@@ -86,6 +86,8 @@ const fields = {
   },
   'app.watermark': {
     type: 'string',
+    // Earlier versions stored a switch here, which config.yml may still hold; the page writes an image or '' over it.
+    types: ['string', 'boolean'],
     description:
       'Background watermark path, HTTP(S) URL or inline image; empty for none. Left out, the NocoBase watermark.',
   },

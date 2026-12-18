@@ -59,9 +59,11 @@ export function ResetButton({
         {t('item.reset')}
       </TooltipTrigger>
       <TooltipContent>
-        {(typeof base === 'string' && base) || typeof base === 'boolean'
-          ? t('item.willReset', { value: String(base) })
-          : t('item.reset')}
+        {field.resetHint
+          ? field.resetHint
+          : (typeof base === 'string' && base) || typeof base === 'boolean'
+            ? t('item.willReset', { value: String(base) })
+            : t('item.reset')}
       </TooltipContent>
     </Tooltip>
   );

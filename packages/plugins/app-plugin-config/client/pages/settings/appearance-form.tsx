@@ -62,7 +62,11 @@ export function AppearanceForm({
   const field = fieldsOf(props);
   const title = field('app.title');
   const favicon = field('app.favicon');
-  const watermark = withUnsavedReset(field('app.watermark'), props.onDraft);
+  const watermark = withBuiltinReset(
+    field('app.watermark'),
+    props.onDraft,
+    t('clientPanel.brand.watermarkBuiltin'),
+  );
   const scheme = field('app.defaultColorScheme');
   const theme = field('app.defaultTheme');
   const sidebar = field('layout.sidebarVariant');
@@ -339,22 +343,28 @@ export function AppearanceForm({
 }
 
 /**
- * The watermark's way back to the built-in one, from a change not saved yet as well as from a stored value: emptied by
- * mistake, it would otherwise take Discard, which drops every other change too.
+ * The watermark's Reset to default always brings the built-in NocoBase watermark back, whatever config.yml says and
+ * whether or not the change was saved: it drops an unsaved change from it, removes a stored value when what remains
+ * is the built-in one, and otherwise stores `true`, which is the built-in one over config.yml's switch or image.
  */
-function withUnsavedReset(
+function withBuiltinReset(
   field: Field,
   onDraft: SettingsFormProps['onDraft'],
+  hint: string,
 ): Field {
-  if (
-    field.reset ||
-    !field.editable ||
-    !field.item ||
-    field.draft?.op !== 'set'
-  )
-    return field;
-  if (resolveWatermark(currentValue(field.item)) !== 'builtin') return field;
-  return { ...field, reset: () => onDraft(field.path, undefined) };
+  const { item } = field;
+  if (!item || !field.editable || resolveWatermark(field.value) === 'builtin')
+    return { ...field, reset: undefined };
+  const reset =
+    field.draft?.op === 'set' &&
+    resolveWatermark(currentValue(item)) === 'builtin'
+      ? () => onDraft(field.path, undefined)
+      : item.source === 'store' &&
+          item.actions.includes('reset') &&
+          resolveWatermark(item.baseValue) === 'builtin'
+        ? () => onDraft(field.path, { op: 'unset' })
+        : () => onDraft(field.path, { op: 'set', value: true });
+  return { ...field, reset, resetHint: hint };
 }
 
 function Card({

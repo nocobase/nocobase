@@ -1725,6 +1725,49 @@ describe('runtime configuration', () => {
     }
   });
 
+  it('lets a field that declares several scalar types change type in the store, and only that field', async () => {
+    const { config, store, deployment } = await fixture();
+    for (const legacy of [true, false]) {
+      writeFileSync(
+        deployment,
+        `feature:\n  count: 2\nbrand:\n  mark: ${legacy}\n  flag: ${legacy}\n`,
+      );
+      await config.reload();
+      const brand = defineAppConfig({
+        defaults: {},
+        writable: ['mark', 'flag'],
+        fields: {
+          mark: { type: 'string', types: ['string', 'boolean'] },
+          flag: { type: 'boolean' },
+        },
+        apply: 'live',
+        liveMode: 'read-on-use',
+      });
+      config.defineSections(new Map([['brand', brand.rules!]]));
+      await config.attachStore(store);
+      // config.yml's switch becomes an image address, then empty, and each is read back after a reload.
+      for (const value of ['/api/config/appearance/assets/w.png', '']) {
+        await config.update([{ op: 'set', path: 'brand.mark', value }], {
+          expectedRevision: config.status().revision,
+        });
+        await config.reload();
+        expect(config.get('brand.mark')).toBe(value);
+      }
+      // And back to a switch.
+      await config.update([{ op: 'set', path: 'brand.mark', value: !legacy }], {
+        expectedRevision: config.status().revision,
+      });
+      await config.reload();
+      expect(config.get('brand.mark')).toBe(!legacy);
+      // A field without `types` keeps the type its current value has.
+      await expect(
+        config.update([{ op: 'set', path: 'brand.flag', value: 'on' }], {
+          expectedRevision: config.status().revision,
+        }),
+      ).rejects.toMatchObject({ code: 'CONFIG_TYPE_MISMATCH' });
+    }
+  });
+
   it('discovers optional fixed leaves, reloads overrides and resets to absence', async () => {
     const { config, store } = await fixture();
     const options = defineAppConfig({
