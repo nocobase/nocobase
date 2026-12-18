@@ -65,7 +65,12 @@ export class NotificationProvider<
     const kinds = new NotificationTemplateRegistry({
       // A kind lists the configured channels of its channel types, so the settings page shows where it goes.
       channelsOfTypes: (types) =>
-        Object.entries(configuration().channels).flatMap(([name, channel]) => {
+        Object.entries(
+          (
+            this.app.config.get<NotificationConfig>('notification') ??
+            configuration()
+          ).channels,
+        ).flatMap(([name, channel]) => {
           // A disabled channel may leave out its type; it reaches nobody, so no kind lists it.
           if (
             channel.enabled === false &&
@@ -104,7 +109,7 @@ export class NotificationProvider<
             module: 'notification',
           }),
         config: configuration(),
-        // Settings that apply live, such as retries, are read again on each use.
+        // Channels, retries and rate limits apply live: the manager reads them again on each use.
         currentConfig: () =>
           this.app.config.get<NotificationConfig>('notification'),
         publicOrigin: this.app.config.get<string>('app.publicOrigin'),

@@ -229,9 +229,10 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
         MAIL_CHANNEL_RUNTIME_PATHS,
         definition.writable === true ? ['**'] : definition.writable || [],
       ),
-    // Retries and rate limits are read on every use; channels are built once, while the application starts.
+    // Channels, retries and rate limits are read on every use: a changed channel is rebuilt for its next delivery.
     apply: {
       '*': 'restart',
+      'channels.**': 'live',
       ...Object.fromEntries(
         MAIL_CHANNEL_RUNTIME_PATHS.map((path) => [path, 'live' as const]),
       ),

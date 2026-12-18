@@ -298,7 +298,7 @@ const zhCN: NotificationResource = {
     deleted: '已删除 {{name}}',
     deleteFailed: '渠道未能删除。',
     deleteTitle: '删除 {{name}}？',
-    deleteDescription: '应用重启后不再通过它发送通知，已有投递记录会保留。',
+    deleteDescription: '删除后立即不再通过它发送通知，已有投递记录会保留。',
     form: {
       addTitle: '添加渠道',
       editTitle: '编辑渠道',

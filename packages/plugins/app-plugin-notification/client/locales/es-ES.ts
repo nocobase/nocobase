@@ -325,7 +325,7 @@ const esES: LocaleResource<typeof enUS> = {
     deleteFailed: 'No se pudo eliminar el canal.',
     deleteTitle: '¿Eliminar {{name}}?',
     deleteDescription:
-      'Tras reiniciar la aplicación, dejan de salir notificaciones por él. Su registro de entregas se conserva.',
+      'Dejan de salir notificaciones por él de inmediato. Su registro de entregas se conserva.',
     form: {
       addTitle: 'Añadir canal',
       editTitle: 'Editar canal',

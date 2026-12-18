@@ -300,7 +300,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     deleted: '已刪除 {{name}}',
     deleteFailed: '管道未能刪除。',
     deleteTitle: '刪除 {{name}}？',
-    deleteDescription: '應用重新啟動後不再透過它傳送通知，已有投遞紀錄會保留。',
+    deleteDescription: '刪除後立即不再透過它傳送通知，已有投遞紀錄會保留。',
     form: {
       addTitle: '新增管道',
       editTitle: '編輯管道',

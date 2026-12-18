@@ -45,7 +45,7 @@ const route: AppApiRouteContribution<
       tags,
       summary: 'Change the notification runtime settings',
       operationId: 'notificationsUpdateRuntimeSettings',
-      description: `Saves the settings that changed, by the keys \`GET /notifications/runtimeSettings\` lists, in the configuration store. \`null\` removes a saved value, returning to the one the deployment or the defaults give; a secret left empty is kept. \`takesEffect\` tells when they are in use, usually after a restart; with \`shadowed\`, the environment variables listed there still win. ${configureAccess}`,
+      description: `Saves the settings that changed, by the keys \`GET /notifications/runtimeSettings\` lists, in the configuration store. \`null\` removes a saved value, returning to the one the deployment or the defaults give; a secret left empty is kept. \`takesEffect\` tells when they are in use: \`now\` for the settings notifications read on use, such as retries, rate limits and the browser push key; with \`shadowed\`, the environment variables listed there still win. ${configureAccess}`,
       responses: {
         200: dataResponse(settingsChangeSchema),
         400: apiErrorResponse(

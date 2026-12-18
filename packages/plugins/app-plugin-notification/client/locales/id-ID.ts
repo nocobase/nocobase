@@ -323,7 +323,7 @@ const idID: LocaleResource<typeof enUS> = {
     deleteFailed: 'Kanal tidak dapat dihapus.',
     deleteTitle: 'Hapus {{name}}?',
     deleteDescription:
-      'Setelah aplikasi dimulai ulang, notifikasi tidak lagi dikirim lewat kanal ini. Log pengirimannya tetap ada.',
+      'Notifikasi langsung berhenti dikirim lewat kanal ini. Log pengirimannya tetap ada.',
     form: {
       addTitle: 'Tambah kanal',
       editTitle: 'Edit kanal',

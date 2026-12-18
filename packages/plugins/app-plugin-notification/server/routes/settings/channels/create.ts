@@ -44,7 +44,7 @@ const route: AppApiRouteContribution<
       tags,
       summary: 'Add a notification channel',
       operationId: 'notificationsCreateChannel',
-      description: `Saves a channel under \`notification.channels.<name>\` in the configuration store, with the fields its type declares in \`meta.channelTypes\` of \`GET /notifications/channels\`. Channels start when the application starts, so \`takesEffect\` is usually \`restart\`. ${configureAccess}`,
+      description: `Saves a channel under \`notification.channels.<name>\` in the configuration store, with the fields its type declares in \`meta.channelTypes\` of \`GET /notifications/channels\`. The channel starts with its next delivery, so \`takesEffect\` is \`now\` unless the deployment still sets it. ${configureAccess}`,
       responses: {
         201: dataResponse(settingsChangeSchema),
         400: apiErrorResponse(

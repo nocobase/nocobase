@@ -324,7 +324,7 @@ const viVN: LocaleResource<typeof enUS> = {
     deleteFailed: 'Không thể xóa kênh.',
     deleteTitle: 'Xóa {{name}}?',
     deleteDescription:
-      'Sau khi khởi động lại ứng dụng, thông báo sẽ không gửi qua kênh này nữa. Nhật ký gửi vẫn được giữ.',
+      'Thông báo sẽ ngừng gửi qua kênh này ngay lập tức. Nhật ký gửi vẫn được giữ.',
     form: {
       addTitle: 'Thêm kênh',
       editTitle: 'Sửa kênh',

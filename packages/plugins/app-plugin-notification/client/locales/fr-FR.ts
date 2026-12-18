@@ -330,7 +330,7 @@ const frFR: LocaleResource<typeof enUS> = {
     deleteFailed: 'Le canal n’a pas pu être supprimé.',
     deleteTitle: 'Supprimer {{name}} ?',
     deleteDescription:
-      'Après le redémarrage de l’application, plus aucune notification n’est envoyée par ce canal. Son journal d’envois est conservé.',
+      'Plus aucune notification n’est envoyée par ce canal, dès maintenant. Son journal d’envois est conservé.',
     form: {
       addTitle: 'Ajouter un canal',
       editTitle: 'Modifier le canal',

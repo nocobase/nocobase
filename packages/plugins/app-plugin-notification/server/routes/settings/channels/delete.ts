@@ -42,7 +42,7 @@ const route: AppApiRouteContribution<
       tags,
       summary: 'Delete a notification channel',
       operationId: 'notificationsDeleteChannel',
-      description: `Removes a channel added at runtime from the configuration store. One that config.yml or the application's code defines would come back, so it can only be disabled. The delivery log keeps its past deliveries. \`takesEffect\` tells when it goes away, usually after a restart. ${configureAccess}`,
+      description: `Removes a channel added at runtime from the configuration store. One that config.yml or the application's code defines would come back, so it can only be disabled. The delivery log keeps its past deliveries. It stops taking deliveries at once: \`takesEffect\` is \`now\` unless the deployment still sets it. ${configureAccess}`,
       responses: {
         200: dataResponse(settingsChangeSchema),
         400: apiErrorResponse(

@@ -209,7 +209,7 @@ describe('notification email configuration migration', () => {
     };
     const channel = 'notification.channels.ops-feishu';
     await expect(preview(channel, webhook)).resolves.toMatchObject({
-      takesEffect: 'restart',
+      takesEffect: 'now',
       pendingRestartAll: [],
     });
     await expect(
@@ -224,7 +224,7 @@ describe('notification email configuration migration', () => {
           sdkAppId: '1',
         },
       }),
-    ).resolves.toMatchObject({ takesEffect: 'restart' });
+    ).resolves.toMatchObject({ takesEffect: 'now' });
     await expect(
       preview(channel, { type: 'dingtalk-webhook' }),
     ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });

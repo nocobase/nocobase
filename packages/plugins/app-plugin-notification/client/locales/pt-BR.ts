@@ -326,7 +326,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     deleteFailed: 'Não foi possível excluir o canal.',
     deleteTitle: 'Excluir {{name}}?',
     deleteDescription:
-      'Depois que o aplicativo reiniciar, as notificações deixam de sair por ele. O registro de entregas permanece.',
+      'As notificações deixam de sair por ele imediatamente. O registro de entregas permanece.',
     form: {
       addTitle: 'Adicionar canal',
       editTitle: 'Editar canal',

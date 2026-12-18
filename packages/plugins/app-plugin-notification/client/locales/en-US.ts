@@ -317,7 +317,7 @@ const enUS = {
     deleteFailed: 'The channel could not be deleted.',
     deleteTitle: 'Delete {{name}}?',
     deleteDescription:
-      'Notifications stop going out on it once the application restarts. Its delivery log stays.',
+      'Notifications stop going out on it at once. Its delivery log stays.',
     form: {
       addTitle: 'Add channel',
       editTitle: 'Edit channel',

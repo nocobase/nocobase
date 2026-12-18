@@ -320,7 +320,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     deleteFailed: 'チャネルを削除できませんでした。',
     deleteTitle: '{{name}} を削除しますか？',
     deleteDescription:
-      'アプリケーションの再起動後、このチャネルでは通知が送られなくなります。配信ログは残ります。',
+      'このチャネルではすぐに通知が送られなくなります。配信ログは残ります。',
     form: {
       addTitle: 'チャネルを追加',
       editTitle: 'チャネルを編集',

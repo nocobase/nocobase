@@ -330,7 +330,7 @@ const deDE: LocaleResource<typeof enUS> = {
     deleteFailed: 'Der Kanal konnte nicht gelöscht werden.',
     deleteTitle: '{{name}} löschen?',
     deleteDescription:
-      'Nach einem Neustart der Anwendung werden darüber keine Benachrichtigungen mehr gesendet. Das Zustellprotokoll bleibt erhalten.',
+      'Darüber werden sofort keine Benachrichtigungen mehr gesendet. Das Zustellprotokoll bleibt erhalten.',
     form: {
       addTitle: 'Kanal hinzufügen',
       editTitle: 'Kanal bearbeiten',

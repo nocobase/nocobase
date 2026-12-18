@@ -315,7 +315,7 @@ const koKR: LocaleResource<typeof enUS> = {
     deleteFailed: '채널을 삭제하지 못했습니다.',
     deleteTitle: '{{name}}을(를) 삭제할까요?',
     deleteDescription:
-      '애플리케이션을 다시 시작하면 이 채널로 알림이 전송되지 않습니다. 전송 기록은 유지됩니다.',
+      '이 채널로는 즉시 알림이 전송되지 않습니다. 전송 기록은 유지됩니다.',
     form: {
       addTitle: '채널 추가',
       editTitle: '채널 편집',
